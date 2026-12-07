@@ -66,7 +66,7 @@ export default function GifPicker({ onInsert, onClose }) {
     <div className="msg-composer-popover" role="dialog" aria-label={t('msgComposer.gifPickerTitle')}>
       <div className="msg-composer-popover-head">
         <strong>{t('msgComposer.gifPickerTitle')}</strong>
-        <button type="button" onClick={onClose} aria-label={t('common.close')}>
+        <button type="button" onClick={onClose} aria-label={t('common.close')} data-track="ui.7a9caa559b.1">
           ×
         </button>
       </div>
@@ -93,7 +93,7 @@ export default function GifPicker({ onInsert, onClose }) {
             className="msg-composer-gif"
             onClick={() => onInsert(gif)}
             aria-label={gif.title}
-            title={gif.title}
+            title={gif.title} data-track="ui.7a9caa559b.2"
           >
             <img src={gif.url} alt={gif.title} loading="lazy" />
           </button>

@@ -56,7 +56,7 @@ export default function LocationShare({ disabled = false, onShare }) {
         disabled={disabled}
         aria-label={t('msgComposer.locationShare')}
         title={t('msgComposer.locationShare')}
-        aria-expanded={open}
+        aria-expanded={open} data-track="ui.fabb2c1f2e.1"
       >
         <MapPin size={16} aria-hidden />
       </button>
@@ -64,7 +64,7 @@ export default function LocationShare({ disabled = false, onShare }) {
         <span className="msg-composer-popover" role="dialog" aria-label={t('msgComposer.locationShare')}>
           <span className="msg-composer-popover-head">
             <strong>{t('msgComposer.locationShare')}</strong>
-            <button type="button" onClick={() => setOpen(false)} aria-label={t('common.close')}>
+            <button type="button" onClick={() => setOpen(false)} aria-label={t('common.close')} data-track="ui.fabb2c1f2e.2">
               ×
             </button>
           </span>
@@ -84,7 +84,7 @@ export default function LocationShare({ disabled = false, onShare }) {
                 type="radio"
                 name="msg-location-mode"
                 checked={mode === 'static'}
-                onChange={() => setMode('static')}
+                onChange={() => setMode('static')} data-track="ui.fabb2c1f2e.3"
               />
               {t('msgComposer.locationStatic')}
             </label>
@@ -93,7 +93,7 @@ export default function LocationShare({ disabled = false, onShare }) {
                 type="radio"
                 name="msg-location-mode"
                 checked={mode === 'live'}
-                onChange={() => setMode('live')}
+                onChange={() => setMode('live')} data-track="ui.fabb2c1f2e.4"
               />
               {t('msgComposer.locationLive')}
             </label>
@@ -115,7 +115,7 @@ export default function LocationShare({ disabled = false, onShare }) {
             type="button"
             className="msg-composer-primary-button"
             onClick={share}
-            disabled={locating}
+            disabled={locating} data-track="ui.fabb2c1f2e.5"
           >
             {locating ? t('msgComposer.locationLocating') : t('msgComposer.locationSend')}
           </button>

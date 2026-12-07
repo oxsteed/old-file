@@ -85,7 +85,7 @@ function ToastCard({ toastItem, onReply, onDismiss }) {
         <button
           type="button"
           className="msg-notify-toast-reply"
-          onClick={() => onReply?.(toastItem)}
+          onClick={() => onReply?.(toastItem)} data-track-private
         >
           {t('msgNotify.reply')}
         </button>
@@ -93,7 +93,7 @@ function ToastCard({ toastItem, onReply, onDismiss }) {
           type="button"
           className="msg-notify-toast-close"
           onClick={() => onDismiss?.(toastItem.id)}
-          aria-label={t('msgNotify.dismiss')}
+          aria-label={t('msgNotify.dismiss')} data-track-private
         >
           <X size={14} aria-hidden />
         </button>

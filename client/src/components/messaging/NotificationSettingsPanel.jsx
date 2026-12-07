@@ -120,7 +120,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
           {isConversation ? t('msgNotify.conversationNotifications') : t('msgNotify.inboxSettings')}
         </h2>
         {onClose ? (
-          <button type="button" onClick={onClose} aria-label={t('msgNotify.dismiss')}>
+          <button type="button" onClick={onClose} aria-label={t('msgNotify.dismiss')} data-track="ui.453a852546.1">
             <X size={16} aria-hidden />
           </button>
         ) : null}
@@ -139,7 +139,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
                   name={`msg-notify-level-${conversationId}`}
                   value={option}
                   checked={level === option}
-                  onChange={() => savePrefs(option, emailDigest)}
+                  onChange={() => savePrefs(option, emailDigest)} data-track="ui.453a852546.2"
                 />
                 <span>
                   {option === 'all' && t('msgNotify.levelAll')}
@@ -153,7 +153,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
             <input
               type="checkbox"
               checked={emailDigest}
-              onChange={(event) => savePrefs(level, event.target.checked)}
+              onChange={(event) => savePrefs(level, event.target.checked)} data-track="ui.453a852546.3"
             />
             <span>
               {t('msgNotify.emailDigest')}
@@ -167,7 +167,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
             type="button"
             className="msg-notify-sound-toggle"
             onClick={toggleSound}
-            aria-pressed={soundOn}
+            aria-pressed={soundOn} data-track="ui.453a852546.4"
           >
             {soundOn ? <Volume2 size={16} aria-hidden /> : <VolumeX size={16} aria-hidden />}
             {soundOn ? t('msgNotify.soundOn') : t('msgNotify.soundOff')}
@@ -182,7 +182,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
               <input
                 type="checkbox"
                 checked={dnd.enabled}
-                onChange={(event) => saveDnd({ ...dnd, enabled: event.target.checked })}
+                onChange={(event) => saveDnd({ ...dnd, enabled: event.target.checked })} data-track="ui.453a852546.5"
               />
               <span>{t('msgNotify.dndEnabled')}</span>
             </label>
@@ -223,7 +223,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
                 type="checkbox"
                 checked={dnd.auto_reply_enabled}
                 disabled={!dnd.enabled}
-                onChange={(event) => saveDnd({ ...dnd, auto_reply_enabled: event.target.checked })}
+                onChange={(event) => saveDnd({ ...dnd, auto_reply_enabled: event.target.checked })} data-track="ui.453a852546.6"
               />
               <span>{t('msgNotify.dndAutoReply')}</span>
             </label>
@@ -250,7 +250,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
                 onChange={(event) => saveAway({
                   away: event.target.checked,
                   message: event.target.checked && !away.message ? t('msgNotify.awayDefaultMessage') : away.message,
-                })}
+                })} data-track="ui.453a852546.7"
               />
               <span>{t('msgNotify.awayEnabled')}</span>
             </label>

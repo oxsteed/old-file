@@ -41,14 +41,14 @@ export default function ReportMessageModal({ conversationId, messageId, messageP
             <AlertTriangle size={20} aria-hidden="true" />
             <h2 id="msg-trust-report-title">{t('msgTrust.report.title')}</h2>
           </div>
-          <button type="button" className="msg-trust-modal-close" onClick={onClose} aria-label={t('common.close')}>
+          <button type="button" className="msg-trust-modal-close" onClick={onClose} aria-label={t('common.close')} data-track-private>
             <X size={20} aria-hidden="true" />
           </button>
         </div>
         {messagePreview ? (
           <p className="msg-trust-report-preview">{messagePreview}</p>
         ) : null}
-        <form onSubmit={submit}>
+        <form onSubmit={submit} data-track-private>
           <label className="msg-trust-label" htmlFor="msg-trust-report-reason">
             {t('msgTrust.report.reason')}
           </label>
@@ -74,10 +74,10 @@ export default function ReportMessageModal({ conversationId, messageId, messageP
             rows={4}
           />
           <div className="msg-trust-modal-actions">
-            <button type="button" className="msg-trust-btn" onClick={onClose} disabled={saving}>
+            <button type="button" className="msg-trust-btn" onClick={onClose} disabled={saving} data-track-private>
               {t('common.cancel')}
             </button>
-            <button type="submit" className="msg-trust-btn msg-trust-btn-danger" disabled={saving}>
+            <button type="submit" className="msg-trust-btn msg-trust-btn-danger" disabled={saving} data-track-private>
               {t('msgTrust.report.submit')}
             </button>
           </div>

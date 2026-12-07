@@ -145,7 +145,7 @@ export default function QuoteHistoryPanel({
                   type="button"
                   className="msg-money-link"
                   onClick={() => togglePriceHistory(quote)}
-                  aria-expanded={Boolean(priceHistory[`${quote.kind}:${quote.id}`]?.open)}
+                  aria-expanded={Boolean(priceHistory[`${quote.kind}:${quote.id}`]?.open)} data-track="ui.3e466b1651.3"
                 >
                   {t('msgMoney.priceHistory.show')}
                 </button>

@@ -97,7 +97,7 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
                 className="msg-money-checklist-toggle"
                 onClick={() => toggle(item)}
                 aria-pressed={item.done}
-                aria-label={t('msgMoney.checklist.toggle', { label: item.label })}
+                aria-label={t('msgMoney.checklist.toggle', { label: item.label })} data-track="ui.6498bac693.1"
               >
                 {item.done ? <CheckSquare size={18} aria-hidden /> : <Square size={18} aria-hidden />}
               </button>
@@ -143,7 +143,7 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
           type="button"
           className="msg-money-btn msg-money-btn--primary"
           disabled={!label.trim() || saving}
-          onClick={addItem}
+          onClick={addItem} data-track="ui.6498bac693.2"
         >
           {t('msgMoney.checklist.add')}
         </button>

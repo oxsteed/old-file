@@ -123,7 +123,7 @@ export default function SharedFilesPanel({ conversationId, businessId = null, op
     <div className="msg-media-files-panel" role="dialog" aria-modal="false" aria-label={t('msgMedia.sharedFiles.title')}>
       <div className="msg-media-files-panel-head">
         <h2>{t('msgMedia.sharedFiles.title')}</h2>
-        <button type="button" onClick={onClose} aria-label={t('common.close')}>
+        <button type="button" onClick={onClose} aria-label={t('common.close')} data-track="ui.6bbbc6218c.1">
           <X size={16} aria-hidden />
         </button>
       </div>
@@ -144,7 +144,7 @@ export default function SharedFilesPanel({ conversationId, businessId = null, op
             type="button"
             className={typeFilter === filter ? 'on' : ''}
             aria-pressed={typeFilter === filter}
-            onClick={() => onTypeChange(filter)}
+            onClick={() => onTypeChange(filter)} data-track="ui.6bbbc6218c.2"
           >
             {t(`msgMedia.sharedFiles.filter.${filter}`)}
           </button>
@@ -154,7 +154,7 @@ export default function SharedFilesPanel({ conversationId, businessId = null, op
       {loadError && (
         <div className="msg-media-files-status" role="alert">
           <p>{t('msgMedia.sharedFiles.loadFailed')}</p>
-          <button type="button" onClick={() => fetchFiles({ q: query, type: typeFilter })}>
+          <button type="button" onClick={() => fetchFiles({ q: query, type: typeFilter })} data-track="ui.6bbbc6218c.3">
             {t('messages.retry')}
           </button>
         </div>
@@ -172,7 +172,7 @@ export default function SharedFilesPanel({ conversationId, businessId = null, op
                 {attachmentTypeLabel(item)}
                 {item.size ? ` · ${formatFileSize(item.size)}` : ''}
               </span>
-              <a href={item.url} download={item.filename || undefined} aria-label={t('msgMedia.download', { name: item.filename || t('msgMedia.sharedFiles.unnamed') })}>
+              <a href={item.url} download={item.filename || undefined} aria-label={t('msgMedia.download', { name: item.filename || t('msgMedia.sharedFiles.unnamed') })} data-track="ui.6bbbc6218c.4">
                 <Download size={14} aria-hidden />
               </a>
             </li>
@@ -181,7 +181,7 @@ export default function SharedFilesPanel({ conversationId, businessId = null, op
       )}
       <div className="msg-media-files-foot">
         <span>{t('msgMedia.sharedFiles.count', { count: total })}</span>
-        <button type="button" onClick={downloadAll} disabled={!items.length || downloadingAll}>
+        <button type="button" onClick={downloadAll} disabled={!items.length || downloadingAll} data-track="ui.6bbbc6218c.5">
           <Download size={14} aria-hidden />
           {downloadingAll ? t('msgMedia.sharedFiles.downloading') : t('msgMedia.sharedFiles.downloadAll')}
         </button>

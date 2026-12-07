@@ -63,7 +63,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer' 
       {error ? (
         <p className="msg-money-error" role="alert">
           {t('msgMoney.panel.loadFailed')}
-          <button type="button" className="msg-money-link" onClick={refresh}>{t('messages.retry')}</button>
+          <button type="button" className="msg-money-link" onClick={refresh} data-track-private>{t('messages.retry')}</button>
         </p>
       ) : null}
       {data ? (
@@ -151,7 +151,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer' 
                     key={cents}
                     type="button"
                     className="msg-money-btn"
-                    onClick={() => setTipAmount(String(cents / 100))}
+                    onClick={() => setTipAmount(String(cents / 100))} data-track-private
                   >
                     {formatCents(cents, locale)}
                   </button>
@@ -175,7 +175,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer' 
                   type="button"
                   className="msg-money-btn msg-money-btn--primary"
                   disabled={tipBusy || !tipAmount}
-                  onClick={submitTip}
+                  onClick={submitTip} data-track-private
                 >
                   {t('msgMoney.tip.add')}
                 </button>

@@ -143,7 +143,7 @@ export default function VoiceRecorder({ disabled = false, onAttach, onCancel }) 
           disabled={disabled}
           aria-label={t('msgComposer.voiceRecord')}
           title={t('msgComposer.voiceRecord')}
-          className="msg-voice-record-button"
+          className="msg-voice-record-button" data-track="ui.0300d8df35.1"
         >
           <Mic size={16} aria-hidden />
         </button>
@@ -157,10 +157,10 @@ export default function VoiceRecorder({ disabled = false, onAttach, onCancel }) 
       <span className="msg-voice-recorder active" role="status" aria-label={t('msgComposer.voiceRecording')}>
         <span className="msg-voice-dot" aria-hidden />
         <span className="msg-voice-time">{formatVoiceDuration(seconds)}</span>
-        <button type="button" onClick={stop} aria-label={t('msgComposer.voiceStop')} title={t('msgComposer.voiceStop')}>
+        <button type="button" onClick={stop} aria-label={t('msgComposer.voiceStop')} title={t('msgComposer.voiceStop')} data-track="ui.0300d8df35.2">
           <Square size={16} aria-hidden />
         </button>
-        <button type="button" onClick={discard} aria-label={t('msgComposer.voiceCancel')} title={t('msgComposer.voiceCancel')}>
+        <button type="button" onClick={discard} aria-label={t('msgComposer.voiceCancel')} title={t('msgComposer.voiceCancel')} data-track="ui.0300d8df35.3">
           <X size={16} aria-hidden />
         </button>
       </span>
@@ -176,7 +176,7 @@ export default function VoiceRecorder({ disabled = false, onAttach, onCancel }) 
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
       />
-      <button type="button" onClick={togglePlayback} aria-label={playing ? t('msgComposer.voicePause') : t('msgComposer.voicePlay')}>
+      <button type="button" onClick={togglePlayback} aria-label={playing ? t('msgComposer.voicePause') : t('msgComposer.voicePlay')} data-track="ui.0300d8df35.4">
         {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
       </button>
       <span className="msg-voice-waveform" aria-hidden>
@@ -185,10 +185,10 @@ export default function VoiceRecorder({ disabled = false, onAttach, onCancel }) 
         ))}
       </span>
       <span className="msg-voice-time">{formatVoiceDuration(seconds)}</span>
-      <button type="button" onClick={attach} aria-label={t('msgComposer.voiceAttach')} title={t('msgComposer.voiceAttach')}>
+      <button type="button" onClick={attach} aria-label={t('msgComposer.voiceAttach')} title={t('msgComposer.voiceAttach')} data-track="ui.0300d8df35.5">
         <Check size={16} aria-hidden />
       </button>
-      <button type="button" onClick={discard} aria-label={t('msgComposer.voiceDiscard')} title={t('msgComposer.voiceDiscard')}>
+      <button type="button" onClick={discard} aria-label={t('msgComposer.voiceDiscard')} title={t('msgComposer.voiceDiscard')} data-track="ui.0300d8df35.6">
         <Trash2 size={16} aria-hidden />
       </button>
     </span>

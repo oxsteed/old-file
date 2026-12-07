@@ -116,6 +116,33 @@ export function conversationRowPreview(conv, draftText) {
 }
 
 /**
+ * Slice J, item 96: optimistic list re-sort on send. The active
+ * conversation jumps to the top the moment the user sends, before the
+ * server round-trip or socket echo. Same shape as
+ * applyIncomingConversationUpdate; returns null when the conversation is
+ * not in the list so the caller can fall back to a full refetch.
+ */
+export function applySentConversationUpdate(conversations, conversationId, update = {}) {
+  if (!Array.isArray(conversations)) return null;
+  const id = String(conversationId);
+  const index = conversations.findIndex((conv) => String(conv?.id) === id);
+  if (index === -1) return null;
+  const conv = conversations[index];
+  const next = [...conversations];
+  next[index] = {
+    ...conv,
+    last_message: update.lastMessage ?? conv.last_message,
+    last_message_at: update.lastMessageAt || new Date().toISOString(),
+  };
+  next.sort((a, b) => {
+    const ta = new Date(a.last_message_at || a.created_at || 0).getTime();
+    const tb = new Date(b.last_message_at || b.created_at || 0).getTime();
+    return tb - ta;
+  });
+  return next;
+}
+
+/**
  * Targeted conversation-list update for incoming socket messages.
  * Updates the matching conversation's last-message snippet and timestamp,
  * then re-sorts newest-first. Returns null when the conversation is not in

@@ -45,7 +45,7 @@ export default function MessageStarView({ conversationId, onClose, onJumpToMessa
     <div className="msg-side-panel" role="region" aria-label={t('msgThread.starredTitle')}>
       <div className="msg-side-panel-head">
         <h2>{t('msgThread.starredTitle')}</h2>
-        <button type="button" className="msg-side-panel-close" onClick={onClose}>
+        <button type="button" className="msg-side-panel-close" onClick={onClose} data-track-private>
           {t('common.close')}
         </button>
       </div>
@@ -60,7 +60,7 @@ export default function MessageStarView({ conversationId, onClose, onJumpToMessa
             <li key={item.id}>
               <button
                 type="button"
-                onClick={() => onJumpToMessage(item.id)}
+                onClick={() => onJumpToMessage(item.id)} data-track-private
               >
                 <span>{quoteSnippet(item.content || '', 140) || t('msgThread.attachmentOnly')}</span>
                 <span className="msg-starred-meta">

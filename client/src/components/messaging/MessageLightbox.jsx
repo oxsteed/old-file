@@ -78,26 +78,26 @@ export default function MessageLightbox({ images = [], index = 0, onClose, onInd
           {count > 1 ? t('msgMedia.lightbox.counter', { current: index + 1, total: count }) : (current.filename || '')}
         </span>
         <div className="msg-media-lightbox-actions">
-          <button type="button" onClick={zoomOut} disabled={scale <= 1} aria-label={t('msgMedia.lightbox.zoomOut')}>
+          <button type="button" onClick={zoomOut} disabled={scale <= 1} aria-label={t('msgMedia.lightbox.zoomOut')} data-track-private>
             <ZoomOut size={18} aria-hidden />
           </button>
-          <button type="button" onClick={zoomIn} disabled={scale >= 3} aria-label={t('msgMedia.lightbox.zoomIn')}>
+          <button type="button" onClick={zoomIn} disabled={scale >= 3} aria-label={t('msgMedia.lightbox.zoomIn')} data-track-private>
             <ZoomIn size={18} aria-hidden />
           </button>
-          <button type="button" onClick={() => setScale(1)} disabled={scale === 1} aria-label={t('msgMedia.lightbox.zoomReset')}>
+          <button type="button" onClick={() => setScale(1)} disabled={scale === 1} aria-label={t('msgMedia.lightbox.zoomReset')} data-track-private>
             <Maximize size={18} aria-hidden />
           </button>
-          <a href={current.url} download={current.filename || undefined} aria-label={t('msgMedia.lightbox.download')}>
+          <a href={current.url} download={current.filename || undefined} aria-label={t('msgMedia.lightbox.download')} data-track-private>
             <Download size={18} aria-hidden />
           </a>
-          <button type="button" onClick={onClose} aria-label={t('common.close')}>
+          <button type="button" onClick={onClose} aria-label={t('common.close')} data-track-private>
             <X size={18} aria-hidden />
           </button>
         </div>
       </div>
       <div className="msg-media-lightbox-stage" onClick={(event) => event.stopPropagation()}>
         {count > 1 && (
-          <button type="button" className="msg-media-lightbox-nav prev" onClick={goPrev} aria-label={t('msgMedia.lightbox.previous')}>
+          <button type="button" className="msg-media-lightbox-nav prev" onClick={goPrev} aria-label={t('msgMedia.lightbox.previous')} data-track-private>
             <ChevronLeft size={28} aria-hidden />
           </button>
         )}
@@ -108,7 +108,7 @@ export default function MessageLightbox({ images = [], index = 0, onClose, onInd
           alt={current.caption || current.filename || t('msgMedia.lightbox.title')}
         />
         {count > 1 && (
-          <button type="button" className="msg-media-lightbox-nav next" onClick={goNext} aria-label={t('msgMedia.lightbox.next')}>
+          <button type="button" className="msg-media-lightbox-nav next" onClick={goNext} aria-label={t('msgMedia.lightbox.next')} data-track-private>
             <ChevronRight size={28} aria-hidden />
           </button>
         )}

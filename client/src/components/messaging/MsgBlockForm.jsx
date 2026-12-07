@@ -50,7 +50,7 @@ export default function MsgBlockForm({ conversationId, hasJob, currentBlock, onB
         <p>{t('msgTrust.block.current', { reason: t(`msgTrust.block.reasons.${currentBlock.reason || 'other'}`) })}</p>
         {currentBlock.duration === 'job_end' ? <p>{t('msgTrust.block.untilJobEnds')}</p> : null}
         {currentBlock.expiresAt ? <p>{t('msgTrust.block.expires', { date: new Date(currentBlock.expiresAt).toLocaleDateString() })}</p> : null}
-        <button type="button" className="msg-trust-btn" onClick={submitUnblock} disabled={saving}>
+        <button type="button" className="msg-trust-btn" onClick={submitUnblock} disabled={saving} data-track="ui.39743ff391.1">
           {t('msgTrust.block.unblock')}
         </button>
       </div>
@@ -87,7 +87,7 @@ export default function MsgBlockForm({ conversationId, hasJob, currentBlock, onB
           </option>
         ))}
       </select>
-      <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={submitBlock} disabled={saving}>
+      <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={submitBlock} disabled={saving} data-track="ui.39743ff391.2">
         {t('msgTrust.block.block')}
       </button>
     </div>

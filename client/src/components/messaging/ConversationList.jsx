@@ -24,7 +24,10 @@ import {
 import ConversationListSearch from './ConversationListSearch';
 import './MsgList.css';
 
-const SWIPE_OPEN_PX = 60;import PresenceDot from './PresenceDot';
+const SWIPE_OPEN_PX = 60;
+
+import PresenceDot from './PresenceDot';
+import SkeletonRows from './SkeletonRows';
 
 
 /**
@@ -97,12 +100,7 @@ export default function ConversationList({
   const touchStartRef = useRef(null);
 
   if (loading) {
-    return (
-      <div className="messages-loading sms-list-loading">
-        <div className="messages-spinner" />
-        <p>{t('common.loading')}</p>
-      </div>
-    );
+    return <SkeletonRows count={6} />;
   }
 
   if (!items.length) {

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Images, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Images, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, WifiOff } from 'lucide-react';
+
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
@@ -12,7 +13,10 @@ import { parseMessageHash } from './msgSearchUtils';
 import './MsgSearch.css';
 import LocationMessageCard from './LocationMessageCard';
 import MentionText from './MentionText';
-import useLiveLocationUpdater from './useLiveLocationUpdater';
+import useLiveLocationUpdater from './useLiveLocationUpdater';// Slice J (items 91-100): mobile sheet composer.
+import MobileComposerSheet from './MobileComposerSheet';
+import './MsgMobile.css';
+
 import { parseInlineAttachments, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
 import MessageStarView from './MessageStarView';
 import ThreadGallery from './ThreadGallery';
@@ -212,6 +216,8 @@ export default function ConversationThread({
     stickToBottom, messagesEndRef, threadRef, inputRef, isArchived,
     handleInputChange, handleBlur, sendMessage, retryMessage,
     handleThreadScroll, scrollToLatest, user,
+    // Slice J, item 93: offline outbox state for the waiting banner.
+    outboxPending, isOnline,
   } = chat;
 
   // Slice H (item 71): presence for the counterpart, refreshed on the
@@ -777,7 +783,7 @@ export default function ConversationThread({
             <button
               type="button"
               className="msg-money-pay-shortcut"
-              onClick={scrollToUnpaidPayment}
+              onClick={scrollToUnpaidPayment} data-track="ui.5e3226263f.22"
             >
               {t('msgMoney.pay.shortcut', {
                 amount: formatCents(money.data.unpaidPaymentRequest.amountCents, i18n.language || 'en'),
@@ -945,7 +951,7 @@ export default function ConversationThread({
           </select>
         </label>
         {firstUnreadId && (
-          <button type="button" className="msg-tool-btn unread" onClick={() => handleJumpToMessage(firstUnreadId)}>
+          <button type="button" className="msg-tool-btn unread" onClick={() => handleJumpToMessage(firstUnreadId)} data-track="ui.5e3226263f.23">
             {t('msgThread.scrollToFirstUnread')}
           </button>
         )}
@@ -955,7 +961,7 @@ export default function ConversationThread({
               type="button"
               className={`msg-tool-btn${showStarred ? ' on' : ''}`}
               onClick={() => { setShowStarred((value) => !value); setShowGallery(false); }}
-              aria-pressed={showStarred}
+              aria-pressed={showStarred} data-track="ui.5e3226263f.24"
             >
               <Star size={14} aria-hidden />
               {t('msgThread.starred')}
@@ -964,7 +970,7 @@ export default function ConversationThread({
               type="button"
               className={`msg-tool-btn${showGallery ? ' on' : ''}`}
               onClick={() => { setShowGallery((value) => !value); setShowStarred(false); }}
-              aria-pressed={showGallery}
+              aria-pressed={showGallery} data-track="ui.5e3226263f.25"
             >
               <Images size={14} aria-hidden />
               {t('msgThread.gallery')}
@@ -1030,7 +1036,7 @@ export default function ConversationThread({
       {hiddenMessages.length > 0 && !showHidden ? (
         <div className="msg-trust-hidden-notice" role="status">
           <span>{t('msgTrust.mute.hiddenCount', { count: hiddenMessages.length })}</span>
-          <button type="button" className="msg-trust-btn" onClick={() => setShowHidden(true)}>
+          <button type="button" className="msg-trust-btn" onClick={() => setShowHidden(true)} data-track="ui.5e3226263f.26">
             {t('msgTrust.mute.showHidden')}
           </button>
         </div>
@@ -1038,7 +1044,7 @@ export default function ConversationThread({
       {hiddenMessages.length > 0 && showHidden ? (
         <div className="msg-trust-hidden-notice" role="status">
           <span>{t('msgTrust.mute.showingHidden')}</span>
-          <button type="button" className="msg-trust-btn" onClick={() => setShowHidden(false)}>
+          <button type="button" className="msg-trust-btn" onClick={() => setShowHidden(false)} data-track="ui.5e3226263f.27">
             {t('msgTrust.mute.hideAgain')}
           </button>
         </div>
@@ -1080,7 +1086,7 @@ export default function ConversationThread({
             onClick={loadMoreMessages}
             disabled={olderLoading} data-track="ui.5e3226263f.10"
           >
-            {olderLoading ? t('messages.loadingMessages') : t('messages.loadMoreMessages')}
+            {olderLoading ? t('messages.loadingMessages') : t('msgMobile.loadEarlierMessages')}
           </button>
         )}
         {messages.length === 0 && (
@@ -1171,7 +1177,7 @@ export default function ConversationThread({
                             <button
                               type="button"
                               className="msg-reply-quote"
-                              onClick={() => handleJumpToMessage(quote.id)}
+                              onClick={() => handleJumpToMessage(quote.id)} data-track="ui.5e3226263f.28"
                             >
                               <span className="msg-reply-quote-name">
                                 {quote.senderName || t('msgThread.unknownSender')}
@@ -1279,7 +1285,7 @@ export default function ConversationThread({
                     })()}
                     <MessageAttachments attachments={attachments} metadata={msg.metadata} />
                     {msg.edited_at && (
-                      <button type="button" className="messages-edited" onClick={() => handleViewHistory(msg.id)}>
+                      <button type="button" className="messages-edited" onClick={() => handleViewHistory(msg.id)} data-track="ui.5e3226263f.29">
                         {t('messages.edited')}
                       </button>
                     )}
@@ -1643,11 +1649,30 @@ export default function ConversationThread({
                   text: quoteSnippet(parseInlineAttachments(replyTo.content).text || replyTo.content || '', 80),
                 })}
               </span>
-              <button type="button" onClick={() => setReplyTo(null)}>
+              <button type="button" onClick={() => setReplyTo(null)} data-track="ui.5e3226263f.30">
                 {t('common.cancel')}
               </button>
             </div>
           )}
+          {/* Slice J, item 93: visible "Waiting for connection" state. */}
+          {(outboxPending > 0 || !isOnline) && (
+            <div className="msg-offline-banner" role="status">
+              <WifiOff size={16} aria-hidden />
+              <span>{t('msgMobile.waitingForConnection')}</span>
+              {outboxPending > 0 && (
+                <span>
+                  {t('msgMobile.queuedMessages', { count: outboxPending })}
+                </span>
+              )}
+            </div>
+          )}
+          {onBack && (
+            <button type="button" className="msg-back-fab" onClick={onBack} data-track="ui.5e3226263f.21">
+              <ArrowLeft size={16} aria-hidden />
+              {t('msgMobile.backToInbox')}
+            </button>
+          )}
+          <div className="msg-desktop-composer">
         <ConversationComposer
           ref={composerRef}
           conversationId={conversationId}
@@ -1669,16 +1694,26 @@ export default function ConversationThread({
             ? (id, file, options) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file, options)
             : undefined}
         />
+          </div>
+          {/* Slice J, item 91: bottom-sheet composer on mobile (CSS picks
+              one composer; both bind the same draft). */}
+          <MobileComposerSheet
+            conversationId={conversationId}
+            value={newMessage}
+            onChange={handleInputChange}
+            onBlur={handleBlur}
+            onSend={handleComposerSend}
+            sending={sending}
+            starters={starters}
+            showStarters={messages.length === 0}
+            quickReplies={quickReplies}
+            placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
+            disabled={composerDisabled}
+            uploadAttachment={isBusinessConversation
+              ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
+              : undefined}
+          />
         </>
-      )}
-
-      {showSharedFiles && (
-        <SharedFilesPanel
-          conversationId={conversationId}
-          businessId={isBusinessConversation ? workspaceBusinessId : null}
-          open={showSharedFiles}
-          onClose={() => setShowSharedFiles(false)}
-        />
       )}
 
       <FinancialAdvisorPanel isOpen={showAdvisor} onClose={() => setShowAdvisor(false)} />

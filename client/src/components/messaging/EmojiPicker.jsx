@@ -16,7 +16,7 @@ export default function EmojiPicker({ onInsert, onClose }) {
     <div className="msg-composer-popover" role="dialog" aria-label={t('msgComposer.emojiPickerTitle')}>
       <div className="msg-composer-popover-head">
         <strong>{t('msgComposer.emojiPickerTitle')}</strong>
-        <button type="button" onClick={onClose} aria-label={t('common.close')}>
+        <button type="button" onClick={onClose} aria-label={t('common.close')} data-track="ui.9e8245c20e.1">
           ×
         </button>
       </div>
@@ -28,7 +28,7 @@ export default function EmojiPicker({ onInsert, onClose }) {
             role="tab"
             aria-selected={categoryId === item.id}
             className={categoryId === item.id ? 'active' : ''}
-            onClick={() => setCategoryId(item.id)}
+            onClick={() => setCategoryId(item.id)} data-track="ui.9e8245c20e.2"
           >
             {item.label}
           </button>
@@ -41,7 +41,7 @@ export default function EmojiPicker({ onInsert, onClose }) {
             type="button"
             className="msg-composer-emoji"
             onClick={() => onInsert(emoji)}
-            aria-label={t('msgComposer.insertEmoji', { emoji })}
+            aria-label={t('msgComposer.insertEmoji', { emoji })} data-track="ui.9e8245c20e.3"
           >
             {emoji}
           </button>

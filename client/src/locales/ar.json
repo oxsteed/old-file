@@ -53675,6 +53675,31 @@
     "markedAllRead": "تم تعليم كل المحادثات كمقروءة",
     "loadFailed": "تعذر تحميل إعدادات الإشعارات",
     "saveFailed": "تعذر حفظ إعدادات الإشعارات"
+  },
+  "msgMobile": {
+    "backToInbox": "العودة إلى البريد الوارد",
+    "compactList": "قائمة مدمجة",
+    "comfortableList": "قائمة مريحة",
+    "loadEarlierMessages": "تحميل الرسائل الأقدم",
+    "pullToRefresh": "اسحب للأسفل للتحديث",
+    "releaseToRefresh": "أفلت للتحديث",
+    "refreshing": "جارٍ التحديث...",
+    "waitingForConnection": "بانتظار الاتصال",
+    "queuedMessages": "{{count}} بانتظار الإرسال",
+    "emojiPicker": "رمز تعبيري",
+    "attachPhoto": "إرفاق صورة",
+    "attachFile": "إرفاق ملف",
+    "voiceNote": "رسالة صوتية",
+    "startRecording": "تسجيل رسالة صوتية",
+    "stopRecording": "إيقاف التسجيل",
+    "cancelRecording": "إلغاء التسجيل",
+    "recording": "جارٍ التسجيل",
+    "voiceNotSupported": "تسجيل الصوت غير مدعوم على هذا الجهاز.",
+    "voiceTooShort": "الرسالة الصوتية قصيرة جدًا للإرسال.",
+    "composerSheet": "محرر الرسائل",
+    "expandComposer": "توسيع المحرر",
+    "collapseComposer": "طي المحرر",
+    "sendVoiceNote": "إرسال الرسالة الصوتية"
   }
 ,
 

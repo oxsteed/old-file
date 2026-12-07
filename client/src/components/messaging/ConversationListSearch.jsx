@@ -195,7 +195,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
               className="msg-search-btn msg-search-icon-btn"
               onClick={() => setQ('')}
               aria-label={t('msgSearch.clearSearch')}
-              title={t('msgSearch.clearSearch')}
+              title={t('msgSearch.clearSearch')} data-track="ui.7e3a661502.1"
             >
               <X size={14} aria-hidden />
             </button>
@@ -207,7 +207,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
           onClick={() => setShowFilters((value) => !value)}
           aria-expanded={showFilters}
           aria-label={t('msgSearch.filters')}
-          title={t('msgSearch.filters')}
+          title={t('msgSearch.filters')} data-track="ui.7e3a661502.2"
         >
           <SlidersHorizontal size={15} aria-hidden />
           {t('msgSearch.filters')}
@@ -252,7 +252,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
             <input
               type="checkbox"
               checked={hasAttachment}
-              onChange={(event) => setHasAttachment(event.target.checked)}
+              onChange={(event) => setHasAttachment(event.target.checked)} data-track="ui.7e3a661502.3"
             />
             {t('msgSearch.hasAttachment')}
           </label>
@@ -260,7 +260,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
             <input
               type="checkbox"
               checked={hasFiles}
-              onChange={(event) => setHasFiles(event.target.checked)}
+              onChange={(event) => setHasFiles(event.target.checked)} data-track="ui.7e3a661502.4"
             />
             {t('msgSearch.hasFiles')}
           </label>
@@ -268,12 +268,12 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
             <input
               type="checkbox"
               checked={needsAttention}
-              onChange={(event) => setNeedsAttention(event.target.checked)}
+              onChange={(event) => setNeedsAttention(event.target.checked)} data-track="ui.7e3a661502.5"
             />
             {t('msgSearch.needsAttention')}
           </label>
           {active && (
-            <button type="button" className="msg-search-btn" onClick={clearSearch}>
+            <button type="button" className="msg-search-btn" onClick={clearSearch} data-track="ui.7e3a661502.6">
               {t('msgSearch.clearFilters')}
             </button>
           )}
@@ -290,7 +290,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
               type="button"
               className="msg-search-btn"
               onClick={() => applyState(savedSearchToState(saved))}
-              title={saved.query || saved.name}
+              title={saved.query || saved.name} data-track="ui.7e3a661502.7"
             >
               {saved.name}
             </button>
@@ -299,14 +299,14 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
               className="msg-saved-search-delete"
               onClick={() => deleteSavedSearch(saved)}
               aria-label={`${t('msgSearch.deleteSaved')} ${saved.name}`}
-              title={`${t('msgSearch.deleteSaved')} ${saved.name}`}
+              title={`${t('msgSearch.deleteSaved')} ${saved.name}`} data-track="ui.7e3a661502.8"
             >
               <X size={13} aria-hidden />
             </button>
           </span>
         ))}
         {active && !showSaveForm && (
-          <button type="button" className="msg-search-btn" onClick={() => setShowSaveForm(true)}>
+          <button type="button" className="msg-search-btn" onClick={() => setShowSaveForm(true)} data-track="ui.7e3a661502.9">
             <BookmarkPlus size={14} aria-hidden />
             {t('msgSearch.saveSearch')}
           </button>
@@ -322,7 +322,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
               placeholder={t('msgSearch.saveNamePlaceholder')}
               aria-label={t('msgSearch.saveNamePlaceholder')}
             />
-            <button type="button" className="msg-search-btn" onClick={saveSearch}>
+            <button type="button" className="msg-search-btn" onClick={saveSearch} data-track="ui.7e3a661502.10">
               {t('msgSearch.save')}
             </button>
           </span>
@@ -355,7 +355,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
               key={result.id}
               type="button"
               className="msg-list-search-result"
-              onClick={() => onJumpToMessage?.(result.conversation_id, result.id)}
+              onClick={() => onJumpToMessage?.(result.conversation_id, result.id)} data-track="ui.7e3a661502.11"
             >
               <span className="msg-list-search-result-top">
                 <span className="msg-list-search-result-name">

@@ -112,7 +112,7 @@ export default function ConversationContactDrawer({
               } catch { /* keep the last known block state */ }
             }}
           />
-          <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={() => setShowReport(true)}>
+          <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={() => setShowReport(true)} data-track="ui.4942202b29.2">
             {t('msgTrust.drawer.reportUser')}
           </button>
         </div>

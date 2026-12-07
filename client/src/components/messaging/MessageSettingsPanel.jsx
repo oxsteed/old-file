@@ -89,7 +89,7 @@ export default function MessageSettingsPanel({
           <input
             type="checkbox"
             checked={Boolean(prefs.largerText)}
-            onChange={() => toggleDisplay('largerText')}
+            onChange={() => toggleDisplay('largerText')} data-track-private
           />
           <span>{t('msgA11y.largerText')}</span>
         </label>
@@ -97,7 +97,7 @@ export default function MessageSettingsPanel({
           <input
             type="checkbox"
             checked={Boolean(prefs.highContrastBubbles)}
-            onChange={() => toggleDisplay('highContrastBubbles')}
+            onChange={() => toggleDisplay('highContrastBubbles')} data-track-private
           />
           <span>{t('msgA11y.highContrast')}</span>
         </label>
@@ -105,7 +105,7 @@ export default function MessageSettingsPanel({
           <input
             type="checkbox"
             checked={Boolean(prefs.reducedMotion)}
-            onChange={() => toggleDisplay('reducedMotion')}
+            onChange={() => toggleDisplay('reducedMotion')} data-track-private
           />
           <span>{t('msgA11y.reducedMotion')}</span>
         </label>
@@ -134,7 +134,7 @@ export default function MessageSettingsPanel({
               type="checkbox"
               checked={Boolean(translate.translateAll)}
               disabled={translateSaving}
-              onChange={(event) => saveTranslate({ ...translate, translateAll: event.target.checked })}
+              onChange={(event) => saveTranslate({ ...translate, translateAll: event.target.checked })} data-track-private
             />
             <span>{t('msgA11y.translateAll')}</span>
           </label>

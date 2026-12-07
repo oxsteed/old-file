@@ -69,7 +69,7 @@ export default function ThreadGallery({ conversationId, onClose, onJumpToMessage
     <div className="msg-side-panel" role="region" aria-label={t('msgThread.galleryTitle')}>
       <div className="msg-side-panel-head">
         <h2>{t('msgThread.galleryTitle')}</h2>
-        <button type="button" className="msg-side-panel-close" onClick={onClose}>
+        <button type="button" className="msg-side-panel-close" onClick={onClose} data-track="ui.37ab545742.1">
           {t('common.close')}
         </button>
       </div>
@@ -81,7 +81,7 @@ export default function ThreadGallery({ conversationId, onClose, onJumpToMessage
             role="tab"
             aria-selected={tab === item.id}
             className={tab === item.id ? 'on' : ''}
-            onClick={() => setTab(item.id)}
+            onClick={() => setTab(item.id)} data-track="ui.37ab545742.2"
           >
             {item.label}
             {' '}
@@ -102,7 +102,7 @@ export default function ThreadGallery({ conversationId, onClose, onJumpToMessage
                   type="button"
                   onClick={() => onJumpToMessage(item.messageId)}
                   title={displayName(item)}
-                  aria-label={`${displayName(item)}: ${t('msgThread.jumpToMessage')}`}
+                  aria-label={`${displayName(item)}: ${t('msgThread.jumpToMessage')}`} data-track="ui.37ab545742.3"
                 >
                   <img src={item.url} alt={displayName(item)} loading="lazy" />
                 </button>
@@ -118,7 +118,7 @@ export default function ThreadGallery({ conversationId, onClose, onJumpToMessage
           <ul className="msg-gallery-list">
             {gallery.links.map((item, index) => (
               <li key={`${item.messageId}-${index}`}>
-                <button type="button" onClick={() => onJumpToMessage(item.messageId)} title={item.url}>
+                <button type="button" onClick={() => onJumpToMessage(item.messageId)} title={item.url} data-track="ui.37ab545742.4">
                   <span className="msg-gallery-item-name">{quoteSnippet(item.url, 80)}</span>
                   <span className="msg-gallery-item-meta">{formatTime(item.createdAt)}</span>
                 </button>
@@ -134,7 +134,7 @@ export default function ThreadGallery({ conversationId, onClose, onJumpToMessage
           <ul className="msg-gallery-list">
             {gallery.files.map((item, index) => (
               <li key={`${item.messageId}-${index}`}>
-                <button type="button" onClick={() => onJumpToMessage(item.messageId)} title={displayName(item)}>
+                <button type="button" onClick={() => onJumpToMessage(item.messageId)} title={displayName(item)} data-track="ui.37ab545742.5">
                   <span className="msg-gallery-item-name">{displayName(item)}</span>
                   <span className="msg-gallery-item-meta">{formatTime(item.createdAt)}</span>
                 </button>

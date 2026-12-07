@@ -15,11 +15,11 @@ export default function ScamWarningBanner({ onReport, onDismiss }) {
       </div>
       <div className="msg-trust-scam-actions">
         {onReport ? (
-          <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={onReport}>
+          <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={onReport} data-track="ui.2d1fb23249.1">
             {t('msgTrust.scam.report')}
           </button>
         ) : null}
-        <button type="button" className="msg-trust-btn" onClick={onDismiss}>
+        <button type="button" className="msg-trust-btn" onClick={onDismiss} data-track="ui.2d1fb23249.2">
           {t('msgTrust.scam.dismiss')}
         </button>
       </div>

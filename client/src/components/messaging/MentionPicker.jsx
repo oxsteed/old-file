@@ -12,7 +12,7 @@ export default function MentionPicker({ members, activeIndex = 0, onSelect, onCl
     <div className="msg-composer-popover" role="listbox" aria-label={t('msgComposer.mentionPickerTitle')}>
       <div className="msg-composer-popover-head">
         <strong>{t('msgComposer.mentionPickerTitle')}</strong>
-        <button type="button" onClick={onClose} aria-label={t('common.close')}>
+        <button type="button" onClick={onClose} aria-label={t('common.close')} data-track="ui.c6ad4daeb3.1">
           ×
         </button>
       </div>
@@ -24,7 +24,7 @@ export default function MentionPicker({ members, activeIndex = 0, onSelect, onCl
               role="option"
               aria-selected={index === activeIndex}
               className={index === activeIndex ? 'active' : ''}
-              onClick={() => onSelect(member)}
+              onClick={() => onSelect(member)} data-track="ui.c6ad4daeb3.2"
             >
               <span className="msg-composer-mention-avatar" aria-hidden>
                 {(member.name || '?').charAt(0).toUpperCase()}

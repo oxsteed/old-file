@@ -59,7 +59,7 @@ export default function MessageAttachments({ attachments, metadata }) {
                 type="button"
                 className="msg-media-image-button"
                 onClick={() => openLightbox(att)}
-                aria-label={t('msgMedia.lightbox.open', { name: attachmentLabel(att) })}
+                aria-label={t('msgMedia.lightbox.open', { name: attachmentLabel(att) })} data-track-private
               >
                 <img src={att.url} alt={att.caption || attachmentLabel(att)} loading="lazy" />
               </button>
@@ -91,7 +91,7 @@ export default function MessageAttachments({ attachments, metadata }) {
                 <span className="msg-media-file-name">{attachmentLabel(att)}</span>
                 <span>{attachmentTypeLabel(att)}</span>
                 {att.size ? <span>{formatFileSize(att.size)}</span> : null}
-                <a href={att.url} download={att.filename || undefined} aria-label={t('msgMedia.download', { name: attachmentLabel(att) })}>
+                <a href={att.url} download={att.filename || undefined} aria-label={t('msgMedia.download', { name: attachmentLabel(att) })} data-track-private>
                   <Download size={14} aria-hidden />
                 </a>
               </div>
@@ -104,7 +104,7 @@ export default function MessageAttachments({ attachments, metadata }) {
             <span className="msg-media-file-name">{attachmentLabel(att)}</span>
             <span>{attachmentTypeLabel(att)}</span>
             {att.size ? <span>{formatFileSize(att.size)}</span> : null}
-            <a href={att.url} target="_blank" rel="noopener noreferrer" download={att.filename || undefined} aria-label={t('msgMedia.download', { name: attachmentLabel(att) })}>
+            <a href={att.url} target="_blank" rel="noopener noreferrer" download={att.filename || undefined} aria-label={t('msgMedia.download', { name: attachmentLabel(att) })} data-track-private>
               <Download size={14} aria-hidden />
             </a>
           </div>

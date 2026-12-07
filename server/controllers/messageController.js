@@ -760,6 +760,13 @@ const getMessages = async (req, res, next) => {
     const { conversationId } = req.params;
     const limit  = Math.min(Math.max(parseInt(req.query.limit)  || 50, 1), 100);
     const offset = Math.max(parseInt(req.query.offset) || 0,  0);
+    // Slice J, item 97 (D-1546): ?order=desc returns the newest page first
+    // so "Load earlier messages" loads genuinely earlier pages. The default
+    // stays ASC so existing callers are unaffected.
+    const orderDesc = req.query.order === 'desc';
+    const orderClause = orderDesc
+      ? 'ORDER BY m.created_at DESC, m.id DESC'
+      : 'ORDER BY m.created_at ASC, m.id ASC';
     const markReadParam = req.query.mark_read ?? req.query.markRead
       ?? req.body?.mark_read ?? req.body?.markRead;
     const shouldMarkRead = markReadParam === true
@@ -861,7 +868,7 @@ const getMessages = async (req, res, next) => {
        LEFT JOIN messages rm ON rm.id = m.reply_to_message_id AND rm.deleted_at IS NULL
        LEFT JOIN users ru ON ru.id = rm.sender_id
        WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
-       ORDER BY m.created_at ASC
+       ${orderClause}
        LIMIT $3 OFFSET $4`,
       [conversationId, userId, limit, offset]
     );

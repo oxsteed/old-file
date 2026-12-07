@@ -126,7 +126,7 @@ export default function ConversationSearch({
             onClick={() => step(-1)}
             disabled={!results.length}
             aria-label={t('msgSearch.previousMatch')}
-            title={t('msgSearch.previousMatch')}
+            title={t('msgSearch.previousMatch')} data-track="ui.c1b82b7df6.1"
           >
             <ChevronUp size={16} aria-hidden />
           </button>
@@ -136,7 +136,7 @@ export default function ConversationSearch({
             onClick={() => step(1)}
             disabled={!results.length}
             aria-label={t('msgSearch.nextMatch')}
-            title={t('msgSearch.nextMatch')}
+            title={t('msgSearch.nextMatch')} data-track="ui.c1b82b7df6.2"
           >
             <ChevronDown size={16} aria-hidden />
           </button>
@@ -145,7 +145,7 @@ export default function ConversationSearch({
             className="msg-search-btn msg-search-icon-btn"
             onClick={onClose}
             aria-label={t('msgSearch.closeSearch')}
-            title={t('msgSearch.closeSearch')}
+            title={t('msgSearch.closeSearch')} data-track="ui.c1b82b7df6.3"
           >
             <X size={16} aria-hidden />
           </button>
@@ -166,7 +166,7 @@ export default function ConversationSearch({
               key={result.id}
               type="button"
               className={`msg-thread-search-result${result.id === activeMatchId || index === activeIndex ? ' active' : ''}`}
-              onClick={() => jumpToIndex(index)}
+              onClick={() => jumpToIndex(index)} data-track="ui.c1b82b7df6.4"
             >
               <span>
                 {splitHighlight(snippet(result.content), query).map((part, partIndex) => (

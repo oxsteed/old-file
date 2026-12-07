@@ -564,10 +564,10 @@ const ConversationComposer = forwardRef(function ConversationComposer({
               {item.status === 'failed' && (
                 <span className="msg-voice-error">{t('msgComposer.scheduledFailed')}</span>
               )}
-              <button type="button" onClick={() => openSchedule(item)}>
+              <button type="button" onClick={() => openSchedule(item)} data-track="ui.ed6bf3c432.8">
                 {t('msgComposer.scheduledEdit')}
               </button>
-              <button type="button" onClick={() => cancelScheduled(item)}>
+              <button type="button" onClick={() => cancelScheduled(item)} data-track="ui.ed6bf3c432.9">
                 {t('msgComposer.scheduledCancel')}
               </button>
             </div>
@@ -590,11 +590,11 @@ const ConversationComposer = forwardRef(function ConversationComposer({
                 const file = sizeWarning.file;
                 setSizeWarning(null);
                 runUpload(file);
-              }}
+              }} data-track="ui.ed6bf3c432.10"
             >
               {t('msgMedia.sizeWarning.sendAnyway')}
             </button>
-            <button type="button" onClick={() => setSizeWarning(null)}>
+            <button type="button" onClick={() => setSizeWarning(null)} data-track="ui.ed6bf3c432.11">
               {t('common.cancel')}
             </button>
           </div>
@@ -613,7 +613,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
               {uploadProgress ?? 0}
               %
             </span>
-            <button type="button" onClick={cancelUpload}>
+            <button type="button" onClick={cancelUpload} data-track="ui.ed6bf3c432.12">
               <X size={14} aria-hidden />
               {t('msgMedia.upload.cancel')}
             </button>
@@ -635,7 +635,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
               <button
                 type="button"
                 onClick={() => setPendingAttachments((prev) => prev.filter((_, i) => i !== index))}
-                aria-label={t('msgComposer.removeAttachment', { name: attachmentLabel(att) })}
+                aria-label={t('msgComposer.removeAttachment', { name: attachmentLabel(att) })} data-track="ui.ed6bf3c432.13"
               >
                 <X size={14} aria-hidden />
               </button>
@@ -715,7 +715,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
             disabled={disabled}
             aria-label={t('msgComposer.emojiPickerTitle')}
             title={t('msgComposer.emojiPickerTitle')}
-            aria-expanded={popover === 'emoji'}
+            aria-expanded={popover === 'emoji'} data-track="ui.ed6bf3c432.14"
           >
             <Smile size={16} aria-hidden />
           </button>
@@ -725,7 +725,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
             disabled={disabled}
             aria-label={t('msgComposer.gifPickerTitle')}
             title={t('msgComposer.gifPickerTitle')}
-            aria-expanded={popover === 'gif'}
+            aria-expanded={popover === 'gif'} data-track="ui.ed6bf3c432.15"
           >
             <span aria-hidden>GIF</span>
           </button>
@@ -737,7 +737,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
             disabled={disabled || !conversationId}
             aria-label={t('msgComposer.scheduleSend')}
             title={t('msgComposer.scheduleSend')}
-            aria-expanded={popover === 'schedule'}
+            aria-expanded={popover === 'schedule'} data-track="ui.ed6bf3c432.16"
           >
             <CalendarClock size={16} aria-hidden />
           </button>
@@ -748,7 +748,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
               disabled={disabled}
               aria-label={t('msgComposer.templatesTitle')}
               title={t('msgComposer.templatesTitle')}
-              aria-expanded={popover === 'templates'}
+              aria-expanded={popover === 'templates'} data-track="ui.ed6bf3c432.17"
             >
               <MessageSquareText size={16} aria-hidden />
             </button>
@@ -766,7 +766,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
                     ? t('msgComposer.scheduleEditTitle')
                     : t('msgComposer.scheduleSend')}
                 </strong>
-                <button type="button" onClick={() => setPopover(null)} aria-label={t('common.close')}>
+                <button type="button" onClick={() => setPopover(null)} aria-label={t('common.close')} data-track="ui.ed6bf3c432.18">
                   ×
                 </button>
               </div>
@@ -792,7 +792,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
                 type="button"
                 className="msg-composer-primary-button"
                 onClick={saveScheduled}
-                disabled={scheduleSaving}
+                disabled={scheduleSaving} data-track="ui.ed6bf3c432.19"
               >
                 {editingScheduledId
                   ? t('msgComposer.scheduleUpdate')

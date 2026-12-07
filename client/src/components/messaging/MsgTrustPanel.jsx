@@ -115,7 +115,7 @@ export default function MsgTrustPanel({ open, onClose, conversationId, trust, on
           <ShieldAlert size={16} aria-hidden="true" />
           {t('msgTrust.panel.title')}
         </h3>
-        <button type="button" onClick={onClose} aria-label={t('common.close')}>
+        <button type="button" onClick={onClose} aria-label={t('common.close')} data-track="ui.95878b5cf5.1">
           <X size={16} aria-hidden="true" />
         </button>
       </header>
@@ -136,14 +136,14 @@ export default function MsgTrustPanel({ open, onClose, conversationId, trust, on
         {paused ? (
           <>
             <p>{t('msgTrust.pause.active', { date: new Date(trust.pause.expiresAt).toLocaleString() })}</p>
-            <button type="button" className="msg-trust-btn" onClick={handleResume}>
+            <button type="button" className="msg-trust-btn" onClick={handleResume} data-track="ui.95878b5cf5.2">
               {t('msgTrust.pause.resume')}
             </button>
           </>
         ) : (
           <>
             <p>{t('msgTrust.pause.body')}</p>
-            <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={handlePause}>
+            <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={handlePause} data-track="ui.95878b5cf5.3">
               {pauseArmed ? t('msgTrust.pause.confirm') : t('msgTrust.pause.pause')}
             </button>
           </>
@@ -154,7 +154,7 @@ export default function MsgTrustPanel({ open, onClose, conversationId, trust, on
         <section className="msg-trust-section">
           <h4>{t('msgTrust.leave.title')}</h4>
           <p>{t('msgTrust.leave.body')}</p>
-          <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={handleLeave}>
+          <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={handleLeave} data-track="ui.95878b5cf5.4">
             {leaveArmed ? t('msgTrust.leave.confirm') : t('msgTrust.leave.leave')}
           </button>
         </section>
@@ -166,7 +166,7 @@ export default function MsgTrustPanel({ open, onClose, conversationId, trust, on
           <input
             type="checkbox"
             checked={filterEnabled}
-            onChange={(event) => setFilterEnabled(event.target.checked)}
+            onChange={(event) => setFilterEnabled(event.target.checked)} data-track="ui.95878b5cf5.5"
           />
           {t('msgTrust.mute.enable')}
         </label>
@@ -181,7 +181,7 @@ export default function MsgTrustPanel({ open, onClose, conversationId, trust, on
           placeholder={t('msgTrust.mute.placeholder')}
           rows={2}
         />
-        <button type="button" className="msg-trust-btn" onClick={saveMuteWords} disabled={savingWords}>
+        <button type="button" className="msg-trust-btn" onClick={saveMuteWords} disabled={savingWords} data-track="ui.95878b5cf5.6">
           {t('msgTrust.mute.save')}
         </button>
       </section>
@@ -189,7 +189,7 @@ export default function MsgTrustPanel({ open, onClose, conversationId, trust, on
       <section className="msg-trust-section">
         <h4>{t('msgTrust.support.title')}</h4>
         <p>{t('msgTrust.support.body')}</p>
-        <button type="button" className="msg-trust-btn" onClick={shareWithSupport} disabled={sharing}>
+        <button type="button" className="msg-trust-btn" onClick={shareWithSupport} disabled={sharing} data-track="ui.95878b5cf5.7">
           {t('msgTrust.support.share')}
         </button>
         {transcriptUrl ? (

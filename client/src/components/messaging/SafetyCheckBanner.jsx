@@ -17,13 +17,13 @@ export default function SafetyCheckBanner({ detected, onKeepInOxSteed, onSendAny
       <p className="msg-trust-safety-text">{detail}</p>
       <p className="msg-trust-safety-text">{t('msgTrust.safety.body')}</p>
       <div className="msg-trust-safety-actions">
-        <button type="button" className="msg-trust-btn msg-trust-btn-primary" onClick={onKeepInOxSteed}>
+        <button type="button" className="msg-trust-btn msg-trust-btn-primary" onClick={onKeepInOxSteed} data-track="ui.546dcec27b.1">
           {t('msgTrust.safety.keepInOxSteed')}
         </button>
-        <button type="button" className="msg-trust-btn" onClick={onSendAnyway}>
+        <button type="button" className="msg-trust-btn" onClick={onSendAnyway} data-track="ui.546dcec27b.2">
           {t('msgTrust.safety.sendAnyway')}
         </button>
-        <button type="button" className="msg-trust-btn msg-trust-btn-quiet" onClick={onCancel}>
+        <button type="button" className="msg-trust-btn msg-trust-btn-quiet" onClick={onCancel} data-track="ui.546dcec27b.3">
           {t('common.cancel')}
         </button>
       </div>

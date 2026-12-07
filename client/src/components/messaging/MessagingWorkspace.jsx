@@ -31,7 +31,8 @@ import ConversationThread from './ConversationThread';
 import ConversationList from './ConversationList';
 import useMessageShortcuts from '../../hooks/useMessageShortcuts';
 import MessageContextPanel from './MessageContextPanel';
-import './MsgMoney.css';import PresenceDot from './PresenceDot';
+import './MsgMoney.css';
+import PresenceDot from './PresenceDot';
 import MessageToast, { playMessageAlertSound } from './MessageToast';
 import NotificationSettingsPanel from './NotificationSettingsPanel';
 import { usePresence } from './usePresence';
@@ -41,6 +42,7 @@ import GuestInquiryPanel from './GuestInquiryPanel';
 import {
   resolveShellChrome,
   applyIncomingConversationUpdate,
+  applySentConversationUpdate,
   loadConversationDraftPreview,
   countNeedsReply,
   countVisibleUnread,
@@ -52,7 +54,12 @@ import { useMessageDisplayPrefs } from './useMessageDisplayPrefs';
 import MessageSettingsPanel from './MessageSettingsPanel';
 import { displayPrefClasses, isRtlLanguage } from './messageKeyboardNav';
 import './MsgA11y.css';
-import './MsgRtl.css';
+import './MsgRtl.css';// Slice J (items 92, 95, 96, 99): pull-to-refresh, skeleton rows,
+// optimistic re-sort on send, compact list mode.
+import MobilePullToRefresh from './MobilePullToRefresh';
+import SkeletonRows from './SkeletonRows';
+import './MsgMobile.css';
+
 import {
   archiveBusinessConversation,
   getBusinessConversations,
@@ -136,6 +143,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [businessFilter, setBusinessFilter] = useState('all');
   const [managedBusinesses, setManagedBusinesses] = useState([]);
   const [starting, setStarting] = useState(false);
+  // Slice J, item 99: compact list mode, persisted per browser.
+  const [compactListMode, setCompactListMode] = useState(() => {
+    try { return localStorage.getItem('oxs:msg-compact-list') === 'on'; } catch { return false; }
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem('oxs:msg-compact-list', compactListMode ? 'on' : 'off'); } catch { /* ignore */ }
+  }, [compactListMode]);
 
   // Dependencies are evaluated during render, so initialize the list state
   // before registering its ref mirror effect.
@@ -303,6 +318,23 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     window.addEventListener('oxsteed:messages-read', refreshAfterRead);
     return () => window.removeEventListener('oxsteed:messages-read', refreshAfterRead);
   }, [fetchConversations]);
+
+  // Slice J, item 96: optimistic re-sort on send. The thread dispatches
+  // oxs:conversation-sent the moment the user sends; the list jumps to
+  // the top immediately instead of waiting for the socket echo.
+  useEffect(() => {
+    const handleSent = (event) => {
+      const id = String(event?.detail?.conversationId || '');
+      if (!id) return;
+      const updated = applySentConversationUpdate(conversationsRef.current, id, {
+        lastMessage: event?.detail?.message?.content,
+        lastMessageAt: event?.detail?.message?.created_at,
+      });
+      if (updated) setConversations(updated);
+    };
+    window.addEventListener('oxs:conversation-sent', handleSent);
+    return () => window.removeEventListener('oxs:conversation-sent', handleSent);
+  }, []);
 
   // Targeted list update for an inbound socket message: refresh the
   // conversation's snippet/timestamp and re-sort. Falls back to a full
@@ -981,7 +1013,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               title={t('msgNotify.inboxSettings')} data-track="ui.ff5a46a66a.8b"
             >
               <Bell size={15} />
-              {t('msgNotify.notifications')}
+              {t('msgNotify.notifications')}            </button>
+            {/* Slice J, item 99: compact list mode for many conversations. */}
+            <button
+              type="button"
+              onClick={() => setCompactListMode((value) => !value)}
+              aria-pressed={compactListMode}
+              title={compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')} data-track="ui.ff5a46a66a.19"
+            >
+              {compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')}
             </button>
             <details className="messages-more-details">
               <summary>{t('messages.shell.moreActions')}</summary>
@@ -1077,7 +1117,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     onSelect={handleOpen}
                     getDraftPreview={(conv) => loadConversationDraftPreview({
                       userId, conversationId: conv.id, businessId,
-                    })}
+                    })}                    className={compactListMode ? 'msg-compact' : ''}
                     onRestore={(conversation) => restoreArchived(conversation.id)}
                     restorePendingId={archiveActionId}
                     restoreLabel={t('messages.restore')}
@@ -1099,10 +1139,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 </>
               )
             ) : loading || starting ? (
-              <div className="messages-loading" role="status">
-                <div className="messages-spinner" aria-hidden="true" />
-                <p>{starting ? t('messages.startingConversation') : t('common.loading')}</p>
-              </div>
+              starting ? (
+                <div className="messages-loading" role="status">
+                  <div className="messages-spinner" aria-hidden="true" />
+                  <p>{t('messages.startingConversation')}</p>
+                </div>
+              ) : (
+                /* Slice J, item 95: skeleton rows while the first page loads. */
+                <SkeletonRows count={6} />
+              )
             ) : conversations.length === 0 && loadError ? (
               <div className="messages-empty compact">
                 <MessageSquare size={30} />
@@ -1133,12 +1178,17 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               </div>
             ) : (
               <>
-                <p className="msg-a11y-sr-only">{t('msgA11y.keyboardHint')}</p>
+                <p className="msg-a11y-sr-only">{t('msgA11y.keyboardHint')}</p>                {/* Slice J, item 92: pull-to-refresh on the conversation list. */}
+                <MobilePullToRefresh
+                  onRefresh={() => fetchConversations()}
+                  refreshing={loading}
+                >
                 <ConversationList
                   items={filteredConversations}
                   selectedId={selectedId}
                   onSelect={handleOpen}
                   focusedIndex={keyboardNav.focusedIndex}
+                  className={compactListMode ? 'msg-compact' : ''}
                   onFocusIndexChange={keyboardNav.setFocusedIndex}
                   listRef={keyboardNav.listRef}
                   onListKeyDown={keyboardNav.handleListKeyDown}
@@ -1161,7 +1211,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   onBulkArchive={bulkArchive}
                   onBulkMute={businessId ? null : bulkMute}
                   presence={presence}
-                />
+                />                </MobilePullToRefresh>
+
               {convHasMore && (
                 <button
                   type="button"

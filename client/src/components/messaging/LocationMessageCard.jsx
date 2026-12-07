@@ -35,12 +35,12 @@ export default function LocationMessageCard({ metadata, isOwn = false, onStop })
           <span className="msg-location-expired">{t('msgComposer.locationLiveEnded')}</span>
         )}
         {url && (
-          <a href={url} target="_blank" rel="noopener noreferrer">
+          <a href={url} target="_blank" rel="noopener noreferrer" data-track-private>
             {t('msgComposer.locationOpenMap')}
           </a>
         )}
         {isOwn && live && onStop && (
-          <button type="button" className="msg-location-stop" onClick={onStop}>
+          <button type="button" className="msg-location-stop" onClick={onStop} data-track-private>
             {t('msgComposer.locationStopSharing')}
           </button>
         )}

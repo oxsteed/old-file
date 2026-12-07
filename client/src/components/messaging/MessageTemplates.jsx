@@ -86,7 +86,7 @@ export default function MessageTemplates({ onUse, onClose }) {
     <div className="msg-composer-popover msg-templates-panel" role="dialog" aria-label={t('msgComposer.templatesTitle')}>
       <div className="msg-composer-popover-head">
         <strong>{t('msgComposer.templatesTitle')}</strong>
-        <button type="button" onClick={onClose} aria-label={t('common.close')}>
+        <button type="button" onClick={onClose} aria-label={t('common.close')} data-track-private>
           ×
         </button>
       </div>
@@ -116,23 +116,23 @@ export default function MessageTemplates({ onUse, onClose }) {
                   aria-label={t('msgComposer.templatesBodyPlaceholder')}
                 />
                 <div className="msg-templates-form-actions">
-                  <button type="button" className="msg-composer-primary-button" onClick={save} disabled={saving || !name.trim() || !body.trim()}>
+                  <button type="button" className="msg-composer-primary-button" onClick={save} disabled={saving || !name.trim() || !body.trim()} data-track-private>
                     {t('common.save')}
                   </button>
-                  <button type="button" onClick={() => setEditingId(null)}>{t('common.cancel')}</button>
+                  <button type="button" onClick={() => setEditingId(null)} data-track-private>{t('common.cancel')}</button>
                 </div>
               </div>
             ) : (
               <div className="msg-templates-item">
-                <button type="button" className="msg-templates-use" onClick={() => use(template)}>
+                <button type="button" className="msg-templates-use" onClick={() => use(template)} data-track-private>
                   <strong>{template.name}</strong>
                   <span>{template.body}</span>
                 </button>
                 <span className="msg-templates-item-actions">
-                  <button type="button" onClick={() => startEdit(template)} aria-label={t('msgComposer.templatesEdit', { name: template.name })}>
+                  <button type="button" onClick={() => startEdit(template)} aria-label={t('msgComposer.templatesEdit', { name: template.name })} data-track-private>
                     {t('msgComposer.templatesEditButton')}
                   </button>
-                  <button type="button" onClick={() => remove(template.id)} aria-label={t('msgComposer.templatesDelete', { name: template.name })}>
+                  <button type="button" onClick={() => remove(template.id)} aria-label={t('msgComposer.templatesDelete', { name: template.name })} data-track-private>
                     {t('msgComposer.templatesDeleteButton')}
                   </button>
                 </span>
@@ -161,15 +161,15 @@ export default function MessageTemplates({ onUse, onClose }) {
             aria-label={t('msgComposer.templatesBodyPlaceholder')}
           />
           <div className="msg-templates-form-actions">
-            <button type="button" className="msg-composer-primary-button" onClick={save} disabled={saving || !name.trim() || !body.trim()}>
+            <button type="button" className="msg-composer-primary-button" onClick={save} disabled={saving || !name.trim() || !body.trim()} data-track-private>
               {t('common.save')}
             </button>
-            <button type="button" onClick={() => setEditingId(null)}>{t('common.cancel')}</button>
+            <button type="button" onClick={() => setEditingId(null)} data-track-private>{t('common.cancel')}</button>
           </div>
         </div>
       )}
       {editingId !== 'new' && (
-        <button type="button" className="msg-composer-primary-button" onClick={startNew}>
+        <button type="button" className="msg-composer-primary-button" onClick={startNew} data-track-private>
           {t('msgComposer.templatesNew')}
         </button>
       )}
