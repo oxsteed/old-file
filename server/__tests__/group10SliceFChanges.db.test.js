@@ -293,6 +293,61 @@ describeDb('Group 10 Slice F: handle changes', () => {
     expect(movedDate).toBe('2026-12-22');
   });
 
+  test('532 (G10-30 residual, D-1427): an approved engagement deadline moves the engagement date, not a milestone', async () => {
+    const { client, consultant, sessionId, deliverable } = await setup();
+    await db.query(
+      `INSERT INTO consulting_sessions_scheduled (session_id, scheduled_date, scheduled_time, timezone, status)
+       VALUES ($1, '2026-12-10', '14:00', 'America/New_York', 'confirmed')`,
+      [sessionId],
+    );
+
+    // An engagement deadline takes no milestone and no date-less move.
+    const withMilestone = await fileRequest(sessionId, client, {
+      request_type: 'engagement_deadline',
+      deliverable_id: deliverable.id,
+      reason: 'Our opening moved a week later than planned.',
+      new_due_date: '2026-12-17',
+    });
+    expect(withMilestone.status).toBe(400);
+    expect(withMilestone.body.code).toBe('deliverable_not_applicable');
+    const noDate = await fileRequest(sessionId, client, {
+      request_type: 'engagement_deadline',
+      reason: 'Our opening moved a week later than planned.',
+    });
+    expect(noDate.status).toBe(400);
+    expect(noDate.body.code).toBe('due_date_required');
+
+    const moved = await fileRequest(sessionId, client, {
+      request_type: 'engagement_deadline',
+      reason: 'Our opening moved a week later than planned.',
+      new_due_date: '2026-12-17',
+    });
+    expect(moved.status).toBe(201);
+    expect(moved.body.changeRequest.requestType).toBe('engagement_deadline');
+    expect(moved.body.changeRequest.deliverableId).toBeNull();
+
+    const approved = await request(app)
+      .post(`/api/consulting/contractor/sessions/${sessionId}/change-requests/${moved.body.changeRequest.id}/approve`)
+      .set(auth(consultant))
+      .send();
+    expect(approved.status).toBe(200);
+    const { rows: [session] } = await db.query(
+      'SELECT scheduled_at FROM consulting_sessions WHERE id = $1', [sessionId],
+    );
+    const { rows: [scheduled] } = await db.query(
+      'SELECT scheduled_date, scheduled_time FROM consulting_sessions_scheduled WHERE session_id = $1',
+      [sessionId],
+    );
+    const scheduledDate = scheduled.scheduled_date instanceof Date
+      ? scheduled.scheduled_date.toISOString().slice(0, 10)
+      : String(scheduled.scheduled_date).slice(0, 10);
+    expect(scheduledDate).toBe('2026-12-17');
+    // The mirror row keeps its time of day; only the date moves.
+    expect(String(scheduled.scheduled_time).slice(0, 5)).toBe('14:00');
+    // 2026-12-17 14:00 America/New_York is EST (UTC-5), so 19:00 UTC.
+    expect(new Date(session.scheduled_at).toISOString()).toBe('2026-12-17T19:00:00.000Z');
+  });
+
   test('533: an approved additional fee records a draft invoice and charges nothing', async () => {
     const { client, consultant, sessionId } = await setup();
 

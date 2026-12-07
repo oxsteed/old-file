@@ -151,8 +151,13 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
     .put('/api/consulting/contractor/profile').set('x-test-user', user).send(body);
   const getProfile = (user) => request(app)
     .get('/api/consulting/contractor/profile').set('x-test-user', user);
-  const getReadiness = (user) => request(app)
-    .get('/api/consulting/contractor/readiness').set('x-test-user', user);
+  // Group 10 Slice E (G10-39 residual, D-1430): the standalone
+  // /readiness and /pricing-summary endpoints are deleted; the dashboard
+  // payload embeds both, so readiness and the pricing summary are read
+  // off the dashboard below.
+  const getReadiness = (user) => getDashboard(user).then((res) => ({
+    ...res, body: { readiness: res.body.readiness },
+  }));
   const getDashboard = (user) => request(app)
     .get('/api/consulting/contractor/dashboard').set('x-test-user', user);
   const publicProfile = (userId) => request(app)
@@ -340,8 +345,9 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
     expect(JSON.stringify(pub.body)).not.toContain('Draft notes');
 
     // The owner pricing summary does carry the internal split.
-    const summary = await request(app).get('/api/consulting/contractor/pricing-summary')
-      .set('x-test-user', consultant).expect(200);
+    // Group 10 Slice E (G10-39 residual, D-1430): the standalone
+    // /pricing-summary endpoint is deleted; the dashboard embeds it.
+    const summary = await getDashboard(consultant).expect(200);
     expect(summary.body.pricingSummary).toMatchObject({
       minimum_package_price_cents: 5000, default_oxsteed_cut_bps: 2000, currency: 'USD',
     });

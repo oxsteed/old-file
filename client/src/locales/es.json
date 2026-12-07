@@ -29421,7 +29421,8 @@
     "types": {
       "scope_revision": "Revisión de alcance",
       "deadline_adjustment": "Ajuste de plazo",
-      "additional_fee": "Tarifa adicional"
+      "additional_fee": "Tarifa adicional",
+      "engagement_deadline": "Plazo del encargo"
     },
     "milestone": "Hito",
     "wholeEngagement": "Todo el trabajo",
@@ -42508,7 +42509,19 @@
     "statActivePackages": "Paquetes activos",
     "statPendingPayments": "Pagos pendientes",
     "statRefundsIssued": "Reembolsos emitidos",
-    "toastUpdateFailed": "No se pudo actualizar el paquete"
+    "toastUpdateFailed": "No se pudo actualizar el paquete",
+    "tabPayments": "Pagos de sesiones",
+    "noPayments": "Aún no hay pagos de sesiones",
+    "noPaymentsSub": "Los pagos de sesiones completadas aparecerán aquí cuando los clientes paguen una sesión programada.",
+    "thPaymentId": "Pago",
+    "refund": "Reembolsar",
+    "refundConfirm": "Emitir reembolso",
+    "refundReasonPlaceholder": "Motivo del reembolso (obligatorio)",
+    "refundDone": "Reembolso emitido",
+    "refundFailed": "No se pudo emitir el reembolso",
+    "refundPending": "El reembolso se está procesando",
+    "statusRefunded": "reembolsado",
+    "statusProcessing": "procesando"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Reclamación actualizada",

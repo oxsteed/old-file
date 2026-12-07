@@ -3,6 +3,7 @@ const logger = require('../utils/logger');
 const { sendEmail } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { sendNotification } = require('../services/notificationService');
+const escapeHtml = require('../utils/escapeHtml');
 const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('../services/auditService');
 const {
@@ -530,32 +531,6 @@ async function computeReadiness(userId) {
   ];
   return { hasProfile, items, ready: items.every((item) => item.met) };
 }
-
-exports.getMyConsultantReadiness = async (req, res) => {
-  try {
-    return res.json({ readiness: await computeReadiness(req.user.id) });
-  } catch (err) {
-    logger.error('getMyConsultantReadiness error', { err });
-    return res.status(500).json({ error: 'Failed to load readiness checklist.' });
-  }
-};
-
-exports.getMyConsultantPricingSummary = async (req, res) => {
-  try {
-    const profile = await getProfileWithIdentity(req.user.id);
-    if (!profile) {
-      return res.status(404).json({ error: 'User not found.' });
-    }
-    const [cutFloorBps, pendingCutRequest] = await Promise.all([
-      getCutFloorBps(),
-      getPendingCutRequest(db, req.user.id),
-    ]);
-    return res.json({ pricingSummary: pricingSummaryForOwner(profile, cutFloorBps, pendingCutRequest) });
-  } catch (err) {
-    logger.error('getMyConsultantPricingSummary error', { err });
-    return res.status(500).json({ error: 'Failed to load pricing summary.' });
-  }
-};
 
 function isUuid(value) {
   return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(value || ''));
@@ -1120,7 +1095,7 @@ exports.updateMyReferral = async (req, res) => {
              consultant_follow_up_at = $3,
              consultant_last_contacted_at = CASE WHEN $4::boolean THEN NOW() ELSE consultant_last_contacted_at END,
              consultant_intro_sent_at = CASE
-               WHEN $1::varchar = 'intro_sent' AND consultant_intro_sent_at IS NULL THEN NOW()
+               WHEN $1::varchar IN ('intro_pending', 'intro_sent') AND consultant_intro_sent_at IS NULL THEN NOW()
                ELSE consultant_intro_sent_at
              END,
              updated_at = NOW()
@@ -1141,7 +1116,31 @@ exports.updateMyReferral = async (req, res) => {
           follow_up_at: followUpAt,
         },
       });
-      return { status: 200, body: { referral } };
+
+      // Group 10 Slice E (G10-31 residual, D-1428): the client
+      // introduction is sent on acceptance, not at assignment. The
+      // consultant accepts by moving the referral to intro_pending; only
+      // then does the client learn who was matched, so a decline can
+      // never strand an already-introduced client. The intro data rides
+      // out of the transaction and the email is sent after COMMIT, never
+      // inside it.
+      let intro = null;
+      if (consultant_assignment_status === 'intro_pending'
+        && existing.consultant_assignment_status === 'assigned') {
+        const { rows: [request] } = await client.query(
+          `SELECT email, first_name, last_name FROM consulting_requests WHERE id = $1`,
+          [requestId],
+        );
+        const { rows: [profile] } = await client.query(
+          `SELECT p.home_city, p.specialties, u.first_name, u.last_name
+             FROM consultant_contractor_profiles p
+             JOIN users u ON u.id = p.user_id
+            WHERE p.user_id = $1`,
+          [req.user.id],
+        );
+        if (request?.email && profile) intro = { request, profile };
+      }
+      return { status: 200, body: { referral, intro } };
     }, 'consultant_referral_update');
     // Group 10 Slice B (514): a decline frees the referral for
     // reassignment and tells support staff, who re-route it. After the
@@ -1159,6 +1158,30 @@ exports.updateMyReferral = async (req, res) => {
       } catch (e) {
         logger.warn('Failed to notify staff of referral decline', { requestId, error: e.message });
       }
+    }
+    // Group 10 Slice E (G10-31 residual, D-1428): the client intro email
+    // goes out on acceptance (assigned -> intro_pending), after the
+    // transaction commits, never inside it. A failure to send is logged
+    // but never fails the acceptance: the referral state is the record,
+    // and the intro can be re-sent from the referral.
+    if (outcome.status === 200 && outcome.body.intro) {
+      const { request, profile } = outcome.body.intro;
+      try {
+        await sendEmail({
+          to: request.email,
+          subject: 'OxSteed matched you with a local consultant',
+          html: `
+            <p>Hi ${escapeHtml(request.first_name)},</p>
+            <p>OxSteed has matched your business-launch request with ${escapeHtml(profile.first_name)} ${escapeHtml(profile.last_name)}${profile.home_city ? ` in ${escapeHtml(profile.home_city)}` : ''}.</p>
+            <p>Your consultant will continue the introduction and next-step planning through the platform.</p>
+            <p><strong>Consultant:</strong> ${escapeHtml(profile.first_name)} ${escapeHtml(profile.last_name)}</p>
+            <p><strong>Specialties:</strong> ${escapeHtml((profile.specialties || []).join(', ') || 'Business launch support')}</p>
+          `,
+        });
+      } catch (e) {
+        logger.warn('Failed to send client consultant intro email', { requestId, error: e.message });
+      }
+      delete outcome.body.intro;
     }
     return res.status(outcome.status).json(outcome.body);
   } catch (err) {

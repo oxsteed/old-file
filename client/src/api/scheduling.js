@@ -1,6 +1,13 @@
 import api from './axios';
 
 export const schedulingApi = {
+// Group 10 Slice E (G10-39 residual, D-1430): the dead wrappers are
+// deleted — getConsultantAvailability, setAvailability, getBlockedDates,
+// addBlockedDate, removeBlockedDate, getSessionDetailByConsulting, and
+// listAttendance had zero callers. The availability and by-consulting
+// server endpoints stay: ConsultantAvailabilityPage and the admin session
+// detail page call them with raw axios. The attendance list endpoint is
+// deleted server-side; appointment detail already returns attendance.
   // Get available slots for a consultant on a specific date. With a
   // timezone, the response carries both the canonical slots (what booking
   // posts) and the slots converted to the client's zone (Group 10 item
@@ -17,41 +24,6 @@ export const schedulingApi = {
     return api.get(`/scheduling/consultants/${consultantId}/next-available`, {
       params: { daysAhead, durationMinutes, ...(timezone ? { timezone } : {}) },
     });
-  },
-
-  // Get consultant's recurring availability
-  getConsultantAvailability: (consultantId) => {
-    return api.get(`/scheduling/consultants/${consultantId}/availability`);
-  },
-
-  // Set consultant's availability for a day of week
-  setAvailability: (consultantId, dayOfWeek, startTime, endTime, isActive = true) => {
-    return api.post(`/scheduling/consultants/${consultantId}/availability`, {
-      dayOfWeek,
-      startTime,
-      endTime,
-      isActive,
-    });
-  },
-
-  // Get blocked dates for a consultant
-  getBlockedDates: (consultantId, startDate, endDate) => {
-    return api.get(`/scheduling/consultants/${consultantId}/blocked-dates`, {
-      params: { startDate, endDate },
-    });
-  },
-
-  // Add a blocked date
-  addBlockedDate: (consultantId, blockedDate, reason = null) => {
-    return api.post(`/scheduling/consultants/${consultantId}/blocked-dates`, {
-      blockedDate,
-      reason,
-    });
-  },
-
-  // Remove a blocked date
-  removeBlockedDate: (consultantId, dateId) => {
-    return api.delete(`/scheduling/consultants/${consultantId}/blocked-dates/${dateId}`);
   },
 
   // Create the pending_confirmation scheduled row for a consulting session
@@ -83,11 +55,6 @@ export const schedulingApi = {
   // proposals and attendance confirmations.
   getSessionDetail: (scheduledSessionId) => {
     return api.get(`/scheduling/sessions/${scheduledSessionId}`);
-  },
-
-  // Resolve the same detail by consulting session id (admin detail page).
-  getSessionDetailByConsulting: (consultingSessionId) => {
-    return api.get(`/scheduling/sessions/by-consulting/${consultingSessionId}`);
   },
 
   // Propose a new time for a confirmed appointment.
@@ -124,10 +91,6 @@ export const schedulingApi = {
   // Confirm the caller's own attendance (once the start has passed).
   confirmAttendance: (scheduledSessionId) => {
     return api.post(`/scheduling/sessions/${scheduledSessionId}/attendance`);
-  },
-
-  listAttendance: (scheduledSessionId) => {
-    return api.get(`/scheduling/sessions/${scheduledSessionId}/attendance`);
   },
 
   // The consultant's own appointments, for the contractor dashboard.

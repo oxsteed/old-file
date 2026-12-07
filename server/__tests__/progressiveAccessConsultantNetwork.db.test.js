@@ -295,6 +295,16 @@ describeDb('progressive consultant and business launch access', () => {
         coverage_countries: ['US'], coverage_regions: ['OH'],
       }).expect(200);
     }
+    // Group 10 Slice E (G10-31 residual, D-1429): assignment now
+    // requires bookable availability, so the candidates need an active
+    // recurring row; one Monday row covers every 14-day window.
+    for (const candidate of [advisor, nextAdvisor]) {
+      await db.query(
+        `INSERT INTO consultant_availability (consultant_id, day_of_week, start_time, end_time, is_active)
+         VALUES ($1, 1, '09:00', '17:00', TRUE)`,
+        [candidate],
+      );
+    }
     expect((await shortlist().expect(200)).body.consultants.map(({ user_id }) => user_id)).not.toContain(advisor);
     // G10-2 (Dec 6 slice A, D-1397): a pending profile is refused at the
     // lookup before the grant check runs.

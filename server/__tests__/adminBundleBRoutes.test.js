@@ -77,7 +77,7 @@ jest.mock('../controllers/adminConsultingController', () => {
   ['getEnhancedDashboardStats','getConsultingRequests','createSessionManually',
    'updateRequestStatusById','assignConsultantToRequest','getAvailableConsultants',
    'generateInvoice','generateManualInvoice','markInvoicePaid','approveMarkPaid','downloadInvoice',
-   'listInvoices','listPurchases','updatePackage','listSessions','getSessionDetail',
+   'listInvoices','listPurchases','listPayments','updatePackage','listSessions','getSessionDetail',
    'updateSessionDetails','completeSession','markNoShow','sendSessionReminder',
    'sendSessionFollowUp'].forEach((n) => { h[n] = (req, res) => res.json({ ok: n }); });
   return h;

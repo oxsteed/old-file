@@ -36,6 +36,7 @@ router.post('/invoices/:invoiceId/approve-mark-paid', ...auth, requirePermission
 router.get('/invoices/:invoiceId/download', ...auth, requirePermission('view_financials'), adminConsultingController.downloadInvoice);
 router.get('/invoices', ...auth, requirePermission('view_financials'), adminConsultingController.listInvoices);
 router.get('/purchases', ...auth, requirePermission('view_financials'), adminConsultingController.listPurchases);
+router.get('/payments', ...auth, requirePermission('view_financials'), adminConsultingController.listPayments);
 // T25-F01: package changes alter what customers pay; require the grant.
 router.patch('/packages/:id', ...auth, requirePermission('manage_operations'), adminConsultingController.updatePackage);
 

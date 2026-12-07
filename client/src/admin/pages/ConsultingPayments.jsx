@@ -102,6 +102,50 @@ const TIER_I18N = {
 
 const PURCHASE_STATUS_I18N = { completed: 'statusCompleted', active: 'statusActive' };
 const INVOICE_STATUS_I18N = { sent: 'statusSent', paid: 'statusPaid', overdue: 'statusOverdue', pending: 'statusPending', cancelled: 'statusCancelled' };
+const PAYMENT_STATUS_I18N = { completed: 'statusCompleted', refunded: 'statusRefunded', pending: 'statusPending', processing: 'statusProcessing' };
+
+// G10-39 residual (D-1430): POST /consulting/refund existed server-side
+// with no admin UI calling it. Completed session payments get a refund
+// action here; the server requires the issue_refunds grant and refuses
+// anything that is not a completed Stripe payment, so a refund can never
+// be issued twice or against a payment that never settled.
+function RefundPaymentButton({ payment, onDone }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [refunding, setRefunding] = useState(false);
+  if (payment.status !== 'completed') return null;
+  const submit = async (e) => {
+    e.preventDefault();
+    setRefunding(true);
+    try {
+      const res = await axios.post('/consulting/refund', { paymentId: payment.id, reason: reason.trim() });
+      if (res.data?.status === 'refund_pending') toast.success(t(`${NS}.refundPending`));
+      else toast.success(t(`${NS}.refundDone`));
+      setOpen(false);
+      setReason('');
+      onDone?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t(`${NS}.refundFailed`));
+    } finally {
+      setRefunding(false);
+    }
+  };
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="consulting-refund-button">
+        {t(`${NS}.refund`)}
+      </button>
+    );
+  }
+  return (
+    <form onSubmit={submit} className="consulting-refund-form">
+      <input aria-label={t(`${NS}.refundReasonPlaceholder`)} placeholder={t(`${NS}.refundReasonPlaceholder`)} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} required className="consulting-refund-input" />
+      <button type="submit" disabled={refunding} className="consulting-refund-confirm">{t(`${NS}.refundConfirm`)}</button>
+      <button type="button" onClick={() => setOpen(false)} className="consulting-refund-cancel">{t(`${NS}.cancel`)}</button>
+    </form>
+  );
+}
 
 const INVOICE_STATUS_COLORS = {
   sent: '#0EA5E9',
@@ -293,25 +337,28 @@ export default function ConsultingPayments() {
   };
 
   const { data, error, loading, reload } = useAbortableFetch(async (signal) => {
-    // All four requests must succeed together; a partial dashboard with
-    // silently missing purchases or invoices would be worse than an error state.
-    const [pkgRes, dashRes, purchRes, invRes] = await Promise.all([
+    // All five requests must succeed together; a partial dashboard with
+    // silently missing purchases, payments, or invoices would be worse than an error state.
+    const [pkgRes, dashRes, purchRes, invRes, payRes] = await Promise.all([
       axios.get('/consulting/packages', { signal }),
       axios.get('/consulting/admin/dashboard-stats', { signal }),
       axios.get('/consulting/admin/purchases', { signal }),
       axios.get('/consulting/admin/invoices', { signal }),
+      axios.get('/consulting/admin/payments', { signal }),
     ]);
     return {
       packages: pkgRes.data || [],
       revenueStats: dashRes.data,
       purchases: purchRes.data || [],
       invoices: invRes.data || [],
+      payments: payRes.data || [],
     };
   }, []);
 
   const packages = data?.packages ?? [];
   const purchases = data?.purchases ?? [];
   const invoices = data?.invoices ?? [];
+  const payments = data?.payments ?? [];
   const revenueStats = data?.revenueStats ?? null;
 
   async function handleEditPackage(id, form) {
@@ -334,17 +381,6 @@ export default function ConsultingPayments() {
       throw new Error('Failed to toggle package');
     }
   }
-
-  const tabStyle = (isActive) => ({
-    padding: '0.65rem 1.25rem',
-    background: 'none',
-    border: 'none',
-    cursor: 'pointer',
-    fontWeight: isActive ? 700 : 500,
-    color: isActive ? 'var(--color-primary)' : 'var(--color-text-muted)',
-    borderBottom: isActive ? '3px solid var(--color-primary)' : '3px solid transparent',
-    fontSize: '0.95rem',
-  });
 
   const thStyle = { background: 'var(--color-bg)', padding: '0.85rem 1rem', textAlign: 'left', borderBottom: '2px solid var(--color-border)', fontWeight: 600, fontSize: '0.85rem' };
   const tdStyle = { padding: '0.85rem 1rem', borderBottom: '1px solid var(--color-border)', fontSize: '0.9rem' };
@@ -428,9 +464,10 @@ export default function ConsultingPayments() {
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: '0.25rem', borderBottom: '1px solid var(--color-border)', marginBottom: '1.75rem' }}>
-        <button style={tabStyle(activeTab === 'packages')} onClick={() => setActiveTab('packages')}>{t(`${NS}.tabPackages`)}</button>
-        <button style={tabStyle(activeTab === 'purchases')} onClick={() => setActiveTab('purchases')}>{t(`${NS}.tabPurchases`)}</button>
-        <button style={tabStyle(activeTab === 'invoices')} onClick={() => setActiveTab('invoices')}>{t(`${NS}.tabInvoices`)}</button>
+        <button className={`consulting-payments-tab${activeTab === 'packages' ? ' is-active' : ''}`} onClick={() => setActiveTab('packages')}>{t(`${NS}.tabPackages`)}</button>
+        <button className={`consulting-payments-tab${activeTab === 'purchases' ? ' is-active' : ''}`} onClick={() => setActiveTab('purchases')}>{t(`${NS}.tabPurchases`)}</button>
+        <button className={`consulting-payments-tab${activeTab === 'payments' ? ' is-active' : ''}`} onClick={() => setActiveTab('payments')}>{t(`${NS}.tabPayments`)}</button>
+        <button className={`consulting-payments-tab${activeTab === 'invoices' ? ' is-active' : ''}`} onClick={() => setActiveTab('invoices')}>{t(`${NS}.tabInvoices`)}</button>
       </div>
 
       {/* Packages Tab */}
@@ -495,6 +532,54 @@ export default function ConsultingPayments() {
                       <td style={tdStyle}>{p.sessions_remaining ?? '-'}</td>
                       <td style={{ ...tdStyle, color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>
                         {p.purchase_date || p.created_at ? new Date(p.purchase_date || p.created_at).toLocaleDateString() : '-'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Payments Tab */}
+      {activeTab === 'payments' && (
+        <div>
+          {payments.length === 0 ? (
+            <div className="consulting-payments-empty">
+              <p className="consulting-payments-empty-title">{t(`${NS}.noPayments`)}</p>
+              <p className="consulting-payments-empty-sub">{t(`${NS}.noPaymentsSub`)}</p>
+            </div>
+          ) : (
+            <div className="consulting-payments-table-wrap">
+              <table className="consulting-payments-table">
+                <thead>
+                  <tr>
+                    {['thPaymentId', 'thClient', 'thPackage', 'thAmount', 'thStatus', 'thPurchased', 'thActions'].map(h => (
+                      <th key={h} className="consulting-payments-th">{t(`${NS}.${h}`)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map(p => (
+                    <tr key={p.id}>
+                      <td className="consulting-payments-td consulting-payments-td-mono">{p.id}</td>
+                      <td className="consulting-payments-td consulting-payments-td-strong">{`${p.payer_first_name || ''} ${p.payer_last_name || ''}`.trim() || p.payer_email || '-'}</td>
+                      <td className="consulting-payments-td">{p.service_tier || '-'}</td>
+                      <td className="consulting-payments-td consulting-payments-td-strong">{formatMoney(p.amount_cents)}</td>
+                      <td className="consulting-payments-td">
+                        <span className={`consulting-payments-status${p.status === 'completed' ? ' is-completed' : p.status === 'refunded' ? ' is-refunded' : ' is-other'}`}>
+                          {statusLabel(PAYMENT_STATUS_I18N, p.status)}
+                        </span>
+                        {p.status === 'refunded' && p.refund_reason && (
+                          <span className="consulting-payments-refund-note">{p.refund_reason}</span>
+                        )}
+                      </td>
+                      <td className="consulting-payments-td consulting-payments-td-muted">
+                        {p.created_at ? new Date(p.created_at).toLocaleDateString() : '-'}
+                      </td>
+                      <td className="consulting-payments-td">
+                        <RefundPaymentButton payment={p} onDone={reload} />
                       </td>
                     </tr>
                   ))}

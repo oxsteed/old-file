@@ -29432,7 +29432,8 @@
     "types": {
       "scope_revision": "مراجعة النطاق",
       "deadline_adjustment": "تعديل الموعد النهائي",
-      "additional_fee": "رسوم إضافية"
+      "additional_fee": "رسوم إضافية",
+      "engagement_deadline": "الموعد النهائي للمهمة"
     },
     "milestone": "مرحلة",
     "wholeEngagement": "العمل كله",
@@ -42622,7 +42623,19 @@
     "statActivePackages": "الباقات النشطة",
     "statPendingPayments": "المدفوعات المعلقة",
     "statRefundsIssued": "المبالغ المستردة",
-    "toastUpdateFailed": "تعذّر تحديث الحزمة"
+    "toastUpdateFailed": "تعذّر تحديث الحزمة",
+    "tabPayments": "مدفوعات الجلسات",
+    "noPayments": "لا توجد مدفوعات جلسات بعد",
+    "noPaymentsSub": "ستظهر مدفوعات الجلسات المكتملة هنا عندما يدفع العملاء مقابل جلسة مجدولة.",
+    "thPaymentId": "الدفعة",
+    "refund": "استرداد",
+    "refundConfirm": "إصدار الاسترداد",
+    "refundReasonPlaceholder": "سبب الاسترداد (مطلوب)",
+    "refundDone": "تم إصدار الاسترداد",
+    "refundFailed": "تعذر إصدار الاسترداد",
+    "refundPending": "الاسترداد قيد المعالجة",
+    "statusRefunded": "مسترد",
+    "statusProcessing": "قيد المعالجة"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "تم تحديث المطالبة",

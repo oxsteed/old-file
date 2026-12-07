@@ -27,3 +27,138 @@
   cursor: default;
   opacity: 0.6;
 }
+
+/* G10-39 residual (D-1430): session-payments tab + refund controls. Same
+   rule as the mark-paid controls above: classes, never inline styles. */
+.consulting-payments-empty {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 3rem;
+  text-align: center;
+}
+
+.consulting-payments-empty-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.consulting-payments-empty-sub {
+  color: var(--color-text-muted);
+}
+
+.consulting-payments-table-wrap {
+  overflow-x: auto;
+}
+
+.consulting-payments-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--color-surface);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.consulting-payments-th {
+  background: var(--color-bg);
+  padding: 0.85rem 1rem;
+  text-align: left;
+  border-bottom: 2px solid var(--color-border);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.consulting-payments-td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.9rem;
+}
+
+.consulting-payments-td-strong {
+  font-weight: 600;
+}
+
+.consulting-payments-td-mono {
+  font-family: monospace;
+  font-size: 0.85rem;
+}
+
+.consulting-payments-td-muted {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.consulting-payments-status {
+  color: white;
+  padding: 0.2rem 0.6rem;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.consulting-payments-status.is-completed {
+  background: #10B981;
+}
+
+.consulting-payments-status.is-refunded {
+  background: #EF4444;
+}
+
+.consulting-payments-status.is-other {
+  background: #FFA500;
+}
+
+.consulting-payments-refund-note {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  margin-top: 0.25rem;
+}
+
+.consulting-refund-button {
+  padding: 0.3rem 0.6rem;
+  border-radius: 5px;
+  border: 1px solid #EF4444;
+  background: none;
+  color: #EF4444;
+  font-size: 0.78rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.consulting-refund-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.consulting-refund-input {
+  font-size: 0.78rem;
+}
+
+.consulting-refund-confirm {
+  font-size: 0.78rem;
+}
+
+.consulting-refund-cancel {
+  font-size: 0.78rem;
+}
+
+.consulting-payments-tab {
+  padding: 0.65rem 1.25rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  border-bottom: 3px solid transparent;
+  font-size: 0.95rem;
+}
+
+.consulting-payments-tab.is-active {
+  font-weight: 700;
+  color: var(--color-primary);
+  border-bottom: 3px solid var(--color-primary);
+}

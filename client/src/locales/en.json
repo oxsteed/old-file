@@ -29421,7 +29421,8 @@
     "types": {
       "scope_revision": "Scope revision",
       "deadline_adjustment": "Deadline adjustment",
-      "additional_fee": "Additional fee"
+      "additional_fee": "Additional fee",
+      "engagement_deadline": "Engagement deadline"
     },
     "milestone": "Milestone",
     "wholeEngagement": "Whole engagement",
@@ -42508,7 +42509,19 @@
     "statActivePackages": "Active Packages",
     "statPendingPayments": "Pending Payments",
     "statRefundsIssued": "Refunds Issued",
-    "toastUpdateFailed": "Failed to update package"
+    "toastUpdateFailed": "Failed to update package",
+    "tabPayments": "Session Payments",
+    "noPayments": "No session payments yet",
+    "noPaymentsSub": "Completed session payments will appear here once clients pay for a scheduled session.",
+    "thPaymentId": "Payment",
+    "refund": "Refund",
+    "refundConfirm": "Issue refund",
+    "refundReasonPlaceholder": "Reason for the refund (required)",
+    "refundDone": "Refund issued",
+    "refundFailed": "Could not issue the refund",
+    "refundPending": "Refund is being processed",
+    "statusRefunded": "refunded",
+    "statusProcessing": "processing"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Claim updated",

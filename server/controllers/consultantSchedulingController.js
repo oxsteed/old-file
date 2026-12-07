@@ -1435,30 +1435,6 @@ exports.confirmAttendance = async (req, res) => {
   }
 };
 
-// List the attendance confirmations for one appointment.
-exports.listAttendance = async (req, res) => {
-  try {
-    if (!req.user) return res.status(401).json({ error: 'Authentication required' });
-    const scheduledId = Number(req.params.sessionId);
-    if (!Number.isInteger(scheduledId) || scheduledId <= 0) {
-      return res.status(400).json({ error: 'Invalid scheduled session id' });
-    }
-    const row = await loadScheduledSession(scheduledId);
-    if (!row) return res.status(404).json({ error: 'Session not found' });
-    if (!sessionParty(req, row)) return res.status(403).json({ error: 'Not authorized for this session' });
-
-    const { rows } = await db.query(
-      `SELECT * FROM consulting_session_attendance
-        WHERE scheduled_session_id = $1 ORDER BY confirmed_at ASC`,
-      [scheduledId],
-    );
-    return res.json(rows);
-  } catch (err) {
-    logger.error('Failed to list attendance', { error: err.message });
-    return res.status(500).json({ error: 'Failed to list attendance' });
-  }
-};
-
 // ── Session detail + contractor list ────────────────────────────────────
 
 // One appointment with its open history: the scheduled row, its reschedule

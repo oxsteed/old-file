@@ -29421,7 +29421,8 @@
     "types": {
       "scope_revision": "Révision du périmètre",
       "deadline_adjustment": "Ajustement du délai",
-      "additional_fee": "Frais supplémentaires"
+      "additional_fee": "Frais supplémentaires",
+      "engagement_deadline": "Délai de la mission"
     },
     "milestone": "Jalon",
     "wholeEngagement": "Tout le travail",
@@ -42508,7 +42509,19 @@
     "statActivePackages": "Forfaits actifs",
     "statPendingPayments": "Paiements en attente",
     "statRefundsIssued": "Remboursements émis",
-    "toastUpdateFailed": "Échec de la mise à jour du forfait"
+    "toastUpdateFailed": "Échec de la mise à jour du forfait",
+    "tabPayments": "Paiements des séances",
+    "noPayments": "Aucun paiement de séance pour le moment",
+    "noPaymentsSub": "Les paiements des séances terminées apparaîtront ici une fois que les clients auront payé une séance programmée.",
+    "thPaymentId": "Paiement",
+    "refund": "Rembourser",
+    "refundConfirm": "Émettre le remboursement",
+    "refundReasonPlaceholder": "Motif du remboursement (obligatoire)",
+    "refundDone": "Remboursement émis",
+    "refundFailed": "Impossible d’émettre le remboursement",
+    "refundPending": "Le remboursement est en cours de traitement",
+    "statusRefunded": "remboursé",
+    "statusProcessing": "en cours"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Réclamation mise à jour",
