@@ -56,6 +56,9 @@ router.post('/referrals/:requestId/proposals/:proposalId/withdraw', authenticate
 router.post('/referrals/:requestId/start-engagement', authenticate, rejectImpersonated, deliverableController.startEngagement);
 router.get('/engagements', authenticate, deliverableController.listMyEngagements);
 router.get('/sessions/:sessionId/deliverables', authenticate, deliverableController.listDeliverables);
+// Group 10 audit cycle, slice D (G10-C1, item 17): the consultant adds
+// a milestone mid-engagement; the board is no longer seed-only.
+router.post('/sessions/:sessionId/deliverables', authenticate, rejectImpersonated, deliverableController.addDeliverable);
 router.patch('/sessions/:sessionId/deliverables/:deliverableId/status', authenticate, rejectImpersonated, deliverableController.updateDeliverableStatus);
 router.post('/sessions/:sessionId/deliverables/:deliverableId/deliver-draft', authenticate, rejectImpersonated, deliverableController.deliverDraft);
 router.post('/sessions/:sessionId/deliverables/:deliverableId/documents', authenticate, rejectImpersonated, upload.single('file'), validateFileUpload, deliverableController.attachDocument);
@@ -106,6 +109,10 @@ router.get('/practice/support', authenticate, practiceController.listSupportInta
 
 // Public specialty profile (506). No auth: only approved, active profiles
 // are ever returned; anything else 404s.
+// Group 10 audit cycle, slice D (G10-40, item 22): the public directory
+// the consulting intake page links from. Same gate, same fields as the
+// single profile, minus the per-profile portfolio.
+router.get('/public', controller.listPublicConsultants);
 router.get('/public/:userId', controller.getPublicConsultantProfile);
 // Admin profile approval workflow (504). G10-19 (Dec 6 Group 10 audit):
 // deciding a profile is a review action, so it needs the

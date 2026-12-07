@@ -12,7 +12,12 @@ const {
   logCutChange,
   getPendingCutRequest,
   listPendingCutRequests: listPendingCutRequestsFromDb,
+  getMinPackagePriceFloorCents,
+  getActiveReferralLimitCap,
+  effectiveMinPackagePriceCents,
+  effectiveReferralLimit,
 } = require('../services/consultantCutService');
+const { getDefaultCurrency } = require('../utils/countries');
 const { consultantEnforcement, requestsEnabled } = require('../services/access/flags');
 const { checkPayingAccess } = require('../services/access/consultantGate');
 const { notifySupportStaff } = require('../services/supportNotificationService');
@@ -124,6 +129,7 @@ async function getProfileWithIdentity(userId) {
        p.cut_below_floor_approved_bps,
        p.minimum_package_price_cents,
        p.active_referral_limit,
+       p.default_meeting_link,
        p.accepts_new_referrals,
        p.accepts_virtual_consulting,
        p.is_active,
@@ -188,6 +194,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
       default_oxsteed_cut_bps,
       minimum_package_price_cents,
       active_referral_limit,
+      default_meeting_link,
       accepts_new_referrals,
       accepts_virtual_consulting,
       is_active,
@@ -195,8 +202,25 @@ exports.upsertMyConsultantProfile = async (req, res) => {
     } = req.body;
 
     const oxsteedCut = Math.max(0, Math.min(10000, parseInt(default_oxsteed_cut_bps ?? 2000, 10) || 0));
-    const minPackage = Math.max(0, parseInt(minimum_package_price_cents ?? 0, 10) || 0);
-    const referralLimit = Math.max(0, parseInt(active_referral_limit ?? 12, 10) || 0);
+    // G10-8 residual (item 13, D-1417): the price floor and referral
+    // limit are floored/capped the same way the cut was floored. The
+    // floor only raises a too-low minimum price and the cap only lowers
+    // a too-high referral limit, so clamping at save time is the safe
+    // direction and needs no approval queue; the stored values come
+    // back in the response so the consultant sees what was stored.
+    const [minPackageFloorCents, referralLimitCap] = await Promise.all([
+      getMinPackagePriceFloorCents(),
+      getActiveReferralLimitCap(),
+    ]);
+    const minPackage = effectiveMinPackagePriceCents(minimum_package_price_cents ?? 0, minPackageFloorCents);
+    const referralLimit = effectiveReferralLimit(active_referral_limit ?? 12, referralLimitCap);
+    // G10-34 (item 21, D-1423): the consultant's own meeting-room URL.
+    // An empty value clears it; anything else must be an http(s) URL.
+    const rawMeetingLink = String(default_meeting_link ?? '').trim();
+    const meetingLink = rawMeetingLink === '' ? null : rawMeetingLink;
+    if (meetingLink != null && (meetingLink.length > 500 || !/^https?:\/\/\S+$/.test(meetingLink))) {
+      return res.status(400).json({ error: 'Default meeting link must be an http(s) URL of at most 500 characters.', code: 'invalid_meeting_link' });
+    }
     const years = years_experience === '' || years_experience == null ? null : Math.max(0, parseInt(years_experience, 10) || 0);
 
     // G10-8 (D-938, D-963): the cut floor. A cut below the floor is
@@ -238,6 +262,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          cut_below_floor_approved_bps,
          minimum_package_price_cents,
          active_referral_limit,
+         default_meeting_link,
          accepts_new_referrals,
          accepts_virtual_consulting,
          is_active,
@@ -245,7 +270,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          updated_at
        ) VALUES (
          $1, $2, $3, $4, $5, $6, $7::text[], $8::text[], $9::text[], $10::text[],
-         $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW()
+         $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW()
        )
        ON CONFLICT (user_id) DO UPDATE SET
          headline = EXCLUDED.headline,
@@ -262,6 +287,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          cut_below_floor_approved_bps = EXCLUDED.cut_below_floor_approved_bps,
          minimum_package_price_cents = EXCLUDED.minimum_package_price_cents,
          active_referral_limit = EXCLUDED.active_referral_limit,
+         default_meeting_link = EXCLUDED.default_meeting_link,
          accepts_new_referrals = EXCLUDED.accepts_new_referrals,
          accepts_virtual_consulting = EXCLUDED.accepts_virtual_consulting,
          is_active = EXCLUDED.is_active,
@@ -289,6 +315,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
         approvedToStore,
         minPackage,
         referralLimit,
+        meetingLink,
         accepts_new_referrals !== false,
         accepts_virtual_consulting !== false,
         is_active !== false,
@@ -350,7 +377,7 @@ exports.getMyConsultantDashboard = async (req, res) => {
       return res.status(404).json({ error: 'User not found.' });
     }
 
-    const [{ rows: summaryRows }, { rows: referralRows }, { rows: activityRows }, payingReferralAccess, readiness, payouts, cutFloorBps, pendingCutRequest] = await Promise.all([
+    const [{ rows: summaryRows }, { rows: referralRows }, { rows: activityRows }, payingReferralAccess, readiness, payouts, cutFloorBps, pendingCutRequest, minPackagePriceFloorCents, activeReferralLimitCap] = await Promise.all([
       db.query(
         `SELECT
            COUNT(*) FILTER (WHERE consultant_assignment_status NOT IN ('unassigned', 'lost', 'completed', 'declined')) AS active_referrals,
@@ -416,6 +443,8 @@ exports.getMyConsultantDashboard = async (req, res) => {
       }),
       getCutFloorBps(),
       getPendingCutRequest(db, req.user.id),
+      getMinPackagePriceFloorCents(),
+      getActiveReferralLimitCap(),
     ]);
 
     return res.json({
@@ -427,7 +456,7 @@ exports.getMyConsultantDashboard = async (req, res) => {
         specialties: profile.specialties || [],
       },
       readiness,
-      pricingSummary: pricingSummaryForOwner(profile, cutFloorBps, pendingCutRequest),
+      pricingSummary: pricingSummaryForOwner(profile, cutFloorBps, pendingCutRequest, { minPackagePriceFloorCents, activeReferralLimitCap }),
       summary: summaryRows[0] || {},
       referrals: referralRows,
       activity: activityRows,
@@ -447,7 +476,13 @@ exports.getMyConsultantDashboard = async (req, res) => {
 // G10-8 (D-938, D-963): the summary also carries the cut floor, the
 // effective cut the money path pays on, and any pending below-floor
 // request, so the client never computes the floor itself.
-function pricingSummaryForOwner(profile, floorBps = null, pendingCutRequest = null) {
+// G10-8 residual (item 13, D-1417): the summary also carries the price
+// floor and referral cap the upsert clamps to, so the dashboard can show
+// the consultant why a saved value moved.
+// G10-33 (item 20, D-1422): currency is derived from the consultant's
+// home country (the currency that country's clients pay in), never a
+// hardcoded 'USD'; no home country falls back to USD.
+function pricingSummaryForOwner(profile, floorBps = null, pendingCutRequest = null, floors = null) {
   const stored = profile.default_oxsteed_cut_bps ?? 2000;
   return {
     minimum_package_price_cents: profile.minimum_package_price_cents ?? 0,
@@ -467,7 +502,9 @@ function pricingSummaryForOwner(profile, floorBps = null, pendingCutRequest = nu
       : null,
     active_referral_limit: profile.active_referral_limit ?? 12,
     accepts_new_referrals: profile.accepts_new_referrals !== false,
-    currency: 'USD',
+    min_package_price_floor_cents: floors?.minPackagePriceFloorCents ?? null,
+    active_referral_limit_cap: floors?.activeReferralLimitCap ?? null,
+    currency: getDefaultCurrency(profile.home_country),
   };
 }
 
@@ -475,7 +512,7 @@ function pricingSummaryForPublic(profile) {
   return {
     minimum_package_price_cents: profile.minimum_package_price_cents ?? 0,
     accepts_new_referrals: profile.accepts_new_referrals !== false,
-    currency: 'USD',
+    currency: getDefaultCurrency(profile.home_country),
   };
 }
 
@@ -639,6 +676,56 @@ exports.deletePortfolioItem = async (req, res) => {
   } catch (err) {
     logger.error('deletePortfolioItem error', { err });
     return res.status(500).json({ error: 'Failed to remove portfolio item.' });
+  }
+};
+
+// G10-40 (item 22, D-1424): public consultant directory for the
+// consulting intake page. Same gate as the single public profile:
+// approved + active profiles only, unapproved/inactive never listed, and
+// email + the OxSteed cut never leave the server. The grant-revocation
+// gap (G10-10) applies here exactly as it does to the single profile;
+// closing it belongs to the G10-10 fix, not to this listing.
+exports.listPublicConsultants = async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query?.limit, 10) || 50, 1), 100);
+    const { rows } = await db.query(
+      `SELECT
+         u.id AS user_id,
+         u.first_name,
+         u.last_name,
+         p.headline,
+         p.bio,
+         p.home_country,
+         p.home_region,
+         p.home_city,
+         p.languages,
+         p.specialties,
+         p.years_experience,
+         p.minimum_package_price_cents,
+         p.accepts_new_referrals,
+         p.accepts_virtual_consulting,
+         p.timezone
+       FROM users u
+       JOIN consultant_contractor_profiles p ON p.user_id = u.id
+       WHERE p.approval_status = 'approved'
+         AND p.is_active = TRUE
+         AND u.is_active = TRUE
+         AND u.deleted_at IS NULL
+       ORDER BY p.updated_at DESC NULLS LAST, u.first_name ASC, u.last_name ASC
+       LIMIT $1`,
+      [limit]
+    );
+    return res.json({
+      consultants: rows.map((profile) => ({
+        ...profile,
+        languages: profile.languages || [],
+        specialties: profile.specialties || [],
+        pricingSummary: pricingSummaryForPublic(profile),
+      })),
+    });
+  } catch (err) {
+    logger.error('listPublicConsultants error', { err });
+    return res.status(500).json({ error: 'Failed to load consultants.' });
   }
 };
 

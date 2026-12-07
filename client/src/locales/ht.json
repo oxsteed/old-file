@@ -16436,7 +16436,14 @@
         "yes": "Wi",
         "no": "Non, m bezwen èd pou chwazi yon"
       },
-      "servicesPanelHeading": "Men sa nou ka ede ou mete kanpe"
+      "servicesPanelHeading": "Men sa nou ka ede ou mete kanpe",
+      "browseConsultants": {
+        "title": "Jwenn yon konsiltan",
+        "subtitle": "Gade konsiltan yo apwouve epi ouvri pwofil piblik yo, oswa kòmanse demann ou ak youn ladan yo.",
+        "viewProfile": "Wè pwofil",
+        "startWith": "Kòmanse ak {{name}}",
+        "minimumPrice": "Apati {{amount}}"
+      }
     },
     "email": "Imel",
     "firstName": "Premye non",
@@ -16822,7 +16829,19 @@
     "feedbackCount": "Nonm Rèmak",
     "positive": "Pozitif",
     "negative": "Negatif",
-    "date": "Dat"
+    "date": "Dat",
+    "consultantRevenue": {
+      "viewRevenue": "Wè revni",
+      "title": "Revni pou {{name}}",
+      "totalRevenue": "Revni total",
+      "pendingRevenue": "Revni an atant",
+      "refundedRevenue": "Revni yo te ranbouse",
+      "completedPayments": "{{count}} peman ki fini",
+      "pendingPayments": "{{count}} peman an atant",
+      "refundedPayments": "{{count}} peman yo te ranbouse",
+      "mixedCurrencies": "Peman sa yo melanje lajan ({{currencies}}), donk okenn lajan inik pa aplike.",
+      "loadError": "Nou pa t kapab chaje revni konsiltan sa a."
+    }
   },
   "scheduling": {
     "paymentRequired": "Peye sesyon sa a anvan ou rezève yon lè.",
@@ -16910,7 +16929,8 @@
     "attendanceConfirmedByConsultant": "Konsiltan an konfime prezans li",
     "accept": "Aksepte",
     "decline": "Refize",
-    "withdraw": "Retire"
+    "withdraw": "Retire",
+    "consultantProvidesLink": "Konsiltan ou bay lyen reyinyon an pou sesyon sa a."
   },
   "regionForm": {
     "boundaryTypes": {
@@ -29043,7 +29063,9 @@
       "cutPending": "Demann ou pou yon komisyon {{percent}}% ap tann apwobasyon yon admin. Komisyon ou ye kounye a rete {{currentPercent}}% jouskaske yo deside.",
       "cutFloorHint": "Komisyon OxSteed la pa ka desann anba {{percent}}% san apwobasyon yon admin. Lè ou anrejistre yon valè ki pi ba, sa voye yon demann.",
       "limit": "Limit referans aktif: {{count}}",
-      "viewPublic": "Wè pwofil piblik ou"
+      "viewPublic": "Wè pwofil piblik ou",
+      "minPackageFloor": "Pri minimòm pake a: {{amount}}",
+      "referralLimitCap": "Limit maksimòm referans yo: {{count}}"
     },
     "portfolio": {
       "label": "Pòtfèy",
@@ -29199,7 +29221,9 @@
         "yearsExperience": "Ane eksperyans",
         "defaultCut": "Pousantaj default OxSteed (bps)",
         "referralLimit": "Limit referans",
-        "minimumPackageCents": "Minimòm pakè an santim"
+        "minimumPackageCents": "Minimòm pakè an santim",
+        "defaultMeetingLink": "Lyen reyinyon par defo",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Aksepte referans",
@@ -29406,7 +29430,17 @@
     "starting": "Ap kòmanse…",
     "startButton": "Kòmanse angajman an",
     "overdue": "an reta",
-    "adminEmpty": "Pa gen okenn etap nan angajman sa a ankò."
+    "adminEmpty": "Pa gen okenn etap nan angajman sa a ankò.",
+    "addMilestone": {
+      "title": "Ajoute yon etap",
+      "namePlaceholder": "Non etap la",
+      "type": "Kalite",
+      "dueDate": "Dat limit",
+      "descriptionPlaceholder": "Sa kliyan an resevwa.",
+      "submit": "Ajoute nan tablo a",
+      "nameRequired": "Non etap la obligatwa."
+    },
+    "milestoneAdded": "Etap la ajoute nan tablo a."
   },
   "consultantChange": {
     "title": "Chanjman",
@@ -29575,7 +29609,8 @@
       "oxsteedShare": "Pati OxSteed",
       "refunded": "Ranbouse: {{amount}} sou {{count}} peman.",
       "title": "Sa travay ki fini a te rapòte",
-      "yourShare": "Pati ou"
+      "yourShare": "Pati ou",
+      "mixedCurrencies": "Total sa yo melanje lajan ({{currencies}}), donk okenn lajan inik pa aplike."
     },
     "hint": "Rapò yo kouvri sèlman pwòp angajman ou yo. Revni yo se peman ki fini, separe dapre pousantaj ki te dakò a.",
     "label": "Jere pratik la",

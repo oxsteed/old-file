@@ -23,6 +23,55 @@ const { readSettingRaw } = require('./platformSettingsCache');
 const CUT_FLOOR_SETTING_KEY = 'consultant_oxsteed_cut_floor_bps';
 const DEFAULT_CUT_FLOOR_BPS = 1000;
 
+// G10-8 residual (Dec 6 audit, item 13): the other two self-set money
+// controls get the same floor treatment as the cut, as platform settings
+// an admin adjusts through the audited settings change-request flow:
+//   consultant_minimum_package_price_floor_cents, default 10000 ($100,
+//     the cheapest consulting package, 'initial', at 10000 cents).
+//     A consultant's minimum package price is stored at max(floor, asked):
+//     the floor only ever raises their stated minimum.
+//   consultant_active_referral_limit_cap, default 12 (the existing
+//     default referral limit). A consultant's active referral limit is
+//     stored at min(cap, asked): the cap only ever lowers their stated
+//     ceiling, so one profile cannot hoard referrals. A limit of 0 still
+//     means "take no new referrals" and is untouched by the cap.
+const MIN_PACKAGE_PRICE_FLOOR_SETTING_KEY = 'consultant_minimum_package_price_floor_cents';
+const DEFAULT_MIN_PACKAGE_PRICE_FLOOR_CENTS = 10000;
+const ACTIVE_REFERRAL_LIMIT_CAP_SETTING_KEY = 'consultant_active_referral_limit_cap';
+const DEFAULT_ACTIVE_REFERRAL_LIMIT_CAP = 12;
+
+function clampNonNegativeInt(value) {
+  const parsed = parseInt(value, 10);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.max(0, parsed);
+}
+
+async function getMinPackagePriceFloorCents() {
+  const raw = await readSettingRaw(MIN_PACKAGE_PRICE_FLOOR_SETTING_KEY);
+  const parsed = clampNonNegativeInt(raw);
+  return parsed == null ? DEFAULT_MIN_PACKAGE_PRICE_FLOOR_CENTS : parsed;
+}
+
+async function getActiveReferralLimitCap() {
+  const raw = await readSettingRaw(ACTIVE_REFERRAL_LIMIT_CAP_SETTING_KEY);
+  const parsed = clampNonNegativeInt(raw);
+  return parsed == null ? DEFAULT_ACTIVE_REFERRAL_LIMIT_CAP : parsed;
+}
+
+// The stored values after the floor/cap: the floor raises a too-low
+// minimum price, the cap lowers a too-high referral limit.
+function effectiveMinPackagePriceCents(askedCents, floorCents) {
+  const asked = clampNonNegativeInt(askedCents) ?? 0;
+  const floor = clampNonNegativeInt(floorCents) ?? DEFAULT_MIN_PACKAGE_PRICE_FLOOR_CENTS;
+  return Math.max(floor, asked);
+}
+
+function effectiveReferralLimit(askedLimit, cap) {
+  const asked = clampNonNegativeInt(askedLimit) ?? DEFAULT_ACTIVE_REFERRAL_LIMIT_CAP;
+  const limit = clampNonNegativeInt(cap) ?? DEFAULT_ACTIVE_REFERRAL_LIMIT_CAP;
+  return Math.min(limit, asked);
+}
+
 function clampCutBps(value) {
   const parsed = parseInt(value, 10);
   if (!Number.isFinite(parsed)) return null;
@@ -96,8 +145,16 @@ async function listPendingCutRequests(client) {
 module.exports = {
   CUT_FLOOR_SETTING_KEY,
   DEFAULT_CUT_FLOOR_BPS,
+  MIN_PACKAGE_PRICE_FLOOR_SETTING_KEY,
+  DEFAULT_MIN_PACKAGE_PRICE_FLOOR_CENTS,
+  ACTIVE_REFERRAL_LIMIT_CAP_SETTING_KEY,
+  DEFAULT_ACTIVE_REFERRAL_LIMIT_CAP,
   clampCutBps,
   getCutFloorBps,
+  getMinPackagePriceFloorCents,
+  getActiveReferralLimitCap,
+  effectiveMinPackagePriceCents,
+  effectiveReferralLimit,
   effectiveCutBps,
   logCutChange,
   getPendingCutRequest,

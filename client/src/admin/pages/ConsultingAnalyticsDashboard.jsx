@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
+import './ConsultingAnalyticsDashboard.css';
 import { useAbortableFetch } from '../lib/useAbortableFetch';
 import AdminErrorState from '../lib/AdminErrorState';
 
@@ -16,6 +17,42 @@ function parseLocalDate(value) {
 export default function ConsultingAnalyticsDashboard() {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState('overview');
+  // Group 10 audit cycle, slice D (G10-14, item 16): the consultant
+  // revenue endpoint finally has a caller. Picking a consultant loads
+  // their real payment SUMs (completed / pending / refunded) below the
+  // table; the endpoint used to COUNT(*) sessions and call it revenue.
+  const [revenueConsultant, setRevenueConsultant] = useState(null);
+  const [revenue, setRevenue] = useState(null);
+  const [revenueLoading, setRevenueLoading] = useState(false);
+  const [revenueError, setRevenueError] = useState('');
+
+  const formatRevenueCents = (cents, currency) => {
+    const value = Number(cents || 0) / 100;
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency: currency || 'USD',
+        maximumFractionDigits: 0,
+      }).format(value);
+    } catch {
+      return `${value.toFixed(0)} ${currency || 'USD'}`;
+    }
+  };
+
+  const loadConsultantRevenue = async (consultant) => {
+    setRevenueConsultant(consultant);
+    setRevenue(null);
+    setRevenueError('');
+    setRevenueLoading(true);
+    try {
+      const { data } = await api.get(`/consulting/analytics/consultants/${encodeURIComponent(consultant.consultant_id)}/revenue`);
+      setRevenue(data || null);
+    } catch {
+      setRevenueError(t('analytics.consultantRevenue.loadError'));
+    } finally {
+      setRevenueLoading(false);
+    }
+  };
 
   const { data, error, loading, reload } = useAbortableFetch(async (signal) => {
     const [stats, consultants, funnel, trends] = await Promise.all([
@@ -242,6 +279,7 @@ export default function ConsultingAnalyticsDashboard() {
                 <th style={tableHeaderStyle}>{t('analytics.rating') || 'Rating'}</th>
                 <th style={tableHeaderStyle}>{t('analytics.feedback') || 'Feedback'}</th>
                 <th style={tableHeaderStyle}>{t('analytics.completionRate') || 'Completion Rate'}</th>
+                <th className="cad-th">{t('analytics.consultantRevenue.viewRevenue')}</th>
               </tr>
             </thead>
             <tbody>
@@ -262,10 +300,62 @@ export default function ConsultingAnalyticsDashboard() {
                       {(consultant.completion_rate || 0).toFixed(1)}%
                     </span>
                   </td>
+                  <td className="cad-td">
+                    <button
+                      type="button"
+                      onClick={() => loadConsultantRevenue(consultant)}
+                      disabled={revenueLoading && revenueConsultant?.consultant_id === consultant.consultant_id}
+                      className="cad-revenue-btn"
+                      data-track="ui.consulting-analytics.1"
+                    >
+                      {t('analytics.consultantRevenue.viewRevenue')}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {revenueConsultant && (
+            <div className="cad-revenue">
+              <h3 className="cad-revenue-title">
+                {t('analytics.consultantRevenue.title', { name: `${revenueConsultant.first_name || ''} ${revenueConsultant.last_name || ''}`.trim() })}
+              </h3>
+              {revenueLoading && <p className="cad-revenue-muted">{t('common.loading')}</p>}
+              {revenueError && <p role="alert" className="cad-revenue-error">{revenueError}</p>}
+              {revenue?.totals && (
+                <>
+                  <div className="cad-revenue-grid">
+                    <div className="cad-revenue-card">
+                      <div className="cad-revenue-label">{t('analytics.consultantRevenue.totalRevenue')}</div>
+                      <div className="cad-revenue-value">{formatRevenueCents(revenue.totals.total_revenue_cents, revenue.currency)}</div>
+                      <div className="cad-revenue-sub">
+                        {t('analytics.consultantRevenue.completedPayments', { count: revenue.totals.completed_payments || 0 })}
+                      </div>
+                    </div>
+                    <div className="cad-revenue-card">
+                      <div className="cad-revenue-label">{t('analytics.consultantRevenue.pendingRevenue')}</div>
+                      <div className="cad-revenue-value">{formatRevenueCents(revenue.totals.pending_revenue_cents, revenue.currency)}</div>
+                      <div className="cad-revenue-sub">
+                        {t('analytics.consultantRevenue.pendingPayments', { count: revenue.totals.pending_payments || 0 })}
+                      </div>
+                    </div>
+                    <div className="cad-revenue-card">
+                      <div className="cad-revenue-label">{t('analytics.consultantRevenue.refundedRevenue')}</div>
+                      <div className="cad-revenue-value">{formatRevenueCents(revenue.totals.refunded_revenue_cents, revenue.currency)}</div>
+                      <div className="cad-revenue-sub">
+                        {t('analytics.consultantRevenue.refundedPayments', { count: revenue.totals.refunded_payments || 0 })}
+                      </div>
+                    </div>
+                  </div>
+                  {!revenue.currency && (revenue.currencies || []).length > 1 && (
+                    <p className="cad-revenue-note">
+                      {t('analytics.consultantRevenue.mixedCurrencies', { currencies: (revenue.currencies || []).join(', ') })}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
 

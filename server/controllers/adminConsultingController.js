@@ -277,7 +277,7 @@ exports.getDashboardStats = async (req, res) => {
  * GET /api/consulting/admin/sessions
  */
 exports.listSessions = async (req, res) => {
-  const { page = 1, limit = 20, status = '', service_tier = '', search = '' } = req.query;
+  const { page = 1, limit = 20, status = '', service_tier = '', search = '', include_archived = '' } = req.query;
 
   const pageNum = parseInt(page) || 1;
   const limitNum = Math.min(parseInt(limit) || 20, 100);
@@ -293,6 +293,11 @@ exports.listSessions = async (req, res) => {
       conditions.push(`status = $${paramIndex}`);
       values.push(status);
       paramIndex++;
+    } else if (String(include_archived).trim().toLowerCase() !== 'true') {
+      // G10-27 residual (item 18, D-1420): archived sessions are hidden
+      // by default. An explicit status filter still wins (status=archived
+      // lists them), and ?include_archived=true opts the whole list in.
+      conditions.push(`status <> 'archived'`);
     }
 
     if (service_tier) {
@@ -1140,9 +1145,12 @@ exports.markInvoicePaid = async (req, res) => {
       );
     }
     if (invoice.session_scheduled_id && !invoice.consulting_payment_id) {
+      // G10-C3 (item 20, D-1422): off-platform invoice payments are
+      // recorded in USD, the currency the invoice amounts are priced
+      // in; written explicitly so the row carries its own currency.
       const { rows: pay } = await client.query(
-        `INSERT INTO consulting_payments (session_scheduled_id, amount_cents, service_tier, status, payment_method)
-         VALUES ($1, $2, COALESCE($3, 'off_platform'), 'completed', $4)
+        `INSERT INTO consulting_payments (session_scheduled_id, amount_cents, service_tier, status, payment_method, currency)
+         VALUES ($1, $2, COALESCE($3, 'off_platform'), 'completed', $4, 'USD')
          RETURNING id`,
         [invoice.session_scheduled_id, invoice.amount_cents, invoice.service_tier, `off_platform_${method}`]
       );

@@ -16436,7 +16436,14 @@
         "no": "لا، أنا بحاجة إلى مساعدة في اختيار واحد"
       },
       "packageHelper": "لست متأكدًا من الباقة المناسبة؟ اختر الأقرب وسنؤكد الاختيار الصحيح أثناء مكالمة البداية. تشمل كل الباقات مكالمة بداية مدتها 30 دقيقة.",
-      "servicesPanelHeading": "إليك ما يمكننا مساعدتك في إعداده"
+      "servicesPanelHeading": "إليك ما يمكننا مساعدتك في إعداده",
+      "browseConsultants": {
+        "title": "ابحث عن مستشار",
+        "subtitle": "تصفح المستشارين المعتمدين وافتح ملفاتهم العامة، أو ابدأ طلبك مع أحدهم.",
+        "viewProfile": "عرض الملف",
+        "startWith": "ابدأ مع {{name}}",
+        "minimumPrice": "ابتداءً من {{amount}}"
+      }
     },
     "email": "بريد إلكتروني",
     "firstName": "الاسم الأول",
@@ -16822,7 +16829,19 @@
     "feedbackCount": "عدد ردود الفعل",
     "positive": "إيجابي",
     "negative": "سلبي",
-    "date": "تاريخ"
+    "date": "تاريخ",
+    "consultantRevenue": {
+      "viewRevenue": "عرض الإيرادات",
+      "title": "إيرادات {{name}}",
+      "totalRevenue": "إجمالي الإيرادات",
+      "pendingRevenue": "الإيرادات المعلقة",
+      "refundedRevenue": "الإيرادات المستردة",
+      "completedPayments": "{{count}} مدفوعات مكتملة",
+      "pendingPayments": "{{count}} مدفوعات معلقة",
+      "refundedPayments": "{{count}} مدفوعات مستردة",
+      "mixedCurrencies": "تجمع هذه المدفوعات بين عملات متعددة ({{currencies}})، لذا لا تنطبق عملة واحدة.",
+      "loadError": "تعذر تحميل إيرادات هذا المستشار."
+    }
   },
   "scheduling": {
     "paymentRequired": "ادفع ثمن هذه الجلسة قبل حجز موعد.",
@@ -16910,7 +16929,8 @@
     "attendanceConfirmedByConsultant": "أكد المستشار حضوره",
     "accept": "قبول",
     "decline": "رفض",
-    "withdraw": "سحب"
+    "withdraw": "سحب",
+    "consultantProvidesLink": "يقدم المستشار رابط الاجتماع لهذه الجلسة."
   },
   "regionForm": {
     "boundaryTypes": {
@@ -29054,7 +29074,9 @@
       "cutPending": "طلبك لعمولة بنسبة {{percent}}٪ بانتظار موافقة المسؤول. تبقى عمولتك الحالية {{currentPercent}}٪ حتى ذلك الحين.",
       "cutFloorHint": "لا يمكن أن تنخفض عمولة OxSteed عن {{percent}}٪ دون موافقة المسؤول. حفظ قيمة أقل يرسل طلبًا بدلًا من ذلك.",
       "limit": "حد الإحالات النشطة: {{count}}",
-      "viewPublic": "عرض ملفك العام"
+      "viewPublic": "عرض ملفك العام",
+      "minPackageFloor": "الحد الأدنى لسعر الباقة: {{amount}}",
+      "referralLimitCap": "الحد الأقصى للإحالات النشطة: {{count}}"
     },
     "portfolio": {
       "label": "معرض الأعمال",
@@ -29210,7 +29232,9 @@
         "yearsExperience": "سنوات الخبرة",
         "defaultCut": "عمولة OxSteed الافتراضية (bps)",
         "referralLimit": "حد الإحالات",
-        "minimumPackageCents": "الحد الأدنى لحزمة النقاط"
+        "minimumPackageCents": "الحد الأدنى لحزمة النقاط",
+        "defaultMeetingLink": "رابط الاجتماع الافتراضي",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "استقبال الإحالات",
@@ -29417,7 +29441,17 @@
     "starting": "جارٍ البدء…",
     "startButton": "بدء المهمة",
     "overdue": "متأخرة",
-    "adminEmpty": "لا توجد مراحل في هذه المهمة بعد."
+    "adminEmpty": "لا توجد مراحل في هذه المهمة بعد.",
+    "addMilestone": {
+      "title": "إضافة مرحلة",
+      "namePlaceholder": "اسم المرحلة",
+      "type": "النوع",
+      "dueDate": "تاريخ الاستحقاق",
+      "descriptionPlaceholder": "ما يستلمه العميل.",
+      "submit": "إضافة إلى اللوحة",
+      "nameRequired": "اسم المرحلة مطلوب."
+    },
+    "milestoneAdded": "تمت إضافة المرحلة إلى اللوحة."
   },
   "consultantChange": {
     "title": "التغييرات",
@@ -29586,7 +29620,8 @@
       "oxsteedShare": "حصة OxSteed",
       "refunded": "تم ردّ: {{amount}} عبر {{count}} مدفوعات.",
       "title": "ما حققه العمل المكتمل",
-      "yourShare": "حصتك"
+      "yourShare": "حصتك",
+      "mixedCurrencies": "تجمع هذه الإجماليات بين عملات متعددة ({{currencies}})، لذا لا تنطبق عملة واحدة."
     },
     "hint": "التقارير تغطي ارتباطاتك الخاصة فقط. الأرباح هي المدفوعات المكتملة مقسّمة وفق الحصة المتفق عليها.",
     "label": "إدارة الممارسة",

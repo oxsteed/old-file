@@ -16436,7 +16436,14 @@
         "no": "No, I need help choosing one"
       },
       "packageHelper": "Not sure which package fits? Select the one that seems closest and we will confirm the right fit during your kickoff call. All packages include a 30-minute kickoff call.",
-      "servicesPanelHeading": "Here's what we can help you set up"
+      "servicesPanelHeading": "Here's what we can help you set up",
+      "browseConsultants": {
+        "title": "Find a consultant",
+        "subtitle": "Browse approved consultants and open their public profile, or start your intake with one of them.",
+        "viewProfile": "View profile",
+        "startWith": "Start with {{name}}",
+        "minimumPrice": "From {{amount}}"
+      }
     },
     "email": "Email",
     "firstName": "First Name",
@@ -16822,7 +16829,19 @@
     "feedbackCount": "Feedback Count",
     "positive": "Positive",
     "negative": "Negative",
-    "date": "Date"
+    "date": "Date",
+    "consultantRevenue": {
+      "viewRevenue": "View revenue",
+      "title": "Revenue for {{name}}",
+      "totalRevenue": "Total revenue",
+      "pendingRevenue": "Pending revenue",
+      "refundedRevenue": "Refunded revenue",
+      "completedPayments": "{{count}} completed payments",
+      "pendingPayments": "{{count}} pending payments",
+      "refundedPayments": "{{count}} refunded payments",
+      "mixedCurrencies": "These payments mix currencies ({{currencies}}), so no single currency applies.",
+      "loadError": "Could not load this consultant's revenue."
+    }
   },
   "scheduling": {
     "paymentRequired": "Pay for this session before booking a time.",
@@ -16910,7 +16929,8 @@
     "attendanceConfirmedByConsultant": "Consultant confirmed attendance",
     "accept": "Accept",
     "decline": "Decline",
-    "withdraw": "Withdraw"
+    "withdraw": "Withdraw",
+    "consultantProvidesLink": "Your consultant provides the meeting link for this session."
   },
   "regionForm": {
     "boundaryTypes": {
@@ -29043,7 +29063,9 @@
       "cutPending": "Your request for a {{percent}}% cut is waiting for admin approval. Your current cut stays {{currentPercent}}% until then.",
       "cutFloorHint": "The OxSteed cut cannot go below {{percent}}% without admin approval. Saving a lower value sends a request instead.",
       "limit": "Active referral limit: {{count}}",
-      "viewPublic": "View your public profile"
+      "viewPublic": "View your public profile",
+      "minPackageFloor": "Minimum package floor: {{amount}}",
+      "referralLimitCap": "Referral limit cap: {{count}}"
     },
     "portfolio": {
       "label": "Portfolio",
@@ -29199,7 +29221,9 @@
         "yearsExperience": "Years experience",
         "defaultCut": "Default OxSteed cut (bps)",
         "referralLimit": "Referral limit",
-        "minimumPackageCents": "Minimum package cents"
+        "minimumPackageCents": "Minimum package cents",
+        "defaultMeetingLink": "Default meeting link",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Accepting referrals",
@@ -29406,7 +29430,17 @@
     "starting": "Starting…",
     "startButton": "Start engagement",
     "overdue": "overdue",
-    "adminEmpty": "No milestones on this engagement yet."
+    "adminEmpty": "No milestones on this engagement yet.",
+    "addMilestone": {
+      "title": "Add milestone",
+      "namePlaceholder": "Milestone name",
+      "type": "Type",
+      "dueDate": "Due date",
+      "descriptionPlaceholder": "What the client receives.",
+      "submit": "Add to board",
+      "nameRequired": "A milestone name is required."
+    },
+    "milestoneAdded": "Milestone added to the board."
   },
   "consultantChange": {
     "title": "Changes",
@@ -29575,7 +29609,8 @@
       "oxsteedShare": "OxSteed share",
       "refunded": "Refunded: {{amount}} across {{count}} payments.",
       "title": "What completed work earned",
-      "yourShare": "Your share"
+      "yourShare": "Your share",
+      "mixedCurrencies": "These totals mix currencies ({{currencies}}), so no single currency applies."
     },
     "hint": "Reports cover your own engagements only. Earnings are completed payments split by the agreed cut.",
     "label": "Operate the practice",

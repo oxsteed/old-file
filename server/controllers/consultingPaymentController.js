@@ -178,9 +178,12 @@ exports.createPaymentIntent = async (req, res) => {
     // index on (session_scheduled_id) WHERE status IN ('pending','processing')
     // (migration 622) serializes concurrent requests here, so the early SELECT
     // above is only a fast-path UX check.
+    // G10-C3 (item 20, D-1422): the currency is written from the intent
+    // just created ('usd'), not left to a default, so the earnings
+    // report can return the payment's own currency.
     const { rows: paymentRows } = await db.query(
-      `INSERT INTO consulting_payments (session_scheduled_id, amount_cents, service_tier, status, stripe_payment_intent_id)
-       VALUES ($1, $2, $3, 'processing', $4)
+      `INSERT INTO consulting_payments (session_scheduled_id, amount_cents, service_tier, status, stripe_payment_intent_id, currency)
+       VALUES ($1, $2, $3, 'processing', $4, 'USD')
        ON CONFLICT (session_scheduled_id) WHERE status IN ('pending', 'processing') DO NOTHING
        RETURNING id, session_scheduled_id, amount_cents, service_tier, status, created_at`,
       [session.scheduled_id, pkg.base_price, pkg.service_tier, createdPaymentIntent.id]

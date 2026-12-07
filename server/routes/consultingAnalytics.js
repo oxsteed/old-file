@@ -14,6 +14,7 @@ router.use(authenticate, requireAdmin, requirePermission('manage_operations'));
 
 router.get('/platform-stats', consultingAnalyticsController.getPlatformStats);
 router.get('/consultants/top', consultingAnalyticsController.getTopConsultants);
+router.get('/consultants/:consultantId/revenue', requirePermission('view_financials'), consultingAnalyticsController.getConsultantRevenue);
 router.get('/conversion-funnel', consultingAnalyticsController.getConversionFunnel);
 router.get('/feedback-trends', consultingAnalyticsController.getFeedbackTrends);
 
