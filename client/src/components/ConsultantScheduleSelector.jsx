@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { schedulingApi } from '../api/scheduling';
 import logger from '../utils/logger';
+import { groupTimeZones, prettifyTimeZone } from '../utils/consultingSessionTime';
 import './ConsultantScheduleSelector.css';
 
 // Restored replacement for the deleted ConsultantScheduleSelector (3 steps:
@@ -41,10 +42,26 @@ export default function ConsultantScheduleSelector({
   // Zone metadata from the last slot response: the consultant's canonical
   // zone and the client's selected zone. Booking posts canonical times.
   const [slotsMeta, setSlotsMeta] = useState(null);
+  // G10-17 (Dec 6 slice A, D-1400/D-1401): the slot endpoints 404 when
+  // the consultant lost approval or the paying-client grant. Render that
+  // as an inline unavailable state instead of an empty picker.
+  const [consultantUnavailable, setConsultantUnavailable] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState(120);
   const [loading, setLoading] = useState(false);
-  const [meetingLink, setMeetingLink] = useState('');
-  const [timezone, setTimezone] = useState('America/New_York');
+  // G10-12: default to the viewer's own zone when it is a valid IANA
+  // zone, so a Tokyo client is not silently offered New York times; the
+  // old America/New_York default stays the fallback.
+  const [timezone, setTimezone] = useState(() => {
+    try {
+      const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (browserZone) {
+        // Throws for an unknown zone name.
+        new Intl.DateTimeFormat('en-US', { timeZone: browserZone });
+        return browserZone;
+      }
+    } catch { /* fall through to the platform default */ }
+    return 'America/New_York';
+  });
   // Group 10 item 507: engagement format picker. Defaults to zoom; the
   // chosen format is plumbed through book-slot and stored on the row.
   const [meetingType, setMeetingType] = useState('zoom');
@@ -63,7 +80,11 @@ export default function ConsultantScheduleSelector({
         const payload = response.data;
         if (!cancelled) setAvailableDates(Array.isArray(payload) ? payload : (payload.dates || []));
       } catch (err) {
-        toast.error(t('common.errorLoading'));
+        if (err.response?.status === 404) {
+          if (!cancelled) setConsultantUnavailable(true);
+        } else {
+          toast.error(t('common.errorLoading'));
+        }
         logger.error('Failed to load available dates', { error: err.message });
       } finally {
         if (!cancelled) setLoading(false);
@@ -91,7 +112,11 @@ export default function ConsultantScheduleSelector({
         setSlotsMeta(Array.isArray(payload) ? null : { timezone: payload.timezone, client_timezone: payload.client_timezone });
         setAvailableSlots(slots);
       } catch (err) {
-        toast.error(t('common.errorLoading'));
+        if (err.response?.status === 404) {
+          if (!cancelled) setConsultantUnavailable(true);
+        } else {
+          toast.error(t('common.errorLoading'));
+        }
         logger.error('Failed to load time slots', { error: err.message });
       } finally {
         if (!cancelled) setLoading(false);
@@ -132,13 +157,15 @@ export default function ConsultantScheduleSelector({
       // The booking posts the canonical date and time (the consultant's
       // zone); the client-zone times are display only (item 517).
       const canonicalZone = slotsMeta?.timezone || 'America/New_York';
+      // Group 10 audit cycle, slice D (G10-34, item 21): the meeting link
+      // is the consultant's own, resolved server-side from their profile.
+      // The client is no longer asked to supply their session's link.
       const response = await schedulingApi.bookTimeSlot(
         sessionId,
         consultantId,
         selectedDate,
         selectedSlot,
         durationMinutes,
-        meetingLink || null,
         canonicalZone,
         meetingType,
       );
@@ -172,7 +199,12 @@ export default function ConsultantScheduleSelector({
     else if (step === 'confirm') handleConfirmSchedule();
   };
 
-  const timezoneOptions = [
+  // G10-12: the picker used to offer only 6 zones while the server
+  // accepts any IANA zone, so a Tokyo/Sydney client had no correct
+  // option. The 6 common zones stay first (translated labels); the full
+  // IANA list follows, grouped by region with prettified city names.
+  // Region names are proper nouns and need no translation.
+  const commonTimezoneOptions = [
     { value: 'America/New_York', label: t('scheduling.timezones.eastern') },
     { value: 'America/Chicago', label: t('scheduling.timezones.central') },
     { value: 'America/Denver', label: t('scheduling.timezones.mountain') },
@@ -180,6 +212,16 @@ export default function ConsultantScheduleSelector({
     { value: 'Europe/London', label: t('scheduling.timezones.london') },
     { value: 'Europe/Paris', label: t('scheduling.timezones.paris') },
   ];
+  const timezoneOptions = commonTimezoneOptions;
+  const allTimezoneGroups = useMemo(() => {
+    try {
+      const zones = typeof Intl.supportedValuesOf === 'function'
+        ? Intl.supportedValuesOf('timeZone')
+        : [];
+      const common = new Set(commonTimezoneOptions.map((o) => o.value));
+      return groupTimeZones(zones.filter((z) => !common.has(z)));
+    } catch { return {}; }
+  }, []);
   const meetingTypeOptions = [
     { value: 'zoom', label: t('scheduling.meetingTypes.zoom') },
     { value: 'google_meet', label: t('scheduling.meetingTypes.googleMeet') },
@@ -230,7 +272,11 @@ export default function ConsultantScheduleSelector({
         {step === 'confirm' && t('scheduling.step3')}
       </p>
 
-      {step === 'selectDate' && (
+      {consultantUnavailable && (
+        <p className="css-unavailable">{t('scheduling.consultantUnavailable')}</p>
+      )}
+
+      {!consultantUnavailable && step === 'selectDate' && (
         <>
           {/* The zone picker comes before date and slot selection (517):
               every time shown after it is converted to the chosen zone. */}
@@ -241,6 +287,13 @@ export default function ConsultantScheduleSelector({
             <select value={timezone} onChange={(e) => handleTimezoneChange(e.target.value)} className="css-input">
               {timezoneOptions.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+              {Object.entries(allTimezoneGroups).sort(([a], [b]) => a.localeCompare(b)).map(([region, zones]) => (
+                <optgroup key={region} label={region}>
+                  {zones.map((zone) => (
+                    <option key={zone} value={zone}>{prettifyTimeZone(zone)}</option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>
@@ -266,7 +319,7 @@ export default function ConsultantScheduleSelector({
         </>
       )}
 
-      {step === 'selectTime' && (
+      {!consultantUnavailable && step === 'selectTime' && (
         <>
           <div style={slotGridStyle}>
             {availableSlots.map((slot) => {
@@ -314,7 +367,7 @@ export default function ConsultantScheduleSelector({
         </>
       )}
 
-      {step === 'confirm' && selectedDate && selectedSlot && (
+      {!consultantUnavailable && step === 'confirm' && selectedDate && selectedSlot && (
         <>
           <div style={{ background: 'var(--color-bg)', padding: '1rem', borderRadius: '8px', marginBottom: '1.5rem' }}>
             <h3 style={{ margin: '0 0 1rem 0', color: 'var(--color-text)' }}>{t('scheduling.reviewBooking')}</h3>
@@ -358,18 +411,9 @@ export default function ConsultantScheduleSelector({
               </p>
             )}
           </div>
-          <div style={{ marginBottom: '1.5rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500' }}>
-              {t('scheduling.meetingLink')}
-            </label>
-            <input
-              type="url"
-              placeholder="https://zoom.us/..."
-              value={meetingLink}
-              onChange={(e) => setMeetingLink(e.target.value)}
-              style={inputStyle}
-            />
-          </div>
+          <p className="css-review-line">
+            {t('scheduling.consultantProvidesLink')}
+          </p>
         </>
       )}
 
@@ -377,7 +421,7 @@ export default function ConsultantScheduleSelector({
         <button type="button" style={secondaryButtonStyle} onClick={handleBack} disabled={loading} data-track="ui.1e38907353.3">
           {step === 'selectDate' ? t('common.cancel') : t('common.back')}
         </button>
-        {step !== 'selectDate' && (
+        {!consultantUnavailable && step !== 'selectDate' && (
           <button
             type="button"
             style={primaryButtonStyle}

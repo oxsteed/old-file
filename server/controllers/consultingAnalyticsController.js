@@ -1,98 +1,20 @@
 const db = require('../db');
 const logger = require('../utils/logger');
+// G10-1 manual settlement leg (D-1449): the revenue report splits the
+// consultant's share into settled vs computed-but-unsettled.
+const { getSettlementTotals } = require('../services/consultantSessionPayoutService');
 
-// Get consultant performance metrics
-exports.getConsultantPerformance = async (req, res) => {
-  try {
-    const { consultantId } = req.params;
-    const { days = 30 } = req.query;
+// Group 10 Slice E (G10-39 residual, D-1430): the dead analytics legs
+// are deleted — getConsultantPerformance, getServiceTierAnalytics, and
+// getConsultantsList had zero UI callers (the admin dashboard calls the
+// four live endpoints with raw api.get; the only wrappers lived in the
+// deleted client/src/api/consultingAnalytics.js). getConsultantRevenue
+// was deleted with them, then restored by the Group 10 slice-D merge
+// (D-1418): it now SUMs payments and has its first UI caller, the
+// "View revenue" action in ConsultingAnalyticsDashboard.jsx.
+// What remains is the live dashboard set: platform-stats, top consultants,
+// conversion funnel, feedback trends, and per-consultant revenue.
 
-    // Overall performance
-    const { rows: performance } = await db.query(
-      `SELECT
-        consultant_id,
-        first_name,
-        last_name,
-        total_sessions,
-        completed_sessions,
-        no_show_sessions,
-        avg_rating,
-        feedback_count,
-        positive_feedback_count,
-        first_session_date,
-        last_completed_date,
-        completion_rate
-       FROM consultant_performance
-       WHERE consultant_id = $1`,
-      [consultantId]
-    );
-
-    if (performance.length === 0) {
-      return res.json({
-        consultant_id: consultantId,
-        total_sessions: 0,
-        completed_sessions: 0,
-        no_show_sessions: 0,
-        avg_rating: null,
-        feedback_count: 0,
-        completion_rate: 0,
-        monthly_stats: []
-      });
-    }
-
-    // Monthly breakdown for the last N months
-    const { rows: monthlyStats } = await db.query(
-      `SELECT
-        DATE_TRUNC('month', css.created_at)::DATE as month,
-        COUNT(*) as sessions,
-        COUNT(CASE WHEN css.status = 'completed' THEN 1 END) as completed,
-        COUNT(CASE WHEN css.status = 'no_show' THEN 1 END) as no_shows,
-        ROUND(AVG(csf.feedback_rating)::numeric, 2) as avg_rating
-       FROM consulting_sessions_scheduled css
-       LEFT JOIN consulting_session_followups csf ON css.id = csf.session_scheduled_id
-       WHERE css.consultant_assigned_id = $1
-         AND css.created_at >= NOW() - INTERVAL '1 year'
-       GROUP BY DATE_TRUNC('month', css.created_at)::DATE
-       ORDER BY month DESC`,
-      [consultantId]
-    );
-
-    res.json({
-      ...performance[0],
-      monthly_stats: monthlyStats
-    });
-  } catch (err) {
-    logger.error('Failed to get consultant performance', { error: err.message });
-    res.status(500).json({ error: 'Failed to fetch performance metrics' });
-  }
-};
-
-// Get service tier analytics
-exports.getServiceTierAnalytics = async (req, res) => {
-  try {
-    const { rows } = await db.query(
-      `SELECT
-        service_tier,
-        total_requests,
-        scheduled_count,
-        completed_count,
-        no_show_count,
-        completion_rate,
-        avg_rating,
-        earliest_request,
-        latest_completion
-       FROM service_tier_analytics
-       ORDER BY total_requests DESC`
-    );
-
-    res.json(rows);
-  } catch (err) {
-    logger.error('Failed to get service tier analytics', { error: err.message });
-    res.status(500).json({ error: 'Failed to fetch service tier analytics' });
-  }
-};
-
-// Get conversion funnel data
 exports.getConversionFunnel = async (req, res) => {
   try {
     const { days = 90 } = req.query;
@@ -216,50 +138,15 @@ exports.getPlatformStats = async (req, res) => {
   }
 };
 
-// Get consultant list with performance metrics
-exports.getConsultantsList = async (req, res) => {
-  try {
-    const { limit = 50, offset = 0, sortBy = 'avg_rating' } = req.query;
-
-    const validSortFields = ['avg_rating', 'total_sessions', 'completion_rate'];
-    const sortField = validSortFields.includes(sortBy) ? sortBy : 'avg_rating';
-
-    const { rows } = await db.query(
-      `SELECT
-        consultant_id,
-        first_name,
-        last_name,
-        total_sessions,
-        completed_sessions,
-        no_show_sessions,
-        avg_rating,
-        feedback_count,
-        completion_rate
-       FROM consultant_performance
-       WHERE total_sessions > 0
-       ORDER BY ${sortField} DESC NULLS LAST
-       LIMIT $1 OFFSET $2`,
-      [parseInt(limit), parseInt(offset)]
-    );
-
-    // Get total count
-    const { rows: countRows } = await db.query(
-      `SELECT COUNT(*) as total FROM consultant_performance WHERE total_sessions > 0`
-    );
-
-    res.json({
-      consultants: rows,
-      total: parseInt(countRows[0].total),
-      limit: parseInt(limit),
-      offset: parseInt(offset)
-    });
-  } catch (err) {
-    logger.error('Failed to get consultants list', { error: err.message });
-    res.status(500).json({ error: 'Failed to fetch consultants list' });
-  }
-};
-
 // Get revenue and stats for a consultant
+// G10-14 residual (item 16, D-1418): this used to COUNT(*) sessions
+// only and call the counts "revenue". It now SUMs consulting_payments
+// joined through the scheduled session the consultant owns, with the
+// same completed/pending/refunded split the consultant's own earnings
+// report uses. Currency comes from the payment rows themselves: a
+// single distinct currency is reported as `currency`, mixed currencies
+// report `currency: null` plus the `currencies` list, never a silently
+// assumed USD.
 exports.getConsultantRevenue = async (req, res) => {
   try {
     const { consultantId } = req.params;
@@ -277,23 +164,68 @@ exports.getConsultantRevenue = async (req, res) => {
     );
 
     // Get historical revenue (if payments table exists)
+    // G10-1 (D-1449): the scheduled row has no completed_at column; the
+    // month groups on updated_at, which completeSession sets when it marks
+    // the session completed.
     const { rows: monthlyRevenue } = await db.query(
       `SELECT
-        DATE_TRUNC('month', css.completed_at)::DATE as month,
+        DATE_TRUNC('month', css.updated_at)::DATE as month,
         COUNT(*) as sessions_count,
-        cs.service_tier
+        cs.service_tier,
+        COALESCE(SUM(cp.amount_cents) FILTER (WHERE cp.status = 'completed'), 0)::bigint AS gross_cents
        FROM consulting_sessions_scheduled css
        JOIN consulting_sessions cs ON css.session_id = cs.id
+       LEFT JOIN consulting_payments cp ON cp.session_scheduled_id = css.id
        WHERE css.consultant_assigned_id = $1 AND css.status = 'completed'
-       GROUP BY DATE_TRUNC('month', css.completed_at)::DATE, cs.service_tier
+       GROUP BY DATE_TRUNC('month', css.updated_at)::DATE, cs.service_tier
        ORDER BY month DESC`,
       [consultantId]
     );
 
+    // Revenue totals over the consultant's payments.
+    const { rows: totalsRows } = await db.query(
+      `SELECT
+        COUNT(*) FILTER (WHERE cp.status = 'completed')::int AS completed_payments,
+        COALESCE(SUM(cp.amount_cents) FILTER (WHERE cp.status = 'completed'), 0)::bigint AS total_revenue_cents,
+        COUNT(*) FILTER (WHERE cp.status IN ('pending', 'processing'))::int AS pending_payments,
+        COALESCE(SUM(cp.amount_cents) FILTER (WHERE cp.status IN ('pending', 'processing')), 0)::bigint AS pending_revenue_cents,
+        COUNT(*) FILTER (WHERE cp.status = 'refunded')::int AS refunded_payments,
+        COALESCE(SUM(cp.amount_cents) FILTER (WHERE cp.status = 'refunded'), 0)::bigint AS refunded_revenue_cents,
+        ARRAY_AGG(DISTINCT cp.currency) FILTER (WHERE cp.status = 'completed' AND cp.currency IS NOT NULL) AS currencies
+       FROM consulting_payments cp
+       JOIN consulting_sessions_scheduled css ON css.id = cp.session_scheduled_id
+       WHERE css.consultant_assigned_id = $1`,
+      [consultantId]
+    );
+    const totals = totalsRows[0] || {};
+    const currencies = (totals.currencies || []).filter(Boolean);
+    const cents = (value) => parseInt(value || 0, 10) || 0;
+
+    // G10-1 manual settlement leg (D-1449): the earnings report stays
+    // honest about what is settled vs merely computed. totals above are
+    // gross client payments; settlement below is the consultant's share,
+    // split into paid (two admins marked paid) and pending (computed,
+    // not yet settled). A pending share is not earnings.
+    const settlement = await getSettlementTotals({ consultantId });
+
     res.json({
       consultant_id: consultantId,
       tier_breakdown: tierBreakdown,
-      monthly_revenue: monthlyRevenue
+      monthly_revenue: monthlyRevenue.map((row) => ({
+        ...row,
+        gross_cents: cents(row.gross_cents),
+      })),
+      totals: {
+        completed_payments: totals.completed_payments || 0,
+        total_revenue_cents: cents(totals.total_revenue_cents),
+        pending_payments: totals.pending_payments || 0,
+        pending_revenue_cents: cents(totals.pending_revenue_cents),
+        refunded_payments: totals.refunded_payments || 0,
+        refunded_revenue_cents: cents(totals.refunded_revenue_cents),
+      },
+      settlement,
+      currency: currencies.length === 1 ? currencies[0] : null,
+      currencies,
     });
   } catch (err) {
     logger.error('Failed to get consultant revenue', { error: err.message });

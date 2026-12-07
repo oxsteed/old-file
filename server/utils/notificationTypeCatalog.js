@@ -112,6 +112,9 @@ const NOTIFICATION_TYPES = [
   { type: 'consultant_payout_failed', group: 'credit' },
   { type: 'consultant_payout_paid', group: 'credit' },
   { type: 'consultant_payout_parked', group: 'credit' },
+  // G10-11 (D-1449): the manual session-payout mark-paid notifies the
+  // consultant. Grouped with the G10-1 payout-leg types.
+  { type: 'consultant_session_payout_paid', group: 'credit' },
   { type: 'consulting_session_scheduled', group: 'work' },
   // Group 10 Slice B (511/514): inquiry addressed to a consultant, and
   // a consultant declining a referral handoff.
@@ -130,9 +133,18 @@ const NOTIFICATION_TYPES = [
   { type: 'consulting_proposal_approved', group: 'work' },
   { type: 'consulting_proposal_rejected', group: 'work' },
   { type: 'consulting_proposal_withdrawn', group: 'work' },
+  // Dec 6 Group 10 audit cycle (G10-19, G10-A2): profile approval and
+  // below-floor cut decisions told to the consultant.
+  { type: 'consultant_profile_approved', group: 'work' },
+  { type: 'consultant_profile_declined', group: 'work' },
+  { type: 'consultant_cut_approved', group: 'work' },
+  { type: 'consultant_cut_denied', group: 'work' },
   { type: 'consulting_engagement_started', group: 'work' },
   { type: 'consulting_draft_delivered', group: 'work' },
   { type: 'consulting_milestone_accepted', group: 'work' },
+  // Group 10 audit cycle, slice D (G10-C1, item 17): milestone added
+  // mid-engagement by the consultant.
+  { type: 'consulting_milestone_added', group: 'work' },
   { type: 'consulting_deliverable_feedback', group: 'work' },
   { type: 'consulting_change_requested', group: 'work' },
   { type: 'consulting_change_approved', group: 'work' },

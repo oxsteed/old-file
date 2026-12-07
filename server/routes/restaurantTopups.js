@@ -2,11 +2,11 @@
 
 // OxSteed Restaurants — customer top-up routes (mounted at /api/restaurants).
 //
-// Merchant application for top-up eligibility reuses the payouts manager
+// Merchant application for top-up eligibility reuses the payouts mutation
 // gate from the restaurantPayouts surface (owner, or an admin holding the
-// view_financials grant): only the restaurant owner can ask OxSteed to
-// enable customer top-ups. The application itself is additionally gated in
-// the service on the restaurant having payouts connected.
+// manage_financials grant; D-1435, R-5): only the restaurant owner can ask
+// OxSteed to enable customer top-ups. The application itself is additionally
+// gated in the service on the restaurant having payouts connected.
 //
 // Customer intent creation is open to any signed-in user but is
 // fail-closed in the service: the restaurant must be active AND OxSteed's
@@ -17,14 +17,14 @@ const router = require('express').Router();
 const { scopeExempt } = require('../middleware/scopeGates');
 const { authenticate } = require('../middleware/auth');
 const { restaurantTopupIntentLimiter } = require('../middleware/rateLimiter');
-const { requirePayoutManager } = require('../controllers/restaurantPayoutController');
+const { requirePayoutMutationManager } = require('../controllers/restaurantPayoutController');
 const { errorHandler } = require('../middleware/errorHandler');
 const ctrl = require('../controllers/restaurantTopupController');
 
 router.post(
   '/:restaurantId/topup-eligibility/apply',
   authenticate,
-  requirePayoutManager,
+  requirePayoutMutationManager,
   ctrl.applyForEligibility
 );
 // Read-only eligibility status (additive): gates the customer Add-money

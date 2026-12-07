@@ -73,20 +73,91 @@ function MarkInvoicePaid({ invoice, onDone }) {
           {t(`${NS}.approveMarkPaid`)}
         </button>
       ) : !open ? (
-        <button type="button" onClick={() => setOpen(true)} style={{ marginInlineStart: '0.4rem', padding: '0.3rem 0.6rem', borderRadius: '5px', border: '1px solid #10B981', background: 'none', color: '#10B981', fontSize: '0.78rem', cursor: 'pointer', fontWeight: 600 }}>
+        <button type="button" onClick={() => setOpen(true)} className="consulting-mark-paid-button">
           {t(`${NS}.markPaid`)}
         </button>
       ) : (
-        <form onSubmit={submit} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.4rem' }}>
-          <label style={{ fontSize: '0.78rem' }}>
+        <form onSubmit={submit} className="consulting-mark-paid-form">
+          <label className="consulting-mark-paid-label">
             {t(`${NS}.markPaidMethod`)}{' '}
             <select value={method} onChange={(e) => setMethod(e.target.value)}>
               {MARK_PAID_METHODS.map((m) => <option key={m} value={m}>{t(`${NS}.method_${m}`)}</option>)}
             </select>
           </label>
-          <input aria-label={t(`${NS}.markPaidReference`)} placeholder={t(`${NS}.markPaidReference`)} value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} required style={{ fontSize: '0.78rem' }} />
-          <button type="submit" disabled={saving} style={{ fontSize: '0.78rem' }}>{t(`${NS}.markPaidConfirm`)}</button>
-          <button type="button" onClick={() => setOpen(false)} style={{ fontSize: '0.78rem' }}>{t(`${NS}.cancel`)}</button>
+          <input aria-label={t(`${NS}.markPaidReference`)} placeholder={t(`${NS}.markPaidReference`)} value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} required className="consulting-mark-paid-input" />
+          <button type="submit" disabled={saving} className="consulting-mark-paid-small">{t(`${NS}.markPaidConfirm`)}</button>
+          <button type="button" onClick={() => setOpen(false)} className="consulting-mark-paid-small">{t(`${NS}.cancel`)}</button>
+        </form>
+      )}
+    </>
+  );
+}
+
+const SESSION_PAYOUT_STATUS_I18N = { pending: 'statusPending', paid: 'statusPaid', void: 'statusVoid' };
+
+// G10-1 manual settlement leg (D-1449): a session payout is settled only
+// by two distinct admins approving a mark-paid with a reference — the
+// same maker-checker flow as MarkInvoicePaid, against the
+// /session-payouts endpoints. Nothing moves automatically.
+function MarkSessionPayoutPaid({ payout, onDone }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [method, setMethod] = useState('bank_transfer');
+  const [reference, setReference] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [approving, setApproving] = useState(false);
+  if (payout.status !== 'pending') return null;
+  const approvals = payout.approvals ?? ((payout.mark_paid_first_approver ? 1 : 0) + (payout.mark_paid_second_approver ? 1 : 0));
+  const approve = async () => {
+    setApproving(true);
+    try {
+      await axios.post(`/consulting/admin/session-payouts/${payout.id}/approve-mark-paid`, {});
+      toast.success(t(`${NS}.markPaidApproved`));
+      onDone?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t(`${NS}.markPaidApprovalFailed`));
+    } finally {
+      setApproving(false);
+    }
+  };
+  const submit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await axios.patch(`/consulting/admin/session-payouts/${payout.id}/mark-paid`, { method, reference: reference.trim() });
+      toast.success(t(`${NS}.markPaidDone`));
+      setOpen(false);
+      onDone?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t(`${NS}.markPaidFailed`));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <>
+      <span className={`consulting-mark-paid-approvals${approvals === 2 ? ' is-complete' : ''}`}>
+        {t(`${NS}.markPaidApprovals`, { count: approvals })}
+      </span>
+      {approvals < 2 ? (
+        <button type="button" onClick={approve} disabled={approving} className="consulting-approve-mark-paid">
+          {t(`${NS}.approveMarkPaid`)}
+        </button>
+      ) : !open ? (
+        <button type="button" onClick={() => setOpen(true)} className="consulting-mark-paid-button">
+          {t(`${NS}.markPaid`)}
+        </button>
+      ) : (
+        <form onSubmit={submit} className="consulting-mark-paid-form">
+          <label className="consulting-mark-paid-label">
+            {t(`${NS}.markPaidMethod`)}{' '}
+            <select value={method} onChange={(e) => setMethod(e.target.value)}>
+              {MARK_PAID_METHODS.map((m) => <option key={m} value={m}>{t(`${NS}.method_${m}`)}</option>)}
+            </select>
+          </label>
+          <input aria-label={t(`${NS}.markPaidReference`)} placeholder={t(`${NS}.markPaidReference`)} value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} required className="consulting-mark-paid-input" />
+          <button type="submit" disabled={saving} className="consulting-mark-paid-small">{t(`${NS}.markPaidConfirm`)}</button>
+          <button type="button" onClick={() => setOpen(false)} className="consulting-mark-paid-small">{t(`${NS}.cancel`)}</button>
         </form>
       )}
     </>
@@ -102,6 +173,50 @@ const TIER_I18N = {
 
 const PURCHASE_STATUS_I18N = { completed: 'statusCompleted', active: 'statusActive' };
 const INVOICE_STATUS_I18N = { sent: 'statusSent', paid: 'statusPaid', overdue: 'statusOverdue', pending: 'statusPending', cancelled: 'statusCancelled' };
+const PAYMENT_STATUS_I18N = { completed: 'statusCompleted', refunded: 'statusRefunded', pending: 'statusPending', processing: 'statusProcessing' };
+
+// G10-39 residual (D-1430): POST /consulting/refund existed server-side
+// with no admin UI calling it. Completed session payments get a refund
+// action here; the server requires the issue_refunds grant and refuses
+// anything that is not a completed Stripe payment, so a refund can never
+// be issued twice or against a payment that never settled.
+function RefundPaymentButton({ payment, onDone }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [refunding, setRefunding] = useState(false);
+  if (payment.status !== 'completed') return null;
+  const submit = async (e) => {
+    e.preventDefault();
+    setRefunding(true);
+    try {
+      const res = await axios.post('/consulting/refund', { paymentId: payment.id, reason: reason.trim() });
+      if (res.data?.status === 'refund_pending') toast.success(t(`${NS}.refundPending`));
+      else toast.success(t(`${NS}.refundDone`));
+      setOpen(false);
+      setReason('');
+      onDone?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t(`${NS}.refundFailed`));
+    } finally {
+      setRefunding(false);
+    }
+  };
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="consulting-refund-button">
+        {t(`${NS}.refund`)}
+      </button>
+    );
+  }
+  return (
+    <form onSubmit={submit} className="consulting-refund-form">
+      <input aria-label={t(`${NS}.refundReasonPlaceholder`)} placeholder={t(`${NS}.refundReasonPlaceholder`)} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} required className="consulting-refund-input" />
+      <button type="submit" disabled={refunding} className="consulting-refund-confirm">{t(`${NS}.refundConfirm`)}</button>
+      <button type="button" onClick={() => setOpen(false)} className="consulting-refund-cancel">{t(`${NS}.cancel`)}</button>
+    </form>
+  );
+}
 
 const INVOICE_STATUS_COLORS = {
   sent: '#0EA5E9',
@@ -293,25 +408,32 @@ export default function ConsultingPayments() {
   };
 
   const { data, error, loading, reload } = useAbortableFetch(async (signal) => {
-    // All four requests must succeed together; a partial dashboard with
-    // silently missing purchases or invoices would be worse than an error state.
-    const [pkgRes, dashRes, purchRes, invRes] = await Promise.all([
+    // All six requests must succeed together; a partial dashboard with
+    // silently missing purchases, payments, invoices, or session payouts
+    // would be worse than an error state.
+    const [pkgRes, dashRes, purchRes, invRes, payRes, sessPayRes] = await Promise.all([
       axios.get('/consulting/packages', { signal }),
       axios.get('/consulting/admin/dashboard-stats', { signal }),
       axios.get('/consulting/admin/purchases', { signal }),
       axios.get('/consulting/admin/invoices', { signal }),
+      axios.get('/consulting/admin/payments', { signal }),
+      axios.get('/consulting/admin/session-payouts', { signal }),
     ]);
     return {
       packages: pkgRes.data || [],
       revenueStats: dashRes.data,
       purchases: purchRes.data || [],
       invoices: invRes.data || [],
+      payments: payRes.data || [],
+      sessionPayouts: sessPayRes.data || [],
     };
   }, []);
 
   const packages = data?.packages ?? [];
   const purchases = data?.purchases ?? [];
   const invoices = data?.invoices ?? [];
+  const payments = data?.payments ?? [];
+  const sessionPayouts = data?.sessionPayouts ?? [];
   const revenueStats = data?.revenueStats ?? null;
 
   async function handleEditPackage(id, form) {
@@ -334,17 +456,6 @@ export default function ConsultingPayments() {
       throw new Error('Failed to toggle package');
     }
   }
-
-  const tabStyle = (isActive) => ({
-    padding: '0.65rem 1.25rem',
-    background: 'none',
-    border: 'none',
-    cursor: 'pointer',
-    fontWeight: isActive ? 700 : 500,
-    color: isActive ? 'var(--color-primary)' : 'var(--color-text-muted)',
-    borderBottom: isActive ? '3px solid var(--color-primary)' : '3px solid transparent',
-    fontSize: '0.95rem',
-  });
 
   const thStyle = { background: 'var(--color-bg)', padding: '0.85rem 1rem', textAlign: 'left', borderBottom: '2px solid var(--color-border)', fontWeight: 600, fontSize: '0.85rem' };
   const tdStyle = { padding: '0.85rem 1rem', borderBottom: '1px solid var(--color-border)', fontSize: '0.9rem' };
@@ -418,6 +529,11 @@ export default function ConsultingPayments() {
           { labelKey: 'statActivePackages', value: revenueStats?.active_packages || 0, color: 'var(--color-primary)' },
           { labelKey: 'statPendingPayments', value: formatMoney(revenueStats?.pending_revenue_cents), color: '#FFA500' },
           { labelKey: 'statRefundsIssued', value: formatMoney(revenueStats?.refunded_cents), color: '#EF4444' },
+          // G10-1 manual settlement leg (D-1449): gross client payments are
+          // not consultant earnings. Settled is what two admins marked paid;
+          // awaiting settlement is computed but not yet settled.
+          { labelKey: 'statSettledPayouts', value: formatMoney(revenueStats?.settled_session_payout_cents), color: '#10B981' },
+          { labelKey: 'statAwaitingSettlement', value: formatMoney(revenueStats?.pending_session_payout_cents), color: '#FFA500' },
         ].map(s => (
           <div key={s.labelKey} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '1.25rem 1.5rem' }}>
             <p style={{ margin: '0 0 0.25rem', fontSize: '0.78rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t(`${NS}.${s.labelKey}`)}</p>
@@ -428,9 +544,11 @@ export default function ConsultingPayments() {
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: '0.25rem', borderBottom: '1px solid var(--color-border)', marginBottom: '1.75rem' }}>
-        <button style={tabStyle(activeTab === 'packages')} onClick={() => setActiveTab('packages')}>{t(`${NS}.tabPackages`)}</button>
-        <button style={tabStyle(activeTab === 'purchases')} onClick={() => setActiveTab('purchases')}>{t(`${NS}.tabPurchases`)}</button>
-        <button style={tabStyle(activeTab === 'invoices')} onClick={() => setActiveTab('invoices')}>{t(`${NS}.tabInvoices`)}</button>
+        <button className={`consulting-payments-tab${activeTab === 'packages' ? ' is-active' : ''}`} onClick={() => setActiveTab('packages')}>{t(`${NS}.tabPackages`)}</button>
+        <button className={`consulting-payments-tab${activeTab === 'purchases' ? ' is-active' : ''}`} onClick={() => setActiveTab('purchases')}>{t(`${NS}.tabPurchases`)}</button>
+        <button className={`consulting-payments-tab${activeTab === 'payments' ? ' is-active' : ''}`} onClick={() => setActiveTab('payments')}>{t(`${NS}.tabPayments`)}</button>
+        <button className={`consulting-payments-tab${activeTab === 'sessionPayouts' ? ' is-active' : ''}`} onClick={() => setActiveTab('sessionPayouts')}>{t(`${NS}.tabSessionPayouts`)}</button>
+        <button className={`consulting-payments-tab${activeTab === 'invoices' ? ' is-active' : ''}`} onClick={() => setActiveTab('invoices')}>{t(`${NS}.tabInvoices`)}</button>
       </div>
 
       {/* Packages Tab */}
@@ -495,6 +613,110 @@ export default function ConsultingPayments() {
                       <td style={tdStyle}>{p.sessions_remaining ?? '-'}</td>
                       <td style={{ ...tdStyle, color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>
                         {p.purchase_date || p.created_at ? new Date(p.purchase_date || p.created_at).toLocaleDateString() : '-'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Payments Tab */}
+      {activeTab === 'payments' && (
+        <div>
+          {payments.length === 0 ? (
+            <div className="consulting-payments-empty">
+              <p className="consulting-payments-empty-title">{t(`${NS}.noPayments`)}</p>
+              <p className="consulting-payments-empty-sub">{t(`${NS}.noPaymentsSub`)}</p>
+            </div>
+          ) : (
+            <div className="consulting-payments-table-wrap">
+              <table className="consulting-payments-table">
+                <thead>
+                  <tr>
+                    {['thPaymentId', 'thClient', 'thPackage', 'thAmount', 'thStatus', 'thPurchased', 'thActions'].map(h => (
+                      <th key={h} className="consulting-payments-th">{t(`${NS}.${h}`)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map(p => (
+                    <tr key={p.id}>
+                      <td className="consulting-payments-td consulting-payments-td-mono">{p.id}</td>
+                      <td className="consulting-payments-td consulting-payments-td-strong">{`${p.payer_first_name || ''} ${p.payer_last_name || ''}`.trim() || p.payer_email || '-'}</td>
+                      <td className="consulting-payments-td">{p.service_tier || '-'}</td>
+                      <td className="consulting-payments-td consulting-payments-td-strong">{formatMoney(p.amount_cents)}</td>
+                      <td className="consulting-payments-td">
+                        <span className={`consulting-payments-status${p.status === 'completed' ? ' is-completed' : p.status === 'refunded' ? ' is-refunded' : ' is-other'}`}>
+                          {statusLabel(PAYMENT_STATUS_I18N, p.status)}
+                        </span>
+                        {p.status === 'refunded' && p.refund_reason && (
+                          <span className="consulting-payments-refund-note">{p.refund_reason}</span>
+                        )}
+                      </td>
+                      <td className="consulting-payments-td consulting-payments-td-muted">
+                        {p.created_at ? new Date(p.created_at).toLocaleDateString() : '-'}
+                      </td>
+                      <td className="consulting-payments-td">
+                        <RefundPaymentButton payment={p} onDone={reload} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Session Payouts Tab (G10-1 manual settlement leg, D-1449):
+          the payable created at session completion. Settlement is manual
+          only: two distinct admins approve, then mark paid with a
+          reference. A pending share is computed, not settled. */}
+      {activeTab === 'sessionPayouts' && (
+        <div>
+          <p className="consulting-payments-note">{t(`${NS}.sessionPayoutsNote`)}</p>
+          {sessionPayouts.length === 0 ? (
+            <div className="consulting-payments-empty">
+              <p className="consulting-payments-empty-title">{t(`${NS}.noSessionPayouts`)}</p>
+              <p className="consulting-payments-empty-sub">{t(`${NS}.noSessionPayoutsSub`)}</p>
+            </div>
+          ) : (
+            <div className="consulting-payments-table-wrap">
+              <table className="consulting-payments-table">
+                <thead>
+                  <tr>
+                    {['thConsultant', 'thClient', 'thGross', 'thCut', 'thShare', 'thStatus', 'thSettlement', 'thCreated', 'thActions'].map(h => (
+                      <th key={h} className="consulting-payments-th">{t(`${NS}.${h}`)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sessionPayouts.map(p => (
+                    <tr key={p.id}>
+                      <td className="consulting-payments-td consulting-payments-td-strong">{p.consultant_name || p.consultant_email || '-'}</td>
+                      <td className="consulting-payments-td">{p.client_name || p.client_email || '-'}</td>
+                      <td className="consulting-payments-td">{formatMoney(p.gross_cents)}</td>
+                      <td className="consulting-payments-td">{(Number(p.oxsteed_cut_bps) / 100).toFixed(1)}%</td>
+                      <td className="consulting-payments-td consulting-payments-td-strong">{formatMoney(p.consultant_share_cents)}</td>
+                      <td className="consulting-payments-td">
+                        <span className={`consulting-payments-status${p.status === 'paid' ? ' is-completed' : ' is-other'}`}>
+                          {statusLabel(SESSION_PAYOUT_STATUS_I18N, p.status)}
+                        </span>
+                        {p.status === 'paid' && p.paid_reference && (
+                          <span className="consulting-payments-refund-note">{t(`${NS}.markPaidReference`)}: {p.paid_reference}</span>
+                        )}
+                      </td>
+                      <td className="consulting-payments-td consulting-payments-td-muted">
+                        {p.status === 'paid' ? (p.paid_at ? new Date(p.paid_at).toLocaleDateString() : '-') : t(`${NS}.settlementManual`)}
+                      </td>
+                      <td className="consulting-payments-td consulting-payments-td-muted">
+                        {p.created_at ? new Date(p.created_at).toLocaleDateString() : '-'}
+                      </td>
+                      <td className="consulting-payments-td">
+                        <MarkSessionPayoutPaid payout={p} onDone={reload} />
                       </td>
                     </tr>
                   ))}

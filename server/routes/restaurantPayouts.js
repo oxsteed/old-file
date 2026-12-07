@@ -7,7 +7,10 @@
 // the restaurant, resumes onboarding, reads payout status, or disconnects.
 // R-5: an admin (manage_financials, real session only) can only QUEUE a
 // connect/disconnect for a second admin's approval in Money Approvals; owners
-// act on their own account. All routes sit behind the Payments feature flag
+// act on their own account. D-1435: the wallet-payout request/confirm
+// mutations use the same write grant for admins (owners and, for requests,
+// managers pass on the membership path); reads stay on view_financials.
+// All routes sit behind the Payments feature flag
 // and the connect-account rate limiter, like the helper flow.
 
 const router = require('express').Router();
@@ -17,7 +20,8 @@ const { requireFeatureEnabled } = require('../middleware/featureFlags');
 const { errorHandler } = require('../middleware/errorHandler');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const {
-  requirePayoutManager,
+  requirePayoutMutationManager,
+  requirePayoutRequestManager,
   requirePayoutConnectionManager,
   requirePayoutReader,
   createConnectRestaurantAccount,
@@ -67,7 +71,7 @@ router.post(
   '/:restaurantId/wallet-payouts',
   strictLimiter,
   authenticate,
-  requirePayoutReader,
+  requirePayoutRequestManager,
   walletPayoutCtrl.requestPayout
 );
 // G-18: owner confirmation of a manager-drafted payout (draft -> requested).
@@ -75,7 +79,7 @@ router.post(
   '/:restaurantId/wallet-payouts/:payoutId/confirm',
   strictLimiter,
   authenticate,
-  requirePayoutManager,
+  requirePayoutMutationManager,
   walletPayoutCtrl.confirmDraftPayout
 );
 router.get(

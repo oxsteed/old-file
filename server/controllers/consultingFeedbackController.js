@@ -1,6 +1,10 @@
 const logger = require('../utils/logger');
 const db = require('../db');
-const crypto = require('crypto');
+const {
+  hashToken,
+  resolveFeedbackToken,
+  markFeedbackTokenUsed,
+} = require('../utils/consultingFeedbackToken');
 
 /**
  * Submit feedback for a consulting session
@@ -15,7 +19,7 @@ exports.submitFeedback = async (req, res) => {
     return res.status(404).json({ error: 'Feedback link is invalid or expired' });
   }
 
-  const feedbackTokenHash = crypto.createHash('sha256').update(String(token)).digest('hex');
+  const feedbackTokenHash = hashToken(token);
   let client;
 
   try {
@@ -30,32 +34,37 @@ exports.submitFeedback = async (req, res) => {
 
     // The token is random, expires, and is consumed under a row lock to prevent
     // guessed session IDs and concurrent replay from changing feedback.
-    const sessionCheck = await client.query(
-      `SELECT css.id AS scheduled_id, cs.id, cs.email
-         FROM consulting_sessions_scheduled css
-         JOIN consulting_sessions cs ON cs.id = css.session_id
-        WHERE css.session_id = $1
-          AND css.feedback_token_hash = $2
-          AND css.feedback_token_expires_at > NOW()
-          AND css.feedback_token_used_at IS NULL
-        FOR UPDATE OF css`,
-      [sessionId, feedbackTokenHash]
-    );
-
-    if (sessionCheck.rows.length === 0) {
+    // G10-26: the token lives on the scheduled row for scheduler-created
+    // sessions and on consulting_sessions itself for admin-created ones.
+    const resolved = await resolveFeedbackToken(client, sessionId, feedbackTokenHash);
+    if (!resolved) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Feedback link is invalid or expired' });
     }
+    const scheduledId = resolved.scheduledId;
 
-    const session = sessionCheck.rows[0];
+    // The client email comes from the session itself either way.
+    const { rows: [sessionRow] } = await client.query(
+      'SELECT id, email FROM consulting_sessions WHERE id = $1',
+      [sessionId],
+    );
+    if (!sessionRow) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Feedback link is invalid or expired' });
+    }
+    const session = sessionRow;
     const feedbackEmail = email || session.email;
-    const scheduledId = session.scheduled_id;
 
     // Check if feedback already submitted for this session
-    const existingFeedback = await client.query(
-      'SELECT id FROM consulting_session_followups WHERE session_scheduled_id = $1 AND feedback_rating IS NOT NULL',
-      [scheduledId]
-    );
+    const existingFeedback = scheduledId
+      ? await client.query(
+        'SELECT id FROM consulting_session_followups WHERE session_scheduled_id = $1 AND feedback_rating IS NOT NULL',
+        [scheduledId]
+      )
+      : await client.query(
+        'SELECT id FROM consulting_session_followups WHERE session_id = $1 AND feedback_rating IS NOT NULL',
+        [sessionId]
+      );
 
     // Update or insert feedback
     let result;
@@ -63,21 +72,24 @@ exports.submitFeedback = async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'Feedback has already been submitted' });
     } else {
-      // Insert new feedback record
-      result = await client.query(
-        `INSERT INTO consulting_session_followups (session_scheduled_id, followup_type, feedback_rating, feedback_text, sent_at, received_at)
-         VALUES ($1, 'feedback', $2, $3, NOW(), NOW())
-         RETURNING *`,
-        [scheduledId, rating, feedbackText?.trim() || null]
-      );
+      // Insert new feedback record, keyed to the scheduled row when one
+      // exists and to the session otherwise.
+      result = scheduledId
+        ? await client.query(
+          `INSERT INTO consulting_session_followups (session_scheduled_id, followup_type, feedback_rating, feedback_text, sent_at, received_at)
+           VALUES ($1, 'feedback', $2, $3, NOW(), NOW())
+           RETURNING *`,
+          [scheduledId, rating, feedbackText?.trim() || null]
+        )
+        : await client.query(
+          `INSERT INTO consulting_session_followups (session_id, followup_type, feedback_rating, feedback_text, sent_at, received_at)
+           VALUES ($1, 'feedback', $2, $3, NOW(), NOW())
+           RETURNING *`,
+          [sessionId, rating, feedbackText?.trim() || null]
+        );
     }
 
-    await client.query(
-      `UPDATE consulting_sessions_scheduled
-          SET feedback_token_used_at = NOW(), updated_at = NOW()
-        WHERE id = $1`,
-      [scheduledId]
-    );
+    await markFeedbackTokenUsed(client, resolved);
     await client.query('COMMIT');
 
     logger.info('Consulting feedback submitted', {
@@ -120,11 +132,14 @@ exports.getSessionFeedback = async (req, res) => {
       return res.status(403).json({ error: 'Not authorized for this session' });
     }
 
+    // G10-26: feedback rows are keyed to the scheduled row for
+    // scheduler-created sessions and to the session itself for
+    // admin-created ones; either key counts.
     const result = await db.query(
       `SELECT csf.feedback_rating, csf.feedback_text, csf.received_at
        FROM consulting_session_followups csf
-       JOIN consulting_sessions_scheduled css ON csf.session_scheduled_id = css.id
-       WHERE css.session_id = $1 AND csf.feedback_rating IS NOT NULL`,
+       LEFT JOIN consulting_sessions_scheduled css ON csf.session_scheduled_id = css.id
+       WHERE (css.session_id = $1 OR csf.session_id = $1) AND csf.feedback_rating IS NOT NULL`,
       [sessionId]
     );
 
@@ -154,8 +169,8 @@ exports.getConsultantFeedback = async (req, res) => {
         css.scheduled_date,
         css.scheduled_time
        FROM consulting_session_followups csf
-       JOIN consulting_sessions_scheduled css ON csf.session_scheduled_id = css.id
-       JOIN consulting_sessions cs ON css.session_id = cs.id
+       LEFT JOIN consulting_sessions_scheduled css ON csf.session_scheduled_id = css.id
+       JOIN consulting_sessions cs ON cs.id = COALESCE(css.session_id, csf.session_id)
        WHERE cs.consultant_assigned_id = $1 AND csf.feedback_rating IS NOT NULL
        ORDER BY csf.received_at DESC
        LIMIT $2 OFFSET $3`,
@@ -165,8 +180,8 @@ exports.getConsultantFeedback = async (req, res) => {
     const countResult = await db.query(
       `SELECT COUNT(*) as total
        FROM consulting_session_followups csf
-       JOIN consulting_sessions_scheduled css ON csf.session_scheduled_id = css.id
-       JOIN consulting_sessions cs ON css.session_id = cs.id
+       LEFT JOIN consulting_sessions_scheduled css ON csf.session_scheduled_id = css.id
+       JOIN consulting_sessions cs ON cs.id = COALESCE(css.session_id, csf.session_id)
        WHERE cs.consultant_assigned_id = $1 AND csf.feedback_rating IS NOT NULL`,
       [consultantId]
     );
@@ -174,8 +189,8 @@ exports.getConsultantFeedback = async (req, res) => {
     const avgResult = await db.query(
       `SELECT AVG(csf.feedback_rating) as avg_rating, COUNT(*) as total_ratings
        FROM consulting_session_followups csf
-       JOIN consulting_sessions_scheduled css ON csf.session_scheduled_id = css.id
-       JOIN consulting_sessions cs ON css.session_id = cs.id
+       LEFT JOIN consulting_sessions_scheduled css ON csf.session_scheduled_id = css.id
+       JOIN consulting_sessions cs ON cs.id = COALESCE(css.session_id, csf.session_id)
        WHERE cs.consultant_assigned_id = $1 AND csf.feedback_rating IS NOT NULL`,
       [consultantId]
     );

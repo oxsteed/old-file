@@ -76,14 +76,143 @@ async function completeTransfer(db, t, actorId) {
   [t.business_id, t.to_user_id, t.from_user_id, from?.email || `former-owner-${t.from_user_id}@invalid.local`, actorId]);
   await db.query('UPDATE business_members SET owner_id=$2 WHERE business_id=$1', [t.business_id, t.to_user_id]);
   await endDeputies(db, t.business_id);
+  // D-1436/D-1437 (BO-B2): the former owner keeps nothing live. Rotate or
+  // revoke every credential the business holds, in the same transaction as
+  // the ownership move, so there is no window where the old owner still
+  // holds a working token and the new owner already owns the business.
+  const rotated = await rotateTransferCredentials(db, t, actorId);
   const { rows: [done] } = await db.query("UPDATE business_ownership_transfers SET status='completed', completed_at=NOW() WHERE id=$1 RETURNING *", [t.id]);
-  await audit(db, t.business_id, actorId, 'business.ownership_transfer.completed', 'ownership_transfer', t.id, { from_user_id: t.from_user_id, to_user_id: t.to_user_id });
-  return done;
+  await audit(db, t.business_id, actorId, 'business.ownership_transfer.completed', 'ownership_transfer', t.id, { from_user_id: t.from_user_id, to_user_id: t.to_user_id, credentials_rotated: rotated.counts });
+  return {
+    ...done,
+    credentials_rotated: rotated.counts,
+    // The new webhook secrets are shown once, and only to the new owner
+    // accepting the transfer (the rotate endpoint's contract). An admin
+    // approving the transfer gets counts only; the new owner re-rotates
+    // from the integrations page to obtain a secret they know.
+    ...(String(actorId) === String(t.to_user_id) && rotated.secrets.length
+      ? { rotated_webhook_secrets: rotated.secrets } : {}),
+  };
 }
 function afterComplete(t) {
   permissions.invalidateCache(t.business_id, t.from_user_id);
   permissions.invalidateCache(t.business_id, t.to_user_id);
   return Promise.all([t.from_user_id, t.to_user_id].map(u => notify(u, 'business_ownership_transfer_completed', { businessId: t.business_id }, `own-transfer-done:${t.id}:${u}`, consoleUrl(t.business_id))));
+}
+
+// D-1436/D-1437 (BO-B2): rotate/revoke every live credential on ownership
+// transfer, in the transfer transaction. Three stores:
+//   1. service_account_credentials: every active row for the business
+//      (the oxs_live_ business API keys) is revoked with reason
+//      'ownership_transfer'. No replacement is minted: the new owner
+//      issues fresh keys from the service-account inventory (D-1436).
+//      Each revocation writes the same audit row the manual revoke path
+//      writes, and the live key hash is stripped from the production and
+//      test api_access config (D-1372's pattern, extended to every
+//      api_access row so a key without an inventory row cannot survive).
+//   2. business_integrations: OAuth tokens are cleared and the row is
+//      disconnected; the new owner reconnects each integration.
+//   3. business_webhooks: every secret is rotated (D-1437). The new
+//      secret is minted with the same createWebhookSecret the rotate
+//      endpoint uses, so the old secret stops working immediately. When
+//      ENCRYPTION_KEY is absent the secret cannot be encrypted, so it is
+//      cleared instead (delivery then fails closed until the new owner
+//      rotates); the transfer itself never fails on a missing key.
+// Returns { counts: { integrations, webhooks, api_keys }, secrets: [...] }
+// where secrets carries the new webhook plaintexts for the one-time
+// reveal to the new owner; callers decide whether to expose them.
+async function rotateTransferCredentials(db, t, actorId) {
+  const { createWebhookSecret, hasEncryptionKey } = require('../businessWebhookSecrets');
+  const businessId = t.business_id;
+  const counts = { integrations: 0, webhooks: 0, api_keys: 0 };
+  const secrets = [];
+
+  // 1. Revoke live business API keys (service-account inventory).
+  const { rows: revokedKeys } = await db.query(
+    `UPDATE service_account_credentials
+        SET status = 'revoked', revoked_at = NOW(), revoked_by = $2,
+            revoke_reason = 'ownership_transfer', updated_at = NOW()
+      WHERE business_id = $1 AND status = 'active'
+      RETURNING id, key_hash, key_last4`,
+    [businessId, actorId],
+  );
+  counts.api_keys = revokedKeys.length;
+  for (const key of revokedKeys) {
+    await db.query(
+      `INSERT INTO business_audit_log
+         (business_id, actor_user_id, action, target_type, target_id, after_state)
+       VALUES ($1, $2, 'business.integration.api_key_revoked', 'service_account_credential', $3, $4::jsonb)`,
+      [businessId, actorId, String(key.id), JSON.stringify({ key_last4: key.key_last4, reason: 'ownership_transfer' })],
+    );
+  }
+  // Strip the live key hash from every api_access config, both
+  // environments, so a key that predates the inventory cannot survive.
+  // Each changed config versions, mirroring the manual revoke path.
+  const { rows: clearedConfigs } = await db.query(
+    `UPDATE business_integrations
+        SET config_json = config_json
+            - 'api_key_hash' - 'api_key_last4'
+            - 'previous_api_key_hash' - 'previous_api_key_last4' - 'previous_api_key_expires_at',
+            updated_at = NOW()
+      WHERE business_id = $1 AND integration_type = 'api_access'
+        AND (config_json ? 'api_key_hash' OR config_json ? 'previous_api_key_hash')
+      RETURNING id, config_json`,
+    [businessId],
+  );
+  if (clearedConfigs.length) {
+    const { recordConfigVersion } = require('../businessIntegrationConfigVersions');
+    for (const row of clearedConfigs) {
+      await recordConfigVersion(db, {
+        integrationId: row.id, config: row.config_json || {}, createdById: actorId,
+      });
+    }
+  }
+
+  // 2. Disconnect integrations and clear their OAuth tokens.
+  const { rows: disconnected } = await db.query(
+    `UPDATE business_integrations
+        SET auth_token = NULL, auth_refresh_token = NULL, auth_expires_at = NULL,
+            is_connected = FALSE, last_error = 'revoked_on_ownership_transfer',
+            updated_at = NOW()
+      WHERE business_id = $1
+        AND (auth_token IS NOT NULL OR auth_refresh_token IS NOT NULL OR is_connected)
+      RETURNING id, integration_type`,
+    [businessId],
+  );
+  counts.integrations = disconnected.length;
+
+  // 3. Rotate every webhook secret.
+  const { rows: webhooks } = await db.query(
+    'SELECT id, webhook_url FROM business_webhooks WHERE business_id = $1 ORDER BY created_at',
+    [businessId],
+  );
+  const canEncrypt = hasEncryptionKey();
+  for (const hook of webhooks) {
+    if (canEncrypt) {
+      const minted = createWebhookSecret();
+      const { rows: [updated] } = await db.query(
+        `UPDATE business_webhooks
+            SET webhook_secret_encrypted = $2, webhook_secret_hash = $3,
+                webhook_secret_last4 = $4, webhook_secret = NULL, updated_at = NOW()
+          WHERE id = $1
+          RETURNING id, webhook_secret_last4 AS secret_last4`,
+        [hook.id, minted.encrypted, minted.hash, minted.last4],
+      );
+      secrets.push({ webhook_id: String(hook.id), webhook_url: hook.webhook_url, webhook_secret: minted.secret });
+      await audit(db, businessId, actorId, 'business.integration.webhook_secret_rotated', 'webhook', hook.id, { secret_last4: updated.secret_last4 });
+    } else {
+      await db.query(
+        `UPDATE business_webhooks
+            SET webhook_secret = NULL, webhook_secret_encrypted = NULL,
+                webhook_secret_hash = NULL, webhook_secret_last4 = NULL, updated_at = NOW()
+          WHERE id = $1`,
+        [hook.id],
+      );
+      await audit(db, businessId, actorId, 'business.integration.webhook_secret_revoked', 'webhook', hook.id, { reason: 'ownership_transfer_no_encryption_key' });
+    }
+    counts.webhooks += 1;
+  }
+  return { counts, secrets };
 }
 async function respondTransfer(businessId, actorId, transferId, accept) {
   const out = await withTransaction(pool, async db => {

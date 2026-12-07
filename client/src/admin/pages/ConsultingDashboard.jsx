@@ -96,7 +96,9 @@ function ProfileApprovals() {
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [note, setNote] = useState('');
+  // G10-19 (Dec 6 Group 10 audit): one note per card, keyed by profile.
+  // The old single shared note showed on every card at once.
+  const [notes, setNotes] = useState({});
   const [deciding, setDeciding] = useState(null);
   const [refresh, setRefresh] = useState(0);
 
@@ -121,9 +123,9 @@ function ProfileApprovals() {
   async function decide(userId, action) {
     setDeciding(`${userId}:${action}`);
     try {
-      await axios.post(`/consulting/contractor/admin/profiles/${userId}/decision`, { action, note: note.trim() || null });
+      await axios.post(`/consulting/contractor/admin/profiles/${userId}/decision`, { action, note: (notes[userId] || '').trim() || null });
       toast.success(t(action === 'approve' ? 'adminConsultingDashboard.profileApprovals.approved' : 'adminConsultingDashboard.profileApprovals.declined'));
-      setNote('');
+      setNotes((prev) => { const next = { ...prev }; delete next[userId]; return next; });
       setRefresh((value) => value + 1);
     } catch (err) {
       toast.error(err.response?.data?.error || t('adminConsultingDashboard.profileApprovals.decideFailed'));
@@ -187,8 +189,8 @@ function ProfileApprovals() {
                 <div className="cpa-decide">
                   <input
                     className="cpa-input cpa-note-input"
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
+                    value={notes[profile.user_id] || ''}
+                    onChange={(e) => setNotes((prev) => ({ ...prev, [profile.user_id]: e.target.value }))}
                     placeholder={t('adminConsultingDashboard.profileApprovals.notePlaceholder')}
                     maxLength={1000}
                   />
@@ -227,7 +229,9 @@ function CutRequests() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [note, setNote] = useState('');
+  // G10-19, same defect as ProfileApprovals: one note per card, keyed by
+  // request, so a note typed on one cut request never shows on another.
+  const [notes, setNotes] = useState({});
   const [deciding, setDeciding] = useState(null);
   const [refresh, setRefresh] = useState(0);
 
@@ -252,9 +256,9 @@ function CutRequests() {
   async function decide(requestId, action) {
     setDeciding(`${requestId}:${action}`);
     try {
-      await axios.post(`/consulting/contractor/admin/cut-requests/${requestId}/decision`, { action, note: note.trim() || null });
+      await axios.post(`/consulting/contractor/admin/cut-requests/${requestId}/decision`, { action, note: (notes[requestId] || '').trim() || null });
       toast.success(t(action === 'approve' ? 'adminConsultingDashboard.cutRequests.approved' : 'adminConsultingDashboard.cutRequests.denied'));
-      setNote('');
+      setNotes((prev) => { const next = { ...prev }; delete next[requestId]; return next; });
       setRefresh((value) => value + 1);
     } catch (err) {
       toast.error(err.response?.data?.error || t('adminConsultingDashboard.cutRequests.decideFailed'));
@@ -303,8 +307,8 @@ function CutRequests() {
               <div className="cpa-decide">
                 <input
                   className="cpa-input cpa-note-input"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
+                  value={notes[request.id] || ''}
+                  onChange={(e) => setNotes((prev) => ({ ...prev, [request.id]: e.target.value }))}
                   placeholder={t('adminConsultingDashboard.cutRequests.notePlaceholder')}
                   maxLength={1000}
                 />
@@ -483,8 +487,12 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
       await axios.post('/consulting/admin/assign', { session_id: request.id, consultant_id: assigningTo });
       toast.success(t('adminConsultingDashboard.detail.consultantAssigned'));
       onRefresh();
-    } catch {
-      toast.error(t('adminConsultingDashboard.detail.consultantAssignFailed'));
+    } catch (err) {
+      // G10-3 (Dec 6 slice A, D-1398/D-1401): the server refuses an
+      // ineligible consultant (unapproved profile or inactive grant);
+      // surface its reason so the admin knows what to fix instead of a
+      // bare generic failure.
+      toast.error(err.response?.data?.error || t('adminConsultingDashboard.detail.consultantAssignFailed'));
     } finally {
       setAssigning(false);
     }

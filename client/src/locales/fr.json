@@ -16436,7 +16436,14 @@
         "yes": "Oui",
         "no": "Non, j'ai besoin d'aide pour en choisir un"
       },
-      "servicesPanelHeading": "Voici ce que nous pouvons vous aider à mettre en place"
+      "servicesPanelHeading": "Voici ce que nous pouvons vous aider à mettre en place",
+      "browseConsultants": {
+        "title": "Trouver un consultant",
+        "subtitle": "Parcourez les consultants approuvés, ouvrez leur profil public ou démarrez votre demande avec l'un d'eux.",
+        "viewProfile": "Voir le profil",
+        "startWith": "Commencer avec {{name}}",
+        "minimumPrice": "À partir de {{amount}}"
+      }
     },
     "email": "E-mail",
     "firstName": "Prénom",
@@ -16822,7 +16829,19 @@
     "feedbackCount": "Nombre de commentaires",
     "positive": "Positif",
     "negative": "Négatif",
-    "date": "Date"
+    "date": "Date",
+    "consultantRevenue": {
+      "viewRevenue": "Voir les revenus",
+      "title": "Revenus de {{name}}",
+      "totalRevenue": "Revenus totaux",
+      "pendingRevenue": "Revenus en attente",
+      "refundedRevenue": "Revenus remboursés",
+      "completedPayments": "{{count}} paiements terminés",
+      "pendingPayments": "{{count}} paiements en attente",
+      "refundedPayments": "{{count}} paiements remboursés",
+      "mixedCurrencies": "Ces paiements mélangent plusieurs devises ({{currencies}}) : aucune devise unique ne s'applique.",
+      "loadError": "Impossible de charger les revenus de ce consultant."
+    }
   },
   "scheduling": {
     "paymentRequired": "Payez cette séance avant de réserver un créneau.",
@@ -16832,6 +16851,7 @@
     "step3": "Étape 3 sur 3 : Confirmez les détails",
     "noAvailability": "Aucune date disponible trouvée",
     "noSlots": "Aucune heure disponible ce jour",
+    "consultantUnavailable": "Ce consultant n'est plus disponible pour une réservation",
     "duration": "Durée de la session",
     "duration60": "1 heure",
     "duration90": "1.5 heures",
@@ -16909,7 +16929,8 @@
     "attendanceConfirmedByConsultant": "Le consultant a confirmé sa présence",
     "accept": "Accepter",
     "decline": "Refuser",
-    "withdraw": "Retirer"
+    "withdraw": "Retirer",
+    "consultantProvidesLink": "Votre consultant fournit le lien de la réunion pour cette session."
   },
   "regionForm": {
     "boundaryTypes": {
@@ -24161,6 +24182,7 @@
       "assignConsultantFailed": "Impossible d’assigner le consultant",
       "markedComplete": "Session marquée comme terminée. E-mail de suivi en file d’attente.",
       "markCompleteFailed": "Impossible de marquer la session comme terminée",
+      "deliverablesIncomplete": "Tous les jalons doivent être livrés et acceptés avant de pouvoir marquer cette session comme terminée.",
       "markedNoShow": "Session marquée comme absence. E-mail de suivi en file d’attente.",
       "markNoShowFailed": "Impossible de marquer la session comme absence",
       "statusUpdated": "Statut mis à jour avec succès",
@@ -24347,6 +24369,7 @@
       "loadFailed": "Impossible de charger les sessions",
       "markedComplete": "Session marquée comme terminée",
       "markCompleteFailed": "Impossible de marquer comme terminée",
+      "deliverablesIncomplete": "Tous les jalons doivent être livrés et acceptés avant de pouvoir marquer cette session comme terminée.",
       "cancelled": "Session annulée",
       "cancelFailed": "Impossible d’annuler la session",
       "followUpSent": "E-mail de suivi envoyé",
@@ -29040,7 +29063,9 @@
       "cutPending": "Votre demande de commission de {{percent}} % attend l’approbation d’un administrateur. Votre commission actuelle reste de {{currentPercent}} % en attendant.",
       "cutFloorHint": "La commission OxSteed ne peut pas descendre sous {{percent}} % sans l’approbation d’un administrateur. Enregistrer une valeur inférieure envoie une demande.",
       "limit": "Limite de recommandations actives : {{count}}",
-      "viewPublic": "Voir votre profil public"
+      "viewPublic": "Voir votre profil public",
+      "minPackageFloor": "Prix minimum du forfait : {{amount}}",
+      "referralLimitCap": "Plafond de références actives : {{count}}"
     },
     "portfolio": {
       "label": "Portfolio",
@@ -29196,7 +29221,9 @@
         "yearsExperience": "Années d’expérience",
         "defaultCut": "Commission OxSteed par défaut (bps)",
         "referralLimit": "Limite de referrals",
-        "minimumPackageCents": "Montant minimum du package (centimes)"
+        "minimumPackageCents": "Montant minimum du package (centimes)",
+        "defaultMeetingLink": "Lien de réunion par défaut",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Acceptation des referrals",
@@ -29261,6 +29288,21 @@
       "label": "Missions",
       "title": "Tableau des jalons",
       "description": "Travail en cours avec vos clients : jalons, brouillons et documents."
+    },
+    "sessionPayouts": {
+      "label": "Paiements de session",
+      "title": "Paiements de session, réglés manuellement",
+      "description": "Quand une session se termine, votre part est enregistrée comme montant à payer. Un administrateur la règle manuellement après l'approbation de deux administrateurs ; rien ne bouge automatiquement. Une part en attente est calculée, pas réglée.",
+      "settledTotal": "Réglé à ce jour",
+      "loading": "Chargement des paiements de session…",
+      "unknownSession": "Session de conseil",
+      "pendingNote": "Votre part est enregistrée et attend qu'un administrateur la règle manuellement.",
+      "emptyTitle": "Aucun paiement de session pour l'instant",
+      "emptyDescription": "Les sessions terminées enregistrent votre part ici, et un administrateur la règle manuellement.",
+      "status": {
+        "pending": "En attente de règlement",
+        "paid": "Réglé"
+      }
     }
   },
   "consultantProposal": {
@@ -29403,7 +29445,17 @@
     "starting": "Démarrage…",
     "startButton": "Démarrer la mission",
     "overdue": "en retard",
-    "adminEmpty": "Aucun jalon pour cette mission pour l’instant."
+    "adminEmpty": "Aucun jalon pour cette mission pour l’instant.",
+    "addMilestone": {
+      "title": "Ajouter un jalon",
+      "namePlaceholder": "Nom du jalon",
+      "type": "Type",
+      "dueDate": "Date d'échéance",
+      "descriptionPlaceholder": "Ce que le client reçoit.",
+      "submit": "Ajouter au tableau",
+      "nameRequired": "Le nom du jalon est requis."
+    },
+    "milestoneAdded": "Jalon ajouté au tableau."
   },
   "consultantChange": {
     "title": "Modifications",
@@ -29418,7 +29470,8 @@
     "types": {
       "scope_revision": "Révision du périmètre",
       "deadline_adjustment": "Ajustement du délai",
-      "additional_fee": "Frais supplémentaires"
+      "additional_fee": "Frais supplémentaires",
+      "engagement_deadline": "Délai de la mission"
     },
     "milestone": "Jalon",
     "wholeEngagement": "Tout le travail",
@@ -29571,7 +29624,8 @@
       "oxsteedShare": "Part d’OxSteed",
       "refunded": "Remboursé : {{amount}} sur {{count}} paiements.",
       "title": "Ce que le travail terminé a rapporté",
-      "yourShare": "Votre part"
+      "yourShare": "Votre part",
+      "mixedCurrencies": "Ces totaux mélangent plusieurs devises ({{currencies}}) : aucune devise unique ne s'applique."
     },
     "hint": "Les rapports couvrent uniquement vos propres missions. Les gains sont les paiements terminés répartis selon la part convenue.",
     "label": "Gérer la pratique",
@@ -42505,7 +42559,33 @@
     "statActivePackages": "Forfaits actifs",
     "statPendingPayments": "Paiements en attente",
     "statRefundsIssued": "Remboursements émis",
-    "toastUpdateFailed": "Échec de la mise à jour du forfait"
+    "toastUpdateFailed": "Échec de la mise à jour du forfait",
+    "tabPayments": "Paiements des séances",
+    "noPayments": "Aucun paiement de séance pour le moment",
+    "noPaymentsSub": "Les paiements des séances terminées apparaîtront ici une fois que les clients auront payé une séance programmée.",
+    "thPaymentId": "Paiement",
+    "refund": "Rembourser",
+    "refundConfirm": "Émettre le remboursement",
+    "refundReasonPlaceholder": "Motif du remboursement (obligatoire)",
+    "refundDone": "Remboursement émis",
+    "refundFailed": "Impossible d’émettre le remboursement",
+    "refundPending": "Le remboursement est en cours de traitement",
+    "statusRefunded": "remboursé",
+    "statusProcessing": "en cours",
+    "tabSessionPayouts": "Paiements de session",
+    "statSettledPayouts": "Versé aux consultants",
+    "statAwaitingSettlement": "En attente de règlement",
+    "sessionPayoutsNote": "La fin d'une session enregistre un montant à payer pour la part du consultant. Le règlement est manuel : deux administrateurs approuvent, puis marquent payé avec une référence. Rien ne bouge automatiquement.",
+    "noSessionPayouts": "Aucun paiement de session pour l'instant",
+    "noSessionPayoutsSub": "Les sessions terminées enregistreront un paiement ici une fois le paiement du client réglé.",
+    "thConsultant": "Consultant",
+    "thGross": "Brut",
+    "thCut": "Commission",
+    "thShare": "Part du consultant",
+    "thSettlement": "Règlement",
+    "thCreated": "Créé",
+    "statusVoid": "annulé",
+    "settlementManual": "Règlement manuel"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Réclamation mise à jour",
@@ -50916,7 +50996,7 @@
       "transferTo": "À {{name}}",
       "expires": "expire",
       "transferForYou": "{{name}} souhaite vous nommer propriétaire de cette entreprise.",
-      "acceptConfirm": "Accepter la propriété ? Vous serez responsable de cette entreprise.",
+      "acceptConfirm": "Accepter la propriété ? Vous serez responsable de cette entreprise. Lors du transfert, les clés API et les jetons d'intégration de l'ancien propriétaire sont révoqués et les secrets de webhook sont renouvelés ; les nouveaux secrets vous sont affichés une seule fois.",
       "accept": "Accepter",
       "decline": "Refuser",
       "transferStatus": {
@@ -50963,7 +51043,10 @@
       "targetDate": "Date de fermeture prévue",
       "reason": "Motif",
       "customerMessage": "Message aux clients",
-      "exportConfirmed": "J'ai exporté et sauvegardé mes dossiers"
+      "exportConfirmed": "J'ai exporté et sauvegardé mes dossiers",
+      "credentialsRotated": "Propriété transférée. {apiKeys} clés API révoquées, {integrations} intégrations déconnectées, {webhooks} secrets de webhook renouvelés. Reconnectez les intégrations et émettez de nouvelles clés API depuis la page des intégrations.",
+      "newWebhookSecrets": "Nouveaux secrets de webhook (affichés une seule fois, copiez-les maintenant) :",
+      "copySecret": "Copier le secret"
     },
     "former": {
       "title": "Anciens lieux de travail",

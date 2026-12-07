@@ -9,6 +9,7 @@ const { csvCell } = require('../utils/csv');
 const { consultantEnforcement } = require('../services/access/flags');
 const { checkPayingAccess } = require('../services/access/consultantGate');
 const { getCutFloorBps, effectiveCutBps, clampCutBps } = require('../services/consultantCutService');
+const { checkConsultantCapacity } = require('../utils/consultingCapacity');
 const {
   createPayoutForCompletedRequest,
   attemptPayout,
@@ -480,7 +481,6 @@ async function getMatchedConsultants(req, res) {
   const country = sanitizeCountry(req.query.country);
   const region = String(req.query.region || '').trim();
   const packagePriceCents = Math.max(0, Math.round(Number(req.query.package_price || 0) * 100));
-  const enforce = consultantEnforcement() === 'enforce';
 
   try {
     const result = await db.query(
@@ -521,7 +521,6 @@ async function getMatchedConsultants(req, res) {
        WHERE p.is_active = TRUE
          AND p.approval_status = 'approved'
          AND p.accepts_new_referrals = TRUE
-         ${enforce ? `
          AND u.is_active = TRUE AND u.deleted_at IS NULL AND NOT COALESCE(u.is_banned, FALSE)
          AND (NOT COALESCE(u.is_suspended, FALSE) OR u.suspended_until <= NOW())
          AND EXISTS (
@@ -530,7 +529,7 @@ async function getMatchedConsultants(req, res) {
              AND ag.capability = 'consultant.accept_paying_clients'
              AND ag.subject_key = 'self' AND ag.status = 'active'
              AND (ag.expires_at IS NULL OR ag.expires_at > NOW())
-         )` : ''}
+         )
          AND ($3::integer = 0 OR p.minimum_package_price_cents <= $3)
          AND (
            $1::text IS NULL
@@ -592,6 +591,7 @@ async function assignConsultant(req, res) {
          JOIN users u ON u.id = p.user_id
          WHERE p.user_id = $1
            AND p.is_active = TRUE
+           AND p.approval_status = 'approved'
            AND p.accepts_new_referrals = TRUE
          FOR UPDATE OF p`,
         [consultant_user_id]
@@ -629,6 +629,23 @@ async function assignConsultant(req, res) {
       if (consultant.minimum_package_price_cents > totalPriceCents) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'Consultant minimum package requirement is higher than this launch package.' });
+      }
+
+      // Group 10 Slice E (G10-31 residual, D-1429): the referral-limit
+      // count is not a capacity check. The consultant must also have
+      // bookable time: an active recurring-availability row with at
+      // least one unblocked day inside the next 14 days. A consultant
+      // with no availability configured (or fully blocked) cannot be
+      // assigned, or the client is matched with someone they can never
+      // book. Fail closed: an unavailable consultant is a 409, and the
+      // admin picks someone with open time.
+      const capacity = await checkConsultantCapacity(client, consultant_user_id);
+      if (!capacity.available) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'This consultant has no bookable availability in the next 14 days.',
+          code: 'consultant_no_availability',
+        });
       }
 
       // G10-8 (D-938, D-963): an explicit admin-assigned cut is an
@@ -706,20 +723,11 @@ async function assignConsultant(req, res) {
         logger.warn('Failed to send consultant assignment email', { id, consultant_user_id, err: err.message });
       });
 
-      sendEmail({
-        to: launchRequest.email,
-        subject: 'OxSteed matched you with a local consultant',
-        html: `
-          <p>Hi ${escapeHtml(launchRequest.first_name)},</p>
-          <p>OxSteed has matched your business-launch request with ${escapeHtml(consultant.first_name)} ${escapeHtml(consultant.last_name)}${consultant.home_city ? ` in ${escapeHtml(consultant.home_city)}` : ''}.</p>
-          <p>Your consultant will continue the introduction and next-step planning through the platform.</p>
-          <p><strong>Consultant:</strong> ${escapeHtml(consultant.first_name)} ${escapeHtml(consultant.last_name)}</p>
-          <p><strong>Specialties:</strong> ${escapeHtml((consultant.specialties || []).join(', ') || 'Business launch support')}</p>
-        `,
-      }).catch((err) => {
-        logger.warn('Failed to send client consultant intro email', { id, err: err.message });
-      });
-
+      // Group 10 Slice E (G10-31 residual, D-1428): the client is NOT
+      // emailed here. At assignment the consultant has not accepted yet,
+      // and a decline would strand an already-introduced client. The
+      // introduction goes out when the consultant accepts (intro_pending)
+      // in updateMyReferral, which also stamps consultant_intro_sent_at.
       return res.json({
         message: 'Consultant assigned successfully.',
         request: updateResult.rows[0],

@@ -16436,7 +16436,14 @@
         "no": "لا، أنا بحاجة إلى مساعدة في اختيار واحد"
       },
       "packageHelper": "لست متأكدًا من الباقة المناسبة؟ اختر الأقرب وسنؤكد الاختيار الصحيح أثناء مكالمة البداية. تشمل كل الباقات مكالمة بداية مدتها 30 دقيقة.",
-      "servicesPanelHeading": "إليك ما يمكننا مساعدتك في إعداده"
+      "servicesPanelHeading": "إليك ما يمكننا مساعدتك في إعداده",
+      "browseConsultants": {
+        "title": "ابحث عن مستشار",
+        "subtitle": "تصفح المستشارين المعتمدين وافتح ملفاتهم العامة، أو ابدأ طلبك مع أحدهم.",
+        "viewProfile": "عرض الملف",
+        "startWith": "ابدأ مع {{name}}",
+        "minimumPrice": "ابتداءً من {{amount}}"
+      }
     },
     "email": "بريد إلكتروني",
     "firstName": "الاسم الأول",
@@ -16822,7 +16829,19 @@
     "feedbackCount": "عدد ردود الفعل",
     "positive": "إيجابي",
     "negative": "سلبي",
-    "date": "تاريخ"
+    "date": "تاريخ",
+    "consultantRevenue": {
+      "viewRevenue": "عرض الإيرادات",
+      "title": "إيرادات {{name}}",
+      "totalRevenue": "إجمالي الإيرادات",
+      "pendingRevenue": "الإيرادات المعلقة",
+      "refundedRevenue": "الإيرادات المستردة",
+      "completedPayments": "{{count}} مدفوعات مكتملة",
+      "pendingPayments": "{{count}} مدفوعات معلقة",
+      "refundedPayments": "{{count}} مدفوعات مستردة",
+      "mixedCurrencies": "تجمع هذه المدفوعات بين عملات متعددة ({{currencies}})، لذا لا تنطبق عملة واحدة.",
+      "loadError": "تعذر تحميل إيرادات هذا المستشار."
+    }
   },
   "scheduling": {
     "paymentRequired": "ادفع ثمن هذه الجلسة قبل حجز موعد.",
@@ -16832,6 +16851,7 @@
     "step3": "الخطوة 3 من 3: تأكيد التفاصيل",
     "noAvailability": "لا توجد تواريخ متاحة",
     "noSlots": "لا توجد أوقات متاحة في هذا التاريخ",
+    "consultantUnavailable": "هذا المستشار لم يعد متاحا للحجز",
     "duration": "مدة الجلسة",
     "duration60": "ساعة واحدة",
     "duration90": "ساعة ونصف",
@@ -16909,7 +16929,8 @@
     "attendanceConfirmedByConsultant": "أكد المستشار حضوره",
     "accept": "قبول",
     "decline": "رفض",
-    "withdraw": "سحب"
+    "withdraw": "سحب",
+    "consultantProvidesLink": "يقدم المستشار رابط الاجتماع لهذه الجلسة."
   },
   "regionForm": {
     "boundaryTypes": {
@@ -24172,6 +24193,7 @@
       "assignConsultantFailed": "فشل في تعيين مستشار",
       "markedComplete": "تم وضع علامة على الجلسة كمكتملة. متابعة البريد الإلكتروني في قائمة الانتظار.",
       "markCompleteFailed": "فشل في وضع علامة على الجلسة كمكتملة",
+      "deliverablesIncomplete": "يجب تسليم جميع المعالم وقبولها قبل وضع علامة اكتمال على هذه الجلسة.",
       "markedNoShow": "تم وضع علامة \"عدم الحضور\" على الجلسة. متابعة البريد الإلكتروني في قائمة الانتظار.",
       "markNoShowFailed": "فشل في وضع علامة على الجلسة على أنها عدم حضور",
       "statusUpdated": "تم تحديث الحالة بنجاح",
@@ -24358,6 +24380,7 @@
       "loadFailed": "فشل تحميل الجلسات",
       "markedComplete": "تم وضع علامة على الجلسة كمكتملة",
       "markCompleteFailed": "فشل وضع علامة الاكتمال",
+      "deliverablesIncomplete": "يجب تسليم جميع المعالم وقبولها قبل وضع علامة اكتمال على هذه الجلسة.",
       "cancelled": "تم إلغاء الجلسة",
       "cancelFailed": "فشل إلغاء الجلسة",
       "followUpSent": "تم إرسال بريد إلكتروني للمتابعة",
@@ -29051,7 +29074,9 @@
       "cutPending": "طلبك لعمولة بنسبة {{percent}}٪ بانتظار موافقة المسؤول. تبقى عمولتك الحالية {{currentPercent}}٪ حتى ذلك الحين.",
       "cutFloorHint": "لا يمكن أن تنخفض عمولة OxSteed عن {{percent}}٪ دون موافقة المسؤول. حفظ قيمة أقل يرسل طلبًا بدلًا من ذلك.",
       "limit": "حد الإحالات النشطة: {{count}}",
-      "viewPublic": "عرض ملفك العام"
+      "viewPublic": "عرض ملفك العام",
+      "minPackageFloor": "الحد الأدنى لسعر الباقة: {{amount}}",
+      "referralLimitCap": "الحد الأقصى للإحالات النشطة: {{count}}"
     },
     "portfolio": {
       "label": "معرض الأعمال",
@@ -29207,7 +29232,9 @@
         "yearsExperience": "سنوات الخبرة",
         "defaultCut": "عمولة OxSteed الافتراضية (bps)",
         "referralLimit": "حد الإحالات",
-        "minimumPackageCents": "الحد الأدنى لحزمة النقاط"
+        "minimumPackageCents": "الحد الأدنى لحزمة النقاط",
+        "defaultMeetingLink": "رابط الاجتماع الافتراضي",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "استقبال الإحالات",
@@ -29272,6 +29299,21 @@
       "label": "المهام",
       "title": "لوحة المراحل",
       "description": "العمل الجاري مع عملائك: المراحل والمسودات والمستندات."
+    },
+    "sessionPayouts": {
+      "label": "مدفوعات الجلسات",
+      "title": "مدفوعات الجلسات، تُسوَّى يدويًا",
+      "description": "عند اكتمال الجلسة، تُسجَّل حصتك كمبلغ مستحق. يقوم مسؤول بتسويته يدويًا بعد موافقة مسؤولين؛ ولا يتحرك شيء تلقائيًا. الحصة المعلقة محسوبة، وليست مسواة.",
+      "settledTotal": "تمت تسويته حتى الآن",
+      "loading": "جارٍ تحميل مدفوعات الجلسات…",
+      "unknownSession": "جلسة استشارية",
+      "pendingNote": "حصتك مسجلة وتنتظر أن يقوم مسؤول بتسويتها يدويًا.",
+      "emptyTitle": "لا توجد مدفوعات جلسات بعد",
+      "emptyDescription": "تسجل الجلسات المكتملة حصتك هنا، ويقوم مسؤول بتسويتها يدويًا.",
+      "status": {
+        "pending": "بانتظار التسوية",
+        "paid": "تمت تسويته"
+      }
     }
   },
   "consultantProposal": {
@@ -29414,7 +29456,17 @@
     "starting": "جارٍ البدء…",
     "startButton": "بدء المهمة",
     "overdue": "متأخرة",
-    "adminEmpty": "لا توجد مراحل في هذه المهمة بعد."
+    "adminEmpty": "لا توجد مراحل في هذه المهمة بعد.",
+    "addMilestone": {
+      "title": "إضافة مرحلة",
+      "namePlaceholder": "اسم المرحلة",
+      "type": "النوع",
+      "dueDate": "تاريخ الاستحقاق",
+      "descriptionPlaceholder": "ما يستلمه العميل.",
+      "submit": "إضافة إلى اللوحة",
+      "nameRequired": "اسم المرحلة مطلوب."
+    },
+    "milestoneAdded": "تمت إضافة المرحلة إلى اللوحة."
   },
   "consultantChange": {
     "title": "التغييرات",
@@ -29429,7 +29481,8 @@
     "types": {
       "scope_revision": "مراجعة النطاق",
       "deadline_adjustment": "تعديل الموعد النهائي",
-      "additional_fee": "رسوم إضافية"
+      "additional_fee": "رسوم إضافية",
+      "engagement_deadline": "الموعد النهائي للمهمة"
     },
     "milestone": "مرحلة",
     "wholeEngagement": "العمل كله",
@@ -29582,7 +29635,8 @@
       "oxsteedShare": "حصة OxSteed",
       "refunded": "تم ردّ: {{amount}} عبر {{count}} مدفوعات.",
       "title": "ما حققه العمل المكتمل",
-      "yourShare": "حصتك"
+      "yourShare": "حصتك",
+      "mixedCurrencies": "تجمع هذه الإجماليات بين عملات متعددة ({{currencies}})، لذا لا تنطبق عملة واحدة."
     },
     "hint": "التقارير تغطي ارتباطاتك الخاصة فقط. الأرباح هي المدفوعات المكتملة مقسّمة وفق الحصة المتفق عليها.",
     "label": "إدارة الممارسة",
@@ -42619,7 +42673,33 @@
     "statActivePackages": "الباقات النشطة",
     "statPendingPayments": "المدفوعات المعلقة",
     "statRefundsIssued": "المبالغ المستردة",
-    "toastUpdateFailed": "تعذّر تحديث الحزمة"
+    "toastUpdateFailed": "تعذّر تحديث الحزمة",
+    "tabPayments": "مدفوعات الجلسات",
+    "noPayments": "لا توجد مدفوعات جلسات بعد",
+    "noPaymentsSub": "ستظهر مدفوعات الجلسات المكتملة هنا عندما يدفع العملاء مقابل جلسة مجدولة.",
+    "thPaymentId": "الدفعة",
+    "refund": "استرداد",
+    "refundConfirm": "إصدار الاسترداد",
+    "refundReasonPlaceholder": "سبب الاسترداد (مطلوب)",
+    "refundDone": "تم إصدار الاسترداد",
+    "refundFailed": "تعذر إصدار الاسترداد",
+    "refundPending": "الاسترداد قيد المعالجة",
+    "statusRefunded": "مسترد",
+    "statusProcessing": "قيد المعالجة",
+    "tabSessionPayouts": "مدفوعات الجلسات",
+    "statSettledPayouts": "تمت تسويته للمستشارين",
+    "statAwaitingSettlement": "بانتظار التسوية",
+    "sessionPayoutsNote": "عند اكتمال الجلسة يتم تسجيل مبلغ مستحق لحصة المستشار. التسوية يدوية: يوافق مسؤولان ثم يعلمانه مدفوعًا مع مرجع. لا يتحرك شيء تلقائيًا.",
+    "noSessionPayouts": "لا توجد مدفوعات جلسات بعد",
+    "noSessionPayoutsSub": "ستسجل الجلسات المكتملة مبلغًا مستحقًا هنا بمجرد تسوية دفعة العميل.",
+    "thConsultant": "المستشار",
+    "thGross": "الإجمالي",
+    "thCut": "العمولة",
+    "thShare": "حصة المستشار",
+    "thSettlement": "التسوية",
+    "thCreated": "أُنشئ",
+    "statusVoid": "ملغى",
+    "settlementManual": "تسوية يدوية"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "تم تحديث المطالبة",
@@ -51030,7 +51110,7 @@
       "transferTo": "إلى {{name}}",
       "expires": "تنتهي",
       "transferForYou": "يريد {{name}} أن يجعلك مالك هذا النشاط التجاري.",
-      "acceptConfirm": "هل تقبل الملكية؟ ستكون مسؤولًا عن هذا النشاط التجاري.",
+      "acceptConfirm": "قبول الملكية؟ ستكون مسؤولاً عن هذا النشاط التجاري. عند النقل، تُلغى مفاتيح API ورموز التكامل الخاصة بالمالك السابق وتُدوَّر أسرار webhook؛ وتُعرض لك أسرار webhook الجديدة مرة واحدة.",
       "accept": "قبول",
       "decline": "رفض",
       "transferStatus": {
@@ -51077,7 +51157,10 @@
       "targetDate": "تاريخ الإغلاق المخطط",
       "reason": "السبب",
       "customerMessage": "رسالة للعملاء",
-      "exportConfirmed": "صدّرت سجلاتي وحفظتها"
+      "exportConfirmed": "صدّرت سجلاتي وحفظتها",
+      "credentialsRotated": "تم نقل الملكية. تم إلغاء {apiKeys} من مفاتيح API، وفصل {integrations} من عمليات التكامل، وتدوير {webhooks} من أسرار webhook. أعد ربط عمليات التكامل وأصدر مفاتيح API جديدة من صفحة عمليات التكامل.",
+      "newWebhookSecrets": "أسرار webhook الجديدة (تُعرض مرة واحدة، انسخها الآن):",
+      "copySecret": "نسخ السر"
     },
     "former": {
       "title": "أماكن العمل السابقة",

@@ -178,6 +178,10 @@ describe('placeholder row unblocks the rest of the chain', () => {
 
   test('customer cannot move a scheduled session to another consultant', async () => {
     const future = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    // D-1444: bookTimeSlot resolves the guard zone first (slice C
+    // getConsultantTimezone), so the timezone row is consumed before the
+    // session row.
+    mockQuery.mockResolvedValueOnce({ rows: [{ timezone: 'America/New_York' }] });
     mockQuery.mockResolvedValueOnce({ rows: [{
       id: 99,
       session_id: 1,
@@ -199,12 +203,13 @@ describe('placeholder row unblocks the rest of the chain', () => {
     );
     expect(r.statusCode).toBe(409);
     expect(r.body).toEqual({ error: 'Consultant does not match the assigned consultant' });
-    expect(mockQuery.mock.calls).toHaveLength(1);
+    expect(mockQuery.mock.calls).toHaveLength(2); // guard-zone lookup + session lookup
   });
 
   test('book-slot rejects an inactive or soft-deleted consultant before payment or availability checks', async () => {
     const future = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
     mockQuery
+      .mockResolvedValueOnce({ rows: [{ timezone: 'America/New_York' }] }) // guard-zone lookup (D-1444)
       .mockResolvedValueOnce({ rows: [{ id: 99, session_id: 1, user_id: OWNER_ID, email: 'owner@example.com', first_name: 'Owner' }] })
       .mockResolvedValueOnce({ rows: [] });
     const r = res();
@@ -215,7 +220,7 @@ describe('placeholder row unblocks the rest of the chain', () => {
     );
     expect(r.statusCode).toBe(404);
     expect(r.body).toEqual({ error: 'Consultant not found' });
-    expect(mockQuery.mock.calls[1][0]).toContain('deleted_at IS NULL');
+    expect(mockQuery.mock.calls[2][0]).toContain('deleted_at IS NULL');
     expect(mockQuery.mock.calls.some(([sql]) => /FROM consulting_payments/.test(sql))).toBe(false);
   });
 });

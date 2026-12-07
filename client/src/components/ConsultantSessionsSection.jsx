@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { CalendarClock, CheckCircle2, XCircle } from 'lucide-react';
 import { schedulingApi } from '../api/scheduling';
+import { formatSessionDateTime, sessionStartHasPassed } from '../utils/consultingSessionTime';
 import ConsultantRescheduleDialog from './ConsultantRescheduleDialog';
 import ConsultantCancelSessionDialog from './ConsultantCancelSessionDialog';
 
@@ -34,9 +35,11 @@ export default function ConsultantSessionsSection() {
 
   useEffect(() => { load(); }, []);
 
+  // G10-12: the stored date/time is a wall clock in the stored zone;
+  // the start has passed only when its instant in that zone is past.
   const startPassed = (row) => {
     if (!row.scheduled_date) return false;
-    return new Date(`${row.scheduled_date}T${row.scheduled_time || '00:00'}`).getTime() <= Date.now();
+    return sessionStartHasPassed(row.scheduled_date, row.scheduled_time, row.timezone);
   };
 
   const runAction = async (key, fn, successKey) => {
@@ -55,9 +58,7 @@ export default function ConsultantSessionsSection() {
   const fmtWhen = (row) => {
     if (!row.scheduled_date) return '—';
     try {
-      return new Date(`${row.scheduled_date}T${row.scheduled_time || '09:00'}`).toLocaleString(dateLocale, {
-        weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-      });
+      return formatSessionDateTime(row.scheduled_date, row.scheduled_time, row.timezone, dateLocale);
     } catch { return row.scheduled_date; }
   };
 
@@ -127,7 +128,7 @@ export default function ConsultantSessionsSection() {
                         <li key={p.id} className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="text-xs text-gray-300">
                             <span className="font-semibold text-white">
-                              {new Date(`${p.proposed_date}T${p.proposed_time}`).toLocaleString(dateLocale, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                              {formatSessionDateTime(p.proposed_date, p.proposed_time, row.timezone, dateLocale)}
                             </span>
                             {' · '}
                             {t('consultantContractorDashboard.sessions.proposedBy', { role: p.proposed_by_role })}

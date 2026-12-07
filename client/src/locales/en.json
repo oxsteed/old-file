@@ -16436,7 +16436,14 @@
         "no": "No, I need help choosing one"
       },
       "packageHelper": "Not sure which package fits? Select the one that seems closest and we will confirm the right fit during your kickoff call. All packages include a 30-minute kickoff call.",
-      "servicesPanelHeading": "Here's what we can help you set up"
+      "servicesPanelHeading": "Here's what we can help you set up",
+      "browseConsultants": {
+        "title": "Find a consultant",
+        "subtitle": "Browse approved consultants and open their public profile, or start your intake with one of them.",
+        "viewProfile": "View profile",
+        "startWith": "Start with {{name}}",
+        "minimumPrice": "From {{amount}}"
+      }
     },
     "email": "Email",
     "firstName": "First Name",
@@ -16822,7 +16829,19 @@
     "feedbackCount": "Feedback Count",
     "positive": "Positive",
     "negative": "Negative",
-    "date": "Date"
+    "date": "Date",
+    "consultantRevenue": {
+      "viewRevenue": "View revenue",
+      "title": "Revenue for {{name}}",
+      "totalRevenue": "Total revenue",
+      "pendingRevenue": "Pending revenue",
+      "refundedRevenue": "Refunded revenue",
+      "completedPayments": "{{count}} completed payments",
+      "pendingPayments": "{{count}} pending payments",
+      "refundedPayments": "{{count}} refunded payments",
+      "mixedCurrencies": "These payments mix currencies ({{currencies}}), so no single currency applies.",
+      "loadError": "Could not load this consultant's revenue."
+    }
   },
   "scheduling": {
     "paymentRequired": "Pay for this session before booking a time.",
@@ -16832,6 +16851,7 @@
     "step3": "Step 3 of 3: Confirm details",
     "noAvailability": "No available dates found",
     "noSlots": "No available times on this date",
+    "consultantUnavailable": "This consultant is no longer available for booking",
     "duration": "Session Duration",
     "duration60": "1 hour",
     "duration90": "1.5 hours",
@@ -16909,7 +16929,8 @@
     "attendanceConfirmedByConsultant": "Consultant confirmed attendance",
     "accept": "Accept",
     "decline": "Decline",
-    "withdraw": "Withdraw"
+    "withdraw": "Withdraw",
+    "consultantProvidesLink": "Your consultant provides the meeting link for this session."
   },
   "regionForm": {
     "boundaryTypes": {
@@ -24161,6 +24182,7 @@
       "assignConsultantFailed": "Failed to assign consultant",
       "markedComplete": "Session marked as completed. Follow-up email queued.",
       "markCompleteFailed": "Failed to mark session as completed",
+      "deliverablesIncomplete": "All milestones must be delivered and accepted before this session can be marked complete.",
       "markedNoShow": "Session marked as no-show. Follow-up email queued.",
       "markNoShowFailed": "Failed to mark session as no-show",
       "statusUpdated": "Status updated successfully",
@@ -24347,6 +24369,7 @@
       "loadFailed": "Failed to load sessions",
       "markedComplete": "Session marked as completed",
       "markCompleteFailed": "Failed to mark complete",
+      "deliverablesIncomplete": "All milestones must be delivered and accepted before this session can be marked complete.",
       "cancelled": "Session cancelled",
       "cancelFailed": "Failed to cancel session",
       "followUpSent": "Follow-up email sent",
@@ -29040,7 +29063,9 @@
       "cutPending": "Your request for a {{percent}}% cut is waiting for admin approval. Your current cut stays {{currentPercent}}% until then.",
       "cutFloorHint": "The OxSteed cut cannot go below {{percent}}% without admin approval. Saving a lower value sends a request instead.",
       "limit": "Active referral limit: {{count}}",
-      "viewPublic": "View your public profile"
+      "viewPublic": "View your public profile",
+      "minPackageFloor": "Minimum package floor: {{amount}}",
+      "referralLimitCap": "Referral limit cap: {{count}}"
     },
     "portfolio": {
       "label": "Portfolio",
@@ -29196,7 +29221,9 @@
         "yearsExperience": "Years experience",
         "defaultCut": "Default OxSteed cut (bps)",
         "referralLimit": "Referral limit",
-        "minimumPackageCents": "Minimum package cents"
+        "minimumPackageCents": "Minimum package cents",
+        "defaultMeetingLink": "Default meeting link",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Accepting referrals",
@@ -29261,6 +29288,21 @@
       "label": "Engagements",
       "title": "Milestone board",
       "description": "Work in progress with your clients: milestones, drafts, and documents."
+    },
+    "sessionPayouts": {
+      "label": "Session payouts",
+      "title": "Session payouts, settled manually",
+      "description": "When a session completes, your share is recorded as a payable. An admin settles it manually after two admins approve it; nothing moves automatically. A pending share is computed, not settled.",
+      "settledTotal": "Settled to date",
+      "loading": "Loading session payouts…",
+      "unknownSession": "Consulting session",
+      "pendingNote": "Your share is recorded and waiting for an admin to settle it manually.",
+      "emptyTitle": "No session payouts yet",
+      "emptyDescription": "Completed sessions record your share here, and an admin settles it manually.",
+      "status": {
+        "pending": "Awaiting settlement",
+        "paid": "Settled"
+      }
     }
   },
   "consultantProposal": {
@@ -29403,7 +29445,17 @@
     "starting": "Starting…",
     "startButton": "Start engagement",
     "overdue": "overdue",
-    "adminEmpty": "No milestones on this engagement yet."
+    "adminEmpty": "No milestones on this engagement yet.",
+    "addMilestone": {
+      "title": "Add milestone",
+      "namePlaceholder": "Milestone name",
+      "type": "Type",
+      "dueDate": "Due date",
+      "descriptionPlaceholder": "What the client receives.",
+      "submit": "Add to board",
+      "nameRequired": "A milestone name is required."
+    },
+    "milestoneAdded": "Milestone added to the board."
   },
   "consultantChange": {
     "title": "Changes",
@@ -29418,7 +29470,8 @@
     "types": {
       "scope_revision": "Scope revision",
       "deadline_adjustment": "Deadline adjustment",
-      "additional_fee": "Additional fee"
+      "additional_fee": "Additional fee",
+      "engagement_deadline": "Engagement deadline"
     },
     "milestone": "Milestone",
     "wholeEngagement": "Whole engagement",
@@ -29571,7 +29624,8 @@
       "oxsteedShare": "OxSteed share",
       "refunded": "Refunded: {{amount}} across {{count}} payments.",
       "title": "What completed work earned",
-      "yourShare": "Your share"
+      "yourShare": "Your share",
+      "mixedCurrencies": "These totals mix currencies ({{currencies}}), so no single currency applies."
     },
     "hint": "Reports cover your own engagements only. Earnings are completed payments split by the agreed cut.",
     "label": "Operate the practice",
@@ -42505,7 +42559,33 @@
     "statActivePackages": "Active Packages",
     "statPendingPayments": "Pending Payments",
     "statRefundsIssued": "Refunds Issued",
-    "toastUpdateFailed": "Failed to update package"
+    "toastUpdateFailed": "Failed to update package",
+    "tabPayments": "Session Payments",
+    "noPayments": "No session payments yet",
+    "noPaymentsSub": "Completed session payments will appear here once clients pay for a scheduled session.",
+    "thPaymentId": "Payment",
+    "refund": "Refund",
+    "refundConfirm": "Issue refund",
+    "refundReasonPlaceholder": "Reason for the refund (required)",
+    "refundDone": "Refund issued",
+    "refundFailed": "Could not issue the refund",
+    "refundPending": "Refund is being processed",
+    "statusRefunded": "refunded",
+    "statusProcessing": "processing",
+    "tabSessionPayouts": "Session Payouts",
+    "statSettledPayouts": "Settled to Consultants",
+    "statAwaitingSettlement": "Awaiting Settlement",
+    "sessionPayoutsNote": "Session completion records a payable for the consultant's share. Settlement is manual: two admins approve, then mark paid with a reference. Nothing moves automatically.",
+    "noSessionPayouts": "No session payouts yet",
+    "noSessionPayoutsSub": "Completed sessions record a payable here once the client payment has settled.",
+    "thConsultant": "Consultant",
+    "thGross": "Gross",
+    "thCut": "Cut",
+    "thShare": "Consultant share",
+    "thSettlement": "Settlement",
+    "thCreated": "Created",
+    "statusVoid": "void",
+    "settlementManual": "Manual settlement"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Claim updated",
@@ -50916,7 +50996,7 @@
       "transferTo": "To {{name}}",
       "expires": "expires",
       "transferForYou": "{{name}} wants to make you the owner of this business.",
-      "acceptConfirm": "Accept ownership? You will be responsible for this business.",
+      "acceptConfirm": "Accept ownership? You will be responsible for this business. The former owner's API keys and integration tokens are revoked on transfer, and webhook secrets are rotated; new webhook secrets are shown to you once.",
       "accept": "Accept",
       "decline": "Decline",
       "transferStatus": {
@@ -50963,7 +51043,10 @@
       "targetDate": "Planned closing date",
       "reason": "Reason",
       "customerMessage": "Message for customers",
-      "exportConfirmed": "I exported and saved my records"
+      "exportConfirmed": "I exported and saved my records",
+      "credentialsRotated": "Ownership moved. {apiKeys} API keys revoked, {integrations} integrations disconnected, {webhooks} webhook secrets rotated. Reconnect integrations and issue new API keys from the integrations page.",
+      "newWebhookSecrets": "New webhook secrets (shown once, copy them now):",
+      "copySecret": "Copy secret"
     },
     "former": {
       "title": "Past workplaces",

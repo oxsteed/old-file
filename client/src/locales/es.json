@@ -16436,7 +16436,14 @@
         "yes": "Sí",
         "no": "No, necesito ayuda para elegir uno."
       },
-      "servicesPanelHeading": "Esto es lo que podemos ayudarte a configurar"
+      "servicesPanelHeading": "Esto es lo que podemos ayudarte a configurar",
+      "browseConsultants": {
+        "title": "Encuentra un consultor",
+        "subtitle": "Explora consultores aprobados y abre su perfil público, o inicia tu solicitud con uno de ellos.",
+        "viewProfile": "Ver perfil",
+        "startWith": "Empezar con {{name}}",
+        "minimumPrice": "Desde {{amount}}"
+      }
     },
     "email": "Correo electrónico",
     "firstName": "Nombre",
@@ -16822,7 +16829,19 @@
     "feedbackCount": "Cantidad de Retroalimentación",
     "positive": "Positiva",
     "negative": "Negativa",
-    "date": "Fecha"
+    "date": "Fecha",
+    "consultantRevenue": {
+      "viewRevenue": "Ver ingresos",
+      "title": "Ingresos de {{name}}",
+      "totalRevenue": "Ingresos totales",
+      "pendingRevenue": "Ingresos pendientes",
+      "refundedRevenue": "Ingresos reembolsados",
+      "completedPayments": "{{count}} pagos completados",
+      "pendingPayments": "{{count}} pagos pendientes",
+      "refundedPayments": "{{count}} pagos reembolsados",
+      "mixedCurrencies": "Estos pagos mezclan monedas ({{currencies}}), por lo que no aplica una sola moneda.",
+      "loadError": "No se pudieron cargar los ingresos de este consultor."
+    }
   },
   "scheduling": {
     "paymentRequired": "Paga esta sesión antes de reservar un horario.",
@@ -16832,6 +16851,7 @@
     "step3": "Paso 3 de 3: Confirma los detalles",
     "noAvailability": "No se encontraron fechas disponibles",
     "noSlots": "Sin horas disponibles en esta fecha",
+    "consultantUnavailable": "Este consultor ya no está disponible para reservas",
     "duration": "Duración de la Sesión",
     "duration60": "1 hora",
     "duration90": "1.5 horas",
@@ -16909,7 +16929,8 @@
     "attendanceConfirmedByConsultant": "El consultor confirmó su asistencia",
     "accept": "Aceptar",
     "decline": "Rechazar",
-    "withdraw": "Retirar"
+    "withdraw": "Retirar",
+    "consultantProvidesLink": "Tu consultor proporciona el enlace de la reunión para esta sesión."
   },
   "regionForm": {
     "boundaryTypes": {
@@ -24161,6 +24182,7 @@
       "assignConsultantFailed": "No se pudo asignar el consultor",
       "markedComplete": "Sesión marcada como completada. Correo de seguimiento en cola.",
       "markCompleteFailed": "No se pudo marcar la sesión como completada",
+      "deliverablesIncomplete": "Todos los hitos deben entregarse y aceptarse antes de poder marcar esta sesión como completada.",
       "markedNoShow": "Sesión marcada como inasistencia. Correo de seguimiento en cola.",
       "markNoShowFailed": "No se pudo marcar la sesión como inasistencia",
       "statusUpdated": "Estado actualizado correctamente",
@@ -24347,6 +24369,7 @@
       "loadFailed": "No se pudieron cargar las sesiones",
       "markedComplete": "Sesión marcada como completada",
       "markCompleteFailed": "No se pudo marcar como completada",
+      "deliverablesIncomplete": "Todos los hitos deben entregarse y aceptarse antes de poder marcar esta sesión como completada.",
       "cancelled": "Sesión cancelada",
       "cancelFailed": "No se pudo cancelar la sesión",
       "followUpSent": "Correo de seguimiento enviado",
@@ -29040,7 +29063,9 @@
       "cutPending": "Tu solicitud de una comisión del {{percent}}% está esperando la aprobación de un administrador. Tu comisión actual se mantiene en {{currentPercent}}% hasta entonces.",
       "cutFloorHint": "La comisión de OxSteed no puede bajar del {{percent}}% sin la aprobación de un administrador. Guardar un valor menor envía una solicitud.",
       "limit": "Límite de referencias activas: {{count}}",
-      "viewPublic": "Ver tu perfil público"
+      "viewPublic": "Ver tu perfil público",
+      "minPackageFloor": "Precio mínimo de paquete: {{amount}}",
+      "referralLimitCap": "Límite máximo de referencias: {{count}}"
     },
     "portfolio": {
       "label": "Portafolio",
@@ -29196,7 +29221,9 @@
         "yearsExperience": "Años de experiencia",
         "defaultCut": "Comisión OxSteed por defecto (bps)",
         "referralLimit": "Límite de referencias",
-        "minimumPackageCents": "Centavos mínimos del paquete"
+        "minimumPackageCents": "Centavos mínimos del paquete",
+        "defaultMeetingLink": "Enlace de reunión predeterminado",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Aceptar referencias",
@@ -29261,6 +29288,21 @@
       "label": "Compromisos",
       "title": "Tablero de hitos",
       "description": "Trabajo en curso con tus clientes: hitos, borradores y documentos."
+    },
+    "sessionPayouts": {
+      "label": "Pagos de sesión",
+      "title": "Pagos de sesión, liquidados manualmente",
+      "description": "Cuando se completa una sesión, tu parte se registra como pago pendiente. Un administrador lo liquida manualmente después de que dos administradores lo aprueben; nada se mueve automáticamente. Una parte pendiente está calculada, no liquidada.",
+      "settledTotal": "Liquidado hasta la fecha",
+      "loading": "Cargando pagos de sesión…",
+      "unknownSession": "Sesión de consultoría",
+      "pendingNote": "Tu parte está registrada y esperando que un administrador la liquide manualmente.",
+      "emptyTitle": "Aún no hay pagos de sesión",
+      "emptyDescription": "Las sesiones completadas registran tu parte aquí, y un administrador la liquida manualmente.",
+      "status": {
+        "pending": "Pendiente de liquidación",
+        "paid": "Liquidado"
+      }
     }
   },
   "consultantProposal": {
@@ -29403,7 +29445,17 @@
     "starting": "Iniciando…",
     "startButton": "Iniciar compromiso",
     "overdue": "vencido",
-    "adminEmpty": "Aún no hay hitos en este compromiso."
+    "adminEmpty": "Aún no hay hitos en este compromiso.",
+    "addMilestone": {
+      "title": "Añadir hito",
+      "namePlaceholder": "Nombre del hito",
+      "type": "Tipo",
+      "dueDate": "Fecha límite",
+      "descriptionPlaceholder": "Lo que recibe el cliente.",
+      "submit": "Añadir al tablero",
+      "nameRequired": "Se requiere el nombre del hito."
+    },
+    "milestoneAdded": "Hito añadido al tablero."
   },
   "consultantChange": {
     "title": "Cambios",
@@ -29418,7 +29470,8 @@
     "types": {
       "scope_revision": "Revisión de alcance",
       "deadline_adjustment": "Ajuste de plazo",
-      "additional_fee": "Tarifa adicional"
+      "additional_fee": "Tarifa adicional",
+      "engagement_deadline": "Plazo del encargo"
     },
     "milestone": "Hito",
     "wholeEngagement": "Todo el trabajo",
@@ -29571,7 +29624,8 @@
       "oxsteedShare": "Parte de OxSteed",
       "refunded": "Reembolsado: {{amount}} en {{count}} pagos.",
       "title": "Lo que ganó el trabajo completado",
-      "yourShare": "Su parte"
+      "yourShare": "Su parte",
+      "mixedCurrencies": "Estos totales mezclan monedas ({{currencies}}), por lo que no aplica una sola moneda."
     },
     "hint": "Los informes cubren solo sus propios compromisos. Las ganancias son pagos completados divididos según el porcentaje acordado.",
     "label": "Operar la práctica",
@@ -42505,7 +42559,33 @@
     "statActivePackages": "Paquetes activos",
     "statPendingPayments": "Pagos pendientes",
     "statRefundsIssued": "Reembolsos emitidos",
-    "toastUpdateFailed": "No se pudo actualizar el paquete"
+    "toastUpdateFailed": "No se pudo actualizar el paquete",
+    "tabPayments": "Pagos de sesiones",
+    "noPayments": "Aún no hay pagos de sesiones",
+    "noPaymentsSub": "Los pagos de sesiones completadas aparecerán aquí cuando los clientes paguen una sesión programada.",
+    "thPaymentId": "Pago",
+    "refund": "Reembolsar",
+    "refundConfirm": "Emitir reembolso",
+    "refundReasonPlaceholder": "Motivo del reembolso (obligatorio)",
+    "refundDone": "Reembolso emitido",
+    "refundFailed": "No se pudo emitir el reembolso",
+    "refundPending": "El reembolso se está procesando",
+    "statusRefunded": "reembolsado",
+    "statusProcessing": "procesando",
+    "tabSessionPayouts": "Pagos de sesión",
+    "statSettledPayouts": "Pagado a consultores",
+    "statAwaitingSettlement": "Pendiente de liquidación",
+    "sessionPayoutsNote": "Al completar una sesión se registra un pago pendiente por la parte del consultor. La liquidación es manual: dos administradores aprueban y luego marcan pagado con una referencia. Nada se mueve automáticamente.",
+    "noSessionPayouts": "Aún no hay pagos de sesión",
+    "noSessionPayoutsSub": "Las sesiones completadas registrarán un pago aquí una vez que el pago del cliente se haya liquidado.",
+    "thConsultant": "Consultor",
+    "thGross": "Bruto",
+    "thCut": "Comisión",
+    "thShare": "Parte del consultor",
+    "thSettlement": "Liquidación",
+    "thCreated": "Creado",
+    "statusVoid": "anulado",
+    "settlementManual": "Liquidación manual"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Reclamación actualizada",
@@ -50916,7 +50996,7 @@
       "transferTo": "Para {{name}}",
       "expires": "vence",
       "transferForYou": "{{name}} quiere hacerte dueño de este negocio.",
-      "acceptConfirm": "¿Aceptar la propiedad? Serás responsable de este negocio.",
+      "acceptConfirm": "¿Aceptar la propiedad? Serás responsable de este negocio. Al transferir, se revocan las claves de API y los tokens de integración del propietario anterior y se rotan los secretos de webhook; los nuevos secretos de webhook se te muestran una sola vez.",
       "accept": "Aceptar",
       "decline": "Rechazar",
       "transferStatus": {
@@ -50963,7 +51043,10 @@
       "targetDate": "Fecha prevista de cierre",
       "reason": "Motivo",
       "customerMessage": "Mensaje para clientes",
-      "exportConfirmed": "Exporté y guardé mis registros"
+      "exportConfirmed": "Exporté y guardé mis registros",
+      "credentialsRotated": "La propiedad cambió. Se revocaron {apiKeys} claves de API, se desconectaron {integrations} integraciones y se rotaron {webhooks} secretos de webhook. Vuelve a conectar las integraciones y emite nuevas claves de API desde la página de integraciones.",
+      "newWebhookSecrets": "Nuevos secretos de webhook (se muestran una sola vez, cópialos ahora):",
+      "copySecret": "Copiar secreto"
     },
     "former": {
       "title": "Lugares de trabajo anteriores",

@@ -6,10 +6,28 @@ const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { logAdminAction } = require('../services/auditService');
 const { csvRow } = require('../utils/csv');
 const { nextConsultingInvoiceNumber } = require('../utils/consultingInvoiceNumber');
+// G10-26: the manual follow-up email carries a feedback link; the token
+// lives on the scheduled row when one exists, otherwise on the session.
+const { mintFeedbackToken, recordFollowup } = require('../utils/consultingFeedbackToken');
+const { sendNotification } = require('../services/notificationService');
 // Group 10 item 520: completing a session whose scheduled start is still
 // in the future is refused; the start instant is computed in the row's
 // stored zone.
 const { sessionStartInstant } = require('../utils/consultingTimezone');
+// G10-1 session settlement leg, MANUAL (D-1449): completion creates the
+// payable; settlement is a two-approver mark-paid, never automatic.
+const {
+  createPayoutForCompletedSession,
+  getSessionPayoutById,
+  getSettlementTotals,
+  listSessionPayouts,
+  notifyConsultantPaid,
+} = require('../services/consultantSessionPayoutService');
+const { withTransaction } = require('../utils/transaction');
+// G10-3 (Dec 6 slice A, D-1398): legacy assignment routes through
+// contractor-profile eligibility (approval + paying-client grant).
+const { consultantEnforcement } = require('../services/access/flags');
+const { checkPayingAccess } = require('../services/access/consultantGate');
 
 const VALID_CONSULTING_STATUSES = ['pending', 'contacted', 'scheduled', 'in_progress', 'completed', 'cancelled', 'archived'];
 
@@ -102,6 +120,33 @@ exports.assignConsultantToRequest = async (req, res) => {
       [consultant_id]
     );
     if (!consultant.rows.length) return res.status(404).json({ error: 'Consultant not found' });
+
+    // G10-3 (Dec 6 slice A, D-1398): the legacy row alone is not
+    // eligibility. The consultant's user must hold an approved, active
+    // contractor profile (same predicate as the intake addressing check,
+    // D-104), and in enforce mode the paying-client grant must allow
+    // new referrals (same code as the business-launch assignment).
+    const consultantUserId = consultant.rows[0].user_id;
+    const { rows: [profile] } = await db.query(
+      `SELECT user_id FROM consultant_contractor_profiles
+        WHERE user_id = $1 AND approval_status = 'approved' AND is_active = TRUE`,
+      [consultantUserId]
+    );
+    if (!profile) {
+      return res.status(409).json({
+        error: 'This consultant does not have an approved profile and cannot be assigned.',
+        code: 'consultant_profile_not_approved',
+      });
+    }
+    if (consultantEnforcement() === 'enforce') {
+      const decision = await checkPayingAccess(consultantUserId);
+      if (!decision.allowed) {
+        return res.status(409).json({
+          error: 'This consultant is not eligible for a new referral.',
+          code: 'consultant_access_inactive',
+        });
+      }
+    }
 
     const result = await db.query(
       `UPDATE consulting_sessions SET consultant_id = $1, assigned_at = NOW(), status = 'scheduled'
@@ -242,7 +287,7 @@ exports.getDashboardStats = async (req, res) => {
  * GET /api/consulting/admin/sessions
  */
 exports.listSessions = async (req, res) => {
-  const { page = 1, limit = 20, status = '', service_tier = '', search = '' } = req.query;
+  const { page = 1, limit = 20, status = '', service_tier = '', search = '', include_archived = '' } = req.query;
 
   const pageNum = parseInt(page) || 1;
   const limitNum = Math.min(parseInt(limit) || 20, 100);
@@ -258,6 +303,11 @@ exports.listSessions = async (req, res) => {
       conditions.push(`status = $${paramIndex}`);
       values.push(status);
       paramIndex++;
+    } else if (String(include_archived).trim().toLowerCase() !== 'true') {
+      // G10-27 residual (item 18, D-1420): archived sessions are hidden
+      // by default. An explicit status filter still wins (status=archived
+      // lists them), and ?include_archived=true opts the whole list in.
+      conditions.push(`status <> 'archived'`);
     }
 
     if (service_tier) {
@@ -350,10 +400,20 @@ exports.updateSessionDetails = async (req, res) => {
   const { id } = req.params;
   const { status, consultant_assigned_id, scheduled_at, notes, meeting_url } = req.body;
 
+  // Group 10 Slice E (G10-30 residual, D-1427): the engagement date moves
+  // only through an approved engagement-deadline change request. A silent
+  // admin edit here used to rewrite scheduled_at with no approval, no
+  // notice, and no history row, so it is refused outright. Initial
+  // scheduling still lives on PATCH /admin/requests/:id/status (the admin
+  // scheduler UI) and on session creation.
+  if (scheduled_at !== undefined && scheduled_at !== null) {
+    return res.status(400).json({ error: 'Move the engagement date through an approved change request', code: 'scheduled_at_change_request_only' });
+  }
+
   try {
     // Verify session exists
     const sessionCheck = await db.query(
-      'SELECT id, status FROM consulting_sessions WHERE id = $1',
+      'SELECT id, status, user_id, email, first_name, consultant_assigned_id FROM consulting_sessions WHERE id = $1',
       [id]
     );
 
@@ -419,12 +479,6 @@ exports.updateSessionDetails = async (req, res) => {
       }
     }
 
-    if (scheduled_at) {
-      updates.push(`scheduled_at = $${paramIndex}`);
-      values.push(scheduled_at);
-      paramIndex++;
-    }
-
     if (meeting_url !== undefined) {
       updates.push(`meeting_url = $${paramIndex}`);
       values.push(meeting_url);
@@ -459,19 +513,85 @@ exports.updateSessionDetails = async (req, res) => {
     // confirmed booking (audit G10-4). The dedicated cancel endpoint
     // records the reason and refund request; this mirror keeps the two
     // statuses from diverging when an admin uses the dropdown instead.
-    if (status === 'cancelled') {
-      await db.query(
+    //
+    // G10-4 residual (Dec 6 Slice C): the mirror used to be silent — no
+    // notification and no refund_requested on record. It now records the
+    // reason + refund request on the scheduled row and notifies both
+    // parties (in-app + email), exactly as the unified cancel endpoint
+    // does. The unified endpoint stays the preferred path when a
+    // scheduled row exists (the admin UI routes there); this mirror is
+    // the fallback for sessions with no appointment row. Notifications
+    // are best-effort and never fail the status write.
+    if (status === 'cancelled' && sessionCheck.rows[0].status !== 'cancelled') {
+      const { reason, refund_requested } = req.body || {};
+      const mirror = await db.query(
         `UPDATE consulting_sessions_scheduled
-            SET status = 'cancelled', cancelled_at = NOW(), updated_at = NOW()
-          WHERE session_id = $1 AND status IN ('pending_confirmation', 'confirmed')`,
-        [id],
+            SET status = 'cancelled', cancellation_reason = $1, refund_requested = $2,
+                cancelled_by = $3, cancelled_at = NOW(), updated_at = NOW()
+          WHERE session_id = $4 AND status IN ('pending_confirmation', 'confirmed')
+          RETURNING id`,
+        [reason?.trim() || null, refund_requested === true, req.user.id, id],
       );
+      const scheduledId = mirror.rows[0]?.id || null;
+      const prev = sessionCheck.rows[0];
+      const cancelData = {
+        session_id: id,
+        scheduled_session_id: scheduledId,
+        refund_requested: refund_requested === true,
+      };
+      const cancelKey = scheduledId || `session-${id}`;
+      try {
+        if (prev.user_id) {
+          await sendNotification({
+            userId: prev.user_id,
+            type: 'consulting_session_cancelled',
+            data: cancelData,
+            action_url: '/consulting/portal',
+            idempotencyKey: `consulting-session-cancelled:${cancelKey}:client`,
+          });
+        }
+        if (prev.consultant_assigned_id) {
+          await sendNotification({
+            userId: prev.consultant_assigned_id,
+            type: 'consulting_session_cancelled',
+            data: cancelData,
+            action_url: '/consulting/contractor-dashboard',
+            idempotencyKey: `consulting-session-cancelled:${cancelKey}:consultant`,
+          });
+        }
+      } catch (notifyErr) {
+        logger.warn('Failed to notify consulting session cancellation', { sessionId: id, error: notifyErr.message });
+      }
+      if (prev.email) {
+        await sendConsultingNotification({
+          to: prev.email,
+          subject: 'Your consulting session was cancelled',
+          title: 'Your consulting session was cancelled',
+          intro: `Hi ${prev.first_name || 'there'}, your consulting session was cancelled by an administrator.${refund_requested === true ? ' A refund was requested and will be reviewed.' : ' If you paid for this session, contact support about a refund.'}`,
+          logContext: { kind: 'consultant_session_cancelled', session_id: id },
+        });
+      }
+      if (prev.consultant_assigned_id) {
+        const consultantUser = await db.query(
+          'SELECT email, first_name FROM users WHERE id = $1',
+          [prev.consultant_assigned_id],
+        );
+        if (consultantUser.rows.length && consultantUser.rows[0].email) {
+          await sendConsultingNotification({
+            to: consultantUser.rows[0].email,
+            subject: 'A consulting session was cancelled',
+            title: 'A consulting session was cancelled',
+            intro: `Hi ${consultantUser.rows[0].first_name || 'there'}, a consulting session assigned to you was cancelled by an administrator.`,
+            logContext: { kind: 'consultant_session_cancelled', session_id: id },
+          });
+        }
+      }
     }
 
     logger.info('Consulting session updated', {
       adminId: req.user?.id,
       sessionId: id,
-      updates: { status, consultant_assigned_id, scheduled_at },
+      updates: { status, consultant_assigned_id },
     });
 
     return res.json(result.rows[0]);
@@ -494,7 +614,7 @@ exports.completeSession = async (req, res) => {
     // sessions, so it cannot be a precondition — and the mirror table must
     // not be the only thing updated.
     const existing = await db.query(
-      'SELECT id, status FROM consulting_sessions WHERE id = $1',
+      'SELECT id, status, consultant_assigned_id FROM consulting_sessions WHERE id = $1',
       [sessionId]
     );
     if (existing.rows.length === 0) {
@@ -528,31 +648,78 @@ exports.completeSession = async (req, res) => {
       }
     }
 
-    // Mark session as completed
-    const result = await db.query(
-      `UPDATE consulting_sessions
-       SET status = 'completed', updated_at = NOW()
-       WHERE id = $1
-       RETURNING *`,
-      [sessionId]
+    // Group 10 item 541/542 (G10-16): closeout confirmation is gated on
+    // the final deliverable checklist, but admin completeSession was not —
+    // one click marked the session completed with work still outstanding,
+    // and the feedback cron then asked the client to rate work never
+    // delivered. Mirror the checklist's two deliverable keys here
+    // (all_drafts_delivered + all_milestones_accepted, computed exactly
+    // as computeChecklist does in consultantCloseoutController): a
+    // pending/in_progress milestone is undelivered, and only 'accepted'
+    // counts as accepted. A session with no milestones passes vacuously,
+    // the same as the checklist.
+    const { rows: deliverables } = await db.query(
+      'SELECT status FROM consulting_deliverables WHERE session_id = $1',
+      [sessionId],
     );
+    const total = deliverables.length;
+    const undelivered = deliverables.filter(
+      (d) => d.status === 'pending' || d.status === 'in_progress',
+    ).length;
+    const accepted = deliverables.filter((d) => d.status === 'accepted').length;
+    const unmet = [];
+    if (undelivered !== 0) unmet.push('all_drafts_delivered');
+    if (accepted !== total) unmet.push('all_milestones_accepted');
+    if (unmet.length > 0) {
+      return res.status(409).json({
+        error: 'The final deliverable checklist is not complete',
+        code: 'checklist_incomplete',
+        unmet,
+      });
+    }
 
-    // Keep the scheduler mirror row consistent when one exists.
-    await db.query(
-      `UPDATE consulting_sessions_scheduled
-       SET status = 'completed', updated_at = NOW()
-       WHERE session_id = $1`,
-      [sessionId]
-    );
+    // G10-1 manual settlement leg (D-1449): completion and the payable
+    // commit atomically. The session is never completed without its leg
+    // and a leg is never created without the completion; the payable
+    // itself moves nothing (no sweeper, no rail attempt) until an admin
+    // marks it paid under the two-approver discipline. createPayout
+    // returns null when there is nothing to pay (no consultant assigned,
+    // no completed payment, non-positive share) — fail closed, no row.
+    const { session, sessionPayout } = await withTransaction(db, async (client) => {
+      // Mark session as completed
+      const result = await client.query(
+        `UPDATE consulting_sessions
+         SET status = 'completed', updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`,
+        [sessionId]
+      );
+
+      // Keep the scheduler mirror row consistent when one exists.
+      await client.query(
+        `UPDATE consulting_sessions_scheduled
+         SET status = 'completed', updated_at = NOW()
+         WHERE session_id = $1`,
+        [sessionId]
+      );
+
+      const payout = await createPayoutForCompletedSession(client, {
+        session: existing.rows[0],
+        adminUserId: req.user?.id || null,
+      });
+      return { session: result.rows[0], sessionPayout: payout };
+    });
 
     logger.info('Consulting session marked as completed', {
       adminId: req.user?.id,
       sessionId,
+      sessionPayoutId: sessionPayout?.id || null,
     });
 
     return res.json({
       message: 'Session marked as completed. Post-session follow-up email will be sent automatically.',
-      session: result.rows[0],
+      session,
+      sessionPayout,
     });
   } catch (err) {
     logger.error('Error completing consulting session', { sessionId, err });
@@ -820,7 +987,20 @@ exports.getEnhancedDashboardStats = async (req, res) => {
     const total = parseInt(s.completed_sessions) + parseInt(s.cancelled_sessions);
     const cancellationRate = total > 0 ? Math.round((parseInt(s.cancelled_sessions) / total) * 100) : 0;
 
-    return res.json({ ...s, cancellation_rate: cancellationRate });
+    // G10-1 manual settlement leg (D-1449): the earnings report stays
+    // honest about what is settled vs merely computed. total_revenue_cents
+    // is gross client payments; the session-payout totals are consultant
+    // shares, split into paid (two admins marked paid) and pending
+    // (computed, not yet settled).
+    const settlement = await getSettlementTotals();
+    return res.json({
+      ...s,
+      cancellation_rate: cancellationRate,
+      settled_session_payout_cents: settlement.settled_cents,
+      settled_session_payout_count: settlement.settled_count,
+      pending_session_payout_cents: settlement.pending_cents,
+      pending_session_payout_count: settlement.pending_count,
+    });
   } catch (err) {
     logger.error('Error fetching enhanced dashboard stats', { err });
     return res.status(500).json({ error: 'Failed to fetch stats' });
@@ -845,6 +1025,38 @@ exports.listPurchases = async (req, res) => {
   } catch (err) {
     logger.error('Error listing consulting purchases', { err });
     return res.status(500).json({ error: 'Failed to fetch purchases' });
+  }
+};
+
+/**
+ * List session payments for the admin payments page
+ * GET /api/consulting/admin/payments
+ * Group 10 Slice E (G10-39 residual, D-1430): POST /consulting/refund
+ * existed server-side with no admin UI calling it. The refund action on
+ * the payments page needs the consulting_payments rows themselves (the
+ * purchases tab lists consulting_purchases, a different table), so this
+ * endpoint lists them with the payer attached. Refunds stay on the
+ * existing refund endpoint, which requires the issue_refunds grant and
+ * refuses anything that is not a completed Stripe payment.
+ */
+exports.listPayments = async (req, res) => {
+  try {
+    const result = await db.query(`
+      SELECT cp.id, cp.session_scheduled_id, cp.amount_cents, cp.service_tier,
+             cp.status, cp.stripe_payment_intent_id, cp.refund_reason,
+             cp.refunded_at, cp.created_at,
+             cs.user_id AS payer_user_id, cs.email AS payer_email,
+             cs.first_name AS payer_first_name, cs.last_name AS payer_last_name
+        FROM consulting_payments cp
+        LEFT JOIN consulting_sessions_scheduled css ON css.id = cp.session_scheduled_id
+        LEFT JOIN consulting_sessions cs ON cs.id = css.session_id
+       ORDER BY cp.created_at DESC
+       LIMIT 100
+    `);
+    return res.json(result.rows);
+  } catch (err) {
+    logger.error('Error listing consulting payments', { err });
+    return res.status(500).json({ error: 'Failed to fetch payments' });
   }
 };
 
@@ -973,9 +1185,12 @@ exports.markInvoicePaid = async (req, res) => {
       );
     }
     if (invoice.session_scheduled_id && !invoice.consulting_payment_id) {
+      // G10-C3 (item 20, D-1422): off-platform invoice payments are
+      // recorded in USD, the currency the invoice amounts are priced
+      // in; written explicitly so the row carries its own currency.
       const { rows: pay } = await client.query(
-        `INSERT INTO consulting_payments (session_scheduled_id, amount_cents, service_tier, status, payment_method)
-         VALUES ($1, $2, COALESCE($3, 'off_platform'), 'completed', $4)
+        `INSERT INTO consulting_payments (session_scheduled_id, amount_cents, service_tier, status, payment_method, currency)
+         VALUES ($1, $2, COALESCE($3, 'off_platform'), 'completed', $4, 'USD')
          RETURNING id`,
         [invoice.session_scheduled_id, invoice.amount_cents, invoice.service_tier, `off_platform_${method}`]
       );
@@ -997,6 +1212,155 @@ exports.markInvoicePaid = async (req, res) => {
     if (client) await client.query('ROLLBACK').catch(() => {});
     logger.error('markInvoicePaid error', { error: err.message });
     return res.status(500).json({ error: 'Failed to mark invoice paid' });
+  } finally {
+    if (client) client.release();
+  }
+};
+
+/**
+ * List session payout legs for the admin payments page
+ * GET /api/consulting/admin/session-payouts
+ * G10-1 manual settlement leg (D-1449): the payable created at session
+ * completion, settled only by a two-approver mark-paid. No sweeper, no
+ * rail attempt, no auto-correction touches these rows.
+ */
+exports.listSessionPayouts = async (req, res) => {
+  try {
+    const rows = await listSessionPayouts({ status: req.query?.status, consultantId: req.query?.consultantId });
+    return res.json(rows);
+  } catch (err) {
+    logger.error('Error listing consulting session payouts', { err });
+    return res.status(500).json({ error: 'Failed to fetch session payouts' });
+  }
+};
+
+/**
+ * Record one admin's approval of a session-payout mark-paid. Mirrors
+ * approveMarkPaid (G10-7) exactly: first call records the first
+ * approver, the second must be a different admin and completes the
+ * approval, a repeat call once both exist replays the state.
+ * POST /api/consulting/admin/session-payouts/:payoutId/approve-mark-paid
+ */
+exports.approveSessionPayoutMarkPaid = async (req, res) => {
+  const payoutId = String(req.params.payoutId || '');
+  const adminId = req.user?.id || null;
+  if (!payoutId) return res.status(400).json({ error: 'Invalid payout id' });
+  if (!adminId) return res.status(401).json({ error: 'Authentication required' });
+  let client;
+  try {
+    client = await db.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT id, status, mark_paid_first_approver, mark_paid_second_approver
+       FROM consulting_session_payouts WHERE id = $1 FOR UPDATE`,
+      [payoutId]
+    );
+    if (!rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Session payout not found' });
+    }
+    const payout = rows[0];
+    if (payout.status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: `Session payout is ${payout.status}`, code: 'invalid_payout_status', status: payout.status });
+    }
+    if (payout.mark_paid_first_approver && payout.mark_paid_second_approver) {
+      await client.query('ROLLBACK');
+      return res.json({ payoutId, approvals: 2, status: payout.status });
+    }
+    if (!payout.mark_paid_first_approver) {
+      await client.query(
+        `UPDATE consulting_session_payouts SET mark_paid_first_approver = $2, mark_paid_first_approved_at = NOW(), updated_at = NOW() WHERE id = $1`,
+        [payoutId, adminId]
+      );
+      await logAdminAction({
+        adminId, action: 'consulting_session_payout_mark_paid_approved', targetType: 'consulting_session_payout',
+        targetId: String(payoutId), req, client,
+        before: { approvals: 0 }, after: { approvals: 1 },
+      });
+      await client.query('COMMIT');
+      return res.json({ payoutId, approvals: 1, status: payout.status });
+    }
+    if (payout.mark_paid_first_approver === adminId) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'A second, different admin must approve this mark-paid', code: 'second_approver_required', approvals: 1 });
+    }
+    await client.query(
+      `UPDATE consulting_session_payouts SET mark_paid_second_approver = $2, mark_paid_second_approved_at = NOW(), updated_at = NOW() WHERE id = $1`,
+      [payoutId, adminId]
+    );
+    await logAdminAction({
+      adminId, action: 'consulting_session_payout_mark_paid_approved', targetType: 'consulting_session_payout',
+      targetId: String(payoutId), req, client,
+      before: { approvals: 1 }, after: { approvals: 2 },
+    });
+    await client.query('COMMIT');
+    return res.json({ payoutId, approvals: 2, status: payout.status });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    logger.error('approveSessionPayoutMarkPaid error', { error: err.message });
+    return res.status(500).json({ error: 'Failed to approve mark-paid' });
+  } finally {
+    if (client) client.release();
+  }
+};
+
+/**
+ * Mark a session payout paid. Mirrors markInvoicePaid (G10-7): the
+ * UPDATE predicate requires the row pending AND both approvers present
+ * and different, so a single admin can never conjure a completed
+ * payment; the reference is required; the method is allowlisted; the
+ * audit write rides inside the transaction. Nothing moves money: this
+ * records an off-platform settlement the admin performed elsewhere.
+ * PATCH /api/consulting/admin/session-payouts/:payoutId/mark-paid
+ */
+exports.markSessionPayoutPaid = async (req, res) => {
+  const payoutId = String(req.params.payoutId || '');
+  const method = String(req.body?.method || '');
+  const reference = req.body?.reference ? String(req.body.reference).trim().slice(0, 200) : null;
+  if (!payoutId) return res.status(400).json({ error: 'Invalid payout id' });
+  if (!INVOICE_PAID_METHODS.has(method)) return res.status(400).json({ error: 'Invalid payment method', code: 'invalid_method' });
+  if (!reference) return res.status(400).json({ error: 'Payment reference is required', code: 'reference_required' });
+  let client;
+  try {
+    client = await db.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `UPDATE consulting_session_payouts
+       SET status = 'paid', paid_at = NOW(), paid_method = $2, paid_reference = $3, paid_by = $4, updated_at = NOW()
+       WHERE id = $1 AND status = 'pending'
+         AND mark_paid_first_approver IS NOT NULL
+         AND mark_paid_second_approver IS NOT NULL
+         AND mark_paid_first_approver <> mark_paid_second_approver
+       RETURNING *`,
+      [payoutId, method, reference, req.user?.id || null]
+    );
+    if (!rows.length) {
+      await client.query('ROLLBACK');
+      const payout = await getSessionPayoutById(payoutId);
+      if (!payout) return res.status(404).json({ error: 'Session payout not found' });
+      if (payout.status === 'pending') {
+        return res.status(409).json({ error: 'Two distinct admins must approve this mark-paid first', code: 'mark_paid_not_approved', approvals: payout.approvals });
+      }
+      return res.status(409).json({ error: `Session payout is ${payout.status}`, code: 'invalid_payout_status', status: payout.status });
+    }
+    const payout = rows[0];
+    await logAdminAction({
+      adminId: req.user?.id,
+      action: 'consulting_session_payout_marked_paid',
+      targetType: 'consulting_session_payout',
+      targetId: String(payout.id),
+      req, client,
+      before: { status: 'pending' },
+      after: { status: 'paid', method, reference, consultant_share_cents: payout.consultant_share_cents },
+    });
+    await client.query('COMMIT');
+    await notifyConsultantPaid(payout);
+    return res.json(payout);
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    logger.error('markSessionPayoutPaid error', { error: err.message });
+    return res.status(500).json({ error: 'Failed to mark session payout paid' });
   } finally {
     if (client) client.release();
   }
@@ -1249,6 +1613,15 @@ exports.sendSessionReminder = async (req, res) => {
 /**
  * Send follow-up email after session
  * POST /api/consulting/admin/sessions/:id/send-followup
+ *
+ * G10-26: the manual follow-up used to carry no feedback link at all.
+ * It now mints a feedback token (on the scheduled row when one exists,
+ * otherwise on the session itself) and links it, so the client can leave
+ * feedback from the email just as they can from the cron's post-session
+ * email. The send is recorded so the 18:00 cron does not email the same
+ * session a second time: 'post_session' when the session is already
+ * completed, 'custom' otherwise (a pre-completion manual send must not
+ * suppress the post-session email that is still owed).
  */
 exports.sendSessionFollowUp = async (req, res) => {
   const { id } = req.params;
@@ -1258,12 +1631,18 @@ exports.sendSessionFollowUp = async (req, res) => {
 
     const session = result.rows[0];
     if (session.email) {
+      const minted = await mintFeedbackToken(db, session.id);
+      const feedbackUrl = minted?.url || null;
+      const feedbackLine = feedbackUrl
+        ? `We would love to hear about your experience. Please share your feedback here (takes less than 2 minutes): ${feedbackUrl}`
+        : 'We would love to hear about your experience. Reply to this email with any feedback.';
       const rendered = renderOxSteedEmail({
         language: 'en',
         preheader: 'Thank You - Consulting Session Follow-up',
         eyebrow: 'OXSTEED CONSULTING',
         title: 'Thank you for your session',
-        intro: `Hi ${session.first_name || 'there'}, thank you for your consulting session with OxSteed. We hope it was valuable. Please review your action items and reach out if you have any questions about next steps. We look forward to supporting your business journey.`,
+        intro: `Hi ${session.first_name || 'there'}, thank you for your consulting session with OxSteed. We hope it was valuable. Please review your action items and reach out if you have any questions about next steps. We look forward to supporting your business journey. ${feedbackLine}`,
+        cta: feedbackUrl ? { url: feedbackUrl, label: 'Share your feedback' } : undefined,
         footerText: 'The OxSteed Consulting Team',
       });
       // Review P3-844: sendEmail resolves { success: false } instead of
@@ -1278,6 +1657,14 @@ exports.sendSessionFollowUp = async (req, res) => {
         logger.error('Error sending follow-up email', { id, error: delivery?.error || 'unknown' });
         return res.status(500).json({ error: 'Failed to send follow-up' });
       }
+      // Record the send so the cron does not repeat it for a completed
+      // session; a manual send on a not-yet-completed session records as
+      // 'custom' so the post-session email is still owed at completion.
+      await recordFollowup(db, {
+        scheduledId: minted?.scheduledId || null,
+        sessionId: session.id,
+        followupType: session.status === 'completed' ? 'post_session' : 'custom',
+      }).catch((err) => logger.warn('Failed to record manual follow-up', { id, error: err.message }));
     }
 
     return res.json({ message: 'Follow-up email sent' });

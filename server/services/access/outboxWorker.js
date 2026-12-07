@@ -34,6 +34,7 @@ const COPY = {
     'access_request.declined': ['Application not approved', (c) => `Your application for ${c} was not approved. Open it to see why and what you can do next.`],
     'access_grant.suspended': ['Access paused', (c) => `Your access for ${c} is paused. Your customer account still works.`],
     'access_grant.revoked': ['Access removed', (c) => `Your access for ${c} was removed. Your customer account still works.`],
+    'access_grant.expired': ['Access expired', (c) => `Your access for ${c} expired. Your customer account still works.`],
     'access_grant.active': ['Access restored', (c) => `Your access for ${c} is active again.`],
   },
   es: {
@@ -43,6 +44,7 @@ const COPY = {
     'access_request.declined': ['Solicitud no aprobada', (c) => `Tu solicitud para ${c} no fue aprobada. Ábrela para ver el motivo y qué puedes hacer.`],
     'access_grant.suspended': ['Acceso en pausa', (c) => `Tu acceso para ${c} está en pausa. Tu cuenta de cliente sigue funcionando.`],
     'access_grant.revoked': ['Acceso retirado', (c) => `Se retiró tu acceso para ${c}. Tu cuenta de cliente sigue funcionando.`],
+    'access_grant.expired': ['Acceso vencido', (c) => `Tu acceso para ${c} venció. Tu cuenta de cliente sigue funcionando.`],
     'access_grant.active': ['Acceso restablecido', (c) => `Tu acceso para ${c} está activo de nuevo.`],
   },
   fr: {
@@ -52,6 +54,7 @@ const COPY = {
     'access_request.declined': ['Demande non approuvée', (c) => `Votre demande pour ${c} n'a pas été approuvée. Ouvrez-la pour connaître la raison et la suite.`],
     'access_grant.suspended': ['Accès suspendu', (c) => `Votre accès pour ${c} est suspendu. Votre compte client fonctionne toujours.`],
     'access_grant.revoked': ['Accès retiré', (c) => `Votre accès pour ${c} a été retiré. Votre compte client fonctionne toujours.`],
+    'access_grant.expired': ['Accès expiré', (c) => `Votre accès pour ${c} a expiré. Votre compte client fonctionne toujours.`],
     'access_grant.active': ['Accès rétabli', (c) => `Votre accès pour ${c} est de nouveau actif.`],
   },
   ht: {
@@ -61,6 +64,7 @@ const COPY = {
     'access_request.declined': ['Demann pa apwouve', (c) => `Demann ou pou ${c} pa apwouve. Louvri l pou w wè poukisa ak sa ou ka fè.`],
     'access_grant.suspended': ['Aksè sispann pou kounye a', (c) => `Aksè ou pou ${c} sispann pou kounye a. Kont kliyan ou toujou mache.`],
     'access_grant.revoked': ['Aksè retire', (c) => `Yo retire aksè ou pou ${c}. Kont kliyan ou toujou mache.`],
+    'access_grant.expired': ['Aksè ekspire', (c) => `Aksè ou pou ${c} ekspire. Kont kliyan ou toujou mache.`],
     'access_grant.active': ['Aksè retabli', (c) => `Aksè ou pou ${c} aktif ankò.`],
   },
   ar: {
@@ -70,6 +74,7 @@ const COPY = {
     'access_request.declined': ['لم تتم الموافقة على الطلب', (c) => `لم تتم الموافقة على طلبك لـ${c}. افتحه لمعرفة السبب والخطوة التالية.`],
     'access_grant.suspended': ['تم إيقاف الوصول مؤقتًا', (c) => `تم إيقاف وصولك إلى ${c} مؤقتًا. لا يزال حساب العميل يعمل.`],
     'access_grant.revoked': ['تمت إزالة الوصول', (c) => `تمت إزالة وصولك إلى ${c}. لا يزال حساب العميل يعمل.`],
+    'access_grant.expired': ['انتهت صلاحية الوصول', (c) => `انتهت صلاحية وصولك إلى ${c}. لا يزال حساب العميل يعمل.`],
     'access_grant.active': ['تمت استعادة الوصول', (c) => `أصبح وصولك إلى ${c} نشطًا مرة أخرى.`],
   },
 };

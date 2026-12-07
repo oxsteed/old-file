@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { schedulingApi } from '../api/scheduling';
+import { formatSessionDateTime, formatSessionTime } from '../utils/consultingSessionTime';
 import './ConsultantSessionDialogs.css';
 
 // Group 10 Slice C, item 518: propose a new time for a confirmed
@@ -27,6 +28,10 @@ export default function ConsultantRescheduleDialog({ consultantId, scheduledSess
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  // G10-17 (Dec 6 slice A, D-1400/D-1401): the slot endpoints 404 when
+  // the consultant lost approval or the paying-client grant. Show that
+  // inline instead of an empty date list plus a generic load error.
+  const [consultantUnavailable, setConsultantUnavailable] = useState(false);
 
   // The viewer's own zone: slots convert to it, the proposal posts
   // canonical times.
@@ -42,8 +47,12 @@ export default function ConsultantRescheduleDialog({ consultantId, scheduledSess
         const res = await schedulingApi.getNextAvailableDates(consultantId, 30, durationMinutes, clientTimezone);
         const payload = res.data;
         if (!cancelled) setDates(Array.isArray(payload) ? payload : (payload.dates || []));
-      } catch {
-        toast.error(t('common.errorLoading'));
+      } catch (err) {
+        if (err.response?.status === 404) {
+          if (!cancelled) setConsultantUnavailable(true);
+        } else {
+          toast.error(t('common.errorLoading'));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -64,8 +73,12 @@ export default function ConsultantRescheduleDialog({ consultantId, scheduledSess
         if (cancelled) return;
         setSlotsMeta(Array.isArray(payload) ? null : { timezone: payload.timezone, client_timezone: payload.client_timezone });
         setSlots(Array.isArray(payload) ? payload : (payload.slots || []));
-      } catch {
-        toast.error(t('common.errorLoading'));
+      } catch (err) {
+        if (err.response?.status === 404) {
+          if (!cancelled) setConsultantUnavailable(true);
+        } else {
+          toast.error(t('common.errorLoading'));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -107,9 +120,11 @@ export default function ConsultantRescheduleDialog({ consultantId, scheduledSess
         <p className="text-sm mb-4 csd-muted">
           {t('scheduling.rescheduleCurrent', {
             date: scheduledSession?.scheduled_date
-              ? new Date(`${scheduledSession.scheduled_date}T${scheduledSession.scheduled_time || '09:00'}`).toLocaleDateString(dateLocale, { weekday: 'long', month: 'long', day: 'numeric' })
+              ? formatSessionDateTime(scheduledSession.scheduled_date, scheduledSession.scheduled_time, scheduledSession.timezone, dateLocale, { includeTime: false })
               : '',
-            time: String(scheduledSession?.scheduled_time || '').slice(0, 5),
+            time: scheduledSession?.scheduled_date
+              ? formatSessionTime(scheduledSession.scheduled_date, scheduledSession.scheduled_time, scheduledSession.timezone, dateLocale)
+              : '',
           })}
         </p>
 
@@ -141,7 +156,9 @@ export default function ConsultantRescheduleDialog({ consultantId, scheduledSess
             </button>
           ))}
         </div>
-        {dates.length === 0 && !loading && (
+        {consultantUnavailable ? (
+          <p className="text-sm text-center mb-4 csd-muted">{t('scheduling.consultantUnavailable')}</p>
+        ) : dates.length === 0 && !loading && (
           <p className="text-sm text-center mb-4 csd-muted">{t('scheduling.noAvailability')}</p>
         )}
 

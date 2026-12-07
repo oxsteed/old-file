@@ -16436,7 +16436,14 @@
         "yes": "Wi",
         "no": "Non, m bezwen èd pou chwazi yon"
       },
-      "servicesPanelHeading": "Men sa nou ka ede ou mete kanpe"
+      "servicesPanelHeading": "Men sa nou ka ede ou mete kanpe",
+      "browseConsultants": {
+        "title": "Jwenn yon konsiltan",
+        "subtitle": "Gade konsiltan yo apwouve epi ouvri pwofil piblik yo, oswa kòmanse demann ou ak youn ladan yo.",
+        "viewProfile": "Wè pwofil",
+        "startWith": "Kòmanse ak {{name}}",
+        "minimumPrice": "Apati {{amount}}"
+      }
     },
     "email": "Imel",
     "firstName": "Premye non",
@@ -16822,7 +16829,19 @@
     "feedbackCount": "Nonm Rèmak",
     "positive": "Pozitif",
     "negative": "Negatif",
-    "date": "Dat"
+    "date": "Dat",
+    "consultantRevenue": {
+      "viewRevenue": "Wè revni",
+      "title": "Revni pou {{name}}",
+      "totalRevenue": "Revni total",
+      "pendingRevenue": "Revni an atant",
+      "refundedRevenue": "Revni yo te ranbouse",
+      "completedPayments": "{{count}} peman ki fini",
+      "pendingPayments": "{{count}} peman an atant",
+      "refundedPayments": "{{count}} peman yo te ranbouse",
+      "mixedCurrencies": "Peman sa yo melanje lajan ({{currencies}}), donk okenn lajan inik pa aplike.",
+      "loadError": "Nou pa t kapab chaje revni konsiltan sa a."
+    }
   },
   "scheduling": {
     "paymentRequired": "Peye sesyon sa a anvan ou rezève yon lè.",
@@ -16832,6 +16851,7 @@
     "step3": "Etap 3 sou 3: Konfime detay yo",
     "noAvailability": "Poko jwenn dat ki disponib",
     "noSlots": "Poko gen tan disponib jou sa a",
+    "consultantUnavailable": "Konsiltan sa a pa disponib pou rezervasyon ankò",
     "duration": "Dire Sesyon",
     "duration60": "1 èd",
     "duration90": "1.5 èd",
@@ -16909,7 +16929,8 @@
     "attendanceConfirmedByConsultant": "Konsiltan an konfime prezans li",
     "accept": "Aksepte",
     "decline": "Refize",
-    "withdraw": "Retire"
+    "withdraw": "Retire",
+    "consultantProvidesLink": "Konsiltan ou bay lyen reyinyon an pou sesyon sa a."
   },
   "regionForm": {
     "boundaryTypes": {
@@ -24161,6 +24182,7 @@
       "assignConsultantFailed": "Nou pa t kapab asiyen konsiltan an",
       "markedComplete": "Sesyon an make kòm fini. Imèl swivi a nan lis pou voye.",
       "markCompleteFailed": "Nou pa t kapab make sesyon an kòm fini",
+      "deliverablesIncomplete": "Tout etap yo dwe delivre epi aksepte anvan yo ka make sesyon sa a kòm fini.",
       "markedNoShow": "Sesyon an make kòm 'pa vini'. Imèl swivi a nan lis pou voye.",
       "markNoShowFailed": "Nou pa t kapab make sesyon an kòm 'pa vini'",
       "statusUpdated": "Estati a mete ajou avèk siksè",
@@ -24347,6 +24369,7 @@
       "loadFailed": "Nou pa t kapab chaje sesyon yo",
       "markedComplete": "Sesyon an make kòm fini",
       "markCompleteFailed": "Nou pa t kapab make kòm fini",
+      "deliverablesIncomplete": "Tout etap yo dwe delivre epi aksepte anvan yo ka make sesyon sa a kòm fini.",
       "cancelled": "Sesyon an anile",
       "cancelFailed": "Nou pa t kapab anile sesyon an",
       "followUpSent": "Imèl swivi a voye",
@@ -29040,7 +29063,9 @@
       "cutPending": "Demann ou pou yon komisyon {{percent}}% ap tann apwobasyon yon admin. Komisyon ou ye kounye a rete {{currentPercent}}% jouskaske yo deside.",
       "cutFloorHint": "Komisyon OxSteed la pa ka desann anba {{percent}}% san apwobasyon yon admin. Lè ou anrejistre yon valè ki pi ba, sa voye yon demann.",
       "limit": "Limit referans aktif: {{count}}",
-      "viewPublic": "Wè pwofil piblik ou"
+      "viewPublic": "Wè pwofil piblik ou",
+      "minPackageFloor": "Pri minimòm pake a: {{amount}}",
+      "referralLimitCap": "Limit maksimòm referans yo: {{count}}"
     },
     "portfolio": {
       "label": "Pòtfèy",
@@ -29196,7 +29221,9 @@
         "yearsExperience": "Ane eksperyans",
         "defaultCut": "Pousantaj default OxSteed (bps)",
         "referralLimit": "Limit referans",
-        "minimumPackageCents": "Minimòm pakè an santim"
+        "minimumPackageCents": "Minimòm pakè an santim",
+        "defaultMeetingLink": "Lyen reyinyon par defo",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Aksepte referans",
@@ -29261,6 +29288,21 @@
       "label": "Angajman",
       "title": "Tablo etap yo",
       "description": "Travay an kou ak kliyan ou yo: etap, bouyon ak dokiman."
+    },
+    "sessionPayouts": {
+      "label": "Peman sesyon",
+      "title": "Peman sesyon, regle manyèlman",
+      "description": "Lè yon sesyon fini, pati ou a anrejistre kòm yon peman. Yon administratè regle li manyèlman apre de administratè apwouve li; anyen pa deplase otomatikman. Yon pati k ap tann se kalkile, pa regle.",
+      "settledTotal": "Regle jiska prezan",
+      "loading": "Ap chaje peman sesyon yo…",
+      "unknownSession": "Sesyon konsiltasyon",
+      "pendingNote": "Pati ou a anrejistre epi l ap tann yon administratè pou regle li manyèlman.",
+      "emptyTitle": "Pa gen peman sesyon pou kounye a",
+      "emptyDescription": "Sesyon ki fini yo anrejistre pati ou a isit la, epi yon administratè regle li manyèlman.",
+      "status": {
+        "pending": "Ap tann règleman",
+        "paid": "Regle"
+      }
     }
   },
   "consultantProposal": {
@@ -29403,7 +29445,17 @@
     "starting": "Ap kòmanse…",
     "startButton": "Kòmanse angajman an",
     "overdue": "an reta",
-    "adminEmpty": "Pa gen okenn etap nan angajman sa a ankò."
+    "adminEmpty": "Pa gen okenn etap nan angajman sa a ankò.",
+    "addMilestone": {
+      "title": "Ajoute yon etap",
+      "namePlaceholder": "Non etap la",
+      "type": "Kalite",
+      "dueDate": "Dat limit",
+      "descriptionPlaceholder": "Sa kliyan an resevwa.",
+      "submit": "Ajoute nan tablo a",
+      "nameRequired": "Non etap la obligatwa."
+    },
+    "milestoneAdded": "Etap la ajoute nan tablo a."
   },
   "consultantChange": {
     "title": "Chanjman",
@@ -29418,7 +29470,8 @@
     "types": {
       "scope_revision": "Revizyon dimansyon",
       "deadline_adjustment": "Ajisteman dat limit",
-      "additional_fee": "Frè anplis"
+      "additional_fee": "Frè anplis",
+      "engagement_deadline": "Dat limit angajman an"
     },
     "milestone": "Etap",
     "wholeEngagement": "Tout travay la",
@@ -29571,7 +29624,8 @@
       "oxsteedShare": "Pati OxSteed",
       "refunded": "Ranbouse: {{amount}} sou {{count}} peman.",
       "title": "Sa travay ki fini a te rapòte",
-      "yourShare": "Pati ou"
+      "yourShare": "Pati ou",
+      "mixedCurrencies": "Total sa yo melanje lajan ({{currencies}}), donk okenn lajan inik pa aplike."
     },
     "hint": "Rapò yo kouvri sèlman pwòp angajman ou yo. Revni yo se peman ki fini, separe dapre pousantaj ki te dakò a.",
     "label": "Jere pratik la",
@@ -42505,7 +42559,33 @@
     "statActivePackages": "Pakè aktif",
     "statPendingPayments": "Peman annatant",
     "statRefundsIssued": "Ranbousman yo bay",
-    "toastUpdateFailed": "Pa t kapab mete pake a ajou"
+    "toastUpdateFailed": "Pa t kapab mete pake a ajou",
+    "tabPayments": "Peman sesyon yo",
+    "noPayments": "Pa gen peman sesyon pou kounye a",
+    "noPaymentsSub": "Peman sesyon ki konplete yo ap parèt isit la lè kliyan yo peye pou yon sesyon ki pwograme.",
+    "thPaymentId": "Peman",
+    "refund": "Ranbouse",
+    "refundConfirm": "Bay ranbousman an",
+    "refundReasonPlaceholder": "Rezon ranbousman an (obligatwa)",
+    "refundDone": "Ranbousman an bay",
+    "refundFailed": "Nou pa t ka bay ranbousman an",
+    "refundPending": "Ranbousman an ap trete",
+    "statusRefunded": "ranbouse",
+    "statusProcessing": "ap trete",
+    "tabSessionPayouts": "Peman sesyon",
+    "statSettledPayouts": "Peye konsiltan yo",
+    "statAwaitingSettlement": "Ap tann règleman",
+    "sessionPayoutsNote": "Lè yon sesyon fini, yo anrejistre yon peman pou pati konsiltan an. Règleman an manyèl: de administratè apwouve, apre yo make li peye ak yon referans. Anyen pa deplase otomatikman.",
+    "noSessionPayouts": "Pa gen peman sesyon pou kounye a",
+    "noSessionPayoutsSub": "Sesyon ki fini yo pral anrejistre yon peman isit la yon fwa peman kliyan an regle.",
+    "thConsultant": "Konsiltan",
+    "thGross": "Brit",
+    "thCut": "Komisyon",
+    "thShare": "Pati konsiltan an",
+    "thSettlement": "Règleman",
+    "thCreated": "Kreye",
+    "statusVoid": "anile",
+    "settlementManual": "Règleman manyèl"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Reklamasyon an mete ajou",
@@ -50916,7 +50996,7 @@
       "transferTo": "Pou {{name}}",
       "expires": "ekspire",
       "transferForYou": "{{name}} vle fè w pwopriyetè biznis sa a.",
-      "acceptConfirm": "Aksepte pwopriyete a? Ou pral responsab biznis sa a.",
+      "acceptConfirm": "Aksepte pwopriyete a? W ap responsab biznis sa a. Lè yo transfere a, kle API ak token entegrasyon ansyen pwopriyetè a revoke, epi sekrè webhook yo chanje; nouvo sekrè webhook yo parèt pou ou yon sèl fwa.",
       "accept": "Aksepte",
       "decline": "Refize",
       "transferStatus": {
@@ -50963,7 +51043,10 @@
       "targetDate": "Dat fèmen prevwa",
       "reason": "Rezon",
       "customerMessage": "Mesaj pou kliyan",
-      "exportConfirmed": "Mwen ekspòte epi sove dosye mwen"
+      "exportConfirmed": "Mwen ekspòte epi sove dosye mwen",
+      "credentialsRotated": "Pwopriyete a chanje. {apiKeys} kle API yo revoke, {integrations} entegrasyon yo dekonekte, {webhooks} sekrè webhook yo chanje. Rekonekte entegrasyon yo epi bay nouvo kle API nan paj entegrasyon an.",
+      "newWebhookSecrets": "Nouvo sekrè webhook (yo parèt yon sèl fwa, kopye yo kounye a):",
+      "copySecret": "Kopye sekrè a"
     },
     "former": {
       "title": "Ansyen kote travay",

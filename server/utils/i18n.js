@@ -2552,6 +2552,72 @@ const T = {
       ar: 'تم سحب اقتراح استشاري.',
     },
   },
+  // Dec 6 Group 10 audit cycle (G10-19, G10-A2): profile approval and
+  // below-floor cut decisions told to the consultant.
+  consultant_profile_approved: {
+    title: {
+      en: 'Consultant profile approved',
+      fr: 'Profil de consultant approuvé',
+      es: 'Perfil de consultor aprobado',
+      ht: 'Pwofil konsiltan apwouve',
+      ar: 'تمت الموافقة على ملف المستشار',
+    },
+    body: {
+      en: 'Your consultant profile was approved. You can now be matched to paying referrals.',
+      fr: 'Votre profil de consultant a été approuvé. Vous pouvez désormais être mis en relation avec des missions rémunérées.',
+      es: 'Tu perfil de consultor fue aprobado. Ahora puedes ser asignado a encargos remunerados.',
+      ht: 'Pwofil konsiltan ou an apwouve. Kounye a ou ka resevwa misyon peye.',
+      ar: 'تمت الموافقة على ملفك كمستشار. يمكنك الآن أن تُطابَق مع مهام مدفوعة.',
+    },
+  },
+  consultant_profile_declined: {
+    title: {
+      en: 'Consultant profile declined',
+      fr: 'Profil de consultant refusé',
+      es: 'Perfil de consultor rechazado',
+      ht: 'Pwofil konsiltan refize',
+      ar: 'تم رفض ملف المستشار',
+    },
+    body: {
+      en: 'Your consultant profile was declined. Open your dashboard to read the note and update your profile.',
+      fr: 'Votre profil de consultant a été refusé. Ouvrez votre tableau de bord pour lire la note et mettre à jour votre profil.',
+      es: 'Tu perfil de consultor fue rechazado. Abre tu panel para leer la nota y actualizar tu perfil.',
+      ht: 'Pwofil konsiltan ou an refize. Louvri tablodbò ou pou li nòt la epi mete pwofil ou ajou.',
+      ar: 'تم رفض ملفك كمستشار. افتح لوحة التحكم لقراءة الملاحظة وتحديث ملفك.',
+    },
+  },
+  consultant_cut_approved: {
+    title: {
+      en: 'Cut request approved',
+      fr: 'Demande de commission approuvée',
+      es: 'Solicitud de comisión aprobada',
+      ht: 'Demann komisyon apwouve',
+      ar: 'تمت الموافقة على طلب العمولة',
+    },
+    body: {
+      en: 'Your below-floor cut request was approved. The new cut applies to your future referrals.',
+      fr: 'Votre demande de commission sous le plancher a été approuvée. La nouvelle commission s’applique à vos prochaines missions.',
+      es: 'Tu solicitud de comisión por debajo del mínimo fue aprobada. La nueva comisión se aplica a tus próximos encargos.',
+      ht: 'Demann komisyon ou anba planche a apwouve. Nouvo komisyon an ap aplike nan pwochen misyon ou yo.',
+      ar: 'تمت الموافقة على طلب العمولة دون الحد الأدنى. تسري العمولة الجديدة على مهامك المقبلة.',
+    },
+  },
+  consultant_cut_denied: {
+    title: {
+      en: 'Cut request denied',
+      fr: 'Demande de commission refusée',
+      es: 'Solicitud de comisión rechazada',
+      ht: 'Demann komisyon refize',
+      ar: 'تم رفض طلب العمولة',
+    },
+    body: {
+      en: 'Your below-floor cut request was denied. Your current cut stays in place; open your dashboard to read the note.',
+      fr: 'Votre demande de commission sous le plancher a été refusée. Votre commission actuelle reste en place ; ouvrez votre tableau de bord pour lire la note.',
+      es: 'Tu solicitud de comisión por debajo del mínimo fue rechazada. Tu comisión actual se mantiene; abre tu panel para leer la nota.',
+      ht: 'Demann komisyon ou anba planche a refize. Komisyon ou gen kounye a rete an plas; louvri tablodbò ou pou li nòt la.',
+      ar: 'تم رفض طلب العمولة دون الحد الأدنى. تبقى عمولتك الحالية كما هي؛ افتح لوحة التحكم لقراءة الملاحظة.',
+    },
+  },
   consulting_session_reschedule_proposed: {
     title: {
       en: 'Session reschedule proposed',
@@ -2893,6 +2959,26 @@ const T = {
       es: 'OxSteed pagó {amount} en crédito OxSteed por {business}. Abre tu panel para ver el pago.',
       ht: 'OxSteed te peye {amount} an kredi OxSteed pou {business}. Louvri tablodbò ou pou wè peman an.',
       ar: 'دفع OxSteed مبلغ {amount} برصيد OxSteed عن {business}. افتح لوحة التحكم لعرض الدفعة.',
+    },
+  },
+  // G10-11 (D-1449): the manual session-payout mark-paid notifies the
+  // consultant. Unlike the G10-1 leg above, this payout is settled
+  // off-platform (bank transfer, check, cash, card terminal), so the
+  // copy says "marked paid", never "paid in OxSteed Credit".
+  consultant_session_payout_paid: {
+    title: {
+      en: 'Your consulting session payout was paid',
+      fr: 'Le paiement de votre session de consultation a été effectué',
+      es: 'El pago de tu sesión de consultoría fue marcado como pagado',
+      ht: 'Peman sesyon konsiltasyon ou an te peye',
+      ar: 'تم دفع مستحقات جلسة الاستشارة الخاصة بك',
+    },
+    body: {
+      en: 'Your consulting session payout of {amount} was marked paid. Open your contractor dashboard to see the payout.',
+      fr: 'Le paiement de {amount} pour votre session de consultation a été marqué comme payé. Ouvrez votre tableau de bord pour voir le paiement.',
+      es: 'El pago de {amount} por tu sesión de consultoría fue marcado como pagado. Abre tu panel para ver el pago.',
+      ht: 'Peman {amount} pou sesyon konsiltasyon ou an te make kòm peye. Louvri tablodbò ou pou wè peman an.',
+      ar: 'تم تحديد دفعة جلستك الاستشارية البالغة {amount} كمدفوعة. افتح لوحة التحكم لعرض الدفعة.',
     },
   },
   consultant_payout_parked: {
@@ -3678,6 +3764,36 @@ const EMAIL_TEMPLATES = {
       ht: 'Gade pwopozisyon an',
       ar: 'عرض الاقتراح',
     },
+    // Dec 6 Group 10 audit cycle (G10-19, G10-A2): decision notices point
+    // at the consultant dashboard.
+    consultant_profile_approved: {
+      en: 'View Dashboard',
+      fr: 'Voir le tableau de bord',
+      es: 'Ver panel',
+      ht: 'Gade tablodbò a',
+      ar: 'عرض لوحة التحكم',
+    },
+    consultant_profile_declined: {
+      en: 'View Dashboard',
+      fr: 'Voir le tableau de bord',
+      es: 'Ver panel',
+      ht: 'Gade tablodbò a',
+      ar: 'عرض لوحة التحكم',
+    },
+    consultant_cut_approved: {
+      en: 'View Dashboard',
+      fr: 'Voir le tableau de bord',
+      es: 'Ver panel',
+      ht: 'Gade tablodbò a',
+      ar: 'عرض لوحة التحكم',
+    },
+    consultant_cut_denied: {
+      en: 'View Dashboard',
+      fr: 'Voir le tableau de bord',
+      es: 'Ver panel',
+      ht: 'Gade tablodbò a',
+      ar: 'عرض لوحة التحكم',
+    },
     consulting_session_reschedule_proposed: {
       en: 'View Sessions',
       fr: 'Voir les séances',
@@ -3903,6 +4019,14 @@ const EMAIL_TEMPLATES = {
       ar: 'عرض المدفوعات',
     },
     consultant_payout_failed: {
+      en: 'View Payouts',
+      fr: 'Voir les paiements',
+      es: 'Ver pagos',
+      ht: 'Gade peman yo',
+      ar: 'عرض المدفوعات',
+    },
+    // G10-11 (D-1449): manual session-payout mark-paid notice.
+    consultant_session_payout_paid: {
       en: 'View Payouts',
       fr: 'Voir les paiements',
       es: 'Ver pagos',

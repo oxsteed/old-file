@@ -63,7 +63,7 @@ exports.requestPayout = async (req, res, next) => {
     const restaurantId = parseRestaurantId(req.params.restaurantId);
     // G-18: the gate already admitted owner-or-manager. The service
     // derives the status from the actor: owners request, managers draft.
-    // req.restaurant is set by requirePayoutManager / requirePayoutReader.
+    // req.restaurant is set by requirePayoutMutationManager / requirePayoutReader.
     const payout = await payoutService.requestPayout({
       restaurantId,
       userId: req.user.id,

@@ -929,7 +929,9 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
 
   const submitRequest = () => runAction('submit-request', () => changesApi.createClientChangeRequest(session.id, {
     request_type: formType,
-    deliverable_id: formDeliverable || null,
+    // Group 10 Slice E (G10-30 residual, D-1427): an engagement
+    // deadline move has no milestone; the server 400s one.
+    deliverable_id: formType === 'engagement_deadline' ? null : (formDeliverable || null),
     title: null,
     reason: formReason.trim(),
     new_title: formTitle.trim() || null,
@@ -1007,9 +1009,10 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
           >
             <option value="scope_revision">{t('consultantChange.types.scope_revision', { defaultValue: 'Scope revision' })}</option>
             <option value="deadline_adjustment">{t('consultantChange.types.deadline_adjustment', { defaultValue: 'Deadline adjustment' })}</option>
+            <option value="engagement_deadline">{t('consultantChange.types.engagement_deadline')}</option>
             <option value="additional_fee">{t('consultantChange.types.additional_fee', { defaultValue: 'Additional fee' })}</option>
           </select>
-          {formType !== 'additional_fee' && (
+          {formType !== 'additional_fee' && formType !== 'engagement_deadline' && (
             <select
               value={formDeliverable}
               onChange={(event) => setFormDeliverable(event.target.value)}
@@ -1040,7 +1043,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
               />
             </>
           )}
-          {formType === 'deadline_adjustment' && (
+          {(formType === 'deadline_adjustment' || formType === 'engagement_deadline') && (
             <input
               type="date"
               value={formDueDate}

@@ -7,6 +7,7 @@ const confidentialityController = require('../controllers/consultantConfidential
 const closeoutController = require('../controllers/consultantCloseoutController');
 const { authenticate } = require('../middleware/auth');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 
 const auth = [authenticate, requireAdmin];
 // ADM-039: consulting writes mutate schedules, sessions, and assignments.
@@ -36,6 +37,13 @@ router.post('/invoices/:invoiceId/approve-mark-paid', ...auth, requirePermission
 router.get('/invoices/:invoiceId/download', ...auth, requirePermission('view_financials'), adminConsultingController.downloadInvoice);
 router.get('/invoices', ...auth, requirePermission('view_financials'), adminConsultingController.listInvoices);
 router.get('/purchases', ...auth, requirePermission('view_financials'), adminConsultingController.listPurchases);
+router.get('/payments', ...auth, requirePermission('view_financials'), adminConsultingController.listPayments);
+// G10-1 manual settlement leg (D-1449): session payouts are settled only
+// by a two-approver mark-paid. Writes need manage_operations and reject
+// impersonated sessions (money mutations); the list is a financial read.
+router.get('/session-payouts', ...auth, requirePermission('view_financials'), adminConsultingController.listSessionPayouts);
+router.post('/session-payouts/:payoutId/approve-mark-paid', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.approveSessionPayoutMarkPaid);
+router.patch('/session-payouts/:payoutId/mark-paid', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.markSessionPayoutPaid);
 // T25-F01: package changes alter what customers pay; require the grant.
 router.patch('/packages/:id', ...auth, requirePermission('manage_operations'), adminConsultingController.updatePackage);
 

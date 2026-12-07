@@ -32,3 +32,11 @@
   font-size: 0.75rem;
   color: var(--color-text-muted);
 }
+
+/* G10-17 (Dec 6 slice A): the consultant-unavailable notice shown when
+   the slot endpoints 404. */
+.css-unavailable {
+  color: var(--color-text-muted);
+  text-align: center;
+  margin: 2rem 0;
+}

@@ -11,6 +11,9 @@ const {
   actorForSession,
   notifyUser,
 } = require('./consultantDeliverableController');
+// G10-26: the manual feedback-request email carries the one-click
+// feedback link, minted in the same transaction as the request row.
+const { mintFeedbackToken } = require('../utils/consultingFeedbackToken');
 
 // Group 10 Slice H (items 541-545): close the engagement.
 // The final deliverable checklist (541) is computed from the milestone
@@ -665,6 +668,11 @@ async function requestFeedback(req, res) {
          VALUES ($1, $2, $3) RETURNING *`,
         [sessionId, req.user.id, note],
       );
+      // G10-26: mint the feedback token in the same transaction as the
+      // request, so the emailed link is live the moment the request is.
+      // The token lives on the scheduled row when one exists, otherwise
+      // on the session itself (admin-created engagements have no row).
+      const minted = await mintFeedbackToken(client, sessionId);
       await recordEvent(client, {
         sessionId,
         eventType: 'feedback_requested',
@@ -673,21 +681,24 @@ async function requestFeedback(req, res) {
         summary: 'The consultant requested feedback from the client.',
         metadata: { requestId: String(created.id) },
       });
-      return { status: 201, body: { feedbackRequest: presentFeedbackRequest(created, null), session } };
+      return { status: 201, body: { feedbackRequest: presentFeedbackRequest(created, null), session, feedbackUrl: minted?.url || null } };
     });
     if (result.status === 201) {
-      const { feedbackRequest, session } = result.body;
+      const { feedbackRequest, session, feedbackUrl } = result.body;
       await notifyUser({
         userId: session.user_id, type: 'consulting_feedback_requested',
         title: 'Your consultant requested your feedback',
         body: 'Your consultant asked for your feedback on the engagement. Open your milestone board to leave it.',
         data: { sessionId: String(session.id), requestId: feedbackRequest.id },
-        actionUrl: '/consulting/portal',
+        actionUrl: feedbackUrl || '/consulting/portal',
       });
       await emailParty(session.email, 'Your consultant requested your feedback',
         'Your consultant requested your feedback',
-        'Your consultant asked for your feedback on the engagement. Open your milestone board to leave a rating and a note.');
+        feedbackUrl
+          ? `Your consultant asked for your feedback on the engagement. Share it here (takes less than 2 minutes): ${feedbackUrl}`
+          : 'Your consultant asked for your feedback on the engagement. Open your milestone board to leave a rating and a note.');
       delete result.body.session;
+      delete result.body.feedbackUrl;
     }
     return res.status(result.status).json(result.body);
   } catch (err) {

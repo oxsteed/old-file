@@ -12,7 +12,10 @@
 // cashier, …) can never connect or disconnect. R-5: an admin connect or
 // disconnect needs manage_financials, a non-impersonated session, and a
 // SECOND admin's approval in Money Approvals; the request itself changes
-// nothing.
+// nothing. D-1435 (R-5): the same write grant now fronts every other
+// payout mutation too (requesting a wallet payout, confirming a
+// manager-drafted payout, applying for top-up eligibility). A read grant
+// never authorizes a money write; reads stay on view_financials.
 // The Stripe account id is the source of truth for charges/payouts state;
 // the local row caches it and is refreshed from the Stripe API on reads.
 
@@ -27,12 +30,19 @@ const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
 const { logAdminAction } = require('../services/auditService');
 
 // Admins act on payouts through the same grant that covers other financial
-// surfaces ("View revenue, payouts, and financial data").
+// surfaces ("View revenue, payouts, and financial data"). Reads only:
+// view_financials never authorizes a mutation (D-1435, R-5).
 const RESTAURANT_PAYOUTS_GRANT = 'view_financials';
 // R-5: changing which Stripe account receives a restaurant's payouts is a
 // money-redirect, so an admin needs the manage grant (not just the view
 // grant) AND a second admin's approval. Owners act on their own account.
 const RESTAURANT_PAYOUT_CONNECTION_GRANT = 'manage_financials';
+// D-1435 (R-5): the same money-write grant fronts every other payout
+// mutation (wallet-payout request/confirm, top-up eligibility apply).
+// It is the narrowest existing write grant: manage_financials already
+// gates the connect/disconnect mutations in this controller and every
+// mutation in the admin restaurant-payout controller. No new grant scope.
+const RESTAURANT_PAYOUT_MUTATION_GRANT = 'manage_financials';
 const PAYOUT_CONNECT_MOVEMENT = 'restaurant_payout_connect';
 const PAYOUT_DISCONNECT_MOVEMENT = 'restaurant_payout_disconnect';
 
@@ -197,7 +207,11 @@ async function refreshRestaurantConnectStatus(restaurantId, accountRow) {
 // Admins act on any restaurant (they may not be members of it), so they get
 // a plain existence check plus the grant check instead of the membership
 // query. Everyone else must be the restaurant owner; staff roles get 403.
-function buildPayoutManagerGate(adminGrant) {
+// `allowManager` admits restaurant managers on the membership path too
+// (the payout-request route: a manager's request is a draft until the
+// owner confirms it, G-18). It never admits an admin: the admin leg always
+// needs the grant passed in.
+function buildPayoutManagerGate(adminGrant, { allowManager = false } = {}) {
   return async (req, res, next) => {
     try {
       const restaurantId = parseRestaurantId(req.params.restaurantId);
@@ -216,6 +230,7 @@ function buildPayoutManagerGate(adminGrant) {
       req.restaurantId = restaurantId;
       req.restaurant = restaurant;
       if (restaurant.effective_role === 'owner') return next();
+      if (allowManager && restaurant.effective_role === 'manager') return next();
       return next(new AppError('Only the restaurant owner can manage payouts', 403, 'forbidden'));
     } catch (err) {
       next(err);
@@ -223,19 +238,36 @@ function buildPayoutManagerGate(adminGrant) {
   };
 }
 
-exports.requirePayoutManager = buildPayoutManagerGate(RESTAURANT_PAYOUTS_GRANT);
-
 // Connect/disconnect gate (R-5): identical owner path; admins must hold
 // manage_financials. The handlers then queue admin requests for a second
 // admin instead of acting.
 exports.requirePayoutConnectionManager = buildPayoutManagerGate(RESTAURANT_PAYOUT_CONNECTION_GRANT);
 
-// G-18: read gate for payout status and balance, and the gate for creating
-// payout requests. Owners and restaurant managers pass; a manager's
-// request is a draft until the owner confirms it (the wallet controller
-// and payout service derive the status from the actor, never from the
-// request body). Connect/disconnect stay owner-only under
-// requirePayoutManager above. Other staff roles still get 403.
+// D-1435 (R-5): mutation gate for the remaining payout writes (wallet
+// payout request/confirm, top-up eligibility apply). Identical owner path;
+// admins must hold manage_financials, never the view grant. Unlike
+// connect/disconnect, these handlers act directly (the wallet-payout
+// confirm moves a draft to requested; the admin approval that executes
+// the Stripe transfer is a separate manage_financials step), so there is
+// no second-admin queue here — the grant itself is the write check.
+exports.requirePayoutMutationManager = buildPayoutManagerGate(RESTAURANT_PAYOUT_MUTATION_GRANT);
+
+// D-1435 (R-5): the payout-request leg of the mutation gate. Same admin
+// grant (manage_financials), but managers pass on the membership path:
+// a manager's request is a draft until the owner confirms it (G-18), so
+// the request route cannot be owner-only. The service still derives the
+// status from the actor and refuses non-owners/non-managers outright.
+exports.requirePayoutRequestManager = buildPayoutManagerGate(
+  RESTAURANT_PAYOUT_MUTATION_GRANT, { allowManager: true },
+);
+
+// G-18: read gate for payout status and balance. Owners and restaurant
+// managers pass; a manager's request is a draft until the owner confirms
+// it (the wallet controller and payout service derive the status from the
+// actor, never from the request body). Connect/disconnect stay owner-only
+// under requirePayoutConnectionManager above, and payout requests and
+// confirmations stay owner-only under requirePayoutMutationManager above.
+// Other staff roles still get 403.
 exports.requirePayoutReader = async (req, res, next) => {
   try {
     const restaurantId = parseRestaurantId(req.params.restaurantId);
@@ -260,7 +292,8 @@ exports.requirePayoutReader = async (req, res, next) => {
 
 // Route scope guard: this is the payout domain's restaurant gate (owner via the
 // canonical restaurant gate, or a platform admin holding the payouts grant).
-require('../middleware/scopeGates').markGate(exports.requirePayoutManager, 'restaurant', 'payout-manager');
+require('../middleware/scopeGates').markGate(exports.requirePayoutMutationManager, 'restaurant', 'payout-mutation-manager');
+require('../middleware/scopeGates').markGate(exports.requirePayoutRequestManager, 'restaurant', 'payout-request-manager');
 require('../middleware/scopeGates').markGate(exports.requirePayoutConnectionManager, 'restaurant', 'payout-connection-manager');
 require('../middleware/scopeGates').markGate(exports.requirePayoutReader, 'restaurant', 'payout-reader');
 

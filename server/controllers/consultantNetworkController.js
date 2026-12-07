@@ -1,5 +1,9 @@
 const db = require('../db');
 const logger = require('../utils/logger');
+const { sendEmail } = require('../utils/email');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
+const { sendNotification } = require('../services/notificationService');
+const escapeHtml = require('../utils/escapeHtml');
 const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('../services/auditService');
 const {
@@ -8,11 +12,19 @@ const {
   logCutChange,
   getPendingCutRequest,
   listPendingCutRequests: listPendingCutRequestsFromDb,
+  getMinPackagePriceFloorCents,
+  getActiveReferralLimitCap,
+  effectiveMinPackagePriceCents,
+  effectiveReferralLimit,
 } = require('../services/consultantCutService');
+const { getDefaultCurrency } = require('../utils/countries');
 const { consultantEnforcement, requestsEnabled } = require('../services/access/flags');
 const { checkPayingAccess } = require('../services/access/consultantGate');
 const { notifySupportStaff } = require('../services/supportNotificationService');
 const { listPayoutsForConsultant } = require('../services/consultantPayoutService');
+// G10-1 manual settlement leg (D-1449): the consultant's session
+// payouts (manual settlement, nothing automatic) ride the dashboard too.
+const { listSessionPayoutsForConsultant } = require('../services/consultantSessionPayoutService');
 
 const REFERRAL_STATUSES = [
   'assigned',
@@ -32,6 +44,54 @@ const REFERRAL_STATUSES = [
 
 const PAYING_STATUSES = new Set(['engaged', 'won']);
 const isAdmin = (user) => ['admin', 'super_admin'].includes(user.role);
+
+// G10-19 / G10-A2 (Dec 6 Group 10 audit): a consultant decision notice is
+// best-effort and fires only after the decision transaction commits, so a
+// delivery failure never fails or rolls back the decision. Mirrors the
+// proposal-decision notifications in consultantProposalController.js.
+async function notifyConsultantOfDecision({ userId, type, data, actionUrl, idempotencyKey }) {
+  if (!userId) return;
+  try {
+    const result = await sendNotification({
+      userId, type, data, action_url: actionUrl, idempotencyKey,
+    });
+    if (result && result.success !== true) {
+      logger.warn('Failed to notify consultant of decision', { type, userId, error: result.error || 'send_failed' });
+    }
+  } catch (err) {
+    logger.warn('Failed to notify consultant of decision', { type, userId, error: err.message });
+  }
+}
+
+async function emailConsultantOfDecision({ email, firstName, subject, intro, lines }) {
+  if (!email) return;
+  try {
+    const rendered = renderOxSteedEmail({
+      language: 'en',
+      preheader: subject,
+      eyebrow: 'OXSTEED CONSULTING',
+      title: subject,
+      intro,
+      details: lines,
+      footerText: 'The OxSteed Team',
+    });
+    await sendEmail({ to: email, subject, html: rendered.html, text: rendered.text });
+  } catch (err) {
+    logger.warn('Failed to email consultant decision notice', { email, error: err.message });
+  }
+}
+
+async function loadConsultantContact(userId) {
+  const { rows } = await db.query(
+    `SELECT email, first_name FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
+    [userId]
+  );
+  return rows[0] || null;
+}
+
+function consultantDashboardUrl() {
+  return '/consulting/contractor-dashboard';
+}
 
 function splitList(value) {
   if (Array.isArray(value)) {
@@ -72,6 +132,7 @@ async function getProfileWithIdentity(userId) {
        p.cut_below_floor_approved_bps,
        p.minimum_package_price_cents,
        p.active_referral_limit,
+       p.default_meeting_link,
        p.accepts_new_referrals,
        p.accepts_virtual_consulting,
        p.is_active,
@@ -136,6 +197,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
       default_oxsteed_cut_bps,
       minimum_package_price_cents,
       active_referral_limit,
+      default_meeting_link,
       accepts_new_referrals,
       accepts_virtual_consulting,
       is_active,
@@ -143,8 +205,25 @@ exports.upsertMyConsultantProfile = async (req, res) => {
     } = req.body;
 
     const oxsteedCut = Math.max(0, Math.min(10000, parseInt(default_oxsteed_cut_bps ?? 2000, 10) || 0));
-    const minPackage = Math.max(0, parseInt(minimum_package_price_cents ?? 0, 10) || 0);
-    const referralLimit = Math.max(0, parseInt(active_referral_limit ?? 12, 10) || 0);
+    // G10-8 residual (item 13, D-1417): the price floor and referral
+    // limit are floored/capped the same way the cut was floored. The
+    // floor only raises a too-low minimum price and the cap only lowers
+    // a too-high referral limit, so clamping at save time is the safe
+    // direction and needs no approval queue; the stored values come
+    // back in the response so the consultant sees what was stored.
+    const [minPackageFloorCents, referralLimitCap] = await Promise.all([
+      getMinPackagePriceFloorCents(),
+      getActiveReferralLimitCap(),
+    ]);
+    const minPackage = effectiveMinPackagePriceCents(minimum_package_price_cents ?? 0, minPackageFloorCents);
+    const referralLimit = effectiveReferralLimit(active_referral_limit ?? 12, referralLimitCap);
+    // G10-34 (item 21, D-1423): the consultant's own meeting-room URL.
+    // An empty value clears it; anything else must be an http(s) URL.
+    const rawMeetingLink = String(default_meeting_link ?? '').trim();
+    const meetingLink = rawMeetingLink === '' ? null : rawMeetingLink;
+    if (meetingLink != null && (meetingLink.length > 500 || !/^https?:\/\/\S+$/.test(meetingLink))) {
+      return res.status(400).json({ error: 'Default meeting link must be an http(s) URL of at most 500 characters.', code: 'invalid_meeting_link' });
+    }
     const years = years_experience === '' || years_experience == null ? null : Math.max(0, parseInt(years_experience, 10) || 0);
 
     // G10-8 (D-938, D-963): the cut floor. A cut below the floor is
@@ -186,6 +265,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          cut_below_floor_approved_bps,
          minimum_package_price_cents,
          active_referral_limit,
+         default_meeting_link,
          accepts_new_referrals,
          accepts_virtual_consulting,
          is_active,
@@ -193,7 +273,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          updated_at
        ) VALUES (
          $1, $2, $3, $4, $5, $6, $7::text[], $8::text[], $9::text[], $10::text[],
-         $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW()
+         $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW()
        )
        ON CONFLICT (user_id) DO UPDATE SET
          headline = EXCLUDED.headline,
@@ -210,6 +290,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          cut_below_floor_approved_bps = EXCLUDED.cut_below_floor_approved_bps,
          minimum_package_price_cents = EXCLUDED.minimum_package_price_cents,
          active_referral_limit = EXCLUDED.active_referral_limit,
+         default_meeting_link = EXCLUDED.default_meeting_link,
          accepts_new_referrals = EXCLUDED.accepts_new_referrals,
          accepts_virtual_consulting = EXCLUDED.accepts_virtual_consulting,
          is_active = EXCLUDED.is_active,
@@ -237,6 +318,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
         approvedToStore,
         minPackage,
         referralLimit,
+        meetingLink,
         accepts_new_referrals !== false,
         accepts_virtual_consulting !== false,
         is_active !== false,
@@ -298,7 +380,7 @@ exports.getMyConsultantDashboard = async (req, res) => {
       return res.status(404).json({ error: 'User not found.' });
     }
 
-    const [{ rows: summaryRows }, { rows: referralRows }, { rows: activityRows }, payingReferralAccess, readiness, payouts, cutFloorBps, pendingCutRequest] = await Promise.all([
+    const [{ rows: summaryRows }, { rows: referralRows }, { rows: activityRows }, payingReferralAccess, readiness, payouts, sessionPayouts, cutFloorBps, pendingCutRequest, minPackagePriceFloorCents, activeReferralLimitCap] = await Promise.all([
       db.query(
         `SELECT
            COUNT(*) FILTER (WHERE consultant_assignment_status NOT IN ('unassigned', 'lost', 'completed', 'declined')) AS active_referrals,
@@ -362,8 +444,16 @@ exports.getMyConsultantDashboard = async (req, res) => {
         logger.warn('getMyConsultantDashboard payouts lookup failed', { err: err.message });
         return [];
       }),
+      // G10-1 manual settlement leg (D-1449): session payouts settle
+      // manually by an admin; same degrade-to-empty as the Credit leg.
+      listSessionPayoutsForConsultant(req.user.id).catch((err) => {
+        logger.warn('getMyConsultantDashboard session payouts lookup failed', { err: err.message });
+        return [];
+      }),
       getCutFloorBps(),
       getPendingCutRequest(db, req.user.id),
+      getMinPackagePriceFloorCents(),
+      getActiveReferralLimitCap(),
     ]);
 
     return res.json({
@@ -375,11 +465,12 @@ exports.getMyConsultantDashboard = async (req, res) => {
         specialties: profile.specialties || [],
       },
       readiness,
-      pricingSummary: pricingSummaryForOwner(profile, cutFloorBps, pendingCutRequest),
+      pricingSummary: pricingSummaryForOwner(profile, cutFloorBps, pendingCutRequest, { minPackagePriceFloorCents, activeReferralLimitCap }),
       summary: summaryRows[0] || {},
       referrals: referralRows,
       activity: activityRows,
       payouts,
+      sessionPayouts,
       referralStatuses: REFERRAL_STATUSES,
       ...(payingReferralAccess && { payingReferralAccess }),
     });
@@ -395,7 +486,13 @@ exports.getMyConsultantDashboard = async (req, res) => {
 // G10-8 (D-938, D-963): the summary also carries the cut floor, the
 // effective cut the money path pays on, and any pending below-floor
 // request, so the client never computes the floor itself.
-function pricingSummaryForOwner(profile, floorBps = null, pendingCutRequest = null) {
+// G10-8 residual (item 13, D-1417): the summary also carries the price
+// floor and referral cap the upsert clamps to, so the dashboard can show
+// the consultant why a saved value moved.
+// G10-33 (item 20, D-1422): currency is derived from the consultant's
+// home country (the currency that country's clients pay in), never a
+// hardcoded 'USD'; no home country falls back to USD.
+function pricingSummaryForOwner(profile, floorBps = null, pendingCutRequest = null, floors = null) {
   const stored = profile.default_oxsteed_cut_bps ?? 2000;
   return {
     minimum_package_price_cents: profile.minimum_package_price_cents ?? 0,
@@ -415,7 +512,9 @@ function pricingSummaryForOwner(profile, floorBps = null, pendingCutRequest = nu
       : null,
     active_referral_limit: profile.active_referral_limit ?? 12,
     accepts_new_referrals: profile.accepts_new_referrals !== false,
-    currency: 'USD',
+    min_package_price_floor_cents: floors?.minPackagePriceFloorCents ?? null,
+    active_referral_limit_cap: floors?.activeReferralLimitCap ?? null,
+    currency: getDefaultCurrency(profile.home_country),
   };
 }
 
@@ -423,7 +522,7 @@ function pricingSummaryForPublic(profile) {
   return {
     minimum_package_price_cents: profile.minimum_package_price_cents ?? 0,
     accepts_new_referrals: profile.accepts_new_referrals !== false,
-    currency: 'USD',
+    currency: getDefaultCurrency(profile.home_country),
   };
 }
 
@@ -479,32 +578,6 @@ async function computeReadiness(userId) {
   ];
   return { hasProfile, items, ready: items.every((item) => item.met) };
 }
-
-exports.getMyConsultantReadiness = async (req, res) => {
-  try {
-    return res.json({ readiness: await computeReadiness(req.user.id) });
-  } catch (err) {
-    logger.error('getMyConsultantReadiness error', { err });
-    return res.status(500).json({ error: 'Failed to load readiness checklist.' });
-  }
-};
-
-exports.getMyConsultantPricingSummary = async (req, res) => {
-  try {
-    const profile = await getProfileWithIdentity(req.user.id);
-    if (!profile) {
-      return res.status(404).json({ error: 'User not found.' });
-    }
-    const [cutFloorBps, pendingCutRequest] = await Promise.all([
-      getCutFloorBps(),
-      getPendingCutRequest(db, req.user.id),
-    ]);
-    return res.json({ pricingSummary: pricingSummaryForOwner(profile, cutFloorBps, pendingCutRequest) });
-  } catch (err) {
-    logger.error('getMyConsultantPricingSummary error', { err });
-    return res.status(500).json({ error: 'Failed to load pricing summary.' });
-  }
-};
 
 function isUuid(value) {
   return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(value || ''));
@@ -616,10 +689,66 @@ exports.deletePortfolioItem = async (req, res) => {
   }
 };
 
+// G10-40 (item 22, D-1424): public consultant directory for the
+// consulting intake page. Same gate as the single public profile:
+// approved + active profiles only, unapproved/inactive never listed, and
+// email + the OxSteed cut never leave the server. The grant-revocation
+// gap (G10-10) applies here exactly as it does to the single profile;
+// closing it belongs to the G10-10 fix, not to this listing.
+exports.listPublicConsultants = async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query?.limit, 10) || 50, 1), 100);
+    const { rows } = await db.query(
+      `SELECT
+         u.id AS user_id,
+         u.first_name,
+         u.last_name,
+         p.headline,
+         p.bio,
+         p.home_country,
+         p.home_region,
+         p.home_city,
+         p.languages,
+         p.specialties,
+         p.years_experience,
+         p.minimum_package_price_cents,
+         p.accepts_new_referrals,
+         p.accepts_virtual_consulting,
+         p.timezone
+       FROM users u
+       JOIN consultant_contractor_profiles p ON p.user_id = u.id
+       WHERE p.approval_status = 'approved'
+         AND p.is_active = TRUE
+         AND u.is_active = TRUE
+         AND u.deleted_at IS NULL
+       ORDER BY p.updated_at DESC NULLS LAST, u.first_name ASC, u.last_name ASC
+       LIMIT $1`,
+      [limit]
+    );
+    return res.json({
+      consultants: rows.map((profile) => ({
+        ...profile,
+        languages: profile.languages || [],
+        specialties: profile.specialties || [],
+        pricingSummary: pricingSummaryForPublic(profile),
+      })),
+    });
+  } catch (err) {
+    logger.error('listPublicConsultants error', { err });
+    return res.status(500).json({ error: 'Failed to load consultants.' });
+  }
+};
+
 // Group 10 item 506: public consultant / specialty profile. Only approved,
 // active profiles are visible; unapproved, declined, and inactive profiles
 // 404 exactly like a missing profile so approval state is not leaked.
 // Email and the OxSteed cut are never public.
+// G10-10 (Dec 6 slice A, D-1399): the paying-client grant is a second,
+// unconditional gate. A grant revoked or expired after profile approval
+// hides the profile in every enforcement mode, so the public page can
+// never advertise a consultant the platform no longer lets take paying
+// work. Legacy-approved consultants hold their grant from the 2026-11-30
+// backfill, so the unconditional check does not strand them.
 exports.getPublicConsultantProfile = async (req, res) => {
   try {
     if (!isUuid(req.params.userId)) return res.status(404).json({ error: 'Consultant not found.' });
@@ -648,7 +777,14 @@ exports.getPublicConsultantProfile = async (req, res) => {
          AND p.approval_status = 'approved'
          AND p.is_active = TRUE
          AND u.is_active = TRUE
-         AND u.deleted_at IS NULL`,
+         AND u.deleted_at IS NULL
+         AND EXISTS (
+           SELECT 1 FROM access_grants ag
+           WHERE ag.user_id = p.user_id
+             AND ag.capability = 'consultant.accept_paying_clients'
+             AND ag.subject_key = 'self' AND ag.status = 'active'
+             AND (ag.expires_at IS NULL OR ag.expires_at > NOW())
+         )`,
       [req.params.userId]
     );
     const profile = rows[0];
@@ -731,19 +867,78 @@ exports.decideConsultantProfileApproval = async (req, res) => {
     }
     const note = req.body?.note == null ? null : String(req.body.note).trim().slice(0, 1000) || null;
     const status = action === 'approve' ? 'approved' : 'declined';
-    const { rows } = await db.query(
-      `UPDATE consultant_contractor_profiles
-       SET approval_status = $2,
-           approval_decided_at = NOW(),
-           approval_decided_by = $3,
-           approval_note = $4,
-           updated_at = NOW()
-       WHERE user_id = $1
-       RETURNING *`,
-      [req.params.userId, status, req.user.id, note]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Consultant profile not found.' });
-    return res.json({ profile: rows[0] });
+
+    // G10-19 (Dec 6 Group 10 audit): decisions are locked to pending
+    // profiles (D-1405), and the decision plus its audit row commit
+    // together — an unaudited approval is a 500, never a silent state
+    // change. The row is locked so two admins cannot decide the same
+    // profile concurrently.
+    const outcome = await withTransaction(db, async (client) => {
+      const { rows: [current] } = await client.query(
+        `SELECT approval_status FROM consultant_contractor_profiles WHERE user_id = $1 FOR UPDATE`,
+        [req.params.userId]
+      );
+      if (!current) return { notFound: true };
+      if (current.approval_status !== 'pending') {
+        return { conflict: true, status: current.approval_status };
+      }
+      const { rows } = await client.query(
+        `UPDATE consultant_contractor_profiles
+           SET approval_status = $2,
+               approval_decided_at = NOW(),
+               approval_decided_by = $3,
+               approval_note = $4,
+               updated_at = NOW()
+         WHERE user_id = $1
+         RETURNING *`,
+        [req.params.userId, status, req.user.id, note]
+      );
+      await logAdminAction({
+        adminId: req.user.id,
+        action: action === 'approve' ? 'consultant_profile_approved' : 'consultant_profile_declined',
+        targetType: 'consultant',
+        targetId: req.params.userId,
+        description: action === 'approve'
+          ? `Approved consultant profile for ${req.params.userId}`
+          : `Declined consultant profile for ${req.params.userId}`,
+        before: { approval_status: 'pending' },
+        after: { approval_status: status, note },
+        req,
+        client,
+        throwOnError: true,
+      });
+      return { profile: rows[0] };
+    });
+
+    if (outcome.notFound) return res.status(404).json({ error: 'Consultant profile not found.' });
+    if (outcome.conflict) return res.status(409).json({ error: `Consultant profile is already ${outcome.status}.` });
+
+    // Notify after the transaction commits: the consultant hears the
+    // decision in-app and by email, with the admin's note when present.
+    const contact = await loadConsultantContact(req.params.userId);
+    const type = action === 'approve' ? 'consultant_profile_approved' : 'consultant_profile_declined';
+    await notifyConsultantOfDecision({
+      userId: req.params.userId,
+      type,
+      data: { approval_status: status, ...(note ? { decision_note: note } : {}) },
+      actionUrl: consultantDashboardUrl(),
+      idempotencyKey: `consultant-profile-${action}:${req.params.userId}`,
+    });
+    await emailConsultantOfDecision({
+      email: contact?.email,
+      firstName: contact?.first_name,
+      subject: action === 'approve'
+        ? 'Your consultant profile was approved'
+        : 'Your consultant profile was declined',
+      intro: action === 'approve'
+        ? `Hi ${contact?.first_name || 'there'}, your OxSteed consultant profile was approved. You can now be matched to paying referrals.`
+        : `Hi ${contact?.first_name || 'there'}, your OxSteed consultant profile was declined. See the note below for what to change, then update your profile and apply again.`,
+      lines: [
+        { label: 'Decision', value: action === 'approve' ? 'Approved' : 'Declined' },
+        ...(note ? [{ label: 'Note from OxSteed', value: note }] : []),
+      ],
+    });
+    return res.json({ profile: outcome.profile });
   } catch (err) {
     logger.error('decideConsultantProfileApproval error', { err });
     return res.status(500).json({ error: 'Failed to decide consultant profile.' });
@@ -780,6 +975,13 @@ exports.decideCutRequest = async (req, res) => {
         [requestId]
       );
       if (!request) return { notFound: true };
+      // G10-A1 (Dec 6 Group 10 audit): an admin who is also a consultant
+      // cannot approve or deny their own below-floor cut request. A
+      // self-granted 0 bps cut would pay 0% OxSteed share on every future
+      // referral, single-party and invisible in the trail (D-1407).
+      if (String(request.consultant_id) === String(req.user.id)) {
+        return { selfDecision: true, consultantId: request.consultant_id };
+      }
       if (request.status !== 'pending') {
         return { conflict: true, status: request.status };
       }
@@ -841,7 +1043,55 @@ exports.decideCutRequest = async (req, res) => {
     });
 
     if (result.notFound) return res.status(404).json({ error: 'Cut request not found.' });
+    if (result.selfDecision) {
+      // The blocked attempt is audit-visible even though no decision
+      // happened: best-effort row, never blocks the 409 itself.
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'consultant_cut_self_decision_blocked',
+        targetType: 'consultant',
+        targetId: result.consultantId,
+        targetBigint: Number(requestId),
+        description: `Admin ${req.user.id} attempted to decide their own below-floor cut request ${requestId}`,
+        before: { status: 'pending' },
+        after: { status: 'pending', blocked: 'self_decision' },
+        req,
+      });
+      return res.status(409).json({ error: 'You cannot decide your own cut request.', code: 'cut_self_decision' });
+    }
     if (result.conflict) return res.status(409).json({ error: `Cut request already ${result.status}.` });
+
+    // G10-A2 (Dec 6 Group 10 audit): notify the consultant after the
+    // transaction commits, with the decision and the admin's note.
+    const contact = await loadConsultantContact(result.decided.consultant_id);
+    const cutType = action === 'approve' ? 'consultant_cut_approved' : 'consultant_cut_denied';
+    await notifyConsultantOfDecision({
+      userId: result.decided.consultant_id,
+      type: cutType,
+      data: {
+        request_id: Number(requestId),
+        requested_cut_bps: result.decided.requested_cut_bps,
+        ...(note ? { decision_note: note } : {}),
+      },
+      actionUrl: consultantDashboardUrl(),
+      idempotencyKey: `consultant-cut-${action}:${requestId}`,
+    });
+    const requestedPct = ((Number(result.decided.requested_cut_bps) || 0) / 100).toFixed(2);
+    await emailConsultantOfDecision({
+      email: contact?.email,
+      firstName: contact?.first_name,
+      subject: action === 'approve'
+        ? 'Your below-floor cut request was approved'
+        : 'Your below-floor cut request was denied',
+      intro: action === 'approve'
+        ? `Hi ${contact?.first_name || 'there'}, your request for a ${requestedPct}% OxSteed cut was approved. It now applies to your future referrals.`
+        : `Hi ${contact?.first_name || 'there'}, your request for a ${requestedPct}% OxSteed cut was denied. Your current cut stays in place.`,
+      lines: [
+        { label: 'Decision', value: action === 'approve' ? 'Approved' : 'Denied' },
+        { label: 'Requested cut', value: `${requestedPct}%` },
+        ...(note ? [{ label: 'Note from OxSteed', value: note }] : []),
+      ],
+    });
     return res.json({ request: result.decided, profile: result.updatedProfile || undefined });
   } catch (err) {
     logger.error('decideCutRequest error', { err });
@@ -942,7 +1192,7 @@ exports.updateMyReferral = async (req, res) => {
              consultant_follow_up_at = $3,
              consultant_last_contacted_at = CASE WHEN $4::boolean THEN NOW() ELSE consultant_last_contacted_at END,
              consultant_intro_sent_at = CASE
-               WHEN $1::varchar = 'intro_sent' AND consultant_intro_sent_at IS NULL THEN NOW()
+               WHEN $1::varchar IN ('intro_pending', 'intro_sent') AND consultant_intro_sent_at IS NULL THEN NOW()
                ELSE consultant_intro_sent_at
              END,
              updated_at = NOW()
@@ -963,7 +1213,31 @@ exports.updateMyReferral = async (req, res) => {
           follow_up_at: followUpAt,
         },
       });
-      return { status: 200, body: { referral } };
+
+      // Group 10 Slice E (G10-31 residual, D-1428): the client
+      // introduction is sent on acceptance, not at assignment. The
+      // consultant accepts by moving the referral to intro_pending; only
+      // then does the client learn who was matched, so a decline can
+      // never strand an already-introduced client. The intro data rides
+      // out of the transaction and the email is sent after COMMIT, never
+      // inside it.
+      let intro = null;
+      if (consultant_assignment_status === 'intro_pending'
+        && existing.consultant_assignment_status === 'assigned') {
+        const { rows: [request] } = await client.query(
+          `SELECT email, first_name, last_name FROM consulting_requests WHERE id = $1`,
+          [requestId],
+        );
+        const { rows: [profile] } = await client.query(
+          `SELECT p.home_city, p.specialties, u.first_name, u.last_name
+             FROM consultant_contractor_profiles p
+             JOIN users u ON u.id = p.user_id
+            WHERE p.user_id = $1`,
+          [req.user.id],
+        );
+        if (request?.email && profile) intro = { request, profile };
+      }
+      return { status: 200, body: { referral, intro } };
     }, 'consultant_referral_update');
     // Group 10 Slice B (514): a decline frees the referral for
     // reassignment and tells support staff, who re-route it. After the
@@ -981,6 +1255,30 @@ exports.updateMyReferral = async (req, res) => {
       } catch (e) {
         logger.warn('Failed to notify staff of referral decline', { requestId, error: e.message });
       }
+    }
+    // Group 10 Slice E (G10-31 residual, D-1428): the client intro email
+    // goes out on acceptance (assigned -> intro_pending), after the
+    // transaction commits, never inside it. A failure to send is logged
+    // but never fails the acceptance: the referral state is the record,
+    // and the intro can be re-sent from the referral.
+    if (outcome.status === 200 && outcome.body.intro) {
+      const { request, profile } = outcome.body.intro;
+      try {
+        await sendEmail({
+          to: request.email,
+          subject: 'OxSteed matched you with a local consultant',
+          html: `
+            <p>Hi ${escapeHtml(request.first_name)},</p>
+            <p>OxSteed has matched your business-launch request with ${escapeHtml(profile.first_name)} ${escapeHtml(profile.last_name)}${profile.home_city ? ` in ${escapeHtml(profile.home_city)}` : ''}.</p>
+            <p>Your consultant will continue the introduction and next-step planning through the platform.</p>
+            <p><strong>Consultant:</strong> ${escapeHtml(profile.first_name)} ${escapeHtml(profile.last_name)}</p>
+            <p><strong>Specialties:</strong> ${escapeHtml((profile.specialties || []).join(', ') || 'Business launch support')}</p>
+          `,
+        });
+      } catch (e) {
+        logger.warn('Failed to send client consultant intro email', { requestId, error: e.message });
+      }
+      delete outcome.body.intro;
     }
     return res.status(outcome.status).json(outcome.body);
   } catch (err) {
