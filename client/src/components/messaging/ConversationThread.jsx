@@ -1089,7 +1089,7 @@ export default function ConversationThread({
             onClick={loadMoreMessages}
             disabled={olderLoading} data-track="ui.5e3226263f.10"
           >
-            {olderLoading ? t('messages.loadingMessages') : t('msgMobile.loadEarlierMessages')}
+            {olderLoading ? t('messages.loadingMessages') : t('messages.loadMoreMessages')}
           </button>
         )}
         {messages.length === 0 && (
