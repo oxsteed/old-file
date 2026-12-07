@@ -449,7 +449,7 @@ async function assertDailyCap(client, { userId, restaurantId, amountCents }) {
 // Ensure the Stripe PaymentIntent exists for a pending row. Safe for
 // concurrent retries: the deterministic Stripe idempotency key converges on
 // one Stripe object, and the UPDATE only fills in a missing intent id.
-async function ensureRestaurantStripeIntent({ topup, amount, currency, getStripe }) {
+async function ensureRestaurantStripeIntent({ topup, amount, currency, countryCode = null, returnUrl = null, getStripe }) {
   const stripe = getStripe();
   if (topup.stripe_payment_intent_id) {
     const existing = await stripe.paymentIntents.retrieve(topup.stripe_payment_intent_id);
@@ -467,8 +467,15 @@ async function ensureRestaurantStripeIntent({ topup, amount, currency, getStripe
         currency: currency.toLowerCase(),
         metadata: { restaurant_topup_id: String(topup.id) },
         // D-1571: card, wallets and (USD) US bank debit, named
-        // explicitly on the server.
-        ...intentMethodParams(currency),
+        // explicitly on the server. D-1584: the method table is per
+        // (restaurant currency, topping-up member's verified country),
+        // so a Dutch member at a EUR restaurant is offered iDEAL and a
+        // US member at the same restaurant is offered card only.
+        ...intentMethodParams(currency, countryCode),
+        // D-1585: the redirect return URL rides the intent, so a 3-D
+        // Secure step or a redirect method (iDEAL, Bancontact) lands
+        // back on the restaurant Credit page.
+        ...(returnUrl ? { return_url: returnUrl } : {}),
       },
       { idempotencyKey: `${STRIPE_INTENT_IDEMPOTENCY_PREFIX}${topup.id}` }
     );
@@ -504,12 +511,15 @@ async function getTopupById(topupId) {
   return rows[0] || null;
 }
 
-async function createTopupIntent({ userId, restaurantId, amountCents, idempotencyKey, getStripe = defaultGetStripe }) {
+async function createTopupIntent({ userId, restaurantId, amountCents, idempotencyKey, countryCode = null, returnUrl = null, getStripe = defaultGetStripe }) {
   if (!userId) fail('Customer is required for a restaurant top-up', 'restaurant_topup_customer_required');
   const parsedRestaurantId = parseRestaurantId(restaurantId);
   if (!parsedRestaurantId) fail('Restaurant not found', 'restaurant_not_found', 404);
   const amount = validateTopupAmount(amountCents);
   const normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+  // D-1585: the server-computed redirect return URL, stored on the row
+  // so the record read carries the same value as the Stripe intent.
+  const storedReturnUrl = typeof returnUrl === 'string' && returnUrl.trim() ? returnUrl.trim().slice(0, 2048) : null;
 
   // Fail-closed gating BEFORE any persistent side effect: the restaurant
   // must be active, its currency must be one the wallet rails support, and
@@ -548,11 +558,11 @@ async function createTopupIntent({ userId, restaurantId, amountCents, idempotenc
 
     const { rows } = await client.query(
       `INSERT INTO restaurant_topups
-         (restaurant_id, user_id, amount_cents, currency, status, idempotency_key, expires_at)
-       VALUES ($1, $2, $3, $4, 'pending', $5, NOW() + ($6 || ' minutes')::INTERVAL)
+         (restaurant_id, user_id, amount_cents, currency, status, idempotency_key, expires_at, return_url)
+       VALUES ($1, $2, $3, $4, 'pending', $5, NOW() + ($6 || ' minutes')::INTERVAL, $7)
        ON CONFLICT (idempotency_key) DO NOTHING
        RETURNING *`,
-      [parsedRestaurantId, userId, amount, currency, normalizedKey, String(TOPUP_INTENT_TTL_MINUTES)]
+      [parsedRestaurantId, userId, amount, currency, normalizedKey, String(TOPUP_INTENT_TTL_MINUTES), storedReturnUrl]
     );
     if (rows[0]) return { row: rows[0], created: true };
     const { rows: existingRows } = await client.query(
@@ -603,7 +613,7 @@ async function createTopupIntent({ userId, restaurantId, amountCents, idempotenc
   }
 
   const currency = normalizeCurrency(topup.currency);
-  const clientSecret = await ensureRestaurantStripeIntent({ topup, amount, currency, getStripe });
+  const clientSecret = await ensureRestaurantStripeIntent({ topup, amount, currency, countryCode, returnUrl: storedReturnUrl || topup.return_url || null, getStripe });
   const canonical = (await getTopupById(topup.id)) || topup;
   return { topup: canonical, clientSecret, replayed: !created };
 }

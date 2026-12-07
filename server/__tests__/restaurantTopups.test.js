@@ -45,6 +45,18 @@ jest.mock('../services/fiatComplianceService', () => ({
   evaluateFundingCompliance: jest.fn().mockResolvedValue({ allowed: true }),
 }));
 
+// Slice B (D-1584): the controller resolves the topping-up member's
+// verified country through the registry (four parallel context reads).
+// This file queues positional mock-query responses, so the registry read
+// is stubbed to "no verified country" here: the service then names
+// methods by the currency-only row, exactly as before slice B. The
+// threading itself is covered by creditGlobalSliceB.test.js (service +
+// controller spy).
+jest.mock('../services/access/featureRegistry', () => ({
+  ...jest.requireActual('../services/access/featureRegistry'),
+  verifiedCountry: jest.fn().mockResolvedValue({ country: null, source: null }),
+}));
+
 // Dual-posting to the central journal is out of scope for these tests; the
 // wallet ledger write itself is asserted through the mocked query stream.
 jest.mock('../services/oxsteedCreditSubBankService', () => ({
