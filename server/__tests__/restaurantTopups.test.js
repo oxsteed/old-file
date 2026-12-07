@@ -757,10 +757,14 @@ describe('admin restaurant top-up endpoints', () => {
       .mockResolvedValueOnce(CONNECTED_PAYOUTS) // payouts re-check on approve
       .mockResolvedValueOnce({ rows: [{ ...ELIGIBILITY_PENDING.rows[0], version: 1 }] }) // before state (locked)
       .mockResolvedValueOnce({ rows: [decided] }) // upsert
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // D-1479 first approval turns card loads on
       .mockResolvedValueOnce({ rows: [{ id: 9 }] }); // admin audit log
     const res = await request(buildAdminApp())
       .post(`/api/admin/restaurant-topups/applications/${RESTAURANT_ID}/approve`)
       .send({ expectedVersion: 1 });
+    const policyCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes("SET credit_load_policy = 'both'"));
+    expect(policyCall).toBeDefined();
+    expect(String(policyCall[0])).toContain("credit_load_policy = 'manual'");
     expect(res.status).toBe(200);
     expect(res.body.application.status).toBe('approved');
     expect(res.body.application.decidedBy).toBe(ADMIN_ID);
