@@ -30,8 +30,10 @@ export default function BookingRequestCard({
   onDeclined = null,
   onProposeTime,
   // Slice E (item 49): one-tap Reschedule opens the availability picker
-  // prefilled with the current slot.
-  onReschedule,
+  // prefilled with the current slot. Optional like onAccepted/onDeclined:
+  // callers without a reschedule flow (helper profile chat) omit it and
+  // the button stays hidden behind the typeof guard below.
+  onReschedule = null,
   readOnly = false,
   compact = false,
 }) {
