@@ -50916,7 +50916,7 @@
       "transferTo": "Pou {{name}}",
       "expires": "ekspire",
       "transferForYou": "{{name}} vle fè w pwopriyetè biznis sa a.",
-      "acceptConfirm": "Aksepte pwopriyete a? Ou pral responsab biznis sa a.",
+      "acceptConfirm": "Aksepte pwopriyete a? W ap responsab biznis sa a. Lè yo transfere a, kle API ak token entegrasyon ansyen pwopriyetè a revoke, epi sekrè webhook yo chanje; nouvo sekrè webhook yo parèt pou ou yon sèl fwa.",
       "accept": "Aksepte",
       "decline": "Refize",
       "transferStatus": {
@@ -50963,7 +50963,10 @@
       "targetDate": "Dat fèmen prevwa",
       "reason": "Rezon",
       "customerMessage": "Mesaj pou kliyan",
-      "exportConfirmed": "Mwen ekspòte epi sove dosye mwen"
+      "exportConfirmed": "Mwen ekspòte epi sove dosye mwen",
+      "credentialsRotated": "Pwopriyete a chanje. {apiKeys} kle API yo revoke, {integrations} entegrasyon yo dekonekte, {webhooks} sekrè webhook yo chanje. Rekonekte entegrasyon yo epi bay nouvo kle API nan paj entegrasyon an.",
+      "newWebhookSecrets": "Nouvo sekrè webhook (yo parèt yon sèl fwa, kopye yo kounye a):",
+      "copySecret": "Kopye sekrè a"
     },
     "former": {
       "title": "Ansyen kote travay",

@@ -18,6 +18,12 @@ const PARTY_ONLY = Object.freeze([
   'stripe_payment_intent_id', 'customer_total', 'customer_total_cents', 'platform_fee',
   'platform_fee_cents', 'protection_fee', 'protection_fee_cents', 'broker_fee', 'broker_fee_cents',
   'helper_payout', 'helper_payout_cents', 'material_edit_count', 'last_material_edit_at',
+  // D-1433 (P1-1): the recipient/site-contact names + phones, the site
+  // access type, and the client's job notes are party-only too. They used
+  // to leak to any signed-in user: getJob selects them and the old
+  // PARTY_ONLY did not list them, so the public view kept them.
+  'recipient_name', 'recipient_phone', 'site_contact_name', 'site_contact_phone',
+  'site_access', 'notes',
 ]);
 
 const OWNER_ONLY = Object.freeze(['private_notes', 'material_edit_count', 'last_material_edit_at']);
@@ -72,8 +78,13 @@ function serializeJob(row, { user = null, role = null } = {}) {
     // G-6/G-7: a linked recipient/site contact sees the site (address)
     // and who posted it, but no escrow, payment bookkeeping, fees, or
     // private notes. Budget stays: the public feed already shows it.
+    // D-1433 (P1-1): the linked parties keep the contact fields and the
+    // site access type (they are the people attached to the job and need
+    // to coordinate), but not the client's job notes.
+    const LINKED_KEPT = new Set(['location_address', 'client_id',
+      'recipient_name', 'recipient_phone', 'site_contact_name', 'site_contact_phone', 'site_access']);
     for (const key of PARTY_ONLY) {
-      if (key === 'location_address' || key === 'client_id') continue;
+      if (LINKED_KEPT.has(key)) continue;
       delete out[key];
     }
   }

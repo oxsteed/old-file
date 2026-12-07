@@ -50916,7 +50916,7 @@
       "transferTo": "To {{name}}",
       "expires": "expires",
       "transferForYou": "{{name}} wants to make you the owner of this business.",
-      "acceptConfirm": "Accept ownership? You will be responsible for this business.",
+      "acceptConfirm": "Accept ownership? You will be responsible for this business. The former owner's API keys and integration tokens are revoked on transfer, and webhook secrets are rotated; new webhook secrets are shown to you once.",
       "accept": "Accept",
       "decline": "Decline",
       "transferStatus": {
@@ -50963,7 +50963,10 @@
       "targetDate": "Planned closing date",
       "reason": "Reason",
       "customerMessage": "Message for customers",
-      "exportConfirmed": "I exported and saved my records"
+      "exportConfirmed": "I exported and saved my records",
+      "credentialsRotated": "Ownership moved. {apiKeys} API keys revoked, {integrations} integrations disconnected, {webhooks} webhook secrets rotated. Reconnect integrations and issue new API keys from the integrations page.",
+      "newWebhookSecrets": "New webhook secrets (shown once, copy them now):",
+      "copySecret": "Copy secret"
     },
     "former": {
       "title": "Past workplaces",
