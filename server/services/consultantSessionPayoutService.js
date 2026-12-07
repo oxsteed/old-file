@@ -72,12 +72,27 @@ function formatSessionPayout(row) {
  */
 async function createPayoutForCompletedSession(client, { session, adminUserId }) {
   const sessionId = session?.id;
-  const consultantUserId = session?.consultant_assigned_id;
+  let consultantUserId = session?.consultant_assigned_id;
   if (!sessionId) throw new Error('createPayoutForCompletedSession requires the session id');
   if (!adminUserId) {
     throw new Error('createPayoutForCompletedSession requires the completing admin user id');
   }
-  if (!consultantUserId) return null;
+  // The payment gate reads COALESCE(scheduled row, session) for the assigned
+  // consultant, so a consultant set only on the scheduled row is still the
+  // one being paid. Fall back to it rather than silently creating no payable.
+  if (!consultantUserId) {
+    const { rows: scheduledRows } = await client.query(
+      `SELECT consultant_assigned_id FROM consulting_sessions_scheduled
+        WHERE session_id = $1 AND consultant_assigned_id IS NOT NULL
+        ORDER BY id DESC LIMIT 1`,
+      [sessionId]
+    );
+    consultantUserId = scheduledRows[0]?.consultant_assigned_id || null;
+  }
+  if (!consultantUserId) {
+    logger.warn('Session completed with no consultant assigned; no payout row created', { sessionId });
+    return null;
+  }
 
   // Gross completed payments for this session's scheduled rows, in the
   // currency of the most recent completed payment. Refunded rows never
@@ -91,10 +106,21 @@ async function createPayoutForCompletedSession(client, { session, adminUserId })
       ORDER BY cp.created_at DESC`,
     [sessionId]
   );
-  if (paymentRows.length === 0) return null;
+  if (paymentRows.length === 0) {
+    logger.warn('Session completed with no completed payment; no payout row created', { sessionId });
+    return null;
+  }
+  // One payable is one currency. Refuse to add amounts across currencies
+  // (the old code summed them and labelled the total with the newest
+  // payment's currency); an admin settles such a session by hand.
+  const currencies = new Set(paymentRows.map((row) => String(row.currency_code || 'USD').toUpperCase()));
+  if (currencies.size > 1) {
+    logger.error('Session payments span multiple currencies; no payout row created', { sessionId, currencies: [...currencies] });
+    return null;
+  }
   const grossCents = paymentRows.reduce((sum, row) => sum + (Number(row.amount_cents) || 0), 0);
   if (grossCents <= 0) return null;
-  const currencyCode = paymentRows[0].currency_code || 'USD';
+  const currencyCode = [...currencies][0];
   const paymentId = paymentRows[0].id;
 
   // The consultant's effective cut (floor-aware, same as the money path).
@@ -233,8 +259,19 @@ async function getSettlementTotals({ consultantId } = {}) {
   };
 }
 
+// Amount text in the payout's own currency (not a hardcoded dollar sign).
+function formatPayoutAmount(cents, currencyCode) {
+  const value = Number(cents || 0) / 100;
+  const code = String(currencyCode || 'USD').toUpperCase();
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).format(value);
+  } catch (_err) {
+    return `${value.toFixed(2)} ${code}`;
+  }
+}
+
 async function notifyConsultantPaid(payout) {
-  const amount = `$${(Number(payout.consultant_share_cents || 0) / 100).toFixed(2)}`;
+  const amount = formatPayoutAmount(payout.consultant_share_cents, payout.currency_code);
   try {
     await sendNotification({
       userId: payout.consultant_user_id,
@@ -270,5 +307,6 @@ module.exports = {
   listSessionPayouts,
   listSessionPayoutsForConsultant,
   getSettlementTotals,
+  formatPayoutAmount,
   notifyConsultantPaid,
 };

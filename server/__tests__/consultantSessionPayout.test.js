@@ -27,6 +27,7 @@ const { sendNotification } = require('../services/notificationService');
 const {
   createPayoutForCompletedSession,
   getSettlementTotals,
+  formatPayoutAmount,
 } = require('../services/consultantSessionPayoutService');
 const {
   approveSessionPayoutMarkPaid,
@@ -113,6 +114,50 @@ describe('createPayoutForCompletedSession (D-1449)', () => {
       expect.stringContaining('INSERT INTO consulting_session_payouts'),
       expect.anything(),
     );
+  });
+
+  test('a consultant set only on the scheduled row is still paid', async () => {
+    routeCreatePayout({
+      paymentRows: [{ id: 7, amount_cents: 50000, currency_code: 'USD' }],
+      profile: { default_oxsteed_cut_bps: 2000, cut_below_floor_approved_bps: null },
+    });
+    const base = mockQuery.getMockImplementation();
+    mockQuery.mockImplementation(async (sql, params) => {
+      if (String(sql).includes('FROM consulting_sessions_scheduled')) {
+        return { rows: [{ consultant_assigned_id: CONSULTANT_ID }] };
+      }
+      return base(sql, params);
+    });
+    const payout = await createPayoutForCompletedSession({ query: mockQuery }, {
+      session: { id: 55, consultant_assigned_id: null },
+      adminUserId: ADMIN_A,
+    });
+    expect(payout).toMatchObject({ consultant_user_id: CONSULTANT_ID, consultant_share_cents: 40000 });
+  });
+
+  test('payments in more than one currency create no payable (never summed across currencies)', async () => {
+    routeCreatePayout({
+      paymentRows: [
+        { id: 8, amount_cents: 20000, currency_code: 'EUR' },
+        { id: 7, amount_cents: 50000, currency_code: 'USD' },
+      ],
+      profile: null,
+    });
+    const payout = await createPayoutForCompletedSession({ query: mockQuery }, {
+      session: { id: 55, consultant_assigned_id: CONSULTANT_ID },
+      adminUserId: ADMIN_A,
+    });
+    expect(payout).toBeNull();
+    expect(mockQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO consulting_session_payouts'),
+      expect.anything(),
+    );
+  });
+
+  test('the paid notice formats the amount in the payout currency', () => {
+    expect(formatPayoutAmount(40000, 'USD')).toBe('$400.00');
+    expect(formatPayoutAmount(40000, 'EUR')).toBe('€400.00');
+    expect(formatPayoutAmount(40000, 'zzz?')).toBe('400.00 ZZZ?');
   });
 
   test('no completed payment creates no payable', async () => {
