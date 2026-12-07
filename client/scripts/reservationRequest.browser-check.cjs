@@ -14,7 +14,7 @@ test('reservation card layouts and request lifecycle preserve all fields and pen
     import Reservation from './src/pages/food/PublicReservationRequest';
     createRoot(document.getElementById('root')).render(<Reservation t={window.t} restaurantId="restaurant-2" locationId="store-1"
       locations={[{id:'store-1',name:'Downtown'},{id:'store-2',name:'Riverside'},{id:'store-3',name:'Archived',status:'archived'}]}/>);`},
-    bundle:true,write:false,outfile:'app.js',jsx:'automatic',plugins:[{name:'reservation-services',setup(p){
+    bundle:true,write:false,outfile:'app.js',jsx:'automatic',define:{'import.meta.env':'{}'},plugins:[{name:'reservation-services',setup(p){
       const mocks={
         '../../api/food':`export const requestRestaurantReservation=async(id,body,key)=>{window.calls.push({id,body,key});await new Promise(r=>setTimeout(r,80));if(window.failRequest)throw new Error('synthetic unavailable');return {reservation:{id:'request-1',status:'pending'}};};`,
         './foodShared':`export const apiErrorMessage=(_,fallback)=>fallback;`,

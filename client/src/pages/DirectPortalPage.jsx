@@ -351,7 +351,7 @@ function DirectQuoteRequestForm({ draftScope }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const linkedServiceNameCandidate = String(searchParams.get('service') || '').trim().slice(0, 120);
   const linkedServiceSlugCandidate = String(searchParams.get('serviceSlug') || '').trim().toLowerCase();
   const linkedServiceSlug = linkedServiceSlugCandidate.length <= 140 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(linkedServiceSlugCandidate)
@@ -414,7 +414,14 @@ function DirectQuoteRequestForm({ draftScope }) {
   // Name/email/phone come from the profile (shown only when missing);
   // services are suggested from the Direct catalog by keyword and the
   // customer taps to add them. Same draft, same submit, same validation.
-  const [quickMode, setQuickMode] = useState('quick');
+  // The chosen mode lives in the URL (?mode=detailed) so a reload or a
+  // restored draft reopens the same form instead of jumping back to Quick.
+  const quickMode = searchParams.get('mode') === 'detailed' ? 'detailed' : 'quick';
+  const setQuickMode = (mode) => {
+    const next = new URLSearchParams(searchParams);
+    if (mode === 'detailed') next.set('mode', 'detailed'); else next.delete('mode');
+    setSearchParams(next, { replace: true });
+  };
   const contactKnown = Boolean(form.first_name.trim() && form.last_name.trim() && form.email.trim());
   const [showQuickContact, setShowQuickContact] = useState(false);
   const quickSuggestions = useMemo(() => {

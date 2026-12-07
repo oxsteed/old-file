@@ -145,3 +145,7 @@
 }
 
 @media (max-width:640px){.qc-review-title{font-size:19px}}
+
+/* 44px minimum touch target for small quick links and chips. */
+.qc-tap{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+.qc-linkish.qc-tap{justify-content:flex-start}

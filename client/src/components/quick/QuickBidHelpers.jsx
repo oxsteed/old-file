@@ -30,12 +30,12 @@ export function BidSnippets({ userId, message, onUse }) {
     <div className="qc-snippets">
       {snippets.map((snippet, index) => (
         <span key={index} className="qc-snippet">
-          <button type="button" className="qc-chip" onClick={() => onUse(snippet)} title={snippet} data-track="ui.2b790950aa.1">{snippet.length > 42 ? `${snippet.slice(0, 40)}…` : snippet}</button>
-          <button type="button" className="qc-icon-btn" onClick={() => persist(snippets.filter((_, i) => i !== index))} aria-label={t('quickBid.removeSnippet', { n: index + 1 })} data-track="ui.2b790950aa.2"><X size={12} aria-hidden="true" /></button>
+          <button type="button" className="qc-chip qc-tap" onClick={() => onUse(snippet)} title={snippet} data-track="ui.2b790950aa.1">{snippet.length > 42 ? `${snippet.slice(0, 40)}…` : snippet}</button>
+          <button type="button" className="qc-icon-btn qc-tap" onClick={() => persist(snippets.filter((_, i) => i !== index))} aria-label={t('quickBid.removeSnippet', { n: index + 1 })} data-track="ui.2b790950aa.2"><X size={12} aria-hidden="true" /></button>
         </span>
       ))}
       {canSave && (
-        <button type="button" className="qc-linkish" onClick={() => persist([message.trim().slice(0, 500), ...snippets].slice(0, MAX_SNIPPETS))} data-track="ui.2b790950aa.3">
+        <button type="button" className="qc-linkish qc-tap" onClick={() => persist([message.trim().slice(0, 500), ...snippets].slice(0, MAX_SNIPPETS))} data-track="ui.2b790950aa.3">
           {t('quickBid.saveSnippet')}
         </button>
       )}

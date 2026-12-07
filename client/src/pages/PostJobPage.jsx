@@ -713,6 +713,9 @@ export default function PostJobPage() {
   const [draftReady, setDraftReady] = useState(false);
   const [serverDraftReady, setServerDraftReady] = useState(false);
   const [draftRecovery, setDraftRecovery] = useState(null);
+  // Quick create: a saved detailed draft on this device skips the
+  // Quick/Detailed choice and reopens the draft where the user left it.
+  const [hasLocalDraft, setHasLocalDraft] = useState(false);
   const draftEdits = useRef(0);
   // UI gaps item 5: per-tab stash so switching media tabs keeps each
   // tab's files in-session instead of discarding them.
@@ -735,7 +738,7 @@ export default function PostJobPage() {
       setForm(f => ({ ...f, title: draft.title || f.title, description: draft.text || f.description,
         mediaTab: 'photos', mediaFiles: files, mediaPreviews: previews, step: 1 }));
       setShareStatus('ready');
-      const next = new URLSearchParams(searchParams); next.delete('share');
+      const next = new URLSearchParams(searchParams); next.delete('share'); next.set('flow', 'detailed');
       navigate({ pathname: '/post-job', search: next.toString() }, { replace: true });
     }).catch(() => { if (active) setShareStatus('error'); });
     return () => { active = false; };
@@ -848,7 +851,7 @@ export default function PostJobPage() {
         // restore carrying files belongs on the photos tab even when the
         // saved tab was video/audio (the non-photos save preserved them).
         setForm(f=>({...f,...local.payload,step:Math.min(4,Math.max(1,local.wizard_step||1)),mediaTab:files.length?'photos':(local.mediaTab||'photos'),mediaFiles:files,mediaPreviews:previews}));
-        setDraftRecovery((local.photoCount||0)>files.length?'photosUnavailable':'restored');setDraftReady(true);
+        setDraftRecovery((local.photoCount||0)>files.length?'photosUnavailable':'restored');setHasLocalDraft(true);setDraftReady(true);
       }
       setDraftReady(true);
       try {
@@ -1252,14 +1255,20 @@ export default function PostJobPage() {
   );
 
   // ── Quick create entry ───────────────────────────────────────────────────
-  const specialEntry = Boolean(directHelperId || fromBookingId || flowMode || shareId || location.state?.bookingPrefill);
+  const specialEntry = Boolean(directHelperId || fromBookingId || flowMode || shareId || searchParams.has('share_error') || location.state?.bookingPrefill);
   const quickMode = !specialEntry && (quickFlowParam === 'quick' || Boolean(repostId));
-  const showChoice = !specialEntry && !quickFlowParam && !repostId;
+  const showChoice = !specialEntry && !quickFlowParam && !repostId && !hasLocalDraft;
   const pickFlow = (flow) => {
     const next = new URLSearchParams(searchParams);
     next.set('flow', flow);
     navigate(`/post-job?${next.toString()}`, { state: quickSeedText ? { quickSeed: quickSeedText } : undefined });
   };
+
+  if (showChoice && user?.id && !draftReady) {
+    // Wait for the on-device draft check so a saved draft is not hidden
+    // behind the choice screen (it reads IndexedDB, so this is brief).
+    return <PageShell><div className="qc-page" aria-busy="true" /></PageShell>;
+  }
 
   if (showChoice) {
     return (

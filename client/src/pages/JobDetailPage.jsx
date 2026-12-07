@@ -1041,7 +1041,7 @@ function JobDetailContent() {
                         placeholder="0.00" />
                     </div>
                     {postedBudget(job) != null && String(postedBudget(job)) !== String(bidForm.amount) && (
-                      <button type="button" className="qc-linkish" onClick={() => setBidForm((p) => ({ ...p, amount: String(postedBudget(job)) }))} data-track="ui.573dfef74b.35">
+                      <button type="button" className="qc-linkish qc-tap" onClick={() => setBidForm((p) => ({ ...p, amount: String(postedBudget(job)) }))} data-track="ui.573dfef74b.35">
                         {t('quickBid.bidPosted', { amount: postedBudget(job) })}
                       </button>
                     )}
