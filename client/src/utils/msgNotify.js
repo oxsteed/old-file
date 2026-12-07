@@ -105,6 +105,7 @@ export function lastSeenParts(lastSeenAt, now = new Date()) {
 // Splits a median reply latency (minutes) into a renderable part for the
 // typically-replies locale strings. Returns null when unknown.
 export function formatReplyDuration(median) {
+  if (median == null || median === '') return null;
   const minutes = Number(median);
   if (!Number.isFinite(minutes) || minutes < 0) return null;
   if (minutes < 60) return { unit: 'minutes', value: Math.max(1, Math.round(minutes)) };

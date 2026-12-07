@@ -83,9 +83,12 @@ async function updateConversationPrefs(req, res) {
     if (!(await loadParticipantConversation(conversationId, req.user.id))) {
       return res.status(403).json({ error: 'Access denied' });
     }
+    // Partial updates merge with the stored row so changing only the level
+    // never silently resets the digest toggle (or vice versa).
+    const current = await svc.getConversationPrefs(pool, req.user.id, conversationId);
     res.json(await svc.upsertConversationPrefs(pool, req.user.id, conversationId, {
-      level,
-      emailDigest: emailDigest ?? emailDigest,
+      level: level ?? current.level,
+      emailDigest: emailDigest ?? current.email_digest,
     }));
   } catch (err) {
     logger.error('msgNotify updateConversationPrefs error', { error: err.message });
