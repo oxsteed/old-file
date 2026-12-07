@@ -24,6 +24,9 @@ test('enqueues a durable notification with a bounded payload', async () => {
     actionUrl: '/messages/conversation-1',
   })).resolves.toBe(true);
 
+  // Slice H (item 74): the enqueue first reads the per-conversation prefs
+  // for the digest delay, so the INSERT is the second call and carries the
+  // delay minutes ($5) plus the mute key ($6).
   expect(db.query).toHaveBeenCalledWith(
     expect.stringContaining('INSERT INTO message_notification_outbox'),
     [
@@ -31,10 +34,11 @@ test('enqueues a durable notification with a bounded payload', async () => {
       'conversation-1',
       'user-1',
       expect.any(String),
+      0,
       'conversation-1',
     ]
   );
-  const payload = JSON.parse(db.query.mock.calls[0][1][3]);
+  const payload = JSON.parse(db.query.mock.calls[1][1][3]);
   expect(payload.body).toHaveLength(280);
   expect(payload.actionUrl).toBe('/messages/conversation-1');
 });
@@ -51,8 +55,9 @@ test('deduplicates recipients and never enqueues back to the sender', async () =
     body: 'Update',
   });
 
-  expect(db.query).toHaveBeenCalledTimes(1);
-  expect(db.query.mock.calls[0][1][2]).toBe('recipient-1');
+  // One recipient: one prefs SELECT for the digest delay, then the INSERT.
+  expect(db.query).toHaveBeenCalledTimes(2);
+  expect(db.query.mock.calls[1][1][2]).toBe('recipient-1');
 });
 
 test('resolves customer, helper, and active business representatives', async () => {
@@ -86,8 +91,9 @@ test('conversation enqueue uses the same resolved recipient set', async () => {
     body: 'Done',
   });
 
-  expect(db.query).toHaveBeenCalledTimes(2);
-  expect(db.query.mock.calls[1][1][2]).toBe('customer-1');
+  // Conversation lookup, then one prefs SELECT + one INSERT for customer-1.
+  expect(db.query).toHaveBeenCalledTimes(3);
+  expect(db.query.mock.calls[2][1][2]).toBe('customer-1');
 });
 
 test('muted recipients are skipped by the outbox insert (slice A, D-1457)', async () => {
@@ -101,10 +107,11 @@ test('muted recipients are skipped by the outbox insert (slice A, D-1457)', asyn
     body: 'Hi',
   });
 
-  expect(db.query).toHaveBeenCalledTimes(1);
-  const [sql, params] = db.query.mock.calls[0];
+  // Prefs SELECT for the digest delay, then the INSERT with the mute guard.
+  expect(db.query).toHaveBeenCalledTimes(2);
+  const [sql, params] = db.query.mock.calls[1];
   expect(sql).toContain('INSERT INTO message_notification_outbox');
   expect(sql).toContain('NOT EXISTS');
   expect(sql).toContain('conversation_mutes');
-  expect(params).toEqual(['message-9', 'conversation-9', 'user-9', expect.any(String), 'conversation-9']);
+  expect(params).toEqual(['message-9', 'conversation-9', 'user-9', expect.any(String), 0, 'conversation-9']);
 });
