@@ -50967,7 +50967,7 @@
       "transferTo": "À {{name}}",
       "expires": "expire",
       "transferForYou": "{{name}} souhaite vous nommer propriétaire de cette entreprise.",
-      "acceptConfirm": "Accepter la propriété ? Vous serez responsable de cette entreprise.",
+      "acceptConfirm": "Accepter la propriété ? Vous serez responsable de cette entreprise. Lors du transfert, les clés API et les jetons d'intégration de l'ancien propriétaire sont révoqués et les secrets de webhook sont renouvelés ; les nouveaux secrets vous sont affichés une seule fois.",
       "accept": "Accepter",
       "decline": "Refuser",
       "transferStatus": {
@@ -51014,7 +51014,10 @@
       "targetDate": "Date de fermeture prévue",
       "reason": "Motif",
       "customerMessage": "Message aux clients",
-      "exportConfirmed": "J'ai exporté et sauvegardé mes dossiers"
+      "exportConfirmed": "J'ai exporté et sauvegardé mes dossiers",
+      "credentialsRotated": "Propriété transférée. {apiKeys} clés API révoquées, {integrations} intégrations déconnectées, {webhooks} secrets de webhook renouvelés. Reconnectez les intégrations et émettez de nouvelles clés API depuis la page des intégrations.",
+      "newWebhookSecrets": "Nouveaux secrets de webhook (affichés une seule fois, copiez-les maintenant) :",
+      "copySecret": "Copier le secret"
     },
     "former": {
       "title": "Anciens lieux de travail",

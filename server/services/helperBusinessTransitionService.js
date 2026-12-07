@@ -22,6 +22,7 @@
 const pool = require('../db');
 const AppError = require('../utils/appError');
 const { requireHelper } = require('./helperReputationService');
+const { isEnabled: isPaymentLayerEnabled } = require('./paymentLayerFlags');
 
 const MILESTONE_TARGETS = { completedJobs: 10, reviews: 5, averageRating: 4.0 };
 
@@ -31,9 +32,18 @@ async function profile(db, userId) {
             u.didit_status = 'verified' AS identity_verified,
             hp.profile_headline, hp.bio_short, hp.bio_long, hp.service_city, hp.service_state,
             hp.service_radius_miles, hp.hourly_rate_min, hp.hourly_rate_max,
-            COALESCE(hp.stripe_payouts_enabled, false) AS payouts_ready, hp.created_at AS helper_since
+            COALESCE(hp.stripe_payouts_enabled, false) AS stripe_payouts_ready, hp.created_at AS helper_since
        FROM users u LEFT JOIN helper_profiles hp ON hp.user_id = u.id WHERE u.id = $1`, [userId]);
-  return p || {};
+  if (!p) return {};
+  // D-1438 (G4-43): the handoff payouts milestone consults the Credit rail
+  // the same way business readiness does (D-1279): a helper is payout-ready
+  // when Stripe payouts are enabled OR the Credit rail is on. The Stripe
+  // leg stays payouts-only, no charges requirement, because this milestone
+  // is about receiving payouts, not charging.
+  return {
+    ...p,
+    payouts_ready: Boolean(p.stripe_payouts_ready) || isPaymentLayerEnabled('CREDIT_RAIL'),
+  };
 }
 
 async function history(db, userId) {

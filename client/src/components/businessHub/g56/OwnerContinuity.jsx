@@ -8,6 +8,7 @@ function Transfer({ businessId, owner }) {
   const url = `/businesses/${businessId}/owner/ownership-transfer`;
   const p = useBizG56(url, 'continuity');
   const [f, setF] = useState({ to: '', name: '', note: '' });
+  const [accepted, setAccepted] = useState(null);
   if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
   const { open, mine, candidates } = p.data;
   return (
@@ -16,8 +17,26 @@ function Transfer({ businessId, owner }) {
       {mine && mine.status === 'pending' && (
         <div className="g56-row" role="status">
           <span>{p.tr('transferForYou', { name: mine.from_name })}</span>
-          <button type="button" disabled={p.busy} onClick={() => window.confirm(p.tr('acceptConfirm')) && p.send('post', `/businesses/${businessId}/ownership-transfer/${mine.id}/accept`)} data-track="ui.c3d9e8f117.1">{p.tr('accept')}</button>
+          <button type="button" disabled={p.busy} onClick={async () => { if (window.confirm(p.tr('acceptConfirm'))) { const r = await p.send('post', `/businesses/${businessId}/ownership-transfer/${mine.id}/accept`); if (r) setAccepted(r); } }} data-track="ui.c3d9e8f117.1">{p.tr('accept')}</button>
           <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/ownership-transfer/${mine.id}/decline`)} data-track="ui.c3d9e8f117.2">{p.tr('decline')}</button>
+        </div>
+      )}
+      {accepted?.credentials_rotated && (
+        <div role="status">
+          <p>{p.tr('credentialsRotated', { apiKeys: accepted.credentials_rotated.api_keys, integrations: accepted.credentials_rotated.integrations, webhooks: accepted.credentials_rotated.webhooks })}</p>
+          {accepted.rotated_webhook_secrets?.length > 0 && (
+            <div>
+              <p>{p.tr('newWebhookSecrets')}</p>
+              <ul>
+                {accepted.rotated_webhook_secrets.map(s => (
+                  <li key={s.webhook_id}>
+                    <span>{s.webhook_url}</span> <code>{s.webhook_secret}</code>{' '}
+                    <button type="button" onClick={() => navigator.clipboard.writeText(s.webhook_secret)} aria-label={p.tr('copySecret')} data-track="ui.c3d9e8f117.11">{p.tr('copySecret')}</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
       {open ? (

@@ -50967,7 +50967,7 @@
       "transferTo": "Para {{name}}",
       "expires": "vence",
       "transferForYou": "{{name}} quiere hacerte dueño de este negocio.",
-      "acceptConfirm": "¿Aceptar la propiedad? Serás responsable de este negocio.",
+      "acceptConfirm": "¿Aceptar la propiedad? Serás responsable de este negocio. Al transferir, se revocan las claves de API y los tokens de integración del propietario anterior y se rotan los secretos de webhook; los nuevos secretos de webhook se te muestran una sola vez.",
       "accept": "Aceptar",
       "decline": "Rechazar",
       "transferStatus": {
@@ -51014,7 +51014,10 @@
       "targetDate": "Fecha prevista de cierre",
       "reason": "Motivo",
       "customerMessage": "Mensaje para clientes",
-      "exportConfirmed": "Exporté y guardé mis registros"
+      "exportConfirmed": "Exporté y guardé mis registros",
+      "credentialsRotated": "La propiedad cambió. Se revocaron {apiKeys} claves de API, se desconectaron {integrations} integraciones y se rotaron {webhooks} secretos de webhook. Vuelve a conectar las integraciones y emite nuevas claves de API desde la página de integraciones.",
+      "newWebhookSecrets": "Nuevos secretos de webhook (se muestran una sola vez, cópialos ahora):",
+      "copySecret": "Copiar secreto"
     },
     "former": {
       "title": "Lugares de trabajo anteriores",

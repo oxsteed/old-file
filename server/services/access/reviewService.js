@@ -1089,8 +1089,11 @@ const GRANT_TRANSITIONS = Object.freeze({
   reinstate: { from: ['suspended'], to: 'active' },
   // D-1066 (Group 17 slice 8, 888): marking a grant expired only aligns
   // the stored status with what the resolver already enforces (a grant
-  // past expires_at is denied at read time). It is not a removal, so it
-  // unpublishes nothing, touches no audience, and sends no notice.
+  // past expires_at is denied at read time). D-1434 (G17-B1): it is still
+  // not a removal, but it now notifies the holder and unpublishes the
+  // holder's tool listings, mirroring revoke, because the listings would
+  // otherwise go live again on a later re-grant without the
+  // return-to-availability checklist.
   expire: { from: ['active', 'suspended'], to: 'expired' },
 });
 
@@ -1126,12 +1129,16 @@ async function changeGrant(user, grantId, { action, expectedVersion, reasonCode 
     // G11-A6 (D-610): revoking the equipment-owner grant unpublishes the
     // owner's listings immediately, in the same transaction as the revoke,
     // so a revoked owner cannot keep taking bookings for a recalled tool.
+    // D-1434 (G17-B1): expiring does the same. An expired grant's listings
+    // used to stay is_available = TRUE (hidden only by the grant check),
+    // so a later re-grant put them live again without the
+    // return-to-availability checklist a revoked owner must pass.
     // Suspension does not flip: it is temporary, the listings stay hidden
     // by the browse/booking grant checks meanwhile, and reinstatement
     // restores them without a re-publish. Reinstatement does not
     // re-publish either: the owner re-publishes explicitly via PUT, which
     // re-runs the return-to-availability checklist.
-    if (t.to === 'revoked' && g.capability === 'tool_owner.list_equipment') {
+    if ((t.to === 'revoked' || t.to === 'expired') && g.capability === 'tool_owner.list_equipment') {
       await client.query(
         `UPDATE tool_rentals SET is_available = FALSE, updated_at = NOW()
           WHERE user_id = $1 AND is_available = TRUE`,
@@ -1156,15 +1163,17 @@ async function changeGrant(user, grantId, { action, expectedVersion, reasonCode 
          audience ? audience.entity_ids : [], reasonCode],
       );
     }
-    // D-1066: no notice for expire — there is no access_grant.expired
-    // copy, and expiry changes nothing the holder experiences (the
-    // resolver already denies a grant past expires_at).
-    if (action !== 'expire') {
-      await enqueue(client, {
-        eventType: `access_grant.${t.to}`, userId: g.user_id, grantId: g.id,
-        payload: { capability: g.capability, reasonCode }, dedupeKey: `grant:${g.id}:${out[0].version}`,
-      });
-    }
+    // D-1434 (G17-B1): expire notifies like every other grant change.
+    // D-1066's no-notice rationale ("expiry changes nothing the holder
+    // experiences") held only while expire was a silent bookkeeping
+    // alignment; it no longer holds now that expire unpublishes the
+    // holder's listings. The holder is told their access expired, with
+    // the same dedupe-key shape as the other transitions, so the outbox
+    // renders access_grant.expired from the copy in outboxWorker.js.
+    await enqueue(client, {
+      eventType: `access_grant.${t.to}`, userId: g.user_id, grantId: g.id,
+      payload: { capability: g.capability, reasonCode }, dedupeKey: `grant:${g.id}:${out[0].version}`,
+    });
     // D-1064 (Group 17 slice 8, 886): every grant change writes one
     // append-only history row in the same transaction, so the change
     // queue reads the same record the change itself wrote. A reinstate
