@@ -19,6 +19,7 @@ const { bookingSiteContactClause } = require('../services/chatThreadAccess');
 const { AppError } = require('../middleware/errorHandler');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
 const { enqueueMessageNotifications } = require('../services/messageNotificationService');
+const { maybeSendAwayAutoReply } = require('../services/msgNotifyService');
 const { canCrewMessageJob, isCrewMessengerForJobConversation } = require('../services/jobCrewMessaging');
 // Dec 1 audit batch (B2, D-1133): message search uses the shared LIKE escaper.
 const { likeContains } = require('../utils/likeEscape');
@@ -1483,6 +1484,24 @@ const sendMessage = async (req, res, next) => {
       if (repId !== helper_id) { // owner already notified above
         socketService.broadcastToUser(repId, 'message:new', { conversationId, message: fullMessagePayload });
       }
+    }
+
+    // Slice H (items 76, 77): an away provider (or a user inside a DND
+    // window with auto-reply on) answers once per conversation while away.
+    // Best-effort and outside the send transaction: a failure here must
+    // never fail the message that was just sent.
+    try {
+      await maybeSendAwayAutoReply({
+        conversationId,
+        senderId: userId,
+        customerId: conv.customer_id,
+        helperId: conv.helper_id,
+      });
+    } catch (autoReplyError) {
+      logger.warn('away auto-reply failed', {
+        err: autoReplyError && autoReplyError.message,
+        conversationId,
+      });
     }
 
     res.status(201).json(fullMessagePayload);

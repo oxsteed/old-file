@@ -26,15 +26,26 @@ async function enqueueMessageNotification({
   // Slice A (item 4, D-1457): a muted conversation enqueues no notification
   // for that recipient. The guard lives in the INSERT so the check and the
   // write stay one statement; a muted row simply inserts zero rows. The
-  // conversation id is passed twice: $2 for the UUID column and $5 for the
+  // conversation id is passed twice: $2 for the UUID column and $6 for the
   // TEXT mute key, because one parameter cannot be cast to two types.
+  // Slice H (item 74): a per-conversation email digest holds the outbox row
+  // for 1 hour; the worker then sends only if the message is still unread.
+  // The lookup is best-effort so a prefs failure never blocks the enqueue.
+  let delayMinutes = 0;
+  try {
+    const { getDigestDelayMinutes } = require('./msgNotifyService');
+    delayMinutes = await getDigestDelayMinutes(dbClient, recipientId, conversationId);
+  } catch {
+    delayMinutes = 0;
+  }
+
   await dbClient.query(
     `INSERT INTO message_notification_outbox
-       (message_id, conversation_id, recipient_id, payload)
-     SELECT $1, $2, $3, $4::jsonb
+       (message_id, conversation_id, recipient_id, payload, next_attempt_at)
+     SELECT $1, $2, $3, $4::jsonb, NOW() + ($5::integer * INTERVAL '1 minute')
       WHERE NOT EXISTS (
         SELECT 1 FROM conversation_mutes
-         WHERE user_id = $3 AND conversation_key = $5
+         WHERE user_id = $3 AND conversation_key = $6
       )
      ON CONFLICT (message_id, recipient_id) DO NOTHING`,
     [
@@ -47,7 +58,9 @@ async function enqueueMessageNotification({
         senderName: senderName || 'OxSteed',
         body: String(body || '').slice(0, 280),
         actionUrl: actionUrl || `/messages/${conversationId}`,
+        digestDelayed: delayMinutes > 0,
       }),
+      delayMinutes,
       String(conversationId),
     ]
   );

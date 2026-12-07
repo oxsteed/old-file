@@ -24,7 +24,8 @@ import {
 import ConversationListSearch from './ConversationListSearch';
 import './MsgList.css';
 
-const SWIPE_OPEN_PX = 60;
+const SWIPE_OPEN_PX = 60;import PresenceDot from './PresenceDot';
+
 
 /**
  * Shared conversation list for /messages and Business Hub Deals.
@@ -77,7 +78,10 @@ export default function ConversationList({
   onToggleSelect = null,
   onBulkMarkRead = null,
   onBulkArchive = null,
-  onBulkMute = null,
+  onBulkMute = null,  // Slice H (item 71): presence map keyed by user id; default rows show a
+  // dot on the avatar when the counterpart id is known.
+  presence = null,
+
 }) {
   const { t } = useTranslation();
   // Slice G: server search state from ConversationListSearch. While active,
@@ -266,8 +270,13 @@ export default function ConversationList({
           ? `${isSelected ? t('msgList.selected') : t('msgList.notSelected')} ${name}`
           : undefined}
       >
-        <div className={`messages-avatar${helperSide ? ' helper' : ''}`}>
-          {(name || '?').charAt(0).toUpperCase()}
+        <div className="msg-notify-avatar-wrap">
+          <div className={`messages-avatar${helperSide ? ' helper' : ''}`}>
+            {(name || '?').charAt(0).toUpperCase()}
+          </div>
+          {conv.other_user_id && presence ? (
+            <PresenceDot presence={presence[String(conv.other_user_id)]} />
+          ) : null}
         </div>
         <div className="messages-row-main">
           <div className="messages-row-top">

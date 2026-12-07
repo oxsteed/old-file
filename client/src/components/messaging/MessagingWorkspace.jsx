@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import {
   Archive,
+  Bell,
+  CheckCheck,
   FileText,
   MessageSquare,
   RefreshCw,
@@ -29,7 +31,10 @@ import ConversationThread from './ConversationThread';
 import ConversationList from './ConversationList';
 import useMessageShortcuts from '../../hooks/useMessageShortcuts';
 import MessageContextPanel from './MessageContextPanel';
-import './MsgMoney.css';
+import './MsgMoney.css';import PresenceDot from './PresenceDot';
+import MessageToast, { playMessageAlertSound } from './MessageToast';
+import NotificationSettingsPanel from './NotificationSettingsPanel';
+import { usePresence } from './usePresence';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
 import GuestInquiryPanel from './GuestInquiryPanel';
@@ -125,7 +130,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // Slice I (item 83): server-persisted display prefs; the workspace root
   // carries the pref classes and the settings panel lives in the toolbar.
   const { prefs: displayPrefs, savePrefs: saveDisplayPrefs } = useMessageDisplayPrefs();
-  const [showWorkspaceSettings, setShowWorkspaceSettings] = useState(false);
+  const [showWorkspaceSettings, setShowWorkspaceSettings] = useState(false);  // Slice H (items 79, 80): mark-all-read + new-message toasts.
+  const [messageToasts, setMessageToasts] = useState([]);
+  const [showInboxNotify, setShowInboxNotify] = useState(false);
   const [businessFilter, setBusinessFilter] = useState('all');
   const [managedBusinesses, setManagedBusinesses] = useState([]);
   const [starting, setStarting] = useState(false);
@@ -335,6 +342,23 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         next.add(targetId);
         return next;
       });
+      // Slice H (items 75, 80): toast with preview + Reply shortcut when
+      // the user is elsewhere on the page, plus the alert sound.
+      playMessageAlertSound();
+      const toastId = message?.id ? `msg-${message.id}` : `msg-${targetId}-${Date.now()}`;
+      setMessageToasts((prev) => {
+        if (prev.some((item) => item.id === toastId)) return prev;
+        const next = [...prev, {
+          id: toastId,
+          conversationId: targetId,
+          messageId: message?.id || null,
+          senderName: message?.sender_name || message?.senderName || '',
+          preview: String(message?.content ?? message?.last_message ?? message?.message ?? '').slice(0, 140),
+        }];
+        return next.slice(-3);
+      });
+    } else if (!isOwn) {
+      playMessageAlertSound();
     }
   }, [fetchConversations, selectedId, userId]);
 
@@ -496,7 +520,44 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     return items;
   }, [conversations]);
 
-  // Slice G (item 64): opts.messageId opens the thread at that bubble via
+  // Slice H (item 71): presence for every visible counterpart.
+  const presenceUserIds = useMemo(
+    () => conversations.map((conv) => conv.other_user_id).filter(Boolean),
+    [conversations]
+  );
+  const presence = usePresence(presenceUserIds);
+
+  // Slice H (item 79): mark every direct conversation read.
+  const handleMarkAllRead = async () => {
+    try {
+      await api.post('/messages/notify/read-all');
+      setNewInbound(new Set());
+      setConversations((previous) => previous.map((conv) => ({ ...conv, unread_count: 0 })));
+      toast.success(t('msgNotify.markedAllRead'));
+    } catch (err) {
+      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+    }
+  };
+
+  const dismissMessageToast = useCallback(
+    (toastId) => setMessageToasts((prev) => prev.filter((item) => item.id !== toastId)),
+    []
+  );
+
+  // Slice H (items 78, 80): the toast Reply shortcut opens the exact
+  // conversation at the new message (#msg-<messageId>).
+  const replyToMessageToast = (toastItem) => {
+    dismissMessageToast(toastItem.id);
+    const convId = String(toastItem.conversationId || '');
+    const hash = toastItem.messageId ? `#msg-${toastItem.messageId}` : '';
+    if (convId.startsWith('guest-')) {
+      navigate(`${basePath}/guest/${convId.replace(/^guest-/i, '')}${hash}`);
+    } else if (convId) {
+      navigate(`${basePath}/${convId}${hash}`);
+    }
+  };
+
+    // Slice G (item 64): opts.messageId opens the thread at that bubble via
   // the shared #msg-<messageId> deep link (slice B renders the element id).
   const handleOpen = (conv, opts = {}) => {
     const convId = conv.id;
@@ -903,6 +964,25 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               <RefreshCw size={15} />
               {t('messages.refresh')}
             </button>
+            {/* Slice H (items 75-79): inbox notification settings + mark all read. */}
+            <button
+              type="button"
+              onClick={handleMarkAllRead}
+              disabled={loading || unreadCount === 0}
+              title={t('msgNotify.markAllRead')} data-track="ui.ff5a46a66a.8a"
+            >
+              <CheckCheck size={15} />
+              {t('msgNotify.markAllRead')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowInboxNotify((value) => !value)}
+              aria-pressed={showInboxNotify}
+              title={t('msgNotify.inboxSettings')} data-track="ui.ff5a46a66a.8b"
+            >
+              <Bell size={15} />
+              {t('msgNotify.notifications')}
+            </button>
             <details className="messages-more-details">
               <summary>{t('messages.shell.moreActions')}</summary>
               <div className="messages-more-menu" role="menu">
@@ -925,7 +1005,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           />
         )}
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${hasThread && conversationId && !selectedGuestId ? ' has-context-panel' : ''}`}>
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${hasThread && conversationId && !selectedGuestId ? ' has-context-panel' : ''}`}>        {showInboxNotify && (
+          <NotificationSettingsPanel mode="inbox" onClose={() => setShowInboxNotify(false)} />
+        )}
+
           {showStandaloneEmpty ? (
             loadError ? (
               <section className="messages-empty messages-empty--error" role="alert">
@@ -1077,6 +1160,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   onBulkMarkRead={businessId ? null : bulkMarkRead}
                   onBulkArchive={bulkArchive}
                   onBulkMute={businessId ? null : bulkMute}
+                  presence={presence}
                 />
               {convHasMore && (
                 <button
@@ -1145,6 +1229,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       ) : (
         <PageShell hideFooter>{workspaceContent}</PageShell>
       )}
+      <MessageToast toasts={messageToasts} onReply={replyToMessageToast} onDismiss={dismissMessageToast} />
     </>
   );
 }
