@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import { uploadMessageAttachment } from '../../api/chat';
 import { toStoredAttachment, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
 import './MsgA11y.css';
+import SafetyCheckBanner from './SafetyCheckBanner';
+import { detectContactDetails, stripContactDetails } from './msgTrustUtils';
 
 const MAX_CHARS = 4000;
 const MAX_ALT_TEXT = 200;
@@ -33,6 +35,9 @@ export default function ConversationComposer({
   // Slice I (item 90): screen-reader description for a pending image.
   const [altText, setAltText] = useState('');
   const [uploading, setUploading] = useState(false);
+  // Slice F (item 57): pre-send safety check state. Holds the intercepted
+  // draft until the sender picks "keep it in OxSteed" or "send anyway".
+  const [safetyCheck, setSafetyCheck] = useState(null);
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
   const textareaRef = inputRef;
@@ -84,9 +89,23 @@ export default function ConversationComposer({
   const submit = () => {
     const trimmed = (value || '').trim();
     if (disabled || (!trimmed && !pendingAttachment) || sending || uploading) return;
+    // While the safety check is open the banner owns the decision; Enter
+    // does not silently send the intercepted draft.
+    if (safetyCheck) return;
     const attachment = pendingAttachment
       ? { ...pendingAttachment, ...(altText.trim() && isImageAttachment(pendingAttachment) ? { altText: altText.trim().slice(0, MAX_ALT_TEXT) } : {}) }
       : null;
+    // Slice F (item 57): intercept a phone number or street address before
+    // it leaves the platform and offer the keep-it-in-OxSteed alternative.
+    const detected = detectContactDetails(trimmed);
+    if (detected.hasContactDetails) {
+      setSafetyCheck({
+        detected,
+        content: trimmed,
+        attachments: attachment ? [attachment] : [],
+      });
+      return;
+    }
     onSend({
       content: trimmed,
       attachments: attachment ? [attachment] : [],
@@ -94,6 +113,19 @@ export default function ConversationComposer({
     setPendingAttachment(null);
     setAltText('');
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
+  };
+
+  const sendFromSafetyCheck = (keepInOxSteed) => {
+    if (!safetyCheck) return;
+    const content = keepInOxSteed
+      ? stripContactDetails(safetyCheck.content)
+      : safetyCheck.content;
+    const attachments = safetyCheck.attachments || [];
+    setSafetyCheck(null);
+    setPendingAttachment(null);
+    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    if (!content && attachments.length === 0) return;
+    onSend({ content, attachments });
   };
 
   const insertQuickReply = (text) => {
@@ -220,6 +252,15 @@ export default function ConversationComposer({
           </span>
         )}
       </div>
+
+      {safetyCheck ? (
+        <SafetyCheckBanner
+          detected={safetyCheck.detected}
+          onKeepInOxSteed={() => sendFromSafetyCheck(true)}
+          onSendAnyway={() => sendFromSafetyCheck(false)}
+          onCancel={() => setSafetyCheck(null)}
+        />
+      ) : null}
 
       <form
         className="messages-composer-row"

@@ -53170,6 +53170,114 @@
       "currentSlot": "Creneau actuel : {{date}} {{start}} a {{end}}",
       "currentSlotOption": "Creneau actuel"
     }
+  },
+  "msgTrust": {
+    "verifiedBadge": "Vérifié",
+    "scam": {
+      "title": "Attention aux arnaques",
+      "body": "Ce message contient un lien ou demande un paiement, et l'expéditeur n'a pas vérifié son identité. Ne payez jamais en dehors d'OxSteed et ne partagez jamais vos codes ou mots de passe.",
+      "report": "Signaler",
+      "dismiss": "Ignorer"
+    },
+    "safety": {
+      "title": "Partager vos coordonnées ?",
+      "body": "Garder votre numéro de téléphone ou votre adresse dans OxSteed conserve la réservation, le paiement et l'historique d'assistance au même endroit.",
+      "foundPhone": "Votre message contient un numéro de téléphone.",
+      "foundAddress": "Votre message contient une adresse.",
+      "foundBoth": "Votre message contient un numéro de téléphone et une adresse.",
+      "keepInOxSteed": "Garder dans OxSteed",
+      "sendAnyway": "Envoyer quand même"
+    },
+    "panel": {
+      "title": "Sécurité et confiance"
+    },
+    "block": {
+      "title": "Bloquer cette personne",
+      "reason": "Motif",
+      "duration": "Durée",
+      "block": "Bloquer",
+      "unblock": "Débloquer",
+      "blocked": "Utilisateur bloqué",
+      "unblocked": "Utilisateur débloqué",
+      "failed": "Impossible de mettre à jour le blocage",
+      "current": "Bloqué : {reason}",
+      "untilJobEnds": "Le blocage se termine à la fin du travail.",
+      "expires": "Le blocage se termine le {date}.",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Harcèlement",
+        "fraud": "Fraude",
+        "scam": "Arnaque",
+        "inappropriate": "Contenu inapproprié",
+        "other": "Autre"
+      },
+      "durations": {
+        "job_end": "Jusqu'à la fin du travail",
+        "days_7": "7 jours",
+        "days_30": "30 jours",
+        "permanent": "Définitivement"
+      }
+    },
+    "report": {
+      "title": "Signaler ce message",
+      "reason": "Motif",
+      "details": "Que s'est-il passé",
+      "submit": "Envoyer le signalement",
+      "submitted": "Signalement envoyé. Notre équipe va l'examiner.",
+      "failed": "Impossible d'envoyer le signalement",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Harcèlement",
+        "fraud": "Fraude",
+        "scam": "Arnaque",
+        "inappropriate": "Contenu inapproprié",
+        "other": "Autre"
+      }
+    },
+    "pause": {
+      "title": "Mettre cette conversation en pause",
+      "body": "Gèle les envois pendant 24 heures le temps de résoudre un litige. Les deux parties sont informées.",
+      "pause": "Pause de 24 heures",
+      "confirm": "Touchez à nouveau pour mettre en pause",
+      "resume": "Reprendre la conversation",
+      "paused": "Conversation en pause pour 24 heures",
+      "resumed": "Conversation reprise",
+      "failed": "Impossible de mettre à jour la pause",
+      "active": "En pause jusqu'au {date}.",
+      "pausedNotice": "Cette conversation est en pause. Les envois sont gelés jusqu'à la fin de la pause."
+    },
+    "leave": {
+      "title": "Quitter la conversation",
+      "body": "Quittez cette conversation d'équipe. Vous perdrez l'accès à ses messages.",
+      "leave": "Quitter la conversation",
+      "confirm": "Touchez à nouveau pour quitter",
+      "left": "Vous avez quitté la conversation",
+      "failed": "Impossible de quitter la conversation"
+    },
+    "mute": {
+      "title": "Mots masqués",
+      "enable": "Masquer les messages contenant mes mots masqués",
+      "wordsLabel": "Mots masqués (séparés par des virgules)",
+      "placeholder": "exemple : remboursement, urgent, remise",
+      "save": "Enregistrer les mots masqués",
+      "saved": "Mots masqués enregistrés",
+      "failed": "Impossible d'enregistrer les mots masqués",
+      "hiddenCount": "{count} messages masqués par votre filtre de contenu.",
+      "showHidden": "Afficher les masqués",
+      "showingHidden": "Affichage des messages masqués par votre filtre de contenu.",
+      "hideAgain": "Masquer à nouveau"
+    },
+    "support": {
+      "title": "Partager avec l'assistance",
+      "body": "Copiez un lien de transcription expurgée pour un ticket d'assistance. Les numéros de téléphone, adresses et données de paiement sont supprimés. Le lien expire dans 7 jours.",
+      "share": "Copier le lien de transcription",
+      "copied": "Lien de transcription copié",
+      "created": "Lien de transcription créé",
+      "failed": "Impossible de créer le lien de transcription"
+    },
+    "drawer": {
+      "reportUser": "Signaler cet utilisateur"
+    }
   }
 ,
 

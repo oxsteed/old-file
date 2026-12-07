@@ -3,6 +3,8 @@ const socketService = require('../services/socketService');
 const { broadcastGuestChatMessage } = socketService;
 const logger        = require('../utils/logger');
 const { sanitizeMessage, detectOffPlatformContact } = require('../utils/messageSanitizer');
+const { logAdminAction } = require('../services/auditService');
+const { diditVerifiedSql } = require('../utils/diditGate');
 const contactMasking = require('../services/contactMaskingService');
 const { uploadFile, getSignedDownloadUrl, normalizeStorageKey, deleteFile } = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
@@ -149,6 +151,15 @@ async function refreshAttachmentUrls(attachments, conversationId) {
  * the conversation: the customer, the helper, or an active business rep.
  * Used to keep blocked users from sending, editing, deleting, or reacting
  * in a shared thread.
+ *
+ * Slice F (D-1505): a block recorded in msg_conversation_blocks with a
+ * duration can expire. When a user_blocks row exists, the matching record
+ * is checked: day-based blocks lift at expires_at, job_end blocks lift
+ * when the linked job reaches completed/cancelled/closed, and an ended
+ * record lifts immediately. The stale user_blocks row is cleaned up
+ * best-effort. No extra query runs on the common no-block path, so existing
+ * mocked call sequences are unaffected. Legacy blocks with no record stay
+ * permanent, and any lookup failure fails closed (still blocked).
  */
 async function hasConversationBlock(db, conversationId, userId) {
   const result = await db.query(
@@ -171,7 +182,54 @@ async function hasConversationBlock(db, conversationId, userId) {
      LIMIT 1`,
     [conversationId, userId]
   );
-  return result.rows.length > 0;
+  if (result.rows.length === 0) return false;
+  if (await isBlockExpired(db, conversationId, userId)) return false;
+  return true;
+}
+
+// Slice F (D-1505): true when the recorded block for this conversation has
+// run out (expiry passed, job ended, or manually ended). Also removes the
+// stale user_blocks row best-effort so the block does not linger.
+async function isBlockExpired(db, conversationId, userId) {
+  let record = null;
+  try {
+    const result = await db.query(
+      `SELECT mb.duration, mb.expires_at, mb.ended_at, mb.blocker_id, mb.blocked_id,
+              j.status AS job_status
+       FROM msg_conversation_blocks mb
+       LEFT JOIN conversations c ON c.id = mb.conversation_id
+       LEFT JOIN jobs j ON j.id = c.job_id
+       WHERE mb.conversation_id = $1 AND mb.ended_at IS NULL
+         AND ((mb.blocker_id = $2 AND mb.blocked_id IN (c.customer_id, c.helper_id))
+           OR (mb.blocked_id = $2 AND mb.blocker_id IN (c.customer_id, c.helper_id)))
+       ORDER BY mb.created_at DESC LIMIT 1`,
+      [conversationId, userId]
+    );
+    record = result?.rows?.[0] || null;
+  } catch {
+    return false;
+  }
+  if (!record) return false;
+  if (record.duration === 'permanent') return false;
+  let expired = false;
+  if (record.duration === 'job_end') {
+    expired = ['completed', 'cancelled', 'closed'].includes(record.job_status);
+  } else if (record.expires_at) {
+    expired = new Date(record.expires_at) <= new Date();
+  }
+  if (!expired) return false;
+  try {
+    await db.query(
+      'DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2',
+      [record.blocker_id, record.blocked_id]
+    );
+    await db.query(
+      `UPDATE msg_conversation_blocks SET ended_at = NOW()
+       WHERE conversation_id = $1 AND blocker_id = $2 AND blocked_id = $3 AND ended_at IS NULL`,
+      [conversationId, record.blocker_id, record.blocked_id]
+    );
+  } catch { /* cleanup is best-effort; the block is already treated as expired */ }
+  return true;
 }
 
 /** Server-enforced window during which a message may be edited. */
@@ -392,6 +450,10 @@ const getConversations = async (req, res) => {
            WHERE bm.business_id = c.business_id AND bm.member_id = $1 AND bm.status = 'active'
          ))
          ${bookingSiteContactClause('c.id', '$1')}
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM msg_conversation_leaves ml
+         WHERE ml.conversation_id = c.id AND ml.user_id = $1
        )${bizFilter}${statusFilter}
        ORDER BY c.last_message_at DESC NULLS LAST
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
@@ -694,7 +756,12 @@ const CONVERSATION_META_SELECT = `SELECT
          END AS other_user_id,
          j.title AS job_title,
          hb.business_name AS helper_business_name,
-         cb.business_name AS conversation_business_name
+         cb.business_name AS conversation_business_name,
+         CASE
+           WHEN c.customer_id = $2 THEN ${diditVerifiedSql('h')}
+           WHEN c.helper_id   = $2 THEN ${diditVerifiedSql('cu')}
+           ELSE ${diditVerifiedSql('cu')}
+         END AS other_verified
        FROM conversations c
        LEFT JOIN users h  ON c.helper_id   = h.id
        LEFT JOIN users cu ON c.customer_id = cu.id
@@ -1209,7 +1276,7 @@ const deleteMessage = async (req, res) => {
 
     // Verify message exists and user is the sender
     const msgResult = await pool.query(
-      `SELECT m.id, m.sender_id, m.conversation_id, m.deleted_at
+      `SELECT m.id, m.sender_id, m.conversation_id, m.deleted_at, m.content
        FROM messages m
        WHERE m.id = $1 AND m.conversation_id = $2`,
       [messageId, conversationId]
@@ -1241,6 +1308,35 @@ const deleteMessage = async (req, res) => {
 
     if (delResult.rows.length === 0) {
       return res.status(403).json({ error: 'Message ownership changed during deletion' });
+    }
+
+    // Slice F (item 58, D-1504): deletions are auditable. Write to the
+    // existing admin_audit_log (visible in GET /api/admin/audit-log) and
+    // to the dedicated msg_moderation_log. Both writes are best-effort
+    // post-commit: a logging failure is recorded server-side and never
+    // blocks or rolls back the delete.
+    const contentExcerpt = String(message.content || '').slice(0, 200);
+    try {
+      await logAdminAction({
+        adminId: userId,
+        action: 'message_deleted',
+        targetType: 'message',
+        targetId: messageId,
+        description: `Message deleted in conversation ${conversationId}`,
+        before: { conversation_id: conversationId, message_id: messageId, content_excerpt: contentExcerpt },
+        req,
+      });
+    } catch (auditErr) {
+      logger.error('Failed to audit message deletion', { error: auditErr.message });
+    }
+    try {
+      await pool.query(
+        `INSERT INTO msg_moderation_log (actor_id, action, conversation_id, message_id, details)
+         VALUES ($1, 'message_deleted', $2, $3, $4::jsonb)`,
+        [userId, conversationId, messageId, JSON.stringify({ content_excerpt: contentExcerpt })]
+      );
+    } catch (logErr) {
+      logger.error('Failed to write moderation log for message deletion', { error: logErr.message });
     }
 
     // Broadcast delete event to the conversation room

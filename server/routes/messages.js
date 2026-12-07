@@ -7,6 +7,7 @@ const validateFileUpload = require('../middleware/validateFileUpload');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { logUserAction } = require('../services/auditService');
+const { rejectPausedConversation, rejectConversationLeaver } = require('../controllers/msgTrustController');
 const { getClientRequestId } = require('../utils/idempotency');
 const ID_PATTERN = /^(?:[1-9][0-9]*|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const {
@@ -86,7 +87,8 @@ router.patch('/conversations/:conversationId/checklist/:itemId', userChatLimiter
 router.post('/conversations/:conversationId/tip', userChatLimiter, msgMoney.requestTip);
 
 // GET /api/messages/conversations/:conversationId - Get messages for a conversation
-router.get('/conversations/:conversationId', getMessages);
+// Slice F (item 56): a user who left a team conversation loses read access.
+router.get('/conversations/:conversationId', rejectConversationLeaver, getMessages);
 
 // GET /api/messages/conversations/:conversationId/search - Search messages in conversation
 router.get('/conversations/:conversationId/search', searchMessages);
@@ -111,13 +113,14 @@ router.delete('/saved-searches/:id', userChatLimiter, deleteSavedSearch);
 // Apply both user-level (global) and conversation-level rate limits
 // User limit prevents chat spam across all conversations
 // Conversation limit prevents spam within a single conversation
-router.post('/conversations/:conversationId', userChatLimiter, conversationMessageLimiter, sendMessage);
+// Slice F (items 56, 59): leavers cannot send; an active 24h pause freezes sends.
+router.post('/conversations/:conversationId', userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, rejectPausedConversation, sendMessage);
 
 // DELETE /api/messages/conversations/:conversationId/:messageId - Delete a message
-router.delete('/conversations/:conversationId/:messageId', userChatLimiter, conversationMessageLimiter, deleteMessage);
+router.delete('/conversations/:conversationId/:messageId', userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, deleteMessage);
 
 // PUT /api/messages/conversations/:conversationId/:messageId - Edit a message
-router.put('/conversations/:conversationId/:messageId', userChatLimiter, conversationMessageLimiter, editMessage);
+router.put('/conversations/:conversationId/:messageId', userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, editMessage);
 
 // GET /api/messages/conversations/:conversationId/:messageId/reactions - Get all reactions for a message
 router.get('/conversations/:conversationId/:messageId/reactions', getMessageReactions);

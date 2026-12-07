@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw, Search, Settings } from 'lucide-react';
+import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert } from 'lucide-react';
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
@@ -35,6 +35,11 @@ import JobChecklistCard from './JobChecklistCard';
 import useMoneyContext from './useMoneyContext';
 import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
 import './MsgMoney.css';
+import ScamWarningBanner from './ScamWarningBanner';
+import MsgTrustPanel from './MsgTrustPanel';
+import ReportMessageModal from './ReportMessageModal';
+import { isScamRisk, containsMutedWord } from './msgTrustUtils';
+import ConversationContactDrawer from './ConversationContactDrawer';
 import CreditRefundPanel from '../helperProfile/chat/CreditRefundPanel';
 import MessengerAvailabilityPicker from '../helperProfile/chat/MessengerAvailabilityPicker';
 import { parseQuoteMarker, stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
@@ -119,7 +124,30 @@ export default function ConversationThread({
   const [reschedulingBooking, setReschedulingBooking] = useState(null);
   const [proposingBookingId, setProposingBookingId] = useState(null);
   const pendingBookingRequestIdRef = useRef(null);
-  const [reportUserOpen, setReportUserOpen] = useState(false);
+  // Slice F (items 51-60): trust status, panel, per-message report, scam
+  // banner dismissal, and mute-word hiding.
+  const [trust, setTrust] = useState(null);
+  const [showTrustPanel, setShowTrustPanel] = useState(false);
+  const [reportMessage, setReportMessage] = useState(null);
+  const [scamDismissed, setScamDismissed] = useState(false);
+  const [showHidden, setShowHidden] = useState(false);
+
+  const refreshTrust = async () => {
+    if (!conversationId || isBusinessConversation) return;
+    try {
+      const { data } = await api.get(`/messages/conversations/${conversationId}/trust`);
+      setTrust(data);
+    } catch {
+      // Trust features degrade silently; messaging keeps working.
+    }
+  };
+
+  useEffect(() => {
+    setScamDismissed(false);
+    setShowHidden(false);
+    setTrust(null);
+    refreshTrust();
+  }, [conversationId]);
   const [translateEnabled, setTranslateEnabled] = useState(() => {
     try { return localStorage.getItem('oxs:msg-translate') !== 'off'; } catch { return true; }
   });
@@ -168,7 +196,7 @@ export default function ConversationThread({
 
   const {
     messages, fetchMessages, loadMoreMessages, hasMoreMessages, olderLoading,
-    otherName, helperBusiness, jobTitle, otherUserId, jobId, helperId, businessId,
+    otherName, otherVerified, helperBusiness, jobTitle, otherUserId, jobId, helperId, businessId,
     legacyConversationId, businessConversationType,
     newMessage, loading, loadError, sending, notFound, sendBlocked, counterpartInactive,
     conversationBlocked, resetSendBlocked,
@@ -359,7 +387,35 @@ export default function ConversationThread({
         t('messages.starters.customer.photos'),
       ];
 
-  // Context-aware quick replies: booking-related threads get booking actions,
+  // Slice F (item 53): first inbound risky message from an unverified
+  // counterpart drives the scam banner. (item 55): mute-word filtering.
+  const verifiedCounterpart = Boolean(trust?.otherVerified ?? otherVerified);
+  const firstRiskyMessage = useMemo(() => {
+    if (verifiedCounterpart) return null;
+    return (messages || []).find((msg) => msg.sender_id !== user?.id && isScamRisk(msg.content || '', false)) || null;
+  }, [messages, verifiedCounterpart, user?.id]);
+  const muteWords = trust?.muteWords?.enabled ? (trust.muteWords.words || []) : [];
+  const hiddenMessages = useMemo(
+    () => (messages || []).filter((msg) => containsMutedWord(msg.content || '', muteWords)),
+    [messages, muteWords]
+  );
+  const visibleMessages = useMemo(() => {
+    if (showHidden || muteWords.length === 0) return messages;
+    const hiddenIds = new Set(hiddenMessages.map((msg) => msg.id));
+    return (messages || []).filter((msg) => !hiddenIds.has(msg.id));
+  }, [messages, hiddenMessages, showHidden, muteWords]);
+  const paused = Boolean(trust?.pause);
+
+  const handleResumePause = async () => {
+    try {
+      await api.post(`/messages/conversations/${conversationId}/resume`);
+      toast.success(t('msgTrust.pause.resumed'));
+      refreshTrust();
+      fetchMessages?.();
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('msgTrust.pause.failed'));
+    }
+  };
   // everything else gets generic courtesies. Booking context = the thread is
   // tied to a job, or any message carries a booking-request marker.
   const hasBookingContext = useMemo(() => {
@@ -414,7 +470,7 @@ export default function ConversationThread({
     );
   }
 
-  const composerDisabled = sendBlocked || counterpartInactive || conversationBlocked;
+  const composerDisabled = sendBlocked || counterpartInactive || conversationBlocked || paused;
 
   return (
     <section className="messages-thread" dir={threadDir} aria-label={t('messages.chatWith', { name: otherName || '...' })}>
@@ -439,6 +495,9 @@ export default function ConversationThread({
                 {otherName || (role === 'helper' ? t('messages.customer') : t('common.helper'))}
               </h1>
             )}
+            {verifiedCounterpart ? (
+              <span className="msg-trust-verified-badge">{t('msgTrust.verifiedBadge')}</span>
+            ) : null}
             {helperBusiness && (
               <p className="messages-business">
                 {role === 'helper' ? t('messages.via', { name: helperBusiness }) : helperBusiness}
@@ -466,6 +525,19 @@ export default function ConversationThread({
               {t('msgMoney.pay.shortcut', {
                 amount: formatCents(money.data.unpaidPaymentRequest.amountCents, i18n.language || 'en'),
               })}
+            </button>
+          ) : null}
+          {!isBusinessConversation && !isArchived ? (
+            <button
+              type="button"
+              className="messages-thread-action-icon"
+              onClick={() => setShowTrustPanel((value) => !value)}
+              aria-pressed={showTrustPanel}
+              aria-label={t('msgTrust.panel.title')}
+              title={t('msgTrust.panel.title')} data-track="ui.5e3226263f.18"
+            >
+              <ShieldAlert size={16} aria-hidden />
+              <span className="messages-thread-action-label">{t('msgTrust.panel.title')}</span>
             </button>
           ) : null}
           {archiveAction ? (
@@ -604,6 +676,30 @@ export default function ConversationThread({
       ) : null}
 
 
+      {firstRiskyMessage && !scamDismissed ? (
+        <ScamWarningBanner
+          onReport={() => setReportMessage({ id: firstRiskyMessage.id, preview: firstRiskyMessage.content || '' })}
+          onDismiss={() => setScamDismissed(true)}
+        />
+      ) : null}
+
+      {hiddenMessages.length > 0 && !showHidden ? (
+        <div className="msg-trust-hidden-notice" role="status">
+          <span>{t('msgTrust.mute.hiddenCount', { count: hiddenMessages.length })}</span>
+          <button type="button" className="msg-trust-btn" onClick={() => setShowHidden(true)}>
+            {t('msgTrust.mute.showHidden')}
+          </button>
+        </div>
+      ) : null}
+      {hiddenMessages.length > 0 && showHidden ? (
+        <div className="msg-trust-hidden-notice" role="status">
+          <span>{t('msgTrust.mute.showingHidden')}</span>
+          <button type="button" className="msg-trust-btn" onClick={() => setShowHidden(false)}>
+            {t('msgTrust.mute.hideAgain')}
+          </button>
+        </div>
+      ) : null}
+
       <div
         ref={threadRef}
         className="messages-thread-scroll"
@@ -628,7 +724,7 @@ export default function ConversationThread({
             {role === 'helper' ? t('messages.noMessagesReply') : t('messages.noMessagesStart')}
           </p>
         )}
-        {messages.map((msg) => {
+        {visibleMessages.map((msg) => {
           const isMe = msg.sender_id === user?.id;
           const isLastFromMe = showSeen && msg.id === lastSentByMe?.id;
           const isEditing = editingId === msg.id;
@@ -793,7 +889,7 @@ export default function ConversationThread({
                       onCopy={() => navigator.clipboard.writeText(parsed.text || msg.content || '')}
                       onEdit={() => handleEditMessage(msg.id)}
                       onDelete={() => handleDeleteMessage(msg.id)}
-                      onReport={() => setReportUserOpen(true)}
+                      onReport={() => setReportMessage({ id: msg.id, preview: parsed.text || msg.content || '' })}
                       onBlock={handleBlockUser}
                       onUnblock={handleUnblockUser}
                       isBlockedByMe={blockedByMe}
@@ -818,15 +914,25 @@ export default function ConversationThread({
         <div ref={messagesEndRef} />
       </div>
 
-      {reportUserOpen && otherUserId && (
-        <ReportModal
-          userId={otherUserId}
-          userName={otherName || t('messages.user', { defaultValue: 'this user' })}
+      {reportMessage ? (
+        <ReportMessageModal
           conversationId={conversationId}
-          onClose={() => setReportUserOpen(false)}
-          onSuccess={() => setReportUserOpen(false)}
+          messageId={reportMessage.id}
+          messagePreview={reportMessage.preview}
+          onClose={() => setReportMessage(null)}
+          onSuccess={() => setReportMessage(null)}
         />
-      )}
+      ) : null}
+
+      {showTrustPanel && !isBusinessConversation ? (
+        <MsgTrustPanel
+          open={showTrustPanel}
+          onClose={() => setShowTrustPanel(false)}
+          conversationId={conversationId}
+          trust={trust}
+          onTrustChange={() => { refreshTrust(); fetchMessages?.(); }}
+        />
+      ) : null}
 
       {!stickToBottom && (
         <button type="button" className="messages-jump-latest" onClick={() => scrollToLatest(reducedMotion ? 'auto' : 'smooth')} data-track="ui.5e3226263f.14">
@@ -1045,8 +1151,15 @@ export default function ConversationThread({
               ? t('messages.blockedSendText')
               : conversationBlocked
                 ? t('messages.conversationBlockedText')
-                : t('messages.recipientInactiveText')}
+                : paused
+                  ? t('msgTrust.pause.pausedNotice')
+                  : t('messages.recipientInactiveText')}
           </p>
+          {paused ? (
+            <button type="button" onClick={handleResumePause} data-track="ui.5e3226263f.19">
+              {t('msgTrust.pause.resume')}
+            </button>
+          ) : null}
         </div>
       )}
       {isArchived ? (

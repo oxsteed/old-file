@@ -53170,6 +53170,114 @@
       "currentSlot": "Le aktyel: {{date}} {{start}} rive {{end}}",
       "currentSlotOption": "Le aktyel"
     }
+  },
+  "msgTrust": {
+    "verifiedBadge": "Verifye",
+    "scam": {
+      "title": "Atansyon ak fwod",
+      "body": "Mesaj sa a gen yon lyen oswa li mande yon peman, epi moun ki voye l la pa verifye idantite li. Pa janm peye deyò OxSteed ni pataje kòd oswa modpas ou.",
+      "report": "Rapòte",
+      "dismiss": "Kite sa"
+    },
+    "safety": {
+      "title": "Pataje enfòmasyon kontak?",
+      "body": "Lè ou kenbe nimewo telefòn ou oswa adrès ou nan OxSteed, rezervasyon an, peman an, ak istwa sipò a rete nan yon sèl kote.",
+      "foundPhone": "Mesaj ou a gen yon nimewo telefòn.",
+      "foundAddress": "Mesaj ou a gen yon adrès.",
+      "foundBoth": "Mesaj ou a gen yon nimewo telefòn ak yon adrès.",
+      "keepInOxSteed": "Kenbe l nan OxSteed",
+      "sendAnyway": "Voye kanmenm"
+    },
+    "panel": {
+      "title": "Sekirite ak konfyans"
+    },
+    "block": {
+      "title": "Bloke moun sa a",
+      "reason": "Rezon",
+      "duration": "Konbyen tan",
+      "block": "Bloke",
+      "unblock": "Debloke",
+      "blocked": "Itilizatè a bloke",
+      "unblocked": "Itilizatè a debloke",
+      "failed": "Pa t kapab mete blokaj la ajou",
+      "current": "Bloke: {reason}",
+      "untilJobEnds": "Blokaj la fini lè travay la fini.",
+      "expires": "Blokaj la fini {date}.",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Asèlman",
+        "fraud": "Fwòd",
+        "scam": "Eskwokri",
+        "inappropriate": "Kontni ki pa apwopriye",
+        "other": "Lòt"
+      },
+      "durations": {
+        "job_end": "Jiskaske travay la fini",
+        "days_7": "7 jou",
+        "days_30": "30 jou",
+        "permanent": "Pou tout tan"
+      }
+    },
+    "report": {
+      "title": "Rapòte mesaj sa a",
+      "reason": "Rezon",
+      "details": "Kisa ki te pase",
+      "submit": "Voye rapò a",
+      "submitted": "Rapò a voye. Ekip nou an ap revize l.",
+      "failed": "Pa t kapab voye rapò a",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Asèlman",
+        "fraud": "Fwòd",
+        "scam": "Eskwokri",
+        "inappropriate": "Kontni ki pa apwopriye",
+        "other": "Lòt"
+      }
+    },
+    "pause": {
+      "title": "Pran yon poz nan konvèsasyon sa a",
+      "body": "Li jele voye mesaj yo pandan 24 èdtan pandan yon diskisyon ap rezoud. Tou de bò yo resevwa avi.",
+      "pause": "Poz pou 24 èdtan",
+      "confirm": "Peze ankò pou pran poz la",
+      "resume": "Reprann konvèsasyon an",
+      "paused": "Konvèsasyon an an poz pou 24 èdtan",
+      "resumed": "Konvèsasyon an reprann",
+      "failed": "Pa t kapab mete poz la ajou",
+      "active": "An poz jiska {date}.",
+      "pausedNotice": "Konvèsasyon sa a an poz. Voye mesaj yo jele jiskaske poz la fini."
+    },
+    "leave": {
+      "title": "Kite konvèsasyon an",
+      "body": "Kite konvèsasyon ekip sa a. Ou pral pèdi aksè a mesaj li yo.",
+      "leave": "Kite konvèsasyon an",
+      "confirm": "Peze ankò pou kite",
+      "left": "Ou kite konvèsasyon an",
+      "failed": "Pa t kapab kite konvèsasyon an"
+    },
+    "mute": {
+      "title": "Mo kache",
+      "enable": "Kache mesaj ki gen mo mwen kache yo",
+      "wordsLabel": "Mo kache (separe ak vigil)",
+      "placeholder": "egzanp: ranbousman, ijan, rabè",
+      "save": "Anrejistre mo kache yo",
+      "saved": "Mo kache yo anrejistre",
+      "failed": "Pa t kapab anrejistre mo kache yo",
+      "hiddenCount": "{count} mesaj kache pa filtè kontni ou a.",
+      "showHidden": "Montre sa ki kache yo",
+      "showingHidden": "N ap montre mesaj filtè kontni ou a te kache yo.",
+      "hideAgain": "Kache ankò"
+    },
+    "support": {
+      "title": "Pataje ak sipò",
+      "body": "Kopye yon lyen transkripsyon san enfòmasyon sansib pou yon tikè sipò. Nimewo telefòn, adrès, ak detay peman yo retire. Lyen an ekspire nan 7 jou.",
+      "share": "Kopye lyen transkripsyon an",
+      "copied": "Lyen transkripsyon an kopye",
+      "created": "Lyen transkripsyon an kreye",
+      "failed": "Pa t kapab kreye lyen transkripsyon an"
+    },
+    "drawer": {
+      "reportUser": "Rapòte itilizatè sa a"
+    }
   }
 ,
 

@@ -44,6 +44,7 @@ export function useConversationChat(
   const [businessId, setBusinessId] = useState(null);
   const [jobTitle, setJobTitle] = useState('');
   const [otherUserId, setOtherUserId] = useState(null);
+  const [otherVerified, setOtherVerified] = useState(false);
   const [jobId, setJobId] = useState(null);
   const [helperId, setHelperId] = useState(null);
   const [legacyConversationId, setLegacyConversationId] = useState(null);
@@ -238,6 +239,8 @@ export function useConversationChat(
         if (res.data.helper_business_name) setHelperBusiness(res.data.helper_business_name);
         if (res.data.job_title) setJobTitle(res.data.job_title);
         if (res.data.other_user_id) setOtherUserId(res.data.other_user_id);
+        // Slice F (item 54): Didit fresh-verified flag for the counterpart.
+        setOtherVerified(Boolean(res.data.other_verified));
         if (res.data.job_id) setJobId(res.data.job_id);
         if (res.data.helper_id) setHelperId(res.data.helper_id);
         if (res.data.business_id != null) setBusinessId(res.data.business_id);
@@ -683,6 +686,7 @@ export function useConversationChat(
     hasMoreMessages,
     olderLoading,
     otherName,
+    otherVerified,
     helperBusiness,
     jobTitle,
     otherUserId,
