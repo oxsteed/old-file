@@ -1,9 +1,13 @@
 'use strict';
 
 // Slice F (message-page items 51-60): trust, safety and moderation routes.
-// Mounted at /api/messages. The signed-transcript resolver is public (the
-// HMAC token is the credential) and is defined before the auth middleware;
-// every other route requires authentication.
+// Mounted at /api/messages BEFORE the messages router: that router applies
+// authenticate to every /api/messages/* request (which would 401 the public
+// signed-transcript resolver) and its /:conversationId/:messageId routes
+// would shadow DELETE .../block and PUT .../mute-words.
+// The signed-transcript resolver is public (the HMAC token is the
+// credential) and is defined before the auth middleware; every other route
+// requires authentication.
 
 const express = require('express');
 const { authenticate } = require('../middleware/auth');

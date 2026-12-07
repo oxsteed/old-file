@@ -363,13 +363,16 @@ async function reportMessage(req, res) {
     );
     const reportId = inserted?.rows?.[0]?.id;
     // Mirror into the existing admin review surface (D-1506); a mirror
-    // failure is logged and never fails the report itself.
+    // failure is logged and never fails the report itself. The message id
+    // is used as both varchar content_id and uuid target_id, so each use
+    // is cast explicitly: Postgres cannot deduce one type for a parameter
+    // used in two typed contexts.
     try {
       await pool.query(
         `INSERT INTO content_reports
            (reporter_id, reported_user_id, content_type, content_id,
             target_type, target_id, reason, description)
-         VALUES ($1, $2, 'message', $3, 'message', $3, $4, $5)`,
+         VALUES ($1, $2, 'message', $3::text, 'message', $3::uuid, $4, $5)`,
         [userId, row.sender_id, messageId, CONTENT_REPORT_REASON_MAP[reason] || reason, description || null]
       );
     } catch (mirrorErr) {
