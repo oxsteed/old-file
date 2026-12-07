@@ -53356,6 +53356,53 @@
     "drawer": {
       "reportUser": "Denunciar a este usuario"
     }
+  },
+  "msgList": {
+    "filterNeedsReply": "Necesita respuesta",
+    "filterBookings": "Reservas",
+    "filterGuestLeads": "Invitados",
+    "group": {
+      "pinned": "Fijados",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "thisWeek": "Esta semana",
+      "older": "Anteriores"
+    },
+    "booking": {
+      "quoted": "Cotizado",
+      "accepted": "Aceptado",
+      "scheduled": "Programado",
+      "completed": "Completado"
+    },
+    "pin": "Fijar",
+    "unpin": "Quitar fijación",
+    "mute": "Silenciar",
+    "unmute": "Quitar silencio",
+    "markRead": "Marcar como leído",
+    "archive": "Archivar",
+    "muted": "Silenciado",
+    "select": "Seleccionar",
+    "selectDone": "Listo",
+    "bulk": {
+      "selected_one": "{{count}} seleccionada",
+      "selected_other": "{{count}} seleccionadas",
+      "markedRead": "Marcadas como leídas",
+      "archived": "Archivadas",
+      "muted": "Silenciadas",
+      "failed": "No se pudieron completar algunas acciones"
+    },
+    "filteredEmpty": {
+      "title": "Ninguna conversación coincide con este filtro",
+      "text": "Prueba con otro filtro o borra la búsqueda."
+    },
+    "pinnedToast": "Conversación fijada",
+    "unpinnedToast": "Fijación quitada",
+    "mutedToast": "Conversación silenciada",
+    "unmutedToast": "Silencio quitado",
+    "rowActions": "Acciones para {{name}}",
+    "bulkActions": "Acciones en lote",
+    "selected": "Seleccionada",
+    "notSelected": "No seleccionada"
   }
 ,
 

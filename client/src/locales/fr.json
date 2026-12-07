@@ -53356,6 +53356,53 @@
     "drawer": {
       "reportUser": "Signaler cet utilisateur"
     }
+  },
+  "msgList": {
+    "filterNeedsReply": "Réponse attendue",
+    "filterBookings": "Réservations",
+    "filterGuestLeads": "Invités",
+    "group": {
+      "pinned": "Épinglés",
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
+      "thisWeek": "Cette semaine",
+      "older": "Plus anciens"
+    },
+    "booking": {
+      "quoted": "Devis",
+      "accepted": "Accepté",
+      "scheduled": "Planifié",
+      "completed": "Terminé"
+    },
+    "pin": "Épingler",
+    "unpin": "Désépingler",
+    "mute": "Mettre en sourdine",
+    "unmute": "Réactiver les notifications",
+    "markRead": "Marquer comme lu",
+    "archive": "Archiver",
+    "muted": "En sourdine",
+    "select": "Sélectionner",
+    "selectDone": "Terminé",
+    "bulk": {
+      "selected_one": "{{count}} sélectionnée",
+      "selected_other": "{{count}} sélectionnées",
+      "markedRead": "Marquées comme lues",
+      "archived": "Archivées",
+      "muted": "Mises en sourdine",
+      "failed": "Certaines actions n'ont pas pu être effectuées"
+    },
+    "filteredEmpty": {
+      "title": "Aucune conversation ne correspond à ce filtre",
+      "text": "Essayez un autre filtre ou effacez la recherche."
+    },
+    "pinnedToast": "Conversation épinglée",
+    "unpinnedToast": "Conversation désépinglée",
+    "mutedToast": "Conversation en sourdine",
+    "unmutedToast": "Notifications réactivées",
+    "rowActions": "Actions pour {{name}}",
+    "bulkActions": "Actions groupées",
+    "selected": "Sélectionnée",
+    "notSelected": "Non sélectionnée"
   }
 ,
 

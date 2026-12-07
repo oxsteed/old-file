@@ -111,6 +111,11 @@ export function conversationRowPreview(conv, draftText) {
  * Updates the matching conversation's last-message snippet and timestamp,
  * then re-sorts newest-first. Returns null when the conversation is not in
  * the list so the caller can fall back to a full refetch (brand-new thread).
+ *
+ * Slice A (item 6, D-1458): pass `unreadDelta: 1` for an inbound message
+ * the viewer has not read yet so the row's unread_count shows the real
+ * number instead of a generic "New" badge. `lastMessageSenderId` plus
+ * `viewerId` let the helper recompute the server's needs_reply flag.
  */
 export function applyIncomingConversationUpdate(conversations, conversationId, update = {}) {
   if (!Array.isArray(conversations)) return null;
@@ -119,10 +124,21 @@ export function applyIncomingConversationUpdate(conversations, conversationId, u
   if (index === -1) return null;
   const conv = conversations[index];
   const next = [...conversations];
+  const unreadCount = Math.max(0, (parseInt(conv.unread_count, 10) || 0) + (update.unreadDelta || 0));
+  const lastSenderId = update.lastMessageSenderId ?? conv.last_message_sender_id;
+  const isGuestRow = Boolean(conv.is_guest_inquiry || String(conv.id || '').startsWith('guest-'));
   next[index] = {
     ...conv,
     last_message: update.lastMessage ?? conv.last_message,
     last_message_at: update.lastMessageAt || conv.last_message_at,
+    last_message_sender_id: lastSenderId,
+    unread_count: unreadCount,
+    // Guest rows carry no sender id; any unread guest message needs a reply.
+    ...(update.viewerId != null
+      ? { needs_reply: isGuestRow
+        ? unreadCount > 0
+        : (lastSenderId != null && unreadCount > 0 && String(lastSenderId) !== String(update.viewerId)) }
+      : {}),
   };
   next.sort((a, b) => {
     const ta = new Date(a.last_message_at || a.created_at || 0).getTime();
@@ -183,4 +199,127 @@ export function normalizeTeamConversationItem(conv, typeLabel = '') {
       typeLabel ||
       '',
   };
+}
+
+// ── Slice A: conversation list and triage (items 1-10) ─────────────────────
+
+/** Numeric unread count for a row; socket-only messages bump the count (D-1458). */
+export function rowUnreadCount(conv, newInbound) {
+  const count = parseInt(conv?.unread_count, 10);
+  if (Number.isFinite(count) && count > 0) return count;
+  if (newInbound && newInbound.has(String(conv?.id))) return 1;
+  return 0;
+}
+
+/** True when the row should carry an unread badge. */
+export function rowHasUnread(conv, newInbound) {
+  return rowUnreadCount(conv, newInbound) > 0;
+}
+
+/** Muted rows show no badge and count toward no unread total (D-1457). */
+export function isMutedConversation(conv) {
+  return Boolean(conv?.is_muted);
+}
+
+/** Pinned rows render in the Pinned section, never in a date group (D-1459). */
+export function isPinnedConversation(conv) {
+  return Boolean(conv?.is_pinned);
+}
+
+/** Guest inquiry rows (signed-out visitors) as opposed to account threads. */
+export function isGuestLead(conv) {
+  if (!conv) return false;
+  return Boolean(conv.is_guest_inquiry || String(conv.id || '').startsWith('guest-'));
+}
+
+/**
+ * Needs-reply (D-1454): the server's needs_reply flag is authoritative when
+ * present; otherwise fall back to unread plus an inbound last message.
+ * Guest rows carry no sender id, so any unread guest message needs a reply.
+ */
+export function isNeedsReply(conv, userId, newInbound) {
+  if (!conv) return false;
+  if (typeof conv.needs_reply === 'boolean') return conv.needs_reply;
+  if (!rowHasUnread(conv, newInbound)) return false;
+  if (isGuestLead(conv)) return true;
+  const sender = conv.last_message_sender_id;
+  if (sender == null) return false;
+  return String(sender) !== String(userId);
+}
+
+/** Bookings filter (D-1462): any conversation tied to a job, including jobs converted from booking requests. */
+export function isBookingConversation(conv) {
+  if (!conv) return false;
+  return conv.booking_status != null || conv.job_id != null;
+}
+
+const BOOKING_STATUSES = new Set(['quoted', 'accepted', 'scheduled', 'completed']);
+
+/** Server-computed booking status chip value, or null when none applies. */
+export function resolveBookingStatus(conv) {
+  const status = conv?.booking_status;
+  return typeof status === 'string' && BOOKING_STATUSES.has(status) ? status : null;
+}
+
+/** Header unread total: unread rows excluding muted conversations (D-1457). */
+export function countVisibleUnread(conversations = [], newInbound) {
+  return conversations.filter(
+    (conv) => !isMutedConversation(conv) && rowHasUnread(conv, newInbound)
+  ).length;
+}
+
+/** Needs-reply total for the helper filter chip. */
+export function countNeedsReply(conversations = [], userId, newInbound) {
+  return conversations.filter((conv) => isNeedsReply(conv, userId, newInbound)).length;
+}
+
+function startOfLocalDay(date) {
+  const copy = new Date(date);
+  copy.setHours(0, 0, 0, 0);
+  return copy;
+}
+
+/**
+ * Relative group for a list timestamp: today, yesterday, this week (rolling
+ * last 7 days), or older. Future-dated rows sort with today.
+ */
+export function relativeGroupKey(value, now = new Date()) {
+  const date = new Date(value || 0);
+  if (Number.isNaN(date.getTime())) return 'older';
+  const dayMs = 24 * 60 * 60 * 1000;
+  const diff = startOfLocalDay(now).getTime() - startOfLocalDay(date).getTime();
+  if (diff < dayMs) return 'today';
+  if (diff < 2 * dayMs) return 'yesterday';
+  if (diff < 7 * dayMs) return 'thisWeek';
+  return 'older';
+}
+
+/**
+ * Group a (pre-sorted, newest-first) list into display sections: Pinned
+ * first, then Today / Yesterday / This week / Older. Empty groups are
+ * omitted and pinned rows never repeat in a date group (D-1459).
+ */
+export function groupListConversations(items = [], { now = new Date() } = {}) {
+  const sections = [];
+  const pinned = items.filter(isPinnedConversation);
+  if (pinned.length) sections.push({ key: 'pinned', items: pinned });
+  const buckets = { today: [], yesterday: [], thisWeek: [], older: [] };
+  for (const conv of items) {
+    if (isPinnedConversation(conv)) continue;
+    buckets[relativeGroupKey(conv.last_message_at || conv.created_at, now)].push(conv);
+  }
+  for (const key of ['today', 'yesterday', 'thisWeek', 'older']) {
+    if (buckets[key].length) sections.push({ key, items: buckets[key] });
+  }
+  return sections;
+}
+
+/** List-filter predicate for the toolbar filters (all, unread, needs-reply, bookings, guests). */
+export function matchesListFilter(conv, filter, { userId, newInbound } = {}) {
+  if (!filter || filter === 'all') return true;
+  if (filter === 'unread') return rowHasUnread(conv, newInbound);
+  if (filter === 'needs-reply') return isNeedsReply(conv, userId, newInbound);
+  if (filter === 'bookings') return isBookingConversation(conv);
+  if (filter === 'guests') return isGuestLead(conv);
+  return true;
 }

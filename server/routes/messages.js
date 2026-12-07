@@ -43,6 +43,13 @@ const {
   getTranslatePrefs,
   putTranslatePrefs,
 } = require('../controllers/messageDisplayPrefsController');
+const {
+  pinConversation,
+  unpinConversation,
+  muteConversation,
+  unmuteConversation,
+  markConversationRead,
+} = require('../controllers/messageListController');
 
 // All routes require authentication
 router.use(authenticate);
@@ -142,6 +149,16 @@ router.post('/conversations/:conversationId/archive', userChatLimiter, archiveCo
 
 // POST /api/messages/conversations/:conversationId/restore - Restore an archived conversation
 router.post('/conversations/:conversationId/restore', userChatLimiter, restoreConversation);
+
+// ── List triage (slice A, items 3, 4, 9) ────────────────────────────────────
+// Per-user pin/mute state and a dedicated mark-read endpoint for bulk triage.
+// All five handlers validate list access (participant or active business rep,
+// guest inquiry helper or rep) before touching state.
+router.post('/conversations/:conversationId/pin', userChatLimiter, pinConversation);
+router.delete('/conversations/:conversationId/pin', userChatLimiter, unpinConversation);
+router.post('/conversations/:conversationId/mute', userChatLimiter, muteConversation);
+router.delete('/conversations/:conversationId/mute', userChatLimiter, unmuteConversation);
+router.post('/conversations/:conversationId/read', userChatLimiter, markConversationRead);
 
 // POST /api/messages/conversations/:conversationId/attachments - Upload a file/image attachment
 // Accepts a single file under the field name "file" (max 10 MB, images + docs)

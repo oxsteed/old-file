@@ -53356,6 +53356,53 @@
     "drawer": {
       "reportUser": "Rapòte itilizatè sa a"
     }
+  },
+  "msgList": {
+    "filterNeedsReply": "Bezwen repons",
+    "filterBookings": "Rezèvasyon",
+    "filterGuestLeads": "Envite",
+    "group": {
+      "pinned": "Epingle",
+      "today": "Jodi a",
+      "yesterday": "Yè",
+      "thisWeek": "Semèn sa a",
+      "older": "Pi ansyen"
+    },
+    "booking": {
+      "quoted": "Pri voye",
+      "accepted": "Aksepte",
+      "scheduled": "Pwograme",
+      "completed": "Konplete"
+    },
+    "pin": "Epingle",
+    "unpin": "Retire epingle",
+    "mute": "Koupe son",
+    "unmute": "Remete son",
+    "markRead": "Make li",
+    "archive": "Achiv",
+    "muted": "San son",
+    "select": "Chwazi",
+    "selectDone": "Fini",
+    "bulk": {
+      "selected_one": "{{count}} chwazi",
+      "selected_other": "{{count}} chwazi",
+      "markedRead": "Make li",
+      "archived": "Achiv",
+      "muted": "Koupe son",
+      "failed": "Gen aksyon ki pa t reyisi"
+    },
+    "filteredEmpty": {
+      "title": "Okenn konvèsasyon pa koresponn ak filt sa a",
+      "text": "Eseye yon lòt filt oswa efase rechèch la."
+    },
+    "pinnedToast": "Konvèsasyon epingle",
+    "unpinnedToast": "Epingle retire",
+    "mutedToast": "Konvèsasyon san son",
+    "unmutedToast": "Son remete",
+    "rowActions": "Aksyon pou {{name}}",
+    "bulkActions": "Aksyon an gwo",
+    "selected": "Chwazi",
+    "notSelected": "Pa chwazi"
   }
 ,
 

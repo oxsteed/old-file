@@ -53356,6 +53356,53 @@
     "drawer": {
       "reportUser": "Report this user"
     }
+  },
+  "msgList": {
+    "filterNeedsReply": "Needs reply",
+    "filterBookings": "Bookings",
+    "filterGuestLeads": "Guest leads",
+    "group": {
+      "pinned": "Pinned",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "thisWeek": "This week",
+      "older": "Older"
+    },
+    "booking": {
+      "quoted": "Quoted",
+      "accepted": "Accepted",
+      "scheduled": "Scheduled",
+      "completed": "Completed"
+    },
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "markRead": "Mark read",
+    "archive": "Archive",
+    "muted": "Muted",
+    "select": "Select",
+    "selectDone": "Done",
+    "bulk": {
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "markedRead": "Marked as read",
+      "archived": "Archived",
+      "muted": "Muted",
+      "failed": "Some actions could not be completed"
+    },
+    "filteredEmpty": {
+      "title": "No conversations match this filter",
+      "text": "Try a different filter or clear the search."
+    },
+    "pinnedToast": "Conversation pinned",
+    "unpinnedToast": "Conversation unpinned",
+    "mutedToast": "Conversation muted",
+    "unmutedToast": "Conversation unmuted",
+    "rowActions": "Actions for {{name}}",
+    "bulkActions": "Bulk actions",
+    "selected": "Selected",
+    "notSelected": "Not selected"
   }
 ,
 

@@ -31,6 +31,7 @@ test('enqueues a durable notification with a bounded payload', async () => {
       'conversation-1',
       'user-1',
       expect.any(String),
+      'conversation-1',
     ]
   );
   const payload = JSON.parse(db.query.mock.calls[0][1][3]);
@@ -87,4 +88,23 @@ test('conversation enqueue uses the same resolved recipient set', async () => {
 
   expect(db.query).toHaveBeenCalledTimes(2);
   expect(db.query.mock.calls[1][1][2]).toBe('customer-1');
+});
+
+test('muted recipients are skipped by the outbox insert (slice A, D-1457)', async () => {
+  db.query.mockResolvedValue({ rows: [] });
+
+  await enqueueMessageNotification({
+    messageId: 'message-9',
+    conversationId: 'conversation-9',
+    recipientId: 'user-9',
+    senderName: 'Helper',
+    body: 'Hi',
+  });
+
+  expect(db.query).toHaveBeenCalledTimes(1);
+  const [sql, params] = db.query.mock.calls[0];
+  expect(sql).toContain('INSERT INTO message_notification_outbox');
+  expect(sql).toContain('NOT EXISTS');
+  expect(sql).toContain('conversation_mutes');
+  expect(params).toEqual(['message-9', 'conversation-9', 'user-9', expect.any(String), 'conversation-9']);
 });
