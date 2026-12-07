@@ -73,20 +73,20 @@ function MarkInvoicePaid({ invoice, onDone }) {
           {t(`${NS}.approveMarkPaid`)}
         </button>
       ) : !open ? (
-        <button type="button" onClick={() => setOpen(true)} style={{ marginInlineStart: '0.4rem', padding: '0.3rem 0.6rem', borderRadius: '5px', border: '1px solid #10B981', background: 'none', color: '#10B981', fontSize: '0.78rem', cursor: 'pointer', fontWeight: 600 }}>
+        <button type="button" onClick={() => setOpen(true)} className="consulting-mark-paid-button">
           {t(`${NS}.markPaid`)}
         </button>
       ) : (
-        <form onSubmit={submit} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.4rem' }}>
-          <label style={{ fontSize: '0.78rem' }}>
+        <form onSubmit={submit} className="consulting-mark-paid-form">
+          <label className="consulting-mark-paid-label">
             {t(`${NS}.markPaidMethod`)}{' '}
             <select value={method} onChange={(e) => setMethod(e.target.value)}>
               {MARK_PAID_METHODS.map((m) => <option key={m} value={m}>{t(`${NS}.method_${m}`)}</option>)}
             </select>
           </label>
-          <input aria-label={t(`${NS}.markPaidReference`)} placeholder={t(`${NS}.markPaidReference`)} value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} required style={{ fontSize: '0.78rem' }} />
-          <button type="submit" disabled={saving} style={{ fontSize: '0.78rem' }}>{t(`${NS}.markPaidConfirm`)}</button>
-          <button type="button" onClick={() => setOpen(false)} style={{ fontSize: '0.78rem' }}>{t(`${NS}.cancel`)}</button>
+          <input aria-label={t(`${NS}.markPaidReference`)} placeholder={t(`${NS}.markPaidReference`)} value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} required className="consulting-mark-paid-input" />
+          <button type="submit" disabled={saving} className="consulting-mark-paid-small">{t(`${NS}.markPaidConfirm`)}</button>
+          <button type="button" onClick={() => setOpen(false)} className="consulting-mark-paid-small">{t(`${NS}.cancel`)}</button>
         </form>
       )}
     </>
@@ -144,20 +144,20 @@ function MarkSessionPayoutPaid({ payout, onDone }) {
           {t(`${NS}.approveMarkPaid`)}
         </button>
       ) : !open ? (
-        <button type="button" onClick={() => setOpen(true)} style={{ marginInlineStart: '0.4rem', padding: '0.3rem 0.6rem', borderRadius: '5px', border: '1px solid #10B981', background: 'none', color: '#10B981', fontSize: '0.78rem', cursor: 'pointer', fontWeight: 600 }}>
+        <button type="button" onClick={() => setOpen(true)} className="consulting-mark-paid-button">
           {t(`${NS}.markPaid`)}
         </button>
       ) : (
-        <form onSubmit={submit} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.4rem' }}>
-          <label style={{ fontSize: '0.78rem' }}>
+        <form onSubmit={submit} className="consulting-mark-paid-form">
+          <label className="consulting-mark-paid-label">
             {t(`${NS}.markPaidMethod`)}{' '}
             <select value={method} onChange={(e) => setMethod(e.target.value)}>
               {MARK_PAID_METHODS.map((m) => <option key={m} value={m}>{t(`${NS}.method_${m}`)}</option>)}
             </select>
           </label>
-          <input aria-label={t(`${NS}.markPaidReference`)} placeholder={t(`${NS}.markPaidReference`)} value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} required style={{ fontSize: '0.78rem' }} />
-          <button type="submit" disabled={saving} style={{ fontSize: '0.78rem' }}>{t(`${NS}.markPaidConfirm`)}</button>
-          <button type="button" onClick={() => setOpen(false)} style={{ fontSize: '0.78rem' }}>{t(`${NS}.cancel`)}</button>
+          <input aria-label={t(`${NS}.markPaidReference`)} placeholder={t(`${NS}.markPaidReference`)} value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} required className="consulting-mark-paid-input" />
+          <button type="submit" disabled={saving} className="consulting-mark-paid-small">{t(`${NS}.markPaidConfirm`)}</button>
+          <button type="button" onClick={() => setOpen(false)} className="consulting-mark-paid-small">{t(`${NS}.cancel`)}</button>
         </form>
       )}
     </>
@@ -677,7 +677,7 @@ export default function ConsultingPayments() {
           reference. A pending share is computed, not settled. */}
       {activeTab === 'sessionPayouts' && (
         <div>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem', margin: '0 0 1.25rem' }}>{t(`${NS}.sessionPayoutsNote`)}</p>
+          <p className="consulting-payments-note">{t(`${NS}.sessionPayoutsNote`)}</p>
           {sessionPayouts.length === 0 ? (
             <div className="consulting-payments-empty">
               <p className="consulting-payments-empty-title">{t(`${NS}.noSessionPayouts`)}</p>

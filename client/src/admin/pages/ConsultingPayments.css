@@ -28,8 +28,48 @@
   opacity: 0.6;
 }
 
+/* G10-1 manual settlement leg (D-1449): the session-payout mark-paid
+   form mirrors MarkInvoicePaid's shape but uses classes, never inline
+   styles (same gate as above). */
+.consulting-mark-paid-button {
+  margin-inline-start: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 5px;
+  border: 1px solid #10B981;
+  background: none;
+  color: #10B981;
+  font-size: 0.78rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.consulting-mark-paid-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.consulting-mark-paid-label {
+  font-size: 0.78rem;
+}
+
+.consulting-mark-paid-input {
+  font-size: 0.78rem;
+}
+
+.consulting-mark-paid-small {
+  font-size: 0.78rem;
+}
+
 /* G10-39 residual (D-1430): session-payments tab + refund controls. Same
    rule as the mark-paid controls above: classes, never inline styles. */
+.consulting-payments-note {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  margin: 0 0 1.25rem;
+}
+
 .consulting-payments-empty {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
