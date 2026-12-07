@@ -16,6 +16,7 @@ const { enqueueMessageNotifications } = require('../services/messageNotification
 const { canCrewMessageJob, isCrewMessengerForJobConversation } = require('../services/jobCrewMessaging');
 // Dec 1 audit batch (B2, D-1133): message search uses the shared LIKE escaper.
 const { likeContains } = require('../utils/likeEscape');
+const { msgMediaKind } = require('../utils/msgMediaKind');
 
 function normalizeMessageAttachments(value, { conversationId } = {}) {
   if (!Array.isArray(value)) return [];
@@ -1984,8 +1985,6 @@ module.exports = {
 };
 
 // ── Slice D (items 32, 36): shared-files listing + download-all ──────────
-
-const { msgMediaKind } = require('../utils/msgMediaKind');
 
 // Same read gate as getMessages: direct participant, active business
 // member/owner, booking site contact, or job-crew messenger.
