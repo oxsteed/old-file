@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Calculator, ChevronDown, Globe, Paperclip, Receipt, RotateCcw } from 'lucide-react';
+import { Archive, ArrowLeft, Calculator, ChevronDown, Files, Globe, Receipt, RotateCcw } from 'lucide-react';
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
 import FinancialAdvisorPanel from '../FinancialAdvisorPanel';
 import ConversationComposer from './ConversationComposer';
-import { parseInlineAttachments, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
+import MessageAttachments from './MessageAttachments';
+import SharedFilesPanel from './SharedFilesPanel';
+import { parseInlineAttachments } from '../../utils/messageAttachments';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
 import PopSharePanel from '../helperProfile/chat/PopSharePanel';
@@ -18,7 +20,6 @@ import PaymentRequestCard from '../helperProfile/chat/PaymentRequestCard';
 import BookingRequestCard from '../helperProfile/chat/BookingRequestCard';
 import PaymentRequestSharePanel from '../helperProfile/chat/PaymentRequestSharePanel';
 import PartsListPanel from './PartsListPanel';
-import SharedCartCard from './SharedCartCard.jsx';
 import ProviderMessengerToolbar from './ProviderMessengerToolbar';
 import MessageBubbleActions from './MessageBubbleActions';
 import ReportModal from '../ReportModal';
@@ -55,28 +56,6 @@ function formatTime(ts) {
   return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function MessageAttachments({ attachments }) {
-  if (!attachments?.length) return null;
-  return (
-    <div className="messages-bubble-files">
-      {attachments.map((att) => (
-        att?.type === 'shared_cart' ? (
-          <SharedCartCard key={att.share_token || att.url || 'shared-cart'} att={att} />
-        ) : isImageAttachment(att) ? (
-          <a key={att.url} href={att.url} target="_blank" rel="noopener noreferrer" data-track="ui.5e3226263f.1">
-            <img src={att.url} alt={attachmentLabel(att)} />
-          </a>
-        ) : (
-          <a key={att.url} href={att.url} target="_blank" rel="noopener noreferrer" data-track="ui.5e3226263f.2">
-            <Paperclip size={14} aria-hidden />
-            {attachmentLabel(att)}
-          </a>
-        )
-      ))}
-    </div>
-  );
-}
-
 export default function ConversationThread({
   conversationId,
   role = 'customer',
@@ -99,6 +78,12 @@ export default function ConversationThread({
   const [showCreditRefund, setShowCreditRefund] = useState(false);
   const [refundTarget, setRefundTarget] = useState(null);
   const [showContactDrawer, setShowContactDrawer] = useState(false);
+  const [showSharedFiles, setShowSharedFiles] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  // Slice D (item 35): drag depth counter so the drop highlight only clears
+  // when the pointer truly leaves the thread, not when crossing children.
+  const dragDepthRef = useRef(0);
+  const composerRef = useRef(null);
   const [showQuoteSchedule, setShowQuoteSchedule] = useState(false);
   const [schedulingQuote, setSchedulingQuote] = useState(null);
   const [proposingBookingId, setProposingBookingId] = useState(null);
@@ -357,6 +342,17 @@ export default function ConversationThread({
           ) : null}
           <button
             type="button"
+            className={`messages-thread-action-icon${showSharedFiles ? ' on' : ''}`}
+            onClick={() => setShowSharedFiles((value) => !value)}
+            aria-label={t('msgMedia.sharedFiles.title')}
+            title={t('msgMedia.sharedFiles.title')}
+            aria-pressed={showSharedFiles} data-track="ui.5e3226263f.7"
+          >
+            <Files size={16} aria-hidden />
+            <span className="messages-thread-action-label">{t('msgMedia.sharedFiles.title')}</span>
+          </button>
+          <button
+            type="button"
             className={`messages-thread-action-icon${translateEnabled ? ' on' : ''}`}
             onClick={toggleTranslate}
             aria-pressed={translateEnabled}
@@ -411,8 +407,28 @@ export default function ConversationThread({
 
       <div
         ref={threadRef}
-        className="messages-thread-scroll"
+        className={`messages-thread-scroll${isDragging ? ' msg-media-drop-active' : ''}`}
         onScroll={handleThreadScroll}
+        onDragEnter={(event) => {
+          event.preventDefault();
+          if (!event.dataTransfer?.types?.includes('Files')) return;
+          dragDepthRef.current += 1;
+          setIsDragging(true);
+        }}
+        onDragOver={(event) => {
+          event.preventDefault();
+          if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+        }}
+        onDragLeave={() => {
+          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+          if (dragDepthRef.current === 0) setIsDragging(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          dragDepthRef.current = 0;
+          setIsDragging(false);
+          composerRef.current?.attachFiles?.(event.dataTransfer?.files);
+        }}
       >
         {hasMoreMessages && messages.length > 0 && (
           <button
@@ -847,6 +863,7 @@ export default function ConversationThread({
         </div>
       ) : (
         <ConversationComposer
+          ref={composerRef}
           conversationId={conversationId}
           value={newMessage}
           onChange={handleInputChange}
@@ -860,8 +877,17 @@ export default function ConversationThread({
           placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
           disabled={composerDisabled}
           uploadAttachment={isBusinessConversation
-            ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
+            ? (id, file, options) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file, options)
             : undefined}
+        />
+      )}
+
+      {showSharedFiles && (
+        <SharedFilesPanel
+          conversationId={conversationId}
+          businessId={isBusinessConversation ? workspaceBusinessId : null}
+          open={showSharedFiles}
+          onClose={() => setShowSharedFiles(false)}
         />
       )}
 

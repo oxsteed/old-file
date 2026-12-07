@@ -53054,5 +53054,73 @@
     "reconnecting": "Reconnecting…",
     "confirmReconnect": "Click again to confirm",
     "reconnectFailed": "Reconnect failed."
+  },
+  "msgMedia": {
+    "lightbox": {
+      "title": "Photo",
+      "open": "Open photo {{name}}",
+      "counter": "{{current}} of {{total}}",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "zoomReset": "Reset zoom",
+      "download": "Download photo",
+      "previous": "Previous photo",
+      "next": "Next photo"
+    },
+    "download": "Download {{name}}",
+    "video": {
+      "unsupported": "Your browser cannot play this video."
+    },
+    "caption": {
+      "placeholder": "Add a caption...",
+      "label": "Photo caption"
+    },
+    "errors": {
+      "virusDetected": "This file was blocked because it failed the security scan. Try a different file.",
+      "blockedType": "This file type is not allowed in messages. Try an image, a video, a PDF, or a Word document.",
+      "typeMismatch": "This file does not match its stated type. Try uploading the original file again.",
+      "typeUnknown": "We could not determine this file type. Try a different file.",
+      "scanUnavailable": "File security scanning is temporarily unavailable. Please try again in a moment.",
+      "tooLarge": "This file is over the 10 MB limit. Try a smaller file.",
+      "quotaExceeded": "Daily upload limit reached. Please try again tomorrow.",
+      "conversationBlocked": "This conversation is blocked, so files cannot be uploaded.",
+      "conversationArchived": "This conversation is archived, so files cannot be uploaded.",
+      "uploadFailed": "The upload failed. Please try again.",
+      "uploadInProgress": "An upload is already in progress.",
+      "uploadCancelled": "Upload cancelled.",
+      "onlyOnePending": "Send or remove the attached file first. Multiple attachments per message are coming soon.",
+      "captionTooLong": "The caption is too long. Keep it under 500 characters."
+    },
+    "sizeWarning": {
+      "largePhoto": "This photo is {{size}}, over the 5 MB limit. It could not be compressed smaller.",
+      "stillLarge": "Even after compression this photo is {{size}}. Send it at this size?",
+      "sendAnyway": "Send anyway"
+    },
+    "upload": {
+      "uploading": "Uploading {{name}}...",
+      "cancel": "Cancel"
+    },
+    "sharedFiles": {
+      "title": "Shared files",
+      "searchPlaceholder": "Search files...",
+      "typeFilter": "Filter by type",
+      "filter": {
+        "all": "All",
+        "image": "Images",
+        "video": "Videos",
+        "pdf": "PDFs",
+        "document": "Documents",
+        "other": "Other"
+      },
+      "loading": "Loading shared files...",
+      "loadFailed": "Shared files could not be loaded.",
+      "empty": "No files have been shared in this conversation yet.",
+      "unnamed": "Unnamed file",
+      "count": "{{count}} files",
+      "count_one": "{{count}} file",
+      "downloadAll": "Download all",
+      "downloading": "Preparing download...",
+      "downloadAllFailed": "Download all failed. Try downloading files one by one."
+    }
   }
 }

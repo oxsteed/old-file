@@ -53054,5 +53054,73 @@
     "reconnecting": "Reconectando…",
     "confirmReconnect": "Haz clic de nuevo para confirmar",
     "reconnectFailed": "No se pudo reconectar."
+  },
+  "msgMedia": {
+    "lightbox": {
+      "title": "Foto",
+      "open": "Abrir foto {{name}}",
+      "counter": "{{current}} de {{total}}",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "zoomReset": "Restablecer zoom",
+      "download": "Descargar foto",
+      "previous": "Foto anterior",
+      "next": "Foto siguiente"
+    },
+    "download": "Descargar {{name}}",
+    "video": {
+      "unsupported": "Tu navegador no puede reproducir este video."
+    },
+    "caption": {
+      "placeholder": "Añade un pie de foto...",
+      "label": "Pie de foto"
+    },
+    "errors": {
+      "virusDetected": "Este archivo fue bloqueado porque no superó el análisis de seguridad. Prueba con otro archivo.",
+      "blockedType": "Este tipo de archivo no está permitido en los mensajes. Prueba con una imagen, un video, un PDF o un documento de Word.",
+      "typeMismatch": "Este archivo no coincide con su tipo declarado. Vuelve a subir el archivo original.",
+      "typeUnknown": "No pudimos determinar el tipo de este archivo. Prueba con otro archivo.",
+      "scanUnavailable": "El análisis de seguridad no está disponible temporalmente. Inténtalo de nuevo en un momento.",
+      "tooLarge": "Este archivo supera el límite de 10 MB. Prueba con un archivo más pequeño.",
+      "quotaExceeded": "Límite diario de subidas alcanzado. Inténtalo de nuevo mañana.",
+      "conversationBlocked": "Esta conversación está bloqueada, por lo que no se pueden subir archivos.",
+      "conversationArchived": "Esta conversación está archivada, por lo que no se pueden subir archivos.",
+      "uploadFailed": "La subida falló. Inténtalo de nuevo.",
+      "uploadInProgress": "Ya hay una subida en curso.",
+      "uploadCancelled": "Subida cancelada.",
+      "onlyOnePending": "Envía o quita el archivo adjunto primero. Pronto se podrán enviar varios archivos por mensaje.",
+      "captionTooLong": "El pie de foto es demasiado largo. Debe tener menos de 500 caracteres."
+    },
+    "sizeWarning": {
+      "largePhoto": "Esta foto pesa {{size}}, más del límite de 5 MB. No se pudo comprimir más.",
+      "stillLarge": "Incluso después de comprimirla, esta foto pesa {{size}}. ¿Enviarla con este tamaño?",
+      "sendAnyway": "Enviar de todos modos"
+    },
+    "upload": {
+      "uploading": "Subiendo {{name}}...",
+      "cancel": "Cancelar"
+    },
+    "sharedFiles": {
+      "title": "Archivos compartidos",
+      "searchPlaceholder": "Buscar archivos...",
+      "typeFilter": "Filtrar por tipo",
+      "filter": {
+        "all": "Todos",
+        "image": "Imágenes",
+        "video": "Videos",
+        "pdf": "PDF",
+        "document": "Documentos",
+        "other": "Otros"
+      },
+      "loading": "Cargando archivos compartidos...",
+      "loadFailed": "No se pudieron cargar los archivos compartidos.",
+      "empty": "Aún no se han compartido archivos en esta conversación.",
+      "unnamed": "Archivo sin nombre",
+      "count": "{{count}} archivos",
+      "count_one": "{{count}} archivo",
+      "downloadAll": "Descargar todo",
+      "downloading": "Preparando descarga...",
+      "downloadAllFailed": "La descarga de todo falló. Descarga los archivos uno por uno."
+    }
   }
 }

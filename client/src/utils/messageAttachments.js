@@ -5,10 +5,21 @@ export function toStoredAttachment(meta) {
   if (!meta || typeof meta !== 'object') return null;
   const url = typeof meta.url === 'string' ? meta.url.trim() : '';
   if (!url) return null;
+  // Slice D (items 32, 39): keep the stored byte size and the sender's
+  // caption so the thread can show "PDF, 1.2 MB" and the caption without a
+  // second fetch. The server normalizer persists both on the message row.
+  const size = Number.isFinite(Number(meta.size)) && Number(meta.size) > 0
+    ? Math.trunc(Number(meta.size))
+    : null;
+  const caption = typeof meta.caption === 'string'
+    ? meta.caption.trim().slice(0, 500) || null
+    : null;
   return {
     url,
     type: meta.type || meta.mimeType || null,
     filename: meta.filename || meta.name || null,
+    size,
+    caption,
   };
 }
 
