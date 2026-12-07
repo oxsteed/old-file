@@ -484,7 +484,8 @@ async function regenerateApiKey(req, res, next) {
       }
       const { rows: existingRows } = await client.query(
         `SELECT config_json FROM business_integrations
-          WHERE business_id = $1 AND integration_type = 'api_access'`,
+          WHERE business_id = $1 AND integration_type = 'api_access'
+            AND environment = 'production'`,
         [businessId],
       );
       const previousConfig = (existingRows[0] && existingRows[0].config_json) || {};

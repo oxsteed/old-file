@@ -14,6 +14,11 @@
 const { mockQuery, resetMocks } = require('./setup');
 const { routeQueries } = require('./helpers/sqlRouter');
 
+jest.mock('../services/jobCrewMessaging', () => ({
+  canCrewMessageJob: jest.fn().mockResolvedValue(false),
+}));
+const { canCrewMessageJob } = require('../services/jobCrewMessaging');
+
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
@@ -80,7 +85,7 @@ const getJob = ({ token, jobId = JOB_ID }) => request(app())
   .get(`/api/jobs/${jobId}`)
   .set('Authorization', `Bearer ${token}`);
 
-beforeEach(() => resetMocks());
+beforeEach(() => { resetMocks(); canCrewMessageJob.mockReset(); canCrewMessageJob.mockResolvedValue(false); });
 
 describe('jobSerializer party scoping (P1-1)', () => {
   test('owner sees recipient/site-contact phones, names, access type, and notes', () => {
@@ -129,6 +134,16 @@ describe('GET /api/jobs/:id authorization (P1-1)', () => {
     const res = await getJob({ token: tokenFor(STRANGER_ID) });
     expect(res.status).toBe(404);
     expect(res.body.code).toBe('job_not_found');
+  });
+
+  test('a crewing business member can open a non-public job (redacted shape, can_message_job)', async () => {
+    canCrewMessageJob.mockResolvedValue(true);
+    wire({ job: { ...BASE_JOB, status: 'in_progress' } });
+    const res = await getJob({ token: tokenFor(STRANGER_ID) });
+    expect(res.status).toBe(200);
+    expect(res.body.can_message_job).toBe(true);
+    expect(res.body.recipient_phone).toBeUndefined();
+    expect(res.body.notes).toBeUndefined();
   });
 
   test('non-party gets the redacted public shape for a published job', async () => {

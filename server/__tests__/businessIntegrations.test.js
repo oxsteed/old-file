@@ -171,6 +171,11 @@ describe('business integrations controls', () => {
     expect(res.body.grace_until).toBeNull();
     expect(res.body.previous_api_key_masked).toBeNull();
 
+    // The previous-key read must be scoped to the production row so a test
+    // environment row can never be taken as the key being rotated.
+    const prevRead = mockQuery.mock.calls.find(([readSql]) => /SELECT config_json FROM business_integrations/.test(readSql));
+    expect(prevRead[0]).toMatch(/environment = 'production'/);
+
     const upsertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO business_integrations/.test(sql));
     expect(upsertCall).toBeTruthy();
     const [sql, params] = upsertCall;

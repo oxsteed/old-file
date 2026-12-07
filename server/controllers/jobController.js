@@ -638,16 +638,18 @@ exports.getJob = async (req, res, next) => {
     // 404 to strangers. The public shape is what the bidding flow needs:
     // JobDetailPage is the bid surface and the public page sends signed-in
     // users there, so blocking non-parties outright would break bidding.
-    if (role === 'public' && job.status !== 'published' && job.status !== 'matched') {
+    // G5-14 (271): a crewing business member with message reply access on the
+    // helper's business is a party for reading purposes, so resolve that
+    // before the 404 below. Otherwise crew could not open an assigned job
+    // once it left the published/matched states (in_progress, completed).
+    const canMessage = role === 'owner' || role === 'helper' || role === 'admin'
+      ? true
+      : (req.user?.id ? await canCrewMessageJob(job, req.user.id) : false);
+    if (role === 'public' && !canMessage && job.status !== 'published' && job.status !== 'matched') {
       throw new AppError('Job not found', 404, 'job_not_found');
     }
     const result = serializeJob(job, { role });
-    // G5-14 (271): the client sees whether they may open the job's
-    // customer conversation (client/helper, or a crewing business member
-    // with message reply access on the helper's business).
-    result.can_message_job = role === 'owner' || role === 'helper' || role === 'admin'
-      ? true
-      : (req.user?.id ? await canCrewMessageJob(job, req.user.id) : false);
+    result.can_message_job = canMessage;
     if (role === 'owner' || role === 'admin') {
       const etag = jobEtag(job);
       if (etag) res.set('ETag', etag);
