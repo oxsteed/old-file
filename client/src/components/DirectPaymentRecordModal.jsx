@@ -3,18 +3,14 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { uploadAppAsset } from '../api/uploads';
+import i18next from 'i18next';
+import { moneyMinor } from '../lib/moneyExact';
 
+// Minor units in the currency's own precision (JPY 0 decimals, KWD 3), so a
+// non-USD consulting amount (D-1450) reads correctly.
 function currencyLabel(amountCents, currencyCode = 'USD') {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: String(currencyCode || 'USD').toUpperCase(),
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(Number(amountCents || 0) / 100);
-  } catch {
-    return `$${(Number(amountCents || 0) / 100).toFixed(2)}`;
-  }
+  const value = Number(amountCents || 0);
+  return moneyMinor(Number.isSafeInteger(value) ? value : 0, String(currencyCode || 'USD').toUpperCase(), i18next.language || 'en');
 }
 
 const PROVIDERS = [

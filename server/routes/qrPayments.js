@@ -455,7 +455,7 @@ router.get('/public/user/:userId/pay-code', strictLimiter, async (req, res, next
           AND u.is_active = TRUE
           AND u.email_verified = TRUE
           AND u.onboarding_completed = TRUE
-        ORDER BY created_at DESC
+        ORDER BY q.created_at DESC
         LIMIT 1`,
       [userId]
     );

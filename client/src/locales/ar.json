@@ -17050,7 +17050,8 @@
     "directRecordSaved": "تم حفظ سجل الدفع.",
     "directRecordFailed": "تعذّر حفظ سجل الدفع.",
     "confirmFailed": "تعذّر تأكيد إيصال الدفع.",
-    "confirmed": "تم تأكيد الإيصال."
+    "confirmed": "تم تأكيد الإيصال.",
+    "consultingChargeFallback": "يعمل مستشارك بعملة {{requested}}، لكن تتم محاسبة هذه الباقة بعملة {{currency}}."
   },
   "invoices": {
     "title": "فواتيري",
@@ -42699,7 +42700,30 @@
     "thSettlement": "التسوية",
     "thCreated": "أُنشئ",
     "statusVoid": "ملغى",
-    "settlementManual": "تسوية يدوية"
+    "settlementManual": "تسوية يدوية",
+    "pricesHeading": "الأسعار بعملات أخرى",
+    "pricesHelp": "يُحاسَب العميل بعملة مستشاره فقط إذا كان لهذه الباقة سعر بتلك العملة. وإلا يُحاسَب بالسعر بالدولار الأمريكي. لا يتم تحويل الأسعار أبدًا.",
+    "pricesCurrency": "رمز العملة",
+    "pricesAmount": "السعر",
+    "pricesRemove": "إزالة",
+    "pricesAdd": "إضافة عملة",
+    "pricesSave": "حفظ الأسعار",
+    "pricesInvalidCurrency": "استخدم رمز عملة من ثلاثة أحرف غير USD، مرة واحدة لكل رمز.",
+    "pricesInvalidAmount": "أدخل سعرًا موجبًا بعملة {{currency}}.",
+    "backfillPayout": "إنشاء الدفعة",
+    "backfillCreated": "تم إنشاء الدفعة. لا تزال تحتاج إلى موافقتين قبل وضع علامة مدفوعة عليها.",
+    "backfillAlreadyExists": "لهذه الجلسة دفعة بالفعل.",
+    "backfillFailed": "تعذر إنشاء الدفعة.",
+    "missingPayoutsTitle": "جلسات بلا دفعة",
+    "missingPayoutsNote": "اكتملت هذه الجلسات قبل إتمام دفعها، لذلك لم تُسجَّل دفعة للمستشار. إنشاء دفعة يسجل حصة المستشار للتسوية؛ ولا يُدفع شيء بعد.",
+    "thLastPayment": "تاريخ الدفع",
+    "mixedCurrencies": "عدة عملات ({{currencies}})",
+    "otherCurrenciesTitle": "عملات أخرى (الإجماليات أعلاه بالدولار الأمريكي)",
+    "seeByCurrency": "انظر حسب العملة أدناه",
+    "blockedForReview": "محتجز للمراجعة",
+    "chargeFallback_currency_not_supported": "تمت المحاسبة بالدولار الأمريكي: لا يمكن المحاسبة بعملة المستشار",
+    "chargeFallback_no_price_in_currency": "تمت المحاسبة بالدولار الأمريكي: لا يوجد سعر للباقة بعملة المستشار",
+    "chargeFallback_stripe_rejected_currency": "تمت المحاسبة بالدولار الأمريكي: رفض معالج البطاقات عملة المستشار"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "تم تحديث المطالبة",

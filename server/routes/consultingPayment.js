@@ -10,6 +10,9 @@ const checkRestrictions = require('../middleware/checkRestrictions');
 // Public packages list - rate-limited to prevent enumeration / DoS.
 router.get('/packages', generalLimiter, consultingPaymentController.getPackages);
 
+// D-1450: packages priced in the currency this session would be charged in.
+router.get('/sessions/:sessionId/pricing', generalLimiter, authenticate, consultingPaymentController.getSessionPricing);
+
 // Authenticated payment endpoints. Strict rate limit on intent creation to
 // prevent payment-intent flooding (each one creates a real Stripe object).
 // Review P2-7-F07: consulting payment intent/confirm are checkout surfaces.

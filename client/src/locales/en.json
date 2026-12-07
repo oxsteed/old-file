@@ -17050,7 +17050,8 @@
     "directRecordSaved": "Payment record saved.",
     "directRecordFailed": "Unable to save payment record.",
     "confirmFailed": "Unable to confirm payment receipt.",
-    "confirmed": "Receipt confirmed."
+    "confirmed": "Receipt confirmed.",
+    "consultingChargeFallback": "Your consultant works in {{requested}}, but this package is charged in {{currency}}."
   },
   "invoices": {
     "title": "My Invoices",
@@ -42585,7 +42586,30 @@
     "thSettlement": "Settlement",
     "thCreated": "Created",
     "statusVoid": "void",
-    "settlementManual": "Manual settlement"
+    "settlementManual": "Manual settlement",
+    "pricesHeading": "Prices in other currencies",
+    "pricesHelp": "A client is charged in their consultant’s currency only when this package has a price in it. Otherwise the USD price is charged. Prices are never converted.",
+    "pricesCurrency": "Currency code",
+    "pricesAmount": "Price",
+    "pricesRemove": "Remove",
+    "pricesAdd": "Add a currency",
+    "pricesSave": "Save prices",
+    "pricesInvalidCurrency": "Use a three-letter currency code other than USD, once each.",
+    "pricesInvalidAmount": "Enter a positive {{currency}} price.",
+    "backfillPayout": "Create payout",
+    "backfillCreated": "Payout created. It still needs two approvals before it is marked paid.",
+    "backfillAlreadyExists": "This session already has a payout.",
+    "backfillFailed": "Could not create the payout.",
+    "missingPayoutsTitle": "Sessions missing a payout",
+    "missingPayoutsNote": "These sessions were completed before their payment went through, so no payout was recorded. Creating one records the consultant’s share for settlement; nothing is paid yet.",
+    "thLastPayment": "Paid on",
+    "mixedCurrencies": "Several currencies ({{currencies}})",
+    "otherCurrenciesTitle": "Other currencies (the totals above are USD)",
+    "seeByCurrency": "See by currency below",
+    "blockedForReview": "Held for review",
+    "chargeFallback_currency_not_supported": "Charged in USD: the consultant’s currency cannot be charged",
+    "chargeFallback_no_price_in_currency": "Charged in USD: no package price in the consultant’s currency",
+    "chargeFallback_stripe_rejected_currency": "Charged in USD: the card processor refused the consultant’s currency"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Claim updated",

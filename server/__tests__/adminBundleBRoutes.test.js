@@ -79,7 +79,8 @@ jest.mock('../controllers/adminConsultingController', () => {
    'generateInvoice','generateManualInvoice','markInvoicePaid','approveMarkPaid','downloadInvoice',
    'listInvoices','listPurchases','listPayments','updatePackage','listSessions','getSessionDetail',
    'updateSessionDetails','completeSession','markNoShow','sendSessionReminder',
-   'sendSessionFollowUp','listSessionPayouts','approveSessionPayoutMarkPaid','markSessionPayoutPaid'].forEach((n) => { h[n] = (req, res) => res.json({ ok: n }); });
+   'sendSessionFollowUp','listSessionPayouts','approveSessionPayoutMarkPaid','markSessionPayoutPaid',
+   'listMissingSessionPayouts','backfillSessionPayout'].forEach((n) => { h[n] = (req, res) => res.json({ ok: n }); });
   return h;
 });
 
@@ -217,6 +218,8 @@ describe('ADM-039: consultingAdmin writes require manage_operations', () => {
     ['post', '/api/admin/consulting/sessions/1/send-reminder'],
     ['post', '/api/admin/consulting/sessions/1/send-followup'],
     ['post', '/api/admin/consulting/sessions/1/send-invite'],
+    // D-1451: the late-payout backfill writes a money record.
+    ['post', '/api/admin/consulting/sessions/1/payout-backfill'],
   ];
 
   test.each(writeRoutes)('%s %s 403s without the grant', async (method, path) => {
@@ -230,6 +233,13 @@ describe('ADM-039: consultingAdmin writes require manage_operations', () => {
     const res = await request(app()).post('/api/admin/consulting/requests/create').send({});
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe('createSessionManually');
+  });
+
+  test('the payout backfill passes with the grant (D-1451)', async () => {
+    mockQuery.mockResolvedValue({ rows: [GRANT_ROW] });
+    const res = await request(app()).post('/api/admin/consulting/sessions/1/payout-backfill').send({});
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe('backfillSessionPayout');
   });
 
   test('reads are unchanged (no grant required)', async () => {

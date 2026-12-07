@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import axios from '../../api/axios';
 import toast from 'react-hot-toast';
+import i18next from 'i18next';
 import { useAbortableFetch } from '../lib/useAbortableFetch';
+import { moneyMinor } from '../../lib/moneyExact';
 import AdminErrorState from '../lib/AdminErrorState';
 import './ConsultingPayments.css';
 
@@ -226,8 +228,155 @@ const INVOICE_STATUS_COLORS = {
   cancelled: '#6B7280',
 };
 
-function formatMoney(cents) {
-  return `$${((cents || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// D-1450: amounts are integer minor units in their own currency (JPY has
+// no decimals, KWD three); formatted in the admin's language, never summed
+// or labelled across currencies.
+function formatMoney(cents, currency = 'USD') {
+  const value = Number(cents || 0);
+  return moneyMinor(Number.isSafeInteger(value) ? value : 0, String(currency || 'USD').toUpperCase(), i18next.language || 'en');
+}
+
+// Package prices in other currencies (D-1450). Amounts are typed in major
+// units (9.50) and sent as minor units for that currency's precision.
+const CURRENCY_DECIMALS_ZERO = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'VND', 'VUV', 'XAF', 'XOF', 'XPF']);
+const CURRENCY_DECIMALS_THREE = new Set(['BHD', 'JOD', 'KWD', 'OMR', 'TND']);
+function currencyDecimals(code) {
+  if (CURRENCY_DECIMALS_ZERO.has(code)) return 0;
+  if (CURRENCY_DECIMALS_THREE.has(code)) return 3;
+  return 2;
+}
+function majorToMinor(text, code) {
+  const decimals = currencyDecimals(code);
+  const match = new RegExp(`^\\d+(?:[.,]\\d{0,${decimals}})?$`).exec(String(text).trim());
+  if (!match || (decimals === 0 && /[.,]/.test(text))) return null;
+  const [whole, frac = ''] = String(text).trim().replace(',', '.').split('.');
+  const minor = Number(whole) * 10 ** decimals + Number((frac + '000').slice(0, decimals) || 0);
+  return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
+}
+function minorToMajor(minor, code) {
+  const decimals = currencyDecimals(code);
+  return (Number(minor) / 10 ** decimals).toFixed(decimals);
+}
+
+function PackagePricesEditor({ pkg, onSave }) {
+  const { t } = useTranslation();
+  const initial = (pkg.prices || []).map((p) => ({ currency: p.currency, amount: minorToMajor(p.amount_minor, p.currency) }));
+  const [rows, setRows] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const update = (i, patch) => setRows((r) => r.map((row, idx) => (idx === i ? { ...row, ...patch } : row)));
+  async function save() {
+    const prices = {};
+    for (const row of rows) {
+      const code = String(row.currency || '').trim().toUpperCase();
+      if (!/^[A-Z]{3}$/.test(code) || code === 'USD' || prices[code] !== undefined) { toast.error(t(`${NS}.pricesInvalidCurrency`)); return; }
+      const minor = majorToMinor(row.amount, code);
+      if (minor == null) { toast.error(t(`${NS}.pricesInvalidAmount`, { currency: code })); return; }
+      prices[code] = minor;
+    }
+    for (const old of pkg.prices || []) if (prices[old.currency] === undefined) prices[old.currency] = null;
+    try {
+      setSaving(true);
+      await onSave(pkg.id, { prices });
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <div className="consulting-package-prices">
+      <p className="consulting-package-prices-heading">{t(`${NS}.pricesHeading`)}</p>
+      <p className="consulting-package-prices-help">{t(`${NS}.pricesHelp`)}</p>
+      {rows.map((row, i) => (
+        <div key={i} className="consulting-package-prices-row">
+          <input aria-label={t(`${NS}.pricesCurrency`)} placeholder="EUR" maxLength={3} className="consulting-price-control consulting-price-currency" value={row.currency} onChange={(e) => update(i, { currency: e.target.value.toUpperCase() })} />
+          <input aria-label={t(`${NS}.pricesAmount`)} inputMode="decimal" className="consulting-price-control consulting-price-amount" value={row.amount} onChange={(e) => update(i, { amount: e.target.value })} />
+          <button type="button" onClick={() => setRows((r) => r.filter((_, idx) => idx !== i))} className="consulting-price-control consulting-price-button">{t(`${NS}.pricesRemove`)}</button>
+        </div>
+      ))}
+      <div className="consulting-package-prices-actions">
+        <button type="button" onClick={() => setRows((r) => [...r, { currency: '', amount: '' }])} className="consulting-price-control consulting-price-button">{t(`${NS}.pricesAdd`)}</button>
+        <button type="button" onClick={save} disabled={saving} className="consulting-price-control consulting-price-button is-primary">{saving ? t(`${NS}.savingEllipsis`) : t(`${NS}.pricesSave`)}</button>
+      </div>
+    </div>
+  );
+}
+
+// D-1451: sessions whose payment completed after the session have no payout
+// row. An admin with the operations grant creates it here; settlement is
+// still the two-approver mark-paid.
+function MissingPayoutsPanel({ rows, onDone }) {
+  const { t } = useTranslation();
+  const [busyId, setBusyId] = useState(null);
+  if (!rows.length) return null;
+  async function backfill(sessionId) {
+    setBusyId(sessionId);
+    try {
+      const res = await axios.post(`/consulting/admin/sessions/${sessionId}/payout-backfill`, {});
+      toast.success(res.data?.created ? t(`${NS}.backfillCreated`) : t(`${NS}.backfillAlreadyExists`));
+      onDone?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t(`${NS}.backfillFailed`));
+    } finally {
+      setBusyId(null);
+    }
+  }
+  return (
+    <div className="consulting-missing-payouts">
+      <h3 className="consulting-missing-payouts-title">{t(`${NS}.missingPayoutsTitle`)}</h3>
+      <p className="consulting-payments-note">{t(`${NS}.missingPayoutsNote`)}</p>
+      <div className="consulting-payments-table-wrap">
+        <table className="consulting-payments-table">
+          <thead>
+            <tr>
+              {['thClient', 'thGross', 'thLastPayment', 'thActions'].map((h) => (
+                <th key={h} className="consulting-payments-th">{t(`${NS}.${h}`)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.session_id}>
+                <td className="consulting-payments-td consulting-payments-td-strong">{row.client_name || row.client_email || '-'}</td>
+                <td className="consulting-payments-td">
+                  {row.currency ? formatMoney(row.gross_cents, row.currency) : t(`${NS}.mixedCurrencies`, { currencies: (row.currencies || []).join(', ') })}
+                </td>
+                <td className="consulting-payments-td consulting-payments-td-muted">{row.last_payment_at ? new Date(row.last_payment_at).toLocaleDateString(i18next.language || undefined) : '-'}</td>
+                <td className="consulting-payments-td">
+                  <button type="button" className="consulting-approve-mark-paid" disabled={busyId === row.session_id} onClick={() => backfill(row.session_id)}>
+                    {t(`${NS}.backfillPayout`)}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// Totals in currencies other than USD (the stat cards are USD).
+function OtherCurrencyTotals({ revenueStats }) {
+  const { t } = useTranslation();
+  const others = (revenueStats?.revenue_by_currency || []).filter((r) => r.currency !== 'USD');
+  const payoutOthers = (revenueStats?.session_payouts_by_currency || []).filter((r) => r.currency !== 'USD');
+  if (!others.length && !payoutOthers.length) return null;
+  return (
+    <div className="consulting-other-currencies">
+      <p className="consulting-other-currencies-title">{t(`${NS}.otherCurrenciesTitle`)}</p>
+      <ul className="consulting-other-currencies-list">
+        {others.map((r) => (
+          <li key={`rev-${r.currency}`}>
+            {r.currency}: {t(`${NS}.statTotalRevenue`)} {formatMoney(r.total_revenue_cents, r.currency)} · {t(`${NS}.statPendingPayments`)} {formatMoney(r.pending_revenue_cents, r.currency)} · {t(`${NS}.statRefundsIssued`)} {formatMoney(r.refunded_cents, r.currency)}
+          </li>
+        ))}
+        {payoutOthers.map((r) => (
+          <li key={`pay-${r.currency}`}>
+            {r.currency}: {t(`${NS}.statSettledPayouts`)} {formatMoney(r.settled_cents, r.currency)} · {t(`${NS}.statAwaitingSettlement`)} {formatMoney(r.pending_cents, r.currency)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function PackageCard({ pkg, onEdit, onToggle }) {
@@ -281,6 +430,7 @@ function PackageCard({ pkg, onEdit, onToggle }) {
           <input type="number" style={inputStyle} value={form.session_count} onChange={e => setForm({ ...form, session_count: parseInt(e.target.value) || 1 })} />
           <label style={{ display: 'block', fontWeight: 600, fontSize: '0.8rem', marginBottom: '0.25rem' }}>{t(`${NS}.editDescription`)}</label>
           <textarea style={{ ...inputStyle, minHeight: '70px', resize: 'vertical', fontFamily: 'inherit' }} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+          {pkg.id && <PackagePricesEditor pkg={pkg} onSave={onEdit} />}
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
             <button onClick={saveEdit} disabled={saving} style={{ padding: '0.5rem 1rem', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer', flex: 1 }}>
               {saving ? t(`${NS}.savingEllipsis`) : t(`${NS}.save`)}
@@ -296,6 +446,11 @@ function PackageCard({ pkg, onEdit, onToggle }) {
             <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>{pkg.package_name || pkg.name || pkg.tier}</h3>
             <span style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--color-primary)' }}>{formatMoney(pkg.base_price)}</span>
           </div>
+          {(pkg.prices || []).length > 0 && (
+            <p className="consulting-package-other-prices">
+              {(pkg.prices || []).map((p) => formatMoney(p.amount_minor, p.currency)).join(' · ')}
+            </p>
+          )}
           <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.25rem 0 0.75rem' }}>
             {pkg.duration_hours || pkg.session_count || 1} {((pkg.duration_hours || pkg.session_count) === 1) ? t(`${NS}.sessionSingular`) : t(`${NS}.sessionPlural`)}
           </p>
@@ -411,13 +566,14 @@ export default function ConsultingPayments() {
     // All six requests must succeed together; a partial dashboard with
     // silently missing purchases, payments, invoices, or session payouts
     // would be worse than an error state.
-    const [pkgRes, dashRes, purchRes, invRes, payRes, sessPayRes] = await Promise.all([
+    const [pkgRes, dashRes, purchRes, invRes, payRes, sessPayRes, missingRes] = await Promise.all([
       axios.get('/consulting/packages', { signal }),
       axios.get('/consulting/admin/dashboard-stats', { signal }),
       axios.get('/consulting/admin/purchases', { signal }),
       axios.get('/consulting/admin/invoices', { signal }),
       axios.get('/consulting/admin/payments', { signal }),
       axios.get('/consulting/admin/session-payouts', { signal }),
+      axios.get('/consulting/admin/session-payouts/missing', { signal }),
     ]);
     return {
       packages: pkgRes.data || [],
@@ -426,6 +582,7 @@ export default function ConsultingPayments() {
       invoices: invRes.data || [],
       payments: payRes.data || [],
       sessionPayouts: sessPayRes.data || [],
+      missingPayouts: missingRes.data || [],
     };
   }, []);
 
@@ -434,6 +591,7 @@ export default function ConsultingPayments() {
   const invoices = data?.invoices ?? [];
   const payments = data?.payments ?? [];
   const sessionPayouts = data?.sessionPayouts ?? [];
+  const missingPayouts = data?.missingPayouts ?? [];
   const revenueStats = data?.revenueStats ?? null;
 
   async function handleEditPackage(id, form) {
@@ -532,8 +690,10 @@ export default function ConsultingPayments() {
           // G10-1 manual settlement leg (D-1449): gross client payments are
           // not consultant earnings. Settled is what two admins marked paid;
           // awaiting settlement is computed but not yet settled.
-          { labelKey: 'statSettledPayouts', value: formatMoney(revenueStats?.settled_session_payout_cents), color: '#10B981' },
-          { labelKey: 'statAwaitingSettlement', value: formatMoney(revenueStats?.pending_session_payout_cents), color: '#FFA500' },
+          // D-1450: with payouts in several currencies the totals are null
+          // and listed per currency below instead of summed.
+          { labelKey: 'statSettledPayouts', value: revenueStats?.session_payout_currency ? formatMoney(revenueStats?.settled_session_payout_cents, revenueStats.session_payout_currency) : t(`${NS}.seeByCurrency`), color: '#10B981' },
+          { labelKey: 'statAwaitingSettlement', value: revenueStats?.session_payout_currency ? formatMoney(revenueStats?.pending_session_payout_cents, revenueStats.session_payout_currency) : t(`${NS}.seeByCurrency`), color: '#FFA500' },
         ].map(s => (
           <div key={s.labelKey} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '1.25rem 1.5rem' }}>
             <p style={{ margin: '0 0 0.25rem', fontSize: '0.78rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t(`${NS}.${s.labelKey}`)}</p>
@@ -541,6 +701,8 @@ export default function ConsultingPayments() {
           </div>
         ))}
       </div>
+
+      <OtherCurrencyTotals revenueStats={revenueStats} />
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: '0.25rem', borderBottom: '1px solid var(--color-border)', marginBottom: '1.75rem' }}>
@@ -647,11 +809,22 @@ export default function ConsultingPayments() {
                       <td className="consulting-payments-td consulting-payments-td-mono">{p.id}</td>
                       <td className="consulting-payments-td consulting-payments-td-strong">{`${p.payer_first_name || ''} ${p.payer_last_name || ''}`.trim() || p.payer_email || '-'}</td>
                       <td className="consulting-payments-td">{p.service_tier || '-'}</td>
-                      <td className="consulting-payments-td consulting-payments-td-strong">{formatMoney(p.amount_cents)}</td>
+                      <td className="consulting-payments-td consulting-payments-td-strong">
+                        {formatMoney(p.amount_cents, p.currency)}
+                        {p.charge_currency_fallback && (
+                          <span className="consulting-payments-refund-note">{t(`${NS}.chargeFallback_${p.charge_currency_fallback}`)}</span>
+                        )}
+                      </td>
                       <td className="consulting-payments-td">
                         <span className={`consulting-payments-status${p.status === 'completed' ? ' is-completed' : p.status === 'refunded' ? ' is-refunded' : ' is-other'}`}>
                           {statusLabel(PAYMENT_STATUS_I18N, p.status)}
                         </span>
+                        {/* D-1452: succeeded at Stripe, held by the paying-access check. */}
+                        {p.access_blocked_at && ['pending', 'processing'].includes(p.status) && (
+                          <span className="consulting-payments-status is-refunded" title={p.access_blocked_reason || ''}>
+                            {t(`${NS}.blockedForReview`)}
+                          </span>
+                        )}
                         {p.status === 'refunded' && p.refund_reason && (
                           <span className="consulting-payments-refund-note">{p.refund_reason}</span>
                         )}
@@ -677,6 +850,7 @@ export default function ConsultingPayments() {
           reference. A pending share is computed, not settled. */}
       {activeTab === 'sessionPayouts' && (
         <div>
+          <MissingPayoutsPanel rows={missingPayouts} onDone={reload} />
           <p className="consulting-payments-note">{t(`${NS}.sessionPayoutsNote`)}</p>
           {sessionPayouts.length === 0 ? (
             <div className="consulting-payments-empty">
@@ -698,9 +872,9 @@ export default function ConsultingPayments() {
                     <tr key={p.id}>
                       <td className="consulting-payments-td consulting-payments-td-strong">{p.consultant_name || p.consultant_email || '-'}</td>
                       <td className="consulting-payments-td">{p.client_name || p.client_email || '-'}</td>
-                      <td className="consulting-payments-td">{formatMoney(p.gross_cents)}</td>
+                      <td className="consulting-payments-td">{formatMoney(p.gross_cents, p.currency_code)}</td>
                       <td className="consulting-payments-td">{(Number(p.oxsteed_cut_bps) / 100).toFixed(1)}%</td>
-                      <td className="consulting-payments-td consulting-payments-td-strong">{formatMoney(p.consultant_share_cents)}</td>
+                      <td className="consulting-payments-td consulting-payments-td-strong">{formatMoney(p.consultant_share_cents, p.currency_code)}</td>
                       <td className="consulting-payments-td">
                         <span className={`consulting-payments-status${p.status === 'paid' ? ' is-completed' : ' is-other'}`}>
                           {statusLabel(SESSION_PAYOUT_STATUS_I18N, p.status)}
@@ -754,7 +928,7 @@ export default function ConsultingPayments() {
                       <td style={{ ...tdStyle, fontFamily: 'monospace', fontSize: '0.85rem' }}>{inv.invoice_number}</td>
                       <td style={{ ...tdStyle, fontWeight: 600 }}>{inv.client_name || `${inv.first_name || ''} ${inv.last_name || ''}`.trim() || inv.email}</td>
                       <td style={tdStyle}>{inv.package_name || inv.service_tier || '-'}</td>
-                      <td style={{ ...tdStyle, fontWeight: 600 }}>{formatMoney(inv.amount_cents)}</td>
+                      <td style={{ ...tdStyle, fontWeight: 600 }}>{formatMoney(inv.amount_cents, inv.currency)}</td>
                       <td style={tdStyle}>
                         <span style={{ background: INVOICE_STATUS_COLORS[inv.status] || '#6B7280', color: 'white', padding: '0.2rem 0.6rem', borderRadius: '12px', fontSize: '0.78rem', fontWeight: 600 }}>
                           {statusLabel(INVOICE_STATUS_I18N, inv.status)}

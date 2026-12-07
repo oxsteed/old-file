@@ -25,6 +25,7 @@
 
 const db = require('../db');
 const logger = require('../utils/logger');
+const { formatConsultingMoney } = require('./consultingCurrency');
 const { getCutFloorBps, effectiveCutBps } = require('./consultantCutService');
 const { sendNotification } = require('./notificationService');
 
@@ -70,14 +71,32 @@ function formatSessionPayout(row) {
  *
  * session: { id, consultant_assigned_id } from the completed session row.
  */
-async function createPayoutForCompletedSession(client, { session, adminUserId }) {
+async function createPayoutForCompletedSession(client, { session, adminUserId, onSkip = null }) {
   const sessionId = session?.id;
-  const consultantUserId = session?.consultant_assigned_id;
+  // onSkip(reason) lets a caller (the admin backfill) say why no payable
+  // was created; the completion path ignores it.
+  const skip = (reason) => { if (onSkip) onSkip(reason); return null; };
+  let consultantUserId = session?.consultant_assigned_id;
   if (!sessionId) throw new Error('createPayoutForCompletedSession requires the session id');
   if (!adminUserId) {
     throw new Error('createPayoutForCompletedSession requires the completing admin user id');
   }
-  if (!consultantUserId) return null;
+  // The payment gate reads COALESCE(scheduled row, session) for the assigned
+  // consultant, so a consultant set only on the scheduled row is still the
+  // one being paid. Fall back to it rather than silently creating no payable.
+  if (!consultantUserId) {
+    const { rows: scheduledRows } = await client.query(
+      `SELECT consultant_assigned_id FROM consulting_sessions_scheduled
+        WHERE session_id = $1 AND consultant_assigned_id IS NOT NULL
+        ORDER BY id DESC LIMIT 1`,
+      [sessionId]
+    );
+    consultantUserId = scheduledRows[0]?.consultant_assigned_id || null;
+  }
+  if (!consultantUserId) {
+    logger.warn('Session completed with no consultant assigned; no payout row created', { sessionId });
+    return skip('no_consultant');
+  }
 
   // Gross completed payments for this session's scheduled rows, in the
   // currency of the most recent completed payment. Refunded rows never
@@ -91,10 +110,21 @@ async function createPayoutForCompletedSession(client, { session, adminUserId })
       ORDER BY cp.created_at DESC`,
     [sessionId]
   );
-  if (paymentRows.length === 0) return null;
+  if (paymentRows.length === 0) {
+    logger.warn('Session completed with no completed payment; no payout row created', { sessionId });
+    return skip('no_completed_payment');
+  }
+  // One payable is one currency. Refuse to add amounts across currencies
+  // (the old code summed them and labelled the total with the newest
+  // payment's currency); an admin settles such a session by hand.
+  const currencies = new Set(paymentRows.map((row) => String(row.currency_code || 'USD').toUpperCase()));
+  if (currencies.size > 1) {
+    logger.error('Session payments span multiple currencies; no payout row created', { sessionId, currencies: [...currencies] });
+    return skip('mixed_currencies');
+  }
   const grossCents = paymentRows.reduce((sum, row) => sum + (Number(row.amount_cents) || 0), 0);
-  if (grossCents <= 0) return null;
-  const currencyCode = paymentRows[0].currency_code || 'USD';
+  if (grossCents <= 0) return skip('no_positive_amount');
+  const currencyCode = [...currencies][0];
   const paymentId = paymentRows[0].id;
 
   // The consultant's effective cut (floor-aware, same as the money path).
@@ -111,7 +141,7 @@ async function createPayoutForCompletedSession(client, { session, adminUserId })
     profile.cut_below_floor_approved_bps
   );
   const shareCents = Math.round((grossCents * (10000 - cutBps)) / 10000);
-  if (shareCents <= 0) return null;
+  if (shareCents <= 0) return skip('no_positive_share');
 
   const { rows } = await client.query(
     `INSERT INTO consulting_session_payouts
@@ -129,6 +159,95 @@ async function createPayoutForCompletedSession(client, { session, adminUserId })
     [sessionId]
   );
   return formatSessionPayout(existing[0]);
+}
+
+/**
+ * Admin backfill (D-1451): create the missing payable for a session that
+ * completed before its payment did (completion found no completed payment,
+ * so no row was made). Same computation as completion, with created_by set
+ * to the acting admin. Idempotent: a session that already has a payout
+ * returns it with created: false. MUST run inside the caller's transaction.
+ *
+ * Returns { created, payout } or throws an Error with .status/.code.
+ */
+async function backfillSessionPayout(client, { sessionId, adminUserId }) {
+  const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
+  if (!adminUserId) throw fail(401, 'auth_required', 'Authentication required');
+  const { rows: sessionRows } = await client.query(
+    `SELECT id, status, consultant_assigned_id FROM consulting_sessions WHERE id = $1 FOR UPDATE`,
+    [sessionId]
+  );
+  const session = sessionRows[0];
+  if (!session) throw fail(404, 'session_not_found', 'Session not found');
+  if (session.status !== 'completed') {
+    throw fail(409, 'session_not_completed', 'Only a completed session can have its payout backfilled.');
+  }
+  const { rows: existing } = await client.query(
+    'SELECT * FROM consulting_session_payouts WHERE session_id = $1',
+    [sessionId]
+  );
+  if (existing[0]) return { created: false, payout: formatSessionPayout(existing[0]) };
+  let reason = null;
+  const payout = await createPayoutForCompletedSession(client, {
+    session: { id: session.id, consultant_assigned_id: session.consultant_assigned_id },
+    adminUserId,
+    onSkip: (r) => { reason = r; },
+  });
+  if (!payout) {
+    throw fail(409, `payout_backfill_${reason || 'not_payable'}`, {
+      no_consultant: 'No consultant is assigned to this session.',
+      no_completed_payment: 'This session has no completed payment yet.',
+      mixed_currencies: 'This session was paid in more than one currency; settle it by hand.',
+      no_positive_amount: 'This session has no positive completed payment.',
+      no_positive_share: "The consultant's share for this session is zero.",
+    }[reason] || 'Nothing is payable for this session.');
+  }
+  return { created: true, payout };
+}
+
+/**
+ * Completed sessions with at least one completed payment and no payout row:
+ * the sessions an admin can backfill (D-1451). Newest completion first.
+ */
+async function listSessionsMissingPayout({ limit = 100 } = {}) {
+  const { rows } = await db.query(
+    `SELECT cs.id AS session_id,
+            cs.first_name AS client_first_name, cs.last_name AS client_last_name, cs.email AS client_email,
+            cs.updated_at AS session_updated_at,
+            COALESCE(cs.consultant_assigned_id, (
+              SELECT css2.consultant_assigned_id FROM consulting_sessions_scheduled css2
+               WHERE css2.session_id = cs.id AND css2.consultant_assigned_id IS NOT NULL
+               ORDER BY css2.id DESC LIMIT 1
+            )) AS consultant_user_id,
+            ARRAY_AGG(DISTINCT cp.currency) AS currencies,
+            COALESCE(SUM(cp.amount_cents), 0)::bigint AS gross_cents,
+            COUNT(cp.id)::int AS completed_payments,
+            MAX(cp.updated_at) AS last_payment_at
+       FROM consulting_sessions cs
+       JOIN consulting_sessions_scheduled css ON css.session_id = cs.id
+       JOIN consulting_payments cp ON cp.session_scheduled_id = css.id AND cp.status = 'completed'
+      WHERE cs.status = 'completed'
+        AND NOT EXISTS (SELECT 1 FROM consulting_session_payouts p WHERE p.session_id = cs.id)
+      GROUP BY cs.id
+      ORDER BY cs.updated_at DESC
+      LIMIT $1`,
+    [Math.min(Math.max(Number(limit) || 100, 1), 500)]
+  );
+  return rows.map((row) => {
+    const currencies = (row.currencies || []).filter(Boolean).map((c) => String(c).trim().toUpperCase());
+    return {
+      session_id: row.session_id,
+      client_name: [row.client_first_name, row.client_last_name].filter(Boolean).join(' ') || null,
+      client_email: row.client_email || null,
+      consultant_user_id: row.consultant_user_id || null,
+      currency: currencies.length === 1 ? currencies[0] : null,
+      currencies,
+      gross_cents: currencies.length === 1 ? Number(row.gross_cents) : null,
+      completed_payments: row.completed_payments,
+      last_payment_at: row.last_payment_at,
+      session_updated_at: row.session_updated_at,
+    };
+  });
 }
 
 async function getSessionPayoutById(payoutId) {
@@ -214,27 +333,59 @@ async function getSettlementTotals({ consultantId } = {}) {
   const params = [];
   const where = consultantId ? `WHERE consultant_user_id = $1` : '';
   if (consultantId) params.push(consultantId);
+  // D-1450: payouts are per currency and never summed across currencies.
   const { rows } = await db.query(
     `SELECT
+        currency_code,
         COUNT(*) FILTER (WHERE status = 'paid')::int AS settled_count,
         COALESCE(SUM(consultant_share_cents) FILTER (WHERE status = 'paid'), 0)::bigint AS settled_cents,
         COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_count,
         COALESCE(SUM(consultant_share_cents) FILTER (WHERE status = 'pending'), 0)::bigint AS pending_cents
-       FROM consulting_session_payouts ${where}`,
+       FROM consulting_session_payouts ${where}
+      GROUP BY currency_code
+      ORDER BY currency_code`,
     params
   );
-  const row = rows[0] || {};
   const cents = (value) => parseInt(value || 0, 10) || 0;
-  return {
+  const byCurrency = (rows || []).map((row) => ({
+    currency: String(row.currency_code || 'USD').trim().toUpperCase(),
     settled_count: row.settled_count || 0,
     settled_cents: cents(row.settled_cents),
     pending_count: row.pending_count || 0,
     pending_cents: cents(row.pending_cents),
+  }));
+  const counts = byCurrency.reduce((acc, row) => ({
+    settled_count: acc.settled_count + row.settled_count,
+    pending_count: acc.pending_count + row.pending_count,
+  }), { settled_count: 0, pending_count: 0 });
+  // One currency (or none): the amount fields are that currency's totals.
+  // Several: the amount fields are null and by_currency carries the totals,
+  // so no caller can render a cross-currency sum under one symbol.
+  const single = byCurrency.length <= 1;
+  return {
+    ...counts,
+    currency: single ? (byCurrency[0]?.currency || 'USD') : null,
+    settled_cents: single ? (byCurrency[0]?.settled_cents || 0) : null,
+    pending_cents: single ? (byCurrency[0]?.pending_cents || 0) : null,
+    by_currency: byCurrency,
   };
 }
 
+// Amount text in the payout's own currency, precision and the recipient's
+// language (D-1450): JPY renders with no decimals, KWD with three.
+function formatPayoutAmount(cents, currencyCode, language = 'en') {
+  return formatConsultingMoney(cents, String(currencyCode || 'USD').toUpperCase(), language);
+}
+
 async function notifyConsultantPaid(payout) {
-  const amount = `$${(Number(payout.consultant_share_cents || 0) / 100).toFixed(2)}`;
+  let language = 'en';
+  try {
+    const { rows } = await db.query('SELECT preferred_language FROM users WHERE id = $1', [payout.consultant_user_id]);
+    language = rows[0]?.preferred_language || 'en';
+  } catch (_err) {
+    language = 'en';
+  }
+  const amount = formatPayoutAmount(payout.consultant_share_cents, payout.currency_code, language);
   try {
     await sendNotification({
       userId: payout.consultant_user_id,
@@ -265,10 +416,13 @@ module.exports = {
   PAYOUT_STATUSES,
   formatSessionPayout,
   createPayoutForCompletedSession,
+  backfillSessionPayout,
+  listSessionsMissingPayout,
   getSessionPayoutById,
   getSessionPayoutBySessionId,
   listSessionPayouts,
   listSessionPayoutsForConsultant,
   getSettlementTotals,
+  formatPayoutAmount,
   notifyConsultantPaid,
 };

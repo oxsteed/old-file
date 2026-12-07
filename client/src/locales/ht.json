@@ -17050,7 +17050,8 @@
     "directRecordSaved": "Dosye peman an anrejistre.",
     "directRecordFailed": "Pa ka anrejistre dosye peman an.",
     "confirmFailed": "Nou pa t kapab konfime resi peman an.",
-    "confirmed": "Resi konfime."
+    "confirmed": "Resi konfime.",
+    "consultingChargeFallback": "Konsiltan ou travay an {{requested}}, men yo chaje pakè sa a an {{currency}}."
   },
   "invoices": {
     "title": "Fakti Mwen",
@@ -42585,7 +42586,30 @@
     "thSettlement": "Règleman",
     "thCreated": "Kreye",
     "statusVoid": "anile",
-    "settlementManual": "Règleman manyèl"
+    "settlementManual": "Règleman manyèl",
+    "pricesHeading": "Pri nan lòt lajan",
+    "pricesHelp": "Yo chaje yon kliyan nan lajan konsiltan li sèlman si pakè sa a gen yon pri nan lajan sa a. Sinon, se pri an USD yo chaje. Yo pa janm konvèti pri yo.",
+    "pricesCurrency": "Kòd lajan",
+    "pricesAmount": "Pri",
+    "pricesRemove": "Retire",
+    "pricesAdd": "Ajoute yon lajan",
+    "pricesSave": "Anrejistre pri yo",
+    "pricesInvalidCurrency": "Sèvi ak yon kòd lajan twa lèt ki pa USD, yon sèl fwa chak.",
+    "pricesInvalidAmount": "Antre yon pri pozitif an {{currency}}.",
+    "backfillPayout": "Kreye peman an",
+    "backfillCreated": "Peman an kreye. Li toujou bezwen de apwobasyon anvan yo make l peye.",
+    "backfillAlreadyExists": "Sesyon sa a deja gen yon peman.",
+    "backfillFailed": "Nou pa t ka kreye peman an.",
+    "missingPayoutsTitle": "Sesyon ki pa gen peman",
+    "missingPayoutsNote": "Sesyon sa yo te fini anvan peman yo te pase, kidonk yo pa t anrejistre okenn peman. Lè ou kreye youn, sa anrejistre pati konsiltan an pou yo regle l; yo poko peye anyen.",
+    "thLastPayment": "Peye le",
+    "mixedCurrencies": "Plizyè lajan ({{currencies}})",
+    "otherCurrenciesTitle": "Lòt lajan (total ki anwo yo an USD)",
+    "seeByCurrency": "Gade pa lajan anba a",
+    "blockedForReview": "Kenbe pou revizyon",
+    "chargeFallback_currency_not_supported": "Chaje an USD: nou pa ka chaje nan lajan konsiltan an",
+    "chargeFallback_no_price_in_currency": "Chaje an USD: pakè a pa gen pri nan lajan konsiltan an",
+    "chargeFallback_stripe_rejected_currency": "Chaje an USD: processeur kat la refize lajan konsiltan an"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Reklamasyon an mete ajou",

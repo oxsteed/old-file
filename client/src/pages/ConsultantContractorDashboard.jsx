@@ -27,6 +27,8 @@ import ConsultantSessionsSection from '../components/ConsultantSessionsSection';
 import ConsultantEngagementsSection from '../components/ConsultantEngagementsSection';
 import ConsultantPracticeSection from '../components/ConsultantPracticeSection';
 import { deliverablesApi } from '../api/consultantDeliverables';
+import i18next from 'i18next';
+import { moneyMinor } from '../lib/moneyExact';
 
 const STATUS_OPTIONS = [
   ['assigned', 'consultantContractorDashboard.referralStatus.assigned', 'Assigned'],
@@ -54,6 +56,13 @@ const PAYOUT_STATUS_LABELS = {
 
 function centsToCurrency(cents) {
   return formatCents(cents || 0, { maximumFractionDigits: 0 });
+}
+
+// D-1450: a session payout is in the currency its client paid; formatted in
+// that currency's precision and never summed across currencies.
+function payoutMoney(cents, currency) {
+  const value = Number(cents || 0);
+  return moneyMinor(Number.isSafeInteger(value) ? value : 0, String(currency || 'USD').toUpperCase(), i18next.language || 'en');
 }
 
 function compactNumber(value) {
@@ -1364,10 +1373,18 @@ export default function ConsultantContractorDashboard() {
   // G10-1 manual settlement leg (D-1449): session payouts settle
   // manually by an admin after completion; nothing moves automatically.
   const sessionPayouts = dashboard?.sessionPayouts || [];
-  const settledSessionPayoutsCents = useMemo(
-    () => sessionPayouts.filter((payout) => payout.status === 'paid').reduce((sum, payout) => sum + (Number(payout.consultant_share_cents) || 0), 0),
-    [sessionPayouts]
-  );
+  const settledSessionPayoutsByCurrency = useMemo(() => {
+    const totals = new Map();
+    for (const payout of sessionPayouts) {
+      if (payout.status !== 'paid') continue;
+      const code = String(payout.currency_code || 'USD').toUpperCase();
+      totals.set(code, (totals.get(code) || 0) + (Number(payout.consultant_share_cents) || 0));
+    }
+    return [...totals.entries()];
+  }, [sessionPayouts]);
+  const settledSessionPayoutsLabel = settledSessionPayoutsByCurrency.length
+    ? settledSessionPayoutsByCurrency.map(([code, cents]) => payoutMoney(cents, code)).join(' · ')
+    : payoutMoney(0, sessionPayouts[0]?.currency_code || 'USD');
   const payingReferralAccess = dashboard?.payingReferralAccess;
   const profile = dashboard?.profile || {};
   const hasCoverage = (profile.coverage_countries || []).length > 0;
@@ -1840,7 +1857,7 @@ export default function ConsultantContractorDashboard() {
               </div>
               <div className="shrink-0 rounded-2xl border border-gray-800 bg-gray-900/75 px-4 py-3 text-right">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{tx('consultantContractorDashboard.sessionPayouts.settledTotal', 'Settled to date')}</p>
-                <p className="mt-1 text-xl font-semibold text-white">{loading ? '...' : centsToCurrency(settledSessionPayoutsCents)}</p>
+                <p className="mt-1 text-xl font-semibold text-white">{loading ? '...' : settledSessionPayoutsLabel}</p>
               </div>
             </div>
 
@@ -1866,7 +1883,7 @@ export default function ConsultantContractorDashboard() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-base font-semibold text-white">{centsToCurrency(payout.consultant_share_cents)}</p>
+                        <p className="text-base font-semibold text-white">{payoutMoney(payout.consultant_share_cents, payout.currency_code)}</p>
                         <span className={`mt-1 inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                           payout.status === 'paid'
                             ? 'border-green-500/30 bg-green-500/10 text-green-200'

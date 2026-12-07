@@ -109,6 +109,16 @@ describe('level changes', () => {
     expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(false);
   });
 
+  test('two-admin approval: a change with no recorded proposer is refused, never applied with one approver', async () => {
+    const calls = route([
+      [/FROM platform_feature_level_changes WHERE id/, { rows: [{ ...pending, requested_by: null }] }],
+      [/FOR UPDATE OF f/, { rows: [{ key: 'lender', access_level: 'invite_only', requires_license: true, ...LICENSE }] }],
+    ]);
+    await expect(service.approveChange({ changeId: 'chg-1', adminId: A2 }))
+      .rejects.toMatchObject({ code: 'access_control_first_approval_required', statusCode: 409 });
+    expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(false);
+  });
+
   test('two-admin approval: a distinct admin applies it', async () => {
     const calls = route([
       [/FROM platform_feature_level_changes WHERE id/, { rows: [pending] }],
@@ -333,6 +343,13 @@ describe('legal hold (slice 4, D-1258/D-1259)', () => {
     route([[/FROM platform_feature_legal_hold_clears WHERE id/, { rows: [clearRow] }]]);
     await expect(service.approveLegalHoldClear({ clearId: 'clr-1', adminId: A1 }))
       .rejects.toMatchObject({ code: 'access_control_self_approval_forbidden', statusCode: 403 });
+  });
+
+  test('a hold clear with no recorded proposer is refused', async () => {
+    const calls = route([[/FROM platform_feature_legal_hold_clears WHERE id/, { rows: [{ ...clearRow, requested_by: null, first_approved_by: null }] }]]);
+    await expect(service.approveLegalHoldClear({ clearId: 'clr-1', adminId: A2 }))
+      .rejects.toMatchObject({ code: 'access_control_first_approval_required', statusCode: 409 });
+    expect(calls.some((c) => /SET legal_hold = FALSE/.test(c.sql))).toBe(false);
   });
 
   test('a distinct second admin clears the hold and it is audited', async () => {
