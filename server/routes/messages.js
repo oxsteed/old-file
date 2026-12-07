@@ -31,6 +31,8 @@ const {
   restoreConversation,
   getArchivedConversations,
   uploadAttachment,
+  listConversationAttachments,
+  downloadConversationAttachments,
 } = require('../controllers/messageController');
 
 // All routes require authentication
@@ -101,6 +103,12 @@ router.post('/conversations/:conversationId/restore', userChatLimiter, restoreCo
 // POST /api/messages/conversations/:conversationId/attachments - Upload a file/image attachment
 // Accepts a single file under the field name "file" (max 10 MB, images + docs)
 router.post('/conversations/:conversationId/attachments', userUploadLimiter, conversationMessageLimiter, upload.single('file'), validateFileUpload, uploadAttachment);
+
+// Slice D (item 36): per-conversation shared files list + download-all zip.
+// Registered before any :messageId-style route so "attachments" is not
+// captured as a message id (the download-all path is a fixed segment).
+router.get('/conversations/:conversationId/attachments', listConversationAttachments);
+router.get('/conversations/:conversationId/attachments/download-all', downloadConversationAttachments);
 
 // ── User blocking (Guideline 1.2) ────────────────────────────────────────────
 

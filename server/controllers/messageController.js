@@ -1,10 +1,12 @@
 const pool          = require('../db');
+const archiver      = require('archiver');
+const { recordScan } = require('../services/msgMediaScanRecord');
 const socketService = require('../services/socketService');
 const { broadcastGuestChatMessage } = socketService;
 const logger        = require('../utils/logger');
 const { sanitizeMessage, detectOffPlatformContact } = require('../utils/messageSanitizer');
 const contactMasking = require('../services/contactMaskingService');
-const { uploadFile, getSignedDownloadUrl, normalizeStorageKey, deleteFile } = require('../utils/storage');
+const { uploadFile, getSignedDownloadUrl, normalizeStorageKey, deleteFile, getObjectStream } = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
 const { verifyConversationAccess } = require('../utils/conversationAccess');
 const { bookingSiteContactClause } = require('../services/chatThreadAccess');
@@ -31,6 +33,15 @@ function normalizeMessageAttachments(value, { conversationId } = {}) {
       : typeof item.name === 'string'
         ? item.name
         : null;
+    // Slice D (items 32, 39): keep the stored byte size and the sender's
+    // caption so the thread can show "PDF, 1.2 MB" and the caption under
+    // the image without a second fetch. Legacy rows without them read null.
+    const size = Number.isFinite(Number(item.size)) && Number(item.size) > 0
+      ? Math.trunc(Number(item.size))
+      : null;
+    const caption = typeof item.caption === 'string'
+      ? item.caption.trim().slice(0, 500) || null
+      : null;
     // The storage key is persisted so expired signed URLs can be re-signed
     // on every read. Rows stored before this change have no key and keep
     // serving their original URL as-is.
@@ -55,6 +66,8 @@ function normalizeMessageAttachments(value, { conversationId } = {}) {
       key,
       type: type ? type.slice(0, 120) : null,
       filename: filename ? filename.slice(0, 255) : null,
+      size,
+      caption,
     }];
   });
 }
@@ -1963,7 +1976,172 @@ module.exports = {
   restoreConversation,
   getArchivedConversations,
   uploadAttachment,
+  listConversationAttachments,
+  downloadConversationAttachments,
+  // Exported for slice D tests: the stored-attachment shape (size/caption).
+  normalizeMessageAttachments,
+  msgMediaKind,
 };
+
+// ── Slice D (items 32, 36): shared-files listing + download-all ──────────
+
+const { msgMediaKind } = require('../utils/msgMediaKind');
+
+// Same read gate as getMessages: direct participant, active business
+// member/owner, booking site contact, or job-crew messenger.
+async function assertConversationReadAccess(conversationId, userId) {
+  const conv = await pool.query(
+    `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at FROM conversations c
+     WHERE c.id = $1 AND (
+       c.customer_id = $2
+       OR c.helper_id = $2
+       OR (c.business_id IS NOT NULL AND EXISTS(
+         SELECT 1 FROM business_members bm
+         WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
+       ))
+       OR (c.business_id IS NOT NULL AND EXISTS(
+         SELECT 1 FROM businesses b
+         WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
+       ))
+       ${bookingSiteContactClause('$1', '$2')}
+     )`,
+    [conversationId, userId]
+  );
+  if (conv.rows.length === 0
+    && !(await isCrewMessengerForJobConversation(pool, conversationId, userId))) {
+    throw new AppError('Access denied', 403, 'access_denied');
+  }
+}
+
+async function collectConversationAttachments(conversationId, { forZip = false } = {}) {
+  const { rows } = await pool.query(
+    `SELECT m.id AS message_id, m.sender_id, m.created_at, m.attachments
+     FROM messages m
+     WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
+     ORDER BY m.created_at DESC`,
+    [conversationId]
+  );
+  const items = [];
+  for (const row of rows) {
+    const stored = Array.isArray(row.attachments) ? row.attachments : [];
+    const refreshed = forZip ? stored : await refreshAttachmentUrls(stored, conversationId);
+    refreshed.forEach((att, index) => {
+      if (!att || typeof att !== 'object') return;
+      if (!forZip && (typeof att.url !== 'string' || !att.url)) return;
+      // Zip path: only scoped (or grandfathered legacy) storage keys are
+      // ever streamed, mirroring the read-time scope gate above.
+      let key = typeof att.key === 'string' ? att.key : null;
+      if (forZip) {
+        key = key ? scopedChatAttachmentKey(key, conversationId) : null;
+        if (!key && att.key && isLegacyChatAttachmentKey(normalizeStorageKey(att.key))) {
+          key = normalizeStorageKey(att.key);
+        }
+        if (!key) return;
+      }
+      items.push({
+        messageId: row.message_id,
+        senderId: row.sender_id,
+        createdAt: row.created_at,
+        index,
+        url: forZip ? null : att.url,
+        key,
+        type: att.type || null,
+        filename: att.filename || null,
+        size: Number.isFinite(Number(att.size)) && Number(att.size) > 0
+          ? Math.trunc(Number(att.size))
+          : null,
+        caption: typeof att.caption === 'string' ? att.caption : null,
+        kind: msgMediaKind(att.type, att.filename),
+      });
+    });
+  }
+  return items;
+}
+
+/**
+ * GET /api/messages/conversations/:conversationId/attachments
+ * Slice D (item 36): every attachment in the conversation, newest first,
+ * with ?type=image|video|pdf|document|other and ?q= (filename/caption)
+ * filters. URLs are re-signed on read like getMessages.
+ */
+async function listConversationAttachments(req, res, next) {
+  try {
+    const { conversationId } = req.params;
+    await assertConversationReadAccess(conversationId, req.user.id);
+    const kind = typeof req.query.type === 'string' ? req.query.type.trim().toLowerCase() : '';
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+    let items = await collectConversationAttachments(conversationId);
+    if (['image', 'video', 'pdf', 'document', 'other'].includes(kind)) {
+      items = items.filter((item) => item.kind === kind);
+    }
+    if (q) {
+      items = items.filter((item) =>
+        String(item.filename || '').toLowerCase().includes(q)
+        || String(item.caption || '').toLowerCase().includes(q));
+    }
+    res.json({ attachments: items, total: items.length });
+  } catch (error) {
+    next(error);
+  }
+}
+
+const MSG_MEDIA_ZIP_MAX_FILES = 50;
+const MSG_MEDIA_ZIP_MAX_BYTES = 100 * 1024 * 1024;
+
+/**
+ * GET /api/messages/conversations/:conversationId/attachments/download-all
+ * Slice D (item 36): stream every downloadable attachment as one zip.
+ * Capped at 50 files / 100 MB of known sizes; legacy data-URL attachments
+ * (no storage key) are skipped. Duplicate filenames are suffixed.
+ */
+async function downloadConversationAttachments(req, res, next) {
+  try {
+    const { conversationId } = req.params;
+    await assertConversationReadAccess(conversationId, req.user.id);
+    const items = await collectConversationAttachments(conversationId, { forZip: true });
+    if (items.length === 0) {
+      return res.status(404).json({ error: 'No downloadable files in this conversation', code: 'no_downloadable_attachments' });
+    }
+    const picked = [];
+    let knownBytes = 0;
+    for (const item of items.slice(0, MSG_MEDIA_ZIP_MAX_FILES)) {
+      if (Number.isFinite(item.size)) {
+        if (knownBytes + item.size > MSG_MEDIA_ZIP_MAX_BYTES) break;
+        knownBytes += item.size;
+      }
+      picked.push(item);
+    }
+    const usedNames = new Set();
+    const zipName = (filename) => {
+      const base = String(filename || 'file').replace(/[\\/:*?"<>|]/g, '_').slice(0, 200) || 'file';
+      if (!usedNames.has(base)) { usedNames.add(base); return base; }
+      const dot = base.lastIndexOf('.');
+      const stem = dot > 0 ? base.slice(0, dot) : base;
+      const ext = dot > 0 ? base.slice(dot) : '';
+      let n = 2;
+      let candidate = `${stem} (${n})${ext}`;
+      while (usedNames.has(candidate)) { n += 1; candidate = `${stem} (${n})${ext}`; }
+      usedNames.add(candidate);
+      return candidate;
+    };
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="conversation-files.zip"');
+    const archive = archiver('zip', { zlib: { level: 6 } });
+    archive.on('error', (err) => {
+      if (!res.headersSent) return next(err);
+      try { res.end(); } catch { /* response already streaming */ }
+    });
+    archive.pipe(res);
+    for (const item of picked) {
+      const stream = await getObjectStream(item.key);
+      if (!stream) continue;
+      archive.append(stream, { name: zipName(item.filename || 'file') });
+    }
+    await archive.finalize();
+  } catch (error) {
+    next(error);
+  }
+}
 
 /**
  * POST /api/messages/conversations/:conversationId/attachments
@@ -2001,6 +2179,22 @@ async function uploadAttachment(req, res) {
 
     const { buffer, originalname, mimetype, size } = req.file;
     uploadedKey = await uploadFile(buffer, chatAttachmentFolder(conversationId), originalname, mimetype);
+
+    // Slice D (item 40): audit-record the scan verdict set by
+    // validateFileUpload. Best-effort: a record failure never fails the
+    // upload itself (recordScan logs and returns null).
+    const scan = req.file.scan && typeof req.file.scan === 'object' ? req.file.scan : null;
+    if (scan && scan.clean === true) {
+      await recordScan(pool, {
+        conversationId,
+        filename: originalname,
+        mimeType: mimetype,
+        sizeBytes: size,
+        provider: scan.provider,
+        clean: true,
+        signature: scan.signature || null,
+      });
+    }
 
     if (!uploadedKey) {
       // S3 not configured - return a base64 data-URL fallback (dev only)
