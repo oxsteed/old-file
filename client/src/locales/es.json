@@ -53054,5 +53054,113 @@
     "reconnecting": "Reconectando…",
     "confirmReconnect": "Haz clic de nuevo para confirmar",
     "reconnectFailed": "No se pudo reconectar."
+  },
+  "msgTrust": {
+    "verifiedBadge": "Verificado",
+    "scam": {
+      "title": "Cuidado con las estafas",
+      "body": "Este mensaje tiene un enlace o pide un pago, y el remitente no ha verificado su identidad. Nunca pagues fuera de OxSteed ni compartas códigos o contraseñas.",
+      "report": "Denunciar",
+      "dismiss": "Descartar"
+    },
+    "safety": {
+      "title": "¿Compartir datos de contacto?",
+      "body": "Mantener tu teléfono o dirección en OxSteed conserva la reserva, el pago y el historial de soporte en un solo lugar.",
+      "foundPhone": "Tu mensaje incluye un número de teléfono.",
+      "foundAddress": "Tu mensaje incluye una dirección.",
+      "foundBoth": "Tu mensaje incluye un número de teléfono y una dirección.",
+      "keepInOxSteed": "Mantenerlo en OxSteed",
+      "sendAnyway": "Enviar de todos modos"
+    },
+    "panel": {
+      "title": "Seguridad y confianza"
+    },
+    "block": {
+      "title": "Bloquear a esta persona",
+      "reason": "Motivo",
+      "duration": "Duración",
+      "block": "Bloquear",
+      "unblock": "Desbloquear",
+      "blocked": "Usuario bloqueado",
+      "unblocked": "Usuario desbloqueado",
+      "failed": "No se pudo actualizar el bloqueo",
+      "current": "Bloqueado: {reason}",
+      "untilJobEnds": "El bloqueo termina cuando termina el trabajo.",
+      "expires": "El bloqueo termina el {date}.",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Acoso",
+        "fraud": "Fraude",
+        "scam": "Estafa",
+        "inappropriate": "Contenido inapropiado",
+        "other": "Otro"
+      },
+      "durations": {
+        "job_end": "Hasta que termine el trabajo",
+        "days_7": "7 días",
+        "days_30": "30 días",
+        "permanent": "Permanentemente"
+      }
+    },
+    "report": {
+      "title": "Denunciar este mensaje",
+      "reason": "Motivo",
+      "details": "Qué pasó",
+      "submit": "Enviar denuncia",
+      "submitted": "Denuncia enviada. Nuestro equipo la revisará.",
+      "failed": "No se pudo enviar la denuncia",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Acoso",
+        "fraud": "Fraude",
+        "scam": "Estafa",
+        "inappropriate": "Contenido inapropiado",
+        "other": "Otro"
+      }
+    },
+    "pause": {
+      "title": "Pausar esta conversación",
+      "body": "Congela los envíos durante 24 horas mientras se resuelve una disputa. Ambas partes reciben un aviso.",
+      "pause": "Pausar por 24 horas",
+      "confirm": "Toca de nuevo para pausar",
+      "resume": "Reanudar la conversación",
+      "paused": "Conversación en pausa por 24 horas",
+      "resumed": "Conversación reanudada",
+      "failed": "No se pudo actualizar la pausa",
+      "active": "En pausa hasta el {date}.",
+      "pausedNotice": "Esta conversación está en pausa. Los envíos están congelados hasta que termine la pausa."
+    },
+    "leave": {
+      "title": "Salir de la conversación",
+      "body": "Sal de esta conversación de equipo. Perderás el acceso a sus mensajes.",
+      "leave": "Salir de la conversación",
+      "confirm": "Toca de nuevo para salir",
+      "left": "Saliste de la conversación",
+      "failed": "No se pudo salir de la conversación"
+    },
+    "mute": {
+      "title": "Palabras silenciadas",
+      "enable": "Ocultar mensajes con mis palabras silenciadas",
+      "wordsLabel": "Palabras silenciadas (separadas por comas)",
+      "placeholder": "ejemplo: reembolso, urgente, descuento",
+      "save": "Guardar palabras silenciadas",
+      "saved": "Palabras silenciadas guardadas",
+      "failed": "No se pudieron guardar las palabras silenciadas",
+      "hiddenCount": "{count} mensajes ocultos por tu filtro de contenido.",
+      "showHidden": "Mostrar ocultos",
+      "showingHidden": "Mostrando mensajes ocultos por tu filtro de contenido.",
+      "hideAgain": "Ocultar de nuevo"
+    },
+    "support": {
+      "title": "Compartir con soporte",
+      "body": "Copia un enlace de transcripción redactada para un ticket de soporte. Se eliminan teléfonos, direcciones y datos de pago. El enlace vence en 7 días.",
+      "share": "Copiar enlace de transcripción",
+      "copied": "Enlace de transcripción copiado",
+      "created": "Enlace de transcripción creado",
+      "failed": "No se pudo crear el enlace de transcripción"
+    },
+    "drawer": {
+      "reportUser": "Denunciar a este usuario"
+    }
   }
 }

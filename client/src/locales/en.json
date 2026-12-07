@@ -53054,5 +53054,113 @@
     "reconnecting": "Reconnecting…",
     "confirmReconnect": "Click again to confirm",
     "reconnectFailed": "Reconnect failed."
+  },
+  "msgTrust": {
+    "verifiedBadge": "Verified",
+    "scam": {
+      "title": "Watch out for scams",
+      "body": "This message has a link or asks for payment, and the sender has not verified their identity. Never pay outside OxSteed or share codes and passwords.",
+      "report": "Report",
+      "dismiss": "Dismiss"
+    },
+    "safety": {
+      "title": "Sharing contact details?",
+      "body": "Keeping your phone number or address in OxSteed keeps the booking, payment, and support history in one place.",
+      "foundPhone": "Your message includes a phone number.",
+      "foundAddress": "Your message includes a street address.",
+      "foundBoth": "Your message includes a phone number and a street address.",
+      "keepInOxSteed": "Keep it in OxSteed",
+      "sendAnyway": "Send anyway"
+    },
+    "panel": {
+      "title": "Safety and trust"
+    },
+    "block": {
+      "title": "Block this person",
+      "reason": "Reason",
+      "duration": "How long",
+      "block": "Block",
+      "unblock": "Unblock",
+      "blocked": "User blocked",
+      "unblocked": "User unblocked",
+      "failed": "Could not update the block",
+      "current": "Blocked: {reason}",
+      "untilJobEnds": "Block ends when the job ends.",
+      "expires": "Block ends {date}.",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Harassment",
+        "fraud": "Fraud",
+        "scam": "Scam",
+        "inappropriate": "Inappropriate content",
+        "other": "Other"
+      },
+      "durations": {
+        "job_end": "Until the job ends",
+        "days_7": "7 days",
+        "days_30": "30 days",
+        "permanent": "Permanently"
+      }
+    },
+    "report": {
+      "title": "Report this message",
+      "reason": "Reason",
+      "details": "What happened",
+      "submit": "Submit report",
+      "submitted": "Report submitted. Our team will review it.",
+      "failed": "Could not submit the report",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Harassment",
+        "fraud": "Fraud",
+        "scam": "Scam",
+        "inappropriate": "Inappropriate content",
+        "other": "Other"
+      }
+    },
+    "pause": {
+      "title": "Pause this conversation",
+      "body": "Freezes sending for 24 hours while a dispute is resolved. Both sides are notified.",
+      "pause": "Pause for 24 hours",
+      "confirm": "Tap again to pause",
+      "resume": "Resume conversation",
+      "paused": "Conversation paused for 24 hours",
+      "resumed": "Conversation resumed",
+      "failed": "Could not update the pause",
+      "active": "Paused until {date}.",
+      "pausedNotice": "This conversation is paused. Sending is frozen until the pause ends."
+    },
+    "leave": {
+      "title": "Leave conversation",
+      "body": "Leave this team conversation. You will lose access to its messages.",
+      "leave": "Leave conversation",
+      "confirm": "Tap again to leave",
+      "left": "You left the conversation",
+      "failed": "Could not leave the conversation"
+    },
+    "mute": {
+      "title": "Mute words",
+      "enable": "Hide messages with my muted words",
+      "wordsLabel": "Muted words (comma separated)",
+      "placeholder": "example: refund, urgent, discount",
+      "save": "Save mute words",
+      "saved": "Mute words saved",
+      "failed": "Could not save mute words",
+      "hiddenCount": "{count} messages hidden by your content filter.",
+      "showHidden": "Show hidden",
+      "showingHidden": "Showing messages hidden by your content filter.",
+      "hideAgain": "Hide again"
+    },
+    "support": {
+      "title": "Share with support",
+      "body": "Copy a redacted transcript link for a support ticket. Phone numbers, addresses, and payment details are removed. The link expires in 7 days.",
+      "share": "Copy transcript link",
+      "copied": "Transcript link copied",
+      "created": "Transcript link created",
+      "failed": "Could not create the transcript link"
+    },
+    "drawer": {
+      "reportUser": "Report this user"
+    }
   }
 }
