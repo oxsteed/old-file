@@ -6111,7 +6111,13 @@
     "failedToLoadHistory": "No se pudo cargar el historial de edición.",
     "starFailed": "No se pudo actualizar el destacado. Inténtalo de nuevo.",
     "messageNotFound": "Ese mensaje no está en este hilo.",
-    "jumpToMessage": "Ir al mensaje"
+    "jumpToMessage": "Ir al mensaje",
+    "newMessages_zero": "{{count}} mensajes nuevos",
+    "newMessages_one": "1 mensaje nuevo",
+    "newMessages_two": "{{count}} mensajes nuevos",
+    "newMessages_few": "{{count}} mensajes nuevos",
+    "newMessages_many": "{{count}} mensajes nuevos",
+    "newMessages_other": "{{count}} mensajes nuevos"
   },
   "dashboard": {
     "checkoutCancelled": "Pago cancelado. No se realizó ningún cargo; puedes intentarlo de nuevo cuando quieras.",

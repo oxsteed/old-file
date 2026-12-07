@@ -6111,7 +6111,13 @@
     "failedToLoadHistory": "Could not load edit history.",
     "starFailed": "Could not update the star. Try again.",
     "messageNotFound": "That message is not in this thread.",
-    "jumpToMessage": "Jump to message"
+    "jumpToMessage": "Jump to message",
+    "newMessages_zero": "{{count}} new messages",
+    "newMessages_one": "1 new message",
+    "newMessages_two": "{{count}} new messages",
+    "newMessages_few": "{{count}} new messages",
+    "newMessages_many": "{{count}} new messages",
+    "newMessages_other": "{{count}} new messages"
   },
   "dashboard": {
     "checkoutCancelled": "Checkout cancelled. No charge was made; you can try again anytime.",

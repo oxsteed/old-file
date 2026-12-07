@@ -6111,7 +6111,13 @@
     "failedToLoadHistory": "تعذّر تحميل سجل التعديلات.",
     "starFailed": "تعذّر تحديث النجمة. حاول مرة أخرى.",
     "messageNotFound": "هذه الرسالة ليست في هذه المحادثة.",
-    "jumpToMessage": "الانتقال إلى الرسالة"
+    "jumpToMessage": "الانتقال إلى الرسالة",
+    "newMessages_zero": "لا رسائل جديدة",
+    "newMessages_one": "رسالة جديدة واحدة",
+    "newMessages_two": "رسالتان جديدتان",
+    "newMessages_few": "{{count}} رسائل جديدة",
+    "newMessages_many": "{{count}} رسالة جديدة",
+    "newMessages_other": "{{count}} رسالة جديدة"
   },
   "dashboard": {
     "checkoutCancelled": "تم إلغاء الدفع. لم يتم خصم أي مبلغ؛ يمكنك المحاولة مرة أخرى في أي وقت.",

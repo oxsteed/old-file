@@ -6412,7 +6412,13 @@
     "failedToLoadHistory": "Nou pa t kapab chaje istorik modifikasyon an.",
     "starFailed": "Nou pa t kapab mete mak la ajou. Eseye ankò.",
     "messageNotFound": "Mesaj sa a pa nan fil sa a.",
-    "jumpToMessage": "Ale nan mesaj la"
+    "jumpToMessage": "Ale nan mesaj la",
+    "newMessages_zero": "{{count}} nouvo mesaj",
+    "newMessages_one": "1 nouvo mesaj",
+    "newMessages_two": "{{count}} nouvo mesaj",
+    "newMessages_few": "{{count}} nouvo mesaj",
+    "newMessages_many": "{{count}} nouvo mesaj",
+    "newMessages_other": "{{count}} nouvo mesaj"
   },
   "dashboard": {
     "checkoutCancelled": "Peman anile. Yo pa chaje ou; ou ka eseye ankò nenpòt lè.",

@@ -6111,7 +6111,13 @@
     "failedToLoadHistory": "Impossible de charger l'historique des modifications.",
     "starFailed": "Impossible de mettre à jour l'épingle. Réessayez.",
     "messageNotFound": "Ce message ne figure pas dans ce fil.",
-    "jumpToMessage": "Aller au message"
+    "jumpToMessage": "Aller au message",
+    "newMessages_zero": "{{count}} nouveaux messages",
+    "newMessages_one": "1 nouveau message",
+    "newMessages_two": "{{count}} nouveaux messages",
+    "newMessages_few": "{{count}} nouveaux messages",
+    "newMessages_many": "{{count}} nouveaux messages",
+    "newMessages_other": "{{count}} nouveaux messages"
   },
   "dashboard": {
     "checkoutCancelled": "Paiement annulé. Aucun débit effectué ; vous pouvez réessayer à tout moment.",
