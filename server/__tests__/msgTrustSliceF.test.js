@@ -365,7 +365,8 @@ describe('item 60: redacted support transcript', () => {
       id: '77777777-7777-4777-8777-777777777777',
       expSeconds: exp,
     });
-    const tampered = `${token.slice(0, -1)}0`;
+    const last = token.slice(-1);
+    const tampered = `${token.slice(0, -1)}${last === '0' ? '1' : '0'}`;
     expect(msgTrust.verifyTranscriptToken(tampered)).toBeNull();
     expect(msgTrust.verifyTranscriptToken('77777777-7777-4777-8777-777777777777.1.abc')).toBeNull();
   });

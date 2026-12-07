@@ -8,7 +8,7 @@ const read = (path) => readFile(join(root, path), 'utf8');
 
 const workspace = await read('src/components/messaging/MessagingWorkspace.jsx');
 const hook = await read('src/hooks/useConversationChat.js');
-const thread = await read('src/components/messaging/ConversationThread.jsx');
+const attachments = await read('src/components/messaging/MessageAttachments.jsx');
 
 assert.match(workspace, /conversationSide\(userId, conv\)/);
 assert.match(workspace, /conversationMatchesSide\(userId, conv, sideFilter\)/);
@@ -23,7 +23,7 @@ assert.match(hook, /markRead: true/);
 assert.match(hook, /markRead: false/);
 assert.match(hook, /mapBusinessMessages/);
 
-assert.match(thread, /att\.url/);
-assert.match(thread, /target="_blank"/);
+assert.match(attachments, /att\.url/);
+assert.match(attachments, /target="_blank"/);
 
 console.log('progressive access Messages client contracts passed');
