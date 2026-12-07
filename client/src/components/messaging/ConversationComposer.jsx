@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
-  CalendarClock, Clock, Image, Loader2, MessageSquareText, Paperclip, Send, Smile, X,
+  CalendarClock, Clock, Image, Loader2, MessageSquare, Paperclip, Send, Smile, X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -750,7 +750,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
               title={t('msgComposer.templatesTitle')}
               aria-expanded={popover === 'templates'} data-track="ui.ed6bf3c432.17"
             >
-              <MessageSquareText size={16} aria-hidden />
+              <MessageSquare size={16} aria-hidden />
             </button>
           )}
           {popover === 'emoji' && <EmojiPicker onInsert={insertEmoji} onClose={() => setPopover(null)} />}

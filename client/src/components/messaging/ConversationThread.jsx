@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Images, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, WifiOff } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, WifiOff } from 'lucide-react';
 
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
@@ -975,7 +975,7 @@ export default function ConversationThread({
               onClick={() => { setShowGallery((value) => !value); setShowStarred(false); }}
               aria-pressed={showGallery} data-track="ui.5e3226263f.25"
             >
-              <Images size={14} aria-hidden />
+              <Image size={14} aria-hidden />
               {t('msgThread.gallery')}
             </button>
           </>
