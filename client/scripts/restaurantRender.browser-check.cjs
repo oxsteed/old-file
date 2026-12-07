@@ -35,7 +35,7 @@ test('restaurant survives loading, deduplicates dish suggestions, and recovers f
       const noWrite = () => { throw new Error('Unexpected API write in render test'); };
       export const placeFoodOrder = noWrite, quoteFoodOrder = noWrite,
         toggleFavoriteRestaurant = noWrite, toggleFavoriteItem = noWrite,
-        uploadFoodAsset = noWrite, sendFoodRestaurantMessage = noWrite,
+        uploadFoodAsset = noWrite, uploadFoodWalletLoadProof = noWrite, sendFoodRestaurantMessage = noWrite,
         createFoodCardPaymentIntent = noWrite, createRestaurantTopupIntent = noWrite,
         getRestaurantTopup = noWrite, getRestaurantTopupEligibility = noWrite,
         issueRestaurantTopupStepupChallenge = noWrite,
