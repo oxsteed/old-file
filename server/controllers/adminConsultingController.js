@@ -6,6 +6,10 @@ const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { logAdminAction } = require('../services/auditService');
 const { csvRow } = require('../utils/csv');
 const { nextConsultingInvoiceNumber } = require('../utils/consultingInvoiceNumber');
+// G10-26: the manual follow-up email carries a feedback link; the token
+// lives on the scheduled row when one exists, otherwise on the session.
+const { mintFeedbackToken, recordFollowup } = require('../utils/consultingFeedbackToken');
+const { sendNotification } = require('../services/notificationService');
 // Group 10 item 520: completing a session whose scheduled start is still
 // in the future is refused; the start instant is computed in the row's
 // stored zone.
@@ -353,7 +357,7 @@ exports.updateSessionDetails = async (req, res) => {
   try {
     // Verify session exists
     const sessionCheck = await db.query(
-      'SELECT id, status FROM consulting_sessions WHERE id = $1',
+      'SELECT id, status, user_id, email, first_name, consultant_assigned_id FROM consulting_sessions WHERE id = $1',
       [id]
     );
 
@@ -459,13 +463,79 @@ exports.updateSessionDetails = async (req, res) => {
     // confirmed booking (audit G10-4). The dedicated cancel endpoint
     // records the reason and refund request; this mirror keeps the two
     // statuses from diverging when an admin uses the dropdown instead.
-    if (status === 'cancelled') {
-      await db.query(
+    //
+    // G10-4 residual (Dec 6 Slice C): the mirror used to be silent — no
+    // notification and no refund_requested on record. It now records the
+    // reason + refund request on the scheduled row and notifies both
+    // parties (in-app + email), exactly as the unified cancel endpoint
+    // does. The unified endpoint stays the preferred path when a
+    // scheduled row exists (the admin UI routes there); this mirror is
+    // the fallback for sessions with no appointment row. Notifications
+    // are best-effort and never fail the status write.
+    if (status === 'cancelled' && sessionCheck.rows[0].status !== 'cancelled') {
+      const { reason, refund_requested } = req.body || {};
+      const mirror = await db.query(
         `UPDATE consulting_sessions_scheduled
-            SET status = 'cancelled', cancelled_at = NOW(), updated_at = NOW()
-          WHERE session_id = $1 AND status IN ('pending_confirmation', 'confirmed')`,
-        [id],
+            SET status = 'cancelled', cancellation_reason = $1, refund_requested = $2,
+                cancelled_by = $3, cancelled_at = NOW(), updated_at = NOW()
+          WHERE session_id = $4 AND status IN ('pending_confirmation', 'confirmed')
+          RETURNING id`,
+        [reason?.trim() || null, refund_requested === true, req.user.id, id],
       );
+      const scheduledId = mirror.rows[0]?.id || null;
+      const prev = sessionCheck.rows[0];
+      const cancelData = {
+        session_id: id,
+        scheduled_session_id: scheduledId,
+        refund_requested: refund_requested === true,
+      };
+      const cancelKey = scheduledId || `session-${id}`;
+      try {
+        if (prev.user_id) {
+          await sendNotification({
+            userId: prev.user_id,
+            type: 'consulting_session_cancelled',
+            data: cancelData,
+            action_url: '/consulting/portal',
+            idempotencyKey: `consulting-session-cancelled:${cancelKey}:client`,
+          });
+        }
+        if (prev.consultant_assigned_id) {
+          await sendNotification({
+            userId: prev.consultant_assigned_id,
+            type: 'consulting_session_cancelled',
+            data: cancelData,
+            action_url: '/consulting/contractor-dashboard',
+            idempotencyKey: `consulting-session-cancelled:${cancelKey}:consultant`,
+          });
+        }
+      } catch (notifyErr) {
+        logger.warn('Failed to notify consulting session cancellation', { sessionId: id, error: notifyErr.message });
+      }
+      if (prev.email) {
+        await sendConsultingNotification({
+          to: prev.email,
+          subject: 'Your consulting session was cancelled',
+          title: 'Your consulting session was cancelled',
+          intro: `Hi ${prev.first_name || 'there'}, your consulting session was cancelled by an administrator.${refund_requested === true ? ' A refund was requested and will be reviewed.' : ' If you paid for this session, contact support about a refund.'}`,
+          logContext: { kind: 'consultant_session_cancelled', session_id: id },
+        });
+      }
+      if (prev.consultant_assigned_id) {
+        const consultantUser = await db.query(
+          'SELECT email, first_name FROM users WHERE id = $1',
+          [prev.consultant_assigned_id],
+        );
+        if (consultantUser.rows.length && consultantUser.rows[0].email) {
+          await sendConsultingNotification({
+            to: consultantUser.rows[0].email,
+            subject: 'A consulting session was cancelled',
+            title: 'A consulting session was cancelled',
+            intro: `Hi ${consultantUser.rows[0].first_name || 'there'}, a consulting session assigned to you was cancelled by an administrator.`,
+            logContext: { kind: 'consultant_session_cancelled', session_id: id },
+          });
+        }
+      }
     }
 
     logger.info('Consulting session updated', {
@@ -526,6 +596,36 @@ exports.completeSession = async (req, res) => {
       if (start > new Date()) {
         return res.status(409).json({ error: 'session_not_started', message: 'The session has not started yet.' });
       }
+    }
+
+    // Group 10 item 541/542 (G10-16): closeout confirmation is gated on
+    // the final deliverable checklist, but admin completeSession was not —
+    // one click marked the session completed with work still outstanding,
+    // and the feedback cron then asked the client to rate work never
+    // delivered. Mirror the checklist's two deliverable keys here
+    // (all_drafts_delivered + all_milestones_accepted, computed exactly
+    // as computeChecklist does in consultantCloseoutController): a
+    // pending/in_progress milestone is undelivered, and only 'accepted'
+    // counts as accepted. A session with no milestones passes vacuously,
+    // the same as the checklist.
+    const { rows: deliverables } = await db.query(
+      'SELECT status FROM consulting_deliverables WHERE session_id = $1',
+      [sessionId],
+    );
+    const total = deliverables.length;
+    const undelivered = deliverables.filter(
+      (d) => d.status === 'pending' || d.status === 'in_progress',
+    ).length;
+    const accepted = deliverables.filter((d) => d.status === 'accepted').length;
+    const unmet = [];
+    if (undelivered !== 0) unmet.push('all_drafts_delivered');
+    if (accepted !== total) unmet.push('all_milestones_accepted');
+    if (unmet.length > 0) {
+      return res.status(409).json({
+        error: 'The final deliverable checklist is not complete',
+        code: 'checklist_incomplete',
+        unmet,
+      });
     }
 
     // Mark session as completed
@@ -1249,6 +1349,15 @@ exports.sendSessionReminder = async (req, res) => {
 /**
  * Send follow-up email after session
  * POST /api/consulting/admin/sessions/:id/send-followup
+ *
+ * G10-26: the manual follow-up used to carry no feedback link at all.
+ * It now mints a feedback token (on the scheduled row when one exists,
+ * otherwise on the session itself) and links it, so the client can leave
+ * feedback from the email just as they can from the cron's post-session
+ * email. The send is recorded so the 18:00 cron does not email the same
+ * session a second time: 'post_session' when the session is already
+ * completed, 'custom' otherwise (a pre-completion manual send must not
+ * suppress the post-session email that is still owed).
  */
 exports.sendSessionFollowUp = async (req, res) => {
   const { id } = req.params;
@@ -1258,12 +1367,18 @@ exports.sendSessionFollowUp = async (req, res) => {
 
     const session = result.rows[0];
     if (session.email) {
+      const minted = await mintFeedbackToken(db, session.id);
+      const feedbackUrl = minted?.url || null;
+      const feedbackLine = feedbackUrl
+        ? `We would love to hear about your experience. Please share your feedback here (takes less than 2 minutes): ${feedbackUrl}`
+        : 'We would love to hear about your experience. Reply to this email with any feedback.';
       const rendered = renderOxSteedEmail({
         language: 'en',
         preheader: 'Thank You - Consulting Session Follow-up',
         eyebrow: 'OXSTEED CONSULTING',
         title: 'Thank you for your session',
-        intro: `Hi ${session.first_name || 'there'}, thank you for your consulting session with OxSteed. We hope it was valuable. Please review your action items and reach out if you have any questions about next steps. We look forward to supporting your business journey.`,
+        intro: `Hi ${session.first_name || 'there'}, thank you for your consulting session with OxSteed. We hope it was valuable. Please review your action items and reach out if you have any questions about next steps. We look forward to supporting your business journey. ${feedbackLine}`,
+        cta: feedbackUrl ? { url: feedbackUrl, label: 'Share your feedback' } : undefined,
         footerText: 'The OxSteed Consulting Team',
       });
       // Review P3-844: sendEmail resolves { success: false } instead of
@@ -1278,6 +1393,14 @@ exports.sendSessionFollowUp = async (req, res) => {
         logger.error('Error sending follow-up email', { id, error: delivery?.error || 'unknown' });
         return res.status(500).json({ error: 'Failed to send follow-up' });
       }
+      // Record the send so the cron does not repeat it for a completed
+      // session; a manual send on a not-yet-completed session records as
+      // 'custom' so the post-session email is still owed at completion.
+      await recordFollowup(db, {
+        scheduledId: minted?.scheduledId || null,
+        sessionId: session.id,
+        followupType: session.status === 'completed' ? 'post_session' : 'custom',
+      }).catch((err) => logger.warn('Failed to record manual follow-up', { id, error: err.message }));
     }
 
     return res.json({ message: 'Follow-up email sent' });
