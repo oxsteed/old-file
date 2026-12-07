@@ -31001,7 +31001,20 @@
         "addCreditYes": "Yes, add credit",
         "approveCredit": "Approve credit",
         "decline": "Decline",
-        "refund": "Refund"
+        "refund": "Refund",
+        "loadPolicyTitle": "How customers add Credit",
+        "loadPolicyIntro": "Choose how customers can add money to their wallet at this restaurant.",
+        "loadPolicyManual": "Manual requests",
+        "loadPolicyManualDetail": "Customers pay you directly and upload a receipt for review.",
+        "loadPolicyCard": "Card in the app",
+        "loadPolicyCardDetail": "Customers pay by card in the app. Needs approved eligibility.",
+        "loadPolicyBoth": "Both",
+        "loadPolicyBothDetail": "Customers choose either way.",
+        "loadPolicySaved": "Load policy updated.",
+        "loadPolicySaveFailed": "Could not update the load policy.",
+        "loadPolicyCardNeedsApproval": "Card payments need approved eligibility first.",
+        "proofUnchecked": "Link not verified",
+        "proofOpenFailed": "Could not open that receipt."
       }
     },
     "hours": {

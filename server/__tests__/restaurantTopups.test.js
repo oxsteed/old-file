@@ -112,6 +112,7 @@ const STAFF_ACCESS = { rows: [{ id: RESTAURANT_ID, business_id: 9, effective_rol
 const NO_ACCESS = { rows: [] };
 
 const NO_DIRECTION_FREEZE = { rows: [] };
+const POLICY_BOTH = { rows: [{ credit_load_policy: 'both' }] };
 const ACTIVE_RESTAURANT = {
   rows: [{ id: RESTAURANT_ID, business_id: 9, status: 'active', currency_code: 'USD', display_name: 'Test Kitchen' }],
 };
@@ -371,8 +372,8 @@ describe('GET /api/restaurants/:restaurantId/topup-eligibility', () => {
     expect(res.status).toBe(200);
     expect(res.body.eligibility.status).toBe('suspended');
     expect(res.body.eligibility.decisionReason).toBe('chargeback spike');
-    // auth user + restaurant exists + eligibility: no owner-access query.
-    expect(mockQuery).toHaveBeenCalledTimes(3);
+    // auth user + restaurant exists + eligibility + load policy: no owner-access query.
+    expect(mockQuery).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -380,8 +381,8 @@ describe('GET /api/restaurants/:restaurantId/topup-eligibility', () => {
 describe('POST /api/restaurants/:restaurantId/topups', () => {
   function intentQueries({ restaurant = ACTIVE_RESTAURANT, eligibility = ELIGIBILITY_APPROVED, dailyCap = DAILY_CAP_ZERO, inserted = true, existingRow = null } = {}) {
     // restaurant (controller), restaurant (service), money-in pause
-    // (#76), eligibility, daily cap.
-    const queries = [restaurant, restaurant, NO_DIRECTION_FREEZE, eligibility, dailyCap];
+    // (#76), load policy (D-1571), eligibility, daily cap.
+    const queries = [restaurant, restaurant, NO_DIRECTION_FREEZE, POLICY_BOTH, eligibility, dailyCap];
     if (inserted) {
       queries.push({ rows: [baseTopupRow()] }); // INSERT ... RETURNING *
     } else {
@@ -596,7 +597,7 @@ describe('POST /api/restaurants/:restaurantId/topups', () => {
     // Finding 39: the restaurant load and compliance check run BEFORE
     // step-up verification, so the step-up is only reached (and consumed)
     // once those pre-checks pass.
-    mockAuthed({}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, NO_DIRECTION_FREEZE, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO);
+    mockAuthed({}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, NO_DIRECTION_FREEZE, POLICY_BOTH, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO);
     const res = await request(buildMerchantApp())
       .post(`/api/restaurants/${RESTAURANT_ID}/topups`)
       .set('Authorization', `Bearer ${USER_TOKEN}`)
@@ -610,7 +611,7 @@ describe('POST /api/restaurants/:restaurantId/topups', () => {
   test('creates a large top-up once the step-up challenge verifies', async () => {
     const withIntent = { ...baseTopupRow({ amount_cents: 30000 }), stripe_payment_intent_id: 'pi_test_1' };
     mockAuthed(
-      {}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, NO_DIRECTION_FREEZE, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO,
+      {}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, NO_DIRECTION_FREEZE, POLICY_BOTH, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO,
       { rows: [baseTopupRow({ amount_cents: 30000 })] },
       { rows: [] },
       { rows: [withIntent] }
@@ -676,7 +677,7 @@ describe('GET /api/restaurants/:restaurantId/topups/:topupId', () => {
   test('S3: without a webhook the top-up stays pending and nothing is credited', async () => {
     const withIntent = { ...baseTopupRow(), stripe_payment_intent_id: 'pi_test_1' };
     mockAuthed(
-      {}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, NO_DIRECTION_FREEZE, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO,
+      {}, ACTIVE_RESTAURANT, ACTIVE_RESTAURANT, NO_DIRECTION_FREEZE, POLICY_BOTH, ELIGIBILITY_APPROVED, DAILY_CAP_ZERO,
       { rows: [baseTopupRow()] },
       { rows: [] },
       { rows: [withIntent] } // intent created; Stripe holds the money, no webhook yet

@@ -31001,7 +31001,20 @@
         "addCreditYes": "Wi, ajoute kredi",
         "approveCredit": "Apwouve kredi",
         "decline": "Refize",
-        "refund": "Ranbouse"
+        "refund": "Ranbouse",
+        "loadPolicyTitle": "Kijan kliyan yo ajoute Kredi",
+        "loadPolicyIntro": "Chwazi kijan kliyan yo ka ajoute lajan nan bous yo nan restoran sa a.",
+        "loadPolicyManual": "Demann manyèl",
+        "loadPolicyManualDetail": "Kliyan yo peye ou dirèkteman epi yo voye yon resi pou verifikasyon.",
+        "loadPolicyCard": "Kat nan aplikasyon an",
+        "loadPolicyCardDetail": "Kliyan yo peye ak kat nan aplikasyon an. Li mande yon elijibilite apwouve.",
+        "loadPolicyBoth": "Toulede",
+        "loadPolicyBothDetail": "Kliyan yo chwazi nenpòt nan de yo.",
+        "loadPolicySaved": "Règ chaj la mete ajou.",
+        "loadPolicySaveFailed": "Nou pa t ka mete règ chaj la ajou.",
+        "loadPolicyCardNeedsApproval": "Peman kat yo mande yon elijibilite apwouve anvan.",
+        "proofUnchecked": "Lyen an pa verifye",
+        "proofOpenFailed": "Nou pa t ka louvri resi sa a."
       }
     },
     "hours": {

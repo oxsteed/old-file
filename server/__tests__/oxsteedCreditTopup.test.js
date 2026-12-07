@@ -256,7 +256,14 @@ describe('createTopup Stripe intent', () => {
     expect(result.replayed).toBe(false);
     expect(result.topup.stripe_payment_intent_id).toBe('pi_topup_1');
     expect(fakeStripe.paymentIntents.create).toHaveBeenCalledWith(
-      { amount: 5000, currency: 'usd', metadata: { oxsteed_credit_topup_id: TOPUP_ID } },
+      {
+        amount: 5000,
+        currency: 'usd',
+        metadata: { oxsteed_credit_topup_id: TOPUP_ID },
+        // D-1567: top-ups name their Stripe methods explicitly (card + US bank for USD).
+        payment_method_types: ['card', 'us_bank_account'],
+        payment_method_options: { us_bank_account: { verification_method: 'instant' } },
+      },
       { idempotencyKey: `stripe-topup-intent:${TOPUP_ID}` }
     );
   });

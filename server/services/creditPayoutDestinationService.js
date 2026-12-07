@@ -222,6 +222,21 @@ async function addDestination({ user, input, isImpersonated = false, requestIp =
       await pool.query('UPDATE credit_payout_destinations SET verification_sent_at = NULL, updated_at = NOW() WHERE id = $1', [result.row.id]);
       logger.warn('credit_payout_destination.verification_notice_failed', { destinationId: String(result.row.id), userId: user.id, error: notice.error || 'send_failed' });
     }
+    // D-1574: separate security alert; cash-out pauses for the
+    // cool-down window (enforced in creditCashoutService).
+    const { config: coolingConfig } = require('./creditCompliance/creditCooling');
+    const hours = coolingConfig().securityCooldownHours;
+    if (hours > 0) {
+      const alert = await notices.sendUserNotice({
+        userId: user.id,
+        key: 'payout_security_hold',
+        params: { last4: result.row.account_last4, hours },
+        idempotencyKey: `credit-destination:${result.row.id}:security-hold`,
+      });
+      if (alert.sent !== true) {
+        logger.warn('credit_payout_destination.security_notice_failed', { destinationId: String(result.row.id), userId: user.id, error: alert.error || 'send_failed' });
+      }
+    }
   }
   return view(result.row);
 }

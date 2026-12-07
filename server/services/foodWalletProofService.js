@@ -1,0 +1,128 @@
+'use strict';
+
+/**
+ * #19 (D-1572): private payment-proof uploads for manual Restaurant Credit
+ * loads.
+ *
+ * The customer uploads a receipt photo or PDF (validated by type, magic
+ * bytes and the malware scan in validateFileUpload, then stored under a
+ * private key — never a public URL). The load request references the
+ * upload by id; the restaurant reviewing that request gets a short-lived
+ * signed link. Proofs are owned by one customer at one restaurant and can
+ * back only one request.
+ */
+
+const crypto = require('crypto');
+const path = require('path');
+const pool = require('../db');
+const AppError = require('../utils/appError');
+const { uploadFile, getSignedDownloadUrl } = require('../utils/storage');
+
+const MAX_BYTES = 10 * 1024 * 1024;
+const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+const ALLOWED_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SIGNED_URL_SECONDS = 300;
+
+function assertProofFile(file) {
+  if (!file || !Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
+    throw new AppError('Choose a photo or PDF of your receipt', 400, 'validation_failed', { file: 'required' });
+  }
+  if (file.size > MAX_BYTES || file.buffer.length > MAX_BYTES) {
+    throw new AppError('This file is larger than 10 MB', 400, 'validation_failed', { file: 'too_large' });
+  }
+  const mime = String(file.detectedMime || file.mimetype || '').toLowerCase();
+  const ext = path.extname(String(file.originalname || '')).toLowerCase();
+  if (!ALLOWED_MIME.has(mime) || (ext && !ALLOWED_EXT.has(ext))) {
+    throw new AppError('Use a JPG, PNG, WebP or PDF file', 400, 'validation_failed', { file: 'type' });
+  }
+  return mime;
+}
+
+function safeName(name) {
+  return String(name || 'receipt').replace(/[^\w.\- ]+/g, '_').slice(0, 200) || 'receipt';
+}
+
+async function uploadProof({ restaurantId, customerId, file }) {
+  const mime = assertProofFile(file);
+  const { rows } = await pool.query(
+    "SELECT id FROM food_restaurants WHERE id = $1 AND status = 'active'",
+    [restaurantId],
+  );
+  if (!rows[0]) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+  const sha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
+  const key = await uploadFile(
+    file.buffer,
+    `food-wallet-load-proofs/${restaurantId}/${customerId}`,
+    safeName(file.originalname),
+    mime,
+  );
+  if (!key) throw new AppError('Upload failed. Try again.', 502, 'proof_upload_failed');
+  const { rows: inserted } = await pool.query(
+    `INSERT INTO food_wallet_load_proofs
+       (restaurant_id, customer_id, storage_key, mime_type, size_bytes, file_name, sha256)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id, mime_type, size_bytes, file_name, created_at`,
+    [restaurantId, customerId, key, mime, file.buffer.length, safeName(file.originalname), sha256],
+  );
+  const row = inserted[0];
+  return {
+    id: row.id,
+    mimeType: row.mime_type,
+    sizeBytes: Number(row.size_bytes),
+    fileName: row.file_name,
+    createdAt: row.created_at,
+  };
+}
+
+/** Verifies a proof id belongs to this customer/restaurant and is unused. */
+async function assertClaimableProof(client, { proofId, customerId, restaurantId }) {
+  if (!proofId) return null;
+  if (!UUID_RE.test(String(proofId))) {
+    throw new AppError('Receipt upload not found', 404, 'proof_upload_not_found');
+  }
+  const { rows } = await (client || pool).query(
+    `SELECT id, request_id FROM food_wallet_load_proofs
+      WHERE id = $1 AND customer_id = $2 AND restaurant_id = $3`,
+    [proofId, customerId, restaurantId],
+  );
+  if (!rows[0]) throw new AppError('Receipt upload not found', 404, 'proof_upload_not_found');
+  return rows[0];
+}
+
+/** Binds the proof to the request (first request wins; replays are fine). */
+async function bindProofToRequest(client, { proofId, requestId }) {
+  if (!proofId || !requestId) return false;
+  const { rowCount } = await (client || pool).query(
+    `UPDATE food_wallet_load_proofs SET request_id = $2
+      WHERE id = $1 AND (request_id IS NULL OR request_id = $2)`,
+    [proofId, requestId],
+  );
+  if (!rowCount) {
+    throw new AppError('This receipt is already attached to another request', 409, 'proof_upload_in_use');
+  }
+  return true;
+}
+
+/** Restaurant staff (already access-checked) open a request's proof. */
+async function signedProofUrlForRequest({ restaurantId, requestId }) {
+  const { rows } = await pool.query(
+    `SELECT p.storage_key, p.mime_type, p.file_name
+       FROM food_customer_wallet_load_requests r
+       JOIN food_wallet_load_proofs p ON p.id = r.proof_upload_id AND p.restaurant_id = r.restaurant_id
+      WHERE r.id = $1 AND r.restaurant_id = $2`,
+    [requestId, restaurantId],
+  );
+  if (!rows[0]) throw new AppError('Receipt not found', 404, 'proof_upload_not_found');
+  const url = await getSignedDownloadUrl(rows[0].storage_key, SIGNED_URL_SECONDS);
+  return { url, mimeType: rows[0].mime_type, fileName: rows[0].file_name, expiresInSeconds: SIGNED_URL_SECONDS };
+}
+
+module.exports = {
+  MAX_BYTES,
+  assertProofFile,
+  uploadProof,
+  assertClaimableProof,
+  bindProofToRequest,
+  signedProofUrlForRequest,
+};

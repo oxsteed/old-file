@@ -1406,6 +1406,16 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         break;
       }
 
+      // D-1568: a bank debit (ACH) was accepted and will settle in a
+      // few business days. Credit and restaurant top-ups show it as
+      // 'processing' instead of waiting on an expiring pending row.
+      case 'payment_intent.processing': {
+        if (await topupService.applyCreditTopupWebhookEvent({ type: event.type, object: event.data.object })) break;
+        if (await restaurantTopupService.applyRestaurantTopupWebhookEvent({ type: event.type, object: event.data.object })) break;
+        logger.info(`Unhandled Stripe event: ${event.type}`);
+        break;
+      }
+
       case 'payment_intent.succeeded': {
         // Booking-request deposits (P3-962): settle even if the native
         // client never confirms.

@@ -31001,7 +31001,20 @@
         "addCreditYes": "Oui, ajouter le crédit",
         "approveCredit": "Approuver le crédit",
         "decline": "Refuser",
-        "refund": "Rembourser"
+        "refund": "Rembourser",
+        "loadPolicyTitle": "Comment les clients ajoutent du Crédit",
+        "loadPolicyIntro": "Choisissez comment les clients peuvent ajouter de l’argent à leur portefeuille dans ce restaurant.",
+        "loadPolicyManual": "Demandes manuelles",
+        "loadPolicyManualDetail": "Les clients vous paient directement et importent un reçu pour vérification.",
+        "loadPolicyCard": "Carte dans l’application",
+        "loadPolicyCardDetail": "Les clients paient par carte dans l’application. Nécessite une éligibilité approuvée.",
+        "loadPolicyBoth": "Les deux",
+        "loadPolicyBothDetail": "Les clients choisissent l’une ou l’autre.",
+        "loadPolicySaved": "Politique de chargement mise à jour.",
+        "loadPolicySaveFailed": "Impossible de mettre à jour la politique de chargement.",
+        "loadPolicyCardNeedsApproval": "Les paiements par carte nécessitent d’abord une éligibilité approuvée.",
+        "proofUnchecked": "Lien non vérifié",
+        "proofOpenFailed": "Impossible d’ouvrir ce reçu."
       }
     },
     "hours": {
