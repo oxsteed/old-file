@@ -31001,7 +31001,20 @@
         "addCreditYes": "Sí, agregar crédito",
         "approveCredit": "Aprobar crédito",
         "decline": "Rechazar",
-        "refund": "Reembolsar"
+        "refund": "Reembolsar",
+        "loadPolicyTitle": "Cómo añaden Crédito los clientes",
+        "loadPolicyIntro": "Elige cómo pueden añadir dinero a su monedero en este restaurante.",
+        "loadPolicyManual": "Solicitudes manuales",
+        "loadPolicyManualDetail": "Los clientes te pagan directamente y suben un recibo para revisión.",
+        "loadPolicyCard": "Tarjeta en la app",
+        "loadPolicyCardDetail": "Los clientes pagan con tarjeta en la app. Requiere elegibilidad aprobada.",
+        "loadPolicyBoth": "Ambas",
+        "loadPolicyBothDetail": "Los clientes eligen cualquiera de las dos.",
+        "loadPolicySaved": "Política de carga actualizada.",
+        "loadPolicySaveFailed": "No se pudo actualizar la política de carga.",
+        "loadPolicyCardNeedsApproval": "Los pagos con tarjeta necesitan primero la elegibilidad aprobada.",
+        "proofUnchecked": "Enlace sin verificar",
+        "proofOpenFailed": "No se pudo abrir ese recibo."
       }
     },
     "hours": {

@@ -2990,6 +2990,36 @@
       "error_resolution": "Résolution des erreurs"
     }
   },
+  "creditPay": {
+    "bankProcessing": "Votre paiement bancaire est en cours de traitement. Il est généralement confirmé sous quelques jours ouvrés. Nous ajouterons l’argent à votre solde dès sa confirmation.",
+    "bankTitle": "{{bank}} ••{{last4}}",
+    "bankFallback": "Compte bancaire",
+    "cardTitle": "{{brand}} ••{{last4}}",
+    "cardFallback": "Carte",
+    "bankDetail": "Compte bancaire",
+    "cardExpires": "Expire {{month}}/{{year}}",
+    "payWith": "Payer avec",
+    "removed": "Moyen de paiement supprimé.",
+    "removeFailed": "Impossible de supprimer ce moyen de paiement.",
+    "remove": "Supprimer",
+    "removeLabel": "Supprimer {{method}}",
+    "newMethod": "Nouvelle carte ou nouveau compte bancaire",
+    "newMethodDetail": "Payez avec une carte ou un compte bancaire que vous n’avez pas encore enregistré.",
+    "saveMethod": "Enregistrer une carte ou un compte bancaire",
+    "proofInvalid": "Choisissez un reçu JPG, PNG, WebP ou PDF de moins de 10 Mo.",
+    "errors": {
+      "credit_recent_load_cooling": "Vous avez ajouté de l’argent récemment. Attendez la fin du délai de carence avant de le retirer.",
+      "cashout_security_cooldown": "Vous avez changé votre destination de paiement récemment. Le retrait est de nouveau possible 24 heures après le changement, pour des raisons de sécurité.",
+      "restaurant_topup_card_not_offered": "Ce restaurant ne propose pas les recharges par carte.",
+      "restaurant_manual_load_not_offered": "Ce restaurant n’accepte pas les demandes manuelles de chargement.",
+      "credit_saved_methods_full": "Vous avez déjà 5 moyens de paiement enregistrés. Supprimez-en un avant d’en enregistrer un autre.",
+      "credit_saved_method_not_found": "Ce moyen de paiement enregistré n’existe plus.",
+      "credit_setup_incomplete": "Ce moyen de paiement n’est pas encore configuré. Essayez de l’enregistrer à nouveau.",
+      "proof_upload_in_use": "Ce reçu est déjà joint à une autre demande.",
+      "proof_upload_not_found": "Ce reçu est introuvable. Importez-le à nouveau.",
+      "proof_upload_failed": "L’import du reçu a échoué. Vérifiez le fichier et réessayez."
+    }
+  },
   "walletTopup": {
     "unavailableTitle": "L’ajout de crédit est indisponible pour le moment",
     "unavailableCopy": "Les paiements par carte ne sont pas encore configurés pour cette application. Réessayez plus tard ou contactez l’assistance.",
@@ -3014,6 +3044,7 @@
     "businessCredited": "Crédit ajouté au membre.",
     "status": {
       "pending": "En attente",
+      "processing": "En cours de traitement",
       "completed": "Crédité",
       "failed": "Échoué",
       "requires_attention": "Nécessite une attention"
@@ -3026,6 +3057,7 @@
     "pendingVsPosted": "Une recharge reste en attente jusqu’à la confirmation du paiement par carte. Tant qu’elle est en attente, l’argent n’est pas encore sur votre solde. Il y arrive dès que la recharge s’affiche comme Créditée.",
     "statusExplanation": {
       "pending": "Votre paiement est en cours de traitement. L’argent n’est pas encore sur votre solde et vous ne pouvez pas le dépenser. Il y arrive dès que le paiement est confirmé. S’il est toujours en attente après 30 minutes, la recharge expire et échoue.",
+      "processing": "Votre paiement bancaire est en cours de traitement. L’argent n’est pas encore sur votre solde et vous ne pouvez pas le dépenser. Il y arrive dès que le paiement bancaire est confirmé, généralement sous quelques jours ouvrés.",
       "completed": "Votre paiement a été confirmé et l’argent est sur votre solde. Vous pouvez le dépenser dès maintenant.",
       "failed": "Votre paiement n’a pas abouti et aucun montant n’a été ajouté. Votre solde est inchangé. Vous pouvez réessayer cette recharge depuis cette fiche ; le nouvel essai lance un nouveau paiement du même montant.",
       "requires_attention": "Nous avons bien reçu votre paiement, mais nous n’avons pas encore pu l’ajouter à votre solde. Notre équipe a été alertée et examine le cas. Ne lancez pas une nouvelle recharge du même montant avant sa résolution."
