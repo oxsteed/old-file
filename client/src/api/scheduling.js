@@ -67,13 +67,15 @@ export const schedulingApi = {
 
   // Book a time slot for a consulting session. meetingType is the Group 10
   // item 507 engagement format (zoom, google_meet, phone, in_person).
-  bookTimeSlot: (sessionId, consultantId, date, startTime, durationMinutes = 120, meetingLink = null, timezone = 'America/New_York', meetingType = 'zoom') => {
+  // Group 10 audit cycle, slice D (G10-34, item 21): no meetingLink is
+  // sent anymore. The server resolves the link from the consultant's own
+  // profile; the client never supplies their own session's link.
+  bookTimeSlot: (sessionId, consultantId, date, startTime, durationMinutes = 120, timezone = 'America/New_York', meetingType = 'zoom') => {
     return api.post(`/scheduling/sessions/${sessionId}/book-slot`, {
       consultantId,
       date,
       startTime,
       durationMinutes,
-      meetingLink,
       timezone,
       meetingType,
     });

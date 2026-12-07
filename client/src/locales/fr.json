@@ -16436,7 +16436,14 @@
         "yes": "Oui",
         "no": "Non, j'ai besoin d'aide pour en choisir un"
       },
-      "servicesPanelHeading": "Voici ce que nous pouvons vous aider à mettre en place"
+      "servicesPanelHeading": "Voici ce que nous pouvons vous aider à mettre en place",
+      "browseConsultants": {
+        "title": "Trouver un consultant",
+        "subtitle": "Parcourez les consultants approuvés, ouvrez leur profil public ou démarrez votre demande avec l'un d'eux.",
+        "viewProfile": "Voir le profil",
+        "startWith": "Commencer avec {{name}}",
+        "minimumPrice": "À partir de {{amount}}"
+      }
     },
     "email": "E-mail",
     "firstName": "Prénom",
@@ -16822,7 +16829,19 @@
     "feedbackCount": "Nombre de commentaires",
     "positive": "Positif",
     "negative": "Négatif",
-    "date": "Date"
+    "date": "Date",
+    "consultantRevenue": {
+      "viewRevenue": "Voir les revenus",
+      "title": "Revenus de {{name}}",
+      "totalRevenue": "Revenus totaux",
+      "pendingRevenue": "Revenus en attente",
+      "refundedRevenue": "Revenus remboursés",
+      "completedPayments": "{{count}} paiements terminés",
+      "pendingPayments": "{{count}} paiements en attente",
+      "refundedPayments": "{{count}} paiements remboursés",
+      "mixedCurrencies": "Ces paiements mélangent plusieurs devises ({{currencies}}) : aucune devise unique ne s'applique.",
+      "loadError": "Impossible de charger les revenus de ce consultant."
+    }
   },
   "scheduling": {
     "paymentRequired": "Payez cette séance avant de réserver un créneau.",
@@ -16909,7 +16928,8 @@
     "attendanceConfirmedByConsultant": "Le consultant a confirmé sa présence",
     "accept": "Accepter",
     "decline": "Refuser",
-    "withdraw": "Retirer"
+    "withdraw": "Retirer",
+    "consultantProvidesLink": "Votre consultant fournit le lien de la réunion pour cette session."
   },
   "regionForm": {
     "boundaryTypes": {
@@ -29040,7 +29060,9 @@
       "cutPending": "Votre demande de commission de {{percent}} % attend l’approbation d’un administrateur. Votre commission actuelle reste de {{currentPercent}} % en attendant.",
       "cutFloorHint": "La commission OxSteed ne peut pas descendre sous {{percent}} % sans l’approbation d’un administrateur. Enregistrer une valeur inférieure envoie une demande.",
       "limit": "Limite de recommandations actives : {{count}}",
-      "viewPublic": "Voir votre profil public"
+      "viewPublic": "Voir votre profil public",
+      "minPackageFloor": "Prix minimum du forfait : {{amount}}",
+      "referralLimitCap": "Plafond de références actives : {{count}}"
     },
     "portfolio": {
       "label": "Portfolio",
@@ -29196,7 +29218,9 @@
         "yearsExperience": "Années d’expérience",
         "defaultCut": "Commission OxSteed par défaut (bps)",
         "referralLimit": "Limite de referrals",
-        "minimumPackageCents": "Montant minimum du package (centimes)"
+        "minimumPackageCents": "Montant minimum du package (centimes)",
+        "defaultMeetingLink": "Lien de réunion par défaut",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Acceptation des referrals",
@@ -29403,7 +29427,17 @@
     "starting": "Démarrage…",
     "startButton": "Démarrer la mission",
     "overdue": "en retard",
-    "adminEmpty": "Aucun jalon pour cette mission pour l’instant."
+    "adminEmpty": "Aucun jalon pour cette mission pour l’instant.",
+    "addMilestone": {
+      "title": "Ajouter un jalon",
+      "namePlaceholder": "Nom du jalon",
+      "type": "Type",
+      "dueDate": "Date d'échéance",
+      "descriptionPlaceholder": "Ce que le client reçoit.",
+      "submit": "Ajouter au tableau",
+      "nameRequired": "Le nom du jalon est requis."
+    },
+    "milestoneAdded": "Jalon ajouté au tableau."
   },
   "consultantChange": {
     "title": "Modifications",
@@ -29571,7 +29605,8 @@
       "oxsteedShare": "Part d’OxSteed",
       "refunded": "Remboursé : {{amount}} sur {{count}} paiements.",
       "title": "Ce que le travail terminé a rapporté",
-      "yourShare": "Votre part"
+      "yourShare": "Votre part",
+      "mixedCurrencies": "Ces totaux mélangent plusieurs devises ({{currencies}}) : aucune devise unique ne s'applique."
     },
     "hint": "Les rapports couvrent uniquement vos propres missions. Les gains sont les paiements terminés répartis selon la part convenue.",
     "label": "Gérer la pratique",

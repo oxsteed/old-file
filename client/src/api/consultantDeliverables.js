@@ -9,6 +9,12 @@ export const deliverablesApi = {
   startEngagement: (requestId) => api.post(`/consulting/contractor/referrals/${encodeURIComponent(requestId)}/start-engagement`),
   listMyEngagements: (params = {}) => api.get('/consulting/contractor/engagements', { params }),
   listContractorDeliverables: (sessionId) => api.get(`/consulting/contractor/sessions/${encodeURIComponent(sessionId)}/deliverables`),
+  // Group 10 audit cycle, slice D (G10-C1, item 17): the consultant adds
+  // a milestone mid-engagement; the board is no longer seed-only.
+  addDeliverable: (sessionId, payload) => api.post(
+    `/consulting/contractor/sessions/${encodeURIComponent(sessionId)}/deliverables`,
+    payload,
+  ),
   updateDeliverableStatus: (sessionId, deliverableId, status) => api.patch(
     `/consulting/contractor/sessions/${encodeURIComponent(sessionId)}/deliverables/${encodeURIComponent(deliverableId)}/status`,
     { status },

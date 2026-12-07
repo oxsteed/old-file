@@ -133,6 +133,9 @@ const NOTIFICATION_TYPES = [
   { type: 'consulting_engagement_started', group: 'work' },
   { type: 'consulting_draft_delivered', group: 'work' },
   { type: 'consulting_milestone_accepted', group: 'work' },
+  // Group 10 audit cycle, slice D (G10-C1, item 17): milestone added
+  // mid-engagement by the consultant.
+  { type: 'consulting_milestone_added', group: 'work' },
   { type: 'consulting_deliverable_feedback', group: 'work' },
   { type: 'consulting_change_requested', group: 'work' },
   { type: 'consulting_change_approved', group: 'work' },

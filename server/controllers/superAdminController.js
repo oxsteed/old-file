@@ -78,6 +78,10 @@ const NUMERIC_SETTING_LIMITS = {
   min_helper_rating: [0, 5],
   // G10-8 (D-938, D-963): the consultant cut floor, in basis points.
   consultant_oxsteed_cut_floor_bps: [0, 10000],
+  // G10-8 residual (item 13, D-1417): the minimum-package price floor
+  // in cents and the active-referral limit cap.
+  consultant_minimum_package_price_floor_cents: [0, 10000000],
+  consultant_active_referral_limit_cap: [1, 100],
 };
 
 function parsePlatformSettingValue(row, rawValue) {

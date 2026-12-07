@@ -93,6 +93,10 @@ const PROFILE_FIELDS = [
   ['Languages', 'languages', 'consultantContractorDashboard.profile.fields.languages', 'consultantContractorDashboard.profile.fields.languagesPlaceholder'],
   ['Specialties', 'specialties', 'consultantContractorDashboard.profile.fields.specialties', 'consultantContractorDashboard.profile.fields.specialtiesPlaceholder'],
   ['Timezone', 'timezone', 'consultantContractorDashboard.profile.fields.timezone', 'consultantContractorDashboard.profile.fields.timezonePlaceholder'],
+  // Group 10 audit cycle, slice D (G10-34, item 21): the consultant's own
+  // meeting-room URL. Bookings use this link; the client is never asked
+  // to supply one.
+  ['Default meeting link', 'default_meeting_link', 'consultantContractorDashboard.profile.fields.defaultMeetingLink', 'consultantContractorDashboard.profile.fields.defaultMeetingLinkPlaceholder'],
 ];
 
 const PROFILE_NUMERIC_FIELDS = [
@@ -108,11 +112,11 @@ const PROFILE_TOGGLES = [
   ['Profile active', 'is_active', 'consultantContractorDashboard.profile.toggles.profileActive'],
 ];
 
-function centsToFriendly(cents) {
+function centsToFriendly(cents, currency) {
   const n = Number(cents || 0) / 100;
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
-    currency: 'USD',
+    currency: currency || 'USD',
     maximumFractionDigits: 0,
   }).format(n);
 }
@@ -1272,6 +1276,7 @@ export default function ConsultantContractorDashboard() {
     accepts_virtual_consulting: true,
     is_active: true,
     timezone: '',
+    default_meeting_link: '',
   });
 
   async function loadDashboard() {
@@ -1299,6 +1304,7 @@ export default function ConsultantContractorDashboard() {
         accepts_virtual_consulting: profile.accepts_virtual_consulting !== false,
         is_active: profile.is_active !== false,
         timezone: profile.timezone || '',
+        default_meeting_link: profile.default_meeting_link || '',
       });
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantContractorDashboard.errors.load', 'Failed to load consultant dashboard.'));
@@ -1581,7 +1587,12 @@ export default function ConsultantContractorDashboard() {
               {dashboard?.pricingSummary && (
                 <div className="mt-5 rounded-2xl border border-gray-800 bg-[#111318] p-4">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('consultantContractorDashboard.pricing.label')}</p>
-                  <p className="mt-2 text-sm text-gray-200">{t('consultantContractorDashboard.pricing.minimum', { amount: centsToFriendly(dashboard.pricingSummary.minimum_package_price_cents) })}</p>
+                  <p className="mt-2 text-sm text-gray-200">{t('consultantContractorDashboard.pricing.minimum', { amount: centsToFriendly(dashboard.pricingSummary.minimum_package_price_cents, dashboard.pricingSummary.currency) })}</p>
+                  {/* G10-8 residual (item 13, D-1417): the price floor and
+                      referral cap the profile save clamps to. */}
+                  {dashboard.pricingSummary.min_package_price_floor_cents != null && (
+                    <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.minPackageFloor', { amount: centsToFriendly(dashboard.pricingSummary.min_package_price_floor_cents, dashboard.pricingSummary.currency) })}</p>
+                  )}
                   <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.cut', { percent: ((dashboard.pricingSummary.default_oxsteed_cut_bps || 0) / 100).toFixed(2) })}</p>
                   {/* G10-8 (D-938, D-963): the cut floor, the effective cut
                       on new referrals, and any pending below-floor request. */}
@@ -1596,6 +1607,9 @@ export default function ConsultantContractorDashboard() {
                     <p className="mt-1 text-sm text-yellow-400">{t('consultantContractorDashboard.pricing.cutPending', { percent: ((dashboard.pricingSummary.pending_cut_request.requested_cut_bps || 0) / 100).toFixed(2), currentPercent: ((dashboard.pricingSummary.default_oxsteed_cut_bps || 0) / 100).toFixed(2) })}</p>
                   )}
                   <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.limit', { count: dashboard.pricingSummary.active_referral_limit })}</p>
+                  {dashboard.pricingSummary.active_referral_limit_cap != null && (
+                    <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.referralLimitCap', { count: dashboard.pricingSummary.active_referral_limit_cap })}</p>
+                  )}
                   {profile.approval_status === 'approved' && user?.id && (
                     <a href={`/consultants/${user.id}`} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-orange-300 hover:text-orange-200" data-track="ui.c62ffb2364.11">
                       {t('consultantContractorDashboard.pricing.viewPublic')}

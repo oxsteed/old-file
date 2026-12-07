@@ -16436,7 +16436,14 @@
         "yes": "Sí",
         "no": "No, necesito ayuda para elegir uno."
       },
-      "servicesPanelHeading": "Esto es lo que podemos ayudarte a configurar"
+      "servicesPanelHeading": "Esto es lo que podemos ayudarte a configurar",
+      "browseConsultants": {
+        "title": "Encuentra un consultor",
+        "subtitle": "Explora consultores aprobados y abre su perfil público, o inicia tu solicitud con uno de ellos.",
+        "viewProfile": "Ver perfil",
+        "startWith": "Empezar con {{name}}",
+        "minimumPrice": "Desde {{amount}}"
+      }
     },
     "email": "Correo electrónico",
     "firstName": "Nombre",
@@ -16822,7 +16829,19 @@
     "feedbackCount": "Cantidad de Retroalimentación",
     "positive": "Positiva",
     "negative": "Negativa",
-    "date": "Fecha"
+    "date": "Fecha",
+    "consultantRevenue": {
+      "viewRevenue": "Ver ingresos",
+      "title": "Ingresos de {{name}}",
+      "totalRevenue": "Ingresos totales",
+      "pendingRevenue": "Ingresos pendientes",
+      "refundedRevenue": "Ingresos reembolsados",
+      "completedPayments": "{{count}} pagos completados",
+      "pendingPayments": "{{count}} pagos pendientes",
+      "refundedPayments": "{{count}} pagos reembolsados",
+      "mixedCurrencies": "Estos pagos mezclan monedas ({{currencies}}), por lo que no aplica una sola moneda.",
+      "loadError": "No se pudieron cargar los ingresos de este consultor."
+    }
   },
   "scheduling": {
     "paymentRequired": "Paga esta sesión antes de reservar un horario.",
@@ -16909,7 +16928,8 @@
     "attendanceConfirmedByConsultant": "El consultor confirmó su asistencia",
     "accept": "Aceptar",
     "decline": "Rechazar",
-    "withdraw": "Retirar"
+    "withdraw": "Retirar",
+    "consultantProvidesLink": "Tu consultor proporciona el enlace de la reunión para esta sesión."
   },
   "regionForm": {
     "boundaryTypes": {
@@ -29040,7 +29060,9 @@
       "cutPending": "Tu solicitud de una comisión del {{percent}}% está esperando la aprobación de un administrador. Tu comisión actual se mantiene en {{currentPercent}}% hasta entonces.",
       "cutFloorHint": "La comisión de OxSteed no puede bajar del {{percent}}% sin la aprobación de un administrador. Guardar un valor menor envía una solicitud.",
       "limit": "Límite de referencias activas: {{count}}",
-      "viewPublic": "Ver tu perfil público"
+      "viewPublic": "Ver tu perfil público",
+      "minPackageFloor": "Precio mínimo de paquete: {{amount}}",
+      "referralLimitCap": "Límite máximo de referencias: {{count}}"
     },
     "portfolio": {
       "label": "Portafolio",
@@ -29196,7 +29218,9 @@
         "yearsExperience": "Años de experiencia",
         "defaultCut": "Comisión OxSteed por defecto (bps)",
         "referralLimit": "Límite de referencias",
-        "minimumPackageCents": "Centavos mínimos del paquete"
+        "minimumPackageCents": "Centavos mínimos del paquete",
+        "defaultMeetingLink": "Enlace de reunión predeterminado",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Aceptar referencias",
@@ -29403,7 +29427,17 @@
     "starting": "Iniciando…",
     "startButton": "Iniciar compromiso",
     "overdue": "vencido",
-    "adminEmpty": "Aún no hay hitos en este compromiso."
+    "adminEmpty": "Aún no hay hitos en este compromiso.",
+    "addMilestone": {
+      "title": "Añadir hito",
+      "namePlaceholder": "Nombre del hito",
+      "type": "Tipo",
+      "dueDate": "Fecha límite",
+      "descriptionPlaceholder": "Lo que recibe el cliente.",
+      "submit": "Añadir al tablero",
+      "nameRequired": "Se requiere el nombre del hito."
+    },
+    "milestoneAdded": "Hito añadido al tablero."
   },
   "consultantChange": {
     "title": "Cambios",
@@ -29571,7 +29605,8 @@
       "oxsteedShare": "Parte de OxSteed",
       "refunded": "Reembolsado: {{amount}} en {{count}} pagos.",
       "title": "Lo que ganó el trabajo completado",
-      "yourShare": "Su parte"
+      "yourShare": "Su parte",
+      "mixedCurrencies": "Estos totales mezclan monedas ({{currencies}}), por lo que no aplica una sola moneda."
     },
     "hint": "Los informes cubren solo sus propios compromisos. Las ganancias son pagos completados divididos según el porcentaje acordado.",
     "label": "Operar la práctica",

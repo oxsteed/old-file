@@ -43,7 +43,6 @@ export default function ConsultantScheduleSelector({
   const [slotsMeta, setSlotsMeta] = useState(null);
   const [durationMinutes, setDurationMinutes] = useState(120);
   const [loading, setLoading] = useState(false);
-  const [meetingLink, setMeetingLink] = useState('');
   const [timezone, setTimezone] = useState('America/New_York');
   // Group 10 item 507: engagement format picker. Defaults to zoom; the
   // chosen format is plumbed through book-slot and stored on the row.
@@ -132,13 +131,15 @@ export default function ConsultantScheduleSelector({
       // The booking posts the canonical date and time (the consultant's
       // zone); the client-zone times are display only (item 517).
       const canonicalZone = slotsMeta?.timezone || 'America/New_York';
+      // Group 10 audit cycle, slice D (G10-34, item 21): the meeting link
+      // is the consultant's own, resolved server-side from their profile.
+      // The client is no longer asked to supply their session's link.
       const response = await schedulingApi.bookTimeSlot(
         sessionId,
         consultantId,
         selectedDate,
         selectedSlot,
         durationMinutes,
-        meetingLink || null,
         canonicalZone,
         meetingType,
       );
@@ -358,18 +359,9 @@ export default function ConsultantScheduleSelector({
               </p>
             )}
           </div>
-          <div style={{ marginBottom: '1.5rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500' }}>
-              {t('scheduling.meetingLink')}
-            </label>
-            <input
-              type="url"
-              placeholder="https://zoom.us/..."
-              value={meetingLink}
-              onChange={(e) => setMeetingLink(e.target.value)}
-              style={inputStyle}
-            />
-          </div>
+          <p className="css-review-line">
+            {t('scheduling.consultantProvidesLink')}
+          </p>
         </>
       )}
 

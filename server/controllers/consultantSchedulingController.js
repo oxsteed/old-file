@@ -442,7 +442,10 @@ exports.createScheduledSession = async (req, res) => {
 exports.bookTimeSlot = async (req, res) => {
   try {
     const { sessionId } = req.params;
-    const { consultantId, date, startTime, meetingLink, timezone } = req.body;
+    // G10-34 (item 21, D-1423): no meetingLink is read from the body
+    // anymore. The link is resolved below from the consultant's own
+    // profile; a client-supplied link is ignored outright.
+    const { consultantId, date, startTime, timezone } = req.body;
     const durationMinutes = parseInt(req.body.durationMinutes, 10) || 120;
     // Group 10 item 507: the client scheduling UI picks the engagement
     // format; it is stored on the scheduled row (meeting_type CHECK in
@@ -557,6 +560,27 @@ exports.bookTimeSlot = async (req, res) => {
     if (availableSlots.length === 0) {
       return res.status(409).json({ error: 'Selected time slot is not available' });
     }
+
+    // G10-34 (item 21, D-1423): the meeting link comes from the
+    // consultant's own profile (default_meeting_link), never from the
+    // client. A client-supplied meetingLink in the request body is
+    // ignored outright: the client was asked to supply their own
+    // session's link, which is backwards. A consultant who has not set
+    // one leaves meeting_link NULL and the portal Join degrades as
+    // before, now with the gap owned by the consultant's profile.
+    let consultantMeetingLink = null;
+    try {
+      const { rows: profileRows } = await db.query(
+        `SELECT default_meeting_link FROM consultant_contractor_profiles WHERE user_id = $1`,
+        [consultantId]
+      );
+      const stored = String(profileRows[0]?.default_meeting_link || '').trim();
+      consultantMeetingLink = stored === '' ? null : stored;
+    } catch (profileErr) {
+      logger.warn('Consultant meeting link lookup failed, booking without a link', { consultantId, error: profileErr.message });
+      consultantMeetingLink = null;
+    }
+    const meetingLink = consultantMeetingLink;
 
     // Under enforcement, serialize competing bookings before checking for overlaps.
     // Note: status valid values per migration 103 CHECK: pending_confirmation, confirmed, completed, no_show, cancelled.

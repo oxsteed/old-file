@@ -195,7 +195,7 @@ exports.getUserConsultingSessions = async (req, res) => {
       const result = await client.query(
         `SELECT id, email, first_name, last_name, business_name, service_tier, status, scheduled_at, created_at
          FROM consulting_sessions
-         WHERE user_id = $1
+         WHERE user_id = $1 AND status <> 'archived'
          ORDER BY created_at DESC
          LIMIT 50`,
         [req.user.id]
