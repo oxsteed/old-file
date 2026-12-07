@@ -102,8 +102,12 @@ describe('D-1573/D-1574 load cooling and payout security cool-down', () => {
     ]);
     await cooling.assertLoadCooled(client, { customerId: USER, amountCents: 1, currencyCode: 'USD' });
     const call = client.calls.find(([sql]) => sql.includes('FROM oxsteed_credit_topups'));
-    expect(call[0]).toContain("payment_method_type = 'us_bank_account'");
+    // D-1598 (slice C): the long window covers every bank debit in the
+    // Slice A method table, not just ACH.
+    expect(call[0]).toContain('payment_method_type = ANY($5::text[])');
     expect(call[1][3]).toBe(168);
+    expect([...call[1][4]].sort()).toEqual(
+      ['acss_debit', 'au_becs_debit', 'bacs_debit', 'sepa_debit', 'us_bank_account']);
   });
 
   test('tier cooling hours are 72/48/24 by tier', () => {

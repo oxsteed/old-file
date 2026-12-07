@@ -3020,7 +3020,9 @@
       "proof_upload_failed": "L’import du reçu a échoué. Vérifiez le fichier et réessayez.",
   "credit_currency_unresolved": "Nous n’avons pas pu déterminer la devise à utiliser. Vérifiez que votre pays est vérifié et réessayez.",
   "credit_currency_mismatch": "La devise de cette recharge ne correspond pas à votre pays vérifié. Actualisez et réessayez.",
-  "restaurant_topup_currency_unresolved": "Ce restaurant n’a pas de devise définie pour les recharges. Demandez au restaurant d’en définir une et réessayez."
+  "restaurant_topup_currency_unresolved": "Ce restaurant n’a pas de devise définie pour les recharges. Demandez au restaurant d’en définir une et réessayez.",
+  "credit_payout_destination_unsupported": "Nous ne pouvons pas encore verser sur un compte bancaire dans ce pays. Choisissez un compte dans un pays pris en charge.",
+  "credit_payout_destination_currency_mismatch": "Cette devise ne correspond pas au pays du compte. Utilisez la devise de ce pays et réessayez."
     }
   },
   "walletTopup": {
