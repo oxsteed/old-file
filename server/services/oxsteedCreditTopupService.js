@@ -298,22 +298,61 @@ async function createTopup({ customerId, amountCents, currencyCode, idempotencyK
     : idempotencyKey;
   const normalizedKey = normalizeIdempotencyKey(rawKey);
 
+  // G-22 (D-1317): a business-funded top-up must name the business
+  // payment method that funds it. The funder's own personal card is
+  // not acceptable as "business-funded": the named row must be a
+  // registered, enabled Stripe method of this business. Verified here,
+  // inside the creation transaction, so the business path and the
+  // retry path (which reuses the stored row) enforce the same rule and
+  // a method disabled after funding cannot fund a retry.
+  let businessPaymentMethodId = null;
+  if (fundedBy) {
+    const rawMethodId = fundedBy.businessPaymentMethodId ?? fundedBy.business_payment_method_id ?? null;
+    if (!rawMethodId || typeof rawMethodId !== 'string' || !rawMethodId.trim()) {
+      fail(
+        'A business payment method is required to fund member Credit. A personal card cannot fund a business-funded top-up.',
+        'credit_topup_business_payment_method_required',
+        400,
+      );
+    }
+    businessPaymentMethodId = rawMethodId.trim();
+  }
+
   // The controller runs the fiat compliance gate first; the service still
   // asserts the rail kill switch itself before any persistent side effect.
   const { row: insertedOrExisting, created } = await withTransaction(pool, async (client) => {
     await assertCreditRailEnabled(client);
+    if (fundedBy) {
+      const { rows: [method] } = await client.query(
+        `SELECT id, business_id, payment_provider, is_enabled
+           FROM business_payment_methods WHERE id = $1`,
+        [businessPaymentMethodId]
+      );
+      if (!method
+        || String(method.business_id) !== String(fundedBy.businessId)
+        || method.is_enabled !== true
+        || method.payment_provider !== 'stripe') {
+        fail(
+          'A business payment method is required to fund member Credit. A personal card cannot fund a business-funded top-up.',
+          'credit_topup_business_payment_method_required',
+          400,
+        );
+      }
+    }
     const { rows } = await client.query(
       `INSERT INTO oxsteed_credit_topups
          (customer_id, amount_cents, currency_code, status, idempotency_key, expires_at,
-          funded_by_user_id, funded_by_business_id, funding_reason, retried_from_topup_id)
-       VALUES ($1, $2, $3, 'pending', $4, NOW() + INTERVAL '30 minutes', $5, $6, $7, $8)
+          funded_by_user_id, funded_by_business_id, funding_reason, retried_from_topup_id,
+          business_payment_method_id)
+       VALUES ($1, $2, $3, 'pending', $4, NOW() + INTERVAL '30 minutes', $5, $6, $7, $8, $9)
        ON CONFLICT (idempotency_key) DO NOTHING
        RETURNING *`,
       [customerId, amount, currency, normalizedKey,
         fundedBy ? fundedBy.userId : null,
         fundedBy ? fundedBy.businessId : null,
         fundedBy ? String(fundedBy.reason || '').slice(0, 500) : null,
-        retriedFromTopupId || null]
+        retriedFromTopupId || null,
+        fundedBy ? businessPaymentMethodId : null]
     );
     if (rows[0]) {
       if (fundedBy) {
@@ -333,6 +372,7 @@ async function createTopup({ customerId, amountCents, currencyCode, idempotencyK
               currencyCode: currency,
               businessId: String(fundedBy.businessId),
               fundedByUserId: String(fundedBy.userId),
+              businessPaymentMethodId,
             }),
           ]
         );
@@ -357,6 +397,9 @@ async function createTopup({ customerId, amountCents, currencyCode, idempotencyK
   }
   if (fundedBy && String(topup.funded_by_business_id || '') !== String(fundedBy.businessId)) {
     fail('Credit top-up idempotency key was already used for a different funding business', 'credit_topup_idempotency_conflict', 409);
+  }
+  if (fundedBy && String(topup.business_payment_method_id || '') !== String(businessPaymentMethodId)) {
+    fail('Credit top-up idempotency key was already used with a different business payment method', 'credit_topup_idempotency_conflict', 409);
   }
 
   if (topup.status === 'completed') {
@@ -586,6 +629,11 @@ async function retryBusinessTopup({ businessId, funderId, topupId, idempotencyKe
     userId: funderId,
     businessId,
     reason: original.funding_reason || '',
+    // G-22 (D-1317): the retry funds from the same business payment
+    // method as the original. A pre-migration original recorded no
+    // method, so its retry is refused by createTopup with the same
+    // clear error; the funder funds anew instead.
+    businessPaymentMethodId: original.business_payment_method_id || null,
   };
   const existingChild = await getTopupRetryChild({ topupId: original.id });
   if (existingChild) {
@@ -623,23 +671,26 @@ async function retryBusinessTopup({ businessId, funderId, topupId, idempotencyKe
 // R-3: resolve the actor for top-up settlement journal posts.
 // Migration 487's trigger rejects load/adjustment posts unless the
 // actor is an admin with a user id and a real reason. A Stripe webhook
-// has no human admin, so settlement posted as actorType 'system' and
-// fails on any database where 487 is applied: Stripe-paid top-ups
+// has no human admin, so settlement used to post as actorType 'system'
+// and fail on any database where 487 is applied: Stripe-paid top-ups
 // then never credit and the customer wallet stays empty.
-// When OXSTEED_CREDIT_SERVICE_ADMIN_ID names an existing admin user,
-// settlement posts as that admin with reason 'stripe top-up
-// settlement'. When it is unset, or names no admin user, the current
-// behavior is preserved exactly (system actor + a loud log), because
-// deployments where 487 is not applied still complete top-ups through
-// the system actor today. Emile must set the value in Coolify to the
-// id of a dedicated service-admin user (role admin) for any deployment
-// where 487 is applied. Whether 487 is applied in production is
-// UNVERIFIED (Emile's domain).
+// Slice D (D-1338): the system-actor fallback is removed. When
+// OXSTEED_CREDIT_SERVICE_ADMIN_ID is unset, or names no active admin
+// user, this throws a loud 500 instead of posting as 'system': the
+// caller parks the top-up as requires_attention, records a critical
+// incident, and rethrows, so a misconfigured deploy fails loudly
+// instead of silently never crediting. Production is unaffected (the
+// value is set); this is a fail-loud guard for a future misconfigured
+// deploy. Set it in Coolify to a dedicated service-admin user id.
 async function resolveTopupSettlementActor(client) {
   const serviceAdminId = String(process.env.OXSTEED_CREDIT_SERVICE_ADMIN_ID || '').trim();
   if (!serviceAdminId) {
-    logger.warn('[credit-topup] OXSTEED_CREDIT_SERVICE_ADMIN_ID is not set; top-up settlement posts as actorType system and will fail on databases with migration 487 applied. Set it in Coolify to a dedicated service-admin user id.');
-    return { actorType: 'system', actorUserId: null, reason: 'Stripe top-up' };
+    logger.error('[credit-topup] OXSTEED_CREDIT_SERVICE_ADMIN_ID is not set; refusing to post the top-up settlement as actor system. Set it in Coolify to a dedicated service-admin user id.');
+    throw new AppError(
+      'OXSTEED_CREDIT_SERVICE_ADMIN_ID is not set; refusing to post the top-up settlement without an administrator actor',
+      500,
+      'credit_topup_service_admin_missing',
+    );
   }
   const { rows } = await client.query(
     `SELECT id, role FROM users WHERE id = $1 AND is_active = TRUE`,
@@ -649,8 +700,12 @@ async function resolveTopupSettlementActor(client) {
   // Migration 477 binds the admin actor label to an active user with
   // role admin or super_admin; anything else is not attributable.
   if (!admin || !['admin', 'super_admin'].includes(admin.role)) {
-    logger.error('[credit-topup] OXSTEED_CREDIT_SERVICE_ADMIN_ID does not name an admin user; falling back to the system actor (top-up settlement will fail on databases with migration 487 applied).');
-    return { actorType: 'system', actorUserId: null, reason: 'Stripe top-up' };
+    logger.error('[credit-topup] OXSTEED_CREDIT_SERVICE_ADMIN_ID does not name an active admin user; refusing to post the top-up settlement as actor system.');
+    throw new AppError(
+      'OXSTEED_CREDIT_SERVICE_ADMIN_ID does not name an active admin user; refusing to post the top-up settlement without an administrator actor',
+      500,
+      'credit_topup_service_admin_invalid',
+    );
   }
   return { actorType: 'admin', actorUserId: admin.id, reason: 'stripe top-up settlement' };
 }

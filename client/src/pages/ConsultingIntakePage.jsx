@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
 import api from '../api/axios';
+import { formatCents } from '../lib/format';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
 import {
   ALL_COUNTRIES,
@@ -188,6 +189,27 @@ export default function ConsultingIntakePage() {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(1);
+  // Group 10 audit cycle, slice D (G10-40, item 22): the intake page is
+  // the consulting discovery surface. Approved consultants are listed
+  // here with links to their public profiles; picking one addresses the
+  // intake to them through the existing ?consultant= flow.
+  const [directory, setDirectory] = useState([]);
+  const [directoryLoaded, setDirectoryLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get('/consulting/contractor/public')
+      .then(({ data }) => {
+        if (!cancelled) {
+          setDirectory(Array.isArray(data?.consultants) ? data.consultants : []);
+          setDirectoryLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDirectoryLoaded(true);
+      });
+    return () => { cancelled = true; };
+  }, []);
   // Group 10 Slice B (511): an intake addressed to a consultant from their
   // public profile (?consultant=<userId>). The profile must be approved and
   // active; anything else leaves the intake unaddressed rather than
@@ -524,6 +546,64 @@ export default function ConsultingIntakePage() {
               }}>
                 {t('consulting.intake.addressedUnavailable')}
               </div>
+            )}
+
+            {/* Group 10 audit cycle, slice D (G10-40, item 22): approved
+                consultants, linked to their public profiles. Shown on the
+                first step only, and hidden once the intake is addressed to
+                one consultant. */}
+            {step === 1 && !addressedConsultant && directoryLoaded && directory.length > 0 && (
+              <section aria-label={t('consulting.intake.browseConsultants.title')} className="g10d-dir">
+                <h2 className="g10d-dir-title">{t('consulting.intake.browseConsultants.title')}</h2>
+                <p className="g10d-dir-sub">
+                  {t('consulting.intake.browseConsultants.subtitle')}
+                </p>
+                <ul className="g10d-dir-list">
+                  {directory.map((consultant) => {
+                    const name = `${consultant.first_name || ''} ${consultant.last_name || ''}`.trim();
+                    const pricing = consultant.pricingSummary || {};
+                    return (
+                      <li key={consultant.user_id} className="g10d-dir-card">
+                        <div className="g10d-dir-head">
+                          <Link
+                            to={`/consultants/${encodeURIComponent(consultant.user_id)}`}
+                            className="g10d-dir-name"
+                            data-track="ui.b0ba1057d1.9"
+                          >
+                            {name}
+                          </Link>
+                          <span className="g10d-dir-price">
+                            {t('consulting.intake.browseConsultants.minimumPrice', {
+                              amount: formatCents(pricing.minimum_package_price_cents || 0, { maximumFractionDigits: 0, ...(pricing.currency ? { currency: pricing.currency } : {}) }),
+                            })}
+                          </span>
+                        </div>
+                        {consultant.headline && (
+                          <p className="g10d-dir-headline">{consultant.headline}</p>
+                        )}
+                        {(consultant.specialties || []).length > 0 && (
+                          <p className="g10d-dir-specs">
+                            {(consultant.specialties || []).slice(0, 3).join(' • ')}
+                          </p>
+                        )}
+                        <div className="g10d-dir-actions">
+                          <Link to={`/consultants/${encodeURIComponent(consultant.user_id)}`} className="g10d-dir-link" data-track="ui.b0ba1057d1.10">
+                            {t('consulting.intake.browseConsultants.viewProfile')}
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/consulting-intake?consultant=${encodeURIComponent(consultant.user_id)}`)}
+                            className="g10d-dir-start"
+                            data-track="ui.b0ba1057d1.11"
+                          >
+                            {t('consulting.intake.browseConsultants.startWith', { name })}
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
             )}
 
             {/* STEP 1: CONTACT */}

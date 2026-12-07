@@ -26,7 +26,7 @@ const LABELS = {
   th: { 'helper.offer_services': 'การให้บริการ', 'business.own': 'การดำเนินธุรกิจ', 'restaurant.own': 'การดำเนินร้านอาหาร', 'consultant.accept_paying_clients': 'การให้คำปรึกษาแก่ลูกค้าที่ชำระเงิน', 'tool_owner.list_equipment': 'การให้เช่าอุปกรณ์', 'logistics.ship': 'การจัดส่งด้วย OxSteed Logistics', 'investor.reporting': 'รายงานสำหรับนักลงทุน', 'franchise.operate': 'การดำเนินงานแฟรนไชส์' },
 };
 
-const E = (submitted, needs, approved, declined, suspended, revoked, active) => ({
+const E = (submitted, needs, approved, declined, suspended, revoked, active, expired) => ({
   'access_request.submitted': submitted,
   'access_request.needs_information': needs,
   'access_request.approved': approved,
@@ -34,6 +34,7 @@ const E = (submitted, needs, approved, declined, suspended, revoked, active) => 
   'access_grant.suspended': suspended,
   'access_grant.revoked': revoked,
   'access_grant.active': active,
+  'access_grant.expired': expired,
 });
 
 const COPY = {
@@ -45,6 +46,7 @@ const COPY = {
     ['Acesso pausado', (c) => `Seu acesso para ${c} está pausado. Sua conta de cliente continua funcionando.`],
     ['Acesso removido', (c) => `Seu acesso para ${c} foi removido. Sua conta de cliente continua funcionando.`],
     ['Acesso restabelecido', (c) => `Seu acesso para ${c} está ativo novamente.`],
+    ['Acesso expirado', (c) => `Seu acesso para ${c} expirou. Sua conta de cliente continua funcionando.`],
   ),
   it: E(
     ['Richiesta ricevuta', (c) => `Abbiamo ricevuto la tua richiesta per ${c}. Puoi continuare a usare il tuo account durante la verifica.`],
@@ -54,6 +56,7 @@ const COPY = {
     ['Accesso sospeso', (c) => `Il tuo accesso per ${c} è sospeso. Il tuo account cliente funziona ancora.`],
     ['Accesso rimosso', (c) => `Il tuo accesso per ${c} è stato rimosso. Il tuo account cliente funziona ancora.`],
     ['Accesso ripristinato', (c) => `Il tuo accesso per ${c} è di nuovo attivo.`],
+    ['Accesso scaduto', (c) => `Il tuo accesso per ${c} è scaduto. Il tuo account cliente funziona ancora.`],
   ),
   de: E(
     ['Antrag eingegangen', (c) => `Wir haben deinen Antrag für ${c} erhalten. Du kannst dein Konto während der Prüfung weiter nutzen.`],
@@ -63,6 +66,7 @@ const COPY = {
     ['Zugriff pausiert', (c) => `Dein Zugriff für ${c} ist pausiert. Dein Kundenkonto funktioniert weiterhin.`],
     ['Zugriff entfernt', (c) => `Dein Zugriff für ${c} wurde entfernt. Dein Kundenkonto funktioniert weiterhin.`],
     ['Zugriff wiederhergestellt', (c) => `Dein Zugriff für ${c} ist wieder aktiv.`],
+    ['Zugriff abgelaufen', (c) => `Dein Zugriff für ${c} ist abgelaufen. Dein Kundenkonto funktioniert weiterhin.`],
   ),
   id: E(
     ['Pengajuan diterima', (c) => `Kami telah menerima pengajuan Anda untuk ${c}. Anda tetap dapat menggunakan akun selama kami meninjaunya.`],
@@ -72,6 +76,7 @@ const COPY = {
     ['Akses dijeda', (c) => `Akses Anda untuk ${c} sedang dijeda. Akun pelanggan Anda tetap berfungsi.`],
     ['Akses dicabut', (c) => `Akses Anda untuk ${c} telah dicabut. Akun pelanggan Anda tetap berfungsi.`],
     ['Akses dipulihkan', (c) => `Akses Anda untuk ${c} aktif kembali.`],
+    ['Akses kedaluwarsa', (c) => `Akses Anda untuk ${c} telah kedaluwarsa. Akun pelanggan Anda tetap berfungsi.`],
   ),
   tr: E(
     ['Başvuru alındı', (c) => `${c} için başvurunuzu aldık. İncelerken hesabınızı kullanmaya devam edebilirsiniz.`],
@@ -81,6 +86,7 @@ const COPY = {
     ['Erişim duraklatıldı', (c) => `${c} erişiminiz duraklatıldı. Müşteri hesabınız çalışmaya devam ediyor.`],
     ['Erişim kaldırıldı', (c) => `${c} erişiminiz kaldırıldı. Müşteri hesabınız çalışmaya devam ediyor.`],
     ['Erişim geri yüklendi', (c) => `${c} erişiminiz yeniden etkin.`],
+    ['Erişim süresi doldu', (c) => `${c} için erişiminizin süresi doldu. Müşteri hesabınız çalışmaya devam ediyor.`],
   ),
   sw: E(
     ['Ombi limepokelewa', (c) => `Tumepokea ombi lako la ${c}. Unaweza kuendelea kutumia akaunti yako tunapolikagua.`],
@@ -90,6 +96,7 @@ const COPY = {
     ['Ufikiaji umesitishwa', (c) => `Ufikiaji wako wa ${c} umesitishwa kwa muda. Akaunti yako ya mteja bado inafanya kazi.`],
     ['Ufikiaji umeondolewa', (c) => `Ufikiaji wako wa ${c} umeondolewa. Akaunti yako ya mteja bado inafanya kazi.`],
     ['Ufikiaji umerejeshwa', (c) => `Ufikiaji wako wa ${c} unatumika tena.`],
+    ['Ufikiaji umeisha', (c) => `Ufikiaji wako wa ${c} umeisha. Akaunti yako ya mteja bado inafanya kazi.`],
   ),
   vi: E(
     ['Đã nhận đơn', (c) => `Chúng tôi đã nhận đơn đăng ký ${c} của bạn. Bạn vẫn có thể dùng tài khoản trong khi chúng tôi xem xét.`],
@@ -99,6 +106,7 @@ const COPY = {
     ['Quyền truy cập bị tạm dừng', (c) => `Quyền ${c} của bạn đang bị tạm dừng. Tài khoản khách hàng của bạn vẫn hoạt động.`],
     ['Quyền truy cập bị gỡ bỏ', (c) => `Quyền ${c} của bạn đã bị gỡ bỏ. Tài khoản khách hàng của bạn vẫn hoạt động.`],
     ['Quyền truy cập được khôi phục', (c) => `Quyền ${c} của bạn đã hoạt động trở lại.`],
+    ['Quyền truy cập đã hết hạn', (c) => `Quyền truy cập của bạn cho ${c} đã hết hạn. Tài khoản khách hàng của bạn vẫn hoạt động.`],
   ),
   ru: E(
     ['Заявка получена', (c) => `Мы получили вашу заявку на ${c}. Вы можете пользоваться аккаунтом, пока мы её рассматриваем.`],
@@ -108,6 +116,7 @@ const COPY = {
     ['Доступ приостановлен', (c) => `Ваш доступ (${c}) приостановлен. Клиентский аккаунт продолжает работать.`],
     ['Доступ отозван', (c) => `Ваш доступ (${c}) отозван. Клиентский аккаунт продолжает работать.`],
     ['Доступ восстановлен', (c) => `Ваш доступ (${c}) снова активен.`],
+    ['Доступ истёк', (c) => `Ваш доступ к ${c} истёк. Ваш клиентский аккаунт продолжает работать.`],
   ),
   zh: E(
     ['已收到申请', (c) => `我们已收到你关于“${c}”的申请。审核期间你可以继续使用账户。`],
@@ -117,6 +126,7 @@ const COPY = {
     ['访问已暂停', (c) => `你的“${c}”访问权限已暂停。你的客户账户仍可正常使用。`],
     ['访问已移除', (c) => `你的“${c}”访问权限已被移除。你的客户账户仍可正常使用。`],
     ['访问已恢复', (c) => `你的“${c}”访问权限已重新启用。`],
+    ['访问权限已过期', (c) => `您对${c}的访问权限已过期。您的客户帐户仍可正常使用。`],
   ),
   ja: E(
     ['申請を受け付けました', (c) => `「${c}」の申請を受け付けました。審査中もアカウントは引き続きご利用いただけます。`],
@@ -126,6 +136,7 @@ const COPY = {
     ['アクセスが一時停止されました', (c) => `「${c}」へのアクセスが一時停止されました。顧客アカウントは引き続き使えます。`],
     ['アクセスが削除されました', (c) => `「${c}」へのアクセスが削除されました。顧客アカウントは引き続き使えます。`],
     ['アクセスが復元されました', (c) => `「${c}」へのアクセスが再び有効になりました。`],
+    ['アクセスが期限切れになりました', (c) => `${c}へのアクセスが期限切れになりました。お客様アカウントは引き続きご利用いただけます。`],
   ),
   ko: E(
     ['신청이 접수되었습니다', (c) => `'${c}' 신청을 접수했습니다. 검토하는 동안에도 계정을 계속 사용할 수 있습니다.`],
@@ -135,6 +146,7 @@ const COPY = {
     ['접근이 일시 중지되었습니다', (c) => `'${c}' 접근이 일시 중지되었습니다. 고객 계정은 계속 사용할 수 있습니다.`],
     ['접근이 제거되었습니다', (c) => `'${c}' 접근이 제거되었습니다. 고객 계정은 계속 사용할 수 있습니다.`],
     ['접근이 복원되었습니다', (c) => `'${c}' 접근이 다시 활성화되었습니다.`],
+    ['액세스가 만료되었습니다', (c) => `${c}에 대한 액세스가 만료되었습니다. 고객 계정은 계속 사용할 수 있습니다.`],
   ),
   hi: E(
     ['आवेदन प्राप्त हुआ', (c) => `हमें ${c} के लिए आपका आवेदन मिल गया है। समीक्षा के दौरान आप अपना खाता इस्तेमाल करते रह सकते हैं।`],
@@ -144,6 +156,7 @@ const COPY = {
     ['पहुँच रोकी गई', (c) => `${c} के लिए आपकी पहुँच रोक दी गई है। आपका ग्राहक खाता अब भी काम करता है।`],
     ['पहुँच हटाई गई', (c) => `${c} के लिए आपकी पहुँच हटा दी गई है। आपका ग्राहक खाता अब भी काम करता है।`],
     ['पहुँच बहाल', (c) => `${c} के लिए आपकी पहुँच फिर से सक्रिय है।`],
+    ['पहुँच समाप्त हो गई', (c) => `${c} के लिए आपकी पहुँच समाप्त हो गई है। आपका ग्राहक खाता अभी भी काम करता है।`],
   ),
   ur: E(
     ['درخواست موصول ہو گئی', (c) => `ہمیں ${c} کے لیے آپ کی درخواست موصول ہو گئی ہے۔ جائزے کے دوران آپ اپنا اکاؤنٹ استعمال کرتے رہ سکتے ہیں۔`],
@@ -153,6 +166,7 @@ const COPY = {
     ['رسائی معطل', (c) => `${c} کے لیے آپ کی رسائی عارضی طور پر معطل ہے۔ آپ کا کسٹمر اکاؤنٹ اب بھی کام کرتا ہے۔`],
     ['رسائی ختم کر دی گئی', (c) => `${c} کے لیے آپ کی رسائی ختم کر دی گئی ہے۔ آپ کا کسٹمر اکاؤنٹ اب بھی کام کرتا ہے۔`],
     ['رسائی بحال', (c) => `${c} کے لیے آپ کی رسائی دوبارہ فعال ہے۔`],
+    ['رسائی ختم ہو گئی', (c) => `${c} کے لیے آپ کی رسائی ختم ہو گئی ہے۔ آپ کا کسٹمر اکاؤنٹ اب بھی کام کرتا ہے۔`],
   ),
   bn: E(
     ['আবেদন পাওয়া গেছে', (c) => `${c}-এর জন্য আপনার আবেদন আমরা পেয়েছি। পর্যালোচনার সময় আপনি অ্যাকাউন্ট ব্যবহার চালিয়ে যেতে পারেন।`],
@@ -162,6 +176,7 @@ const COPY = {
     ['অ্যাক্সেস স্থগিত', (c) => `${c}-এর জন্য আপনার অ্যাক্সেস স্থগিত করা হয়েছে। আপনার গ্রাহক অ্যাকাউন্ট এখনও কাজ করছে।`],
     ['অ্যাক্সেস সরানো হয়েছে', (c) => `${c}-এর জন্য আপনার অ্যাক্সেস সরানো হয়েছে। আপনার গ্রাহক অ্যাকাউন্ট এখনও কাজ করছে।`],
     ['অ্যাক্সেস পুনরুদ্ধার', (c) => `${c}-এর জন্য আপনার অ্যাক্সেস আবার সক্রিয়।`],
+    ['অ্যাক্সেসের মেয়াদ শেষ', (c) => `${c}-এর জন্য আপনার অ্যাক্সেসের মেয়াদ শেষ হয়েছে। আপনার গ্রাহক অ্যাকাউন্ট এখনও কাজ করছে।`],
   ),
   th: E(
     ['ได้รับใบสมัครแล้ว', (c) => `เราได้รับใบสมัคร${c}ของคุณแล้ว คุณยังใช้บัญชีได้ตามปกติระหว่างการตรวจสอบ`],
@@ -171,6 +186,7 @@ const COPY = {
     ['สิทธิ์ถูกระงับชั่วคราว', (c) => `สิทธิ์${c}ของคุณถูกระงับชั่วคราว บัญชีลูกค้าของคุณยังใช้งานได้`],
     ['สิทธิ์ถูกเพิกถอน', (c) => `สิทธิ์${c}ของคุณถูกเพิกถอนแล้ว บัญชีลูกค้าของคุณยังใช้งานได้`],
     ['คืนสิทธิ์แล้ว', (c) => `สิทธิ์${c}ของคุณกลับมาใช้งานได้อีกครั้ง`],
+    ['สิทธิ์การเข้าถึงหมดอายุ', (c) => `สิทธิ์การเข้าถึง ${c} ของคุณหมดอายุแล้ว บัญชีลูกค้าของคุณยังคงใช้งานได้`],
   ),
 };
 

@@ -4,8 +4,10 @@
  * M4 — Reliability workspace API (Releases, Migration status, DB budgets).
  *
  * All routes are admin-only behind the manage_operations grant (wired in
- * server/routes/reliability.js). Release history is recorded manually from
- * the admin UI; there is no CI/deploy webhook feed yet.
+ * server/routes/reliability.js). Release history is recorded automatically
+ * at server startup (services/releaseHistoryRecorder, slice C item 32 /
+ * Q6); the manual POST endpoint stays for rollbacks, failed deploys, and
+ * corrections. Auto rows carry source='auto', manual rows 'manual'.
  */
 
 const pool = require('../db');
@@ -23,7 +25,7 @@ const BUDGET_NAMES = ['web', 'jobs', 'exports', 'realtime'];
 async function listReleases(req, res) {
   try {
     const { rows } = await pool.query(
-      `SELECT id, version, commit_sha, status, deployed_at, deployed_by, notes
+      `SELECT id, version, commit_sha, status, deployed_at, deployed_by, notes, source
        FROM release_history
        ORDER BY deployed_at DESC, id DESC
        LIMIT 100`
@@ -54,9 +56,9 @@ async function createRelease(req, res) {
 
   try {
     const { rows } = await pool.query(
-      `INSERT INTO release_history (version, commit_sha, status, deployed_by, notes)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, version, commit_sha, status, deployed_at, deployed_by, notes`,
+      `INSERT INTO release_history (version, commit_sha, status, deployed_by, notes, source)
+       VALUES ($1, $2, $3, $4, $5, 'manual')
+       RETURNING id, version, commit_sha, status, deployed_at, deployed_by, notes, source`,
       [String(version).trim(), String(commitSha).trim(), releaseStatus, req.user?.id || null, notes ? String(notes) : null]
     );
     return sendSuccess(res, { release: rows[0] }, 201);
@@ -165,13 +167,13 @@ async function getCurrentRelease(req, res) {
     const { getReleaseMetadata } = require('../utils/release');
     const current = getReleaseMetadata();
     const { rows } = await pool.query(
-      `SELECT id, version, commit_sha, status, deployed_at, deployed_by, notes
+      `SELECT id, version, commit_sha, status, deployed_at, deployed_by, notes, source
        FROM release_history
        ORDER BY deployed_at DESC, id DESC
        LIMIT 1`
     );
     const { rows: deployedRows } = await pool.query(
-      `SELECT id, version, commit_sha, status, deployed_at, deployed_by, notes
+      `SELECT id, version, commit_sha, status, deployed_at, deployed_by, notes, source
        FROM release_history
        WHERE status = 'deployed'
        ORDER BY deployed_at DESC, id DESC

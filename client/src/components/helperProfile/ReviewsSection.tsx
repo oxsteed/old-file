@@ -10,6 +10,8 @@ interface ReviewsSectionProps {
   reviews: Review[];
   overallRating: number;
   totalCount: number;
+  /** Render only the content, with no card chrome or header (for embedding inside an accordion panel). */
+  bare?: boolean;
 }
 
 const INITIAL_DISPLAY = 3;
@@ -150,6 +152,7 @@ const ReviewsSection: React.FC<ReviewsSectionProps> = ({
   reviews,
   overallRating,
   totalCount,
+  bare = false,
 }) => {
   const { t } = useTranslation();
   const [showAll, setShowAll] = useState(false);
@@ -158,6 +161,7 @@ const ReviewsSection: React.FC<ReviewsSectionProps> = ({
 
   return (
     <SectionCard
+      bare={bare}
       id="reviews"
       title={t('helperProfile.reviews.title')}
       subtitle={t('helperProfile.reviews.verifiedReviews', { count: totalCount })}

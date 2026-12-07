@@ -84,7 +84,7 @@ describe('admin mark paid (P3-1070)', () => {
     expect(pool.connect).toHaveBeenCalled();
     expect(r.body.consulting_payment_id).toBe(44);
     const insert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO consulting_payments/.test(sql));
-    expect(insert[1]).toEqual([3, 5000, 'initial', 'off_platform_check']);
+    expect(insert[1]).toEqual([3, 5000, 'initial', 'off_platform_check', 'USD']);
   });
   test('rejects unknown methods', async () => {
     const r = res();

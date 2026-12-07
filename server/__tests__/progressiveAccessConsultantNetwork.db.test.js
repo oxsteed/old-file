@@ -140,11 +140,13 @@ describeDb('progressive consultant and business launch access', () => {
     // Group 10 Slice A (504): matching also requires profile approval, so
     // the fixture approves the contractor profile through the admin endpoint
     // rather than weakening the gate. Consultants without a profile row
-    // (e.g. the off/shadow test) have nothing to approve.
+    // (e.g. the off/shadow test) have nothing to approve. D-1444: the
+    // profile decision is pending-only (D-1405), so a profile already
+    // approved outside this helper is not decided a second time.
     const profileRows = await db.query(
-      'SELECT 1 FROM consultant_contractor_profiles WHERE user_id = $1', [consultant],
+      'SELECT approval_status FROM consultant_contractor_profiles WHERE user_id = $1', [consultant],
     );
-    if (profileRows.rows.length > 0) {
+    if (profileRows.rows.length > 0 && profileRows.rows[0].approval_status === 'pending') {
       await request(app)
         .post(`/api/consulting/contractor/admin/profiles/${consultant}/decision`)
         .set('x-test-user', reviewerId)
@@ -295,6 +297,24 @@ describeDb('progressive consultant and business launch access', () => {
         coverage_countries: ['US'], coverage_regions: ['OH'],
       }).expect(200);
     }
+    // Group 10 Slice E (G10-31 residual, D-1429): assignment now
+    // requires bookable availability, so the candidates need an active
+    // recurring row; one Monday row covers every 14-day window.
+    for (const candidate of [advisor, nextAdvisor]) {
+      await db.query(
+        `INSERT INTO consultant_availability (consultant_id, day_of_week, start_time, end_time, is_active)
+         VALUES ($1, 1, '09:00', '17:00', TRUE)`,
+        [candidate],
+      );
+    }
+    expect((await shortlist().expect(200)).body.consultants.map(({ user_id }) => user_id)).not.toContain(advisor);
+    // G10-2 (Dec 6 slice A, D-1397): a pending profile is refused at the
+    // lookup before the grant check runs.
+    await assign(advisor).expect(404);
+    // Profile approved but grant still missing: the grant gate refuses
+    // with the access code.
+    await request(app).post(`/api/consulting/contractor/admin/profiles/${advisor}/decision`)
+      .set('x-test-user', reviewer).send({ action: 'approve' }).expect(200);
     expect((await shortlist().expect(200)).body.consultants.map(({ user_id }) => user_id)).not.toContain(advisor);
     const denied = await assign(advisor).expect(409);
     expect(denied.body.code).toBe('consultant_access_inactive');
@@ -376,6 +396,12 @@ describeDb('progressive consultant and business launch access', () => {
       .send({ dayOfWeek: slotDate.getUTCDay(), startTime: '09:00', endTime: '13:00' }).expect(200);
     await slots().expect(404);
     await schedule(firstId).expect(409);
+    // G10-17 (Dec 6 slice A, D-1400): the slot endpoints now require an
+    // approved contractor profile as well as the grant, so the fixture
+    // creates one; approve() approves it alongside the grant.
+    await request(app).put('/api/consulting/contractor/profile').set('x-test-user', consultant).send({
+      coverage_countries: ['US'], coverage_regions: ['OH'],
+    }).expect(200);
     const grantId = await approve(consultant, reviewer);
 
     const availability = await slots().expect(200);

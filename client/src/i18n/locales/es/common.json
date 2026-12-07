@@ -6632,6 +6632,41 @@
         "pending": "Pendiente de emisión",
         "issued": "Emitido",
         "failed": "Fallido"
+      },
+      "intake": {
+        "title": "Solicitud de caso de uso",
+        "help": "Cuéntele al revisor para qué es esta cuenta, para que la decisión se tome con toda la información.",
+        "useCase": "¿Para qué es esta cuenta?",
+        "useCasePlaceholder": "p. ej., sincronización nocturna de pedidos desde nuestro sistema de almacén",
+        "targetSystem": "Sistema de destino",
+        "targetSystemPlaceholder": "p. ej., Sistema de gestión de almacén",
+        "dataAccessed": "Datos a los que accederá",
+        "dataAccessedPlaceholder": "p. ej., registros de pedidos y estado de entrega, solo lectura",
+        "justification": "¿Por qué es necesaria?",
+        "justificationPlaceholder": "p. ej., Nuestro equipo necesita el estado de los pedidos sin iniciar sesión como persona",
+        "capabilitySummary": "¿Qué debería poder hacer?",
+        "capabilitySummaryPlaceholder": "p. ej., leer pedidos, recibir eventos de pedidos",
+        "environment": "Entorno",
+        "environmentUndeclared": "Aún no declarado",
+        "environmentTest": "Pruebas",
+        "environmentProduction": "Producción",
+        "save": "Guardar solicitud",
+        "saved": "Solicitud guardada.",
+        "empty": "Aún no se proporcionó la solicitud. El solicitante puede añadirla mientras la solicitud siga pendiente."
+      },
+      "ownerAck": {
+        "title": "Confirmación de recepción",
+        "acknowledge": "Confirmar recepción",
+        "acknowledged": "Recepción confirmada",
+        "pending": "Recepción aún no confirmada"
+      },
+      "activation": {
+        "title": "Verificación de activación",
+        "verify": "Confirmar activación",
+        "verified": "Activación verificada por el solicitante",
+        "verifiedByTeam": "Activación verificada por el equipo responsable",
+        "pending": "Activación aún no verificada",
+        "teamHint": "Si verificó la credencial usted mismo, regístrelo aquí en lugar de esperar al solicitante."
       }
     },
     "resumes": {
@@ -6669,14 +6704,37 @@
     "reviewerAsked": "El revisor preguntó:",
     "infoDue": "El revisor pidió una respuesta antes del {{date}}.",
     "questionTemplates": {
-      "missing_document": { "title": "Documento faltante", "body": "Proporcione el documento o comprobante que falta para esta solicitud, para que podamos verificarla." },
-      "clarify_answer": { "title": "Aclarar una respuesta", "body": "Aclare su respuesta para que podamos verificar los detalles." },
-      "identity_proof": { "title": "Prueba de identidad", "body": "Proporcione una prueba de identidad que coincida con el nombre de esta solicitud." },
-      "business_details": { "title": "Datos de la empresa", "body": "Confirme los datos de la empresa: el nombre legal, la dirección y quién puede actuar en su nombre." },
-      "payout_setup": { "title": "Configuración de pagos", "body": "Complete la configuración de pagos para que podamos pagarle si se aprueba esta solicitud." },
-      "reports_scope": { "title": "Alcance de los informes", "body": "Confirme exactamente qué informes necesita y para qué entidades." },
-      "franchise_territory": { "title": "Territorio de franquicia", "body": "Confirme el territorio que solicita y su plan de operaciones." },
-      "custom": { "title": "Escribir su propia pregunta" }
+      "missing_document": {
+        "title": "Documento faltante",
+        "body": "Proporcione el documento o comprobante que falta para esta solicitud, para que podamos verificarla."
+      },
+      "clarify_answer": {
+        "title": "Aclarar una respuesta",
+        "body": "Aclare su respuesta para que podamos verificar los detalles."
+      },
+      "identity_proof": {
+        "title": "Prueba de identidad",
+        "body": "Proporcione una prueba de identidad que coincida con el nombre de esta solicitud."
+      },
+      "business_details": {
+        "title": "Datos de la empresa",
+        "body": "Confirme los datos de la empresa: el nombre legal, la dirección y quién puede actuar en su nombre."
+      },
+      "payout_setup": {
+        "title": "Configuración de pagos",
+        "body": "Complete la configuración de pagos para que podamos pagarle si se aprueba esta solicitud."
+      },
+      "reports_scope": {
+        "title": "Alcance de los informes",
+        "body": "Confirme exactamente qué informes necesita y para qué entidades."
+      },
+      "franchise_territory": {
+        "title": "Territorio de franquicia",
+        "body": "Confirme el territorio que solicita y su plan de operaciones."
+      },
+      "custom": {
+        "title": "Escribir su propia pregunta"
+      }
     },
     "choose": "Elige…",
     "decide": {
@@ -6777,7 +6835,24 @@
       "grantId": "Concesión",
       "view": "Ver recibo",
       "hide": "Ocultar recibo",
-      "loadFailed": "No se pudo cargar el recibo."
+      "loadFailed": "No se pudo cargar el recibo.",
+      "credentialTitle": "Credencial emitida",
+      "credentialFingerprint": "Huella",
+      "credentialStatus": "Estado",
+      "credentialStatuses": {
+        "active": "Activa",
+        "revoked": "Revocada"
+      },
+      "credentialExpires": "Vence",
+      "credentialExpiryUnknown": "Desconocida",
+      "credentialLastUsed": "Último uso",
+      "credentialNeverUsed": "Nunca usada",
+      "environment": "Entorno",
+      "requestedCapabilitySummary": "Capacidades solicitadas",
+      "approvedScopeTitle": "Alcance aprobado",
+      "approvedEnvironment": "Entorno aprobado",
+      "approvedCapabilities": "Capacidades concedidas",
+      "approvedNote": "Nota de alcance"
     },
     "reasons": {
       "review_complete": "Revisión completada.",
@@ -6862,7 +6937,8 @@
       "validation": "Algunas respuestas requieren atención.",
       "generic": "Algo salió mal. Inténtalo de nuevo.",
       "alreadyOpen": "Ya tienes una solicitud abierta para esto.",
-      "alreadyGranted": "Ya tienes este acceso."
+      "alreadyGranted": "Ya tienes este acceso.",
+      "grantNotExpired": "Solo un permiso que ya venció puede marcarse como vencido. Revoca un permiso activo en su lugar."
     },
     "openApplications": "Abrir solicitudes",
     "admin": {
@@ -6889,6 +6965,7 @@
           "failed": "Fallido",
           "reference": "Referencia",
           "referenceHelp": "La cuenta o el id de credencial que reporta el equipo.",
+          "referenceRequired": "Se requiere una referencia cuando el informe se emite.",
           "note": "Nota",
           "report": "Reportar emisión",
           "reported": "Emisión reportada.",
@@ -6896,7 +6973,9 @@
           "acknowledge": "Confirmar finalización",
           "acknowledged": "Finalización confirmada.",
           "acknowledgedLabel": "Confirmado",
-          "notAcknowledged": "Aún no confirmado"
+          "notAcknowledged": "Aún no confirmado",
+          "acknowledgeBlockedOwner": "El caso no puede confirmarse como completo hasta que el solicitante confirme la recepción.",
+          "acknowledgeBlockedActivation": "El caso no puede confirmarse como completo hasta que se verifique la activación."
         },
         "exceptions": {
           "title": "Excepciones de aprovisionamiento",
@@ -6919,6 +6998,17 @@
           "stalled": "Atascados en emisión pendiente",
           "stalledFor": "{{days}} días desde la entrega",
           "empty": "Nada atascado: no hay excepciones abiertas ni casos atascados."
+        },
+        "manifest": {
+          "title": "Alcance aprobado",
+          "help": "Registre lo que se concede. No se puede informar la emisión hasta registrar un manifiesto.",
+          "environment": "Entorno aprobado",
+          "capabilities": "Capacidades concedidas",
+          "capabilitiesHelp": "Una capacidad por línea.",
+          "capabilitiesPlaceholder": "p. ej., Leer pedidos",
+          "note": "Nota de alcance",
+          "missing": "Aún no hay un manifiesto de alcance registrado. Regístrelo en la aprobación o en la entrega; la emisión lo requiere.",
+          "required": "Se requiere un manifiesto de alcance antes de informar la emisión."
         }
       },
       "title": "Solicitudes de acceso",
@@ -7344,8 +7434,11 @@
       "unrestrict_attachment": "Restricción del archivo retirada",
       "decision_note_edited": "Nota de decisión corregida",
       "handoff": "Entregado para aprovisionamiento",
+      "intake_completed": "Solicitud completada",
       "issuance_reported": "Emisión reportada",
-      "acknowledged": "Finalización confirmada"
+      "acknowledged": "Finalización confirmada",
+      "owner_acknowledged": "Recepción confirmada por el solicitante",
+      "activation_verified": "Activación verificada"
     },
     "attachments": {
       "title": "Archivos adjuntos",
@@ -7464,7 +7557,6 @@
     "bidExpired": "Esta oferta ha caducado.",
     "bidExpires": "La oferta caduca el {{date}}",
     "reviewChanges": "Revisar cambios del trabajo y reconfirmar la oferta"
-
   },
   "quoteWorkspace": {
     "title": "Presupuestos detallados",

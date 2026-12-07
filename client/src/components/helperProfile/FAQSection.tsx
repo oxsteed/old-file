@@ -6,6 +6,8 @@ import SectionCard from './ui/SectionCard';
 
 interface FAQSectionProps {
   faqs: FAQ[];
+  /** Render only the content, with no card chrome or header (for embedding inside an accordion panel). */
+  bare?: boolean;
 }
 
 const FAQItem: React.FC<{ faq: FAQ; isOpen: boolean; onToggle: () => void }> = ({
@@ -51,7 +53,7 @@ const FAQItem: React.FC<{ faq: FAQ; isOpen: boolean; onToggle: () => void }> = (
   </div>
 );
 
-const FAQSection: React.FC<FAQSectionProps> = ({ faqs }) => {
+const FAQSection: React.FC<FAQSectionProps> = ({ faqs, bare = false }) => {
   const { t } = useTranslation();
   // All items collapsed by default - users reveal on demand.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -62,7 +64,7 @@ const FAQSection: React.FC<FAQSectionProps> = ({ faqs }) => {
   const toggle = (id: string) => setOpenId((cur) => (cur === id ? null : id));
 
   return (
-    <SectionCard id="faqs" title={t('helperProfile.faq.title')}>
+    <SectionCard id="faqs" title={t('helperProfile.faq.title')} bare={bare}>
       <div className="space-y-2">
         {faqs.map((faq) => (
           <FAQItem

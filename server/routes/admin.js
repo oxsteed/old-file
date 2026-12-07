@@ -10,6 +10,7 @@ const regionCtrl      = require('../controllers/adminRegionController');
 const auditCtrl       = require('../controllers/auditController');
 const adminCtrl       = require('../controllers/adminController');
 const supportCtrl     = require('../controllers/supportController');
+const supportCallbackCtrl = require('../controllers/supportCallbackController');
 const searchCtrl      = require('../controllers/adminSearchController');
 const permCtrl        = require('../controllers/adminPermissionController');
 const bizModCtrl      = require('../controllers/businessModerationController');
@@ -87,7 +88,7 @@ function sendPendingActionResult(res, result, executedStatus = 201) {
 
 // —— Admin live-support availability toggle ——
 router.get('/support/availability', requireAdmin, supportCtrl.getMyAvailability);
-router.put('/support/availability', requireAdmin, supportCtrl.setMyAvailability);
+router.put('/support/availability', requireAdmin, rejectImpersonated, supportCtrl.setMyAvailability);
 
 // ══════════════════════════════════════════════════════════════
 // REGULAR ADMIN - both admin and super_admin can access
@@ -107,12 +108,12 @@ router.get('/operations/fleet-worker-heartbeats', requireAdmin, requirePermissio
 // Content moderation
 router.get('/reports',           requireAdmin, requirePermission('manage_operations'), adminCtrl.getReports);
 router.get('/reports/:reportId', requireAdmin, requirePermission('manage_operations'), adminCtrl.getReport);
-router.put('/reports/:reportId', requireAdmin, requirePermission('manage_operations'), adminCtrl.reviewReport);
+router.put('/reports/:reportId', requireAdmin, rejectImpersonated, requirePermission('manage_operations'), adminCtrl.reviewReport);
 router.get('/moderation-queue',  requireAdmin, requirePermission('moderate_content'), adminCtrl.getModerationQueue);
 // ADM-023: reader for the moderation_queue table where mobile content flags
 // land (previously write-only: nothing ever read the table).
 router.get('/moderation-flags',               requireAdmin, requirePermission('moderate_content'), moderationCtrl.listContentFlags);
-router.post('/moderation-flags/:id/review',   requireAdmin, requirePermission('moderate_content'), moderationCtrl.reviewContentFlag);
+router.post('/moderation-flags/:id/review',   requireAdmin, rejectImpersonated, requirePermission('moderate_content'), moderationCtrl.reviewContentFlag);
 
 // Jobs (read + moderate - all admins)
 router.get('/jobs',                    requireAdmin, requirePermission('manage_operations'),      superCtrl.getJobs);
@@ -129,9 +130,9 @@ router.delete('/jobs/:jobId',          requireAdmin, rejectImpersonated, require
 
 // Content removal - bids and reviews (always logged for super-admin review)
 router.get('/content',                         requireAdmin, requirePermission('moderate_content'), adminCtrl.getContent);
-router.post('/bids/:bidId/remove',             requireAdmin, requirePermission('moderate_content'), adminCtrl.removeBid);
-router.post('/reviews/:reviewId/remove',       requireAdmin, requirePermission('moderate_content'), adminCtrl.removeReview);
-router.post('/reviews/:reviewId/restore',      requireAdmin, requirePermission('moderate_content'), adminCtrl.restoreReview);
+router.post('/bids/:bidId/remove',             requireAdmin, rejectImpersonated, requirePermission('moderate_content'), adminCtrl.removeBid);
+router.post('/reviews/:reviewId/remove',       requireAdmin, rejectImpersonated, requirePermission('moderate_content'), adminCtrl.removeReview);
+router.post('/reviews/:reviewId/restore',      requireAdmin, rejectImpersonated, requirePermission('moderate_content'), adminCtrl.restoreReview);
 
 // ══════════════════════════════════════════════════════════════
 // ENTITY MODERATION - admin + super_admin
@@ -141,12 +142,12 @@ router.post('/reviews/:reviewId/restore',      requireAdmin, requirePermission('
 router.get('/businesses',                      requireAdmin, requirePermission('manage_users'), bizModCtrl.listBusinesses);
 router.get('/businesses/:id',                  requireAdmin, requirePermission('manage_users'), bizModCtrl.getBusinessDetail);
 router.get('/businesses/:id/restaurant-pay-runs', requireAdmin, requirePermission('manage_users'), bizModCtrl.listBusinessRestaurantPayRuns);
-router.put('/businesses/:id/toggle',           requireAdmin, requirePermission('manage_users'), bizModCtrl.toggleBusiness);
-router.put('/businesses/:id/flag',             requireAdmin, requirePermission('manage_users'), bizModCtrl.flagBusiness);
+router.put('/businesses/:id/toggle',           requireAdmin, rejectImpersonated, requirePermission('manage_users'), bizModCtrl.toggleBusiness);
+router.put('/businesses/:id/flag',             requireAdmin, rejectImpersonated, requirePermission('manage_users'), bizModCtrl.flagBusiness);
 // P2-1-F08: resolve a review flag so flagged businesses can leave the queue.
-router.put('/businesses/:id/unflag',           requireAdmin, requirePermission('manage_users'), bizModCtrl.unflagBusiness);
-router.put('/businesses/:id/admin-notes',      requireAdmin, requirePermission('manage_users'), bizModCtrl.updateAdminNotes);
-router.put('/businesses/:id/delete',           requireAdmin, requirePermission('manage_users'), bizModCtrl.deleteBusiness);
+router.put('/businesses/:id/unflag',           requireAdmin, rejectImpersonated, requirePermission('manage_users'), bizModCtrl.unflagBusiness);
+router.put('/businesses/:id/admin-notes',      requireAdmin, rejectImpersonated, requirePermission('manage_users'), bizModCtrl.updateAdminNotes);
+router.put('/businesses/:id/delete',           requireAdmin, rejectImpersonated, requirePermission('manage_users'), bizModCtrl.deleteBusiness);
 
 // Track D (finding 20): admin restaurant management for food_restaurants.
 router.get('/restaurants',                      requireAdmin, requirePermission('manage_users'), adminRestaurantCtrl.listRestaurants);
@@ -174,17 +175,17 @@ router.get('/super/restaurants/:restaurantId/reports/labor', requireAdmin, requi
 router.get('/profile-visibility/search', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.searchProfiles);
 router.get('/profile-visibility/export', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.exportAllProfiles);
 router.get('/profile-visibility/scheduled', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.listScheduledActions);
-router.post('/profile-visibility/schedule', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.scheduleVisibilityAction);
-router.delete('/profile-visibility/scheduled/:id', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.cancelScheduledAction);
-router.post('/profile-visibility/bulk', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.bulkUpdateVisibility);
+router.post('/profile-visibility/schedule', requireAdmin, rejectImpersonated, requirePermission('manage_profile_visibility'), profileVisCtrl.scheduleVisibilityAction);
+router.delete('/profile-visibility/scheduled/:id', requireAdmin, rejectImpersonated, requirePermission('manage_profile_visibility'), profileVisCtrl.cancelScheduledAction);
+router.post('/profile-visibility/bulk', requireAdmin, rejectImpersonated, requirePermission('manage_profile_visibility'), profileVisCtrl.bulkUpdateVisibility);
 router.get('/profile-visibility/bulk-operations/stale', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.listStaleBulkOperations);
-router.post('/profile-visibility/bulk-operations/:idempotencyKey/reclaim', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.reclaimStaleBulkOperation);
-router.post('/profile-visibility/approvals/request', requireAdmin, requirePermission('manage_profile_visibility'), profileVisApprCtrl.requestApprovalCtrl);
-router.post('/profile-visibility/approvals/:id/review', requireAdmin, requirePermission('manage_profile_visibility'), profileVisApprCtrl.reviewApprovalCtrl);
+router.post('/profile-visibility/bulk-operations/:idempotencyKey/reclaim', requireAdmin, rejectImpersonated, requirePermission('manage_profile_visibility'), profileVisCtrl.reclaimStaleBulkOperation);
+router.post('/profile-visibility/approvals/request', requireAdmin, rejectImpersonated, requirePermission('manage_profile_visibility'), profileVisApprCtrl.requestApprovalCtrl);
+router.post('/profile-visibility/approvals/:id/review', requireAdmin, rejectImpersonated, requirePermission('manage_profile_visibility'), profileVisApprCtrl.reviewApprovalCtrl);
 router.get('/profile-visibility/approvals', requireAdmin, requirePermission('manage_profile_visibility'), profileVisApprCtrl.listApprovals);
 router.get('/profile-visibility/stale', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.listStaleHides);
 router.get('/profile-visibility/appeals', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.listAppeals);
-router.post('/profile-visibility/appeals/:id/resolve', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.resolveAppeal);
+router.post('/profile-visibility/appeals/:id/resolve', requireAdmin, rejectImpersonated, requirePermission('manage_profile_visibility'), profileVisCtrl.resolveAppeal);
 router.get('/profile-visibility/:type/:id/history', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.getProfileHistory);
 router.get('/profile-visibility/:type/:id/timeline', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.getVisibilityTimeline);
 router.get('/profile-visibility/:type/:id/impact', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.getImpactPreview);
@@ -193,18 +194,18 @@ router.get('/profile-visibility/:type/:id/notifications', requireAdmin, requireP
 router.get('/profile-visibility/:type/:id/active-work', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.getProfileActiveWork);
 router.get('/profile-visibility/:type/:id/preview', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.getProfilePreview);
 router.get('/profile-visibility/:type/:id/preview-content', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.getProfilePreviewContent);
-router.post('/profile-visibility/:type/:id/undo', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.undoVisibilityChange);
-router.put('/profile-visibility',        requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.setProfileVisibility);
+router.post('/profile-visibility/:type/:id/undo', requireAdmin, rejectImpersonated, requirePermission('manage_profile_visibility'), profileVisCtrl.undoVisibilityChange);
+router.put('/profile-visibility',        requireAdmin, rejectImpersonated, requirePermission('manage_profile_visibility'), profileVisCtrl.setProfileVisibility);
 
 // Tool Rentals
 router.get('/tool-rentals',             requireAdmin, requirePermission('manage_operations'), bizModCtrl.listToolRentals);
-router.put('/tool-rentals/:id/toggle',  requireAdmin, requirePermission('manage_operations'), bizModCtrl.toggleToolRental);
+router.put('/tool-rentals/:id/toggle',  requireAdmin, rejectImpersonated, requirePermission('manage_operations'), bizModCtrl.toggleToolRental);
 
 // Planned Needs
 router.get('/planned-needs',                         requireAdmin, requirePermission('manage_operations'), bizModCtrl.listPlannedNeeds);
-router.post('/planned-needs/:id/cancel-autopublish', requireAdmin, requirePermission('manage_operations'), bizModCtrl.cancelAutopublish);
-router.post('/planned-needs/:id/force-cancel',       requireAdmin, requirePermission('manage_operations'), bizModCtrl.forceCancel);
-router.post('/planned-needs/:id/:action',            requireAdmin, requirePermission('manage_operations'), (req, res, next) => {
+router.post('/planned-needs/:id/cancel-autopublish', requireAdmin, rejectImpersonated, requirePermission('manage_operations'), bizModCtrl.cancelAutopublish);
+router.post('/planned-needs/:id/force-cancel',       requireAdmin, rejectImpersonated, requirePermission('manage_operations'), bizModCtrl.forceCancel);
+router.post('/planned-needs/:id/:action',            requireAdmin, rejectImpersonated, requirePermission('manage_operations'), (req, res, next) => {
   if (req.params.action === 'cancel-autopublish') return bizModCtrl.cancelAutopublish(req, res, next);
   if (req.params.action === 'force-cancel') return bizModCtrl.forceCancel(req, res, next);
   return res.status(404).json({ error: 'Unknown planned need action.' });
@@ -260,12 +261,12 @@ router.post('/business-ownership-transfers/:transferId/decision', requireAdmin, 
 // Purpose-limited, approver-tied elevated reads. Every served read is
 // written to the admin audit log with purpose + approver; without an
 // active grant (and not super-admin) the read fails closed with 403.
-router.post('/investigations/access',                 requireAdmin, requirePermission('manage_users'), investigationCtrl.requestAccess);
-router.post('/investigations/access/:id/approve',     requireAdmin, requirePermission('manage_users'), investigationCtrl.approveAccess);
+router.post('/investigations/access',                 requireAdmin, rejectImpersonated, requirePermission('manage_users'), investigationCtrl.requestAccess);
+router.post('/investigations/access/:id/approve',     requireAdmin, rejectImpersonated, requirePermission('manage_users'), investigationCtrl.approveAccess);
 // B5 (D-1012): the revoke route was the only E13 endpoint without the
 // manage_users middleware grant its siblings carry. The service still
 // enforces approver/requester/super as the second check.
-router.post('/investigations/access/:id/revoke',      requireAdmin, requirePermission('manage_users'), investigationCtrl.revokeAccess);
+router.post('/investigations/access/:id/revoke',      requireAdmin, rejectImpersonated, requirePermission('manage_users'), investigationCtrl.revokeAccess);
 router.get('/investigations/access',                  requireAdmin, requirePermission('manage_users'), investigationCtrl.listAccess);
 router.get('/investigations/users/:userId/profile',   requireAdmin, requirePermission('manage_users'), investigationCtrl.readInvestigationProfile);
 router.put('/users/:userId/name',  requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, superCtrl.updateUserName);
@@ -274,7 +275,7 @@ router.post('/users/bulk-ban',    requireAdmin, rejectImpersonated, requirePermi
 router.post('/users/:userId/ban',  requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, superCtrl.toggleUserBan);
 router.post(
   '/users/:userId/phone-verification-code',
-  requireAdmin,
+  requireAdmin, rejectImpersonated,
   requirePermission('verify_users'),
   adminPhoneVerificationLimiter,
   adminPhoneVerificationCtrl.sendCode,
@@ -283,8 +284,8 @@ router.post(
 // Market / Zip Code management
 router.get('/regions',                       requireAdmin, requirePermission('manage_operations'), regionCtrl.listRegions);
 router.get('/markets',                        requireAdmin, requirePermission('manage_operations'), adminCtrl.getMarkets);
-router.post('/markets/:marketId/zip-codes',   requireAdmin, requirePermission('manage_operations'), adminCtrl.addZipCodes);
-router.delete('/markets/:marketId/zip-codes', requireAdmin, requirePermission('manage_operations'), adminCtrl.removeZipCodes);
+router.post('/markets/:marketId/zip-codes',   requireAdmin, rejectImpersonated, requirePermission('manage_operations'), adminCtrl.addZipCodes);
+router.delete('/markets/:marketId/zip-codes', requireAdmin, rejectImpersonated, requirePermission('manage_operations'), adminCtrl.removeZipCodes);
 
 // ══════════════════════════════════════════════════════════════
 // SUPER ADMIN ONLY
@@ -294,8 +295,8 @@ router.delete('/markets/:marketId/zip-codes', requireAdmin, requirePermission('m
 router.get('/super/dashboard',          requireSuperAdmin, superCtrl.getDashboardStats);
 // Review P3-891: failed webhook receipts — list, replay from Stripe, resolve.
 router.get('/super/webhook-receipts', requireSuperAdmin, webhookReceiptAdminCtrl.list);
-router.post('/super/webhook-receipts/:id/replay', requireSuperAdmin, webhookReceiptAdminCtrl.replay);
-router.post('/super/webhook-receipts/:id/resolve', requireSuperAdmin, webhookReceiptAdminCtrl.resolve);
+router.post('/super/webhook-receipts/:id/replay', requireSuperAdmin, rejectImpersonated, webhookReceiptAdminCtrl.replay);
+router.post('/super/webhook-receipts/:id/resolve', requireSuperAdmin, rejectImpersonated, webhookReceiptAdminCtrl.resolve);
 // Domain 8 #13: failed franchise royalty accruals — list open,
 // parked, and resolved outbox rows for operator review.
 router.get('/super/franchise-royalty-failures', requireSuperAdmin, franchiseRoyaltyAdminCtrl.listRoyaltyFailures);
@@ -319,7 +320,7 @@ router.post('/super/chargebacks/:id/submit', requireSuperAdmin, rejectImpersonat
 });
 router.get('/super/subscriptions/:id', requireSuperAdmin, require('../controllers/subscriptionController').getAdminSubscription);
 router.post('/super/subscriptions/stepup-challenges', requireSuperAdmin, rejectImpersonated, strictLimiter, require('../controllers/subscriptionController').issueAdminCancelStepupChallenge);
-router.post('/super/subscriptions/:id/cancel', requireSuperAdmin, require('../controllers/subscriptionController').adminCancelSubscription);
+router.post('/super/subscriptions/:id/cancel', requireSuperAdmin, rejectImpersonated, require('../controllers/subscriptionController').adminCancelSubscription);
 router.get('/super/revenue-chart',      requireSuperAdmin, superCtrl.getRevenueChart);
 router.get('/super/dashboard/activity', requireSuperAdmin, superCtrl.getDashboardActivity);
 router.get('/super/dashboard/geo',      requireSuperAdmin, superCtrl.getDashboardGeo);
@@ -480,11 +481,11 @@ const c360Workspace = require('../controllers/customer360WorkspaceController');
 router.get('/users/:userId/workspace', requireAdmin, requirePermission('manage_users'), c360Workspace.get);
 router.post('/users/:userId/workspace/tasks', requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, c360Workspace.createTask);
 router.patch('/users/:userId/workspace/tasks/:taskId', requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, c360Workspace.updateTask);
-router.post('/users/:userId/workspace/export', requireAdmin, requirePermission('manage_users'), creditExportLimiter, c360Workspace.export);
+router.post('/users/:userId/workspace/export', requireAdmin, rejectImpersonated, requirePermission('manage_users'), creditExportLimiter, c360Workspace.export);
 router.get('/users/:userId/workspace/alerts', requireAdmin, requirePermission('manage_users'), c360Workspace.alertRules);
 router.put('/users/:userId/workspace/alerts', requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, c360Workspace.saveAlertRule);
 router.post('/users/:userId/workspace/sessions/:sessionId/revoke', requireSuperAdmin, rejectImpersonated, strictLimiter, c360Workspace.revokeSession);
-router.post('/users/:userId/workspace/assistant', requireAdmin, requirePermission('manage_users'), strictLimiter, c360Workspace.assistant);
+router.post('/users/:userId/workspace/assistant', requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, c360Workspace.assistant);
 const c360Upgrades = require('../controllers/customer360UpgradesController');
 router.get('/users/:userId/workspace/events', requireAdmin, requirePermission('manage_users'), c360Upgrades.events);
 router.get('/users/:userId/workspace/events/replay', requireAdmin, requirePermission('manage_users'), c360Upgrades.replay);
@@ -527,12 +528,12 @@ router.get('/users/:userId/login-history',          requireAdmin, requirePermiss
 router.get('/users/:userId/health',                 requireAdmin, requirePermission('manage_users'), c360Ctrl.getHealth);
 router.get('/users/:userId/related-search',         requireAdmin, requirePermission('manage_users'), c360Ctrl.relatedSearch);
 router.get('/users/:userId/watch',                  requireAdmin, requirePermission('manage_users'), c360Ctrl.getWatchStatus);
-router.post('/users/:userId/watch',                 requireAdmin, requirePermission('manage_users'), c360Ctrl.addWatch);
-router.delete('/users/:userId/watch',               requireAdmin, requirePermission('manage_users'), c360Ctrl.removeWatch);
-router.patch('/users/:userId/notes/:noteId/pin',    requireAdmin, requirePermission('manage_users'), c360Ctrl.toggleNotePin);
+router.post('/users/:userId/watch',                 requireAdmin, rejectImpersonated, requirePermission('manage_users'), c360Ctrl.addWatch);
+router.delete('/users/:userId/watch',               requireAdmin, rejectImpersonated, requirePermission('manage_users'), c360Ctrl.removeWatch);
+router.patch('/users/:userId/notes/:noteId/pin',    requireAdmin, rejectImpersonated, requirePermission('manage_users'), c360Ctrl.toggleNotePin);
 router.get('/users/:userId/case-owner',             requireAdmin, requirePermission('manage_users'), c360Ctrl.getCaseOwner);
-router.put('/users/:userId/case-owner',             requireAdmin, requirePermission('manage_users'), c360Ctrl.setCaseOwner);
-router.delete('/users/:userId/case-owner',          requireAdmin, requirePermission('manage_users'), c360Ctrl.clearCaseOwner);
+router.put('/users/:userId/case-owner',             requireAdmin, rejectImpersonated, requirePermission('manage_users'), c360Ctrl.setCaseOwner);
+router.delete('/users/:userId/case-owner',          requireAdmin, rejectImpersonated, requirePermission('manage_users'), c360Ctrl.clearCaseOwner);
 
 // Granular status controls (super-admin only)
 router.post('/users/:userId/suspend',    requireSuperAdmin, rejectImpersonated, strictLimiter, superCtrl.suspendUser);
@@ -554,9 +555,9 @@ router.get('/users/:userId/support-tickets', requireAdmin, requirePermission('ma
 // binds if either route is ever widened to non-super-admins).
 router.get('/super/conversations',              requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.listConversations);
 router.get('/super/conversations/:id',          requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.getThread);
-router.post('/super/conversations/:id/break-glass', requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.breakGlass);
-router.put('/super/conversations/:id/status', requireSuperAdmin, convAdminCtrl.setConversationStatus);
-router.post('/super/conversations/:id/status', requireSuperAdmin, convAdminCtrl.setConversationStatus);
+router.post('/super/conversations/:id/break-glass', requireSuperAdmin, rejectImpersonated, requirePermission('investigate_conversations'), convAdminCtrl.breakGlass);
+router.put('/super/conversations/:id/status', requireSuperAdmin, rejectImpersonated, convAdminCtrl.setConversationStatus);
+router.post('/super/conversations/:id/status', requireSuperAdmin, rejectImpersonated, convAdminCtrl.setConversationStatus);
 router.get('/super/guest-inquiries/:id',        requireSuperAdmin, requirePermission('investigate_conversations'), convAdminCtrl.getGuestInquiry);
 
 // Admin account management - delegatable via manage_admin_accounts grant
@@ -569,21 +570,21 @@ const requireAdminAccountRequestStepUp = requireFreshAuth('admin_account_request
 const requireAdminAccountApproveStepUp = requireFreshAuth('admin_account_approve');
 router.get('/super/admin-accounts',             requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.getAdminAccounts);
 router.get('/super/internal-staff',             requireSuperAdmin, superCtrl.getInternalStaffAccounts);
-router.post('/super/admin-accounts',            requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountCreate);
-router.post('/super/admin-accounts/:id/enable', requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountEnable);
+router.post('/super/admin-accounts',            requireAdmin, rejectImpersonated, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountCreate);
+router.post('/super/admin-accounts/:id/enable', requireAdmin, rejectImpersonated, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountEnable);
 // Dec 1 audit batch (D-1113): disabling a super-admin needs a second
 // super-admin approval. The maker files a disable request here; the PUT
 // /status toggle refuses super-admin targets and stays direct for plain
 // admins. Both paths still need fresh step-up (B6, D-1013).
-router.post('/super/admin-accounts/:id/disable', requireAdmin, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountDisable);
-router.put('/super/admin-accounts/:id/status',  requireAdmin, requirePermission('manage_admin_accounts'), requireFreshAuth('admin_account_change'), superCtrl.toggleAdminAccountStatus);
+router.post('/super/admin-accounts/:id/disable', requireAdmin, rejectImpersonated, requirePermission('manage_admin_accounts'), requireAdminAccountRequestStepUp, superCtrl.requestAdminAccountDisable);
+router.put('/super/admin-accounts/:id/status',  requireAdmin, rejectImpersonated, requirePermission('manage_admin_accounts'), requireFreshAuth('admin_account_change'), superCtrl.toggleAdminAccountStatus);
 router.get('/super/admin-activity/:adminId',    requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.getAdminActivity);
 router.get('/super/admin-accounts/requests',    requireSuperAdmin, superCtrl.listAdminAccountRequests);
-router.post('/super/admin-accounts/requests/:id/approve', requireSuperAdmin, requireAdminAccountApproveStepUp, superCtrl.approveAdminAccountRequest);
-router.post('/super/admin-accounts/requests/:id/break-glass/seal', requireSuperAdmin, requireAdminAccountApproveStepUp, superCtrl.sealAdminAccountBreakGlass);
-router.post('/super/admin-accounts/requests/:id/break-glass/unlock', requireSuperAdmin, requireAdminAccountApproveStepUp, superCtrl.unlockAdminAccountBreakGlass);
-router.post('/super/admin-accounts/requests/:id/reject',  requireSuperAdmin, superCtrl.rejectAdminAccountRequest);
-router.post('/super/admin-accounts/requests/:id/cancel',  requireAdmin, requirePermission('manage_admin_accounts'), superCtrl.cancelAdminAccountRequest);
+router.post('/super/admin-accounts/requests/:id/approve', requireSuperAdmin, rejectImpersonated, requireAdminAccountApproveStepUp, superCtrl.approveAdminAccountRequest);
+router.post('/super/admin-accounts/requests/:id/break-glass/seal', requireSuperAdmin, rejectImpersonated, requireAdminAccountApproveStepUp, superCtrl.sealAdminAccountBreakGlass);
+router.post('/super/admin-accounts/requests/:id/break-glass/unlock', requireSuperAdmin, rejectImpersonated, requireAdminAccountApproveStepUp, superCtrl.unlockAdminAccountBreakGlass);
+router.post('/super/admin-accounts/requests/:id/reject',  requireSuperAdmin, rejectImpersonated, superCtrl.rejectAdminAccountRequest);
+router.post('/super/admin-accounts/requests/:id/cancel',  requireAdmin, rejectImpersonated, requirePermission('manage_admin_accounts'), superCtrl.cancelAdminAccountRequest);
 // Step-up verify for makers who are not super-admins: the shared
 // /super/stepup/verify route is requireSuperAdmin, but an admin with the
 // manage_admin_accounts grant may file a create/enable request, so they
@@ -593,21 +594,21 @@ router.post('/super/admin-accounts/stepup/verify', requireAdmin, requirePermissi
 // Super-admins manage any admin's list; an admin manages their own.
 const allowlistCtrl = require('../controllers/adminSessionAllowlistController');
 router.get('/super/admin-accounts/:id/session-allowlist', requireAdmin, requirePermission('manage_admin_accounts'), allowlistCtrl.listAllowlist);
-router.post('/super/admin-accounts/:id/session-allowlist', requireAdmin, requirePermission('manage_admin_accounts'), allowlistCtrl.addAllowlistEntryForStaff);
-router.delete('/super/admin-accounts/:id/session-allowlist/:entryId', requireAdmin, requirePermission('manage_admin_accounts'), allowlistCtrl.removeAllowlistEntryForStaff);
+router.post('/super/admin-accounts/:id/session-allowlist', requireAdmin, rejectImpersonated, requirePermission('manage_admin_accounts'), allowlistCtrl.addAllowlistEntryForStaff);
+router.delete('/super/admin-accounts/:id/session-allowlist/:entryId', requireAdmin, rejectImpersonated, requirePermission('manage_admin_accounts'), allowlistCtrl.removeAllowlistEntryForStaff);
 router.get('/admin/session-allowlist', requireAdmin, allowlistCtrl.listOwnAllowlist);
-router.post('/admin/session-allowlist', requireAdmin, allowlistCtrl.addOwnAllowlistEntry);
-router.delete('/admin/session-allowlist/:entryId', requireAdmin, allowlistCtrl.removeOwnAllowlistEntry);
+router.post('/admin/session-allowlist', requireAdmin, rejectImpersonated, allowlistCtrl.addOwnAllowlistEntry);
+router.delete('/admin/session-allowlist/:entryId', requireAdmin, rejectImpersonated, allowlistCtrl.removeOwnAllowlistEntry);
 
 // Logistics internal access bootstrap (super-admin self-setup)
 router.get('/super/logistics-internal-access/me', requireSuperAdmin, logisticsInternalAccessCtrl.getMyInternalAccess);
-router.put('/super/logistics-internal-access/me', requireSuperAdmin, logisticsInternalAccessCtrl.upsertMyInternalAccess);
+router.put('/super/logistics-internal-access/me', requireSuperAdmin, rejectImpersonated, logisticsInternalAccessCtrl.upsertMyInternalAccess);
 router.get('/super/logistics-internal-access', requireSuperAdmin, logisticsInternalAccessCtrl.listInternalAccessRecords);
-router.put('/super/logistics-internal-access/:userId', requireSuperAdmin, logisticsInternalAccessCtrl.upsertInternalAccessForUser);
+router.put('/super/logistics-internal-access/:userId', requireSuperAdmin, rejectImpersonated, logisticsInternalAccessCtrl.upsertInternalAccessForUser);
 
 // Access gate rate-limit / lockout management (super-admin only)
 router.get('/super/access-gate/lockouts',           requireSuperAdmin, logisticsInternalAccessCtrl.listLockouts);
-router.post('/super/access-gate/lockouts/:id/lift', requireSuperAdmin, logisticsInternalAccessCtrl.liftLockoutById);
+router.post('/super/access-gate/lockouts/:id/lift', requireSuperAdmin, rejectImpersonated, logisticsInternalAccessCtrl.liftLockoutById);
 router.get('/super/access-gate/attempts',           requireSuperAdmin, logisticsInternalAccessCtrl.listAttempts);
 
 // Financials - super-admin direct, or admin with view_financials grant
@@ -655,10 +656,10 @@ router.post('/stepup-challenges/money-approval', strictLimiter, requireAdmin, re
 
 // Platform settings - super-admin direct, or admin with manage_settings grant
 router.get('/settings',              requireAdmin, requirePermission('manage_settings'), superCtrl.getSettings);
-router.put('/settings/:key',         requireAdmin, requirePermission('manage_settings'), superCtrl.updateSetting);
-router.post('/settings/:key/rollback', requireAdmin, requirePermission('manage_settings'), superCtrl.rollbackSetting);
-router.put('/feature-flags/:key',    requireAdmin, requirePermission('manage_settings'), superCtrl.updateFeatureFlag);
-router.post('/feature-flags/:key/rollback', requireAdmin, requirePermission('manage_settings'), superCtrl.rollbackFeatureFlag);
+router.put('/settings/:key',         requireAdmin, rejectImpersonated, requirePermission('manage_settings'), superCtrl.updateSetting);
+router.post('/settings/:key/rollback', requireAdmin, rejectImpersonated, requirePermission('manage_settings'), superCtrl.rollbackSetting);
+router.put('/feature-flags/:key',    requireAdmin, rejectImpersonated, requirePermission('manage_settings'), superCtrl.updateFeatureFlag);
+router.post('/feature-flags/:key/rollback', requireAdmin, rejectImpersonated, requirePermission('manage_settings'), superCtrl.rollbackFeatureFlag);
 
 // Audit log + export
 router.get('/audit-log',             requireAdmin, requirePermission('view_audit_log'), superCtrl.getAuditLog);
@@ -686,11 +687,16 @@ router.get('/support/tickets/:ticketId',              requireAdmin, requirePermi
 router.get('/support/bookings/:bookingId',             requireAdmin, requirePermission('manage_support'), supportCtrl.getSupportBooking);
 // ADM-094: ticket mutation endpoints are region-scoped server-side (fail
 // closed), same as the list/detail endpoints above.
-router.post('/support/tickets/:ticketId/claim',       requireAdmin, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.claimTicket);
-router.post('/support/tickets/:ticketId/unclaim',     requireAdmin, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.unclaimTicket);
-router.put('/support/tickets/:ticketId/status',       requireAdmin, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.updateStatus);
-router.put('/support/tickets/:ticketId/priority',     requireAdmin, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.updatePriority);
-router.post('/support/tickets/:ticketId/reply',       requireAdmin, requirePermission('message_users'), loadAssignedRegions, supportCtrl.adminReply);
+router.post('/support/tickets/:ticketId/claim',       requireAdmin, rejectImpersonated, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.claimTicket);
+router.post('/support/tickets/:ticketId/unclaim',     requireAdmin, rejectImpersonated, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.unclaimTicket);
+router.put('/support/tickets/:ticketId/status',       requireAdmin, rejectImpersonated, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.updateStatus);
+router.put('/support/tickets/:ticketId/priority',     requireAdmin, rejectImpersonated, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.updatePriority);
+router.post('/support/tickets/:ticketId/reply',       requireAdmin, rejectImpersonated, requirePermission('message_users'), loadAssignedRegions, supportCtrl.adminReply);
+// Slice C item 29 (G18-A6): callback-request agent queue. Same grant as
+// the ticket queue; region scoping does not apply (requests carry no
+// region anchor), so the queue is global to manage_support admins.
+router.get('/support/callbacks',                       requireAdmin, requirePermission('manage_support'), supportCallbackCtrl.listCallbacks);
+router.patch('/support/callbacks/:id',                 requireAdmin, rejectImpersonated, requirePermission('manage_support'), supportCallbackCtrl.updateCallback);
 
 // ══════════════════════════════════════════════════════════════
 // SEARCH ENGINE (admin + super_admin)
@@ -718,14 +724,14 @@ router.get('/permission-grants/me',    requireAdmin,      permCtrl.listMyGrants)
 // grant used for managing admin accounts/permissions.
 router.get('/permission-grants',          requireAdmin, requirePermission('manage_admin_accounts'), permCtrl.listGrants);
 router.get('/permission-scopes',          requireAdmin, requirePermission('manage_admin_accounts'), permCtrl.getScopes);
-router.post('/super/permission-grants',   requireSuperAdmin, permCtrl.createGrant);
-router.delete('/super/permission-grants/:id', requireSuperAdmin, permCtrl.revokeGrant);
+router.post('/super/permission-grants',   requireSuperAdmin, rejectImpersonated, permCtrl.createGrant);
+router.delete('/super/permission-grants/:id', requireSuperAdmin, rejectImpersonated, permCtrl.revokeGrant);
 
 // Create regular user - super-admin, or admin with create_users grant.
 // B3 (D-1010): the route was requireSuperAdmin-only while its comment
 // (and the catalog) promised the grant path. requirePermission
 // short-circuits for super-admins, so this admits both.
-router.post('/super/users', requireAdmin, requirePermission('create_users'), superCtrl.createUser);
+router.post('/super/users', requireAdmin, rejectImpersonated, requirePermission('create_users'), superCtrl.createUser);
 
 // ══════════════════════════════════════════════════════════════
 // SUPER-ADMIN / REGIONAL-ADMIN - FULL USER MANAGEMENT
@@ -737,7 +743,7 @@ router.post('/super/users', requireAdmin, requirePermission('create_users'), sup
 // Full account creation (super-admin only)
 router.post(
   '/super/users/create-full',
-  requireSuperAdmin,
+  requireSuperAdmin, rejectImpersonated,
   superUserCtrl.createUserFull
 );
 
@@ -752,7 +758,7 @@ router.get(
 // Full account edit (super-admin or regional admin with region access)
 router.put(
   '/super/users/:userId/edit-full',
-  requireAdmin, requirePermission('manage_users'),
+  requireAdmin, rejectImpersonated, requirePermission('manage_users'),
   loadAssignedRegions,
   requireRegionAccessForUser('userId'),
   superUserCtrl.editUserFull
@@ -760,9 +766,9 @@ router.put(
 
 // Region CRUD - super-admin only
 router.get(   '/super/regions',             requireSuperAdmin, regionCtrl.listRegions);
-router.post(  '/super/regions',             requireSuperAdmin, regionCtrl.createRegion);
-router.put(   '/super/regions/:regionId',   requireSuperAdmin, regionCtrl.updateRegion);
-router.delete('/super/regions/:regionId',   requireSuperAdmin, regionCtrl.deleteRegion);
+router.post(  '/super/regions',             requireSuperAdmin, rejectImpersonated, regionCtrl.createRegion);
+router.put(   '/super/regions/:regionId',   requireSuperAdmin, rejectImpersonated, regionCtrl.updateRegion);
+router.delete('/super/regions/:regionId',   requireSuperAdmin, rejectImpersonated, regionCtrl.deleteRegion);
 
 // OxSteed Credit is a separate globally scoped stored-value rail. Keep
 // issuance and oversight behind the existing Super Admin authentication gate.
@@ -1217,12 +1223,12 @@ router.get(
 // ══════════════════════════════════════════════════════════════
 
 // Legacy single-send endpoint (kept for UserDetail.jsx compatibility)
-router.post('/super/users/:userId/message', requireAdmin, requirePermission('message_users'), superCtrl.sendAdminMessage);
+router.post('/super/users/:userId/message', requireAdmin, rejectImpersonated, requirePermission('message_users'), superCtrl.sendAdminMessage);
 
 // Full messaging inbox (all admins with message_users permission, super bypasses)
 router.get('/messages/conversations',             requireAdmin, requirePermission('message_users'), adminMsgCtrl.listConversations);
 router.get('/messages/conversations/:userId',     requireAdmin, requirePermission('message_users'), adminMsgCtrl.getThread);
-router.post('/messages/conversations/:userId/send', requireAdmin, requirePermission('message_users'), adminMsgCtrl.send);
+router.post('/messages/conversations/:userId/send', requireAdmin, rejectImpersonated, requirePermission('message_users'), adminMsgCtrl.send);
 
 // ══════════════════════════════════════════════════════════════
 // SKILLS & CATEGORIES LOOKUP MANAGEMENT (admin + super_admin)
@@ -1270,7 +1276,7 @@ router.get('/skills-lookup/categories', requireAdmin, requirePermission('manage_
 });
 
 // POST /api/admin/skills-lookup
-router.post('/skills-lookup', requireAdmin, requirePermission('manage_operations'), async (req, res) => {
+router.post('/skills-lookup', requireAdmin, rejectImpersonated, requirePermission('manage_operations'), async (req, res) => {
   try {
     const { name, category, is_active = true } = req.body;
     if (!name?.trim()) return res.status(400).json({ error: 'name is required' });
@@ -1297,7 +1303,7 @@ router.post('/skills-lookup', requireAdmin, requirePermission('manage_operations
 });
 
 // PUT /api/admin/skills-lookup/:id
-router.put('/skills-lookup/:id', requireAdmin, requirePermission('manage_operations'), async (req, res) => {
+router.put('/skills-lookup/:id', requireAdmin, rejectImpersonated, requirePermission('manage_operations'), async (req, res) => {
   try {
     const { name, category, is_active } = req.body;
     const result = await pool.query(
@@ -1318,7 +1324,7 @@ router.put('/skills-lookup/:id', requireAdmin, requirePermission('manage_operati
 
 // DELETE /api/admin/skills-lookup/:id  - soft delete (sets is_active=false)
 // ?hard=true is a permanent hard delete - super-admin only
-router.delete('/skills-lookup/:id', requireAdmin, requirePermission('manage_operations'), async (req, res) => {
+router.delete('/skills-lookup/:id', requireAdmin, rejectImpersonated, requirePermission('manage_operations'), async (req, res) => {
   try {
     const { hard } = req.query;
     let result;
@@ -1387,7 +1393,7 @@ router.get('/licenses-lookup/categories', requireAdmin, requirePermission('manag
 });
 
 // POST /api/admin/licenses-lookup
-router.post('/licenses-lookup', requireAdmin, requirePermission('manage_operations'), async (req, res) => {
+router.post('/licenses-lookup', requireAdmin, rejectImpersonated, requirePermission('manage_operations'), async (req, res) => {
   try {
     const { name, category, is_active = true } = req.body;
     if (!name?.trim()) return res.status(400).json({ error: 'name is required' });
@@ -1419,7 +1425,7 @@ router.post('/licenses-lookup', requireAdmin, requirePermission('manage_operatio
 });
 
 // PUT /api/admin/licenses-lookup/:id
-router.put('/licenses-lookup/:id', requireAdmin, requirePermission('manage_operations'), async (req, res) => {
+router.put('/licenses-lookup/:id', requireAdmin, rejectImpersonated, requirePermission('manage_operations'), async (req, res) => {
   try {
     const { name, category, is_active } = req.body;
     // ADM-211: capture the before-state for the audit entry.
@@ -1456,7 +1462,7 @@ router.put('/licenses-lookup/:id', requireAdmin, requirePermission('manage_opera
 
 // DELETE /api/admin/licenses-lookup/:id  - soft delete (sets is_active=false)
 // ?hard=true is a permanent hard delete - super-admin only
-router.delete('/licenses-lookup/:id', requireAdmin, requirePermission('manage_operations'), async (req, res) => {
+router.delete('/licenses-lookup/:id', requireAdmin, rejectImpersonated, requirePermission('manage_operations'), async (req, res) => {
   try {
     const { hard } = req.query;
     // ADM-211: capture the before-state for the audit entry.
@@ -1499,32 +1505,32 @@ router.delete('/licenses-lookup/:id', requireAdmin, requirePermission('manage_op
 // ── Admin self-service settings ("My Settings" page) ────────────────────────
 const selfSettingsCtrl = require('../controllers/adminSelfSettingsController');
 router.get('/settings/me', requireAdmin, selfSettingsCtrl.getMyProfile);
-router.put('/settings/me', requireAdmin, selfSettingsCtrl.updateMyProfile);
+router.put('/settings/me', requireAdmin, rejectImpersonated, selfSettingsCtrl.updateMyProfile);
 router.get('/settings/me/sessions', requireAdmin, selfSettingsCtrl.listMySessions);
-router.delete('/settings/me/sessions/:sessionId', requireAdmin, selfSettingsCtrl.revokeMySession);
+router.delete('/settings/me/sessions/:sessionId', requireAdmin, rejectImpersonated, selfSettingsCtrl.revokeMySession);
 router.get('/settings/me/notifications', requireAdmin, selfSettingsCtrl.getMyNotificationPrefs);
-router.put('/settings/me/notifications', requireAdmin, selfSettingsCtrl.updateMyNotificationPrefs);
+router.put('/settings/me/notifications', requireAdmin, rejectImpersonated, selfSettingsCtrl.updateMyNotificationPrefs);
 // Analytics platform, Phase 2 Item 9: per-admin metric threshold alert rules.
 router.get('/settings/me/metric-alert-rules', requireAdmin, selfSettingsCtrl.listMetricAlertRules);
 router.get('/settings/me/metric-alert-rules/:ruleId/history', requireAdmin, selfSettingsCtrl.getMetricAlertHistory);
-router.post('/settings/me/metric-alert-rules', requireAdmin, selfSettingsCtrl.createMetricAlertRule);
-router.put('/settings/me/metric-alert-rules/:ruleId', requireAdmin, selfSettingsCtrl.updateMetricAlertRule);
-router.delete('/settings/me/metric-alert-rules/:ruleId', requireAdmin, selfSettingsCtrl.deleteMetricAlertRule);
+router.post('/settings/me/metric-alert-rules', requireAdmin, rejectImpersonated, selfSettingsCtrl.createMetricAlertRule);
+router.put('/settings/me/metric-alert-rules/:ruleId', requireAdmin, rejectImpersonated, selfSettingsCtrl.updateMetricAlertRule);
+router.delete('/settings/me/metric-alert-rules/:ruleId', requireAdmin, rejectImpersonated, selfSettingsCtrl.deleteMetricAlertRule);
 // Analytics platform, Phase 3 Item 11: structured query builder over the
 // governed metrics registry (read-only; every execution is audit-logged).
 const analyticsQueryCtrl = require('../controllers/analyticsQueryController');
 router.get('/analytics/query-builder/meta', requireAdmin, analyticsQueryCtrl.getMeta);
 router.get('/analytics/governed-kpis', requireAdmin, analyticsQueryCtrl.getGovernedKpis);
 router.get('/analytics/query-builder/history', requireAdmin, analyticsQueryCtrl.getHistory);
-router.post('/analytics/query-builder/run', requireAdmin, analyticsQueryCtrl.runQuery);
-router.post('/analytics/query-builder/nl-parse', requireAdmin, analyticsQueryCtrl.parseNl);
+router.post('/analytics/query-builder/run', requireAdmin, rejectImpersonated, analyticsQueryCtrl.runQuery);
+router.post('/analytics/query-builder/nl-parse', requireAdmin, rejectImpersonated, analyticsQueryCtrl.parseNl);
 router.get('/analytics/query-builder/trend', requireAdmin, analyticsQueryCtrl.getTrend);
 router.get('/analytics/snapshots/runs', requireSuperAdmin, analyticsQueryCtrl.listSnapshotRuns);
-router.post('/analytics/snapshots/backfill', requireSuperAdmin, analyticsQueryCtrl.startSnapshotBackfill);
+router.post('/analytics/snapshots/backfill', requireSuperAdmin, rejectImpersonated, analyticsQueryCtrl.startSnapshotBackfill);
 router.get('/settings/me/api-keys', requireAdmin, selfSettingsCtrl.listMyApiKeys);
-router.post('/settings/me/api-keys', requireAdmin, selfSettingsCtrl.createMyApiKey);
-router.delete('/settings/me/api-keys/:keyId', requireAdmin, selfSettingsCtrl.revokeMyApiKey);
+router.post('/settings/me/api-keys', requireAdmin, rejectImpersonated, selfSettingsCtrl.createMyApiKey);
+router.delete('/settings/me/api-keys/:keyId', requireAdmin, rejectImpersonated, selfSettingsCtrl.revokeMyApiKey);
 router.get('/settings/me/tabs', requireAdmin, selfSettingsCtrl.getMyTabPrefs);
-router.put('/settings/me/tabs', requireAdmin, selfSettingsCtrl.updateMyTabPrefs);
+router.put('/settings/me/tabs', requireAdmin, rejectImpersonated, selfSettingsCtrl.updateMyTabPrefs);
 
 module.exports = router;

@@ -1,6 +1,13 @@
 import axios from './axios';
 
+// Group 10 Slice E (G10-39 residual, D-1430): getPaymentStatus is deleted —
+// zero UI callers, and the server endpoint is deleted with it. refundPayment
+// stays: it is now wired into the admin payments page.
+
 const getPackages = () => axios.get('/consulting/packages');
+
+// D-1450: packages priced in the currency this session would be charged in.
+const getSessionPricing = (sessionId) => axios.get(`/consulting/sessions/${encodeURIComponent(sessionId)}/pricing`);
 
 const createPaymentIntent = (sessionId, packageId) =>
   axios.post('/consulting/payment-intent', {
@@ -16,16 +23,13 @@ const confirmPayment = (paymentId, stripePaymentIntentId) =>
     ...(stripePaymentIntentId ? { stripePaymentIntentId } : {}),
   });
 
-const getPaymentStatus = (paymentId) =>
-  axios.get(`/consulting/payment/${paymentId}/status`);
-
 const refundPayment = (paymentId, reason) =>
   axios.post(`/consulting/refund`, { paymentId, reason });
 
 export default {
   getPackages,
+  getSessionPricing,
   createPaymentIntent,
   confirmPayment,
-  getPaymentStatus,
   refundPayment,
 };

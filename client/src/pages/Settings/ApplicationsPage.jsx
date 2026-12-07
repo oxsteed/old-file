@@ -13,7 +13,8 @@ import Footer from '../../components/Footer';
 import ApplicationsInbox from '../../components/applications/ApplicationsInbox';
 import { accessAPI } from '../../api/access';
 import api from '../../api/axios';
-import { listMyProvisioningRequests, getMyProvisioningReceipt, createPartnerApplicationRequest } from '../../api/signupProvisioning';
+import { listMyProvisioningRequests, getMyProvisioningReceipt, createPartnerApplicationRequest, acknowledgeProvisioningOwner, verifyProvisioningActivation } from '../../api/signupProvisioning';
+import ProvisioningIntakeForm from './ProvisioningIntakeForm';
 import { listMyInvitations, acceptInvitation, declineInvitation } from '../../api/businesses';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../../api/authSessionEpoch';
 import { useAuth } from '../../context/AuthContext';
@@ -168,6 +169,53 @@ function RequestReceipt({ t, language, kind, requestId, loadReceipt }) {
                   </dd>
                 </div>
               )}
+              {receipt.environment && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.environment', { ns: NS })}</dt>
+                  <dd className="text-content">
+                    {receipt.environment === 'test'
+                      ? t('progressiveAccess.provisioning.intake.environmentTest', { ns: NS })
+                      : t('progressiveAccess.provisioning.intake.environmentProduction', { ns: NS })}
+                  </dd>
+                </div>
+              )}
+              {receipt.capabilitySummary && (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted">{t('progressiveAccess.receipt.requestedCapabilitySummary', { ns: NS })}</dt>
+                  <dd className="text-content"><span dir="auto">{receipt.capabilitySummary}</span></dd>
+                </div>
+              )}
+              {receipt.approvedScope && (
+                <div className="mt-2 border-t border-border pt-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('progressiveAccess.receipt.approvedScopeTitle', { ns: NS })}</p>
+                  <div className="mt-1 flex flex-wrap gap-x-2">
+                    <dt className="text-muted">{t('progressiveAccess.receipt.approvedEnvironment', { ns: NS })}</dt>
+                    <dd className="text-content">
+                      {receipt.approvedScope.environment === 'test'
+                        ? t('progressiveAccess.provisioning.intake.environmentTest', { ns: NS })
+                        : receipt.approvedScope.environment === 'production'
+                          ? t('progressiveAccess.provisioning.intake.environmentProduction', { ns: NS })
+                          : t('progressiveAccess.provisioning.intake.environmentUndeclared', { ns: NS })}
+                    </dd>
+                  </div>
+                  {(receipt.approvedScope.capabilities || []).length > 0 && (
+                    <div className="mt-1 flex flex-wrap gap-x-2">
+                      <dt className="text-muted">{t('progressiveAccess.receipt.approvedCapabilities', { ns: NS })}</dt>
+                      <dd className="text-content">
+                        <ul className="list-disc pl-5">
+                          {receipt.approvedScope.capabilities.map((cap) => <li key={cap} dir="auto">{cap}</li>)}
+                        </ul>
+                      </dd>
+                    </div>
+                  )}
+                  {receipt.approvedScope.note && (
+                    <div className="flex flex-wrap gap-x-2">
+                      <dt className="text-muted">{t('progressiveAccess.receipt.approvedNote', { ns: NS })}</dt>
+                      <dd className="text-content"><span dir="auto">{receipt.approvedScope.note}</span></dd>
+                    </div>
+                  )}
+                </div>
+              )}
               {receipt.policyVersion && (
                 <div className="flex flex-wrap gap-x-2">
                   <dt className="text-muted">{t('progressiveAccess.receipt.policyVersion', { ns: NS })}</dt>
@@ -178,6 +226,27 @@ function RequestReceipt({ t, language, kind, requestId, loadReceipt }) {
                 <div className="flex flex-wrap gap-x-2">
                   <dt className="text-muted">{t('progressiveAccess.receipt.grantId', { ns: NS })}</dt>
                   <dd className="text-content">{receipt.grantId}</dd>
+                </div>
+              )}
+              {receipt.serviceAccountCredential && (
+                <div className="mt-2 border-t border-border pt-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('progressiveAccess.receipt.credentialTitle', { ns: NS })}</p>
+                  <div className="mt-1 flex flex-wrap gap-x-2">
+                    <dt className="text-muted">{t('progressiveAccess.receipt.credentialFingerprint', { ns: NS })}</dt>
+                    <dd className="font-mono text-content">{receipt.serviceAccountCredential.fingerprintPrefix}</dd>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-muted">{t('progressiveAccess.receipt.credentialStatus', { ns: NS })}</dt>
+                    <dd className="text-content">{t(`progressiveAccess.receipt.credentialStatuses.${receipt.serviceAccountCredential.status}`, { ns: NS, defaultValue: receipt.serviceAccountCredential.status })}</dd>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-muted">{t('progressiveAccess.receipt.credentialExpires', { ns: NS })}</dt>
+                    <dd className="text-content">{receipt.serviceAccountCredential.expiresAt ? formatDate(receipt.serviceAccountCredential.expiresAt, language) : t('progressiveAccess.receipt.credentialExpiryUnknown', { ns: NS })}</dd>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-muted">{t('progressiveAccess.receipt.credentialLastUsed', { ns: NS })}</dt>
+                    <dd className="text-content">{receipt.serviceAccountCredential.lastUsedAt ? formatDate(receipt.serviceAccountCredential.lastUsedAt, language) : t('progressiveAccess.receipt.credentialNeverUsed', { ns: NS })}</dd>
+                  </div>
                 </div>
               )}
             </dl>
@@ -314,6 +383,10 @@ function AccountApplications({ accountId, epoch }) {
   const [provisioningRequests, setProvisioningRequests] = useState([]);
   const [creditParticipants, setCreditParticipants] = useState([]);
   const [partnerRequestBusy, setPartnerRequestBusy] = useState(false);
+  // Group 19 second half, items 959/960 (D-1395): the applicant's
+  // receipt acknowledgment and activation attestation, once-only after
+  // issuance. One busy id covers both buttons on a row.
+  const [provisioningStepBusy, setProvisioningStepBusy] = useState(null);
   // G-33: the account's own grants, every status, so a revocation is
   // explained in-app instead of silently vanishing from the held list.
   const [grants, setGrants] = useState([]);
@@ -464,6 +537,34 @@ function AccountApplications({ accountId, epoch }) {
   const pendingPartnerRequest = provisioningRequests.find(
     (req) => req.kind === 'partner_application' && req.status === 'pending',
   );
+
+  // Group 19 second half, items 959/960 (D-1395): the applicant's
+  // receipt acknowledgment and activation attestation. Both are
+  // once-only after issuance; a failure leaves the button enabled so
+  // the applicant can retry.
+  const acknowledgeProvisioningReceipt = async (req) => {
+    setProvisioningStepBusy(`${req.id}:owner`);
+    try {
+      await acknowledgeProvisioningOwner(req.id, undefined, req.version);
+      await load(true);
+    } catch (err) {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setProvisioningStepBusy(null);
+    }
+  };
+
+  const verifyProvisioningActivationStep = async (req) => {
+    setProvisioningStepBusy(`${req.id}:activation`);
+    try {
+      await verifyProvisioningActivation(req.id, undefined, req.version);
+      await load(true);
+    } catch (err) {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setProvisioningStepBusy(null);
+    }
+  };
 
   const startApplication = async (capability) => {
     setBusy(true);
@@ -732,6 +833,45 @@ function AccountApplications({ accountId, epoch }) {
                           )}
                           {req.decisionNote && (
                             <p className="mt-1 text-xs text-muted">{req.decisionNote}</p>
+                          )}
+                          {req.status === 'pending' && (
+                            <ProvisioningIntakeForm t={t} request={req} onSaved={() => load(true)} />
+                          )}
+                          {req.status === 'approved' && req.issuanceStatus === 'issued' && (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {!req.ownerAcknowledgedAt && (
+                                <button
+                                  type="button"
+                                  disabled={provisioningStepBusy === `${req.id}:owner`}
+                                  onClick={() => acknowledgeProvisioningReceipt(req)}
+                                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-content disabled:opacity-50"
+                                  data-track="ui.access.applications.provisioning_acknowledge_receipt"
+                                >
+                                  {t('progressiveAccess.provisioning.ownerAck.acknowledge', { ns: NS })}
+                                </button>
+                              )}
+                              {req.ownerAcknowledgedAt && (
+                                <p className="text-xs text-muted">{t('progressiveAccess.provisioning.ownerAck.acknowledged', { ns: NS })}</p>
+                              )}
+                              {!req.activationVerifiedAt && (
+                                <button
+                                  type="button"
+                                  disabled={provisioningStepBusy === `${req.id}:activation`}
+                                  onClick={() => verifyProvisioningActivationStep(req)}
+                                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-content disabled:opacity-50"
+                                  data-track="ui.access.applications.provisioning_verify_activation"
+                                >
+                                  {t('progressiveAccess.provisioning.activation.verify', { ns: NS })}
+                                </button>
+                              )}
+                              {req.activationVerifiedAt && (
+                                <p className="text-xs text-muted">
+                                  {req.activationVerifiedMethod === 'team_attestation'
+                                    ? t('progressiveAccess.provisioning.activation.verifiedByTeam', { ns: NS })
+                                    : t('progressiveAccess.provisioning.activation.verified', { ns: NS })}
+                                </p>
+                              )}
+                            </div>
                           )}
                           {['approved', 'declined'].includes(req.status) && (
                             <RequestReceipt t={t} language={language} kind="provisioning" requestId={req.id} loadReceipt={getMyProvisioningReceipt} />

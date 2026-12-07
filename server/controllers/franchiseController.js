@@ -9451,6 +9451,58 @@ async function getLocationHealthAsAdmin(req, res) {
   }
 }
 
+// G12-B9 (D-1329): the member-scoped read for a location manager — the
+// locations where the caller is manager of record, each with its health
+// (the same buildLocationHealth the operator view derives, filtered to
+// that location) and its open ticket queue. Read-only; no new trust
+// model: the manager row itself is the membership proof, so a manager
+// sees exactly their own locations and nothing else.
+async function getMyLocations(req, res) {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+  try {
+    const { rows: managed } = await db.query(
+      `SELECT l.id AS location_id, l.application_id
+         FROM franchise_location_managers m
+         JOIN franchise_locations l ON l.id = m.location_id
+        WHERE m.manager_user_id = $1
+        ORDER BY l.application_id, l.created_at ASC, l.id ASC`,
+      [userId]
+    );
+    if (!managed.length) return res.json({ locations: [], total: 0 });
+    const locationIdsByApplication = new Map();
+    for (const row of managed) {
+      if (!locationIdsByApplication.has(row.application_id)) {
+        locationIdsByApplication.set(row.application_id, []);
+      }
+      locationIdsByApplication.get(row.application_id).push(String(row.location_id));
+    }
+    const locations = [];
+    for (const [applicationId, locationIds] of locationIdsByApplication) {
+      const health = await buildLocationHealth(applicationId);
+      const openTickets = await fetchTerritoryTickets(applicationId, { status: 'open', limit: 100 });
+      const ticketsByLocation = new Map(locationIds.map((id) => [id, []]));
+      for (const ticket of openTickets) {
+        if (ticket.location_id && ticketsByLocation.has(String(ticket.location_id))) {
+          ticketsByLocation.get(String(ticket.location_id)).push(ticket);
+        }
+      }
+      for (const location of health.locations) {
+        if (!locationIds.includes(String(location.id))) continue;
+        locations.push({
+          ...location,
+          application_id: applicationId,
+          open_tickets: ticketsByLocation.get(String(location.id)) || [],
+        });
+      }
+    }
+    return res.json({ locations, total: locations.length });
+  } catch (err) {
+    logger.error('Error loading franchise member locations', { err: err.message });
+    return res.status(500).json({ error: 'Failed to load your locations.' });
+  }
+}
+
 // 630 (D-330): the territory coverage trend — the linked business's
 // staff shifts as a trend over time, never a new scheduling system. One
 // row per day (shifts, distinct staff, covered), 7-day buckets anchored
@@ -13112,6 +13164,7 @@ module.exports = {
   getExceptionSummaryAsAdmin,
   getLocationHealth,
   getLocationHealthAsAdmin,
+  getMyLocations,
   listTerritoryTickets,
   listTerritoryTicketsAsAdmin,
   createPolicyQuestion,

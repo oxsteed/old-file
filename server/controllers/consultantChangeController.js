@@ -7,6 +7,7 @@ const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { sendNotification } = require('../services/notificationService');
 const { withTransaction } = require('../utils/transaction');
 const { nextConsultingInvoiceNumber } = require('../utils/consultingInvoiceNumber');
+const { sessionStartInstant } = require('../utils/consultingTimezone');
 const {
   loadSession,
   actorForSession,
@@ -14,14 +15,16 @@ const {
 } = require('./consultantDeliverableController');
 
 // Group 10 Slice F (items 531-535): handle changes.
-// A change request (scope revision, deadline adjustment, additional fee)
-// is filed by either party to an engagement session and decided by the
-// other party; the requester never decides their own request, and an
-// admin decides only when the client is the decider (the D-115 rule).
+// A change request (scope revision, deadline adjustment, engagement
+// deadline, additional fee) is filed by either party to an engagement
+// session and decided by the other party; the requester never decides
+// their own request, and an admin decides only when the client is the
+// decider (the D-115 rule).
 // Approval applies the change in the same transaction: scope rewrites
 // the milestone text (or the session description for engagement-level
-// scope), a deadline moves the milestone due date, and an additional fee
-// records a DRAFT consulting invoice — no money moves, no charge.
+// scope), a deadline moves the milestone due date, an engagement deadline
+// moves the engagement's own scheduled date (D-1427), and an additional
+// fee records a DRAFT consulting invoice — no money moves, no charge.
 // Approving a scope/deadline change on an accepted milestone re-opens it
 // (the D-125 revision path). One open request per session/type/target.
 // Engagement pause (535) is a session status with a resume path; while
@@ -31,7 +34,12 @@ const {
 // themselves. Decisions D-126..D-131 in persona-roadmap-decisions.md.
 
 const BIGINT_RE = /^\d+$/;
-const REQUEST_TYPES = new Set(['scope_revision', 'deadline_adjustment', 'additional_fee']);
+// Group 10 Slice E (G10-30 residual, D-1427): 'engagement_deadline' moves
+// the engagement's own date (consulting_sessions.scheduled_at plus the
+// scheduler mirror row) through the bilateral change-request path. The
+// milestone deadline_adjustment keeps requiring a deliverable; the
+// engagement-level move takes none.
+const REQUEST_TYPES = new Set(['scope_revision', 'deadline_adjustment', 'additional_fee', 'engagement_deadline']);
 const PAUSE_BLOCKED_STATUSES = new Set(['completed', 'cancelled', 'archived']);
 
 function validSessionId(value) {
@@ -144,6 +152,7 @@ async function consultantEmail(consultantId) {
 
 function changeLabel(request) {
   if (request.request_type === 'deadline_adjustment') return 'deadline adjustment';
+  if (request.request_type === 'engagement_deadline') return 'engagement deadline';
   if (request.request_type === 'additional_fee') return 'additional fee';
   return 'scope revision';
 }
@@ -170,6 +179,10 @@ async function createChangeRequest(req, res) {
   if (requestType === 'deadline_adjustment') {
     if (!deliverableId || !BIGINT_RE.test(deliverableId)) return res.status(400).json({ error: 'A deadline adjustment needs a milestone', code: 'deliverable_required' });
     if (!newDueDate || !isDateStr(newDueDate)) return res.status(400).json({ error: 'A deadline adjustment needs a new due date', code: 'due_date_required' });
+  }
+  if (requestType === 'engagement_deadline') {
+    if (deliverableId) return res.status(400).json({ error: 'An engagement deadline move has no milestone', code: 'deliverable_not_applicable' });
+    if (!newDueDate || !isDateStr(newDueDate)) return res.status(400).json({ error: 'An engagement deadline move needs a new date', code: 'due_date_required' });
   }
   if (requestType === 'scope_revision' && !newTitle && !newDescription) {
     return res.status(400).json({ error: 'A scope revision needs a new title or a new description', code: 'scope_required' });
@@ -355,6 +368,49 @@ function decideChangeRequest(decision) {
                 WHERE id = $2`,
               [request.new_due_date, deliverable.id],
             );
+          }
+          if (request.request_type === 'engagement_deadline') {
+            // Group 10 Slice E (G10-30 residual, D-1427): approval moves
+            // the engagement's own date, not a milestone. The scheduler
+            // mirror row keeps its time of day and zone; only the date
+            // moves, and consulting_sessions.scheduled_at is recomputed
+            // from the new date plus that time in the row's zone. With no
+            // scheduled row yet the engagement simply gains a date at
+            // midnight UTC. Both writes land in the same transaction as
+            // the decision, so the move can never outlive a rejection.
+            const { rows: [scheduled] } = await client.query(
+              `SELECT scheduled_date, scheduled_time, timezone
+                 FROM consulting_sessions_scheduled WHERE session_id = $1`,
+              [sessionId],
+            );
+            // pg returns DATE columns as Date objects; normalize to
+            // 'YYYY-MM-DD' before building the new start instant.
+            const newDateStr = request.new_due_date instanceof Date
+              ? request.new_due_date.toISOString().slice(0, 10)
+              : String(request.new_due_date).slice(0, 10);
+            if (scheduled) {
+              const timeStr = String(scheduled.scheduled_time).slice(0, 5);
+              const start = sessionStartInstant(newDateStr, timeStr, scheduled.timezone);
+              await client.query(
+                `UPDATE consulting_sessions_scheduled
+                    SET scheduled_date = $1, updated_at = NOW()
+                  WHERE session_id = $2`,
+                [newDateStr, sessionId],
+              );
+              await client.query(
+                `UPDATE consulting_sessions
+                    SET scheduled_at = $1, updated_at = NOW()
+                  WHERE id = $2`,
+                [start.toISOString(), sessionId],
+              );
+            } else {
+              await client.query(
+                `UPDATE consulting_sessions
+                    SET scheduled_at = $1, updated_at = NOW()
+                  WHERE id = $2`,
+                [new Date(`${newDateStr}T00:00:00Z`).toISOString(), sessionId],
+              );
+            }
           }
           if (request.request_type === 'additional_fee') {
             // A draft invoice is the record of the agreed fee (G10-6).

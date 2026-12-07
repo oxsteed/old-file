@@ -26,13 +26,14 @@ const registry = require('../services/access/featureRegistry');
 const { FEATURES } = require('../services/access/featureCatalog');
 const { featureAccessGate, matchFeature } = require('../middleware/featureAccessGate');
 
-function dbState({ levels = {}, grants = [], fail = false } = {}) {
+function dbState({ levels = {}, grants = [], user = {}, fail = false } = {}) {
   mockQuery.mockImplementation(async (sql) => {
     if (fail) throw new Error('db down');
     if (/FROM platform_features f/.test(sql)) {
       return { rows: FEATURES.map((f) => ({ key: f.key, access_level: levels[f.key] || f.defaultLevel, requires_license: f.requiresLicense })) };
     }
     if (/FROM platform_feature_grants WHERE user_id/.test(sql)) return { rows: grants.map((k) => ({ feature_key: k })) };
+    if (/FROM users WHERE id/.test(sql)) return { rows: [{ role: 'customer', ...user }] };
     return { rows: [] };
   });
 }
@@ -74,9 +75,30 @@ describe('gate responses', () => {
   });
 
   test('invited users pass', async () => {
-    dbState({ grants: ['franchise'] });
+    // Control-state slice 2: the grant passes the gate only with a fresh verified Didit.
+    dbState({
+      grants: ['franchise'],
+      user: { didit_status: 'verified', didit_verified_at: new Date().toISOString() },
+    });
     const res = await request(gatedApp(USER)).get('/api/franchise/my-applications');
     expect(res.body).toEqual({ reached: true });
+  });
+
+  test('invited users without Didit get identity_verification_required', async () => {
+    dbState({ grants: ['franchise'] });
+    const res = await request(gatedApp(USER)).get('/api/franchise/my-applications');
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ code: 'identity_verification_required', feature: 'franchise' });
+  });
+
+  test('invited users with stale Didit get identity_verification_stale', async () => {
+    dbState({
+      grants: ['franchise'],
+      user: { didit_status: 'verified', didit_verified_at: '2020-01-01T00:00:00.000Z' },
+    });
+    const res = await request(gatedApp(USER)).get('/api/franchise/my-applications');
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ code: 'identity_verification_stale', feature: 'franchise' });
   });
 
   test('pro on a licensed feature without a license still answers invite-only', async () => {

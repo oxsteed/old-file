@@ -267,7 +267,14 @@ export default function ConsultingSessionsAdmin() {
       await axios.patch(`/consulting/admin/sessions/${completeTarget.id}/complete`);
       toast.success(t('adminConsultingSessions.toast.markedComplete'));
       reload();
-    } catch {
+    } catch (err) {
+      // G10-16: the server refuses completion while milestones are
+      // undelivered or unaccepted; say so plainly instead of the generic
+      // failure, and keep the dialog open (the throw below).
+      if (err.response?.data?.code === 'checklist_incomplete') {
+        toast.error(t('adminConsultingSessions.toast.deliverablesIncomplete'));
+        throw new Error(t('adminConsultingSessions.toast.deliverablesIncomplete'));
+      }
       toast.error(t('adminConsultingSessions.toast.markCompleteFailed'));
       throw new Error(t('adminConsultingSessions.toast.markCompleteFailed'));
     }
@@ -276,7 +283,30 @@ export default function ConsultingSessionsAdmin() {
   async function confirmCancelSession() {
     if (!cancelTarget) return;
     try {
-      await axios.patch(`/consulting/admin/sessions/${cancelTarget.id}`, { status: 'cancelled' });
+      // G10-4 residual: a cancellation from this list goes through the
+      // unified cancel endpoint when the session has an appointment row,
+      // so the reason/refund request are recorded and both parties are
+      // notified. Sessions with no appointment row (or a lookup failure)
+      // fall back to the admin status PATCH, whose mirror now notifies
+      // and records the refund request as well. A failed unified cancel
+      // is a real failure and is surfaced, never silently downgraded to
+      // the PATCH (which would reintroduce the divergence the unified
+      // endpoint guards).
+      let scheduled = null;
+      try {
+        const { data: detail } = await axios.get(`/scheduling/sessions/by-consulting/${cancelTarget.id}`);
+        scheduled = detail?.scheduled || null;
+      } catch {
+        scheduled = null;
+      }
+      if (scheduled?.id && ['pending_confirmation', 'confirmed'].includes(scheduled.status)) {
+        await axios.post(`/scheduling/sessions/${scheduled.id}/cancel`, {
+          reason: null,
+          refund_requested: false,
+        });
+      } else {
+        await axios.patch(`/consulting/admin/sessions/${cancelTarget.id}`, { status: 'cancelled' });
+      }
       toast.success(t('adminConsultingSessions.toast.cancelled'));
       reload();
     } catch {

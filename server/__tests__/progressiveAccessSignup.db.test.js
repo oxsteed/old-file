@@ -184,6 +184,10 @@ ddescribe('customer-first signup (real database)', () => {
     const app = journeyApp();
     process.env.ACCESS_REQUESTS_ENABLED = 'true';
     process.env.ACCESS_BUSINESS_ENFORCEMENT = 'enforce';
+    // D-1279 (BO-A5): the shared readiness function requires payouts,
+    // which passes on the Credit rail. Production ships
+    // FEATURE_RAIL_CREDIT=true; this test runs in that flag state.
+    process.env.FEATURE_RAIL_CREDIT = 'true';
     try {
       const owner = await journeySignup(app, 'run_business');
       const id = owner.access.nextStep.requestId;
@@ -233,6 +237,7 @@ ddescribe('customer-first signup (real database)', () => {
     } finally {
       delete process.env.ACCESS_REQUESTS_ENABLED;
       delete process.env.ACCESS_BUSINESS_ENFORCEMENT;
+      delete process.env.FEATURE_RAIL_CREDIT;
     }
   });
 
@@ -240,6 +245,9 @@ ddescribe('customer-first signup (real database)', () => {
     const app = journeyApp();
     process.env.ACCESS_REQUESTS_ENABLED = 'true';
     process.env.ACCESS_BUSINESS_ENFORCEMENT = 'enforce';
+    // D-1279 (BO-A5): see AC-029 above; publish needs the payouts check,
+    // which passes on the Credit rail.
+    process.env.FEATURE_RAIL_CREDIT = 'true';
     try {
       const owner = await journeySignup(app, 'run_restaurant');
       const id = owner.access.nextStep.requestId;
@@ -282,6 +290,7 @@ ddescribe('customer-first signup (real database)', () => {
     } finally {
       delete process.env.ACCESS_REQUESTS_ENABLED;
       delete process.env.ACCESS_BUSINESS_ENFORCEMENT;
+      delete process.env.FEATURE_RAIL_CREDIT;
     }
   });
 

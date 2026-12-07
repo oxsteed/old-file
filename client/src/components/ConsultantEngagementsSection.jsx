@@ -61,7 +61,9 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
   const submitRequest = () => {
     const payload = {
       request_type: formType,
-      deliverable_id: formDeliverable || null,
+      // Group 10 Slice E (G10-30 residual, D-1427): an engagement
+      // deadline move has no milestone; the server 400s one.
+      deliverable_id: formType === 'engagement_deadline' ? null : (formDeliverable || null),
       title: null,
       reason: formReason.trim(),
       new_title: formTitle.trim() || null,
@@ -142,9 +144,10 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
           >
             <option value="scope_revision">{tx('consultantChange.types.scope_revision', 'Scope revision')}</option>
             <option value="deadline_adjustment">{tx('consultantChange.types.deadline_adjustment', 'Deadline adjustment')}</option>
+            <option value="engagement_deadline">{t('consultantChange.types.engagement_deadline')}</option>
             <option value="additional_fee">{tx('consultantChange.types.additional_fee', 'Additional fee')}</option>
           </select>
-          {formType !== 'additional_fee' && (
+          {formType !== 'additional_fee' && formType !== 'engagement_deadline' && (
             <select
               value={formDeliverable}
               onChange={(event) => setFormDeliverable(event.target.value)}
@@ -175,7 +178,7 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
               />
             </>
           )}
-          {formType === 'deadline_adjustment' && (
+          {(formType === 'deadline_adjustment' || formType === 'engagement_deadline') && (
             <input
               type="date"
               value={formDueDate}
@@ -855,6 +858,126 @@ function EngagementCloseout({ sessionId, sessionStatus, onChanged }) {
   );
 }
 
+// Group 10 audit cycle, slice D (G10-C1, item 17): add a milestone
+// mid-engagement. The board was seed-only; this form posts the
+// consultant-only add endpoint and the new row starts 'pending'. Hidden
+// while the engagement is paused or archived (the server 409s there).
+const DELIVERABLE_TYPE_OPTIONS = ['sop', 'contract', 'financial_tracker', 'marketing_plan', 'team_structure', 'operational_manual', 'other'];
+
+function AddMilestoneForm({ sessionId, sessionStatus, onAdded }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [deliverableType, setDeliverableType] = useState('other');
+  const [dueDate, setDueDate] = useState('');
+  const [description, setDescription] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  if (sessionStatus === 'paused' || sessionStatus === 'archived') return null;
+
+  const submit = async () => {
+    if (!name.trim()) {
+      toast.error(t('consultantDeliverable.addMilestone.nameRequired'));
+      return;
+    }
+    try {
+      setBusy(true);
+      await deliverablesApi.addDeliverable(sessionId, {
+        name: name.trim(),
+        deliverable_type: deliverableType,
+        due_date: dueDate || null,
+        description: description.trim() || null,
+      });
+      toast.success(t('consultantDeliverable.milestoneAdded'));
+      setName('');
+      setDueDate('');
+      setDescription('');
+      setDeliverableType('other');
+      setOpen(false);
+      if (onAdded) await onAdded();
+    } catch (err) {
+      toast.error(err.response?.data?.error || t('common.errorUpdating'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-gray-200 hover:bg-white/5"
+        data-track="ui.d91e4e0189.30"
+      >
+        {t('consultantDeliverable.addMilestone.title')}
+      </button>
+    );
+  }
+
+  return (
+    <div className="space-y-2 rounded-xl border border-gray-800 bg-gray-900/50 p-3">
+      <input
+        type="text"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        placeholder={t('consultantDeliverable.addMilestone.namePlaceholder')}
+        aria-label={t('consultantDeliverable.addMilestone.namePlaceholder')}
+        maxLength={255}
+        className="w-full rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+      />
+      <div className="flex flex-wrap gap-2">
+        <select
+          value={deliverableType}
+          onChange={(event) => setDeliverableType(event.target.value)}
+          className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-gray-200"
+          aria-label={t('consultantDeliverable.addMilestone.type')}
+        >
+          {DELIVERABLE_TYPE_OPTIONS.map((option) => (
+            <option key={option} value={option}>{t(`consultantProposal.deliverableTypes.${option}`)}</option>
+          ))}
+        </select>
+        <input
+          type="date"
+          value={dueDate}
+          onChange={(event) => setDueDate(event.target.value)}
+          aria-label={t('consultantDeliverable.addMilestone.dueDate')}
+          className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-gray-200"
+        />
+      </div>
+      <textarea
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+        placeholder={t('consultantDeliverable.addMilestone.descriptionPlaceholder')}
+        aria-label={t('consultantDeliverable.addMilestone.descriptionPlaceholder')}
+        rows={2}
+        maxLength={5000}
+        className="w-full rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+      />
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={submit}
+          disabled={busy}
+          className="rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
+          data-track="ui.d91e4e0189.31"
+        >
+          {t('consultantDeliverable.addMilestone.submit')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          disabled={busy}
+          className="rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-gray-200 hover:bg-white/5 disabled:opacity-60"
+          data-track="ui.d91e4e0189.32"
+        >
+          {t('common.cancel')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // Group 10 Slice E (526-530): the consultant's milestone board. Each
 // engagement session shows the deliverables seeded from the approved
 // proposal; the consultant moves milestones forward, delivers drafts
@@ -892,7 +1015,12 @@ export default function ConsultantEngagementsSection() {
 
   const loadDueFollowUps = async () => {
     try {
-      const { data } = await closeoutApi.listContractorFollowUps({ due_within_days: 30 });
+      // G10-C2 (item 19, D-1421): the server reads due_before, not
+      // due_within_days, so pass today + 30 days explicitly. The old
+      // call passed due_within_days: 30 and the server silently ignored
+      // it, returning every scheduled follow-up under "due soon".
+      const dueBefore = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const { data } = await closeoutApi.listContractorFollowUps({ due_before: dueBefore });
       setDueFollowUps(Array.isArray(data?.followUps) ? data.followUps : []);
     } catch {
       setDueFollowUps([]);
@@ -1207,6 +1335,11 @@ export default function ConsultantEngagementsSection() {
                     </div>
                   </div>
                 ))}
+                <AddMilestoneForm
+                  sessionId={sessionId}
+                  sessionStatus={engagement.status}
+                  onAdded={async () => { await load(); if (expandedId) await loadBoard(expandedId); }}
+                />
                 <EngagementChanges
                   sessionId={sessionId}
                   deliverables={board}

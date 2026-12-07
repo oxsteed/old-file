@@ -16,10 +16,13 @@ const logger = require('../utils/logger');
 const learner = require('../services/learnerPath');
 const training = require('../services/learnerTraining');
 const mentoring = require('../services/learnerMentoring');
+const storage = require('../utils/storage');
 
 function validationFailed(res, message) {
   return res.status(400).json({ error: message, code: 'validation_failed' });
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function validLinkUrl(value) {
   if (value === undefined || value === null || value === '') return null;
@@ -32,10 +35,12 @@ function validLinkUrl(value) {
 // D-889: a practice submission is the learner's own text work for a
 // published lesson (body 1-5000 chars, optional http(s) link), one first
 // submission per (user, guide); a second first submission is 409 with
-// the existing id, and the learner revises through the 808 flow. No file
-// upload: the platform upload middleware is memory-storage with no Learn
-// storage target. The submission is the learner's record; review is a
-// later section and no review state is invented here.
+// the existing id, and the learner revises through the 808 flow.
+// D-1303 (26): one file attachment per submission (multipart field
+// 'attachment', 10MB, image/pdf/doc/video/audio per the shared upload
+// allow-list). The file is stored under the private learn-submissions/
+// target and starts pending moderation in the Learn submissions admin
+// queue; the storage key is never exposed to the client.
 
 async function createPracticeSubmission(req, res, next) {
   const { guide_id: guideId, body, link_url: linkUrl } = req.body || {};
@@ -54,11 +59,37 @@ async function createPracticeSubmission(req, res, next) {
     if (!guides.some((g) => g.id === id)) {
       return next(new AppError('Guide not found', 404, 'guide_not_found'));
     }
+    // Check for an existing first submission before storing the file,
+    // so a 409 does not orphan a stored object.
+    const { rows: existingRows } = await pool.query(
+      `SELECT s.*, g.title AS guide_title
+         FROM learner_practice_submissions s
+         LEFT JOIN learn_guides g ON g.id = s.guide_id
+        WHERE s.user_id = $1 AND s.guide_id = $2 AND s.revision_of_id IS NULL`,
+      [req.user.id, id],
+    );
+    if (existingRows.length) {
+      return res.status(409).json({
+        error: 'A practice submission already exists for this lesson; request a revision to submit a new version',
+        code: 'submission_exists',
+        submissionId: String(existingRows[0].id),
+      });
+    }
+    let attachment = null;
+    if (req.file) {
+      try {
+        attachment = await training.storeSubmissionAttachment(req.file);
+      } catch (storeErr) {
+        logger.error('Error storing practice attachment', { error: storeErr });
+        return next(new AppError('Failed to store the attachment', 500, 'practice_attachment_failed'));
+      }
+    }
     const { rows } = await pool.query(
-      `INSERT INTO learner_practice_submissions (user_id, guide_id, body, link_url)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO learner_practice_submissions
+         (user_id, guide_id, body, link_url, attachment_key, attachment_name, attachment_mime, attachment_size)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
-      [req.user.id, id, text, link],
+      [req.user.id, id, text, link, attachment?.key || null, attachment?.name || null, attachment?.mime || null, attachment?.size || null],
     );
     const guide = guides.find((g) => g.id === id);
     return res.status(201).json({
@@ -66,8 +97,8 @@ async function createPracticeSubmission(req, res, next) {
     });
   } catch (err) {
     if (err?.code === '23505') {
-      // The unique index is (user_id, guide_id) for first submissions;
-      // fetch the existing row to name it in the 409.
+      // Race with a concurrent first submission: fetch the existing row
+      // to name it in the 409.
       const { rows } = await pool.query(
         `SELECT s.*, g.title AS guide_title
            FROM learner_practice_submissions s
@@ -279,12 +310,26 @@ async function submitPracticeRevision(req, res, next) {  const submissionId = St
       [req.user.id, root.guide_id],
     );
     const nextVersion = Number(versionRows[0].next_version);
+    // D-1303 (26): a revised version may carry its own single file,
+    // stored before the insert so a storage failure aborts the version.
+    let attachment = null;
+    if (req.file) {
+      try {
+        attachment = await training.storeSubmissionAttachment(req.file);
+      } catch (storeErr) {
+        await client.query('ROLLBACK');
+        logger.error('Error storing practice revision attachment', { error: storeErr });
+        return next(new AppError('Failed to store the attachment', 500, 'practice_attachment_failed'));
+      }
+    }
     const { rows } = await client.query(
       `INSERT INTO learner_practice_submissions
-         (user_id, guide_id, body, link_url, version, revision_of_id)
-       VALUES ($1, $2, $3, $4, $5, $6)
+         (user_id, guide_id, body, link_url, version, revision_of_id,
+          attachment_key, attachment_name, attachment_mime, attachment_size)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING *`,
-      [req.user.id, root.guide_id, text, link, nextVersion, rootId],
+      [req.user.id, root.guide_id, text, link, nextVersion, rootId,
+        attachment?.key || null, attachment?.name || null, attachment?.mime || null, attachment?.size || null],
     );
     await client.query(
       `UPDATE learner_practice_revision_requests
@@ -445,6 +490,148 @@ async function putReminderSettings(req, res, next) {
   }
 }
 
+// ── D-1303 (26): attachment downloads + moderation ────────────────────
+// The file is private: the key is never exposed, and every download
+// mints a short-lived signed URL after an access check. The owner may
+// always fetch their own file; a mentor may fetch it only with an
+// active consent covering 'submissions' and only once moderation
+// approved it (pending or rejected stays hidden from the mentor);
+// an admin may fetch any attachment to moderate it.
+async function getPracticeAttachment(req, res, next) {
+  const submissionId = String(req.params.id || '');
+  try {
+    const row = await training.loadOwnedPracticeSubmission(pool, req.user.id, submissionId);
+    if (!row || !row.attachment_key) {
+      return next(new AppError('Attachment not found', 404, 'practice_attachment_not_found'));
+    }
+    const url = await storage.getSignedDownloadUrl(row.attachment_key, 3600);
+    return res.json({
+      downloadUrl: url,
+      name: row.attachment_name || null,
+      mime: row.attachment_mime || null,
+      size: row.attachment_size == null ? null : Number(row.attachment_size),
+      moderationStatus: row.moderation_status || 'pending',
+    });
+  } catch (err) {
+    logger.error('Error loading practice attachment', { error: err });
+    return next(new AppError('Failed to load attachment', 500, 'practice_attachment_failed'));
+  }
+}
+
+async function getPracticeAttachmentForMentor(req, res, next) {
+  const learnerId = String(req.params.learnerId || '');
+  const submissionId = String(req.params.submissionId || '');
+  if (!UUID_RE.test(learnerId)) {
+    return next(new AppError('Learner not found', 404, 'shared_learner_not_found'));
+  }
+  try {
+    const mayReview = await mentoring.mentorMayReviewSubmission(pool, req.user.id, learnerId);
+    if (!mayReview) {
+      return next(new AppError('Learner not found', 404, 'shared_learner_not_found'));
+    }
+    const { rows } = await pool.query(
+      `SELECT * FROM learner_practice_submissions WHERE id = $1 AND user_id = $2`,
+      [submissionId, learnerId],
+    );
+    const row = rows[0];
+    if (!row || !row.attachment_key) {
+      return next(new AppError('Attachment not found', 404, 'practice_attachment_not_found'));
+    }
+    // Fail closed: a pending or rejected attachment is invisible to the
+    // mentor until an admin approves it in the review queue.
+    if (row.moderation_status !== 'approved') {
+      return next(new AppError('Attachment not found', 404, 'practice_attachment_not_found'));
+    }
+    const url = await storage.getSignedDownloadUrl(row.attachment_key, 3600);
+    return res.json({
+      downloadUrl: url,
+      name: row.attachment_name || null,
+      mime: row.attachment_mime || null,
+      size: row.attachment_size == null ? null : Number(row.attachment_size),
+      moderationStatus: row.moderation_status,
+    });
+  } catch (err) {
+    logger.error('Error loading practice attachment for mentor', { error: err });
+    return next(new AppError('Failed to load attachment', 500, 'practice_attachment_failed'));
+  }
+}
+
+// Admin moderation through the existing Learn submissions review queue
+// (same moderate_content gate as the guide-submission queue).
+async function adminListPracticeAttachments(req, res, next) {
+  const status = req.query.status || 'pending';
+  if (!['pending', 'approved', 'rejected', 'all'].includes(status)) {
+    return validationFailed(res, 'status must be pending, approved, rejected, or all');
+  }
+  try {
+    const rows = await training.listPracticeAttachmentsAdmin(pool, status === 'all' ? null : status);
+    return res.json({
+      attachments: rows.map((r) => ({
+        ...training.serializePracticeSubmission({ ...r, guide_title: r.guide_title }),
+        learnerName: [r.learner_first_name, r.learner_last_name].filter(Boolean).join(' ') || null,
+        learnerEmail: r.learner_email || null,
+        moderationNote: r.moderation_note || null,
+        reviewedBy: [r.reviewer_first_name, r.reviewer_last_name].filter(Boolean).join(' ') || null,
+        reviewedAt: r.reviewed_at || null,
+      })),
+    });
+  } catch (err) {
+    logger.error('Error listing practice attachments', { error: err });
+    return next(new AppError('Failed to list practice attachments', 500, 'practice_attachments_failed'));
+  }
+}
+
+async function adminReviewPracticeAttachment(req, res, next) {
+  const submissionId = String(req.params.id || '');
+  const decision = req.body?.decision === 'approve' ? 'approve'
+    : req.body?.decision === 'reject' ? 'reject' : null;
+  if (!decision) {
+    return validationFailed(res, 'decision must be approve or reject');
+  }
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  if (decision === 'reject' && note.length < 1) {
+    return validationFailed(res, 'note is required when rejecting an attachment');
+  }
+  if (note.length > 500) {
+    return validationFailed(res, 'note must be 500 characters or fewer');
+  }
+  try {
+    const row = await training.reviewPracticeAttachment(pool, submissionId, req.user.id, decision, note || null);
+    if (!row) {
+      return next(new AppError('Attachment not found', 404, 'practice_attachment_not_found'));
+    }
+    return res.json({ submission: training.serializePracticeSubmission(row) });
+  } catch (err) {
+    logger.error('Error reviewing practice attachment', { error: err });
+    return next(new AppError('Failed to review attachment', 500, 'practice_attachment_failed'));
+  }
+}
+
+async function adminGetPracticeAttachment(req, res, next) {
+  const submissionId = String(req.params.id || '');
+  try {
+    const { rows } = await pool.query(
+      `SELECT * FROM learner_practice_submissions WHERE id = $1 AND attachment_key IS NOT NULL`,
+      [submissionId],
+    );
+    const row = rows[0];
+    if (!row) {
+      return next(new AppError('Attachment not found', 404, 'practice_attachment_not_found'));
+    }
+    const url = await storage.getSignedDownloadUrl(row.attachment_key, 3600);
+    return res.json({
+      downloadUrl: url,
+      name: row.attachment_name || null,
+      mime: row.attachment_mime || null,
+      size: row.attachment_size == null ? null : Number(row.attachment_size),
+      moderationStatus: row.moderation_status || 'pending',
+    });
+  } catch (err) {
+    logger.error('Error loading practice attachment for admin', { error: err });
+    return next(new AppError('Failed to load attachment', 500, 'practice_attachment_failed'));
+  }
+}
+
 module.exports = {
   createPracticeSubmission,
   listPracticeSubmissions,
@@ -457,4 +644,9 @@ module.exports = {
   listCompletionReceipts,
   getReminderSettings,
   putReminderSettings,
+  getPracticeAttachment,
+  getPracticeAttachmentForMentor,
+  adminListPracticeAttachments,
+  adminReviewPracticeAttachment,
+  adminGetPracticeAttachment,
 };

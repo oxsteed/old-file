@@ -112,6 +112,9 @@ const NOTIFICATION_TYPES = [
   { type: 'consultant_payout_failed', group: 'credit' },
   { type: 'consultant_payout_paid', group: 'credit' },
   { type: 'consultant_payout_parked', group: 'credit' },
+  // G10-11 (D-1449): the manual session-payout mark-paid notifies the
+  // consultant. Grouped with the G10-1 payout-leg types.
+  { type: 'consultant_session_payout_paid', group: 'credit' },
   { type: 'consulting_session_scheduled', group: 'work' },
   // Group 10 Slice B (511/514): inquiry addressed to a consultant, and
   // a consultant declining a referral handoff.
@@ -130,9 +133,18 @@ const NOTIFICATION_TYPES = [
   { type: 'consulting_proposal_approved', group: 'work' },
   { type: 'consulting_proposal_rejected', group: 'work' },
   { type: 'consulting_proposal_withdrawn', group: 'work' },
+  // Dec 6 Group 10 audit cycle (G10-19, G10-A2): profile approval and
+  // below-floor cut decisions told to the consultant.
+  { type: 'consultant_profile_approved', group: 'work' },
+  { type: 'consultant_profile_declined', group: 'work' },
+  { type: 'consultant_cut_approved', group: 'work' },
+  { type: 'consultant_cut_denied', group: 'work' },
   { type: 'consulting_engagement_started', group: 'work' },
   { type: 'consulting_draft_delivered', group: 'work' },
   { type: 'consulting_milestone_accepted', group: 'work' },
+  // Group 10 audit cycle, slice D (G10-C1, item 17): milestone added
+  // mid-engagement by the consultant.
+  { type: 'consulting_milestone_added', group: 'work' },
   { type: 'consulting_deliverable_feedback', group: 'work' },
   { type: 'consulting_change_requested', group: 'work' },
   { type: 'consulting_change_approved', group: 'work' },
@@ -344,6 +356,11 @@ const NOTIFICATION_TYPES = [
   { type: 'new_message', group: 'messages' },
   { type: 'learn_video_review_overdue', group: 'media' },
   { type: 'learn_video_review_received', group: 'media' },
+  // Slice B (D-1295/D-1296/D-1298): Learn mentor and exit notices.
+  { type: 'learn_mentor_reassigned', group: 'media' },
+  { type: 'learn_mentor_checkin_requested', group: 'media' },
+  { type: 'learn_program_exit_mentor', group: 'media' },
+  { type: 'learn_program_exit_assessor', group: 'media' },
   { type: 'media_creator_update', group: 'media' },
   { type: 'media_follow', group: 'media' },
   { type: 'media_like', group: 'media' },
@@ -448,6 +465,17 @@ const NOTIFICATION_TYPES = [
   { type: 'dispute_reopened', group: 'support' },
   { type: 'dispute_resolved', group: 'support' },
   { type: 'dispute_under_review', group: 'support' },
+  // Slice C item 27 (G18-A5/G18-B9): dispute appeals.
+  { type: 'dispute_appeal_filed', group: 'support' },
+  { type: 'dispute_appeal_decided', group: 'support' },
+  // Slice C item 30 (G18-A7): escalation owner notices.
+  { type: 'support_escalation_assigned', group: 'support' },
+  { type: 'support_escalation_step_due', group: 'support' },
+  // Slice C item 29 (G18-A6): callback requests.
+  { type: 'support_callback_requested', group: 'support' },
+  { type: 'support_callback_contacted', group: 'support' },
+  // Slice C item 33 (Q11): queue escalation notice.
+  { type: 'queue_item_escalated', group: 'support' },
   // Wave 3 (589, D-572/D-569): rental escalation opened/resolved.
   { type: 'tool_rental_escalation_opened', group: 'support' },
   { type: 'tool_rental_escalation_resolved', group: 'support' },
@@ -502,9 +530,23 @@ const NOTIFICATION_TYPES = [
   // Email-audit batch (D-1028): super-admin lifecycle notices (created,
   // promoted, demoted, disabled/enabled) to the other super-admins.
   { type: 'super_admin_lifecycle', group: 'account' },
+  // Control-state slice 3 (D-1247): access-grant decisions (granted,
+  // denied, identity-blocked) to the requesting user.
+  { type: 'access_control_grant', group: 'account' },
   { type: 'background_check_failed', group: 'account' },
   { type: 'background_check_passed', group: 'account' },
   { type: 'business_invite_expired', group: 'account' },
+  // Group 19 slice 4 (D-1376): the business owner is told when their
+  // API key is regenerated, so a rotation they did not make is visible.
+  { type: 'business_api_key_regenerated', group: 'account' },
+  // Group 19 second half, G19-A9 (D-1396): provisioning lifecycle
+  // notices (handoff, issuance, owner-ready, complete).
+  { type: 'provisioning_handed_off', group: 'account' },
+  { type: 'provisioning_team_handoff', group: 'account' },
+  { type: 'provisioning_issued', group: 'account' },
+  { type: 'provisioning_issuance_failed', group: 'account' },
+  { type: 'provisioning_owner_ready', group: 'account' },
+  { type: 'provisioning_complete', group: 'account' },
   { type: 'credential_removed', group: 'account' },
   { type: 'planned_need_expired', group: 'account' },
   // G1-B3 (D-689): the customer is reminded once, the day before a
@@ -573,6 +615,8 @@ const NOTIFICATION_TYPES = [
   { type: 'business_feedback_for_you', group: 'work' },
   { type: 'business_shift_handover', group: 'work' },
   { type: 'business_task_assigned_to_you', group: 'work' },
+  { type: 'business_task_created_for_you', group: 'work' },
+  { type: 'business_task_due', group: 'work' },
   { type: 'business_delegation_proposed', group: 'work' },
   { type: 'business_delegation_answered', group: 'work' },
   { type: 'business_delegation_visits', group: 'work' },

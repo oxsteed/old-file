@@ -27,6 +27,8 @@ import ConsultantSessionsSection from '../components/ConsultantSessionsSection';
 import ConsultantEngagementsSection from '../components/ConsultantEngagementsSection';
 import ConsultantPracticeSection from '../components/ConsultantPracticeSection';
 import { deliverablesApi } from '../api/consultantDeliverables';
+import i18next from 'i18next';
+import { moneyMinor } from '../lib/moneyExact';
 
 const STATUS_OPTIONS = [
   ['assigned', 'consultantContractorDashboard.referralStatus.assigned', 'Assigned'],
@@ -54,6 +56,13 @@ const PAYOUT_STATUS_LABELS = {
 
 function centsToCurrency(cents) {
   return formatCents(cents || 0, { maximumFractionDigits: 0 });
+}
+
+// D-1450: a session payout is in the currency its client paid; formatted in
+// that currency's precision and never summed across currencies.
+function payoutMoney(cents, currency) {
+  const value = Number(cents || 0);
+  return moneyMinor(Number.isSafeInteger(value) ? value : 0, String(currency || 'USD').toUpperCase(), i18next.language || 'en');
 }
 
 function compactNumber(value) {
@@ -93,6 +102,10 @@ const PROFILE_FIELDS = [
   ['Languages', 'languages', 'consultantContractorDashboard.profile.fields.languages', 'consultantContractorDashboard.profile.fields.languagesPlaceholder'],
   ['Specialties', 'specialties', 'consultantContractorDashboard.profile.fields.specialties', 'consultantContractorDashboard.profile.fields.specialtiesPlaceholder'],
   ['Timezone', 'timezone', 'consultantContractorDashboard.profile.fields.timezone', 'consultantContractorDashboard.profile.fields.timezonePlaceholder'],
+  // Group 10 audit cycle, slice D (G10-34, item 21): the consultant's own
+  // meeting-room URL. Bookings use this link; the client is never asked
+  // to supply one.
+  ['Default meeting link', 'default_meeting_link', 'consultantContractorDashboard.profile.fields.defaultMeetingLink', 'consultantContractorDashboard.profile.fields.defaultMeetingLinkPlaceholder'],
 ];
 
 const PROFILE_NUMERIC_FIELDS = [
@@ -108,11 +121,11 @@ const PROFILE_TOGGLES = [
   ['Profile active', 'is_active', 'consultantContractorDashboard.profile.toggles.profileActive'],
 ];
 
-function centsToFriendly(cents) {
+function centsToFriendly(cents, currency) {
   const n = Number(cents || 0) / 100;
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
-    currency: 'USD',
+    currency: currency || 'USD',
     maximumFractionDigits: 0,
   }).format(n);
 }
@@ -241,6 +254,7 @@ function PortfolioManager() {
               <option value="public">{t('consultantContractorDashboard.portfolio.visiblePublic')}</option>
               <option value="hidden">{t('consultantContractorDashboard.portfolio.hidden')}</option>
             </select>
+            <span className="mt-2 block text-xs normal-case tracking-normal text-gray-400">{t('consultantContractorDashboard.portfolio.hiddenByDefault')}</span>
           </label>
           <label className="block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
             {t('consultantContractorDashboard.portfolio.fields.order')}
@@ -1271,6 +1285,7 @@ export default function ConsultantContractorDashboard() {
     accepts_virtual_consulting: true,
     is_active: true,
     timezone: '',
+    default_meeting_link: '',
   });
 
   async function loadDashboard() {
@@ -1298,6 +1313,7 @@ export default function ConsultantContractorDashboard() {
         accepts_virtual_consulting: profile.accepts_virtual_consulting !== false,
         is_active: profile.is_active !== false,
         timezone: profile.timezone || '',
+        default_meeting_link: profile.default_meeting_link || '',
       });
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantContractorDashboard.errors.load', 'Failed to load consultant dashboard.'));
@@ -1354,6 +1370,21 @@ export default function ConsultantContractorDashboard() {
     () => payouts.filter((payout) => payout.status === 'paid').reduce((sum, payout) => sum + (Number(payout.amount_cents) || 0), 0),
     [payouts]
   );
+  // G10-1 manual settlement leg (D-1449): session payouts settle
+  // manually by an admin after completion; nothing moves automatically.
+  const sessionPayouts = dashboard?.sessionPayouts || [];
+  const settledSessionPayoutsByCurrency = useMemo(() => {
+    const totals = new Map();
+    for (const payout of sessionPayouts) {
+      if (payout.status !== 'paid') continue;
+      const code = String(payout.currency_code || 'USD').toUpperCase();
+      totals.set(code, (totals.get(code) || 0) + (Number(payout.consultant_share_cents) || 0));
+    }
+    return [...totals.entries()];
+  }, [sessionPayouts]);
+  const settledSessionPayoutsLabel = settledSessionPayoutsByCurrency.length
+    ? settledSessionPayoutsByCurrency.map(([code, cents]) => payoutMoney(cents, code)).join(' · ')
+    : payoutMoney(0, sessionPayouts[0]?.currency_code || 'USD');
   const payingReferralAccess = dashboard?.payingReferralAccess;
   const profile = dashboard?.profile || {};
   const hasCoverage = (profile.coverage_countries || []).length > 0;
@@ -1580,7 +1611,12 @@ export default function ConsultantContractorDashboard() {
               {dashboard?.pricingSummary && (
                 <div className="mt-5 rounded-2xl border border-gray-800 bg-[#111318] p-4">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('consultantContractorDashboard.pricing.label')}</p>
-                  <p className="mt-2 text-sm text-gray-200">{t('consultantContractorDashboard.pricing.minimum', { amount: centsToFriendly(dashboard.pricingSummary.minimum_package_price_cents) })}</p>
+                  <p className="mt-2 text-sm text-gray-200">{t('consultantContractorDashboard.pricing.minimum', { amount: centsToFriendly(dashboard.pricingSummary.minimum_package_price_cents, dashboard.pricingSummary.currency) })}</p>
+                  {/* G10-8 residual (item 13, D-1417): the price floor and
+                      referral cap the profile save clamps to. */}
+                  {dashboard.pricingSummary.min_package_price_floor_cents != null && (
+                    <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.minPackageFloor', { amount: centsToFriendly(dashboard.pricingSummary.min_package_price_floor_cents, dashboard.pricingSummary.currency) })}</p>
+                  )}
                   <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.cut', { percent: ((dashboard.pricingSummary.default_oxsteed_cut_bps || 0) / 100).toFixed(2) })}</p>
                   {/* G10-8 (D-938, D-963): the cut floor, the effective cut
                       on new referrals, and any pending below-floor request. */}
@@ -1595,6 +1631,9 @@ export default function ConsultantContractorDashboard() {
                     <p className="mt-1 text-sm text-yellow-400">{t('consultantContractorDashboard.pricing.cutPending', { percent: ((dashboard.pricingSummary.pending_cut_request.requested_cut_bps || 0) / 100).toFixed(2), currentPercent: ((dashboard.pricingSummary.default_oxsteed_cut_bps || 0) / 100).toFixed(2) })}</p>
                   )}
                   <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.limit', { count: dashboard.pricingSummary.active_referral_limit })}</p>
+                  {dashboard.pricingSummary.active_referral_limit_cap != null && (
+                    <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.referralLimitCap', { count: dashboard.pricingSummary.active_referral_limit_cap })}</p>
+                  )}
                   {profile.approval_status === 'approved' && user?.id && (
                     <a href={`/consultants/${user.id}`} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-orange-300 hover:text-orange-200" data-track="ui.c62ffb2364.11">
                       {t('consultantContractorDashboard.pricing.viewPublic')}
@@ -1801,6 +1840,79 @@ export default function ConsultantContractorDashboard() {
                 </p>
               </div>
             )}          </section>
+
+          {/* G10-1 manual settlement leg (D-1449): session payouts are
+              settled manually by an admin after the session completes —
+              nothing moves automatically, and a pending share is computed,
+              not settled. Kept separate from the automatic Credit leg
+              above so the two are never confused. */}
+          <section className="mt-5 rounded-[30px] border border-gray-800 bg-[#0d1016] p-5 lg:p-6">
+            <div className="mb-5 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{tx('consultantContractorDashboard.sessionPayouts.label', 'Session payouts')}</p>
+                <h2 className="text-2xl font-semibold text-white">{tx('consultantContractorDashboard.sessionPayouts.title', 'Session payouts, settled manually')}</h2>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-400">
+                  {tx('consultantContractorDashboard.sessionPayouts.description', 'When a session completes, your share is recorded as a payable. An admin settles it manually after two admins approve it; nothing moves automatically. A pending share is computed, not settled.')}
+                </p>
+              </div>
+              <div className="shrink-0 rounded-2xl border border-gray-800 bg-gray-900/75 px-4 py-3 text-right">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{tx('consultantContractorDashboard.sessionPayouts.settledTotal', 'Settled to date')}</p>
+                <p className="mt-1 text-xl font-semibold text-white">{loading ? '...' : settledSessionPayoutsLabel}</p>
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="rounded-2xl border border-dashed border-gray-700 bg-[#111318] px-4 py-10 text-center text-sm text-gray-400">
+                {tx('consultantContractorDashboard.sessionPayouts.loading', 'Loading session payouts…')}
+              </div>
+            ) : sessionPayouts.length ? (
+              <div className="space-y-3">
+                {sessionPayouts.map((payout) => (
+                  <div key={payout.id} className="rounded-[24px] border border-gray-800 bg-[#111318] p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-white">
+                          {payout.client_name || payout.session_service_tier || tx('consultantContractorDashboard.sessionPayouts.unknownSession', 'Consulting session')}
+                        </p>
+                        <p className="mt-1 text-xs text-gray-400">
+                          {payout.paid_at
+                            ? new Date(payout.paid_at).toLocaleDateString()
+                            : new Date(payout.created_at).toLocaleDateString()}
+                          {payout.paid_method ? ` · ${payout.paid_method}` : ''}
+                          {payout.paid_reference ? ` · ${payout.paid_reference}` : ''}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-base font-semibold text-white">{payoutMoney(payout.consultant_share_cents, payout.currency_code)}</p>
+                        <span className={`mt-1 inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                          payout.status === 'paid'
+                            ? 'border-green-500/30 bg-green-500/10 text-green-200'
+                            : 'border-gray-600 bg-gray-800/80 text-gray-300'
+                        }`}>
+                          {tx(`consultantContractorDashboard.sessionPayouts.status.${payout.status === 'paid' ? 'paid' : 'pending'}`, payout.status === 'paid' ? 'Settled' : 'Awaiting settlement')}
+                        </span>
+                      </div>
+                    </div>
+                    {payout.status === 'pending' && (
+                      <p className="mt-3 text-sm leading-6 text-gray-400">
+                        {tx('consultantContractorDashboard.sessionPayouts.pendingNote', 'Your share is recorded and waiting for an admin to settle it manually.')}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-[26px] border border-dashed border-gray-700 bg-[#111318] px-5 py-10 text-center">
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-gray-800 bg-gray-900/80">
+                  <Wallet className="h-6 w-6 text-gray-400" />
+                </div>
+                <h3 className="text-lg font-semibold text-white">{tx('consultantContractorDashboard.sessionPayouts.emptyTitle', 'No session payouts yet')}</h3>
+                <p className="mt-2 text-sm leading-6 text-gray-400">
+                  {tx('consultantContractorDashboard.sessionPayouts.emptyDescription', 'Completed sessions record your share here, and an admin settles it manually.')}
+                </p>
+              </div>
+            )}
+          </section>
 
           <section className="mt-5 rounded-[30px] border border-gray-800 bg-[#0d1016] p-5 lg:p-6">
             <div className="mb-5 flex items-center gap-3">

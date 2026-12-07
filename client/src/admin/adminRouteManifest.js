@@ -44,9 +44,17 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   root: defineRoute('/admin'),
   login: defineRoute('/admin/login'),
   dashboard: defineRoute('/admin/dashboard', { grant: 'manage_operations' }),
+  // Slice 5 (D-1263): the unified dashboard shell. Home + one route per
+  // group; detail pages stay the existing routes.
+  unifiedDashboard: defineRoute('/admin/unified-dashboard', { grant: 'manage_operations' }),
+  unifiedDashboardGroup: defineRoute('/admin/unified-dashboard/:group', { grant: 'manage_operations' }),
   operations: defineRoute('/admin/operations', { grant: 'manage_operations' }),
   incidents: defineRoute('/admin/operations/incidents', { grant: 'manage_operations' }),
   providerHealth: defineRoute('/admin/operations/providers', { grant: 'manage_operations' }),
+  // Group 19 slice 5 (G19-A7): ops integrations console over the
+  // existing list/test/reconnect endpoints; same grant as the operations
+  // overview and provider health pages.
+  opsIntegrations: defineRoute('/admin/operations/integrations', { grant: 'manage_operations' }),
   serviceOps: defineRoute('/admin/super/service-ops', { grant: 'manage_operations' }),
   users: defineRoute('/admin/users', { grant: 'manage_users' }),
   jobs: defineRoute('/admin/jobs', { grant: 'manage_operations' }),
@@ -58,6 +66,10 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   mediaFlags: defineRoute('/admin/media-flags', { grant: 'moderate_content' }),
   // Progressive access (WP-012): reviewer queue; the server scopes it per capability.
   accessRequests: defineRoute('/admin/access-requests', { grant: 'review_access_requests' }),
+  // Group 19 slice 4 (961/G19-A8): service-account credential
+  // inventory; the server scopes the list to the reviewer's
+  // provisioning kinds, same grant as the access queue.
+  serviceAccounts: defineRoute('/admin/service-accounts', { grant: 'review_access_requests' }),
   // OxSteed Invest (Track 4): reviewer queue for participation
   // applications, opportunity publish reviews, closing, and proceeds.
   // No single manifest grant covers the four reviewer permissions, so
@@ -83,6 +95,11 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   restaurantAnalytics: defineRoute('/admin/super/restaurant-analytics', { grant: 'view_financials' }),
   skills: defineRoute('/admin/skills', { grant: 'manage_operations' }),
   support: defineRoute('/admin/support', { grant: 'manage_support' }),
+  // Slice C item 29 (G18-A6): callback-request agent queue.
+  supportCallbacks: defineRoute('/admin/support/callbacks', { grant: 'manage_support' }),
+  // Slice C item 33 (Q11): queue oversight across support, incident,
+  // and compliance.
+  queueOversight: defineRoute('/admin/queue-oversight', { grant: 'manage_operations' }),
   supportTicketDetail: defineRoute('/admin/support/tickets/:id', { grant: 'manage_support' }),
   // G-36: read-only booking detail for support staff.
   supportBooking: defineRoute('/admin/support/bookings/:bookingId', { grant: 'manage_support' }),
@@ -120,6 +137,7 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   learnAssessments: defineRoute('/admin/learn/assessments', { grant: 'moderate_content' }),
   learnCohorts: defineRoute('/admin/learn/cohorts', { grant: 'moderate_content' }),
   learnCorrections: defineRoute('/admin/learn/corrections', { grant: 'moderate_content' }),
+  learnMentors: defineRoute('/admin/learn/mentors', { grant: 'moderate_content' }),
   templatePreview: defineRoute('/admin/template-preview', { grant: 'manage_operations' }),
   twoFactorSetup: defineRoute('/admin/2fa-setup'),
   userDetail: defineRoute('/admin/users/:userId', { grant: 'manage_users' }),

@@ -450,6 +450,24 @@
 
 .bi-btn-delete:hover { background: #fee2e2; }
 
+.bi-btn-test {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  background: transparent;
+  color: var(--app-text, #111827);
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bi-btn-test:hover { background: var(--app-bg, #f3f4f6); }
+.bi-btn-test:disabled { opacity: 0.5; cursor: default; }
+
 /* Dark mode */
 .dark .bi-integration-card {
   background: var(--card-bg, #1f2937);
@@ -486,4 +504,123 @@
   .bi-integrations-grid { grid-template-columns: 1fr; }
   .bi-setting-item { flex-direction: column; align-items: flex-start; }
   .bi-form-buttons { flex-direction: column; }
+}
+
+/* Delivery history, failed view, and receipt (Group 19 slice 3) */
+.bi-delivery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  align-items: flex-end;
+}
+
+.bi-delivery-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--app-text, #111827);
+}
+
+.bi-delivery-filters select {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 6px;
+  background: var(--card-bg, #fff);
+  color: var(--app-text, #111827);
+  font-size: 0.85rem;
+}
+
+.bi-delivery-filters .bi-checkbox-label {
+  flex-direction: row;
+  align-items: center;
+  padding-bottom: 0.4rem;
+}
+
+.bi-delivery-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.bi-delivery-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 0.75rem 0;
+  border: none;
+  border-bottom: 1px solid var(--border-color, #f3f4f6);
+  background: none;
+  cursor: pointer;
+  color: var(--app-text, #111827);
+}
+
+.bi-delivery-item:last-child {
+  border-bottom: none;
+}
+
+.bi-delivery-event {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.bi-delivery-url {
+  font-size: 0.8rem;
+  color: var(--muted-text, #6b7280);
+  word-break: break-all;
+}
+
+.bi-delivery-meta {
+  font-size: 0.75rem;
+  color: var(--muted-text, #6b7280);
+}
+
+.bi-delivery-error {
+  font-size: 0.75rem;
+  color: #b91c1c;
+  word-break: break-word;
+}
+
+.bi-delivery-pre {
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--app-bg, #f3f4f6);
+  border-radius: 6px;
+  padding: 0.5rem;
+  margin: 0.5rem 0;
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.dark .bi-delivery-error {
+  color: #fca5a5;
+}
+
+.dark .bi-delivery-pre {
+  background: #374151;
+  color: #d1d5db;
+}
+
+/* Group 19 slice 5: production-owner picker inside an environment row. */
+.bi-owner-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.bi-owner-picker select,
+.bi-owner-picker input {
+  max-width: 16rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 6px;
+  background: var(--app-bg, #fff);
+  color: inherit;
+  font-size: 0.85rem;
 }

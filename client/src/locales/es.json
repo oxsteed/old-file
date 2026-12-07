@@ -31,6 +31,10 @@
       "banner": "Vista previa como {{audience}}",
       "exit": "Salir de la vista previa"
     },
+    "identity": {
+      "verificationRequired": "Verifica tu identidad para usar esta función.",
+      "verificationStale": "Tu verificación de identidad ha caducado. Vuelve a verificar tu identidad para seguir usando esta función."
+    },
     "features": {
       "lender": "OxSteed Lender",
       "invest": "OxSteed Invest",
@@ -151,12 +155,13 @@
         "cancel": "Cancelar solicitud",
         "approve": "Aprobar",
         "reject": "Rechazar",
-        "sectorBanner": "Sector {{name}}: {{from}} → {{to}} espera a un segundo administrador (solicitado por {{admin}})."
+        "sectorBanner": "Sector {{name}}: {{from}} → {{to}} espera a un segundo administrador (solicitado por {{admin}}).",
+        "approvals": "{{count}} de {{total}} aprobaciones registradas"
       },
       "confirm": {
         "levelTitle": "¿Cambiar el acceso a {{name}}?",
         "levelBody": "De {{from}} a {{to}}.",
-        "secondAdminNote": "Abrir una función con licencia requiere un segundo administrador. Esto crea una solicitud que otro administrador debe aprobar en 72 horas.",
+        "secondAdminNote": "Cada cambio de nivel requiere un segundo administrador. Esto crea una solicitud que otro administrador debe aprobar en 72 horas.",
         "requestCta": "Pedir aprobación",
         "applyCta": "Aplicar cambio",
         "reason": "Motivo (obligatorio)",
@@ -191,6 +196,7 @@
       },
       "invites": {
         "title": "Invitaciones",
+        "autoGrant": "Los correos invitados obtienen acceso automáticamente cuando verifican su correo. El código solo es necesario para quienes ya tienen cuenta.",
         "emails": "Correos para invitar",
         "emailsPlaceholder": "nombre@ejemplo.com, otro@ejemplo.com",
         "days": "Vence en (días)",
@@ -229,7 +235,29 @@
         "asked": "pidió una invitación",
         "approve": "Aprobar",
         "deny": "Rechazar",
-        "none": "No hay solicitudes pendientes."
+        "none": "No hay solicitudes pendientes.",
+        "approvals": "{{count}} de 2 aprobaciones",
+        "awaitingFirst": "Primera aprobación: pendiente",
+        "awaitingSecond": "Segunda aprobación: pendiente",
+        "firstApprovalBy": "Primera aprobación: {{name}} · {{date}}",
+        "secondApprovalBy": "Segunda aprobación: {{name}} · {{date}}",
+        "alreadyApproved": "Ya aprobaste esta solicitud. Un segundo administrador distinto debe aprobarla.",
+        "ownRequest": "No puedes aprobar tu propia solicitud de acceso.",
+        "retryActivation": "Reintentar activación",
+        "noInvite": "Sin invitación",
+        "inviteStatus": {
+          "sent": "Invitación enviada",
+          "redeemed": "Invitación usada",
+          "revoked": "Invitación revocada",
+          "locked": "Invitación bloqueada",
+          "expired": "Invitación vencida"
+        },
+        "identityVerified": "Identidad verificada",
+        "identityStale": "Verificación de identidad vencida",
+        "identityMissing": "Identidad sin verificar",
+        "nameMatches": "el nombre coincide con la cuenta",
+        "nameDiffers": "el nombre no coincide con la cuenta",
+        "identityBlocked": "Activación bloqueada, se necesita verificar la identidad de nuevo"
       },
       "history": {
         "title": "Historial",
@@ -277,7 +305,12 @@
         "accessRemoved": "Acceso quitado.",
         "requestApproved": "Solicitud aprobada.",
         "requestDenied": "Solicitud rechazada.",
-        "markedLicensed": "Marcado como que requiere licencia."
+        "markedLicensed": "Marcado como que requiere licencia.",
+        "requestFirstApproved": "Primera aprobación registrada. Esperando a un segundo administrador.",
+        "requestIdentityBlocked": "Aprobada por dos administradores, pero se necesita verificación de identidad antes de la activación.",
+        "legalHoldSet": "Retención legal aplicada.",
+        "legalHoldClearRequested": "Liberación solicitada. Un segundo administrador debe aprobarla.",
+        "legalHoldCleared": "Retención legal liberada."
       },
       "errors": {
         "generic": "Algo salió mal. Inténtalo de nuevo.",
@@ -308,7 +341,12 @@
         "invite_expiry_invalid": "Elige un vencimiento entre 1 y 90 días.",
         "invite_target_required": "Añade al menos un correo.",
         "invite_batch_too_large": "Máximo 200 invitaciones a la vez.",
-        "invite_user_not_found": "No se encontró a una o más personas."
+        "invite_user_not_found": "No se encontró a una o más personas.",
+        "legal_hold_blocks_graduation": "Esta función está retenida por autorización legal y no puede avanzar de nivel hasta que se libere la retención.",
+        "legal_hold_requires_invite_only": "Mueve la función a solo por invitación antes de aplicar una retención legal.",
+        "legal_hold_already_set": "Esta función ya tiene una retención legal.",
+        "legal_hold_not_set": "Esta función no tiene una retención legal que liberar.",
+        "legal_hold_clear_pending": "Una liberación de retención legal para esta función está esperando aprobación."
       },
       "kicker": "Admin · Plataforma",
       "new": "Nuevo",
@@ -391,8 +429,8 @@
           "features": "¿Pasar {{count}} funciones a {{level}}?"
         },
         "confirmLead": {
-          "sectors": "Los sectores seleccionados pasan a {{level}}. Las funciones ya abiertas los siguen. Las funciones con licencia se retienen.",
-          "features": "Las funciones seleccionadas pasan a {{level}}. Las funciones con licencia se retienen o esperan a un segundo administrador."
+          "sectors": "Los sectores seleccionados pasan a {{level}}. Las funciones ya abiertas los siguen. Todo lo que abriría más el acceso espera a un segundo administrador; las funciones con licencia sin licencia registrada se retienen.",
+          "features": "Las funciones seleccionadas pasan a {{level}}. Todo lo que pase a un nivel más abierto espera a un segundo administrador; las funciones con licencia sin licencia registrada se retienen."
         },
         "mixed": "Mixto",
         "rows": {
@@ -403,16 +441,16 @@
           "featuresChanged": "Funciones cuyo acceso cambia",
           "skipped": "Omitidos",
           "skippedHint": "Ya están en ese nivel, esperan aprobación o son solo para personal",
-          "heldBack": "Elementos con licencia retenidos",
+          "heldBack": "Elementos retenidos",
           "pending": "Requiere un segundo administrador",
           "pendingCount": "{{count}} en espera"
         },
-        "heldBackTitle": "{{count}} elementos con licencia siguen en solo con invitación.",
-        "heldBackBody": "Un cambio nunca los abre; primero se necesita una licencia registrada y un segundo administrador.",
-        "pendingBody": "requieren un segundo administrador porque abrirían funciones con licencia. El resto se aplica de inmediato.",
+        "heldBackTitle": "{{count}} elementos siguen en solo con invitación.",
+        "heldBackBody": "Un cambio nunca los abre; primero hay que resolver la licencia que falta o la retención legal, y luego un segundo administrador aprueba la apertura.",
+        "pendingBody": "requieren un segundo administrador porque abrirían más el acceso. El resto se aplica de inmediato.",
         "reason": "Motivo (obligatorio, queda en el registro de auditoría)",
         "reasonPlaceholder": "¿Por qué haces este cambio?",
-        "ack": "Entiendo que {{heldBack}} elementos con licencia no cambian y que {{pending}} cambios esperan a un segundo administrador.",
+        "ack": "Entiendo que {{heldBack}} elementos no cambian y que {{pending}} cambios esperan a un segundo administrador.",
         "ctaApply": "Aplicar a {{count}}",
         "ctaPending": "Solicitar aprobación de un segundo administrador",
         "footnote": "{{count}} cambian en cuanto confirmes. Los {{pending}} que requieren aprobación no cambian hasta que otro administrador los apruebe.",
@@ -522,7 +560,24 @@
         "colStatus": "Estado",
         "featureInvites": "Invitaciones de función"
       },
-      "subtitleSectors": "Decide, para cada sector y sus funciones, quién puede usarlo. Desactivar un sector lo quita del menú, la búsqueda y los enlaces. Las funciones con licencia mantienen su propio bloqueo: un cambio de sector nunca las abre."
+      "subtitleSectors": "Decide, para cada sector y sus funciones, quién puede usarlo. Desactivar un sector lo quita del menú, la búsqueda y los enlaces. Las funciones con licencia mantienen su propio bloqueo: un cambio de sector nunca las abre.",
+      "legalHold": {
+        "title": "Retención por autorización legal",
+        "chip": "Retención legal",
+        "held": "Retenida por autorización legal: {{reason}}",
+        "setBody": "Mantén esta función solo por invitación hasta que llegue la autorización legal. La retención bloquea el paso a un nivel más abierto.",
+        "setRequiresInviteOnly": "Mueve esta función a solo por invitación antes de aplicar una retención legal.",
+        "set": "Aplicar retención legal",
+        "setTitle": "¿Aplicar una retención legal a {{name}}?",
+        "requestClear": "Solicitar liberación",
+        "clearTitle": "¿Liberar la retención legal de {{name}}?",
+        "clearBody": "Liberar la retención requiere un segundo administrador. Una vez liberada, la función podrá avanzar de nivel de nuevo.",
+        "pendingClear": "Liberación solicitada: {{count}} de {{total}} aprobaciones registradas.",
+        "approve": "Aprobar liberación",
+        "reject": "Rechazar liberación",
+        "cancel": "Cancelar solicitud",
+        "lockedTooltip": "Retenida por autorización legal"
+      }
     },
     "sectors": {
       "customer_jobs": "Trabajos y servicios",
@@ -3759,7 +3814,8 @@
     "deleted": "Eliminado",
     "continue": "Continuar",
     "confirmDeleteRule": "¿Eliminar esta regla?",
-    "confirmDeleteProduct": "¿Eliminar este producto?"
+    "confirmDeleteProduct": "¿Eliminar este producto?",
+    "hide": "Ocultar"
   },
   "jobs": {
     "title": "Detalles del Trabajo",
@@ -9802,6 +9858,15 @@
       "toastWebhookFieldsRequired": "Completa todos los campos",
       "toastWebhookCreated": "Webhook creado",
       "toastWebhookCreateFail": "No se pudo crear el webhook",
+      "webhookSecretShownOnce": "Secreto del webhook (se muestra una vez)",
+      "webhookSecretHint": "Copialo ahora. No podras verlo de nuevo.",
+      "webhookSecretMasked": "Secreto ••••{{last4}}",
+      "rotateWebhookSecret": "Rotar secreto",
+      "confirmRotateWebhookSecret": "¿Rotar este secreto del webhook? El secreto anterior dejara de funcionar de inmediato.",
+      "webhookSecretRotated": "Secreto del webhook rotado. Copia el nuevo secreto ahora.",
+      "toastWebhookRotateFail": "No se pudo rotar el secreto del webhook",
+      "webhookDuplicate": "Ya existe un webhook para esta URL que recibe uno de estos eventos. Desactivalo o eliminalo primero, o elige otros eventos.",
+      "hideWebhookSecret": "Ocultar secreto",
       "toastWebhookDeleted": "Webhook eliminado",
       "toastWebhookDeleteFail": "No se pudo eliminar el webhook",
       "smsEnabled": "Recordatorios SMS activados",
@@ -9809,7 +9874,7 @@
       "smsUpdateFailed": "No se pudieron actualizar los ajustes de SMS",
       "calendarSetupSaved": "Solicitud de configuración del calendario guardada",
       "calendarSetupFailed": "No se pudo guardar la solicitud de configuración del calendario",
-      "regenerateConfirm": "¿Regenerar esta clave API? La clave anterior dejará de funcionar de inmediato.",
+      "regenerateConfirm": "¿Regenerar esta clave API? La clave anterior seguirá siendo válida durante 24 horas y luego dejará de funcionar.",
       "apiKeyRegenerated": "Clave API regenerada",
       "apiKeyRegenerateFailed": "No se pudo regenerar la clave API",
       "cardNames": {
@@ -9838,6 +9903,9 @@
       "subscribed": "{{count}} suscrito(s)",
       "lastDelivery": "Última entrega",
       "never": "Nunca",
+      "testWebhook": "Enviar prueba",
+      "testWebhookSent": "Entrega de prueba en cola",
+      "testWebhookFailed": "No se pudo enviar la entrega de prueba",
       "deleteWebhook": "Eliminar webhook",
       "apiSettings": "Ajustes de API y desarrollador",
       "apiKey": "Clave API",
@@ -9846,7 +9914,7 @@
       "apiKeyHint": "Usa una clave generada para acceder a la API directamente.",
       "noApiKey": "Aún no se ha generado una clave API",
       "regenerateApiKey": "Regenerar clave API",
-      "regenerateApiKeyHint": "Crea una nueva clave API. La anterior se invalidará.",
+      "regenerateApiKeyHint": "Crea una nueva clave API. La clave anterior seguirá siendo válida durante 24 horas.",
       "regenerating": "Regenerando…",
       "regenerate": "Regenerar",
       "events": {
@@ -9878,7 +9946,107 @@
         "calendar": {
           "description": "Sincroniza con Google Calendar u Outlook"
         }
-      }
+      },
+      "deliveryHistory": "Historial de entregas",
+      "viewDeliveryHistory": "Ver historial de entregas",
+      "hideDeliveryHistory": "Ocultar historial de entregas",
+      "filterStatus": "Estado",
+      "filterCategory": "Categoría de error",
+      "filterWebhook": "Webhook",
+      "filterAll": "Todos",
+      "failedOnly": "Solo fallidas",
+      "statusPending": "Pendiente",
+      "statusDelivered": "Entregada",
+      "statusFailed": "Fallida",
+      "categoryAuth": "Autorización",
+      "categoryProvider": "Error del receptor",
+      "categoryPayload": "Solicitud rechazada",
+      "categoryTimeout": "Tiempo agotado",
+      "categoryConfig": "Configuración",
+      "categoryUncategorized": "Sin categoría",
+      "healthHealthy": "Saludable",
+      "healthDegraded": "Degradado",
+      "healthFailing": "Con fallos",
+      "healthPending": "Pendiente",
+      "healthNeverDelivered": "Nunca entregado",
+      "failedLast24h": "{{count}} fallidas en las últimas 24 horas",
+      "lastError": "Último error",
+      "lastSuccess": "Último éxito",
+      "deliveryAttempts": "{{count}} intentos",
+      "deliveryQueued": "En cola",
+      "deliveryCompleted": "Completada",
+      "deliveryNextRetry": "Próximo reintento",
+      "deliveryResponse": "Respuesta",
+      "deliveryError": "Error",
+      "deliveryReceipt": "Comprobante de entrega",
+      "deliveryHeaders": "Encabezados enviados",
+      "deliveryReplay": "Reintentar entrega",
+      "deliveryReplayed": "Entrega reintentada",
+      "deliveryReplayFailed": "No se pudo reintentar",
+      "deliveryLoadFail": "No se pudo cargar el historial de entregas",
+      "deliveryEmpty": "Aún no hay entregas",
+      "deliveryPrev": "Anterior",
+      "deliveryNext": "Siguiente",
+      "lastSync": "Última sincronización",
+      "syncNever": "Nunca",
+      "deliveryIsTest": "Entrega de prueba",
+      "deliveryEvent": "Evento",
+      "signatureUnavailable": "Firma no disponible: sin secreto de firma",
+      "deliveryPage": "Página {{page}}",
+      "previousKeyValidUntil": "La clave anterior {{key}} sigue siendo válida hasta {{until}}.",
+      "environmentsTitle": "Entornos y promoción",
+      "environmentsDescription": "Prueba los cambios primero en el espacio de pruebas y luego promuévelos a producción cuando la lista de verificación pase.",
+      "environmentsEmpty": "Aún no hay integraciones.",
+      "environmentTest": "Prueba",
+      "environmentProduction": "Producción",
+      "createTestWorkspace": "Crear espacio de pruebas",
+      "testWorkspaceCreated": "Espacio de pruebas creado.",
+      "testWorkspaceCreateFailed": "No se pudo crear el espacio de pruebas.",
+      "viewVersions": "Ver versiones",
+      "versionsTitle": "Versiones de configuración: {{type}} ({{environment}})",
+      "versionsEmpty": "Aún no hay versiones registradas.",
+      "versionsCount": "{{count}} versiones",
+      "versionsLoadFailed": "No se pudieron cargar las versiones.",
+      "compareFrom": "Comparar desde",
+      "compareTo": "Comparar con",
+      "comparePick": "Elige una versión",
+      "compare": "Comparar",
+      "compareFailed": "No se pudieron comparar las configuraciones.",
+      "compareTitle": "Comparación de configuración",
+      "compareFromTo": "Versión {{from}} comparada con la versión {{to}}",
+      "compareNoChanges": "Sin diferencias.",
+      "compareEnvironments": "Comparar prueba y producción",
+      "viewChecklist": "Ver lista de verificación",
+      "checklistTitle": "Lista de verificación de promoción: {{type}}",
+      "checklistLoadFailed": "No se pudo cargar la lista de verificación.",
+      "checklistPass": "Todas las verificaciones pasan. Esta configuración de prueba se puede promover.",
+      "checklistFail": "Algunas verificaciones fallaron. Corrígela antes de promover.",
+      "checklist": {
+        "config_parity": "Paridad de configuración",
+        "connectivity_test_passed": "Prueba de conectividad aprobada",
+        "webhook_test_delivery_succeeded": "Entrega de prueba del webhook correcta",
+        "secret_present": "Secreto presente"
+      },
+      "confirmPromote": "¿Promover esta configuración de prueba a producción?",
+      "promote": "Promover a producción",
+      "promoted": "Promovido a producción.",
+      "promoteBlocked": "La lista de verificación falló. Corrige primero las verificaciones fallidas.",
+      "promoteFailed": "La promoción falló.",
+      "productionOwnerNotSet": "Responsable de producción: no asignado",
+      "productionOwnerLine": "Responsable de producción: {{role}} {{id}}",
+      "productionOwnerBusinessOwner": "Dueño del negocio",
+      "productionOwnerPick": "Elige un responsable de producción",
+      "productionOwnerIdPlaceholder": "ID de usuario",
+      "setProductionOwner": "Asignar responsable de producción",
+      "productionOwnerSet": "Responsable de producción asignado.",
+      "productionOwnerAlreadySet": "Ya hay un responsable de producción asignado. Los cambios de responsable usan el flujo de transferencia.",
+      "productionOwnerFailed": "No se pudo asignar el responsable de producción.",
+      "productionOwnerRequired": "Elige primero un responsable de producción.",
+      "testStatusPassed": "Prueba aprobada",
+      "testStatusFailed": "Prueba fallida",
+      "testStatusUntestable": "No comprobable",
+      "webhookEnvironment": "Entorno",
+      "webhookEnvironmentHint": "Los webhooks de prueba solo reciben entregas de prueba. Los webhooks de producción reciben eventos en vivo."
     },
     "pricingRules": {
       "title": "Reglas de precios",
@@ -13228,6 +13396,109 @@
       "agreementRequiredScheduleNamed": "Acepta \"{{title}}\" antes de programar.",
       "bookingCustomerCounterAction": "Acepta para confirmar esta hora, o rechaza con una nota opcional.",
       "bookingVerifyToRespond": "Verifícate para responder"
+    },
+    "redesign": {
+      "sections": {
+        "about": "Acerca de",
+        "services": "Servicios",
+        "availability": "Disponibilidad",
+        "location": "Ubicación",
+        "gallery": "Fotos",
+        "trust": "Confianza",
+        "skills": "Habilidades",
+        "reviews": "Reseñas",
+        "reliability": "Fiabilidad",
+        "faqs": "Preguntas frecuentes",
+        "policies": "Políticas"
+      },
+      "about": {
+        "emptySummary": "Aún no hay biografía",
+        "emptyBody": "{{name}} aún no ha añadido una presentación. Pregunta por su experiencia y trabajos anteriores antes de reservar.",
+        "askExperience": "Preguntar por la experiencia"
+      },
+      "services": {
+        "none": "0 publicados",
+        "summary_one": "{{count}} servicio, desde {{price}}",
+        "summary_other": "{{count}} servicios, desde {{price}}",
+        "count_one": "{{count}} servicio",
+        "count_other": "{{count}} servicios",
+        "emptyTitle": "Aún no hay servicios publicados",
+        "emptyBody": "Envía un mensaje a {{name}} para preguntar qué puede hacer y pedir un presupuesto antes de reservar."
+      },
+      "availability": {
+        "notAvailable": "No disponible en este momento"
+      },
+      "location": {
+        "notListed": "No indicada"
+      },
+      "gallery": {
+        "none": "Aún no hay fotos",
+        "count_one": "{{count}} foto",
+        "count_other": "{{count}} fotos",
+        "emptyTitle": "Aún no hay fotos",
+        "emptyBody": "Pide a {{name}} que comparta fotos de trabajos recientes."
+      },
+      "trust": {
+        "idVerified": "Identidad verificada",
+        "idNotVerified": "Identidad aún no verificada",
+        "licensed": "Con licencia",
+        "insured": "Asegurado",
+        "idVerifiedBody": "Identidad oficial verificada por OxSteed.",
+        "idNotVerifiedBody": "Este helper aún no ha verificado su identidad.",
+        "noLicenses": "No hay licencias publicadas en este perfil.",
+        "noInsurance": "No hay seguro publicado en este perfil."
+      },
+      "skills": {
+        "none": "No hay habilidades publicadas",
+        "count_one": "{{count}} habilidad",
+        "count_other": "{{count}} habilidades",
+        "emptyTitle": "Aún no hay habilidades publicadas",
+        "emptyBody": "Pregunta a {{name}} en qué se especializa."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} de {{count}} reseña",
+        "summary_other": "{{rating}} de {{count}} reseñas",
+        "emptyTitle": "Aún no hay reseñas",
+        "emptyBody": "Las reseñas aparecen después de trabajos completados en OxSteed, por lo que los helpers nuevos empiezan sin calificación."
+      },
+      "reliability": {
+        "none": "Aún no hay historial de reservas",
+        "emptyTitle": "Aún no hay historial de reservas",
+        "emptyBody": "Los trabajos completados, las cancelaciones y el historial de respuestas aparecerán aquí cuando este helper empiece a trabajar."
+      },
+      "faqs": {
+        "none": "No hay preguntas respondidas",
+        "count": "{{count}} respondidas",
+        "emptyTitle": "Aún no hay preguntas respondidas",
+        "emptyBody": "Envía un mensaje a {{name}} con tu pregunta y la respuesta podría aparecer aquí."
+      },
+      "policies": {
+        "count_one": "{{count}} política",
+        "count_other": "{{count}} políticas"
+      },
+      "stats": {
+        "response": "Respuesta habitual",
+        "replyRate": "{{rate}}% de respuestas",
+        "radius": "Radio de servicio"
+      },
+      "hero": {
+        "newHelperTagline": "Nuevo helper en OxSteed. Perfil aún en construcción."
+      },
+      "rail": {
+        "contactForPricing": "Contacta para el precio",
+        "askForQuote": "Pide un presupuesto",
+        "identityPending": "Identidad aún no verificada",
+        "servesWithin": "Atiende dentro de {{radius}} de {{place}}",
+        "servesWithinNoPlace": "Atiende dentro de {{radius}}",
+        "otherWayTitle": "¿Lo necesitas de otra manera?",
+        "otherWayBody": "Describe el trabajo una vez y deja que los helpers vengan a ti, o publícalo como un trabajo abierto."
+      },
+      "report": {
+        "footerLink": "¿Algo mal con este perfil? Reporta este perfil"
+      },
+      "nav": {
+        "aria": "Secciones del perfil"
+      }
     }
   },
   "disputes": {
@@ -13312,7 +13583,20 @@
       "typeMessage": "Escribe un mensaje...",
       "failedSend": "Error al enviar.",
       "failedEvidence": "Error al presentar evidencia.",
-      "evidenceRequired": "Por favor proporciona texto o archivos como evidencia."
+      "evidenceRequired": "Por favor proporciona texto o archivos como evidencia.",
+      "appealTitle": "Apelar esta decisión",
+      "appealBody": "Si crees que la decisión pasó algo por alto, explica lo que ocurrió. Otro administrador revisará tu apelación, y una apelación aprobada reabre la disputa para una nueva decisión. Apelar no mueve dinero por sí solo.",
+      "appealPh": "Explica por qué se debe revisar la decisión (al menos 20 caracteres)...",
+      "appealReasonRequired": "Explica por qué se debe revisar la decisión (al menos 20 caracteres).",
+      "appealFailed": "No se pudo enviar la apelación.",
+      "submitAppeal": "Enviar apelación",
+      "appealSubmitted": "Tu apelación fue enviada. Otro administrador la revisará.",
+      "appealPending": "Tu apelación está pendiente de revisión por otro administrador. La disputa permanece en apelación hasta que se decida.",
+      "evidenceShared": "Compartida",
+      "evidenceAdminOnly": "Solo administradores",
+      "shareEvidence": "Compartir",
+      "unshareEvidence": "Dejar de compartir",
+      "shareWithOtherParty": "Compartir esta evidencia con la otra parte"
     }
   },
   "twoFactor": {
@@ -13762,7 +14046,19 @@
     "nudge_dispute_waiting": "Una disputa espera tu respuesta. Responder pronto ayuda a resolverla.",
     "nudge_verification_stalled": "Tu verificación de identidad no ha terminado. ¿Quieres ayuda para retomarla?",
     "nudge_email_unverified": "Tu correo electrónico aún no está verificado. Verificarlo desbloquea más funciones de OxSteed.",
-    "nudge_job_no_bids": "Tu trabajo no ha recibido ofertas en {{days}} días. Puedo sugerirte cómo hacerlo más atractivo."
+    "nudge_job_no_bids": "Tu trabajo no ha recibido ofertas en {{days}} días. Puedo sugerirte cómo hacerlo más atractivo.",
+    "requestCallback": "Solicitar una devolución de llamada",
+    "callbackTitle": "Solicitar una devolución de llamada",
+    "callbackBody": "Dinos cuándo contactarte. Respondemos primero en la app; solo llamamos si pides una llamada.",
+    "callbackPhonePh": "Número de teléfono",
+    "callbackWindowPh": "¿Cuándo te contactamos? (ej.: mañana 9-11 a. m.)",
+    "callbackInApp": "Mensaje en la app",
+    "callbackByPhone": "Llamada telefónica",
+    "callbackSubmit": "Solicitar devolución de llamada",
+    "callbackSubmitting": "Enviando...",
+    "callbackDone": "Tu solicitud fue enviada. Un agente te contactará en la ventana que pediste.",
+    "callbackFailed": "No se pudo enviar la solicitud.",
+    "callbackInvalid": "Agrega un número de teléfono y una ventana horaria."
   },
   "errorBoundary": {
     "title": "Algo salió mal",
@@ -16140,7 +16436,14 @@
         "yes": "Sí",
         "no": "No, necesito ayuda para elegir uno."
       },
-      "servicesPanelHeading": "Esto es lo que podemos ayudarte a configurar"
+      "servicesPanelHeading": "Esto es lo que podemos ayudarte a configurar",
+      "browseConsultants": {
+        "title": "Encuentra un consultor",
+        "subtitle": "Explora consultores aprobados y abre su perfil público, o inicia tu solicitud con uno de ellos.",
+        "viewProfile": "Ver perfil",
+        "startWith": "Empezar con {{name}}",
+        "minimumPrice": "Desde {{amount}}"
+      }
     },
     "email": "Correo electrónico",
     "firstName": "Nombre",
@@ -16526,7 +16829,19 @@
     "feedbackCount": "Cantidad de Retroalimentación",
     "positive": "Positiva",
     "negative": "Negativa",
-    "date": "Fecha"
+    "date": "Fecha",
+    "consultantRevenue": {
+      "viewRevenue": "Ver ingresos",
+      "title": "Ingresos de {{name}}",
+      "totalRevenue": "Ingresos totales",
+      "pendingRevenue": "Ingresos pendientes",
+      "refundedRevenue": "Ingresos reembolsados",
+      "completedPayments": "{{count}} pagos completados",
+      "pendingPayments": "{{count}} pagos pendientes",
+      "refundedPayments": "{{count}} pagos reembolsados",
+      "mixedCurrencies": "Estos pagos mezclan monedas ({{currencies}}), por lo que no aplica una sola moneda.",
+      "loadError": "No se pudieron cargar los ingresos de este consultor."
+    }
   },
   "scheduling": {
     "paymentRequired": "Paga esta sesión antes de reservar un horario.",
@@ -16536,6 +16851,7 @@
     "step3": "Paso 3 de 3: Confirma los detalles",
     "noAvailability": "No se encontraron fechas disponibles",
     "noSlots": "Sin horas disponibles en esta fecha",
+    "consultantUnavailable": "Este consultor ya no está disponible para reservas",
     "duration": "Duración de la Sesión",
     "duration60": "1 hora",
     "duration90": "1.5 horas",
@@ -16613,7 +16929,8 @@
     "attendanceConfirmedByConsultant": "El consultor confirmó su asistencia",
     "accept": "Aceptar",
     "decline": "Rechazar",
-    "withdraw": "Retirar"
+    "withdraw": "Retirar",
+    "consultantProvidesLink": "Tu consultor proporciona el enlace de la reunión para esta sesión."
   },
   "regionForm": {
     "boundaryTypes": {
@@ -16733,7 +17050,8 @@
     "directRecordSaved": "Registro de pago guardado.",
     "directRecordFailed": "No se pudo guardar el registro de pago.",
     "confirmFailed": "No se pudo confirmar el recibo de pago.",
-    "confirmed": "Recibo confirmado."
+    "confirmed": "Recibo confirmado.",
+    "consultingChargeFallback": "Tu consultor trabaja en {{requested}}, pero este paquete se cobra en {{currency}}."
   },
   "invoices": {
     "title": "Mis Facturas",
@@ -18299,6 +18617,8 @@
     "replaceEmailLabel": "Correo",
     "replaceContact": "Reemplazar contacto",
     "contactReplaced": "Contacto reemplazado.",
+    "contactReplacedSilent": "Contacto reemplazado. No se notificó a la persona anterior: no tenía un correo de actualizaciones registrado.",
+    "replaceSilentHint": "Si la persona reemplazada no tiene un correo de actualizaciones registrado, no se le notificará el cambio.",
     "contactReplaceFailed": "No se pudo reemplazar el contacto.",
     "renewLink": "Renovar enlace",
     "linkRenewed": "Enlace renovado.",
@@ -20494,6 +20814,13 @@
       "healthReason_noManager": "Sin gerente",
       "healthReason_openException": "Excepción abierta",
       "healthReason_unavailableService": "Servicio no disponible",
+      "myLocationsTitle": "Mis ubicaciones",
+      "myLocationsSubtitle": "Las ubicaciones donde eres gerente responsable, con su estado y sus solicitudes de soporte abiertas.",
+      "myLocationsEmpty": "Aún no eres gerente de ninguna ubicación.",
+      "myLocationsLoading": "Cargando tus ubicaciones…",
+      "myLocationsLoadFailed": "No se pudieron cargar tus ubicaciones. Inténtalo de nuevo.",
+      "myLocationsTicketsTitle": "Solicitudes de soporte abiertas",
+      "myLocationsTicketsEmpty": "No hay solicitudes de soporte abiertas para esta ubicación.",
       "ticketsTitle": "Solicitudes de soporte abiertas",
       "ticketsSubtitle": "Solicitudes de soporte vinculadas a este territorio, con la solicitud y la ubicación a las que pertenece cada una.",
       "ticketsEmpty": "Ninguna solicitud coincide con este filtro.",
@@ -23856,6 +24183,7 @@
       "assignConsultantFailed": "No se pudo asignar el consultor",
       "markedComplete": "Sesión marcada como completada. Correo de seguimiento en cola.",
       "markCompleteFailed": "No se pudo marcar la sesión como completada",
+      "deliverablesIncomplete": "Todos los hitos deben entregarse y aceptarse antes de poder marcar esta sesión como completada.",
       "markedNoShow": "Sesión marcada como inasistencia. Correo de seguimiento en cola.",
       "markNoShowFailed": "No se pudo marcar la sesión como inasistencia",
       "statusUpdated": "Estado actualizado correctamente",
@@ -24042,6 +24370,7 @@
       "loadFailed": "No se pudieron cargar las sesiones",
       "markedComplete": "Sesión marcada como completada",
       "markCompleteFailed": "No se pudo marcar como completada",
+      "deliverablesIncomplete": "Todos los hitos deben entregarse y aceptarse antes de poder marcar esta sesión como completada.",
       "cancelled": "Sesión cancelada",
       "cancelFailed": "No se pudo cancelar la sesión",
       "followUpSent": "Correo de seguimiento enviado",
@@ -28313,6 +28642,7 @@
     "noData": "Aún no hay datos",
     "scope": {
       "platformWide": "Totales de toda la plataforma. Estas cifras cubren toda la plataforma, no solo sus posiciones.",
+      "positionPlatformWide": "Los totales de usuarios y ayudantes siguen siendo de toda la plataforma: no tienen desglose por posición.",
       "position_one": "Limitado a sus posiciones ({{count}} entidad).",
       "position_other": "Limitado a sus posiciones ({{count}} entidades)."
     },
@@ -28734,7 +29064,9 @@
       "cutPending": "Tu solicitud de una comisión del {{percent}}% está esperando la aprobación de un administrador. Tu comisión actual se mantiene en {{currentPercent}}% hasta entonces.",
       "cutFloorHint": "La comisión de OxSteed no puede bajar del {{percent}}% sin la aprobación de un administrador. Guardar un valor menor envía una solicitud.",
       "limit": "Límite de referencias activas: {{count}}",
-      "viewPublic": "Ver tu perfil público"
+      "viewPublic": "Ver tu perfil público",
+      "minPackageFloor": "Precio mínimo de paquete: {{amount}}",
+      "referralLimitCap": "Límite máximo de referencias: {{count}}"
     },
     "portfolio": {
       "label": "Portafolio",
@@ -28747,6 +29079,7 @@
       "empty": "Aún no hay elementos en el portafolio. Añade una muestra de trabajo abajo.",
       "visiblePublic": "Público",
       "hidden": "Oculto",
+      "hiddenByDefault": "Los elementos nuevos empiezan ocultos. Elige Público cuando quieras mostrar un elemento en tu perfil público.",
       "edit": "Editar",
       "remove": "Eliminar",
       "editTitle": "Editar elemento del portafolio",
@@ -28889,7 +29222,9 @@
         "yearsExperience": "Años de experiencia",
         "defaultCut": "Comisión OxSteed por defecto (bps)",
         "referralLimit": "Límite de referencias",
-        "minimumPackageCents": "Centavos mínimos del paquete"
+        "minimumPackageCents": "Centavos mínimos del paquete",
+        "defaultMeetingLink": "Enlace de reunión predeterminado",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Aceptar referencias",
@@ -28954,6 +29289,21 @@
       "label": "Compromisos",
       "title": "Tablero de hitos",
       "description": "Trabajo en curso con tus clientes: hitos, borradores y documentos."
+    },
+    "sessionPayouts": {
+      "label": "Pagos de sesión",
+      "title": "Pagos de sesión, liquidados manualmente",
+      "description": "Cuando se completa una sesión, tu parte se registra como pago pendiente. Un administrador lo liquida manualmente después de que dos administradores lo aprueben; nada se mueve automáticamente. Una parte pendiente está calculada, no liquidada.",
+      "settledTotal": "Liquidado hasta la fecha",
+      "loading": "Cargando pagos de sesión…",
+      "unknownSession": "Sesión de consultoría",
+      "pendingNote": "Tu parte está registrada y esperando que un administrador la liquide manualmente.",
+      "emptyTitle": "Aún no hay pagos de sesión",
+      "emptyDescription": "Las sesiones completadas registran tu parte aquí, y un administrador la liquida manualmente.",
+      "status": {
+        "pending": "Pendiente de liquidación",
+        "paid": "Liquidado"
+      }
     }
   },
   "consultantProposal": {
@@ -29096,7 +29446,17 @@
     "starting": "Iniciando…",
     "startButton": "Iniciar compromiso",
     "overdue": "vencido",
-    "adminEmpty": "Aún no hay hitos en este compromiso."
+    "adminEmpty": "Aún no hay hitos en este compromiso.",
+    "addMilestone": {
+      "title": "Añadir hito",
+      "namePlaceholder": "Nombre del hito",
+      "type": "Tipo",
+      "dueDate": "Fecha límite",
+      "descriptionPlaceholder": "Lo que recibe el cliente.",
+      "submit": "Añadir al tablero",
+      "nameRequired": "Se requiere el nombre del hito."
+    },
+    "milestoneAdded": "Hito añadido al tablero."
   },
   "consultantChange": {
     "title": "Cambios",
@@ -29111,7 +29471,8 @@
     "types": {
       "scope_revision": "Revisión de alcance",
       "deadline_adjustment": "Ajuste de plazo",
-      "additional_fee": "Tarifa adicional"
+      "additional_fee": "Tarifa adicional",
+      "engagement_deadline": "Plazo del encargo"
     },
     "milestone": "Hito",
     "wholeEngagement": "Todo el trabajo",
@@ -29264,7 +29625,8 @@
       "oxsteedShare": "Parte de OxSteed",
       "refunded": "Reembolsado: {{amount}} en {{count}} pagos.",
       "title": "Lo que ganó el trabajo completado",
-      "yourShare": "Su parte"
+      "yourShare": "Su parte",
+      "mixedCurrencies": "Estos totales mezclan monedas ({{currencies}}), por lo que no aplica una sola moneda."
     },
     "hint": "Los informes cubren solo sus propios compromisos. Las ganancias son pagos completados divididos según el porcentaje acordado.",
     "label": "Operar la práctica",
@@ -29351,7 +29713,12 @@
       "baselineSearch": "Buscar habilidades…",
       "know": "Ya la sé",
       "learning": "Aprendiendo",
-      "clear": "Quitar"
+      "clear": "Quitar",
+      "languagesLabel": "Mis idiomas",
+      "languagesSave": "Guardar idiomas",
+      "languagesSaved": "Idiomas guardados.",
+      "languagesError": "No se pudieron guardar tus idiomas.",
+      "goalKindSkill": "Habilidad"
     },
     "completeTraining": {
       "title": "Completar la formación",
@@ -29405,7 +29772,15 @@
       "remindersContinue": "Recordatorios para continuar la lección",
       "remindersMilestones": "Recordatorios de hitos",
       "remindersError": "No se pudieron guardar tus ajustes de recordatorios.",
-      "remindersSaved": "Ajustes de recordatorios guardados."
+      "remindersSaved": "Ajustes de recordatorios guardados.",
+      "practiceFile": "Adjuntar un archivo (opcional, un archivo)",
+      "practiceAttachment": "Archivo adjunto: {name}",
+      "practiceAttachmentDownload": "Descargar archivo",
+      "attachmentStatus": {
+        "pending": "Pendiente de revisión",
+        "approved": "Aprobado",
+        "rejected": "Rechazado"
+      }
     },
     "getMentoring": {
       "title": "Recibir mentoría",
@@ -29484,7 +29859,12 @@
       "feedbackRevisionLabel": "Pedir una revisión (opcional)",
       "feedbackRevisionPlaceholder": "¿Qué debería rehacer?",
       "feedbackSend": "Enviar comentario",
-      "sentTitle": "Comentarios que envié"
+      "sentTitle": "Comentarios que envié",
+      "profilePendingApproval": "Tu perfil de mentor espera la aprobación de un administrador. Todavía no aparece en el directorio.",
+      "profileRejected": "Tu perfil de mentor no fue aprobado. Edítalo y guárdalo de nuevo para pedir otra revisión.",
+      "reassignRevokesNote": "Al cambiar de mentor se termina la asignación actual y se revoca el acceso del mentor anterior a tu trabajo.",
+      "checkinsTitle": "Revisiones por confirmar",
+      "checkinConfirm": "Confirmar revisión"
     },
     "assessSkills": {
       "title": "Evaluar habilidades",
@@ -29813,7 +30193,7 @@
       "gapRequired": "Requerido",
       "stepCompleteGuide": "Siguiente: completa la guía “{{title}}”.",
       "stepRequestAssessment": "Siguiente: solicita una evaluación para {{skill}}.",
-      "stepUpdateLanguage": "Siguiente: configúralo como tu idioma preferido.",
+      "stepUpdateLanguage": "Siguiente: añade este idioma a tus idiomas.",
       "stepGainExperience": "Siguiente: completa guías para llegar al nivel {{band}}.",
       "stepCompleteGuides": "Siguiente: completa {{count}} guías más.",
       "stepAlreadyShown": "Ya mostrado.",
@@ -29840,7 +30220,8 @@
       "resultFinal": "Esta solicitud está decidida.",
       "resultActive": "Esta solicitud sigue en curso.",
       "resultNotFound": "Este enlace de resultado no está disponible.",
-      "resultLoading": "Cargando el resultado de la solicitud…"
+      "resultLoading": "Cargando el resultado de la solicitud…",
+      "checkinWaitingMentor": "Esperando que tu mentor confirme esta revisión."
     },
     "runCohorts": {
       "title": "Cohortes",
@@ -39435,7 +39816,12 @@
     "superTag": "SÚPER",
     "collapseGroup": "Contraer {{group}}",
     "expandGroup": "Expandir {{group}}",
-    "openCommandPalette": "Abrir la paleta de comandos ({{shortcut}})"
+    "openCommandPalette": "Abrir la paleta de comandos ({{shortcut}})",
+    "unifiedDashboard": "Panel unificado",
+    "learnMentors": "Mentores de Learn",
+    "supportCallbacks": "Devoluciones de llamada",
+    "queueOversight": "Supervisión de colas",
+    "serviceAccounts": "Cuentas de servicio"
   },
   "adminProfileVisibility": {
     "title": "Visibilidad de perfiles",
@@ -39779,7 +40165,8 @@
     "slaTitle": "Salud del SLA",
     "crmDescription": "Clientes potenciales y relaciones comerciales que requieren seguimiento.",
     "crmTitle": "CRM",
-    "manageIncidents": "Gestionar incidentes"
+    "manageIncidents": "Gestionar incidentes",
+    "viewOpsIntegrations": "Ver integraciones"
   },
   "adminMessages": {
     "admin": "Administrador",
@@ -40423,7 +40810,22 @@
     "evidenceTitle": "Pruebas",
     "messagesTitle": "Mensajes",
     "evidenceDeadline": "Fecha límite de pruebas:",
-    "expired": "Vencida"
+    "expired": "Vencida",
+    "appealsTab": "Apelaciones",
+    "appealsCount": "{{count}} apelaciones pendientes",
+    "noAppeals": "No hay apelaciones pendientes.",
+    "appealBy": "Apelación de {{name}}",
+    "appealDecidedBy": "Decidida por {{name}}",
+    "appealOriginalResolution": "Decisión original: {{resolution}}",
+    "appealNotePh": "Nota de decisión (opcional)",
+    "appealApprove": "Aprobar apelación",
+    "appealDeny": "Rechazar apelación",
+    "appealIndependenceNote": "Una apelación la decide un administrador distinto del que decidió la disputa.",
+    "reopen": "Reabrir",
+    "reopenReasonPh": "¿Por qué reabrir esta disputa? (al menos 10 caracteres)",
+    "reopenReasonRequired": "Se requiere un motivo de reapertura (al menos 10 caracteres).",
+    "reopenConfirm": "Reabrir disputa",
+    "reopenMoneyNote": "La reapertura confirma primero el estado del reembolso y no mueve dinero. Cualquier reembolso sigue pasando por una nueva decisión."
   },
   "adminDisputeResolve": {
     "title": "Resolver disputa",
@@ -40453,7 +40855,16 @@
     "resolve": "Resolver disputa",
     "resolutionRequired": "Selecciona un tipo de resolución.",
     "notesRequired": "Las notas de resolución son obligatorias.",
-    "refundRequired": "Introduce el importe del reembolso parcial."
+    "refundRequired": "Introduce el importe del reembolso parcial.",
+    "evidenceShared": "Compartida",
+    "evidenceAdminOnly": "Solo administradores",
+    "shareEvidence": "Compartir",
+    "unshareEvidence": "Dejar de compartir",
+    "reopenTitle": "Reabrir esta disputa",
+    "reopenBody": "Reabrir devuelve la disputa a abierta para una nueva decisión. El estado del reembolso se confirma primero y no se mueve dinero en este paso.",
+    "reopenReasonPh": "¿Por qué reabrir esta disputa? (al menos 10 caracteres)",
+    "reopenReasonRequired": "Se requiere un motivo de reapertura (al menos 10 caracteres).",
+    "reopenConfirm": "Reabrir disputa"
   },
   "adminSupportMetrics": {
     "title": "Panel de métricas",
@@ -42149,7 +42560,56 @@
     "statActivePackages": "Paquetes activos",
     "statPendingPayments": "Pagos pendientes",
     "statRefundsIssued": "Reembolsos emitidos",
-    "toastUpdateFailed": "No se pudo actualizar el paquete"
+    "toastUpdateFailed": "No se pudo actualizar el paquete",
+    "tabPayments": "Pagos de sesiones",
+    "noPayments": "Aún no hay pagos de sesiones",
+    "noPaymentsSub": "Los pagos de sesiones completadas aparecerán aquí cuando los clientes paguen una sesión programada.",
+    "thPaymentId": "Pago",
+    "refund": "Reembolsar",
+    "refundConfirm": "Emitir reembolso",
+    "refundReasonPlaceholder": "Motivo del reembolso (obligatorio)",
+    "refundDone": "Reembolso emitido",
+    "refundFailed": "No se pudo emitir el reembolso",
+    "refundPending": "El reembolso se está procesando",
+    "statusRefunded": "reembolsado",
+    "statusProcessing": "procesando",
+    "tabSessionPayouts": "Pagos de sesión",
+    "statSettledPayouts": "Pagado a consultores",
+    "statAwaitingSettlement": "Pendiente de liquidación",
+    "sessionPayoutsNote": "Al completar una sesión se registra un pago pendiente por la parte del consultor. La liquidación es manual: dos administradores aprueban y luego marcan pagado con una referencia. Nada se mueve automáticamente.",
+    "noSessionPayouts": "Aún no hay pagos de sesión",
+    "noSessionPayoutsSub": "Las sesiones completadas registrarán un pago aquí una vez que el pago del cliente se haya liquidado.",
+    "thConsultant": "Consultor",
+    "thGross": "Bruto",
+    "thCut": "Comisión",
+    "thShare": "Parte del consultor",
+    "thSettlement": "Liquidación",
+    "thCreated": "Creado",
+    "statusVoid": "anulado",
+    "settlementManual": "Liquidación manual",
+    "pricesHeading": "Precios en otras monedas",
+    "pricesHelp": "Al cliente se le cobra en la moneda de su consultor solo si este paquete tiene un precio en esa moneda. Si no, se cobra el precio en USD. Los precios nunca se convierten.",
+    "pricesCurrency": "Código de moneda",
+    "pricesAmount": "Precio",
+    "pricesRemove": "Quitar",
+    "pricesAdd": "Agregar una moneda",
+    "pricesSave": "Guardar precios",
+    "pricesInvalidCurrency": "Usa un código de moneda de tres letras distinto de USD, una sola vez cada uno.",
+    "pricesInvalidAmount": "Ingresa un precio positivo en {{currency}}.",
+    "backfillPayout": "Crear pago",
+    "backfillCreated": "Pago creado. Aún necesita dos aprobaciones antes de marcarse como pagado.",
+    "backfillAlreadyExists": "Esta sesión ya tiene un pago.",
+    "backfillFailed": "No se pudo crear el pago.",
+    "missingPayoutsTitle": "Sesiones sin pago",
+    "missingPayoutsNote": "Estas sesiones se completaron antes de que se procesara su pago, así que no se registró ningún pago al consultor. Crearlo registra la parte del consultor para liquidarla; todavía no se paga nada.",
+    "thLastPayment": "Pagado el",
+    "mixedCurrencies": "Varias monedas ({{currencies}})",
+    "otherCurrenciesTitle": "Otras monedas (los totales de arriba están en USD)",
+    "seeByCurrency": "Ver por moneda abajo",
+    "blockedForReview": "Retenido para revisión",
+    "chargeFallback_currency_not_supported": "Cobrado en USD: no se puede cobrar en la moneda del consultor",
+    "chargeFallback_no_price_in_currency": "Cobrado en USD: el paquete no tiene precio en la moneda del consultor",
+    "chargeFallback_stripe_rejected_currency": "Cobrado en USD: el procesador de tarjetas rechazó la moneda del consultor"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Reclamación actualizada",
@@ -43402,7 +43862,16 @@
     "prev": "Anterior",
     "next": "Siguiente",
     "pageOf": "Página {{page}} de {{pages}}",
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "attachmentsTitle": "Archivos adjuntos de práctica",
+    "attachmentsDesc": "Archivos que los estudiantes adjuntaron a su trabajo de práctica. Un archivo es privado hasta que se aprueba.",
+    "attachmentsEmpty": "No hay archivos de práctica en este estado.",
+    "attachmentsUnnamed": "Archivo sin nombre",
+    "attachmentsDownload": "Descargar archivo",
+    "attachmentNotePlaceholder": "Nota para el estudiante (obligatoria para rechazar)",
+    "attachmentNoteRequired": "Añade una nota antes de rechazar un archivo.",
+    "attachmentReviewError": "No se pudo revisar este archivo.",
+    "attachmentDownloadError": "No se pudo descargar este archivo."
   },
   "adminSupportAgentChat": {
     "liveReady": "Soporte en vivo listo",
@@ -45257,7 +45726,7 @@
   "wsReliability.status.rolled_back": "Revertida",
   "wsReliability.status.failed": "Fallida",
   "wsReliability.status.applied": "Aplicada",
-  "wsReliability.releases.manualNote": "Las versiones se registran aquí manualmente. Aún no hay fuente de CI o despliegue.",
+  "wsReliability.releases.manualNote": "Los despliegues se registran solos automáticamente al iniciar. Usa el formulario para reversiones, despliegues fallidos y correcciones.",
   "wsReliability.releases.record": "Registrar versión",
   "wsReliability.releases.version": "Versión",
   "wsReliability.releases.commitSha": "SHA del commit",
@@ -50209,7 +50678,10 @@
       "verificationTitle": "Lista de verificación del negocio",
       "check": {
         "name": "Nombre del negocio",
-        "description": "Descripción de al menos 40 caracteres",
+        "category": "Categoría del negocio",
+        "restaurant_profile": "Perfil del restaurante",
+        "menu": "Al menos un plato disponible en el menú",
+        "description": "Descripción para los clientes",
         "contact_phone": "Teléfono de contacto",
         "address": "Ciudad y estado del negocio",
         "service_area": "Zona de servicio",
@@ -50548,7 +51020,7 @@
       "transferTo": "Para {{name}}",
       "expires": "vence",
       "transferForYou": "{{name}} quiere hacerte dueño de este negocio.",
-      "acceptConfirm": "¿Aceptar la propiedad? Serás responsable de este negocio.",
+      "acceptConfirm": "¿Aceptar la propiedad? Serás responsable de este negocio. Al transferir, se revocan las claves de API y los tokens de integración del propietario anterior y se rotan los secretos de webhook; los nuevos secretos de webhook se te muestran una sola vez.",
       "accept": "Aceptar",
       "decline": "Rechazar",
       "transferStatus": {
@@ -50595,7 +51067,10 @@
       "targetDate": "Fecha prevista de cierre",
       "reason": "Motivo",
       "customerMessage": "Mensaje para clientes",
-      "exportConfirmed": "Exporté y guardé mis registros"
+      "exportConfirmed": "Exporté y guardé mis registros",
+      "credentialsRotated": "La propiedad cambió. Se revocaron {apiKeys} claves de API, se desconectaron {integrations} integraciones y se rotaron {webhooks} secretos de webhook. Vuelve a conectar las integraciones y emite nuevas claves de API desde la página de integraciones.",
+      "newWebhookSecrets": "Nuevos secretos de webhook (se muestran una sola vez, cópialos ahora):",
+      "copySecret": "Copiar secreto"
     },
     "former": {
       "title": "Lugares de trabajo anteriores",
@@ -52019,5 +52494,565 @@
     "partialError": "No se pudieron cargar algunas solicitudes.",
     "photoUpdated": "Foto de perfil actualizada.",
     "photoError": "No pudimos actualizar tu foto. Inténtalo de nuevo."
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "Secciones de administración",
+      "dashboard": "Panel",
+      "admin": "Administración",
+      "footnote": "Un solo panel reemplaza 64 pestañas. Cada sección se abre aquí, dentro de este marco."
+    },
+    "search": {
+      "label": "Buscar en el panel de administración",
+      "placeholder": "Buscar personas, empresas, trabajos o cualquier sección (Ctrl K)",
+      "sectionKind": "Sección de administración",
+      "liveUnavailable": "La búsqueda en vivo no está disponible ahora. Se muestran las coincidencias de secciones.",
+      "noResults": "Sin coincidencias para \"{{query}}\". Prueba con un nombre, correo, trabajo o sección."
+    },
+    "home": {
+      "title": "Buen día",
+      "subtitle": "{{count}} elementos necesitan atención, el más antiguo primero.",
+      "subtitleEmpty": "Nada necesita atención ahora mismo.",
+      "needsYou": "Te necesita ahora",
+      "severityBreakdown": "{{critical}} críticas, {{high}} altas, {{medium}} medias",
+      "accessApprovals": "Aprobaciones de acceso",
+      "accessSplit": "{{first}} esperan a un primer administrador, {{second}} esperan a un segundo administrador",
+      "openTickets": "Tickets de soporte abiertos",
+      "openDisputes": "{{count}} disputas abiertas",
+      "openJobs": "Trabajos abiertos",
+      "jobsNote": "Trabajos en espera de asignación o revisión",
+      "queueTitle": "Necesita atención, el más antiguo primero",
+      "queueHint": "Aprobaciones, incidentes, reportes y pagos en una sola cola, ordenados por urgencia. Las acciones rutinarias se hacen en línea.",
+      "queueEmpty": "Nada en la cola.",
+      "queueMore": "{{count}} elementos más en la cola. Abre las páginas de grupo para verlos.",
+      "review": "Revisar",
+      "legalHoldTitle": "Retenidos por autorización legal",
+      "legalHoldHint": "Estas funciones están construidas y funcionan, pero se mantienen solo por invitación hasta que el equipo legal las autorice. Se muestra el motivo de cada una.",
+      "legalHoldNone": "Ninguna función está retenida por autorización legal.",
+      "legalHoldReason": "Retenida: {{reason}}",
+      "legalHoldOpen": "Abrir Control de acceso para ver la lista completa",
+      "healthTitle": "Salud del sistema",
+      "healthHint": "Estado en vivo de los servicios de los que depende este panel.",
+      "metricSignups": "registros esta semana",
+      "metricVolume": "volumen esta semana",
+      "metricDiditPass": "aprobaciones de Didit a la primera",
+      "metricPayments": "pagos registrados",
+      "accessSummaryTitle": "Control de acceso, de un vistazo",
+      "accessSummaryHint": "La superficie de control de acceso, resumida aquí. La cola completa está en Acceso.",
+      "pendingApprovals": "aprobaciones pendientes",
+      "legalHolds": "retenidas por autorización legal",
+      "inviteOnlyFeatures": "funciones solo por invitación",
+      "pendingTierChanges": "cambios de nivel en espera de un segundo administrador",
+      "openAccess": "Abrir Control de acceso",
+      "activityTitle": "Actividad reciente",
+      "activityHint": "Últimas acciones de administración en todas las secciones.",
+      "activityEmpty": "No hay actividad reciente de administración.",
+      "activityWhen": "Cuándo",
+      "activityWho": "Quién",
+      "activityWhat": "Qué",
+      "slaBreaches": "{{count}} conversaciones de soporte fuera de SLA",
+      "slaBreachesMeta": "Conversaciones abiertas que no cumplieron el objetivo de primera respuesta o resolución"
+    },
+    "severity": {
+      "critical": "Crítica",
+      "high": "Alta",
+      "medium": "Media",
+      "low": "Baja"
+    },
+    "health": {
+      "api": "API",
+      "workers": "Trabajadores",
+      "webhooks": "Webhooks",
+      "media": "Medios",
+      "payments": "Pagos",
+      "database": "Base de datos",
+      "incidents": "Incidentes"
+    },
+    "healthStatus": {
+      "ok": "saludable",
+      "warn": "necesita atención",
+      "unavailable": "no disponible"
+    },
+    "notAvailable": "No disponible",
+    "unknownGroup": {
+      "title": "Grupo desconocido",
+      "body": "Ese grupo del panel no existe.",
+      "back": "Volver al panel"
+    },
+    "groups": {
+      "access": {
+        "title": "Acceso",
+        "subtitle": "Las funciones sensibles se mantienen solo por invitación hasta que dos administradores acuerden graduarlas. Una sola aprobación nunca otorga acceso.",
+        "openSection": "Abrir sección",
+        "sections": {
+          "accessControl": "Control de acceso",
+          "accessRequests": "Solicitudes de acceso",
+          "investReviewQueue": "Cola de revisión de inversionistas",
+          "lenderOversight": "Supervisión de prestamistas",
+          "serviceAccounts": "Cuentas de servicio"
+        }
+      },
+      "people": {
+        "title": "Personas",
+        "subtitle": "Usuarios, ayudantes, clientes y agentes de soporte. La búsqueda encuentra a cualquier persona por nombre, correo o ID.",
+        "openSection": "Abrir sección",
+        "sections": {
+          "users": "Usuarios",
+          "customer360": "Cliente 360",
+          "supportAgents": "Agentes de soporte",
+          "consultants": "Consultores",
+          "adminAccounts": "Cuentas de administrador"
+        }
+      },
+      "businesses": {
+        "title": "Empresas",
+        "subtitle": "Empresas, restaurantes, franquicias y lanzamientos. Los cambios de propiedad necesitan revisión de un administrador.",
+        "openSection": "Abrir sección",
+        "sections": {
+          "businesses": "Empresas",
+          "restaurants": "Restaurantes",
+          "businessLaunch": "Lanzamiento de empresa",
+          "franchises": "Franquicias",
+          "corporate": "Corporativo"
+        }
+      },
+      "jobs": {
+        "title": "Trabajos y pedidos",
+        "subtitle": "Trabajos, disputas, pedidos de comida, alquiler de herramientas y solicitudes de cotización.",
+        "openSection": "Abrir sección",
+        "sections": {
+          "jobs": "Trabajos",
+          "disputes": "Disputas",
+          "foodOrders": "Pedidos de comida",
+          "toolRentals": "Alquiler de herramientas",
+          "quoteRequests": "Solicitudes de cotización",
+          "plannedNeeds": "Necesidades planificadas",
+          "direct": "Servicios directos"
+        }
+      },
+      "money": {
+        "title": "Dinero",
+        "subtitle": "Pagos, desembolsos, OxSteed Credit, conciliación y disputas. Las acciones de dinero que mueven fondos necesitan dos administradores distintos.",
+        "openSection": "Abrir sección",
+        "sections": {
+          "money": "Dinero",
+          "payments": "Pagos",
+          "moneyApprovals": "Aprobaciones de dinero",
+          "payouts": "Desembolsos",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "Conciliación",
+          "treasury": "Tesorería",
+          "subscriptions": "Suscripciones"
+        }
+      },
+      "safety": {
+        "title": "Seguridad",
+        "subtitle": "Incidentes, moderación, señales de fraude y cumplimiento.",
+        "openSection": "Abrir sección",
+        "sections": {
+          "incidents": "Incidentes",
+          "moderation": "Moderación",
+          "mediaFlags": "Reportes de medios",
+          "fraudSignals": "Señales de fraude",
+          "enforcement": "Cumplimiento",
+          "contentRemovals": "Eliminación de contenido",
+          "webhookReceipts": "Recibos de webhooks"
+        }
+      },
+      "support": {
+        "title": "Soporte",
+        "subtitle": "Tickets, chat en vivo, SLA, satisfacción y base de conocimientos.",
+        "openSection": "Abrir sección",
+        "sections": {
+          "tickets": "Tickets",
+          "liveChat": "Chat en vivo",
+          "sla": "SLA y métricas",
+          "knowledgeBase": "Base de conocimientos",
+          "messages": "Mensajes",
+          "callbacks": "Devoluciones de llamada",
+          "queueOversight": "Supervisión de colas"
+        }
+      },
+      "content": {
+        "title": "Contenido y Learn",
+        "subtitle": "Envíos de Learn, plantillas, habilidades, licencias y mensajes.",
+        "openSection": "Abrir sección",
+        "sections": {
+          "learn": "Learn",
+          "templates": "Plantillas",
+          "skills": "Habilidades",
+          "licenses": "Licencias",
+          "reports": "Reportes"
+        }
+      },
+      "growth": {
+        "title": "Crecimiento y analítica",
+        "subtitle": "Demanda, segmentos, campañas, mercados y reportes.",
+        "openSection": "Abrir sección",
+        "sections": {
+          "growth": "Crecimiento",
+          "campaigns": "Campañas",
+          "markets": "Mercados",
+          "reportsDashboard": "Panel de reportes",
+          "complianceMetrics": "Métricas de cumplimiento",
+          "visitors": "Visitantes",
+          "logistics": "Logística"
+        }
+      },
+      "settings": {
+        "title": "Configuración",
+        "subtitle": "Configuración de la plataforma, permisos, legal y auditoría. Los cambios aquí se registran y, cuando las reglas lo exigen, necesitan dos administradores.",
+        "openSection": "Abrir sección",
+        "sections": {
+          "settings": "Configuración",
+          "permissions": "Permisos",
+          "auditLog": "Registro de auditoría",
+          "legal": "Legal",
+          "governance": "Gobernanza",
+          "modePolicies": "Políticas de modo"
+        },
+        "guardrailsTitle": "Protecciones en este panel",
+        "guardrailsBody": "El movimiento de dinero y los cambios de superadministrador necesitan dos administradores distintos. Los cambios de nivel de función necesitan dos administradores distintos. El último superadministrador activo nunca se puede desactivar. Cada decisión en este panel se escribe en el registro de auditoría con quién la tomó y cuándo."
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "Aprobaciones pendientes",
+        "pendingInvites": "Invitaciones pendientes",
+        "featuresByTier": "Funciones por nivel",
+        "tierNote": "{{inviteOnly}} solo por invitación, {{pro}} pro, {{public}} públicas, {{off}} apagadas",
+        "legalHolds": "Retenidas por autorización legal",
+        "legalHoldsNote": "Retenidas solo por invitación hasta que el equipo legal las autorice"
+      },
+      "legalHold": {
+        "title": "Retenidas por autorización legal",
+        "hint": "Estas funciones están construidas y funcionan, pero están retenidas hasta que el equipo legal las autorice. Una función retenida no puede pasar a un nivel más abierto.",
+        "none": "Ninguna función está retenida por autorización legal.",
+        "reason": "Motivo de la retención: {{reason}}",
+        "pendingClear": "Liberación solicitada: {{count}} de {{total}} aprobaciones",
+        "approve": "Aprobar",
+        "reject": "Rechazar",
+        "requestClear": "Solicitar liberación",
+        "clearTitle": "¿Liberar la retención legal de {{name}}?",
+        "clearBody": "Liberar la retención necesita que un segundo administrador distinto la apruebe con un motivo.",
+        "setTitle": "¿Retener {{name}} por autorización legal?",
+        "setBody": "Mantén esta función solo por invitación hasta que el equipo legal la autorice. Retenerla necesita un motivo.",
+        "set": "Retener por autorización legal"
+      },
+      "queue": {
+        "title": "Cola de aprobación",
+        "hint": "Cada solicitud necesita dos administradores distintos. La primera aprobación se registra con quién y cuándo. La segunda aprobación, de otro administrador, otorga el acceso. La autoaprobación no está permitida.",
+        "none": "No hay solicitudes de acceso pendientes.",
+        "approvals": "{{count}} de 2 aprobaciones",
+        "awaitingFirst": "en espera del primer administrador",
+        "awaitingSecond": "en espera del segundo administrador",
+        "firstApprovalBy": "Primera aprobación: {{name}}, {{date}}",
+        "secondApprovalBy": "Segunda aprobación: {{name}}, {{date}}",
+        "identityBlocked": "Se necesita verificación de identidad",
+        "retryActivation": "Reintentar activación",
+        "approve": "Aprobar",
+        "deny": "Denegar",
+        "denyTitle": "¿Denegar esta solicitud de acceso?",
+        "denyBody": "Denegar necesita un motivo, y el motivo se escribe en el registro de auditoría.",
+        "alreadyApproved": "Ya aprobaste esta solicitud",
+        "ownRequest": "No puedes aprobar tu propia solicitud",
+        "noInvite": "Aún no hay invitación",
+        "reverifyCallout": "Esta persona ya tiene un permiso para esta función, pero su verificación de identidad falta o está vencida. Pídele que complete la verificación de identidad de nuevo en lugar de enviar otra invitación.",
+        "reverifyLink": "Revisar su identidad",
+        "errorGeneric": "Eso no funcionó. Inténtalo de nuevo."
+      },
+      "didit": {
+        "title": "Resumen de identidad Didit",
+        "loading": "Cargando resumen de identidad...",
+        "verified": "Verificada",
+        "stale": "Verificada, vencida",
+        "notVerified": "No verificada",
+        "nameMatches": "El nombre coincide con la cuenta",
+        "documentType": "Tipo de documento",
+        "verifiedAt": "Verificada",
+        "warnings": "Advertencias",
+        "duplicate": "Indicador de duplicado",
+        "warningsUnavailable": "No disponible",
+        "warningsNone": "Ninguna",
+        "duplicateYes": "Posible coincidencia con otra cuenta",
+        "duplicateNo": "No se encontró duplicado",
+        "notAvailable": "No disponible",
+        "minimalVisibility": "Visibilidad mínima: los números de documento, identificaciones nacionales, direcciones e imágenes de documentos nunca se muestran en esta revisión."
+      },
+      "invites": {
+        "title": "Invitaciones",
+        "hint": "Las invitaciones están vinculadas a un correo verificado antes del registro. Una invitación por sí sola no otorga nada: la verificación Didit y la aprobación de dos administradores siguen aplicando.",
+        "email": "Correo",
+        "feature": "Función",
+        "expiry": "Vencimiento",
+        "days": "{{count}} días",
+        "send": "Enviar invitación",
+        "none": "No hay invitaciones pendientes.",
+        "expires": "Vence",
+        "expiringSoon": "Vence pronto: {{date}}",
+        "revoke": "Revocar",
+        "revokeTitle": "¿Revocar esta invitación?",
+        "revokeBody": "Revocar necesita un motivo, y el motivo se escribe en el registro de auditoría.",
+        "revokeNote": "Revocar una invitación necesita un motivo, y el motivo se escribe en el registro de auditoría.",
+        "invalidEmail": "Escribe primero una dirección de correo válida."
+      },
+      "tiers": {
+        "title": "Niveles de función",
+        "hint": "La graduación va de solo por invitación a pro a público, y de vuelta de la misma manera. Cada cambio de nivel necesita dos administradores distintos, igual que una aprobación de acceso.",
+        "feature": "Función",
+        "tier": "Nivel actual",
+        "change": "Cambio",
+        "pendingRequests": "{{count}} solicitudes pendientes",
+        "pendingChange": "{{count}} de {{total}} aprobaciones",
+        "pendingChangeDetail": "{{from}} a {{to}}",
+        "approve": "Aprobar",
+        "reject": "Rechazar",
+        "rejectTitle": "¿Rechazar este cambio de nivel?",
+        "rejectBody": "Rechazar necesita un motivo, y el motivo se escribe en el registro de auditoría.",
+        "proposeTitle": "¿Proponer un cambio de nivel para {{name}}?",
+        "proposeBody": "¿Cambiar el nivel de {{from}} a {{to}}? Un segundo administrador distinto debe aprobarlo antes de que entre en vigor.",
+        "propose": "Proponer cambio",
+        "graduateTo": "Graduar a {{level}}",
+        "demoteTo": "Bajar a {{level}}",
+        "heldBlocksGraduation": "Retenida por autorización legal: la graduación está bloqueada hasta que se libere la retención",
+        "footnote": "El lenguaje y los colores de nivel coinciden con Control de acceso: público (verde), pro (violeta), solo por invitación (naranja), apagado (gris). Un cambio de nivel se puede revertir por el mismo camino de dos administradores."
+      },
+      "audit": {
+        "title": "Registro de auditoría",
+        "hint": "Cada aprobación, denegación, cambio de nivel y revocación se registra con quién lo hizo y cuándo. Nada en este registro muestra detalles de documentos.",
+        "none": "Aún no hay entradas de auditoría.",
+        "when": "Cuándo",
+        "admin": "Quién",
+        "feature": "Función",
+        "action": "Qué"
+      },
+      "toast": {
+        "requestFirstApproved": "Primera aprobación registrada. Un segundo administrador distinto debe aprobar.",
+        "requestIdentityBlocked": "Segunda aprobación registrada, pero se necesita verificación de identidad antes de activar el acceso.",
+        "requestApproved": "Acceso otorgado.",
+        "requestDenied": "Solicitud de acceso denegada.",
+        "inviteSent": "Invitación enviada.",
+        "inviteRevoked": "Invitación revocada.",
+        "tierApproved": "Cambio de nivel aprobado y aplicado.",
+        "tierRejected": "Cambio de nivel rechazado.",
+        "tierProposed": "Cambio de nivel propuesto. Un segundo administrador debe aprobarlo.",
+        "legalHoldCleared": "Retención legal liberada.",
+        "legalHoldClearRejected": "Liberación de retención legal rechazada.",
+        "legalHoldClearRequested": "Liberación solicitada. Un segundo administrador debe aprobarla.",
+        "legalHoldSet": "Retención legal establecida."
+      },
+      "errorGeneric": "Eso no funcionó. Inténtalo de nuevo.",
+      "provisioning": {
+        "title": "Solicitudes de registro de personal y dispositivos",
+        "hint": "Intenciones de registro para cuentas de personal y dispositivos que necesitan una decisión de aprovisionamiento. Decídelas en la página de solicitudes de acceso.",
+        "none": "No hay solicitudes pendientes de registro de personal o dispositivos.",
+        "review": "Revisar en la página de solicitudes de acceso"
+      }
+    }
+  },
+  "adminLearnMentors": {
+    "title": "Mentores y contenido de Learn",
+    "description": "Aprueba perfiles de mentor, asigna habilidades a guías y mantén las traducciones de las guías.",
+    "loading": "Cargando…",
+    "reviewError": "No se pudo guardar esta revisión.",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "delete": "Eliminar",
+    "statusPending": "Pendiente",
+    "statusApproved": "Aprobado",
+    "statusRejected": "Rechazado",
+    "statusAll": "Todos",
+    "queueTitle": "Cola de aprobación de mentores",
+    "queueDesc": "Los perfiles nuevos de mentor esperan aquí hasta que un administrador los apruebe. Los perfiles sin aprobar no aparecen en el directorio.",
+    "queueEmpty": "No hay perfiles de mentor en este estado.",
+    "reviewNotePlaceholder": "Nota para el mentor (opcional)",
+    "mappingsTitle": "Asignaciones de habilidad a guías",
+    "mappingsDesc": "Un objetivo de habilidad construye su ruta solo con las guías listadas aquí. Las habilidades se comparan de forma exacta, nunca por parte del nombre.",
+    "mappingsEmpty": "Aún no hay asignaciones de habilidad.",
+    "mappingError": "No se pudo guardar esta asignación.",
+    "mappingSkillLabel": "Habilidad",
+    "mappingSkillPlaceholder": "Reemplazo de arandela",
+    "mappingGuidesLabel": "Guías para esta habilidad",
+    "mappingGuidesHint": "Mantén Ctrl o Cmd para elegir más de una guía.",
+    "mappingSave": "Guardar asignación",
+    "translationsTitle": "Traducciones de guías",
+    "translationsDesc": "Traducciones humanas de una guía en un idioma. Deja un idioma vacío antes que traducirlo con una máquina.",
+    "translationError": "No se pudo guardar esta traducción.",
+    "translationSaved": "Traducción guardada.",
+    "translationGuideLabel": "Guía",
+    "translationGuidePlaceholder": "Elige una guía",
+    "translationLocaleLabel": "Idioma",
+    "translationTitleLabel": "Título traducido",
+    "translationTitlePlaceholder": "Título traducido de la guía",
+    "translationIntroLabel": "Introducción traducida",
+    "translationStepsLabel": "Pasos traducidos (uno por línea)",
+    "translationStepsPlaceholder": "Un paso por línea",
+    "translationSkillsLabel": "Habilidades traducidas (una por línea)",
+    "translationSkillsPlaceholder": "Una habilidad por línea",
+    "translationSave": "Guardar traducción"
+  },
+  "adminSupportCallbacks": {
+    "title": "Solicitudes de devolución de llamada",
+    "subtitle": "Los usuarios piden una devolución de llamada con ventana, zona horaria y canal. Primero en la app; por teléfono solo si lo piden.",
+    "empty": "No hay solicitudes en este estado.",
+    "window": "Ventana",
+    "agent": "Agente",
+    "unknownRequester": "Solicitante desconocido",
+    "channelPhone": "Llamada",
+    "channelInApp": "En la app",
+    "markContacted": "Marcar contactado",
+    "markCompleted": "Marcar completado",
+    "cancel": "Cancelar",
+    "status": {
+      "pending": "Pendiente",
+      "contacted": "Contactado",
+      "completed": "Completado",
+      "cancelled": "Cancelado",
+      "all": "Todas"
+    }
+  },
+  "adminQueueOversight": {
+    "title": "Supervisión de colas",
+    "subtitle": "Colas de soporte, incidentes y cumplimiento bajo una sola regla de cierre: un responsable nombrado, una antigüedad visible y una lista de verificación antes de cerrar.",
+    "overdueOnly": "Solo vencidos",
+    "bandsNote": "El nivel 1 es el responsable, el nivel 2 el líder de cola, el nivel 3 el líder de operaciones y el nivel 4 Emile. Los elementos reabiertos suben un nivel en la primera revisión.",
+    "empty": "No hay elementos abiertos en esta cola.",
+    "queue": {
+      "support": "Soporte",
+      "incident": "Incidentes",
+      "compliance": "Cumplimiento"
+    },
+    "band1": "Nivel 1: responsable",
+    "band2": "Nivel 2: líder de cola",
+    "band3": "Nivel 3: líder de operaciones",
+    "band4": "Nivel 4: Emile",
+    "moneyInvolved": "Dinero involucrado",
+    "checklist": "{{met}} de {{total}} verificaciones",
+    "owner": "Responsable",
+    "unassigned": "(sin asignar)",
+    "age": "Antigüedad",
+    "sinceAction": "Desde la última acción",
+    "manage": "Gestionar",
+    "closureChecklist": "Lista de verificación de cierre",
+    "secondPersonRequired": "Una segunda persona debe cerrar este elemento: hay dinero, acceso o una decisión de sanciones.",
+    "action": {
+      "close": "Cerrar",
+      "reopen": "Reabrir",
+      "reassign": "Reasignar",
+      "escalate": "Escalar",
+      "verify": "Verificar"
+    },
+    "closingNotePh": "Nota de cierre: qué se hizo, qué dinero (si hubo) se movió y su referencia",
+    "moneyReferencePh": "Referencia de dinero (obligatoria si se movió dinero)",
+    "stepupChallengePh": "Id del desafío de verificación",
+    "stepupCodePh": "Código de verificación",
+    "reasonPh": "Motivo",
+    "newOwnerPh": "Id del nuevo responsable",
+    "rootCausePh": "Nota de causa raíz",
+    "moneyAccountedFor": "El dinero del cliente está contabilizado",
+    "confirmAction": "Confirmar"
+  },
+  "wsReliability.releases.source": "Origen",
+  "wsReliability.releases.sourceAuto": "Automático",
+  "wsReliability.releases.sourceManual": "Manual",
+  "adminServiceAccountCredentials": {
+    "title": "Credenciales de cuentas de servicio",
+    "subtitle": "Todas las credenciales de cuentas de servicio emitidas en un solo lugar. Revoca una credencial para que deje de funcionar de inmediato.",
+    "allStatuses": "Todos los estados",
+    "statusActive": "Activa",
+    "statusRevoked": "Revocada",
+    "allTypes": "Todos los tipos",
+    "typeFilter": "Filtrar por tipo",
+    "statusFilter": "Filtrar por estado",
+    "fingerprint": "Huella",
+    "type": "Tipo",
+    "scope": "Alcance",
+    "owner": "Titular",
+    "business": "Negocio {{id}}",
+    "status": "Estado",
+    "expires": "Vence",
+    "lastUsed": "Último uso",
+    "issued": "Emitida",
+    "actions": "Acciones",
+    "revoke": "Revocar",
+    "revokeDone": "Credencial revocada.",
+    "actionFailed": "La acción falló. Inténtalo de nuevo.",
+    "loading": "Cargando credenciales…",
+    "empty": "Ninguna credencial coincide con estos filtros.",
+    "expiryUnknown": "Desconocida",
+    "neverUsed": "Nunca",
+    "confirmRevokeTitle": "¿Revocar esta credencial?",
+    "confirmRevokeMessage": "¿Revocar la credencial con huella {{fingerprint}}? Una clave API de negocio deja de funcionar de inmediato.",
+    "revokeReason": "Motivo de la revocación",
+    "revokeReasonPlaceholder": "¿Por qué se revoca esta credencial?",
+    "types": {
+      "service_account": "Cuenta de servicio",
+      "device": "Dispositivo",
+      "partner": "Socio",
+      "staff_account": "Cuenta de personal",
+      "business_api_key": "Clave API de negocio"
+    }
+  },
+  "adminOpsIntegrations": {
+    "eyebrow": "Operaciones",
+    "title": "Integraciones de negocios",
+    "subtitle": "Todas las integraciones de negocios, con entorno, responsable de producción, estado y historial de pruebas.",
+    "refresh": "Actualizar",
+    "loadError": "No se pudieron cargar las integraciones.",
+    "loading": "Cargando…",
+    "empty": "Ninguna integración coincide con estos filtros.",
+    "retryButton": "Reintentar",
+    "total": "Total: {{count}}",
+    "prevPage": "Anterior",
+    "nextPage": "Siguiente",
+    "pageLabel": "Página {{page}}",
+    "filters": {
+      "status": "Estado",
+      "type": "Tipo",
+      "environment": "Entorno",
+      "businessId": "ID de negocio",
+      "businessIdPlaceholder": "ID de negocio",
+      "all": "Todos"
+    },
+    "status": {
+      "connected": "Conectado",
+      "pending": "Pendiente",
+      "disabled": "Desactivado"
+    },
+    "environment": {
+      "test": "Prueba",
+      "production": "Producción"
+    },
+    "columns": {
+      "business": "Negocio",
+      "integration": "Integración",
+      "environment": "Entorno",
+      "status": "Estado",
+      "productionOwner": "Responsable de producción",
+      "failed24h": "Fallidas (24 h)",
+      "lastTest": "Última prueba",
+      "actions": "Acciones"
+    },
+    "ownerNotSet": "No asignado",
+    "ownerRole": "Rol: {{role}}",
+    "testNever": "Nunca probado",
+    "testStatus": {
+      "passed": "Aprobado",
+      "failed": "Fallido",
+      "untestable": "No comprobable"
+    },
+    "testButton": "Probar",
+    "testing": "Probando…",
+    "testPassed": "La prueba de conectividad pasó.",
+    "testFailed": "La prueba de conectividad falló.",
+    "testUntestable": "No existe una comprobación automática para esta integración.",
+    "showTests": "Ver pruebas",
+    "hideTests": "Ocultar pruebas",
+    "testsTitle": "Historial de pruebas",
+    "testsEmpty": "Aún no hay pruebas registradas.",
+    "reconnectButton": "Reconectar",
+    "reconnecting": "Reconectando…",
+    "confirmReconnect": "Haz clic de nuevo para confirmar",
+    "reconnectFailed": "No se pudo reconectar."
   }
 }

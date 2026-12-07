@@ -258,6 +258,7 @@ describe('ADM-012/ADM-013: complete/no-show update consulting_sessions.status', 
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 11, status: 'scheduled' }] }) // session exists
       .mockResolvedValueOnce({ rows: [] }) // no scheduled row (Slice C guard lookup)
+      .mockResolvedValueOnce({ rows: [] }) // no deliverables (G10-16 gate passes vacuously, D-1444)
       .mockResolvedValueOnce({ rows: [{ id: 11, status: 'completed' }] }) // main update
       .mockResolvedValueOnce({ rows: [] }); // mirror update (no scheduled row)
 

@@ -10,6 +10,8 @@ const { FEATURES } = require('../services/access/featureCatalog');
 
 const USER = { id: '33333333-3333-3333-3333-333333333333', role: 'customer' };
 const ADMIN = { id: '11111111-1111-1111-1111-111111111111', role: 'admin' };
+// Control-state slice 2: invited access also needs a fresh verified Didit.
+const DIDIT_FRESH = { didit_status: 'verified', didit_verified_at: new Date().toISOString() };
 
 function state({ levels = {}, licenses = {}, grants = [], user = {}, bridges = false, fail = false } = {}) {
   mockQuery.mockImplementation(async (sql) => {
@@ -54,7 +56,7 @@ describe('level resolution per audience', () => {
     state({ levels: { templates: 'pro' }, user: { tier: 'pro', subscription_status: 'active' } });
     expect(await registry.resolveAccess('templates', USER)).toMatchObject({ allowed: true, audience: 'pro' });
     registry._resetForTests();
-    state({ levels: { templates: 'pro' }, grants: ['templates'] });
+    state({ levels: { templates: 'pro' }, grants: ['templates'], user: DIDIT_FRESH });
     expect(await registry.resolveAccess('templates', USER)).toMatchObject({ allowed: true, audience: 'invited' });
   });
 
@@ -66,10 +68,10 @@ describe('level resolution per audience', () => {
     state({ user: { tier: 'pro', subscription_status: 'active' } });
     expect(await registry.resolveAccess('franchise', USER)).toMatchObject({ allowed: false, reason: 'invite_only', audience: 'pro' });
     registry._resetForTests();
-    state({ grants: ['franchise'] });
+    state({ grants: ['franchise'], user: DIDIT_FRESH });
     expect(await registry.resolveAccess('franchise', USER)).toMatchObject({ allowed: true, audience: 'invited' });
     registry._resetForTests();
-    state({ bridges: true });
+    state({ bridges: true, user: DIDIT_FRESH });
     expect(await registry.resolveAccess('franchise', USER)).toMatchObject({ allowed: true, audience: 'invited' });
   });
 

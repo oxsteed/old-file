@@ -140,6 +140,12 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
     await review.decide({ id: reviewerId }, application.id, {
       action: 'approve', expectedVersion: application.version, evidenceRevision: application.evidenceRevision,
     });
+    // D-1444: the profile decision is pending-only (D-1405); a profile
+    // already approved outside this helper is not decided a second time.
+    const { rows: profileRows } = await db.query(
+      'SELECT approval_status FROM consultant_contractor_profiles WHERE user_id = $1', [consultant],
+    );
+    if (profileRows.length > 0 && profileRows[0].approval_status !== 'pending') return;
     await request(app)
       .post(`/api/consulting/contractor/admin/profiles/${consultant}/decision`)
       .set('x-test-user', reviewerId)
@@ -151,8 +157,13 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
     .put('/api/consulting/contractor/profile').set('x-test-user', user).send(body);
   const getProfile = (user) => request(app)
     .get('/api/consulting/contractor/profile').set('x-test-user', user);
-  const getReadiness = (user) => request(app)
-    .get('/api/consulting/contractor/readiness').set('x-test-user', user);
+  // Group 10 Slice E (G10-39 residual, D-1430): the standalone
+  // /readiness and /pricing-summary endpoints are deleted; the dashboard
+  // payload embeds both, so readiness and the pricing summary are read
+  // off the dashboard below.
+  const getReadiness = (user) => getDashboard(user).expect(200).then((res) => ({
+    ...res, body: { readiness: res.body.readiness },
+  }));
   const getDashboard = (user) => request(app)
     .get('/api/consulting/contractor/dashboard').set('x-test-user', user);
   const publicProfile = (userId) => request(app)
@@ -171,7 +182,7 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
     languages: ['English'],
     specialties: ['Operations'],
     years_experience: 10,
-    minimum_package_price_cents: 5000,
+    minimum_package_price_cents: 15000,
   };
 
   test('501: consultant application collects qualifications and credentials, visible to the reviewer', async () => {
@@ -265,13 +276,13 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
     const reviewer = await addUser('super_admin');
 
     // No profile at all: nothing is ready.
-    let readiness = (await getReadiness(consultant).expect(200)).body.readiness;
+    let readiness = (await getReadiness(consultant)).body.readiness;
     expect(readiness).toMatchObject({ hasProfile: false, ready: false });
     expect(readiness.items.every((item) => item.met === false)).toBe(true);
 
     // Complete profile + pricing, but no availability and no approval.
     await putProfile(consultant, completeProfile).expect(200);
-    readiness = (await getReadiness(consultant).expect(200)).body.readiness;
+    readiness = (await getReadiness(consultant)).body.readiness;
     const byKey = Object.fromEntries(readiness.items.map((item) => [item.key, item.met]));
     expect(byKey).toMatchObject({
       profile_complete: true, specialties_declared: true, availability_set: false,
@@ -284,7 +295,7 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
     await request(app).post(`/api/scheduling/consultants/${consultant}/availability`)
       .set('x-test-user', consultant)
       .send({ dayOfWeek: slotDate.getUTCDay(), startTime: '09:00', endTime: '13:00' }).expect(200);
-    readiness = (await getReadiness(consultant).expect(200)).body.readiness;
+    readiness = (await getReadiness(consultant)).body.readiness;
     expect(Object.fromEntries(readiness.items.map((item) => [item.key, item.met]))).toMatchObject({
       availability_set: true, profile_approved: false,
     });
@@ -293,14 +304,14 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
     // Admin approval completes the checklist; the dashboard carries it too.
     await request(app).post(`/api/consulting/contractor/admin/profiles/${consultant}/decision`)
       .set('x-test-user', reviewer).send({ action: 'approve' }).expect(200);
-    readiness = (await getReadiness(consultant).expect(200)).body.readiness;
+    readiness = (await getReadiness(consultant)).body.readiness;
     expect(readiness.ready).toBe(true);
     expect(readiness.items.every((item) => item.met)).toBe(true);
     expect((await getDashboard(consultant).expect(200)).body.readiness.ready).toBe(true);
 
     // Pricing unset drops readiness again (minimum price back to zero).
     await putProfile(consultant, { ...completeProfile, minimum_package_price_cents: 0 }).expect(200);
-    readiness = (await getReadiness(consultant).expect(200)).body.readiness;
+    readiness = (await getReadiness(consultant)).body.readiness;
     expect(readiness.ready).toBe(false);
     expect(Object.fromEntries(readiness.items.map((item) => [item.key, item.met])).pricing_set).toBe(false);
   });
@@ -332,7 +343,7 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
       languages: ['English'],
     });
     expect(pub.body.profile.pricingSummary).toMatchObject({
-      minimum_package_price_cents: 5000, currency: 'USD',
+      minimum_package_price_cents: 15000, currency: 'USD',
     });
     expect(pub.body.profile.portfolio.map(({ title }) => title)).toEqual(['Bakery turnaround']);
     expect(pub.body.profile).not.toHaveProperty('email');
@@ -340,12 +351,40 @@ describeDb('Group 10 Slice A: consultant qualify + present services', () => {
     expect(JSON.stringify(pub.body)).not.toContain('Draft notes');
 
     // The owner pricing summary does carry the internal split.
-    const summary = await request(app).get('/api/consulting/contractor/pricing-summary')
-      .set('x-test-user', consultant).expect(200);
+    // Group 10 Slice E (G10-39 residual, D-1430): the standalone
+    // /pricing-summary endpoint is deleted; the dashboard embeds it.
+    const summary = await getDashboard(consultant).expect(200);
     expect(summary.body.pricingSummary).toMatchObject({
-      minimum_package_price_cents: 5000, default_oxsteed_cut_bps: 2000, currency: 'USD',
+      minimum_package_price_cents: 15000, default_oxsteed_cut_bps: 2000, currency: 'USD',
     });
-    expect((await getDashboard(consultant).expect(200)).body.pricingSummary.minimum_package_price_cents).toBe(5000);
+    expect((await getDashboard(consultant).expect(200)).body.pricingSummary.minimum_package_price_cents).toBe(15000);
+  });
+
+  test('G10-10: an expired grant hides the public profile and matching even though the profile stays approved', async () => {
+    process.env.ACCESS_CONSULTANT_ENFORCEMENT = 'enforce';
+    process.env.ACCESS_REQUESTS_ENABLED = 'true';
+    const consultant = await addUser();
+    const reviewer = await addUser('super_admin');
+    await putProfile(consultant, completeProfile).expect(200);
+    await approveConsultant(consultant, reviewer);
+    expect((await publicProfile(consultant).expect(200)).body.profile).toMatchObject({
+      headline: completeProfile.headline,
+    });
+    expect((await shortlist(reviewer).expect(200)).body.consultants.map(({ user_id }) => user_id))
+      .toContain(consultant);
+
+    // The grant expires: the profile 404s and matching drops the
+    // consultant, although the profile approval itself is untouched.
+    const { rows: [grant] } = await db.query(
+      `SELECT id FROM access_grants WHERE user_id = $1 AND capability = $2`,
+      [consultant, capability],
+    );
+    expect(grant).toBeTruthy();
+    await db.query(`UPDATE access_grants SET expires_at = NOW() - INTERVAL '1 day' WHERE id = $1`, [grant.id]);
+    await publicProfile(consultant).expect(404);
+    expect((await shortlist(reviewer).expect(200)).body.consultants.map(({ user_id }) => user_id))
+      .not.toContain(consultant);
+    expect((await getProfile(consultant).expect(200)).body.profile.approval_status).toBe('approved');
   });
 
   test('509: portfolio CRUD enforces ownership and validation; visibility hides items from the public profile', async () => {

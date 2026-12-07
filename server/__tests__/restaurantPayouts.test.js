@@ -27,6 +27,16 @@ jest.mock('../services/auditService', () => ({
   logAdminAction: jest.fn().mockResolvedValue(undefined),
 }));
 
+// D-1435 (R-5): the wallet-payout mutations run through the payout service;
+// stub its two write entry points so these tests assert the gate, not the
+// service's balance/ledger SQL. No other test in this file hits those
+// routes, so the stub changes nothing else here.
+jest.mock('../services/restaurantPayoutService', () => ({
+  ...jest.requireActual('../services/restaurantPayoutService'),
+  requestPayout: jest.fn(),
+  confirmDraftPayout: jest.fn(),
+}));
+
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
@@ -34,6 +44,7 @@ const dualApproval = require('../services/dualApprovalService');
 const { logAdminAction } = require('../services/auditService');
 
 const restaurantPayoutRoutes = require('../routes/restaurantPayouts');
+const payoutService = require('../services/restaurantPayoutService');
 
 const OWNER_TOKEN = jwt.sign({ typ: 'access', sid: 'test-session',  id: 1, email: 'owner@test.com', role: 'customer' }, process.env.JWT_SECRET);
 const STAFF_TOKEN = jwt.sign({ typ: 'access', sid: 'test-session',  id: 2, email: 'staff@test.com', role: 'customer' }, process.env.JWT_SECRET);
@@ -507,5 +518,127 @@ describe('admin disconnect (R-5)', () => {
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('impersonation_blocked');
     expect(stripeMock.accounts.del).not.toHaveBeenCalled();
+  });
+});
+
+// ── D-1435 (R-5): wallet-payout mutations need the money-write grant ────────
+// The read grant (view_financials) fronted these writes: an admin holding
+// only view_financials could request a wallet payout and confirm a
+// manager-drafted payout. The mutation gates now require manage_financials
+// for admins; owners pass on the membership path, and managers may still
+// draft a request (G-18) but cannot confirm one.
+describe('POST /api/restaurants/:id/wallet-payouts (D-1435)', () => {
+  const PAYOUT_ROW = { id: 55, restaurant_id: RESTAURANT_ID, status: 'requested', amount_cents: 5000, currency_code: 'USD' };
+
+  test('an admin holding only view_financials is rejected before the service runs', async () => {
+    mockAuth(
+      baseUser({ id: 4, email: 'admin@test.com', role: 'admin' }),
+      { rows: [{ id: RESTAURANT_ID }] },
+      { rows: [] }
+    );
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/wallet-payouts`)
+      .set('Authorization', `Bearer ${ADMIN_TOKEN}`)
+      .set('Idempotency-Key', 'r5-request-view-only')
+      .send({ amountCents: 5000, currencyCode: 'USD' });
+    expect(res.status).toBe(403);
+    const grantLookup = mockQuery.mock.calls.find(([, params]) => Array.isArray(params) && params.includes('manage_financials'));
+    expect(grantLookup).toBeTruthy();
+    expect(payoutService.requestPayout).not.toHaveBeenCalled();
+  });
+
+  test('an admin with manage_financials passes the gate', async () => {
+    payoutService.requestPayout.mockResolvedValue({ ...PAYOUT_ROW, status: 'draft' });
+    mockAuth(
+      baseUser({ id: 4, email: 'admin@test.com', role: 'admin' }),
+      { rows: [{ id: RESTAURANT_ID }] },
+      { rows: [{ region_id: null, grant_source: 'direct' }] }
+    );
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/wallet-payouts`)
+      .set('Authorization', `Bearer ${ADMIN_TOKEN}`)
+      .set('Idempotency-Key', 'r5-request-manage')
+      .send({ amountCents: 5000, currencyCode: 'USD' });
+    expect(res.status).toBe(201);
+    expect(payoutService.requestPayout).toHaveBeenCalledWith(expect.objectContaining({ restaurantId: RESTAURANT_ID }));
+  });
+
+  test('the owner requests (initialStatus requested) without any grant', async () => {
+    payoutService.requestPayout.mockResolvedValue(PAYOUT_ROW);
+    mockAuth(baseUser(), OWNER_ACCESS);
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/wallet-payouts`)
+      .set('Authorization', `Bearer ${OWNER_TOKEN}`)
+      .set('Idempotency-Key', 'r5-request-owner')
+      .send({ amountCents: 5000, currencyCode: 'USD' });
+    expect(res.status).toBe(201);
+    expect(payoutService.requestPayout).toHaveBeenCalledWith(expect.objectContaining({ initialStatus: 'requested' }));
+  });
+
+  test('a manager still drafts a request (initialStatus draft)', async () => {
+    payoutService.requestPayout.mockResolvedValue({ ...PAYOUT_ROW, status: 'draft' });
+    mockAuth(baseUser({ id: 2, email: 'staff@test.com' }), STAFF_ACCESS);
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/wallet-payouts`)
+      .set('Authorization', `Bearer ${STAFF_TOKEN}`)
+      .set('Idempotency-Key', 'r5-request-manager')
+      .send({ amountCents: 5000, currencyCode: 'USD' });
+    expect(res.status).toBe(201);
+    expect(payoutService.requestPayout).toHaveBeenCalledWith(expect.objectContaining({ initialStatus: 'draft' }));
+  });
+});
+
+describe('POST /api/restaurants/:id/wallet-payouts/:payoutId/confirm (D-1435)', () => {
+  test('an admin holding only view_financials is rejected before the service runs', async () => {
+    mockAuth(
+      baseUser({ id: 4, email: 'admin@test.com', role: 'admin' }),
+      { rows: [{ id: RESTAURANT_ID }] },
+      { rows: [] }
+    );
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/wallet-payouts/55/confirm`)
+      .set('Authorization', `Bearer ${ADMIN_TOKEN}`)
+      .send({});
+    expect(res.status).toBe(403);
+    const grantLookup = mockQuery.mock.calls.find(([, params]) => Array.isArray(params) && params.includes('manage_financials'));
+    expect(grantLookup).toBeTruthy();
+    expect(payoutService.confirmDraftPayout).not.toHaveBeenCalled();
+  });
+
+  test('an admin with manage_financials passes the gate', async () => {
+    payoutService.confirmDraftPayout.mockResolvedValue({ id: 55, restaurant_id: RESTAURANT_ID, status: 'requested' });
+    mockAuth(
+      baseUser({ id: 4, email: 'admin@test.com', role: 'admin' }),
+      { rows: [{ id: RESTAURANT_ID }] },
+      { rows: [{ region_id: null, grant_source: 'direct' }] }
+    );
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/wallet-payouts/55/confirm`)
+      .set('Authorization', `Bearer ${ADMIN_TOKEN}`)
+      .send({});
+    expect(res.status).toBe(200);
+    expect(payoutService.confirmDraftPayout).toHaveBeenCalledWith(
+      expect.objectContaining({ restaurantId: RESTAURANT_ID, payoutId: '55' }));
+  });
+
+  test('the owner confirms without any grant', async () => {
+    payoutService.confirmDraftPayout.mockResolvedValue({ id: 55, restaurant_id: RESTAURANT_ID, status: 'requested' });
+    mockAuth(baseUser(), OWNER_ACCESS);
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/wallet-payouts/55/confirm`)
+      .set('Authorization', `Bearer ${OWNER_TOKEN}`)
+      .send({});
+    expect(res.status).toBe(200);
+    expect(payoutService.confirmDraftPayout).toHaveBeenCalled();
+  });
+
+  test('a manager cannot confirm a draft (owner-only)', async () => {
+    mockAuth(baseUser({ id: 2, email: 'staff@test.com' }), STAFF_ACCESS);
+    const res = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/wallet-payouts/55/confirm`)
+      .set('Authorization', `Bearer ${STAFF_TOKEN}`)
+      .send({});
+    expect(res.status).toBe(403);
+    expect(payoutService.confirmDraftPayout).not.toHaveBeenCalled();
   });
 });

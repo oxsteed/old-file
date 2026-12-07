@@ -356,3 +356,11 @@
   flex-wrap: wrap;
   margin-top: 12px;
 }
+
+/* G12-B9 (D-1329): the member locations page shell, same theme tokens as
+   the other franchise pages, without an inline style (the
+   no-new-inline-styles gate counts style={} occurrences). */
+.fr-my-locations-page {
+  background: var(--color-bg);
+  color: var(--color-text);
+}

@@ -36,4 +36,40 @@ exports.learnReviewNotifications = {
       'Yon soumisyon rive nan delè revizyon 24 èdtan li a. Tcheke lis revizyon an ak estati piblikasyon an.',
       'بلغ تقديم الفيديو مهلة المراجعة البالغة 24 ساعة. تحقّق من قائمة المراجعة وحالة النشر.'),
   },
+  // Slice B (D-1295): the old mentor learns a reassignment revoked their access.
+  learn_mentor_reassigned: {
+    title: t('A learner reassigned to another mentor', 'Un estudiante se reasignó a otro mentor', 'Un apprenant a changé de mentor', 'Yon aprenan chanje mantò', 'أعاد متعلم تعيين نفسه إلى مرشد آخر'),
+    body: t('A learner you mentored reassigned to another mentor. Your access to their learning data was revoked.',
+      'Un estudiante al que asesorabas se reasignó a otro mentor. Tu acceso a sus datos de aprendizaje fue revocado.',
+      'Un apprenant que vous suiviez a changé de mentor. Votre accès à ses données d’apprentissage a été révoqué.',
+      'Yon aprenan ou te ap gide chanje mantò. Aksè ou te genyen nan done aprantisaj li yo te revoke.',
+      'أعاد متعلم كنت ترشده تعيين نفسه إلى مرشد آخر. تم إلغاء وصولك إلى بيانات تعلّمه.'),
+  },
+  // Slice B (D-1298): the mentor learns a learner asked for a check-in.
+  learn_mentor_checkin_requested: {
+    title: t('A learner asked for a mentor check-in', 'Un estudiante pidió una revisión con su mentor', 'Un apprenant a demandé un point avec son mentor', 'Yon aprenan mande yon tchèk avèk mantò li', 'طلب متعلم لقاء متابعة مع مرشده'),
+    body: t('A learner you mentor asked for a first-week check-in. Confirm it from your mentor check-ins.',
+      'Un estudiante al que asesoras pidió una revisión de la primera semana. Confírmala desde tus revisiones de mentor.',
+      'Un apprenant que vous suivez a demandé un point de première semaine. Confirmez-le depuis vos points de mentor.',
+      'Yon aprenan ou ap gide mande yon tchèk premye semèn. Konfime li nan lis tchèk mantò ou yo.',
+      'طلب متعلم ترشده لقاء متابعة للأسبوع الأول. أكّده من قائمة لقاءات المرشد الخاصة بك.'),
+  },
+  // Slice B (D-1296): the mentor learns a learner exited and their access ended.
+  learn_program_exit_mentor: {
+    title: t('A learner left their program', 'Un estudiante dejó su programa', 'Un apprenant a quitté son programme', 'Yon aprenan kite pwogram li', 'غادر متعلم برنامجه'),
+    body: t('A learner you mentor exited their program. Their scheduled sessions with you were cancelled and your access to their learning data was revoked.',
+      'Un estudiante al que asesoras dejó su programa. Sus sesiones programadas contigo se cancelaron y tu acceso a sus datos de aprendizaje fue revocado.',
+      'Un apprenant que vous suivez a quitté son programme. Ses sessions prévues avec vous ont été annulées et votre accès à ses données d’apprentissage a été révoqué.',
+      'Yon aprenan ou ap gide kite pwogram li. Sesyon li te gen avè ou yo anile epi aksè ou te genyen nan done aprantisaj li yo te revoke.',
+      'غادر متعلم ترشده برنامجه. تم إلغاء جلساته المجدولة معك وإلغاء وصولك إلى بيانات تعلّمه.'),
+  },
+  // Slice B (D-1296): the assessor learns a learner exited.
+  learn_program_exit_assessor: {
+    title: t('A learner left their program', 'Un estudiante dejó su programa', 'Un apprenant a quitté son programme', 'Yon aprenan kite pwogram li', 'غادر متعلم برنامجه'),
+    body: t('A learner you assess exited their program. Their open assessments stay open for you to decide or withdraw.',
+      'Un estudiante al que evalúas dejó su programa. Sus evaluaciones abiertas siguen abiertas para que las decidas o las retires.',
+      'Un apprenant que vous évaluez a quitté son programme. Ses évaluations ouvertes restent ouvertes pour que vous les tranchiez ou les retiriez.',
+      'Yon aprenan ou ap evalye kite pwogram li. Evalyasyon li ki louvri yo rete louvri pou ou deside oswa retire yo.',
+      'غادر متعلم تقيّمه برنامجه. تظل تقييماته المفتوحة مفتوحة لتقرر فيها أو تسحبها.'),
+  },
 };

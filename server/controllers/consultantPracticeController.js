@@ -384,7 +384,8 @@ async function getEarnings(req, res) {
                 COALESCE(SUM(cp.amount_cents - ${oxsteedShareSql}) FILTER (WHERE cp.status = 'completed'), 0)::bigint AS consultant_share_cents,
                 COALESCE(SUM(${oxsteedShareSql}) FILTER (WHERE cp.status = 'completed'), 0)::bigint AS oxsteed_share_cents,
                 COUNT(*) FILTER (WHERE cp.status = 'refunded')::int AS refunded_count,
-                COALESCE(SUM(cp.amount_cents) FILTER (WHERE cp.status = 'refunded'), 0)::bigint AS refunded_cents
+                COALESCE(SUM(cp.amount_cents) FILTER (WHERE cp.status = 'refunded'), 0)::bigint AS refunded_cents,
+                ARRAY_AGG(DISTINCT cp.currency) FILTER (WHERE cp.status = 'completed' AND cp.currency IS NOT NULL) AS currencies
            ${joins}`,
         [req.user.id, defaultCutBps],
       ),
@@ -397,7 +398,8 @@ async function getEarnings(req, res) {
                 COUNT(*)::int AS payments,
                 COALESCE(SUM(cp.amount_cents), 0)::bigint AS gross_cents,
                 COALESCE(SUM(cp.amount_cents - ${oxsteedShareSql}), 0)::bigint AS consultant_share_cents,
-                COALESCE(SUM(${oxsteedShareSql}), 0)::bigint AS oxsteed_share_cents
+                COALESCE(SUM(${oxsteedShareSql}), 0)::bigint AS oxsteed_share_cents,
+                ARRAY_AGG(DISTINCT cp.currency) FILTER (WHERE cp.currency IS NOT NULL) AS currencies
            ${joins} AND cp.status = 'completed'
           GROUP BY DATE_TRUNC('month', cp.created_at)
           ORDER BY DATE_TRUNC('month', cp.created_at) DESC
@@ -406,6 +408,7 @@ async function getEarnings(req, res) {
       ),
       db.query(
         `SELECT cp.id, cp.amount_cents, cp.service_tier, cp.status,
+                cp.currency,
                 cp.created_at, cp.session_scheduled_id,
                 css.session_id,
                 cs.business_name AS session_business_name,
@@ -421,12 +424,23 @@ async function getEarnings(req, res) {
     const totals = totalRows[0] || {};
     const statusCounts = {};
     for (const row of statusRows) statusCounts[row.status] = row.count;
+    // G10-C3 (item 20, D-1422): currency comes from the payment rows,
+    // never a hardcoded USD. A totals/monthly bucket reports its single
+    // currency when every payment in it shares one; a mixed bucket
+    // reports null plus the currencies list so the client never renders
+    // a multi-currency sum under one symbol.
+    const singleCurrency = (currencies) => {
+      const list = (currencies || []).filter(Boolean);
+      return list.length === 1 ? list[0] : null;
+    };
     const monthly = monthlyRows.map((row) => ({
       month: row.month,
       payments: row.payments,
       grossCents: cents(row.gross_cents),
       consultantShareCents: cents(row.consultant_share_cents),
       oxsteedShareCents: cents(row.oxsteed_share_cents),
+      currency: singleCurrency(row.currencies),
+      currencies: (row.currencies || []).filter(Boolean),
     }));
     const payments = rows.map((row) => {
       const amount = cents(row.amount_cents);
@@ -440,6 +454,7 @@ async function getEarnings(req, res) {
         amountCents: amount,
         consultantShareCents: split.consultantShareCents,
         oxsteedShareCents: split.oxsteedShareCents,
+        currency: row.currency || null,
         createdAt: row.created_at,
       };
     });
@@ -451,6 +466,8 @@ async function getEarnings(req, res) {
         oxsteedShareCents: cents(totals.oxsteed_share_cents),
         refundedCount: totals.refunded_count || 0,
         refundedCents: cents(totals.refunded_cents),
+        currency: singleCurrency(totals.currencies),
+        currencies: (totals.currencies || []).filter(Boolean),
       },
       statusCounts,
       monthly,

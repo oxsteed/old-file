@@ -1,8 +1,42 @@
 'use strict';
 
 const { withBusinessCapabilities } = require('./businessCategories');
+const { isEnabled: isPaymentLayerEnabled } = require('./paymentLayerFlags');
 
-async function loadBusinessSetupReadiness(db, businessId) {
+/**
+ * D-1279 (BO-A5): the one payouts-readiness rule, shared by every surface
+ * that checks launch readiness (the publish gate below and the launch
+ * status page in services/businessOwner/launchService.js).
+ *
+ * OxSteed Credit is the default payout method (G-1, Emile decision
+ * 2026-11-19): the payouts check passes when Stripe Connect payouts are
+ * enabled OR when the Credit rail is on. The Stripe path still requires
+ * Connect onboarding at money time and the Credit path still requires
+ * country clearance at money time; this is launch readiness, not a money
+ * gate, so it never authorizes a payout on its own.
+ */
+function isPayoutReady(businessRow) {
+  if (!businessRow) return false;
+  if (businessRow.stripe_charges_enabled && businessRow.stripe_payouts_enabled) return true;
+  return isPaymentLayerEnabled('CREDIT_RAIL');
+}
+
+/**
+ * D-1279 (BO-A5): the single business-readiness function. The launch
+ * status page and the publish gate used to compute "ready" independently
+ * (launchService required Stripe payouts and never checked category;
+ * the publish gate required category and never checked payouts), so a
+ * Credit-default business could never show ready_to_publish while
+ * publishing fine. Both surfaces now read these checks.
+ *
+ * The required set is the publish set plus payouts: name, category,
+ * location, description, service/menu, payouts. Hours, contact phone,
+ * service area, logo, cover photo, tax id and verified badge stay
+ * visible checklist rows but do not block publishing (they never did on
+ * the publish side). The description rule is the publish rule
+ * (non-empty), not the launch page's old 40-character bar.
+ */
+async function loadBusinessReadiness(db, businessId) {
   const { rows: [row] } = await db.query(
     `SELECT b.*,
             (SELECT COUNT(*)::int
@@ -19,7 +53,8 @@ async function loadBusinessSetupReadiness(db, businessId) {
             (SELECT COUNT(*)::int
                FROM food_menu_items fmi
                JOIN food_restaurants fr ON fr.id = fmi.restaurant_id
-              WHERE fr.business_id = b.id AND fmi.is_available = TRUE) AS menu_item_count
+              WHERE fr.business_id = b.id AND fmi.is_available = TRUE) AS menu_item_count,
+            EXISTS(SELECT 1 FROM business_hours h WHERE h.business_id = b.id AND h.is_closed IS NOT TRUE) AS has_hours_rows
        FROM businesses b
       WHERE b.id = $1`,
     [businessId]
@@ -27,27 +62,51 @@ async function loadBusinessSetupReadiness(db, businessId) {
   if (!row) return null;
 
   const kind = row.business_kind || (row.business_mode === 'food' ? 'restaurant' : 'service');
+  const hours = row.has_hours_rows || (row.business_hours_json && Object.keys(row.business_hours_json).length > 0);
   const checks = [
-    { id: 'name', label: 'Business name', complete: !!row.business_name?.trim() },
-    { id: 'category', label: 'Business category', complete: !!(row.industry_category || row.business_type) },
-    { id: 'location', label: 'City or service location', complete: !!row.address_city?.trim() },
+    { id: 'name', label: 'Business name', complete: !!row.business_name?.trim(), required: true },
+    { id: 'category', label: 'Business category', complete: !!(row.industry_category || row.business_type), required: true },
+    { id: 'location', label: 'City or service location', complete: !!row.address_city?.trim(), required: true },
   ];
   if (kind === 'restaurant') {
     checks.push(
-      { id: 'restaurant_profile', label: 'Restaurant profile', complete: !!row.restaurant_id },
-      { id: 'menu', label: 'At least one available menu item', complete: Number(row.menu_item_count || 0) > 0 },
+      { id: 'restaurant_profile', label: 'Restaurant profile', complete: !!row.restaurant_id, required: true },
+      { id: 'menu', label: 'At least one available menu item', complete: Number(row.menu_item_count || 0) > 0, required: true },
     );
   } else {
     checks.push(
-      { id: 'description', label: 'Customer-facing description', complete: !!row.description?.trim() },
-      { id: 'service', label: 'At least one active service', complete: Number(row.service_count || 0) > 0 },
+      { id: 'description', label: 'Customer-facing description', complete: !!row.description?.trim(), required: true },
+      { id: 'service', label: 'At least one active service', complete: Number(row.service_count || 0) > 0, required: true },
     );
   }
+  checks.push(
+    { id: 'hours', label: 'Business hours', complete: !!hours, required: false },
+    { id: 'payouts', label: 'Payouts', complete: isPayoutReady(row), required: true },
+    { id: 'contact_phone', label: 'Contact phone', complete: !!(row.phone && String(row.phone).replace(/\D/g, '').length >= 7), required: false },
+    { id: 'service_area', label: 'Service area', complete: !!((row.service_city && row.service_state) || Number(row.service_radius_miles) > 0), required: false },
+    { id: 'logo', label: 'Logo', complete: !!row.logo_url, required: false },
+    { id: 'cover_photo', label: 'Cover photo', complete: !!(row.cover_photo_url || row.cover_image_url), required: false },
+    { id: 'tax_id', label: 'Tax ID (EIN)', complete: !!row.ein, required: false },
+    { id: 'verified_badge', label: 'Verified business badge', complete: !!row.is_business_verified, required: false },
+  );
 
   return {
+    row,
     business: withBusinessCapabilities(row),
+    kind,
     checks,
-    readyToPublish: checks.every((check) => check.complete),
+    readyToPublish: checks.every((check) => check.complete || !check.required),
+  };
+}
+
+async function loadBusinessSetupReadiness(db, businessId) {
+  const readiness = await loadBusinessReadiness(db, businessId);
+  if (!readiness) return null;
+
+  return {
+    business: readiness.business,
+    checks: readiness.checks,
+    readyToPublish: readiness.readyToPublish,
   };
 }
 
@@ -56,4 +115,4 @@ function isBusinessPublished(business) {
   return business?.setup_status === 'active' && business.is_active !== false && business.is_listed !== false;
 }
 
-module.exports = { loadBusinessSetupReadiness, isBusinessPublished };
+module.exports = { loadBusinessSetupReadiness, loadBusinessReadiness, isPayoutReady, isBusinessPublished };

@@ -137,13 +137,66 @@ async function acknowledgeIncident(id, adminId) {
   const result = await db.query(
     `UPDATE incident_log
      SET acknowledged_at = COALESCE(acknowledged_at, NOW()),
-         acknowledged_by = COALESCE(acknowledged_by, $2)
+         acknowledged_by = COALESCE(acknowledged_by, $2),
+         -- Slice C item 33 (Q11): the acknowledger becomes the incident
+         -- commander (the named owner) when no commander is set yet.
+         commander_id = COALESCE(commander_id, $2)
      WHERE id = $1 AND resolved_at IS NULL
      RETURNING id, type, severity, message, details, dedupe_key,
                occurrence_count, created_at, last_seen_at,
                acknowledged_at, acknowledged_by, resolved_at, resolution_notes,
                last_notified_at, notification_count`,
     [id, adminId]
+  );
+  return result.rows[0] || null;
+}
+
+// Slice C item 33 (Q11): second-person verification before incident
+// closure. The verifier must differ from the incident commander; a
+// second verify attempt is a no-op (returns the row unchanged).
+// Optionally records the root cause and the money-accounted flag in
+// details, so verification and the closure evidence land together.
+async function verifyIncident(id, adminId, { rootCause = null, moneyAccountedFor = null } = {}) {
+  const result = await db.query(
+    `UPDATE incident_log
+        SET verified_by = $2,
+            verified_at = NOW(),
+            details = COALESCE(details, '{}'::jsonb)
+              || CASE WHEN $3::text IS NOT NULL THEN jsonb_build_object('root_cause', $3) ELSE '{}'::jsonb END
+              || CASE WHEN $4::boolean IS NOT NULL THEN jsonb_build_object('money_accounted_for', $4) ELSE '{}'::jsonb END
+      WHERE id = $1
+        AND resolved_at IS NULL
+        AND verified_by IS NULL
+        AND COALESCE(commander_id, acknowledged_by) IS DISTINCT FROM $2
+      RETURNING id, type, severity, message, details, dedupe_key,
+                occurrence_count, created_at, last_seen_at,
+                acknowledged_at, acknowledged_by, resolved_at, resolution_notes,
+                commander_id, verified_by, verified_at,
+                last_notified_at, notification_count`,
+    [id, adminId,
+     rootCause != null ? String(rootCause).slice(0, 2000) : null,
+     moneyAccountedFor == null ? null : Boolean(moneyAccountedFor)]
+  );
+  return result.rows[0] || null;
+}
+
+// Slice C item 33 (Q11): reopen a resolved incident. The closure
+// record (resolution_notes) stays; verification is cleared so the
+// reopened incident needs a fresh second-person verification before
+// it can close again.
+async function reopenIncident(id, adminId) {
+  const result = await db.query(
+    `UPDATE incident_log
+        SET resolved_at = NULL,
+            verified_by = NULL,
+            verified_at = NULL
+      WHERE id = $1 AND resolved_at IS NOT NULL
+      RETURNING id, type, severity, message, details, dedupe_key,
+                occurrence_count, created_at, last_seen_at,
+                acknowledged_at, acknowledged_by, resolved_at, resolution_notes,
+                commander_id, verified_by, verified_at,
+                last_notified_at, notification_count`,
+    [id]
   );
   return result.rows[0] || null;
 }
@@ -245,6 +298,8 @@ module.exports = {
   recordIncident,
   listIncidents,
   acknowledgeIncident,
+  verifyIncident,
+  reopenIncident,
   resolveIncident,
   resolveOpenIncidentsByDedupeKeys,
   addIncidentNote,

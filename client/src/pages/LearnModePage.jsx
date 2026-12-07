@@ -3968,6 +3968,11 @@ export default function LearnModePage() {
   const [goalKind, setGoalKind] = useState('category');
   const [goalValue, setGoalValue] = useState('');
   const [goalBusy, setGoalBusy] = useState(false);
+  // D-1300 (23): the learner's languages list. Seeded from the server
+  // state when it loads; saved back with PUT /learn/learner/languages.
+  const [languages, setLanguages] = useState([]);
+  const [languagesBusy, setLanguagesBusy] = useState(false);
+  const [languagesSaved, setLanguagesSaved] = useState(false);
   const [baselineQuery, setBaselineQuery] = useState('');
   const [baselineBusy, setBaselineBusy] = useState(null);
   const [pathError, setPathError] = useState('');
@@ -4097,6 +4102,29 @@ export default function LearnModePage() {
 
   useEffect(() => { loadLearnerState(); }, [loadLearnerState]);
 
+  // D-1300 (23): seed the languages editor from the server state.
+  useEffect(() => {
+    if (Array.isArray(learnerState?.languages)) setLanguages(learnerState.languages);
+  }, [learnerState?.languages]);
+
+  const handleLanguagesSave = useCallback(async () => {
+    const list = (languages || []).filter(Boolean);
+    if (!list.length || languagesBusy) return;
+    setLanguagesBusy(true);
+    setLanguagesSaved(false);
+    setLearnerError('');
+    try {
+      const res = await api.put('/learn/learner/languages', { languages: list });
+      setLanguages(res.data?.languages || list);
+      setLanguagesSaved(true);
+      await loadLearnerState();
+    } catch (err) {
+      setLearnerError(err?.response?.data?.error || t('learn.startLearning.languagesError'));
+    } finally {
+      setLanguagesBusy(false);
+    }
+  }, [languages, languagesBusy, loadLearnerState, t]);
+
   // ── 8b: Complete training (806-810) ─────────────────────────────────
   // Progress comes from learnerState.path (each item carries progress);
   // practice, receipts, and reminder settings load here.
@@ -4106,6 +4134,8 @@ export default function LearnModePage() {
   const [practiceGuide, setPracticeGuide] = useState('');
   const [practiceBody, setPracticeBody] = useState('');
   const [practiceLink, setPracticeLink] = useState('');
+  // D-1303 (26): one file per practice submission.
+  const [practiceFile, setPracticeFile] = useState(null);
   const [practiceBusy, setPracticeBusy] = useState(false);
   const [practiceError, setPracticeError] = useState('');
   const [practiceOpenId, setPracticeOpenId] = useState(null);
@@ -4161,21 +4191,43 @@ export default function LearnModePage() {
     setPracticeBusy(true);
     setPracticeError('');
     try {
-      await api.post('/learn/learner/practice', {
-        guide_id: practiceGuide,
-        body: practiceBody.trim(),
-        link_url: practiceLink.trim() || undefined,
-      });
+      if (practiceFile) {
+        // D-1303 (26): one file per submission, multipart so the upload
+        // validator can check magic bytes before the row is stored.
+        const form = new FormData();
+        form.append('guide_id', practiceGuide);
+        form.append('body', practiceBody.trim());
+        if (practiceLink.trim()) form.append('link_url', practiceLink.trim());
+        form.append('attachment', practiceFile);
+        await api.post('/learn/learner/practice', form);
+      } else {
+        await api.post('/learn/learner/practice', {
+          guide_id: practiceGuide,
+          body: practiceBody.trim(),
+          link_url: practiceLink.trim() || undefined,
+        });
+      }
       setPracticeGuide('');
       setPracticeBody('');
       setPracticeLink('');
+      setPracticeFile(null);
       await loadTraining();
     } catch (err) {
       setPracticeError(err?.response?.data?.error || t('learn.completeTraining.practiceError'));
     } finally {
       setPracticeBusy(false);
     }
-  }, [practiceGuide, practiceBody, practiceLink, loadTraining, t]);
+  }, [practiceGuide, practiceBody, practiceLink, practiceFile, loadTraining, t]);
+
+  // D-1303 (26): fetch a signed download URL for my own attachment.
+  const handlePracticeAttachmentDownload = useCallback(async (submissionId) => {
+    try {
+      const res = await api.get(`/learn/learner/practice/${submissionId}/attachment`);
+      if (res.data?.downloadUrl) window.open(res.data.downloadUrl, '_blank', 'noopener');
+    } catch {
+      setPracticeError(t('learn.completeTraining.practiceError'));
+    }
+  }, [t]);
 
   const handleRevisionRequest = useCallback(async (submissionId) => {
     const reason = (revisionReason[submissionId] || '').trim();
@@ -4267,6 +4319,10 @@ export default function LearnModePage() {
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [profileSaved, setProfileSaved] = useState(false);
+  // D-1301 (24): the admin approval state of my mentor profile. A new
+  // profile is pending until an admin approves it; until then it is
+  // invisible in the directory.
+  const [profileApproval, setProfileApproval] = useState('');
   const [consentPreview, setConsentPreview] = useState({});
   const [consentScope, setConsentScope] = useState({});
   // D-995 (846): a consent grant expires. The learner picks how long
@@ -4326,6 +4382,9 @@ export default function LearnModePage() {
         setProfileSkills((profile.skills || []).join(', '));
         setProfileCategories((profile.categories || []).join(', '));
         setProfileActive(profile.isActive !== false);
+        setProfileApproval(profile.approvalStatus || '');
+      } else {
+        setProfileApproval('');
       }
       setMentoringError('');
     } catch {
@@ -4355,6 +4414,7 @@ export default function LearnModePage() {
         setProfileSkills((res.data.mentor.skills || []).join(', '));
         setProfileCategories((res.data.mentor.categories || []).join(', '));
         setProfileActive(res.data.mentor.isActive !== false);
+        setProfileApproval(res.data.mentor.approvalStatus || '');
       }
       setProfileSaved(true);
       loadMentoring();
@@ -5076,6 +5136,9 @@ export default function LearnModePage() {
   const [checkinMentor, setCheckinMentor] = useState('');
   const [checkinNote, setCheckinNote] = useState('');
   const [checkinBusy, setCheckinBusy] = useState(false);
+  // D-1298 (21): check-ins waiting for me to confirm as a mentor.
+  const [mentorCheckins, setMentorCheckins] = useState([]);
+  const [mentorCheckinBusy, setMentorCheckinBusy] = useState(null);
 
   const loadTransition = useCallback(async () => {
     if (!user) return;
@@ -5228,6 +5291,33 @@ export default function LearnModePage() {
     }
   }, [loadAssignment, t]);
 
+  // D-1298 (21): check-ins waiting for my confirmation as a mentor.
+  // The learner cannot complete their own check-in; only the mentor
+  // confirms it, from this list.
+  const loadMentorCheckins = useCallback(async () => {
+    if (!user) return;
+    try {
+      const res = await api.get('/learn/learner/mentor/checkins');
+      setMentorCheckins(res.data?.checkins || []);
+    } catch {
+      setMentorCheckins([]);
+    }
+  }, [user]);
+
+  useEffect(() => { loadMentorCheckins(); }, [loadMentorCheckins]);
+
+  const handleMentorCheckinConfirm = useCallback(async (assignmentId) => {
+    setMentorCheckinBusy(assignmentId);
+    try {
+      await api.post(`/learn/learner/mentor/checkins/${assignmentId}/confirm`);
+      await loadMentorCheckins();
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setMentorCheckinBusy(null);
+    }
+  }, [loadMentorCheckins, t]);
+
   const handleCheckinRequest = useCallback(async (assignmentId, applicationId) => {
     if (!checkinMentor) return;
     setCheckinBusy(true);
@@ -5245,18 +5335,6 @@ export default function LearnModePage() {
       setCheckinBusy(false);
     }
   }, [checkinMentor, checkinNote, loadAssignment, t]);
-
-  const handleCheckinComplete = useCallback(async (assignmentId, applicationId) => {
-    setCheckinBusy(true);
-    try {
-      await api.post(`/learn/learner/first-assignments/${assignmentId}/mentor-checkin/complete`);
-      await loadAssignment(applicationId);
-    } catch (err) {
-      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
-    } finally {
-      setCheckinBusy(false);
-    }
-  }, [loadAssignment, t]);
 
   const handleAssignmentComplete = useCallback(async (assignmentId, applicationId) => {
     setAssignmentBusy(assignmentId);
@@ -6055,7 +6133,9 @@ export default function LearnModePage() {
     try {
       const body = goalKind === 'program'
         ? { kind: 'program', program_slug: goalValue }
-        : { kind: 'category', category: goalValue };
+        : goalKind === 'skill'
+          ? { kind: 'skill', skill: goalValue }
+          : { kind: 'category', category: goalValue };
       await api.post('/learn/learner/goals', body);
       await loadLearnerState();
     } catch (err) {
@@ -7326,6 +7406,37 @@ export default function LearnModePage() {
                 </label>
               </p>
             )}
+            {/* D-1300 (23): the learner's languages. Matching scores
+                against every language listed here, not just the preferred
+                one. The preferred language always leads the list. */}
+            <div className="lrn-learn-goal">
+              <span>{t('learn.startLearning.languagesLabel')}</span>
+              {['en', 'es', 'fr', 'ht', 'ar'].map((code) => {
+                const label = (availableLanguages || []).find((l) => l.code === code)?.nativeName || code;
+                return (
+                  <label key={code} className="lrn-learn-item">
+                    <span className="lrn-learn-item-title">{label}</span>
+                    <input
+                      type="checkbox"
+                      checked={(languages || []).includes(code)}
+                      disabled={code === preferredLanguage}
+                      onChange={(e) => setLanguages((prev) => (e.target.checked
+                        ? [...new Set([...(prev || []), code])]
+                        : (prev || []).filter((l) => l !== code)))} data-track="ui.97d473d449.161"
+                    />
+                  </label>
+                );
+              })}
+              <button
+                type="button"
+                className="lrn-complete-btn"
+                disabled={languagesBusy || !(languages || []).length}
+                onClick={handleLanguagesSave} data-track="ui.97d473d449.137"
+              >
+                {t('learn.startLearning.languagesSave')}
+              </button>
+              {languagesSaved && <span className="lrn-learn-item-meta">{t('learn.startLearning.languagesSaved')}</span>}
+            </div>
             <div className="lrn-learn-goal">
               <label htmlFor="lrn-goal-kind">{t('learn.startLearning.goalLabel')}</label>
               <select
@@ -7335,6 +7446,9 @@ export default function LearnModePage() {
               >
                 <option value="category">{t('learn.startLearning.goalKindCategory')}</option>
                 <option value="program">{t('learn.startLearning.goalKindProgram')}</option>
+                {(learnerState?.skillGoals || []).length > 0 && (
+                  <option value="skill">{t('learn.startLearning.goalKindSkill')}</option>
+                )}
               </select>
               <select
                 value={goalValue}
@@ -7348,11 +7462,15 @@ export default function LearnModePage() {
                       {t(`learnPrograms.${p.slug}.title`, { defaultValue: p.slug })}
                     </option>
                   ))
-                  : (learnerState?.categories || []).map((c) => (
-                    <option key={c} value={c}>
-                      {categoryMap[c] ? t(categoryMap[c].tKey) : c}
-                    </option>
-                  ))}
+                  : goalKind === 'skill'
+                    ? (learnerState?.skillGoals || []).map((s) => (
+                      <option key={s.skill} value={s.skill}>{s.skill}</option>
+                    ))
+                    : (learnerState?.categories || []).map((c) => (
+                      <option key={c} value={c}>
+                        {categoryMap[c] ? t(categoryMap[c].tKey) : c}
+                      </option>
+                    ))}
               </select>
               <button
                 type="button"
@@ -7539,6 +7657,17 @@ export default function LearnModePage() {
                 onChange={(e) => setPracticeLink(e.target.value)}
                 placeholder={t('learn.completeTraining.practiceLinkPlaceholder')}
               />
+              {/* D-1303 (26): one file per submission, reviewed before a
+                  mentor can see it. */}
+              <label className="lrn-label" htmlFor="lrn-practice-file">{t('learn.completeTraining.practiceFile')}</label>
+              <input
+                id="lrn-practice-file"
+                type="file"
+                className="lrn-learn-search"
+                accept="image/*,.pdf"
+                onChange={(e) => setPracticeFile(e.target.files?.[0] || null)}
+              />
+              {practiceFile && <p className="lrn-program-intro">{practiceFile.name}</p>}
               <button
                 type="submit"
                 className="lrn-complete-btn"
@@ -7571,6 +7700,21 @@ export default function LearnModePage() {
                     <span className="lrn-learn-item-state">
                       {t('learn.completeTraining.practiceSubmitted', { date: new Date(submission.submittedAt).toLocaleDateString() })}
                     </span>
+                    {submission.hasAttachment && (
+                      <p className="lrn-program-intro">
+                        {t('learn.completeTraining.practiceAttachment', { name: submission.attachment?.name || '' })}
+                        {' — '}
+                        {t(`learn.completeTraining.attachmentStatus.${submission.attachment?.moderationStatus || 'pending'}`)}
+                        {' '}
+                        <button
+                          type="button"
+                          className="lrn-learn-link"
+                          onClick={() => handlePracticeAttachmentDownload(submission.id)} data-track="ui.97d473d449.138"
+                        >
+                          {t('learn.completeTraining.practiceAttachmentDownload')}
+                        </button>
+                      </p>
+                    )}
                     {isOpen && detail && (
                       <div className="lrn-train-detail">
                         {detail.versions?.map((version) => (
@@ -7942,6 +8086,14 @@ export default function LearnModePage() {
             <p className="lrn-program-intro">{t('learn.getMentoring.profileSubtitle')}</p>
             {profileError && <p className="lrn-program-error">{profileError}</p>}
             {profileSaved && <p className="lrn-program-intro">{t('learn.getMentoring.profileSaved')}</p>}
+            {/* D-1301 (24): until an admin approves it, the profile stays
+                out of the directory. */}
+            {profileApproval === 'pending_approval' && (
+              <p className="lrn-program-intro">{t('learn.getMentoring.profilePendingApproval')}</p>
+            )}
+            {profileApproval === 'rejected' && (
+              <p className="lrn-program-error">{t('learn.getMentoring.profileRejected')}</p>
+            )}
             <form onSubmit={handleProfileSave} data-track="ui.97d473d449.69">
               <label className="lrn-label" htmlFor="lrn-mentor-bio">{t('learn.getMentoring.profileBio')}</label>
               <textarea
@@ -8056,6 +8208,9 @@ export default function LearnModePage() {
                       >
                         {t('learn.getMentoring.reassignButton')}
                       </button>
+                      {/* D-1295 (18): the old mentor loses access when the
+                          match moves. */}
+                      <p className="lrn-program-intro">{t('learn.getMentoring.reassignRevokesNote')}</p>
                     </div>
                   )}
                 </li>
@@ -8087,6 +8242,29 @@ export default function LearnModePage() {
             <p className="lrn-learn-subhead">{t('learn.getMentoring.asMentorTitle')}</p>
             {mentoring?.asMentor?.length === 0 && (
               <p className="lrn-program-intro">{t('learn.getMentoring.asMentorEmpty')}</p>
+            )}
+            {/* D-1298 (21): check-ins waiting for my confirmation as a
+                mentor. A learner's request alone does not complete one. */}
+            {mentorCheckins.length > 0 && (
+              <div>
+                <p className="lrn-learn-subhead">{t('learn.getMentoring.checkinsTitle')}</p>
+                <ul className="lrn-learn-list">
+                  {mentorCheckins.map((checkin) => (
+                    <li key={checkin.id} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">{checkin.learnerDisplayName}{checkin.openingTitle ? ` — ${checkin.openingTitle}` : ''}</div>
+                      {checkin.mentorCheckinNote && <p className="lrn-program-intro">{checkin.mentorCheckinNote}</p>}
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={mentorCheckinBusy === checkin.id}
+                        onClick={() => handleMentorCheckinConfirm(checkin.id)} data-track="ui.97d473d449.139"
+                      >
+                        {t('learn.getMentoring.checkinConfirm')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             <ul className="lrn-learn-list">
               {(mentoring?.asMentor || []).map((match) => (
@@ -9795,14 +9973,7 @@ export default function LearnModePage() {
                               {t('learn.transitionToWork.checkinRequest')}
                             </button>
                             {assignment.mentorCheckinRequestedAt && !assignment.mentorCheckinCompletedAt && (
-                              <button
-                                type="button"
-                                className="lrn-learn-link"
-                                disabled={checkinBusy}
-                                onClick={() => handleCheckinComplete(assignment.id, h.applicationId)} data-track="ui.97d473d449.135"
-                              >
-                                {t('learn.transitionToWork.checkinComplete')}
-                              </button>
+                              <div className="lrn-learn-item-meta">{t('learn.transitionToWork.checkinWaitingMentor')}</div>
                             )}
                             {assignment.mentorCheckinCompletedAt && (
                               <div className="lrn-learn-item-meta">{t('learn.transitionToWork.checkinDone')}</div>

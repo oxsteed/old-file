@@ -7,4 +7,21 @@
           .consulting-services-panel { display: none !important; }
           .consulting-form-panel { padding: 1.5rem 1rem !important; }
         }
-      
+
+/* Group 10 audit cycle, slice D (G10-40, item 22): the approved
+   consultant directory on the intake page. Classes, not inline styles:
+   the no-new-inline-styles gate counts every style={} attribute. */
+.g10d-dir { margin: 0 0 2rem; }
+.g10d-dir-title { margin: 0 0 0.25rem; font-size: 1.1rem; font-weight: 700; }
+.g10d-dir-sub { margin: 0 0 1rem; font-size: 0.95rem; color: var(--color-text-muted); line-height: 1.5; }
+.g10d-dir-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.g10d-dir-card { border: 1px solid var(--color-border); border-radius: 12px; padding: 1rem 1.1rem; background: var(--color-surface); }
+.g10d-dir-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.g10d-dir-name { font-weight: 700; font-size: 1rem; color: var(--color-text); }
+.g10d-dir-price { font-size: 0.9rem; color: var(--color-text-muted); }
+.g10d-dir-headline { margin: 0.35rem 0 0; font-size: 0.92rem; color: var(--color-text-muted); line-height: 1.5; }
+.g10d-dir-specs { margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--color-text-muted); }
+.g10d-dir-actions { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.75rem; }
+.g10d-dir-link { font-size: 0.9rem; font-weight: 600; }
+.g10d-dir-start { background: none; border: none; padding: 0; cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--color-primary); }
+

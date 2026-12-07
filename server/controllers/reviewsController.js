@@ -3,6 +3,7 @@ const { sendError, sendSuccess } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { resolvePublicBusinessOwner } = require('../services/businessPublicOwner');
 const { sendNotification } = require('../services/notificationService');
+const { dispatchBusinessWebhookEvent } = require('../services/businessWebhookDispatcher');
 
 async function requirePublicBusiness(businessId) {
   return resolvePublicBusinessOwner(businessId);
@@ -123,6 +124,24 @@ exports.submitReview = async (req, res) => {
         logger.warn('Failed to create assigned-member review notification', { reviewId: review.id, error: assignNotifErr.message });
       }
     }
+
+    // G19-A1: notify subscribed business webhooks. Best-effort and after
+    // the review row is stored: a dispatcher failure must never fail the
+    // review submission, and the payload carries no money data.
+    await dispatchBusinessWebhookEvent({
+      businessId,
+      eventType: 'review.received',
+      payload: {
+        event: 'review.received',
+        business_id: Number(businessId),
+        review_id: review.id,
+        lead_id: leadId,
+        customer_id: customerId,
+        rating,
+        testimonial: trimmedTestimonial,
+        created_at: review.created_at,
+      },
+    });
 
     sendSuccess(res, review, 201);
   } catch (err) {

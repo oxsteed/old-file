@@ -26,6 +26,7 @@ const supportTeamsController = require('../controllers/supportTeamsController');
 const skillBasedRoutingController = require('../controllers/skillBasedRoutingController');
 const supportAgentPortalController = require('../controllers/supportAgentPortalController');
 const supportQualityController = require('../controllers/supportQualityController');
+const supportCallbackController = require('../controllers/supportCallbackController');
 const supportFollowUpReminderController = require('../controllers/supportFollowUpReminderController');
 const supportEmployerService = require('../services/supportEmployerService');
 const db = require('../db');
@@ -79,6 +80,12 @@ router.get('/my-tickets', supportTicketController.getMyTickets);
 router.get('/my-tickets/:ticketId', supportTicketController.getMyTicket);
 router.post('/my-tickets/:ticketId/reopen', supportTicketController.reopenMyTicket);
 router.post('/my-tickets/:ticketId/reply', supportTicketController.replyToMyTicket);
+
+// Slice C item 29 (G18-A6): callback requests. In-app first; phone
+// only when the user asks. No phone-call integration: this is the
+// request, the agent queue, and the record.
+router.post('/callbacks', supportCallbackController.requestCallback);
+router.get('/callbacks/my', supportCallbackController.listMyCallbacks);
 
 // Gap #8: one-click handoff from the AI support chat, carrying the transcript.
 // Requires auth (router.use(requireAuth) above); identity comes from the session.

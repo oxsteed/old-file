@@ -4,6 +4,7 @@ const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const disputeCtrl = require('../controllers/disputeController');
 const adminDisputeCtrl = require('../controllers/disputeAdminController');
+const disputeAppealCtrl = require('../controllers/disputeAppealController');
 const upload      = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const { requireHelperCapability } = require('../middleware/requireAccess');
@@ -68,10 +69,31 @@ router.post('/admin/:disputeId/review',
   adminDisputeCtrl.startReview
 );
 
+// Slice C item 27 (G18-A5/G18-B9): appeal intake on resolved disputes.
+// The queue and the decision live on the admin side; the filing lives
+// on the party side below.
+router.get('/admin/appeals',
+  authenticate,
+  requireAdmin, requirePermission('manage_disputes'),
+  disputeAppealCtrl.listAppeals
+);
+
+// Deciding an appeal reopens a resolved dispute, so impersonated
+// sessions are blocked like the resolve path.
+router.post('/admin/appeals/:appealId/decide',
+  authenticate,
+  requireAdmin,
+  rejectImpersonated,
+  requirePermission('manage_disputes'),
+  disputeAppealCtrl.decideAppeal
+);
+
 // P3-2-F20: path back from under_review to open.
 router.post('/admin/:disputeId/reopen',
   authenticate,
-  requireAdmin, requirePermission('manage_disputes'),
+  requireAdmin,
+  rejectImpersonated,
+  requirePermission('manage_disputes'),
   adminDisputeCtrl.reopenDispute
 );
 
@@ -96,6 +118,20 @@ router.post('/:disputeId/evidence',
   upload.array('files', 5),
   validateFileUpload,
   disputeCtrl.submitEvidence
+);
+
+// Slice C item 28 (G18-A20): share or unshare one evidence item.
+router.post('/:disputeId/evidence/:evidenceId/visibility',
+  authenticate,
+  requireDisputeHelperCapability,
+  disputeCtrl.setEvidenceVisibility
+);
+
+// Slice C item 27 (G18-A5/G18-B9): a party appeals a resolved dispute.
+router.post('/:disputeId/appeal',
+  authenticate,
+  requireDisputeHelperCapability,
+  disputeAppealCtrl.submitAppeal
 );
 
 router.post('/:disputeId/messages',

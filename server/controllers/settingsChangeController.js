@@ -54,6 +54,8 @@ const AFFECTED_CONSUMERS = {
   min_helper_rating: 'matching and search eligibility',
   support_email: 'support contact surfaces (footer, help pages)',
   consultant_oxsteed_cut_floor_bps: 'consultant cut floor: profile upsert, referral assignment, and practice earnings (G10-8)',
+  consultant_minimum_package_price_floor_cents: 'consultant minimum package price floor: profile upsert clamps the stored minimum up to this floor (G10-8 residual)',
+  consultant_active_referral_limit_cap: 'consultant active referral limit cap: profile upsert clamps the stored limit down to this cap (G10-8 residual)',
 };
 
 function changeError(statusCode, code, message) {

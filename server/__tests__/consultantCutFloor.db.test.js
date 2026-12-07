@@ -33,7 +33,7 @@ const crypto = require('crypto');
 const pool = require('../db');
 const {
   upsertMyConsultantProfile,
-  getMyConsultantPricingSummary,
+  getMyConsultantDashboard,
   listPendingCutRequests,
   decideCutRequest,
 } = require('../controllers/consultantNetworkController');
@@ -200,7 +200,9 @@ dbDescribe('consultant cut floor against the real database', () => {
     expect(audit.filter((r) => r.action === 'cut_requested')).toHaveLength(2);
     expect(audit[0]).toMatchObject({ previous_bps: 2000, new_bps: 500 });
 
-    const summary = await call(getMyConsultantPricingSummary, { user: { id: consultant.id } });
+    // D-1444: the standalone /pricing-summary endpoint is deleted (D-1430);
+    // the same pricingSummary rides on the consultant dashboard payload.
+    const summary = await call(getMyConsultantDashboard, { user: { id: consultant.id } });
     expect(summary.statusCode).toBe(200);
     expect(summary.body.pricingSummary).toMatchObject({
       default_oxsteed_cut_bps: 2000,
@@ -243,7 +245,9 @@ dbDescribe('consultant cut floor against the real database', () => {
     });
     expect(again.statusCode).toBe(409);
 
-    const summary = await call(getMyConsultantPricingSummary, { user: { id: consultant.id } });
+    // D-1444: the standalone /pricing-summary endpoint is deleted (D-1430);
+    // the same pricingSummary rides on the consultant dashboard payload.
+    const summary = await call(getMyConsultantDashboard, { user: { id: consultant.id } });
     expect(summary.body.pricingSummary).toMatchObject({
       default_oxsteed_cut_bps: 300,
       effective_cut_bps: 300,

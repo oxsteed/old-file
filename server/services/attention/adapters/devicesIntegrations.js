@@ -24,6 +24,7 @@ async function collect(business, ctx) {
             is_enabled, last_error, updated_at, created_at
        FROM business_integrations
       WHERE business_id = $1
+        AND environment = 'production'
         AND (is_connected = FALSE OR last_error IS NOT NULL)`,
     [business.id]
   );

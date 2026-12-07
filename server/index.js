@@ -645,6 +645,10 @@ app.use('/api/businesses', businessCustomer360Routes);
 app.use('/api/businesses', businessLeadPipelineRoutes);
 app.use('/api/businesses', businessMsgTemplatesRoutes);
 app.use('/api/businesses', businessIntegrationsRoutes);
+// Group 19 slice 4, G19-A2: read-only v1 business surface for API-key
+// callers. Key-only auth; no session fallback.
+const businessApiV1Routes = require('./routes/businessApiV1');
+app.use('/api/v1/businesses', businessApiV1Routes);
 app.use('/api/businesses', businessProductPricingRoutes);
 app.use('/api/businesses', businessTeamRoutes);
 // Groups 5-6 (items 201-300): owner console + team member work.
@@ -667,6 +671,10 @@ app.use('/api/admin/access-requests', progressiveAccessRoutes.adminRouter);
 const signupProvisioningRoutes = require('./routes/signupProvisioning');
 app.use('/api/me', signupProvisioningRoutes.meRouter);
 app.use('/api/admin/signup-provisioning-requests', signupProvisioningRoutes.adminRouter);
+// Group 19 slice 4, 961/G19-A8: service-account credential inventory.
+const serviceAccountCredentialsRoutes = require('./routes/serviceAccountCredentials');
+app.use('/api/me/service-account-credentials', serviceAccountCredentialsRoutes.meRouter);
+app.use('/api/admin/service-account-credentials', serviceAccountCredentialsRoutes.adminRouter);
 app.use('/api/admin/corporate', corporateRolesRoutes);
 app.use('/api/internal/workspaces', internalWorkspaceRoutes);
 // OxSteed Logistics branch
@@ -732,7 +740,8 @@ app.use('/api/qr-codes',     qrCodesRoutes);
 // CONSULTING_ENABLED=false still 503s.
 const requireConsultingLaunched = require('./middleware/featureFlags').requireFeatureEnabled('Consulting', 'CONSULTING_ENABLED', true);
 // NOTE: specific /api/consulting routers must mount before consultingRoutes,
-// whose GET /:id would otherwise swallow /consultants, /packages, /analytics.
+// whose routes would otherwise shadow more specific mounts. (Group 10
+// Slice E, D-1430: the old GET /:id catch-all is deleted.)
 app.use('/api/consulting',   requireConsultingLaunched, consultingPaymentRoutes);
 app.use('/api/quote-requests', quoteRequestsRoutes);
 app.use('/api/consulting',   requireConsultingLaunched, consultingAllPhasesRoutes);
@@ -777,6 +786,7 @@ const serviceOpsRoutes = require('./routes/serviceOps');
 const governanceRoutes = require('./routes/governance');
 const workforceRoutes = require('./routes/workforce');
 const reliabilityRoutes = require('./routes/reliability');
+const queueClosureRoutes = require('./routes/queueClosure'); // Slice C item 33 (Q11)
 const opsIntegrationsRoutes = require('./routes/opsIntegrations');
 const providerHealthRoutes = require('./routes/providerHealth');
 const fraudCaseRoutes = require('./routes/fraudCases');
@@ -831,6 +841,10 @@ app.use('/api/oxsteed-credit', oxsteedCreditRoutes);
 // the router's mutation limiter and no-store headers explicitly. The POST
 // is rate-limited like every other credit mutation; the GET is read-only
 // so it takes the no-store headers only.
+// D-1287 (#888-3): the mounts stay outside the router, but the apply
+// endpoint is inside the Credit launch gate: applyForCreditParticipation
+// requires the oxsteed_credit_enabled flag (the operator freeze does not
+// block applications; an application creates a pending row, no money moves).
 const { creditMutationLimiter } = require('./middleware/rateLimiter');
 const { noStoreCreditResponse } = require('./routes/oxsteedCredit');
 app.post(
@@ -897,6 +911,7 @@ app.use('/api/service-ops', serviceOpsRoutes);
 app.use('/api/admin/super/governance', governanceRoutes);
 app.use('/api/admin/super/workforce', workforceRoutes);
 app.use('/api/admin/super/reliability', reliabilityRoutes);
+app.use('/api/admin/queues', queueClosureRoutes); // Slice C item 33 (Q11)
 app.use('/api/admin/ops/integrations', opsIntegrationsRoutes);
 // V2-P1-07 provider health contract: one operator view for all external providers
 app.use('/api/provider-health', providerHealthRoutes);
@@ -1090,6 +1105,17 @@ async function startServer() {
   runtime.workers.handles.push({stop:()=>require('./services/creditCompliance/limitRules').stopLimitRuleRefresh()});
   await listen();
   runtime.markListening();
+  // Slice C item 32 (Q6): record this deploy in release_history
+  // automatically. The manual POST endpoint stays for rollbacks and
+  // corrections, but a deploy no longer depends on an admin remembering
+  // to record it. Best effort: a recording failure is logged, never
+  // fatal to startup.
+  try {
+    const { recordCurrentReleaseIfNew } = require('./services/releaseHistoryRecorder');
+    await recordCurrentReleaseIfNew(pool);
+  } catch (err) {
+    logger.warn('Automatic release recording failed', { message: err.message });
+  }
   // Preserve post-listen startup, with every stop owned by the shared runtime.
   // Domain 1 audit item 6: only the advisory-lock owner may start the
   // worker-owner extras here. A standby replacement boots with owned false,

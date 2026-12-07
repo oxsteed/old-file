@@ -18,8 +18,14 @@ router.post('/sessions/:sessionId/schedule', ...adminAuth, consultingController.
 router.post('/sessions/:sessionId/notes', ...adminAuth, consultingController.addSessionNote);
 
 // PHASE 3: Session Delivery & Progress
-router.patch('/sessions/:sessionId/phase', ...adminAuth, consultingController.updateSessionPhase);
-router.post('/sessions/:sessionId/deliverables', ...adminAuth, consultingController.addDeliverable);
+// Group 10 Slice E (G10-B2, D-1431): the legacy admin addDeliverable
+// endpoint is deleted — it inserted directly into consulting_deliverables
+// with default pending, no source_proposal_id link, no client
+// notification, no consulting_engagement_events row, and ignored
+// file_url, bypassing the Slice E deliverable flow. Zero UI callers.
+// Milestones are added through the engagement board now.
+// (G10-39 residual, D-1430): updateSessionPhase is deleted too — the
+// phase integer is superseded by the milestone board, zero UI callers.
 router.post('/sessions/:sessionId/action-items', ...adminAuth, consultingController.addActionItem);
 
 // PHASE 4: Pricing & Packages

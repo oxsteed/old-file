@@ -67,6 +67,11 @@ function serializeMentorProfile(row) {
     categories: Array.isArray(row.categories) ? row.categories.map(String) : [],
     languages: Array.isArray(row.languages) ? row.languages.map(String) : [],
     isActive: row.is_active === true,
+    // D-1301 (24): the directory shows approved profiles only; the
+    // status is visible so the owner knows where their profile stands.
+    approvalStatus: row.approval_status || 'pending_approval',
+    reviewedAt: row.reviewed_at || null,
+    reviewNote: row.review_note || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -87,6 +92,20 @@ async function loadMentorProfile(client, userId) {
 }
 
 async function loadActiveMentor(client, userId) {
+  // D-1301 (24): only an admin-approved profile is a mentor for matching,
+  // consent, and the directory. An unapproved profile is the same 404 as
+  // a missing one, so no vetting step can be skipped by guessing an id.
+  const { rows } = await client.query(
+    `${mentorProfileSelect()} WHERE m.user_id = $1 AND m.is_active = TRUE AND m.approval_status = 'approved'`,
+    [userId],
+  );
+  return rows[0] || null;
+}
+
+// The profile without the approval gate: consent reads and revokes are
+// about the learner's own grant, so a learner can always inspect or
+// revoke a consent even after the mentor's profile leaves the directory.
+async function loadMentorProfileForConsent(client, userId) {
   const { rows } = await client.query(
     `${mentorProfileSelect()} WHERE m.user_id = $1 AND m.is_active = TRUE`,
     [userId],
@@ -102,7 +121,7 @@ async function loadActiveMentor(client, userId) {
 // a score. The directory lists active mentors; the caller never sees
 // their own profile in it (the /profile/mine endpoint is for that).
 async function listActiveMentors(client, viewerId, filters) {
-  const conditions = ['m.is_active = TRUE', 'm.user_id <> $1'];
+  const conditions = ['m.is_active = TRUE', "m.approval_status = 'approved'", 'm.user_id <> $1'];
   const params = [viewerId];
   if (filters.skill) {
     params.push(filters.skill);
@@ -167,11 +186,15 @@ module.exports = {
   serializeMentorProfile,
   loadMentorProfile,
   loadActiveMentor,
+  loadMentorProfileForConsent,
   listActiveMentors,
   suggestMentors,
   serializeConsent,
   loadActiveConsent,
   loadLatestConsent,
+  revokeConsentForMentor,
+  listMentorProfilesAdmin,
+  reviewMentorProfile,
   buildShareableData,
   loadSharedLearnerData,
   serializeMatch,
@@ -236,6 +259,53 @@ async function loadLatestConsent(client, learnerId, mentorId) {
       WHERE learner_id = $1 AND mentor_id = $2
       ORDER BY created_at DESC LIMIT 1`,
     [learnerId, mentorId],
+  );
+  return rows[0] || null;
+}
+
+// D-1295 (18) / D-1296 (19): revoke a granted consent in the caller's
+// transaction and record why, so the consent history explains the loss
+// of access. Returns the revoked row, or null when no granted consent
+// existed. Revoking never deletes: the row stays as history.
+async function revokeConsentForMentor(client, learnerId, mentorId, reason) {
+  const { rows } = await client.query(
+    `UPDATE learner_mentor_consents
+        SET status = 'revoked', revoked_at = NOW(), revoked_reason = $3, updated_at = NOW()
+      WHERE learner_id = $1 AND mentor_id = $2 AND status = 'granted'
+      RETURNING *`,
+    [learnerId, mentorId, reason || null],
+  );
+  return rows[0] || null;
+}
+
+// D-1301 (24): the admin mentor queue. An admin approves or rejects a
+// profile; approval admits it to the directory, rejection keeps it out.
+// Editing an approved profile keeps the approval (the vetting is of the
+// person, not the bio text); editing a rejected profile re-opens it for
+// review, so a corrected profile is not stuck rejected forever.
+async function listMentorProfilesAdmin(client, statusFilter) {
+  const conditions = [];
+  const params = [];
+  if (statusFilter) {
+    params.push(statusFilter);
+    conditions.push(`m.approval_status = $${params.length}`);
+  }
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const { rows } = await client.query(
+    `${mentorProfileSelect()} ${where} ORDER BY m.created_at DESC`,
+    params,
+  );
+  return rows;
+}
+
+async function reviewMentorProfile(client, userId, adminId, decision, note) {
+  const status = decision === 'approve' ? 'approved' : 'rejected';
+  const { rows } = await client.query(
+    `UPDATE learn_mentors
+        SET approval_status = $2, reviewed_by = $3, reviewed_at = NOW(),
+            review_note = $4, updated_at = NOW()
+      WHERE user_id = $1 RETURNING *`,
+    [userId, status, adminId, note ? String(note).trim().slice(0, 500) : null],
   );
   return rows[0] || null;
 }

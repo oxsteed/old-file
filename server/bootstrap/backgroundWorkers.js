@@ -47,6 +47,7 @@ const { startCareersJobs } = require('../jobs/careersJobs');
 const { startChatQuoteExpiryJob } = require('../jobs/chatQuoteExpiryJob');
 const { startQuoteDeadlineNoticesJob } = require('../jobs/quoteDeadlineNotices');
 const { startBidDeadlineNoticesJob } = require('../jobs/bidDeadlineNotices'); // Group 4 Slice B (164)
+const { startBusinessTeamTaskDueNoticesJob } = require('../jobs/businessTeamTaskDueNotices'); // D-1284 (BO-A8/A9)
 const { startDriverDocumentRenewalNoticesJob } = require('../jobs/driverDocumentRenewalNotices'); // Group 9 Slice A (453)
 const { startDeliveryOfferExpiryJob } = require('../jobs/deliveryOfferExpiryNotices'); // Group 9 Slice B (457)
 const { startDeliveryOfferDigestJob } = require('../jobs/deliveryOfferDigest'); // Group 9 partials Wave 2 Batch M (456)
@@ -54,6 +55,7 @@ const { startDeliveryWindowWarningsJob } = require('../jobs/deliveryWindowWarnin
 const { startDeliveryDelayEscalationJob } = require('../jobs/deliveryDelayEscalation'); // Group 9 Slice E (485)
 const { startDeliveryWeeklyReportJob } = require('../jobs/deliveryWeeklyReport'); // Group 9 Slice F (495)
 const { startSupportTicketSlaJob } = require('../jobs/supportTicketSlaJob');
+const { startEscalationPolicySweeperJob } = require('../jobs/escalationPolicySweeper'); // Slice C item 30 (G18-A7)
 const { startPropertySlaBreachEscalationJob } = require('../jobs/propertySlaBreachEscalation'); // Batch J (341)
 const { startHelperCompletionAutoConfirmJob } = require('../jobs/helperCompletionAutoConfirm');
 const { startScheduledDeletionJob } = require('../jobs/scheduledDeletionJob');
@@ -237,6 +239,7 @@ class BackgroundWorkers {
       startChatQuoteExpiryJob();
       startQuoteDeadlineNoticesJob();
       startBidDeadlineNoticesJob();
+      startBusinessTeamTaskDueNoticesJob();
       startSupplierReturnStaleApprovalNoticesJob();
       startDriverDocumentRenewalNoticesJob();
       startDeliveryOfferExpiryJob();
@@ -245,6 +248,7 @@ class BackgroundWorkers {
       startDeliveryDelayEscalationJob();
       startDeliveryWeeklyReportJob();
       startSupportTicketSlaJob();
+      startEscalationPolicySweeperJob(); // Slice C item 30 (G18-A7)
       startPropertySlaBreachEscalationJob(); // Batch J (341)
       startHelperCompletionAutoConfirmJob();
       startWorkAgreementProposalTimeoutJob();

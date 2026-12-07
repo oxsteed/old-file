@@ -57,7 +57,7 @@ describeDb('Groups 5-6: launch readiness, listing claims, offerings', () => {
     expect((await request(app).get(`/api/businesses/${bizId}/owner/launch-readiness`).set(as(employee))).status).toBe(403);
     expect((await request(app).get(`/api/businesses/${bizId}/owner/launch-readiness`).set(as(stranger))).status).toBe(404);
     await pool.query(`UPDATE businesses SET description=repeat('Tile and grout repair for homes. ',3), phone='3055550100', address_city='Miami', address_state='FL',
-      service_city='Miami', service_state='FL', business_hours_json='{"mon":["09:00","17:00"]}', stripe_charges_enabled=TRUE, stripe_payouts_enabled=TRUE WHERE id=$1`, [bizId]);
+      service_city='Miami', service_state='FL', business_hours_json='{"mon":["09:00","17:00"]}', industry_category='Home Services', stripe_charges_enabled=TRUE, stripe_payouts_enabled=TRUE WHERE id=$1`, [bizId]);
     expect((await request(app).get(`/api/businesses/${bizId}/owner/launch-readiness`).set(as(owner))).body.status).toBe('ready_to_publish');
   });
 

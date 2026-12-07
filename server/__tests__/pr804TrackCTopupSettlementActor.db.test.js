@@ -5,16 +5,18 @@
 // journal load as actorType 'system', and 487's trigger raises unless
 // the actor is an admin with a user id and a real reason, so Stripe-paid
 // top-ups never credit. The fix resolves a configured service-admin
-// actor from OXSTEED_CREDIT_SERVICE_ADMIN_ID and posts as that admin;
-// when unconfigured the current behavior is preserved exactly.
+// actor from OXSTEED_CREDIT_SERVICE_ADMIN_ID and posts as that admin.
+// Slice D (D-1338): the system-actor fallback is removed. When the
+// value is unset or names no active admin, settlement refuses with a
+// loud 500 (credit_topup_service_admin_missing/invalid) instead of
+// posting as 'system'; the top-up still parks as requires_attention
+// with a critical incident, so the money is visible and retryable
+// once the value is set. Production is unaffected (the value is set).
 // G13-B2 (D-753): when the journal post fails, the top-up now parks as
 // requires_attention instead of staying pending forever: the post runs
 // under its own savepoint, so the parking UPDATE lands in a live
 // transaction (previously the call threw 'current transaction is
-// aborted' and no incident was recorded). The unconfigured call still
-// fails to credit — only the parking + incident are fixed; the
-// settlement itself still needs OXSTEED_CREDIT_SERVICE_ADMIN_ID set in
-// Coolify (Emile's domain, G13-B1).
+// aborted' and no incident was recorded).
 
 jest.unmock('pg');
 jest.unmock('../db');
@@ -139,14 +141,14 @@ describe('R-3 top-up settlement actor (migration 487)', () => {
     expect(Number(lots[0].amount_cents)).toBe(5000);
   });
 
-  test('unconfigured: the 487 trigger rejects the system actor, and the top-up parks as requires_attention with a critical incident', async () => {
+  test('unconfigured: settlement refuses loudly instead of posting as the system actor, and the top-up parks as requires_attention with a critical incident', async () => {
     const paymentIntentId = `pi_r3_unset_${crypto.randomUUID().slice(0, 8)}`;
     const topupId = await pendingTopup(paymentIntentId);
-    // G13-B2: the journal post still fails (only the service-admin
-    // actor fixes that), but the failure now parks the top-up instead
-    // of leaving it pending with no signal.
+    // D-1338: no system-actor fallback. The refusal is loud (500 with
+    // the missing-admin code) and the top-up still parks, so the money
+    // is visible and retryable once the value is set.
     await expect(topupService.completeCreditTopupFromWebhook({ paymentIntentId }))
-      .rejects.toThrow('OxSteed Credit issuance requires an administrator identity and reason');
+      .rejects.toThrow('OXSTEED_CREDIT_SERVICE_ADMIN_ID is not set');
     expect(await topupStatus(topupId)).toBe('requires_attention');
     expect(await walletBalance()).toBe(5000); // only the configured top-up credited
     const { rows: [incident] } = await pool.query(
@@ -158,21 +160,21 @@ describe('R-3 top-up settlement actor (migration 487)', () => {
     expect(incident.severity).toBe('critical');
   });
 
-  test('configured with a nonexistent user id: falls back to the system actor, 487 rejects it, and the top-up parks', async () => {
+  test('configured with a nonexistent user id: refuses loudly instead of falling back to the system actor, and the top-up parks', async () => {
     process.env.OXSTEED_CREDIT_SERVICE_ADMIN_ID = crypto.randomUUID();
     const paymentIntentId = `pi_r3_nope_${crypto.randomUUID().slice(0, 8)}`;
     const topupId = await pendingTopup(paymentIntentId);
     await expect(topupService.completeCreditTopupFromWebhook({ paymentIntentId }))
-      .rejects.toThrow('OxSteed Credit issuance requires an administrator identity and reason');
+      .rejects.toThrow('does not name an active admin user');
     expect(await topupStatus(topupId)).toBe('requires_attention');
   });
 
-  test('configured with a non-admin user: falls back to the system actor, 487 rejects it, and the top-up parks', async () => {
+  test('configured with a non-admin user: refuses loudly instead of falling back to the system actor, and the top-up parks', async () => {
     process.env.OXSTEED_CREDIT_SERVICE_ADMIN_ID = plainCustomerId;
     const paymentIntentId = `pi_r3_plain_${crypto.randomUUID().slice(0, 8)}`;
     const topupId = await pendingTopup(paymentIntentId);
     await expect(topupService.completeCreditTopupFromWebhook({ paymentIntentId }))
-      .rejects.toThrow('OxSteed Credit issuance requires an administrator identity and reason');
+      .rejects.toThrow('does not name an active admin user');
     expect(await topupStatus(topupId)).toBe('requires_attention');
   });
 });

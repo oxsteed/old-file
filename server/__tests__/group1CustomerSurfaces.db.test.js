@@ -587,8 +587,27 @@ ddescribe('Group 1 customer surfaces', () => {
     expect(linkedCall.res.payload.private_notes).toBeUndefined();
 
     const strangerCall = await callWithNext(jobCtrl.getJob, baseReq(stranger));
-    expect(strangerCall.nextErr).toBeNull();
-    expect(strangerCall.res.payload.private_notes).toBeUndefined();
+    // D-1448: P1-1 (D-1432) — a non-public job is a 404 to strangers, not
+    // a redacted read. The redacted public shape is asserted below on a
+    // published job instead.
+    expect(strangerCall.nextErr).not.toBeNull();
+    expect(strangerCall.nextErr.code).toBe('job_not_found');
+    expect(strangerCall.nextErr.statusCode).toBe(404);
+
+    // A published job is readable by strangers, but only in the redacted
+    // public shape: no private notes and none of the PARTY_ONLY fields.
+    const publicJobId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO jobs(id, client_id, assigned_helper_id, recipient_user_id, status, transaction_mode, metadata, title, description, private_notes)
+       VALUES($1, $2, $3, $4, 'published', 'direct', '{}'::jsonb, 'G1 public notes job', 'Fix the sink', 'Owner only: spare key under the mat')`,
+      [publicJobId, customer, helper, recipient],
+    );
+    const publicReq = (userId) => ({ params: { id: publicJobId }, user: { id: userId }, headers: {}, get: () => undefined });
+    const publicStrangerCall = await callWithNext(jobCtrl.getJob, publicReq(stranger));
+    expect(publicStrangerCall.nextErr).toBeNull();
+    expect(publicStrangerCall.res.payload.private_notes).toBeUndefined();
+    expect(publicStrangerCall.res.payload.notes).toBeUndefined();
+    expect(publicStrangerCall.res.payload.recipient_phone).toBeUndefined();
 
     // getMyJobs: the helper list nulls them, the owner list keeps them,
     // and a linked recipient list nulls them.

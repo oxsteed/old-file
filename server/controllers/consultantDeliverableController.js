@@ -402,6 +402,99 @@ async function listDeliverables(req, res) {
   }
 }
 
+// G10-C1 (item 17, D-1419): add a milestone mid-engagement. The board
+// was seed-only: startEngagement copies the approved proposal once and
+// nothing else could add a row. Consultant-only, status 'pending', no
+// proposal link (source_proposal_id stays NULL so the seed provenance is
+// never faked). Paused and archived engagements refuse, like every other
+// board mutation. The client is notified and the add is written to the
+// engagement history, so the row carries provenance the legacy admin
+// addDeliverable never had.
+const DELIVERABLE_TYPES = new Set(['sop', 'contract', 'financial_tracker', 'marketing_plan', 'team_structure', 'operational_manual', 'other']);
+
+async function recordEvent(client, { sessionId, eventType, actorId, actorRole, summary, metadata }) {
+  await client.query(
+    `INSERT INTO consulting_engagement_events
+       (session_id, event_type, actor_id, actor_role, summary, metadata)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [sessionId, eventType, actorId || null, actorRole || null, summary, JSON.stringify(metadata || {})],
+  );
+}
+
+async function addDeliverable(req, res) {
+  const sessionId = req.params.sessionId;
+  if (!validSessionId(sessionId)) return res.status(400).json({ error: 'Invalid session id' });
+  const name = String(req.body?.name || '').trim();
+  const description = req.body?.description == null ? null : String(req.body.description).trim() || null;
+  const deliverableType = String(req.body?.deliverable_type || 'other').trim().toLowerCase();
+  const dueDate = req.body?.due_date == null || String(req.body.due_date).trim() === ''
+    ? null
+    : String(req.body.due_date).trim();
+  if (!name || name.length > 255) {
+    return res.status(400).json({ error: 'A milestone name of 1-255 characters is required', code: 'invalid_name' });
+  }
+  if (!DELIVERABLE_TYPES.has(deliverableType)) {
+    return res.status(400).json({ error: 'Invalid milestone type', code: 'invalid_type' });
+  }
+  if (description != null && description.length > 5000) {
+    return res.status(400).json({ error: 'Milestone description must be 5000 characters or fewer', code: 'invalid_description' });
+  }
+  if (dueDate != null && !isDateStr(dueDate)) {
+    return res.status(400).json({ error: 'Due date must be a valid date (YYYY-MM-DD)', code: 'invalid_due_date' });
+  }
+  try {
+    const result = await withTransaction(db, async (client) => {
+      const session = await loadSession(client, sessionId);
+      if (!session) return { status: 404, body: { error: 'Session not found' } };
+      const type = actorForSession(req, session);
+      if (type !== 'consultant') {
+        return { status: 403, body: { error: 'Only the assigned consultant can add milestones' } };
+      }
+      if (session.status === 'paused') {
+        return { status: 409, body: { error: 'The engagement is paused', code: 'engagement_paused' } };
+      }
+      if (session.status === 'archived') {
+        return { status: 409, body: { error: 'The engagement is archived', code: 'engagement_archived' } };
+      }
+      const { rows: [created] } = await client.query(
+        `INSERT INTO consulting_deliverables
+           (session_id, name, description, deliverable_type, due_date, status)
+         VALUES ($1, $2, $3, $4, $5, 'pending')
+         RETURNING *`,
+        [session.id, name, description, deliverableType, dueDate],
+      );
+      await recordEvent(client, {
+        sessionId: session.id,
+        eventType: 'milestone_added',
+        actorId: req.user.id,
+        actorRole: 'consultant',
+        summary: `Milestone "${name}" added to the board.`,
+        metadata: { deliverableId: String(created.id), deliverableType, dueDate },
+      });
+      return { status: 201, body: { deliverable: created, session } };
+    });
+    if (result.status === 201) {
+      const { deliverable, session } = result.body;
+      await notifyUser({
+        userId: session.user_id, type: 'consulting_milestone_added',
+        title: 'A milestone was added to your engagement',
+        body: `Your consultant added "${deliverable.name}" to your milestone board.`,
+        data: { sessionId: String(session.id), deliverableId: String(deliverable.id) },
+        actionUrl: '/consulting/portal',
+      });
+      await emailParty(session.email, 'A milestone was added to your engagement',
+        'A milestone was added to your engagement',
+        `Your consultant added "${deliverable.name}" to your milestone board. Open the board to review it.`);
+      result.body.deliverable = await presentDeliverable(db, deliverable, 'consultant', req.user.id);
+      delete result.body.session;
+    }
+    return res.status(result.status).json(result.body);
+  } catch (err) {
+    logger.error('Consulting add deliverable failed', { sessionId, error: err.message });
+    return res.status(500).json({ error: 'Failed to add the milestone' });
+  }
+}
+
 // PATCH /contractor/sessions/:sessionId/deliverables/:deliverableId/status
 // Consultant-only milestone moves along the machine in STATUS_TRANSITIONS.
 async function updateDeliverableStatus(req, res) {
@@ -766,6 +859,7 @@ module.exports = {
   listMyEngagements,
   getEngagementSession,
   listDeliverables,
+  addDeliverable,
   updateDeliverableStatus,
   deliverDraft,
   attachDocument,

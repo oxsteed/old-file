@@ -69,8 +69,16 @@ function dbRowToGuide(row) {
  * Returns the Learn guide catalog so web + native stay in sync.
  * Reads published guides from learn_guides; falls back to the bundled
  * JSON catalog if the table is missing or empty (fail open).
+ *
+ * D-1294 (17): ?lang=<es|fr|ht|ar> overlays the stored human translation
+ * for each guide that has one (title, intro, steps, skills) and reports
+ * contentLanguage + translationAvailable per guide. A guide with no
+ * translation row reads as English with translationAvailable false;
+ * nothing is ever machine-translated here.
  */
 exports.getGuides = async (req, res) => {
+  const langParam = String(req.query?.lang || '').trim().toLowerCase().split(/[-_]/)[0];
+  const lang = ['es', 'fr', 'ht', 'ar'].includes(langParam) ? langParam : 'en';
   try {
     const { rows } = await pool.query(
       `SELECT id, title, category, difficulty, minutes, featured, intro,
@@ -84,11 +92,32 @@ exports.getGuides = async (req, res) => {
       const playlists = await getGuideVideos(
         rows.map((r) => r.id), req.user?.id || null
       );
+      let translations = new Map();
+      if (lang !== 'en') {
+        try {
+          const { loadGuideTranslations } = require('../services/learnerPath');
+          translations = await loadGuideTranslations(pool, rows.map((r) => String(r.id)), lang);
+        } catch (_) {
+          translations = new Map();
+        }
+      }
       return res.json({
         guides: rows.map((r) => {
           const guide = dbRowToGuide(r);
+          const t = translations.get(String(r.id));
+          const localized = t
+            ? {
+                ...guide,
+                title: t.title,
+                intro: t.intro ?? guide.intro,
+                steps: Array.isArray(t.steps) ? t.steps.map(String) : guide.steps,
+                skills: Array.isArray(t.skills) && t.skills.length ? t.skills.map(String) : guide.skills,
+              }
+            : guide;
           return {
-            ...guide,
+            ...localized,
+            contentLanguage: t ? lang : 'en',
+            translationAvailable: lang === 'en' || !!t,
             video_pending: pending.has(r.id),
             videos: withPinnedVideo(guide, playlists[r.id] || []),
           };
@@ -1180,6 +1209,127 @@ exports.adminDeleteGuide = async (req, res, next) => {
     res.json({ success: true, deleted: true, id: req.params.id });
   } catch (err) {
     next(new AppError('Failed to delete guide', 500, 'delete_guide_failed'));
+  }
+};
+
+// ── D-1294 (17): per-guide human translations, admin-maintained ────────
+// Translations are human-written catalog entries, never machine-filled:
+// the admin writes the translated title/intro/steps/skills for one
+// locale, and the learner read overlays them only when the row exists.
+// A locale with no row is honest English, never a generated translation.
+const TRANSLATION_LOCALES = new Set(['es', 'fr', 'ht', 'ar']);
+
+function serializeTranslation(row) {
+  return {
+    guideId: String(row.guide_id),
+    locale: row.locale,
+    title: row.title,
+    intro: row.intro || null,
+    steps: Array.isArray(row.steps) ? row.steps.map(String) : [],
+    skills: Array.isArray(row.skills) ? row.skills.map(String) : [],
+    updatedBy: row.updated_by ? String(row.updated_by) : null,
+    updatedAt: row.updated_at,
+  };
+}
+
+function validateTranslationBody(body) {
+  const errors = [];
+  const title = typeof body?.title === 'string' ? body.title.trim() : '';
+  if (title.length < 1 || title.length > 300) errors.push('title must be 1-300 characters');
+  const intro = body?.intro === undefined || body?.intro === null
+    ? null
+    : (typeof body.intro === 'string' ? body.intro.trim() : '');
+  if (intro !== null && intro.length > 4000) errors.push('intro must be 4000 characters or fewer');
+  if (body?.steps !== undefined) {
+    if (!Array.isArray(body.steps) || body.steps.length > 40
+      || body.steps.some((s) => typeof s !== 'string' || !s.trim() || s.length > 2000)) {
+      errors.push('steps must be a list of up to 40 strings of 2000 characters or fewer');
+    }
+  }
+  if (body?.skills !== undefined) {
+    if (!Array.isArray(body.skills) || body.skills.length > 20
+      || body.skills.some((s) => typeof s !== 'string' || !s.trim() || s.length > 200)) {
+      errors.push('skills must be a list of up to 20 strings of 200 characters or fewer');
+    }
+  }
+  return { errors, title, intro, steps: body?.steps, skills: body?.skills };
+}
+
+/**
+ * GET /api/admin/learn/guides/:id/translations
+ * Admin — list the stored translations for one guide.
+ */
+exports.adminListGuideTranslations = async (req, res, next) => {
+  try {
+    const { rows: guideRows } = await pool.query('SELECT id FROM learn_guides WHERE id = $1', [req.params.id]);
+    if (!guideRows.length) return next(new AppError('Guide not found', 404, 'not_found'));
+    const { rows } = await pool.query(
+      `SELECT * FROM learn_guide_translations WHERE guide_id = $1 ORDER BY locale ASC`,
+      [req.params.id],
+    );
+    res.json({ translations: rows.map(serializeTranslation) });
+  } catch (err) {
+    next(new AppError('Failed to list guide translations', 500, 'list_guide_translations_failed'));
+  }
+};
+
+/**
+ * PUT /api/admin/learn/guides/:id/translations/:locale
+ * Admin — create or replace the human translation for one locale.
+ */
+exports.adminUpsertGuideTranslation = async (req, res, next) => {
+  const locale = String(req.params.locale || '').trim().toLowerCase();
+  if (!TRANSLATION_LOCALES.has(locale)) {
+    return next(new AppError('locale must be one of: es, fr, ht, ar', 400, 'validation_failed'));
+  }
+  const { errors, title, intro, steps, skills } = validateTranslationBody(req.body || {});
+  if (errors.length) return next(new AppError(errors.join('; '), 400, 'validation_failed'));
+  try {
+    const { rows: guideRows } = await pool.query('SELECT id FROM learn_guides WHERE id = $1', [req.params.id]);
+    if (!guideRows.length) return next(new AppError('Guide not found', 404, 'not_found'));
+    const { rows } = await pool.query(
+      `INSERT INTO learn_guide_translations (guide_id, locale, title, intro, steps, skills, updated_by)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)
+       ON CONFLICT (guide_id, locale) DO UPDATE SET
+         title = EXCLUDED.title, intro = EXCLUDED.intro, steps = EXCLUDED.steps,
+         skills = EXCLUDED.skills, updated_by = EXCLUDED.updated_by, updated_at = NOW()
+       RETURNING *`,
+      [
+        req.params.id,
+        locale,
+        title,
+        intro,
+        JSON.stringify(Array.isArray(steps) ? steps.map((s) => String(s).trim()) : []),
+        Array.isArray(skills) ? skills.map((s) => String(s).trim()) : [],
+        req.user.id,
+      ],
+    );
+    await invalidateGuideCaches(req.params.id);
+    res.json({ success: true, translation: serializeTranslation(rows[0]) });
+  } catch (err) {
+    next(new AppError('Failed to save guide translation', 500, 'save_guide_translation_failed'));
+  }
+};
+
+/**
+ * DELETE /api/admin/learn/guides/:id/translations/:locale
+ * Admin — remove one locale's translation; the guide reads as English again.
+ */
+exports.adminDeleteGuideTranslation = async (req, res, next) => {
+  const locale = String(req.params.locale || '').trim().toLowerCase();
+  if (!TRANSLATION_LOCALES.has(locale)) {
+    return next(new AppError('locale must be one of: es, fr, ht, ar', 400, 'validation_failed'));
+  }
+  try {
+    const { rowCount } = await pool.query(
+      'DELETE FROM learn_guide_translations WHERE guide_id = $1 AND locale = $2',
+      [req.params.id, locale],
+    );
+    if (!rowCount) return next(new AppError('Translation not found', 404, 'not_found'));
+    await invalidateGuideCaches(req.params.id);
+    res.json({ success: true, deleted: true, guide_id: req.params.id, locale });
+  } catch (err) {
+    next(new AppError('Failed to delete guide translation', 500, 'delete_guide_translation_failed'));
   }
 };
 

@@ -34,6 +34,8 @@ router.post('/sessions/:sessionId/reschedules/:proposalId/decline', authenticate
 router.post('/sessions/:sessionId/reschedules/:proposalId/withdraw', authenticate, consultantSchedulingController.withdrawReschedule);
 router.post('/sessions/:sessionId/cancel', authenticate, consultantSchedulingController.cancelScheduledSession);
 router.post('/sessions/:sessionId/attendance', authenticate, consultantSchedulingController.confirmAttendance);
-router.get('/sessions/:sessionId/attendance', authenticate, consultantSchedulingController.listAttendance);
+// Group 10 Slice E (G10-39 residual, D-1430): GET /sessions/:sessionId/attendance
+// (listAttendance) is deleted — zero UI callers; the appointment detail
+// endpoint already returns the attendance confirmations with the row.
 
 module.exports = router;

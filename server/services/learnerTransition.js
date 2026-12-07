@@ -30,10 +30,12 @@
 
 // D-985 (836): the handoff runs the real careers apply in the same
 // transaction as the handoff row, so the application and its record
-// are created together or not at all. One handoff per (learner,
+// are created together or not at all. One LIVE handoff per (learner,
 // opening); a learner who already applied through Careers adopts the
-// existing application instead of failing. An attached portfolio must
-// be the learner's own published portfolio (a draft 409s).
+// existing application instead of failing. D-1297 (20): a final-stage
+// application releases the slot, so a re-application can hand off
+// again. An attached portfolio must be the learner's own published
+// portfolio (a draft 409s).
 // D-986 (837): the verified-progress snapshot is frozen on the
 // handoff at handoff time and never rewrites itself. A re-transfer
 // while the application is still active replaces the snapshot and
@@ -48,7 +50,8 @@
 // stage is hired, and only then. Five fixed starter items plus
 // learner-added items; starter items can only be marked done, never
 // deleted. A mentor check-in request names an active matched mentor
-// and a note; the mentor is not notified.
+// and a note; the mentor is notified (D-1298) and confirms the
+// check-in themselves — the learner cannot complete it alone.
 
 const crypto = require('crypto');
 const pool = require('../db');
@@ -149,6 +152,7 @@ function serializeHandoff(row, applicationRow) {
     portfolioId: row.portfolio_id ? String(row.portfolio_id) : null,
     verifiedSnapshot: row.verified_snapshot || {},
     missingRequiredCount: Number(row.missing_required_count || 0),
+    releasedAt: row.released_at || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     application: applicationRow ? serializeApplication(applicationRow) : null,
@@ -227,7 +231,23 @@ async function createApplicationHandoff({ learnerId, openingId, body, req }) {
         WHERE h.learner_id = $1 AND h.opening_id = $2`,
       [learnerId, openingId],
     );
-    if (existing.rows.length) throw conflict('You already handed off an application for this opening', 'handoff_exists');
+    // D-1297 (20): one LIVE handoff per (learner, opening). A handoff
+    // whose linked application reached a final stage (hired, rejected,
+    // withdrawn) releases the slot: the old row is stamped released and
+    // a new handoff row is allowed for the re-application. A live
+    // (non-final) handoff still refuses with handoff_exists, and the
+    // partial unique index on released_at IS NULL enforces the one-live
+    // rule in the database as well.
+    const live = existing.rows.filter((r) => !FINAL_STAGES.includes(r.app_stage));
+    if (live.length) throw conflict('You already handed off an application for this opening', 'handoff_exists');
+    if (existing.rows.length) {
+      await client.query(
+        `UPDATE learner_application_handoffs
+            SET released_at = NOW(), updated_at = NOW()
+          WHERE learner_id = $1 AND opening_id = $2 AND released_at IS NULL`,
+        [learnerId, openingId],
+      );
+    }
 
     let portfolioId = null;
     if (body.portfolio_id !== undefined && body.portfolio_id !== null && body.portfolio_id !== '') {
@@ -490,6 +510,9 @@ function serializeFirstAssignment(row, items) {
     mentorCheckinNote: row.mentor_checkin_note || null,
     mentorCheckinRequestedAt: row.mentor_checkin_requested_at || null,
     mentorCheckinCompletedAt: row.mentor_checkin_completed_at || null,
+    mentorCheckinConfirmedBy: row.mentor_checkin_confirmed_by
+      ? String(row.mentor_checkin_confirmed_by)
+      : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     items: (items || []).map((item) => ({
@@ -631,23 +654,60 @@ async function requestMentorCheckin(learnerId, assignmentId, mentorId, note) {
   }, 'learner_first_assignment_checkin');
 }
 
-async function completeMentorCheckin(learnerId, assignmentId) {
-  const assignment = await loadFirstAssignment(pool, learnerId, assignmentId);
-  if (!assignment) throw notFound('First assignment support not found', 'assignment_not_found');
-  if (!assignment.mentor_checkin_requested_at) {
-    throw conflict('No mentor check-in has been requested', 'checkin_not_requested');
-  }
-  if (assignment.mentor_checkin_completed_at) {
-    throw conflict('This mentor check-in is already done', 'checkin_completed');
-  }
-  const { rows: [row] } = await pool.query(
-    `UPDATE learner_first_assignments
-        SET mentor_checkin_completed_at = NOW(), updated_at = NOW()
-      WHERE id = $1 RETURNING *`,
-    [assignmentId],
+// D-1298 (21): the mentor confirms a mentor check-in. Learner
+// self-certification alone no longer completes it: the learner requests,
+// the mentor confirms from their check-in list, and the record names the
+// mentor who confirmed. The old learner-completes path is removed (the
+// route now refuses with checkin_requires_mentor_confirmation).
+async function confirmMentorCheckin(mentorId, assignmentId) {
+  return withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      `SELECT * FROM learner_first_assignments WHERE id = $1 FOR UPDATE`,
+      [assignmentId],
+    );
+    const assignment = rows[0];
+    if (!assignment) throw notFound('First assignment support not found', 'assignment_not_found');
+    if (assignment.mentor_id !== mentorId) {
+      throw notFound('Mentor check-in not found', 'checkin_not_found');
+    }
+    if (!assignment.mentor_checkin_requested_at) {
+      throw conflict('No mentor check-in has been requested', 'checkin_not_requested');
+    }
+    if (assignment.mentor_checkin_completed_at) {
+      throw conflict('This mentor check-in is already done', 'checkin_completed');
+    }
+    const { rows: [row] } = await client.query(
+      `UPDATE learner_first_assignments
+          SET mentor_checkin_completed_at = NOW(), mentor_checkin_confirmed_by = $2, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [assignmentId, mentorId],
+    );
+    const items = await loadFirstAssignmentItems(client, assignmentId);
+    return serializeFirstAssignment(row, items);
+  }, 'learner_first_assignment_checkin_confirm');
+}
+
+// D-1298 (21): the mentor's check-in surface — every requested, not yet
+// confirmed check-in naming them as mentor, newest request first.
+async function listMentorCheckins(mentorId) {
+  const { rows } = await pool.query(
+    `SELECT a.*, u.first_name AS learner_first_name, u.last_name AS learner_last_name,
+            o.title AS opening_title
+       FROM learner_first_assignments a
+       JOIN users u ON u.id = a.learner_id
+       JOIN career_applications ca ON ca.id = a.application_id
+       JOIN career_openings o ON o.id = ca.opening_id
+      WHERE a.mentor_id = $1
+        AND a.mentor_checkin_requested_at IS NOT NULL
+        AND a.mentor_checkin_completed_at IS NULL
+      ORDER BY a.mentor_checkin_requested_at DESC`,
+    [mentorId],
   );
-  const items = await loadFirstAssignmentItems(pool, assignmentId);
-  return serializeFirstAssignment(row, items);
+  return rows.map((row) => ({
+    ...serializeFirstAssignment(row, []),
+    learnerDisplayName: [row.learner_first_name, row.learner_last_name].filter(Boolean).join(' ') || null,
+    openingTitle: row.opening_title || null,
+  }));
 }
 
 async function completeFirstAssignment(learnerId, assignmentId) {
@@ -697,7 +757,8 @@ module.exports = {
   setFirstAssignmentItemDone,
   deleteFirstAssignmentItem,
   requestMentorCheckin,
-  completeMentorCheckin,
+  confirmMentorCheckin,
+  listMentorCheckins,
   completeFirstAssignment,
   pool,
 };

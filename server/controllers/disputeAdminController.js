@@ -39,6 +39,8 @@ const DISPUTE_STATUSES = Object.freeze({
   UNDER_REVIEW: 'under_review',
   RESOLVED: 'resolved',
   CLOSED: 'closed',
+  // Slice C item 27: a resolved dispute with a pending appeal.
+  APPEAL_PENDING: 'appeal_pending',
 });
 const DISPUTE_STATUS_VALUES = Object.freeze(Object.values(DISPUTE_STATUSES));
 
@@ -589,10 +591,19 @@ exports.startReview = async (req, res) => {
 // P3-2-F20: startReview was one-way; a dispute sent to review by mistake had
 // no path back. Reopen moves under_review -> open (guarded, audited). Evidence
 // finalized on review entry stays finalized: the record is append-only.
+//
+// Slice C item 27 (G18-A5/G18-B9): a resolved dispute can also be reopened,
+// with a required reason. Before a resolved dispute reopens, the money
+// workflow's refund state is confirmed and recorded (refund_state +
+// refund_state_confirmed_at): reopening never moves money and never
+// reverses a refund, but a later re-decision must not be taken against
+// an unknown refund state. When the resolution refunded money and no
+// payment row can be read, the reopen fails closed.
 exports.reopenDispute = async (req, res) => {
   try {
     const { disputeId } = req.params;
     const adminId = req.user.id;
+    const reason = String(req.body?.reason || '').trim();
 
     const dispute = await withTransaction(db, async (client) => {
       const { rows: disputeRows } = await client.query(
@@ -604,21 +615,83 @@ exports.reopenDispute = async (req, res) => {
         err.status = 404;
         throw err;
       }
-      if (disputeRows[0].status !== DISPUTE_STATUSES.UNDER_REVIEW) {
-        const err = new Error(`Only disputes under review can be reopened (current: '${disputeRows[0].status}').`);
+      const current = disputeRows[0];
+      const isResolvedReopen = current.status === DISPUTE_STATUSES.RESOLVED;
+      if (current.status !== DISPUTE_STATUSES.UNDER_REVIEW && !isResolvedReopen) {
+        const err = new Error(`Only disputes under review or resolved can be reopened (current: '${current.status}').`);
         err.status = 409;
         throw err;
       }
+      let refundState = null;
+      if (isResolvedReopen) {
+        if (reason.length < 10 || reason.length > 2000) {
+          const err = new Error('A reopen reason (10-2000 characters) is required to reopen a resolved dispute.');
+          err.status = 400;
+          err.code = 'validation_failed';
+          throw err;
+        }
+        // Confirm the refund state before the dispute reopens. The
+        // reopen itself touches no payment row; this only records what
+        // the money workflow already did, so a later decision is made
+        // against a known state.
+        const { rows: paymentRows } = await client.query(
+          `SELECT p.id, p.status AS payment_status, p.escrow_status,
+                  p.stripe_refund_id, p.refund_amount, p.refunded_at
+             FROM disputes d
+             LEFT JOIN payments p ON p.id = COALESCE(
+               d.payment_id,
+               (SELECT id FROM payments WHERE job_id = d.job_id ORDER BY id DESC LIMIT 1)
+             )
+            WHERE d.id = $1`,
+          [disputeId]
+        );
+        const payment = paymentRows[0];
+        const refundResolutions = new Set([
+          DISPUTE_RESOLUTIONS.REFUND_CUSTOMER,
+          DISPUTE_RESOLUTIONS.CUSTOMER_WINS,
+          DISPUTE_RESOLUTIONS.SPLIT_RESOLUTION,
+        ]);
+        if (refundResolutions.has(current.resolution) && !payment?.id) {
+          const err = new Error('Cannot reopen: the dispute refunded money but no payment record can be read to confirm the refund state.');
+          err.status = 409;
+          err.code = 'dispute_refund_state_unknown';
+          throw err;
+        }
+        refundState = payment?.id ? {
+          payment_id: payment.id,
+          payment_status: payment.payment_status,
+          escrow_status: payment.escrow_status,
+          stripe_refund_id: payment.stripe_refund_id || null,
+          refund_amount: payment.refund_amount != null ? String(payment.refund_amount) : null,
+          refunded_at: payment.refunded_at || null,
+        } : { payment_id: null, note: 'no payment attached' };
+      }
       const { rows: updateRows } = await client.query(
-        `UPDATE disputes SET status = $1, reviewed_at = NULL, updated_at = NOW()
-          WHERE id = $2 AND status = $3 RETURNING *`,
-        [DISPUTE_STATUSES.OPEN, disputeId, DISPUTE_STATUSES.UNDER_REVIEW]
+        `UPDATE disputes
+            SET status = $1,
+                -- Slice C fix: the original reopen cleared reviewed_at on
+                -- every reopen (under_review -> open included); the
+                -- resolved-reopen branch must not drop that behaviour.
+                reviewed_at = NULL,
+                reopen_reason = CASE WHEN $3::boolean THEN $4 ELSE reopen_reason END,
+                reopened_by = CASE WHEN $3::boolean THEN $5 ELSE reopened_by END,
+                reopened_at = CASE WHEN $3::boolean THEN NOW() ELSE reopened_at END,
+                refund_state = CASE WHEN $3::boolean THEN $6::jsonb::text ELSE refund_state END,
+                refund_state_confirmed_at = CASE WHEN $3::boolean THEN NOW() ELSE refund_state_confirmed_at END,
+                updated_at = NOW()
+          WHERE id = $2 AND status = $7 RETURNING *`,
+        [DISPUTE_STATUSES.OPEN, disputeId, isResolvedReopen, reason || null, adminId,
+         refundState ? JSON.stringify(refundState) : null, current.status]
       );
       if (!updateRows.length) {
         throw new Error('Dispute state changed during update');
       }
-      return updateRows[0];
+      return { dispute: updateRows[0], fromStatus: current.status };
     }, 'reopen_dispute');
+    // Slice C fix: the transaction result was destructured into a second
+    // `dispute` binding in the same scope (a SyntaxError that broke the
+    // whole controller at load). Only fromStatus is used below.
+    const { fromStatus } = dispute;
 
     try {
       await logAdminAction({
@@ -626,7 +699,7 @@ exports.reopenDispute = async (req, res) => {
         action: 'reopen_dispute',
         targetType: 'dispute',
         targetId: disputeId,
-        details: {},
+        details: { from_status: fromStatus, reason: reason || undefined },
         // Audit fix, finding 35: stamp impersonated_by (NULL direct).
         req,
       });
@@ -645,7 +718,10 @@ exports.reopenDispute = async (req, res) => {
       return res.status(404).json({ error: err.message });
     }
     if (err.status === 409) {
-      return res.status(409).json({ error: err.message });
+      return res.status(409).json({ error: err.message, code: err.code || 'dispute_conflict' });
+    }
+    if (err.status === 400) {
+      return res.status(400).json({ error: err.message });
     }
     logger.error('Reopen dispute error', { err });
     res.status(500).json({ error: 'Failed to reopen dispute.' });

@@ -14,7 +14,7 @@ import {
   sameKeys, selectableSectorKeys, selectionState, starterBuckets, stricterLevel, toggleAll, toggleKey,
 } from '../src/admin/lib/sectorModel.js';
 import {
-  filterFeatures, groupBySector, isOpenLevelLocked, needsSecondAdmin, parseEmails,
+  filterFeatures, groupBySector, isOpenLevelLocked, isGraduationBlockedByLegalHold, needsSecondAdmin, parseEmails,
   previewHref, summaryTiles, validReason, levelDiffers,
 } from '../src/admin/lib/accessControlModel.js';
 
@@ -76,8 +76,17 @@ test('admin model: license lock, second admin, filters, tiles', () => {
   assert.equal(isOpenLevelLocked(licensed, 'invite_only'), false);
   assert.equal(isOpenLevelLocked({ ...licensed, license: { status: 'valid' } }, 'public'), false);
   assert.equal(isOpenLevelLocked({ ...licensed, license: { status: 'expired' } }, 'public'), true);
+  // Slice 4 (D-1254): every tier change needs a second admin, licensed or not.
   assert.equal(needsSecondAdmin(licensed, 'public'), true);
-  assert.equal(needsSecondAdmin({ requiresLicense: false }, 'public'), false);
+  assert.equal(needsSecondAdmin({ requiresLicense: false }, 'public'), true);
+  assert.equal(needsSecondAdmin({ requiresLicense: false }, 'off'), true);
+  // Slice 4 (D-1259): a legal hold blocks graduation only, never demotion.
+  const held = { key: 'franchise', level: 'invite_only', legalHold: { held: true, reason: 'counsel review' } };
+  assert.equal(isGraduationBlockedByLegalHold(held, 'pro'), true);
+  assert.equal(isGraduationBlockedByLegalHold(held, 'public'), true);
+  assert.equal(isGraduationBlockedByLegalHold(held, 'off'), false);
+  assert.equal(isGraduationBlockedByLegalHold(held, 'invite_only'), false);
+  assert.equal(isGraduationBlockedByLegalHold({ ...held, legalHold: { held: false } }, 'public'), false);
   const features = [
     { key: 'lender', sector: 'lending', effectiveLevel: 'invite_only', level: 'public' },
     { key: 'templates', sector: 'growth', effectiveLevel: 'public', level: 'public' },

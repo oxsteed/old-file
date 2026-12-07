@@ -208,6 +208,11 @@ describe('helper OTP hashing', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [] }) // BEGIN
       .mockResolvedValueOnce({ rows: [pendingRow] }) // SELECT pending row
+      // Slice 1 (D-1233): verification also mints any invites addressed
+      // to the email (feature invites, then the investor backstop). Both
+      // read empty here, so nothing mints and the chain continues.
+      .mockResolvedValueOnce({ rows: [] }) // SELECT platform_feature_invites
+      .mockResolvedValueOnce({ rows: [] }) // SELECT investor_admissions backstop
       .mockResolvedValueOnce({ rows: [] }) // COMMIT
       .mockResolvedValueOnce({ rows: [userRow] }) // SELECT user row
       .mockResolvedValueOnce({ rows: [] }); // INSERT session

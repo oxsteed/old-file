@@ -295,6 +295,10 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
       // (Slice C, item 520) is refused by the server: say so plainly.
       if (err.response?.data?.error === 'session_not_started') {
         toast.error(t('adminConsultingSessionDetail.toast.sessionNotStarted'));
+      } else if (err.response?.data?.code === 'checklist_incomplete') {
+        // G10-16: milestones still undelivered or unaccepted block
+        // completion; the dialog stays open so the admin can go deliver.
+        toast.error(t('adminConsultingSessionDetail.toast.deliverablesIncomplete'));
       } else {
         toast.error(t('adminConsultingSessionDetail.toast.markCompleteFailed'));
       }
@@ -883,6 +887,15 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                 // even when reached from this generic status select.
                 if (e.target.value === 'completed') {
                   requestComplete();
+                  return;
+                }
+                // G10-4 residual: cancellation goes through the unified
+                // cancel endpoint (reason dialog, both rows, both parties
+                // notified) when an appointment row exists; sessions with
+                // no appointment row use the status PATCH, whose mirror
+                // now notifies and records the refund request as well.
+                if (e.target.value === 'cancelled' && scheduledDetail?.scheduled?.id) {
+                  requestCancel();
                   return;
                 }
                 updateSessionStatus(session.id, e.target.value);

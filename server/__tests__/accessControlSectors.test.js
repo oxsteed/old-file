@@ -26,7 +26,7 @@ const LICENSE = { license_type: 'Lender', license_number: 'L-1', region: 'FL', e
  * grants, sectorGrants, user, starter, extra: [[re, answer]] }.
  */
 function state({
-  levels = {}, licenses = {}, sectorLevels = {}, grants = [], sectorGrants = [], user = {},
+  levels = {}, licenses = {}, legalHolds = {}, sectorLevels = {}, grants = [], sectorGrants = [], user = {},
   starter = null, extra = [], sectorFail = false,
 } = {}) {
   const calls = [];
@@ -40,6 +40,7 @@ function state({
           key: f.key,
           access_level: levels[f.key] || f.defaultLevel,
           requires_license: f.requiresLicense,
+          legal_hold: Boolean(legalHolds[f.key]),
           ...(licenses[f.key] || {}),
         })),
       };
@@ -102,7 +103,12 @@ describe('stricter-of rule', () => {
   });
 
   test('a sector grant opens an invite-only sector for its open features', async () => {
-    state({ sectorLevels: { product_marketplace: 'invite_only' }, sectorGrants: ['product_marketplace'] });
+    // Control-state slice 2: the sector grant also needs a fresh verified Didit.
+    state({
+      sectorLevels: { product_marketplace: 'invite_only' },
+      sectorGrants: ['product_marketplace'],
+      user: { didit_status: 'verified', didit_verified_at: new Date().toISOString() },
+    });
     expect(await registry.resolveAccess('templates', USER)).toMatchObject({ allowed: true, audience: 'invited' });
   });
 
@@ -146,7 +152,11 @@ describe('license lock under sector switches', () => {
   });
 
   test('bulk sector preview lists licensed features as held back and applies without a second admin', async () => {
-    state({ sectorLevels: { investor: 'invite_only' }, levels: { lender: 'public' } });
+    // The investor feature itself sits at invite_only here, so opening the
+    // sector opens nothing non-licensed: only the unlicensed lender is held
+    // back, and the sector change applies at once. (Slice 0: with the
+    // investor feature public, the same open would wait for a second admin.)
+    state({ sectorLevels: { investor: 'invite_only' }, levels: { lender: 'public', investor: 'invite_only' } });
     const out = await sectors.previewSectorBulk({ keys: ['investor'], level: 'public' });
     const item = out.items.find((i) => i.key === 'investor');
     expect(item.action).toBe('apply');
@@ -170,7 +180,7 @@ describe('license lock under sector switches', () => {
     expect(audits(calls)).toEqual(['access_control.sector_change_requested']);
   });
 
-  test('feature bulk: licensed without license held back, licensed with license pending, others applied', async () => {
+  test('feature bulk: licensed without license held back, licensed with license pending, non-licensed opening waits', async () => {
     const calls = state({
       extra: [
         [/FOR UPDATE OF f/, {
@@ -185,11 +195,94 @@ describe('license lock under sector switches', () => {
     });
     const out = await sectors.applyFeatureBulk({ keys: ['lender', 'invest', 'templates'], level: 'public', reason: 'launch day', adminId: A1 });
     const by = Object.fromEntries(out.items.map((i) => [i.key, i.action]));
-    expect(by).toEqual({ lender: 'held_back', invest: 'pending_second_approval', templates: 'apply' });
+    // Slice 0 (D-1276): the non-licensed templates graduation pro -> public
+    // waits for a second admin like the licensed invest opening; nothing
+    // applies at once in this batch.
+    expect(by).toEqual({ lender: 'held_back', invest: 'pending_second_approval', templates: 'pending_second_approval' });
     const updates = calls.filter((c) => /UPDATE platform_features SET access_level/.test(c.sql));
-    expect(updates.map((u) => u.params[0])).toEqual(['templates']);
+    expect(updates).toEqual([]);
     expect(out.batchId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(audits(calls)).toEqual(expect.arrayContaining(['access_control.level_changed', 'access_control.level_change_requested', 'access_control.bulk_held_back']));
+    expect(out.summary).toMatchObject({ apply: 0, pending_second_approval: 2, held_back: 1 });
+    expect(audits(calls)).toEqual(expect.arrayContaining(['access_control.level_change_requested', 'access_control.bulk_held_back']));
+    expect(audits(calls)).not.toContain('access_control.level_changed');
+  });
+
+  test('feature bulk: a non-licensed opening waits, a demotion applies at once', async () => {
+    const calls = state({
+      extra: [
+        [/FOR UPDATE OF f/, {
+          rows: [
+            { key: 'templates', access_level: 'invite_only', requires_license: false },
+          ],
+        }],
+        [/INSERT INTO platform_feature_level_changes[\s\S]*pending_second_approval/, { rows: [{ id: 'p1' }] }],
+      ],
+    });
+    const out = await sectors.applyFeatureBulk({ keys: ['templates'], level: 'public', reason: 'open templates', adminId: A1 });
+    expect(out.items[0]).toMatchObject({ action: 'pending_second_approval', changeId: 'p1' });
+    expect(out.summary).toMatchObject({ apply: 0, pending_second_approval: 1 });
+    expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(false);
+
+    const demoteCalls = state({
+      extra: [[/FOR UPDATE OF f/, {
+        rows: [{ key: 'templates', access_level: 'public', requires_license: false }],
+      }]],
+    });
+    const demoted = await sectors.applyFeatureBulk({ keys: ['templates'], level: 'invite_only', reason: 'pull back', adminId: A1 });
+    expect(demoted.items[0]).toMatchObject({ action: 'apply' });
+    expect(demoted.summary).toMatchObject({ apply: 1, pending_second_approval: 0 });
+    expect(demoteCalls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(true);
+  });
+
+  test('feature bulk: a legal-held feature never graduates, the rest of the batch still moves', async () => {
+    const calls = state({
+      extra: [
+        [/FOR UPDATE OF f/, {
+          rows: [
+            { key: 'templates', access_level: 'pro', requires_license: false, legal_hold: true },
+            { key: 'invest', access_level: 'invite_only', requires_license: true, ...LICENSE },
+          ],
+        }],
+        [/INSERT INTO platform_feature_level_changes[\s\S]*pending_second_approval/, { rows: [{ id: 'p1' }] }],
+      ],
+    });
+    const out = await sectors.applyFeatureBulk({ keys: ['templates', 'invest'], level: 'public', reason: 'launch day', adminId: A1 });
+    const by = Object.fromEntries(out.items.map((i) => [i.key, i.action]));
+    expect(by).toEqual({ templates: 'held_back', invest: 'pending_second_approval' });
+    expect(out.items.find((i) => i.key === 'templates')).toMatchObject({ skip: 'legal_hold' });
+    expect(out.summary).toMatchObject({ pending_second_approval: 1, held_back: 1 });
+    expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(false);
+    expect(audits(calls)).toEqual(expect.arrayContaining(['access_control.level_change_requested', 'access_control.bulk_held_back']));
+    // A demotion of the same held feature stays allowed.
+    const demoteCalls = state({
+      extra: [[/FOR UPDATE OF f/, {
+        rows: [{ key: 'templates', access_level: 'pro', requires_license: false, legal_hold: true }],
+      }]],
+    });
+    const demoted = await sectors.applyFeatureBulk({ keys: ['templates'], level: 'off', reason: 'pause it', adminId: A1 });
+    expect(demoted.items[0]).toMatchObject({ action: 'apply' });
+    expect(demoteCalls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(true);
+  });
+
+  test('sector bulk: opening a sector that would open a non-licensed feature waits for a second admin', async () => {
+    const calls = state({
+      sectorLevels: { investor: 'invite_only' },
+      levels: { lender: 'public' },
+      licenses: { lender: LICENSE },
+      extra: [
+        [/FROM platform_sectors WHERE key = ANY/, { rows: [{ key: 'investor', access_level: 'invite_only' }] }],
+        [/INSERT INTO platform_sector_level_changes/, { rows: [{ id: 'c1' }] }],
+      ],
+    });
+    const out = await sectors.applySectorBulk({ keys: ['investor'], level: 'public', reason: 'open investing', adminId: A1 });
+    // Slice 0 (D-1276): the licensed lender opens with a valid license, and
+    // the non-licensed investor feature opens too, so the whole sector
+    // change waits instead of applying at once.
+    expect(out.items[0]).toMatchObject({ action: 'pending_second_approval', changeId: 'c1' });
+    expect(out.items[0].impacts.map((i) => i.key)).toContain('investor');
+    expect(out.summary).toMatchObject({ apply: 0, pending_second_approval: 1 });
+    expect(calls.some((c) => /UPDATE platform_sectors SET access_level/.test(c.sql))).toBe(false);
+    expect(audits(calls)).toEqual(['access_control.sector_change_requested']);
   });
 
   test('bulk needs a reason', async () => {
@@ -243,6 +336,46 @@ describe('maker-checker', () => {
     });
     await expect(sectors.approveBatch({ batchId: batch, adminId: A1 })).rejects.toMatchObject({ code: 'access_control_self_approval_forbidden' });
     expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(false);
+  });
+
+  test('a distinct admin approves a batch and the bulk-created opening applies', async () => {
+    const batch = '55555555-5555-5555-5555-555555555555';
+    const calls = state({
+      extra: [
+        [/FROM platform_feature_level_changes WHERE batch_id/, { rows: [{ id: 'p1', feature_key: 'invest', from_level: 'invite_only', to_level: 'public', requested_by: A1 }] }],
+        [/FOR UPDATE OF f/, { rows: [{ key: 'invest', access_level: 'invite_only', requires_license: true, legal_hold: false, ...LICENSE }] }],
+      ],
+    });
+    await expect(sectors.approveBatch({ batchId: batch, adminId: A2 })).resolves.toMatchObject({ status: 'applied', batchId: batch });
+    expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(true);
+    expect(calls.some((c) => /UPDATE platform_feature_level_changes[\s\S]*second_approved_by/.test(c.sql))).toBe(true);
+  });
+
+  test('a batch approval still refuses while a legal hold stands on the opening feature', async () => {
+    const batch = '66666666-6666-6666-6666-666666666666';
+    const calls = state({
+      extra: [
+        [/FROM platform_feature_level_changes WHERE batch_id/, { rows: [{ id: 'p1', feature_key: 'templates', from_level: 'invite_only', to_level: 'public', requested_by: A1 }] }],
+        [/FOR UPDATE OF f/, { rows: [{ key: 'templates', access_level: 'invite_only', requires_license: false, legal_hold: true }] }],
+      ],
+    });
+    await expect(sectors.approveBatch({ batchId: batch, adminId: A2 }))
+      .rejects.toMatchObject({ code: 'legal_hold_blocks_graduation', statusCode: 409 });
+    expect(calls.some((c) => /UPDATE platform_features SET access_level/.test(c.sql))).toBe(false);
+  });
+
+  test('a sector approval refuses while a held feature inside it would open', async () => {
+    const calls = state({
+      extra: [
+        [/FROM platform_sector_level_changes WHERE id = \$1 FOR UPDATE/, { rows: [pendingSector] }],
+        [/FROM platform_sectors WHERE key = \$1 FOR UPDATE/, { rows: [{ key: 'investor', access_level: 'invite_only' }] }],
+        // Slice 0 (D-1277): the approval re-check reads fresh feature rows.
+        [/f\.legal_hold,\s+l\.license_type/, { rows: [{ key: 'investor', access_level: 'public', requires_license: false, legal_hold: true }] }],
+      ],
+    });
+    await expect(sectors.approveSectorChange({ changeId: 'c1', adminId: A2 }))
+      .rejects.toMatchObject({ code: 'legal_hold_blocks_graduation', statusCode: 409 });
+    expect(calls.some((c) => /UPDATE platform_sectors SET access_level/.test(c.sql))).toBe(false);
   });
 });
 

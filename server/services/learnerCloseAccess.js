@@ -475,11 +475,36 @@ async function decideCorrection(client, correctionId, adminId, decision, note) {
   // correction row is the explanation. An already-completed
   // enrollment keeps its completed status: completion is a one-way
   // milestone, not re-derived.
+  // D-1299 (22): voiding the completion also voids the category badge
+  // it earned. Badges are stored rows, not derived, so they do not
+  // self-correct: when the category is no longer fully complete, the
+  // badge row is deleted in the same transaction, and the badge list
+  // and first_badge/badges_3 milestones stop showing it.
   if (decision === 'approved') {
     await client.query(
       `DELETE FROM user_guide_completions WHERE user_id = $1 AND guide_id = $2`,
       [row.learner_id, row.guide_id],
     );
+    const { rows: guideRows } = await client.query(
+      `SELECT category FROM learn_guides WHERE id = $1`,
+      [row.guide_id],
+    );
+    const category = guideRows[0]?.category || null;
+    if (category) {
+      const { rows: countRows } = await client.query(
+        `SELECT (SELECT COUNT(*)::int FROM learn_guides WHERE category = $2) AS total,
+                (SELECT COUNT(*)::int FROM user_guide_completions c
+                   JOIN learn_guides g ON g.id = c.guide_id
+                  WHERE c.user_id = $1 AND g.category = $2) AS done`,
+        [row.learner_id, category],
+      );
+      if (Number(countRows[0]?.done || 0) < Number(countRows[0]?.total || 0)) {
+        await client.query(
+          `DELETE FROM skill_badges WHERE user_id = $1 AND category = $2`,
+          [row.learner_id, category],
+        );
+      }
+    }
   }
   const { rows: updated } = await client.query(
     `UPDATE learner_training_corrections
@@ -502,6 +527,10 @@ async function decideCorrection(client, correctionId, adminId, decision, note) {
 // what closed at exit time. A completed program cannot be exited;
 // re-enrolling after an exit flips the same row back to enrolled
 // (see enrollInProgram in learnController.js).
+// D-1296 (19): the same transaction also cancels every scheduled mentor
+// session and revokes every granted mentor consent, so no booking or
+// live access dangles past the exit; the controller notifies the
+// affected mentors and the assessors of open assessments after commit.
 
 function serializeExit(row) {
   return {
@@ -541,7 +570,7 @@ async function requestProgramExit(client, learnerId, programSlug, reason) {
   // anything: open cohort enrollments in this program's cohorts, the
   // current program goal, open assessments, scheduled mentor
   // sessions, and the completions the learner keeps.
-  const [cohortRows, goalRows, openAssessmentRows, sessionRows, completionRows] = await Promise.all([
+  const [cohortRows, goalRows, openAssessmentRows, sessionRows, completionRows, assessorRows] = await Promise.all([
     client.query(
       `SELECT e.cohort_id, c.name AS cohort_name
          FROM learner_cohort_enrollments e
@@ -572,6 +601,11 @@ async function requestProgramExit(client, learnerId, programSlug, reason) {
         WHERE c.user_id = $1 AND g.category = $2`,
       [learnerId, program.category],
     ).then((r) => r.rows[0].n),
+    client.query(
+      `SELECT DISTINCT assessor_id FROM learner_skill_assessments
+        WHERE learner_id = $1 AND status IN ('requested', 'appealed')`,
+      [learnerId],
+    ).then((r) => r.rows),
   ]);
 
   const plan = {
@@ -606,12 +640,46 @@ async function requestProgramExit(client, learnerId, programSlug, reason) {
       [goalRows[0].id],
     );
   }
+  // D-1296 (19): an exit must not leave dangling bookings or live mentor
+  // access. Scheduled sessions are cancelled (with the exit as the
+  // reason, so the mentor sees why), and every granted mentor consent
+  // is revoked in the same transaction as the exit itself. Open
+  // assessments stay open — the assessor is notified so they can
+  // decide or withdraw them, but the exit does not decide them.
+  const { rows: cancelledSessions } = await client.query(
+    `UPDATE learner_mentor_sessions
+        SET status = 'cancelled', cancelled_reason = 'Learner exited the program',
+            cancelled_at = NOW(), updated_at = NOW()
+      WHERE learner_id = $1 AND status = 'scheduled'
+      RETURNING mentor_id`,
+    [learnerId],
+  );
+  const { rows: revokedConsents } = await client.query(
+    `UPDATE learner_mentor_consents
+        SET status = 'revoked', revoked_at = NOW(), revoked_reason = 'program_exit',
+            updated_at = NOW()
+      WHERE learner_id = $1 AND status = 'granted'
+      RETURNING mentor_id`,
+    [learnerId],
+  );
+  const mentorIds = [...new Set([
+    ...cancelledSessions.map((r) => String(r.mentor_id)),
+    ...revokedConsents.map((r) => String(r.mentor_id)),
+  ])];
+  const assessorIds = assessorRows.map((r) => String(r.assessor_id));
+  plan.sessionsCancelled = cancelledSessions.length;
+  plan.consentsRevoked = revokedConsents.length;
   const { rows: exitRows } = await client.query(
     `INSERT INTO learner_program_exits (learner_id, program_id, reason, plan)
      VALUES ($1, $2, $3, $4) RETURNING *`,
     [learnerId, program.id, reason, JSON.stringify(plan)],
   );
-  return serializeExit({ ...exitRows[0], program_slug: program.slug, program_category: program.category });
+  return {
+    ...serializeExit({ ...exitRows[0], program_slug: program.slug, program_category: program.category }),
+    // The controller notifies these users after the commit; the notice
+    // is best-effort and never rolls the exit back.
+    notices: { mentorIds, assessorIds },
+  };
 }
 
 async function listMyExits(learnerId) {

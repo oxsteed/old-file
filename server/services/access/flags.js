@@ -8,10 +8,13 @@
  *
  * Enforcement defaults (2026-11-18): progressive-access navigation and
  * server-side enforcement ship on by default for every catalog family. An
- * explicit environment value can still select shadow/off for rollback, but a
- * missing value must never silently restore legacy role authority. The one
- * deliberate exception is live investment commitments, which remain disabled
- * in the separate investment feature flags module.
+ * explicit environment value can still select shadow/off for rollback on
+ * the helper, business, consultant and tool-owner families, but a
+ * missing value must never silently restore legacy role authority. For
+ * investor and franchise access, shadow is retired since G4-2 (D-1281):
+ * a shadow value enforces. The one deliberate exception is live
+ * investment commitments, which remain disabled in the separate
+ * investment feature flags module.
  *
  *   ACCESS_REQUESTS_ENABLED        applicant + reviewer APIs
  *   ACCESS_PROJECTION_ENABLED      GET /api/me/access and boot projection
@@ -26,8 +29,10 @@
  *                                  business/restaurant needs an approved
  *                                  business.own / restaurant.own application)
  *   ACCESS_CONSULTANT_ENFORCEMENT  off | shadow | enforce (paying clients)
- *   ACCESS_INVESTOR_ENFORCEMENT    off | shadow | enforce (investor reporting)
- *   ACCESS_FRANCHISE_ENFORCEMENT   off | shadow | enforce (territory operations)
+ *   ACCESS_INVESTOR_ENFORCEMENT    off | enforce (investor reporting;
+ *                                  shadow maps to enforce since G4-2, D-1281)
+ *   ACCESS_FRANCHISE_ENFORCEMENT   off | enforce (territory operations;
+ *                                  shadow maps to enforce since G4-2, D-1281)
  *   ACCESS_PILOT_USER_IDS          comma-separated user UUIDs that get
  *                                  REQUESTS/PROJECTION while flags are off
  */
@@ -62,12 +67,20 @@ function consultantEnforcement() {
 
 function investorEnforcement() {
   const v = String(process.env.ACCESS_INVESTOR_ENFORCEMENT || 'enforce').trim().toLowerCase();
-  return ['off', 'shadow', 'enforce'].includes(v) ? v : 'enforce';
+  // D-1281 (G4-2): keep enforce. Shadow is retired for investor access:
+  // a shadow value now enforces, so an uninvited user can never reach
+  // investor reporting on a log-and-allow path. 'off' stays the explicit
+  // rollback; any other value falls back to enforce.
+  if (v === 'shadow') return 'enforce';
+  return ['off', 'enforce'].includes(v) ? v : 'enforce';
 }
 
 function franchiseEnforcement() {
   const v = String(process.env.ACCESS_FRANCHISE_ENFORCEMENT || 'enforce').trim().toLowerCase();
-  return ['off', 'shadow', 'enforce'].includes(v) ? v : 'enforce';
+  // D-1281 (G4-2): same as investorEnforcement above; territory
+  // operations never run log-and-allow.
+  if (v === 'shadow') return 'enforce';
+  return ['off', 'enforce'].includes(v) ? v : 'enforce';
 }
 
 function toolOwnerEnforcement() {

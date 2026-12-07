@@ -116,3 +116,38 @@ describe('email logo fallback (Dec 2 C8)', () => {
     expect(html).not.toContain('icon-512.png');
   });
 });
+
+// D-1290 (D-1105): the mail footer carries OxSteed's registered business
+// postal address (US CAN-SPAM) from OXSTEED_BUSINESS_POSTAL_ADDRESS.
+// The address value itself is not in config yet (Emile's domain, Coolify
+// env); until it exists the footer renders no address rather than an
+// invented one.
+describe('email footer postal address (D-1105)', () => {
+  const prev = process.env.OXSTEED_BUSINESS_POSTAL_ADDRESS;
+
+  afterEach(() => {
+    if (prev === undefined) delete process.env.OXSTEED_BUSINESS_POSTAL_ADDRESS;
+    else process.env.OXSTEED_BUSINESS_POSTAL_ADDRESS = prev;
+  });
+
+  test('unset address renders no postal line in html or text', () => {
+    delete process.env.OXSTEED_BUSINESS_POSTAL_ADDRESS;
+    const { html, text } = renderOxSteedEmail({ title: 'T', intro: 'Hi' });
+    expect(html).not.toContain('Springfield');
+    expect(text).not.toContain('Springfield');
+  });
+
+  test('set address renders escaped in the footer html and plain in the text', () => {
+    process.env.OXSTEED_BUSINESS_POSTAL_ADDRESS = 'OxSteed LLC\n123 Main St\nSpringfield, OH 45502';
+    const { html, text } = renderOxSteedEmail({ title: 'T', intro: 'Hi' });
+    expect(html).toContain('OxSteed LLC<br>123 Main St<br>Springfield, OH 45502');
+    expect(text).toContain('OxSteed LLC\n123 Main St\nSpringfield, OH 45502');
+  });
+
+  test('address html is escaped', () => {
+    process.env.OXSTEED_BUSINESS_POSTAL_ADDRESS = '<script>alert(1)</script>';
+    const { html } = renderOxSteedEmail({ title: 'T', intro: 'Hi' });
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;');
+  });
+});

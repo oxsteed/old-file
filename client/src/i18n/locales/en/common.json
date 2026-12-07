@@ -6632,6 +6632,41 @@
         "pending": "Pending issuance",
         "issued": "Issued",
         "failed": "Failed"
+      },
+      "intake": {
+        "title": "Use-case intake",
+        "help": "Tell the reviewer what this account is for, so the decision is made on the full ask.",
+        "useCase": "What is this account for?",
+        "useCasePlaceholder": "e.g. Nightly order sync from our warehouse system",
+        "targetSystem": "Target system",
+        "targetSystemPlaceholder": "e.g. Warehouse management system",
+        "dataAccessed": "Data it will touch",
+        "dataAccessedPlaceholder": "e.g. Order records and delivery status, read-only",
+        "justification": "Why is it needed?",
+        "justificationPlaceholder": "e.g. Our team needs order status without signing in as a person",
+        "capabilitySummary": "What should it be able to do?",
+        "capabilitySummaryPlaceholder": "e.g. Read orders, receive order events",
+        "environment": "Environment",
+        "environmentUndeclared": "Not declared yet",
+        "environmentTest": "Test",
+        "environmentProduction": "Production",
+        "save": "Save intake",
+        "saved": "Intake saved.",
+        "empty": "No intake provided yet. The applicant can still add it while the request is pending."
+      },
+      "ownerAck": {
+        "title": "Receipt acknowledgment",
+        "acknowledge": "Acknowledge receipt",
+        "acknowledged": "Receipt acknowledged",
+        "pending": "Receipt not acknowledged yet"
+      },
+      "activation": {
+        "title": "Activation verification",
+        "verify": "Confirm activation",
+        "verified": "Activation verified by the applicant",
+        "verifiedByTeam": "Activation verified by the owning team",
+        "pending": "Activation not verified yet",
+        "teamHint": "If you verified the credential yourself, record it here instead of waiting for the applicant."
       }
     },
     "resumes": {
@@ -6669,14 +6704,37 @@
     "reviewerAsked": "The reviewer asked:",
     "infoDue": "The reviewer asked for a response by {{date}}.",
     "questionTemplates": {
-      "missing_document": { "title": "Missing document", "body": "Please provide the missing document or proof for this application, so we can verify it." },
-      "clarify_answer": { "title": "Clarify an answer", "body": "Please clarify your answer so we can verify the details." },
-      "identity_proof": { "title": "Proof of identity", "body": "Please provide proof of identity matching the name on this application." },
-      "business_details": { "title": "Business details", "body": "Please confirm the business details: the legal name, the address, and who may act for the business." },
-      "payout_setup": { "title": "Payout setup", "body": "Please complete your payout setup so we can pay you if this application is approved." },
-      "reports_scope": { "title": "Reports scope", "body": "Please confirm exactly which reports you need and for which entities." },
-      "franchise_territory": { "title": "Franchise territory", "body": "Please confirm the territory you are applying for and your operating plan." },
-      "custom": { "title": "Write your own question" }
+      "missing_document": {
+        "title": "Missing document",
+        "body": "Please provide the missing document or proof for this application, so we can verify it."
+      },
+      "clarify_answer": {
+        "title": "Clarify an answer",
+        "body": "Please clarify your answer so we can verify the details."
+      },
+      "identity_proof": {
+        "title": "Proof of identity",
+        "body": "Please provide proof of identity matching the name on this application."
+      },
+      "business_details": {
+        "title": "Business details",
+        "body": "Please confirm the business details: the legal name, the address, and who may act for the business."
+      },
+      "payout_setup": {
+        "title": "Payout setup",
+        "body": "Please complete your payout setup so we can pay you if this application is approved."
+      },
+      "reports_scope": {
+        "title": "Reports scope",
+        "body": "Please confirm exactly which reports you need and for which entities."
+      },
+      "franchise_territory": {
+        "title": "Franchise territory",
+        "body": "Please confirm the territory you are applying for and your operating plan."
+      },
+      "custom": {
+        "title": "Write your own question"
+      }
     },
     "choose": "Choose…",
     "decide": {
@@ -6777,7 +6835,24 @@
       "grantId": "Grant",
       "view": "View receipt",
       "hide": "Hide receipt",
-      "loadFailed": "Could not load the receipt."
+      "loadFailed": "Could not load the receipt.",
+      "credentialTitle": "Issued credential",
+      "credentialFingerprint": "Fingerprint",
+      "credentialStatus": "Status",
+      "credentialStatuses": {
+        "active": "Active",
+        "revoked": "Revoked"
+      },
+      "credentialExpires": "Expires",
+      "credentialExpiryUnknown": "Unknown",
+      "credentialLastUsed": "Last used",
+      "credentialNeverUsed": "Never used",
+      "environment": "Environment",
+      "requestedCapabilitySummary": "Requested capabilities",
+      "approvedScopeTitle": "Approved scope",
+      "approvedEnvironment": "Approved environment",
+      "approvedCapabilities": "Granted capabilities",
+      "approvedNote": "Scope note"
     },
     "reasons": {
       "review_complete": "Review complete.",
@@ -6862,7 +6937,8 @@
       "validation": "Some answers need attention.",
       "generic": "Something went wrong. Please try again.",
       "alreadyOpen": "You already have an open application for this.",
-      "alreadyGranted": "You already have this access."
+      "alreadyGranted": "You already have this access.",
+      "grantNotExpired": "Only a grant past its expiry can be marked expired. Revoke a live grant instead."
     },
     "openApplications": "Open applications",
     "admin": {
@@ -6889,6 +6965,7 @@
           "failed": "Failed",
           "reference": "Reference",
           "referenceHelp": "The account or credential id the team reports.",
+          "referenceRequired": "A reference is required when the report is issued.",
           "note": "Note",
           "report": "Report issuance",
           "reported": "Issuance reported.",
@@ -6896,7 +6973,9 @@
           "acknowledge": "Acknowledge completion",
           "acknowledged": "Completion acknowledged.",
           "acknowledgedLabel": "Acknowledged",
-          "notAcknowledged": "Not yet acknowledged"
+          "notAcknowledged": "Not yet acknowledged",
+          "acknowledgeBlockedOwner": "The case cannot be acknowledged complete until the applicant acknowledges receipt.",
+          "acknowledgeBlockedActivation": "The case cannot be acknowledged complete until activation is verified."
         },
         "exceptions": {
           "title": "Provisioning exceptions",
@@ -6919,6 +6998,17 @@
           "stalled": "Stalled in pending issuance",
           "stalledFor": "{{days}} days since handoff",
           "empty": "Nothing stuck: no open exceptions and no stalled cases."
+        },
+        "manifest": {
+          "title": "Approved scope",
+          "help": "Record what is granted. Issuance cannot be reported until a manifest is recorded.",
+          "environment": "Approved environment",
+          "capabilities": "Granted capabilities",
+          "capabilitiesHelp": "One capability per line.",
+          "capabilitiesPlaceholder": "e.g. Read orders",
+          "note": "Scope note",
+          "missing": "No scope manifest recorded yet. Record one at approval or handoff; issuance requires it.",
+          "required": "A scope manifest is required before issuance can be reported."
         }
       },
       "title": "Access applications",
@@ -7344,8 +7434,11 @@
       "unrestrict_attachment": "File restriction lifted",
       "decision_note_edited": "Decision note corrected",
       "handoff": "Handed off for provisioning",
+      "intake_completed": "Intake completed",
       "issuance_reported": "Issuance reported",
-      "acknowledged": "Completion acknowledged"
+      "acknowledged": "Completion acknowledged",
+      "owner_acknowledged": "Receipt acknowledged by the applicant",
+      "activation_verified": "Activation verified"
     },
     "attachments": {
       "title": "Supporting files",
@@ -7464,7 +7557,6 @@
     "bidExpired": "This bid has expired.",
     "bidExpires": "Bid expires {{date}}",
     "reviewChanges": "Review job changes and reconfirm your bid"
-
   },
   "quoteWorkspace": {
     "title": "Itemized quotes",

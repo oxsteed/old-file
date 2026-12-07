@@ -631,13 +631,25 @@ exports.getJob = async (req, res, next) => {
     // Audit fix: IDOR. Full address, escrow status, private notes, and client
     // details are only for the client, the assigned helper, or an admin.
     const role = viewerRole(job, req.user);
-    const result = serializeJob(job, { role });
-    // G5-14 (271): the client sees whether they may open the job's
-    // customer conversation (client/helper, or a crewing business member
-    // with message reply access on the helper's business).
-    result.can_message_job = role === 'owner' || role === 'helper' || role === 'admin'
+    // D-1432 (P1-1): a signed-in user who is not a party to the job
+    // (owner, assigned helper, linked recipient/site contact, admin) may
+    // read it only while it is publicly listed, and only in the redacted
+    // public shape (serializer strips PARTY_ONLY). A non-public job is a
+    // 404 to strangers. The public shape is what the bidding flow needs:
+    // JobDetailPage is the bid surface and the public page sends signed-in
+    // users there, so blocking non-parties outright would break bidding.
+    // G5-14 (271): a crewing business member with message reply access on the
+    // helper's business is a party for reading purposes, so resolve that
+    // before the 404 below. Otherwise crew could not open an assigned job
+    // once it left the published/matched states (in_progress, completed).
+    const canMessage = role === 'owner' || role === 'helper' || role === 'admin'
       ? true
       : (req.user?.id ? await canCrewMessageJob(job, req.user.id) : false);
+    if (role === 'public' && !canMessage && job.status !== 'published' && job.status !== 'matched') {
+      throw new AppError('Job not found', 404, 'job_not_found');
+    }
+    const result = serializeJob(job, { role });
+    result.can_message_job = canMessage;
     if (role === 'owner' || role === 'admin') {
       const etag = jobEtag(job);
       if (etag) res.set('ETag', etag);

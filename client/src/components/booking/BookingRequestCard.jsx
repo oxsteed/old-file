@@ -647,8 +647,16 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
                   data-track="ui.474702b501.28"
                   onClick={async () => {
                     try {
-                      await replaceBookingContact(live.id, { role: replaceRole, name: replaceName.trim(), phone: replacePhone.trim(), email: replaceEmail.trim() });
-                      toast.success(t('booking.contactReplaced'));
+                      // R50 (D-1336): the replace response says whether the
+                      // removed party was notified. A named-only party with
+                      // no update email registered is removed silently
+                      // (channel 'none'); say so instead of implying a notice.
+                      const replaced = await replaceBookingContact(live.id, { role: replaceRole, name: replaceName.trim(), phone: replacePhone.trim(), email: replaceEmail.trim() });
+                      if (replaced?.removedChannel === 'none') {
+                        toast.success(t('booking.contactReplacedSilent'));
+                      } else {
+                        toast.success(t('booking.contactReplaced'));
+                      }
                       refresh();
                       loadParticipants();
                     } catch {
@@ -658,6 +666,7 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
                 >
                   {t('booking.replaceContact')}
                 </button>
+                <p className="booking-field-note">{t('booking.replaceSilentHint')}</p>
                 <button
                   type="button"
                   className="booking-btn-secondary"

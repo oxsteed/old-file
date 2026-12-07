@@ -5,6 +5,7 @@ const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { sendNotification } = require('../services/notificationService');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
+const { logAdminAction } = require('../services/auditService');
 const { consultantEnforcement } = require('../services/access/flags');
 const { checkPayingAccess, bookingDenial } = require('../services/access/consultantGate');
 // Group 10 item 517: canonical zone is the consultant's profile timezone;
@@ -17,6 +18,12 @@ const {
   getConsultantTimezone,
 } = require('../utils/consultingTimezone');
 
+// G10-17 (Dec 6 slice A, D-1400): the unauthenticated slot endpoints must
+// not leak availability for a consultant who was never approved or whose
+// profile is not approved/active. The contractor profile is a required,
+// unconditional gate alongside the user flags; the paying-client grant
+// stays enforce-conditional, preserving the off-mode behaviour the 517
+// tests pin (profile + default_mode, no grant).
 async function publicConsultantExists(consultantId) {
   const enforce = consultantEnforcement() === 'enforce';
   const { rows } = await db.query(
@@ -27,7 +34,13 @@ async function publicConsultantExists(consultantId) {
         AND u.deleted_at IS NULL
         AND u.is_active = TRUE
         AND u.email_verified = TRUE
-        AND u.onboarding_completed = TRUE`,
+        AND u.onboarding_completed = TRUE
+        AND EXISTS (
+          SELECT 1 FROM consultant_contractor_profiles p
+          WHERE p.user_id = u.id
+            AND p.approval_status = 'approved'
+            AND p.is_active = TRUE
+        )`,
     [consultantId]
   );
   return rows.length > 0 && (!enforce || (await checkPayingAccess(consultantId)).allowed);
@@ -442,7 +455,10 @@ exports.createScheduledSession = async (req, res) => {
 exports.bookTimeSlot = async (req, res) => {
   try {
     const { sessionId } = req.params;
-    const { consultantId, date, startTime, meetingLink, timezone } = req.body;
+    // G10-34 (item 21, D-1423): no meetingLink is read from the body
+    // anymore. The link is resolved below from the consultant's own
+    // profile; a client-supplied link is ignored outright.
+    const { consultantId, date, startTime, timezone } = req.body;
     const durationMinutes = parseInt(req.body.durationMinutes, 10) || 120;
     // Group 10 item 507: the client scheduling UI picks the engagement
     // format; it is stored on the scheduled row (meeting_type CHECK in
@@ -463,8 +479,23 @@ exports.bookTimeSlot = async (req, res) => {
       return res.status(400).json({ error: 'Duration must be between 1 and 480 minutes' });
     }
 
-    // Validate date is not in the past and not too far in the future
-    const bookingDate = new Date(`${date}T${startTime}`);
+    // Validate date is not in the past and not too far in the future.
+    // G10-B1: the slot is a wall-clock time in a zone, so the guard must
+    // compare its instant in that zone — the old code parsed
+    // `new Date(`${date}T${startTime}`)` in the server's local zone, which
+    // 400'd a 09:00 New York slot booked at 06:00 ET (09:00 UTC is before
+    // 11:00 UTC) and falsely accepted lapsed slots east of UTC. The zone
+    // is the posted one when it is a valid IANA zone (the widget posts
+    // the canonical zone), otherwise the consultant's canonical zone —
+    // the same instant the reschedule, attendance, and admin-complete
+    // paths compute via sessionStartInstant.
+    if (!isDateStr(date) || !isTimeStr(startTime)) {
+      return res.status(400).json({ error: 'Invalid date or time format' });
+    }
+    const guardZone = isValidIanaZone(timezone)
+      ? timezone
+      : await getConsultantTimezone(db, consultantId);
+    const bookingDate = sessionStartInstant(date, startTime, guardZone);
     if (Number.isNaN(bookingDate.getTime())) {
       return res.status(400).json({ error: 'Invalid date or time format' });
     }
@@ -525,7 +556,25 @@ exports.bookTimeSlot = async (req, res) => {
     // Platform-approval gate: an unapproved consultant cannot have a paid
     // booking pinned to their calendar. We check the *consultant* (not the
     // caller) — they're the one who needs OxSteed sign-off. Admins bypass.
-    if (!isAdmin) {
+    // G10-13 (Dec 6 Group 10 audit): the bypass stays — admins book on
+    // behalf of clients as a real flow (D-1404) — but every bypass is now
+    // written to the admin audit log with actor, session, and consultant,
+    // so a silent override of the money gate is visible. The audit write
+    // fails closed (throwOnError): a booking that cannot be audited does
+    // not proceed.
+    if (isAdmin) {
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'consulting_booking_admin_bypass_grant',
+        targetType: 'consulting_session',
+        targetId: String(sessionId),
+        description: `Admin ${req.user.id} bypassed the paying-access gate booking session ${session.id} with consultant ${consultantId}`,
+        before: { grant_check: 'required' },
+        after: { grant_check: 'bypassed_by_admin', consultant_id: String(consultantId) },
+        req,
+        throwOnError: true,
+      });
+    } else {
       const consultantCheck = await checkPayingAccess(consultantId);
       if (!consultantCheck.allowed) {
         return res.status(409).json(bookingDenial(consultantCheck));
@@ -535,7 +584,19 @@ exports.bookTimeSlot = async (req, res) => {
     // Review P3-1069: every consulting package is paid; the slot is only
     // booked once the session has a completed payment (Stripe or an
     // admin-recorded off-platform payment). Admins may book on credit.
-    if (!isAdmin && !(await isScheduledSessionPaid(session.id))) {
+    if (isAdmin) {
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'consulting_booking_admin_bypass_payment',
+        targetType: 'consulting_session',
+        targetId: String(sessionId),
+        description: `Admin ${req.user.id} bypassed the payment gate booking session ${session.id} with consultant ${consultantId}`,
+        before: { payment_check: 'required' },
+        after: { payment_check: 'bypassed_by_admin', consultant_id: String(consultantId) },
+        req,
+        throwOnError: true,
+      });
+    } else if (!(await isScheduledSessionPaid(session.id))) {
       return res.status(402).json({
         error: 'payment_required',
         message: 'Pay for this consulting session before booking a time slot.',
@@ -557,6 +618,27 @@ exports.bookTimeSlot = async (req, res) => {
     if (availableSlots.length === 0) {
       return res.status(409).json({ error: 'Selected time slot is not available' });
     }
+
+    // G10-34 (item 21, D-1423): the meeting link comes from the
+    // consultant's own profile (default_meeting_link), never from the
+    // client. A client-supplied meetingLink in the request body is
+    // ignored outright: the client was asked to supply their own
+    // session's link, which is backwards. A consultant who has not set
+    // one leaves meeting_link NULL and the portal Join degrades as
+    // before, now with the gap owned by the consultant's profile.
+    let consultantMeetingLink = null;
+    try {
+      const { rows: profileRows } = await db.query(
+        `SELECT default_meeting_link FROM consultant_contractor_profiles WHERE user_id = $1`,
+        [consultantId]
+      );
+      const stored = String(profileRows[0]?.default_meeting_link || '').trim();
+      consultantMeetingLink = stored === '' ? null : stored;
+    } catch (profileErr) {
+      logger.warn('Consultant meeting link lookup failed, booking without a link', { consultantId, error: profileErr.message });
+      consultantMeetingLink = null;
+    }
+    const meetingLink = consultantMeetingLink;
 
     // Under enforcement, serialize competing bookings before checking for overlaps.
     // Note: status valid values per migration 103 CHECK: pending_confirmation, confirmed, completed, no_show, cancelled.
@@ -1374,30 +1456,6 @@ exports.confirmAttendance = async (req, res) => {
   } catch (err) {
     logger.error('Failed to confirm attendance', { error: err.message });
     return res.status(500).json({ error: 'Failed to confirm attendance' });
-  }
-};
-
-// List the attendance confirmations for one appointment.
-exports.listAttendance = async (req, res) => {
-  try {
-    if (!req.user) return res.status(401).json({ error: 'Authentication required' });
-    const scheduledId = Number(req.params.sessionId);
-    if (!Number.isInteger(scheduledId) || scheduledId <= 0) {
-      return res.status(400).json({ error: 'Invalid scheduled session id' });
-    }
-    const row = await loadScheduledSession(scheduledId);
-    if (!row) return res.status(404).json({ error: 'Session not found' });
-    if (!sessionParty(req, row)) return res.status(403).json({ error: 'Not authorized for this session' });
-
-    const { rows } = await db.query(
-      `SELECT * FROM consulting_session_attendance
-        WHERE scheduled_session_id = $1 ORDER BY confirmed_at ASC`,
-      [scheduledId],
-    );
-    return res.json(rows);
-  } catch (err) {
-    logger.error('Failed to list attendance', { error: err.message });
-    return res.status(500).json({ error: 'Failed to list attendance' });
   }
 };
 

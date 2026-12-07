@@ -99,13 +99,16 @@ function comparePathGuides(a, b) {
 // this user + guide — an open is a stored fact), else not started. No
 // per-step percentage is invented: a guide's steps are stored, but no
 // per-step progress is stored anywhere.
-function buildPath({ guides, goal, completions, baseline, prerequisites, views, completionTimes }) {
+function buildPath({ guides, goal, completions, baseline, prerequisites, views, completionTimes, skillGuideIds }) {
   if (!goal) return { total: 0, completed: 0, known: 0, started: 0, items: [] };
   const viewMap = views || new Map();
   const completedAtMap = completionTimes || new Map();
   const scoped = guides.filter((g) => {
     if (goal.kind === 'program') return g.category === goal.category;
     if (goal.kind === 'category') return g.category === goal.category;
+    // D-1302 (25): a skill goal scopes to exactly the guides the admin
+    // mapping names for that skill — never a substring match (D-883).
+    if (goal.kind === 'skill') return skillGuideIds ? skillGuideIds.has(g.id) : false;
     return false;
   });
   const items = scoped
@@ -172,11 +175,122 @@ function serializeGoal(row) {
     programId: row.program_id ? String(row.program_id) : null,
     programSlug: row.program_slug || null,
     category,
-    title: row.program_slug || category || null,
+    skill: row.skill || null,
+    title: row.program_slug || row.skill || category || null,
     isCurrent: row.is_current === true,
     status: row.status,
     createdAt: row.created_at,
   };
+}
+
+// ── D-1294 (17): per-guide human translations ────────────────────────
+// A translation row is a human-written catalog entry for one locale.
+// No row means no translation: callers fall back to the English guide
+// and report translationAvailable false, never a machine translation.
+async function loadGuideTranslations(client, guideIds, locale) {
+  const map = new Map();
+  const code = normalizePreferredLanguage(locale);
+  if (!guideIds.length || code === 'en') return map;
+  try {
+    const { rows } = await client.query(
+      `SELECT guide_id, locale, title, intro, steps, skills
+         FROM learn_guide_translations
+        WHERE guide_id = ANY($1) AND locale = $2`,
+      [guideIds, code],
+    );
+    rows.forEach((r) => map.set(String(r.guide_id), r));
+  } catch (_) {
+    // Table missing (pre-migration DB) — no translations, English only.
+  }
+  return map;
+}
+
+async function loadTranslatedLocales(client, guideIds) {
+  const map = new Map();
+  if (!guideIds.length) return map;
+  try {
+    const { rows } = await client.query(
+      `SELECT guide_id, locale FROM learn_guide_translations
+        WHERE guide_id = ANY($1)`,
+      [guideIds],
+    );
+    rows.forEach((r) => {
+      const key = String(r.guide_id);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(String(r.locale));
+    });
+  } catch (_) {
+    // Table missing — no translations.
+  }
+  return map;
+}
+
+// ── D-1300 (23): the learner's languages list ────────────────────────
+// The primary row mirrors users.preferred_language; extras are the
+// learner's other spoken languages. Callers score against all of them.
+async function loadLearnerLanguages(client, userId) {
+  try {
+    const { rows } = await client.query(
+      `SELECT language, is_primary FROM learner_languages
+        WHERE user_id = $1 ORDER BY is_primary DESC, language ASC`,
+      [userId],
+    );
+    if (rows.length) return rows.map((r) => String(r.language));
+  } catch (_) {
+    // Table missing (pre-migration DB) — fall through to preferred only.
+  }
+  const primary = await loadPreferredLanguage(client, userId);
+  return [primary];
+}
+
+// ── D-1302 (25): curated skill-goal mapping ──────────────────────────
+// Admin-maintained, one row per skill name (keyed case-insensitively).
+// A skill goal derives its path from this table only.
+function normalizeSkillKey(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+async function loadSkillGoalMappings(client) {
+  try {
+    const { rows } = await client.query(
+      `SELECT id, skill, skill_key, guide_ids, created_at, updated_at
+         FROM learn_skill_goal_mappings ORDER BY skill_key ASC`,
+    );
+    return rows.map((r) => ({
+      id: String(r.id),
+      skill: r.skill,
+      skillKey: r.skill_key,
+      guideIds: Array.isArray(r.guide_ids) ? r.guide_ids.map(String) : [],
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
+  } catch (_) {
+    return [];
+  }
+}
+
+async function loadSkillGoalMapping(client, skill) {
+  const key = normalizeSkillKey(skill);
+  if (!key) return null;
+  try {
+    const { rows } = await client.query(
+      `SELECT id, skill, skill_key, guide_ids, created_at, updated_at
+         FROM learn_skill_goal_mappings WHERE skill_key = $1`,
+      [key],
+    );
+    if (!rows.length) return null;
+    const r = rows[0];
+    return {
+      id: String(r.id),
+      skill: r.skill,
+      skillKey: r.skill_key,
+      guideIds: Array.isArray(r.guide_ids) ? r.guide_ids.map(String) : [],
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    };
+  } catch (_) {
+    return null;
+  }
 }
 
 async function loadCurrentGoal(client, userId) {
@@ -281,9 +395,15 @@ async function loadPreferredLanguage(client, userId) {
 // English-only today, so translationAvailable is false whenever the
 // learner's preferred language is not English — the UI says so honestly
 // instead of presenting English as a translation.
+// D-1294 (17): when a human translation exists for the learner's
+// preferred language, the path item carries it (title/intro/steps in
+// that language); otherwise the English guide stands and
+// translationAvailable is false for that guide.
+// D-1300 (23): the read returns every language the learner speaks.
+// D-1302 (25): a skill goal scopes to its admin mapping.
 async function getLearnerState(userId) {
   const guides = await loadPublishedGuides(pool);
-  const [goalRow, goalRows, baselineRows, completions, programs, preferredLanguage, views, completionTimes] = await Promise.all([
+  const [goalRow, goalRows, baselineRows, completions, programs, preferredLanguage, views, completionTimes, languages] = await Promise.all([
     loadCurrentGoal(pool, userId),
     loadGoals(pool, userId),
     loadBaseline(pool, userId),
@@ -292,10 +412,17 @@ async function getLearnerState(userId) {
     loadPreferredLanguage(pool, userId),
     loadLessonViews(pool, userId),
     loadCompletionDetails(pool, userId),
+    loadLearnerLanguages(pool, userId),
   ]);
   const goal = serializeGoal(goalRow);
+  const skillMapping = goal && goal.kind === 'skill'
+    ? await loadSkillGoalMapping(pool, goal.skill)
+    : null;
+  const skillGuideIds = skillMapping ? new Set(skillMapping.guideIds) : null;
   const guideIds = goal
-    ? guides.filter((g) => g.category === goal.category).map((g) => g.id)
+    ? (goal.kind === 'skill'
+      ? (skillGuideIds ? [...skillGuideIds] : [])
+      : guides.filter((g) => g.category === goal.category).map((g) => g.id))
     : [];
   const prerequisites = await loadPrerequisites(pool, guideIds);
   const baseline = new Map(baselineRows.map((r) => [r.skill_name, r.level]));
@@ -303,7 +430,24 @@ async function getLearnerState(userId) {
     name,
     level: baseline.get(name) || null,
   }));
-  const path = buildPath({ guides, goal, completions, baseline, prerequisites, views, completionTimes });
+  const path = buildPath({ guides, goal, completions, baseline, prerequisites, views, completionTimes, skillGuideIds });
+  const translations = await loadGuideTranslations(pool, path.items.map((i) => i.guideId), preferredLanguage);
+  const translatedLocales = await loadTranslatedLocales(pool, guides.map((g) => g.id));
+  path.items.forEach((item) => {
+    const t = translations.get(item.guideId);
+    item.translationAvailable = preferredLanguage === CONTENT_LANGUAGE || !!t;
+    item.contentLanguage = t ? preferredLanguage : CONTENT_LANGUAGE;
+    if (t) {
+      item.title = t.title;
+      item.translatedIntro = t.intro || null;
+      item.translatedSteps = Array.isArray(t.steps) ? t.steps.map(String) : [];
+      item.translatedSkills = Array.isArray(t.skills) ? t.skills.map(String) : [];
+    }
+    item.availableLocales = [CONTENT_LANGUAGE, ...(translatedLocales.get(item.guideId) || [])];
+  });
+  const skillGoals = (await loadSkillGoalMappings(pool))
+    .filter((m) => m.guideIds.length > 0)
+    .map((m) => ({ skill: m.skill, guideCount: m.guideIds.length }));
   return {
     goal,
     goals: goalRows.map(serializeGoal),
@@ -313,10 +457,15 @@ async function getLearnerState(userId) {
     baseline: baselineRows.map((r) => ({ skillName: r.skill_name, level: r.level })),
     skills: vocabulary,
     completions: [...completions].sort(),
+    languages,
+    skillGoals,
     language: {
       preferredLanguage,
+      languages,
       contentLanguage: CONTENT_LANGUAGE,
-      translationAvailable: preferredLanguage === CONTENT_LANGUAGE,
+      translationAvailable: preferredLanguage === CONTENT_LANGUAGE
+        || translations.size > 0
+        || [...translatedLocales.values()].some((locales) => locales.includes(preferredLanguage)),
     },
   };
 }
@@ -334,13 +483,19 @@ async function getLearnerProgress(userId) {
     loadCompletionDetails(pool, userId),
   ]);
   const goal = serializeGoal(goalRow);
+  const skillMapping = goal && goal.kind === 'skill'
+    ? await loadSkillGoalMapping(pool, goal.skill)
+    : null;
+  const skillGuideIds = skillMapping ? new Set(skillMapping.guideIds) : null;
   const guideIds = goal
-    ? guides.filter((g) => g.category === goal.category).map((g) => g.id)
+    ? (goal.kind === 'skill'
+      ? (skillGuideIds ? [...skillGuideIds] : [])
+      : guides.filter((g) => g.category === goal.category).map((g) => g.id))
     : [];
   const prerequisites = await loadPrerequisites(pool, guideIds);
   const baselineRows = await loadBaseline(pool, userId);
   const baseline = new Map(baselineRows.map((r) => [r.skill_name, r.level]));
-  const path = buildPath({ guides, goal, completions, baseline, prerequisites, views, completionTimes });
+  const path = buildPath({ guides, goal, completions, baseline, prerequisites, views, completionTimes, skillGuideIds });
   const { rows: enrollmentRows } = await pool.query(
     `SELECT e.status, e.enrolled_at, e.completed_at, p.slug, p.category
        FROM learn_enrollments e
@@ -406,6 +561,12 @@ module.exports = {
   SUPPORTED_LANGUAGES,
   normalizePreferredLanguage,
   loadPublishedGuides,
+  loadGuideTranslations,
+  loadTranslatedLocales,
+  loadLearnerLanguages,
+  normalizeSkillKey,
+  loadSkillGoalMappings,
+  loadSkillGoalMapping,
   guideCategories,
   skillVocabulary,
   buildPath,
