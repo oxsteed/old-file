@@ -10,6 +10,8 @@ import {
   parseQuoteMarker,
   toChatQuoteStatus,
 } from './messengerQuotes.js';
+import { formatQuoteCountdown } from '../../messaging/msgMoneyHelpers.js';
+import '../../messaging/MsgMoney.css';
 import PayWithCreditModal from './PayWithCreditModal.jsx';
 import { createMessageRequestId } from '../../../lib/messageRequestId';
 import './MessengerDock.css';
@@ -99,6 +101,23 @@ export default function QuoteCard({
 
   const status = toChatQuoteStatus(kind, quote?.status || parsed?.status);
   const expired = isQuoteExpired(quote || parsed || {});
+
+  // Slice E (item 44): quote expiry countdown, ticking once a minute.
+  const validUntil = quote?.valid_until || parsed?.validUntil || null;
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (!validUntil || expired) return undefined;
+    const timer = setInterval(() => setNowTick(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, [validUntil, expired]);
+  const countdown = formatQuoteCountdown(validUntil, new Date(nowTick));
+  const countdownText = !countdown.hasDeadline || countdown.expired
+    ? null
+    : countdown.days > 0
+      ? t('msgMoney.quote.expiresInDays', { count: countdown.days })
+      : countdown.hours > 0
+        ? t('msgMoney.quote.expiresInHours', { count: countdown.hours })
+        : t('msgMoney.quote.expiresInMinutes', { count: Math.max(1, countdown.minutes) });
   const respondGate = canCustomerRespond(quote || { kind, status, valid_until: parsed?.validUntil }, {
     isAuthenticated,
     guestVerified,
@@ -244,6 +263,12 @@ export default function QuoteCard({
               })}
         </p>
       )}
+
+      {countdownText ? (
+        <p className="messenger-quote-card__countdown" role="timer">
+          {countdownText}
+        </p>
+      ) : null}
 
       {expired && status === 'sent' && (
         <p className="messenger-quote-card__warn" role="alert">

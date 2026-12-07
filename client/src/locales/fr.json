@@ -53054,5 +53054,93 @@
     "reconnecting": "Reconnexion…",
     "confirmReconnect": "Cliquez à nouveau pour confirmer",
     "reconnectFailed": "La reconnexion a échoué."
+  },
+  "msgMoney": {
+    "timeline": {
+      "label": "Chronologie de la reservation",
+      "quoted": "Devis envoye",
+      "accepted": "Accepte",
+      "scheduled": "Planifie",
+      "in_progress": "En cours",
+      "completed": "Termine"
+    },
+    "panel": {
+      "title": "Details de la conversation",
+      "contact": "Contact",
+      "booking": "Reservation",
+      "totals": "Totaux devis et paiement",
+      "payout": "Versement",
+      "unknownContact": "Contact inconnu",
+      "noJob": "Aucune tache liee a cette conversation.",
+      "noBookingYet": "Pas encore de reservation.",
+      "quoted": "Devis",
+      "accepted": "Accepte",
+      "paid": "Paye",
+      "open": "Ouvert",
+      "unpaid": "Impaye : {{amount}}",
+      "loadFailed": "Impossible de charger les details de la conversation."
+    },
+    "pay": {
+      "shortcut": "Payer {{amount}}"
+    },
+    "payout": {
+      "none": "Aucun versement pour cette conversation pour le moment.",
+      "payable_created": "Versement cree : {{amount}}",
+      "marked_paid": "Marque paye : {{amount}}",
+      "void": "Versement annule"
+    },
+    "tip": {
+      "title": "Ajouter un pourboire",
+      "hint": "Remerciez votre prestataire pour un travail termine. Le pourboire est paye avec le credit OxSteed.",
+      "amountLabel": "Montant du pourboire (USD)",
+      "add": "Ajouter le pourboire",
+      "invalidAmount": "Saisissez un pourboire entre 1 $ et 1 000 $.",
+      "failed": "Impossible d'ajouter le pourboire. Reessayez.",
+      "requestEyebrow": "Demande de pourboire"
+    },
+    "quote": {
+      "expiresInDays": "Expire dans {{count}} jours",
+      "expiresInHours": "Expire dans {{count}} heures",
+      "expiresInMinutes": "Expire dans {{count}} minutes"
+    },
+    "refund": {
+      "label": "Remboursement",
+      "refunded": "Rembourse",
+      "partially_refunded": "Partiellement rembourse",
+      "failed": "Le remboursement a echoue"
+    },
+    "checklist": {
+      "title": "Liste des taches",
+      "progress": "{{done}} sur {{total}} terminees",
+      "empty": "Aucun element pour le moment. Ajoutez le premier ci-dessous.",
+      "loadFailed": "Impossible de charger la liste.",
+      "saveFailed": "Impossible d'enregistrer. Reessayez.",
+      "toggle": "Basculer {{label}}",
+      "kinds": {
+        "parts_ordered": "Pieces commandees",
+        "arrival_time": "Heure d'arrivee",
+        "completion_photo": "Photos de fin",
+        "note": "Note"
+      },
+      "kindLabel": "Type",
+      "labelLabel": "Element",
+      "labelPlaceholder": "p. ex. vanne de rechange commandee",
+      "detailLabel": "Detail",
+      "detailPlaceholder": "Detail facultatif",
+      "add": "Ajouter un element",
+      "sharedNote": "Visible par les deux parties de cette conversation."
+    },
+    "priceHistory": {
+      "show": "Historique des prix",
+      "failed": "Impossible de charger l'historique des prix.",
+      "version": "Version {{version}}",
+      "original": "original"
+    },
+    "booking": {
+      "reschedule": "Reprogrammer",
+      "rescheduleProposed": "Reprogrammation proposee. L'autre partie confirmera.",
+      "currentSlot": "Creneau actuel : {{date}} {{start}} a {{end}}",
+      "currentSlotOption": "Creneau actuel"
+    }
   }
 }

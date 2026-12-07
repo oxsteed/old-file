@@ -53054,5 +53054,93 @@
     "reconnecting": "Ap rekonekte…",
     "confirmReconnect": "Klike ankò pou konfime",
     "reconnectFailed": "Rekoneksyon an echwe."
+  },
+  "msgMoney": {
+    "timeline": {
+      "label": "Istorie rezervasyon an",
+      "quoted": "Yo voye pri",
+      "accepted": "Aksepte",
+      "scheduled": "Pwograme",
+      "in_progress": "An kou",
+      "completed": "Konplete"
+    },
+    "panel": {
+      "title": "Detay konvesasyon an",
+      "contact": "Kontak",
+      "booking": "Rezervasyon",
+      "totals": "Total pri ak peman",
+      "payout": "Peman",
+      "unknownContact": "Kontak enkoni",
+      "noJob": "Pa gen travay ki lye ak konvesasyon sa a.",
+      "noBookingYet": "Pa gen rezervasyon pou ko.",
+      "quoted": "Pri",
+      "accepted": "Aksepte",
+      "paid": "Peye",
+      "open": "Louvri",
+      "unpaid": "Poko peye: {{amount}}",
+      "loadFailed": "Nou pa t kapab chaje detay konvesasyon an."
+    },
+    "pay": {
+      "shortcut": "Peye {{amount}}"
+    },
+    "payout": {
+      "none": "Pa gen peman pou konvesasyon sa a pou ko.",
+      "payable_created": "Peman kreye: {{amount}}",
+      "marked_paid": "Make peye: {{amount}}",
+      "void": "Peman anile"
+    },
+    "tip": {
+      "title": "Ajoute yon tip",
+      "hint": "Remesye ed ou pou yon travay ki fin fet. Yo peye tip la ak Kredi OxSteed.",
+      "amountLabel": "Kantite tip la (USD)",
+      "add": "Ajoute tip la",
+      "invalidAmount": "Mete yon tip ant $1 ak $1,000.",
+      "failed": "Nou pa t kapab ajoute tip la. Eseye anko.",
+      "requestEyebrow": "Demann tip"
+    },
+    "quote": {
+      "expiresInDays": "Li ekspire nan {{count}} jou",
+      "expiresInHours": "Li ekspire nan {{count}} edtan",
+      "expiresInMinutes": "Li ekspire nan {{count}} minit"
+    },
+    "refund": {
+      "label": "Ranbousman",
+      "refunded": "Ranbouse",
+      "partially_refunded": "Ranbouse an pati",
+      "failed": "Ranbousman an echwe"
+    },
+    "checklist": {
+      "title": "Lis travay la",
+      "progress": "{{done}} sou {{total}} fet",
+      "empty": "Pa gen eleman pou ko. Ajoute premye a anba a.",
+      "loadFailed": "Nou pa t kapab chaje lis la.",
+      "saveFailed": "Nou pa t kapab anrejistre. Eseye anko.",
+      "toggle": "Chanje {{label}}",
+      "kinds": {
+        "parts_ordered": "Pyes yo komande",
+        "arrival_time": "Le arive",
+        "completion_photo": "Foto final yo",
+        "note": "Not"
+      },
+      "kindLabel": "Kalite",
+      "labelLabel": "Eleman",
+      "labelPlaceholder": "egzanp: valv ranplasman komande",
+      "detailLabel": "Detay",
+      "detailPlaceholder": "Detay opsyonel",
+      "add": "Ajoute eleman",
+      "sharedNote": "Tou de kote konvesasyon an ka we l."
+    },
+    "priceHistory": {
+      "show": "Istorie pri yo",
+      "failed": "Nou pa t kapab chaje istorie pri yo.",
+      "version": "Vesyon {{version}}",
+      "original": "orisjinal"
+    },
+    "booking": {
+      "reschedule": "Rechwazi le",
+      "rescheduleProposed": "Yo pwopoze yon nouvo le. Lot pati a ap konfime.",
+      "currentSlot": "Le aktyel: {{date}} {{start}} rive {{end}}",
+      "currentSlotOption": "Le aktyel"
+    }
   }
 }

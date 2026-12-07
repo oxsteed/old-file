@@ -22,7 +22,11 @@ import SharedCartCard from './SharedCartCard.jsx';
 import ProviderMessengerToolbar from './ProviderMessengerToolbar';
 import MessageBubbleActions from './MessageBubbleActions';
 import ReportModal from '../ReportModal';
-import ConversationContactDrawer from './ConversationContactDrawer';
+import BookingTimeline from './BookingTimeline';
+import JobChecklistCard from './JobChecklistCard';
+import useMoneyContext from './useMoneyContext';
+import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
+import './MsgMoney.css';
 import CreditRefundPanel from '../helperProfile/chat/CreditRefundPanel';
 import MessengerAvailabilityPicker from '../helperProfile/chat/MessengerAvailabilityPicker';
 import { parseQuoteMarker, stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
@@ -98,9 +102,10 @@ export default function ConversationThread({
   const [showPaymentRequestShare, setShowPaymentRequestShare] = useState(false);
   const [showCreditRefund, setShowCreditRefund] = useState(false);
   const [refundTarget, setRefundTarget] = useState(null);
-  const [showContactDrawer, setShowContactDrawer] = useState(false);
   const [showQuoteSchedule, setShowQuoteSchedule] = useState(false);
   const [schedulingQuote, setSchedulingQuote] = useState(null);
+  // Slice E (item 49): booking being rescheduled via the prefilled picker.
+  const [reschedulingBooking, setReschedulingBooking] = useState(null);
   const [proposingBookingId, setProposingBookingId] = useState(null);
   const pendingBookingRequestIdRef = useRef(null);
   const [reportUserOpen, setReportUserOpen] = useState(false);
@@ -135,6 +140,14 @@ export default function ConversationThread({
 
   const artifactConversationId = isBusinessConversation ? legacyConversationId : conversationId;
   const isBusinessCustomerConversation = !isBusinessConversation || businessConversationType === 'customer';
+  // Slice E (items 41-43, 50): money-and-booking context for the timeline,
+  // the Pay shortcut, and the context panel data.
+  const money = useMoneyContext(artifactConversationId);
+  const scrollToUnpaidPayment = () => {
+    const id = money.data?.unpaidPaymentRequest?.id;
+    if (!id) return;
+    document.getElementById(`msg-payreq-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
   const canUseProviderTools = providerMode
     && !isArchived
     && isBusinessCustomerConversation
@@ -328,6 +341,19 @@ export default function ConversationThread({
           </div>
         </div>
         <div className="messages-thread-actions">
+          {/* Slice E (item 43): Pay shortcut for customers with an unpaid
+              payment request; jumps to the pending card. */}
+          {role !== 'helper' && money.data?.unpaidPaymentRequest ? (
+            <button
+              type="button"
+              className="msg-money-pay-shortcut"
+              onClick={scrollToUnpaidPayment}
+            >
+              {t('msgMoney.pay.shortcut', {
+                amount: formatCents(money.data.unpaidPaymentRequest.amountCents, i18n.language || 'en'),
+              })}
+            </button>
+          ) : null}
           {archiveAction ? (
             <button
               type="button"
@@ -382,6 +408,13 @@ export default function ConversationThread({
         </div>
       </header>
 
+      {/* Slice E (item 42): booking timeline strip under the thread header. */}
+      {money.data?.bookingStage?.stage ? (
+        <div className="msg-money-thread-timeline">
+          <BookingTimeline stage={money.data.bookingStage.stage} />
+        </div>
+      ) : null}
+
       {loadError && (
         <div className="messages-inline-alert" role="alert">
           <p>{t('messages.loadFailed')}</p>
@@ -403,7 +436,6 @@ export default function ConversationThread({
           onPop={() => setShowPopShare(true)}
           onSchedule={() => { setProposingBookingId(null); setSchedulingQuote(schedulingQuote || { kind: businessId ? 'business' : 'helper', id: null }); setShowQuoteSchedule(true); }}
           onRefund={() => setShowCreditRefund(true)}
-          onContact={() => setShowContactDrawer(true)}
           showRefund={Boolean(refundTarget)}
         />
       ) : null}
@@ -414,6 +446,10 @@ export default function ConversationThread({
         className="messages-thread-scroll"
         onScroll={handleThreadScroll}
       >
+        {/* Slice E (item 47): shared job checklist card, visible to both sides. */}
+        {jobId ? (
+          <JobChecklistCard conversationId={artifactConversationId} jobId={jobId} />
+        ) : null}
         {hasMoreMessages && messages.length > 0 && (
           <button
             type="button"
@@ -550,6 +586,12 @@ export default function ConversationThread({
                                 setSchedulingQuote(null);
                                 setShowQuoteSchedule(true);
                               }}
+                              onReschedule={({ booking }) => {
+                                setReschedulingBooking(booking || null);
+                                setSchedulingQuote(null);
+                                setProposingBookingId(null);
+                                setShowQuoteSchedule(true);
+                              }}
                             />
                           ) : null}
                         </>
@@ -629,16 +671,29 @@ export default function ConversationThread({
       )}
 
       
-      {showQuoteSchedule && (schedulingQuote || proposingBookingId) && (
+      {showQuoteSchedule && (schedulingQuote || proposingBookingId || reschedulingBooking) && (
         <div className="messages-quote-schedule-wrap" style={{ padding: '0.5rem 0.75rem' }}>
           <MessengerAvailabilityPicker
             helperId={helperId}
             businessId={businessId}
             open={showQuoteSchedule}
-            onClose={() => { setShowQuoteSchedule(false); setSchedulingQuote(null); setProposingBookingId(null); }}
+            onClose={() => { setShowQuoteSchedule(false); setSchedulingQuote(null); setProposingBookingId(null); setReschedulingBooking(null); }}
+            prefillDate={reschedulingBooking?.requested_date || null}
+            prefillStart={reschedulingBooking?.requested_start_time || null}
+            prefillEnd={reschedulingBooking?.requested_end_time || null}
             onSelectSlot={async (slot) => {
               try {
-                if (proposingBookingId) {
+                // Slice E (item 49): reschedule proposes the new slot through
+                // the existing booking reschedule endpoint.
+                if (reschedulingBooking) {
+                  await api.post(`/bookings/${reschedulingBooking.id}/reschedule`, {
+                    proposed_date: slot.date,
+                    proposed_start_time: slot.start.length === 5 ? `${slot.start}:00` : slot.start,
+                    proposed_end_time: slot.end.length === 5 ? `${slot.end}:00` : slot.end,
+                  });
+                  toast.success(t('msgMoney.booking.rescheduleProposed'));
+                  fetchMessages?.();
+                } else if (proposingBookingId) {
                   const payload = buildProposeBookingPayload(slot);
                   await api.post(`/chat/booking-requests/${proposingBookingId}/propose`, payload || {
                     requestedDate: slot.date,
@@ -724,6 +779,7 @@ export default function ConversationThread({
                 setShowQuoteSchedule(false);
                 setSchedulingQuote(null);
                 setProposingBookingId(null);
+                setReschedulingBooking(null);
               } catch (err) {
                 console.error('schedule/propose failed', err);
                 const code = err?.response?.data?.code;
@@ -793,13 +849,6 @@ export default function ConversationThread({
           conversationId={artifactConversationId}
           businessId={businessId}
           onShared={() => setShowAgreementShare(false)}
-        />
-      )}
-      {showContactDrawer && !isBusinessConversation && (
-        <ConversationContactDrawer
-          open={showContactDrawer}
-          onClose={() => setShowContactDrawer(false)}
-          conversationId={artifactConversationId}
         />
       )}
       {showCreditRefund && (
