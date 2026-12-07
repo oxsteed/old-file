@@ -2659,6 +2659,13 @@ async function transferCreditInTransaction(client, { senderCustomerId, recipient
     amountCents: amount,
     currencyCode: currency,
   });
+  // D-1573: money just added by card or bank cools before it can move
+  // to another member.
+  await require('./creditCompliance/creditCooling').assertLoadCooled(client, {
+    customerId: senderCustomerId,
+    amountCents: amount,
+    currencyCode: currency,
+  });
   const sender = await ensureAccount(client, {
     accountType: 'customer_wallet', customerId: senderCustomerId, currencyCode: currency,
     allowNonCustomerOwner: allowCreatorSender,
@@ -2891,6 +2898,9 @@ async function settleCreatorCreditInTransaction(client, {
   await assertSanctionsClear(client, { subjectType: 'customer', subjectId: senderCustomerId, context: { operation: 'media_creator_settlement', role: 'sender' } });
   await assertSanctionsClear(client, { subjectType: 'customer', subjectId: recipientCustomerId, context: { operation: 'media_creator_settlement', role: 'recipient' } });
   await assertCustomerTransferCapacity(client, { customerId: senderCustomerId, amountCents: amount, currencyCode: currency });
+  // D-1573: money just added by card or bank cools before it can move
+  // to another member (creator settlements included).
+  await require('./creditCompliance/creditCooling').assertLoadCooled(client, { customerId: senderCustomerId, amountCents: amount, currencyCode: currency });
   const sender = await ensureAccount(client, {
     accountType: 'customer_wallet', customerId: senderCustomerId, currencyCode: currency,
     allowNonCustomerOwner: true,

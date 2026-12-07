@@ -202,6 +202,11 @@ async function requestCashout({ user, amountMinor, destinationId, idempotencyKey
   const { rows: prior } = await pool.query('SELECT * FROM credit_cashout_requests WHERE idempotency_key = $1', [idempotencyKey]);
   if (prior[0]) return replay(prior[0], user, fingerprint);
 
+  // D-1574: cash-out waits a security cool-down after a payout account
+  // is added. Checked before step-up so a held request never demands a
+  // challenge for money that cannot move yet.
+  await require('./creditCompliance/creditCooling').assertPayoutSecurityCooldown(pool, { userId: user.id });
+
   // Step-up for large amounts, in the payout currency.
   const pre = await getEligibility(pool, user.id);
   if (pre.currency && amount >= Number(pre.stepup_from_minor)) {
@@ -217,6 +222,13 @@ async function requestCashout({ user, amountMinor, destinationId, idempotencyKey
     const e = await getEligibility(client, user.id);
     if (!e.available && e.reason !== 'cashout_nothing_available') throw new AppError('Cash-out is not available', 409, e.reason);
     if (amount > e.available_minor) throw new AppError('That is more than you can cash out right now', 409, 'cashout_exceeds_available', { available_minor: e.available_minor });
+
+    // D-1573: money added by card or bank cools before it can be cashed out.
+    await require('./creditCompliance/creditCooling').assertLoadCooled(client, {
+      customerId: user.id,
+      amountCents: amount,
+      currencyCode: e.currency,
+    });
 
     const { assertSanctionsClear } = require('./sanctionsScreeningService');
     await assertSanctionsClear(client, { subjectType: 'customer', subjectId: user.id });

@@ -11,7 +11,7 @@
  *
  * Placeholders: {amount} (formatted from amount_minor + currency in the
  * recipient's locale), {date} (formatted from an ISO date), {last4},
- * {bank}, {code_hint}, {days}, {reference}, {deadline}.
+ * {bank}, {code_hint}, {days}, {hours}, {reference}, {deadline}.
  *
  * Legal text (dormancy, escheat, wind-down, dispute rights) is placeholder
  * wording until counsel approves it; operators can override any template
@@ -47,6 +47,15 @@ const T = Object.freeze({
     fr: ['Compte de versement confirmé', 'Votre compte de versement se terminant par {last4} est confirmé. Votre premier versement vers ce compte pourra être envoyé à partir du {date}. Si ce n’était pas vous, contactez immédiatement le support OxSteed.'],
     ht: ['Kont peman an konfime', 'Kont peman ou ki fini ak {last4} la konfime. Premye peman ou sou li ka voye apati {date}. Si se pa ou ki te fè sa, kontakte sipò OxSteed touswit.'],
     ar: ['تم تأكيد حساب الدفع', 'تم تأكيد حساب الدفع الخاص بك المنتهي بـ {last4}. يمكن إرسال أول دفعة إليه اعتبارًا من {date}. إذا لم تقم بذلك، فتواصل مع دعم OxSteed فورًا.'],
+  },
+  // D-1574: a new payout account starts a 24 h cash-out cool-down. The
+  // owner is told at once so a change they did not make can be reported.
+  payout_security_hold: {
+    en: ['Cash-outs pause for a day after a new payout account', 'A payout account ending in {last4} was added to your OxSteed Credit balance. For your safety, cash-outs to it open {hours} hours after it was added. If you did not add this account, contact OxSteed support right away.'],
+    es: ['Los retiros se pausan un día tras agregar una cuenta de pago', 'Se agregó una cuenta de pago terminada en {last4} a tu saldo de Crédito OxSteed. Por tu seguridad, los retiros a esa cuenta se habilitan {hours} horas después de agregarla. Si no agregaste esta cuenta, contacta de inmediato al soporte de OxSteed.'],
+    fr: ['Les retraits sont suspendus un jour après l’ajout d’un compte de versement', 'Un compte de versement se terminant par {last4} a été ajouté à votre solde Crédit OxSteed. Pour votre sécurité, les retraits vers ce compte s’ouvrent {hours} heures après son ajout. Si vous n’avez pas ajouté ce compte, contactez immédiatement le support OxSteed.'],
+    ht: ['Y ap kanpe rale lajan pandan yon jou apre yo ajoute yon nouvo kont peman', 'Yo ajoute yon kont peman ki fini ak {last4} nan balans Kredi OxSteed ou. Pou sekirite ou, ou ka rale lajan sou li {hours} èdtan apre yo te ajoute l. Si se pa ou ki te ajoute kont sa a, kontakte sipò OxSteed touswit.'],
+    ar: ['تتوقف عمليات السحب ليوم بعد إضافة حساب دفع جديد', 'تمت إضافة حساب دفع ينتهي بـ {last4} إلى رصيدك في OxSteed Credit. حفاظًا على أمانك، تتاح عمليات السحب إليه بعد {hours} ساعة من إضافته. إذا لم تضف هذا الحساب، فتواصل مع دعم OxSteed فورًا.'],
   },
   cashout_held_for_review: {
     en: ['Your payout is being reviewed', 'Your payout of {amount} needs a short review before it is sent. The money stays reserved in your balance meanwhile. We will email you when it is sent or if we need anything from you.'],
