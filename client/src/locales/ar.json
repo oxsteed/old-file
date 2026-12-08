@@ -5751,6 +5751,7 @@
     "restoreFailed": "تعذر استعادة المحادثة",
     "viewArchived": "عرض المحادثات المؤرشفة",
     "noArchivedConversations": "لا توجد محادثات مؤرشفة",
+    "archivedEmptyHint": "ستظهر المحادثات المؤرشفة هنا.",
     "attachNeedsConversation": "نعلق على المحادثة",
     "attachUploadFailed": "فشل التحميل",
     "confirmDelete": "هل تريد حذف هذه الرسالة؟",
@@ -5776,7 +5777,7 @@
       "guestLeads": "عملاء زائرون"
     },
     "toolsAriaLabel": "أدوات الرسائل",
-    "searchPlaceholder": "ابحث عن أشخاص أو أعمال أو رسائل...",
+    "searchPlaceholder": "ابحث في المحادثات",
     "findHelpers": "العثور على مساعدين",
     "postJob": "نشر عمل",
     "filteredEmpty": {
@@ -5833,7 +5834,7 @@
     "youAreCustomer": "توظيف",
     "helperMetaTitle": "وارد المساعد - OxSteed",
     "helperMetaDesc": "أدر رسائل العملاء ومحادثات العمل واستفسارات الزوار.",
-    "helperSearchPlaceholder": "ابحث عن عملاء أو أعمال أو وظائف أو ملاحظات العملاء المحتملين...",
+    "helperSearchPlaceholder": "ابحث عن العملاء والوظائف",
     "filteredUnreadEmpty": {
       "title": "أنت محدّث.",
       "text": "لا توجد محادثات غير مقروءة الآن. عد إلى الكل لتصفح الباقي."
@@ -5898,6 +5899,14 @@
     "guestInquiryReplyPlaceholder": "اكتب ردًا للضيف…",
     "guestInquirySendReply": "إرسال الرد",
     "guestInquirySendError": "تعذر إرسال الرد. حاول مرة أخرى.",
+    "guestHeroKicker": "ضيف · تصل الردود مباشرة في التطبيق عندما يكون الضيف متصلاً",
+    "guestHeroAskedAbout": "سأل {{name}} عن {{topic}}",
+    "guestHeroAsked": "{{name}} أرسل استفساراً",
+    "guestQuickPriceList": "إرسال قائمة الأسعار",
+    "guestQuickAskNeeds": "اسأل عما يحتاج إلى إنجازه",
+    "guestQuickIntakeForm": "إرسال نموذج الاستقبال",
+    "guestQuickPriceListText": "إليك قائمة الأسعار الخاصة بي:",
+    "guestQuickAskNeedsText": "هل يمكنك إخباري المزيد عما تحتاج إلى إنجازه؟",
     "you": "أنت",
     "quoteHistory": {
       "button": "سجل عروض الأسعار",
@@ -6101,7 +6110,10 @@
     "readAloudUnsupported": "القراءة بصوت عالٍ غير مدعومة في هذا المتصفح",
     "altTextLabel": "صِف هذه الصورة لقارئات الشاشة",
     "altTextPlaceholder": "مثال: أنبوب يتسرب تحت الحوض",
-    "keyboardHint": "استخدم الأسهم للتنقل بين المحادثات، وEnter للفتح، وEsc للرجوع."
+    "keyboardHint": "استخدم الأسهم للتنقل بين المحادثات، وEnter للفتح، وEsc للرجوع.",
+    "keyboardHelp": "اختصارات لوحة المفاتيح",
+    "shortcutListSearch": "Ctrl+K يركّز على بحث المحادثات.",
+    "shortcutThreadSearch": "Ctrl+F يبحث داخل المحادثة المفتوحة."
   },
   "msgComposer": {
     "draftPrefix": "مسودة: {{text}}",
@@ -53635,7 +53647,8 @@
       "paid": "مدفوع",
       "open": "مفتوح",
       "unpaid": "غير مدفوع: {{amount}}",
-      "loadFailed": "تعذر تحميل تفاصيل المحادثة."
+      "loadFailed": "تعذر تحميل تفاصيل المحادثة.",
+    "createBooking": "إنشاء حجز"
     },
     "pay": {
       "shortcut": "ادفع {{amount}}"
@@ -53699,6 +53712,31 @@
       "rescheduleProposed": "تم اقتراح موعد جديد. سيؤكد الطرف الآخر.",
       "currentSlot": "الموعد الحالي: {{date}} {{start}} إلى {{end}}",
       "currentSlotOption": "الموعد الحالي"
+    },
+    "hero": {
+      "customerKicker": "مهمّتك",
+      "tomorrow": "غدًا",
+      "unpaid": "غير مدفوع",
+      "noJobTitle": "لا توجد مهمة مرتبطة بهذه المحادثة بعد",
+      "noJobBody": "لا يوجد عرض سعر بعد، ولا مبلغ مدفوع، ولا موعد محدد.",
+      "askUpdate": "اطلب تحديثًا",
+      "askUpdateText": "هل يمكنك إرسال تحديث سريع عن هذه المهمة؟",
+      "changeTime": "غيّر الوقت",
+      "sendPhoto": "أرسل صورة",
+      "sendQuote": "أرسل عرض سعر",
+      "proposeTime": "اقترح وقتًا",
+      "lead": "عميل محتمل",
+      "businessKicker": "محادثة تجارية",
+      "businessCustomer": "العميل",
+      "businessSubject": "الموضوع",
+      "businessType": "النوع",
+      "businessTypeCustomer": "عميل",
+      "businessTypeTeam": "فريق",
+      "businessStatus": {
+        "active": "نشطة",
+        "resolved": "تمت المعالجة",
+        "archived": "مؤرشفة"
+      }
     }
   },
   "msgTrust": {
@@ -53818,7 +53856,17 @@
       "today": "اليوم",
       "yesterday": "أمس",
       "thisWeek": "هذا الأسبوع",
-      "older": "أقدم"
+      "older": "أقدم",
+      "needsYou": "تحتاج إليك",
+      "activeJobs": "الأعمال النشطة",
+      "pastJobs": "الأعمال السابقة",
+      "newLeads": "عملاء جدد محتملون",
+      "needsReply": "يحتاج إلى رد",
+      "scheduled": "مجدولة",
+      "waitingPayment": "بانتظار الدفع",
+      "new": "جديد",
+      "active": "نشطة",
+      "resolved": "تمت المعالجة"
     },
     "booking": {
       "quoted": "عرض سعر",
@@ -53826,6 +53874,7 @@
       "scheduled": "مجدول",
       "completed": "مكتمل"
     },
+    "noJobYet": "لا يوجد عمل بعد",
     "pin": "تثبيت",
     "unpin": "إلغاء التثبيت",
     "mute": "كتم",

@@ -5751,6 +5751,7 @@
     "restoreFailed": "Failed to restore conversation",
     "viewArchived": "View archived conversations",
     "noArchivedConversations": "No archived conversations",
+    "archivedEmptyHint": "Archived conversations will show up here.",
     "attachNeedsConversation": "Attach to conversation",
     "attachUploadFailed": "Upload failed",
     "confirmDelete": "Delete this message?",
@@ -5776,7 +5777,7 @@
       "guestLeads": "Guest leads"
     },
     "toolsAriaLabel": "Message tools",
-    "searchPlaceholder": "Search people, jobs, or messages...",
+    "searchPlaceholder": "Search conversations",
     "findHelpers": "Find helpers",
     "postJob": "Post a job",
     "filteredEmpty": {
@@ -5833,7 +5834,7 @@
     "youAreCustomer": "Hiring",
     "helperMetaTitle": "Helper Inbox - OxSteed",
     "helperMetaDesc": "Manage customer messages, job conversations, and guest profile inquiries.",
-    "helperSearchPlaceholder": "Search customers, businesses, jobs, or lead notes...",
+    "helperSearchPlaceholder": "Search customers and jobs",
     "filteredUnreadEmpty": {
       "title": "You're caught up.",
       "text": "No unread conversations right now. Switch back to All to browse the rest."
@@ -5898,6 +5899,14 @@
     "guestInquiryReplyPlaceholder": "Write a reply to the guest…",
     "guestInquirySendReply": "Send reply",
     "guestInquirySendError": "Could not send reply. Try again.",
+    "guestHeroKicker": "Guest · replies live in-app when connected",
+    "guestHeroAskedAbout": "{{name}} asked about {{topic}}",
+    "guestHeroAsked": "{{name}} sent an inquiry",
+    "guestQuickPriceList": "Send the price list",
+    "guestQuickAskNeeds": "Ask what they need done",
+    "guestQuickIntakeForm": "Send intake form",
+    "guestQuickPriceListText": "Here is my price list:",
+    "guestQuickAskNeedsText": "Could you tell me a bit more about what you need done?",
     "you": "You",
     "quoteHistory": {
       "button": "Quote history",
@@ -6101,7 +6110,10 @@
     "readAloudUnsupported": "Reading aloud is not supported in this browser",
     "altTextLabel": "Describe this image for screen readers",
     "altTextPlaceholder": "Example: a leaking pipe under the sink",
-    "keyboardHint": "Use arrow keys to move between conversations, Enter to open, Esc to go back."
+    "keyboardHint": "Use arrow keys to move between conversations, Enter to open, Esc to go back.",
+    "keyboardHelp": "Keyboard shortcuts",
+    "shortcutListSearch": "Ctrl+K focuses the conversation search.",
+    "shortcutThreadSearch": "Ctrl+F searches inside the open conversation."
   },
   "msgComposer": {
     "draftPrefix": "Draft: {{text}}",
@@ -53509,7 +53521,8 @@
       "paid": "Paid",
       "open": "Open",
       "unpaid": "Unpaid: {{amount}}",
-      "loadFailed": "Could not load conversation details."
+      "loadFailed": "Could not load conversation details.",
+    "createBooking": "Create booking"
     },
     "pay": {
       "shortcut": "Pay {{amount}}"
@@ -53573,6 +53586,31 @@
       "rescheduleProposed": "Reschedule proposed. The other side will confirm.",
       "currentSlot": "Current slot: {{date}} {{start}} to {{end}}",
       "currentSlotOption": "Current slot"
+    },
+    "hero": {
+      "customerKicker": "Your job",
+      "tomorrow": "Tomorrow",
+      "unpaid": "Unpaid",
+      "noJobTitle": "No job linked to this conversation yet",
+      "noJobBody": "Nothing is quoted, nothing is paid, nothing is scheduled yet.",
+      "askUpdate": "Ask for an update",
+      "askUpdateText": "Could you send me a quick update on this job?",
+      "changeTime": "Change the time",
+      "sendPhoto": "Send a photo",
+      "sendQuote": "Send a quote",
+      "proposeTime": "Propose a time",
+      "lead": "Lead",
+      "businessKicker": "Business conversation",
+      "businessCustomer": "Customer",
+      "businessSubject": "Subject",
+      "businessType": "Type",
+      "businessTypeCustomer": "Customer",
+      "businessTypeTeam": "Team",
+      "businessStatus": {
+        "active": "Active",
+        "resolved": "Resolved",
+        "archived": "Archived"
+      }
     }
   },
   "msgTrust": {
@@ -53692,7 +53730,17 @@
       "today": "Today",
       "yesterday": "Yesterday",
       "thisWeek": "This week",
-      "older": "Older"
+      "older": "Older",
+      "needsYou": "Needs you",
+      "activeJobs": "Active jobs",
+      "pastJobs": "Past jobs",
+      "newLeads": "New leads",
+      "needsReply": "Needs reply",
+      "scheduled": "Scheduled",
+      "waitingPayment": "Waiting for payment",
+      "new": "New",
+      "active": "Active",
+      "resolved": "Resolved"
     },
     "booking": {
       "quoted": "Quoted",
@@ -53700,6 +53748,7 @@
       "scheduled": "Scheduled",
       "completed": "Completed"
     },
+    "noJobYet": "No job yet",
     "pin": "Pin",
     "unpin": "Unpin",
     "mute": "Mute",

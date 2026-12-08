@@ -5751,6 +5751,7 @@
     "restoreFailed": "Échec de la restauration de la conversation",
     "viewArchived": "Afficher les conversations archivées",
     "noArchivedConversations": "Aucune conversation archivée",
+    "archivedEmptyHint": "Les conversations archivées apparaîtront ici.",
     "attachNeedsConversation": "Joindre à la conversation",
     "attachUploadFailed": "Erreur d'envoi",
     "confirmDelete": "Supprimer ce message?",
@@ -5776,7 +5777,7 @@
       "guestLeads": "Prospects invités"
     },
     "toolsAriaLabel": "Outils de messagerie",
-    "searchPlaceholder": "Rechercher des personnes, missions ou messages...",
+    "searchPlaceholder": "Rechercher des conversations",
     "findHelpers": "Trouver des prestataires",
     "postJob": "Publier une mission",
     "filteredEmpty": {
@@ -5833,7 +5834,7 @@
     "youAreCustomer": "Embauche",
     "helperMetaTitle": "Boîte prestataire - OxSteed",
     "helperMetaDesc": "Gérez les messages clients, les conversations de mission et les demandes d’invités.",
-    "helperSearchPlaceholder": "Rechercher des clients, entreprises, missions ou notes…",
+    "helperSearchPlaceholder": "Rechercher clients et missions",
     "filteredUnreadEmpty": {
       "title": "Vous êtes à jour.",
       "text": "Aucune conversation non lue pour le moment. Revenez à Tous pour parcourir le reste."
@@ -5898,6 +5899,14 @@
     "guestInquiryReplyPlaceholder": "Écrivez une réponse à l’invité…",
     "guestInquirySendReply": "Envoyer la réponse",
     "guestInquirySendError": "Impossible d’envoyer la réponse. Réessayez.",
+    "guestHeroKicker": "Invité · les réponses arrivent en direct dans l’app quand l’invité est connecté",
+    "guestHeroAskedAbout": "{{name}} a demandé {{topic}}",
+    "guestHeroAsked": "{{name}} a envoyé une demande",
+    "guestQuickPriceList": "Envoyer la liste des prix",
+    "guestQuickAskNeeds": "Demander ce qu’il faut faire",
+    "guestQuickIntakeForm": "Envoyer le formulaire d’accueil",
+    "guestQuickPriceListText": "Voici ma liste de prix :",
+    "guestQuickAskNeedsText": "Pourriez-vous me dire un peu plus ce dont vous avez besoin ?",
     "you": "Vous",
     "quoteHistory": {
       "button": "Historique des devis",
@@ -6101,7 +6110,10 @@
     "readAloudUnsupported": "La lecture à voix haute n'est pas prise en charge par ce navigateur",
     "altTextLabel": "Décrivez cette image pour les lecteurs d'écran",
     "altTextPlaceholder": "Exemple : un tuyau qui fuit sous l'évier",
-    "keyboardHint": "Utilisez les flèches pour passer d'une conversation à l'autre, Entrée pour ouvrir, Échap pour revenir."
+    "keyboardHint": "Utilisez les flèches pour passer d'une conversation à l'autre, Entrée pour ouvrir, Échap pour revenir.",
+    "keyboardHelp": "Raccourcis clavier",
+    "shortcutListSearch": "Ctrl+K place le curseur dans la recherche de conversations.",
+    "shortcutThreadSearch": "Ctrl+F recherche dans la conversation ouverte."
   },
   "msgComposer": {
     "draftPrefix": "Brouillon : {{text}}",
@@ -53509,7 +53521,8 @@
       "paid": "Paye",
       "open": "Ouvert",
       "unpaid": "Impaye : {{amount}}",
-      "loadFailed": "Impossible de charger les details de la conversation."
+      "loadFailed": "Impossible de charger les details de la conversation.",
+    "createBooking": "Créer une réservation"
     },
     "pay": {
       "shortcut": "Payer {{amount}}"
@@ -53573,6 +53586,31 @@
       "rescheduleProposed": "Reprogrammation proposee. L'autre partie confirmera.",
       "currentSlot": "Creneau actuel : {{date}} {{start}} a {{end}}",
       "currentSlotOption": "Creneau actuel"
+    },
+    "hero": {
+      "customerKicker": "Votre tâche",
+      "tomorrow": "Demain",
+      "unpaid": "Impayé",
+      "noJobTitle": "Aucune tâche liée à cette conversation pour le moment",
+      "noJobBody": "Rien n'est devisé, rien n'est payé, rien n'est programmé pour le moment.",
+      "askUpdate": "Demander une mise à jour",
+      "askUpdateText": "Pourriez-vous me donner une brève mise à jour sur cette tâche ?",
+      "changeTime": "Changer l'horaire",
+      "sendPhoto": "Envoyer une photo",
+      "sendQuote": "Envoyer un devis",
+      "proposeTime": "Proposer un horaire",
+      "lead": "Prospect",
+      "businessKicker": "Conversation d'entreprise",
+      "businessCustomer": "Client",
+      "businessSubject": "Sujet",
+      "businessType": "Type",
+      "businessTypeCustomer": "Client",
+      "businessTypeTeam": "Équipe",
+      "businessStatus": {
+        "active": "Active",
+        "resolved": "Résolue",
+        "archived": "Archivée"
+      }
     }
   },
   "msgTrust": {
@@ -53692,7 +53730,17 @@
       "today": "Aujourd'hui",
       "yesterday": "Hier",
       "thisWeek": "Cette semaine",
-      "older": "Plus anciens"
+      "older": "Plus anciens",
+      "needsYou": "Vous concerne",
+      "activeJobs": "Missions en cours",
+      "pastJobs": "Missions passées",
+      "newLeads": "Nouveaux prospects",
+      "needsReply": "À répondre",
+      "scheduled": "Planifiés",
+      "waitingPayment": "En attente de paiement",
+      "new": "Nouveaux",
+      "active": "Actifs",
+      "resolved": "Résolus"
     },
     "booking": {
       "quoted": "Devis",
@@ -53700,6 +53748,7 @@
       "scheduled": "Planifié",
       "completed": "Terminé"
     },
+    "noJobYet": "Pas encore de mission",
     "pin": "Épingler",
     "unpin": "Désépingler",
     "mute": "Mettre en sourdine",

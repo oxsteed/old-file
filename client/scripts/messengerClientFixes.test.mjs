@@ -98,7 +98,7 @@ test('customer, helper, and business workspaces render without state initializat
         SkeletonRows: placeholder,
         MessageToast: placeholder,
         PresenceDot: () => null,
-        ...Object.fromEntries(['Archive', 'Bell', 'CheckCheck', 'FileText', 'MessageSquare', 'RefreshCw', 'Search', 'Settings', 'UserCheck', 'UserRoundCheck'].map(name => [name, () => null])),
+        ...Object.fromEntries(['Archive', 'Bell', 'CheckCheck', 'ChevronDown', 'FileText', 'Keyboard', 'MessageSquare', 'RefreshCw', 'Search', 'Settings', 'SlidersHorizontal', 'UserCheck', 'UserRoundCheck'].map(name => [name, () => null])),
       });
       vm.runInContext(compiled, context);
       const html = renderToStaticMarkup(React.createElement(context.workspace, {

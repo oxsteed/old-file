@@ -6052,6 +6052,7 @@
     "restoreFailed": "Nou pa t kapab retabli konvèsasyon an",
     "viewArchived": "Gade konvèsasyon achiv yo",
     "noArchivedConversations": "Pa gen konvèsasyon achiv",
+    "archivedEmptyHint": "Konvèsasyon achive yo ap parèt isit la.",
     "attachNeedsConversation": "Atache nan konvèsasyon",
     "attachUploadFailed": "Echèk envoy",
     "confirmDelete": "Efase mesaj sa?",
@@ -6077,7 +6078,7 @@
       "guestLeads": "Klient envite"
     },
     "toolsAriaLabel": "Zouti mesaj",
-    "searchPlaceholder": "Chèche moun, travay, oswa mesaj...",
+    "searchPlaceholder": "Chèche konvèsasyon",
     "findHelpers": "Jwenn èd",
     "postJob": "Afiche yon travay",
     "filteredEmpty": {
@@ -6134,7 +6135,7 @@
     "youAreCustomer": "Anbochaj",
     "helperMetaTitle": "Bwat èd - OxSteed",
     "helperMetaDesc": "Jere mesaj kliyan, konvèsasyon travay, ak demann envite.",
-    "helperSearchPlaceholder": "Chèche kliyan, biznis, travay, oswa nòt...",
+    "helperSearchPlaceholder": "Chèche kliyan ak travay",
     "filteredUnreadEmpty": {
       "title": "Ou a jou.",
       "text": "Pa gen konvèsasyon ki poko li kounye a. Retounen nan Tout pou wè rès yo."
@@ -6199,6 +6200,14 @@
     "guestInquiryReplyPlaceholder": "Ekri yon repons pou envite a…",
     "guestInquirySendReply": "Voye repons",
     "guestInquirySendError": "Pa t kapab voye repons lan. Eseye ankò.",
+    "guestHeroKicker": "Envite · repons yo rive an dirèk nan app la lè envite a konekte",
+    "guestHeroAskedAbout": "{{name}} te mande sou {{topic}}",
+    "guestHeroAsked": "{{name}} te voye yon demann",
+    "guestQuickPriceList": "Voye lis pri yo",
+    "guestQuickAskNeeds": "Mande sa yo bezwen fè",
+    "guestQuickIntakeForm": "Voye fòm admisyon an",
+    "guestQuickPriceListText": "Men lis pri mwen:",
+    "guestQuickAskNeedsText": "Èske ou ka di m yon ti kras plis sou sa ou bezwen fè?",
     "you": "Ou",
     "quoteHistory": {
       "button": "Istwa devis yo",
@@ -6402,7 +6411,10 @@
     "readAloudUnsupported": "Lekti byen fò pa sipòte nan navigatè sa a",
     "altTextLabel": "Dekri imaj sa a pou lektè ekran yo",
     "altTextPlaceholder": "Egzanp: yon tiyo k ap koule anba lavabo a",
-    "keyboardHint": "Sèvi ak flèch yo pou w deplase ant konvèsasyon yo, Antre pou ouvri, Echap pou retounen."
+    "keyboardHint": "Sèvi ak flèch yo pou w deplase ant konvèsasyon yo, Antre pou ouvri, Echap pou retounen.",
+    "keyboardHelp": "Rakoursi klavye",
+    "shortcutListSearch": "Ctrl+K mete konsantre sou rechèch konvèsasyon an.",
+    "shortcutThreadSearch": "Ctrl+F chèche nan konvèsasyon ki louvri a."
   },
   "msgComposer": {
     "draftPrefix": "Bouyon: {{text}}",
@@ -53509,7 +53521,8 @@
       "paid": "Peye",
       "open": "Louvri",
       "unpaid": "Poko peye: {{amount}}",
-      "loadFailed": "Nou pa t kapab chaje detay konvesasyon an."
+      "loadFailed": "Nou pa t kapab chaje detay konvesasyon an.",
+    "createBooking": "Kreye rezervasyon"
     },
     "pay": {
       "shortcut": "Peye {{amount}}"
@@ -53573,6 +53586,31 @@
       "rescheduleProposed": "Yo pwopoze yon nouvo le. Lot pati a ap konfime.",
       "currentSlot": "Le aktyel: {{date}} {{start}} rive {{end}}",
       "currentSlotOption": "Le aktyel"
+    },
+    "hero": {
+      "customerKicker": "Travay ou",
+      "tomorrow": "Demen",
+      "unpaid": "Poko peye",
+      "noJobTitle": "Pa gen travay ki lye ak konvèsasyon sa a pou kounye a",
+      "noJobBody": "Anyen pa gen devis, anyen pa peye, anyen pa pwograme pou kounye a.",
+      "askUpdate": "Mande yon mizajou",
+      "askUpdateText": "Èske ou ka voye yon ti mizajou sou travay sa a pou mwen?",
+      "changeTime": "Chanje lè a",
+      "sendPhoto": "Voye yon foto",
+      "sendQuote": "Voye yon devis",
+      "proposeTime": "Pwopoze yon lè",
+      "lead": "Nouvo kontak",
+      "businessKicker": "Konvèsasyon biznis",
+      "businessCustomer": "Kliyan",
+      "businessSubject": "Sijè",
+      "businessType": "Kalite",
+      "businessTypeCustomer": "Kliyan",
+      "businessTypeTeam": "Ekip",
+      "businessStatus": {
+        "active": "Aktif",
+        "resolved": "Rezoud",
+        "archived": "Achive"
+      }
     }
   },
   "msgTrust": {
@@ -53692,7 +53730,17 @@
       "today": "Jodi a",
       "yesterday": "Yè",
       "thisWeek": "Semèn sa a",
-      "older": "Pi ansyen"
+      "older": "Pi ansyen",
+      "needsYou": "Bezwen ou",
+      "activeJobs": "Travay aktif",
+      "pastJobs": "Travay pase",
+      "newLeads": "Nouvo kontak",
+      "needsReply": "Bezwen repons",
+      "scheduled": "Pwograme",
+      "waitingPayment": "Ap tann peman",
+      "new": "Nouvo",
+      "active": "Aktif",
+      "resolved": "Rezoud"
     },
     "booking": {
       "quoted": "Pri voye",
@@ -53700,6 +53748,7 @@
       "scheduled": "Pwograme",
       "completed": "Konplete"
     },
+    "noJobYet": "Poko gen travay",
     "pin": "Epingle",
     "unpin": "Retire epingle",
     "mute": "Koupe son",

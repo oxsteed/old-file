@@ -1,0 +1,239 @@
+import { useTranslation } from 'react-i18next';
+import BookingTimeline from './BookingTimeline';
+import {
+  HELPER_QUOTE_STEPS,
+  deriveBusinessHero,
+  deriveCustomerHero,
+  deriveHelperHero,
+  deriveNoJobHero,
+  hasJobContext,
+  isBookingToday,
+  relativeDayKey,
+  resolveBusinessStatusKey,
+  resolveQuoteStatusKey,
+} from './msgThreadHero';
+import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
+import './MsgMoney.css';
+
+/** '09:00:00' -> '09:00'; anything else passes through unchanged. */
+function formatTimeOfDay(value) {
+  const text = String(value || '');
+  return /^\d{2}:\d{2}/.test(text) ? text.slice(0, 5) : text;
+}
+
+function formatHeroDate(value, locale) {
+  const text = String(value || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
+  const parsed = new Date(`${text}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return text;
+  return parsed.toLocaleDateString(locale || 'en', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+/**
+ * v2 slice 4: the persona thread hero. The work is the page, the chat is
+ * inside it: the customer hero is the job (timeline, arrival, amount, Pay,
+ * Reschedule), the helper hero is the quote pipeline with a today strip,
+ * the business hero is the ticket from real conversation fields, and a
+ * thread with no job collapses to the no-job state instead of $0.00s.
+ * Every fact comes from the money-context payload or the business
+ * conversation; nothing is invented.
+ */
+export default function ThreadHero({
+  persona,
+  money,
+  headerPay,
+  businessMeta,
+  otherName,
+  jobTitle,
+  onPay,
+  onReschedule,
+  onProposeTime,
+  onSendQuote,
+}) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language || 'en';
+
+  if (persona === 'business') {
+    const hero = deriveBusinessHero({ businessMeta, otherName, jobTitle });
+    if (!hero) return null;
+    const statusKey = resolveBusinessStatusKey(hero.status);
+    return (
+      <section className="msg-thread-hero" aria-label={t('msgMoney.hero.businessKicker')}>
+        <p className="msg-thread-hero__kicker">{t('msgMoney.hero.businessKicker')}</p>
+        {hero.subject ? <h2 className="msg-thread-hero__title">{hero.subject}</h2> : null}
+        <dl className="msg-thread-hero__ticket">
+          {hero.customer ? (
+            <div>
+              <dt>{t('msgMoney.hero.businessCustomer')}</dt>
+              <dd>{hero.customer}</dd>
+            </div>
+          ) : null}
+          {statusKey ? (
+            <div>
+              <dt>{t('msgMoney.panel.bookingStatus')}</dt>
+              <dd>{t(statusKey)}</dd>
+            </div>
+          ) : hero.status ? (
+            <div>
+              <dt>{t('msgMoney.panel.bookingStatus')}</dt>
+              <dd>{hero.status}</dd>
+            </div>
+          ) : null}
+          {hero.type ? (
+            <div>
+              <dt>{t('msgMoney.hero.businessType')}</dt>
+              <dd>{hero.type === 'team' ? t('msgMoney.hero.businessTypeTeam') : t('msgMoney.hero.businessTypeCustomer')}</dd>
+            </div>
+          ) : null}
+        </dl>
+      </section>
+    );
+  }
+
+  if (!hasJobContext(money)) {
+    const noJob = deriveNoJobHero({ persona, canQuote: Boolean(onSendQuote) });
+    return (
+      <section className="msg-thread-hero msg-thread-hero--no-job" aria-label={t('msgMoney.hero.noJobTitle')}>
+        <p className="msg-thread-hero__kicker">{t('msgMoney.hero.noJobTitle')}</p>
+        <p className="msg-thread-hero__line">{t('msgMoney.hero.noJobBody')}</p>
+        {noJob.canSendQuote ? (
+          <div className="msg-thread-hero__actions">
+            <button
+              type="button"
+              className="msg-thread-hero__btn msg-thread-hero__btn--primary"
+              onClick={onSendQuote}
+              data-track-private
+            >
+              {t('msgMoney.hero.sendQuote')}
+            </button>
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+
+  if (persona === 'helper') {
+    const hero = deriveHelperHero({ money });
+    if (!hero) return null;
+    const quoteKey = hero.quote ? resolveQuoteStatusKey(hero.quote.status) : null;
+    const today = hero.todayBooking && isBookingToday(hero.todayBooking);
+    return (
+      <>
+        {today ? (
+          <div className="msg-thread-today-strip" role="status">
+            <span className="msg-thread-today-strip__label">{t('msgThread.today')}</span>
+            <span>
+              {hero.todayBooking.start ? formatTimeOfDay(hero.todayBooking.start) : ''}
+              {hero.todayBooking.start && hero.todayBooking.end ? '–' : ''}
+              {hero.todayBooking.end ? formatTimeOfDay(hero.todayBooking.end) : ''}
+              {hero.todayBooking.serviceName ? ` · ${hero.todayBooking.serviceName}` : ''}
+            </span>
+          </div>
+        ) : null}
+        <section className="msg-thread-hero" aria-label={hero.title || t('msgMoney.hero.lead')}>
+          <p className="msg-thread-hero__kicker">
+            {hero.step === 'lead' ? t('msgMoney.hero.lead') : (quoteKey ? t(quoteKey) : t('msgMoney.hero.lead'))}
+          </p>
+          {hero.title ? <h2 className="msg-thread-hero__title">{hero.title}</h2> : null}
+          {hero.validUntil ? (
+            <p className="msg-thread-hero__line">
+              {t('msgMoney.panel.quoteValidUntil', { date: formatHeroDate(hero.validUntil, locale) })}
+            </p>
+          ) : null}
+          <ol className="msg-money-timeline" aria-label={t('msgMoney.timeline.label')}>
+            {HELPER_QUOTE_STEPS.map((step, index) => {
+              const state = index < hero.stepIndex ? 'done' : index === hero.stepIndex ? 'current' : 'upcoming';
+              const label = step === 'lead'
+                ? t('msgMoney.hero.lead')
+                : step === 'paid'
+                  ? t('msgMoney.panel.paid')
+                  : t(`msgMoney.timeline.${step}`);
+              return (
+                <li
+                  key={step}
+                  className={`msg-money-timeline-step is-${state}`}
+                  aria-current={state === 'current' ? 'step' : undefined}
+                >
+                  <span className="msg-money-timeline-dot" aria-hidden />
+                  <span className="msg-money-timeline-name">{label}</span>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="msg-thread-hero__actions">
+            {hero.amountCents ? (
+              <span className="msg-thread-hero__amount">
+                {formatCents(hero.amountCents, locale)}
+                {quoteKey ? <small>{` · ${t(quoteKey)}`}</small> : null}
+              </span>
+            ) : <span className="msg-thread-hero__amount" />}
+            {onProposeTime ? (
+              <button
+                type="button"
+                className="msg-thread-hero__btn msg-thread-hero__btn--primary"
+                onClick={onProposeTime}
+                data-track-private
+              >
+                {t('msgMoney.hero.proposeTime')}
+              </button>
+            ) : null}
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  // Customer hero (default persona).
+  const hero = deriveCustomerHero({ money, headerPay });
+  if (!hero) return null;
+  const booking = hero.booking;
+  const dayKey = booking?.date ? relativeDayKey(booking.date) : 'date';
+  const datePart = booking?.date
+    ? (dayKey === 'today' ? t('msgThread.today') : dayKey === 'tomorrow' ? t('msgMoney.hero.tomorrow') : formatHeroDate(booking.date, locale))
+    : '';
+  const timePart = booking?.start
+    ? `${formatTimeOfDay(booking.start)}${booking.end ? `–${formatTimeOfDay(booking.end)}` : ''}`
+    : '';
+  const arrivalParts = [datePart, timePart, booking?.serviceLocation || ''].filter(Boolean);
+  return (
+    <section className="msg-thread-hero" aria-label={t('msgMoney.hero.customerKicker')}>
+      <p className="msg-thread-hero__kicker">
+        {t('msgMoney.hero.customerKicker')}
+        {datePart ? ` · ${datePart}` : ''}
+      </p>
+      {hero.title ? <h2 className="msg-thread-hero__title">{hero.title}</h2> : null}
+      {arrivalParts.length > 0 ? (
+        <p className="msg-thread-hero__line">{arrivalParts.join(' · ')}</p>
+      ) : null}
+      {hero.stage ? <BookingTimeline stage={hero.stage} /> : null}
+      <div className="msg-thread-hero__actions">
+        {hero.amountCents ? (
+          <span className="msg-thread-hero__amount">
+            {formatCents(hero.amountCents, locale)}
+            {hero.amountState === 'unpaid' ? <small>{` · ${t('msgMoney.hero.unpaid')}`}</small> : null}
+          </span>
+        ) : <span className="msg-thread-hero__amount" />}
+        {hero.canReschedule ? (
+          <button
+            type="button"
+            className="msg-thread-hero__btn"
+            onClick={() => onReschedule?.(hero.rescheduleBooking)}
+            data-track-private
+          >
+            {t('msgMoney.booking.reschedule')}
+          </button>
+        ) : null}
+        {hero.canPay ? (
+          <button
+            type="button"
+            className="msg-thread-hero__btn msg-thread-hero__btn--primary"
+            onClick={onPay}
+            data-track-private
+          >
+            {t('msgMoney.pay.shortcut', { amount: formatCents(hero.amountCents, locale) })}
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
