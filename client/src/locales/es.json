@@ -5810,6 +5810,7 @@
     "selectConversationHint": "Abre un hilo para seguir hablando, o inicia uno desde un perfil, una reserva o un trabajo.",
     "jumpToLatest": "Mensajes nuevos",
     "characterCount": "Quedan {{count}}",
+    "characterMax": "{{max}} caracteres como máximo",
     "refresh": "Actualizar",
     "loadFailed": "No se pudieron cargar las conversaciones. Inténtalo de nuevo.",
     "loadFailedTitle": "No se pudo cargar tu bandeja.",
