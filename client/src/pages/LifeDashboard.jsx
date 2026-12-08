@@ -29,6 +29,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import { getLifeSnapshot } from '../api/lifeSnapshot';
+import { appLocale, formatLifeCents, formatLifeDollars, lifeCurrencyForUser } from '../lib/lifeMoney';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
@@ -72,10 +73,10 @@ function StatRow({ label, value, hint }) {
   );
 }
 
-function fmtCurrency(cents, currency = 'USD') {
-  if (cents == null || isNaN(cents)) return '—';
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(cents / 100);
-}
+// D-1618 (HL-02): the Life APIs return dollars, not cents. The old local
+// fmtCurrency divided every value by 100, so $1,250 of income rendered as
+// $13. Dollar API values go through formatLifeDollars (no division); only
+// values that really are cents use formatLifeCents. See lib/lifeMoney.js.
 
 function PulseRing({ score }) {
   // score 0..100
@@ -220,9 +221,14 @@ function CrossSellPanel({ vehicles, homes, goals, expenses, summary, loaded, t }
 }
 
 export default function LifeDashboard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
-  const currency = user?.preferred_currency || 'USD';
+  // D-1618/D-1619: money locale follows the language selected in-app, and
+  // the currency is the user's own (preferred_currency, else their
+  // country's). No USD default, no browser-locale default.
+  const moneyLocale = appLocale(i18n?.language);
+  const moneyCurrency = lifeCurrencyForUser(user);
+  const moneyOpts = { currency: moneyCurrency, locale: moneyLocale };
 
   const [pulse, setPulse] = useState(null);
   const [needs, setNeeds] = useState([]);
@@ -375,11 +381,11 @@ export default function LifeDashboard() {
             title={t('dashboards.life.thisMonth', { defaultValue: 'This month' })}
             icon={<Wallet size={16} className="text-orange-500" />}
           >
-            <StatRow label={t('dashboards.life.income', { defaultValue: 'Income' })} value={fmtCurrency(summary?.total_income, currency)} />
-            <StatRow label={t('dashboards.life.expenses', { defaultValue: 'Expenses' })} value={fmtCurrency(summary?.total_expenses, currency)} />
+            <StatRow label={t('dashboards.life.income', { defaultValue: 'Income' })} value={formatLifeDollars(summary?.total_income, moneyOpts)} />
+            <StatRow label={t('dashboards.life.expenses', { defaultValue: 'Expenses' })} value={formatLifeDollars(summary?.total_expenses, moneyOpts)} />
             <StatRow
               label={t('dashboards.life.net', { defaultValue: 'Net' })}
-              value={monthlyNet == null ? '—' : fmtCurrency(monthlyNet, currency)}
+              value={monthlyNet == null ? '—' : formatLifeDollars(monthlyNet, moneyOpts)}
               hint={monthlyNet != null && monthlyNet < 0 ? t('dashboards.life.netNegative', { defaultValue: 'You spent more than you earned' }) : null}
             />
           </Card>
@@ -390,7 +396,7 @@ export default function LifeDashboard() {
           >
             <StatRow
               label={t('dashboards.life.expectedSpend', { defaultValue: 'Expected spend' })}
-              value={fmtCurrency(projection?.total_cents, currency)}
+              value={formatLifeCents(projection?.total_cents, moneyOpts)}
             />
             <StatRow
               label={t('dashboards.life.upcomingNeeds', { defaultValue: 'Active needs' })}
@@ -402,7 +408,7 @@ export default function LifeDashboard() {
                 <div className="text-sm font-semibold mt-0.5">{next30Need.title}</div>
                 <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
                   {next30Need.due_date ? new Date(next30Need.due_date).toLocaleDateString() : ''}
-                  {next30Need.estimated_cost ? ` · ${fmtCurrency((next30Need.estimated_cost || 0) * 100, currency)}` : ''}
+                  {next30Need.estimated_cost ? ` · ${formatLifeCents((next30Need.estimated_cost || 0) * 100, moneyOpts)}` : ''}
                 </div>
               </div>
             )}
@@ -430,7 +436,7 @@ export default function LifeDashboard() {
                       </div>
                     </div>
                     <div className={`text-sm font-semibold ${e.type === 'income' ? 'text-green-400' : 'text-red-400'}`}>
-                      {e.type === 'income' ? '+' : '-'}{fmtCurrency(Math.round(parseFloat(e.amount || 0) * 100), currency)}
+                      {e.type === 'income' ? '+' : '-'}{formatLifeCents(Math.round(parseFloat(e.amount || 0) * 100), moneyOpts)}
                     </div>
                   </li>
                 ))}

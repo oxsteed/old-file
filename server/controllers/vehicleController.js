@@ -143,10 +143,14 @@ exports.addVehicle = async (req, res) => {
       }
     }
 
+    // D-1616: column-list ON CONFLICT, not ON CONSTRAINT. The
+    // uq_user_vehicles_per_user name is a unique expression index
+    // (user_id, make_id, model_id, COALESCE(year, 0)), not a constraint,
+    // so ON CONFLICT ON CONSTRAINT raised on every add (HL-01).
     const { rows } = await db.query(
       `INSERT INTO user_vehicles (user_id, make_id, make_name, model_id, model_name, year, nickname, notes)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT ON CONSTRAINT uq_user_vehicles_per_user DO NOTHING
+       ON CONFLICT (user_id, make_id, model_id, COALESCE(year, 0)) DO NOTHING
        RETURNING id, make_id, make_name, model_id, model_name, year, nickname, notes, created_at`,
       [
         req.user.id,
@@ -161,7 +165,23 @@ exports.addVehicle = async (req, res) => {
     );
 
     if (!rows.length) {
-      return res.status(409).json({ error: 'This vehicle is already in your garage' });
+      // D-1616: a duplicate add is idempotent, not an error. The DO NOTHING
+      // path means the vehicle is already in the garage; return the
+      // existing row so the add form succeeds instead of failing.
+      const { rows: existing } = await db.query(
+        `SELECT id, make_id, make_name, model_id, model_name, year, nickname, notes, created_at
+           FROM user_vehicles
+          WHERE user_id = $1 AND make_id = $2 AND model_id = $3
+            AND COALESCE(year, 0) = COALESCE($4, 0)`,
+        [req.user.id, parseInt(make_id, 10), parseInt(model_id, 10), year ? parseInt(year, 10) : null]
+      );
+      if (!existing.length) {
+        // D-1620: unreachable in practice (DO NOTHING only fires on a
+        // conflict, so the row must exist), but keep the old 409 rather
+        // than returning a 200 with no vehicle if the SELECT ever misses.
+        return res.status(409).json({ error: 'This vehicle is already in your garage' });
+      }
+      return res.status(200).json(existing[0]);
     }
     return res.status(201).json(rows[0]);
   } catch (err) {
