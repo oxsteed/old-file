@@ -116,7 +116,7 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
     const email = `g12i-${id}@example.invalid`;
     await db.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, default_mode, email_verified, is_active, onboarding_completed, didit_status, didit_verified_at)
-       VALUES ($1, $2, 'x', 'Franchise', 'Fixture', $3, $4, TRUE, TRUE, TRUE, 'pending', NULL)`,
+       VALUES ($1, $2, 'x', 'Franchise', 'Fixture', $3, $4, TRUE, TRUE, TRUE, 'verified', NOW())`,
       [id, email, role, role === 'super_admin' ? 'admin' : 'customer'],
     );
     mockRoles.set(id, role);
@@ -168,7 +168,10 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
   }
 
   // A launched territory with a live per-territory grant for the operator,
-  // so the grant-revocation half of 645 can be proven.
+  // so the grant-revocation half of 645 can be proven. The launch goes
+  // through the FRA-01/02 Tier 1 pipeline: approve (offers the
+  // territory), operator accepts, agreement signed, readiness passed,
+  // then two different admins PATCH status=launched (maker-checker).
   async function makeLaunchedApplication(operator) {
     const applicationId = await makeApplication(operator);
     const { rows: [business] } = await db.query(
@@ -180,7 +183,36 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
       'UPDATE franchise_applications SET linked_business_id = $2 WHERE id = $1',
       [applicationId, business.id],
     );
-    await setStatus(applicationId, 'launched');
+    await setStatus(applicationId, 'approved');
+    await request(app)
+      .post(`/api/franchise/my-applications/${applicationId}/acceptance`)
+      .set('x-test-user', operator.id)
+      .send({ decision: 'accepted' })
+      .expect(200);
+    await request(app)
+      .post(`/api/franchise/applications/${applicationId}/agreement/sign`)
+      .set('x-test-user', operator.id)
+      .send({ signed_by_name: 'Franchise Fixture' })
+      .expect(200);
+    const reviewer = await addUser('super_admin');
+    await request(app)
+      .post(`/api/franchise/applications/${applicationId}/readiness-review`)
+      .set('x-test-user', reviewer.id)
+      .send({ outcome: 'passed', notes: 'Ready to open.' })
+      .expect(201);
+    const maker = await addUser('super_admin');
+    const checker = await addUser('super_admin');
+    const requested = await request(app)
+      .patch(`/api/franchise/applications/${applicationId}`)
+      .set('x-test-user', maker.id)
+      .send({ status: 'launched' })
+      .expect(409);
+    expect(requested.body.code).toBe('second_approver_required');
+    await request(app)
+      .patch(`/api/franchise/applications/${applicationId}`)
+      .set('x-test-user', checker.id)
+      .send({ status: 'launched' })
+      .expect(200);
     return applicationId;
   }
 

@@ -18,6 +18,7 @@ import VoiceRecorder from './VoiceRecorder';
 import LocationShare from './LocationShare';
 import {
   buildSendMetadata,
+  composerFooterState,
   defaultScheduleTime,
   extractMentions,
   filterMembers,
@@ -509,7 +510,11 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     }
   };
 
-  const remaining = MAX_CHARS - (value || '').length;
+  // D-1632: footer rule lives in composerFooterState (msgComposerUtils.js);
+  // the value is the draft restored from localStorage on mount, so a
+  // non-empty trimmed value means a draft is persisted for this thread.
+  const footer = composerFooterState(value, MAX_CHARS);
+  const remaining = footer.remaining;
   const canSend = !disabled
     && Boolean((value || '').trim() || pendingAttachments.length > 0)
     && !sending && !uploading;
@@ -810,13 +815,15 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           )}
         </span>
         <span>{t('messages.shiftEnter')}</span>
-        {(value || '').trim() && (
+        {footer.showDraftSaved && (
           <span className="msg-draft-saved">{t('msgComposer.draftSaved')}</span>
         )}
-        {remaining < 500 && (
+        {footer.characterHint.kind === 'remaining' ? (
           <span className={remaining < 0 ? 'over' : ''}>
             {t('messages.characterCount', { count: remaining })}
           </span>
+        ) : (
+          <span>{t('messages.characterMax', { max: footer.characterHint.max.toLocaleString() })}</span>
         )}
       </div>
 

@@ -5870,6 +5870,21 @@ exports.updateOrderStatus = async (req, res, next) => {
       if (status === 'completed') {
         try {
           const { accrueTerritoryRoyalty } = require('../services/franchiseRoyaltyService');
+          // FRA-03 (D-1627): the restaurant's ISO-2 address country
+          // scopes the territory-point fallback (legacy orders with no
+          // location). Kitchen-screen/device transitions resolve a
+          // settings-only restaurant row, so fall back to a one-row
+          // lookup; an unresolvable country accrues nothing.
+          let royaltyCountry = restaurant.address_country || null;
+          if (!royaltyCountry && !order.location_id) {
+            try {
+              const { rows: [countryRow] } = await pool.query(
+                'SELECT address_country FROM food_restaurants WHERE id = $1',
+                [order.restaurant_id]
+              );
+              royaltyCountry = countryRow?.address_country || null;
+            } catch { /* fail closed: no country, no territory-point accrual */ }
+          }
           await accrueTerritoryRoyalty({
             client: pool,
             amountCents: Number(order.total_cents || 0),
@@ -5880,6 +5895,7 @@ exports.updateOrderStatus = async (req, res, next) => {
             locationId: order.location_id ?? null,
             city: restaurant.address_city || null,
             region: restaurant.address_state || null,
+            country: royaltyCountry,
             sourceType: 'food_order',
             sourceId: String(order.id),
             description: `Territory royalty — food order #${order.id} in ${restaurant.address_city || restaurant.address_state || ''}`,

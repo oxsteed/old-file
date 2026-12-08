@@ -5812,6 +5812,7 @@
     "selectConversationHint": "افتح موضوعًا للمتابعة، أو ابدأ واحدًا من ملف مساعد أو حجز أو عمل.",
     "jumpToLatest": "رسائل جديدة",
     "characterCount": "متبقٍ {{count}}",
+    "characterMax": "{{max}} حرف كحد أقصى",
     "refresh": "تحديث",
     "loadFailed": "تعذر تحميل المحادثات. حاول مرة أخرى.",
     "loadFailedTitle": "تعذر تحميل صندوق الوارد.",
@@ -15422,7 +15423,8 @@
     "paymentWaitingRenter": "بانتظار تسجيل المستأجر للدفع.",
     "paymentProofLabel": "تم تسجيل الدفع: {{reference}} · ${{amount}}",
     "paymentConfirmReceipt": "تأكيد الاستلام",
-    "paymentConfirmHint": "أكّد فقط عند وصول المبلغ فعلًا. يجعل هذا الفاتورة غير قابلة للتغيير ويحتفظ بالضمان.",
+    "paymentConfirmHint": "أكّد فقط عند وصول المبلغ فعلًا. يسجّل هذا تأكيدك ويجعل الفاتورة غير قابلة للتغيير. يبقى مبلغ الضمان لديك بصفتك المالك، وليس لدى OxSteed.",
+    "paymentOffPlatformDisclosure": "تدفع للمالك مباشرةً، خارج OxSteed. لا تحتفظ OxSteed بالمال، ومبلغ الضمان لدى المالك.",
     "paymentReferenceRequired": "أدخل مرجع الدفع.",
     "paymentAmountRequired": "أدخل المبلغ الذي دفعته.",
     "paymentRecordFailed": "تعذّر تسجيل الدفع",
@@ -53565,6 +53567,12 @@
       "unknownContact": "جهة اتصال غير معروفة",
       "noJob": "لا توجد مهمة مرتبطة بهذه المحادثة.",
       "noBookingYet": "لا يوجد حجز بعد.",
+      "bookingWhen": "متى",
+      "bookingStatus": "الحالة",
+      "bookingWhere": "أين",
+      "quoteHistory": "سجل عروض الأسعار",
+      "viewQuoteHistory": "عرض سجل عروض الأسعار",
+      "quoteValidUntil": "صالح حتى {{date}}",
       "quoted": "عرض السعر",
       "accepted": "مقبول",
       "paid": "مدفوع",
@@ -53575,6 +53583,7 @@
     "pay": {
       "shortcut": "ادفع {{amount}}"
     },
+    "call": "اتصال",
     "payout": {
       "none": "لا توجد دفعة لهذه المحادثة بعد.",
       "payable_created": "تم إنشاء الدفعة: {{amount}}",

@@ -31,7 +31,7 @@ const crypto = require('crypto');
 const url = process.env.STATEMENT_TEST_DATABASE_URL;
 if (url) {
   const target = new URL(url);
-  if (!['127.0.0.1', 'localhost'].includes(target.hostname) || target.pathname !== '/credit_statement_test') {
+  if (!['127.0.0.1', 'localhost'].includes(target.hostname) || !['/credit_statement_test', '/credit_statement_test_fra'].includes(target.pathname)) {
     throw new Error('Item 44 fixtures require the disposable statement test database');
   }
   process.env.DATABASE_URL = url;
@@ -316,7 +316,7 @@ describeDb('explicit franchise store-to-agreement mapping (item 44)', () => {
     );
     const territory = await accrueTerritoryRoyalty({
       client, amountCents: 10000,
-      city: 'Springfield', region: 'OH',
+      city: 'Springfield', region: 'OH', country: 'US',
       sourceType: 'job', sourceId: 'item44-job-1',
       description: 'item 44 test',
     });

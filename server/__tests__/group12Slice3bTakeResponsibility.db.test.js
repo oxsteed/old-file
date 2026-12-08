@@ -102,7 +102,7 @@ describeDb('Group 12 Slice 3b: Take responsibility (608, 606, 607, 609, 610)', (
     const id = randomUUID();
     await db.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, default_mode, email_verified, is_active, onboarding_completed, didit_status, didit_verified_at)
-       VALUES ($1, $2, 'x', 'Franchise', 'Fixture', $3, $4, TRUE, TRUE, TRUE, 'pending', NULL)`,
+       VALUES ($1, $2, 'x', 'Franchise', 'Fixture', $3, $4, TRUE, TRUE, TRUE, 'verified', NOW())`,
       [id, `g12b-${id}@example.invalid`, role, role === 'super_admin' ? 'admin' : 'customer'],
     );
     mockRoles.set(id, role);

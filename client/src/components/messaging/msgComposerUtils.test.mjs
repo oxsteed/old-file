@@ -4,6 +4,7 @@ import {
   EMOJI_CATEGORIES,
   GIF_CATALOG,
   buildSendMetadata,
+  composerFooterState,
   defaultScheduleTime,
   extractMentions,
   filterMembers,
@@ -115,6 +116,27 @@ test('draft previews collapse whitespace and truncate', () => {
   assert.equal(formatDraftPreview(''), '');
   assert.equal(formatDraftPreview('x'.repeat(61)), `${'x'.repeat(59)}…`);
   assert.equal(formatDraftPreview('short'), 'short');
+});
+
+test('composer footer shows Draft saved only for a persisted draft (D-1632)', () => {
+  // (1) Empty composer + no saved draft: no "Draft saved", max hint shown.
+  assert.deepEqual(composerFooterState('', 4000), {
+    showDraftSaved: false,
+    characterHint: { kind: 'max', max: 4000 },
+    remaining: 4000,
+  });
+  assert.equal(composerFooterState('   ', 4000).showDraftSaved, false);
+  assert.equal(composerFooterState(null, 4000).showDraftSaved, false);
+  assert.equal(composerFooterState(undefined, 4000).showDraftSaved, false);
+  // (2) Restored / (3) typed non-empty draft: "Draft saved" shows.
+  assert.equal(composerFooterState('Hello', 4000).showDraftSaved, true);
+  assert.equal(composerFooterState('  hello  ', 4000).showDraftSaved, true);
+  // Character hint: the max while there is room, the live countdown once
+  // within 500 of the limit (previous countdown behavior, kept).
+  assert.deepEqual(composerFooterState('x'.repeat(3500), 4000).characterHint, { kind: 'max', max: 4000 });
+  assert.deepEqual(composerFooterState('x'.repeat(3600), 4000).characterHint, { kind: 'remaining', count: 400 });
+  assert.equal(composerFooterState('x'.repeat(4000), 4000).remaining, 0);
+  assert.equal(composerFooterState('x'.repeat(4001), 4000).remaining, -1);
 });
 
 test('location helpers build text, links, and live state', () => {

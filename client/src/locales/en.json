@@ -5812,6 +5812,7 @@
     "selectConversationHint": "Choose a thread to keep talking, or start one from a helper profile, booking, or job.",
     "jumpToLatest": "New messages",
     "characterCount": "{{count}} left",
+    "characterMax": "{{max}} characters max",
     "refresh": "Refresh",
     "loadFailed": "Could not load conversations. Try again.",
     "loadFailedTitle": "Your inbox could not be loaded.",
@@ -15422,7 +15423,8 @@
     "paymentWaitingRenter": "Waiting for the renter to record the payment.",
     "paymentProofLabel": "Payment recorded: {{reference}} · ${{amount}}",
     "paymentConfirmReceipt": "Confirm receipt",
-    "paymentConfirmHint": "Confirm only when the money has arrived. This makes the invoice immutable and holds the deposit.",
+    "paymentConfirmHint": "Confirm only when the money has arrived. This records your confirmation and makes the invoice immutable. The deposit is held by you, the owner, not by OxSteed.",
+    "paymentOffPlatformDisclosure": "You pay the owner directly, outside OxSteed. OxSteed does not hold the money, and the deposit is held by the owner.",
     "paymentReferenceRequired": "Enter the payment reference.",
     "paymentAmountRequired": "Enter the amount you paid.",
     "paymentRecordFailed": "Could not record the payment",
@@ -53451,6 +53453,12 @@
       "unknownContact": "Unknown contact",
       "noJob": "No job linked to this conversation.",
       "noBookingYet": "No booking yet.",
+      "bookingWhen": "When",
+      "bookingStatus": "Status",
+      "bookingWhere": "Where",
+      "quoteHistory": "Quote history",
+      "viewQuoteHistory": "View quote history",
+      "quoteValidUntil": "Valid until {{date}}",
       "quoted": "Quoted",
       "accepted": "Accepted",
       "paid": "Paid",
@@ -53461,6 +53469,7 @@
     "pay": {
       "shortcut": "Pay {{amount}}"
     },
+    "call": "Call",
     "payout": {
       "none": "No payout for this conversation yet.",
       "payable_created": "Payable created: {{amount}}",

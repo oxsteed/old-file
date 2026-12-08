@@ -147,6 +147,44 @@ async function processDirectCalendarReminders() {
 // pressure, not double-completion. The caller (the starter) holds the
 // fenced lock across the whole bounded run, so batches from one pass
 // cannot interleave with another tick or replica.
+// FRA-03 (D-1624): a Direct booking carries no country of its own —
+// quote_requests has a free-text service address and a city, but no
+// country column. Resolve it from the customer's own saved Direct
+// service locations: a location in the service city wins; otherwise
+// the customer's default location. Ambiguous (the same city saved in
+// two countries) or absent means null: the accrual fails closed and
+// the miss is logged, never a US default.
+async function resolveDirectServiceCountry(client, visit) {
+  if (!visit.service_city || !visit.user_id) return null;
+  const { rows: cityRows } = await client.query(
+    `SELECT DISTINCT UPPER(TRIM(country_code)) AS country_code
+       FROM direct_customer_locations
+      WHERE user_id = $1 AND LOWER(TRIM(city)) = LOWER(TRIM($2))`,
+    [visit.user_id, visit.service_city]
+  );
+  if (cityRows.length === 1) return cityRows[0].country_code || null;
+  if (cityRows.length > 1) {
+    logger.warn('[direct] ambiguous service country for royalty; skipping accrual', {
+      requestId: visit.id, serviceCity: visit.service_city,
+    });
+    return null;
+  }
+  const { rows: [defaultRow] } = await client.query(
+    `SELECT UPPER(TRIM(country_code)) AS country_code
+       FROM direct_customer_locations
+      WHERE user_id = $1 AND is_default = TRUE
+      ORDER BY updated_at DESC LIMIT 1`,
+    [visit.user_id]
+  );
+  if (!defaultRow?.country_code) {
+    logger.warn('[direct] no service country resolvable for royalty; skipping accrual', {
+      requestId: visit.id, serviceCity: visit.service_city,
+    });
+    return null;
+  }
+  return defaultRow.country_code;
+}
+
 async function completeFinishedDirectVisits() {
   let total = 0;
   for (;;) {
@@ -175,7 +213,7 @@ async function completeFinishedDirectVisits() {
     total += completedIds.length;
     try {
       const { rows: done } = await db.query(
-        `SELECT id, quote_amount_cents, service_city
+        `SELECT id, user_id, quote_amount_cents, service_city
            FROM quote_requests
           WHERE id = ANY($1::bigint[])`,
         [completedIds]
@@ -188,6 +226,10 @@ async function completeFinishedDirectVisits() {
             amountCents: Number(visit.quote_amount_cents || 0),
             city: visit.service_city || null,
             region: null,
+            // FRA-03 (D-1624): a Direct booking carries no country of
+            // its own; resolve it from the customer's saved Direct
+            // service locations (see resolveDirectServiceCountry).
+            country: await resolveDirectServiceCountry(db, visit),
             sourceType: 'direct_booking',
             sourceId: String(visit.id),
             description: `Territory royalty — Direct booking #${visit.id}`,

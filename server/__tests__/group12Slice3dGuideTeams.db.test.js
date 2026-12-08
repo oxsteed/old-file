@@ -101,7 +101,7 @@ describeDb('Group 12 Slice 3d: Guide teams (616-620)', () => {
     const email = `g12d-${id}@example.invalid`;
     await db.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, default_mode, email_verified, is_active, onboarding_completed, didit_status, didit_verified_at)
-       VALUES ($1, $2, 'x', 'Franchise', 'Fixture', $3, $4, TRUE, TRUE, TRUE, 'pending', NULL)`,
+       VALUES ($1, $2, 'x', 'Franchise', 'Fixture', $3, $4, TRUE, TRUE, TRUE, 'verified', NOW())`,
       [id, email, role, role === 'super_admin' ? 'admin' : 'customer'],
     );
     mockRoles.set(id, role);

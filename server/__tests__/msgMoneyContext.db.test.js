@@ -128,8 +128,8 @@ describeDb('msgMoney controller (slice E)', () => {
     );
     ({ rows: [{ id: bookingId }] } = await db.query(
       `INSERT INTO booking_requests (customer_id, helper_id, conversation_id, service_name,
-         requested_date, requested_start_time, requested_end_time, status)
-       VALUES ($1, $2, $3, 'Fix leaking kitchen sink', CURRENT_DATE + 7, '09:00:00', '10:00:00', 'accepted')
+         requested_date, requested_start_time, requested_end_time, service_location, status)
+       VALUES ($1, $2, $3, 'Fix leaking kitchen sink', CURRENT_DATE + 7, '09:00:00', '10:00:00', 'Customer home, 12 Main St', 'accepted')
        RETURNING id`,
       [customer, helper, conversationId],
     ));
@@ -177,6 +177,27 @@ describeDb('msgMoney controller (slice E)', () => {
     expect(res.body.contact.name).toMatch(/Helper/);
     expect(res.body.job.title).toBe('Fix leaking kitchen sink');
     expect(res.body.bookingStage).toEqual({ stage: 'scheduled', index: 2 });
+    // D-1638: the booking carries the When/Status/Where fields the panel
+    // renders (date/start/end/status/service_location).
+    expect(res.body.booking.serviceName).toBe('Fix leaking kitchen sink');
+    expect(res.body.booking.status).toBe('accepted');
+    expect(String(res.body.booking.date)).toMatch(/^\d{4}-\d{2}-\d{2}/);
+    expect(String(res.body.booking.start)).toMatch(/^09:00/);
+    expect(String(res.body.booking.end)).toMatch(/^10:00/);
+    expect(res.body.booking.serviceLocation).toBe('Customer home, 12 Main St');
+    // D-1639: the quotes array carries the shape the panel quote-history
+    // list renders (kind/id/status/total/paid/valid/version); only the
+    // non-superseded v2 row is returned.
+    expect(res.body.quotes).toHaveLength(1);
+    expect(res.body.quotes[0]).toMatchObject({
+      kind: 'helper',
+      id: String(quoteV2Id),
+      status: 'sent',
+      totalCents: 18500,
+      amountPaidCents: 0,
+      version: 2,
+    });
+    expect('validUntil' in res.body.quotes[0]).toBe(true);
     expect(res.body.totals.quotedCents).toBe(18500);
     expect(res.body.totals.openCents).toBe(5000);
     expect(res.body.unpaidPaymentRequest.id).toBe(String(payReqId));
@@ -191,6 +212,58 @@ describeDb('msgMoney controller (slice E)', () => {
       fakeReq({ id: stranger }, { conversationId }),
     );
     expect(res.statusCode).toBe(403);
+  });
+
+  test('contact.verified follows fresh Didit status; callablePhone only for a publicly-listed business (D-1634, D-1636)', async () => {
+    const asCustomer = () => call(
+      getMoneyContext,
+      fakeReq({ id: customer, first_name: 'Customer', last_name: 'SliceE' }, { conversationId }),
+    );
+
+    // Baseline: helper is not Didit-verified and has no business, so the
+    // panel shows no badge and no Call action (person-to-person thread).
+    let res = await asCustomer();
+    expect(res.statusCode).toBe(200);
+    expect(res.body.contact.verified).toBe(false);
+    expect(res.body.contact.callablePhone).toBeNull();
+
+    // Fresh Didit verification + a publicly-listed primary business phone
+    // (the same public-listing gate the business profile page enforces).
+    await db.query(
+      `UPDATE users SET didit_status = 'verified', didit_verified_at = NOW(),
+         email_verified = TRUE, onboarding_completed = TRUE WHERE id = $1`,
+      [helper],
+    );
+    const { rows: [{ id: businessId }] } = await db.query(
+      `INSERT INTO businesses (user_id, business_name, is_primary, is_active,
+          is_listed, setup_status, business_kind, phone)
+       VALUES ($1, 'Slice E Plumbing', TRUE, TRUE, TRUE, 'active', 'service', '+15551234567')
+       RETURNING id`,
+      [helper],
+    );
+    try {
+      res = await asCustomer();
+      expect(res.body.contact.verified).toBe(true);
+      expect(res.body.contact.callablePhone).toBe('+15551234567');
+
+      // Stale verification (older than the 2-year Didit window) reads as
+      // unverified, while the listed business phone stays callable.
+      await db.query(
+        `UPDATE users SET didit_verified_at = NOW() - INTERVAL '3 years' WHERE id = $1`,
+        [helper],
+      );
+      res = await asCustomer();
+      expect(res.body.contact.verified).toBe(false);
+      expect(res.body.contact.callablePhone).toBe('+15551234567');
+
+      // Unlisting the business removes the only entitled number: the Call
+      // action hides instead of exposing a non-public phone.
+      await db.query(`UPDATE businesses SET is_listed = FALSE WHERE id = $1`, [businessId]);
+      res = await asCustomer();
+      expect(res.body.contact.callablePhone).toBeNull();
+    } finally {
+      await db.query(`DELETE FROM businesses WHERE id = $1`, [businessId]);
+    }
   });
 
   test('checklist add, toggle, and list', async () => {

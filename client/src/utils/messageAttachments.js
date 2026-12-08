@@ -38,6 +38,15 @@ export function isImageAttachment(att) {
 }
 
 /**
+ * Slice H verification: a shared-cart attachment renders SharedCartCard
+ * (MessageAttachments.jsx:42-43), never a file row or image figure. The
+ * stored type is the literal 'shared_cart'.
+ */
+export function isSharedCartAttachment(att) {
+  return att?.type === 'shared_cart';
+}
+
+/**
  * Profile live-chat historically encoded files in message text.
  * Render those as attachments when the JSON column is empty.
  */
