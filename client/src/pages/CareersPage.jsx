@@ -261,7 +261,7 @@ export default function CareersPage() {
           role="search"
           onSubmit={(e) => { submitSearch(e); }} data-track="ui.22e920e77f.1"
         >
-          <input aria-label={t('careers.searchPlaceholder')} value={filters.q} onChange={(e) => set('q')(e.target.value)} placeholder={t('careers.searchPlaceholder')} />
+          <input aria-label={t('careers.hub.roleLabel')} value={filters.q} onChange={(e) => set('q')(e.target.value)} placeholder={t('careers.searchPlaceholder')} />
           <input aria-label={t('careers.filters.city')} value={filters.city} onChange={(e) => setCity(e.target.value)} placeholder={t('careers.filters.city')} />
           <input aria-label={t('careers.filters.near')} value={filters.near} onChange={(e) => set('near')(e.target.value)} placeholder={t('careers.filters.near')} />
           <select aria-label={t('careers.filters.radius')} value={filters.radius_km} onChange={(e) => set('radius_km')(Number(e.target.value))}>
@@ -291,9 +291,6 @@ export default function CareersPage() {
                   <option value="business">{t('careers.filters.businesses')}</option>
                 </select>
               ) : null}
-              <select aria-label={t('careers.mk.search.sort')} value={filters.sort} onChange={(e) => { const next = { ...filters, sort: e.target.value }; setFilters(next); search(next); }}>
-                {SEARCH_SORTS.map((s) => <option key={s} value={s}>{t(`careers.mk.search.sorts.${s}`)}</option>)}
-              </select>
               <select aria-label={t('careers.mk.search.industry')} value={filters.industry} onChange={(e) => set('industry')(e.target.value)}>
                 <option value="">{t('careers.mk.search.allIndustries')}</option>
                 {INDUSTRIES.map((x) => <option key={x} value={x}>{t(`careers.mk.industry.${x}`)}</option>)}
