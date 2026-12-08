@@ -112,6 +112,27 @@ export function messageDomId(messageId) {
   return `msg-${messageId}`;
 }
 
+/**
+ * Slice H verification (D-1638/D-1639): the i18n label for a receipt,
+ * mirroring the render branch in ConversationThread.jsx exactly (Seen with
+ * time -> seenAt, Seen -> seen, Delivered -> deliveredAt, Sending ->
+ * sending, anything else -> sent). Pure so the delivered state is
+ * testable without a DOM harness: a delivered-not-yet-read message maps
+ * to 'msgThread.deliveredAt' with its delivered_at time, and Seen wins
+ * when the message was read.
+ */
+export function receiptLabelKey(receipt) {
+  if (!receipt) return null;
+  if (receipt.status === 'seen') {
+    return receipt.time
+      ? { key: 'msgThread.seenAt', time: receipt.time }
+      : { key: 'msgThread.seen', time: null };
+  }
+  if (receipt.status === 'delivered') return { key: 'msgThread.deliveredAt', time: receipt.time || null };
+  if (receipt.status === 'sending') return { key: 'msgThread.sending', time: null };
+  return { key: 'msgThread.sent', time: null };
+}
+
 export function parseMessageHash(hash) {
   if (typeof hash !== 'string') return null;
   const match = hash.match(/^#msg-(.+)$/);

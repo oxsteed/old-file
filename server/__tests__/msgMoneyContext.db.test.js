@@ -128,8 +128,8 @@ describeDb('msgMoney controller (slice E)', () => {
     );
     ({ rows: [{ id: bookingId }] } = await db.query(
       `INSERT INTO booking_requests (customer_id, helper_id, conversation_id, service_name,
-         requested_date, requested_start_time, requested_end_time, status)
-       VALUES ($1, $2, $3, 'Fix leaking kitchen sink', CURRENT_DATE + 7, '09:00:00', '10:00:00', 'accepted')
+         requested_date, requested_start_time, requested_end_time, service_location, status)
+       VALUES ($1, $2, $3, 'Fix leaking kitchen sink', CURRENT_DATE + 7, '09:00:00', '10:00:00', 'Customer home, 12 Main St', 'accepted')
        RETURNING id`,
       [customer, helper, conversationId],
     ));
@@ -177,6 +177,27 @@ describeDb('msgMoney controller (slice E)', () => {
     expect(res.body.contact.name).toMatch(/Helper/);
     expect(res.body.job.title).toBe('Fix leaking kitchen sink');
     expect(res.body.bookingStage).toEqual({ stage: 'scheduled', index: 2 });
+    // D-1638: the booking carries the When/Status/Where fields the panel
+    // renders (date/start/end/status/service_location).
+    expect(res.body.booking.serviceName).toBe('Fix leaking kitchen sink');
+    expect(res.body.booking.status).toBe('accepted');
+    expect(String(res.body.booking.date)).toMatch(/^\d{4}-\d{2}-\d{2}/);
+    expect(String(res.body.booking.start)).toMatch(/^09:00/);
+    expect(String(res.body.booking.end)).toMatch(/^10:00/);
+    expect(res.body.booking.serviceLocation).toBe('Customer home, 12 Main St');
+    // D-1639: the quotes array carries the shape the panel quote-history
+    // list renders (kind/id/status/total/paid/valid/version); only the
+    // non-superseded v2 row is returned.
+    expect(res.body.quotes).toHaveLength(1);
+    expect(res.body.quotes[0]).toMatchObject({
+      kind: 'helper',
+      id: String(quoteV2Id),
+      status: 'sent',
+      totalCents: 18500,
+      amountPaidCents: 0,
+      version: 2,
+    });
+    expect('validUntil' in res.body.quotes[0]).toBe(true);
     expect(res.body.totals.quotedCents).toBe(18500);
     expect(res.body.totals.openCents).toBe(5000);
     expect(res.body.unpaidPaymentRequest.id).toBe(String(payReqId));

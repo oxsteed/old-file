@@ -1262,7 +1262,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
 
           {/* Slice E (item 41): persistent right-hand context panel. */}
           {hasThread && conversationId && !selectedGuestId ? (
-            <MessageContextPanel conversationId={conversationId} role={threadRole} />
+            <MessageContextPanel
+              conversationId={conversationId}
+              role={threadRole}
+              // D-1639: the panel's "View quote history" link opens the
+              // existing quote-history view, same as the toolbar button
+              // (which also closes the open thread).
+              onOpenQuoteHistory={() => {
+                setShowQuoteHistory(true);
+                setShowArchived(false);
+                if (hasThread) closeThread();
+              }}
+            />
           ) : null}
             </>
           )}
