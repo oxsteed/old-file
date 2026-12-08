@@ -997,7 +997,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   aria-expanded={showAdvancedFilters}
                   aria-controls="msg-advanced-filters"
                   aria-label={t('msgSearch.filters')}
-                  title={t('msgSearch.filters')}
+                  title={t('msgSearch.filters')} data-track="ui.ff5a46a66a.20"
                 >
                   <SlidersHorizontal size={16} aria-hidden />
                 </button>
@@ -1005,7 +1005,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   type="button"
                   className="msg-inbox-select-btn"
                   onClick={() => handleSelectModeChange(!selectMode)}
-                  aria-pressed={selectMode}
+                  aria-pressed={selectMode} data-track="ui.ff5a46a66a.21"
                 >
                   {selectMode ? t('msgList.selectDone') : t('msgList.select')}
                 </button>
@@ -1117,7 +1117,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                           role="menuitem"
                           className={businessFilter === 'all' ? 'active' : ''}
                           aria-pressed={businessFilter === 'all'}
-                          onClick={(event) => { setBusinessFilter('all'); setLoading(true); closeDetailsMenu(event); }}
+                          onClick={(event) => { setBusinessFilter('all'); setLoading(true); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.22"
                         >
                           {t('messages.allConversations')}
                         </button>
@@ -1128,7 +1128,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                             role="menuitem"
                             className={businessFilter === business.id ? 'active' : ''}
                             aria-pressed={businessFilter === business.id}
-                            onClick={(event) => { setBusinessFilter(business.id); setLoading(true); closeDetailsMenu(event); }}
+                            onClick={(event) => { setBusinessFilter(business.id); setLoading(true); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.23"
                           >
                             {business.name}
                           </button>

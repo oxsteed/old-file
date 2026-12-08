@@ -649,7 +649,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                 type="button"
                 className="messages-quote-share-btn"
                 onClick={() => insertComposerText(t('messages.guestQuickPriceListText'))}
-                disabled={sending}
+                disabled={sending} data-track="ui.ad1a37c5b3.12"
               >
                 {t('messages.guestQuickPriceList')}
               </button>
@@ -657,7 +657,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                 type="button"
                 className="messages-quote-share-btn"
                 onClick={() => insertComposerText(t('messages.guestQuickAskNeedsText'))}
-                disabled={sending}
+                disabled={sending} data-track="ui.ad1a37c5b3.13"
               >
                 {t('messages.guestQuickAskNeeds')}
               </button>
@@ -665,7 +665,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                 type="button"
                 className="messages-quote-share-btn"
                 onClick={() => setShowIntakeShare(true)}
-                disabled={sending}
+                disabled={sending} data-track="ui.ad1a37c5b3.14"
               >
                 {t('messages.guestQuickIntakeForm')}
               </button>

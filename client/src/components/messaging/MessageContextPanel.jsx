@@ -127,7 +127,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
           className="msg-money-panel-expand"
           onClick={onToggleCollapsed}
           aria-label={t('cancellationStats.expandDetails')}
-          title={t('cancellationStats.expandDetails')}
+          title={t('cancellationStats.expandDetails')} data-track-private
         >
           <ChevronLeft size={16} aria-hidden />
         </button>
@@ -183,7 +183,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
           className="msg-money-panel-collapse"
           onClick={onToggleCollapsed}
           aria-label={t('cancellationStats.collapseDetails')}
-          title={t('cancellationStats.collapseDetails')}
+          title={t('cancellationStats.collapseDetails')} data-track-private
         >
           <ChevronRight size={16} aria-hidden />
         </button>

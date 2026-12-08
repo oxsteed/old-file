@@ -1011,7 +1011,7 @@ export default function ConversationThread({
               onClick={() => { setShowStarred((value) => !value); setShowGallery(false); }}
               aria-label={t('msgThread.starred')}
               title={t('msgThread.starred')}
-              aria-pressed={showStarred}
+              aria-pressed={showStarred} data-track="ui.5e3226263f.31"
             >
               <Star size={16} aria-hidden fill={showStarred ? 'currentColor' : 'none'} />
             </button>
