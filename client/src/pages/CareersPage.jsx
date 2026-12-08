@@ -304,7 +304,6 @@ export default function CareersPage() {
       )} />
       <div className="ox-careers ox-careers-v3" ref={searchRoot}>
         <header className="ox-careers-hero">
-          <p className="ox-careers-kicker">{t('careers.kicker')}</p>
           <h1>{businessId ? t('careers.businessTitle') : t('careers.title')}</h1>
           <p className="ox-careers-lead">{t('careers.subtitle')}</p>
         </header>
