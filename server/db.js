@@ -39,6 +39,25 @@ pool.on('error', (err) => {
   require('./utils/logger').error('Unexpected database pool error', err);
 });
 
+// Sentry OXSTEED-BACKEND-3T: pg-pool removes its idle 'error' listener when
+// a client is checked out, so a connection killed while a transaction sits
+// idle (Postgres idle_in_transaction_session_timeout, 60s here) emits
+// 'error' on a listener-less client and Node throws it as an uncaught
+// exception, crashing the process. Log the error for the checkout window
+// instead; a pending query still rejects to its caller, and idle-pool
+// errors still go through the pool 'error' handler above.
+function onCheckedOutClientError(err) {
+  require('./utils/logger').error('Checked-out database client error', err);
+}
+
+pool.on('acquire', (client) => {
+  client.on('error', onCheckedOutClientError);
+});
+
+pool.on('release', (_err, client) => {
+  client.removeListener('error', onCheckedOutClientError);
+});
+
 // Create pool monitor for health metrics
 const poolMonitor = createPoolMonitor(pool);
 
