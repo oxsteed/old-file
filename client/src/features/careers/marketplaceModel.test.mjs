@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   searchParamsFrom, alertCriteriaFrom, pageList, minutesToTime, timeToMinutes, availabilityErrors,
-  groupSlotsByDay, stars, bandKey, screenerPayload, missingScreenerAnswers, formatCents,
+  groupSlotsByDay, stars, bandKey, screenerPayload, missingScreenerAnswers, formatCents, postedAgo, logoTone, initials,
 } from './marketplaceModel.js';
 
 test('search params keep only known filters', () => {
@@ -45,4 +45,23 @@ test('ratings, bands, screeners, money', () => {
   assert.deepEqual(screenerPayload(qs, { 1: '3', 2: false, 3: '' }), { 1: 3, 2: false });
   assert.deepEqual(missingScreenerAnswers(qs, { 1: '3' }), [2]);
   assert.match(formatCents(735, 'usd', 'en'), /7\.35/);
+});
+
+test('search params carry the guest-apply flag and alerts keep it', () => {
+  assert.equal(searchParamsFrom({ guest_apply: true }).guest_apply, 'true');
+  assert.equal(searchParamsFrom({ guest_apply: false }).guest_apply, undefined);
+  assert.equal(alertCriteriaFrom({ q: 'cook', guest_apply: true }).guest_apply, 'true');
+});
+
+test('posted-ago, logo tone and initials', () => {
+  const now = Date.parse('2026-12-07T12:00:00Z');
+  assert.match(postedAgo('2026-12-07T08:00:00Z', 'en', now), /4 hours ago/);
+  assert.match(postedAgo('2026-12-06T08:00:00Z', 'en', now), /yesterday/);
+  assert.match(postedAgo('2026-12-04T12:00:00Z', 'en', now), /3 days ago/);
+  assert.equal(postedAgo('nope', 'en', now), '');
+  assert.ok(logoTone('Harbor Lime Kitchen') >= 0 && logoTone('Harbor Lime Kitchen') < 8);
+  assert.equal(logoTone('Maple & Pine'), logoTone('Maple & Pine'));
+  assert.equal(initials('Harbor Lime Kitchen'), 'HL');
+  assert.equal(initials('OxSteed'), 'OX');
+  assert.equal(initials(''), '?');
 });

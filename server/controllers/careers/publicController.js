@@ -12,6 +12,7 @@ const { jobsForYou, credentialCodes, haversineKm } = require('../../services/car
 const { factsForViewer } = require('../../services/careers/profileFacts');
 const screeners = require('../../services/careers/marketplace/screeners');
 const employers = require('../../services/careers/marketplace/employers');
+const { summarizeFacts, quickApplyBlockers } = require('../../services/careers/searchExtras');
 
 // Strip internal fields from public payloads.
 function publicOpening(o) {
@@ -115,6 +116,41 @@ exports.apply = handle(async (req, res) => {
   res.status(201).json({
     application: { id: application.id, opening_id: application.opening_id, stage: application.stage, applicant_number: application.applicant_number },
   });
+});
+
+/**
+ * POST /openings/:id/quick-apply: one-step application for a signed-in
+ * worker. The worker still answers the two work-authorization questions and
+ * confirms they are 18 or older; nothing is assumed on their behalf. Roles
+ * with required screener questions return 409 quick_apply_unavailable so the
+ * client opens the full application instead.
+ */
+exports.quickApply = handle(async (req, res) => {
+  const user = requireUser(req);
+  const body = req.body || {};
+  if (body.confirm_age !== true) throw new AppError('Confirm that you are 18 or older', 422, 'age_confirmation_required');
+  const application = await tx(async (c) => {
+    const opening = await applyTarget(c, req.params.id, user);
+    const questions = await screeners.listQuestions(c, opening.id, { forCandidate: true });
+    const blockers = quickApplyBlockers({ screenerRequired: questions.some((q) => q.required) });
+    if (blockers.length) throw new AppError('This role needs a full application', 409, 'quick_apply_unavailable');
+    return applications.applyAsUser(c, {
+      opening,
+      user,
+      body: { authorized_to_work: body.authorized_to_work, needs_sponsorship: body.needs_sponsorship },
+      req,
+    });
+  }, 'career_quick_apply');
+  res.status(201).json({
+    application: { id: application.id, opening_id: application.opening_id, stage: application.stage, applicant_number: application.applicant_number },
+  });
+});
+
+/** GET /me/work-summary: the verified work profile banner on the search page. */
+exports.workSummary = handle(async (req, res) => {
+  const user = requireUser(req);
+  const { facts } = await factsForViewer(pool, user.id);
+  res.json({ summary: summarizeFacts(facts) });
 });
 
 exports.guestStart = handle(async (req, res) => {

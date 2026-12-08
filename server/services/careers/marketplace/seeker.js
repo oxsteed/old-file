@@ -202,7 +202,7 @@ function parseCriteria(raw = {}) {
   if (c.pay_min !== undefined && c.pay_min !== '' && Number.isFinite(payMin) && payMin >= 0) out.pay_min = payMin;
   if (COMPENSATION_PERIODS.includes(c.pay_period)) out.pay_period = c.pay_period;
   if (['platform', 'business'].includes(c.employer)) out.employer = c.employer;
-  for (const k of ['same_day', 'urgent', 'sponsorship']) if (String(c[k]) === 'true') out[k] = 'true';
+  for (const k of ['same_day', 'urgent', 'sponsorship', 'guest_apply']) if (String(c[k]) === 'true') out[k] = 'true';
   return out;
 }
 

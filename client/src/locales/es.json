@@ -36545,6 +36545,8 @@
       "auth_required": "Inicia sesión.",
       "not_found": "No pudimos encontrarlo.",
       "age_verification_required": "Primero confirma que tienes 18 años o más.",
+      "age_confirmation_required": "Primero confirma que tienes 18 años o más.",
+      "quick_apply_unavailable": "Este puesto requiere una postulación completa.",
       "identity_verification_required": "Verifica tu identidad antes de aceptar esta oferta.",
       "account_required": "Crea una cuenta de OxSteed para continuar.",
       "already_applied": "Ya te postulaste a este puesto.",
@@ -36698,6 +36700,48 @@
         "internal_promotion_notice": "Aviso de promoción interna"
       }
     },
+    "hub": {
+      "roleLabel": "Puesto o palabra clave",
+      "postalLabel": "Código postal",
+      "distanceLabel": "Distancia",
+      "resultsNear_one": "{{count}} empleo cerca de {{postal}} · el sueldo se muestra en cada puesto",
+      "resultsNear_other": "{{count}} empleos cerca de {{postal}} · el sueldo se muestra en cada puesto",
+      "hiringNear": "Contratando cerca de {{postal}}",
+      "hiringNow": "Contratando ahora",
+      "hiringNearSub": "De empleadores en estos resultados",
+      "openRoles_one": "{{count}} puesto abierto",
+      "openRoles_other": "{{count}} puestos abiertos",
+      "hybridRemote": "híbrido / remoto",
+      "promotedSub": "Los impulsos pagados se marcan como Promocionado y nunca cambian el orden de los empleos de abajo.",
+      "allRoles": "Todos los puestos abiertos",
+      "allRolesSub": "Ordenado por {{sort}}. Los puestos promocionados también pueden aparecer aquí en el mismo orden orgánico.",
+      "emptyHint": "Prueba con una distancia mayor, quita un filtro o guarda esta búsqueda como alerta.",
+      "loading": "Cargando puestos",
+      "legal": "Debes tener 18 años o más para postularte. Cuando un puesto requiere verificación de antecedentes, solo se realiza después de una oferta condicional y con tu consentimiento por escrito. Algunos empleadores revisan las solicitudes sin nombres ni fotos hasta enviar una oferta.",
+      "km": "{{km}} km",
+      "posted": "Publicado {{when}}",
+      "bestMatch": "Mejor coincidencia",
+      "guestApply": "Postulación como invitado",
+      "bgAfterOffer": "Verificación de antecedentes tras la oferta",
+      "blindReview": "Revisión sin nombres ni fotos",
+      "quickApply": "Postulación rápida",
+      "appliedCheck": "Postulado ✓",
+      "yes": "Sí",
+      "no": "No",
+      "confirmAge": "Confirmo que tengo 18 años o más.",
+      "cancel": "Cancelar",
+      "needsFull": "Este puesto necesita algunos datos más, así que se abre como postulación completa.",
+      "profile": {
+        "title": "Tu perfil de trabajo verificado te ayuda a conseguir empleo",
+        "body": "Los empleadores ya ven los trabajos completados, las calificaciones y los certificados que elegiste compartir. Mantenlo al día para postularte más rápido.",
+        "open": "Abrir mi perfil",
+        "completedJobs_one": "{{count}} trabajo completado",
+        "completedJobs_other": "{{count}} trabajos completados",
+        "rating": "Calificación {{avg}}",
+        "onTime": "{{pct}} % puntual",
+        "idVerified": "Identidad verificada"
+      }
+    },
     "mk": {
       "common": {
         "save": "Guardar",
@@ -36821,7 +36865,8 @@
         "flags": {
           "same_day": "Contratación el mismo día",
           "urgent": "Contratación urgente",
-          "sponsorship": "Patrocinio de visa"
+          "sponsorship": "Patrocinio de visa",
+          "guest_apply": "Se permite postular como invitado"
         },
         "clear": "Borrar filtros",
         "results_one": "{{count}} empleo",
