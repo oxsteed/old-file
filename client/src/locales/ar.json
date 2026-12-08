@@ -53452,6 +53452,31 @@
       "rescheduleProposed": "تم اقتراح موعد جديد. سيؤكد الطرف الآخر.",
       "currentSlot": "الموعد الحالي: {{date}} {{start}} إلى {{end}}",
       "currentSlotOption": "الموعد الحالي"
+    },
+    "hero": {
+      "customerKicker": "مهمّتك",
+      "tomorrow": "غدًا",
+      "unpaid": "غير مدفوع",
+      "noJobTitle": "لا توجد مهمة مرتبطة بهذه المحادثة بعد",
+      "noJobBody": "لا يوجد عرض سعر بعد، ولا مبلغ مدفوع، ولا موعد محدد.",
+      "askUpdate": "اطلب تحديثًا",
+      "askUpdateText": "هل يمكنك إرسال تحديث سريع عن هذه المهمة؟",
+      "changeTime": "غيّر الوقت",
+      "sendPhoto": "أرسل صورة",
+      "sendQuote": "أرسل عرض سعر",
+      "proposeTime": "اقترح وقتًا",
+      "lead": "عميل محتمل",
+      "businessKicker": "محادثة تجارية",
+      "businessCustomer": "العميل",
+      "businessSubject": "الموضوع",
+      "businessType": "النوع",
+      "businessTypeCustomer": "عميل",
+      "businessTypeTeam": "فريق",
+      "businessStatus": {
+        "active": "نشطة",
+        "resolved": "تمت المعالجة",
+        "archived": "مؤرشفة"
+      }
     }
   },
   "msgTrust": {

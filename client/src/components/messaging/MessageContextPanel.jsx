@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Bell, Calculator, ChevronLeft, ChevronRight, FileText, Folder, Image, Phone, ShieldCheck } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import useMoneyContext from './useMoneyContext';
 import { dispatchThreadPanelAction } from './messengerShellState';
-import BookingTimeline from './BookingTimeline';
 import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
 import { attachmentTypeLabel, formatFileSize } from '../../utils/msgMedia';
 import { formatReplyDuration } from '../../utils/msgNotify';
@@ -17,12 +15,6 @@ import './MsgNotify.css';
 
 const TIP_PRESETS_CENTS = [500, 1000, 2000];
 const PANEL_FILES_LIMIT = 5;
-
-/** '09:00:00' -> '09:00'; anything else passes through unchanged. */
-function formatTimeOfDay(value) {
-  const text = String(value || '');
-  return /^\d{2}:\d{2}/.test(text) ? text.slice(0, 5) : text;
-}
 
 /**
  * Date-only '2026-12-14' (or an ISO timestamp, or a Date instance) ->
@@ -46,28 +38,6 @@ function formatPanelDate(value, locale) {
     return parsed.toLocaleDateString(locale || 'en', { year: 'numeric', month: 'short', day: 'numeric' });
   }
   return String(value || '');
-}
-
-// D-1638: booking status label from existing catalog keys only (no new
-// keys, no invented text). bookingStatus covers the request lifecycle;
-// the timeline keys cover the derived stages; confirmed reads as accepted.
-const BOOKING_STATUS_KEY = {
-  pending: 'helperProfile.messenger.bookingStatus.pending',
-  accepted: 'helperProfile.messenger.bookingStatus.accepted',
-  confirmed: 'helperProfile.messenger.bookingStatus.accepted',
-  declined: 'helperProfile.messenger.bookingStatus.declined',
-  expired: 'helperProfile.messenger.bookingStatus.expired',
-  cancelled: 'helperProfile.messenger.bookingStatus.cancelled',
-  accepted_cancelled: 'helperProfile.messenger.bookingStatus.accepted_cancelled',
-  counter_proposed: 'helperProfile.messenger.bookingStatus.counter_proposed',
-  scheduled: 'msgMoney.timeline.scheduled',
-  in_progress: 'msgMoney.timeline.in_progress',
-  completed: 'msgMoney.timeline.completed',
-};
-
-function bookingStatusLabel(t, status) {
-  const key = BOOKING_STATUS_KEY[String(status || '').toLowerCase()];
-  return key ? t(key) : String(status || '');
 }
 
 // D-1639: quote status label from the existing quoteStatus catalog (the
@@ -307,111 +277,40 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
             </div>
           </section>
 
-          <section className="msg-money-section" aria-label={t('msgMoney.panel.booking')}>
-            <h3>{t('msgMoney.panel.booking')}</h3>
-            {data.job ? (
-              <p>
-                <Link to={`/jobs/${data.job.id}`} className="msg-money-link">{data.job.title}</Link>
-              </p>
-            ) : (
-              <p className="msg-money-note">{t('msgMoney.panel.noJob')}</p>
-            )}
-            {/* v2 slice 3 (D-1669): the picture's "+ Create booking or link
-                job" in the no-job state. Only the create half exists: it
-                opens the thread's inbox schedule picker, which creates a
-                durable booking request through the existing provider-gated
-                endpoint. There is no link-an-existing-job flow anywhere, so
-                no "link job" button is rendered; a customer sees no button
-                at all, since the endpoint refuses non-providers. */}
-            {!data.job && isProviderSide ? (
-              <button
-                type="button"
-                className="msg-money-link"
-                onClick={() => dispatchThreadPanelAction('schedule')} data-track-private
-              >
-                {'+ '}{t('msgMoney.panel.createBooking')}
-              </button>
-            ) : null}
-            {data.booking ? (
-              <>
-                <p className="msg-money-note">{data.booking.serviceName}</p>
-                {/* D-1638: When / Status / Where, all from real payload
-                    data (date/start/end/status/serviceLocation). The When
-                    row is omitted when the booking carries no date or time. */}
+          {/* v2 slice 4 (D-1676): slim panel. The hero now shows the job
+              title, timeline, arrival time, and status, so the panel keeps
+              only what the hero does not: the address, and only for the
+              helper/business viewers whose heroes do not show it (the
+              customer hero's arrival line already carries it). Access,
+              warranty, and about-the-helper have no source in the
+              money-context payload, so none of them is rendered. The
+              no-job state keeps "No job linked" and the provider's
+              Create booking (D-1669, same provider-only gate). */}
+          {!data.job || (data.booking?.serviceLocation && (role === 'helper' || isBusinessConversation)) ? (
+            <section className="msg-money-section" aria-label={t('msgMoney.panel.booking')}>
+              <h3>{t('msgMoney.panel.booking')}</h3>
+              {!data.job ? (
+                <p className="msg-money-note">{t('msgMoney.panel.noJob')}</p>
+              ) : null}
+              {!data.job && isProviderSide ? (
+                <button
+                  type="button"
+                  className="msg-money-link"
+                  onClick={() => dispatchThreadPanelAction('schedule')} data-track-private
+                >
+                  {'+ '}{t('msgMoney.panel.createBooking')}
+                </button>
+              ) : null}
+              {data.booking?.serviceLocation && (role === 'helper' || isBusinessConversation) ? (
                 <dl className="msg-money-booking">
-                  {data.booking.date || data.booking.start || data.booking.end ? (
-                    <div>
-                      <dt>{t('msgMoney.panel.bookingWhen')}</dt>
-                      <dd>
-                        {data.booking.date ? formatPanelDate(data.booking.date, locale) : ''}
-                        {data.booking.date && (data.booking.start || data.booking.end) ? ' · ' : ''}
-                        {data.booking.start ? formatTimeOfDay(data.booking.start) : ''}
-                        {data.booking.start && data.booking.end ? '–' : ''}
-                        {data.booking.end ? formatTimeOfDay(data.booking.end) : ''}
-                      </dd>
-                    </div>
-                  ) : null}
-                  {data.booking.status ? (
-                    <div>
-                      <dt>{t('msgMoney.panel.bookingStatus')}</dt>
-                      <dd>{bookingStatusLabel(t, data.booking.status)}</dd>
-                    </div>
-                  ) : null}
-                  {data.booking.serviceLocation ? (
-                    <div>
-                      <dt>{t('msgMoney.panel.bookingWhere')}</dt>
-                      <dd>{data.booking.serviceLocation}</dd>
-                    </div>
-                  ) : null}
+                  <div>
+                    <dt>{t('msgMoney.panel.bookingWhere')}</dt>
+                    <dd>{data.booking.serviceLocation}</dd>
+                  </div>
                 </dl>
-              </>
-            ) : null}
-            <BookingTimeline stage={data.bookingStage?.stage} compact />
-            {!data.bookingStage?.stage ? (
-              <p className="msg-money-note">{t('msgMoney.panel.noBookingYet')}</p>
-            ) : null}
-          </section>
-
-          <section className="msg-money-section" aria-label={t('msgMoney.panel.totals')}>
-            <h3>{t('msgMoney.panel.totals')}</h3>
-            <dl className="msg-money-totals">
-              <div>
-                <dt>{t('msgMoney.panel.quoted')}</dt>
-                <dd>{formatCents(data.totals?.quotedCents || 0, locale)}</dd>
-              </div>
-              <div>
-                <dt>{t('msgMoney.panel.accepted')}</dt>
-                <dd>{formatCents(data.totals?.acceptedCents || 0, locale)}</dd>
-              </div>
-              <div>
-                <dt>{t('msgMoney.panel.paid')}</dt>
-                <dd>{formatCents(data.totals?.paidCents || 0, locale)}</dd>
-              </div>
-              <div>
-                <dt>{t('msgMoney.panel.open')}</dt>
-                <dd>{formatCents(data.totals?.openCents || 0, locale)}</dd>
-              </div>
-            </dl>
-            {data.unpaidPaymentRequest ? (
-              <p className="msg-money-note">
-                {t('msgMoney.panel.unpaid', {
-                  amount: formatCents(data.unpaidPaymentRequest.amountCents, locale),
-                })}
-              </p>
-            ) : null}
-            {/* v2 slice 3 (D-1670): the picture's "+ Create Quote" under the
-                totals. It opens the existing QuoteSharePanel in the thread
-                (provider-gated on the server); customers never see it. */}
-            {isProviderSide ? (
-              <button
-                type="button"
-                className="msg-money-create-quote"
-                onClick={() => dispatchThreadPanelAction('quote')} data-track-private
-              >
-                {'+ '}{t('businessQuotes.form.createQuote')}
-              </button>
-            ) : null}
-          </section>
+              ) : null}
+            </section>
+          ) : null}
 
           {/* v2 slice 3 (D-1668/D-1671): the picture's share link row. POP
               and the finance calculator open the thread's existing panels
@@ -483,6 +382,19 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
             ) : (
               <p className="msg-money-note">{t('messages.quoteHistory.empty')}</p>
             )}
+            {/* v2 slice 4 (D-1676): "+ Create Quote" moves here from the
+                removed Totals section (D-1670's provider gate is unchanged).
+                The panel keeps the provider create action without the
+                $0.00 totals rows; per-quote totals stay in the list above. */}
+            {isProviderSide ? (
+              <button
+                type="button"
+                className="msg-money-create-quote"
+                onClick={() => dispatchThreadPanelAction('quote')} data-track-private
+              >
+                {'+ '}{t('businessQuotes.form.createQuote')}
+              </button>
+            ) : null}
           </section>
 
           {role === 'helper' || data.isProvider ? (

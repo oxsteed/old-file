@@ -57,6 +57,15 @@ import { usePresence } from './usePresence';
 import { formatReplyDuration } from '../../utils/msgNotify';
 import ReportModal from '../ReportModal';
 import BookingTimeline from './BookingTimeline';
+import ThreadHero from './ThreadHero';
+import {
+  deriveCustomerHero,
+  deriveHelperHero,
+  hasJobContext,
+  latestQuote,
+  resolveComposerJobActions,
+  resolveThreadHeroPersona,
+} from './msgThreadHero';
 import JobChecklistCard from './JobChecklistCard';
 import useMoneyContext from './useMoneyContext';
 import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
@@ -213,7 +222,7 @@ export default function ConversationThread({
   const {
     messages, fetchMessages, loadMoreMessages, hasMoreMessages, olderLoading,
     otherName, otherVerified, helperBusiness, jobTitle, otherUserId, jobId, helperId, businessId,
-    legacyConversationId, businessConversationType,
+    legacyConversationId, businessConversationType, businessMeta,
     newMessage, loading, loadError, sending, notFound, sendBlocked, counterpartInactive,
     conversationBlocked, resetSendBlocked,
     otherTyping, lastReadAt,
@@ -362,6 +371,107 @@ export default function ConversationThread({
     && isBusinessCustomerConversation
     && Boolean(artifactConversationId);
   const archiveAction = isArchived ? onRestore : onArchive;
+
+  // v2 slice 4: persona thread hero. The thread's `role` prop IS
+  // conversationSide (MessagingWorkspace.jsx:900), so the persona here
+  // equals resolveThreadPersona's result for every thread this component
+  // renders (guest threads render in GuestInquiryPanel, never here).
+  const threadPersona = resolveThreadHeroPersona({ role, isBusinessConversation });
+  const heroHasJob = hasJobContext(money.data);
+  const customerHero = threadPersona === 'customer'
+    ? deriveCustomerHero({ money: money.data, headerPay })
+    : null;
+  const helperHero = threadPersona === 'helper'
+    ? deriveHelperHero({ money: money.data })
+    : null;
+  // D-1675: the hero carries the single Pay action (D-1635) whenever a
+  // customer job hero exists, so the header Pay below is suppressed on
+  // those threads; exactly one Pay entry either way. The unpaid
+  // payment-request shortcut above is untouched: pickPayableQuote is
+  // already null while it owns the Pay slot.
+  const heroCarriesPay = threadPersona === 'customer' && heroHasJob && Boolean(headerPay);
+  const heroHasTimeline = (threadPersona === 'customer' || threadPersona === 'helper') && heroHasJob;
+
+  const insertComposerText = (text) => {
+    const current = newMessage || '';
+    const next = current.trim() ? `${current.trimEnd()} ${text}` : text;
+    handleInputChange({ target: { value: next } });
+    inputRef.current?.focus();
+  };
+
+  // v2 slice 4: the helper hero's "Propose a time" picks the existing
+  // flow for the thread's state: reschedule on an accepted booking,
+  // propose on a pending one, schedule from the quote, inbox schedule
+  // with neither. Mirrors resolveQuoteScheduleAction (D-1637).
+  const openSchedulePickerForHero = () => {
+    if (!canUseProviderTools) return;
+    const booking = money.data?.booking || null;
+    const quote = latestQuote(money.data);
+    if (booking && ['accepted', 'confirmed'].includes(String(booking.status || '').toLowerCase())) {
+      setReschedulingBooking({
+        id: booking.id,
+        requested_date: booking.date,
+        requested_start_time: booking.start,
+        requested_end_time: booking.end,
+      });
+      setSchedulingQuote(null);
+      setProposingBookingId(null);
+    } else if (booking) {
+      setProposingBookingId(booking.id);
+      setSchedulingQuote(null);
+      setReschedulingBooking(null);
+    } else if (quote) {
+      setSchedulingQuote({ kind: quote.kind, id: quote.id });
+      setProposingBookingId(null);
+      setReschedulingBooking(null);
+    } else {
+      setProposingBookingId(null);
+      setSchedulingQuote({ kind: businessId ? 'business' : 'helper', id: null });
+      setReschedulingBooking(null);
+    }
+    setShowQuoteSchedule(true);
+  };
+
+  // v2 slice 4: composer job actions. Insert-text actions only fill the
+  // draft (nothing sends until Send is pressed); the rest open the
+  // existing flows (reschedule picker, Pay modal, quote panel, schedule
+  // picker, image picker).
+  const handleJobAction = (id) => {
+    if (id === 'askUpdate') insertComposerText(t('msgMoney.hero.askUpdateText'));
+    else if (id === 'changeTime') {
+      if (customerHero?.rescheduleBooking) {
+        setReschedulingBooking(customerHero.rescheduleBooking);
+        setSchedulingQuote(null);
+        setProposingBookingId(null);
+        setShowQuoteSchedule(true);
+      }
+    }
+    else if (id === 'sendPhoto') composerRef.current?.openImagePicker?.();
+    else if (id === 'pay') setShowHeaderPay(true);
+    else if (id === 'sendQuote') { if (canUseProviderTools) setShowQuoteShare(true); }
+    else if (id === 'proposeTime') openSchedulePickerForHero();
+    else if (id === 'onMyWay') insertComposerText(t('messages.quickReplies.onMyWay'));
+  };
+
+  const jobActionIds = resolveComposerJobActions({
+    persona: threadPersona,
+    hasJob: heroHasJob,
+    hasPay: Boolean(headerPay),
+    canReschedule: Boolean(customerHero?.canReschedule),
+    canQuote: canUseProviderTools,
+    canProposeTime: Boolean(helperHero?.canProposeTime),
+  });
+  const jobActionLabel = (id) => {
+    if (id === 'askUpdate') return t('msgMoney.hero.askUpdate');
+    if (id === 'changeTime') return t('msgMoney.hero.changeTime');
+    if (id === 'sendPhoto') return t('msgMoney.hero.sendPhoto');
+    if (id === 'pay') return t('msgMoney.pay.shortcut', { amount: formatCents(headerPay.amountCents, i18n.language || 'en') });
+    if (id === 'sendQuote') return t('msgMoney.hero.sendQuote');
+    if (id === 'proposeTime') return t('msgMoney.hero.proposeTime');
+    if (id === 'onMyWay') return t('messages.quickReplies.onMyWay');
+    return id;
+  };
+  const jobActions = jobActionIds.map((id) => ({ id, label: jobActionLabel(id) }));
 
   // A menu item inside the header overflow <details> closes its own menu.
   const closeThreadMenu = (event) => {
@@ -872,8 +982,12 @@ export default function ConversationThread({
               QuoteCard uses; no new money movement, no payment request is
               created. Precedence is enforced in pickPayableQuote: when the
               shortcut above exists, headerPay is null, so the header never
-              shows two Pay actions. */}
-          {headerPay ? (
+              shows two Pay actions. v2 slice 4 (D-1675): the customer job
+              hero carries this Pay action instead, so the header button is
+              suppressed while a hero exists; it remains for threads with no
+              hero (none today: headerPay implies a quote, which implies a
+              job hero). */}
+          {headerPay && !heroCarriesPay ? (
             <button
               type="button"
               className="msg-money-pay-shortcut"
@@ -1058,8 +1172,29 @@ export default function ConversationThread({
           onClose={() => setShowThreadSearch(false)}
         />
       )}
-      {/* Slice E (item 42): booking timeline strip under the thread header. */}
-      {money.data?.bookingStage?.stage ? (
+      {/* v2 slice 4: persona thread hero above the messages. The hero
+          carries the timeline for customer/helper threads with a job, so
+          the standalone strip below only renders where no hero shows it. */}
+      <ThreadHero
+        persona={threadPersona}
+        money={money.data}
+        headerPay={headerPay}
+        businessMeta={businessMeta}
+        otherName={otherName}
+        jobTitle={jobTitle}
+        onPay={() => setShowHeaderPay(true)}
+        onReschedule={(booking) => {
+          setReschedulingBooking(booking);
+          setSchedulingQuote(null);
+          setProposingBookingId(null);
+          setShowQuoteSchedule(true);
+        }}
+        onProposeTime={canUseProviderTools ? openSchedulePickerForHero : null}
+        onSendQuote={canUseProviderTools ? () => setShowQuoteShare(true) : null}
+      />
+      {/* Slice E (item 42): booking timeline strip under the thread header,
+          kept only where the hero does not already show the timeline. */}
+      {money.data?.bookingStage?.stage && !heroHasTimeline ? (
         <div className="msg-money-thread-timeline">
           <BookingTimeline stage={money.data.bookingStage.stage} />
         </div>
@@ -1841,6 +1976,8 @@ export default function ConversationThread({
           inputRef={inputRef}
           starters={starters}
           showStarters={messages.length === 0}
+          jobActions={jobActions}
+          onJobAction={handleJobAction}
           quickReplies={quickReplies}
           placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
           disabled={composerDisabled}
@@ -1863,6 +2000,8 @@ export default function ConversationThread({
             sending={sending}
             starters={starters}
             showStarters={messages.length === 0}
+            jobActions={jobActions}
+            onJobAction={handleJobAction}
             quickReplies={quickReplies}
             placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
             disabled={composerDisabled}

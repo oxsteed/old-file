@@ -825,6 +825,19 @@ html:not(.dark) {
   border-color: rgba(249, 115, 22, 0.4);
 }
 
+/* v2 slice 4: the first persona job action is the hot one (mockup), in the
+   brand accent with white text in both themes. */
+.messages-quick-reply--primary {
+  border-color: #ea580c;
+  background: #ea580c;
+  color: #fff;
+  font-weight: 700;
+}
+
+.messages-quick-reply--primary:hover {
+  border-color: #ea580c;
+}
+
 .messages-quick-reply:active {
   transform: scale(0.97);
 }

@@ -53338,6 +53338,31 @@
       "rescheduleProposed": "Reprogramacion propuesta. La otra parte confirmara.",
       "currentSlot": "Horario actual: {{date}} {{start}} a {{end}}",
       "currentSlotOption": "Horario actual"
+    },
+    "hero": {
+      "customerKicker": "Tu trabajo",
+      "tomorrow": "Mañana",
+      "unpaid": "Sin pagar",
+      "noJobTitle": "Aún no hay ningún trabajo vinculado a esta conversación",
+      "noJobBody": "No hay nada presupuestado, nada pagado y nada programado todavía.",
+      "askUpdate": "Pedir una actualización",
+      "askUpdateText": "¿Podrías enviarme una actualización rápida sobre este trabajo?",
+      "changeTime": "Cambiar la hora",
+      "sendPhoto": "Enviar una foto",
+      "sendQuote": "Enviar un presupuesto",
+      "proposeTime": "Proponer una hora",
+      "lead": "Cliente potencial",
+      "businessKicker": "Conversación de negocio",
+      "businessCustomer": "Cliente",
+      "businessSubject": "Asunto",
+      "businessType": "Tipo",
+      "businessTypeCustomer": "Cliente",
+      "businessTypeTeam": "Equipo",
+      "businessStatus": {
+        "active": "Activa",
+        "resolved": "Resuelta",
+        "archived": "Archivada"
+      }
     }
   },
   "msgTrust": {

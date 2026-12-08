@@ -56,6 +56,12 @@ export function useConversationChat(
   const [helperId, setHelperId] = useState(null);
   const [legacyConversationId, setLegacyConversationId] = useState(null);
   const [businessConversationType, setBusinessConversationType] = useState(null);
+  // v2 slice 4: business ticket fields for the thread hero (D-1643). The
+  // business get-conversation endpoint returns the full conversation row,
+  // so status/customer/subject/type come from the same fetch as the
+  // messages; assigned_to_user_id is an id with no name in the payload,
+  // so the hero omits an assigned line rather than inventing a name.
+  const [businessMeta, setBusinessMeta] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [sending, setSending] = useState(false);
@@ -119,6 +125,7 @@ export function useConversationChat(
     setHelperId(null);
     setLegacyConversationId(null);
     setBusinessConversationType(null);
+    setBusinessMeta(null);
     setLastReadAt(null);
     setIsArchived(false);
     setOtherTyping(false);
@@ -164,6 +171,13 @@ export function useConversationChat(
         setIsArchived(res?.status === 'archived');
         setLegacyConversationId(res?.legacy_conversation_id || null);
         setBusinessConversationType(res?.conversation_type || null);
+        setBusinessMeta({
+          status: res?.status || null,
+          customerName: res?.customer_name || null,
+          subject: res?.subject || null,
+          assignedToUserId: res?.assigned_to_user_id || null,
+          conversationType: res?.conversation_type || null,
+        });
         setOtherName(res?.customer_name || res?.subject || 'Business conversation');
         setOtherUserId(res?.customer_id || null);
         setJobTitle(res?.subject || '');
@@ -831,6 +845,7 @@ export function useConversationChat(
     helperId,
     legacyConversationId,
     businessConversationType,
+    businessMeta,
     businessId,
     newMessage,
     loading,

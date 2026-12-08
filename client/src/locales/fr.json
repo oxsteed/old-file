@@ -53338,6 +53338,31 @@
       "rescheduleProposed": "Reprogrammation proposee. L'autre partie confirmera.",
       "currentSlot": "Creneau actuel : {{date}} {{start}} a {{end}}",
       "currentSlotOption": "Creneau actuel"
+    },
+    "hero": {
+      "customerKicker": "Votre tâche",
+      "tomorrow": "Demain",
+      "unpaid": "Impayé",
+      "noJobTitle": "Aucune tâche liée à cette conversation pour le moment",
+      "noJobBody": "Rien n'est devisé, rien n'est payé, rien n'est programmé pour le moment.",
+      "askUpdate": "Demander une mise à jour",
+      "askUpdateText": "Pourriez-vous me donner une brève mise à jour sur cette tâche ?",
+      "changeTime": "Changer l'horaire",
+      "sendPhoto": "Envoyer une photo",
+      "sendQuote": "Envoyer un devis",
+      "proposeTime": "Proposer un horaire",
+      "lead": "Prospect",
+      "businessKicker": "Conversation d'entreprise",
+      "businessCustomer": "Client",
+      "businessSubject": "Sujet",
+      "businessType": "Type",
+      "businessTypeCustomer": "Client",
+      "businessTypeTeam": "Équipe",
+      "businessStatus": {
+        "active": "Active",
+        "resolved": "Résolue",
+        "archived": "Archivée"
+      }
     }
   },
   "msgTrust": {

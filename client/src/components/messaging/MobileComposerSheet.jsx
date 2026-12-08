@@ -37,6 +37,9 @@ export default function MobileComposerSheet({
   starters = [],
   showStarters = false,
   quickReplies = [],
+  // v2 slice 4: same persona job actions as the desktop composer.
+  jobActions = [],
+  onJobAction = null,
   placeholder,
   disabled = false,
   uploadAttachment = uploadMessageAttachment,
@@ -266,6 +269,21 @@ export default function MobileComposerSheet({
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {jobActions.length > 0 && !disabled && (
+        <div className="messages-quick-replies messages-job-actions" role="group" aria-label={t('messages.quickReplies.title')}>
+          {jobActions.map((action, index) => (
+            <button
+              key={action.id}
+              type="button"
+              className={`messages-quick-reply${index === 0 ? ' messages-quick-reply--primary' : ''}`}
+              onClick={() => onJobAction?.(action.id)}
+            data-track-private>
+              {action.label}
+            </button>
+          ))}
         </div>
       )}
 
