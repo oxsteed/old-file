@@ -54,7 +54,7 @@ export function searchParamsFrom(f = {}) {
     out.pay_min = payMin;
     if (f.pay_period) out.pay_period = f.pay_period;
   }
-  for (const k of ['same_day', 'urgent', 'sponsorship']) if (f[k] === true || f[k] === 'true') out[k] = 'true';
+  for (const k of ['same_day', 'urgent', 'sponsorship', 'guest_apply']) if (f[k] === true || f[k] === 'true') out[k] = 'true';
   if (SEARCH_SORTS.includes(f.sort) && f.sort !== 'newest') out.sort = f.sort;
   if (Number(f.page) > 1) out.page = Number(f.page);
   if ([10, 20, 50].includes(Number(f.page_size)) && Number(f.page_size) !== 20) out.page_size = Number(f.page_size);
@@ -154,4 +154,39 @@ export function missingScreenerAnswers(questions = [], answers = {}) {
 export function formatCents(cents, currency = 'usd', locale = 'en') {
   const n = Number(cents || 0) / 100;
   try { return new Intl.NumberFormat(locale, { style: 'currency', currency: String(currency || 'usd').toUpperCase() }).format(n); } catch { return `${n.toFixed(2)} ${currency}`; }
+}
+
+/**
+ * "3 hours ago" / "yesterday" through Intl, so the posted line needs no
+ * translation keys of its own. Empty string for a missing or bad date.
+ */
+export function postedAgo(iso, locale = 'en', now = Date.now()) {
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return '';
+  const seconds = Math.round((ts - now) / 1000);
+  const abs = Math.abs(seconds);
+  let unit = 'minute';
+  let value = Math.round(seconds / 60);
+  if (abs >= 30 * 86400) { unit = 'month'; value = Math.round(seconds / (30 * 86400)); }
+  else if (abs >= 86400) { unit = 'day'; value = Math.round(seconds / 86400); }
+  else if (abs >= 3600) { unit = 'hour'; value = Math.round(seconds / 3600); }
+  try {
+    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(value, unit);
+  } catch {
+    return '';
+  }
+}
+
+/** Stable 0-7 bucket for an employer name, used to colour logo initials. */
+export function logoTone(name = '') {
+  let h = 0;
+  for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) % 8;
+  return h;
+}
+
+/** Up to two initials for a logo tile. */
+export function initials(name = '') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  return (parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[1][0]).toUpperCase();
 }

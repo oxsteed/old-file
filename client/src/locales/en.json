@@ -36547,6 +36547,8 @@
       "auth_required": "Please sign in.",
       "not_found": "We could not find that.",
       "age_verification_required": "Please confirm you are 18 or older first.",
+      "age_confirmation_required": "Please confirm you are 18 or older first.",
+      "quick_apply_unavailable": "This role needs a full application.",
       "identity_verification_required": "Verify your identity before accepting this offer.",
       "account_required": "Create an OxSteed account to continue.",
       "already_applied": "You have already applied to this role.",
@@ -36700,6 +36702,48 @@
         "internal_promotion_notice": "Internal promotion notice"
       }
     },
+    "hub": {
+      "roleLabel": "Role or keyword",
+      "postalLabel": "Postal code",
+      "distanceLabel": "Distance",
+      "resultsNear_one": "{{count}} job near {{postal}} · pay is shown on every role",
+      "resultsNear_other": "{{count}} jobs near {{postal}} · pay is shown on every role",
+      "hiringNear": "Hiring near {{postal}}",
+      "hiringNow": "Hiring now",
+      "hiringNearSub": "From employers in this result set",
+      "openRoles_one": "{{count}} open role",
+      "openRoles_other": "{{count}} open roles",
+      "hybridRemote": "hybrid / remote",
+      "promotedSub": "Paid boosts are labeled Promoted and never change the ranking of the jobs below.",
+      "allRoles": "All open roles",
+      "allRolesSub": "Sorted by {{sort}}. Promoted roles may also appear here in the same organic order.",
+      "emptyHint": "Try a wider distance, clear a filter, or save this search as an alert.",
+      "loading": "Loading roles",
+      "legal": "You must be 18 or older to apply. When a role needs a background check, it runs only after a conditional offer, with your written consent. Some employers review applications without names or photos until an offer.",
+      "km": "{{km}} km",
+      "posted": "Posted {{when}}",
+      "bestMatch": "Best match",
+      "guestApply": "Guest apply",
+      "bgAfterOffer": "Background check after offer",
+      "blindReview": "Reviews without names or photos",
+      "quickApply": "Quick apply",
+      "appliedCheck": "Applied ✓",
+      "yes": "Yes",
+      "no": "No",
+      "confirmAge": "I confirm I am 18 or older.",
+      "cancel": "Cancel",
+      "needsFull": "This role needs a few more details, so it opens as a full application.",
+      "profile": {
+        "title": "Your verified work profile is helping you get hired",
+        "body": "Employers already see completed jobs, ratings, and certificates you chose to share. Keep it current so you can apply faster.",
+        "open": "Open my profile",
+        "completedJobs_one": "{{count}} completed job",
+        "completedJobs_other": "{{count}} completed jobs",
+        "rating": "{{avg}} rating",
+        "onTime": "{{pct}}% on-time",
+        "idVerified": "ID verified"
+      }
+    },
     "mk": {
       "common": {
         "save": "Save",
@@ -36823,7 +36867,8 @@
         "flags": {
           "same_day": "Same-day hire",
           "urgent": "Urgently hiring",
-          "sponsorship": "Visa sponsorship"
+          "sponsorship": "Visa sponsorship",
+          "guest_apply": "Guest apply allowed"
         },
         "clear": "Clear filters",
         "results_one": "{{count}} job",

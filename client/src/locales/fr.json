@@ -36547,6 +36547,8 @@
       "auth_required": "Veuillez vous connecter.",
       "not_found": "Introuvable.",
       "age_verification_required": "Confirmez d'abord que vous avez 18 ans ou plus.",
+      "age_confirmation_required": "Confirmez d’abord que vous avez 18 ans ou plus.",
+      "quick_apply_unavailable": "Ce poste demande une candidature complète.",
       "identity_verification_required": "Vérifiez votre identité avant d'accepter cette offre.",
       "account_required": "Créez un compte OxSteed pour continuer.",
       "already_applied": "Vous avez déjà postulé à ce poste.",
@@ -36700,6 +36702,48 @@
         "internal_promotion_notice": "Avis de promotion interne"
       }
     },
+    "hub": {
+      "roleLabel": "Poste ou mot-clé",
+      "postalLabel": "Code postal",
+      "distanceLabel": "Distance",
+      "resultsNear_one": "{{count}} offre près de {{postal}} · le salaire est indiqué pour chaque poste",
+      "resultsNear_other": "{{count}} offres près de {{postal}} · le salaire est indiqué pour chaque poste",
+      "hiringNear": "Recrutement près de {{postal}}",
+      "hiringNow": "Recrute maintenant",
+      "hiringNearSub": "Employeurs présents dans ces résultats",
+      "openRoles_one": "{{count}} poste ouvert",
+      "openRoles_other": "{{count}} postes ouverts",
+      "hybridRemote": "hybride / à distance",
+      "promotedSub": "Les mises en avant payantes sont signalées « Sponsorisé » et ne modifient jamais le classement des offres ci-dessous.",
+      "allRoles": "Tous les postes ouverts",
+      "allRolesSub": "Trié par {{sort}}. Les postes sponsorisés peuvent aussi apparaître ici dans le même ordre organique.",
+      "emptyHint": "Essayez une distance plus large, retirez un filtre ou enregistrez cette recherche comme alerte.",
+      "loading": "Chargement des postes",
+      "legal": "Vous devez avoir 18 ans ou plus pour postuler. Lorsqu’un poste exige une vérification des antécédents, elle n’a lieu qu’après une offre conditionnelle, avec votre consentement écrit. Certains employeurs examinent les candidatures sans noms ni photos jusqu’à l’offre.",
+      "km": "{{km}} km",
+      "posted": "Publié {{when}}",
+      "bestMatch": "Meilleure correspondance",
+      "guestApply": "Candidature en invité",
+      "bgAfterOffer": "Vérification des antécédents après l’offre",
+      "blindReview": "Examen sans noms ni photos",
+      "quickApply": "Candidature rapide",
+      "appliedCheck": "Candidature envoyée ✓",
+      "yes": "Oui",
+      "no": "Non",
+      "confirmAge": "Je confirme avoir 18 ans ou plus.",
+      "cancel": "Annuler",
+      "needsFull": "Ce poste demande quelques informations de plus ; il s’ouvre donc comme candidature complète.",
+      "profile": {
+        "title": "Votre profil de travail vérifié vous aide à être embauché",
+        "body": "Les employeurs voient déjà les missions terminées, les notes et les certificats que vous avez choisi de partager. Gardez-le à jour pour postuler plus vite.",
+        "open": "Ouvrir mon profil",
+        "completedJobs_one": "{{count}} mission terminée",
+        "completedJobs_other": "{{count}} missions terminées",
+        "rating": "Note {{avg}}",
+        "onTime": "{{pct}} % de ponctualité",
+        "idVerified": "Identité vérifiée"
+      }
+    },
     "mk": {
       "common": {
         "save": "Enregistrer",
@@ -36823,7 +36867,8 @@
         "flags": {
           "same_day": "Embauche le jour même",
           "urgent": "Recrutement urgent",
-          "sponsorship": "Parrainage de visa"
+          "sponsorship": "Parrainage de visa",
+          "guest_apply": "Candidature en invité autorisée"
         },
         "clear": "Effacer les filtres",
         "results_one": "{{count}} offre",

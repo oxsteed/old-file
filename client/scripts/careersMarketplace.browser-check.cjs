@@ -132,7 +132,7 @@ test('search batches visible cards and counts a duplicate promoted card once', a
       '.ox-careers-card { position: absolute; top: 250px; width: 300px; height: 140px; overflow: hidden; }'
       + '.ox-careers-section .ox-careers-card { top: 50px; }'
       + '[data-career-opening-id="11"] { left: 350px; }'
-      + '[data-career-opening-id="12"] { top: 1200px; }'
+      + '.ox-careers-card[data-career-opening-id="12"] { top: 1200px; }'
     }</style><Page /></MemoryRouter>);`);
   await withPage(js, async (page) => {
     await page.waitForFunction(() => window.calls.some((c) => c.name === 'impressions'));
@@ -149,7 +149,7 @@ test('signed-out visitors get a login link instead of saving an alert', async ()
     createRoot(document.getElementById('root')).render(<MemoryRouter><Page /></MemoryRouter>);`);
   await withPage(js, async (page) => {
     await page.getByText('Line cook 10').waitFor();
-    await page.getByLabel('careers.searchPlaceholder').fill('cook');
+    await page.getByLabel('careers.hub.roleLabel').fill('cook');
     await page.getByRole('button', {name: 'careers.filters.search'}).click();
     const link = page.getByRole('link', {name: 'careers.mk.alerts.saveSearch'});
     await link.waitFor();

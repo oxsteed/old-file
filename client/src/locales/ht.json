@@ -36547,6 +36547,8 @@
       "auth_required": "Tanpri konekte.",
       "not_found": "Nou pa jwenn sa.",
       "age_verification_required": "Konfime anvan ke ou gen 18 an oswa plis.",
+      "age_confirmation_required": "Konfime dabò ou gen 18 an oswa plis.",
+      "quick_apply_unavailable": "Pòs sa a mande yon aplikasyon konplè.",
       "identity_verification_required": "Verifye idantite w anvan w aksepte òf sa a.",
       "account_required": "Kreye yon kont OxSteed pou kontinye.",
       "already_applied": "Ou deja aplike pou pòs sa a.",
@@ -36700,6 +36702,48 @@
         "internal_promotion_notice": "Avi pwomosyon entèn"
       }
     },
+    "hub": {
+      "roleLabel": "Pòs oswa mo kle",
+      "postalLabel": "Kòd postal",
+      "distanceLabel": "Distans",
+      "resultsNear_one": "{{count}} travay toupre {{postal}} · yo montre salè a sou chak pòs",
+      "resultsNear_other": "{{count}} travay toupre {{postal}} · yo montre salè a sou chak pòs",
+      "hiringNear": "Y ap anboche toupre {{postal}}",
+      "hiringNow": "Y ap anboche kounye a",
+      "hiringNearSub": "Soti nan anplwayè ki nan rezilta sa yo",
+      "openRoles_one": "{{count}} pòs louvri",
+      "openRoles_other": "{{count}} pòs louvri",
+      "hybridRemote": "ibrid / a distans",
+      "promotedSub": "Pwomosyon yo peye make Pwomosyon, e yo pa janm chanje klasman travay ki anba yo.",
+      "allRoles": "Tout pòs ki louvri",
+      "allRolesSub": "Klase pa {{sort}}. Pòs ki gen pwomosyon yo ka parèt isit la tou nan menm lòd òganik la.",
+      "emptyHint": "Eseye yon distans ki pi laj, retire yon filtè, oswa anrejistre rechèch sa a kòm alèt.",
+      "loading": "Y ap chaje pòs yo",
+      "legal": "Ou dwe gen 18 an oswa plis pou aplike. Lè yon pòs mande yon verifikasyon antesedan, li fèt sèlman apre yon òf kondisyonèl, ak konsantman ou alekri. Gen anplwayè ki revize aplikasyon san non ni foto jiskaske yo fè yon òf.",
+      "km": "{{km}} km",
+      "posted": "Afiche {{when}}",
+      "bestMatch": "Pi bon matche",
+      "guestApply": "Aplike kòm envite",
+      "bgAfterOffer": "Verifikasyon antesedan apre òf la",
+      "blindReview": "Revizyon san non ni foto",
+      "quickApply": "Aplike rapid",
+      "appliedCheck": "Aplike ✓",
+      "yes": "Wi",
+      "no": "Non",
+      "confirmAge": "Mwen konfime mwen gen 18 an oswa plis.",
+      "cancel": "Anile",
+      "needsFull": "Pòs sa a bezwen plis detay, kidonk li louvri kòm aplikasyon konplè.",
+      "profile": {
+        "title": "Pwofil travay verifye ou a ap ede w jwenn travay",
+        "body": "Anplwayè yo deja wè travay ou fini, nòt ou jwenn ak sètifika ou chwazi pataje yo. Kenbe l ajou pou w ka aplike pi vit.",
+        "open": "Louvri pwofil mwen",
+        "completedJobs_one": "{{count}} travay fini",
+        "completedJobs_other": "{{count}} travay fini",
+        "rating": "Nòt {{avg}}",
+        "onTime": "{{pct}}% a lè",
+        "idVerified": "ID verifye"
+      }
+    },
     "mk": {
       "common": {
         "save": "Anrejistre",
@@ -36823,7 +36867,8 @@
         "flags": {
           "same_day": "Anbochaj menm jou a",
           "urgent": "Y ap anboche ijan",
-          "sponsorship": "Parenaj viza"
+          "sponsorship": "Parenaj viza",
+          "guest_apply": "Aplike kòm envite pèmèt"
         },
         "clear": "Efase filtè yo",
         "results_one": "{{count}} travay",
