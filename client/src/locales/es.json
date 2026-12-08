@@ -53260,6 +53260,7 @@
     "pay": {
       "shortcut": "Pagar {{amount}}"
     },
+    "call": "Llamar",
     "payout": {
       "none": "Aun no hay pago para esta conversacion.",
       "payable_created": "Pago creado: {{amount}}",

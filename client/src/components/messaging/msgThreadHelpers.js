@@ -161,3 +161,35 @@ export function resolveReplyQuote(msg, messages = []) {
     deleted: false,
   };
 }
+
+/**
+ * D-1635: header Pay action for an accepted quote with an unpaid balance.
+ * The money-context quotes array is newest-first per kind (helper quotes
+ * then business quotes); the first accepted/approved quote with
+ * totalCents > amountPaidCents wins, and the amount is the remaining
+ * balance, not the full total. Returns null when the viewer is not the
+ * customer, when an unpaid payment request exists (D-1635 precedence:
+ * the existing shortcut scrolls to the pending card and stays the only
+ * Pay action in the header), or when no accepted quote has a balance.
+ * Returns { quote, amountCents } or null.
+ */
+export function pickPayableQuote({ quotes = [], isCustomer = false, unpaidPaymentRequest = null } = {}) {
+  if (!isCustomer || unpaidPaymentRequest) return null;
+  const list = Array.isArray(quotes) ? quotes : [];
+  const quote = list.find((item) => ['accepted', 'approved'].includes(String(item?.status || '').toLowerCase())
+    && Number(item?.totalCents || 0) - Number(item?.amountPaidCents || 0) > 0);
+  if (!quote) return null;
+  return {
+    quote,
+    amountCents: Number(quote.totalCents || 0) - Number(quote.amountPaidCents || 0),
+  };
+}
+
+/**
+ * D-1636: header Verified badge condition (gap a). The trust endpoint's
+ * otherVerified wins when present; otherwise fall back to the chat hook's
+ * otherVerified. Same rule the thread already rendered inline.
+ */
+export function resolveVerifiedCounterpart(trust, otherVerified) {
+  return Boolean(trust?.otherVerified ?? otherVerified);
+}

@@ -7,9 +7,11 @@ import {
   isSameDay,
   messageDomId,
   parseMessageHash,
+  pickPayableQuote,
   quoteSnippet,
   receiptForMessage,
   resolveReplyQuote,
+  resolveVerifiedCounterpart,
   threadDateOptions,
 } from './msgThreadHelpers.js';
 
@@ -148,4 +150,56 @@ test('resolveReplyQuote prefers the server quote and marks deleted originals', (
   assert.equal(resolveReplyQuote(fallback, [msg('m1', them, '2026-12-07T09:00:00')]).content, 'message m1');
   assert.equal(resolveReplyQuote(fallback, []), null);
   assert.equal(resolveReplyQuote(msg('x', me, '2026-12-07T09:00:00'), []), null);
+});
+
+test('pickPayableQuote (D-1635): accepted quote with unpaid balance shows Pay for the remaining balance', () => {
+  const quote = { id: 'q1', kind: 'helper', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
+  assert.deepEqual(
+    pickPayableQuote({ quotes: [quote], isCustomer: true, unpaidPaymentRequest: null }),
+    { quote, amountCents: 18500 },
+  );
+  const partial = { id: 'q2', kind: 'business', status: 'approved', totalCents: 20000, amountPaidCents: 5000 };
+  assert.deepEqual(
+    pickPayableQuote({ quotes: [partial], isCustomer: true, unpaidPaymentRequest: null }),
+    { quote: partial, amountCents: 15000 },
+  );
+});
+
+test('pickPayableQuote (D-1635): fully-paid, unaccepted, helper-role, and payment-request cases show no Pay', () => {
+  const paid = { id: 'q1', kind: 'helper', status: 'accepted', totalCents: 18500, amountPaidCents: 18500 };
+  assert.equal(pickPayableQuote({ quotes: [paid], isCustomer: true, unpaidPaymentRequest: null }), null);
+  const sent = { id: 'q2', kind: 'helper', status: 'sent', totalCents: 18500, amountPaidCents: 0 };
+  assert.equal(pickPayableQuote({ quotes: [sent], isCustomer: true, unpaidPaymentRequest: null }), null);
+  const accepted = { id: 'q3', kind: 'helper', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
+  assert.equal(pickPayableQuote({ quotes: [accepted], isCustomer: false, unpaidPaymentRequest: null }), null);
+  assert.equal(pickPayableQuote({ quotes: [], isCustomer: true, unpaidPaymentRequest: null }), null);
+});
+
+test('pickPayableQuote (D-1635): unpaid payment request wins precedence over an accepted quote', () => {
+  const accepted = { id: 'q1', kind: 'helper', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
+  assert.equal(
+    pickPayableQuote({
+      quotes: [accepted],
+      isCustomer: true,
+      unpaidPaymentRequest: { id: 'pr1', amountCents: 5000 },
+    }),
+    null,
+  );
+});
+
+test('pickPayableQuote (D-1635): first accepted quote with a balance wins', () => {
+  const paidFirst = { id: 'q1', kind: 'helper', status: 'accepted', totalCents: 10000, amountPaidCents: 10000 };
+  const withBalance = { id: 'q2', kind: 'helper', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
+  assert.deepEqual(
+    pickPayableQuote({ quotes: [paidFirst, withBalance], isCustomer: true, unpaidPaymentRequest: null }),
+    { quote: withBalance, amountCents: 18500 },
+  );
+});
+
+test('resolveVerifiedCounterpart (D-1636): trust endpoint wins, chat fallback otherwise', () => {
+  assert.equal(resolveVerifiedCounterpart({ otherVerified: true }, false), true);
+  assert.equal(resolveVerifiedCounterpart({ otherVerified: false }, true), false);
+  assert.equal(resolveVerifiedCounterpart(null, true), true);
+  assert.equal(resolveVerifiedCounterpart(null, false), false);
+  assert.equal(resolveVerifiedCounterpart(undefined, undefined), false);
 });

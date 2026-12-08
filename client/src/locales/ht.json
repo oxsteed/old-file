@@ -53260,6 +53260,7 @@
     "pay": {
       "shortcut": "Peye {{amount}}"
     },
+    "call": "Rele",
     "payout": {
       "none": "Pa gen peman pou konvesasyon sa a pou ko.",
       "payable_created": "Peman kreye: {{amount}}",

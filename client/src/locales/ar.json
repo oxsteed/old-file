@@ -53374,6 +53374,7 @@
     "pay": {
       "shortcut": "ادفع {{amount}}"
     },
+    "call": "اتصال",
     "payout": {
       "none": "لا توجد دفعة لهذه المحادثة بعد.",
       "payable_created": "تم إنشاء الدفعة: {{amount}}",
