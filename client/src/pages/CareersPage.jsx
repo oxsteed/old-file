@@ -368,14 +368,14 @@ export default function CareersPage() {
             <div className="ox-side-head">
               <h2>{t('careers.landing.sidebar.title')}</h2>
               {activeCount ? <span className="ox-side-active">{t('careers.landing.sidebar.active', { count: activeCount })}</span> : null}
-              <button type="button" className="ox-side-close" aria-label={t('careers.hub.cancel')} onClick={() => setFiltersOpen(false)}>×</button>
+              <button type="button" className="ox-side-close" aria-label={t('careers.hub.cancel')} onClick={() => setFiltersOpen(false)} data-track="ui.22e920e77f.13">×</button>
             </div>
 
             <fieldset className="ox-side-group">
               <legend>{t('careers.fields.department')}</legend>
               {DISPLAY_DEPARTMENTS.map((d) => (
                 <label key={d} className="ox-side-check">
-                  <input type="checkbox" checked={filters.department === d} onChange={() => set('department')(filters.department === d ? '' : d)} />
+                  <input type="checkbox" checked={filters.department === d} onChange={() => set('department')(filters.department === d ? '' : d)} data-track="ui.22e920e77f.14" />
                   <span>{t(`careers.landing.departmentLabels.${d}`)}</span>
                   <span className="ox-side-count">{counts[d] ?? 0}</span>
                 </label>
@@ -385,12 +385,12 @@ export default function CareersPage() {
             <fieldset className="ox-side-group">
               <legend>{t('careers.fields.workplace')}</legend>
               <label className="ox-side-check">
-                <input type="radio" name="ox-careers-workplace" checked={!filters.workplace} onChange={() => set('workplace')('')} />
+                <input type="radio" name="ox-careers-workplace" checked={!filters.workplace} onChange={() => set('workplace')('')} data-track="ui.22e920e77f.15" />
                 <span>{t('careers.filters.allWorkplaces')}</span>
               </label>
               {WORKPLACE_TYPES.map((w) => (
                 <label key={w} className="ox-side-check">
-                  <input type="radio" name="ox-careers-workplace" checked={filters.workplace === w} onChange={() => set('workplace')(w)} />
+                  <input type="radio" name="ox-careers-workplace" checked={filters.workplace === w} onChange={() => set('workplace')(w)} data-track="ui.22e920e77f.16" />
                   <span>{t(`careers.workplace.${w}`)}</span>
                 </label>
               ))}
@@ -412,8 +412,8 @@ export default function CareersPage() {
             </div>
 
             <div className="ox-side-actions">
-              <button type="button" className="ox-careers-btn" onClick={() => { resetFilters(); setFiltersOpen(false); }}>{t('careers.landing.sidebar.clearAll')}</button>
-              <button type="button" className="ox-careers-btn primary" onClick={() => { submitSearch(null); setFiltersOpen(false); }}>{t('careers.landing.sidebar.applyFilters')}</button>
+              <button type="button" className="ox-careers-btn" onClick={() => { resetFilters(); setFiltersOpen(false); }} data-track="ui.22e920e77f.17">{t('careers.landing.sidebar.clearAll')}</button>
+              <button type="button" className="ox-careers-btn primary" onClick={() => { submitSearch(null); setFiltersOpen(false); }} data-track="ui.22e920e77f.18">{t('careers.landing.sidebar.applyFilters')}</button>
             </div>
 
             <button type="button" className="ox-careers-btn ox-side-more" aria-expanded={more} onClick={() => setMore((v) => !v)} data-track="ui.22e920e77f.2">{more ? t('careers.mk.search.fewer') : t('careers.mk.search.more')}</button>
@@ -469,7 +469,7 @@ export default function CareersPage() {
             <div className="ox-careers-row ox-results-bar">
               <p className="ox-careers-subtle" aria-live="polite">{loading ? '' : resultsText}</p>
               <div className="ox-results-tools">
-                <button type="button" className="ox-careers-btn ox-filters-btn" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)}>
+                <button type="button" className="ox-careers-btn ox-filters-btn" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} data-track="ui.22e920e77f.19">
                   {t('careers.landing.sidebar.title')}{activeCount ? ` (${activeCount})` : ''}
                 </button>
                 <select aria-label={t('careers.mk.search.sort')} value={filters.sort} onChange={(e) => setSort(e.target.value)}>
