@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
@@ -12,25 +12,58 @@ import { useCookieConsentContext } from '../context/CookieConsentContext';
 import { hasGlobalPrivacyControl } from '../utils/consentScripts';
 import { createCareerAlert, listPublicCareerOpenings, trackCareerImpressions } from '../api/careers';
 import { suggestLocation } from '../api/geo';
-import { Loading, LoadError, useCareerErrors } from '../components/careers/ui';
+import { LoadError, useCareerErrors } from '../components/careers/ui';
 import OpeningCard from '../components/careers/OpeningCard';
-import { DEPARTMENTS, PATH_STAGES, PAY_PERIODS, WORKPLACE_TYPES } from '../features/careers/careersModel';
+import HiringNear from '../components/careers/HiringNear';
+import JobsForYouStrip from '../components/careers/JobsForYouStrip';
+import QuickApplyDialog from '../components/careers/QuickApplyDialog';
+import SearchSkeleton from '../components/careers/SearchSkeleton';
+import { useDepartmentCounts } from '../components/careers/useDepartmentCounts';
+import { PATH_STAGES, PAY_PERIODS, WORKPLACE_TYPES } from '../features/careers/careersModel';
 import {
   alertCriteriaFrom, citySuggestionPostalCode, EXPERIENCE_LEVELS, INDUSTRIES, pageList, POSTED_WITHIN_DAYS, SEARCH_SORTS, searchParamsFrom,
 } from '../features/careers/marketplaceModel';
 import '../styles/CareerSystem.css';
 
+const FLAGS = ['same_day', 'urgent', 'sponsorship', 'guest_apply'];
+// The picture's seven department chips, mapped onto the DEPARTMENTS enum (D-1742).
+const DISPLAY_DEPARTMENTS = ['restaurant', 'logistics', 'operations', 'engineering', 'support', 'product', 'sales'];
+const SALARY_MAX = 60;
+const SALARY_STEP = 5;
 
+/** Inline value-card icons (D-1750): the mockup's own glyphs, currentColor strokes. */
+const VALUE_ICONS = {
+  pay: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v10M15 9.5c0-1.2-1.3-2-3-2s-3 .8-3 2 1 1.7 3 2 3 .8 3 2-1.3 2-3 2-3-.8-3-2" />
+    </svg>
+  ),
+  history: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8.5 12.5l2.5 2.5 4.5-5.5" />
+    </svg>
+  ),
+  local: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" />
+      <path d="M9 4v14M15 6v14" />
+    </svg>
+  ),
+};
 
 export default function CareersPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { preferences } = useCookieConsentContext();
   const { businessId } = useParams();
   const errorText = useCareerErrors();
   const blank = {
     q: '', city: '', country: '', workplace: '', employer: '', path: '', department: '', near: '', radius_km: 25,
-    industry: '', experience: '', posted_within: '', pay_min: '', pay_period: 'hourly', same_day: false, urgent: false, sponsorship: false,
+    industry: '', experience: '', posted_within: '', pay_min: '', pay_period: 'hourly',
+    same_day: false, urgent: false, sponsorship: false, guest_apply: false,
     sort: 'newest', page_size: 20,
   };
   // Slice C (D-1714): deep links (e.g. the Salaries "View N open roles"
@@ -54,8 +87,9 @@ export default function CareersPage() {
   const [applied, setApplied] = useState(initialFilters);
   const [page, setPage] = useState(1);
   const [more, setMore] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [rows, setRows] = useState([]);
-  const [promoted, setPromoted] = useState([]);
+  const [employers, setEmployers] = useState([]);
   const [paging, setPaging] = useState({ total: 0, pages: 1 });
   const [nearFound, setNearFound] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -64,8 +98,12 @@ export default function CareersPage() {
   // and whether the typed city could not be matched to a location.
   const [resolvedNear, setResolvedNear] = useState('');
   const [cityUnresolved, setCityUnresolved] = useState(false);
+  const [quick, setQuick] = useState(null);
+  const [sent, setSent] = useState(() => new Set());
   const searchRoot = useRef(null);
   const analyticsConsent = preferences?.analytics === true;
+  // D-1746: faceted department counts for the applied filter set.
+  const counts = useDepartmentCounts(applied, businessId);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,7 +116,9 @@ export default function CareersPage() {
         business_id: businessId || undefined,
       });
       setRows(data.openings || []);
-      setPromoted(data.promoted || []);
+      // The server sends the employer strip with the first page only; keep
+      // it while the worker pages through the rest of the same search.
+      if (page === 1) setEmployers(data.employers || []);
       setPaging({ total: data.total ?? (data.openings || []).length, pages: data.pages || 1 });
       setNearFound(data.near?.found !== false);
     } catch (err) {
@@ -104,7 +144,7 @@ export default function CareersPage() {
 
   useEffect(() => {
     if (!analyticsConsent || hasGlobalPrivacyControl() || typeof IntersectionObserver !== 'function'
-        || (!rows.length && !promoted.length)) return;
+        || !rows.length) return;
 
     const cards = searchRoot.current.querySelectorAll('[data-career-opening-id]');
     const seen = new Set();
@@ -137,7 +177,7 @@ export default function CareersPage() {
       observer.disconnect();
       observer.takeRecords();
     };
-  }, [analyticsConsent, rows, promoted]);
+  }, [analyticsConsent, rows]);
 
   const set = (key) => (value) => setFilters((prev) => ({ ...prev, [key]: value }));
   const search = (next = filters) => { setApplied(next); setPage(1); };
@@ -205,100 +245,101 @@ export default function CareersPage() {
   // active chip clears the department again.
   const pickDepartment = (d) => submitSearch(null, { department: filters.department === d ? '' : d });
 
+  // D-1747: the salary slider is a minimum hourly pay; the left end is any pay.
+  const setPayMin = (v) => setFilters((prev) => ({ ...prev, pay_min: v === 0 ? '' : String(v), pay_period: 'hourly' }));
+
+  // D-1743: the sidebar head counts the applied sidebar filters, not the draft.
+  const activeCount = useMemo(() => {
+    let n = 0;
+    if (applied.department) n += 1;
+    if (applied.workplace) n += 1;
+    if (applied.pay_min !== '' && applied.pay_min != null) n += 1;
+    if (applied.country) n += 1;
+    if (applied.employer) n += 1;
+    if (applied.industry) n += 1;
+    if (applied.experience) n += 1;
+    if (applied.posted_within) n += 1;
+    if (applied.pay_period && applied.pay_period !== 'hourly') n += 1;
+    for (const k of FLAGS) if (applied[k]) n += 1;
+    return n;
+  }, [applied]);
+
+  // D-1748: the two sorts share one state; the second is a pay shortcut.
+  const setSort = (sort) => { const next = { ...filters, sort }; setFilters(next); search(next); };
+
+  // Quick apply: signed-out visitors sign in first; roles that need more than
+  // the two answers open the full application instead.
+  const startQuick = (opening) => {
+    if (!user) { navigate(`/login?next=${encodeURIComponent('/careers')}`); return; }
+    setQuick(opening);
+  };
+  const onApplied = (opening) => {
+    setSent((prev) => new Set(prev).add(opening.id));
+    setQuick(null);
+    toast.success(t('careers.apply.submitted'));
+  };
+  const onNeedsFull = (opening) => {
+    setQuick(null);
+    toast(t('careers.hub.needsFull'));
+    navigate(`/careers/${opening.id}`);
+  };
+
+  const first = page === 1 && !businessId;
+  const resultsText = applied.near
+    ? t('careers.hub.resultsNear', { count: paging.total, postal: applied.near })
+    : t('careers.mk.search.results', { count: paging.total });
+  // D-1740: the Recommended strips move below the role list; the section
+  // renders only when at least one strip has something to show.
+  const showRecommended = first && !loading && (employers.length > 0 || Boolean(user));
+
   return (
     <PageShell>
       <PageMeta title={t('careers.metaTitle')} description={t('careers.metaDesc')} />
-      {/* SEO: ItemList of the openings actually rendered, deduplicated
-          across the promoted and main lists. No salary or dates are
-          claimed here; the opening page carries the JobPosting. */}
+      {/* SEO: ItemList of the openings actually rendered. No salary or dates
+          are claimed here; the opening page carries the JobPosting. */}
       <JsonLd data={buildItemList(
-        [...promoted, ...rows]
+        rows
           .filter((row, index, all) => row && row.id && all.findIndex((other) => other.id === row.id) === index)
           .map((row) => ({ name: row.title, url: `https://oxsteed.com/careers/${row.id}` })),
       )} />
-      <div className="ox-careers" ref={searchRoot}>
-        <p className="ox-careers-kicker">{t('careers.kicker')}</p>
-        <h1>{businessId ? t('careers.businessTitle') : t('careers.title')}</h1>
-        <p className="ox-careers-lead">{t('careers.subtitle')}</p>
+      <div className="ox-careers ox-careers-v3" ref={searchRoot}>
+        <header className="ox-careers-hero">
+          <p className="ox-careers-kicker">{t('careers.kicker')}</p>
+          <h1>{businessId ? t('careers.businessTitle') : t('careers.title')}</h1>
+          <p className="ox-careers-lead">{t('careers.subtitle')}</p>
+        </header>
+
         <form
-          className="ox-careers-filters"
+          className="ox-search ox-search-card"
           role="search"
           onSubmit={(e) => { submitSearch(e); }} data-track="ui.22e920e77f.1"
         >
-          <input aria-label={t('careers.searchPlaceholder')} value={filters.q} onChange={(e) => set('q')(e.target.value)} placeholder={t('careers.searchPlaceholder')} />
-          <input aria-label={t('careers.filters.city')} value={filters.city} onChange={(e) => setCity(e.target.value)} placeholder={t('careers.filters.city')} />
-          <input aria-label={t('careers.filters.near')} value={filters.near} onChange={(e) => set('near')(e.target.value)} placeholder={t('careers.filters.near')} />
-          <select aria-label={t('careers.filters.radius')} value={filters.radius_km} onChange={(e) => set('radius_km')(Number(e.target.value))}>
-            {[5, 10, 25, 50, 100].map((r) => <option key={r} value={r}>{t('careers.filters.withinKm', { km: r })}</option>)}
-          </select>
-          <select aria-label={t('careers.fields.workplace')} value={filters.workplace} onChange={(e) => set('workplace')(e.target.value)}>
-            <option value="">{t('careers.filters.allWorkplaces')}</option>
-            {WORKPLACE_TYPES.map((w) => <option key={w} value={w}>{t(`careers.workplace.${w}`)}</option>)}
-          </select>
-          <select aria-label={t('careers.fields.pathStage')} value={filters.path} onChange={(e) => set('path')(e.target.value)}>
-            <option value="">{t('careers.filters.allTypes')}</option>
-            {PATH_STAGES.map((p) => <option key={p} value={p}>{t(`careers.path.${p}`)}</option>)}
-          </select>
-          <select aria-label={t('careers.fields.department')} value={filters.department} onChange={(e) => set('department')(e.target.value)}>
-            <option value="">{t('careers.filters.allDepartments')}</option>
-            {DEPARTMENTS.map((d) => <option key={d} value={d}>{t(`careers.department.${d}`)}</option>)}
-          </select>
-          <button type="button" className="ox-careers-btn" aria-expanded={more} onClick={() => setMore((v) => !v)} data-track="ui.22e920e77f.2">{more ? t('careers.mk.search.fewer') : t('careers.mk.search.more')}</button>
-          <button type="submit" className="ox-careers-btn primary" data-track="ui.22e920e77f.3">{t('careers.filters.search')}</button>
-          {more ? (
-            <div className="ox-careers-form-grid">
-              <CountrySelect value={filters.country} onChange={set('country')} />
-              {!businessId ? (
-                <select aria-label={t('careers.filters.employer')} value={filters.employer} onChange={(e) => set('employer')(e.target.value)}>
-                  <option value="">{t('careers.filters.allEmployers')}</option>
-                  <option value="platform">{t('careers.filters.oxsteed')}</option>
-                  <option value="business">{t('careers.filters.businesses')}</option>
-                </select>
-              ) : null}
-              <select aria-label={t('careers.mk.search.sort')} value={filters.sort} onChange={(e) => { const next = { ...filters, sort: e.target.value }; setFilters(next); search(next); }}>
-                {SEARCH_SORTS.map((s) => <option key={s} value={s}>{t(`careers.mk.search.sorts.${s}`)}</option>)}
+          <div className="ox-search-fields">
+            <input aria-label={t('careers.hub.roleLabel')} value={filters.q} onChange={(e) => set('q')(e.target.value)} placeholder={t('careers.searchPlaceholder')} />
+            <select aria-label={t('careers.fields.workplace')} value={filters.workplace} onChange={(e) => set('workplace')(e.target.value)}>
+              <option value="">{t('careers.filters.allWorkplaces')}</option>
+              {WORKPLACE_TYPES.map((w) => <option key={w} value={w}>{t(`careers.workplace.${w}`)}</option>)}
+            </select>
+            <select aria-label={t('careers.fields.pathStage')} value={filters.path} onChange={(e) => set('path')(e.target.value)}>
+              <option value="">{t('careers.filters.allTypes')}</option>
+              {PATH_STAGES.map((p) => <option key={p} value={p}>{t(`careers.path.${p}`)}</option>)}
+            </select>
+            <div className="ox-search-loc">
+              <input aria-label={t('careers.filters.city')} value={filters.city} onChange={(e) => setCity(e.target.value)} placeholder={t('careers.filters.city')} />
+              <select aria-label={t('careers.filters.radius')} value={filters.radius_km} onChange={(e) => set('radius_km')(Number(e.target.value))}>
+                {[5, 10, 25, 50, 100].map((r) => <option key={r} value={r}>{t('careers.filters.withinKm', { km: r })}</option>)}
               </select>
-              <select aria-label={t('careers.mk.search.industry')} value={filters.industry} onChange={(e) => set('industry')(e.target.value)}>
-                <option value="">{t('careers.mk.search.allIndustries')}</option>
-                {INDUSTRIES.map((x) => <option key={x} value={x}>{t(`careers.mk.industry.${x}`)}</option>)}
-              </select>
-              <select aria-label={t('careers.mk.search.experience')} value={filters.experience} onChange={(e) => set('experience')(e.target.value)}>
-                <option value="">{t('careers.mk.search.anyExperience')}</option>
-                {EXPERIENCE_LEVELS.map((x) => <option key={x} value={x}>{t(`careers.mk.experience.${x}`)}</option>)}
-              </select>
-              <select aria-label={t('careers.mk.search.posted')} value={filters.posted_within} onChange={(e) => set('posted_within')(e.target.value)}>
-                <option value="">{t('careers.mk.search.anyTime')}</option>
-                {POSTED_WITHIN_DAYS.map((d) => <option key={d} value={d}>{t('careers.mk.search.postedWithin', { count: d })}</option>)}
-              </select>
-              <input type="number" min="0" step="0.5" inputMode="decimal" aria-label={t('careers.mk.search.payMin')} placeholder={t('careers.mk.search.payMin')} value={filters.pay_min} onChange={(e) => set('pay_min')(e.target.value)} />
-              <select aria-label={t('careers.mk.search.payPeriod')} value={filters.pay_period} onChange={(e) => set('pay_period')(e.target.value)}>
-                {PAY_PERIODS.map((p) => <option key={p} value={p}>{t(`careers.period.${p}`)}</option>)}
-              </select>
-              <select aria-label={t('careers.mk.search.perPage')} value={filters.page_size} onChange={(e) => set('page_size')(Number(e.target.value))}>
-                {[10, 20, 50].map((n) => <option key={n} value={n}>{t('careers.mk.search.perPageN', { count: n })}</option>)}
-              </select>
-              {['same_day', 'urgent', 'sponsorship'].map((k) => (
-                <label key={k} className="ox-careers-check">
-                  <input type="checkbox" checked={filters[k]} onChange={(e) => set(k)(e.target.checked)} data-track="ui.22e920e77f.4" />
-                  <span>{t(`careers.mk.search.flags.${k}`)}</span>
-                </label>
-              ))}
-              <button type="button" className="ox-careers-btn" onClick={resetFilters} data-track="ui.22e920e77f.5">{t('careers.mk.search.clear')}</button>
             </div>
-          ) : null}
+          </div>
+          <button type="submit" className="ox-careers-btn primary" data-track="ui.22e920e77f.3">{t('careers.filters.search')}</button>
         </form>
         {cityUnresolved ? <p className="ox-careers-error">{t('careers.filters.cityNotFound')}</p> : null}
         {!nearFound ? <p className="ox-careers-error">{t('careers.filters.postalNotFound')}</p> : null}
-        <nav className="ox-careers-tabs" aria-label={t('careers.kicker')}>
-          {user ? <Link className="ox-careers-tab" to="/careers/me">{t('careers.myCareers')}</Link> : null}
-          <Link className="ox-careers-tab" to="/careers/employers">{t('careers.mk.nav.employers')}</Link>
-          <Link className="ox-careers-tab" to="/careers/salaries">{t('careers.mk.nav.salaries')}</Link>
-          <Link className="ox-careers-tab" to="/careers/interview-tips">{t('careers.mk.nav.tips')}</Link>
-        </nav>
+
         {!businessId ? (
           <>
             <div className="ox-careers-chips" role="group" aria-label={t('careers.fields.department')}>
-              {DEPARTMENTS.map((d) => (
+              {DISPLAY_DEPARTMENTS.map((d) => (
                 <button
                   key={d}
                   type="button"
@@ -306,13 +347,14 @@ export default function CareersPage() {
                   aria-pressed={applied.department === d}
                   onClick={() => pickDepartment(d)} data-track="ui.22e920e77f.10"
                 >
-                  {t(`careers.department.${d}`)}
+                  {t(`careers.landing.departmentLabels.${d}`)}
                 </button>
               ))}
             </div>
             <div className="ox-careers-values">
               {['pay', 'history', 'local'].map((k) => (
                 <article key={k} className="ox-careers-card ox-careers-value">
+                  <span className="ox-value-icon" aria-hidden="true">{VALUE_ICONS[k]}</span>
                   <h3>{t(`careers.landing.values.${k}.title`)}</h3>
                   <p>{t(`careers.landing.values.${k}.body`)}</p>
                 </article>
@@ -320,46 +362,172 @@ export default function CareersPage() {
             </div>
           </>
         ) : null}
-        <div className="ox-careers-row">
-          <p className="ox-careers-subtle" aria-live="polite">{loading ? '' : t('careers.mk.search.results', { count: paging.total })}</p>
-          {Object.keys(criteria).length ? (
-            user
-              ? <button type="button" className="ox-careers-btn" onClick={saveAlert} data-track="ui.22e920e77f.6">{t('careers.mk.alerts.saveSearch')}</button>
-              : <Link className="ox-careers-btn" to={`/login?next=${encodeURIComponent('/careers')}`}>{t('careers.mk.alerts.saveSearch')}</Link>
-          ) : null}
-        </div>
-        <LoadError error={error} onRetry={load} />
-        {promoted.length ? (
-          <section className="ox-careers-section" aria-label={t('careers.promoted')}>
-            <div className="ox-careers-grid">
-              {promoted.map((row) => <OpeningCard key={`p${row.id}`} opening={row} promoted />)}
+
+        <div className="ox-careers-main">
+          <aside className={`ox-careers-sidebar${filtersOpen ? ' open' : ''}`} aria-label={t('careers.landing.sidebar.title')}>
+            <div className="ox-side-head">
+              <h2>{t('careers.landing.sidebar.title')}</h2>
+              {activeCount ? <span className="ox-side-active">{t('careers.landing.sidebar.active', { count: activeCount })}</span> : null}
+              <button type="button" className="ox-side-close" aria-label={t('careers.hub.cancel')} onClick={() => setFiltersOpen(false)} data-track="ui.22e920e77f.13">×</button>
             </div>
+
+            <fieldset className="ox-side-group">
+              <legend>{t('careers.fields.department')}</legend>
+              {DISPLAY_DEPARTMENTS.map((d) => (
+                <label key={d} className="ox-side-check">
+                  <input type="checkbox" checked={filters.department === d} onChange={() => set('department')(filters.department === d ? '' : d)} data-track="ui.22e920e77f.14" />
+                  <span>{t(`careers.landing.departmentLabels.${d}`)}</span>
+                  <span className="ox-side-count">{counts[d] ?? 0}</span>
+                </label>
+              ))}
+            </fieldset>
+
+            <fieldset className="ox-side-group">
+              <legend>{t('careers.fields.workplace')}</legend>
+              <label className="ox-side-check">
+                <input type="radio" name="ox-careers-workplace" checked={!filters.workplace} onChange={() => set('workplace')('')} data-track="ui.22e920e77f.15" />
+                <span>{t('careers.filters.allWorkplaces')}</span>
+              </label>
+              {WORKPLACE_TYPES.map((w) => (
+                <label key={w} className="ox-side-check">
+                  <input type="radio" name="ox-careers-workplace" checked={filters.workplace === w} onChange={() => set('workplace')(w)} data-track="ui.22e920e77f.16" />
+                  <span>{t(`careers.workplace.${w}`)}</span>
+                </label>
+              ))}
+            </fieldset>
+
+            <div className="ox-side-group">
+              <label className="ox-side-label" htmlFor="ox-careers-salary">{t('careers.landing.sidebar.salaryRange')}</label>
+              <input
+                id="ox-careers-salary"
+                className="ox-side-slider"
+                type="range"
+                min="0"
+                max={SALARY_MAX}
+                step={SALARY_STEP}
+                value={Number(filters.pay_min) || 0}
+                onChange={(e) => setPayMin(Number(e.target.value))}
+              />
+              <p className="ox-careers-subtle">{filters.pay_min ? t('careers.landing.sidebar.salaryMin', { min: filters.pay_min }) : t('careers.landing.sidebar.salaryAny')}</p>
+            </div>
+
+            <div className="ox-side-actions">
+              <button type="button" className="ox-careers-btn" onClick={() => { resetFilters(); setFiltersOpen(false); }} data-track="ui.22e920e77f.17">{t('careers.landing.sidebar.clearAll')}</button>
+              <button type="button" className="ox-careers-btn primary" onClick={() => { submitSearch(null); setFiltersOpen(false); }} data-track="ui.22e920e77f.18">{t('careers.landing.sidebar.applyFilters')}</button>
+            </div>
+
+            <button type="button" className="ox-careers-btn ox-side-more" aria-expanded={more} onClick={() => setMore((v) => !v)} data-track="ui.22e920e77f.2">{more ? t('careers.mk.search.fewer') : t('careers.mk.search.more')}</button>
+            {more ? (
+              <div className="ox-side-more-grid">
+                <CountrySelect value={filters.country} onChange={set('country')} />
+                {!businessId ? (
+                  <select aria-label={t('careers.filters.employer')} value={filters.employer} onChange={(e) => set('employer')(e.target.value)}>
+                    <option value="">{t('careers.filters.allEmployers')}</option>
+                    <option value="platform">{t('careers.filters.oxsteed')}</option>
+                    <option value="business">{t('careers.filters.businesses')}</option>
+                  </select>
+                ) : null}
+                <select aria-label={t('careers.mk.search.industry')} value={filters.industry} onChange={(e) => set('industry')(e.target.value)}>
+                  <option value="">{t('careers.mk.search.allIndustries')}</option>
+                  {INDUSTRIES.map((x) => <option key={x} value={x}>{t(`careers.mk.industry.${x}`)}</option>)}
+                </select>
+                <select aria-label={t('careers.mk.search.experience')} value={filters.experience} onChange={(e) => set('experience')(e.target.value)}>
+                  <option value="">{t('careers.mk.search.anyExperience')}</option>
+                  {EXPERIENCE_LEVELS.map((x) => <option key={x} value={x}>{t(`careers.mk.experience.${x}`)}</option>)}
+                </select>
+                <select aria-label={t('careers.mk.search.posted')} value={filters.posted_within} onChange={(e) => set('posted_within')(e.target.value)}>
+                  <option value="">{t('careers.mk.search.anyTime')}</option>
+                  {POSTED_WITHIN_DAYS.map((d) => <option key={d} value={d}>{t('careers.mk.search.postedWithin', { count: d })}</option>)}
+                </select>
+                <select aria-label={t('careers.mk.search.perPage')} value={filters.page_size} onChange={(e) => set('page_size')(Number(e.target.value))}>
+                  {[10, 20, 50].map((n) => <option key={n} value={n}>{t('careers.mk.search.perPageN', { count: n })}</option>)}
+                </select>
+                <label className="ox-field">
+                  <span>{t('careers.mk.search.payMin')}</span>
+                  <input type="number" min="0" step="0.5" inputMode="decimal" value={filters.pay_min} onChange={(e) => set('pay_min')(e.target.value)} />
+                </label>
+                <label className="ox-field">
+                  <span>{t('careers.mk.search.payPeriod')}</span>
+                  <select value={filters.pay_period} onChange={(e) => set('pay_period')(e.target.value)}>
+                    {PAY_PERIODS.map((p) => <option key={p} value={p}>{t(`careers.period.${p}`)}</option>)}
+                  </select>
+                </label>
+                <input aria-label={t('careers.filters.near')} value={filters.near} onChange={(e) => set('near')(e.target.value)} placeholder={t('careers.filters.near')} />
+                <div className="ox-filter-flags">
+                  {FLAGS.map((k) => (
+                    <label key={k} className={`ox-flag${filters[k] ? ' on' : ''}`}>
+                      <input type="checkbox" checked={filters[k]} onChange={(e) => set(k)(e.target.checked)} data-track="ui.22e920e77f.4" />
+                      <span>{t(`careers.mk.search.flags.${k}`)}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </aside>
+
+          <div className="ox-careers-results">
+            <div className="ox-careers-row ox-results-bar">
+              <p className="ox-careers-subtle" aria-live="polite">{loading ? '' : resultsText}</p>
+              <div className="ox-results-tools">
+                <button type="button" className="ox-careers-btn ox-filters-btn" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} data-track="ui.22e920e77f.19">
+                  {t('careers.landing.sidebar.title')}{activeCount ? ` (${activeCount})` : ''}
+                </button>
+                <select aria-label={t('careers.mk.search.sort')} value={filters.sort} onChange={(e) => setSort(e.target.value)}>
+                  {SEARCH_SORTS.map((s) => <option key={s} value={s}>{t(`careers.mk.search.sorts.${s}`)}</option>)}
+                </select>
+                <select aria-label={t('careers.mk.search.paySort')} value={['pay_high', 'pay_low'].includes(filters.sort) ? filters.sort : 'pay_high'} onChange={(e) => setSort(e.target.value)}>
+                  <option value="pay_high">{t('careers.mk.search.sorts.pay_high')}</option>
+                  <option value="pay_low">{t('careers.mk.search.sorts.pay_low')}</option>
+                </select>
+                {Object.keys(criteria).length ? (
+                  user
+                    ? <button type="button" className="ox-careers-btn" onClick={saveAlert} data-track="ui.22e920e77f.6">{t('careers.mk.alerts.saveSearch')}</button>
+                    : <Link className="ox-careers-btn" to={`/login?next=${encodeURIComponent('/careers')}`}>{t('careers.mk.alerts.saveSearch')}</Link>
+                ) : null}
+              </div>
+            </div>
+            <LoadError error={error} onRetry={load} />
+
+            <section className="ox-careers-section ox-hub-section" aria-label={t('careers.hub.allRoles')}>
+              {loading && !rows.length ? <SearchSkeleton /> : !rows.length ? (
+                <div className="ox-careers-empty-state">
+                  <p className="ox-careers-empty">{t('careers.noOpenings')}</p>
+                  <div className="ox-careers-actions">
+                    <button type="button" className="ox-careers-btn" onClick={resetFilters} data-track="ui.22e920e77f.11">{t('careers.mk.search.clear')}</button>
+                    <button type="button" className="ox-careers-btn primary" onClick={resetFilters} data-track="ui.22e920e77f.12">{t('careers.mk.search.browseAll')}</button>
+                    <JoinTeamButton />
+                  </div>
+                </div>
+              ) : (
+                <div className="ox-careers-grid ox-careers-grid-2">
+                  {rows.map((row) => <OpeningCard key={row.id} opening={row} promoted={Boolean(row.is_promoted)} applied={sent.has(row.id)} onQuickApply={startQuick} />)}
+                </div>
+              )}
+            </section>
+
+            {paging.pages > 1 ? (
+              <nav className="ox-careers-actions ox-careers-pager" aria-label={t('careers.mk.search.pages')}>
+                <button type="button" className="ox-careers-btn" disabled={page <= 1 || loading} onClick={() => goTo(page - 1)} data-track="ui.22e920e77f.7">{t('careers.mk.search.prev')}</button>
+                {pageList(page, paging.pages).map((n, i) => (n === '…'
+                  ? <span key={`gap${i}`} aria-hidden="true">…</span>
+                  : <button key={n} type="button" className={`ox-careers-btn${n === page ? ' primary' : ''}`} aria-current={n === page ? 'page' : undefined} disabled={loading} onClick={() => goTo(n)} data-track="ui.22e920e77f.8">{n}</button>))}
+                <button type="button" className="ox-careers-btn" disabled={page >= paging.pages || loading} onClick={() => goTo(page + 1)} data-track="ui.22e920e77f.9">{t('careers.mk.search.next')}</button>
+              </nav>
+            ) : null}
+          </div>
+        </div>
+
+        {showRecommended ? (
+          <section className="ox-careers-recommended" aria-label={t('careers.landing.recommended')}>
+            <h2>{t('careers.landing.recommended')}</h2>
+            <HiringNear employers={employers} postal={applied.near} />
+            <JobsForYouStrip user={user} applied={sent} onQuickApply={startQuick} />
           </section>
         ) : null}
-        {loading && !rows.length ? <Loading /> : !rows.length ? (
-          <div className="ox-careers-empty-state">
-            <p className="ox-careers-empty">{t('careers.noOpenings')}</p>
-            <div className="ox-careers-actions">
-              <button type="button" className="ox-careers-btn" onClick={resetFilters} data-track="ui.22e920e77f.11">{t('careers.mk.search.clear')}</button>
-              <button type="button" className="ox-careers-btn primary" onClick={resetFilters} data-track="ui.22e920e77f.12">{t('careers.mk.search.browseAll')}</button>
-              <JoinTeamButton />
-            </div>
-          </div>
-        ) : (
-          <div className="ox-careers-grid">
-            {rows.map((row) => <OpeningCard key={row.id} opening={row} />)}
-          </div>
-        )}
-        {paging.pages > 1 ? (
-          <nav className="ox-careers-actions ox-careers-pager" aria-label={t('careers.mk.search.pages')}>
-            <button type="button" className="ox-careers-btn" disabled={page <= 1 || loading} onClick={() => goTo(page - 1)} data-track="ui.22e920e77f.7">{t('careers.mk.search.prev')}</button>
-            {pageList(page, paging.pages).map((n, i) => (n === '…'
-              ? <span key={`gap${i}`} aria-hidden="true">…</span>
-              : <button key={n} type="button" className={`ox-careers-btn${n === page ? ' primary' : ''}`} aria-current={n === page ? 'page' : undefined} disabled={loading} onClick={() => goTo(n)} data-track="ui.22e920e77f.8">{n}</button>))}
-            <button type="button" className="ox-careers-btn" disabled={page >= paging.pages || loading} onClick={() => goTo(page + 1)} data-track="ui.22e920e77f.9">{t('careers.mk.search.next')}</button>
-          </nav>
-        ) : null}
+
+        <p className="ox-careers-subtle ox-legal-note">{t('careers.hub.legal')}</p>
       </div>
+      {quick ? <QuickApplyDialog opening={quick} onClose={() => setQuick(null)} onApplied={onApplied} onNeedsFull={onNeedsFull} /> : null}
     </PageShell>
   );
 }

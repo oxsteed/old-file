@@ -35730,10 +35730,10 @@
     "metaTitle": "Carrières chez OxSteed",
     "metaDesc": "Trouvez un emploi en shifts, à temps partiel ou à temps plein chez OxSteed et des entreprises vérifiées. Chaque offre affiche la rémunération.",
     "kicker": "Carrières",
-    "title": "Trouvez votre prochain emploi",
+    "title": "Trouvez votre prochain poste et faites grandir les entreprises locales",
     "businessTitle": "Postes ouverts dans cette entreprise",
-    "subtitle": "Chaque offre affiche sa rémunération. Postulez avec votre historique de travail vérifié sur OxSteed, ou en tant qu'invité si l'employeur l'autorise.",
-    "searchPlaceholder": "Recherchez des postes, équipes ou villes",
+    "subtitle": "Chaque poste affiche un salaire transparent. Postulez avec votre historique de travail vérifié OxSteed ou en tant qu’invité.",
+    "searchPlaceholder": "Rechercher des postes, des équipes ou des mots-clés...",
     "noOpenings": "Aucun poste ne correspond à ces filtres pour le moment.",
     "noApplications": "Vous n'avez encore postulé à aucun poste.",
     "browseRoles": "Voir les postes ouverts",
@@ -35778,7 +35778,7 @@
       "near": "Code postal",
       "radius": "Distance",
       "withinKm": "À moins de {{km}} km",
-      "search": "Rechercher",
+      "search": "Rechercher des emplois",
       "postalNotFound": "Nous n'avons pas trouvé ce code postal. Vérifiez-le et réessayez.",
       "city": "Ville",
       "cityNotFound": "Nous n'avons pas pu associer cette ville à un lieu. Essayez un code postal."
@@ -35787,17 +35787,36 @@
       "values": {
         "pay": {
           "title": "Salaire transparent",
-          "body": "Chaque poste affiche son salaire avant de postuler."
+          "body": "Salaires et tarifs horaires toujours affichés d’avance"
         },
         "history": {
           "title": "Historique vérifié",
-          "body": "Les employeurs voient votre historique de travail OxSteed vérifié."
+          "body": "Postulez instantanément avec votre historique de travail vérifié"
         },
         "local": {
           "title": "Impact local",
-          "body": "Trouvez du travail près de chez vous, auprès des entreprises de votre communauté."
+          "body": "Soutenez les restaurants et entreprises locales indépendantes"
         }
-      }
+      },
+      "departmentLabels": {
+        "restaurant": "Restaurant",
+        "logistics": "Logistique et entrepôt",
+        "operations": "Opérations",
+        "engineering": "Ingénierie",
+        "support": "Service client",
+        "product": "Produit et design",
+        "sales": "Ventes"
+      },
+      "sidebar": {
+        "title": "Filtres",
+        "active": "Actifs ({{count}})",
+        "salaryRange": "Fourchette de salaire",
+        "salaryAny": "Tous salaires",
+        "salaryMin": "${{min}}/h et plus",
+        "clearAll": "Tout effacer",
+        "applyFilters": "Appliquer les filtres"
+      },
+      "recommended": "Recommandé"
     },
     "workplace": {
       "remote": "Télétravail",
@@ -36678,7 +36697,9 @@
       "upload_failed": "L'importation a échoué. Veuillez réessayer.",
       "verifyLink": "Vérifier mon identité",
       "ageLink": "Confirmer mon âge",
-      "joinLink": "Créer un compte"
+      "joinLink": "Créer un compte",
+      "age_confirmation_required": "Confirmez d’abord que vous avez 18 ans ou plus.",
+      "quick_apply_unavailable": "Ce poste demande une candidature complète."
     },
     "admin": {
       "title": "Carrières",
@@ -36905,7 +36926,8 @@
         "flags": {
           "same_day": "Embauche le jour même",
           "urgent": "Recrutement urgent",
-          "sponsorship": "Parrainage de visa"
+          "sponsorship": "Parrainage de visa",
+          "guest_apply": "Candidature en invité autorisée"
         },
         "clear": "Effacer les filtres",
         "browseAll": "Voir tous les postes",
@@ -36913,7 +36935,8 @@
         "results_other": "{{count}} offres",
         "pages": "Pages",
         "prev": "Précédent",
-        "next": "Suivant"
+        "next": "Suivant",
+        "paySort": "Trier par salaire"
       },
       "alerts": {
         "title": "Alertes emploi",
@@ -37690,6 +37713,48 @@
         "void": "Annuler",
         "voidReason": "Pourquoi annuler cette commission ?"
       }
+    },
+    "hub": {
+      "allRoles": "Tous les postes ouverts",
+      "allRolesSub": "Trié par {{sort}}. Les postes sponsorisés peuvent aussi apparaître ici dans le même ordre organique.",
+      "appliedCheck": "Candidature envoyée ✓",
+      "bestMatch": "Meilleure correspondance",
+      "bgAfterOffer": "Vérification des antécédents après l’offre",
+      "blindReview": "Examen sans noms ni photos",
+      "cancel": "Annuler",
+      "confirmAge": "Je confirme avoir 18 ans ou plus.",
+      "distanceLabel": "Distance",
+      "emptyHint": "Essayez une distance plus large, retirez un filtre ou enregistrez cette recherche comme alerte.",
+      "guestApply": "Candidature en invité",
+      "hiringNear": "Recrutement près de {{postal}}",
+      "hiringNearSub": "Employeurs présents dans ces résultats",
+      "hiringNow": "Recrute maintenant",
+      "hybridRemote": "hybride / à distance",
+      "km": "{{km}} km",
+      "legal": "Vous devez avoir 18 ans ou plus pour postuler. Lorsqu’un poste exige une vérification des antécédents, elle n’a lieu qu’après une offre conditionnelle, avec votre consentement écrit. Certains employeurs examinent les candidatures sans noms ni photos jusqu’à l’offre.",
+      "loading": "Chargement des postes",
+      "needsFull": "Ce poste demande quelques informations de plus ; il s’ouvre donc comme candidature complète.",
+      "no": "Non",
+      "openRoles_one": "{{count}} poste ouvert",
+      "openRoles_other": "{{count}} postes ouverts",
+      "postalLabel": "Code postal",
+      "posted": "Publié {{when}}",
+      "profile": {
+        "body": "Les employeurs voient déjà les missions terminées, les notes et les certificats que vous avez choisi de partager. Gardez-le à jour pour postuler plus vite.",
+        "completedJobs_one": "{{count}} mission terminée",
+        "completedJobs_other": "{{count}} missions terminées",
+        "idVerified": "Identité vérifiée",
+        "onTime": "{{pct}} % de ponctualité",
+        "open": "Ouvrir mon profil",
+        "rating": "Note {{avg}}",
+        "title": "Votre profil de travail vérifié vous aide à être embauché"
+      },
+      "promotedSub": "Les mises en avant payantes sont signalées « Sponsorisé » et ne modifient jamais le classement des offres ci-dessous.",
+      "quickApply": "Candidature rapide",
+      "resultsNear_one": "{{count}} offre près de {{postal}} · le salaire est indiqué pour chaque poste",
+      "resultsNear_other": "{{count}} offres près de {{postal}} · le salaire est indiqué pour chaque poste",
+      "roleLabel": "Poste ou mot-clé",
+      "yes": "Oui"
     }
   },
   "profileStudio": {

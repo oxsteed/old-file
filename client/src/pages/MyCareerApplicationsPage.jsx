@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import { useAuth } from '../context/AuthContext';
+import WorkProfileBanner from '../components/careers/WorkProfileBanner';
 import {
   getCareerProfile, getCareerTracker, getJobsForYou, listCareerAlerts,
   listMyCareerApplications, listMyCareerInvitations,
@@ -34,6 +36,7 @@ const TABS = ['applications', 'saved', 'invitations', 'jobs', 'profile', 'resume
 /** "My careers": applications, offers, invitations, profile and privacy. */
 export default function MyCareerApplicationsPage() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'applications';
   const setTab = (next) => setParams((p) => { const n = new URLSearchParams(p); n.set('tab', next); return n; }, { replace: true });
@@ -74,6 +77,8 @@ export default function MyCareerApplicationsPage() {
               already carries the from-upload flow; no new upload flow. */}
           <button type="button" className="ox-careers-btn" onClick={() => setTab('resume')} data-track="ui.250c3edd29.1">{t('careers.my.uploadResume')}</button>
         </div>
+        {/* D-1740: the verified-profile banner lives only on My Careers, not the landing. */}
+        <WorkProfileBanner user={user} />
         <MyCareersStats
           apps={apps.data}
           invitations={invitations.data}

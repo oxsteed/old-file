@@ -14,6 +14,7 @@ const { assertCanHireRole, assertLocationsInScope } = require('./access');
 const { stampDecision } = require('./retention');
 const { notifyApplicant } = require('./notify');
 const { isNycOpening, addBusinessDays } = require('./matching');
+const { attachResponseSpeed, employerSummary } = require('./searchExtras');
 
 const PUBLIC_COLUMNS = `
   o.id, o.employer_type, o.business_id, o.slug, o.title, o.department,
@@ -32,7 +33,9 @@ const PUBLIC_COLUMNS = `
   CASE WHEN o.employer_type = 'platform' THEN 'oxsteed'
        ELSE COALESCE(b.profile_slug::text, 'b-' || b.id::text) END AS employer_slug,
   b.logo_url AS employer_logo_url,
-  COALESCE(b.is_business_verified, FALSE) AS employer_verified
+  COALESCE(b.is_business_verified, FALSE) AS employer_verified,
+  o.hide_identity_until_offer AS reviews_blind,
+  NOT EXISTS (SELECT 1 FROM career_screener_questions sq WHERE sq.opening_id = o.id AND sq.required) AS quick_apply_eligible
 `;
 
 // C-05: deleted or deactivated businesses never show or take applications.
@@ -147,6 +150,26 @@ function buildPublicWhere(query, params, centroid) {
 const HOURLY_MAX_SQL = `(o.compensation_max / CASE o.compensation_period
   WHEN 'hourly' THEN 1 WHEN 'daily' THEN 8 WHEN 'per_shift' THEN 8 WHEN 'monthly' THEN 173 ELSE 2080 END)`;
 
+/**
+ * Shortest distance in metres from the search centre to an opening, over its
+ * postal centroid and its restaurant locations. `cp` holds the 1-based
+ * parameter positions of the centre's longitude and latitude.
+ */
+function distanceMetersSql(cp) {
+  return `SELECT MIN(d) FROM (
+            SELECT ST_Distance(gc.geog, ST_SetSRID(ST_MakePoint($${cp[0]}, $${cp[1]}), 4326)::geography) AS d
+              FROM geo_postal_centroids gc WHERE gc.id = o.postal_centroid_id
+            UNION ALL
+            SELECT ST_Distance(ST_SetSRID(ST_MakePoint(rl.longitude, rl.latitude), 4326)::geography,
+                               ST_SetSRID(ST_MakePoint($${cp[0]}, $${cp[1]}), 4326)::geography)
+              FROM restaurant_locations rl WHERE rl.id = ANY(o.location_ids) AND rl.latitude IS NOT NULL) x`;
+}
+
+/** Extra SELECT column: distance_km (one decimal), null for remote roles. */
+function distanceSelect(cp) {
+  return cp ? `, ROUND(((${distanceMetersSql(cp)}) / 1000)::numeric, 1)::float AS distance_km` : '';
+}
+
 function sortClause(sort, { centroidParams, q }) {
   switch (sort) {
     case 'oldest': return 'COALESCE(o.published_at, o.created_at) ASC, o.id ASC';
@@ -156,13 +179,7 @@ function sortClause(sort, { centroidParams, q }) {
       ? `ts_rank(o.search_tsv, websearch_to_tsquery('simple', $${q})) DESC, COALESCE(o.published_at, o.created_at) DESC, o.id DESC`
       : 'COALESCE(o.published_at, o.created_at) DESC, o.id DESC';
     case 'distance': return centroidParams
-      ? `(SELECT MIN(d) FROM (
-            SELECT ST_Distance(gc.geog, ST_SetSRID(ST_MakePoint($${centroidParams[0]}, $${centroidParams[1]}), 4326)::geography) AS d
-              FROM geo_postal_centroids gc WHERE gc.id = o.postal_centroid_id
-            UNION ALL
-            SELECT ST_Distance(ST_SetSRID(ST_MakePoint(rl.longitude, rl.latitude), 4326)::geography,
-                               ST_SetSRID(ST_MakePoint($${centroidParams[0]}, $${centroidParams[1]}), 4326)::geography)
-              FROM restaurant_locations rl WHERE rl.id = ANY(o.location_ids) AND rl.latitude IS NOT NULL) x) ASC NULLS LAST, o.id DESC`
+      ? `(${distanceMetersSql(centroidParams)}) ASC NULLS LAST, o.id DESC`
       : 'COALESCE(o.published_at, o.created_at) DESC, o.id DESC';
     default: return 'COALESCE(o.published_at, o.created_at) DESC, o.id DESC';
   }
@@ -193,7 +210,7 @@ async function listPublicPaged(db, query, centroid) {
   );
   const pageParams = [...params, pageSize, (page - 1) * pageSize];
   const { rows } = await db.query(
-    `SELECT ${PUBLIC_COLUMNS}
+    `SELECT ${PUBLIC_COLUMNS}${distanceSelect(centroidParams)}
        FROM career_openings o
        LEFT JOIN businesses b ON b.id = o.business_id
        LEFT JOIN users u ON u.id = b.user_id
@@ -205,7 +222,7 @@ async function listPublicPaged(db, query, centroid) {
   let promoted = [];
   if (page === 1) {
     const { rows: promo } = await db.query(
-      `SELECT ${PUBLIC_COLUMNS}
+      `SELECT ${PUBLIC_COLUMNS}${distanceSelect(centroidParams)}
          FROM career_openings o
          LEFT JOIN businesses b ON b.id = o.business_id
          LEFT JOIN users u ON u.id = b.user_id
@@ -215,9 +232,18 @@ async function listPublicPaged(db, query, centroid) {
     );
     promoted = promo;
   }
+  await attachResponseSpeed(db, [...rows, ...promoted]);
+  const employers = page === 1
+    ? await employerSummary(db, {
+      whereSql: where.join(' AND '),
+      params,
+      distanceSql: centroidParams ? distanceMetersSql(centroidParams) : null,
+    })
+    : [];
   return {
     openings: rows,
     promoted,
+    employers,
     nextCursor: null,
     page,
     pageSize,
@@ -239,6 +265,7 @@ async function listPublic(db, query = {}) {
   if (query.near && !centroid) return { openings: [], promoted: [], nextCursor: null, near: { found: false } };
   const params = [];
   const where = buildPublicWhere(query, params, centroid);
+  const centroidParams = centroid ? [params.length - 2, params.length - 1] : null;
   const cursor = decodeCursor(query.cursor);
   const organicWhere = [...where];
   const organicParams = [...params];
@@ -248,7 +275,7 @@ async function listPublic(db, query = {}) {
   }
   organicParams.push(limit + 1);
   const { rows } = await db.query(
-    `SELECT ${PUBLIC_COLUMNS}, COALESCE(o.published_at, o.created_at) AS sort_at
+    `SELECT ${PUBLIC_COLUMNS}${distanceSelect(centroidParams)}, COALESCE(o.published_at, o.created_at) AS sort_at
        FROM career_openings o
        LEFT JOIN businesses b ON b.id = o.business_id
        LEFT JOIN users u ON u.id = b.user_id
@@ -263,7 +290,7 @@ async function listPublic(db, query = {}) {
   if (!cursor) {
     const promoParams = [...params];
     const { rows: promo } = await db.query(
-      `SELECT ${PUBLIC_COLUMNS}
+      `SELECT ${PUBLIC_COLUMNS}${distanceSelect(centroidParams)}
          FROM career_openings o
          LEFT JOIN businesses b ON b.id = o.business_id
          LEFT JOIN users u ON u.id = b.user_id
@@ -274,12 +301,47 @@ async function listPublic(db, query = {}) {
     );
     promoted = promo;
   }
+  const shown = page.map(({ sort_at, ...o }) => o);
+  await attachResponseSpeed(db, [...shown, ...promoted]);
+  const employers = cursor
+    ? []
+    : await employerSummary(db, {
+      whereSql: where.join(' AND '),
+      params,
+      distanceSql: centroidParams ? distanceMetersSql(centroidParams) : null,
+    });
   return {
-    openings: page.map(({ sort_at, ...o }) => o),
+    openings: shown,
     promoted,
+    employers,
     nextCursor: hasMore ? encodeCursor(page[page.length - 1]) : null,
     near: centroid ? { found: true, country: centroid.country } : null,
   };
+}
+
+/**
+ * D-1746: open-role counts per department for the current filter set, with
+ * the department facet itself removed so picking a department never zeroes
+ * the other departments' counts. Same where-builder and postal resolution
+ * as the list, so the counts always agree with the list. Departments with
+ * no open roles are absent from the map; the client reads them as 0.
+ */
+async function departmentCounts(db, query = {}) {
+  const { department: _ignored, ...rest } = query || {};
+  const centroid = await resolvePostal(db, { postal: rest.near, country: rest.country });
+  if (rest.near && !centroid) return {};
+  const params = [];
+  const where = buildPublicWhere(rest, params, centroid);
+  const { rows } = await db.query(
+    `SELECT o.department, COUNT(*)::int AS n
+       FROM career_openings o
+       LEFT JOIN businesses b ON b.id = o.business_id
+       LEFT JOIN users u ON u.id = b.user_id
+      WHERE ${where.join(' AND ')}
+      GROUP BY o.department`,
+    params
+  );
+  return Object.fromEntries(rows.map((r) => [r.department, r.n]));
 }
 
 /**
@@ -588,6 +650,7 @@ module.exports = {
   resolvePostal,
   listPublic,
   listPublicPaged,
+  departmentCounts,
   getPublic,
   uniqueSlug,
   resolveStores,

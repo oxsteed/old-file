@@ -35730,10 +35730,10 @@
     "metaTitle": "Travay nan OxSteed",
     "metaDesc": "Jwenn travay pa ekip, a tan pasyèl oswa a tan plen avèk OxSteed ak biznis ki verifye. Chak pòs montre salè a.",
     "kicker": "Travay",
-    "title": "Jwenn pwochen travay ou",
+    "title": "Jwenn pwochen wòl ou epi fè biznis lokal yo grandi",
     "businessTitle": "Pòs ki ouvè nan biznis sa a",
-    "subtitle": "Chak pòs montre salè li. Aplike avèk istwa travay ou ki verifye sou OxSteed, oswa kòm envite si anplwayè a pèmèt sa.",
-    "searchPlaceholder": "Chèche pòs, ekip oswa vil",
+    "subtitle": "Chak wòl montre salè li aklè. Aplike ak istwa travay verifye OxSteed ou oswa kòm envite.",
+    "searchPlaceholder": "Chèche wòl, ekip, oswa mo kle...",
     "noOpenings": "Pa gen okenn pòs ki koresponn ak filtè sa yo kounye a.",
     "noApplications": "Ou poko aplike pou okenn pòs.",
     "browseRoles": "Gade pòs ki ouvè yo",
@@ -35778,7 +35778,7 @@
       "near": "Kòd postal",
       "radius": "Distans",
       "withinKm": "Mwens pase {{km}} km",
-      "search": "Chèche",
+      "search": "Chèche travay",
       "postalNotFound": "Nou pa jwenn kòd postal sa a. Tcheke l epi eseye ankò.",
       "city": "Vil",
       "cityNotFound": "Nou pa t kapab jwenn vil sa a sou kat la. Eseye yon kòd postal."
@@ -35787,17 +35787,36 @@
       "values": {
         "pay": {
           "title": "Salè klè",
-          "body": "Chak pòs montre salè li anvan ou aplike."
+          "body": "Salè ak to pa èdtan yo toujou parèt davans"
         },
         "history": {
           "title": "Istorik verifye",
-          "body": "Anplwayè yo wè istorik travay OxSteed ou ki verifye."
+          "body": "Aplike touswit ak istwa travay verifye ou"
         },
         "local": {
           "title": "Enpak lokal",
-          "body": "Jwenn travay toupre ou, ak biznis nan kominote ou."
+          "body": "Sipòte restoran ak biznis lokal endepandan yo"
         }
-      }
+      },
+      "departmentLabels": {
+        "restaurant": "Restoran",
+        "logistics": "Lojistik ak depo",
+        "operations": "Operasyon",
+        "engineering": "Enjenyri",
+        "support": "Sèvis kliyan",
+        "product": "Pwodwi ak konsepsyon",
+        "sales": "Vant"
+      },
+      "sidebar": {
+        "title": "Filtè",
+        "active": "Aktif ({{count}})",
+        "salaryRange": "Tranch salè",
+        "salaryAny": "Nenpòt salè",
+        "salaryMin": "${{min}}/èdtan oswa plis",
+        "clearAll": "Efase tout",
+        "applyFilters": "Aplike filtè yo"
+      },
+      "recommended": "Rekòmande"
     },
     "workplace": {
       "remote": "A distans",
@@ -36678,7 +36697,9 @@
       "upload_failed": "Telechajman an echwe. Eseye ankò.",
       "verifyLink": "Verifye idantite",
       "ageLink": "Konfime laj",
-      "joinLink": "Kreye yon kont"
+      "joinLink": "Kreye yon kont",
+      "age_confirmation_required": "Konfime dabò ou gen 18 an oswa plis.",
+      "quick_apply_unavailable": "Pòs sa a mande yon aplikasyon konplè."
     },
     "admin": {
       "title": "Travay",
@@ -36905,7 +36926,8 @@
         "flags": {
           "same_day": "Anbochaj menm jou a",
           "urgent": "Y ap anboche ijan",
-          "sponsorship": "Parenaj viza"
+          "sponsorship": "Parenaj viza",
+          "guest_apply": "Aplike kòm envite pèmèt"
         },
         "clear": "Efase filtè yo",
         "browseAll": "Wè tout pòs yo",
@@ -36913,7 +36935,8 @@
         "results_other": "{{count}} travay",
         "pages": "Paj yo",
         "prev": "Anvan",
-        "next": "Apre"
+        "next": "Apre",
+        "paySort": "Triye pa salè"
       },
       "alerts": {
         "title": "Alèt travay",
@@ -37690,6 +37713,48 @@
         "void": "Anile",
         "voidReason": "Poukisa w ap anile komisyon sa a?"
       }
+    },
+    "hub": {
+      "allRoles": "Tout pòs ki louvri",
+      "allRolesSub": "Klase pa {{sort}}. Pòs ki gen pwomosyon yo ka parèt isit la tou nan menm lòd òganik la.",
+      "appliedCheck": "Aplike ✓",
+      "bestMatch": "Pi bon matche",
+      "bgAfterOffer": "Verifikasyon antesedan apre òf la",
+      "blindReview": "Revizyon san non ni foto",
+      "cancel": "Anile",
+      "confirmAge": "Mwen konfime mwen gen 18 an oswa plis.",
+      "distanceLabel": "Distans",
+      "emptyHint": "Eseye yon distans ki pi laj, retire yon filtè, oswa anrejistre rechèch sa a kòm alèt.",
+      "guestApply": "Aplike kòm envite",
+      "hiringNear": "Y ap anboche toupre {{postal}}",
+      "hiringNearSub": "Soti nan anplwayè ki nan rezilta sa yo",
+      "hiringNow": "Y ap anboche kounye a",
+      "hybridRemote": "ibrid / a distans",
+      "km": "{{km}} km",
+      "legal": "Ou dwe gen 18 an oswa plis pou aplike. Lè yon pòs mande yon verifikasyon antesedan, li fèt sèlman apre yon òf kondisyonèl, ak konsantman ou alekri. Gen anplwayè ki revize aplikasyon san non ni foto jiskaske yo fè yon òf.",
+      "loading": "Y ap chaje pòs yo",
+      "needsFull": "Pòs sa a bezwen plis detay, kidonk li louvri kòm aplikasyon konplè.",
+      "no": "Non",
+      "openRoles_one": "{{count}} pòs louvri",
+      "openRoles_other": "{{count}} pòs louvri",
+      "postalLabel": "Kòd postal",
+      "posted": "Afiche {{when}}",
+      "profile": {
+        "body": "Anplwayè yo deja wè travay ou fini, nòt ou jwenn ak sètifika ou chwazi pataje yo. Kenbe l ajou pou w ka aplike pi vit.",
+        "completedJobs_one": "{{count}} travay fini",
+        "completedJobs_other": "{{count}} travay fini",
+        "idVerified": "ID verifye",
+        "onTime": "{{pct}}% a lè",
+        "open": "Louvri pwofil mwen",
+        "rating": "Nòt {{avg}}",
+        "title": "Pwofil travay verifye ou a ap ede w jwenn travay"
+      },
+      "promotedSub": "Pwomosyon yo peye make Pwomosyon, e yo pa janm chanje klasman travay ki anba yo.",
+      "quickApply": "Aplike rapid",
+      "resultsNear_one": "{{count}} travay toupre {{postal}} · yo montre salè a sou chak pòs",
+      "resultsNear_other": "{{count}} travay toupre {{postal}} · yo montre salè a sou chak pòs",
+      "roleLabel": "Pòs oswa mo kle",
+      "yes": "Wi"
     }
   },
   "profileStudio": {
