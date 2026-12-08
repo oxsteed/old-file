@@ -1252,6 +1252,12 @@ export default function ConversationThread({
                                   setShowQuoteSchedule(true);
                                 }
                               }}
+                              onReschedule={({ booking }) => {
+                                setReschedulingBooking(booking || null);
+                                setSchedulingQuote(null);
+                                setProposingBookingId(null);
+                                setShowQuoteSchedule(true);
+                              }}
                             />
                           ) : null}
                           {popParsed ? (
@@ -1487,7 +1493,7 @@ export default function ConversationThread({
                 } else if (schedulingQuote?.kind && schedulingQuote?.id) {
                   const clientRequestId = pendingBookingRequestIdRef.current || createMessageRequestId();
                   pendingBookingRequestIdRef.current = clientRequestId;
-                  await api.post(`/chat/quotes/${schedulingQuote.kind}/${schedulingQuote.id}/schedule`, {
+                  const { data } = await api.post(`/chat/quotes/${schedulingQuote.kind}/${schedulingQuote.id}/schedule`, {
                     token: schedulingQuote.token,
                     helperId,
                     businessId,
@@ -1503,6 +1509,21 @@ export default function ConversationThread({
                   });
                   pendingBookingRequestIdRef.current = null;
                   toast.success(t('helperProfile.messenger.slotBookingToast'));
+                  // D-1637: tell the mounted QuoteCard a booking now exists
+                  // for this quote (thread messages are keyed by id, so the
+                  // card does not remount on fetchMessages). It reloads the
+                  // quote, picks up booking_request_id, and flips Schedule
+                  // to Reschedule.
+                  try {
+                    window.dispatchEvent(new CustomEvent('oxs:booking-chat-updated', {
+                      detail: {
+                        bookingId: data?.booking?.id || data?.bookingId || null,
+                        quoteId: schedulingQuote.id,
+                        quoteKind: schedulingQuote.kind,
+                        booking: data?.booking || null,
+                      },
+                    }));
+                  } catch { /* ignore */ }
                   fetchMessages?.();
                 } else {
                   // Inbox Schedule with no quote: create durable booking_request + card marker
