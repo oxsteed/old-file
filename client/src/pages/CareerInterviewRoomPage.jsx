@@ -126,7 +126,7 @@ export default function CareerInterviewRoomPage() {
     <PageShell>
       <PageMeta title={t('careers.mk.room.title')} description={t('careers.mk.room.title')} />
       <div className="ox-careers">
-        <button type="button" className="ox-careers-btn" onClick={() => (team ? navigate(-1) : navigate('/careers/me?tab=tracker'))}>{t('careers.back')}</button>
+        <button type="button" className="ox-careers-btn" onClick={() => (team ? navigate(-1) : navigate(`/careers/me?tab=applications&application=${applicationId}`))}>{t('careers.back')}</button>
         <h1>{t('careers.mk.room.title')}</h1>
         {info.loading && !r ? <Loading /> : null}
         <LoadError error={info.error} onRetry={info.reload} />

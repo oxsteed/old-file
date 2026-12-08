@@ -61,6 +61,22 @@ export function searchParamsFrom(f = {}) {
   return out;
 }
 
+/**
+ * First postal code from /geo/suggest results for a typed city, else null.
+ * Slice A (D-1691): the openings API has no city filter, so a city narrows
+ * the search by resolving to a postal code and reusing the existing
+ * `near` + radius search. Suggestions without a postal code (including the
+ * no-provider manual-parse fallback) resolve to nothing rather than
+ * guessing a location.
+ */
+export function citySuggestionPostalCode(suggestions = []) {
+  for (const s of suggestions || []) {
+    const zip = String(s?.zip || s?.postal_code || '').trim();
+    if (zip) return zip;
+  }
+  return null;
+}
+
 /** Saved-search criteria for a job alert from the current filters. */
 export function alertCriteriaFrom(f = {}) {
   const p = searchParamsFrom(f);

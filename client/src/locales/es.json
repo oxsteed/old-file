@@ -35779,7 +35779,25 @@
       "radius": "Distancia",
       "withinKm": "A menos de {{km}} km",
       "search": "Buscar",
-      "postalNotFound": "No encontramos ese código postal. Revísalo e inténtalo de nuevo."
+      "postalNotFound": "No encontramos ese código postal. Revísalo e inténtalo de nuevo.",
+      "city": "Ciudad",
+      "cityNotFound": "No pudimos ubicar esa ciudad. Prueba con un código postal."
+    },
+    "landing": {
+      "values": {
+        "pay": {
+          "title": "Salario transparente",
+          "body": "Cada puesto muestra su salario antes de postularte."
+        },
+        "history": {
+          "title": "Historial verificado",
+          "body": "Los empleadores ven tu historial laboral verificado de OxSteed."
+        },
+        "local": {
+          "title": "Impacto local",
+          "body": "Encuentra trabajo cerca de ti, con negocios de tu comunidad."
+        }
+      }
     },
     "workplace": {
       "remote": "Remoto",
@@ -36008,14 +36026,68 @@
       "subtitle": "Tus postulaciones, ofertas, invitaciones y perfil laboral en un solo lugar.",
       "tabs": {
         "applications": "Postulaciones",
+        "saved": "Mis empleos guardados",
+        "invitations": "Invitaciones y ofertas",
         "jobs": "Empleos para ti",
-        "invitations": "Invitaciones",
-        "profile": "Perfil",
-        "privacy": "Privacidad",
-        "tracker": "Mis empleos",
-        "alerts": "Alertas",
-        "resume": "Currículum",
-        "settings": "Configuración"
+        "profile": "Perfil e historial",
+        "resume": "Currículum y documentos",
+        "alerts": "Alertas y ajustes",
+        "privacy": "Privacidad"
+      },
+      "uploadResume": "Subir currículum",
+      "stats": {
+        "applications": "Postulaciones",
+        "applicationsValue": "{{active}} activas, {{completed}} completadas",
+        "applicationsValueNone": "Aún no hay postulaciones",
+        "stepApplied": "Postulada",
+        "stepScreening": "Revisión",
+        "stepInterview": "Entrevista",
+        "stepOffer": "Oferta",
+        "invitations": "Invitaciones y ofertas",
+        "invitationsValue": "{{pending}} pendientes, {{archived}} archivadas",
+        "invitationsHint": "Las empresas pueden invitarte directamente según tu historial verificado",
+        "saved": "Guardados y alertas",
+        "savedValue": "{{saved}} empleos guardados, {{alerts}} alertas de empleo",
+        "history": "Historial laboral verificado",
+        "historyValue_one": "{{count}} registro verificado",
+        "historyValue_other": "{{count}} registros verificados",
+        "historyEmpty": "Aún no hay historial verificado",
+        "historyHint": "Datos verificados de tu historial laboral vinculado",
+        "readyToApply": "¿Listo para postularte?"
+      },
+      "strength": {
+        "title": "Fortaleza del perfil de candidato",
+        "completeProfile": "Completar perfil",
+        "identity": "Identidad verificada",
+        "history": "Historial laboral vinculado",
+        "skills": "Habilidades principales agregadas",
+        "resume": "Subir currículum actualizado",
+        "salary": "Agregar salario objetivo"
+      },
+      "recommended": {
+        "title": "Empleos recomendados para ti",
+        "basedOn": "Según {{place}}"
+      },
+      "prefs": {
+        "title": "Preferencias de búsqueda de empleo",
+        "location": "Ubicación",
+        "jobTypes": "Tipos de empleo",
+        "status": "Estado",
+        "notSet": "Sin definir",
+        "notOpen": "No abierto a oportunidades",
+        "edit": "Editar preferencias"
+      },
+      "resources": {
+        "title": "Recursos rápidos",
+        "howItWorks": "Cómo funciona la contratación de OxSteed",
+        "interviewPrep": "Guía de preparación para entrevistas"
+      },
+      "empty": {
+        "noApplicationsTitle": "Aún no te has postulado a ningún empleo",
+        "noApplicationsBody": "Explora empleos abiertos que coincidan con tu perfil o termina de configurar tu historial verificado para postularte en 1 clic.",
+        "completeProfile": "Completar perfil de candidato",
+        "noSavedTitle": "Aún no hay empleos guardados",
+        "noSavedBody": "Guarda empleos para volver a ellos más tarde."
       }
     },
     "interview": {
@@ -36836,6 +36908,7 @@
           "sponsorship": "Patrocinio de visa"
         },
         "clear": "Borrar filtros",
+        "browseAll": "Ver todos los puestos",
         "results_one": "{{count}} empleo",
         "results_other": "{{count}} empleos",
         "pages": "Páginas",
@@ -37186,6 +37259,32 @@
           "name": "Nombre"
         },
         "verifiedOnly": "Solo verificadas",
+        "companyType": "Tipo de empresa",
+        "companyTypes": {
+          "all": "Todos los tipos",
+          "food": "Restaurantes y comida",
+          "services": "Servicios",
+          "retail": "Comercio y tiendas",
+          "beauty": "Belleza y bienestar",
+          "consulting": "Consultoría y profesionales",
+          "health": "Salud",
+          "auto": "Autos y transporte"
+        },
+        "hiringStatus": "Estado de contratación",
+        "hiringStatuses": {
+          "hiring": "Contratando ahora",
+          "urgent": "Contratación urgente",
+          "all": "Todas las empresas"
+        },
+        "topRated": "Mejor valoradas 4.5+",
+        "count_one": "{{count}} empresa contratando",
+        "count_other": "{{count}} empresas contratando",
+        "viewProfile": "Ver perfil de la empresa",
+        "viewJobs_one": "Ver {{count}} empleo",
+        "viewJobs_other": "Ver {{count}} empleos",
+        "perks": {
+          "benefits": "Beneficios"
+        },
         "none": "Ninguna empresa coincide.",
         "openJobs_one": "{{count}} empleo abierto",
         "openJobs_other": "{{count}} empleos abiertos",
@@ -37257,7 +37356,13 @@
         "jobTitle": "Puesto",
         "country": "País",
         "region": "Estado o región",
+        "location": "Ubicación",
+        "locationPlaceholder": "Ciudad o pueblo",
         "currency": "Moneda",
+        "currencyRequired": "Escribe un código de moneda de 3 letras.",
+        "currencyPlaceholder": "Código de 3 letras",
+        "countryPlaceholder": "Buscar un país",
+        "needCurrencyOrCountry": "Agrega una moneda o elige un país del que se pueda derivar.",
         "show": "Ver sueldos",
         "notEnough_one": "Todavía no hay suficientes datos ({{count}} dato). Prueba un puesto más general.",
         "notEnough_other": "Todavía no hay suficientes datos ({{count}} datos). Prueba un puesto más general.",
@@ -37272,9 +37377,16 @@
         },
         "basis_one": "Basado en {{count}} dato: {{postings}} de ofertas y {{reports}} de informes de sueldo.",
         "basis_other": "Basado en {{count}} datos: {{postings}} de ofertas y {{reports}} de informes de sueldo.",
+        "viewJobs_one": "Ver {{count}} puesto abierto",
+        "viewJobs_other": "Ver {{count}} puestos abiertos",
         "method": "Las cifras anuales suponen 2.080 horas de trabajo. Los informes individuales solo se usan cuando al menos cinco personas informan del mismo puesto, y se revisan antes de contar.",
         "share": "Comparte tu sueldo",
         "shareHint": "Es anónimo. Solo quienes trabajan o trabajaron aquí pueden compartir su sueldo.",
+        "addPay": "Agrega tu informe de pago",
+        "employer": "Empleador",
+        "employerPlaceholder": "Buscar el empleador",
+        "employerRequired": "Elige el empleador para el que trabajaste.",
+        "signInToShare": "Inicia sesión para compartir tu pago.",
         "amount": "Sueldo",
         "submit": "Compartir sueldo",
         "thanks": "Gracias. Tu informe de sueldo es anónimo.",
@@ -37289,6 +37401,13 @@
         "contents": "En esta página",
         "link": "Lee nuestros consejos para entrevistas",
         "buildResume": "Crea tu currículum",
+        "checklist": {
+          "title": "Lista rápida",
+          "item1": "Documento de identidad y autorización de trabajo listos",
+          "item2": "Un lugar tranquilo con buena señal",
+          "item3": "Llega diez minutos antes",
+          "item4": "Una o dos preguntas listas para el empleador"
+        },
         "sections": {
           "before": {
             "title": "Antes de la entrevista",
@@ -37299,6 +37418,10 @@
           },
           "questions": {
             "title": "Preguntas habituales",
+            "q1": "Háblame de ti",
+            "q2": "¿Por qué quieres trabajar aquí?",
+            "q3": "¿Cuándo puedes empezar y qué turnos puedes trabajar?",
+            "q4": "Preguntas que puedes hacer",
             "p1": "“Háblame de ti”: dos o tres frases sobre tu trabajo y por qué quieres este empleo.",
             "p2": "“¿Por qué quieres trabajar aquí?”: relaciona algo real de la empresa con lo que haces bien.",
             "p3": "“¿Cuándo puedes empezar y qué turnos puedes hacer?”: responde con claridad y sinceridad.",
@@ -53274,7 +53397,7 @@
       "open": "Pendiente",
       "unpaid": "Pendiente: {{amount}}",
       "loadFailed": "No se pudieron cargar los detalles de la conversacion.",
-    "createBooking": "Crear reserva"
+      "createBooking": "Crear reserva"
     },
     "pay": {
       "shortcut": "Pagar {{amount}}"
@@ -53666,9 +53789,7 @@
     "expandComposer": "Ampliar el redactor",
     "collapseComposer": "Contraer el redactor",
     "sendVoiceNote": "Enviar nota de voz"
-  }
-,
-
+  },
   "msgSearch": {
     "listPlaceholder": "Buscar en todos los mensajes",
     "inThreadPlaceholder": "Buscar en esta conversación",

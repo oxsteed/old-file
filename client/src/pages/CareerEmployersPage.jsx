@@ -3,25 +3,56 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import JoinTeamButton from '../components/JoinTeamButton';
 import { listCareerEmployers } from '../api/careers';
-import { Empty, Loading, LoadError, useLoad } from '../components/careers/ui';
+import { Loading, LoadError, useLoad } from '../components/careers/ui';
 import { Stars } from '../components/careers/marketplace/shared';
 import { pageList } from '../features/careers/marketplaceModel';
+import { formatMoney } from '../features/careers/careersModel';
 import '../styles/CareerSystem.css';
+
+// D-1701: company types are the stored businesses.industry_category values.
+const COMPANY_TYPES = ['food', 'services', 'retail', 'beauty', 'consulting', 'health', 'auto'];
+const HIRING_STATUSES = ['hiring', 'urgent', 'all'];
+const BLANK_FORM = { q: '', city: '', company_type: '', status: 'hiring', verified: false, same_day: false, top_rated: false, sort: 'open_jobs' };
 
 /** Employer directory: every business hiring on OxSteed, searchable. */
 export default function CareerEmployersPage() {
-  const { t } = useTranslation();
-  const [form, setForm] = useState({ q: '', city: '', verified: false, same_day: false, sort: 'open_jobs' });
+  const { t, i18n } = useTranslation();
+  const [form, setForm] = useState(BLANK_FORM);
   const [query, setQuery] = useState(form);
   const [page, setPage] = useState(1);
   const data = useLoad(() => listCareerEmployers({
-    q: query.q || undefined, city: query.city || undefined, verified: query.verified ? 'true' : undefined,
-    same_day: query.same_day ? 'true' : undefined, sort: query.sort === 'open_jobs' ? undefined : query.sort, page,
+    q: query.q || undefined, city: query.city || undefined,
+    company_type: query.company_type || undefined,
+    status: query.status === 'hiring' ? undefined : query.status,
+    verified: query.verified ? 'true' : undefined,
+    same_day: query.same_day ? 'true' : undefined,
+    top_rated: query.top_rated ? 'true' : undefined,
+    sort: query.sort === 'open_jobs' ? undefined : query.sort, page,
   }), [query, page]);
   useEffect(() => { setPage(1); }, [query]);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+  const reset = () => { setForm(BLANK_FORM); setQuery(BLANK_FORM); };
   const employers = data.data?.employers || [];
+  const total = data.data?.total ?? 0;
+  // D-1702: pay renders only when the payload carries it, in its own
+  // currency; the perk chips map the server's fixed vocabulary to strings.
+  const payLine = (e) => {
+    if (!e.pay) return '';
+    const min = formatMoney(e.pay.min, e.pay.currency_code, i18n.language);
+    const max = formatMoney(e.pay.max, e.pay.currency_code, i18n.language);
+    if (!min || !max) return '';
+    if (min === max) return `${min} ${t('careers.period.hourly')}`;
+    return `${min} – ${max} ${t('careers.period.hourly')}`;
+  };
+  const perkLabel = (p) => {
+    if (p === 'same_day') return t('careers.mk.badges.sameDay');
+    if (p === 'immediate_start') return t('careers.mk.badges.urgent');
+    if (p === 'full_time') return t('careers.path.full_time');
+    if (p === 'benefits') return t('careers.mk.employers.perks.benefits');
+    return '';
+  };
   return (
     <PageShell>
       <PageMeta title={t('careers.mk.employers.metaTitle')} description={t('careers.mk.employers.metaDesc')} />
@@ -29,35 +60,63 @@ export default function CareerEmployersPage() {
         <Link className="ox-careers-btn" to="/careers">{t('careers.back')}</Link>
         <h1>{t('careers.mk.employers.title')}</h1>
         <p className="ox-careers-lead">{t('careers.mk.employers.lead')}</p>
-        <form className="ox-careers-filters" role="search" onSubmit={(e) => { e.preventDefault(); setQuery(form); }} data-track="ui.c0a0f26c4c.1">
-          <input aria-label={t('careers.mk.employers.search')} placeholder={t('careers.mk.employers.search')} value={form.q} onChange={(e) => set('q')(e.target.value)} />
-          <input aria-label={t('careers.mk.employers.city')} placeholder={t('careers.mk.employers.city')} value={form.city} onChange={(e) => set('city')(e.target.value)} />
-          <select aria-label={t('careers.mk.search.sort')} value={form.sort} onChange={(e) => set('sort')(e.target.value)}>
-            {['open_jobs', 'rating', 'name'].map((s) => <option key={s} value={s}>{t(`careers.mk.employers.sorts.${s}`)}</option>)}
-          </select>
-          <label className="ox-careers-check"><input type="checkbox" checked={form.verified} onChange={(e) => set('verified')(e.target.checked)} data-track="ui.c0a0f26c4c.2" /><span>{t('careers.mk.employers.verifiedOnly')}</span></label>
-          <label className="ox-careers-check"><input type="checkbox" checked={form.same_day} onChange={(e) => set('same_day')(e.target.checked)} data-track="ui.c0a0f26c4c.3" /><span>{t('careers.mk.badges.sameDay')}</span></label>
-          <button type="submit" className="ox-careers-btn primary" data-track="ui.c0a0f26c4c.4">{t('careers.filters.search')}</button>
+        <form className="ox-careers-filters-rows" role="search" onSubmit={(e) => { e.preventDefault(); setQuery(form); }} data-track="ui.c0a0f26c4c.1">
+          <div className="ox-careers-filters-row">
+            <input aria-label={t('careers.mk.employers.search')} placeholder={t('careers.mk.employers.search')} value={form.q} onChange={(e) => set('q')(e.target.value)} />
+            <input aria-label={t('careers.mk.employers.city')} placeholder={t('careers.mk.employers.city')} value={form.city} onChange={(e) => set('city')(e.target.value)} />
+            <select aria-label={t('careers.mk.employers.companyType')} value={form.company_type} onChange={(e) => set('company_type')(e.target.value)}>
+              <option value="">{t('careers.mk.employers.companyTypes.all')}</option>
+              {COMPANY_TYPES.map((c) => <option key={c} value={c}>{t(`careers.mk.employers.companyTypes.${c}`)}</option>)}
+            </select>
+            <select aria-label={t('careers.mk.employers.hiringStatus')} value={form.status} onChange={(e) => set('status')(e.target.value)}>
+              {HIRING_STATUSES.map((s) => <option key={s} value={s}>{t(`careers.mk.employers.hiringStatuses.${s}`)}</option>)}
+            </select>
+            <select aria-label={t('careers.mk.search.sort')} value={form.sort} onChange={(e) => set('sort')(e.target.value)}>
+              {['open_jobs', 'rating', 'name'].map((s) => <option key={s} value={s}>{t(`careers.mk.employers.sorts.${s}`)}</option>)}
+            </select>
+            <button type="submit" className="ox-careers-btn primary" data-track="ui.c0a0f26c4c.4">{t('careers.filters.search')}</button>
+          </div>
+          <div className="ox-careers-toggles">
+            <label className="ox-careers-check"><input type="checkbox" checked={form.verified} onChange={(e) => set('verified')(e.target.checked)} data-track="ui.c0a0f26c4c.2" /><span>{t('careers.mk.employers.verifiedOnly')}</span></label>
+            <label className="ox-careers-check"><input type="checkbox" checked={form.same_day} onChange={(e) => set('same_day')(e.target.checked)} data-track="ui.c0a0f26c4c.3" /><span>{t('careers.mk.badges.sameDay')}</span></label>
+            <label className="ox-careers-check"><input type="checkbox" checked={form.top_rated} onChange={(e) => set('top_rated')(e.target.checked)} data-track="ui.c0a0f26c4c.6" /><span>{t('careers.mk.employers.topRated')}</span></label>
+          </div>
         </form>
         {data.loading && !data.data ? <Loading /> : null}
         <LoadError error={data.error} onRetry={data.reload} />
-        {data.data && !employers.length ? <Empty>{t('careers.mk.employers.none')}</Empty> : null}
+        {data.data && !employers.length ? (
+          <div className="ox-careers-empty-state">
+            <p className="ox-careers-empty">{t('careers.mk.employers.none')}</p>
+            <div className="ox-careers-actions">
+              <button type="button" className="ox-careers-btn" onClick={reset} data-track="ui.c0a0f26c4c.7">{t('careers.mk.search.clear')}</button>
+              <JoinTeamButton />
+            </div>
+          </div>
+        ) : null}
+        {data.data && employers.length ? <p className="ox-careers-subtle">{t('careers.mk.employers.count', { count: total })}</p> : null}
         <div className="ox-careers-grid">
           {employers.map((e) => (
-            <Link key={e.id} className="ox-careers-card" to={`/careers/employers/${encodeURIComponent(e.slug)}`}>
+            <article key={e.id} className="ox-careers-card">
               <div className="ox-careers-row">
                 {e.logo_url ? <img className="ox-careers-logo" src={e.logo_url} alt="" loading="lazy" width="48" height="48" /> : null}
-                <h2 className="ox-careers-card-title">{e.name}</h2>
+                <h2 className="ox-careers-card-title"><Link to={`/careers/employers/${encodeURIComponent(e.slug)}`}>{e.name}</Link></h2>
               </div>
               {e.headline ? <p className="ox-careers-subtle">{e.headline}</p> : null}
+              {e.open_jobs || (e.roles || []).length ? (
+                <p className="ox-careers-roles">{t('careers.mk.employers.openJobs', { count: e.open_jobs })}{(e.roles || []).length ? ` · ${e.roles.join(', ')}` : ''}</p>
+              ) : null}
+              {e.pay ? <p className="ox-careers-pay">{payLine(e)}</p> : null}
               <div className="ox-careers-meta">
-                <span className="ox-careers-chip ok">{t('careers.mk.employers.openJobs', { count: e.open_jobs })}</span>
                 {e.verified ? <span className="ox-careers-chip">{t('careers.verifiedEmployer')}</span> : null}
-                {e.same_day_hiring ? <span className="ox-careers-chip ok">{t('careers.mk.badges.sameDay')}</span> : null}
+                {(e.perks || []).map((p) => (perkLabel(p) ? <span key={p} className="ox-careers-chip">{perkLabel(p)}</span> : null))}
                 {[e.city, e.region].filter(Boolean).length ? <span className="ox-careers-chip">{[e.city, e.region].filter(Boolean).join(', ')}</span> : null}
               </div>
               {e.review_count ? <p><Stars value={e.rating} /> · {t('careers.mk.reviews.count', { count: e.review_count })}</p> : null}
-            </Link>
+              <div className="ox-careers-actions">
+                <Link className="ox-careers-btn" to={`/careers/employers/${encodeURIComponent(e.slug)}?tab=about`}>{t('careers.mk.employers.viewProfile')}</Link>
+                {e.open_jobs > 0 ? <Link className="ox-careers-btn primary" to={`/careers/employers/${encodeURIComponent(e.slug)}?tab=jobs`}>{t('careers.mk.employers.viewJobs', { count: e.open_jobs })}</Link> : null}
+              </div>
+            </article>
           ))}
         </div>
         {(data.data?.pages || 1) > 1 ? (

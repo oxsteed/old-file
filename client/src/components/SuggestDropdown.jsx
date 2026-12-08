@@ -38,6 +38,8 @@ function readRecents(key) {
  *   placeholder    – input placeholder text
  *   ariaLabel      – accessible label for the input
  *   id             – base id for the listbox (defaults to 'sd')
+ *   inputId        – DOM id for the input itself (optional; lets a
+ *                    <label htmlFor> target the combobox)
  *   maxResults     – max suggestions shown (default 6)
  *   minQueryLength – chars needed before matching starts (default 2)
  *   className      – extra classes for the wrapper
@@ -55,6 +57,7 @@ export function SuggestDropdown({
   placeholder = '',
   ariaLabel,
   id = 'sd',
+  inputId = undefined,
   maxResults = DEFAULT_MAX_RESULTS,
   minQueryLength = DEFAULT_MIN_QUERY,
   className = '',
@@ -184,6 +187,7 @@ export function SuggestDropdown({
     <div ref={wrapRef} className={`sd-wrap ${className}`.trim()}>
       <input
         type="search"
+        id={inputId}
         className={`sd-input ${inputClassName}`.trim()}
         value={query}
         onChange={(e) => {

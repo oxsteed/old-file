@@ -78,7 +78,10 @@ const list = (v) => (Array.isArray(v) ? v : String(v || '').split(','))
 
 export const EMPTY_OPENING = Object.freeze({
   title: '', department: 'restaurant', path_stage: 'part_time', employment_type: 'part_time', workplace_type: 'onsite',
-  country_code: 'US', region: '', city: '', postal_code: '', timezone: '', currency_code: 'USD',
+  // Global-first (D-1688): no country or currency is pre-filled. A new
+  // opening starts blank and the form/server require an explicit pick, so
+  // no US/USD default is ever presented or submitted.
+  country_code: '', region: '', city: '', postal_code: '', timezone: '', currency_code: '',
   compensation_min: '', compensation_max: '', compensation_period: 'hourly', work_authorization: 'local_authorized',
   sponsorship_available: false, description: '', requirements: '', benefits_summary: '', schedule_summary: '',
   team_role: 'employee', job_role_code: '', location_ids: [], employer_model: 'direct', allow_guest_applications: false,
@@ -181,6 +184,39 @@ export function groupByStage(applications = []) {
   const groups = Object.fromEntries(STAGES.map((s) => [s, []]));
   for (const a of applications) (groups[a.stage] || (groups[a.stage] = [])).push(a);
   return groups;
+}
+
+// Slice E (D-1731): profile strength from the profile the page already
+// loads. Five equal items, one point each: verified identity (an
+// id_verified fact), any verified fact at all (work history linked),
+// skills listed, a résumé on file, a target salary set. The score is the
+// share of done items, never a hardcoded percent.
+export const STRENGTH_ITEMS = ['identity', 'history', 'skills', 'resume', 'salary'];
+export function profileStrength(profile = {}, facts = []) {
+  const list = Array.isArray(facts) ? facts : [];
+  const done = {
+    identity: list.some((f) => f?.fact_type === 'id_verified'),
+    history: list.length > 0,
+    skills: Array.isArray(profile?.skill_codes) ? profile.skill_codes.length > 0 : Boolean(profile?.skill_codes),
+    resume: Boolean(profile?.has_resume),
+    salary: profile?.min_pay_cents != null && Number(profile.min_pay_cents) >= 0,
+  };
+  const count = STRENGTH_ITEMS.filter((k) => done[k]).length;
+  return { items: done, done: count, total: STRENGTH_ITEMS.length, percent: Math.round((count / STRENGTH_ITEMS.length) * 100) };
+}
+
+// Slice E (D-1732): the dashboard stepper's reached step (0-3) from the
+// highest application stage: received 0, screening 1, interview or
+// assessment 2, offer or hired 3. Terminal non-offer stages do not advance
+// the stepper past where the application got to.
+const STAGE_STEP = { received: 0, screening: 1, interview: 2, assessment: 2, offer: 3, hired: 3 };
+export function applicationStageStep(applications = []) {
+  let step = -1;
+  for (const a of applications || []) {
+    const s = STAGE_STEP[a?.stage];
+    if (s != null && s > step) step = s;
+  }
+  return step;
 }
 
 /** Applicant label: number until identity shows (hidden until offer, guest). */

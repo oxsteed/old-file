@@ -165,9 +165,16 @@ function parseOpening(body = {}, { existing = null, employerType = 'business' } 
   if (tz && !isValidTimeZone(tz)) errors.add('timezone', 'Use an IANA time zone such as America/New_York');
   out.timezone = tz && isValidTimeZone(tz) ? tz : null;
 
-  const currency = text(pick('currency_code', '') || countriesUtil.getDefaultCurrency?.(out.country_code) || 'USD', 3).toUpperCase();
-  if (!/^[A-Z]{3}$/.test(currency)) errors.add('currency_code', 'Use a 3-letter currency code');
-  out.currency_code = /^[A-Z]{3}$/.test(currency) ? currency : 'USD';
+  // D-1705 (D-1690): no last-resort USD. Currency is the explicit code, else
+  // the default for a known country (COUNTRY_META carries a currency for
+  // every supported country, so a country-derived currency is genuine);
+  // with neither, the opening is rejected instead of guessing a currency.
+  const explicitCurrency = text(pick('currency_code', ''), 3).toUpperCase();
+  const derivedCurrency = out.country_code ? (countriesUtil.getDefaultCurrency?.(out.country_code) || null) : null;
+  const currency = explicitCurrency || derivedCurrency || null;
+  if (!currency) errors.add('currency_code', 'Add a currency code, or a country it can be derived from');
+  else if (!/^[A-Z]{3}$/.test(currency)) errors.add('currency_code', 'Use a 3-letter currency code');
+  out.currency_code = currency && /^[A-Z]{3}$/.test(currency) ? currency : null;
 
   // Q12: pay on every opening, everywhere.
   const min = money(pick('compensation_min', null), 'compensation_min', errors);

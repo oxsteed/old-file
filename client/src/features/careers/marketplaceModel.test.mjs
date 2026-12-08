@@ -1,9 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  searchParamsFrom, alertCriteriaFrom, pageList, minutesToTime, timeToMinutes, availabilityErrors,
+  searchParamsFrom, alertCriteriaFrom, citySuggestionPostalCode, pageList, minutesToTime, timeToMinutes, availabilityErrors,
   groupSlotsByDay, stars, bandKey, screenerPayload, missingScreenerAnswers, formatCents,
 } from './marketplaceModel.js';
+
+test('city resolves to the first suggestion with a postal code', () => {
+  assert.equal(citySuggestionPostalCode([]), null);
+  assert.equal(citySuggestionPostalCode([{ city: 'Springfield', zip: '' }]), null);
+  assert.equal(citySuggestionPostalCode([{ city: 'Springfield', zip: '45503' }, { city: 'Springfield', zip: '01103' }]), '45503');
+  assert.equal(citySuggestionPostalCode([{ city: 'Lima', postal_code: '45801' }]), '45801');
+  assert.equal(citySuggestionPostalCode(null), null);
+});
 
 test('search params keep only known filters', () => {
   const p = searchParamsFrom({ q: ' cook ', industry: ['food_service', 'bogus'], experience: 'entry,xx', same_day: true, urgent: false, sort: 'pay_high', page: 2, pay_min: '15', pay_period: 'hourly', near: '', radius_km: 25 });

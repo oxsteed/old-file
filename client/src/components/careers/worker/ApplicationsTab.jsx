@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getCareerEeo, listMyCareerApplications, saveCareerEeo, withdrawCareerApplication } from '../../../api/careers';
+import { getCareerEeo, getCareerTracker, listMyCareerApplications, saveCareerEeo, withdrawCareerApplication } from '../../../api/careers';
 import { ACTIVE_STAGES, eeoPayload, formatDate, formatWhen } from '../../../features/careers/careersModel';
-import { ActionButton, Empty, ErrorNotice, Loading, LoadError, Notice, StageChip, useLoad } from '../ui';
+import { ActionButton, ErrorNotice, Loading, LoadError, Notice, StageChip, useLoad } from '../ui';
 import EeoForm from '../EeoForm';
 import OfferCard from './OfferCard';
 import OnboardingStatus from './OnboardingStatus';
+import DashboardEmptyState from './DashboardEmptyState';
+import CandidateInterviews from '../marketplace/CandidateInterviews';
+import MessageThread from '../marketplace/MessageThread';
 
 function EeoSection({ application }) {
   const { t } = useTranslation();
@@ -42,7 +45,7 @@ function EeoSection({ application }) {
   );
 }
 
-function ApplicationCard({ app, onChanged }) {
+function ApplicationCard({ app, onChanged, open, onToggle, trackerRow }) {
   const { t, i18n } = useTranslation();
   const [error, setError] = useState(null);
   const active = ACTIVE_STAGES.includes(app.stage);
@@ -74,6 +77,20 @@ function ApplicationCard({ app, onChanged }) {
         <OfferCard key={offer.id} offer={offer} timezone={app.timezone} onDecided={onChanged} />
       ))}
       {app.onboarding_run_id ? <OnboardingStatus runId={app.onboarding_run_id} /> : null}
+      {/* Slice E (D-1729, D-1730): the tracker tab's per-application messages
+          and interview proposals live here now, so the tracker tab could go.
+          Counts come from the tracker row when it has loaded; the buttons
+          still work without it. */}
+      <div className="ox-careers-actions">
+        <button type="button" className="ox-careers-btn" aria-expanded={open === `${app.id}:messages`} onClick={() => onToggle(`${app.id}:messages`)} data-track="ui.deeb3cde69.3">
+          {t('careers.mk.messages.open')}{trackerRow?.unread_messages ? ` (${trackerRow.unread_messages})` : ''}
+        </button>
+        <button type="button" className="ox-careers-btn" aria-expanded={open === `${app.id}:interviews`} onClick={() => onToggle(`${app.id}:interviews`)} data-track="ui.deeb3cde69.4">
+          {t('careers.mk.interviews.title')}{trackerRow?.open_proposals ? ` (${trackerRow.open_proposals})` : ''}
+        </button>
+      </div>
+      {open === `${app.id}:messages` ? <MessageThread applicationId={app.id} side="candidate" /> : null}
+      {open === `${app.id}:interviews` && trackerRow ? <CandidateInterviews application={trackerRow} onChanged={onChanged} /> : null}
       {app.timeline?.length ? (
         <details className="ox-careers-section">
           <summary>{t('careers.timeline')}</summary>
@@ -104,11 +121,29 @@ function ApplicationCard({ app, onChanged }) {
   );
 }
 
-export default function ApplicationsTab() {
+export default function ApplicationsTab({ onCompleteProfile }) {
   const { t } = useTranslation();
   const { data, loading, error, reload } = useLoad(() => listMyCareerApplications(), []);
+  const tracker = useLoad(() => getCareerTracker().catch(() => null), []);
+  const [searchParams] = useSearchParams();
+  // Slice E (D-1730): interview reminders and employer-message notifications
+  // deep-link here with ?application=<id>; expand that application's
+  // interviews on mount, or its messages when section=messages.
+  const [open, setOpen] = useState(() => {
+    const appId = searchParams.get('application');
+    if (!appId) return null;
+    return `${appId}:${searchParams.get('section') === 'messages' ? 'messages' : 'interviews'}`;
+  });
+  const toggle = (key) => setOpen((cur) => (cur === key ? null : key));
+  const trackerById = new Map((tracker.data?.applied || []).map((a) => [String(a.id), a]));
   if (loading && !data) return <Loading />;
   if (error) return <LoadError error={error} onRetry={reload} />;
-  if (!data?.length) return <Empty>{t('careers.noApplications')} <Link to="/careers">{t('careers.browseRoles')}</Link></Empty>;
-  return <div className="ox-careers-grid">{data.map((app) => <ApplicationCard key={app.id} app={app} onChanged={reload} />)}</div>;
+  if (!data?.length) {
+    return (
+      <DashboardEmptyState title={t('careers.my.empty.noApplicationsTitle')} body={t('careers.my.empty.noApplicationsBody')}>
+        <button type="button" className="ox-careers-btn" onClick={onCompleteProfile} data-track="ui.deeb3cde69.5">{t('careers.my.empty.completeProfile')}</button>
+      </DashboardEmptyState>
+    );
+  }
+  return <div className="ox-careers-grid">{data.map((app) => <ApplicationCard key={app.id} app={app} onChanged={reload} open={open} onToggle={toggle} trackerRow={trackerById.get(String(app.id))} />)}</div>;
 }
