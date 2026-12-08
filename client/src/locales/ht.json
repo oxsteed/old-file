@@ -6113,6 +6113,7 @@
     "selectConversationHint": "Chwazi yon fil pou kontinye pale, oswa kòmanse youn nan yon pwofil, rezèvasyon, oswa travay.",
     "jumpToLatest": "Nouvo mesaj",
     "characterCount": "{{count}} rete",
+    "characterMax": "{{max}} karaktè maksimòm",
     "refresh": "Rafrechi",
     "loadFailed": "Nou pa t kapab chaje konvèsasyon yo. Eseye ankò.",
     "loadFailedTitle": "Nou pa t kapab chaje bwat mesaj ou.",
@@ -15422,7 +15423,8 @@
     "paymentWaitingRenter": "N ap tann lokatè a anrejistre peman an.",
     "paymentProofLabel": "Peman anrejistre: {{reference}} · ${{amount}}",
     "paymentConfirmReceipt": "Konfime resepsyon",
-    "paymentConfirmHint": "Konfime sèlman lè lajan an rive vre. Sa fè fakti a pa ka chanje ankò epi li kenbe depo a.",
+    "paymentConfirmHint": "Konfime sèlman lè lajan an rive vre. Sa anrejistre konfimasyon ou epi li fè fakti a pa ka chanje ankò. Depo a rete nan men ou kòm pwopriyetè, pa nan men OxSteed.",
+    "paymentOffPlatformDisclosure": "Ou peye pwopriyetè a dirèkteman, deyò OxSteed. OxSteed pa kenbe lajan an, epi pwopriyetè a kenbe depo a.",
     "paymentReferenceRequired": "Antre referans peman an.",
     "paymentAmountRequired": "Antre kantite ou te peye a.",
     "paymentRecordFailed": "Pa t ka anrejistre peman an",
@@ -53496,6 +53498,12 @@
       "unknownContact": "Kontak enkoni",
       "noJob": "Pa gen travay ki lye ak konvesasyon sa a.",
       "noBookingYet": "Pa gen rezervasyon pou ko.",
+      "bookingWhen": "Kilè",
+      "bookingStatus": "Estati",
+      "bookingWhere": "Kote",
+      "quoteHistory": "Istorik pri yo",
+      "viewQuoteHistory": "Wè istorik pri yo",
+      "quoteValidUntil": "Valab jiska {{date}}",
       "quoted": "Pri",
       "accepted": "Aksepte",
       "paid": "Peye",
@@ -53506,6 +53514,7 @@
     "pay": {
       "shortcut": "Peye {{amount}}"
     },
+    "call": "Rele",
     "payout": {
       "none": "Pa gen peman pou konvesasyon sa a pou ko.",
       "payable_created": "Peman kreye: {{amount}}",

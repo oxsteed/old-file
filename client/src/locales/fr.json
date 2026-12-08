@@ -5812,6 +5812,7 @@
     "selectConversationHint": "Ouvrez un fil pour continuer, ou démarrez-en un depuis un profil, une réservation ou une mission.",
     "jumpToLatest": "Nouveaux messages",
     "characterCount": "{{count}} restants",
+    "characterMax": "{{max}} caractères maximum",
     "refresh": "Actualiser",
     "loadFailed": "Impossible de charger les conversations. Réessayez.",
     "loadFailedTitle": "Votre boîte de réception n’a pas pu être chargée.",
@@ -15422,7 +15423,8 @@
     "paymentWaitingRenter": "En attente de l’enregistrement du paiement par le locataire.",
     "paymentProofLabel": "Paiement enregistré : {{reference}} · ${{amount}}",
     "paymentConfirmReceipt": "Confirmer la réception",
-    "paymentConfirmHint": "Confirmez uniquement lorsque l’argent est bien arrivé. Cela rend la facture immuable et bloque le dépôt.",
+    "paymentConfirmHint": "Confirmez uniquement lorsque l’argent est bien arrivé. Cela enregistre votre confirmation et rend la facture immuable. Le dépôt reste entre vos mains, en tant que propriétaire, et non chez OxSteed.",
+    "paymentOffPlatformDisclosure": "Vous payez le propriétaire directement, en dehors d’OxSteed. OxSteed ne détient pas l’argent, et le dépôt est détenu par le propriétaire.",
     "paymentReferenceRequired": "Saisissez la référence de paiement.",
     "paymentAmountRequired": "Saisissez le montant payé.",
     "paymentRecordFailed": "Impossible d’enregistrer le paiement",
@@ -53496,6 +53498,12 @@
       "unknownContact": "Contact inconnu",
       "noJob": "Aucune tache liee a cette conversation.",
       "noBookingYet": "Pas encore de reservation.",
+      "bookingWhen": "Quand",
+      "bookingStatus": "Statut",
+      "bookingWhere": "Où",
+      "quoteHistory": "Historique des devis",
+      "viewQuoteHistory": "Voir l’historique des devis",
+      "quoteValidUntil": "Valide jusqu’au {{date}}",
       "quoted": "Devis",
       "accepted": "Accepte",
       "paid": "Paye",
@@ -53506,6 +53514,7 @@
     "pay": {
       "shortcut": "Payer {{amount}}"
     },
+    "call": "Appeler",
     "payout": {
       "none": "Aucun versement pour cette conversation pour le moment.",
       "payable_created": "Versement cree : {{amount}}",

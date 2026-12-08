@@ -519,6 +519,9 @@ async function confirmPayment(req, res) {
           amountCents: Number(order.rows[0].total_cents || 0),
           city: shipAddr.city || null,
           region: shipAddr.state || null,
+          // FRA-03: the shipping address country scopes the match; the
+          // service fails closed on a missing or non-ISO-2 value.
+          country: shipAddr.country || null,
           sourceType: 'marketplace_sale',
           sourceId: String(orderId),
           description: `Territory royalty — marketplace order #${orderId}`,

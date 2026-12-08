@@ -212,8 +212,10 @@ describe('#49: completeFinishedDirectVisits completes in bounded batches', () =>
     expect(completingSql).toContain('LIMIT 200');
     expect(completingSql).toContain('ORDER BY COALESCE(scheduled_end_at, scheduled_start_at)');
     // No batch ever completed more than 200 visits at once.
+    // D-1624 (FRA-03): the batch SELECT now carries user_id so the
+    // royalty accrual can resolve the Direct service country.
     const batchSizes = db.query.mock.calls
-      .filter(([sql]) => sql.includes('SELECT id, quote_amount_cents'))
+      .filter(([sql]) => sql.includes('SELECT id, user_id, quote_amount_cents'))
       .map(([, params]) => params[0].length);
     expect(batchSizes).toEqual([200, 3]);
   });
@@ -237,7 +239,8 @@ describe('#49: completeFinishedDirectVisits completes in bounded batches', () =>
     expect(updateCalls()).toBe(1);
     expect(accrueTerritoryRoyalty).not.toHaveBeenCalled();
     expect(db.query).not.toHaveBeenCalledWith(
-      expect.stringContaining('SELECT id, quote_amount_cents'),
+      // D-1624 (FRA-03): batch SELECT carries user_id.
+      expect.stringContaining('SELECT id, user_id, quote_amount_cents'),
       expect.anything()
     );
   });

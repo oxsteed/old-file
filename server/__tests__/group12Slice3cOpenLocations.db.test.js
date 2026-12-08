@@ -97,7 +97,7 @@ describeDb('Group 12 Slice 3c: Open locations (611-615)', () => {
     const id = randomUUID();
     await db.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, default_mode, email_verified, is_active, onboarding_completed, didit_status, didit_verified_at)
-       VALUES ($1, $2, 'x', 'Franchise', 'Fixture', $3, $4, TRUE, TRUE, TRUE, 'pending', NULL)`,
+       VALUES ($1, $2, 'x', 'Franchise', 'Fixture', $3, $4, TRUE, TRUE, TRUE, 'verified', NOW())`,
       [id, `g12c-${id}@example.invalid`, role, role === 'super_admin' ? 'admin' : 'customer'],
     );
     mockRoles.set(id, role);
@@ -805,11 +805,25 @@ describeDb('Group 12 Slice 3c: Open locations (611-615)', () => {
         .expect(409);
       expect(refused.body.code).toBe('franchise_launch_not_ready');
 
-      // The passed review opens the gate; activation launches.
+      // The passed review opens the gate; the operator accepts the
+      // offered territory, then two different admins activate the store
+      // (FRA-01/02 Tier 1: maker-checker + Didit + acceptance).
       await review(admin, applicationId, { outcome: 'passed', notes: 'Ready to open.' }).expect(201);
-      const launched = await request(app)
+      await request(app)
+        .post(`/api/franchise/my-applications/${applicationId}/acceptance`)
+        .set('x-test-user', applicant)
+        .send({ decision: 'accepted' })
+        .expect(200);
+      const requested = await request(app)
         .post(`/api/franchise/applications/${applicationId}/activate-store`)
         .set('x-test-user', admin)
+        .expect(409);
+      expect(requested.body.code).toBe('second_approver_required');
+      expect(requested.body.approvals).toBe(1);
+      const checker = await addUser('super_admin');
+      const launched = await request(app)
+        .post(`/api/franchise/applications/${applicationId}/activate-store`)
+        .set('x-test-user', checker)
         .expect(201);
       expect(launched.body.application.status).toBe('launched');
       expect(launched.body.application.launched_at).toBeTruthy();
@@ -877,9 +891,22 @@ describeDb('Group 12 Slice 3c: Open locations (611-615)', () => {
           .expect(200);
       }
       await review(admin, applicationId, { outcome: 'passed', notes: 'Ready to open.' }).expect(201);
+      // FRA-01/02 (Tier 1): the operator accepts the offered territory,
+      // then two different admins activate the store.
       await request(app)
+        .post(`/api/franchise/my-applications/${applicationId}/acceptance`)
+        .set('x-test-user', applicant)
+        .send({ decision: 'accepted' })
+        .expect(200);
+      const requested = await request(app)
         .post(`/api/franchise/applications/${applicationId}/activate-store`)
         .set('x-test-user', admin)
+        .expect(409);
+      expect(requested.body.code).toBe('second_approver_required');
+      const checker = await addUser('super_admin');
+      await request(app)
+        .post(`/api/franchise/applications/${applicationId}/activate-store`)
+        .set('x-test-user', checker)
         .expect(201);
     }
 
@@ -1105,9 +1132,22 @@ describeDb('Group 12 Slice 3c: Open locations (611-615)', () => {
           .expect(200);
       }
       await review(admin, applicationId, { outcome: 'passed', notes: 'Ready to open.' }).expect(201);
+      // FRA-01/02 (Tier 1): the operator accepts the offered territory,
+      // then two different admins activate the store.
       await request(app)
+        .post(`/api/franchise/my-applications/${applicationId}/acceptance`)
+        .set('x-test-user', applicant)
+        .send({ decision: 'accepted' })
+        .expect(200);
+      const requested = await request(app)
         .post(`/api/franchise/applications/${applicationId}/activate-store`)
         .set('x-test-user', admin)
+        .expect(409);
+      expect(requested.body.code).toBe('second_approver_required');
+      const checker = await addUser('super_admin');
+      await request(app)
+        .post(`/api/franchise/applications/${applicationId}/activate-store`)
+        .set('x-test-user', checker)
         .expect(201);
     }
 

@@ -29,11 +29,21 @@
  * unifying it would mean inventing a store for a job. Legacy food
  * orders with no location_id also fall back to it for the same reason.
  *
+ * FRA-03 (Tier 1): the territory-point match is country-scoped. A point
+ * carries its ISO-2 country from the caller (job, restaurant address,
+ * shipping address, Direct service location); without a valid country
+ * the point matches nothing — never a US default. The structured
+ * boundary (franchise_territory_areas) is a match source alongside the
+ * legacy desired city/region, and an excluded area covering the point
+ * removes the application. Store revenue is unchanged: the explicit
+ * location mapping governs and accrues nothing unmapped.
+ *
  * Pure bookkeeping: credits the franchise owner's platform_ledger and
  * accrues the marketing-fee share on the agreement. No money moves here.
  */
 
 const logger = require('../utils/logger');
+const countriesUtil = require('../utils/countries');
 const locationAgreements = require('./restaurantFranchiseLocationAgreementService');
 
 // Domain 8 #13: a permanently failing source was retried hourly
@@ -53,9 +63,21 @@ const MAX_ROYALTY_FAILURE_ATTEMPTS = 10;
  * Territory points only: revenue with no store (a job location, a
  * shipping address, a Direct service city). Store revenue must go
  * through the explicit mapping (see accrueTerritoryRoyalty).
- * Returns the row or null when nothing matches.
+ *
+ * FRA-03 (D-1627): the match is country-scoped. A point without a valid
+ * ISO-2 country matches nothing (fail closed, never a US default), so
+ * the same city name in two countries credits different franchisees.
+ * The structured boundary (franchise_territory_areas, HQ-maintained)
+ * is a match source alongside the legacy desired city/region: an
+ * included area matches on country plus city/region, or on country
+ * alone when the area has neither (whole-country area). An excluded
+ * area covering the point removes the application even when the legacy
+ * fields or an included area would match. Returns the row or null when
+ * nothing matches.
  */
-async function findTerritoryAgreement(client, city, region) {
+async function findTerritoryAgreement(client, city, region, country) {
+  const countryCode = typeof country === 'string' ? country.trim().toUpperCase() : '';
+  if (!countriesUtil.isValidCountry(countryCode)) return null;
   const { rows } = await client.query(
     `SELECT fa.id AS application_id,
             fa.owner_user_id,
@@ -69,21 +91,79 @@ async function findTerritoryAgreement(client, city, region) {
       WHERE fa.status = 'launched'
         AND fagr.royalty_bps > 0
         AND (
-          ($1::text IS NOT NULL AND btrim($1::text) <> ''
-             AND LOWER(TRIM(COALESCE(fa.desired_city, ''))) = LOWER(TRIM($1::text)))
+          -- Legacy desired fields, country-scoped.
+          (UPPER(TRIM(COALESCE(fa.desired_country, ''))) = $3
+           AND (($1::text IS NOT NULL AND btrim($1::text) <> ''
+                   AND LOWER(TRIM(COALESCE(fa.desired_city, ''))) = LOWER(TRIM($1::text)))
+                OR ($2::text IS NOT NULL AND btrim($2::text) <> ''
+                   AND LOWER(TRIM(COALESCE(fa.desired_region, ''))) = LOWER(TRIM($2::text)))))
           OR
-          ($2::text IS NOT NULL AND btrim($2::text) <> ''
-             AND LOWER(TRIM(COALESCE(fa.desired_region, ''))) = LOWER(TRIM($2::text)))
+          -- Structured included areas, country-scoped. An area is
+          -- hierarchical: city+region means that city in that region,
+          -- region alone means the whole region, neither means the
+          -- whole country. (An OR over the fields would let a Dallas
+          -- area swallow all of Texas.)
+          EXISTS (
+            SELECT 1 FROM franchise_territory_areas a
+             WHERE a.application_id = fa.id AND a.area_type = 'included'
+               AND UPPER(TRIM(a.country)) = $3
+               AND (
+                 (NULLIF(btrim(COALESCE(a.city, '')), '') IS NOT NULL
+                  AND NULLIF(btrim(COALESCE(a.region, '')), '') IS NOT NULL
+                  AND $1::text IS NOT NULL AND btrim($1::text) <> ''
+                  AND LOWER(TRIM(COALESCE(a.city, ''))) = LOWER(TRIM($1::text))
+                  AND $2::text IS NOT NULL AND btrim($2::text) <> ''
+                  AND LOWER(TRIM(COALESCE(a.region, ''))) = LOWER(TRIM($2::text)))
+                 OR (NULLIF(btrim(COALESCE(a.city, '')), '') IS NOT NULL
+                  AND NULLIF(btrim(COALESCE(a.region, '')), '') IS NULL
+                  AND $1::text IS NOT NULL AND btrim($1::text) <> ''
+                  AND LOWER(TRIM(COALESCE(a.city, ''))) = LOWER(TRIM($1::text)))
+                 OR (NULLIF(btrim(COALESCE(a.city, '')), '') IS NULL
+                  AND NULLIF(btrim(COALESCE(a.region, '')), '') IS NOT NULL
+                  AND $2::text IS NOT NULL AND btrim($2::text) <> ''
+                  AND LOWER(TRIM(COALESCE(a.region, ''))) = LOWER(TRIM($2::text)))
+                 OR (NULLIF(btrim(COALESCE(a.city, '')), '') IS NULL
+                     AND NULLIF(btrim(COALESCE(a.region, '')), '') IS NULL)
+               )
+          )
+        )
+        -- An excluded area covering this point removes the application.
+        AND NOT EXISTS (
+          SELECT 1 FROM franchise_territory_areas a
+           WHERE a.application_id = fa.id AND a.area_type = 'excluded'
+             AND UPPER(TRIM(a.country)) = $3
+             AND (
+               (NULLIF(btrim(COALESCE(a.city, '')), '') IS NOT NULL
+                AND NULLIF(btrim(COALESCE(a.region, '')), '') IS NOT NULL
+                AND $1::text IS NOT NULL AND btrim($1::text) <> ''
+                AND LOWER(TRIM(COALESCE(a.city, ''))) = LOWER(TRIM($1::text))
+                AND $2::text IS NOT NULL AND btrim($2::text) <> ''
+                AND LOWER(TRIM(COALESCE(a.region, ''))) = LOWER(TRIM($2::text)))
+               OR (NULLIF(btrim(COALESCE(a.city, '')), '') IS NOT NULL
+                AND NULLIF(btrim(COALESCE(a.region, '')), '') IS NULL
+                AND $1::text IS NOT NULL AND btrim($1::text) <> ''
+                AND LOWER(TRIM(COALESCE(a.city, ''))) = LOWER(TRIM($1::text)))
+               OR (NULLIF(btrim(COALESCE(a.city, '')), '') IS NULL
+                AND NULLIF(btrim(COALESCE(a.region, '')), '') IS NOT NULL
+                AND $2::text IS NOT NULL AND btrim($2::text) <> ''
+                AND LOWER(TRIM(COALESCE(a.region, ''))) = LOWER(TRIM($2::text)))
+               OR (NULLIF(btrim(COALESCE(a.city, '')), '') IS NULL
+                   AND NULLIF(btrim(COALESCE(a.region, '')), '') IS NULL)
+             )
         )
       ORDER BY
         -- exact city match outranks region-only match (deterministic)
         CASE WHEN ($1::text IS NOT NULL AND btrim($1::text) <> ''
-                   AND LOWER(TRIM(COALESCE(fa.desired_city, ''))) = LOWER(TRIM($1::text)))
+                   AND (LOWER(TRIM(COALESCE(fa.desired_city, ''))) = LOWER(TRIM($1::text))
+                        OR EXISTS (SELECT 1 FROM franchise_territory_areas a
+                                    WHERE a.application_id = fa.id AND a.area_type = 'included'
+                                      AND UPPER(TRIM(a.country)) = $3
+                                      AND LOWER(TRIM(COALESCE(a.city, ''))) = LOWER(TRIM($1::text)))))
              THEN 0 ELSE 1 END,
         fagr.updated_at DESC,
         fa.id ASC
       LIMIT 1`,
-    [city || null, region || null]
+    [city || null, region || null, countryCode]
   );
   return rows[0] || null;
 }
@@ -100,12 +180,16 @@ async function findTerritoryAgreement(client, city, region) {
  *   Omit it only for territory-point revenue with no store.
  * @param {string} [args.city]
  * @param {string} [args.region]
+ * @param {string} [args.country] ISO-2 country of the territory point.
+ *   Required when there is no store: a territory point without a valid
+ *   country accrues nothing (FRA-03, fail closed, never a US default).
+ *   Ignored for store revenue, where the explicit mapping governs.
  * @param {string} args.sourceType e.g. 'job', 'food_order', 'direct_booking', 'marketplace_sale'
  * @param {string} args.sourceId stable id of the revenue event (idempotency)
  * @param {string} args.description ledger description
  * @returns {object|null} { agreementId, ownerUserId, royaltyCents, marketingCents } or null when no territory matches
  */
-async function accrueTerritoryRoyalty({ client, amountCents, locationId, city, region, sourceType, sourceId, description }) {
+async function accrueTerritoryRoyalty({ client, amountCents, locationId, city, region, country, sourceType, sourceId, description }) {
   const gross = Number(amountCents);
   if (!Number.isSafeInteger(gross) || gross <= 0) return null;
   if (locationId == null && !city && !region) return null;
@@ -127,7 +211,7 @@ async function accrueTerritoryRoyalty({ client, amountCents, locationId, city, r
         marketing_fee_bps: mapped.marketingFeeBps,
       };
     } else {
-      agreement = await findTerritoryAgreement(client, city, region);
+      agreement = await findTerritoryAgreement(client, city, region, country);
     }
     if (!agreement || !agreement.owner_user_id) return null;
 
@@ -245,6 +329,7 @@ async function accrueTerritoryRoyalty({ client, amountCents, locationId, city, r
       locationId: locationId ?? null,
       city: city || null,
       region: region || null,
+      country: country || null,
       description: description || null,
       error: error?.message || String(error),
     });
@@ -256,17 +341,17 @@ async function accrueTerritoryRoyalty({ client, amountCents, locationId, city, r
 // itself must not turn a failed accrual into a second failure. A
 // repeat failure for the same still-unresolved source refreshes the
 // error and the retry time without resetting the attempt count.
-async function recordRoyaltyFailure(client, { sourceType, sourceId, agreementId, amountCents, locationId, city, region, description, error }) {
+async function recordRoyaltyFailure(client, { sourceType, sourceId, agreementId, amountCents, locationId, city, region, country, description, error }) {
   try {
     await client.query(
       `INSERT INTO franchise_royalty_failures
-         (source_type, source_id, agreement_id, amount_cents, location_id, city, region, description, error, attempts, next_retry_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, NOW())
+         (source_type, source_id, agreement_id, amount_cents, location_id, city, region, country, description, error, attempts, next_retry_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0, NOW())
        ON CONFLICT (source_type, source_id) WHERE resolved_at IS NULL
        DO UPDATE SET error = EXCLUDED.error, next_retry_at = NOW(), updated_at = NOW()`,
       [
         sourceType, String(sourceId), agreementId, amountCents, locationId,
-        city, region, description, String(error || '').slice(0, 2000),
+        city, region, country, description, String(error || '').slice(0, 2000),
       ]
     );
   } catch (recordErr) {
@@ -303,6 +388,7 @@ async function retryFailedRoyalties(client, { limit = 100 } = {}) {
         locationId: failure.location_id == null ? undefined : Number(failure.location_id),
         city: failure.city || null,
         region: failure.region || null,
+        country: failure.country || null,
         sourceType: failure.source_type,
         sourceId: failure.source_id,
         description: failure.description,
@@ -392,7 +478,7 @@ async function listRoyaltyFailures(client, { status = 'open', limit = 50, offset
   );
   const { rows: failures } = await client.query(
     `SELECT id, source_type, source_id, agreement_id, amount_cents,
-            location_id, city, region, description, error, attempts,
+            location_id, city, region, country, description, error, attempts,
             next_retry_at, resolved_at, parked_at, created_at, updated_at
        FROM franchise_royalty_failures
       WHERE ${statusClause}

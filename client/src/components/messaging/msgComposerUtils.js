@@ -204,6 +204,37 @@ export function formatDraftPreview(text, maxLength = 60) {
   return `${clean.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
 }
 
+// ── Composer footer (D-1632) ────────────────────────────────────────
+
+/**
+ * D-1632: composer footer rule (message-page mockup: "Draft saved ·
+ * Shift+Enter for a new line · 4,000 characters max").
+ *
+ * "Draft saved" shows exactly when a draft is persisted for this thread.
+ * Drafts live in localStorage (see messageDrafts.js): saveMessageDraft
+ * writes on every keystroke and removes the key when the text trims empty,
+ * and the composer value is restored from that key on mount, so a
+ * non-empty trimmed value is the persisted-draft signal — typed and
+ * restored drafts alike. An empty composer with no saved draft never
+ * claims "Draft saved".
+ *
+ * The character hint is persistent too: the max while there is room, the
+ * live countdown once the user is within 500 of the limit (the previous
+ * countdown behavior, kept).
+ */
+export function composerFooterState(value, maxChars = 4000) {
+  const text = typeof value === 'string' ? value : '';
+  const max = Number.isFinite(maxChars) && maxChars > 0 ? maxChars : 4000;
+  const remaining = max - text.length;
+  return {
+    showDraftSaved: text.trim().length > 0,
+    characterHint: remaining < 500
+      ? { kind: 'remaining', count: remaining }
+      : { kind: 'max', max },
+    remaining,
+  };
+}
+
 // ── Scheduled send (msg 26) ─────────────────────────────────────────
 
 /** Format a Date for a datetime-local input (local time, no seconds). */

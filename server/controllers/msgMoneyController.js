@@ -26,9 +26,26 @@ const {
 } = require('../services/chatOxsteedCreditPayment');
 const { paymentRequestExpiresAt } = require('../services/chatPaymentRequestExpiry');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
+// D-1636: contact.verified reuses the same 2-year Didit freshness rule the
+// trust endpoint uses; never duplicate the window here.
+const { isDiditVerificationFresh } = require('../utils/diditGate');
 
 function bad(res, status, error, code, extra = {}) {
   return res.status(status).json({ error, code: code || 'error', ...extra });
+}
+
+/**
+ * D-1638: pg returns DATE columns as Date objects, which JSON would
+ * serialize as a full "Tue Dec 15 2026 00:00:00 GMT+0000 ..." string.
+ * The panel's When row needs a stable ISO date, so normalize here.
+ */
+function toIsoDate(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
+  }
+  const text = String(value).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
 }
 
 const CHECKLIST_KINDS = new Set(['parts_ordered', 'arrival_time', 'completion_photo', 'note']);
@@ -48,6 +65,7 @@ async function loadConversationForUser(conversationId, userId) {
               ELSE c.customer_id
             END AS other_user_id,
             hb.business_name AS helper_business_name,
+            hb.id AS helper_business_id,
             cb.business_name AS conversation_business_name
        FROM conversations c
        LEFT JOIN users h ON c.helper_id = h.id
@@ -117,24 +135,29 @@ async function getMoneyContext(req, res, next) {
     const isProvider = String(conv.helper_id) === String(userId)
       || (conv.business_id != null && !isCustomer);
 
-    const [jobRes, helperQuotesRes, businessQuotesRes, bookingsRes, payReqsRes, payoutsRes, checklistRes] = await Promise.all([
+    const [jobRes, helperQuotesRes, businessQuotesRes, bookingsRes, payReqsRes, payoutsRes, checklistRes, verifiedRes, callablePhoneRes] = await Promise.all([
       conv.job_id
         ? pool.query('SELECT id, title, status FROM jobs WHERE id = $1', [conv.job_id])
         : Promise.resolve({ rows: [] }),
       pool.query(
-        `SELECT id, status, total_cents, amount_paid_cents, valid_until, version, created_at
+        `SELECT id, status, total_cents, amount_paid_cents, currency_code, valid_until, version, created_at
            FROM helper_quotes WHERE conversation_id = $1 AND superseded_at IS NULL
           ORDER BY created_at DESC`,
         [conversationId],
       ).catch(() => ({ rows: [] })),
       pool.query(
-        `SELECT id, status, total_cents, amount_paid_cents, valid_until, version, created_at
+        `SELECT id, status, total_cents, amount_paid_cents, 'USD' AS currency_code, valid_until, version, created_at
            FROM business_quotes WHERE conversation_id = $1 AND superseded_at IS NULL
           ORDER BY created_at DESC`,
         [conversationId],
       ).catch(() => ({ rows: [] })),
       pool.query(
-        `SELECT id, status, service_name, requested_date, requested_start_time, requested_end_time, created_at
+        // D-1638: service_location is selected so the panel can render
+        // Where from real data (booking_requests.service_location,
+        // VARCHAR(500) per migration 176). The payout line stays
+        // consulting-only: there is no per-conversation payout source for
+        // job bookings, and no payout status is invented for them.
+        `SELECT id, status, service_name, requested_date, requested_start_time, requested_end_time, service_location, created_at
            FROM booking_requests WHERE conversation_id = $1
           ORDER BY created_at DESC LIMIT 5`,
         [conversationId],
@@ -158,6 +181,43 @@ async function getMoneyContext(req, res, next) {
            FROM job_checklist_items WHERE conversation_id = $1`,
         [conversationId],
       ).catch(() => ({ rows: [{ total: 0, done: 0 }] })),
+      // D-1636: counterpart Didit status for contact.verified. A lookup
+      // failure degrades to unverified, mirroring getTrustStatus.
+      conv.other_user_id
+        ? pool.query(
+          'SELECT didit_status, didit_verified_at FROM users WHERE id = $1',
+          [conv.other_user_id],
+        ).catch(() => ({ rows: [] }))
+        : Promise.resolve({ rows: [] }),
+      // D-1634: callable phone. Only a business phone the viewer could
+      // already see unmasked on the public business profile qualifies:
+      // the same public-listing gate respondBusinessProfile enforces
+      // (listed, active, service kind, owner active + email-verified +
+      // onboarding completed, not admin-hidden). Personal phones and job
+      // site-contact phones are never returned: D-43 masks them in every
+      // non-booker view, so no entitled number exists for person-to-person
+      // threads and callablePhone stays null there. Conversation business
+      // wins over the counterpart helper's primary business.
+      [conv.business_id, conv.helper_business_id].filter((id) => id != null).length
+        ? pool.query(
+          `SELECT b.id, b.phone FROM businesses b
+             JOIN users u ON u.id = b.user_id
+            WHERE b.id = ANY($1::int[])
+              AND b.phone IS NOT NULL AND b.phone <> ''
+              AND b.is_active = TRUE AND b.is_listed = TRUE
+              AND b.setup_status = 'active' AND b.business_kind = 'service'
+              AND COALESCE(b.is_hidden_by_admin, FALSE) = FALSE
+              AND b.deleted_at IS NULL AND u.deleted_at IS NULL
+              AND u.is_active = TRUE AND u.email_verified = TRUE
+              AND u.onboarding_completed = TRUE
+            ORDER BY CASE WHEN b.id = $2 THEN 0 ELSE 1 END
+            LIMIT 1`,
+          [
+            [conv.business_id, conv.helper_business_id].filter((id) => id != null).map(Number),
+            conv.business_id != null ? Number(conv.business_id) : -1,
+          ],
+        ).catch(() => ({ rows: [] }))
+        : Promise.resolve({ rows: [] }),
     ]);
 
     const job = jobRes.rows[0] || null;
@@ -195,12 +255,25 @@ async function getMoneyContext(req, res, next) {
     const hasCompletedBooking = (job && ['completed', 'closed'].includes(String(job.status || '').toLowerCase()))
       || bookings.some((b) => String(b.status || '').toLowerCase() === 'completed');
 
+    // D-1636: same rule as the trust endpoint: didit verified AND fresh
+    // (2-year window inside isDiditVerificationFresh).
+    const verifiedRow = verifiedRes.rows[0] || null;
+    const contactVerified = Boolean(verifiedRow)
+      && verifiedRow.didit_status === 'verified'
+      && isDiditVerificationFresh(verifiedRow.didit_verified_at);
+    // D-1634: null unless a publicly-listed business phone qualified above.
+    const callablePhone = callablePhoneRes.rows[0]?.phone
+      ? String(callablePhoneRes.rows[0].phone).trim()
+      : null;
+
     return res.json({
       conversationId: String(conv.id),
       contact: {
         name: (conv.other_user_name || '').trim() || null,
         userId: conv.other_user_id != null ? String(conv.other_user_id) : null,
         businessName: conv.helper_business_name || conv.conversation_business_name || null,
+        verified: contactVerified,
+        callablePhone,
       },
       job: job ? { id: String(job.id), title: job.title, status: job.status } : null,
       bookingStage: stage,
@@ -208,9 +281,13 @@ async function getMoneyContext(req, res, next) {
         id: String(latestBooking.id),
         status: latestBooking.status,
         serviceName: latestBooking.service_name,
-        date: latestBooking.requested_date,
+        // D-1638: ISO date (see toIsoDate); start/end stay TIME strings.
+        date: toIsoDate(latestBooking.requested_date),
         start: latestBooking.requested_start_time,
         end: latestBooking.requested_end_time,
+        // D-1638: Where, from booking_requests.service_location (null
+        // when the requester left it blank); rendered only when present.
+        serviceLocation: latestBooking.service_location || null,
       } : null,
       quotes: quotes.map((q) => ({
         kind: q.kind,
@@ -218,6 +295,9 @@ async function getMoneyContext(req, res, next) {
         status: q.status,
         totalCents: Number(q.total_cents || 0),
         amountPaidCents: Number(q.amount_paid_cents || 0),
+        // D-1635: the header Pay modal pays in the quote's currency;
+        // helper quotes carry currency_code, business quotes are USD.
+        currency: q.currency_code || 'USD',
         validUntil: q.valid_until || null,
         version: Number(q.version || 1),
       })),

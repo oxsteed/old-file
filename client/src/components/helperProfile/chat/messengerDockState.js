@@ -250,7 +250,7 @@ export function shouldConnectGuestProfileChatSocket({
 /**
  * Map guest_chat:message / profile_chat:new_message payloads into a timeline message.
  * Skips guest-authored echoes (guest UI already appended those from HTTP send).
- * @returns {null | { id: string, itemType: 'message', authorType: string, content: string, timestamp: string, sender_name?: string }}
+ * @returns {null | { id: string, itemType: 'message', authorType: string, content: string, timestamp: string, sender_name?: string, quoteStatus?: string, quoteKind?: string, quoteId?: string }}
  */
 export function normalizeGuestLiveSocketMessage(payload, eventName = '') {
   if (!payload || typeof payload !== 'object') return null;
@@ -326,6 +326,11 @@ export function normalizeGuestLiveSocketMessage(payload, eventName = '') {
       payload.senderName ||
       payload.sender_name ||
       undefined,
+    // D-1633: keep the live quote-event meta so the dock bubble renderer
+    // can show a system event line for the label-only socket echo.
+    quoteStatus: msg?.quoteStatus || payload?.quoteStatus || undefined,
+    quoteKind: msg?.quoteKind || payload?.quoteKind || undefined,
+    quoteId: msg?.quoteId || payload?.quoteId || undefined,
   };
 }
 

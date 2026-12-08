@@ -57,6 +57,18 @@ test('grouped list puts pinned first and never duplicates', () => {
   assert.deepEqual(sections[2].items.map((c) => c.id), ['c']);
 });
 
+// Slice H verification: every date group renders in order when populated.
+test('grouped list renders today, yesterday, this week, and older sections', () => {
+  const sections = groupListConversations([
+    conv({ id: 'today', last_message_at: at(0) }),
+    conv({ id: 'yesterday', last_message_at: at(-26 * 60 * 60 * 1000) }),
+    conv({ id: 'week', last_message_at: at(-3 * DAY) }),
+    conv({ id: 'older', last_message_at: at(-8 * DAY) }),
+  ], { now: NOW });
+  assert.deepEqual(sections.map((s) => s.key), ['today', 'yesterday', 'thisWeek', 'older']);
+  assert.deepEqual(sections.map((s) => s.items[0].id), ['today', 'yesterday', 'week', 'older']);
+});
+
 test('grouped list omits empty groups', () => {
   const sections = groupListConversations([conv({ id: 'a', last_message_at: at(0) })], { now: NOW });
   assert.deepEqual(sections.map((s) => s.key), ['today']);
@@ -89,6 +101,17 @@ test('bookings filter matches job-linked conversations', () => {
   assert.equal(resolveBookingStatus(conv({ booking_status: 'scheduled' })), 'scheduled');
   assert.equal(resolveBookingStatus(conv({ booking_status: 'bogus' })), null);
   assert.equal(resolveBookingStatus(conv()), null);
+});
+
+// Slice H verification: the chip resolves every server booking status.
+test('booking status chip resolves all four server statuses', () => {
+  assert.equal(resolveBookingStatus(conv({ booking_status: 'quoted' })), 'quoted');
+  assert.equal(resolveBookingStatus(conv({ booking_status: 'accepted' })), 'accepted');
+  assert.equal(resolveBookingStatus(conv({ booking_status: 'scheduled' })), 'scheduled');
+  assert.equal(resolveBookingStatus(conv({ booking_status: 'completed' })), 'completed');
+  assert.equal(resolveBookingStatus(conv({ booking_status: 'pending' })), null);
+  assert.equal(resolveBookingStatus(conv({ booking_status: '' })), null);
+  assert.equal(resolveBookingStatus(conv({ booking_status: 3 })), null);
 });
 
 test('unread count prefers the stored count and falls back to socket-only', () => {

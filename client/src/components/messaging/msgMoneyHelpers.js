@@ -30,6 +30,47 @@ export function formatQuoteCountdown(validUntil, now = new Date()) {
   return { expired: false, hasDeadline: true, days, hours, minutes };
 }
 
+/**
+ * D-1637: which countdown unit the quote card renders, if any. Kept pure so
+ * the branch QuoteCard renders is node-testable: days wins over hours, hours
+ * over minutes; no deadline or an expired quote renders no countdown.
+ */
+export function resolveQuoteCountdownUnit(countdown) {
+  if (!countdown?.hasDeadline || countdown.expired) return null;
+  if (countdown.days > 0) return 'days';
+  if (countdown.hours > 0) return 'hours';
+  return 'minutes';
+}
+
+/**
+ * D-1637: which scheduling action an accepted quote card offers, if any.
+ * Reschedule is the accepted-quote scheduling action when a booking already
+ * exists; Schedule covers the no-booking case. Callers without a reschedule
+ * flow (history panel, guest inquiry panel) omit the handler and keep the
+ * legacy Schedule button exactly as before. A linked booking that is still
+ * loading, or is in a non-accepted state (pending/counter_proposed/...),
+ * offers neither: the booking card owns those states, and re-running
+ * Schedule would only replay the existing booking (scheduleFromQuote treats
+ * a linked booking as an idempotent replay and does not move its time).
+ */
+export function resolveQuoteScheduleAction(input = {}) {
+  const {
+    status,
+    isProvider = false,
+    readOnly = false,
+    hasRescheduleHandler = false,
+    hasLinkedBooking = false,
+    linkedBookingLoading = false,
+    linkedBookingStatus = null,
+  } = input;
+  if (readOnly || isProvider || status !== 'accepted') return null;
+  if (!hasRescheduleHandler) return 'schedule';
+  if (!hasLinkedBooking) return 'schedule';
+  if (linkedBookingLoading || !linkedBookingStatus) return null;
+  if (linkedBookingStatus === 'accepted') return 'reschedule';
+  return null;
+}
+
 export function deriveBookingStage(input = {}, now = new Date()) {
   const { hasQuote = false, quoteAccepted = false, booking = null, jobStatus = null } = input;
   const job = String(jobStatus || '').toLowerCase();

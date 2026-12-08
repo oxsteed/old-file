@@ -282,7 +282,12 @@ const CAPABILITIES = Object.freeze({
     applicantMayRequest: false,
     legacyModes: Object.freeze(['franchise_applicant']),
     legacyRoles: Object.freeze([]),
-    activationRequirements: Object.freeze(['territory_assignment']),
+    // FRA-02 (D-1626): territory_assignment alone let an unverified
+    // operator hold the grant. The activation layer now also requires a
+    // completed Didit check (identity_verified), matching the grant-time
+    // gate in syncFranchiseGrant; a granted-but-unverified capability
+    // resolves activation-incomplete instead of authorizing use.
+    activationRequirements: Object.freeze(['territory_assignment', 'identity_verified']),
     form: Object.freeze({ fields: Object.freeze([]) }),
   }),
 });
