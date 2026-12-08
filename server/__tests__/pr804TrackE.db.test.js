@@ -211,7 +211,23 @@ ddescribe('PR #804 Track E', () => {
     });
 
     test('franchise.operate is activation-ready exactly when a launched application exists', async () => {
-      const userId = await makeUser();
+      // D-1626 (FRA-02): franchise.operate activation now also requires
+      // identity_verified, so an unverified applicant is missing both
+      // requirements before launch.
+      const unverifiedId = await makeUser();
+      await grant(unverifiedId, 'franchise.operate', 'franchise-policy-1');
+      expect(await activation.activationFor('franchise.operate', unverifiedId, pool)).toEqual({
+        ready: false,
+        missing: ['territory_assignment', 'identity_verified'],
+      });
+      // A verified applicant is ready exactly when a launched
+      // application exists.
+      const userId = await makeUser({
+        id_verified: true,
+        identity_verified: true,
+        didit_status: 'verified',
+        didit_verified_at: new Date(),
+      });
       await grant(userId, 'franchise.operate', 'franchise-policy-1');
       let state = await activation.activationFor('franchise.operate', userId, pool);
       expect(state).toEqual({ ready: false, missing: ['territory_assignment'] });
@@ -501,13 +517,31 @@ ddescribe('PR #804 Track E', () => {
         [investorId, opp.id, `track-e-backfill-${crypto.randomUUID()}`],
       );
 
-      const franchiseId = await makeUser();
+      // D-1625 (FRA-02): the grant-time Didit gate in syncFranchiseGrant
+      // refuses the backfill mint for an unverified applicant, so the
+      // launched-application fixture carries a completed, fresh Didit
+      // check. The unverified applicant below gets no grant.
+      const franchiseId = await makeUser({
+        id_verified: true,
+        identity_verified: true,
+        didit_status: 'verified',
+        didit_verified_at: new Date(),
+      });
       const franchiseBusinessId = await makeBusiness(franchiseId);
       await pool.query(
         `INSERT INTO franchise_applications
            (program_id, first_name, last_name, email, desired_country, linked_business_id, status, owner_user_id)
          VALUES (1, 'Track', 'E', 'track-e@example.invalid', 'US', $1, 'launched', $2)`,
         [franchiseBusinessId, franchiseId],
+      );
+
+      const unverifiedFranchiseId = await makeUser();
+      const unverifiedFranchiseBusinessId = await makeBusiness(unverifiedFranchiseId);
+      await pool.query(
+        `INSERT INTO franchise_applications
+           (program_id, first_name, last_name, email, desired_country, linked_business_id, status, owner_user_id)
+         VALUES (1, 'Track', 'E', 'track-e@example.invalid', 'US', $1, 'launched', $2)`,
+        [unverifiedFranchiseBusinessId, unverifiedFranchiseId],
       );
 
       const run = await runBackfill({ mode: 'apply' });
@@ -523,6 +557,14 @@ ddescribe('PR #804 Track E', () => {
       expect(byKey['investor.reporting'].provenance).toBe('legacy_backfill');
       expect(byKey['franchise.operate'].status).toBe('active');
       expect(byKey['franchise.operate'].provenance_reason).toBe('territory_assignment');
+
+      // D-1625 (FRA-02): the backfill mint is blocked for the unverified
+      // applicant even though their application is launched.
+      const { rows: unverifiedGrants } = await pool.query(
+        `SELECT 1 FROM access_grants WHERE user_id = $1 AND capability = 'franchise.operate'`,
+        [unverifiedFranchiseId],
+      );
+      expect(unverifiedGrants).toEqual([]);
 
       const { rows: audiences } = await pool.query(
         `SELECT audience_key, datasets, entity_ids, opportunity_ids FROM investor_reporting_audiences
