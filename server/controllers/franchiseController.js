@@ -2,6 +2,8 @@ const { randomBytes } = require('node:crypto');
 const db = require('../db');
 const logger = require('../utils/logger');
 const countriesUtil = require('../utils/countries');
+const { hasGlobalGrant } = require('../middleware/adminAuth');
+const { isDiditVerificationFresh } = require('../utils/diditGate');
 const access = require('../services/access/accessService');
 // Group 12 Slice 3a (603): applicant documents reuse the staff-document
 // vault storage pattern — private prefix, signed-URL downloads only.
@@ -35,6 +37,91 @@ const DOCUMENT_CATEGORIES = ['identity', 'entity', 'financials', 'territory_plan
 const DOCUMENT_CATEGORY_SET = new Set(DOCUMENT_CATEGORIES);
 const DOCUMENT_REVIEW_STATUSES = new Set(['accepted', 'rejected']);
 const FRANCHISE_POLICY_VERSION = 'franchise-policy-1';
+
+// Franchise Tier 1 (FRA-01 / FRA-02, D-1621..D-1627): launch + identity gates.
+//
+// FRA-01: launching a franchise (either endpoint: PATCH status=launched or
+// POST activate-store) is maker-checker. The maker records a launch request
+// on the application; a second, different admin completes it. The completer
+// is the reviewer the registry names, so the completing step also requires
+// the registry's review permission (review_franchise_access) unless the
+// admin is a super-admin (D-1621); the maker needs only the route's
+// manage_operations. Neither step may be the applicant or the assigned
+// operator (self-approval block). The request is shared between the two
+// endpoints (D-1622) and is voided when the assigned owner changes.
+//
+// FRA-02: a completed Didit check is mandatory before a participant is
+// active (D-1230). The gate is strict: didit_status 'verified' AND fresh
+// (inside the 2-year window in utils/diditGate); a 'skipped' Didit never
+// satisfies it (D-1625).
+const LAUNCH_REVIEW_PERMISSION = 'review_franchise_access';
+
+function isFreshDidit(userRow) {
+  return !!userRow
+    && String(userRow.didit_status || '').toLowerCase() === 'verified'
+    && isDiditVerificationFresh(userRow.didit_verified_at);
+}
+
+async function isLaunchReviewer(userId, isSuper) {
+  if (isSuper) return true;
+  if (!userId) return false;
+  if (typeof hasGlobalGrant !== 'function') return false;
+  try {
+    return await hasGlobalGrant(userId, LAUNCH_REVIEW_PERMISSION);
+  } catch (err) {
+    logger.warn('[franchise] launch reviewer grant check failed', {
+      adminId: userId, error: err.message,
+    });
+    return false;
+  }
+}
+
+/**
+ * Maker-checker step for a franchise launch. `application` is the
+ * franchise_applications row (FOR UPDATE in the caller's transaction) and
+ * must carry launch_requested_by. Returns one of:
+ * - { ok: false, status, code, error } — refuse the launch (self-approval
+ *   or a checker without the review permission); the caller rolls back.
+ * - { ok: true, completing: false, approvals: 1, ... } — this admin is the
+ *   maker: the request is recorded in the caller's transaction and the
+ *   caller must COMMIT it, then answer 409 second_approver_required.
+ * - { ok: true, completing: true, makerId } — a different admin already
+ *   requested this launch and this admin completes it.
+ */
+async function checkLaunchMakerChecker(client, { application, actorId, isSuper }) {
+  const actor = String(actorId || '');
+  const applicantId = String(application.applicant_user_id || '');
+  const ownerId = String(application.owner_user_id || '');
+  if (actor && (actor === applicantId || actor === ownerId)) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'launch_self_approval',
+      error: 'The applicant or the assigned operator cannot approve the launch of their own territory.',
+    };
+  }
+  const makerId = application.launch_requested_by
+    ? String(application.launch_requested_by)
+    : null;
+  if (makerId && makerId !== actor) {
+    if (!(await isLaunchReviewer(actorId, isSuper))) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'launch_reviewer_permission_required',
+        error: `Completing a franchise launch requires the ${LAUNCH_REVIEW_PERMISSION} permission.`,
+      };
+    }
+    return { ok: true, completing: true, makerId };
+  }
+  await client.query(
+    `UPDATE franchise_applications
+        SET launch_requested_by = $2, launch_requested_at = NOW(), updated_at = NOW()
+      WHERE id = $1`,
+    [application.id, actorId]
+  );
+  return { ok: true, completing: false, approvals: 1, makerId: actorId };
+}
 
 const DEFAULT_CHECKLIST = [
   ['intake_review', 'Initial intake review', 'franchise_hq', 10],
@@ -115,7 +202,21 @@ async function syncFranchiseGrant(client, {
   actorId = null,
   revokeUserIds = [],
 } = {}) {
-  const currentEligible = ownerUserId && status === 'launched' && linkedBusinessId;
+  // FRA-02 (D-1625): the franchise.operate grant never mints for an
+  // operator without a completed, fresh Didit check, and a lapsed or
+  // missing check revokes it through the not-eligible branch below —
+  // the grant is the participant-active step D-1230 guards. This is
+  // defense in depth behind the launch/offer gates: syncFranchiseGrant
+  // is also reached by the handoff and the access backfill.
+  let ownerDiditVerified = false;
+  if (ownerUserId && status === 'launched' && linkedBusinessId) {
+    const { rows: [owner] } = await client.query(
+      `SELECT didit_status, didit_verified_at FROM users WHERE id = $1`,
+      [ownerUserId]
+    );
+    ownerDiditVerified = isFreshDidit(owner);
+  }
+  const currentEligible = ownerUserId && status === 'launched' && linkedBusinessId && ownerDiditVerified;
   const affected = new Set((revokeUserIds || []).filter(Boolean).map(String));
   if (currentEligible) affected.add(String(ownerUserId));
 
@@ -1515,6 +1616,21 @@ async function createFranchiseApplication(req, res) {
     try {
       await client.query('BEGIN');
 
+      // FRA-02 (D-1625): filing is the first participant step, so the
+      // applicant needs a completed, fresh Didit check before an
+      // application row exists at all.
+      const { rows: [applicantIdentity] } = await client.query(
+        `SELECT didit_status, didit_verified_at FROM users WHERE id = $1`,
+        [req.user.id]
+      );
+      if (!isFreshDidit(applicantIdentity)) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({
+          error: 'Complete identity verification (Didit) before filing a franchise application.',
+          code: 'identity_not_verified',
+        });
+      }
+
       const program = await ensureProgram(client);
       const result = await client.query(
         `INSERT INTO franchise_applications (
@@ -1947,8 +2063,10 @@ async function updateFranchiseApplication(req, res) {
     return res.status(400).json({ error: 'No valid updates supplied.' });
   }
 
-  values.push(applicationId);
-
+  // FRA-01: the application id is pushed immediately before the UPDATE,
+  // not here: the launch gate inside the transaction appends its own
+  // columns (launch_approved_by) via addUpdate, and a push here would
+  // land before them, so WHERE id = $idx would bind the wrong value.
   // G12-A3 (D-644): the notice values are captured inside the transaction
   // and sent after commit, so the notice block below (outside the inner
   // try) can read them.
@@ -1984,8 +2102,9 @@ async function updateFranchiseApplication(req, res) {
       }
 
       const before = await client.query(
-        `SELECT status, applicant_user_id, owner_user_id, linked_business_id, acceptance_status, email,
-                launch_readiness_status
+        `SELECT id, status, applicant_user_id, owner_user_id, linked_business_id, acceptance_status,
+                acceptance_decided_by, agreement_status, email,
+                launch_readiness_status, launch_requested_by, launch_requested_at
            FROM franchise_applications
           WHERE id = $1`,
         [applicationId],
@@ -2009,13 +2128,140 @@ async function updateFranchiseApplication(req, res) {
         });
       }
 
+      // FRA-01 (D-1621..D-1623): launching is a state-machine transition,
+      // not a bare status set. A jump straight to launched, a launch
+      // without an accepted offer, a signed/waived agreement, and a passed
+      // readiness review is refused, as is a launch with a blocked
+      // milestone in the launch-dependency overview. The maker-checker
+      // step below is the second admin.
+      const beforeRow = before.rows[0];
+      const isLaunchRequest = body.status === 'launched' && beforeRow.status !== 'launched';
+      const ownerChangedEarly = ownerUserId !== undefined
+        && String(ownerUserId) !== String(beforeRow.owner_user_id);
+      if (ownerChangedEarly && !isLaunchRequest) {
+        // A pending launch request was recorded for the previous
+        // operator; it does not carry over to the new one.
+        addUpdate('launch_requested_by', null);
+        addUpdate('launch_requested_at', null);
+        addUpdate('launch_approved_by', null);
+        addUpdate('launch_approved_at', null);
+      }
+      if (isLaunchRequest) {
+        const effectiveOwnerId = ownerUserId !== undefined ? ownerUserId : beforeRow.owner_user_id;
+        // Self-approval is refused outright, before any pipeline
+        // check: neither the applicant nor the operator being launched
+        // (including an admin naming themselves owner in this request)
+        // can approve the launch of their own territory.
+        const actorId = String(req.user?.id || '');
+        if (actorId && (actorId === String(beforeRow.applicant_user_id || '')
+          || actorId === String(effectiveOwnerId || ''))) {
+          await client.query('ROLLBACK');
+          return res.status(403).json({
+            error: 'The applicant or the assigned operator cannot approve the launch of their own territory.',
+            code: 'launch_self_approval',
+          });
+        }
+        // The offer must have been accepted by the operator being
+        // launched: an acceptance decided by a previous owner does not
+        // carry over to a reassigned operator.
+        if (beforeRow.acceptance_status !== 'accepted'
+          || String(beforeRow.acceptance_decided_by || '') !== String(effectiveOwnerId || '')) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'The territory offer must be accepted by the assigned operator before launch.',
+            code: 'launch_requires_acceptance',
+          });
+        }
+        const effectiveAgreement = body.agreement_status !== undefined
+          ? body.agreement_status
+          : beforeRow.agreement_status;
+        if (!['signed', 'waived'].includes(effectiveAgreement)) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'The franchise agreement must be signed or waived before launch.',
+            code: 'launch_requires_agreement',
+          });
+        }
+        // The readiness guard that binds `ready` binds `launched` too:
+        // only a passed readiness review moves readiness to ready.
+        if (beforeRow.launch_readiness_status !== 'ready') {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'Launch readiness must be ready (passed readiness review) before launch.',
+            code: 'launch_requires_readiness',
+          });
+        }
+        // Blocked milestones come from the read-only launch-dependency
+        // overview instead of a second copy of its logic (D-1623). The
+        // agreement check above uses the effective (same-request) value so
+        // a signing in this request is not blocked by the overview's
+        // committed-state read; milestones cannot change in this request.
+        const dependencies = await buildLaunchDependencies(applicationId);
+        const blockedMilestones = (dependencies.locations || []).some(
+          (view) => (view.blocked_dependencies || []).includes('milestones')
+        );
+        if (blockedMilestones) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'A launch milestone is blocked; clear it before launch.',
+            code: 'launch_blocked_dependencies',
+            blocked_dependencies: ['milestones'],
+          });
+        }
+        // The operator being launched must be an active account with a
+        // completed, fresh Didit check (FRA-02).
+        const { rows: [launchOwner] } = await client.query(
+          `SELECT id, didit_status, didit_verified_at FROM users
+            WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
+          [effectiveOwnerId]
+        );
+        if (!launchOwner) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({
+            error: 'owner_user_id must identify an active account.',
+            code: 'franchise_owner_unavailable',
+          });
+        }
+        if (!isFreshDidit(launchOwner)) {
+          await client.query('ROLLBACK');
+          return res.status(403).json({
+            error: 'The assigned operator must complete identity verification (Didit) before launch.',
+            code: 'identity_not_verified',
+          });
+        }
+        // Maker-checker (FRA-01): a second, different admin completes the
+        // launch. A maker request is recorded and answered 409; the
+        // transaction commits the recording, not the launch.
+        const makerCheck = await checkLaunchMakerChecker(client, {
+          application: beforeRow,
+          actorId: req.user?.id || null,
+          isSuper: req.isSuper,
+        });
+        if (!makerCheck.ok) {
+          await client.query('ROLLBACK');
+          return res.status(makerCheck.status).json({ error: makerCheck.error, code: makerCheck.code });
+        }
+        if (!makerCheck.completing) {
+          await client.query('COMMIT');
+          return res.status(409).json({
+            error: 'A second, different admin must approve this launch.',
+            code: 'second_approver_required',
+            approvals: 1,
+            requested_by: makerCheck.makerId,
+          });
+        }
+        // Completing: record the checker on the launch.
+        addUpdate('launch_approved_by', req.user?.id || null);
+        updates.push('launch_approved_at = NOW()');
+      }
+
       const updateResult = await client.query(
         `UPDATE franchise_applications
             SET ${updates.join(', ')}, updated_at = NOW()
           WHERE id = $${idx}
           RETURNING id, status, owner_user_id, linked_business_id,
                     agreement_status, training_status, launch_readiness_status, updated_at`,
-        values
+        [...values, applicationId]
       );
 
       // Group 12 Slice 3b (606, D-295/D-307): admin assignment is an offer,
@@ -2673,7 +2919,7 @@ async function activateFranchiseStore(req, res) {
       }
 
       const ownerResult = await client.query(
-        `SELECT id FROM users
+        `SELECT id, didit_status, didit_verified_at FROM users
           WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
         [application.owner_user_id]
       );
@@ -2682,6 +2928,15 @@ async function activateFranchiseStore(req, res) {
         return res.status(409).json({
           error: 'The franchise owner account is inactive or deleted.',
           code: 'franchise_owner_unavailable',
+        });
+      }
+      // FRA-02 (D-1625): activating the store makes the operator a
+      // participant, so it needs a completed, fresh Didit check.
+      if (!isFreshDidit(ownerResult.rows[0])) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({
+          error: 'The franchise owner must complete identity verification (Didit) before the store can be activated.',
+          code: 'identity_not_verified',
         });
       }
 
@@ -2761,6 +3016,43 @@ async function activateFranchiseStore(req, res) {
       );
       const isPrimary = (existingCount.rows[0]?.count || 0) === 0;
 
+      // FRA-01: the territory offer must have been accepted by the
+      // assigned operator before the store can launch (same acceptance
+      // rule as the PATCH launch path; an acceptance decided by a
+      // previous owner does not carry over).
+      if (application.acceptance_status !== 'accepted'
+        || String(application.acceptance_decided_by || '') !== String(application.owner_user_id || '')) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'The territory offer must be accepted by the assigned operator before the store can be activated.',
+          code: 'launch_requires_acceptance',
+        });
+      }
+
+      // FRA-01 (D-1622): store activation is the second launch endpoint,
+      // so it shares the PATCH launch's maker-checker record: the first
+      // admin records the request, a second, different admin completes
+      // the activation. The precondition checks above still run first,
+      // so a refused activation names its real blocker.
+      const makerCheck = await checkLaunchMakerChecker(client, {
+        application,
+        actorId: req.user?.id || null,
+        isSuper: req.isSuper,
+      });
+      if (!makerCheck.ok) {
+        await client.query('ROLLBACK');
+        return res.status(makerCheck.status).json({ error: makerCheck.error, code: makerCheck.code });
+      }
+      if (!makerCheck.completing) {
+        await client.query('COMMIT');
+        return res.status(409).json({
+          error: 'A second, different admin must approve this launch.',
+          code: 'second_approver_required',
+          approvals: 1,
+          requested_by: makerCheck.makerId,
+        });
+      }
+
       const insertBusiness = await client.query(
         `INSERT INTO businesses (
            user_id,
@@ -2800,9 +3092,11 @@ async function activateFranchiseStore(req, res) {
                 status = 'launched',
                 launch_readiness_status = 'launched',
                 launched_at = COALESCE(launched_at, NOW()),
+                launch_approved_by = $3,
+                launch_approved_at = NOW(),
                 updated_at = NOW()
           WHERE id = $2`,
-        [business.id, applicationId]
+        [business.id, applicationId, req.user?.id || null]
       );
 
       await syncFranchiseGrant(client, {
@@ -3566,6 +3860,22 @@ async function respondToTerritoryOffer(req, res) {
           error: 'Only the assigned operator can accept or decline this territory.',
           code: 'acceptance_operator_only',
         });
+      }
+      // FRA-02 (D-1625): accepting makes the operator a participant, so
+      // it needs a completed, fresh Didit check. Declining needs none:
+      // it must never be blocked, or the operator is trapped in the offer.
+      if (decision === 'accepted') {
+        const { rows: [operatorIdentity] } = await client.query(
+          `SELECT didit_status, didit_verified_at FROM users WHERE id = $1`,
+          [req.user.id]
+        );
+        if (!isFreshDidit(operatorIdentity)) {
+          await client.query('ROLLBACK');
+          return res.status(403).json({
+            error: 'Complete identity verification (Didit) before accepting a territory assignment.',
+            code: 'identity_not_verified',
+          });
+        }
       }
       const { rows: currentRows } = await client.query(
         `SELECT acceptance_status FROM franchise_applications WHERE id = $1 FOR UPDATE`,

@@ -15,7 +15,7 @@ const schema = `fr_royalty_${crypto.randomBytes(6).toString('hex')}`;
 const url = process.env.STATEMENT_TEST_DATABASE_URL;
 if (url) {
   const target = new URL(url);
-  if (!['127.0.0.1', 'localhost'].includes(target.hostname) || target.pathname !== '/credit_statement_test') {
+  if (!['127.0.0.1', 'localhost'].includes(target.hostname) || !['/credit_statement_test', '/credit_statement_test_fra'].includes(target.pathname)) {
     throw new Error('Franchise royalty fixtures require the disposable statement test database');
   }
   target.searchParams.set('options', `-c search_path=${schema},public`);
@@ -40,7 +40,19 @@ describeDb('franchise territory royalty service', () => {
       owner_user_id UUID REFERENCES users(id),
       desired_city TEXT,
       desired_region TEXT,
+      desired_country TEXT,
       status TEXT NOT NULL DEFAULT 'draft'
+    )`);
+    // FRA-03: the structured boundary areas (mirrors migration
+    // 20261124060200, schema-local so the match reads them here).
+    await db.query(`CREATE TABLE ${schema}.franchise_territory_areas (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      application_id UUID REFERENCES franchise_applications(id),
+      country VARCHAR(2) NOT NULL,
+      region VARCHAR(120),
+      city VARCHAR(120),
+      area_type VARCHAR(20) NOT NULL DEFAULT 'included',
+      sort_order INTEGER NOT NULL DEFAULT 0
     )`);
     await db.query(`CREATE TABLE ${schema}.franchise_agreements (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -81,6 +93,7 @@ describeDb('franchise territory royalty service', () => {
       location_id BIGINT,
       city TEXT,
       region TEXT,
+      country VARCHAR(2),
       description TEXT,
       error TEXT,
       attempts INTEGER NOT NULL DEFAULT 0,
@@ -96,11 +109,11 @@ describeDb('franchise territory royalty service', () => {
 
   afterAll(async () => { await db.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await db.end(); });
 
-  async function application({ owner, city, region, status = 'launched', royaltyBps = 500, marketingBps = 200 }) {
+  async function application({ owner, city, region, country = 'US', status = 'launched', royaltyBps = 500, marketingBps = 200 }) {
     const { rows: [app] } = await db.query(
-      `INSERT INTO franchise_applications (owner_user_id, desired_city, desired_region, status)
-       VALUES ($1,$2,$3,$4) RETURNING id`,
-      [owner, city, region, status]
+      `INSERT INTO franchise_applications (owner_user_id, desired_city, desired_region, desired_country, status)
+       VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [owner, city, region, country, status]
     );
     const { rows: [agr] } = await db.query(
       `INSERT INTO franchise_agreements (application_id, royalty_bps, marketing_fee_bps)
@@ -113,7 +126,7 @@ describeDb('franchise territory royalty service', () => {
   test('exact city match outranks a region-only match (deterministic winner)', async () => {
     await application({ owner: ownerA, city: null, region: 'Texas' });
     const cityApp = await application({ owner: ownerB, city: 'Austin', region: 'Texas' });
-    const found = await findTerritoryAgreement(db, 'Austin', 'Texas');
+    const found = await findTerritoryAgreement(db, 'Austin', 'Texas', 'US');
     expect(found.application_id).toBe(cityApp.appId);
     expect(found.owner_user_id).toBe(ownerB);
   });
@@ -122,7 +135,7 @@ describeDb('franchise territory royalty service', () => {
     const first = await application({ owner: ownerA, city: null, region: 'Nevada' });
     const second = await application({ owner: ownerB, city: null, region: 'Nevada' });
     await db.query('UPDATE franchise_agreements SET updated_at = NOW() + interval \'1 minute\' WHERE id = $1', [second.agreementId]);
-    const found = await findTerritoryAgreement(db, null, 'Nevada');
+    const found = await findTerritoryAgreement(db, null, 'Nevada', 'US');
     expect(found.application_id).toBe(second.appId);
     expect(first.appId).not.toBe(second.appId);
   });
@@ -130,7 +143,7 @@ describeDb('franchise territory royalty service', () => {
   test('accrual credits the owner ledger, accrues marketing fee, and is idempotent', async () => {
     const { agreementId } = await application({ owner: ownerA, city: 'Denver', region: 'Colorado', royaltyBps: 500, marketingBps: 200 });
     const args = {
-      client: db, amountCents: 10000, city: 'Denver', region: 'Colorado',
+      client: db, amountCents: 10000, city: 'Denver', region: 'Colorado', country: 'US',
       sourceType: 'job', sourceId: 'job-1', description: 'test royalty',
     };
     const first = await accrueTerritoryRoyalty(args);
@@ -156,9 +169,9 @@ describeDb('franchise territory royalty service', () => {
   });
 
   test('returns null when no territory matches or the amount is invalid', async () => {
-    expect(await accrueTerritoryRoyalty({ client: db, amountCents: 10000, city: 'Nowhere', region: 'ZZ', sourceType: 'job', sourceId: 'x' })).toBeNull();
+    expect(await accrueTerritoryRoyalty({ client: db, amountCents: 10000, city: 'Nowhere', region: 'ZZ', country: 'US', sourceType: 'job', sourceId: 'x' })).toBeNull();
     expect(await accrueTerritoryRoyalty({ client: db, amountCents: 0, city: 'Denver', region: 'Colorado', sourceType: 'job', sourceId: 'y' })).toBeNull();
-    expect(await accrueTerritoryRoyalty({ client: db, amountCents: 10000, city: null, region: null, sourceType: 'job', sourceId: 'z' })).toBeNull();
+    expect(await accrueTerritoryRoyalty({ client: db, amountCents: 10000, city: null, region: null, country: 'US', sourceType: 'job', sourceId: 'z' })).toBeNull();
   });
 
   // Background-jobs audit #45: the marketing fee has its own
@@ -166,7 +179,7 @@ describeDb('franchise territory royalty service', () => {
   test('a repeated accrue never double-counts the marketing fee, even when the royalty rounds to 0', async () => {
     const { agreementId } = await application({ owner: ownerA, city: 'Tulsa', region: 'Oklahoma', royaltyBps: 10, marketingBps: 500 });
     const args = {
-      client: db, amountCents: 100, city: 'Tulsa', region: 'Oklahoma',
+      client: db, amountCents: 100, city: 'Tulsa', region: 'Oklahoma', country: 'US',
       sourceType: 'job', sourceId: 'job-zero-royalty', description: 'test zero royalty',
     };
     const first = await accrueTerritoryRoyalty(args);
@@ -191,7 +204,7 @@ describeDb('franchise territory royalty service', () => {
       [ownerA]
     );
     const first = await accrueTerritoryRoyalty({
-      client: db, amountCents: 10000, city: 'Boise', region: 'Idaho',
+      client: db, amountCents: 10000, city: 'Boise', region: 'Idaho', country: 'US',
       sourceType: 'job', sourceId: 'job-crash', description: 'test crash window',
     });
     expect(first.duplicate).toBe(true);
@@ -200,7 +213,7 @@ describeDb('franchise territory royalty service', () => {
     expect(agreement.rows[0].marketing_fee_accrued_cents).toBe(200);
     // And exactly once: a further replay accrues nothing more.
     const second = await accrueTerritoryRoyalty({
-      client: db, amountCents: 10000, city: 'Boise', region: 'Idaho',
+      client: db, amountCents: 10000, city: 'Boise', region: 'Idaho', country: 'US',
       sourceType: 'job', sourceId: 'job-crash', description: 'test crash window',
     });
     expect(second.duplicate).toBe(true);
@@ -212,7 +225,7 @@ describeDb('franchise territory royalty service', () => {
   test('a failed accrual is recorded for re-drive and the redrive resolves it', async () => {
     const { agreementId } = await application({ owner: ownerA, city: 'Reno', region: 'Nevada', royaltyBps: 500, marketingBps: 200 });
     const args = {
-      client: db, amountCents: 10000, city: 'Reno', region: 'Nevada',
+      client: db, amountCents: 10000, city: 'Reno', region: 'Nevada', country: 'US',
       sourceType: 'job', sourceId: 'job-redrive', description: 'test redrive',
     };
     // Break the accrual after the royalty lands: a wrapper client
@@ -234,6 +247,7 @@ describeDb('franchise territory royalty service', () => {
     expect(failures.rows).toHaveLength(1);
     expect(failures.rows[0].amount_cents).toBe(10000);
     expect(failures.rows[0].agreement_id).toBe(agreementId);
+    expect(failures.rows[0].country).toBe('US');
     expect(failures.rows[0].error).toContain('simulated fee store outage');
     // The royalty itself landed before the fee failed.
     const ledgerBefore = await db.query(`SELECT * FROM platform_ledger WHERE idempotency_key = 'franchise-royalty:job:job-redrive'`);
@@ -253,5 +267,83 @@ describeDb('franchise territory royalty service', () => {
     expect(resolved.rows[0].resolved_at).toBeTruthy();
     // Nothing left due: a second redrive attempts nothing.
     expect(await retryFailedRoyalties(db)).toMatchObject({ attempted: 0, resolved: 0 });
+  });
+
+  // FRA-03 (Tier 1): the same city name in two countries credits the
+  // right franchisee, never the deterministic first row.
+  test('same city name in two countries credits the right franchisee', async () => {
+    const us = await application({ owner: ownerA, city: 'Springfield', region: 'Ohio', country: 'US' });
+    const ca = await application({ owner: ownerB, city: 'Springfield', region: 'Ontario', country: 'CA' });
+    const foundUs = await findTerritoryAgreement(db, 'Springfield', 'Ohio', 'US');
+    expect(foundUs.application_id).toBe(us.appId);
+    expect(foundUs.owner_user_id).toBe(ownerA);
+    const foundCa = await findTerritoryAgreement(db, 'Springfield', 'Ontario', 'CA');
+    expect(foundCa.application_id).toBe(ca.appId);
+    expect(foundCa.owner_user_id).toBe(ownerB);
+    const accruedCa = await accrueTerritoryRoyalty({
+      client: db, amountCents: 10000, city: 'Springfield', region: 'Ontario', country: 'CA',
+      sourceType: 'job', sourceId: 'job-springfield-ca', description: 'test two-country',
+    });
+    expect(accruedCa.ownerUserId).toBe(ownerB);
+    expect(accruedCa.royaltyCents).toBe(500);
+    const ledger = await db.query(`SELECT user_id FROM platform_ledger WHERE idempotency_key = 'franchise-royalty:job:job-springfield-ca'`);
+    expect(ledger.rows).toHaveLength(1);
+    expect(ledger.rows[0].user_id).toBe(ownerB);
+  });
+
+  // FRA-03 (Tier 1): no country, no match — fail closed, never a
+  // US default, and no ledger row is written.
+  test('a territory point without a valid country matches nothing', async () => {
+    await application({ owner: ownerA, city: 'Springfield', region: 'Ohio', country: 'US' });
+    expect(await findTerritoryAgreement(db, 'Springfield', 'Ohio')).toBeNull();
+    expect(await findTerritoryAgreement(db, 'Springfield', 'Ohio', 'XX')).toBeNull();
+    expect(await findTerritoryAgreement(db, 'Springfield', 'Ohio', 'us')).not.toBeNull();
+    expect(await accrueTerritoryRoyalty({
+      client: db, amountCents: 10000, city: 'Springfield', region: 'Ohio',
+      sourceType: 'job', sourceId: 'job-no-country', description: 'test no country',
+    })).toBeNull();
+    const ledger = await db.query(`SELECT count(*) FROM platform_ledger WHERE idempotency_key = 'franchise-royalty:job:job-no-country'`);
+    expect(Number(ledger.rows[0].count)).toBe(0);
+  });
+
+  // FRA-03 (Tier 1): the structured boundary matches beyond the desired
+  // city, and an excluded area covering the point removes the match
+  // without touching the desired-city match. Arizona is unused by the
+  // earlier fixtures, so no legacy region match can leak into the
+  // exclusion assertions.
+  test('structured areas match beyond the desired city; exclusions remove the match', async () => {
+    const { appId, agreementId } = await application({ owner: ownerA, city: 'Phoenix', region: 'Arizona', country: 'US' });
+    // Pin this agreement as the newest so an earlier fixture (same
+    // city, same country) cannot win the recency tiebreak.
+    await db.query(`UPDATE franchise_agreements SET updated_at = NOW() + interval '1 minute' WHERE id = $1`, [agreementId]);
+    await db.query(
+      `INSERT INTO franchise_territory_areas (application_id, country, region, city, area_type)
+       VALUES ($1, 'US', 'Arizona', 'Tucson', 'included')`,
+      [appId]
+    );
+    const found = await findTerritoryAgreement(db, 'Tucson', 'Arizona', 'US');
+    expect(found.application_id).toBe(appId);
+    await db.query(
+      `INSERT INTO franchise_territory_areas (application_id, country, region, city, area_type)
+       VALUES ($1, 'US', 'Arizona', 'Tucson', 'excluded')`,
+      [appId]
+    );
+    expect(await findTerritoryAgreement(db, 'Tucson', 'Arizona', 'US')).toBeNull();
+    const stillThere = await findTerritoryAgreement(db, 'Phoenix', 'Arizona', 'US');
+    expect(stillThere.application_id).toBe(appId);
+  });
+
+  // FRA-03 (Tier 1): a whole-country included area matches any city in
+  // that country, and only that country.
+  test('a whole-country area matches any city in its country', async () => {
+    const { appId } = await application({ owner: ownerA, city: 'Port-au-Prince', region: 'Ouest', country: 'HT' });
+    await db.query(
+      `INSERT INTO franchise_territory_areas (application_id, country, region, city, area_type)
+       VALUES ($1, 'HT', NULL, NULL, 'included')`,
+      [appId]
+    );
+    const found = await findTerritoryAgreement(db, 'Cap-Haitien', 'Nord', 'HT');
+    expect(found.application_id).toBe(appId);
+    expect(await findTerritoryAgreement(db, 'Cap-Haitien', 'Nord', 'US')).toBeNull();
   });
 });

@@ -230,6 +230,16 @@ export function getDefaultCurrency(code) {
   return COUNTRY_META[code]?.currency || 'USD';
 }
 
+/**
+ * Null-safe country → currency lookup. Unlike getDefaultCurrency, this
+ * returns null for an unknown country instead of defaulting to USD, so
+ * callers that must not invent a currency can tell "unknown" apart from
+ * "dollars" (Franchise Tier 1, Slice A — D-1619).
+ */
+export function getCountryCurrency(code) {
+  return COUNTRY_META[code]?.currency || null;
+}
+
 export function getDialCode(code) {
   return COUNTRY_META[code]?.dial || '';
 }
