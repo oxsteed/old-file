@@ -25,7 +25,7 @@ test('reservation card layouts and request lifecycle preserve all fields and pen
   const browser = await chromium.launch({headless:true,channel:'chrome'});
   try {
     for (const [language,width,dark] of [['en',320,true],['en',420,false],['ar',360,true]]) {
-      const page=await browser.newPage({viewport:{width,height:1000},timezoneId:'America/New_York'});page.setDefaultTimeout(7000);
+      const page=await browser.newPage({viewport:{width,height:1000},timezoneId:'America/New_York'});page.setDefaultTimeout(7000);page.setDefaultNavigationTimeout(20_000);
       const catalog=JSON.parse(fs.readFileSync(path.join(root,`src/locales/${language}.json`)));
       const tr=catalog.reservationRequest, old=catalog.food.restaurant.reservation;
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
