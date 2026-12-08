@@ -574,3 +574,18 @@ button.ox-credit-secondary-link { background: none; border: 0; cursor: pointer; 
 @media print {
   .ox-credit-drawer, .ox-credit-menu-backdrop, .ox-credit-menu { display: none !important; }
 }
+
+/* D-1570: saved payment methods for one-tap reloads. Uses the shared
+   --oc-* tokens so the list reads in light and dark themes alike. */
+.ox-pay-methods { margin: 0 23px 17px; padding: 12px 14px; border: 1px solid var(--oc-line); border-radius: 12px; background: var(--oc-surface-soft); }
+.ox-pay-methods legend { padding: 0 6px; color: var(--oc-ink-soft); font-size: 13px; font-weight: 700; }
+.ox-pay-method { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--oc-line); }
+.ox-pay-method:first-of-type { border-top: 0; }
+.ox-pay-method-pick { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.ox-pay-method-pick input { accent-color: var(--oc-brand); }
+.ox-pay-method-label { display: flex; flex-direction: column; gap: 2px; color: var(--oc-ink); font-size: 14px; }
+.ox-pay-method-label small { color: var(--oc-muted); font-size: 12px; }
+.ox-pay-method-remove { background: none; border: 0; padding: 4px 6px; color: var(--oc-red); font-size: 13px; font-weight: 600; cursor: pointer; }
+.ox-pay-method-remove:disabled { opacity: .5; cursor: wait; }
+.ox-pay-link { background: none; border: 0; padding: 8px 0 0; color: var(--oc-brand-ink); font-size: 13px; font-weight: 700; cursor: pointer; text-align: start; }
+.ox-pay-link:disabled { opacity: .5; cursor: wait; }

@@ -208,6 +208,7 @@ const FEATURE_SECTOR = Object.freeze({
   qrCredit: 'oxsteed_credit',
   businessInvoiceCreditPay: 'oxsteed_credit',
   restaurantCredit: 'restaurant_credit',
+  restaurantCreditCustomer: 'restaurant_credit',
   restaurantGiftCards: 'restaurant_owner',
   restaurantPayroll: 'restaurant_team',
   helperBackgroundChecks: 'helper',

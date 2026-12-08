@@ -90,7 +90,9 @@ test('message windows recheck scope for content and receipts, returning the newe
 test('all business messaging HTTP routes register their fine permission gate',()=>{
   const router=require('../routes/businessOperations');
   const routes=router.stack.filter(layer=>layer.route?.path.includes('/messages'));
-  expect(routes).toHaveLength(11);
+  // Slice D (item 36): 12 with the shared-files list route, which carries
+  // the same business + fine message gates as the other read routes.
+  expect(routes).toHaveLength(12);
   for(const {route}of routes){
     const handlers=route.stack.map(layer=>layer.handle);
     const business=handlers.findIndex(handler=>handler.scopeGate?.kind==='business');

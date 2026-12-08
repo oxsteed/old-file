@@ -2990,6 +2990,41 @@
       "error_resolution": "Error resolution"
     }
   },
+  "creditPay": {
+    "bankProcessing": "Your bank payment is being processed. It usually clears within a few business days. We will add the money to your balance as soon as it clears.",
+    "bankTitle": "{{bank}} ••{{last4}}",
+    "bankFallback": "Bank account",
+    "cardTitle": "{{brand}} ••{{last4}}",
+    "cardFallback": "Card",
+    "bankDetail": "Bank account",
+    "cardExpires": "Expires {{month}}/{{year}}",
+    "payWith": "Pay with",
+    "removed": "Payment method removed.",
+    "removeFailed": "Could not remove that payment method.",
+    "remove": "Remove",
+    "removeLabel": "Remove {{method}}",
+    "newMethod": "New card or bank account",
+    "newMethodDetail": "Pay with a card or bank account you have not saved yet.",
+    "saveMethod": "Save a card or bank account",
+    "proofInvalid": "Choose a JPG, PNG, WebP or PDF receipt under 10 MB.",
+    "errors": {
+      "credit_recent_load_cooling": "You added money recently. Wait until the cooling period ends before moving it out.",
+      "cashout_security_cooldown": "You changed your payout destination recently. Cash-out opens again 24 hours after the change, for security.",
+      "restaurant_topup_card_not_offered": "This restaurant does not offer card top-ups.",
+      "restaurant_manual_load_not_offered": "This restaurant does not take manual load requests.",
+      "credit_saved_methods_full": "You already have 5 saved payment methods. Remove one before saving another.",
+      "credit_saved_method_not_found": "That saved payment method no longer exists.",
+      "credit_setup_incomplete": "That payment method is not set up yet. Try saving it again.",
+      "proof_upload_in_use": "That receipt is already attached to another request.",
+      "proof_upload_not_found": "That receipt could not be found. Upload it again.",
+      "proof_upload_failed": "The receipt upload failed. Check the file and try again.",
+  "credit_currency_unresolved": "We could not work out which currency to use. Check that your country is verified and try again.",
+  "credit_currency_mismatch": "This top-up's currency does not match your verified country. Refresh and try again.",
+  "restaurant_topup_currency_unresolved": "This restaurant has no currency set for top-ups. Ask the restaurant to set one and try again.",
+  "credit_payout_destination_unsupported": "We cannot pay out to a bank account in that country yet. Choose an account in a country we support.",
+  "credit_payout_destination_currency_mismatch": "That currency does not match the account's country. Use the currency for that country and try again."
+    }
+  },
   "walletTopup": {
     "unavailableTitle": "Add Credit is unavailable right now",
     "unavailableCopy": "Card payments are not set up for this app yet. Try again later or contact support.",
@@ -3014,6 +3049,7 @@
     "businessCredited": "Credit added to the member.",
     "status": {
       "pending": "Pending",
+      "processing": "Processing",
       "completed": "Credited",
       "failed": "Failed",
       "requires_attention": "Needs attention"
@@ -3026,6 +3062,7 @@
     "pendingVsPosted": "A top-up stays pending until your card payment clears. While it is pending, the money is not in your balance yet. It lands when the top-up shows as Credited.",
     "statusExplanation": {
       "pending": "Your payment is still being processed. The money is not in your balance yet and you cannot spend it. It lands as soon as the payment clears. If it is still pending after 30 minutes, the top-up expires and fails.",
+      "processing": "Your bank payment is being processed. The money is not in your balance yet and you cannot spend it. It lands as soon as the bank payment clears, usually within a few business days.",
       "completed": "Your payment cleared and the money is in your balance. You can spend it now.",
       "failed": "Your payment did not go through and no money was added. Your balance is unchanged. You can retry this top-up from this record; the retry starts a new payment for the same amount.",
       "requires_attention": "We received your payment but could not add it to your balance yet. Our team has been alerted and is looking into it. Do not start a new top-up for the same amount until this is resolved."

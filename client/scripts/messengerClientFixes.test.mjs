@@ -10,9 +10,16 @@ import ts from 'typescript';
 import * as inboxRole from '../src/utils/inboxRole.js';
 import {
   applyIncomingConversationUpdate,
+  countNeedsReply,
+  countVisibleUnread,
+  matchesListFilter,
   resolveSendErrorState,
   resolveShellChrome,
 } from '../src/components/messaging/messengerShellState.js';
+import {
+  displayPrefClasses,
+  isRtlLanguage,
+} from '../src/components/messaging/messageKeyboardNav.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = (rel) => readFile(join(root, rel), 'utf8');
@@ -44,15 +51,37 @@ test('customer, helper, and business workspaces render without state initializat
         useMemo: React.useMemo,
         useRef: React.useRef,
         useState: React.useState,
-        useTranslation: () => ({ t: key => key }),
+        useTranslation: () => ({ t: key => key, i18n: { language: 'en' } }),
         useAuth: () => ({ user: { id: 1 }, hasHelperAccess: Boolean(scenario.isHelper) }),
         useLocation: () => ({ pathname: scenario.pathname, search: '' }),
         useParams: () => ({ conversationId: scenario.conversationId, inquiryId: scenario.inquiryId }),
         useNavigate: () => () => {},
         useAppResume: () => {}, // SSR does not run lifecycle subscriptions.
         useSocket: () => ({ socket: null, connected }),
+        // Slice H/I/J hooks the workspace now calls during render; stub them
+        // with the real return shapes so the render exercises the component.
+        useMessageDisplayPrefs: () => ({
+          prefs: { largerText: false, highContrastBubbles: false, reducedMotion: false },
+          loading: false,
+          saving: false,
+          savePrefs: () => {},
+        }),
+        useMessageKeyboardNav: () => ({
+          focusedIndex: 0,
+          setFocusedIndex: () => {},
+          listRef: { current: null },
+          handleListKeyDown: () => {},
+          handleThreadKeyDown: () => {},
+        }),
+        useMessageShortcuts: () => {},
+        usePresence: () => ({}),
+        displayPrefClasses,
+        isRtlLanguage,
         ...inboxRole,
         applyIncomingConversationUpdate,
+        countNeedsReply,
+        countVisibleUnread,
+        matchesListFilter,
         resolveShellChrome,
         Link: ({ to, children }) => React.createElement('a', { href: to }, children),
         PageShell: placeholder,
@@ -62,7 +91,14 @@ test('customer, helper, and business workspaces render without state initializat
         GuestInquiryPanel: () => React.createElement('div', { 'data-thread': 'guest' }),
         ConversationList: placeholder,
         QuoteHistoryPanel: placeholder,
-        ...Object.fromEntries(['Archive', 'FileText', 'MessageSquare', 'RefreshCw', 'Search', 'UserCheck', 'UserRoundCheck'].map(name => [name, () => null])),
+        MessageContextPanel: placeholder,
+        MessageSettingsPanel: placeholder,
+        NotificationSettingsPanel: placeholder,
+        MobilePullToRefresh: placeholder,
+        SkeletonRows: placeholder,
+        MessageToast: placeholder,
+        PresenceDot: () => null,
+        ...Object.fromEntries(['Archive', 'Bell', 'CheckCheck', 'FileText', 'MessageSquare', 'RefreshCw', 'Search', 'Settings', 'UserCheck', 'UserRoundCheck'].map(name => [name, () => null])),
       });
       vm.runInContext(compiled, context);
       const html = renderToStaticMarkup(React.createElement(context.workspace, {

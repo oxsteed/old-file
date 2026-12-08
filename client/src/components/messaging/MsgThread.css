@@ -1,0 +1,611 @@
+/* Slice B thread reading (items 11-20). Dark-first like
+   SharedMessengerShell.css; light overrides under html:not(.dark). */
+
+.msg-thread-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.msg-jump-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: #9aa8bc;
+}
+
+.msg-jump-date select {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.7);
+  color: #e8eef7;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.msg-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.msg-tool-btn:hover,
+.msg-tool-btn:focus-visible {
+  background: rgba(148, 163, 184, 0.12);
+  color: #fff;
+  outline: none;
+}
+
+.msg-tool-btn.on {
+  background: rgba(37, 99, 235, 0.2);
+  border-color: rgba(37, 99, 235, 0.55);
+  color: #bfdbfe;
+}
+
+.msg-tool-btn.unread {
+  border-color: rgba(249, 115, 22, 0.55);
+  color: #fdba74;
+}
+
+/* Date separator between message days (item 11). */
+.msg-date-separator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 2px;
+  color: #9aa8bc;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.msg-date-separator::before,
+.msg-date-separator::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(148, 163, 184, 0.22);
+}
+
+.msg-date-separator span {
+  padding: 2px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.55);
+  white-space: nowrap;
+}
+
+/* New-messages divider at the first unread message (item 12). */
+.msg-unread-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 2px;
+  color: #fdba74;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.msg-unread-divider::before,
+.msg-unread-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(249, 115, 22, 0.45);
+}
+
+.msg-unread-divider span {
+  padding: 2px 10px;
+  border: 1px solid rgba(249, 115, 22, 0.45);
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.1);
+  white-space: nowrap;
+}
+
+/* Sender groups (item 13): tight inside a block, loose between blocks. */
+.messages-thread-scroll .messages-bubble-wrap.msg-group-first {
+  margin-top: 2px;
+}
+
+.messages-thread-scroll .messages-bubble-wrap.msg-group-next {
+  margin-top: 2px;
+}
+
+.messages-thread-scroll .messages-bubble-wrap.msg-group-next .messages-bubble {
+  border-top-left-radius: 6px;
+}
+
+.messages-thread-scroll .messages-bubble-wrap.msg-group-next.mine .messages-bubble {
+  border-top-right-radius: 6px;
+}
+
+.msg-group-author {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+  color: #9aa8bc;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.msg-bubble-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.25);
+  color: #e8eef7;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+/* Edited tag (item 19): a button that opens the edit history. */
+button.messages-edited {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.72rem;
+  text-decoration: underline;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+button.messages-edited:hover,
+button.messages-edited:focus-visible {
+  opacity: 1;
+  outline: none;
+}
+
+/* Reply quote inside a bubble (item 15). */
+.msg-reply-quote {
+  display: block;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border: 0;
+  border-inline-start: 3px solid rgba(255, 255, 255, 0.45);
+  border-radius: 6px;
+  background: rgba(2, 6, 23, 0.22);
+  color: inherit;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+}
+
+.messages-bubble.theirs .msg-reply-quote {
+  border-inline-start-color: rgba(148, 163, 184, 0.6);
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.msg-reply-quote:hover,
+.msg-reply-quote:focus-visible {
+  filter: brightness(1.15);
+  outline: none;
+}
+
+.msg-reply-quote-name {
+  display: block;
+  font-weight: 700;
+  font-size: 0.75rem;
+  opacity: 0.9;
+}
+
+.msg-reply-quote-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.msg-reply-quote-deleted {
+  display: block;
+  font-style: italic;
+  opacity: 0.7;
+}
+
+/* Per-message read receipts (item 14). */
+.msg-receipt {
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
+.msg-receipt.seen {
+  color: #60a5fa;
+}
+
+/* Deep-link / jump highlight (items 17, 18). */
+.msg-highlight .messages-bubble {
+  animation: msg-highlight-flash 2.4s ease-out;
+}
+
+@keyframes msg-highlight-flash {
+  0% {
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.75);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(249, 115, 22, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-highlight .messages-bubble {
+    animation: none;
+    outline: 2px solid rgba(249, 115, 22, 0.75);
+    outline-offset: 2px;
+  }
+}
+
+/* Reply banner above the composer (item 15, D-1473). */
+.msg-reply-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(30, 41, 59, 0.55);
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}
+
+.msg-reply-banner-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-reply-banner-text strong {
+  color: #e8eef7;
+}
+
+.msg-reply-banner button {
+  flex: none;
+  border: 0;
+  background: none;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.msg-reply-banner button:hover,
+.msg-reply-banner button:focus-visible {
+  color: #fff;
+  outline: none;
+}
+
+/* Edit history under a bubble (item 19). */
+.msg-edit-history {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.55);
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}
+
+.msg-edit-history h3 {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  color: #e8eef7;
+}
+
+.msg-edit-history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.msg-edit-history li {
+  border-top: 1px solid rgba(148, 163, 184, 0.15);
+  padding-top: 6px;
+}
+
+.msg-edit-history li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.msg-edit-history-time {
+  display: block;
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
+/* Starred view and gallery panels (items 16, 20). */
+.msg-side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.6);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.msg-side-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.msg-side-panel-head h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #e8eef7;
+}
+
+.msg-side-panel-close {
+  border: 0;
+  background: none;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.msg-side-panel-close:hover,
+.msg-side-panel-close:focus-visible {
+  color: #fff;
+  outline: none;
+}
+
+.msg-side-panel-empty {
+  margin: 0;
+  color: #9aa8bc;
+  font-size: 0.85rem;
+}
+
+.msg-starred-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.msg-starred-list button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.55);
+  color: #e8eef7;
+  font-size: 0.85rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.msg-starred-list button:hover,
+.msg-starred-list button:focus-visible {
+  border-color: rgba(249, 115, 22, 0.55);
+  outline: none;
+}
+
+.msg-starred-meta {
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
+.msg-gallery-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.msg-gallery-tabs button {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 999px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.msg-gallery-tabs button.on {
+  background: rgba(37, 99, 235, 0.2);
+  border-color: rgba(37, 99, 235, 0.55);
+  color: #bfdbfe;
+}
+
+.msg-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.msg-gallery-grid button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  overflow: hidden;
+  background: none;
+  cursor: pointer;
+}
+
+.msg-gallery-grid img {
+  display: block;
+  width: 100%;
+  height: 96px;
+  object-fit: cover;
+}
+
+.msg-gallery-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.msg-gallery-list button,
+.msg-gallery-list a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.55);
+  color: #e8eef7;
+  font-size: 0.82rem;
+  text-align: start;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.msg-gallery-list button:hover,
+.msg-gallery-list button:focus-visible,
+.msg-gallery-list a:hover,
+.msg-gallery-list a:focus-visible {
+  border-color: rgba(37, 99, 235, 0.55);
+  outline: none;
+}
+
+.msg-gallery-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-gallery-item-meta {
+  flex: none;
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
+.msg-inline-alert {
+  color: #fca5a5;
+  font-size: 0.82rem;
+}
+
+/* Light theme overrides. */
+html:not(.dark) .msg-thread-tools {
+  border-bottom-color: var(--color-border);
+}
+
+html:not(.dark) .msg-jump-date {
+  color: var(--color-text-muted);
+}
+
+html:not(.dark) .msg-jump-date select {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+html:not(.dark) .msg-tool-btn {
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+html:not(.dark) .msg-tool-btn:hover,
+html:not(.dark) .msg-tool-btn:focus-visible {
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+}
+
+html:not(.dark) .msg-tool-btn.on {
+  background: var(--color-primary-bg);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+html:not(.dark) .msg-date-separator {
+  color: var(--color-text-muted);
+}
+
+html:not(.dark) .msg-date-separator span {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+}
+
+html:not(.dark) .msg-reply-banner {
+  background: var(--color-surface-2);
+  border-top-color: var(--color-border);
+  color: var(--color-text);
+}
+
+html:not(.dark) .msg-reply-banner-text strong {
+  color: var(--color-text);
+}
+
+html:not(.dark) .msg-edit-history {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+html:not(.dark) .msg-edit-history h3 {
+  color: var(--color-text);
+}
+
+html:not(.dark) .msg-side-panel {
+  background: var(--color-surface-2);
+  border-bottom-color: var(--color-border);
+}
+
+html:not(.dark) .msg-side-panel-head h2 {
+  color: var(--color-text);
+}
+
+html:not(.dark) .msg-starred-list button,
+html:not(.dark) .msg-gallery-list button,
+html:not(.dark) .msg-gallery-list a {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+html:not(.dark) .msg-gallery-tabs button {
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+html:not(.dark) .msg-gallery-tabs button.on {
+  background: var(--color-primary-bg);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}

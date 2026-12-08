@@ -28,7 +28,12 @@ const { isRestaurantOwner } = require('../services/scopeModel');
 const { evaluateFundingCompliance } = require('../services/fiatComplianceService');
 const { verifyStepupChallenge, issueStepupChallenge } = require('../services/stepupChallengeService');
 const topupService = require('../services/restaurantTopupService');
+const featureRegistry = require('../services/access/featureRegistry');
 const pool = require('../db');
+
+function clientBaseUrl() {
+  return String(process.env.CLIENT_URL || process.env.APP_URL || 'https://oxsteed.com').replace(/\/+$/, '');
+}
 
 function getIdempotencyKey(req) {
   const raw = req.get('Idempotency-Key') || req.body?.idempotencyKey || req.body?.idempotency_key;
@@ -60,7 +65,14 @@ function formatTopup(topup) {
     amountCents: Number(topup.amount_cents),
     currency: topup.currency,
     status: topup.status,
+    paymentMethodType: topup.payment_method_type || null,
+    processingAt: topup.processing_at || null,
+    failureCode: topup.failure_code || null,
     stripePaymentIntentId: topup.stripe_payment_intent_id || null,
+    // D-1585: the server-computed Stripe redirect return URL stored on
+    // the row. The client confirms with this value; it is never built
+    // client-side.
+    returnUrl: topup.return_url || null,
     expiresAt: topup.expires_at,
     createdAt: topup.created_at,
     updatedAt: topup.updated_at,
@@ -153,6 +165,12 @@ async function createTopup(req, res, next) {
       restaurantId,
       amountCents,
       idempotencyKey,
+      // D-1584: the method table is (restaurant currency, topping-up
+      // member's verified country). An unverified member passes null
+      // and gets the currency-only row, exactly as before.
+      countryCode: (await featureRegistry.verifiedCountry(userId))?.country || null,
+      // D-1585: the redirect lands back on the restaurant Credit page.
+      returnUrl: `${clientBaseUrl()}/restaurant-credit?restaurantId=${encodeURIComponent(String(restaurantId))}&topup_return=1`,
     });
 
     res.status(replayed ? 200 : 201).json({
@@ -237,13 +255,41 @@ async function getEligibility(req, res, next) {
     if (eligibility && (req.isAdmin || (await isRestaurantOwner(req.user?.id, restaurantId)))) {
       decisionReason = eligibility.decision_reason || null;
     }
+    const loadPolicy = await topupService.getLoadPolicy(pool, restaurantId);
+    const approved = topupService.isEligibilityApproved(eligibility);
     res.json({
       eligibility: {
         restaurantId: String(restaurantId),
         status: eligibility ? eligibility.status : 'not_applied',
         ...(decisionReason ? { decisionReason } : {}),
       },
+      // D-1571: which ways a customer can add money here.
+      loadOptions: {
+        policy: loadPolicy,
+        card: approved && topupService.policyAllowsCard(loadPolicy),
+        manual: topupService.policyAllowsManual(loadPolicy),
+      },
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PUT /api/restaurants/:restaurantId/credit-load-policy
+//
+// D-1571: the owner/manager picks manual, card, or both. Card needs
+// approved eligibility; the service enforces it and audits the change.
+async function setLoadPolicy(req, res, next) {
+  try {
+    const restaurantId = req.restaurantId || req.params.restaurantId;
+    const result = await topupService.setLoadPolicy({
+      restaurantId,
+      actorUserId: req.user?.id || null,
+      policy: req.body?.policy,
+      requestIp: req.ip || null,
+      correlationId: req.correlationId || req.get('X-Request-ID') || null,
+    });
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -254,5 +300,6 @@ module.exports = {
   createTopup,
   getTopup,
   getEligibility,
+  setLoadPolicy,
   issueTopupStepupChallenge,
 };

@@ -293,6 +293,12 @@ export const createOxsteedCreditTopup = (payload, idempotencyKey) =>
 export const getOxsteedCreditTopup = (topupId) =>
   api.get(`/oxsteed-credit/topups/${encodeURIComponent(topupId)}`).then((response) => response.data);
 
+// D-1587: the member's server-resolved top-up currency (verified country),
+// so the panel tops up in the currency the server will accept instead of
+// the wallet currency, which 400s on mismatch.
+export const getTopupCurrency = () =>
+  api.get('/oxsteed-credit/topups/currency').then((response) => response.data);
+
 // Group 13 Slice 4f (680): retry a failed top-up from its own record. The
 // idempotency key must be fresh per retry attempt; the server links the new
 // attempt to the failed original and replays an existing retry.
@@ -321,3 +327,16 @@ export const requestOxsteedCreditIdentityVerification = (payload = {}) =>
 
 export const appealOxsteedCreditIdentityVerification = (verificationId, payload = {}) =>
   api.post(`/oxsteed-credit/identity-verification/${encodeURIComponent(verificationId)}/appeal`, payload).then((response) => response.data);
+
+// D-1570: saved payment methods for one-tap Credit reloads.
+export const listCreditPaymentMethods = () =>
+  api.get('/oxsteed-credit/payment-methods').then((response) => response.data?.methods || []);
+
+export const createCreditPaymentMethodSetup = (currency = 'USD') =>
+  api.post('/oxsteed-credit/payment-methods/setup-intent', { currencyCode: currency }).then((response) => response.data);
+
+export const confirmCreditPaymentMethodSetup = (setupIntentId) =>
+  api.post('/oxsteed-credit/payment-methods/confirm', { setupIntentId }).then((response) => response.data?.method || null);
+
+export const removeCreditPaymentMethod = (methodId) =>
+  api.delete(`/oxsteed-credit/payment-methods/${encodeURIComponent(methodId)}`).then((response) => response.data);

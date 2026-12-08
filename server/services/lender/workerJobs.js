@@ -3,6 +3,7 @@
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const payoutService = require('./payoutService');
+const { recordIncident } = require('../incidentStore');
 
 const RESERVATION_TTL_HOURS = Number(process.env.LENDER_RESERVATION_TTL_HOURS || 48);
 
@@ -57,8 +58,15 @@ async function expireInvitations({ limit = 500 } = {}) {
   return { expired: rowCount || 0 };
 }
 
+/**
+ * #45 (D-1576): due interest payouts are queued for dual approval. Every
+ * row that cannot be queued is recorded in lender_payout_sweep_failures
+ * (one open row per scheduled payout, attempts counted) and resolved the
+ * next time it queues; nothing is swallowed. With no requester configured
+ * the sweep reports `requester_not_configured` and opens an incident when
+ * payouts are actually due.
+ */
 async function sweepDueInterestPayouts({ limit = 100, requesterId = process.env.LENDER_PAYOUT_WORKER_REQUESTER_ID || null } = {}) {
-  if (!requesterId) return { queued: 0, skipped: true };
   const { rows } = await pool.query(
     `SELECT sp.id
        FROM lender_scheduled_payouts sp
@@ -70,17 +78,80 @@ async function sweepDueInterestPayouts({ limit = 100, requesterId = process.env.
       LIMIT $1`,
     [limit],
   );
+  const configured = typeof requesterId === 'string' && requesterId.trim() !== '';
+  if (!configured) {
+    if (rows.length) {
+      await recordIncident({
+        type: 'lender_payout_worker_unconfigured',
+        severity: 'high',
+        message: 'Lender interest payouts are due but no payout requester is configured',
+        dedupeKey: 'lender-payout-worker-unconfigured',
+        details: { due: rows.length },
+      });
+    }
+    return { queued: 0, failed: 0, due: rows.length, skipped: true, reason: 'requester_not_configured' };
+  }
   let queued = 0;
+  const failures = [];
   for (const row of rows) {
     try {
       // eslint-disable-next-line no-await-in-loop
-      await payoutService.queuePayoutRelease({ scheduledPayoutId: row.id, requesterId });
+      await payoutService.queuePayoutRelease({ scheduledPayoutId: row.id, requesterId: requesterId.trim() });
       queued += 1;
-    } catch {
-      // skip rows that fail principal/withdrawal guards
+      // eslint-disable-next-line no-await-in-loop
+      await pool.query(
+        `UPDATE lender_payout_sweep_failures SET resolved_at = NOW()
+          WHERE scheduled_payout_id = $1 AND resolved_at IS NULL`,
+        [row.id],
+      );
+    } catch (err) {
+      const code = String(err?.code || 'queue_failed').slice(0, 80);
+      const message = String(err?.message || 'Queue failed').slice(0, 500);
+      failures.push({ scheduledPayoutId: String(row.id), code });
+      // eslint-disable-next-line no-await-in-loop
+      await pool.query(
+        `INSERT INTO lender_payout_sweep_failures (scheduled_payout_id, error_code, error_message)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (scheduled_payout_id) WHERE resolved_at IS NULL
+         DO UPDATE SET attempts = lender_payout_sweep_failures.attempts + 1,
+                       error_code = EXCLUDED.error_code,
+                       error_message = EXCLUDED.error_message,
+                       last_failed_at = NOW()`,
+        [row.id, code, message],
+      );
     }
   }
-  return { queued };
+  return { queued, failed: failures.length, due: rows.length, failures };
+}
+
+/** Open sweep failures for the admin oversight screen. */
+async function listSweepFailures({ limit = 100 } = {}) {
+  const { rows } = await pool.query(
+    `SELECT f.*, sp.due_date, sp.amount_cents, sp.commitment_id
+       FROM lender_payout_sweep_failures f
+       LEFT JOIN lender_scheduled_payouts sp ON sp.id = f.scheduled_payout_id
+      WHERE f.resolved_at IS NULL
+      ORDER BY f.last_failed_at DESC
+      LIMIT $1`,
+    [Math.min(Math.max(Number(limit) || 100, 1), 500)],
+  );
+  return rows;
+}
+
+/**
+ * #94 (D-1578): lender jobs report to the Credit worker watchdog so a
+ * stopped lender worker raises the same stale-worker alert.
+ */
+async function withLenderHeartbeat(jobName, fn) {
+  const { recordOxsteedCreditWorkerRun, safeResult } = require('../oxsteedCreditWorkerHeartbeat');
+  try {
+    const result = await fn();
+    await recordOxsteedCreditWorkerRun({ jobName, result: typeof safeResult === 'function' ? safeResult(result) : result });
+    return result;
+  } catch (error) {
+    await recordOxsteedCreditWorkerRun({ jobName, error });
+    throw error;
+  }
 }
 
 async function matureCommitments({ limit = 200 } = {}) {
@@ -113,5 +184,7 @@ module.exports = {
   expireStaleReservations,
   expireInvitations,
   sweepDueInterestPayouts,
+  listSweepFailures,
+  withLenderHeartbeat,
   matureCommitments,
 };

@@ -208,29 +208,22 @@ async function getTaxStatement(req, res, next) {
   } catch (err) { next(err); }
 }
 
+// #41 (D-1575): the server pins the agreement version and document hash
+// and records IP and user agent as signing evidence.
+function getAgreement(_req, res) {
+  res.json({ agreement: require('../services/lender/agreement').currentAgreement() });
+}
+
 async function signAgreement(req, res, next) {
   try {
-    const version = String(req.body?.agreementVersion || 'lender-agreement-1');
-    const db = require('../db');
-    const { rows } = await db.query(
-      `UPDATE lender_profiles
-          SET agreement_version = $2,
-              agreement_signed_at = NOW(),
-              status = CASE WHEN bank_account_linked_at IS NOT NULL THEN 'active' ELSE status END,
-              updated_at = NOW()
-        WHERE user_id = $1
-        RETURNING *`,
-      [req.user.id, version],
-    );
-    const { recordLenderAudit } = require('../services/lender/audit');
-    await recordLenderAudit(null, {
-      eventType: 'lender_agreement_signed',
-      entityType: 'lender_profile',
-      entityId: req.user.id,
-      actorUserId: req.user.id,
-      payload: { agreementVersion: version },
+    const result = await require('../services/lender/agreement').signAgreement({
+      userId: req.user.id,
+      agreementVersion: req.body?.agreementVersion,
+      documentHash: req.body?.documentHash,
+      ip: req.ip || null,
+      userAgent: req.get('User-Agent') || null,
     });
-    res.json({ profile: rows[0] });
+    res.json({ profile: result.profile, replayed: result.replayed });
   } catch (err) { next(err); }
 }
 
@@ -247,5 +240,6 @@ module.exports = {
   completeBankLinkSession,
   linkBank,
   getTaxStatement,
+  getAgreement,
   signAgreement,
 };

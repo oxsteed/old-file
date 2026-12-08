@@ -123,8 +123,9 @@ test('agreement share replay returns the original artifact and emits once', asyn
     .mockResolvedValueOnce({ rows: [agreement] }) // agreement insert
     .mockResolvedValueOnce({ rows: [message] }) // message insert
     .mockResolvedValueOnce({ rows: [] }) // conversation timestamp
-    .mockResolvedValueOnce({ rows: [] }) // agreement message link
+    .mockResolvedValueOnce({ rows: [] }) // digest prefs lookup (slice H, item 74)
     .mockResolvedValueOnce({ rows: [] }) // message notification outbox
+    .mockResolvedValueOnce({ rows: [] }) // agreement message link
     .mockResolvedValueOnce({ rows: [agreement] }) // retry key lookup
     .mockResolvedValueOnce({ rows: [] }) // message conflict
     .mockResolvedValueOnce({ rows: [message] }) // original message

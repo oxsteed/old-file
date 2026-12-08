@@ -27,3 +27,4 @@ coverage/
 
 # Local-storage uploads written by tests and local dev (utils/storage.js default LOCAL_UPLOAD_DIR)
 server/runtime/
+client/node_modules

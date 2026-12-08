@@ -48,3 +48,12 @@
 .fd-finance-wallet-card form { max-width: 40rem; }
 
 .fd-finance :is(.fd-payout-ready, .fd-payout-pending, .fd-payout-attention) { color: var(--app-text); background: var(--soft-bg); border: 1px solid var(--border-color); text-transform: none; }
+
+/* D-1571: load-policy picker on the Credit Manager card. */
+.fd-credit-policy { display: grid; gap: 0.6rem; margin: 1rem 0; padding: 1rem; border: 1px solid var(--border-color); border-radius: 14px; background: var(--card-bg); }
+.fd-credit-policy > strong { color: var(--app-text); }
+.fd-credit-policy-option { display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; color: var(--app-text); font-size: 0.9rem; }
+.fd-credit-policy-option input { margin-top: 0.2rem; accent-color: var(--primary-color, #b54708); }
+.fd-credit-policy-option strong { display: block; }
+.fd-credit-policy-option small { display: block; color: var(--muted-text); font-size: 0.8rem; }
+.fd-credit-policy-option:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }

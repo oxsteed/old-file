@@ -2990,6 +2990,41 @@
       "error_resolution": "Resolución de errores"
     }
   },
+  "creditPay": {
+    "bankProcessing": "Tu pago bancario se está procesando. Normalmente se confirma en unos días hábiles. Añadiremos el dinero a tu saldo en cuanto se confirme.",
+    "bankTitle": "{{bank}} ••{{last4}}",
+    "bankFallback": "Cuenta bancaria",
+    "cardTitle": "{{brand}} ••{{last4}}",
+    "cardFallback": "Tarjeta",
+    "bankDetail": "Cuenta bancaria",
+    "cardExpires": "Vence {{month}}/{{year}}",
+    "payWith": "Pagar con",
+    "removed": "Método de pago eliminado.",
+    "removeFailed": "No se pudo eliminar ese método de pago.",
+    "remove": "Eliminar",
+    "removeLabel": "Eliminar {{method}}",
+    "newMethod": "Nueva tarjeta o cuenta bancaria",
+    "newMethodDetail": "Paga con una tarjeta o cuenta bancaria que aún no hayas guardado.",
+    "saveMethod": "Guardar una tarjeta o cuenta bancaria",
+    "proofInvalid": "Elige un recibo JPG, PNG, WebP o PDF de menos de 10 MB.",
+    "errors": {
+      "credit_recent_load_cooling": "Añadiste dinero recientemente. Espera a que termine el periodo de espera antes de moverlo.",
+      "cashout_security_cooldown": "Cambiaste tu destino de pago recientemente. El retiro se habilita de nuevo 24 horas después del cambio, por seguridad.",
+      "restaurant_topup_card_not_offered": "Este restaurante no ofrece recargas con tarjeta.",
+      "restaurant_manual_load_not_offered": "Este restaurante no acepta solicitudes manuales de carga.",
+      "credit_saved_methods_full": "Ya tienes 5 métodos de pago guardados. Elimina uno antes de guardar otro.",
+      "credit_saved_method_not_found": "Ese método de pago guardado ya no existe.",
+      "credit_setup_incomplete": "Ese método de pago aún no está configurado. Intenta guardarlo de nuevo.",
+      "proof_upload_in_use": "Ese recibo ya está adjunto a otra solicitud.",
+      "proof_upload_not_found": "No se pudo encontrar ese recibo. Súbelo de nuevo.",
+      "proof_upload_failed": "La subida del recibo falló. Revisa el archivo e inténtalo de nuevo.",
+  "credit_currency_unresolved": "No pudimos determinar qué moneda usar. Verifica que tu país esté verificado e inténtalo de nuevo.",
+  "credit_currency_mismatch": "La moneda de esta recarga no coincide con tu país verificado. Actualiza e inténtalo de nuevo.",
+  "restaurant_topup_currency_unresolved": "Este restaurante no tiene una moneda configurada para las recargas. Pídele al restaurante que configure una e inténtalo de nuevo.",
+  "credit_payout_destination_unsupported": "Todavía no podemos pagar a una cuenta bancaria en ese país. Elige una cuenta en un país admitido.",
+  "credit_payout_destination_currency_mismatch": "Esa moneda no coincide con el país de la cuenta. Usa la moneda de ese país e inténtalo de nuevo."
+    }
+  },
   "walletTopup": {
     "unavailableTitle": "Añadir crédito no está disponible en este momento",
     "unavailableCopy": "Los pagos con tarjeta aún no están configurados para esta aplicación. Inténtalo más tarde o contacta con soporte.",
@@ -3014,6 +3049,7 @@
     "businessCredited": "Crédito agregado al miembro.",
     "status": {
       "pending": "Pendiente",
+      "processing": "Procesando",
       "completed": "Acreditado",
       "failed": "Fallido",
       "requires_attention": "Necesita atención"
@@ -3026,6 +3062,7 @@
     "pendingVsPosted": "Una recarga queda pendiente hasta que se confirme el pago con tu tarjeta. Mientras está pendiente, el dinero aún no está en tu saldo. Llega cuando la recarga aparece como Acreditada.",
     "statusExplanation": {
       "pending": "Tu pago aún se está procesando. El dinero todavía no está en tu saldo y no puedes gastarlo. Llega en cuanto se confirme el pago. Si sigue pendiente después de 30 minutos, la recarga vence y falla.",
+      "processing": "Tu pago bancario se está procesando. El dinero todavía no está en tu saldo y no puedes gastarlo. Llega en cuanto se confirme el pago bancario, normalmente en unos días hábiles.",
       "completed": "Tu pago se confirmó y el dinero ya está en tu saldo. Ya puedes gastarlo.",
       "failed": "Tu pago no se completó y no se añadió dinero. Tu saldo no cambió. Puedes reintentar esta recarga desde este registro; el reintento inicia un nuevo pago por el mismo importe.",
       "requires_attention": "Recibimos tu pago, pero aún no pudimos añadirlo a tu saldo. Nuestro equipo ya fue avisado y lo está revisando. No inicies una nueva recarga por el mismo importe hasta que se resuelva."

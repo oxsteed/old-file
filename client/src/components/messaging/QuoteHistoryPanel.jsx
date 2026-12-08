@@ -3,6 +3,7 @@ import { ArrowUpRight, FileText, Loader2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
+import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
 
 export default function QuoteHistoryPanel({
   mode = 'provider',
@@ -18,10 +19,38 @@ export default function QuoteHistoryPanel({
   onOpenQuote = null,
   onAccepted,
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [quotes, setQuotes] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // Slice E (item 48): per-quote price-change history, loaded on demand.
+  const [priceHistory, setPriceHistory] = useState({});
+
+  const togglePriceHistory = async (quote) => {
+    const key = `${quote.kind}:${quote.id}`;
+    const open = priceHistory[key]?.open;
+    if (open) {
+      setPriceHistory((prev) => ({ ...prev, [key]: { ...prev[key], open: false } }));
+      return;
+    }
+    if (priceHistory[key]?.history) {
+      setPriceHistory((prev) => ({ ...prev, [key]: { ...prev[key], open: true } }));
+      return;
+    }
+    setPriceHistory((prev) => ({ ...prev, [key]: { open: true, loading: true, history: null, error: null } }));
+    try {
+      const { data } = await api.get(`/chat/quotes/${quote.kind}/${quote.id}/price-history`);
+      setPriceHistory((prev) => ({
+        ...prev,
+        [key]: { open: true, loading: false, history: Array.isArray(data?.history) ? data.history : [], error: null },
+      }));
+    } catch {
+      setPriceHistory((prev) => ({
+        ...prev,
+        [key]: { open: true, loading: false, history: null, error: t('msgMoney.priceHistory.failed') },
+      }));
+    }
+  };
   const guestToken = guestAuthHeaders?.['X-Guest-Profile-Token'];
   const guestSessionHeader = guestAuthHeaders?.['X-Guest-Session-Id'];
   const stableGuestAuthHeaders = useMemo(
@@ -110,6 +139,46 @@ export default function QuoteHistoryPanel({
               payeeHelperId={helperId}
               onAccepted={onAccepted}
             />
+            {!guestMode && (
+              <div className="msg-money-price-history">
+                <button
+                  type="button"
+                  className="msg-money-link"
+                  onClick={() => togglePriceHistory(quote)}
+                  aria-expanded={Boolean(priceHistory[`${quote.kind}:${quote.id}`]?.open)} data-track="ui.3e466b1651.3"
+                >
+                  {t('msgMoney.priceHistory.show')}
+                </button>
+                {priceHistory[`${quote.kind}:${quote.id}`]?.open ? (
+                  priceHistory[`${quote.kind}:${quote.id}`]?.loading ? (
+                    <p className="msg-money-note">{t('common.loading')}</p>
+                  ) : priceHistory[`${quote.kind}:${quote.id}`]?.error ? (
+                    <p className="msg-money-error" role="alert">{priceHistory[`${quote.kind}:${quote.id}`].error}</p>
+                  ) : (
+                    <ul className="msg-money-price-history-list">
+                      {priceHistory[`${quote.kind}:${quote.id}`].history.map((entry) => (
+                        <li key={entry.version}>
+                          <span>
+                            {t('msgMoney.priceHistory.version', { version: entry.version })}
+                            {entry.isOriginal ? ` (${t('msgMoney.priceHistory.original')})` : ''}
+                          </span>
+                          <span>
+                            {formatCents(entry.totalCents, i18n.language || 'en')}
+                            {entry.changeCents != null && entry.changeCents !== 0 ? (
+                              <span>
+                                {' '}
+                                ({entry.changeCents > 0 ? '+' : ''}
+                                {formatCents(entry.changeCents, i18n.language || 'en')})
+                              </span>
+                            ) : null}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                ) : null}
+              </div>
+            )}
             {!guestMode && (quote.conversation_id || quote.guest_session_id || quote.job_id) && (
               <button type="button" className="quote-history-open" onClick={() => onOpenQuote?.(quote)} data-track="ui.3e466b1651.2">
                 <ArrowUpRight size={15} aria-hidden />

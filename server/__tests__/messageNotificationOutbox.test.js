@@ -56,6 +56,11 @@ test('delivers a claimed message notification and marks it sent', async () => {
       },
       lease_token: 'lease-1',
     }] })
+    // Slice H (items 73, 76): the outbox gate runs before the send: prefs
+    // SELECT, DND SELECT, recipient first-name SELECT.
+    .mockResolvedValueOnce({ rows: [] }) // prefs: level all, no digest
+    .mockResolvedValueOnce({ rows: [] }) // DND: disabled
+    .mockResolvedValueOnce({ rows: [{ first_name: 'Helper' }] }) // recipient name
     .mockResolvedValueOnce({ rows: [], rowCount: 1 });
   sendNotification.mockResolvedValueOnce({ success: true, notificationId: 42 });
 
@@ -64,6 +69,8 @@ test('delivers a claimed message notification and marks it sent', async () => {
     sent: 1,
     retried: 0,
     failed: 0,
+    suppressed: 0,
+    deferred: 0,
   });
   expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({
     userId: 'helper-1',
@@ -71,7 +78,7 @@ test('delivers a claimed message notification and marks it sent', async () => {
     idempotencyKey: 'message:message-1:helper-1',
     data: expect.objectContaining({ messageId: 'message-1' }),
   }));
-  expect(db.query.mock.calls[1][1][0]).toBe('sent');
+  expect(db.query.mock.calls[4][1][0]).toBe('sent');
 });
 
 test('retries failed deliveries and eventually records a terminal failure', async () => {
@@ -85,6 +92,10 @@ test('retries failed deliveries and eventually records a terminal failure', asyn
       payload: { senderName: 'Helper One', body: 'Update' },
       lease_token: 'lease-2',
     }] })
+    // Slice H gate lookups (see above).
+    .mockResolvedValueOnce({ rows: [] }) // prefs
+    .mockResolvedValueOnce({ rows: [] }) // DND
+    .mockResolvedValueOnce({ rows: [{ first_name: 'Customer' }] }) // recipient name
     .mockResolvedValueOnce({ rows: [], rowCount: 1 });
   sendNotification.mockResolvedValueOnce({ success: false, error: 'provider unavailable' });
 
@@ -93,8 +104,10 @@ test('retries failed deliveries and eventually records a terminal failure', asyn
     sent: 0,
     retried: 0,
     failed: 1,
+    suppressed: 0,
+    deferred: 0,
   });
-  expect(db.query.mock.calls[1][1].slice(0, 2)).toEqual(['failed', 'provider unavailable']);
+  expect(db.query.mock.calls[4][1].slice(0, 2)).toEqual(['failed', 'provider unavailable']);
 });
 
 test('does not count a stale worker completion after its lease is replaced', async () => {
@@ -108,6 +121,10 @@ test('does not count a stale worker completion after its lease is replaced', asy
       lease_token: 'lease-stale',
       payload: { senderName: 'Helper', body: 'Update' },
     }] })
+    // Slice H gate lookups (see above).
+    .mockResolvedValueOnce({ rows: [] }) // prefs
+    .mockResolvedValueOnce({ rows: [] }) // DND
+    .mockResolvedValueOnce({ rows: [{ first_name: 'Customer' }] }) // recipient name
     .mockResolvedValueOnce({ rows: [], rowCount: 0 });
   sendNotification.mockResolvedValueOnce({ success: true });
 
@@ -116,6 +133,8 @@ test('does not count a stale worker completion after its lease is replaced', asy
     sent: 0,
     retried: 0,
     failed: 0,
+    suppressed: 0,
+    deferred: 0,
   });
 });
 
@@ -127,6 +146,8 @@ test('runs under the distributed worker lock', async () => {
     sent: 0,
     retried: 0,
     failed: 0,
+    suppressed: 0,
+    deferred: 0,
   });
   expect(withFencedJobLock).toHaveBeenCalledWith(JOB_NAME, expect.any(Function), 120, { throwOnLockError: true });
   expect(CRON_EXPRESSION).toBe('55 * * * * *');

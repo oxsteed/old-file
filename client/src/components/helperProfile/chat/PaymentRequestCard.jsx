@@ -5,6 +5,7 @@ import api from '../../../api/axios';
 import { formatPopAmount } from './messengerPop.js';
 import { canPayWithOxsteedCredit, parsePaymentRequestMarker } from './messengerCreditPay.js';
 import PayWithCreditModal from './PayWithCreditModal.jsx';
+import '../../messaging/MsgMoney.css';
 import './MessengerDock.css';
 
 export default function PaymentRequestCard({
@@ -93,13 +94,18 @@ export default function PaymentRequestCard({
   return (
     <>
       <div
+        id={requestId ? `msg-payreq-${requestId}` : undefined}
         className={`messenger-artifact-card payreq-card ${compact ? 'compact' : ''}`}
         role="region"
         aria-label={t('helperProfile.messenger.paymentRequestCardAria')}
       >
         <div className="artifact-card-head">
           <Wallet size={14} aria-hidden />
-          <span className="artifact-eyebrow">{t('helperProfile.messenger.paymentRequestEyebrow')}</span>
+          <span className="artifact-eyebrow">
+            {(req?.request_type || req?.requestType) === 'tip'
+              ? t('msgMoney.tip.requestEyebrow')
+              : t('helperProfile.messenger.paymentRequestEyebrow')}
+          </span>
           <span className={`artifact-status status-${status}`}>
             {t(`helperProfile.messenger.paymentRequestStatus.${status}`, { defaultValue: status })}
           </span>
@@ -114,6 +120,19 @@ export default function PaymentRequestCard({
               {t('helperProfile.messenger.popLinkedQuote')}: {req?.quote_kind || parsed?.quoteKind} #
               {req?.quote_id || parsed?.quoteId}
             </div>
+          ) : null}
+          {/* Slice E (item 46): refund status line, read from the server
+              instead of opening the refund panel. */}
+          {req?.refundStatus && req.refundStatus !== 'none' ? (
+            <p className="msg-money-refund-line">
+              {t('msgMoney.refund.label')}: <strong>{t(`msgMoney.refund.${req.refundStatus}`)}</strong>
+              {req.refundStatus === 'partially_refunded' && req.refundedAmountCents ? (
+                <span>
+                  {' · '}
+                  {formatPopAmount(req.refundedAmountCents, locale, currency)}
+                </span>
+              ) : null}
+            </p>
           ) : null}
         </div>
         {!readOnly && !isProvider && status === 'open' ? (

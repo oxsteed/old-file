@@ -7,6 +7,7 @@ const validateFileUpload = require('../middleware/validateFileUpload');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { logUserAction } = require('../services/auditService');
+const { rejectPausedConversation, rejectConversationLeaver } = require('../controllers/msgTrustController');
 const { getClientRequestId } = require('../utils/idempotency');
 const ID_PATTERN = /^(?:[1-9][0-9]*|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const {
@@ -31,10 +32,41 @@ const {
   restoreConversation,
   getArchivedConversations,
   uploadAttachment,
+  starMessage,
+  unstarMessage,
+  listStarredMessages,
+  getEditHistory,
+  getThreadGallery,
+  listConversationAttachments,
+  downloadConversationAttachments,
 } = require('../controllers/messageController');
+// Slice C (msg 26/27/28): composer templates, scheduled messages, @mention
+// members, live-location updates.
+const messageComposer = require('../controllers/messageComposerController');
+
+const {
+  getDisplayPrefs,
+  putDisplayPrefs,
+  getTranslatePrefs,
+  putTranslatePrefs,
+} = require('../controllers/messageDisplayPrefsController');
+const {
+  pinConversation,
+  unpinConversation,
+  muteConversation,
+  unmuteConversation,
+  markConversationRead,
+} = require('../controllers/messageListController');
 
 // All routes require authentication
 router.use(authenticate);
+
+// Slice I (items 83-85): server-persisted display prefs and per-conversation
+// translate prefs.
+router.get('/display-prefs', getDisplayPrefs);
+router.put('/display-prefs', userChatLimiter, putDisplayPrefs);
+router.get('/conversations/:conversationId/translate-prefs', getTranslatePrefs);
+router.put('/conversations/:conversationId/translate-prefs', userChatLimiter, putTranslatePrefs);
 
 // GET /api/messages/guest-inquiries - profile visitors without accounts (helper inbox)
 router.get('/guest-inquiries', getGuestInquiries);
@@ -62,23 +94,58 @@ router.post('/jobs/:jobId/conversation', userChatLimiter, getOrCreateJobConversa
 // GET /api/messages/conversations/:conversationId/meta - conversation name, job title, business
 router.get('/conversations/:conversationId/meta', getConversationMeta);
 
+// Slice E (message page, items 41-50): money-and-booking context, shared
+// job checklist, and customer tips. All handlers are participant-checked.
+const msgMoney = require('../controllers/msgMoneyController');
+router.get('/conversations/:conversationId/money-context', msgMoney.getMoneyContext);
+router.get('/conversations/:conversationId/checklist', msgMoney.listChecklist);
+router.post('/conversations/:conversationId/checklist', userChatLimiter, msgMoney.addChecklistItem);
+router.patch('/conversations/:conversationId/checklist/:itemId', userChatLimiter, msgMoney.updateChecklistItem);
+router.post('/conversations/:conversationId/tip', userChatLimiter, msgMoney.requestTip);
+
 // GET /api/messages/conversations/:conversationId - Get messages for a conversation
-router.get('/conversations/:conversationId', getMessages);
+// Slice F (item 56): a user who left a team conversation loses read access.
+router.get('/conversations/:conversationId', rejectConversationLeaver, getMessages);
 
 // GET /api/messages/conversations/:conversationId/search - Search messages in conversation
 router.get('/conversations/:conversationId/search', searchMessages);
+
+// Slice G (items 62-69): global message search, filtered conversation
+// search, and saved searches. All handlers re-check conversation access.
+const {
+  searchAllMessages,
+  searchConversations,
+  listSavedSearches,
+  createSavedSearch,
+  deleteSavedSearch,
+} = require('../controllers/messageSearchController');
+
+router.get('/search', searchAllMessages);
+router.get('/search/conversations', searchConversations);
+router.get('/saved-searches', listSavedSearches);
+router.post('/saved-searches', userChatLimiter, createSavedSearch);
+router.delete('/saved-searches/:id', userChatLimiter, deleteSavedSearch);
+// ── Slice B thread reading (items 15, 16, 19, 20) ────────────────────────
+// Stars are per-user; edit history and the gallery are readable by any
+// participant of the conversation (same access check as getMessages).
+router.post('/conversations/:conversationId/:messageId/star', userChatLimiter, starMessage);
+router.delete('/conversations/:conversationId/:messageId/star', userChatLimiter, unstarMessage);
+router.get('/conversations/:conversationId/stars', listStarredMessages);
+router.get('/conversations/:conversationId/:messageId/edit-history', getEditHistory);
+router.get('/conversations/:conversationId/gallery', getThreadGallery);
 
 // POST /api/messages/conversations/:conversationId - Send a message
 // Apply both user-level (global) and conversation-level rate limits
 // User limit prevents chat spam across all conversations
 // Conversation limit prevents spam within a single conversation
-router.post('/conversations/:conversationId', userChatLimiter, conversationMessageLimiter, sendMessage);
+// Slice F (items 56, 59): leavers cannot send; an active 24h pause freezes sends.
+router.post('/conversations/:conversationId', userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, rejectPausedConversation, sendMessage);
 
 // DELETE /api/messages/conversations/:conversationId/:messageId - Delete a message
-router.delete('/conversations/:conversationId/:messageId', userChatLimiter, conversationMessageLimiter, deleteMessage);
+router.delete('/conversations/:conversationId/:messageId', userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, deleteMessage);
 
 // PUT /api/messages/conversations/:conversationId/:messageId - Edit a message
-router.put('/conversations/:conversationId/:messageId', userChatLimiter, conversationMessageLimiter, editMessage);
+router.put('/conversations/:conversationId/:messageId', userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, editMessage);
 
 // GET /api/messages/conversations/:conversationId/:messageId/reactions - Get all reactions for a message
 router.get('/conversations/:conversationId/:messageId/reactions', getMessageReactions);
@@ -98,9 +165,47 @@ router.post('/conversations/:conversationId/archive', userChatLimiter, archiveCo
 // POST /api/messages/conversations/:conversationId/restore - Restore an archived conversation
 router.post('/conversations/:conversationId/restore', userChatLimiter, restoreConversation);
 
+// ── List triage (slice A, items 3, 4, 9) ────────────────────────────────────
+// Per-user pin/mute state and a dedicated mark-read endpoint for bulk triage.
+// All five handlers validate list access (participant or active business rep,
+// guest inquiry helper or rep) before touching state.
+router.post('/conversations/:conversationId/pin', userChatLimiter, pinConversation);
+router.delete('/conversations/:conversationId/pin', userChatLimiter, unpinConversation);
+router.post('/conversations/:conversationId/mute', userChatLimiter, muteConversation);
+router.delete('/conversations/:conversationId/mute', userChatLimiter, unmuteConversation);
+router.post('/conversations/:conversationId/read', userChatLimiter, markConversationRead);
+
 // POST /api/messages/conversations/:conversationId/attachments - Upload a file/image attachment
 // Accepts a single file under the field name "file" (max 10 MB, images + docs)
 router.post('/conversations/:conversationId/attachments', userUploadLimiter, conversationMessageLimiter, upload.single('file'), validateFileUpload, uploadAttachment);
+
+
+// ── Slice C: composer (msg 26/27/28) ────────────────────────────────────────
+
+// Message templates: per-user saved replies, owned by the caller.
+router.get('/templates', messageComposer.listTemplates);
+router.post('/templates', userChatLimiter, messageComposer.createTemplate);
+router.put('/templates/:templateId', userChatLimiter, messageComposer.updateTemplate);
+router.delete('/templates/:templateId', userChatLimiter, messageComposer.deleteTemplate);
+router.post('/templates/:templateId/use', userChatLimiter, messageComposer.incrementTemplateUse);
+
+// Scheduled messages: create/list/edit/cancel, plus an explicit due-check.
+router.get('/conversations/:conversationId/scheduled', messageComposer.listScheduled);
+router.post('/conversations/:conversationId/scheduled', userChatLimiter, conversationMessageLimiter, messageComposer.createScheduled);
+router.patch('/conversations/:conversationId/scheduled/:scheduledId', userChatLimiter, conversationMessageLimiter, messageComposer.updateScheduled);
+router.delete('/conversations/:conversationId/scheduled/:scheduledId', userChatLimiter, conversationMessageLimiter, messageComposer.cancelScheduled);
+router.post('/conversations/:conversationId/scheduled/deliver-due', userChatLimiter, messageComposer.deliverDue);
+
+// @mention members for a conversation (customer, helper, active business reps).
+router.get('/conversations/:conversationId/members', messageComposer.listMembers);
+
+// Live location updates on a message the caller sent.
+router.patch('/conversations/:conversationId/:messageId/location', userChatLimiter, conversationMessageLimiter, messageComposer.updateLocation);
+// Slice D (item 36): per-conversation shared files list + download-all zip.
+// Registered before any :messageId-style route so "attachments" is not
+// captured as a message id (the download-all path is a fixed segment).
+router.get('/conversations/:conversationId/attachments', listConversationAttachments);
+router.get('/conversations/:conversationId/attachments/download-all', downloadConversationAttachments);
 
 // ── User blocking (Guideline 1.2) ────────────────────────────────────────────
 

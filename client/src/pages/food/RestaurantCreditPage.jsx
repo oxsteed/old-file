@@ -42,13 +42,18 @@ import {
   releaseFoodWalletHold,
   requestFoodWalletCredit,
   transferFoodWalletCredit,
-  uploadFoodAsset,
+  uploadFoodWalletLoadProof,
 } from '../../api/food';
 import './RestaurantCreditPage.css';
 import { parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
+import { creditPayErrorMessage } from '../../lib/creditPayErrors';
 import { createStableIdempotencyKeyStore } from '../../lib/idempotency';
+
+// D-1572: same limits the server enforces on receipt uploads.
+const PROOF_MAX_BYTES = 10 * 1024 * 1024;
+const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 const TABS = ['activity', 'requests'];
 
@@ -193,7 +198,10 @@ export default function RestaurantCreditPage() {
         listFoodWalletCreditRequests(restaurantId),
         listFoodWalletHolds(restaurantId),
         getFoodRestaurant(restaurantId).catch(() => null),
-        getRestaurantTopupEligibility(restaurantId).then((data) => data?.eligibility || null).catch(() => null),
+        // D-1571: keep loadOptions with the eligibility record. The
+        // server returns it beside eligibility, not inside it; dropping
+        // it here would leave the load-policy gating dead.
+        getRestaurantTopupEligibility(restaurantId).then((data) => (data?.eligibility ? { ...data.eligibility, loadOptions: data.loadOptions } : null)).catch(() => null),
       ]);
       setWallet(walletResult);
       setTransfers(transferResult);
@@ -246,6 +254,11 @@ export default function RestaurantCreditPage() {
   // restaurant for customer card top-ups (fail closed on the client too:
   // the server re-checks approval on intent creation and at webhook time).
   const topupApproved = topupEligibility?.status === 'approved';
+  // D-1571: each restaurant chooses which paths it offers. A missing
+  // loadOptions (eligibility still loading or an older response) fails
+  // open on display; the server enforces the policy either way.
+  const cardLoadAllowed = topupApproved && topupEligibility?.loadOptions?.card !== false;
+  const manualLoadAllowed = !topupEligibility || topupEligibility?.loadOptions?.manual !== false;
 
   const refresh = async () => {
     if (!selectedRestaurantId) return;
@@ -345,10 +358,10 @@ export default function RestaurantCreditPage() {
               <button type="button" onClick={() => setModal('pay')} disabled={!wallet || availableCents <= 0}>
                 <QrCode size={22} /><span><strong>{t('restaurantWallet.useCredit')}</strong><small>{t('restaurantWallet.useCreditDetail')}</small></span>
               </button>
-              <button type="button" onClick={() => setModal('request')}>
+              <button type="button" onClick={() => setModal('request')} disabled={!manualLoadAllowed}>
                 <Plus size={22} /><span><strong>{t('restaurantWallet.addCredit')}</strong><small>{t('restaurantWallet.addCreditDetail')}</small></span>
               </button>
-              {topupApproved && (
+              {cardLoadAllowed && (
                 <button type="button" onClick={() => setModal('topup')}>
                   <CreditCard size={22} /><span><strong>{t('restaurantTopups.addMoney')}</strong><small>{t('restaurantTopups.addMoneyDetail')}</small></span>
                 </button>
@@ -597,11 +610,17 @@ function CreditRequestModal({ restaurantId, restaurantName, currency, onClose, o
     if (!file) return;
     setUploading(true);
     try {
-      const uploaded = await uploadFoodAsset(file, 'food-wallet-credit-proof');
-      setProof({ url: uploaded?.url, name: file.name });
+      // D-1572: private receipt upload; the request names it by id.
+      if (file.size > PROOF_MAX_BYTES || !PROOF_TYPES.includes(file.type)) {
+        toast.error(t('creditPay.proofInvalid'));
+        return;
+      }
+      const uploaded = await uploadFoodWalletLoadProof(restaurantId, file);
+      if (!uploaded?.id) throw new Error('proof-upload-missing');
+      setProof({ id: uploaded.id, name: file.name });
       toast.success(t('restaurantWallet.uploaded'));
     } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('restaurantWallet.uploadFailed')));
+      toast.error(creditPayErrorMessage(t, error, t('restaurantWallet.uploadFailed')));
     } finally {
       setUploading(false);
     }
@@ -611,12 +630,12 @@ function CreditRequestModal({ restaurantId, restaurantName, currency, onClose, o
     event.preventDefault();
     const amountCents = parseAmountCents(amount, currency);
     if (!amountCents) return toast.error(t('restaurantWallet.validCreditAmount'));
-    if (!reference.trim() && !proof?.url) return toast.error(t('restaurantWallet.proofRequired'));
+    if (!reference.trim() && !proof?.id) return toast.error(t('restaurantWallet.proofRequired'));
     setSubmitting(true);
     const payload = {
       amountCents,
       paymentReference: reference.trim() || undefined,
-      proofAttachmentUrl: proof?.url || undefined,
+      proofUploadId: proof?.id || undefined,
       note: note.trim() || undefined,
       fundingMethod: 'direct_payment',
     };
@@ -635,7 +654,7 @@ function CreditRequestModal({ restaurantId, restaurantName, currency, onClose, o
       }
       onClose();
     } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('restaurantWallet.submitFailed')));
+      toast.error(creditPayErrorMessage(t, error, t('restaurantWallet.submitFailed')));
     } finally {
       setSubmitting(false);
     }
@@ -656,7 +675,7 @@ function CreditRequestModal({ restaurantId, restaurantName, currency, onClose, o
               <button type="button" onClick={() => setProof(null)}>{t('restaurantWallet.remove')}</button>
             </div>
           ) : (
-            <label className="credit-proof-upload"><span>{uploading ? t('restaurantWallet.uploading') : t('restaurantWallet.chooseProof')}</span><input type="file" accept="image/*,application/pdf" onChange={uploadProof} disabled={uploading} /></label>
+            <label className="credit-proof-upload"><span>{uploading ? t('restaurantWallet.uploading') : t('restaurantWallet.chooseProof')}</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={uploadProof} disabled={uploading} /></label>
           )
         ) : (
           <label><span>{t('restaurantWallet.confirmation')}</span><input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={160} placeholder={t('restaurantWallet.confirmationPlaceholder')} /></label>
@@ -695,7 +714,7 @@ const stripePromise = (() => {
   }
 })();
 
-function TopupCardForm({ clientSecret, amountCents, currency, onConfirmed }) {
+function TopupCardForm({ clientSecret, amountCents, currency, returnUrl, onConfirmed }) {
   const { t } = useTranslation('credit');
   const stripe = useStripe();
   const elements = useElements();
@@ -708,8 +727,12 @@ function TopupCardForm({ clientSecret, amountCents, currency, onConfirmed }) {
     setSubmitting(true);
     setCardError('');
     try {
+      // D-1586: the server-pinned return URL rides the confirm, so a
+      // 3-D Secure step or a redirect method lands back on the
+      // restaurant Credit page. The method list itself is unchanged.
       const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
         payment_method: { card: elements.getElement(CardElement) },
+        ...(returnUrl ? { return_url: returnUrl } : {}),
       });
       if (error) {
         setCardError(error.message || t('restaurantTopups.cardFailed'));
@@ -800,6 +823,13 @@ function TopupModal({ restaurantId, restaurantName, currency, onClose, onChanged
         setTerminal({ tone: 'error', message: t(status === 'failed' ? 'restaurantTopups.failed' : 'restaurantTopups.canceled') });
         return;
       }
+      if (status === 'processing') {
+        // D-1568: a bank payment clears in a few business days. Stop
+        // polling and say so; the webhook credits the wallet later.
+        stopPolling();
+        setTerminal({ tone: 'info', message: t('creditPay.bankProcessing') });
+        return;
+      }
       if (pollCountRef.current >= TOPUP_POLL_MAX_ATTEMPTS) {
         stopPolling();
         setTerminal({ tone: 'info', message: t('restaurantTopups.timeout') });
@@ -822,7 +852,7 @@ function TopupModal({ restaurantId, restaurantName, currency, onClose, onChanged
       const result = await createRestaurantTopupIntent(restaurantId, payload, idempotencyKey);
       const topupId = result?.topup?.id;
       if (!topupId) throw new Error('topup-intent-missing');
-      setIntent({ topupId, clientSecret: result?.clientSecret || null });
+      setIntent({ topupId, clientSecret: result?.clientSecret || null, returnUrl: result?.topup?.returnUrl || null });
       if (result?.replayed || !result?.clientSecret) {
         // Replayed idempotency key (or nothing to confirm): skip the card
         // form and go straight to status polling.
@@ -831,7 +861,7 @@ function TopupModal({ restaurantId, restaurantName, currency, onClose, onChanged
         setStep('card');
       }
     } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('restaurantTopups.createFailed')));
+      toast.error(creditPayErrorMessage(t, error, t('restaurantTopups.createFailed')));
     } finally {
       setSubmitting(false);
     }
@@ -949,6 +979,7 @@ function TopupModal({ restaurantId, restaurantName, currency, onClose, onChanged
             clientSecret={intent.clientSecret}
             amountCents={amountCents}
             currency={currency}
+            returnUrl={intent.returnUrl}
             onConfirmed={() => startPolling(intent.topupId, amountCents)}
           />
         </Elements>

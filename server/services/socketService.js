@@ -57,6 +57,21 @@ function trackDisconnect(userId, socketId) {
     presence.markOffline('user', uid).catch((err) => {
       logger.warn('socketService: presence markOffline failed', { userId: uid, error: err.message });
     });
+    // Slice H (item 71): stamp last-seen when the user's last socket goes
+    // away. Fire-and-forget and fully guarded: presence is advisory and
+    // must never break disconnect handling (table may not exist yet on a
+    // database that has not run the slice H migration).
+    try {
+      const result = pool.query(
+        `INSERT INTO msg_notify_presence_last_seen (user_id, last_seen_at)
+           VALUES ($1, NOW())
+         ON CONFLICT (user_id) DO UPDATE SET last_seen_at = NOW()`,
+        [uid]
+      );
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => {});
+      }
+    } catch { /* presence is advisory */ }
   }
 }
 

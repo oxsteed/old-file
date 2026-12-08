@@ -85,6 +85,7 @@ test('repairs a payment-request message on replay without creating another card'
     .mockResolvedValueOnce({ rows: [message] }) // message insert
     .mockResolvedValueOnce({ rows: [] }) // conversation timestamp
     .mockResolvedValueOnce({ rows: [] }) // payment-request message link
+    .mockResolvedValueOnce({ rows: [] }) // digest prefs lookup (slice H, item 74)
     .mockResolvedValueOnce({ rows: [] }) // message notification outbox
     .mockResolvedValueOnce({ rows: [payReq] }) // retry sees committed card without message
     .mockResolvedValueOnce({ rows: [] }) // message conflict
@@ -138,6 +139,7 @@ test('a client-supplied businessId naming another business is ignored', async ()
     .mockResolvedValueOnce({ rows: [message] }) // message insert
     .mockResolvedValueOnce({ rows: [] }) // conversation timestamp
     .mockResolvedValueOnce({ rows: [] }) // payment-request message link
+    .mockResolvedValueOnce({ rows: [] }) // digest prefs lookup (slice H, item 74)
     .mockResolvedValueOnce({ rows: [] }); // message notification outbox
 
   const app = buildApp();

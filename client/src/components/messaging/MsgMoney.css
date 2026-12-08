@@ -1,0 +1,362 @@
+/* Slice E (message page, items 41-50): money-and-booking context styles.
+   Tokens follow SharedMessengerShell.css (--messages-* with light fallbacks). */
+
+.messages-page.workspace .messages-workspace.has-context-panel {
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(240px, 300px);
+}
+
+.msg-money-panel {
+  min-width: 0;
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 12px;
+  background: var(--messages-surface, #fff);
+  color: var(--messages-text, #0f172a);
+  overflow-y: auto;
+  max-height: min(78vh, 860px);
+  position: sticky;
+  top: 12px;
+}
+
+.msg-money-panel-head {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--messages-border, #d8dee9);
+}
+
+.msg-money-panel-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.msg-money-panel-body {
+  padding: 6px 14px 14px;
+}
+
+.msg-money-section {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--messages-border, #d8dee9);
+}
+
+.msg-money-section:last-child {
+  border-bottom: 0;
+}
+
+.msg-money-section h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-contact-name {
+  margin: 0;
+  font-weight: 600;
+}
+
+.msg-money-note {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-error {
+  margin: 8px 14px;
+  font-size: 13px;
+  color: #b91c1c;
+}
+
+.msg-money-link {
+  color: var(--messages-link, #2563eb);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.msg-money-totals {
+  margin: 0;
+}
+
+.msg-money-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.msg-money-totals dt {
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-totals dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Booking timeline (item 42) */
+.msg-money-timeline {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  gap: 4px;
+}
+
+.msg-money-timeline-step {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-timeline-dot {
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 0 auto 4px;
+  border-radius: 50%;
+  border: 2px solid var(--messages-border, #d8dee9);
+  background: var(--messages-surface, #fff);
+}
+
+.msg-money-timeline-step.is-done .msg-money-timeline-dot {
+  background: #16a34a;
+  border-color: #16a34a;
+}
+
+.msg-money-timeline-step.is-current {
+  color: var(--messages-text, #0f172a);
+  font-weight: 700;
+}
+
+.msg-money-timeline-step.is-current .msg-money-timeline-dot {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+.msg-money-timeline--compact .msg-money-timeline-name {
+  font-size: 10px;
+}
+
+.msg-money-thread-timeline {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--messages-border, #d8dee9);
+  background: var(--messages-surface-muted, #f6f8fb);
+}
+
+/* Thread header Pay shortcut (item 43) */
+.msg-money-pay-shortcut {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: #16a34a;
+  cursor: pointer;
+}
+
+/* Quote expiry countdown (item 44) */
+.messenger-quote-card__countdown {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.messenger-quote-card__countdown.is-expired {
+  color: #b91c1c;
+}
+
+/* Refund status line (item 46) */
+.msg-money-refund-line {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-refund-line strong {
+  color: var(--messages-text, #0f172a);
+}
+
+/* Job checklist card (item 47) */
+.msg-money-checklist {
+  margin: 12px 16px;
+  padding: 12px;
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 12px;
+  background: var(--messages-surface, #fff);
+  color: var(--messages-text, #0f172a);
+}
+
+.msg-money-checklist-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.msg-money-checklist-head h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.msg-money-checklist-count {
+  font-size: 12px;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-checklist-items {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.msg-money-checklist-items li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-top: 1px solid var(--messages-border, #d8dee9);
+}
+
+.msg-money-checklist-items li.is-done .msg-money-checklist-label {
+  text-decoration: line-through;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-checklist-toggle {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--messages-text, #0f172a);
+}
+
+.msg-money-checklist-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.msg-money-checklist-kind {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-checklist-label {
+  font-size: 14px;
+}
+
+.msg-money-checklist-detail {
+  font-size: 13px;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-checklist-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--messages-border, #d8dee9);
+}
+
+.msg-money-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-field input,
+.msg-money-field select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--messages-text, #0f172a);
+  background: var(--messages-surface, #fff);
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.msg-money-btn {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: var(--messages-surface, #fff);
+  color: var(--messages-text, #0f172a);
+  cursor: pointer;
+}
+
+.msg-money-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.msg-money-btn--primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+
+/* Tip form (item 45) */
+.msg-money-tip-presets {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.msg-money-tip-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.msg-money-tip-row .msg-money-field {
+  flex: 1;
+}
+
+/* Price history (item 48) */
+.msg-money-price-history {
+  margin: 10px 0 0;
+  border-top: 1px solid var(--messages-border, #d8dee9);
+  padding-top: 8px;
+}
+
+.msg-money-price-history-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.msg-money-price-history-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+@media (max-width: 1100px) {
+  .msg-money-panel {
+    display: none;
+  }
+
+  .messages-page.workspace .messages-workspace.has-context-panel {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  }
+}

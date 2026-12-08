@@ -76,6 +76,9 @@ describe('attachment re-sign ownership (read path)', () => {
   test('(a) re-signs a key minted for this conversation', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
+      .mockResolvedValueOnce({ rows: [] }) // no unread messages
+      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('chat-attachments/c-conv-1/abc123.jpg')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -88,6 +91,9 @@ describe('attachment re-sign ownership (read path)', () => {
   test('(b) refuses to re-sign a key minted for another conversation', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
+      .mockResolvedValueOnce({ rows: [] }) // no unread messages
+      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('chat-attachments/c-conv-999/abc123.jpg')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -100,6 +106,9 @@ describe('attachment re-sign ownership (read path)', () => {
   test('(b2) refuses to re-sign a key from an unrelated storage area', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
+      .mockResolvedValueOnce({ rows: [] }) // no unread messages
+      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('proofs/some-proof.pdf')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -112,6 +121,9 @@ describe('attachment re-sign ownership (read path)', () => {
   test('(c) rejects path traversal keys', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
+      .mockResolvedValueOnce({ rows: [] }) // no unread messages
+      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('chat-attachments/c-conv-1/../../etc/passwd')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -124,6 +136,9 @@ describe('attachment re-sign ownership (read path)', () => {
   test('grandfathers pre-scoping legacy keys so old attachments keep working', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
+      .mockResolvedValueOnce({ rows: [] }) // no unread messages
+      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('chat-attachments/photo.jpg')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -136,6 +151,9 @@ describe('attachment re-sign ownership (read path)', () => {
   test('prefix spoofing (c-conv-1-evil) does not match the conversation scope', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
+      .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
+      .mockResolvedValueOnce({ rows: [] }) // no unread messages
+      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('chat-attachments/c-conv-1-evil/abc123.jpg')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
