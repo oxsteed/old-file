@@ -36041,14 +36041,68 @@
       "subtitle": "طلباتك وعروضك ودعواتك وملفك المهني في مكان واحد.",
       "tabs": {
         "applications": "الطلبات",
+        "saved": "وظائفي المحفوظة",
+        "invitations": "الدعوات والعروض",
         "jobs": "وظائف لك",
-        "invitations": "الدعوات",
-        "profile": "الملف الشخصي",
-        "privacy": "الخصوصية",
-        "tracker": "وظائفي",
-        "alerts": "التنبيهات",
-        "resume": "السيرة الذاتية",
-        "settings": "الإعدادات"
+        "profile": "الملف الشخصي والسجل",
+        "resume": "السيرة الذاتية والمستندات",
+        "alerts": "التنبيهات والإعدادات",
+        "privacy": "الخصوصية"
+      },
+      "uploadResume": "رفع السيرة الذاتية",
+      "stats": {
+        "applications": "الطلبات",
+        "applicationsValue": "{{active}} نشطة، {{completed}} مكتملة",
+        "applicationsValueNone": "لا توجد طلبات بعد",
+        "stepApplied": "تم التقديم",
+        "stepScreening": "الفرز",
+        "stepInterview": "المقابلة",
+        "stepOffer": "العرض",
+        "invitations": "الدعوات والعروض",
+        "invitationsValue": "{{pending}} معلقة، {{archived}} مؤرشفة",
+        "invitationsHint": "يمكن لأصحاب العمل دعوتك مباشرة بناء على سجلك الموثق",
+        "saved": "المحفوظات والتنبيهات",
+        "savedValue": "{{saved}} وظائف محفوظة، {{alerts}} تنبيهات وظائف",
+        "history": "سجل العمل الموثق",
+        "historyValue_one": "{{count}} سجل موثق",
+        "historyValue_other": "{{count}} سجلات موثقة",
+        "historyEmpty": "لا يوجد سجل موثق بعد",
+        "historyHint": "حقائق موثقة من سجل عملك المرتبط",
+        "readyToApply": "مستعد للتقديم؟"
+      },
+      "strength": {
+        "title": "قوة ملف المرشح",
+        "completeProfile": "إكمال الملف الشخصي",
+        "identity": "هوية موثقة",
+        "history": "سجل العمل مرتبط",
+        "skills": "تمت إضافة المهارات الأساسية",
+        "resume": "رفع سيرة ذاتية محدثة",
+        "salary": "إضافة الراتب المستهدف"
+      },
+      "recommended": {
+        "title": "أدوار مقترحة لك",
+        "basedOn": "بناء على {{place}}"
+      },
+      "prefs": {
+        "title": "تفضيلات البحث عن عمل",
+        "location": "الموقع",
+        "jobTypes": "أنواع الوظائف",
+        "status": "الحالة",
+        "notSet": "غير محدد",
+        "notOpen": "غير متاح للفرص",
+        "edit": "تعديل التفضيلات"
+      },
+      "resources": {
+        "title": "موارد سريعة",
+        "howItWorks": "كيف يعمل التوظيف في OxSteed",
+        "interviewPrep": "دليل التحضير للمقابلات"
+      },
+      "empty": {
+        "noApplicationsTitle": "لم تتقدم لأي دور بعد",
+        "noApplicationsBody": "استكشف الأدوار المفتوحة المطابقة لملفك، أو أكمل إعداد سجلك الموثق للتقديم بنقرة واحدة.",
+        "completeProfile": "إكمال ملف المرشح",
+        "noSavedTitle": "لا توجد وظائف محفوظة بعد",
+        "noSavedBody": "احفظ الوظائف للعودة إليها لاحقا."
       }
     },
     "interview": {
@@ -53461,7 +53515,7 @@
       "open": "مفتوح",
       "unpaid": "غير مدفوع: {{amount}}",
       "loadFailed": "تعذر تحميل تفاصيل المحادثة.",
-    "createBooking": "إنشاء حجز"
+      "createBooking": "إنشاء حجز"
     },
     "pay": {
       "shortcut": "ادفع {{amount}}"
@@ -53853,9 +53907,7 @@
     "expandComposer": "توسيع المحرر",
     "collapseComposer": "طي المحرر",
     "sendVoiceNote": "إرسال الرسالة الصوتية"
-  }
-,
-
+  },
   "msgSearch": {
     "listPlaceholder": "ابحث في جميع الرسائل",
     "inThreadPlaceholder": "ابحث في هذه المحادثة",

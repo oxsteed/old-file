@@ -36026,14 +36026,68 @@
       "subtitle": "Tus postulaciones, ofertas, invitaciones y perfil laboral en un solo lugar.",
       "tabs": {
         "applications": "Postulaciones",
+        "saved": "Mis empleos guardados",
+        "invitations": "Invitaciones y ofertas",
         "jobs": "Empleos para ti",
-        "invitations": "Invitaciones",
-        "profile": "Perfil",
-        "privacy": "Privacidad",
-        "tracker": "Mis empleos",
-        "alerts": "Alertas",
-        "resume": "Currículum",
-        "settings": "Configuración"
+        "profile": "Perfil e historial",
+        "resume": "Currículum y documentos",
+        "alerts": "Alertas y ajustes",
+        "privacy": "Privacidad"
+      },
+      "uploadResume": "Subir currículum",
+      "stats": {
+        "applications": "Postulaciones",
+        "applicationsValue": "{{active}} activas, {{completed}} completadas",
+        "applicationsValueNone": "Aún no hay postulaciones",
+        "stepApplied": "Postulada",
+        "stepScreening": "Revisión",
+        "stepInterview": "Entrevista",
+        "stepOffer": "Oferta",
+        "invitations": "Invitaciones y ofertas",
+        "invitationsValue": "{{pending}} pendientes, {{archived}} archivadas",
+        "invitationsHint": "Las empresas pueden invitarte directamente según tu historial verificado",
+        "saved": "Guardados y alertas",
+        "savedValue": "{{saved}} empleos guardados, {{alerts}} alertas de empleo",
+        "history": "Historial laboral verificado",
+        "historyValue_one": "{{count}} registro verificado",
+        "historyValue_other": "{{count}} registros verificados",
+        "historyEmpty": "Aún no hay historial verificado",
+        "historyHint": "Datos verificados de tu historial laboral vinculado",
+        "readyToApply": "¿Listo para postularte?"
+      },
+      "strength": {
+        "title": "Fortaleza del perfil de candidato",
+        "completeProfile": "Completar perfil",
+        "identity": "Identidad verificada",
+        "history": "Historial laboral vinculado",
+        "skills": "Habilidades principales agregadas",
+        "resume": "Subir currículum actualizado",
+        "salary": "Agregar salario objetivo"
+      },
+      "recommended": {
+        "title": "Empleos recomendados para ti",
+        "basedOn": "Según {{place}}"
+      },
+      "prefs": {
+        "title": "Preferencias de búsqueda de empleo",
+        "location": "Ubicación",
+        "jobTypes": "Tipos de empleo",
+        "status": "Estado",
+        "notSet": "Sin definir",
+        "notOpen": "No abierto a oportunidades",
+        "edit": "Editar preferencias"
+      },
+      "resources": {
+        "title": "Recursos rápidos",
+        "howItWorks": "Cómo funciona la contratación de OxSteed",
+        "interviewPrep": "Guía de preparación para entrevistas"
+      },
+      "empty": {
+        "noApplicationsTitle": "Aún no te has postulado a ningún empleo",
+        "noApplicationsBody": "Explora empleos abiertos que coincidan con tu perfil o termina de configurar tu historial verificado para postularte en 1 clic.",
+        "completeProfile": "Completar perfil de candidato",
+        "noSavedTitle": "Aún no hay empleos guardados",
+        "noSavedBody": "Guarda empleos para volver a ellos más tarde."
       }
     },
     "interview": {
@@ -53343,7 +53397,7 @@
       "open": "Pendiente",
       "unpaid": "Pendiente: {{amount}}",
       "loadFailed": "No se pudieron cargar los detalles de la conversacion.",
-    "createBooking": "Crear reserva"
+      "createBooking": "Crear reserva"
     },
     "pay": {
       "shortcut": "Pagar {{amount}}"
@@ -53735,9 +53789,7 @@
     "expandComposer": "Ampliar el redactor",
     "collapseComposer": "Contraer el redactor",
     "sendVoiceNote": "Enviar nota de voz"
-  }
-,
-
+  },
   "msgSearch": {
     "listPlaceholder": "Buscar en todos los mensajes",
     "inThreadPlaceholder": "Buscar en esta conversación",

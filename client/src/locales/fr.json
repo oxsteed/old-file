@@ -36026,14 +36026,68 @@
       "subtitle": "Vos candidatures, offres, invitations et votre profil professionnel au même endroit.",
       "tabs": {
         "applications": "Candidatures",
+        "saved": "Mes offres enregistrées",
+        "invitations": "Invitations et offres",
         "jobs": "Emplois pour vous",
-        "invitations": "Invitations",
-        "profile": "Profil",
-        "privacy": "Confidentialité",
-        "tracker": "Mes emplois",
-        "alerts": "Alertes",
-        "resume": "CV",
-        "settings": "Paramètres"
+        "profile": "Profil et historique",
+        "resume": "CV et documents",
+        "alerts": "Alertes et paramètres",
+        "privacy": "Confidentialité"
+      },
+      "uploadResume": "Téléverser un CV",
+      "stats": {
+        "applications": "Candidatures",
+        "applicationsValue": "{{active}} actives, {{completed}} terminées",
+        "applicationsValueNone": "Aucune candidature pour le moment",
+        "stepApplied": "Postulé",
+        "stepScreening": "Sélection",
+        "stepInterview": "Entretien",
+        "stepOffer": "Offre",
+        "invitations": "Invitations et offres",
+        "invitationsValue": "{{pending}} en attente, {{archived}} archivées",
+        "invitationsHint": "Les employeurs peuvent vous inviter directement selon votre historique vérifié",
+        "saved": "Enregistrés et alertes",
+        "savedValue": "{{saved}} offres enregistrées, {{alerts}} alertes emploi",
+        "history": "Historique de travail vérifié",
+        "historyValue_one": "{{count}} élément vérifié",
+        "historyValue_other": "{{count}} éléments vérifiés",
+        "historyEmpty": "Aucun historique vérifié pour le moment",
+        "historyHint": "Faits vérifiés de votre historique de travail lié",
+        "readyToApply": "Prêt à postuler ?"
+      },
+      "strength": {
+        "title": "Force du profil candidat",
+        "completeProfile": "Compléter le profil",
+        "identity": "Identité vérifiée",
+        "history": "Historique de travail lié",
+        "skills": "Compétences clés ajoutées",
+        "resume": "Téléverser un CV à jour",
+        "salary": "Ajouter un salaire cible"
+      },
+      "recommended": {
+        "title": "Rôles recommandés pour vous",
+        "basedOn": "Selon {{place}}"
+      },
+      "prefs": {
+        "title": "Préférences de recherche d'emploi",
+        "location": "Lieu",
+        "jobTypes": "Types d'emploi",
+        "status": "Statut",
+        "notSet": "Non défini",
+        "notOpen": "Pas ouvert aux opportunités",
+        "edit": "Modifier les préférences"
+      },
+      "resources": {
+        "title": "Ressources rapides",
+        "howItWorks": "Comment fonctionne le recrutement OxSteed",
+        "interviewPrep": "Guide de préparation aux entretiens"
+      },
+      "empty": {
+        "noApplicationsTitle": "Vous n'avez postulé à aucun rôle pour le moment",
+        "noApplicationsBody": "Explorez les rôles ouverts qui correspondent à votre profil, ou terminez la configuration de votre historique vérifié pour postuler en 1 clic.",
+        "completeProfile": "Compléter le profil candidat",
+        "noSavedTitle": "Aucune offre enregistrée pour le moment",
+        "noSavedBody": "Enregistrez des offres pour y revenir plus tard."
       }
     },
     "interview": {
@@ -53343,7 +53397,7 @@
       "open": "Ouvert",
       "unpaid": "Impaye : {{amount}}",
       "loadFailed": "Impossible de charger les details de la conversation.",
-    "createBooking": "Créer une réservation"
+      "createBooking": "Créer une réservation"
     },
     "pay": {
       "shortcut": "Payer {{amount}}"
@@ -53735,9 +53789,7 @@
     "expandComposer": "Agrandir le rédacteur",
     "collapseComposer": "Réduire le rédacteur",
     "sendVoiceNote": "Envoyer le message vocal"
-  }
-,
-
+  },
   "msgSearch": {
     "listPlaceholder": "Rechercher dans tous les messages",
     "inThreadPlaceholder": "Rechercher dans cette conversation",

@@ -36026,14 +36026,68 @@
       "subtitle": "Your applications, offers, invitations and job profile in one place.",
       "tabs": {
         "applications": "Applications",
+        "saved": "My Saved Jobs",
+        "invitations": "Invitations & Offers",
         "jobs": "Jobs for you",
-        "invitations": "Invitations",
-        "profile": "Profile",
-        "privacy": "Privacy",
-        "tracker": "My jobs",
-        "alerts": "Alerts",
-        "resume": "Résumé",
-        "settings": "Settings"
+        "profile": "Profile & History",
+        "resume": "Résumé & Documents",
+        "alerts": "Alerts & Settings",
+        "privacy": "Privacy"
+      },
+      "uploadResume": "Upload Résumé",
+      "stats": {
+        "applications": "Applications",
+        "applicationsValue": "{{active}} Active, {{completed}} Completed",
+        "applicationsValueNone": "No applications yet",
+        "stepApplied": "Applied",
+        "stepScreening": "Screening",
+        "stepInterview": "Interview",
+        "stepOffer": "Offer",
+        "invitations": "Invitations & Offers",
+        "invitationsValue": "{{pending}} Pending, {{archived}} Archived",
+        "invitationsHint": "Employers can invite you directly based on your verified history",
+        "saved": "Saved & Alerts",
+        "savedValue": "{{saved}} saved jobs, {{alerts}} job alerts",
+        "history": "Verified Work History",
+        "historyValue_one": "{{count}} verified record",
+        "historyValue_other": "{{count}} verified records",
+        "historyEmpty": "No verified history yet",
+        "historyHint": "Verified facts from your linked work history",
+        "readyToApply": "Ready to apply?"
+      },
+      "strength": {
+        "title": "Candidate Profile Strength",
+        "completeProfile": "Complete Profile",
+        "identity": "Verified Identity",
+        "history": "Work History linked",
+        "skills": "Core Skills added",
+        "resume": "Upload updated Résumé",
+        "salary": "Add target salary"
+      },
+      "recommended": {
+        "title": "Recommended Roles For You",
+        "basedOn": "Based on {{place}}"
+      },
+      "prefs": {
+        "title": "Job Search Preferences",
+        "location": "Location",
+        "jobTypes": "Job types",
+        "status": "Status",
+        "notSet": "Not set",
+        "notOpen": "Not open to opportunities",
+        "edit": "Edit Preferences"
+      },
+      "resources": {
+        "title": "Quick Resources",
+        "howItWorks": "How OxSteed Hiring Works",
+        "interviewPrep": "Interview Prep Guide"
+      },
+      "empty": {
+        "noApplicationsTitle": "You haven't applied to any roles yet",
+        "noApplicationsBody": "Explore open roles matching your profile, or finish setting up your verified history to apply in 1 click.",
+        "completeProfile": "Complete Candidate Profile",
+        "noSavedTitle": "No saved jobs yet",
+        "noSavedBody": "Save jobs to come back to them later."
       }
     },
     "interview": {

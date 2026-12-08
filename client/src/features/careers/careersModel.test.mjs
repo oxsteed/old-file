@@ -161,3 +161,36 @@ test('offerConditionsFor mirrors identity, background check and EOR', async () =
   assert.deepEqual(offerConditionsFor({}), ['identity_verified']);
   assert.deepEqual(offerConditionsFor({ background_check_required: true, employer_model: 'oxsteed_eor' }), ['identity_verified', 'background_check', 'eor_enrollment']);
 });
+
+test('profileStrength scores five equal items from the loaded profile (D-1731)', async () => {
+  const { profileStrength } = await import('./careersModel.js');
+  const empty = profileStrength({}, []);
+  assert.equal(empty.percent, 0);
+  assert.equal(empty.done, 0);
+  assert.deepEqual(empty.items, { identity: false, history: false, skills: false, resume: false, salary: false });
+  const full = profileStrength(
+    { skill_codes: ['cooking'], has_resume: true, min_pay_cents: 2000 },
+    [{ fact_type: 'id_verified' }, { fact_type: 'completed_jobs' }],
+  );
+  assert.equal(full.percent, 100);
+  assert.equal(full.done, 5);
+  // One verified fact that is not identity still counts as linked history.
+  const partial = profileStrength({ skill_codes: [], has_resume: false }, [{ fact_type: 'tenure' }]);
+  assert.equal(partial.percent, 20);
+  assert.equal(partial.items.history, true);
+  assert.equal(partial.items.identity, false);
+  // A zero target salary counts as set; a missing one does not.
+  assert.equal(profileStrength({ min_pay_cents: 0 }, []).items.salary, true);
+  assert.equal(profileStrength({}, []).items.salary, false);
+});
+
+test('applicationStageStep follows the highest stage reached (D-1732)', async () => {
+  const { applicationStageStep } = await import('./careersModel.js');
+  assert.equal(applicationStageStep([]), -1);
+  assert.equal(applicationStageStep([{ stage: 'received' }]), 0);
+  assert.equal(applicationStageStep([{ stage: 'received' }, { stage: 'screening' }]), 1);
+  assert.equal(applicationStageStep([{ stage: 'assessment' }]), 2);
+  assert.equal(applicationStageStep([{ stage: 'offer' }, { stage: 'rejected' }]), 3);
+  assert.equal(applicationStageStep([{ stage: 'rejected' }]), -1);
+  assert.equal(applicationStageStep([{ stage: 'hired' }]), 3);
+});

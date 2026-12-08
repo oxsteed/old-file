@@ -532,7 +532,7 @@ async function sendReminders(db, { limit = 200 } = {}) {
       await deliver(db, {
         userId: app.user_id, type: 'career_interview_reminder',
         params: { openingTitle: app.opening_title, employerName: app.employer_name, when, timezone: claimed.timezone },
-        actionUrl: `/careers/me?tab=tracker&application=${app.id}`, // Dec 2 B1 (S12): was ?tab=interviews, which MyCareerApplicationsPage does not accept; interviews live in the tracker tab, which now reads ?application= to expand them
+        actionUrl: `/careers/me?tab=applications&application=${app.id}`, // Dec 2 B1 (S12), retargeted slice E (D-1730): was ?tab=tracker; interviews live in the applications tab now, which reads ?application= to expand them
         deliveryKey: `career_reminder:${claimed.id}:${claimed.ics_sequence}`,
         channels: claimed.sms_reminder ? ['in_app', 'email', 'push', 'sms'] : ['in_app', 'email', 'push'],
       });
