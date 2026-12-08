@@ -35778,7 +35778,7 @@
       "near": "Code postal",
       "radius": "Distance",
       "withinKm": "À moins de {{km}} km",
-      "search": "Rechercher",
+      "search": "Rechercher des emplois",
       "postalNotFound": "Nous n'avons pas trouvé ce code postal. Vérifiez-le et réessayez.",
       "city": "Ville",
       "cityNotFound": "Nous n'avons pas pu associer cette ville à un lieu. Essayez un code postal."

@@ -35778,7 +35778,7 @@
       "near": "Postal code",
       "radius": "Distance",
       "withinKm": "Within {{km}} km",
-      "search": "Search",
+      "search": "Search Jobs",
       "postalNotFound": "We could not find that postal code. Check it and try again.",
       "city": "City",
       "cityNotFound": "We could not match that city to a location. Try a postal code instead."
