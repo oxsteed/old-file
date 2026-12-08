@@ -5810,6 +5810,7 @@
     "selectConversationHint": "Choose a thread to keep talking, or start one from a helper profile, booking, or job.",
     "jumpToLatest": "New messages",
     "characterCount": "{{count}} left",
+    "characterMax": "{{max}} characters max",
     "refresh": "Refresh",
     "loadFailed": "Could not load conversations. Try again.",
     "loadFailedTitle": "Your inbox could not be loaded.",

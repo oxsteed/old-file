@@ -6111,6 +6111,7 @@
     "selectConversationHint": "Chwazi yon fil pou kontinye pale, oswa kòmanse youn nan yon pwofil, rezèvasyon, oswa travay.",
     "jumpToLatest": "Nouvo mesaj",
     "characterCount": "{{count}} rete",
+    "characterMax": "{{max}} karaktè maksimòm",
     "refresh": "Rafrechi",
     "loadFailed": "Nou pa t kapab chaje konvèsasyon yo. Eseye ankò.",
     "loadFailedTitle": "Nou pa t kapab chaje bwat mesaj ou.",

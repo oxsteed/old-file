@@ -5810,6 +5810,7 @@
     "selectConversationHint": "Ouvrez un fil pour continuer, ou démarrez-en un depuis un profil, une réservation ou une mission.",
     "jumpToLatest": "Nouveaux messages",
     "characterCount": "{{count}} restants",
+    "characterMax": "{{max}} caractères maximum",
     "refresh": "Actualiser",
     "loadFailed": "Impossible de charger les conversations. Réessayez.",
     "loadFailedTitle": "Votre boîte de réception n’a pas pu être chargée.",

@@ -5810,6 +5810,7 @@
     "selectConversationHint": "افتح موضوعًا للمتابعة، أو ابدأ واحدًا من ملف مساعد أو حجز أو عمل.",
     "jumpToLatest": "رسائل جديدة",
     "characterCount": "متبقٍ {{count}}",
+    "characterMax": "{{max}} حرف كحد أقصى",
     "refresh": "تحديث",
     "loadFailed": "تعذر تحميل المحادثات. حاول مرة أخرى.",
     "loadFailedTitle": "تعذر تحميل صندوق الوارد.",
