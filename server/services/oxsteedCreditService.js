@@ -1105,7 +1105,12 @@ async function assertCustomerTransferCapacity(client, { customerId, amountCents,
   );
   const transferCount = Number(rows[0]?.transfer_count || 0);
   const transferredCents = Number(rows[0]?.total_cents || 0);
-  const maxDailyTransfer = resolveLimitMinor('daily_customer_transfer', { currency });
+  // #73 (D-1564): the daily transfer limit grows with tenure/verification.
+  const starterLimits = require('./creditCompliance/starterLimits');
+  const maxDailyTransfer = starterLimits.scaleLimit(
+    resolveLimitMinor('daily_customer_transfer', { currency }),
+    await starterLimits.tierFor(client, customerId),
+  );
   if (transferCount >= MAX_DAILY_CUSTOMER_TRANSFER_COUNT
     || transferredCents + amountCents > maxDailyTransfer) {
     throw new AppError('Daily OxSteed Credit transfer limit reached for this customer', 409, 'credit_daily_transfer_limit', {
@@ -2659,6 +2664,13 @@ async function transferCreditInTransaction(client, { senderCustomerId, recipient
     amountCents: amount,
     currencyCode: currency,
   });
+  // D-1573: money just added by card or bank cools before it can move
+  // to another member.
+  await require('./creditCompliance/creditCooling').assertLoadCooled(client, {
+    customerId: senderCustomerId,
+    amountCents: amount,
+    currencyCode: currency,
+  });
   const sender = await ensureAccount(client, {
     accountType: 'customer_wallet', customerId: senderCustomerId, currencyCode: currency,
     allowNonCustomerOwner: allowCreatorSender,
@@ -2891,6 +2903,9 @@ async function settleCreatorCreditInTransaction(client, {
   await assertSanctionsClear(client, { subjectType: 'customer', subjectId: senderCustomerId, context: { operation: 'media_creator_settlement', role: 'sender' } });
   await assertSanctionsClear(client, { subjectType: 'customer', subjectId: recipientCustomerId, context: { operation: 'media_creator_settlement', role: 'recipient' } });
   await assertCustomerTransferCapacity(client, { customerId: senderCustomerId, amountCents: amount, currencyCode: currency });
+  // D-1573: money just added by card or bank cools before it can move
+  // to another member (creator settlements included).
+  await require('./creditCompliance/creditCooling').assertLoadCooled(client, { customerId: senderCustomerId, amountCents: amount, currencyCode: currency });
   const sender = await ensureAccount(client, {
     accountType: 'customer_wallet', customerId: senderCustomerId, currencyCode: currency,
     allowNonCustomerOwner: true,

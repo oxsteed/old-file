@@ -12,14 +12,21 @@ export default function MessageBubbleActions({
   onReport = () => {},
   onBlock = () => {},
   onUnblock = () => {},
+  onReply = () => {},
+  onToggleStar = () => {},
+  onViewHistory = () => {},
   isBlockedByMe = false,
+  isStarred = false,
   canEdit = false,
   canDelete = false,
   canModerate = false,
+  canReply = false,
+  canStar = false,
+  showHistory = false,
   className = '',
 }) {
   const { t } = useTranslation();
-  const items = buildMessageActionItems({ canEdit, canDelete, canModerate });
+  const items = buildMessageActionItems({ canEdit, canDelete, canModerate, canReply, canStar, showHistory, isStarred });
   const visibleItems = items.filter((item) => item.kind === 'action' && !['report', 'block'].includes(item.id));
 
   const renderAction = (item) => {
@@ -33,6 +40,46 @@ export default function MessageBubbleActions({
           aria-label={t('messages.copyMessage')} data-track-private
         >
           {t('messages.copy')}
+        </button>
+      );
+    }
+    if (item.id === 'reply') {
+      return (
+        <button
+          key={item.id}
+          type="button"
+          className="messages-bubble-action-btn"
+          onClick={onReply}
+          aria-label={t('msgThread.reply')} data-track-private
+        >
+          {t('msgThread.reply')}
+        </button>
+      );
+    }
+    if (item.id === 'star' || item.id === 'unstar') {
+      return (
+        <button
+          key={item.id}
+          type="button"
+          className="messages-bubble-action-btn"
+          onClick={onToggleStar}
+          aria-label={item.id === 'star' ? t('msgThread.star') : t('msgThread.unstar')}
+          aria-pressed={item.id === 'unstar'} data-track-private
+        >
+          {item.id === 'star' ? t('msgThread.star') : t('msgThread.unstar')}
+        </button>
+      );
+    }
+    if (item.id === 'history') {
+      return (
+        <button
+          key={item.id}
+          type="button"
+          className="messages-bubble-action-btn"
+          onClick={onViewHistory}
+          aria-label={t('msgThread.editHistory')} data-track-private
+        >
+          {t('msgThread.editHistory')}
         </button>
       );
     }

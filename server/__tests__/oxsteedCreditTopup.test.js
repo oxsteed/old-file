@@ -28,6 +28,13 @@ jest.mock('../services/oxsteedCreditAdminService', () => ({
   confirmSettlementPayoutFromTransfer: jest.fn(),
   failSettlementPayoutFromTransfer: jest.fn(),
 }));
+// Slice A (D-1581): the top-up controller resolves the member's verified
+// country before creating anything. The mock suite's users are verified
+// US members, so the USD requests in these tests resolve cleanly.
+jest.mock('../services/access/featureRegistry', () => ({
+  ...jest.requireActual('../services/access/featureRegistry'),
+  verifiedCountry: jest.fn().mockResolvedValue({ country: 'US', source: 'identity_document' }),
+}));
 jest.mock('../services/notificationService', () => ({
   sendNotification: jest.fn().mockResolvedValue({ success: true }),
 }));
@@ -256,7 +263,14 @@ describe('createTopup Stripe intent', () => {
     expect(result.replayed).toBe(false);
     expect(result.topup.stripe_payment_intent_id).toBe('pi_topup_1');
     expect(fakeStripe.paymentIntents.create).toHaveBeenCalledWith(
-      { amount: 5000, currency: 'usd', metadata: { oxsteed_credit_topup_id: TOPUP_ID } },
+      {
+        amount: 5000,
+        currency: 'usd',
+        metadata: { oxsteed_credit_topup_id: TOPUP_ID },
+        // D-1567: top-ups name their Stripe methods explicitly (card + US bank for USD).
+        payment_method_types: ['card', 'us_bank_account'],
+        payment_method_options: { us_bank_account: { verification_method: 'instant' } },
+      },
       { idempotencyKey: `stripe-topup-intent:${TOPUP_ID}` }
     );
   });

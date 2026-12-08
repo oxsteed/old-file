@@ -93,6 +93,16 @@ beforeAll(async () => {
   member = await makeUser('customer');
   rep = await makeUser('customer');
   outsider = await makeUser('customer');
+  // Global capabilities batch (D-1581): business top-ups resolve their
+  // currency from the recipient member's verified country, so the fixture
+  // member is Didit-verified in the US. Without this the controller fails
+  // closed with credit_currency_unresolved before the D-1317 method check
+  // below can run. Same pattern as the slice-A fixture updates in the
+  // group13 4f/4j suites.
+  await pool.query(
+    `UPDATE users SET didit_status = 'verified', didit_document_country = 'US' WHERE id = $1`,
+    [member.id],
+  );
   const { rows: [biz] } = await pool.query(
     `INSERT INTO businesses (business_name, user_id, is_active) VALUES ($1, $2, TRUE) RETURNING id`,
     [`G22 Biz ${suffix()}`, owner.id]);

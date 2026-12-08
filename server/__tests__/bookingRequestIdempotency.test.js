@@ -89,6 +89,7 @@ test('replays a schedule request without creating a second booking or timeline m
     .mockResolvedValueOnce({ rows: [booking] }) // booking insert
     .mockResolvedValueOnce({ rows: [message] }) // timeline message insert
     .mockResolvedValueOnce({ rows: [] }) // conversation timestamp
+    .mockResolvedValueOnce({ rows: [] }) // digest prefs lookup (slice H, item 74)
     .mockResolvedValueOnce({ rows: [] }) // message notification outbox
     .mockResolvedValueOnce({ rows: [{ id: 'helper-1', role: 'helper', is_active: true }] }) // helper target lookup (retry)
     .mockResolvedValueOnce({ rows: [] }) // helper allow_booking lookup (retry)

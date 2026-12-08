@@ -47,6 +47,10 @@ router.get   ('/:businessId/jobs/:jobId/refund-requests', requireAuth, financeMe
 router.get   ('/:businessId/payment-methods',    requireAuth, financeMember, requirePermission('credit.view'), topupController.listBusinessPaymentMethods);
 router.post  ('/:businessId/credit-topups',          requireAuth, financeMember, requirePermission('credit.manage'), creditMutationLimiter, rejectImpersonated, checkRestrictions('checkout'), topupController.createBusinessTopup);
 router.get   ('/:businessId/credit-topups',          requireAuth, financeMember, requirePermission('credit.view'), topupController.listBusinessTopups);
+// D-1588: the named member's server-resolved top-up currency, for the
+// funder-side panel. Declared before /credit-topups/:topupId so
+// 'currency' is never read as a top-up id.
+router.get   ('/:businessId/credit-topups/currency', requireAuth, financeMember, requirePermission('credit.view'), topupController.getBusinessMemberTopupCurrency);
 router.get   ('/:businessId/credit-topups/:topupId', requireAuth, financeMember, requirePermission('credit.view'), topupController.getBusinessTopup);
 // Group 13, item 680 (D-379): the funder retries a failed business-funded
 // top-up from its own record — same gates as funding one.

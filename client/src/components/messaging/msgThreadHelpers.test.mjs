@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  buildThreadBlocks,
+  describeDay,
+  dayKeyOf,
+  isSameDay,
+  messageDomId,
+  parseMessageHash,
+  quoteSnippet,
+  receiptForMessage,
+  resolveReplyQuote,
+  threadDateOptions,
+} from './msgThreadHelpers.js';
+
+const me = 'user-me';
+const them = 'user-them';
+
+function msg(id, senderId, createdAt, extra = {}) {
+  return { id, sender_id: senderId, content: `message ${id}`, created_at: createdAt, ...extra };
+}
+
+test('dayKeyOf groups by local calendar day', () => {
+  assert.equal(dayKeyOf('2026-12-07T09:00:00.000Z'), dayKeyOf('2026-12-07T23:59:00.000Z'));
+  assert.notEqual(dayKeyOf('2026-12-07T09:00:00.000Z'), dayKeyOf('2026-12-06T09:00:00.000Z'));
+  assert.equal(dayKeyOf('bad-date'), '');
+  assert.equal(isSameDay('2026-12-07T01:00:00Z', '2026-12-07T22:00:00Z'), true);
+});
+
+test('describeDay flags today and yesterday', () => {
+  const now = new Date('2026-12-07T12:00:00');
+  assert.equal(describeDay('2026-12-07T08:00:00', now).isToday, true);
+  assert.equal(describeDay('2026-12-06T08:00:00', now).isYesterday, true);
+  assert.equal(describeDay('2026-12-05T08:00:00', now).isYesterday, false);
+  assert.equal(describeDay('2026-12-05T08:00:00', now).isToday, false);
+});
+
+test('buildThreadBlocks inserts date separators and groups consecutive senders', () => {
+  const messages = [
+    msg('m1', them, '2026-12-06T09:00:00'),
+    msg('m2', them, '2026-12-06T09:01:00'),
+    msg('m3', me, '2026-12-06T09:05:00'),
+    msg('m4', me, '2026-12-07T09:00:00'),
+    msg('m5', them, '2026-12-07T09:01:00'),
+  ];
+  const blocks = buildThreadBlocks(messages, { viewerId: me, now: new Date('2026-12-07T12:00:00') });
+  assert.deepEqual(blocks.map((block) => block.kind), ['date', 'group', 'group', 'date', 'group', 'group']);
+  assert.equal(blocks[1].messages.length, 2);
+  assert.deepEqual(blocks[1].messages.map((item) => item.id), ['m1', 'm2']);
+  assert.equal(blocks[0].isYesterday, true);
+  assert.equal(blocks[3].isToday, true);
+  // A day change breaks a group even for the same sender.
+  assert.equal(blocks[4].messages.length, 1);
+  assert.equal(blocks[4].messages[0].id, 'm4');
+});
+
+test('buildThreadBlocks inserts the unread divider at the first unread message', () => {
+  const messages = [
+    msg('m1', them, '2026-12-07T09:00:00', { is_read: true }),
+    msg('m2', them, '2026-12-07T09:01:00', { is_first_unread: true }),
+    msg('m3', them, '2026-12-07T09:02:00'),
+    msg('m4', me, '2026-12-07T09:03:00'),
+  ];
+  const blocks = buildThreadBlocks(messages, { viewerId: me, now: new Date('2026-12-07T12:00:00') });
+  const kinds = blocks.map((block) => block.kind);
+  assert.deepEqual(kinds, ['date', 'group', 'unread', 'group', 'group']);
+  const divider = blocks.find((block) => block.kind === 'unread');
+  assert.equal(divider.count, 2);
+});
+
+test('buildThreadBlocks without an unread flag has no divider', () => {
+  const messages = [msg('m1', them, '2026-12-07T09:00:00')];
+  assert.equal(buildThreadBlocks(messages, { viewerId: me }).some((block) => block.kind === 'unread'), false);
+});
+
+test('threadDateOptions lists each loaded day once, in order', () => {
+  const messages = [
+    msg('m1', them, '2026-12-05T09:00:00'),
+    msg('m2', them, '2026-12-06T09:00:00'),
+    msg('m3', me, '2026-12-06T10:00:00'),
+  ];
+  const options = threadDateOptions(messages, new Date('2026-12-07T12:00:00'));
+  assert.deepEqual(options.map((option) => option.dayKey), ['2026-12-05', '2026-12-06']);
+  assert.equal(options[1].isYesterday, true);
+});
+
+test('receiptForMessage walks sending, sent, delivered, seen', () => {
+  assert.equal(receiptForMessage(msg('a', me, '2026-12-07T09:00:00', { _pending: true }), { viewerId: me }).status, 'sending');
+  assert.equal(receiptForMessage(msg('a', me, '2026-12-07T09:00:00'), { viewerId: me }).status, 'sent');
+  assert.deepEqual(
+    receiptForMessage(msg('a', me, '2026-12-07T09:00:00', { delivered_at: '2026-12-07T09:01:00' }), { viewerId: me }),
+    { status: 'delivered', time: '2026-12-07T09:01:00' },
+  );
+  assert.deepEqual(
+    receiptForMessage(msg('a', me, '2026-12-07T09:00:00', { is_read: true, read_at: '2026-12-07T09:02:00' }), { viewerId: me }),
+    { status: 'seen', time: '2026-12-07T09:02:00' },
+  );
+  // Seen wins over delivered when both are set.
+  assert.equal(
+    receiptForMessage(msg('a', me, '2026-12-07T09:00:00', { is_read: true, read_at: '2026-12-07T09:02:00', delivered_at: '2026-12-07T09:01:00' }), { viewerId: me }).status,
+    'seen',
+  );
+  // Inbound messages have no receipt.
+  assert.equal(receiptForMessage(msg('a', them, '2026-12-07T09:00:00'), { viewerId: me }), null);
+  // The live socket read timestamp counts as Seen until the next refetch.
+  assert.deepEqual(
+    receiptForMessage(msg('a', me, '2026-12-07T09:00:00'), { viewerId: me, lastReadAt: '2026-12-07T09:05:00' }),
+    { status: 'seen', time: '2026-12-07T09:05:00' },
+  );
+  assert.equal(
+    receiptForMessage(msg('a', me, '2026-12-07T09:00:00'), { viewerId: me, lastReadAt: '2026-12-07T08:00:00' }).status,
+    'sent',
+  );
+});
+
+test('parseMessageHash accepts only the shared #msg-<id> scheme', () => {
+  assert.equal(parseMessageHash('#msg-abc-123'), 'abc-123');
+  assert.equal(parseMessageHash('#msg-'), null);
+  assert.equal(parseMessageHash('#other-1'), null);
+  assert.equal(parseMessageHash(''), null);
+  assert.equal(parseMessageHash(null), null);
+  assert.equal(messageDomId('abc-123'), 'msg-abc-123');
+});
+
+test('quoteSnippet truncates long quotes', () => {
+  assert.equal(quoteSnippet('hello'), 'hello');
+  assert.equal(quoteSnippet('  hello   world  '), 'hello world');
+  assert.equal(quoteSnippet('x'.repeat(200), 10).length, 10);
+  assert.equal(quoteSnippet(null), '');
+});
+
+test('resolveReplyQuote prefers the server quote and marks deleted originals', () => {
+  const reply = msg('r1', me, '2026-12-07T09:05:00', {
+    reply_to_message_id: 'm1',
+    reply_to: { id: 'm1', content: 'original text', sender_id: them, sender_name: 'Them' },
+  });
+  assert.deepEqual(resolveReplyQuote(reply, []), {
+    id: 'm1', content: 'original text', senderId: them, senderName: 'Them', deleted: false,
+  });
+
+  const deleted = msg('r2', me, '2026-12-07T09:06:00', {
+    reply_to_message_id: 'm1',
+    reply_to: { id: 'm1', deleted: true },
+  });
+  assert.equal(resolveReplyQuote(deleted, []).deleted, true);
+
+  const fallback = msg('r3', me, '2026-12-07T09:07:00', { reply_to_message_id: 'm1' });
+  assert.equal(resolveReplyQuote(fallback, [msg('m1', them, '2026-12-07T09:00:00')]).content, 'message m1');
+  assert.equal(resolveReplyQuote(fallback, []), null);
+  assert.equal(resolveReplyQuote(msg('x', me, '2026-12-07T09:00:00'), []), null);
+});

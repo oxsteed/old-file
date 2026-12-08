@@ -100,6 +100,12 @@ export const createBusinessCreditTopup = (businessId, payload, idempotencyKey) =
 export const getBusinessCreditTopup = (businessId, topupId) =>
   api.get(`/businesses/${businessId}/credit-topups/${encodeURIComponent(topupId)}`).then(r => r.data);
 
+// D-1588: the named member's server-resolved top-up currency, for the
+// funder-side panel (the recipient's verified-country currency, not the
+// funder's wallet currency).
+export const getBusinessCreditTopupCurrency = (businessId, memberId) =>
+  api.get(`/businesses/${businessId}/credit-topups/currency`, { params: { memberId } }).then(r => r.data);
+
 // G-22 (D-1317): the business payment methods a funder can fund from.
 // A personal card cannot fund a business-funded top-up.
 export const listBusinessPaymentMethods = (businessId) =>

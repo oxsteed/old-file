@@ -141,7 +141,13 @@ describeDb('Group 13 Slice 4f: fund approved use (676-680)', () => {
 
   // Compliance-gated money paths require a verified identity tier and a
   // fresh 'clear' sanctions screening (see the 4e suite's verifyCustomer).
+  // Slice A (D-1581): top-ups resolve their currency from the member's
+  // verified country, so the fixture user is Didit-verified in the US.
   async function verifyCustomer(user) {
+    await pool.query(
+      `UPDATE users SET didit_status = 'verified', didit_document_country = 'US' WHERE id = $1`,
+      [user.id],
+    );
     await pool.query(
       `INSERT INTO oxsteed_credit_identity_verifications (customer_id, requested_tier, tier, status, expires_at)
        SELECT $1, 1, 1, 'verified', NOW() + INTERVAL '1 year'

@@ -49,6 +49,11 @@ export default function MessengerAvailabilityPicker({
   open = false,
   onClose,
   onSelectSlot,
+  // Slice E (item 49): reschedule prefill. When the current booking slot is
+  // supplied, its date is preselected and the matching slot is marked.
+  prefillDate = null,
+  prefillStart = null,
+  prefillEnd = null,
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
@@ -72,6 +77,13 @@ export default function MessengerAvailabilityPicker({
     [slots, selectedDate],
   );
 
+  // Slice E (item 49): prefer the prefilled reschedule date when it has slots.
+  const pickInitialDate = useCallback((slotsWithMeta) => {
+    const dates = listAvailabilityDates(slotsWithMeta);
+    if (prefillDate && dates.includes(prefillDate)) return prefillDate;
+    return dates[0] || null;
+  }, [prefillDate]);
+
   const loadSlotsForService = useCallback(async (service) => {
     if (!businessId || !service?.id) return;
     setLoadingSlots(true);
@@ -94,7 +106,7 @@ export default function MessengerAvailabilityPicker({
       }));
       setSlots(withMeta);
       setHasTemplate(normalized.hasTemplate || withMeta.length > 0);
-      setSelectedDate(listAvailabilityDates(withMeta)[0] || null);
+      setSelectedDate(pickInitialDate(withMeta));
     } catch {
       setError(t('helperProfile.messenger.availabilityLoadError'));
       setSlots([]);
@@ -102,7 +114,7 @@ export default function MessengerAvailabilityPicker({
     } finally {
       setLoadingSlots(false);
     }
-  }, [businessId, t]);
+  }, [businessId, t, pickInitialDate]);
 
   const load = useCallback(async () => {
     if (!helperId && !businessId) return;
@@ -155,7 +167,7 @@ export default function MessengerAvailabilityPicker({
       }));
       setSlots(withMeta);
       setHasTemplate(normalized.hasTemplate);
-      setSelectedDate(listAvailabilityDates(withMeta)[0] || null);
+      setSelectedDate(pickInitialDate(withMeta));
     } catch {
       setError(t('helperProfile.messenger.availabilityLoadError'));
       setSlots([]);
@@ -163,7 +175,7 @@ export default function MessengerAvailabilityPicker({
     } finally {
       setLoading(false);
     }
-  }, [helperId, businessId, t, loadSlotsForService]);
+  }, [helperId, businessId, t, loadSlotsForService, pickInitialDate]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -220,6 +232,15 @@ export default function MessengerAvailabilityPicker({
           : t('helperProfile.messenger.availabilityHintHelper')}
         {selectedService && !showServiceChooser ? ` · ${selectedService.name}` : ''}
       </p>
+      {prefillDate ? (
+        <p className="messenger-availability__hint">
+          {t('msgMoney.booking.currentSlot', {
+            date: prefillDate,
+            start: String(prefillStart || '').slice(0, 5),
+            end: String(prefillEnd || '').slice(0, 5),
+          })}
+        </p>
+      ) : null}
 
       {showServiceChooser ? (
         <div className="messenger-availability__services" role="listbox" aria-label={t('helperProfile.messenger.availabilityServices')}>
@@ -284,23 +305,30 @@ export default function MessengerAvailabilityPicker({
                 {t('helperProfile.messenger.availabilityNoSlotsDay')}
               </p>
             ) : (
-              daySlots.map((slot) => (
-                <button
-                  key={slot.startIso || `${slot.date}-${slot.start}`}
-                  type="button"
-                  className="messenger-availability__slot"
-                  onClick={() =>
-                    onSelectSlot?.({
-                      ...slot,
-                      serviceId: slot.serviceId ?? selectedService?.id ?? null,
-                      serviceName: slot.serviceName || selectedService?.name || '',
-                      timezone: slot.timezone || resolveClientTimezone(),
-                    })
-                  } data-track-private
-                >
-                  {formatTimeRange(slot, locale)}
-                </button>
-              ))
+              daySlots.map((slot) => {
+                // Slice E (item 49): mark the booking's current slot.
+                const isCurrentSlot = prefillDate
+                  && slot.date === prefillDate
+                  && (!prefillStart || String(slot.start).slice(0, 5) === String(prefillStart).slice(0, 5));
+                return (
+                  <button
+                    key={slot.startIso || `${slot.date}-${slot.start}`}
+                    type="button"
+                    className={`messenger-availability__slot${isCurrentSlot ? ' is-current' : ''}`}
+                    aria-label={isCurrentSlot ? t('msgMoney.booking.currentSlotOption') : undefined}
+                    onClick={() =>
+                      onSelectSlot?.({
+                        ...slot,
+                        serviceId: slot.serviceId ?? selectedService?.id ?? null,
+                        serviceName: slot.serviceName || selectedService?.name || '',
+                        timezone: slot.timezone || resolveClientTimezone(),
+                      })
+                    } data-track-private
+                  >
+                    {formatTimeRange(slot, locale)}
+                  </button>
+                );
+              })
             )}
           </div>
         </>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { loadStripe } from '@stripe/stripe-js';
 import {
   completeLenderBankSession,
+  getLenderAgreement,
   linkLenderBank,
   requestLenderWithdrawal,
   signLenderAgreement,
@@ -47,7 +48,10 @@ export default function LenderSetupPanel({ positions = [], onRefresh }) {
           type="button"
           className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-orange-200 hover:bg-orange-500/10 disabled:opacity-50"
           disabled={busy === 'agreement'}
-          onClick={() => run('agreement', () => signLenderAgreement('lender-agreement-1'))}
+          onClick={() => run('agreement', async () => {
+            const { agreement } = await getLenderAgreement();
+            await signLenderAgreement({ agreementVersion: agreement.version, documentHash: agreement.documentHash });
+          })}
         >
           {t('lender.setup.agreementSign')}
         </button>

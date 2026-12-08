@@ -96,11 +96,19 @@ function validateInput(input) {
   if (!/^[A-Z]{3}$/.test(currencyCode)) errors.currency_code = 'destination_currency_invalid';
   if (holderName.length < 2) errors.holder_name = 'destination_holder_required';
   if (bankName.length < 2) errors.bank_name = 'destination_bank_required';
-  if (!/^[A-Z0-9]{4,34}$/.test(accountNumber)) errors.account_number = 'destination_account_invalid';
-  if (bankCode && !/^[A-Z0-9]{2,40}$/.test(bankCode)) errors.bank_code = 'destination_bank_code_invalid';
   if (!method) errors.verification_method = 'destination_method_invalid';
+  // Slice C (D-1594..D-1596): the account number and bank code must fit
+  // the destination country's payout format (IBAN, sort code, transit,
+  // BSB, ...), and the currency must be that country's currency. A
+  // country with no format fails closed inside the validator
+  // (credit_payout_destination_unsupported), as does a currency that is
+  // not the country's (credit_payout_destination_currency_mismatch);
+  // a number that does not fit the format is a field error, as before.
+  const formats = require('./creditPayoutDestinationFormats');
+  const checked = formats.validateDestinationDetails({ countryCode, currencyCode, bankCode, accountNumber });
+  Object.assign(errors, checked.errors);
   if (Object.keys(errors).length) throw new AppError('Check the bank account details', 400, 'validation_failed', errors);
-  return { countryCode, currencyCode, holderName, bankName, bankCode, accountNumber, method };
+  return { countryCode, currencyCode, holderName, bankName, bankCode: checked.bankCode, accountNumber: checked.accountNumber, method };
 }
 
 async function openReviewCase(client, { userId, destinationId, reason, details }) {
@@ -221,6 +229,22 @@ async function addDestination({ user, input, isImpersonated = false, requestIp =
     if (notice.sent !== true) {
       await pool.query('UPDATE credit_payout_destinations SET verification_sent_at = NULL, updated_at = NOW() WHERE id = $1', [result.row.id]);
       logger.warn('credit_payout_destination.verification_notice_failed', { destinationId: String(result.row.id), userId: user.id, error: notice.error || 'send_failed' });
+    }
+    // D-1574: separate security alert; cash-out pauses for the
+    // cool-down window (enforced as an availability delay on the first
+    // payout in loadPayableDestination).
+    const { config: coolingConfig } = require('./creditCompliance/creditCooling');
+    const hours = coolingConfig().securityCooldownHours;
+    if (hours > 0) {
+      const alert = await notices.sendUserNotice({
+        userId: user.id,
+        key: 'payout_security_hold',
+        params: { last4: result.row.account_last4, hours },
+        idempotencyKey: `credit-destination:${result.row.id}:security-hold`,
+      });
+      if (alert.sent !== true) {
+        logger.warn('credit_payout_destination.security_notice_failed', { destinationId: String(result.row.id), userId: user.id, error: alert.error || 'send_failed' });
+      }
     }
   }
   return view(result.row);
@@ -369,7 +393,21 @@ async function loadPayableDestination(client, { userId, destinationId, currency,
   if (currency && row.currency_code !== currency) throw new AppError('This account is in another currency', 409, 'cashout_destination_currency_mismatch');
   if (countryCode && row.country_code !== countryCode) throw new AppError('This account is in another country', 409, 'cashout_destination_country_mismatch');
   const coolingEnd = row.first_payout_at ? null : new Date(row.cooling_off_until);
-  const availableAt = coolingEnd && coolingEnd > new Date() ? coolingEnd : new Date();
+  // D-1574: the first payout to a new destination also waits out the
+  // security cool-down measured from when the destination was added.
+  // Enforced here as an availability delay (the worker only submits
+  // after availableAt), not as a rejection in requestCashout: a blanket
+  // rejection would mask cashout_destination_unverified for unverified
+  // destinations and freeze cash-outs to proven destinations whenever
+  // any new destination is added.
+  const { config: coolingConfig } = require('./creditCompliance/creditCooling');
+  const securityHours = coolingConfig().securityCooldownHours;
+  const securityEnd = row.first_payout_at || !securityHours ? null
+    : new Date(new Date(row.created_at).getTime() + securityHours * 3600e3);
+  const pendingEnds = [coolingEnd, securityEnd].filter((d) => d && d > new Date());
+  const availableAt = pendingEnds.length
+    ? new Date(Math.max(...pendingEnds.map((d) => d.getTime())))
+    : new Date();
   return { row, availableAt, firstPayout: !row.first_payout_at };
 }
 

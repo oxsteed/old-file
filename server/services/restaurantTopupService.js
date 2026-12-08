@@ -49,6 +49,12 @@ const { postFoodWalletDualEntry } = require('./oxsteedCreditSubBankService');
 const { recordIncident } = require('./incidentStore');
 const { logAdminAction } = require('./auditService');
 const { logFoodWalletOperatorAudit } = require('./foodWalletAuditService');
+const { intentMethodParams, methodTypeFromIntent } = require('./stripePaymentMethodTypes');
+
+// D-1571: how customers may add money at a restaurant. 'manual' =
+// pay at the counter and request a load; 'card' = card/bank checkout in
+// the app; 'both'. Card checkout additionally needs approved eligibility.
+const LOAD_POLICIES = Object.freeze(['manual', 'card', 'both']);
 
 // ── Named constants ─────────────────────────────────────────────────────────
 // Per-top-up bounds and the daily cap (per user per restaurant, trailing
@@ -77,7 +83,7 @@ const CLAWBACK_IDEMPOTENCY_PREFIX = 'restaurant-topup-clawback:';
 const TOPUP_INTENT_TTL_MINUTES = 30;
 
 const ELIGIBILITY_STATUSES = ['not_applied', 'pending', 'approved', 'rejected', 'suspended'];
-const TOPUP_ACTIVE_FOR_CAP_STATUSES = ['pending', 'succeeded', 'requires_attention'];
+const TOPUP_ACTIVE_FOR_CAP_STATUSES = ['pending', 'processing', 'succeeded', 'requires_attention'];
 
 function fail(message, code, status = 400, details) {
   throw new AppError(message, status, code, details);
@@ -353,6 +359,16 @@ async function decideApplication({ restaurantId, adminId, decision, reason, expe
       [parsedId, nextStatus, adminId, normalizedReason]
     );
     const eligibility = rows[0];
+    // D-1571: a first approval turns card loads on next to the manual path
+    // (the same result the migration gave restaurants approved before the
+    // policy existed). Re-approval after a suspension keeps the owner's
+    // own choice.
+    if (decision === 'approve' && (!before || ['not_applied', 'pending', 'rejected'].includes(before.status))) {
+      await client.query(
+        `UPDATE food_restaurants SET credit_load_policy = 'both' WHERE id = $1 AND credit_load_policy = 'manual'`,
+        [parsedId]
+      );
+    }
     await logAdminAction({
       adminId,
       action: `restaurant_topup.eligibility.${decision}`,
@@ -433,7 +449,7 @@ async function assertDailyCap(client, { userId, restaurantId, amountCents }) {
 // Ensure the Stripe PaymentIntent exists for a pending row. Safe for
 // concurrent retries: the deterministic Stripe idempotency key converges on
 // one Stripe object, and the UPDATE only fills in a missing intent id.
-async function ensureRestaurantStripeIntent({ topup, amount, currency, getStripe }) {
+async function ensureRestaurantStripeIntent({ topup, amount, currency, countryCode = null, returnUrl = null, getStripe }) {
   const stripe = getStripe();
   if (topup.stripe_payment_intent_id) {
     const existing = await stripe.paymentIntents.retrieve(topup.stripe_payment_intent_id);
@@ -450,6 +466,16 @@ async function ensureRestaurantStripeIntent({ topup, amount, currency, getStripe
         amount,
         currency: currency.toLowerCase(),
         metadata: { restaurant_topup_id: String(topup.id) },
+        // D-1571: card, wallets and (USD) US bank debit, named
+        // explicitly on the server. D-1584: the method table is per
+        // (restaurant currency, topping-up member's verified country),
+        // so a Dutch member at a EUR restaurant is offered iDEAL and a
+        // US member at the same restaurant is offered card only.
+        ...intentMethodParams(currency, countryCode),
+        // D-1585: the redirect return URL rides the intent, so a 3-D
+        // Secure step or a redirect method (iDEAL, Bancontact) lands
+        // back on the restaurant Credit page.
+        ...(returnUrl ? { return_url: returnUrl } : {}),
       },
       { idempotencyKey: `${STRIPE_INTENT_IDEMPOTENCY_PREFIX}${topup.id}` }
     );
@@ -485,20 +511,40 @@ async function getTopupById(topupId) {
   return rows[0] || null;
 }
 
-async function createTopupIntent({ userId, restaurantId, amountCents, idempotencyKey, getStripe = defaultGetStripe }) {
+async function createTopupIntent({ userId, restaurantId, amountCents, idempotencyKey, countryCode = null, returnUrl = null, getStripe = defaultGetStripe }) {
   if (!userId) fail('Customer is required for a restaurant top-up', 'restaurant_topup_customer_required');
   const parsedRestaurantId = parseRestaurantId(restaurantId);
   if (!parsedRestaurantId) fail('Restaurant not found', 'restaurant_not_found', 404);
   const amount = validateTopupAmount(amountCents);
   const normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+  // D-1585: the server-computed redirect return URL, stored on the row
+  // so the record read carries the same value as the Stripe intent.
+  const storedReturnUrl = typeof returnUrl === 'string' && returnUrl.trim() ? returnUrl.trim().slice(0, 2048) : null;
 
   // Fail-closed gating BEFORE any persistent side effect: the restaurant
   // must be active, its currency must be one the wallet rails support, and
   // OxSteed's eligibility decision must currently be 'approved'.
   const { row: insertedOrExisting, created } = await withTransaction(pool, async (client) => {
     const restaurant = await assertRestaurantActiveForTopups(client, parsedRestaurantId);
-    const currency = normalizeCurrency(restaurant.currency_code);
+    // D-1583: the restaurant's stored currency is the top-up currency.
+    // A restaurant with no currency on file fails closed instead of
+    // silently topping up in USD.
+    const rawCurrency = typeof restaurant.currency_code === 'string' ? restaurant.currency_code.trim() : '';
+    if (!rawCurrency) {
+      fail(
+        'This restaurant has no currency set for top-ups. Ask the restaurant to set one and try again.',
+        'restaurant_topup_currency_unresolved',
+        400,
+      );
+    }
+    const currency = normalizeCurrency(rawCurrency);
     assertSupportedCreditCurrency(currency);
+    // #76 (D-1566): the money-in direction can be paused on its own.
+    await require('./creditDirectionFreezeService').assertDirectionOpen(client, 'money_in');
+    const policy = await getLoadPolicy(client, parsedRestaurantId);
+    if (!policyAllowsCard(policy)) {
+      fail('Card checkout is not offered at this restaurant.', 'restaurant_topup_card_not_offered', 409, { loadPolicy: policy });
+    }
     const eligibility = await getEligibility(client, parsedRestaurantId);
     if (!isEligibilityApproved(eligibility)) {
       fail(
@@ -512,11 +558,11 @@ async function createTopupIntent({ userId, restaurantId, amountCents, idempotenc
 
     const { rows } = await client.query(
       `INSERT INTO restaurant_topups
-         (restaurant_id, user_id, amount_cents, currency, status, idempotency_key, expires_at)
-       VALUES ($1, $2, $3, $4, 'pending', $5, NOW() + ($6 || ' minutes')::INTERVAL)
+         (restaurant_id, user_id, amount_cents, currency, status, idempotency_key, expires_at, return_url)
+       VALUES ($1, $2, $3, $4, 'pending', $5, NOW() + ($6 || ' minutes')::INTERVAL, $7)
        ON CONFLICT (idempotency_key) DO NOTHING
        RETURNING *`,
-      [parsedRestaurantId, userId, amount, currency, normalizedKey, String(TOPUP_INTENT_TTL_MINUTES)]
+      [parsedRestaurantId, userId, amount, currency, normalizedKey, String(TOPUP_INTENT_TTL_MINUTES), storedReturnUrl]
     );
     if (rows[0]) return { row: rows[0], created: true };
     const { rows: existingRows } = await client.query(
@@ -567,7 +613,7 @@ async function createTopupIntent({ userId, restaurantId, amountCents, idempotenc
   }
 
   const currency = normalizeCurrency(topup.currency);
-  const clientSecret = await ensureRestaurantStripeIntent({ topup, amount, currency, getStripe });
+  const clientSecret = await ensureRestaurantStripeIntent({ topup, amount, currency, countryCode, returnUrl: storedReturnUrl || topup.return_url || null, getStripe });
   const canonical = (await getTopupById(topup.id)) || topup;
   return { topup: canonical, clientSecret, replayed: !created };
 }
@@ -605,7 +651,7 @@ async function completeRestaurantTopupFromWebhook({ paymentIntentId, providerEvi
     if (!topup) return { outcome: 'ignored' };
     topupId = topup.id;
     if (topup.status === 'succeeded') return { outcome: 'duplicate', topupId };
-    if (topup.status !== 'pending' && topup.status !== 'requires_attention') {
+    if (topup.status !== 'pending' && topup.status !== 'processing' && topup.status !== 'requires_attention') {
       return { outcome: 'ignored', reason: `status_${topup.status}`, topupId };
     }
 
@@ -643,7 +689,7 @@ async function completeRestaurantTopupFromWebhook({ paymentIntentId, providerEvi
         `UPDATE restaurant_topups
             SET status = 'failed', updated_at = NOW()
           WHERE id = $1 AND status = ANY($2)`,
-        [topup.id, ['pending', 'requires_attention']]
+        [topup.id, ['pending', 'processing', 'requires_attention']]
       );
       await logAdminAction({
         adminId: null,
@@ -688,7 +734,9 @@ async function completeRestaurantTopupFromWebhook({ paymentIntentId, providerEvi
       });
       await client.query(
         `UPDATE restaurant_topups
-            SET status = 'succeeded', wallet_ledger_entry_id = $2, updated_at = NOW()
+            SET status = 'succeeded', wallet_ledger_entry_id = $2, updated_at = NOW(),
+                payment_method_type = COALESCE(payment_method_type,
+                  CASE WHEN processing_at IS NOT NULL THEN 'us_bank_account' ELSE 'card' END)
           WHERE id = $1`,
         [topup.id, entry.id]
       );
@@ -739,9 +787,10 @@ async function completeRestaurantTopupFromWebhook({ paymentIntentId, providerEvi
   return result;
 }
 
-// Webhook: the PaymentIntent failed or was canceled. Only pending rows are
-// marked; succeeded/requires_attention rows keep their state. NEVER credits.
-async function failRestaurantTopupFromWebhook({ paymentIntentId }) {
+// Webhook: the PaymentIntent failed or was canceled. Only pending and
+// processing rows are marked; succeeded/requires_attention rows keep their
+// state. NEVER credits.
+async function failRestaurantTopupFromWebhook({ paymentIntentId, failureCode = null }) {
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       `SELECT id, status FROM restaurant_topups WHERE stripe_payment_intent_id = $1 FOR UPDATE`,
@@ -749,17 +798,101 @@ async function failRestaurantTopupFromWebhook({ paymentIntentId }) {
     );
     const topup = rows[0];
     if (!topup) return { outcome: 'ignored' };
-    if (topup.status !== 'pending') {
+    if (topup.status !== 'pending' && topup.status !== 'processing') {
       return { outcome: 'ignored', reason: `status_${topup.status}` };
     }
+    // D-1569: a debit that fails after 'processing' is a bank return.
+    const code = topup.status === 'processing' ? (failureCode || 'bank_returned') : failureCode;
     await client.query(
       `UPDATE restaurant_topups
-          SET status = 'failed', updated_at = NOW()
+          SET status = 'failed', failure_code = $2, updated_at = NOW()
         WHERE id = $1`,
-      [topup.id]
+      [topup.id, code ? String(code).slice(0, 80) : null]
     );
-    return { outcome: 'failed' };
+    return { outcome: 'failed', bankReturned: topup.status === 'processing' };
   }, 'restaurant_topup_fail');
+}
+
+/** D-1568: a bank debit was accepted and settles in a few days. */
+async function markRestaurantTopupProcessingFromWebhook({ paymentIntentId, methodType = null }) {
+  const { rows } = await pool.query(
+    `UPDATE restaurant_topups
+        SET status = 'processing', processing_at = COALESCE(processing_at, NOW()),
+            payment_method_type = COALESCE($2, payment_method_type),
+            updated_at = NOW()
+      WHERE stripe_payment_intent_id = $1 AND status = 'pending'
+      RETURNING id`,
+    [paymentIntentId, methodType]
+  );
+  return rows[0] ? { outcome: 'processing', topupId: rows[0].id } : { outcome: 'ignored' };
+}
+
+function normalizeLoadPolicy(value) {
+  const v = String(value || '').trim().toLowerCase();
+  return LOAD_POLICIES.includes(v) ? v : null;
+}
+
+function policyAllowsCard(policy) {
+  return policy === 'card' || policy === 'both';
+}
+
+function policyAllowsManual(policy) {
+  return policy === 'manual' || policy === 'both';
+}
+
+async function getLoadPolicy(client, restaurantId) {
+  const { rows } = await (client || pool).query(
+    'SELECT credit_load_policy FROM food_restaurants WHERE id = $1',
+    [restaurantId]
+  );
+  return normalizeLoadPolicy(rows[0]?.credit_load_policy) || 'manual';
+}
+
+/**
+ * D-1571: the restaurant owner/manager picks how customers add money.
+ * Choosing card needs approved eligibility (applied for separately) so a
+ * restaurant cannot strand customers with no working path.
+ */
+async function setLoadPolicy({ restaurantId, actorUserId, policy, requestIp = null, correlationId = null }) {
+  const parsedId = parseRestaurantId(restaurantId);
+  if (!parsedId) fail('Restaurant not found', 'restaurant_not_found', 404);
+  const next = normalizeLoadPolicy(policy);
+  if (!next) fail('Choose manual, card or both', 'restaurant_load_policy_invalid', 400);
+  return withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      'SELECT id, business_id, credit_load_policy FROM food_restaurants WHERE id = $1 FOR UPDATE',
+      [parsedId]
+    );
+    if (!rows[0]) fail('Restaurant not found', 'restaurant_not_found', 404);
+    const before = normalizeLoadPolicy(rows[0].credit_load_policy) || 'manual';
+    if (policyAllowsCard(next)) {
+      const eligibility = await getEligibility(client, parsedId);
+      if (!isEligibilityApproved(eligibility)) {
+        fail(
+          'Card checkout needs approval first. Apply for card top-ups, then choose this option.',
+          'restaurant_topup_not_eligible',
+          409,
+          { eligibilityStatus: eligibility ? eligibility.status : 'not_applied' }
+        );
+      }
+    }
+    if (before !== next) {
+      await client.query(
+        'UPDATE food_restaurants SET credit_load_policy = $2, updated_at = NOW() WHERE id = $1',
+        [parsedId, next]
+      );
+      await logFoodWalletOperatorAudit(client, {
+        restaurantId: parsedId,
+        businessId: rows[0].business_id,
+        operatorUserId: actorUserId,
+        actionType: 'credit_load_policy_changed',
+        requestIp,
+        correlationId,
+        metadata: { before, after: next },
+      });
+    }
+    return { restaurantId: String(parsedId), loadPolicy: next, changed: before !== next };
+  }, 'restaurant_load_policy_set');
 }
 
 // Central webhook entry point for restaurant top-up Stripe events. Returns
@@ -781,10 +914,21 @@ async function applyRestaurantTopupWebhookEvent({ type, object }) {
       });
       return true;
     }
+    case 'payment_intent.processing': {
+      if (!metadata.restaurant_topup_id) return false;
+      await markRestaurantTopupProcessingFromWebhook({
+        paymentIntentId: object.id,
+        methodType: methodTypeFromIntent(object, { processing: true }),
+      });
+      return true;
+    }
     case 'payment_intent.payment_failed':
     case 'payment_intent.canceled': {
       if (!metadata.restaurant_topup_id) return false;
-      await failRestaurantTopupFromWebhook({ paymentIntentId: object.id });
+      await failRestaurantTopupFromWebhook({
+        paymentIntentId: object.id,
+        failureCode: object.last_payment_error?.code || object.cancellation_reason || null,
+      });
       return true;
     }
     default:
@@ -1112,13 +1256,28 @@ async function clawbackTopup({ topupId, adminId, reason, requestIp = null, corre
 
 async function getRestaurantCurrency(restaurantId) {
   const parsedId = parseRestaurantId(restaurantId);
-  if (!parsedId) return 'USD';
+  if (!parsedId) {
+    throw new AppError('Restaurant not found', 'restaurant_not_found', 404);
+  }
   const { rows } = await pool.query(
     `SELECT currency_code FROM food_restaurants WHERE id = $1`,
     [parsedId]
   );
-  const code = rows[0] ? String(rows[0].currency_code || 'USD').toUpperCase() : 'USD';
-  return /^[A-Z]{3}$/.test(code) ? code : 'USD';
+  // D-1583: a missing restaurant or a missing currency fails closed;
+  // the caller (step-up issuance for a top-up) must never label a
+  // challenge USD for a restaurant that has no currency on file.
+  if (!rows[0]) {
+    throw new AppError('Restaurant not found', 'restaurant_not_found', 404);
+  }
+  const code = String(rows[0].currency_code || '').trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(code)) {
+    throw new AppError(
+      'This restaurant has no currency set for top-ups. Ask the restaurant to set one and try again.',
+      'restaurant_topup_currency_unresolved',
+      400,
+    );
+  }
+  return code;
 }
 
 module.exports = {
@@ -1142,6 +1301,13 @@ module.exports = {
   getUserTopup,
   completeRestaurantTopupFromWebhook,
   failRestaurantTopupFromWebhook,
+  markRestaurantTopupProcessingFromWebhook,
   applyRestaurantTopupWebhookEvent,
+  LOAD_POLICIES,
+  normalizeLoadPolicy,
+  policyAllowsCard,
+  policyAllowsManual,
+  getLoadPolicy,
+  setLoadPolicy,
   clawbackTopup,
 };

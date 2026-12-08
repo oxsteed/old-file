@@ -1,0 +1,284 @@
+/* Slice F trust, safety and moderation styles. Uses the messenger shell
+   theme tokens; no inline styles. */
+
+.msg-trust-scam-banner {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ox-warning-border, #b45309);
+  border-radius: 0.75rem;
+  background: var(--ox-warning-bg, #fef3c7);
+  color: var(--ox-warning-text, #78350f);
+}
+
+.msg-trust-scam-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: #b45309;
+  color: #fff;
+  font-weight: 700;
+}
+
+.msg-trust-scam-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.msg-trust-scam-title {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+
+.msg-trust-scam-text {
+  margin: 0;
+}
+
+.msg-trust-scam-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.msg-trust-safety-banner {
+  margin: 0.5rem 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ox-warning-border, #b45309);
+  border-radius: 0.75rem;
+  background: var(--ox-warning-bg, #fef3c7);
+  color: var(--ox-warning-text, #78350f);
+}
+
+.msg-trust-safety-title {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+
+.msg-trust-safety-text {
+  margin: 0 0 0.25rem;
+}
+
+.msg-trust-safety-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+
+.msg-trust-btn {
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--ox-border, #d1d5db);
+  border-radius: 0.5rem;
+  background: var(--ox-surface, #fff);
+  color: var(--ox-text, #111827);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.msg-trust-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.msg-trust-btn-primary {
+  background: var(--ox-primary, #0f766e);
+  border-color: var(--ox-primary, #0f766e);
+  color: #fff;
+}
+
+.msg-trust-btn-danger {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #fff;
+}
+
+.msg-trust-btn-quiet {
+  background: transparent;
+  border-color: transparent;
+}
+
+.msg-trust-label {
+  display: block;
+  margin: 0.5rem 0 0.25rem;
+  font-weight: 600;
+}
+
+.msg-trust-select,
+.msg-trust-textarea {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--ox-border, #d1d5db);
+  border-radius: 0.5rem;
+  background: var(--ox-surface, #fff);
+  color: var(--ox-text, #111827);
+}
+
+.msg-trust-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-weight: 600;
+}
+
+.msg-trust-verified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.msg-trust-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 30;
+  width: min(22rem, 92vw);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 1rem;
+  border-left: 1px solid var(--ox-border, #d1d5db);
+  background: var(--ox-surface, #fff);
+  color: var(--ox-text, #111827);
+  box-shadow: -0.25rem 0 1rem rgba(0, 0, 0, 0.08);
+}
+
+.msg-trust-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.msg-trust-panel-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.msg-trust-section {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ox-border, #e5e7eb);
+}
+
+.msg-trust-section h4 {
+  margin: 0 0 0.5rem;
+}
+
+.msg-trust-section p {
+  margin: 0 0 0.5rem;
+}
+
+.msg-trust-block-form .msg-trust-btn,
+.msg-trust-section .msg-trust-btn {
+  margin-top: 0.5rem;
+}
+
+.msg-trust-block-current p {
+  margin: 0 0 0.5rem;
+}
+
+.msg-trust-support-link {
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+
+.msg-trust-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.msg-trust-modal {
+  width: min(28rem, 92vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: var(--ox-surface, #fff);
+  color: var(--ox-text, #111827);
+}
+
+.msg-trust-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.msg-trust-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.msg-trust-modal-title-wrap h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.msg-trust-modal-close {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.msg-trust-report-preview {
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--ox-muted-bg, #f3f4f6);
+  overflow-wrap: anywhere;
+}
+
+.msg-trust-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.msg-trust-hidden-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--ox-border, #d1d5db);
+  border-radius: 0.5rem;
+}
+
+.msg-trust-paused-notice {
+  margin: 0.5rem 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ox-border, #d1d5db);
+  border-radius: 0.75rem;
+  background: var(--ox-muted-bg, #f3f4f6);
+}
+
+.msg-trust-paused-notice p {
+  margin: 0 0 0.5rem;
+}
+
+.msg-trust-drawer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}

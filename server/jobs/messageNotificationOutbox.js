@@ -116,15 +116,45 @@ async function retryFailedMessageNotifications(ids) {
 
 function normalizePayload(payload) {
   const value = typeof payload === 'string' ? JSON.parse(payload) : (payload || {});
+  const conversationId = value.conversationId || null;
+  const messageId = value.messageId || null;
+  // Slice H (item 78): push/in-app deep link opens the exact conversation
+  // and scrolls to the new message (#msg-<messageId>, consumed by the
+  // thread's hash scroll). Slice H (item 74): digestDelayed marks rows held
+  // 1 hour for the per-conversation email digest.
+  const deepLink = conversationId && messageId
+    ? `/messages/${conversationId}#msg-${messageId}`
+    : null;
   return {
-    conversationId: value.conversationId || null,
-    messageId: value.messageId || null,
+    conversationId,
+    messageId,
     senderName: String(value.senderName || 'OxSteed user').slice(0, 255),
     body: String(value.body || 'New message').slice(0, 500),
-    actionUrl: typeof value.actionUrl === 'string' && value.actionUrl.startsWith('/')
-      ? value.actionUrl.slice(0, 500)
-      : null,
+    actionUrl: deepLink
+      || (typeof value.actionUrl === 'string' && value.actionUrl.startsWith('/')
+        ? value.actionUrl.slice(0, 500)
+        : null),
+    deepLink,
+    digestDelayed: value.digestDelayed === true,
   };
+}
+
+// Slice H (items 73, 76): release a claimed row back to pending at the end
+// of the DND window instead of sending or dropping it.
+async function deferMessageNotification(id, deferUntil, leaseToken) {
+  const updateResult = await db.query(
+    `UPDATE message_notification_outbox
+        SET status = 'pending',
+            next_attempt_at = $2,
+            locked_at = NULL,
+            lease_token = NULL,
+            updated_at = NOW()
+      WHERE id = $1
+        AND status = 'sending'
+        AND lease_token = $3`,
+    [id, deferUntil, leaseToken || null]
+  );
+  return updateResult.rowCount === 1 ? 'deferred' : 'stale';
 }
 
 async function processMessageNotificationOutbox(limit = 100) {
@@ -132,10 +162,33 @@ async function processMessageNotificationOutbox(limit = 100) {
   let sent = 0;
   let retried = 0;
   let failed = 0;
+  let suppressed = 0;
+  let deferred = 0;
 
   for (const row of rows) {
     try {
       const payload = normalizePayload(row.payload);
+      // Slice H (items 73, 74, 76): per-conversation level, 1-hour digest
+      // (send only if still unread), and DND deferral. The gate fails open
+      // to send when its own lookups error, so a prefs failure never drops
+      // a notification silently.
+      let gate = { action: 'send', reason: 'ok' };
+      try {
+        const { applyOutboxGate } = require('../services/msgNotifyService');
+        gate = await applyOutboxGate({ row, payload });
+      } catch (gateError) {
+        logger.warn('Message notification gate failed; sending', { error: gateError.message });
+      }
+      if (gate.action === 'suppress') {
+        const status = await finishMessageNotification(row.id, Number(row.attempts || 0), { success: true }, row.lease_token);
+        if (status !== 'stale') suppressed += 1;
+        continue;
+      }
+      if (gate.action === 'defer') {
+        const outcome = await deferMessageNotification(row.id, gate.deferUntil, row.lease_token);
+        if (outcome === 'deferred') deferred += 1;
+        continue;
+      }
       const result = await sendNotification({
         userId: row.recipient_id,
         type: 'new_message',
@@ -144,6 +197,7 @@ async function processMessageNotificationOutbox(limit = 100) {
         data: {
           conversationId: payload.conversationId || row.conversation_id,
           messageId: payload.messageId || row.message_id,
+          deepLink: payload.deepLink,
         },
         action_url: payload.actionUrl || `/messages/${payload.conversationId || row.conversation_id}`,
         idempotencyKey: `message:${row.message_id}:${row.recipient_id}`,
@@ -164,7 +218,7 @@ async function processMessageNotificationOutbox(limit = 100) {
     }
   }
 
-  return { claimed: rows.length, sent, retried, failed };
+  return { claimed: rows.length, sent, retried, failed, suppressed, deferred };
 }
 
 async function runMessageNotificationOutbox() {
@@ -192,6 +246,7 @@ module.exports = {
   MAX_ATTEMPTS,
   claimMessageNotifications,
   finishMessageNotification,
+  deferMessageNotification,
   listFailedMessageNotifications,
   retryFailedMessageNotifications,
   normalizePayload,

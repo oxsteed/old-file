@@ -1406,6 +1406,16 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         break;
       }
 
+      // D-1568: a bank debit (ACH) was accepted and will settle in a
+      // few business days. Credit and restaurant top-ups show it as
+      // 'processing' instead of waiting on an expiring pending row.
+      case 'payment_intent.processing': {
+        if (await topupService.applyCreditTopupWebhookEvent({ type: event.type, object: event.data.object })) break;
+        if (await restaurantTopupService.applyRestaurantTopupWebhookEvent({ type: event.type, object: event.data.object })) break;
+        logger.info(`Unhandled Stripe event: ${event.type}`);
+        break;
+      }
+
       case 'payment_intent.succeeded': {
         // Booking-request deposits (P3-962): settle even if the native
         // client never confirms.
@@ -1951,7 +1961,11 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         // payout_status against the Stripe transfer. Events without our
         // settlement metadata are not ours.
         const handled = await topupService.applyCreditTopupWebhookEvent({ type: event.type, object: event.data.object });
-        if (!handled) {
+        if (handled) break;
+        // #47 (D-1577): lender payout and withdrawal transfers.
+        const lenderTransfer = await require('../services/lender/transferWebhookService')
+          .applyLenderTransferWebhookEvent({ type: event.type, transfer: event.data.object });
+        if (!lenderTransfer.handled) {
           logger.info(`Unhandled Stripe event: ${event.type}`);
         }
         break;
@@ -2311,6 +2325,13 @@ exports.diditWebhook = async (req, res, next) => {
 
       if (rows.length) {
         const userId = rows[0].user_id;
+
+        // D-1555: keep the issuing country of the verified document. It is
+        // the first input to country access; it only counts while Didit
+        // stays verified (a duplicate or declined identity never does).
+        await require('../services/access/verifiedCountry').recordDocumentCountry(db, {
+          userId, sessionId: session_id, idVerification,
+        });
 
         // Build identity hash from document number + DOB
         const docNumber = idVerification.document_number || '';

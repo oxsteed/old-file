@@ -2885,6 +2885,8 @@
       "destination_bank_required": "Ingresa el nombre del banco.",
       "destination_account_invalid": "Ingresa un número de cuenta válido (letras y dígitos).",
       "destination_bank_code_invalid": "Revisa el código del banco.",
+      "credit_payout_destination_unsupported": "Todavía no podemos pagar a una cuenta bancaria en ese país. Elige una cuenta en un país admitido.",
+      "credit_payout_destination_currency_mismatch": "Esa moneda no coincide con el país de la cuenta. Usa la moneda de ese país e inténtalo de nuevo.",
       "credit_stepup_challenge_invalid": "Ese código no es correcto.",
       "credit_stepup_challenge_expired": "El código venció. Pide uno nuevo.",
       "credit_stepup_challenge_required": "Ingresa el código que te enviamos.",

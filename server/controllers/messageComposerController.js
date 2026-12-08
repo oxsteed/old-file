@@ -1,0 +1,390 @@
+'use strict';
+
+// Slice C (msg 26/27/28): message templates, scheduled messages, @mention
+// members, and live-location updates for the message composer. Every route
+// is authenticated (router.use(authenticate) in routes/messages.js) and
+// verifies the caller participates in the conversation before reading or
+// writing anything in it. Nothing here moves money.
+
+const pool = require('../db');
+const logger = require('../utils/logger');
+const { AppError } = require('../middleware/errorHandler');
+const { sanitizeMessage, } = require('../utils/messageSanitizer');
+const { sanitizeMessageMetadata } = require('../utils/messageMetadata');
+const { deliverDueScheduledMessages } = require('../services/scheduledMessageDelivery');
+
+const ID_PATTERN = /^(?:[1-9][0-9]*|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
+const MAX_TEMPLATE_NAME = 120;
+const MAX_TEMPLATE_BODY = 4000;
+const MAX_TEMPLATE_CATEGORY = 60;
+const MAX_SCHEDULE_AHEAD_DAYS = 30;
+
+function isValidId(value) {
+  return typeof value === 'string' && ID_PATTERN.test(value);
+}
+
+function badRequest(message, fields) {
+  throw new AppError(message, 400, 'validation_failed', fields || {});
+}
+
+/** Caller must be a participant (or active business rep) of the conversation. */
+async function requireConversationParticipant(conversationId, userId) {
+  const result = await pool.query(
+    `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at
+       FROM conversations c
+      WHERE c.id = $1 AND (
+        c.customer_id = $2
+        OR c.helper_id = $2
+        OR (c.business_id IS NOT NULL AND EXISTS(
+          SELECT 1 FROM business_members bm
+          WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
+        ))
+      )`,
+    [conversationId, userId],
+  );
+  if (result.rows.length === 0) throw new AppError('Access denied', 403, 'access_denied');
+  return result.rows[0];
+}
+
+function normalizeAttachments(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 10).map((item) => {
+    if (!item || typeof item !== 'object') return null;
+    const url = typeof item.url === 'string' ? item.url.trim() : '';
+    if (!url) return null;
+    return {
+      url: url.slice(0, 2048),
+      type: typeof item.type === 'string' ? item.type.slice(0, 120) : null,
+      filename: typeof item.filename === 'string' ? item.filename.slice(0, 255)
+        : typeof item.name === 'string' ? item.name.slice(0, 255) : null,
+      key: typeof item.key === 'string' ? item.key.slice(0, 1024) : null,
+    };
+  }).filter(Boolean);
+}
+
+// ── Message templates (msg 28) ─────────────────────────────────────
+
+async function listTemplates(req, res, next) {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, name, body, category, use_count, created_at, updated_at
+         FROM message_templates
+        WHERE user_id = $1
+        ORDER BY updated_at DESC`,
+      [req.user.id],
+    );
+    res.json(rows);
+  } catch (err) { next(err); }
+}
+
+async function createTemplate(req, res, next) {
+  try {
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
+    const category = typeof req.body.category === 'string' && req.body.category.trim()
+      ? req.body.category.trim().slice(0, MAX_TEMPLATE_CATEGORY) : 'general';
+    const fields = {};
+    if (!name) fields.name = 'Name is required';
+    if (name.length > MAX_TEMPLATE_NAME) fields.name = 'Name is too long';
+    if (!body) fields.body = 'Body is required';
+    if (body.length > MAX_TEMPLATE_BODY) fields.body = 'Body is too long (max 4000 characters)';
+    if (Object.keys(fields).length) badRequest('Validation failed', fields);
+    const { rows } = await pool.query(
+      `INSERT INTO message_templates (user_id, name, body, category)
+       VALUES ($1, $2, $3, $4) RETURNING *`,
+      [req.user.id, name, body, category],
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) { next(err); }
+}
+
+async function updateTemplate(req, res, next) {
+  try {
+    if (!isValidId(req.params.templateId)) badRequest('Invalid template id');
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
+    const category = typeof req.body.category === 'string' && req.body.category.trim()
+      ? req.body.category.trim().slice(0, MAX_TEMPLATE_CATEGORY) : 'general';
+    const fields = {};
+    if (!name) fields.name = 'Name is required';
+    if (name.length > MAX_TEMPLATE_NAME) fields.name = 'Name is too long';
+    if (!body) fields.body = 'Body is required';
+    if (body.length > MAX_TEMPLATE_BODY) fields.body = 'Body is too long (max 4000 characters)';
+    if (Object.keys(fields).length) badRequest('Validation failed', fields);
+    const { rows } = await pool.query(
+      `UPDATE message_templates
+          SET name = $1, body = $2, category = $3, updated_at = NOW()
+        WHERE id = $4 AND user_id = $5 RETURNING *`,
+      [name, body, category, req.params.templateId, req.user.id],
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Template not found' });
+    res.json(rows[0]);
+  } catch (err) { next(err); }
+}
+
+async function deleteTemplate(req, res, next) {
+  try {
+    if (!isValidId(req.params.templateId)) badRequest('Invalid template id');
+    const { rowCount } = await pool.query(
+      'DELETE FROM message_templates WHERE id = $1 AND user_id = $2',
+      [req.params.templateId, req.user.id],
+    );
+    if (!rowCount) return res.status(404).json({ error: 'Template not found' });
+    res.json({ success: true });
+  } catch (err) { next(err); }
+}
+
+async function incrementTemplateUse(req, res, next) {
+  try {
+    if (!isValidId(req.params.templateId)) badRequest('Invalid template id');
+    const { rowCount } = await pool.query(
+      `UPDATE message_templates SET use_count = use_count + 1, updated_at = NOW()
+        WHERE id = $1 AND user_id = $2`,
+      [req.params.templateId, req.user.id],
+    );
+    if (!rowCount) return res.status(404).json({ error: 'Template not found' });
+    res.json({ success: true });
+  } catch (err) { next(err); }
+}
+
+// ── Scheduled messages (msg 26) ───────────────────────────────────
+
+function parseScheduledFor(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date;
+}
+
+async function createScheduled(req, res, next) {
+  try {
+    const { conversationId } = req.params;
+    if (!isValidId(conversationId)) badRequest('Invalid conversation id');
+    const conv = await requireConversationParticipant(conversationId, req.user.id);
+    if (conv.status === 'archived' || conv.archived_at) {
+      throw new AppError('Conversation is archived', 409, 'conversation_archived');
+    }
+    if (conv.status === 'blocked') {
+      throw new AppError('Conversation is blocked', 409, 'conversation_blocked');
+    }
+    const rawContent = typeof req.body.content === 'string' ? req.body.content.trim() : '';
+    const attachments = normalizeAttachments(req.body.attachments);
+    const metadata = sanitizeMessageMetadata(req.body.metadata);
+    const scheduledFor = parseScheduledFor(req.body.scheduled_for || req.body.scheduledFor);
+    const fields = {};
+    if (!rawContent && attachments.length === 0 && metadata.kind !== 'location') {
+      fields.content = 'Message content or attachment is required';
+    }
+    if (rawContent.length > MAX_TEMPLATE_BODY) fields.content = 'Message too long (max 4000 characters)';
+    if (!scheduledFor) fields.scheduled_for = 'A valid send time is required';
+    else if (scheduledFor.getTime() <= Date.now() + 30 * 1000) {
+      fields.scheduled_for = 'Send time must be at least 30 seconds in the future';
+    } else if (scheduledFor.getTime() > Date.now() + MAX_SCHEDULE_AHEAD_DAYS * 24 * 60 * 60 * 1000) {
+      fields.scheduled_for = 'Send time must be within 30 days';
+    }
+    if (Object.keys(fields).length) badRequest('Validation failed', fields);
+    const content = sanitizeMessage(rawContent);
+    const { rows } = await pool.query(
+      `INSERT INTO scheduled_messages
+         (conversation_id, sender_id, content, attachments, metadata, scheduled_for)
+       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6) RETURNING *`,
+      [conversationId, req.user.id, content, JSON.stringify(attachments),
+        JSON.stringify(metadata), scheduledFor.toISOString()],
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) { next(err); }
+}
+
+async function listScheduled(req, res, next) {
+  try {
+    const { conversationId } = req.params;
+    if (!isValidId(conversationId)) badRequest('Invalid conversation id');
+    await requireConversationParticipant(conversationId, req.user.id);
+    const { rows } = await pool.query(
+      `SELECT * FROM scheduled_messages
+        WHERE conversation_id = $1 AND sender_id = $2
+          AND status IN ('pending', 'failed')
+        ORDER BY scheduled_for ASC`,
+      [conversationId, req.user.id],
+    );
+    res.json(rows);
+  } catch (err) { next(err); }
+}
+
+async function updateScheduled(req, res, next) {
+  try {
+    const { conversationId, scheduledId } = req.params;
+    if (!isValidId(conversationId) || !isValidId(scheduledId)) badRequest('Invalid id');
+    await requireConversationParticipant(conversationId, req.user.id);
+    const existing = await pool.query(
+      `SELECT * FROM scheduled_messages
+        WHERE id = $1 AND conversation_id = $2 AND sender_id = $3 AND status = 'pending'`,
+      [scheduledId, conversationId, req.user.id],
+    );
+    if (!existing.rows.length) {
+      return res.status(404).json({ error: 'Scheduled message not found or already sent' });
+    }
+    const row = existing.rows[0];
+    const rawContent = typeof req.body.content === 'string'
+      ? req.body.content.trim() : row.content;
+    const scheduledFor = req.body.scheduled_for || req.body.scheduledFor
+      ? parseScheduledFor(req.body.scheduled_for || req.body.scheduledFor)
+      : new Date(row.scheduled_for);
+    const fields = {};
+    if (!rawContent && (!row.attachments || row.attachments.length === 0)) {
+      fields.content = 'Message content or attachment is required';
+    }
+    if (rawContent.length > MAX_TEMPLATE_BODY) fields.content = 'Message too long (max 4000 characters)';
+    if (!scheduledFor) fields.scheduled_for = 'A valid send time is required';
+    else if (scheduledFor.getTime() <= Date.now() + 30 * 1000) {
+      fields.scheduled_for = 'Send time must be at least 30 seconds in the future';
+    } else if (scheduledFor.getTime() > Date.now() + MAX_SCHEDULE_AHEAD_DAYS * 24 * 60 * 60 * 1000) {
+      fields.scheduled_for = 'Send time must be within 30 days';
+    }
+    if (Object.keys(fields).length) badRequest('Validation failed', fields);
+    const { rows } = await pool.query(
+      `UPDATE scheduled_messages
+          SET content = $1, scheduled_for = $2, updated_at = NOW()
+        WHERE id = $3 RETURNING *`,
+      [sanitizeMessage(rawContent), scheduledFor.toISOString(), scheduledId],
+    );
+    res.json(rows[0]);
+  } catch (err) { next(err); }
+}
+
+async function cancelScheduled(req, res, next) {
+  try {
+    const { conversationId, scheduledId } = req.params;
+    if (!isValidId(conversationId) || !isValidId(scheduledId)) badRequest('Invalid id');
+    await requireConversationParticipant(conversationId, req.user.id);
+    const { rows } = await pool.query(
+      `UPDATE scheduled_messages
+          SET status = 'cancelled', updated_at = NOW()
+        WHERE id = $1 AND conversation_id = $2 AND sender_id = $3 AND status = 'pending'
+        RETURNING *`,
+      [scheduledId, conversationId, req.user.id],
+    );
+    if (!rows.length) {
+      return res.status(404).json({ error: 'Scheduled message not found or already sent' });
+    }
+    res.json(rows[0]);
+  } catch (err) { next(err); }
+}
+
+async function deliverDue(req, res, next) {
+  try {
+    const { conversationId } = req.params;
+    if (!isValidId(conversationId)) badRequest('Invalid conversation id');
+    await requireConversationParticipant(conversationId, req.user.id);
+    const result = await deliverDueScheduledMessages(pool, { conversationId, limit: 10 });
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+// ── @mention members (msg 27) ──────────────────────────────────────
+
+async function listMembers(req, res, next) {
+  try {
+    const { conversationId } = req.params;
+    if (!isValidId(conversationId)) badRequest('Invalid conversation id');
+    const conv = await requireConversationParticipant(conversationId, req.user.id);
+    const members = new Map();
+    const { rows: users } = await pool.query(
+      `SELECT id, first_name, last_name FROM users WHERE id IN ($1, $2)`,
+      [conv.customer_id, conv.helper_id],
+    );
+    for (const user of users) {
+      const name = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'User';
+      members.set(String(user.id), {
+        id: String(user.id),
+        name,
+        role: String(user.id) === String(conv.helper_id) ? 'helper' : 'customer',
+      });
+    }
+    if (conv.business_id) {
+      const { rows: reps } = await pool.query(
+        `SELECT u.id, u.first_name, u.last_name
+           FROM business_members bm
+           JOIN users u ON u.id = bm.member_id
+          WHERE bm.business_id = $1 AND bm.status = 'active'`,
+        [conv.business_id],
+      );
+      for (const rep of reps) {
+        const name = `${rep.first_name || ''} ${rep.last_name || ''}`.trim() || 'User';
+        members.set(String(rep.id), { id: String(rep.id), name, role: 'business' });
+      }
+    }
+    res.json([...members.values()].sort((a, b) => a.name.localeCompare(b.name)));
+  } catch (err) { next(err); }
+}
+
+// ── Live location updates (msg 25) ─────────────────────────────────
+
+async function updateLocation(req, res, next) {
+  try {
+    const { conversationId, messageId } = req.params;
+    if (!isValidId(conversationId) || !isValidId(messageId)) badRequest('Invalid id');
+    await requireConversationParticipant(conversationId, req.user.id);
+    const { rows } = await pool.query(
+      `SELECT id, sender_id, metadata FROM messages
+        WHERE id = $1 AND conversation_id = $2 AND deleted_at IS NULL`,
+      [messageId, conversationId],
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Message not found' });
+    const message = rows[0];
+    if (String(message.sender_id) !== String(req.user.id)) {
+      throw new AppError('Only the sender can update a shared location', 403, 'access_denied');
+    }
+    const metadata = message.metadata || {};
+    if (metadata.kind !== 'location' || !metadata.location || metadata.location.live !== true) {
+      return res.status(409).json({ error: 'Message is not a live location share' });
+    }
+    const liveUntil = metadata.location.liveUntil
+      ? new Date(metadata.location.liveUntil) : null;
+    if (req.body.stop === true) {
+      const nextMetadata = {
+        ...metadata,
+        location: { ...metadata.location, live: false },
+      };
+      const updated = await pool.query(
+        'UPDATE messages SET metadata = $1::jsonb WHERE id = $2 RETURNING *',
+        [JSON.stringify(nextMetadata), messageId],
+      );
+      return res.json(updated.rows[0]);
+    }
+    if (!liveUntil || liveUntil.getTime() <= Date.now()) {
+      return res.status(409).json({ error: 'Live location share has expired' });
+    }
+    const latitude = typeof req.body.latitude === 'number' ? req.body.latitude : null;
+    const longitude = typeof req.body.longitude === 'number' ? req.body.longitude : null;
+    if (latitude == null || longitude == null
+      || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      badRequest('Validation failed', { location: 'Valid latitude and longitude are required' });
+    }
+    const nextMetadata = {
+      ...metadata,
+      location: { ...metadata.location, latitude, longitude },
+    };
+    const updated = await pool.query(
+      'UPDATE messages SET metadata = $1::jsonb WHERE id = $2 RETURNING *',
+      [JSON.stringify(nextMetadata), messageId],
+    );
+    res.json(updated.rows[0]);
+  } catch (err) { next(err); }
+}
+
+module.exports = {
+  listTemplates,
+  createTemplate,
+  updateTemplate,
+  deleteTemplate,
+  incrementTemplateUse,
+  createScheduled,
+  listScheduled,
+  updateScheduled,
+  cancelScheduled,
+  deliverDue,
+  listMembers,
+  updateLocation,
+  requireConversationParticipant,
+};

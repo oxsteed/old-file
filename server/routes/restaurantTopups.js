@@ -18,6 +18,7 @@ const { scopeExempt } = require('../middleware/scopeGates');
 const { authenticate } = require('../middleware/auth');
 const { restaurantTopupIntentLimiter } = require('../middleware/rateLimiter');
 const { requirePayoutMutationManager } = require('../controllers/restaurantPayoutController');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { errorHandler } = require('../middleware/errorHandler');
 const ctrl = require('../controllers/restaurantTopupController');
 
@@ -36,10 +37,19 @@ router.get(
   authenticate,
   scopeExempt('customer-self-service'), ctrl.getEligibility
 );
+// D-1571: owner/manager picks manual, card, or both.
+router.put(
+  '/:restaurantId/credit-load-policy',
+  authenticate,
+  rejectImpersonated,
+  requirePayoutMutationManager,
+  ctrl.setLoadPolicy
+);
 router.post(
   '/:restaurantId/topups',
   authenticate,
   restaurantTopupIntentLimiter,
+  rejectImpersonated,
   scopeExempt('customer-self-service'), ctrl.createTopup
 );
 router.post(

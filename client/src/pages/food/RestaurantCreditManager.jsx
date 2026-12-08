@@ -7,8 +7,11 @@ import {
   declineMerchantFoodWalletCreditRequest,
   formatFoodMoney,
   getMerchantCreditApproval,
+  getMerchantWalletLoadProof,
+  getRestaurantTopupEligibility,
   grantMerchantFoodWalletCredit,
   listMerchantFoodWalletCreditRequests,
+  setRestaurantCreditLoadPolicy,
 } from '../../api/food';
 import { apiErrorMessage } from './foodShared';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
@@ -54,6 +57,14 @@ export default function RestaurantCreditManager({ restaurant }) {
   const [refundConfirming, setRefundConfirming] = useState(false);
   const [refundWorking, setRefundWorking] = useState(false);
   const [approval, setApproval] = useState(null);
+  // D-1571: which ways customers can add money here. Loaded from the
+  // top-up eligibility response; hidden until it arrives so the control
+  // never shows a policy the server does not have.
+  const [loadPolicy, setLoadPolicy] = useState(null);
+  const [loadPolicyApproved, setLoadPolicyApproved] = useState(false);
+  const [savingPolicy, setSavingPolicy] = useState(false);
+  // D-1572: which request's private receipt is being opened.
+  const [openingProofId, setOpeningProofId] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,6 +95,51 @@ export default function RestaurantCreditManager({ restaurant }) {
       .catch(() => { if (active) setApproval(null); });
     return () => { active = false; };
   }, [restaurant.id]);
+
+  // D-1571: read the current load policy and whether card checkout is
+  // approved. Card and both stay disabled until approval; the server
+  // re-checks on save either way.
+  useEffect(() => {
+    let active = true;
+    getRestaurantTopupEligibility(restaurant.id)
+      .then((data) => {
+        if (!active) return;
+        setLoadPolicy(data?.loadOptions?.policy || null);
+        setLoadPolicyApproved(data?.eligibility?.status === 'approved');
+      })
+      .catch(() => { if (active) { setLoadPolicy(null); setLoadPolicyApproved(false); } });
+    return () => { active = false; };
+  }, [restaurant.id]);
+
+  const changeLoadPolicy = async (next) => {
+    if (!next || next === loadPolicy || savingPolicy) return;
+    setSavingPolicy(true);
+    try {
+      const result = await setRestaurantCreditLoadPolicy(restaurant.id, next);
+      setLoadPolicy(result?.loadPolicy || next);
+      toast.success(t('food.creditCenter.manager.loadPolicySaved'));
+    } catch (error) {
+      toast.error(apiErrorMessage(error, t('food.creditCenter.manager.loadPolicySaveFailed')));
+    } finally {
+      setSavingPolicy(false);
+    }
+  };
+
+  // D-1572: a private receipt opens through a short signed link. The
+  // link is fetched on demand and never stored in the page.
+  const openProof = async (request) => {
+    if (!request?.proofUploadId || openingProofId) return;
+    setOpeningProofId(request.id);
+    try {
+      const proof = await getMerchantWalletLoadProof(restaurant.id, request.id);
+      if (!proof?.url) throw new Error('proof-url-missing');
+      window.open(proof.url, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      toast.error(apiErrorMessage(error, t('food.creditCenter.manager.proofOpenFailed')));
+    } finally {
+      setOpeningProofId(null);
+    }
+  };
 
   const approve = async (request) => {
     setWorkingId(request.id);
@@ -247,6 +303,26 @@ export default function RestaurantCreditManager({ restaurant }) {
         </div>
       )}
 
+      {/* D-1571: how customers add money here. Card needs approved
+          eligibility; the server enforces it on save either way. */}
+      {loadPolicy && (
+        <div className="fd-credit-policy">
+          <strong>{t('food.creditCenter.manager.loadPolicyTitle')}</strong>
+          <p className="fd-card-meta">{t('food.creditCenter.manager.loadPolicyIntro')}</p>
+          {[
+            { value: 'manual', label: t('food.creditCenter.manager.loadPolicyManual'), detail: t('food.creditCenter.manager.loadPolicyManualDetail'), disabled: false },
+            { value: 'card', label: t('food.creditCenter.manager.loadPolicyCard'), detail: t('food.creditCenter.manager.loadPolicyCardDetail'), disabled: !loadPolicyApproved },
+            { value: 'both', label: t('food.creditCenter.manager.loadPolicyBoth'), detail: t('food.creditCenter.manager.loadPolicyBothDetail'), disabled: !loadPolicyApproved },
+          ].map((option) => (
+            <label key={option.value} className="fd-credit-policy-option">
+              <input type="radio" name="credit-load-policy" value={option.value} checked={loadPolicy === option.value} disabled={option.disabled || savingPolicy} onChange={() => changeLoadPolicy(option.value)} data-track-private />
+              <span><strong>{option.label}</strong><small>{option.detail}</small></span>
+            </label>
+          ))}
+          {!loadPolicyApproved && <p className="fd-card-meta">{t('food.creditCenter.manager.loadPolicyCardNeedsApproval')}</p>}
+        </div>
+      )}
+
       {/* Funding step: approval isn't complete until the reserve is funded. */}
       {approval && approval.status === 'approved' && approval.fundingStatus !== 'funded' && (
         <RestaurantCreditFundingPanel restaurant={restaurant} approval={approval} onFunded={load} />
@@ -351,8 +427,16 @@ export default function RestaurantCreditManager({ restaurant }) {
                 </div>
                 <div className="fd-credit-proof-row">
                   {proof.reference && <span><small>{t('food.creditCenter.manager.confirmation')}</small><strong>{proof.reference}</strong></span>}
-                  {proof.attachmentUrl && <a href={proof.attachmentUrl} target="_blank" rel="noreferrer" data-track-private>{t('food.creditCenter.manager.viewReceipt')}</a>}
-                  {!proof.reference && !proof.attachmentUrl && <span className="fd-card-meta">{t('food.creditCenter.manager.noProof')}</span>}
+                  {request.proofUploadId && (
+                    <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" disabled={String(openingProofId) === String(request.id)} onClick={() => openProof(request)} data-track-private>{t('food.creditCenter.manager.viewReceipt')}</button>
+                  )}
+                  {proof.attachmentUrl && (
+                    <>
+                      <a href={proof.attachmentUrl} target="_blank" rel="noreferrer" data-track-private>{t('food.creditCenter.manager.viewReceipt')}</a>
+                      <span className="fd-card-meta">{t('food.creditCenter.manager.proofUnchecked')}</span>
+                    </>
+                  )}
+                  {!proof.reference && !proof.attachmentUrl && !request.proofUploadId && <span className="fd-card-meta">{t('food.creditCenter.manager.noProof')}</span>}
                 </div>
                 {request.note && <p className="fd-credit-request-note">{request.note}</p>}
 

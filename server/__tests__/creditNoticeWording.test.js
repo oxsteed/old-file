@@ -17,12 +17,16 @@ const PAYOUT_KEYS = [
   'cashout_held_for_review',
   'reverification_required',
   'cashout_dispute_received',
+  // D-1574: the 24 h security hold on a new payout account is payout
+  // framing too; its copy must stay free of "cash-out" like the rest.
+  'payout_security_hold',
 ];
 
 const PARAMS = {
   last4: '4242',
   bank: 'Test Bank',
   days: 3,
+  hours: 24,
   date: '2026-12-15',
   amount_minor: 2500,
   currency: 'USD',

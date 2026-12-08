@@ -2990,6 +2990,41 @@
       "error_resolution": "Rezolisyon erè"
     }
   },
+  "creditPay": {
+    "bankProcessing": "Peman bank ou a ap trete. Anjeneral li konfime nan kèk jou ouvrab. N ap ajoute lajan an nan balans ou touswit apre li konfime.",
+    "bankTitle": "{{bank}} ••{{last4}}",
+    "bankFallback": "Kont bank",
+    "cardTitle": "{{brand}} ••{{last4}}",
+    "cardFallback": "Kat",
+    "bankDetail": "Kont bank",
+    "cardExpires": "Ekspire {{month}}/{{year}}",
+    "payWith": "Peye ak",
+    "removed": "Mwayen peman an retire.",
+    "removeFailed": "Nou pa t ka retire mwayen peman sa a.",
+    "remove": "Retire",
+    "removeLabel": "Retire {{method}}",
+    "newMethod": "Nouvo kat oswa kont bank",
+    "newMethodDetail": "Peye ak yon kat oswa yon kont bank ou poko anrejistre.",
+    "saveMethod": "Anrejistre yon kat oswa yon kont bank",
+    "proofInvalid": "Chwazi yon resi JPG, PNG, WebP oswa PDF ki mwens pase 10 MB.",
+    "errors": {
+      "credit_recent_load_cooling": "Ou te ajoute lajan resaman. Tann peryòd refwadisman an fini anvan ou retire l.",
+      "cashout_security_cooldown": "Ou te chanje destinasyon peman ou resaman. Ou ka retire lajan ankò 24 èdtan apre chanjman an, pou sekirite.",
+      "restaurant_topup_card_not_offered": "Restoran sa a pa ofri rechaj ak kat.",
+      "restaurant_manual_load_not_offered": "Restoran sa a pa aksepte demann chaj manyèl.",
+      "credit_saved_methods_full": "Ou gen deja 5 mwayen peman anrejistre. Retire youn anvan ou anrejistre yon lòt.",
+      "credit_saved_method_not_found": "Mwayen peman anrejistre sa a pa egziste ankò.",
+      "credit_setup_incomplete": "Mwayen peman sa a poko pare. Eseye anrejistre l ankò.",
+      "proof_upload_in_use": "Resi sa a deja tache ak yon lòt demann.",
+      "proof_upload_not_found": "Nou pa t ka jwenn resi sa a. Voye l ankò.",
+      "proof_upload_failed": "Voye resi a echwe. Tcheke fichye a epi eseye ankò.",
+  "credit_currency_unresolved": "Nou pa t ka konnen ki lajan pou nou itilize. Tcheke si peyi ou verifye epi eseye ankò.",
+  "credit_currency_mismatch": "Lajan rechaj sa a pa koresponn ak peyi verifye ou. Aktualize epi eseye ankò.",
+  "restaurant_topup_currency_unresolved": "Restoran sa a pa gen okenn lajan defini pou rechaj. Mande restoran an pou l defini youn epi eseye ankò.",
+  "credit_payout_destination_unsupported": "Nou poko ka peye nan yon kont labank nan peyi sa a. Chwazi yon kont nan yon peyi nou sipòte.",
+  "credit_payout_destination_currency_mismatch": "Lajan sa a pa koresponn ak peyi kont lan. Sèvi ak lajan peyi sa a epi eseye ankò."
+    }
+  },
   "walletTopup": {
     "unavailableTitle": "Ajoute kredi pa disponib kounye a",
     "unavailableCopy": "Peman kat yo poko konfigire pou aplikasyon sa a. Eseye ankò pita oswa kontakte sipò.",
@@ -3014,6 +3049,7 @@
     "businessCredited": "Kredi a ajoute pou manm lan.",
     "status": {
       "pending": "An atant",
+      "processing": "Ap trete",
       "completed": "Kredite",
       "failed": "Echwe",
       "requires_attention": "Bezwen atansyon"
@@ -3026,6 +3062,7 @@
     "pendingVsPosted": "Yon rechaj rete annatant jiskaske peman kat ou a konfime. Pandan li annatant, lajan an poko nan balans ou. Li rive lè rechaj la parèt kòm Kredite.",
     "statusExplanation": {
       "pending": "Peman ou a ap trete toujou. Lajan an poko nan balans ou epi ou pa ka depanse l. Li rive touswit apre peman an konfime. Si li rete annatant apre 30 minit, rechaj la ekspire epi li echwe.",
+      "processing": "Peman bank ou a ap trete. Lajan an poko nan balans ou epi ou pa ka depanse l. Li rive touswit apre peman bank lan konfime, anjeneral nan kèk jou ouvrab.",
       "completed": "Peman ou a konfime epi lajan an nan balans ou. Ou ka depanse l kounye a.",
       "failed": "Peman ou a pa t pase epi okenn lajan pa t ajoute. Balans ou pa chanje. Ou ka eseye rechaj sa a ankò depi nan dosye sa a; nouvo esè a kòmanse yon nouvo peman pou menm montan an.",
       "requires_attention": "Nou te resevwa peman ou a, men nou poko ka ajoute l nan balans ou. Ekip nou an deja avèti epi l ap gade sa. Pa kòmanse yon nouvo rechaj pou menm montan an jiskaske sa rezoud."

@@ -32,7 +32,7 @@ test('conversationStartRequestBody omits empty ids', () => {
 test('toStoredAttachment maps upload aliases', () => {
   assert.deepEqual(
     toStoredAttachment({ url: 'https://cdn.example/a.jpg', name: 'a.jpg', mimeType: 'image/jpeg' }),
-    { url: 'https://cdn.example/a.jpg', type: 'image/jpeg', filename: 'a.jpg' },
+    { url: 'https://cdn.example/a.jpg', type: 'image/jpeg', filename: 'a.jpg', size: null, caption: null },
   );
   assert.equal(toStoredAttachment({ name: 'missing-url' }), null);
   assert.equal(isImageAttachment({ type: 'image/png' }), true);
