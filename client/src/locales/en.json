@@ -37347,6 +37347,13 @@
         "contents": "On this page",
         "link": "Read our interview tips",
         "buildResume": "Build your résumé",
+        "checklist": {
+          "title": "Quick checklist",
+          "item1": "ID and work authorization ready",
+          "item2": "Quiet place with good signal",
+          "item3": "Arrive ten minutes early",
+          "item4": "One or two questions ready for the employer"
+        },
         "sections": {
           "before": {
             "title": "Before the interview",
@@ -37357,6 +37364,10 @@
           },
           "questions": {
             "title": "Common questions",
+            "q1": "Tell me about yourself",
+            "q2": "Why do you want to work here?",
+            "q3": "When can you start, and which shifts can you work?",
+            "q4": "Questions you can ask",
             "p1": "“Tell me about yourself”: two or three sentences about your work, then why this job.",
             "p2": "“Why do you want to work here?”: connect something real about the company to what you are good at.",
             "p3": "“When can you start and which shifts can you work?”: answer clearly and honestly.",

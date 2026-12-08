@@ -37347,6 +37347,13 @@
         "contents": "Sou paj sa a",
         "link": "Li konsèy nou pou entèvyou",
         "buildResume": "Fè CV ou",
+        "checklist": {
+          "title": "Lis rapid",
+          "item1": "Kat idantite ak otorizasyon travay pare",
+          "item2": "Yon kote kalm ak bon siyal",
+          "item3": "Rive dis minit anvan",
+          "item4": "Youn oswa de kesyon pare pou anplwayè a"
+        },
         "sections": {
           "before": {
             "title": "Anvan entèvyou a",
@@ -37357,6 +37364,10 @@
           },
           "questions": {
             "title": "Kesyon abityèl",
+            "q1": "Pale m de ou",
+            "q2": "Poukisa ou vle travay isit la?",
+            "q3": "Kilè ou ka kòmanse, epi ki orè ou ka travay?",
+            "q4": "Kesyon ou ka poze",
             "p1": "“Pale m de ou”: de oswa twa fraz sou travay ou ak poukisa ou vle travay sa a.",
             "p2": "“Poukisa ou vle travay isit la?”: konekte yon bagay vre sou konpayi an ak sa ou fè byen.",
             "p3": "“Ki lè ou ka kòmanse, ki orè ou ka fè?”: reponn klè ak onètete.",

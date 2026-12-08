@@ -37347,6 +37347,13 @@
         "contents": "En esta página",
         "link": "Lee nuestros consejos para entrevistas",
         "buildResume": "Crea tu currículum",
+        "checklist": {
+          "title": "Lista rápida",
+          "item1": "Documento de identidad y autorización de trabajo listos",
+          "item2": "Un lugar tranquilo con buena señal",
+          "item3": "Llega diez minutos antes",
+          "item4": "Una o dos preguntas listas para el empleador"
+        },
         "sections": {
           "before": {
             "title": "Antes de la entrevista",
@@ -37357,6 +37364,10 @@
           },
           "questions": {
             "title": "Preguntas habituales",
+            "q1": "Háblame de ti",
+            "q2": "¿Por qué quieres trabajar aquí?",
+            "q3": "¿Cuándo puedes empezar y qué turnos puedes trabajar?",
+            "q4": "Preguntas que puedes hacer",
             "p1": "“Háblame de ti”: dos o tres frases sobre tu trabajo y por qué quieres este empleo.",
             "p2": "“¿Por qué quieres trabajar aquí?”: relaciona algo real de la empresa con lo que haces bien.",
             "p3": "“¿Cuándo puedes empezar y qué turnos puedes hacer?”: responde con claridad y sinceridad.",

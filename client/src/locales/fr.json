@@ -37347,6 +37347,13 @@
         "contents": "Sur cette page",
         "link": "Lisez nos conseils d’entretien",
         "buildResume": "Créez votre CV",
+        "checklist": {
+          "title": "Liste rapide",
+          "item1": "Pièce d'identité et autorisation de travail prêtes",
+          "item2": "Un endroit calme avec un bon signal",
+          "item3": "Arrivez dix minutes en avance",
+          "item4": "Une ou deux questions prêtes pour l'employeur"
+        },
         "sections": {
           "before": {
             "title": "Avant l’entretien",
@@ -37357,6 +37364,10 @@
           },
           "questions": {
             "title": "Questions courantes",
+            "q1": "Parlez-moi de vous",
+            "q2": "Pourquoi voulez-vous travailler ici ?",
+            "q3": "Quand pouvez-vous commencer et quels horaires pouvez-vous faire ?",
+            "q4": "Questions à poser",
             "p1": "« Parlez-moi de vous » : deux ou trois phrases sur votre travail et pourquoi vous voulez ce poste.",
             "p2": "« Pourquoi nous ? » : reliez un fait réel sur l’entreprise à ce que vous faites bien.",
             "p3": "« Quand pouvez-vous commencer, quels horaires ? » : répondez clairement et honnêtement.",
