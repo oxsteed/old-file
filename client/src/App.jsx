@@ -35,6 +35,7 @@ import PolicyNotice from './growth/PolicyNotice';
 const GrowthPrivacy = lazyWithRetry(() => import('./growth/PrivacyControls'));
 const GrowthOffer = lazyWithRetry(() => import('./growth/OfferPage'));
 import ImpersonationBanner from './components/ImpersonationBanner';
+import HiddenPageBanner from './components/HiddenPageBanner';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { subscribeSocketReconnect } from './hooks/useSocket';
 import { routeLoaders } from './utils/routePrefetch';
@@ -545,6 +546,7 @@ export default function App() {
                 <RouteMeta />
                 <PageviewBeacon />
                 <ImpersonationBanner />
+                <HiddenPageBanner />
                 <Toaster position="top-right" toastOptions={{ duration: 4000 }} />
                 <CommandPalette />
                 <PwaInstallPrompt />

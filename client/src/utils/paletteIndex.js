@@ -7,6 +7,7 @@
 import { getLaunchRedirect } from './launchScope';
 import { paletteAllowedDestinations, isPalettePageVisible, derivePalettePages } from './paletteVisibility';
 import { CLIENT_PAGE_EXTRAS, CLIENT_ACTIONS } from './paletteRegistry';
+import { filterVisiblePageLinks } from './pageVisibilityClient.js';
 
 /**
  * Build the client palette's pages and actions for a projection.
@@ -60,5 +61,8 @@ export function buildPaletteIndex(t, projection) {
     keywords: t(entry.keywordsKey),
     group: 'actions',
   }));
-  return { pages, actions };
+  // Page Visibility (D-1760): drop palette pages whose path is hidden.
+  // The filter is a no-op until the one-per-session hidden-patterns fetch
+  // resolves; actions stay (D-612) because they are entries, not pages.
+  return { pages: filterVisiblePageLinks(pages), actions };
 }

@@ -1,0 +1,35 @@
+/* Admin hidden-page banner (D-1763). In-flow orange bar rendered at the
+   top of the app shell, above page content, so no navbar offset is needed. */
+
+.hidden-page-banner {
+  background: var(--color-primary);
+  color: #fff;
+  padding: 0.625rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.hidden-page-banner-text {
+  overflow-wrap: anywhere;
+}
+
+.hidden-page-banner-restore {
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: transparent;
+  color: #fff;
+  border-radius: 6px;
+  padding: 0.3125rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hidden-page-banner-restore:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
