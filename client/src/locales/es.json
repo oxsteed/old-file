@@ -35732,10 +35732,10 @@
     "metaTitle": "Empleos en OxSteed",
     "metaDesc": "Encuentra trabajo por turnos, de medio tiempo o de tiempo completo con OxSteed y negocios verificados. Cada puesto muestra el salario.",
     "kicker": "Empleos",
-    "title": "Encuentra tu próximo empleo",
+    "title": "Encuentra tu próximo puesto y haz crecer negocios locales",
     "businessTitle": "Puestos abiertos en este negocio",
-    "subtitle": "Cada puesto muestra su salario. Postúlate con tu historial laboral verificado de OxSteed, o como invitado cuando el empleador lo permita.",
-    "searchPlaceholder": "Busca puestos, equipos o ciudades",
+    "subtitle": "Cada puesto muestra su salario con transparencia. Postúlate con tu historial laboral verificado de OxSteed o como invitado.",
+    "searchPlaceholder": "Buscar puestos, equipos o palabras clave...",
     "noOpenings": "Ahora mismo no hay puestos que coincidan con esos filtros.",
     "noApplications": "Todavía no te has postulado a ningún puesto.",
     "browseRoles": "Ver puestos abiertos",
@@ -35780,7 +35780,7 @@
       "near": "Código postal",
       "radius": "Distancia",
       "withinKm": "A menos de {{km}} km",
-      "search": "Buscar",
+      "search": "Buscar empleos",
       "postalNotFound": "No encontramos ese código postal. Revísalo e inténtalo de nuevo.",
       "city": "Ciudad",
       "cityNotFound": "No pudimos ubicar esa ciudad. Prueba con un código postal."
@@ -35789,17 +35789,36 @@
       "values": {
         "pay": {
           "title": "Salario transparente",
-          "body": "Cada puesto muestra su salario antes de postularte."
+          "body": "Salarios y tarifas por hora siempre por adelantado"
         },
         "history": {
           "title": "Historial verificado",
-          "body": "Los empleadores ven tu historial laboral verificado de OxSteed."
+          "body": "Postúlate al instante con tu historial laboral verificado"
         },
         "local": {
           "title": "Impacto local",
-          "body": "Encuentra trabajo cerca de ti, con negocios de tu comunidad."
+          "body": "Impulsa restaurantes y negocios locales independientes"
         }
-      }
+      },
+      "departmentLabels": {
+        "restaurant": "Restaurante",
+        "logistics": "Logística y almacén",
+        "operations": "Operaciones",
+        "engineering": "Ingeniería",
+        "support": "Atención al cliente",
+        "product": "Producto y diseño",
+        "sales": "Ventas"
+      },
+      "sidebar": {
+        "title": "Filtros",
+        "active": "Activos ({{count}})",
+        "salaryRange": "Rango salarial",
+        "salaryAny": "Cualquier salario",
+        "salaryMin": "${{min}}/h o más",
+        "clearAll": "Limpiar todo",
+        "applyFilters": "Aplicar filtros"
+      },
+      "recommended": "Recomendado"
     },
     "workplace": {
       "remote": "Remoto",
@@ -36682,7 +36701,9 @@
       "upload_failed": "La carga falló. Inténtalo de nuevo.",
       "verifyLink": "Verificar identidad",
       "ageLink": "Confirmar edad",
-      "joinLink": "Crear una cuenta"
+      "joinLink": "Crear una cuenta",
+      "age_confirmation_required": "Primero confirma que tienes 18 años o más.",
+      "quick_apply_unavailable": "Este puesto requiere una postulación completa."
     },
     "admin": {
       "title": "Empleos",
@@ -36960,7 +36981,8 @@
         "results_other": "{{count}} empleos",
         "pages": "Páginas",
         "prev": "Anterior",
-        "next": "Siguiente"
+        "next": "Siguiente",
+        "paySort": "Ordenar por salario"
       },
       "alerts": {
         "title": "Alertas de empleo",
@@ -37737,6 +37759,48 @@
         "void": "Anular",
         "voidReason": "¿Por qué anular esta comisión?"
       }
+    },
+    "hub": {
+      "allRoles": "Todos los puestos abiertos",
+      "allRolesSub": "Ordenado por {{sort}}. Los puestos promocionados también pueden aparecer aquí en el mismo orden orgánico.",
+      "appliedCheck": "Postulado ✓",
+      "bestMatch": "Mejor coincidencia",
+      "bgAfterOffer": "Verificación de antecedentes tras la oferta",
+      "blindReview": "Revisión sin nombres ni fotos",
+      "cancel": "Cancelar",
+      "confirmAge": "Confirmo que tengo 18 años o más.",
+      "distanceLabel": "Distancia",
+      "emptyHint": "Prueba con una distancia mayor, quita un filtro o guarda esta búsqueda como alerta.",
+      "guestApply": "Postulación como invitado",
+      "hiringNear": "Contratando cerca de {{postal}}",
+      "hiringNearSub": "De empleadores en estos resultados",
+      "hiringNow": "Contratando ahora",
+      "hybridRemote": "híbrido / remoto",
+      "km": "{{km}} km",
+      "legal": "Debes tener 18 años o más para postularte. Cuando un puesto requiere verificación de antecedentes, solo se realiza después de una oferta condicional y con tu consentimiento por escrito. Algunos empleadores revisan las solicitudes sin nombres ni fotos hasta enviar una oferta.",
+      "loading": "Cargando puestos",
+      "needsFull": "Este puesto necesita algunos datos más, así que se abre como postulación completa.",
+      "no": "No",
+      "openRoles_one": "{{count}} puesto abierto",
+      "openRoles_other": "{{count}} puestos abiertos",
+      "postalLabel": "Código postal",
+      "posted": "Publicado {{when}}",
+      "profile": {
+        "body": "Los empleadores ya ven los trabajos completados, las calificaciones y los certificados que elegiste compartir. Mantenlo al día para postularte más rápido.",
+        "completedJobs_one": "{{count}} trabajo completado",
+        "completedJobs_other": "{{count}} trabajos completados",
+        "idVerified": "Identidad verificada",
+        "onTime": "{{pct}} % puntual",
+        "open": "Abrir mi perfil",
+        "rating": "Calificación {{avg}}",
+        "title": "Tu perfil de trabajo verificado te ayuda a conseguir empleo"
+      },
+      "promotedSub": "Los impulsos pagados se marcan como Promocionado y nunca cambian el orden de los empleos de abajo.",
+      "quickApply": "Postulación rápida",
+      "resultsNear_one": "{{count}} empleo cerca de {{postal}} · el sueldo se muestra en cada puesto",
+      "resultsNear_other": "{{count}} empleos cerca de {{postal}} · el sueldo se muestra en cada puesto",
+      "roleLabel": "Puesto o palabra clave",
+      "yes": "Sí"
     }
   },
   "profileStudio": {

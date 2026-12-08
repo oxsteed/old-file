@@ -27,6 +27,7 @@ const router = express.Router();
 // ── Public ───────────────────────────────────────────────────────────────────
 router.get('/catalog', pub.getCatalog);
 router.get('/openings', optionalAuth, pub.listOpenings);
+router.get('/openings/department-counts', optionalAuth, pub.departmentCounts);
 router.get('/openings/:id(\\d+)', optionalAuth, pub.getOpening);
 router.get('/employers/:employerSlug/openings/:slug', optionalAuth, pub.getOpeningBySlug);
 router.post('/openings/:id(\\d+)/apply', authenticate, careersApplyLimiter, pub.apply);

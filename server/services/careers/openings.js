@@ -320,6 +320,31 @@ async function listPublic(db, query = {}) {
 }
 
 /**
+ * D-1746: open-role counts per department for the current filter set, with
+ * the department facet itself removed so picking a department never zeroes
+ * the other departments' counts. Same where-builder and postal resolution
+ * as the list, so the counts always agree with the list. Departments with
+ * no open roles are absent from the map; the client reads them as 0.
+ */
+async function departmentCounts(db, query = {}) {
+  const { department: _ignored, ...rest } = query || {};
+  const centroid = await resolvePostal(db, { postal: rest.near, country: rest.country });
+  if (rest.near && !centroid) return {};
+  const params = [];
+  const where = buildPublicWhere(rest, params, centroid);
+  const { rows } = await db.query(
+    `SELECT o.department, COUNT(*)::int AS n
+       FROM career_openings o
+       LEFT JOIN businesses b ON b.id = o.business_id
+       LEFT JOIN users u ON u.id = b.user_id
+      WHERE ${where.join(' AND ')}
+      GROUP BY o.department`,
+    params
+  );
+  return Object.fromEntries(rows.map((r) => [r.department, r.n]));
+}
+
+/**
  * One public opening by numeric id or by employer slug + slug (C-04: no
  * global slug lookup; an all-digit param is always an id).
  */
@@ -625,6 +650,7 @@ module.exports = {
   resolvePostal,
   listPublic,
   listPublicPaged,
+  departmentCounts,
   getPublic,
   uniqueSlug,
   resolveStores,

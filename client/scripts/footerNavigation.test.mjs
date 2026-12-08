@@ -8,16 +8,16 @@ const paths = groups => groups.map(group => group.links.map(item => item.to));
 const expected = [['/helpers', '/restaurants', '/access'],
   ['/how-it-works', '/tool-rentals', '/learn'],
   ['/direct', '/delivery', '/media', '/products'],
-  ['/about', '/careers', '/support'], ['/login', '/join']];
+  ['/about', '/careers', '/careers/employers', '/careers/salaries', '/careers/interview-tips', '/support'], ['/login', '/join']];
 test('footer destinations and order stay consistent for guests, current modes and legacy accounts', () => {
   // Public footer links describe customer discovery and public products.
   // Team, staff, and specialist workspaces are never advertised as guest tools.
-  const expectedPro = [expected[0], ['/how-it-works', '/tool-rentals', '/learn', '/qr-generator'], expected[2], expected[3], ['/dashboard', '/post-job']];
+  const expectedPro = [expected[0], ['/how-it-works', '/tool-rentals', '/learn', '/qr-generator'], expected[2], expected[3], ['/dashboard', '/post-job', '/careers/me']];
   const mediaOff = [expected[0], expected[1], ['/direct', '/delivery', '/products'], expected[3], expected[4]];
-  const mediaOffPro = [mediaOff[0], ['/how-it-works', '/tool-rentals', '/learn', '/qr-generator'], mediaOff[2], mediaOff[3], ['/dashboard', '/post-job']];
+  const mediaOffPro = [mediaOff[0], ['/how-it-works', '/tool-rentals', '/learn', '/qr-generator'], mediaOff[2], mediaOff[3], ['/dashboard', '/post-job', '/careers/me']];
   const marketplaceOff = [expected[0], expected[1], ['/direct', '/delivery', '/media'], expected[3], expected[4]];
   for (const user of [null, ...['customer', 'helper', 'business_owner', 'business_employee', 'admin'].map(default_mode => ({id:1,default_mode}))]) {
-    const account = user ? ['/dashboard', '/post-job'] : expected[4];
+    const account = user ? ['/dashboard', '/post-job', '/careers/me'] : expected[4];
     const expectedForUser = [...expected.slice(0, 4), account];
     const mediaOffForUser = [...mediaOff.slice(0, 4), account];
     const marketplaceOffForUser = [...marketplaceOff.slice(0, 4), account];
@@ -34,7 +34,7 @@ test('footer destinations and order stay consistent for guests, current modes an
 test('launch flags and Pro entitlement independently gate secondary destinations', () => {
   const pro = { id: 1, role: 'helper_pro' };
   const visibility = {...LAUNCH_VISIBILITY, oxsteedMedia:false, productMarketplace:true, footerUtilityPills:false, genericQrGenerator:true};
-  assert.deepEqual(paths(footerNavigation(pro, { visibility })), [expected[0], ['/how-it-works','/tool-rentals','/learn','/qr-generator'], ['/direct','/delivery','/products'], expected[3], ['/dashboard','/post-job']]);
+  assert.deepEqual(paths(footerNavigation(pro, { visibility })), [expected[0], ['/how-it-works','/tool-rentals','/learn','/qr-generator'], ['/direct','/delivery','/products'], expected[3], ['/dashboard','/post-job','/careers/me']]);
   for (const user of [null, {id:2,role:'helper',membership_tier:'free'}]) {
     assert.ok(!paths(footerNavigation(user, {visibility})).flat().includes('/qr-generator'));
   }
@@ -47,7 +47,7 @@ test('launch flags and Pro entitlement independently gate secondary destinations
 test('Support workspace requires both a signed-in account and confirmed membership', () => {
   assert.ok(!paths(footerNavigation(null, {showSupportWorkspace:true})).flat().includes('/support/agent'));
   assert.ok(!paths(footerNavigation({id:1})).flat().includes('/support/agent'));
-  assert.deepEqual(paths(footerNavigation({id:1}, {showSupportWorkspace:true}))[4], ['/dashboard', '/post-job', '/support/agent']);
+  assert.deepEqual(paths(footerNavigation({id:1}, {showSupportWorkspace:true}))[4], ['/dashboard', '/post-job', '/careers/me', '/support/agent']);
 });
 test('authenticated footer adds only verified contextual persona and workspace links', () => {
   const user = { id: 1 };

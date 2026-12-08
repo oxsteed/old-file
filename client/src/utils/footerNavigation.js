@@ -24,9 +24,18 @@ export function footerNavigation(user, { showSupportWorkspace = false, visibilit
   const services = [link('/direct', 'footer.direct'), link('/delivery', 'footer.delivery')];
   if (visibility.oxsteedMedia) services.push(link('/media', 'footer.media'));
   if (visibility.productMarketplace) services.push(link('/products', 'footer.products'));
-  const company = [link('/about', 'footer.about'), link('/careers', 'footer.careers'), link('/support', 'footer.support')];
+  const company = [
+    link('/about', 'footer.about'),
+    link('/careers', 'footer.careers'),
+    // D-1741: the landing tab bar is gone, so the four sub-pages stay
+    // reachable from the footer company group.
+    link('/careers/employers', 'careers.mk.nav.employers'),
+    link('/careers/salaries', 'careers.mk.nav.salaries'),
+    link('/careers/interview-tips', 'careers.mk.nav.tips'),
+    link('/support', 'footer.support'),
+  ];
   const account = user
-    ? [link('/dashboard', 'nav.dashboard'), link('/post-job', 'nav.postJob')]
+    ? [link('/dashboard', 'nav.dashboard'), link('/post-job', 'nav.postJob'), link('/careers/me', 'careers.myCareers')]
     : [link('/login', 'nav.signIn'), link('/join', 'nav.postJob')];
   if (visibility.genericQrGenerator && canUseQrGenerator(user)) resources.push(link('/qr-generator', 'footer.qrGenerator'));
   if (user && showSupportWorkspace) account.push(link('/support/agent', 'nav.supportWorkspace'));

@@ -287,6 +287,10 @@ export function deriveAdaptiveNavigation(projection, { showSupportWorkspace = fa
     link('credit', '/oxsteed-credit', 'nav.credit', { section: 'money' }),
     link('partner', '/affiliate', 'nav.partner', { section: 'learn' }),
     link('learning', '/learn', 'nav.learning', { section: 'learn' }),
+    // D-1741: the landing tab bar is gone, so My Careers stays reachable
+    // from the top nav's account menu (no Careers button in the main
+    // navbar, per the Dec 8 call; the hub itself stays footer/in-page).
+    link('myCareers', '/careers/me', 'careers.myCareers', { section: 'learn' }),
   ];
   if (!isProjectionReady(projection)) {
     account.push(link('settings', '/settings', 'nav.settings', { section: 'account' }), link('help', '/support', 'nav.help', { section: 'account' }), link('wallet', '/wallet', 'nav.wallet', { section: 'money' }), link('statements', '/statements', 'statementCenter.title', { section: 'money' }));

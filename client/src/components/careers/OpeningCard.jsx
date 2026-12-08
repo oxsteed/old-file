@@ -33,20 +33,27 @@ export default function OpeningCard({
 
   return (
     <article className="ox-careers-card ox-job" data-career-opening-id={o.id}>
-      <header className="ox-job-head">
-        <EmployerLogo name={o.employer_name} url={o.employer_logo_url} />
-        <div>
-          <p className="ox-careers-kicker ox-job-employer">
-            {o.employer_name}
-            {o.employer_verified ? <> · <span className="ox-job-verified">{t('careers.verifiedEmployer')}</span></> : null}
-          </p>
-          <h2 className="ox-careers-card-title ox-job-title">
-            <Link to={`/careers/${o.id}`}>{o.title}</Link>
-          </h2>
-        </div>
-      </header>
+      <div className="ox-job-top">
+        <header className="ox-job-head">
+          <EmployerLogo name={o.employer_name} url={o.employer_logo_url} />
+          <div>
+            <p className="ox-careers-kicker ox-job-employer">
+              {o.employer_name}
+              {o.employer_verified ? <> · <span className="ox-job-verified">{t('careers.verifiedEmployer')}</span></> : null}
+            </p>
+            <h2 className="ox-careers-card-title ox-job-title">
+              <Link to={`/careers/${o.id}`}>{o.title}</Link>
+            </h2>
+          </div>
+        </header>
 
-      {pay ? <p className="ox-job-pay">{pay} <span>{t(`careers.period.${o.compensation_period}`)}</span></p> : null}
+        {pay ? (
+          <p className="ox-job-pay">
+            {pay} <span>{t(`careers.period.${o.compensation_period}`)}</span>
+          </p>
+        ) : null}
+      </div>
+
       <p className="ox-careers-subtle ox-job-where">
         {km != null ? <><strong>{t('careers.hub.km', { km })}</strong> · </> : null}
         {place}
@@ -77,7 +84,7 @@ export default function OpeningCard({
             {t('careers.hub.quickApply')}
           </button>
         ) : (
-          <Link className="ox-job-action quiet" to={`/careers/${o.id}`}>{t('careers.viewRole')}</Link>
+          <Link className="ox-job-action" to={`/careers/${o.id}`}>{t('careers.viewRole')}</Link>
         )}
       </footer>
     </article>

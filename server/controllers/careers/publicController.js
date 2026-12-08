@@ -153,6 +153,12 @@ exports.workSummary = handle(async (req, res) => {
   res.json({ summary: summarizeFacts(facts) });
 });
 
+/** GET /openings/department-counts: D-1746 faceted counts for the sidebar. */
+exports.departmentCounts = handle(async (req, res) => {
+  const counts = await openings.departmentCounts(pool, req.query || {});
+  res.json({ counts });
+});
+
 exports.guestStart = handle(async (req, res) => {
   const result = await tx(async (c) => {
     const opening = await applyTarget(c, req.params.id, null);
