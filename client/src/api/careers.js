@@ -13,6 +13,8 @@ export const getPublicCareerOpening = (id) => api.get(`/careers/openings/${enc(i
 export const getCareerOpeningBySlug = (employerSlug, slug) =>
   api.get(`/careers/employers/${enc(employerSlug)}/openings/${enc(slug)}`).then((r) => r.data?.opening || null);
 export const applyToCareerOpening = (id, payload) => api.post(`/careers/openings/${enc(id)}/apply`, payload).then(data);
+export const quickApplyToCareerOpening = (id, payload) => api.post(`/careers/openings/${enc(id)}/quick-apply`, payload).then(data);
+export const getDepartmentCounts = (params = {}) => api.get('/careers/openings/department-counts', { params }).then((r) => r.data?.counts || {});
 export const startGuestApplication = (id, payload) => api.post(`/careers/openings/${enc(id)}/guest-apply`, payload).then(data);
 export const confirmGuestApplication = (id, token) => api.post(`/careers/openings/${enc(id)}/guest-apply/confirm`, { token }).then(data);
 
@@ -33,6 +35,7 @@ export const deleteCareerResume = () => api.delete('/careers/me/profile/resume')
 export const createCareerDispute = (payload) => api.post('/careers/me/profile/disputes', payload).then(data);
 export const getCareerGrowth = () => api.get('/careers/me/growth').then(data);
 export const getJobsForYou = () => api.get('/careers/me/jobs-for-you').then(data);
+export const getCareerWorkSummary = () => api.get('/careers/me/work-summary').then((r) => r.data?.summary || null);
 export const listMyCareerApplications = () => api.get('/careers/me/applications').then((r) => r.data?.applications || []);
 export const withdrawCareerApplication = (id) => api.post(`/careers/me/applications/${enc(id)}/withdraw`).then(data);
 export const getCareerEeo = (applicationId) => api.get(`/careers/me/applications/${enc(applicationId)}/eeo`).then(data);
