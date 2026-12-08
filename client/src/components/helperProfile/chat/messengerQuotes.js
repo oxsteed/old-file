@@ -102,7 +102,10 @@ export function parseQuoteStatusMarker(text) {
 export function stripQuoteMarkers(text) {
   return String(text || '')
     .replace(/\[quote:(business|helper)\|[^\]]+\]/gi, '')
-    .replace(/\[quote_status:(business|helper)\|[^\]]+\]/gi, '')
+    // D-1633: also strip malformed [quote_status:...] fragments (missing id
+    // or status) so a message that fails to parse still renders as plain
+    // stripped text, never a marker.
+    .replace(/\[quote_status:[^\]]*\]/gi, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
@@ -165,4 +168,101 @@ export function quoteEventContent(status, title, t) {
     return t(key, { title: title || '', defaultValue: fallbacks[status] || fallbacks.sent });
   }
   return fallbacks[status] || fallbacks.sent;
+}
+
+// D-1633: server-written English labels for [quote_status:...] messages
+// (chatQuotesController statusContent / schedule path). The title is what
+// follows the label prefix; the scheduled label also carries the
+// appointment slot after " · ", which is not part of the title.
+export const QUOTE_STATUS_LABEL_PREFIXES = [
+  'Quote accepted: ',
+  'Quote declined: ',
+  'Changes requested on quote: ',
+  'Scheduled from quote: ',
+  'Quote superseded: ',
+  'Quote expired: ',
+  'Quote sent: ',
+  'Appointment requested from quote: ',
+];
+
+const QUOTE_EVENT_STATUSES = ['sent', 'accepted', 'declined', 'scheduled', 'superseded', 'expired'];
+
+function quoteStatusTitleFromLabel(label) {
+  const text = String(label || '').trim();
+  for (const prefix of QUOTE_STATUS_LABEL_PREFIXES) {
+    if (text.startsWith(prefix)) {
+      let rest = text.slice(prefix.length).trim();
+      if (prefix === 'Appointment requested from quote: ') {
+        rest = rest.split(' · ')[0].trim();
+      }
+      return rest;
+    }
+    if (text.toLowerCase().startsWith(prefix.toLowerCase())) {
+      let rest = text.slice(prefix.length).trim();
+      if (prefix === 'Appointment requested from quote: ') {
+        rest = rest.split(' · ')[0].trim();
+      }
+      return rest;
+    }
+  }
+  return text;
+}
+
+function quoteStatusFromMeta(meta) {
+  if (!meta || typeof meta !== 'object') return '';
+  const raw = meta.quoteStatus
+    || meta.quote_status
+    || meta.metadata?.quoteStatus
+    || meta.meta?.quoteStatus
+    || '';
+  if (!String(raw || '').trim()) return '';
+  const status = toChatQuoteStatus('', String(raw).toLowerCase());
+  return QUOTE_EVENT_STATUSES.includes(status) ? status : '';
+}
+
+/**
+ * D-1633: parse a stored or live [quote_status:...] message.
+ * Returns { kind, id, status, title, label, followUp } or null when the
+ * content is not a quote-status message. `meta` carries the live-socket
+ * shape (emitQuoteStatusToThread broadcasts the label with quoteStatus in
+ * the message meta and no marker in the content).
+ * Lines that are still bracketed markers (e.g. the [booking_req:...] line
+ * of a scheduled status message) are skipped, never shown. A malformed
+ * marker still claims the message (fail closed: stripped text, never the
+ * marker itself); unknown label prefixes fall back to the stripped label.
+ */
+export function parseQuoteStatusMessage(text, meta = {}) {
+  const raw = String(text || '');
+  const marker = parseQuoteStatusMarker(raw);
+  const metaStatus = quoteStatusFromMeta(meta);
+  const hasLooseMarker = /\[quote_status:/i.test(raw);
+  if (!marker && !metaStatus && !hasLooseMarker) return null;
+  const status = marker?.status || metaStatus || 'sent';
+  const lines = stripQuoteMarkers(raw)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .filter((line) => !/^\[[^\]]+\]$/.test(line));
+  const label = lines[0] || '';
+  const followUp = lines.slice(1).join('\n');
+  return {
+    kind: marker?.kind || String(meta?.quoteKind || meta?.kind || ''),
+    id: marker?.id || String(meta?.quoteId || meta?.quote_id || ''),
+    status,
+    title: quoteStatusTitleFromLabel(label),
+    label,
+    followUp,
+  };
+}
+
+/**
+ * D-1633: resolve a message to its system/event rendering. Returns
+ * { ...parseQuoteStatusMessage, eventText } or null when the message is
+ * not a quote-status message. `t` is the i18n translate function; without
+ * it the English fallback from quoteEventContent is used.
+ */
+export function resolveQuoteStatusEvent(content, t, meta = {}) {
+  const parsed = parseQuoteStatusMessage(content, meta);
+  if (!parsed) return null;
+  return { ...parsed, eventText: quoteEventContent(parsed.status, parsed.title, t) };
 }

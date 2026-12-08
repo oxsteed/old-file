@@ -8,6 +8,7 @@ import {
   savedSearchToState,
   splitHighlight,
 } from './msgSearchUtils';
+import { stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
 import './MsgSearch.css';
 
 // Conversation list search (items 62, 63, 65, 66, 67, 68, 69). Lives at the
@@ -166,7 +167,9 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
   };
 
   const snippet = (content) => {
-    const text = String(content || '').replace(/\s+/g, ' ').trim();
+    // D-1633: a search hit on a quote-status message shows its label, never
+    // the raw [quote_status:...] marker or quote id.
+    const text = stripQuoteMarkers(String(content || '')).replace(/\s+/g, ' ').trim();
     const needle = q.trim().toLowerCase();
     if (!needle) return text.slice(0, 160);
     const at = text.toLowerCase().indexOf(needle);

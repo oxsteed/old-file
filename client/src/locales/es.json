@@ -5810,6 +5810,7 @@
     "selectConversationHint": "Abre un hilo para seguir hablando, o inicia uno desde un perfil, una reserva o un trabajo.",
     "jumpToLatest": "Mensajes nuevos",
     "characterCount": "Quedan {{count}}",
+    "characterMax": "{{max}} caracteres como máximo",
     "refresh": "Actualizar",
     "loadFailed": "No se pudieron cargar las conversaciones. Inténtalo de nuevo.",
     "loadFailedTitle": "No se pudo cargar tu bandeja.",
@@ -53249,6 +53250,12 @@
       "unknownContact": "Contacto desconocido",
       "noJob": "No hay trabajo vinculado a esta conversacion.",
       "noBookingYet": "Aun no hay reserva.",
+      "bookingWhen": "Cuándo",
+      "bookingStatus": "Estado",
+      "bookingWhere": "Dónde",
+      "quoteHistory": "Historial de cotizaciones",
+      "viewQuoteHistory": "Ver historial de cotizaciones",
+      "quoteValidUntil": "Válido hasta {{date}}",
       "quoted": "Cotizado",
       "accepted": "Aceptado",
       "paid": "Pagado",
@@ -53259,6 +53266,7 @@
     "pay": {
       "shortcut": "Pagar {{amount}}"
     },
+    "call": "Llamar",
     "payout": {
       "none": "Aun no hay pago para esta conversacion.",
       "payable_created": "Pago creado: {{amount}}",

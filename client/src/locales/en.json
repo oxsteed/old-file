@@ -5810,6 +5810,7 @@
     "selectConversationHint": "Choose a thread to keep talking, or start one from a helper profile, booking, or job.",
     "jumpToLatest": "New messages",
     "characterCount": "{{count}} left",
+    "characterMax": "{{max}} characters max",
     "refresh": "Refresh",
     "loadFailed": "Could not load conversations. Try again.",
     "loadFailedTitle": "Your inbox could not be loaded.",
@@ -53249,6 +53250,12 @@
       "unknownContact": "Unknown contact",
       "noJob": "No job linked to this conversation.",
       "noBookingYet": "No booking yet.",
+      "bookingWhen": "When",
+      "bookingStatus": "Status",
+      "bookingWhere": "Where",
+      "quoteHistory": "Quote history",
+      "viewQuoteHistory": "View quote history",
+      "quoteValidUntil": "Valid until {{date}}",
       "quoted": "Quoted",
       "accepted": "Accepted",
       "paid": "Paid",
@@ -53259,6 +53266,7 @@
     "pay": {
       "shortcut": "Pay {{amount}}"
     },
+    "call": "Call",
     "payout": {
       "none": "No payout for this conversation yet.",
       "payable_created": "Payable created: {{amount}}",

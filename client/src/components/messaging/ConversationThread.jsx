@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, WifiOff } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Paperclip, Phone, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, WifiOff } from 'lucide-react';
 
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
@@ -28,11 +28,14 @@ import {
   messageDomId,
   quoteSnippet,
   resolveReplyQuote,
+  pickPayableQuote,
+  resolveVerifiedCounterpart,
 } from './msgThreadHelpers';
 import './MsgThread.css';import MessageAttachments from './MessageAttachments';
 import SharedFilesPanel from './SharedFilesPanel';
 
 import QuoteCard from '../helperProfile/chat/QuoteCard';
+import PayWithCreditModal from '../helperProfile/chat/PayWithCreditModal.jsx';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
 import PopSharePanel from '../helperProfile/chat/PopSharePanel';
 import AgreementSharePanel from '../helperProfile/chat/AgreementSharePanel';
@@ -65,7 +68,7 @@ import { isScamRisk, containsMutedWord } from './msgTrustUtils';
 import ConversationContactDrawer from './ConversationContactDrawer';
 import CreditRefundPanel from '../helperProfile/chat/CreditRefundPanel';
 import MessengerAvailabilityPicker from '../helperProfile/chat/MessengerAvailabilityPicker';
-import { parseQuoteMarker, stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
+import { parseQuoteMarker, stripQuoteMarkers, resolveQuoteStatusEvent } from '../helperProfile/chat/messengerQuotes.js';
 import { parsePopMarker, stripPopMarkers } from '../helperProfile/chat/messengerPop.js';
 import { parseAgreementMarker, stripAgreementMarkers } from '../helperProfile/chat/messengerAgreements.js';
 import { parsePaymentRequestMarker, stripPaymentRequestMarkers } from '../helperProfile/chat/messengerCreditPay.js';
@@ -317,6 +320,14 @@ export default function ConversationThread({
   // Slice E (items 41-43, 50): money-and-booking context for the timeline,
   // the Pay shortcut, and the context panel data.
   const money = useMoneyContext(artifactConversationId);
+  // D-1635: header Pay for an accepted quote with an unpaid balance. Null
+  // whenever the unpaid-payment-request shortcut owns the Pay slot.
+  const headerPay = pickPayableQuote({
+    quotes: money.data?.quotes,
+    isCustomer: money.data?.isCustomer,
+    unpaidPaymentRequest: money.data?.unpaidPaymentRequest,
+  });
+  const [showHeaderPay, setShowHeaderPay] = useState(false);
   const scrollToUnpaidPayment = () => {
     const id = money.data?.unpaidPaymentRequest?.id;
     if (!id) return;
@@ -650,7 +661,8 @@ export default function ConversationThread({
 
   // Slice F (item 53): first inbound risky message from an unverified
   // counterpart drives the scam banner. (item 55): mute-word filtering.
-  const verifiedCounterpart = Boolean(trust?.otherVerified ?? otherVerified);
+  // D-1636: header Verified badge condition, now in a tested helper.
+  const verifiedCounterpart = resolveVerifiedCounterpart(trust, otherVerified);
   const firstRiskyMessage = useMemo(() => {
     if (verifiedCounterpart) return null;
     return (messages || []).find((msg) => msg.sender_id !== user?.id && isScamRisk(msg.content || '', false)) || null;
@@ -780,6 +792,21 @@ export default function ConversationThread({
           </div>
         </div>
         <div className="messages-thread-actions">
+          {/* D-1634: Call is a tel: link only when money-context returns a
+              callable phone the viewer is already entitled to see unmasked
+              (a publicly-listed business phone). Hidden otherwise: the
+              orderable-only rule never presents a call that cannot complete,
+              and no personal phone is ever exposed to enable it. */}
+          {money.data?.contact?.callablePhone ? (
+            <a
+              className="msg-money-call"
+              href={`tel:${String(money.data.contact.callablePhone).replace(/[^+\d]/g, '')}`}
+              data-track-private
+            >
+              <Phone size={14} aria-hidden />
+              {t('msgMoney.call')}
+            </a>
+          ) : null}
           {/* Slice E (item 43): Pay shortcut for customers with an unpaid
               payment request; jumps to the pending card. */}
           {role !== 'helper' && money.data?.unpaidPaymentRequest ? (
@@ -790,6 +817,24 @@ export default function ConversationThread({
             >
               {t('msgMoney.pay.shortcut', {
                 amount: formatCents(money.data.unpaidPaymentRequest.amountCents, i18n.language || 'en'),
+              })}
+            </button>
+          ) : null}
+          {/* D-1635: header Pay for an accepted quote with an unpaid balance
+              (no payment request). Opens the same PayWithCreditModal the
+              QuoteCard uses; no new money movement, no payment request is
+              created. Precedence is enforced in pickPayableQuote: when the
+              shortcut above exists, headerPay is null, so the header never
+              shows two Pay actions. */}
+          {headerPay ? (
+            <button
+              type="button"
+              className="msg-money-pay-shortcut"
+              onClick={() => setShowHeaderPay(true)}
+              data-track-private
+            >
+              {t('msgMoney.pay.shortcut', {
+                amount: formatCents(headerPay.amountCents, i18n.language || 'en'),
               })}
             </button>
           ) : null}
@@ -1124,8 +1169,28 @@ export default function ConversationThread({
             const receipt = isMe
               ? receiptForMessage(msg, { viewerId: user?.id, lastReadAt })
               : null;
+            // D-1633: a quote-status message is a system event, never a user
+            // bubble. The marker (or a live echo carrying quoteStatus meta)
+            // resolves to a localized event line; any follow-up text after
+            // the label (request-changes note) still renders as a bubble,
+            // and a scheduled status keeps its booking card.
+            const statusEvent = resolveQuoteStatusEvent(msg.content, t, msg);
+            const statusBookingParsed = parseBookingRequestMarker(msg.content);
+            const statusCopyText = statusEvent ? (statusEvent.followUp || statusEvent.eventText) : '';
             const isLastInGroup = index === block.messages.length - 1;
-            return (
+            if (statusEvent && !statusEvent.followUp && !statusBookingParsed) {
+              return (
+                <div
+                  key={msg.id}
+                  id={messageDomId(msg.id)}
+                  className="msg-system-event"
+                  role="status"
+                >
+                  <span>{statusEvent.eventText}</span>
+                </div>
+              );
+            }
+            const bubble = (
               <div
                 key={msg.id}
                 id={messageDomId(msg.id)}
@@ -1174,6 +1239,7 @@ export default function ConversationThread({
                       if (agreementParsed) displayText = stripAgreementMarkers(displayText);
                       if (payReqParsed) displayText = stripPaymentRequestMarkers(displayText);
                       if (bookingReqParsed) displayText = stripBookingRequestMarkers(displayText);
+                      if (statusEvent) displayText = statusEvent.followUp || '';
                       return (
                         <>
                           {quote && (
@@ -1230,6 +1296,12 @@ export default function ConversationThread({
                                   setSchedulingQuote({ kind: q.kind, id: q.id, token: q.token });
                                   setShowQuoteSchedule(true);
                                 }
+                              }}
+                              onReschedule={({ booking }) => {
+                                setReschedulingBooking(booking || null);
+                                setSchedulingQuote(null);
+                                setProposingBookingId(null);
+                                setShowQuoteSchedule(true);
                               }}
                             />
                           ) : null}
@@ -1327,10 +1399,10 @@ export default function ConversationThread({
                       </span>
                     )}
                     <MessageBubbleActions
-                      onCopy={() => navigator.clipboard.writeText(parsed.text || msg.content || '')}
+                      onCopy={() => navigator.clipboard.writeText(statusCopyText || parsed.text || msg.content || '')}
                       onEdit={() => handleEditMessage(msg.id)}
                       onDelete={() => handleDeleteMessage(msg.id)}
-                      onReport={() => setReportMessage({ id: msg.id, preview: parsed.text || msg.content || '' })}
+                      onReport={() => setReportMessage({ id: msg.id, preview: statusCopyText || parsed.text || msg.content || '' })}
                       onBlock={handleBlockUser}
                       onUnblock={handleUnblockUser}
                       onReply={() => handleReplyTo(msg)}
@@ -1345,7 +1417,7 @@ export default function ConversationThread({
                       canStar={!isBusinessConversation && !msg._pending && !msg._failed}
                       showHistory={Boolean(msg.edited_at) && !isBusinessConversation}
                     />
-                    <ReadAloudButton text={parsed.text || msg.content || ''} lang={translateTarget} />
+                    <ReadAloudButton text={statusCopyText || parsed.text || msg.content || ''} lang={translateTarget} />
                   </div>
                 </>
               )}
@@ -1371,6 +1443,18 @@ export default function ConversationThread({
                 </div>
               )}
               </div>
+            );
+            // D-1633: a status message with a follow-up or a booking card
+            // keeps its bubble (follow-up text / card only); the event line
+            // renders above it.
+            if (!statusEvent) return bubble;
+            return (
+              <Fragment key={msg.id}>
+                <div id={messageDomId(msg.id)} className="msg-system-event" role="status">
+                  <span>{statusEvent.eventText}</span>
+                </div>
+                {bubble}
+              </Fragment>
             );
           });
         })}
@@ -1454,7 +1538,7 @@ export default function ConversationThread({
                 } else if (schedulingQuote?.kind && schedulingQuote?.id) {
                   const clientRequestId = pendingBookingRequestIdRef.current || createMessageRequestId();
                   pendingBookingRequestIdRef.current = clientRequestId;
-                  await api.post(`/chat/quotes/${schedulingQuote.kind}/${schedulingQuote.id}/schedule`, {
+                  const { data } = await api.post(`/chat/quotes/${schedulingQuote.kind}/${schedulingQuote.id}/schedule`, {
                     token: schedulingQuote.token,
                     helperId,
                     businessId,
@@ -1470,6 +1554,21 @@ export default function ConversationThread({
                   });
                   pendingBookingRequestIdRef.current = null;
                   toast.success(t('helperProfile.messenger.slotBookingToast'));
+                  // D-1637: tell the mounted QuoteCard a booking now exists
+                  // for this quote (thread messages are keyed by id, so the
+                  // card does not remount on fetchMessages). It reloads the
+                  // quote, picks up booking_request_id, and flips Schedule
+                  // to Reschedule.
+                  try {
+                    window.dispatchEvent(new CustomEvent('oxs:booking-chat-updated', {
+                      detail: {
+                        bookingId: data?.booking?.id || data?.bookingId || null,
+                        quoteId: schedulingQuote.id,
+                        quoteKind: schedulingQuote.kind,
+                        booking: data?.booking || null,
+                      },
+                    }));
+                  } catch { /* ignore */ }
                   fetchMessages?.();
                 } else {
                   // Inbox Schedule with no quote: create durable booking_request + card marker
@@ -1614,6 +1713,24 @@ export default function ConversationThread({
           onShared={() => setShowPaymentRequestShare(false)}
         />
       )}
+      {/* D-1635: header Pay modal. Same PayWithCreditModal and server pay
+          path the QuoteCard uses; onPaid refreshes money-context so the
+          header Pay disappears once the balance is settled. */}
+      {headerPay && showHeaderPay ? (
+        <PayWithCreditModal
+          open={showHeaderPay}
+          onClose={() => setShowHeaderPay(false)}
+          conversationId={artifactConversationId}
+          amountCents={headerPay.amountCents}
+          currency={headerPay.quote.currency || 'USD'}
+          quoteKind={headerPay.quote.kind}
+          quoteId={headerPay.quote.id}
+          payeeBusinessId={businessId}
+          payeeHelperId={helperId}
+          isAuthenticated
+          onPaid={() => { setShowHeaderPay(false); money.refresh?.(); }}
+        />
+      ) : null}
       {composerDisabled && (
         <div className="messages-inline-alert" role="alert">
           <p>

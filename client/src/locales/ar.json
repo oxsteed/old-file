@@ -5810,6 +5810,7 @@
     "selectConversationHint": "افتح موضوعًا للمتابعة، أو ابدأ واحدًا من ملف مساعد أو حجز أو عمل.",
     "jumpToLatest": "رسائل جديدة",
     "characterCount": "متبقٍ {{count}}",
+    "characterMax": "{{max}} حرف كحد أقصى",
     "refresh": "تحديث",
     "loadFailed": "تعذر تحميل المحادثات. حاول مرة أخرى.",
     "loadFailedTitle": "تعذر تحميل صندوق الوارد.",
@@ -53363,6 +53364,12 @@
       "unknownContact": "جهة اتصال غير معروفة",
       "noJob": "لا توجد مهمة مرتبطة بهذه المحادثة.",
       "noBookingYet": "لا يوجد حجز بعد.",
+      "bookingWhen": "متى",
+      "bookingStatus": "الحالة",
+      "bookingWhere": "أين",
+      "quoteHistory": "سجل عروض الأسعار",
+      "viewQuoteHistory": "عرض سجل عروض الأسعار",
+      "quoteValidUntil": "صالح حتى {{date}}",
       "quoted": "عرض السعر",
       "accepted": "مقبول",
       "paid": "مدفوع",
@@ -53373,6 +53380,7 @@
     "pay": {
       "shortcut": "ادفع {{amount}}"
     },
+    "call": "اتصال",
     "payout": {
       "none": "لا توجد دفعة لهذه المحادثة بعد.",
       "payable_created": "تم إنشاء الدفعة: {{amount}}",

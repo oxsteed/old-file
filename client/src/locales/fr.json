@@ -5810,6 +5810,7 @@
     "selectConversationHint": "Ouvrez un fil pour continuer, ou démarrez-en un depuis un profil, une réservation ou une mission.",
     "jumpToLatest": "Nouveaux messages",
     "characterCount": "{{count}} restants",
+    "characterMax": "{{max}} caractères maximum",
     "refresh": "Actualiser",
     "loadFailed": "Impossible de charger les conversations. Réessayez.",
     "loadFailedTitle": "Votre boîte de réception n’a pas pu être chargée.",
@@ -53249,6 +53250,12 @@
       "unknownContact": "Contact inconnu",
       "noJob": "Aucune tache liee a cette conversation.",
       "noBookingYet": "Pas encore de reservation.",
+      "bookingWhen": "Quand",
+      "bookingStatus": "Statut",
+      "bookingWhere": "Où",
+      "quoteHistory": "Historique des devis",
+      "viewQuoteHistory": "Voir l’historique des devis",
+      "quoteValidUntil": "Valide jusqu’au {{date}}",
       "quoted": "Devis",
       "accepted": "Accepte",
       "paid": "Paye",
@@ -53259,6 +53266,7 @@
     "pay": {
       "shortcut": "Payer {{amount}}"
     },
+    "call": "Appeler",
     "payout": {
       "none": "Aucun versement pour cette conversation pour le moment.",
       "payable_created": "Versement cree : {{amount}}",

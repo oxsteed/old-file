@@ -3,6 +3,8 @@
  * No React, no I/O: covered by msgThreadHelpers.test.mjs via node --test.
  */
 
+import { stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
+
 /** Local calendar day key (YYYY-MM-DD) for a timestamp. */
 export function dayKeyOf(value) {
   const date = new Date(value);
@@ -110,6 +112,27 @@ export function messageDomId(messageId) {
   return `msg-${messageId}`;
 }
 
+/**
+ * Slice H verification (D-1638/D-1639): the i18n label for a receipt,
+ * mirroring the render branch in ConversationThread.jsx exactly (Seen with
+ * time -> seenAt, Seen -> seen, Delivered -> deliveredAt, Sending ->
+ * sending, anything else -> sent). Pure so the delivered state is
+ * testable without a DOM harness: a delivered-not-yet-read message maps
+ * to 'msgThread.deliveredAt' with its delivered_at time, and Seen wins
+ * when the message was read.
+ */
+export function receiptLabelKey(receipt) {
+  if (!receipt) return null;
+  if (receipt.status === 'seen') {
+    return receipt.time
+      ? { key: 'msgThread.seenAt', time: receipt.time }
+      : { key: 'msgThread.seen', time: null };
+  }
+  if (receipt.status === 'delivered') return { key: 'msgThread.deliveredAt', time: receipt.time || null };
+  if (receipt.status === 'sending') return { key: 'msgThread.sending', time: null };
+  return { key: 'msgThread.sent', time: null };
+}
+
 export function parseMessageHash(hash) {
   if (typeof hash !== 'string') return null;
   const match = hash.match(/^#msg-(.+)$/);
@@ -121,7 +144,9 @@ export function parseMessageHash(hash) {
 /** Short plain-text snippet for a reply quote or a starred row. */
 export function quoteSnippet(text, maxLength = 120) {
   if (typeof text !== 'string') return '';
-  const clean = text.replace(/\s+/g, ' ').trim();
+  // D-1633: a snippet of a quote-status message must show its label, never
+  // the raw [quote_status:...] marker or quote id.
+  const clean = stripQuoteMarkers(text).replace(/\s+/g, ' ').trim();
   if (clean.length <= maxLength) return clean;
   return `${clean.slice(0, maxLength - 1).trimEnd()}…`;
 }
@@ -156,4 +181,36 @@ export function resolveReplyQuote(msg, messages = []) {
     senderName: original.sender_name || '',
     deleted: false,
   };
+}
+
+/**
+ * D-1635: header Pay action for an accepted quote with an unpaid balance.
+ * The money-context quotes array is newest-first per kind (helper quotes
+ * then business quotes); the first accepted/approved quote with
+ * totalCents > amountPaidCents wins, and the amount is the remaining
+ * balance, not the full total. Returns null when the viewer is not the
+ * customer, when an unpaid payment request exists (D-1635 precedence:
+ * the existing shortcut scrolls to the pending card and stays the only
+ * Pay action in the header), or when no accepted quote has a balance.
+ * Returns { quote, amountCents } or null.
+ */
+export function pickPayableQuote({ quotes = [], isCustomer = false, unpaidPaymentRequest = null } = {}) {
+  if (!isCustomer || unpaidPaymentRequest) return null;
+  const list = Array.isArray(quotes) ? quotes : [];
+  const quote = list.find((item) => ['accepted', 'approved'].includes(String(item?.status || '').toLowerCase())
+    && Number(item?.totalCents || 0) - Number(item?.amountPaidCents || 0) > 0);
+  if (!quote) return null;
+  return {
+    quote,
+    amountCents: Number(quote.totalCents || 0) - Number(quote.amountPaidCents || 0),
+  };
+}
+
+/**
+ * D-1636: header Verified badge condition (gap a). The trust endpoint's
+ * otherVerified wins when present; otherwise fall back to the chat hook's
+ * otherVerified. Same rule the thread already rendered inline.
+ */
+export function resolveVerifiedCounterpart(trust, otherVerified) {
+  return Boolean(trust?.otherVerified ?? otherVerified);
 }

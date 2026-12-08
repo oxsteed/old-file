@@ -6111,6 +6111,7 @@
     "selectConversationHint": "Chwazi yon fil pou kontinye pale, oswa kòmanse youn nan yon pwofil, rezèvasyon, oswa travay.",
     "jumpToLatest": "Nouvo mesaj",
     "characterCount": "{{count}} rete",
+    "characterMax": "{{max}} karaktè maksimòm",
     "refresh": "Rafrechi",
     "loadFailed": "Nou pa t kapab chaje konvèsasyon yo. Eseye ankò.",
     "loadFailedTitle": "Nou pa t kapab chaje bwat mesaj ou.",
@@ -53249,6 +53250,12 @@
       "unknownContact": "Kontak enkoni",
       "noJob": "Pa gen travay ki lye ak konvesasyon sa a.",
       "noBookingYet": "Pa gen rezervasyon pou ko.",
+      "bookingWhen": "Kilè",
+      "bookingStatus": "Estati",
+      "bookingWhere": "Kote",
+      "quoteHistory": "Istorik pri yo",
+      "viewQuoteHistory": "Wè istorik pri yo",
+      "quoteValidUntil": "Valab jiska {{date}}",
       "quoted": "Pri",
       "accepted": "Aksepte",
       "paid": "Peye",
@@ -53259,6 +53266,7 @@
     "pay": {
       "shortcut": "Peye {{amount}}"
     },
+    "call": "Rele",
     "payout": {
       "none": "Pa gen peman pou konvesasyon sa a pou ko.",
       "payable_created": "Peman kreye: {{amount}}",

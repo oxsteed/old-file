@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import { useMemo, useState, useEffect, useCallback, useRef, Fragment } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Mail, ArrowLeft, Send, Loader2, FileText, Receipt, ScrollText, ClipboardList } from 'lucide-react';
@@ -11,10 +11,13 @@ import PaymentRequestCard from '../helperProfile/chat/PaymentRequestCard';
 import AgreementCard from '../helperProfile/chat/AgreementCard';
 import ClientIntakeCard from '../helperProfile/chat/ClientIntakeCard.jsx';
 import ClientIntakeSharePanel from '../helperProfile/chat/ClientIntakeSharePanel.jsx';
-import { parseQuoteMarker, stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
+import { parseQuoteMarker, stripQuoteMarkers, resolveQuoteStatusEvent } from '../helperProfile/chat/messengerQuotes.js';
 import { parsePopMarker, stripPopMarkers } from '../helperProfile/chat/messengerPop.js';
 import { parsePaymentRequestMarker, stripPaymentRequestMarkers } from '../helperProfile/chat/messengerCreditPay.js';
 import { parseAgreementMarker, stripAgreementMarkers } from '../helperProfile/chat/messengerAgreements.js';
+import { parseBookingRequestMarker, stripBookingRequestMarkers } from '../helperProfile/chat/messengerBookingRequests.js';
+import BookingRequestCard from '../helperProfile/chat/BookingRequestCard.jsx';
+import './MsgThread.css';
 import { parseClientIntakeMarker, parseClientIntakeResponseMarker, stripClientIntakeMarkers } from '../helperProfile/chat/messengerIntakes.js';
 import '../helperProfile/chat/MessengerDock.css';
 import api from '../../api/axios';
@@ -161,6 +164,18 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
             sender_name: incoming?.senderName || incoming?.message?.sender_name || '',
             message: content,
             content,
+            // D-1633: keep the live quote-event meta so the bubble
+            // renderer can show a system event line for the label-only
+            // socket echo (emitQuoteStatusToThread has no marker).
+            quoteStatus: (typeof incoming?.message === 'object' && incoming.message?.quoteStatus)
+              || incoming?.quoteStatus
+              || undefined,
+            quoteKind: (typeof incoming?.message === 'object' && incoming.message?.quoteKind)
+              || incoming?.quoteKind
+              || undefined,
+            quoteId: (typeof incoming?.message === 'object' && incoming.message?.quoteId)
+              || incoming?.quoteId
+              || undefined,
             created_at: incoming?.message?.created_at || new Date().toISOString(),
           },
         ];
@@ -304,7 +319,20 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
             ) : null}
             {threadMessages.map((m) => {
               const fromGuest = String(m.sender_type || '').toLowerCase() === 'guest';
-              return (
+              const raw = m.message || m.content || '';
+              // D-1633: a quote-status message is a system event, never a
+              // user bubble. The stored row carries the [quote_status:...]
+              // marker; a live echo carries quoteStatus in the meta instead.
+              const statusEvent = resolveQuoteStatusEvent(raw, t, m);
+              const statusBookingParsed = parseBookingRequestMarker(raw);
+              if (statusEvent && !statusEvent.followUp && !statusBookingParsed) {
+                return (
+                  <div key={m.id} className="msg-system-event" role="status">
+                    <span>{statusEvent.eventText}</span>
+                  </div>
+                );
+              }
+              const bubble = (
                 <div
                   key={m.id}
                   className={`messages-guest-bubble${fromGuest ? ' is-guest' : ' is-helper'}`}
@@ -318,7 +346,6 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                       : ''}
                   </p>
                   {(() => {
-                    const raw = m.message || m.content || '';
                     const quoteParsed = parseQuoteMarker(raw);
                     const popParsed = parsePopMarker(raw);
                     const agreementParsed = parseAgreementMarker(raw);
@@ -331,6 +358,8 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                     if (agreementParsed) body = stripAgreementMarkers(body);
                     if (intakeParsed || intakeResponseParsed) body = stripClientIntakeMarkers(body);
                     if (payReqParsed) body = stripPaymentRequestMarkers(body);
+                    if (statusBookingParsed) body = stripBookingRequestMarkers(body);
+                    if (statusEvent) body = statusEvent.followUp || '';
                     return (
                       <>
                         {body ? <p className="messages-guest-bubble-body">{body}</p> : null}
@@ -345,6 +374,9 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                         ) : null}
                         {agreementParsed ? (
                           <AgreementCard markerText={raw} isProvider isAuthenticated />
+                        ) : null}
+                        {statusBookingParsed ? (
+                          <BookingRequestCard markerText={raw} isProvider isAuthenticated={false} />
                         ) : null}
                         {intakeParsed ? (
                           <>
@@ -378,6 +410,18 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                     );
                   })()}
                 </div>
+              );
+              // D-1633: a status message with a follow-up or a booking card
+              // keeps its bubble (follow-up text / card only); the event
+              // line renders above it.
+              if (!statusEvent) return bubble;
+              return (
+                <Fragment key={m.id}>
+                  <div className="msg-system-event" role="status">
+                    <span>{statusEvent.eventText}</span>
+                  </div>
+                  {bubble}
+                </Fragment>
               );
             })}
             <div ref={bottomRef} />

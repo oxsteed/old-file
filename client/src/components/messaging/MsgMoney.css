@@ -59,10 +59,13 @@
   color: var(--messages-text-muted, #5b6678);
 }
 
+/* D-1631: error text uses the theme-aware design token. The hardcoded
+   #b91c1c was 2.74:1 on the dark panel surface (near-unreadable); the
+   token is #f87171 in dark mode and #b91c1c in light mode. */
 .msg-money-error {
   margin: 8px 14px;
   font-size: 13px;
-  color: #b91c1c;
+  color: var(--color-error, #b91c1c);
 }
 
 .msg-money-link {
@@ -94,6 +97,93 @@
 .msg-money-totals dd {
   margin: 0;
   font-weight: 600;
+}
+
+/* D-1638: booking When/Status/Where rows (same row layout as totals). */
+.msg-money-booking {
+  margin: 8px 0 0;
+}
+
+.msg-money-booking > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.msg-money-booking dt {
+  flex-shrink: 0;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-booking dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* D-1639: panel quote-history list (status + version, total, valid date). */
+.msg-money-quote-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.msg-money-quote-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--messages-border, #d8dee9);
+}
+
+.msg-money-quote-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.msg-money-quote-total {
+  font-weight: 600;
+}
+
+.msg-money-quote-valid {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--messages-text-muted, #5b6678);
+}
+
+/* D-1639: compact shared-files list (first 5, sizes, download links). */
+.msg-money-files-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.msg-money-files-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+  border-top: 1px solid var(--messages-border, #d8dee9);
+}
+
+.msg-money-files-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.msg-money-files-name {
+  overflow-wrap: anywhere;
+}
+
+.msg-money-files-meta {
+  font-size: 12px;
+  color: var(--messages-text-muted, #5b6678);
 }
 
 /* Booking timeline (item 42) */
@@ -161,16 +251,39 @@
   cursor: pointer;
 }
 
-/* Quote expiry countdown (item 44) */
+/* D-1634: header/panel Call link. Neutral pill next to the green Pay pill:
+   the call is to a business public phone, not a payment action. */
+.msg-money-call {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+/* Quote expiry countdown (item 44)
+   D-1631: countdown/expired text uses the theme-aware design tokens. The
+   hardcoded #b45309 was 3.53:1 and #b91c1c was 2.74:1 on the dark panel
+   surface; the tokens are #eab308 / #f87171 in dark mode and #854d0e /
+   #b91c1c in light mode (light countdown shifts #b45309 to the system
+   warning #854d0e, same amber family, higher contrast). */
 .messenger-quote-card__countdown {
   margin: 6px 0 0;
   font-size: 13px;
   font-weight: 600;
-  color: #b45309;
+  color: var(--color-warning, #b45309);
 }
 
 .messenger-quote-card__countdown.is-expired {
-  color: #b91c1c;
+  color: var(--color-error, #b91c1c);
 }
 
 /* Refund status line (item 46) */

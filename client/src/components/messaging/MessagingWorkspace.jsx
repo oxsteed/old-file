@@ -50,6 +50,7 @@ import {
   rowHasUnread,
 } from './messengerShellState';
 import { useMessageKeyboardNav } from './useMessageKeyboardNav';
+import { stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
 import { useMessageDisplayPrefs } from './useMessageDisplayPrefs';
 import MessageSettingsPanel from './MessageSettingsPanel';
 import { displayPrefClasses, isRtlLanguage } from './messageKeyboardNav';
@@ -385,7 +386,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           conversationId: targetId,
           messageId: message?.id || null,
           senderName: message?.sender_name || message?.senderName || '',
-          preview: String(message?.content ?? message?.last_message ?? message?.message ?? '').slice(0, 140),
+          // D-1633: a toast for a quote-status message shows its label,
+          // never the raw [quote_status:...] marker or quote id.
+          preview: stripQuoteMarkers(String(message?.content ?? message?.last_message ?? message?.message ?? '')).slice(0, 140),
         }];
         return next.slice(-3);
       });
@@ -1259,7 +1262,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
 
           {/* Slice E (item 41): persistent right-hand context panel. */}
           {hasThread && conversationId && !selectedGuestId ? (
-            <MessageContextPanel conversationId={conversationId} role={threadRole} />
+            <MessageContextPanel
+              conversationId={conversationId}
+              role={threadRole}
+              // D-1639: the panel's "View quote history" link opens the
+              // existing quote-history view, same as the toolbar button
+              // (which also closes the open thread).
+              onOpenQuoteHistory={() => {
+                setShowQuoteHistory(true);
+                setShowArchived(false);
+                if (hasThread) closeThread();
+              }}
+            />
           ) : null}
             </>
           )}
