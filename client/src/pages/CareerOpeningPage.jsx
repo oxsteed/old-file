@@ -5,6 +5,7 @@ import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import JsonLd, { buildBreadcrumbList } from '../components/JsonLd';
 import { useAuth } from '../context/AuthContext';
+import { readLastSubmission, rememberLastSubmission } from '../hooks/useProfilePrefill';
 import {
   applyToCareerOpening, confirmGuestApplication, getCareerFacts, getPublicCareerOpening, getScreenerDefaults, startGuestApplication,
   trackCareerEvent,
@@ -46,9 +47,20 @@ function GuestConfirm({ openingId }) {
   return <Notice tone="error">{state.error ? errorText(state.error) : t('careers.guest.missingToken')}</Notice>;
 }
 
+// Quick create Q16: remember the last work-authorization answers per
+// country (this device, signed-in only). They prefill the next application
+// and stay editable; the answers are still required on every application.
+const workAuthFlow = (opening) => `careers.workAuth.${opening?.country_code || 'any'}`;
+function rememberedWorkAuth(user, opening) {
+  const last = user?.id ? readLastSubmission(user.id, workAuthFlow(opening))?.values : null;
+  if (!last || typeof last.authorized_to_work !== 'boolean' || typeof last.needs_sponsorship !== 'boolean') return null;
+  return { authorized_to_work: last.authorized_to_work, needs_sponsorship: last.needs_sponsorship };
+}
+
 function ApplyPanel({ opening, user }) {
   const { t } = useTranslation();
-  const [form, setForm] = useState(EMPTY_APPLY);
+  const [rememberedAuth] = useState(() => rememberedWorkAuth(user, opening));
+  const [form, setForm] = useState(() => ({ ...EMPTY_APPLY, ...(rememberedAuth || {}) }));
   const [guest, setGuest] = useState(EMPTY_GUEST);
   const [errors, setErrors] = useState({});
   const [result, setResult] = useState(null);
@@ -124,6 +136,9 @@ function ApplyPanel({ opening, user }) {
       }
       if (user) {
         await applyToCareerOpening(opening.id, body);
+        if (typeof form.authorized_to_work === 'boolean' && typeof form.needs_sponsorship === 'boolean') {
+          rememberLastSubmission(user.id, workAuthFlow(opening), { authorized_to_work: form.authorized_to_work, needs_sponsorship: form.needs_sponsorship });
+        }
         setResult('account');
       } else {
         delete body.eeo;
@@ -166,6 +181,7 @@ function ApplyPanel({ opening, user }) {
           {errors.age_attested ? <p className="ox-careers-error">{errors.age_attested}</p> : null}
         </>
       ) : null}
+      {rememberedAuth ? <p className="ox-careers-subtle">{t('quickCareers.remembered')}</p> : null}
       <YesNo name="authorized_to_work" label={t('careers.apply.authorized', { country })} value={form.authorized_to_work} onChange={set('authorized_to_work')} error={errors.authorized_to_work} />
       <YesNo name="needs_sponsorship" label={t('careers.apply.sponsorship')} value={form.needs_sponsorship} onChange={set('needs_sponsorship')} error={errors.needs_sponsorship} />
       {opening.locations?.length ? (

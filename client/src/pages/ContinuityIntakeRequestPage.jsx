@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { BookOpen, CheckCircle2, HeartHandshake, PawPrint, ShieldCheck } from 'lucide-react';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import QuickIntakeForm from '../components/quick/QuickIntakeForm';
+import { QuickModeToggle } from '../components/quick/QuickCompose';
 import { createPublicContinuityIntake, getPublicContinuityOperations } from '../api/continuityOperations';
 import '../styles/MaintenanceRequestPage.css';
 
@@ -41,6 +43,7 @@ export default function ContinuityIntakeRequestPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [quickMode, setQuickMode] = useState('quick');
 
   useEffect(() => {
     let cancelled = false;
@@ -68,24 +71,26 @@ export default function ContinuityIntakeRequestPage() {
     setForm((current) => ({ ...current, [name]: value }));
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (form.primary_goal.trim().length < 3) return toast.error(t('continuityIntakePage.errors.missingGoal'));
-    if (!form.policy_acknowledged) return toast.error(t('continuityIntakePage.errors.missingAcknowledgement'));
+  async function handleSubmit(event, override) {
+    event?.preventDefault();
+    const data = override || form;
+    if (data.primary_goal.trim().length < 3) return toast.error(t('continuityIntakePage.errors.missingGoal'));
+    if (!data.policy_acknowledged) return toast.error(t('continuityIntakePage.errors.missingAcknowledgement'));
 
     setSubmitting(true);
     try {
       const request = await createPublicContinuityIntake(businessId, {
-        ...form,
+        ...data,
         template_slug: workspace?.business?.active_template || 'wellness_therapy',
         consent_flags: {
-          guardian_acknowledged: form.guardian_acknowledged,
-          policy_acknowledged: form.policy_acknowledged,
-          safety_acknowledged: form.safety_acknowledged,
+          guardian_acknowledged: data.guardian_acknowledged,
+          policy_acknowledged: data.policy_acknowledged,
+          safety_acknowledged: data.safety_acknowledged,
         },
       });
       setSubmitted(request);
       toast.success(t('continuityIntakePage.messages.submitted'));
+      return true;
     } catch (error) {
       toast.error(error?.response?.data?.error || t('continuityIntakePage.errors.submitFailed'));
     } finally {
@@ -155,6 +160,18 @@ export default function ContinuityIntakeRequestPage() {
           </div>
         </section>
 
+        <div className="qc-page-toggle"><QuickModeToggle mode={quickMode} onChange={setQuickMode} /></div>
+        {quickMode === 'quick' ? (
+          <div className="qc-page-quick">
+            <QuickIntakeForm
+              kind="continuity"
+              form={form}
+              businessId={businessId}
+              onSubmit={(next) => { setForm(next); return handleSubmit(null, next); }}
+              onSwitchDetailed={(next) => { setForm(next); setQuickMode('detailed'); }}
+            />
+          </div>
+        ) : (
         <form className="mrq-grid" onSubmit={handleSubmit} data-track="ui.2a82c32982.1">
           <section className="mrq-panel">
             <h2><Icon size={18} /> {t('continuityIntakePage.sections.goalContext')}</h2>
@@ -327,6 +344,7 @@ export default function ContinuityIntakeRequestPage() {
             </button>
           </section>
         </form>
+        )}
       </main>
     </PageShell>
   );

@@ -105,7 +105,8 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
         editing ? (
           <OpeningEditor
             ctx={ctx}
-            openingId={editing === 'new' ? null : editing}
+            openingId={editing === 'new' || String(editing).startsWith('copy:') ? null : editing}
+            duplicateFromId={String(editing).startsWith('copy:') ? String(editing).slice(5) : null}
             locations={locations}
             onSaved={() => { setEditing(null); list.reload(); }}
             onCancel={() => setEditing(null)}
@@ -131,6 +132,7 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
                   {o.onboarding_attention ? <Notice tone="warn">{t('careers.employer.onboardingAttention', { count: o.onboarding_attention })}</Notice> : null}
                   <div className="ox-careers-actions">
                     <button type="button" className="ox-careers-btn" onClick={() => setEditing(o.id)} data-track="ui.79490ac5e0.2">{t('careers.employer.edit')}</button>
+                    <button type="button" className="ox-careers-btn" onClick={() => setEditing(`copy:${o.id}`)} data-track="ui.79490ac5e0.4">{t('quickOpening.duplicate')}</button>
                     <button type="button" className="ox-careers-btn" onClick={() => { setPipelineFor(o.id); setTab('pipeline'); }} data-track="ui.79490ac5e0.3">{t('careers.employer.viewApplicants')}</button>
                   </div>
                 </article>

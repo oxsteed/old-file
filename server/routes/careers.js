@@ -30,6 +30,7 @@ router.get('/openings', optionalAuth, pub.listOpenings);
 router.get('/openings/:id(\\d+)', optionalAuth, pub.getOpening);
 router.get('/employers/:employerSlug/openings/:slug', optionalAuth, pub.getOpeningBySlug);
 router.post('/openings/:id(\\d+)/apply', authenticate, careersApplyLimiter, pub.apply);
+router.post('/openings/:id(\\d+)/quick-apply', authenticate, careersApplyLimiter, pub.quickApply);
 router.post('/openings/:id(\\d+)/guest-apply', careersGuestLimiter, verifyCaptcha, pub.guestStart);
 router.post('/openings/:id(\\d+)/guest-apply/confirm', careersGuestLimiter, pub.guestConfirm);
 // Marketplace (docs/careers/marketplace.md). Employer slugs are public
@@ -65,6 +66,7 @@ me.delete('/profile/resume', worker.deleteResume);
 me.post('/profile/disputes', worker.createDispute);
 me.get('/growth', worker.growth);
 me.get('/jobs-for-you', pub.jobsForYou);
+me.get('/work-summary', pub.workSummary);
 me.get('/applications', worker.listApplications);
 me.post('/applications/:id(\\d+)/withdraw', worker.withdraw);
 me.get('/applications/:applicationId(\\d+)/eeo', worker.getEeo);
