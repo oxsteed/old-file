@@ -179,7 +179,9 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
   };
 
   return (
-    <div className="msg-search msg-list-search" role="search">
+    // v2 slice 3 (D-1657): the workspace shell toggles this panel from the
+    // left-pane filter icon, so it carries a stable id for aria-controls.
+    <div className="msg-search msg-list-search" role="search" id="msg-advanced-filters">
       <div className="msg-search-row">
         <label className="msg-search-input-wrap">
           <Search size={16} aria-hidden />

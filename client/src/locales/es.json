@@ -5749,6 +5749,7 @@
     "restoreFailed": "No se pudo restaurar la conversación",
     "viewArchived": "Ver conversaciones archivadas",
     "noArchivedConversations": "No hay conversaciones archivadas",
+    "archivedEmptyHint": "Las conversaciones archivadas aparecerán aquí.",
     "attachNeedsConversation": "Adjuntar a conversación",
     "attachUploadFailed": "Error en la carga",
     "confirmDelete": "¿Eliminar este mensaje?",
@@ -5774,7 +5775,7 @@
       "guestLeads": "Leads de invitados"
     },
     "toolsAriaLabel": "Herramientas de mensajes",
-    "searchPlaceholder": "Busca personas, trabajos o mensajes...",
+    "searchPlaceholder": "Buscar conversaciones",
     "findHelpers": "Buscar ayudantes",
     "postJob": "Publicar un trabajo",
     "filteredEmpty": {
@@ -5831,7 +5832,7 @@
     "youAreCustomer": "Contratando",
     "helperMetaTitle": "Bandeja del ayudante - OxSteed",
     "helperMetaDesc": "Gestiona mensajes de clientes, conversaciones de trabajo e consultas de invitados.",
-    "helperSearchPlaceholder": "Busca clientes, negocios, trabajos o notas de leads...",
+    "helperSearchPlaceholder": "Buscar clientes y trabajos",
     "filteredUnreadEmpty": {
       "title": "Estás al día.",
       "text": "No hay conversaciones sin leer. Vuelve a Todos para ver el resto."
@@ -5896,6 +5897,14 @@
     "guestInquiryReplyPlaceholder": "Escribe una respuesta al invitado…",
     "guestInquirySendReply": "Enviar respuesta",
     "guestInquirySendError": "No se pudo enviar la respuesta. Inténtalo de nuevo.",
+    "guestHeroKicker": "Invitado · las respuestas llegan en vivo en la app cuando está conectado",
+    "guestHeroAskedAbout": "{{name}} preguntó por {{topic}}",
+    "guestHeroAsked": "{{name}} envió una consulta",
+    "guestQuickPriceList": "Enviar la lista de precios",
+    "guestQuickAskNeeds": "Preguntar qué necesita",
+    "guestQuickIntakeForm": "Enviar formulario de admisión",
+    "guestQuickPriceListText": "Esta es mi lista de precios:",
+    "guestQuickAskNeedsText": "¿Podrías contarme un poco más sobre lo que necesitas?",
     "you": "Tú",
     "quoteHistory": {
       "button": "Historial de cotizaciones",
@@ -6099,7 +6108,10 @@
     "readAloudUnsupported": "La lectura en voz alta no es compatible con este navegador",
     "altTextLabel": "Describe esta imagen para lectores de pantalla",
     "altTextPlaceholder": "Ejemplo: una tubería con fuga bajo el fregadero",
-    "keyboardHint": "Usa las flechas para moverte entre conversaciones, Enter para abrir y Esc para volver."
+    "keyboardHint": "Usa las flechas para moverte entre conversaciones, Enter para abrir y Esc para volver.",
+    "keyboardHelp": "Atajos de teclado",
+    "shortcutListSearch": "Ctrl+K enfoca la búsqueda de conversaciones.",
+    "shortcutThreadSearch": "Ctrl+F busca dentro de la conversación abierta."
   },
   "msgComposer": {
     "draftPrefix": "Borrador: {{text}}",
@@ -53261,7 +53273,8 @@
       "paid": "Pagado",
       "open": "Pendiente",
       "unpaid": "Pendiente: {{amount}}",
-      "loadFailed": "No se pudieron cargar los detalles de la conversacion."
+      "loadFailed": "No se pudieron cargar los detalles de la conversacion.",
+    "createBooking": "Crear reserva"
     },
     "pay": {
       "shortcut": "Pagar {{amount}}"
@@ -53325,6 +53338,31 @@
       "rescheduleProposed": "Reprogramacion propuesta. La otra parte confirmara.",
       "currentSlot": "Horario actual: {{date}} {{start}} a {{end}}",
       "currentSlotOption": "Horario actual"
+    },
+    "hero": {
+      "customerKicker": "Tu trabajo",
+      "tomorrow": "Mañana",
+      "unpaid": "Sin pagar",
+      "noJobTitle": "Aún no hay ningún trabajo vinculado a esta conversación",
+      "noJobBody": "No hay nada presupuestado, nada pagado y nada programado todavía.",
+      "askUpdate": "Pedir una actualización",
+      "askUpdateText": "¿Podrías enviarme una actualización rápida sobre este trabajo?",
+      "changeTime": "Cambiar la hora",
+      "sendPhoto": "Enviar una foto",
+      "sendQuote": "Enviar un presupuesto",
+      "proposeTime": "Proponer una hora",
+      "lead": "Cliente potencial",
+      "businessKicker": "Conversación de negocio",
+      "businessCustomer": "Cliente",
+      "businessSubject": "Asunto",
+      "businessType": "Tipo",
+      "businessTypeCustomer": "Cliente",
+      "businessTypeTeam": "Equipo",
+      "businessStatus": {
+        "active": "Activa",
+        "resolved": "Resuelta",
+        "archived": "Archivada"
+      }
     }
   },
   "msgTrust": {
@@ -53444,7 +53482,17 @@
       "today": "Hoy",
       "yesterday": "Ayer",
       "thisWeek": "Esta semana",
-      "older": "Anteriores"
+      "older": "Anteriores",
+      "needsYou": "Te necesitan",
+      "activeJobs": "Trabajos activos",
+      "pastJobs": "Trabajos pasados",
+      "newLeads": "Leads nuevos",
+      "needsReply": "Necesita respuesta",
+      "scheduled": "Programados",
+      "waitingPayment": "Esperando pago",
+      "new": "Nuevos",
+      "active": "Activos",
+      "resolved": "Resueltos"
     },
     "booking": {
       "quoted": "Cotizado",
@@ -53452,6 +53500,7 @@
       "scheduled": "Programado",
       "completed": "Completado"
     },
+    "noJobYet": "Sin trabajo aún",
     "pin": "Fijar",
     "unpin": "Quitar fijación",
     "mute": "Silenciar",

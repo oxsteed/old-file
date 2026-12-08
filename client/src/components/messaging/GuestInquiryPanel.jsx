@@ -17,6 +17,15 @@ import { parsePaymentRequestMarker, stripPaymentRequestMarkers } from '../helper
 import { parseAgreementMarker, stripAgreementMarkers } from '../helperProfile/chat/messengerAgreements.js';
 import { parseBookingRequestMarker, stripBookingRequestMarkers } from '../helperProfile/chat/messengerBookingRequests.js';
 import BookingRequestCard from '../helperProfile/chat/BookingRequestCard.jsx';
+import {
+  deriveGuestAsk,
+  deriveLatestQuote,
+  formatGuestQuoteAmount,
+  groupGuestMessagesByDay,
+  guestBubbleSide,
+  isDisplayableQuote,
+  resolveGuestQuoteStatusLabel,
+} from './guestThreadHelpers.js';
 import './MsgThread.css';
 import { parseClientIntakeMarker, parseClientIntakeResponseMarker, stripClientIntakeMarkers } from '../helperProfile/chat/messengerIntakes.js';
 import '../helperProfile/chat/MessengerDock.css';
@@ -34,7 +43,7 @@ function notifyMessagesRead(conversationId) {
 }
 
 export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const params = useParams();
   const { user } = useAuth();
@@ -54,6 +63,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
   const [showIntakeShare, setShowIntakeShare] = useState(false);
   const [followUpIntakeId, setFollowUpIntakeId] = useState(null);
   const bottomRef = useRef(null);
+  const composerRef = useRef(null);
 
   const inquiryUuid = useMemo(() => {
     const raw = String(rawId || '').trim();
@@ -240,6 +250,14 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
     }
   };
 
+  // D-1653: composer quick actions insert text only; nothing sends until
+  // the helper presses Send reply. The price-list action inserts a starter
+  // line the helper completes: no price-list source is loaded in this panel.
+  const insertComposerText = (text) => {
+    setDraft((prev) => (prev.trim() ? `${prev.replace(/\s+$/, '')}\n${text}` : text));
+    composerRef.current?.focus();
+  };
+
   if (!user) {
     return <p className="messages-thread-note">{t('messages.guestInquirySignIn')}</p>;
   }
@@ -266,6 +284,38 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
             },
           ]
         : [];
+
+  // D-1650/D-1651: the hero is derived from the thread itself: the latest
+  // sent quote (from its marker, never invented) and what the guest asked
+  // (first guest message, falling back to the inquiry payload text). A
+  // zero-total quote collapses the hero to the plain ask state: no $0.00 row.
+  const latestQuote = deriveLatestQuote(threadMessages);
+  const displayQuote = isDisplayableQuote(latestQuote) ? latestQuote : null;
+  const guestAsk = deriveGuestAsk(threadMessages, message);
+  const heroName = guestName || t('messages.guestInquiryBadge');
+  const heroTitle = guestAsk.topic
+    ? t('messages.guestHeroAskedAbout', { name: heroName, topic: guestAsk.topic })
+    : t('messages.guestHeroAsked', { name: heroName });
+  const heroQuoteParts = displayQuote
+    ? [
+        displayQuote.title || t('messages.quoteShare.button'),
+        formatGuestQuoteAmount(displayQuote, i18n.language),
+        resolveGuestQuoteStatusLabel(displayQuote.status, t),
+      ].filter(Boolean)
+    : [];
+
+  const formatGuestTime = (value) => {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const formatGuestDay = (dayKey) => {
+    const date = new Date(`${dayKey}T12:00:00`);
+    if (Number.isNaN(date.getTime())) return dayKey;
+    return date.toLocaleDateString(i18n.language, { year: 'numeric', month: 'short', day: 'numeric' });
+  };
 
   return (
     <div className={`messages-guest-panel${embedded ? ' embedded' : ''}`}>
@@ -310,6 +360,17 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
             )}
           </div>
 
+          <section className="messages-guest-hero" aria-label={heroTitle}>
+            <p className="messages-kicker">{t('messages.guestHeroKicker')}</p>
+            <h2>{heroTitle}</h2>
+            {guestAsk.text ? (
+              <p className="messages-guest-hero-ask">&ldquo;{guestAsk.text}&rdquo;</p>
+            ) : null}
+            {heroQuoteParts.length > 0 ? (
+              <p className="messages-guest-hero-quote">{heroQuoteParts.join(' · ')}</p>
+            ) : null}
+          </section>
+
           <div className="messages-guest-thread" role="log" aria-live="polite">
             {loadingMessages && threadMessages.length === 0 ? (
               <div className="messages-guest-thread-status">
@@ -317,8 +378,15 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                 {t('messages.guestInquiryLoadingThread')}
               </div>
             ) : null}
-            {threadMessages.map((m) => {
-              const fromGuest = String(m.sender_type || '').toLowerCase() === 'guest';
+            {groupGuestMessagesByDay(threadMessages).map((group) => (
+              <Fragment key={group.dayKey || 'undated'}>
+                {group.dayKey ? (
+                  <div className="msg-date-separator">
+                    <span>{formatGuestDay(group.dayKey)}</span>
+                  </div>
+                ) : null}
+                {group.messages.map((m) => {
+              const fromGuest = guestBubbleSide(m.sender_type) === 'them';
               const raw = m.message || m.content || '';
               // D-1633: a quote-status message is a system event, never a
               // user bubble. The stored row carries the [quote_status:...]
@@ -332,19 +400,25 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                   </div>
                 );
               }
+              // D-1649: the shared bubble markup the signed-in thread uses
+              // (.messages-bubble-wrap mine/theirs + .messages-bubble +
+              // .messages-bubble-meta). A guest message is "them", a helper
+              // reply is "me". The sender name stays visible on guest
+              // bubbles: the mockup shows "10:33 AM · home check" under
+              // them. There is no read-receipt source for guest threads,
+              // so helper bubbles show the time only, never an invented Seen.
+              const bubbleTime = formatGuestTime(m.created_at);
+              const bubbleMeta = fromGuest
+                ? bubbleTime
+                  ? `${bubbleTime} · ${guestName || t('messages.guestInquiryBadge')}`
+                  : guestName || t('messages.guestInquiryBadge')
+                : bubbleTime;
               const bubble = (
                 <div
                   key={m.id}
-                  className={`messages-guest-bubble${fromGuest ? ' is-guest' : ' is-helper'}`}
+                  className={`messages-bubble-wrap ${fromGuest ? 'theirs' : 'mine'}`}
                 >
-                  <p className="messages-guest-bubble-meta">
-                    {fromGuest
-                      ? guestName || t('messages.guestInquiryBadge')
-                      : m.sender_name || t('messages.you')}
-                    {m.created_at
-                      ? ` · ${new Date(m.created_at).toLocaleString()}`
-                      : ''}
-                  </p>
+                  <div className={`messages-bubble ${fromGuest ? 'theirs' : 'mine'}`}>
                   {(() => {
                     const quoteParsed = parseQuoteMarker(raw);
                     const popParsed = parsePopMarker(raw);
@@ -409,6 +483,12 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                       </>
                     );
                   })()}
+                  </div>
+                  {bubbleMeta ? (
+                    <div className="messages-bubble-meta">
+                      <span>{bubbleMeta}</span>
+                    </div>
+                  ) : null}
                 </div>
               );
               // D-1633: a status message with a follow-up or a booking card
@@ -423,7 +503,9 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                   {bubble}
                 </Fragment>
               );
-            })}
+                })}
+              </Fragment>
+            ))}
             <div ref={bottomRef} />
           </div>
 
@@ -562,7 +644,34 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
             {sendError ? (
               <p className="messages-guest-send-error" role="alert">{sendError}</p>
             ) : null}
+            <div className="messages-guest-quick-actions">
+              <button
+                type="button"
+                className="messages-quote-share-btn"
+                onClick={() => insertComposerText(t('messages.guestQuickPriceListText'))}
+                disabled={sending} data-track="ui.ad1a37c5b3.12"
+              >
+                {t('messages.guestQuickPriceList')}
+              </button>
+              <button
+                type="button"
+                className="messages-quote-share-btn"
+                onClick={() => insertComposerText(t('messages.guestQuickAskNeedsText'))}
+                disabled={sending} data-track="ui.ad1a37c5b3.13"
+              >
+                {t('messages.guestQuickAskNeeds')}
+              </button>
+              <button
+                type="button"
+                className="messages-quote-share-btn"
+                onClick={() => setShowIntakeShare(true)}
+                disabled={sending} data-track="ui.ad1a37c5b3.14"
+              >
+                {t('messages.guestQuickIntakeForm')}
+              </button>
+            </div>
             <textarea
+              ref={composerRef}
               className="messages-guest-composer-input"
               rows={3}
               value={draft}

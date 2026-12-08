@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Paperclip, Phone, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, WifiOff } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, MoreHorizontal, Paperclip, Phone, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, WifiOff } from 'lucide-react';
 
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
@@ -57,6 +57,15 @@ import { usePresence } from './usePresence';
 import { formatReplyDuration } from '../../utils/msgNotify';
 import ReportModal from '../ReportModal';
 import BookingTimeline from './BookingTimeline';
+import ThreadHero from './ThreadHero';
+import {
+  deriveCustomerHero,
+  deriveHelperHero,
+  hasJobContext,
+  latestQuote,
+  resolveComposerJobActions,
+  resolveThreadHeroPersona,
+} from './msgThreadHero';
 import JobChecklistCard from './JobChecklistCard';
 import useMoneyContext from './useMoneyContext';
 import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
@@ -69,6 +78,7 @@ import ConversationContactDrawer from './ConversationContactDrawer';
 import CreditRefundPanel from '../helperProfile/chat/CreditRefundPanel';
 import MessengerAvailabilityPicker from '../helperProfile/chat/MessengerAvailabilityPicker';
 import { parseQuoteMarker, stripQuoteMarkers, resolveQuoteStatusEvent } from '../helperProfile/chat/messengerQuotes.js';
+import { MSG_THREAD_PANEL_EVENTS } from './messengerShellState';
 import { parsePopMarker, stripPopMarkers } from '../helperProfile/chat/messengerPop.js';
 import { parseAgreementMarker, stripAgreementMarkers } from '../helperProfile/chat/messengerAgreements.js';
 import { parsePaymentRequestMarker, stripPaymentRequestMarkers } from '../helperProfile/chat/messengerCreditPay.js';
@@ -212,7 +222,7 @@ export default function ConversationThread({
   const {
     messages, fetchMessages, loadMoreMessages, hasMoreMessages, olderLoading,
     otherName, otherVerified, helperBusiness, jobTitle, otherUserId, jobId, helperId, businessId,
-    legacyConversationId, businessConversationType,
+    legacyConversationId, businessConversationType, businessMeta,
     newMessage, loading, loadError, sending, notFound, sendBlocked, counterpartInactive,
     conversationBlocked, resetSendBlocked,
     otherTyping, lastReadAt,
@@ -361,6 +371,140 @@ export default function ConversationThread({
     && isBusinessCustomerConversation
     && Boolean(artifactConversationId);
   const archiveAction = isArchived ? onRestore : onArchive;
+
+  // v2 slice 4: persona thread hero. The thread's `role` prop IS
+  // conversationSide (MessagingWorkspace.jsx:900), so the persona here
+  // equals resolveThreadPersona's result for every thread this component
+  // renders (guest threads render in GuestInquiryPanel, never here).
+  const threadPersona = resolveThreadHeroPersona({ role, isBusinessConversation });
+  const heroHasJob = hasJobContext(money.data);
+  const customerHero = threadPersona === 'customer'
+    ? deriveCustomerHero({ money: money.data, headerPay })
+    : null;
+  const helperHero = threadPersona === 'helper'
+    ? deriveHelperHero({ money: money.data })
+    : null;
+  // D-1675: the hero carries the single Pay action (D-1635) whenever a
+  // customer job hero exists, so the header Pay below is suppressed on
+  // those threads; exactly one Pay entry either way. The unpaid
+  // payment-request shortcut above is untouched: pickPayableQuote is
+  // already null while it owns the Pay slot.
+  const heroCarriesPay = threadPersona === 'customer' && heroHasJob && Boolean(headerPay);
+  const heroHasTimeline = (threadPersona === 'customer' || threadPersona === 'helper') && heroHasJob;
+
+  const insertComposerText = (text) => {
+    const current = newMessage || '';
+    const next = current.trim() ? `${current.trimEnd()} ${text}` : text;
+    handleInputChange({ target: { value: next } });
+    inputRef.current?.focus();
+  };
+
+  // v2 slice 4: the helper hero's "Propose a time" picks the existing
+  // flow for the thread's state: reschedule on an accepted booking,
+  // propose on a pending one, schedule from the quote, inbox schedule
+  // with neither. Mirrors resolveQuoteScheduleAction (D-1637).
+  const openSchedulePickerForHero = () => {
+    if (!canUseProviderTools) return;
+    const booking = money.data?.booking || null;
+    const quote = latestQuote(money.data);
+    if (booking && ['accepted', 'confirmed'].includes(String(booking.status || '').toLowerCase())) {
+      setReschedulingBooking({
+        id: booking.id,
+        requested_date: booking.date,
+        requested_start_time: booking.start,
+        requested_end_time: booking.end,
+      });
+      setSchedulingQuote(null);
+      setProposingBookingId(null);
+    } else if (booking) {
+      setProposingBookingId(booking.id);
+      setSchedulingQuote(null);
+      setReschedulingBooking(null);
+    } else if (quote) {
+      setSchedulingQuote({ kind: quote.kind, id: quote.id });
+      setProposingBookingId(null);
+      setReschedulingBooking(null);
+    } else {
+      setProposingBookingId(null);
+      setSchedulingQuote({ kind: businessId ? 'business' : 'helper', id: null });
+      setReschedulingBooking(null);
+    }
+    setShowQuoteSchedule(true);
+  };
+
+  // v2 slice 4: composer job actions. Insert-text actions only fill the
+  // draft (nothing sends until Send is pressed); the rest open the
+  // existing flows (reschedule picker, Pay modal, quote panel, schedule
+  // picker, image picker).
+  const handleJobAction = (id) => {
+    if (id === 'askUpdate') insertComposerText(t('msgMoney.hero.askUpdateText'));
+    else if (id === 'changeTime') {
+      if (customerHero?.rescheduleBooking) {
+        setReschedulingBooking(customerHero.rescheduleBooking);
+        setSchedulingQuote(null);
+        setProposingBookingId(null);
+        setShowQuoteSchedule(true);
+      }
+    }
+    else if (id === 'sendPhoto') composerRef.current?.openImagePicker?.();
+    else if (id === 'pay') setShowHeaderPay(true);
+    else if (id === 'sendQuote') { if (canUseProviderTools) setShowQuoteShare(true); }
+    else if (id === 'proposeTime') openSchedulePickerForHero();
+    else if (id === 'onMyWay') insertComposerText(t('messages.quickReplies.onMyWay'));
+  };
+
+  const jobActionIds = resolveComposerJobActions({
+    persona: threadPersona,
+    hasJob: heroHasJob,
+    hasPay: Boolean(headerPay),
+    canReschedule: Boolean(customerHero?.canReschedule),
+    canQuote: canUseProviderTools,
+    canProposeTime: Boolean(helperHero?.canProposeTime),
+  });
+  const jobActionLabel = (id) => {
+    if (id === 'askUpdate') return t('msgMoney.hero.askUpdate');
+    if (id === 'changeTime') return t('msgMoney.hero.changeTime');
+    if (id === 'sendPhoto') return t('msgMoney.hero.sendPhoto');
+    if (id === 'pay') return t('msgMoney.pay.shortcut', { amount: formatCents(headerPay.amountCents, i18n.language || 'en') });
+    if (id === 'sendQuote') return t('msgMoney.hero.sendQuote');
+    if (id === 'proposeTime') return t('msgMoney.hero.proposeTime');
+    if (id === 'onMyWay') return t('messages.quickReplies.onMyWay');
+    return id;
+  };
+  const jobActions = jobActionIds.map((id) => ({ id, label: jobActionLabel(id) }));
+
+  // A menu item inside the header overflow <details> closes its own menu.
+  const closeThreadMenu = (event) => {
+    event.currentTarget.closest('details')?.removeAttribute('open');
+  };
+
+  // v2 slice 3 (D-1673): the right-hand context panel is a sibling of this
+  // thread, so its links open this thread's existing surfaces by event.
+  // Each opener mirrors the guard the thread's own button uses: the
+  // provider-only surfaces (quote, schedule) need canUseProviderTools, the
+  // share panels stay closed on archived threads.
+  useEffect(() => {
+    const openers = [
+      [MSG_THREAD_PANEL_EVENTS.trust, () => { if (!isBusinessConversation) setShowTrustPanel(true); }],
+      [MSG_THREAD_PANEL_EVENTS.notify, () => { if (!isBusinessConversation) setShowNotifyPanel(true); }],
+      [MSG_THREAD_PANEL_EVENTS.files, () => setShowSharedFiles(true)],
+      [MSG_THREAD_PANEL_EVENTS.gallery, () => { if (!isBusinessConversation) { setShowGallery(true); setShowStarred(false); } }],
+      [MSG_THREAD_PANEL_EVENTS.advisor, () => setShowAdvisor(true)],
+      [MSG_THREAD_PANEL_EVENTS.pop, () => { if (!isBusinessConversation && !isArchived) setShowPopShare(true); }],
+      [MSG_THREAD_PANEL_EVENTS.agreement, () => { if (canUseProviderTools) setShowAgreementShare(true); }],
+      [MSG_THREAD_PANEL_EVENTS.quote, () => { if (canUseProviderTools) setShowQuoteShare(true); }],
+      [MSG_THREAD_PANEL_EVENTS.schedule, () => {
+        if (!canUseProviderTools) return;
+        setProposingBookingId(null);
+        setSchedulingQuote((current) => current || { kind: businessId ? 'business' : 'helper', id: null });
+        setShowQuoteSchedule(true);
+      }],
+    ];
+    for (const [type, handler] of openers) window.addEventListener(type, handler);
+    return () => {
+      for (const [type, handler] of openers) window.removeEventListener(type, handler);
+    };
+  }, [isBusinessConversation, isArchived, canUseProviderTools, businessId]);
 
   // Dec 1 audit batch (C2, D-1158): block/delete confirms go through the
   // shared destructive-confirm dialog instead of window.confirm.
@@ -766,6 +910,17 @@ export default function ConversationThread({
             {verifiedCounterpart ? (
               <span className="msg-trust-verified-badge">{t('msgTrust.verifiedBadge')}</span>
             ) : null}
+            {/* v2 slice 3 (D-1665): context badge from the picture ("Typically
+                replies in about 1 min · Hiring"). It mirrors the list-row
+                badge (messages.youAreHelper / youAreCustomer): the viewer is
+                the customer hiring, or the helper working a lead.
+                Business-workspace threads carry no badge: the counterpart is
+                a business customer, neither hiring nor a lead. */}
+            {!isBusinessConversation && (
+              <span className="msg-thread-context-badge">
+                {role === 'helper' ? t('messages.youAreHelper') : t('messages.youAreCustomer')}
+              </span>
+            )}
             {otherUserId ? (
               <LastSeenText presence={threadPresence[String(otherUserId)]} />
             ) : null}
@@ -796,15 +951,17 @@ export default function ConversationThread({
               callable phone the viewer is already entitled to see unmasked
               (a publicly-listed business phone). Hidden otherwise: the
               orderable-only rule never presents a call that cannot complete,
-              and no personal phone is ever exposed to enable it. */}
+              and no personal phone is ever exposed to enable it. v2 slice 3
+              (D-1662): icon-only in the picture header, same href. */}
           {money.data?.contact?.callablePhone ? (
             <a
-              className="msg-money-call"
+              className="messages-thread-action-icon"
               href={`tel:${String(money.data.contact.callablePhone).replace(/[^+\d]/g, '')}`}
+              aria-label={t('msgMoney.call')}
+              title={t('msgMoney.call')}
               data-track-private
             >
-              <Phone size={14} aria-hidden />
-              {t('msgMoney.call')}
+              <Phone size={16} aria-hidden />
             </a>
           ) : null}
           {/* Slice E (item 43): Pay shortcut for customers with an unpaid
@@ -825,8 +982,12 @@ export default function ConversationThread({
               QuoteCard uses; no new money movement, no payment request is
               created. Precedence is enforced in pickPayableQuote: when the
               shortcut above exists, headerPay is null, so the header never
-              shows two Pay actions. */}
-          {headerPay ? (
+              shows two Pay actions. v2 slice 4 (D-1675): the customer job
+              hero carries this Pay action instead, so the header button is
+              suppressed while a hero exists; it remains for threads with no
+              hero (none today: headerPay implies a quote, which implies a
+              job hero). */}
+          {headerPay && !heroCarriesPay ? (
             <button
               type="button"
               className="msg-money-pay-shortcut"
@@ -838,59 +999,23 @@ export default function ConversationThread({
               })}
             </button>
           ) : null}
-          {!isBusinessConversation && !isArchived ? (
+          {/* v2 slice 3 (D-1662): the picture header keeps only primary
+              actions: call, star, search, archive, overflow. The star opens
+              the existing starred view; there is no video-call capability
+              anywhere (the file imports Phone but no Video icon), so no dead
+              video button is rendered (D-1663). */}
+          {!isBusinessConversation && (
             <button
               type="button"
-              className="messages-thread-action-icon"
-              onClick={() => setShowTrustPanel((value) => !value)}
-              aria-pressed={showTrustPanel}
-              aria-label={t('msgTrust.panel.title')}
-              title={t('msgTrust.panel.title')} data-track="ui.5e3226263f.18"
+              className={`messages-thread-action-icon${showStarred ? ' on' : ''}`}
+              onClick={() => { setShowStarred((value) => !value); setShowGallery(false); }}
+              aria-label={t('msgThread.starred')}
+              title={t('msgThread.starred')}
+              aria-pressed={showStarred} data-track="ui.5e3226263f.31"
             >
-              <ShieldAlert size={16} aria-hidden />
-              <span className="messages-thread-action-label">{t('msgTrust.panel.title')}</span>            </button>
-          ) : null}
-          {/* Slice H (item 73): per-conversation notification settings. */}
-          {!isBusinessConversation ? (
-            <button
-              type="button"
-              className={`messages-thread-action-icon${showNotifyPanel ? ' on' : ''}`}
-              onClick={() => setShowNotifyPanel((value) => !value)}
-              aria-pressed={showNotifyPanel}
-              aria-label={t('msgNotify.conversationNotifications')}
-              title={t('msgNotify.conversationNotifications')} data-track="ui.5e3226263f.5a"
-            >
-              <Bell size={16} aria-hidden />
-              <span className="messages-thread-action-label">{t('msgNotify.notifications')}</span>
+              <Star size={16} aria-hidden fill={showStarred ? 'currentColor' : 'none'} />
             </button>
-          ) : null}
-          {archiveAction ? (
-            <button
-              type="button"
-              className="messages-thread-action-icon"
-              onClick={archiveAction}
-              aria-label={isArchived ? t('messages.restore') : t('messages.archive')}
-              title={isArchived ? t('messages.restore') : t('messages.archive')} data-track="ui.5e3226263f.5"
-            >
-              {isArchived ? <RotateCcw size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
-              <span className="messages-thread-action-label">
-                {isArchived ? t('messages.restore') : t('messages.archive')}
-              </span>
-            </button>
-          ) : null}
-          {/* Provider deal chips live only in ProviderMessengerToolbar (no header duplicate). */}
-          {!isBusinessConversation && !canUseProviderTools && !isArchived ? (
-            <button
-              type="button"
-              className="messages-thread-action-icon"
-              onClick={() => setShowPopShare(true)}
-              aria-label={t('messages.popShare.title')}
-              title={t('messages.popShare.title')} data-track="ui.5e3226263f.6"
-            >
-              <Receipt size={16} aria-hidden />
-              <span className="messages-thread-action-label">{t('messages.popShare.button')}</span>
-            </button>
-          ) : null}
+          )}
           <button
             type="button"
             className={`messages-thread-action-icon${showThreadSearch ? ' on' : ''}`}
@@ -905,55 +1030,125 @@ export default function ConversationThread({
             aria-pressed={showThreadSearch} data-track="ui.5e3226263f.17"
           >
             <Search size={16} aria-hidden />
-            <span className="messages-thread-action-label">{t('msgSearch.search')}</span>
           </button>
-          <button
-            type="button"
-            className={`messages-thread-action-icon${showSettings ? ' on' : ''}`}
-            onClick={() => setShowSettings((value) => !value)}
-            aria-pressed={showSettings}
-            aria-label={t('msgA11y.settingsButton')}
-            title={t('msgA11y.settingsButton')} data-track="ui.5e3226263f.16"
-          >
-            <Settings size={16} aria-hidden />
-            <span className="messages-thread-action-label">
-              {t('msgA11y.settingsButton')}
-            </span>          </button>
-          <button
-            type="button"
-            className={`messages-thread-action-icon${showSharedFiles ? ' on' : ''}`}
-            onClick={() => setShowSharedFiles((value) => !value)}
-            aria-label={t('msgMedia.sharedFiles.title')}
-            title={t('msgMedia.sharedFiles.title')}
-            aria-pressed={showSharedFiles} data-track="ui.5e3226263f.20"
-          >
-            <Files size={16} aria-hidden />
-            <span className="messages-thread-action-label">{t('msgMedia.sharedFiles.title')}</span>
-          </button>
-          <button
-            type="button"
-            className={`messages-thread-action-icon${translateEnabled ? ' on' : ''}`}
-            onClick={toggleTranslate}
-            aria-pressed={translateEnabled}
-            aria-label={translateEnabled ? t('messages.translateOff') : t('messages.translateOn')}
-            title={translateEnabled ? t('messages.translateOff') : t('messages.translateOn')} data-track="ui.5e3226263f.7"
-          >
-            <Globe size={16} aria-hidden />
-            <span className="messages-thread-action-label">
-              {translateEnabled ? t('messages.translateOff') : t('messages.translateOn')}
-            </span>
-          </button>
-          <button
-            type="button"
-            className={`messages-thread-action-icon${showAdvisor ? ' on' : ''}`}
-            onClick={() => setShowAdvisor((value) => !value)}
-            aria-label={t('messages.shell.aiAdvisorAria')}
-            title={t('messages.shell.aiAdvisorAria')}
-            aria-pressed={showAdvisor} data-track="ui.5e3226263f.8"
-          >
-            <Calculator size={16} aria-hidden />
-            <span className="messages-thread-action-label">{t('messages.shell.aiAdvisorAria')}</span>
-          </button>
+          {archiveAction ? (
+            <button
+              type="button"
+              className="messages-thread-action-icon"
+              onClick={archiveAction}
+              aria-label={isArchived ? t('messages.restore') : t('messages.archive')}
+              title={isArchived ? t('messages.restore') : t('messages.archive')} data-track="ui.5e3226263f.5"
+            >
+              {isArchived ? <RotateCcw size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
+            </button>
+          ) : null}
+          <details className="messages-thread-overflow">
+            <summary aria-label={t('messages.shell.moreActions')} title={t('messages.shell.moreActions')}>
+              <MoreHorizontal size={16} aria-hidden />
+            </summary>
+            <div className="messages-thread-overflow-menu" role="menu">
+              {!isBusinessConversation && !isArchived ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={(event) => { setShowTrustPanel((value) => !value); closeThreadMenu(event); }} data-track="ui.5e3226263f.18"
+                >
+                  <ShieldAlert size={15} aria-hidden />
+                  {t('msgTrust.panel.title')}
+                </button>
+              ) : null}
+              {!isBusinessConversation ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  aria-pressed={showNotifyPanel}
+                  onClick={(event) => { setShowNotifyPanel((value) => !value); closeThreadMenu(event); }} data-track="ui.5e3226263f.5a"
+                >
+                  <Bell size={15} aria-hidden />
+                  {t('msgNotify.conversationNotifications')}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                role="menuitem"
+                aria-pressed={showSharedFiles}
+                onClick={(event) => { setShowSharedFiles((value) => !value); closeThreadMenu(event); }} data-track="ui.5e3226263f.20"
+              >
+                <Files size={15} aria-hidden />
+                {t('msgMedia.sharedFiles.title')}
+              </button>
+              {!isBusinessConversation ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  aria-pressed={showGallery}
+                  onClick={(event) => { setShowGallery((value) => !value); setShowStarred(false); closeThreadMenu(event); }} data-track="ui.5e3226263f.25"
+                >
+                  <Image size={15} aria-hidden />
+                  {t('msgThread.gallery')}
+                </button>
+              ) : null}
+              {!isBusinessConversation && !canUseProviderTools && !isArchived ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={(event) => { setShowPopShare(true); closeThreadMenu(event); }} data-track="ui.5e3226263f.6"
+                >
+                  <Receipt size={15} aria-hidden />
+                  {t('messages.popShare.button')}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                role="menuitem"
+                aria-pressed={translateEnabled}
+                onClick={(event) => { toggleTranslate(); closeThreadMenu(event); }} data-track="ui.5e3226263f.7"
+              >
+                <Globe size={15} aria-hidden />
+                {translateEnabled ? t('messages.translateOff') : t('messages.translateOn')}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                aria-pressed={showAdvisor}
+                onClick={(event) => { setShowAdvisor((value) => !value); closeThreadMenu(event); }} data-track="ui.5e3226263f.8"
+              >
+                <Calculator size={15} aria-hidden />
+                {t('messages.shell.aiAdvisorAria')}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                aria-pressed={showSettings}
+                onClick={(event) => { setShowSettings((value) => !value); closeThreadMenu(event); }} data-track="ui.5e3226263f.16"
+              >
+                <Settings size={15} aria-hidden />
+                {t('msgA11y.settingsButton')}
+              </button>
+              <label className="messages-thread-overflow-jump">
+                {t('msgThread.jumpToDate')}
+                <select
+                  value={jumpDate}
+                  onChange={(event) => { handleJumpToDate(event.target.value); event.currentTarget.closest('details')?.removeAttribute('open'); }}
+                  aria-label={t('msgThread.jumpToDate')}
+                >
+                  <option value="">{t('msgThread.jumpToDatePlaceholder')}</option>
+                  {dateOptions.map((option) => (
+                    <option key={option.dayKey} value={option.dayKey}>{dayLabel(option)}</option>
+                  ))}
+                </select>
+              </label>
+              {firstUnreadId && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={(event) => { handleJumpToMessage(firstUnreadId); closeThreadMenu(event); }} data-track="ui.5e3226263f.23"
+                >
+                  {t('msgThread.scrollToFirstUnread')}
+                </button>
+              )}
+            </div>
+          </details>
         </div>
       </header>
 
@@ -977,56 +1172,33 @@ export default function ConversationThread({
           onClose={() => setShowThreadSearch(false)}
         />
       )}
-      {/* Slice E (item 42): booking timeline strip under the thread header. */}
-      {money.data?.bookingStage?.stage ? (
+      {/* v2 slice 4: persona thread hero above the messages. The hero
+          carries the timeline for customer/helper threads with a job, so
+          the standalone strip below only renders where no hero shows it. */}
+      <ThreadHero
+        persona={threadPersona}
+        money={money.data}
+        headerPay={headerPay}
+        businessMeta={businessMeta}
+        otherName={otherName}
+        jobTitle={jobTitle}
+        onPay={() => setShowHeaderPay(true)}
+        onReschedule={(booking) => {
+          setReschedulingBooking(booking);
+          setSchedulingQuote(null);
+          setProposingBookingId(null);
+          setShowQuoteSchedule(true);
+        }}
+        onProposeTime={canUseProviderTools ? openSchedulePickerForHero : null}
+        onSendQuote={canUseProviderTools ? () => setShowQuoteShare(true) : null}
+      />
+      {/* Slice E (item 42): booking timeline strip under the thread header,
+          kept only where the hero does not already show the timeline. */}
+      {money.data?.bookingStage?.stage && !heroHasTimeline ? (
         <div className="msg-money-thread-timeline">
           <BookingTimeline stage={money.data.bookingStage.stage} />
         </div>
       ) : null}
-      {/* Slice B thread tools: jump-to-date, first-unread, starred, gallery. */}
-      <div className="msg-thread-tools">
-        <label className="msg-jump-date">
-          {t('msgThread.jumpToDate')}
-          <select
-            value={jumpDate}
-            onChange={(event) => handleJumpToDate(event.target.value)}
-            aria-label={t('msgThread.jumpToDate')}
-          >
-            <option value="">{t('msgThread.jumpToDatePlaceholder')}</option>
-            {dateOptions.map((option) => (
-              <option key={option.dayKey} value={option.dayKey}>{dayLabel(option)}</option>
-            ))}
-          </select>
-        </label>
-        {firstUnreadId && (
-          <button type="button" className="msg-tool-btn unread" onClick={() => handleJumpToMessage(firstUnreadId)} data-track="ui.5e3226263f.23">
-            {t('msgThread.scrollToFirstUnread')}
-          </button>
-        )}
-        {!isBusinessConversation && (
-          <>
-            <button
-              type="button"
-              className={`msg-tool-btn${showStarred ? ' on' : ''}`}
-              onClick={() => { setShowStarred((value) => !value); setShowGallery(false); }}
-              aria-pressed={showStarred} data-track="ui.5e3226263f.24"
-            >
-              <Star size={14} aria-hidden />
-              {t('msgThread.starred')}
-            </button>
-            <button
-              type="button"
-              className={`msg-tool-btn${showGallery ? ' on' : ''}`}
-              onClick={() => { setShowGallery((value) => !value); setShowStarred(false); }}
-              aria-pressed={showGallery} data-track="ui.5e3226263f.25"
-            >
-              <Image size={14} aria-hidden />
-              {t('msgThread.gallery')}
-            </button>
-          </>
-        )}
-      </div>
-
       {showStarred && !isBusinessConversation && (
         <MessageStarView
           conversationId={conversationId}
@@ -1804,6 +1976,8 @@ export default function ConversationThread({
           inputRef={inputRef}
           starters={starters}
           showStarters={messages.length === 0}
+          jobActions={jobActions}
+          onJobAction={handleJobAction}
           quickReplies={quickReplies}
           placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
           disabled={composerDisabled}
@@ -1826,6 +2000,8 @@ export default function ConversationThread({
             sending={sending}
             starters={starters}
             showStarters={messages.length === 0}
+            jobActions={jobActions}
+            onJobAction={handleJobAction}
             quickReplies={quickReplies}
             placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
             disabled={composerDisabled}

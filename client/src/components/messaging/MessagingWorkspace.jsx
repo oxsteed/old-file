@@ -7,11 +7,14 @@ import {
   Archive,
   Bell,
   CheckCheck,
+  ChevronDown,
   FileText,
+  Keyboard,
   MessageSquare,
   RefreshCw,
   Search,
   Settings,
+  SlidersHorizontal,
   UserCheck,
   UserRoundCheck,
 } from 'lucide-react';
@@ -26,6 +29,7 @@ import {
   conversationSide,
   conversationMatchesSide,
   hasHelperInboxWork,
+  resolveInboxPersona,
 } from '../../utils/inboxRole';
 import ConversationThread from './ConversationThread';
 import ConversationList from './ConversationList';
@@ -148,6 +152,22 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [compactListMode, setCompactListMode] = useState(() => {
     try { return localStorage.getItem('oxs:msg-compact-list') === 'on'; } catch { return false; }
   });
+  // v2 slice 3 (D-1657): the advanced/saved-search drawer (the existing
+  // ConversationListSearch panel: date/sender/attachment filters plus the
+  // server-side saved searches) is closed until the filter icon opens it.
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  // v2 slice 3 (D-1667): right-panel collapse, persisted per browser; when
+  // collapsed the center pane expands into the freed column.
+  const [contextPanelCollapsed, setContextPanelCollapsed] = useState(() => {
+    try { return localStorage.getItem('oxs:msg-context-collapsed') === 'on'; } catch { return false; }
+  });
+  // v2 slice 3 (D-1666): Ctrl/Cmd+K focuses the left-pane search input.
+  // The hook falls back to the advanced-search input when this ref is empty.
+  const listSearchInputRef = useRef(null);
+
+  useEffect(() => {
+    try { localStorage.setItem('oxs:msg-context-collapsed', contextPanelCollapsed ? 'on' : 'off'); } catch { /* ignore */ }
+  }, [contextPanelCollapsed]);
 
   useEffect(() => {
     try { localStorage.setItem('oxs:msg-compact-list', compactListMode ? 'on' : 'off'); } catch { /* ignore */ }
@@ -166,14 +186,19 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const hasThread = Boolean(conversationId || selectedInquiryId);
   // Slice G (item 70): Ctrl/Cmd+K focuses the list search, Ctrl/Cmd+F
   // opens in-thread search (dispatched as an event; the thread owns its
-  // panel). The hook finds the list input by id, so no ref is threaded.
+  // panel). v2 slice 3 (D-1666): the hook now takes the left-pane search
+  // input ref, so Ctrl/Cmd+K focuses the visible search even while the
+  // advanced-search drawer is closed; it falls back to that input's id.
   useMessageShortcuts({
     threadOpen: hasThread,
+    listSearchRef: listSearchInputRef,
     onOpenThreadSearch: () => window.dispatchEvent(new CustomEvent('oxs:msg-open-thread-search')),
   });
   const userId = user?.id || null;
   const showHelperInbox = hasHelperInboxWork(userId, conversations, hasHelperAccess || helperRoute);
   const dualRole = showHelperInbox && conversations.some((conv) => conversationSide(userId, conv) === 'customer');
+  // v2 (D-1641): the inbox list groups by the workspace persona.
+  const inboxPersona = resolveInboxPersona({ businessId, helperRoute, sideFilter, showHelperInbox });
 
   useEffect(() => {
     if (businessId) return undefined;
@@ -505,6 +530,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     [conversations]
   );
 
+  // v2 slice 3 (D-1658): the Bookings pill shows its live count, same as
+  // the unread / needs-reply / guest pills. It reuses matchesListFilter
+  // with the 'bookings' filter, so the count can never disagree with what
+  // the pill itself shows.
+  const bookingsCount = useMemo(
+    () => conversations.filter((conv) => matchesListFilter(conv, 'bookings', { userId, newInbound })).length,
+    [conversations, userId, newInbound]
+  );
+
   const filteredConversations = useMemo(() => {
     const q = query.trim().toLowerCase();
     return conversations.filter((conv) => {
@@ -819,6 +853,30 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     else navigate(basePath);
   };
 
+  // v2 slice 3 (D-1659): the archived toggle and the quote-history toggle
+  // moved from the removed full-width toolbar into the left pane; the
+  // behavior is unchanged (opening either clears the open thread, D-1645).
+  const toggleArchived = () => {
+    const next = !showArchived;
+    setShowArchived(next);
+    if (next) {
+      fetchArchived();
+      if (hasThread) closeThread();
+    }
+  };
+
+  const toggleQuoteHistory = () => {
+    const next = !showQuoteHistory;
+    setShowQuoteHistory(next);
+    setShowArchived(false);
+    if (next && hasThread) closeThread();
+  };
+
+  // A menu item inside a <details> dropdown closes its own menu.
+  const closeDetailsMenu = (event) => {
+    event.currentTarget.closest('details')?.removeAttribute('open');
+  };
+
   // Slice I (item 81): arrow keys move between conversations, Enter opens,
   // Esc returns to the list. Owned by useMessageKeyboardNav; Ctrl/Cmd+K and
   // Ctrl/Cmd+F stay with slice G's shortcuts hook.
@@ -832,6 +890,13 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const workspaceDir = isRtlLanguage(i18n.language) ? 'rtl' : 'ltr';
   const selectedConversation = [...conversations, ...archivedConversations]
     .find((conv) => String(conv.id) === String(selectedId));
+  // v2 slice 3 (D-1670): the thread refuses the provider-only panels on
+  // archived threads (canUseProviderTools needs !isArchived), so the panel
+  // hides its create buttons there instead of rendering dead ones.
+  // Archive/restore refetch both lists, so membership stays in sync with
+  // the thread's fetch-based isArchived.
+  const isSelectedArchived = archivedConversations
+    .some((conv) => String(conv.id) === String(selectedId));
   const threadRole = conversationSide(userId, selectedConversation);
   const chrome = resolveShellChrome({ hasThread, compact: true });
   const showStandaloneEmpty = !loading && !starting && !hasThread && !showArchived && conversations.length === 0;
@@ -865,180 +930,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           )}
         </header>
 
-        <section className="messages-toolbar" aria-label={t('messages.toolsAriaLabel')}>
-          <label className="messages-search">
-            <Search size={18} aria-hidden />
-            <SuggestDropdown
-              id="messages-conversation-search"
-              items={conversationSuggestItems}
-              value={query}
-              onQueryChange={setQuery}
-              onSelect={(item) => setQuery(item?.title || '')}
-              recentsKey="oxsteed_messages_search_recents"
-              placeholder={showHelperInbox ? t('messages.helperSearchPlaceholder') : t('messages.searchPlaceholder')}
-              ariaLabel={showHelperInbox ? t('messages.helperSearchPlaceholder') : t('messages.searchPlaceholder')}
-              className="messages-search-suggest"
-            />
-          </label>
-          <div className="messages-toolbar-controls">
-            <div className="messages-filter" role="group" aria-label={t('messages.filterAriaLabel')}>
-              <button
-                type="button"
-                className={filter === 'all' ? 'active' : ''}
-                onClick={() => setFilter('all')} data-track="ui.ff5a46a66a.1"
-              >
-                {t('messages.allFilter')}
-              </button>
-              <button
-                type="button"
-                className={filter === 'unread' ? 'active' : ''}
-                onClick={() => setFilter('unread')} data-track="ui.ff5a46a66a.2"
-              >
-                {t('messages.unreadFilter')}
-                {unreadCount > 0 && <em>{unreadCount}</em>}
-              </button>
-              {showHelperInbox && (
-                <>
-                  <button
-                    type="button"
-                    className={filter === 'needs-reply' ? 'active' : ''}
-                    onClick={() => setFilter('needs-reply')} data-track="ui.ff5a46a66a.13"
-                  >
-                    {t('msgList.filterNeedsReply')}
-                    {needsReplyCount > 0 && <em>{needsReplyCount}</em>}
-                  </button>
-                  <button
-                    type="button"
-                    className={filter === 'bookings' ? 'active' : ''}
-                    onClick={() => setFilter('bookings')} data-track="ui.ff5a46a66a.17"
-                  >
-                    {t('msgList.filterBookings')}
-                  </button>
-                  <button
-                    type="button"
-                    className={filter === 'guests' ? 'active' : ''}
-                    onClick={() => setFilter('guests')} data-track="ui.ff5a46a66a.18"
-                  >
-                    {t('msgList.filterGuestLeads')}
-                    {guestCount > 0 && <em>{guestCount}</em>}
-                  </button>
-                </>
-              )}
-              {(showHelperInbox || businessId) && (
-                <button
-                  type="button"
-                  className={showQuoteHistory ? 'active' : ''}
-                  aria-pressed={showQuoteHistory}
-                  onClick={() => {
-                    const next = !showQuoteHistory;
-                    setShowQuoteHistory(next);
-                    setShowArchived(false);
-                    if (next && hasThread) closeThread();
-                  }} data-track="ui.ff5a46a66a.3"
-                >
-                  <FileText size={14} aria-hidden />
-                  {t('messages.quoteHistory.button')}
-                </button>
-              )}
-            </div>
-            {dualRole && (
-              <div className="messages-filter" role="group" aria-label={t('messages.sideFilterAriaLabel')}>
-                <button type="button" className={sideFilter === 'all' ? 'active' : ''} onClick={() => setSideFilter('all')} data-track="ui.ff5a46a66a.4">
-                  {t('messages.sideAll')}
-                </button>
-                <button type="button" className={sideFilter === 'helper' ? 'active' : ''} onClick={() => setSideFilter('helper')} data-track="ui.ff5a46a66a.5">
-                  {t('messages.sideHelper')}
-                </button>
-                <button type="button" className={sideFilter === 'customer' ? 'active' : ''} onClick={() => setSideFilter('customer')} data-track="ui.ff5a46a66a.6">
-                  {t('messages.sideCustomer')}
-                </button>
-              </div>
-            )}
-            {!businessId && managedBusinesses.length > 0 && (
-              <select
-                value={businessFilter}
-                onChange={(e) => {
-                  setBusinessFilter(e.target.value);
-                  setLoading(true);
-                }}
-                className="messages-business-select"
-                aria-label={t('messages.allConversations')}
-              >
-                <option value="all">{t('messages.allConversations')}</option>
-                {managedBusinesses.map((b) => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
-                ))}
-              </select>
-            )}
-          </div>
-          <div className="messages-actions shell-demoted">
-            <button
-              type="button"
-              onClick={() => setShowWorkspaceSettings((value) => !value)}
-              aria-pressed={showWorkspaceSettings}
-              aria-label={t('msgA11y.settingsButton')}
-              title={t('msgA11y.settingsButton')} data-track="ui.ff5a46a66a.16"
-            >
-              <Settings size={15} />
-              {t('msgA11y.settingsButton')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const next = !showArchived;
-                setShowArchived(next);
-                if (next) fetchArchived();
-              }}
-              aria-pressed={showArchived}
-              title={t('messages.viewArchived')} data-track="ui.ff5a46a66a.7"
-            >
-              <Archive size={15} />
-              {t('messages.viewArchived')}
-            </button>
-            <button type="button" onClick={fetchConversations} disabled={loading} data-track="ui.ff5a46a66a.8">
-              <RefreshCw size={15} />
-              {t('messages.refresh')}
-            </button>
-            {/* Slice H (items 75-79): inbox notification settings + mark all read. */}
-            <button
-              type="button"
-              onClick={handleMarkAllRead}
-              disabled={loading || unreadCount === 0}
-              title={t('msgNotify.markAllRead')} data-track="ui.ff5a46a66a.8a"
-            >
-              <CheckCheck size={15} />
-              {t('msgNotify.markAllRead')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowInboxNotify((value) => !value)}
-              aria-pressed={showInboxNotify}
-              title={t('msgNotify.inboxSettings')} data-track="ui.ff5a46a66a.8b"
-            >
-              <Bell size={15} />
-              {t('msgNotify.notifications')}            </button>
-            {/* Slice J, item 99: compact list mode for many conversations. */}
-            <button
-              type="button"
-              onClick={() => setCompactListMode((value) => !value)}
-              aria-pressed={compactListMode}
-              title={compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')} data-track="ui.ff5a46a66a.19"
-            >
-              {compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')}
-            </button>
-            <details className="messages-more-details">
-              <summary>{t('messages.shell.moreActions')}</summary>
-              <div className="messages-more-menu" role="menu">
-                {showHelperInbox && (
-                  <Link to="/dashboard?tab=editprofile" role="menuitem">{t('messages.improveProfile')}</Link>
-                )}
-                <Link to="/helpers" role="menuitem">{t('messages.findHelpers')}</Link>
-                <Link to="/post-job" role="menuitem">{t('messages.postJob')}</Link>
-              </div>
-            </details>
-          </div>
-        </section>
-
         {showWorkspaceSettings && (
           <MessageSettingsPanel
             open={showWorkspaceSettings}
@@ -1048,7 +939,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           />
         )}
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${hasThread && conversationId && !selectedGuestId ? ' has-context-panel' : ''}`}>        {showInboxNotify && (
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${hasThread && conversationId && !selectedGuestId ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
           <NotificationSettingsPanel mode="inbox" onClose={() => setShowInboxNotify(false)} />
         )}
 
@@ -1073,6 +964,218 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           ) : (
             <>
           <div className="messages-inbox-pane">
+            {/* v2 slice 3 (D-1657/D-1658/D-1659/D-1660/D-1666): the picture
+                shell moves the search and filters into the left pane. The
+                full-width toolbar above the workspace is gone; its controls
+                live here, with their data-track ids and handlers unchanged.
+                Pills filter, the v2 persona grouping (slice 1) still
+                organizes the rows inside the filtered list. */}
+            <div className="msg-inbox-head">
+              <div className="msg-inbox-search-row">
+                <label
+                  className="messages-search"
+                  ref={(element) => { listSearchInputRef.current = element?.querySelector('input') || null; }}
+                >
+                  <Search size={18} aria-hidden />
+                  <SuggestDropdown
+                    id="messages-conversation-search"
+                    items={conversationSuggestItems}
+                    value={query}
+                    onQueryChange={setQuery}
+                    onSelect={(item) => setQuery(item?.title || '')}
+                    recentsKey="oxsteed_messages_search_recents"
+                    placeholder={showHelperInbox ? t('messages.helperSearchPlaceholder') : t('messages.searchPlaceholder')}
+                    ariaLabel={showHelperInbox ? t('messages.helperSearchPlaceholder') : t('messages.searchPlaceholder')}
+                    className="messages-search-suggest"
+                  />
+                </label>
+                <button
+                  type="button"
+                  className={`msg-inbox-filter-btn${showAdvancedFilters ? ' on' : ''}`}
+                  onClick={() => setShowAdvancedFilters((value) => !value)}
+                  aria-pressed={showAdvancedFilters}
+                  aria-expanded={showAdvancedFilters}
+                  aria-controls="msg-advanced-filters"
+                  aria-label={t('msgSearch.filters')}
+                  title={t('msgSearch.filters')} data-track="ui.ff5a46a66a.20"
+                >
+                  <SlidersHorizontal size={16} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className="msg-inbox-select-btn"
+                  onClick={() => handleSelectModeChange(!selectMode)}
+                  aria-pressed={selectMode} data-track="ui.ff5a46a66a.21"
+                >
+                  {selectMode ? t('msgList.selectDone') : t('msgList.select')}
+                </button>
+                <details className="msg-inbox-help-details">
+                  <summary aria-label={t('msgA11y.keyboardHelp')} title={t('msgA11y.keyboardHelp')}>
+                    <Keyboard size={16} aria-hidden />
+                  </summary>
+                  <div className="msg-inbox-help-popover" role="note">
+                    <p>{t('msgA11y.keyboardHint')}</p>
+                    <p>{t('msgA11y.shortcutListSearch')}</p>
+                    <p>{t('msgA11y.shortcutThreadSearch')}</p>
+                  </div>
+                </details>
+              </div>
+              <div className="messages-filter" role="group" aria-label={t('messages.filterAriaLabel')}>
+                <button
+                  type="button"
+                  className={filter === 'all' ? 'active' : ''}
+                  onClick={() => setFilter('all')} data-track="ui.ff5a46a66a.1"
+                >
+                  {t('messages.allFilter')}
+                  <em>{conversations.length}</em>
+                </button>
+                <button
+                  type="button"
+                  className={filter === 'unread' ? 'active' : ''}
+                  onClick={() => setFilter('unread')} data-track="ui.ff5a46a66a.2"
+                >
+                  {t('messages.unreadFilter')}
+                  {unreadCount > 0 && <em>{unreadCount}</em>}
+                </button>
+                <button
+                  type="button"
+                  className={filter === 'needs-reply' ? 'active' : ''}
+                  onClick={() => setFilter('needs-reply')} data-track="ui.ff5a46a66a.13"
+                >
+                  {t('msgList.filterNeedsReply')}
+                  {needsReplyCount > 0 && <em>{needsReplyCount}</em>}
+                </button>
+                <button
+                  type="button"
+                  className={filter === 'bookings' ? 'active' : ''}
+                  onClick={() => setFilter('bookings')} data-track="ui.ff5a46a66a.17"
+                >
+                  {t('msgList.filterBookings')}
+                  {bookingsCount > 0 && <em>{bookingsCount}</em>}
+                </button>
+                <button
+                  type="button"
+                  className={filter === 'guests' ? 'active' : ''}
+                  onClick={() => setFilter('guests')} data-track="ui.ff5a46a66a.18"
+                >
+                  {t('msgList.filterGuestLeads')}
+                  {guestCount > 0 && <em>{guestCount}</em>}
+                </button>
+                <details className="msg-inbox-more-details">
+                  <summary>
+                    {t('messages.shell.moreActions')}
+                    <ChevronDown size={13} aria-hidden />
+                  </summary>
+                  <div className="msg-inbox-more-menu" role="menu">
+                    {(showHelperInbox || businessId) && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={showQuoteHistory ? 'active' : ''}
+                        aria-pressed={showQuoteHistory}
+                        onClick={(event) => { toggleQuoteHistory(); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.3"
+                      >
+                        <FileText size={14} aria-hidden />
+                        {t('messages.quoteHistory.button')}
+                      </button>
+                    )}
+                    {dualRole && (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className={sideFilter === 'all' ? 'active' : ''}
+                          aria-pressed={sideFilter === 'all'}
+                          onClick={(event) => { setSideFilter('all'); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.4"
+                        >
+                          {t('messages.sideAll')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className={sideFilter === 'helper' ? 'active' : ''}
+                          aria-pressed={sideFilter === 'helper'}
+                          onClick={(event) => { setSideFilter('helper'); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.5"
+                        >
+                          {t('messages.sideHelper')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className={sideFilter === 'customer' ? 'active' : ''}
+                          aria-pressed={sideFilter === 'customer'}
+                          onClick={(event) => { setSideFilter('customer'); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.6"
+                        >
+                          {t('messages.sideCustomer')}
+                        </button>
+                      </>
+                    )}
+                    {!businessId && managedBusinesses.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className={businessFilter === 'all' ? 'active' : ''}
+                          aria-pressed={businessFilter === 'all'}
+                          onClick={(event) => { setBusinessFilter('all'); setLoading(true); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.22"
+                        >
+                          {t('messages.allConversations')}
+                        </button>
+                        {managedBusinesses.map((business) => (
+                          <button
+                            key={business.id}
+                            type="button"
+                            role="menuitem"
+                            className={businessFilter === business.id ? 'active' : ''}
+                            aria-pressed={businessFilter === business.id}
+                            onClick={(event) => { setBusinessFilter(business.id); setLoading(true); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.23"
+                          >
+                            {business.name}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                    <div className="msg-inbox-more-sep" role="separator" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={(event) => { fetchConversations(); closeDetailsMenu(event); }}
+                      disabled={loading} data-track="ui.ff5a46a66a.8"
+                    >
+                      <RefreshCw size={14} aria-hidden />
+                      {t('messages.refresh')}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={(event) => { handleMarkAllRead(); closeDetailsMenu(event); }}
+                      disabled={loading || unreadCount === 0} data-track="ui.ff5a46a66a.8a"
+                    >
+                      <CheckCheck size={14} aria-hidden />
+                      {t('msgNotify.markAllRead')}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-pressed={showInboxNotify}
+                      onClick={(event) => { setShowInboxNotify((value) => !value); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.8b"
+                    >
+                      <Bell size={14} aria-hidden />
+                      {t('msgNotify.notifications')}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={(event) => { setCompactListMode((value) => !value); closeDetailsMenu(event); }}
+                      aria-pressed={compactListMode}
+                      title={compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')} data-track="ui.ff5a46a66a.19"
+                    >
+                      {compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')}
+                    </button>
+                  </div>
+                </details>
+              </div>
+            </div>
             {showQuoteHistory ? (
               <QuoteHistoryPanel
                 mode="provider"
@@ -1190,11 +1293,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   items={filteredConversations}
                   selectedId={selectedId}
                   onSelect={handleOpen}
+                  persona={inboxPersona}
                   focusedIndex={keyboardNav.focusedIndex}
                   className={compactListMode ? 'msg-compact' : ''}
                   onFocusIndexChange={keyboardNav.setFocusedIndex}
                   listRef={keyboardNav.listRef}
                   onListKeyDown={keyboardNav.handleListKeyDown}
+                  // v2 slice 3 (D-1657/D-1660): the advanced/saved-search
+                  // drawer renders only while the filter icon has it open,
+                  // and the list's own Select toggle is hidden because the
+                  // pane header owns the one Select button.
+                  showSearch={showAdvancedFilters}
+                  hideSelectToggle
                   getUnread={(conv) => rowHasUnread(conv, newInbound)}
                   getDraftPreview={(conv) => loadConversationDraftPreview({
                     userId, conversationId: conv.id, businessId,
@@ -1230,6 +1340,30 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             )}
               </>
             )}
+            {/* v2 slice 3 (D-1661): the picture's bottom bar. Message
+                Settings and Archived relocate here from the removed
+                toolbar; they are not duplicated anywhere else. */}
+            <div className="msg-inbox-foot">
+              <button
+                type="button"
+                onClick={() => setShowWorkspaceSettings((value) => !value)}
+                aria-pressed={showWorkspaceSettings}
+                aria-label={t('msgA11y.settingsButton')}
+                title={t('msgA11y.settingsButton')} data-track="ui.ff5a46a66a.16"
+              >
+                <Settings size={15} aria-hidden />
+                {t('msgA11y.settingsButton')}
+              </button>
+              <button
+                type="button"
+                onClick={toggleArchived}
+                aria-pressed={showArchived}
+                title={t('messages.viewArchived')} data-track="ui.ff5a46a66a.7"
+              >
+                <Archive size={15} aria-hidden />
+                {t('messages.viewArchived')}
+              </button>
+            </div>
           </div>
 
           <div className="messages-thread-pane" onKeyDown={keyboardNav.handleThreadKeyDown}>
@@ -1251,6 +1385,21 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 displayPrefs={displayPrefs}
                 onDisplayPrefsChange={saveDisplayPrefs}
               />
+            ) : showArchived ? (
+              <div className="messages-thread-empty desktop-only">
+                <Archive size={32} />
+                {filteredArchivedConversations.length === 0 ? (
+                  <>
+                    <h2>{t('messages.noArchivedConversations')}</h2>
+                    <p>{t('messages.archivedEmptyHint')}</p>
+                  </>
+                ) : (
+                  <>
+                    <h2>{t('messages.selectConversation')}</h2>
+                    <p>{t('messages.selectConversationHint')}</p>
+                  </>
+                )}
+              </div>
             ) : (
               <div className="messages-thread-empty desktop-only">
                 <MessageSquare size={32} />
@@ -1265,8 +1414,13 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             <MessageContextPanel
               conversationId={conversationId}
               role={threadRole}
+              collapsed={contextPanelCollapsed}
+              onToggleCollapsed={() => setContextPanelCollapsed((value) => !value)}
+              providerMode={helperRoute}
+              isBusinessConversation={Boolean(businessId)}
+              isArchived={isSelectedArchived}
               // D-1639: the panel's "View quote history" link opens the
-              // existing quote-history view, same as the toolbar button
+              // existing quote-history view, same as the More-menu button
               // (which also closes the open thread).
               onOpenQuoteHistory={() => {
                 setShowQuoteHistory(true);
@@ -1292,7 +1446,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       {embedded ? (
         <div className="messages-embedded-workspace">{workspaceContent}</div>
       ) : (
-        <PageShell hideFooter>{workspaceContent}</PageShell>
+        <PageShell>{workspaceContent}</PageShell>
       )}
       <MessageToast toasts={messageToasts} onReply={replyToMessageToast} onDismiss={dismissMessageToast} />
     </>

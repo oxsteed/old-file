@@ -1173,7 +1173,7 @@ html:not(.dark) .messages-page .messages-guest-message {
 }
 
 /* Guest inquiry timelines use their own dark-first palette. Keep every
-   surface, bubble, loading state, and composer in sync with the page theme. */
+   surface, loading state, and composer in sync with the page theme. */
 html:not(.dark) .messages-page .messages-guest-thread {
   background: var(--color-surface-2) !important;
   border-color: var(--color-border) !important;
@@ -1183,27 +1183,18 @@ html:not(.dark) .messages-page .messages-guest-thread-status {
   color: var(--color-text-muted) !important;
 }
 
-html:not(.dark) .messages-page .messages-guest-bubble {
+html:not(.dark) .messages-page .messages-guest-hero {
   background: var(--color-surface) !important;
   border-color: var(--color-border) !important;
+}
+
+html:not(.dark) .messages-page .messages-guest-hero h2 {
   color: var(--color-text) !important;
 }
 
-html:not(.dark) .messages-page .messages-guest-bubble.is-guest {
-  border-color: color-mix(in srgb, var(--color-primary) 38%, var(--color-border)) !important;
-}
-
-html:not(.dark) .messages-page .messages-guest-bubble.is-helper {
-  background: var(--color-primary-bg) !important;
-  border-color: var(--color-primary) !important;
-}
-
-html:not(.dark) .messages-page .messages-guest-bubble-meta {
+html:not(.dark) .messages-page .messages-guest-hero-ask,
+html:not(.dark) .messages-page .messages-guest-hero-quote {
   color: var(--color-text-muted) !important;
-}
-
-html:not(.dark) .messages-page .messages-guest-bubble-body {
-  color: var(--color-text) !important;
 }
 
 html:not(.dark) .messages-page .messages-guest-composer-input {
@@ -1216,7 +1207,8 @@ html:not(.dark) .messages-page .messages-guest-composer-input::placeholder {
   color: var(--color-text-muted) !important;
 }
 
-html:not(.dark) .messages-page .messages-guest-composer-tools .messages-quote-share-btn {
+html:not(.dark) .messages-page .messages-guest-composer-tools .messages-quote-share-btn,
+html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-share-btn {
   background: var(--color-surface-2) !important;
   border-color: var(--color-border) !important;
   color: var(--color-text) !important;
@@ -1311,6 +1303,30 @@ html:not(.dark) .messages-page .messages-guest-composer-tools .messages-quote-sh
   border-radius: 0.75rem;
   background: rgb(17 24 39 / 0.55);
 }
+.messages-guest-hero {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgb(55 65 81);
+  border-radius: 0.75rem;
+  background: rgb(17 24 39 / 0.55);
+}
+.messages-guest-hero h2 {
+  margin: 0.15rem 0 0.35rem;
+  font-size: 1.05rem;
+  line-height: 1.35;
+  color: rgb(243 244 246);
+}
+.messages-guest-hero-ask {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: rgb(209 213 219);
+}
+.messages-guest-hero-quote {
+  margin: 0.45rem 0 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: rgb(243 244 246);
+}
 .messages-guest-thread-status {
   display: flex;
   align-items: center;
@@ -1318,32 +1334,19 @@ html:not(.dark) .messages-page .messages-guest-composer-tools .messages-quote-sh
   font-size: 0.8rem;
   color: rgb(156 163 175);
 }
-.messages-guest-bubble {
-  max-width: 92%;
-  padding: 0.55rem 0.7rem;
-  border-radius: 0.7rem;
-  border: 1px solid rgb(75 85 99);
-  background: rgb(31 41 55);
-}
-.messages-guest-bubble.is-guest {
-  align-self: flex-start;
-  border-color: rgb(56 189 248 / 0.45);
-}
-.messages-guest-bubble.is-helper {
-  align-self: flex-end;
-  background: rgb(154 52 18 / 0.28);
-  border-color: rgb(249 115 22 / 0.55);
-}
-.messages-guest-bubble-meta {
-  margin: 0 0 0.25rem;
-  font-size: 0.68rem;
-  color: rgb(156 163 175);
-}
+/* D-1649: guest bubbles use the shared .messages-bubble classes now; only
+   the plain-text body keeps a guest rule, and it inherits the bubble color
+   so it stays readable on the blue own-bubble and in light mode. */
 .messages-guest-bubble-body {
   margin: 0;
   white-space: pre-wrap;
   font-size: 0.88rem;
-  color: rgb(243 244 246);
+  color: inherit;
+}
+.messages-guest-quick-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 .messages-guest-composer {
   display: flex;

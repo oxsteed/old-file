@@ -467,6 +467,27 @@ html:not(.dark) {
   margin-inline-start: 0.25rem;
 }
 
+/* v2 slice 3 (D-1664): per-message actions stay hidden until the message
+   is hovered or keyboard focus lands inside them, as in the picture (the
+   meta line keeps its time and Sent/Seen receipts). Touch has no hover, so
+   coarse pointers keep the actions visible; otherwise they would be
+   unreachable on mobile. */
+.messages-bubble-actions {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.messages-bubble-wrap:hover .messages-bubble-actions,
+.messages-bubble-wrap:focus-within .messages-bubble-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .messages-bubble-actions {
+    opacity: 1;
+  }
+}
+
 .messages-bubble-action-btn {
   background: none;
   border: 0;
@@ -646,6 +667,18 @@ html:not(.dark) {
   align-items: center;
 }
 
+/* v2 (D-1646): the toolbar owns a stacking context above the workspace so
+   the More menu renders over the thread pane instead of being painted over
+   by it. Reproduced firsthand: with no toolbar z-index, elementFromPoint
+   at the open menu's center returned the guest card head (the live guest
+   screenshots showed only the menu's first row); with the toolbar at
+   z-index 30 the full menu paints above the thread pane. The notify panel
+   keeps its own z-index 60 above the toolbar. */
+.messages-toolbar {
+  position: relative;
+  z-index: 30;
+}
+
 .messages-actions.shell-demoted .messages-more-details {
   position: relative;
 }
@@ -790,6 +823,19 @@ html:not(.dark) {
 
 .messages-quick-reply:hover {
   border-color: rgba(249, 115, 22, 0.4);
+}
+
+/* v2 slice 4: the first persona job action is the hot one (mockup), in the
+   brand accent with white text in both themes. */
+.messages-quick-reply--primary {
+  border-color: #ea580c;
+  background: #ea580c;
+  color: #fff;
+  font-weight: 700;
+}
+
+.messages-quick-reply--primary:hover {
+  border-color: #ea580c;
 }
 
 .messages-quick-reply:active {
@@ -1142,6 +1188,33 @@ body:has(.messages-page.workspace) .support-contact-fab:hover {
 
 /* Inbox redesign: use the available canvas and keep the zero-conversation
    onboarding card out of the narrow conversation rail. */
+/* v2 slice 3 (D-1656): full-viewport workspace. The navbar is
+   content-height and the footer has no fixed height in CSS (Footer.css is
+   padding-based and its link grid reflows at 900/640/420px), so no fixed
+   calc(100vh - navbar - footer) can stay correct; the flex column sizes
+   the workspace to exactly viewport minus navbar minus footer instead
+   (.ox-page is already display:flex column, min-height 100vh). The rules
+   are scoped to a main whose direct child is the messages page, so the
+   embedded workspaces (Business Hub, media messages) keep the old
+   min-height: they have no navbar or footer to fill against. Each pane
+   scrolls internally; nothing stacks below the fold. */
+.ox-main:has(> .messages-page.workspace) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ox-main > .messages-page.workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: clamp(12px, 2vw, 20px) clamp(16px, 3vw, 40px) 16px;
+}
+
+.ox-main > .messages-page.workspace > .messages-workspace {
+  flex: 1;
+  min-height: 0;
+}
+
 .messages-page.workspace {
   --messenger-surface: rgba(15, 23, 42, 0.82);
   --messenger-surface-raised: rgba(30, 41, 59, 0.7);
@@ -1349,7 +1422,7 @@ body:has(.messages-page.workspace) .support-contact-fab:hover {
 
 .messages-page.workspace .messages-workspace {
   display: grid;
-  grid-template-columns: minmax(300px, 370px) minmax(0, 1fr);
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
   gap: 16px;
   min-height: 0;
   max-width: 1480px;
@@ -1363,7 +1436,10 @@ body:has(.messages-page.workspace) .support-contact-fab:hover {
 .messages-page.workspace .messages-inbox-pane,
 .messages-page.workspace .messages-thread-pane {
   min-width: 0;
-  min-height: min(68vh, 760px);
+  /* v2 slice 3 (D-1656): panes fill the flex workspace; their old
+     min(68vh, 760px) floor would overflow a short viewport and push the
+     footer below the fold. */
+  min-height: 0;
   border: 1px solid var(--messenger-border);
   border-radius: 20px;
   background: var(--messenger-surface);
@@ -1486,7 +1562,26 @@ body:has(.messages-page.workspace) .support-contact-fab:hover {
 .messages-page.workspace .messages-thread-pane {
   display: flex;
   flex-direction: column;
-  min-height: min(68vh, 760px);
+  min-height: 0;
+}
+
+/* v2 slice 3 (D-1656): the thread scroll area shrinks with the flex
+   workspace instead of holding its 280px floor (MessagesPage.css). */
+.messages-page.workspace .messages-thread-scroll {
+  min-height: 0;
+}
+
+/* v2 slice 3: the pull-to-refresh wrapper and the quote-history view fill
+   the pane between the new head and foot instead of sizing to content. */
+.messages-page.workspace .messages-inbox-pane > .msg-pull-refresh {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.messages-page.workspace .messages-inbox-pane > .messages-quote-history {
+  height: auto;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .messages-page.workspace .messages-thread-empty {
@@ -1805,7 +1900,9 @@ html:not(.dark) .messages-page.workspace .messages-row-restore:focus-visible {
   }
 
   .messages-page.workspace.has-thread .messages-thread-pane {
-    min-height: calc(100dvh - 108px);
+    /* v2 slice 3 (D-1656): the flex workspace sizes the pane; the old
+       viewport floor would overflow it and push the footer off-screen. */
+    min-height: 0;
   }
 
   .messages-page.workspace .messages-toolbar-controls {
@@ -2078,4 +2175,354 @@ html:not(.dark) .quote-history-open {
 }
 .messages-page.workspace .messages-workspace--quotes > .messages-thread-pane {
   display: none;
+}
+
+/* ── v2 slice 3: picture shell — left-pane head, thread overflow ───────── */
+
+/* Left-pane header: search row, filter pills, bottom bar. The panes keep
+   the messenger tokens, so light/dark behave as the old toolbar did. */
+.messages-page.workspace .messages-inbox-pane {
+  position: relative;
+}
+
+.msg-inbox-head {
+  flex: 0 0 auto;
+  padding: 12px 12px 10px;
+  border-bottom: 1px solid var(--messenger-border);
+}
+
+.msg-inbox-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.messages-page.workspace .msg-inbox-search-row .messages-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+}
+
+.msg-inbox-filter-btn,
+.msg-inbox-help-details > summary {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--messenger-border);
+  border-radius: 11px;
+  background: var(--messenger-surface-raised);
+  color: var(--messenger-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.msg-inbox-filter-btn:hover,
+.msg-inbox-filter-btn.on,
+.msg-inbox-help-details > summary:hover,
+.msg-inbox-help-details[open] > summary {
+  border-color: rgba(249, 115, 22, 0.54);
+  color: var(--messenger-accent);
+}
+
+.msg-inbox-help-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.msg-inbox-select-btn {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid var(--messenger-border);
+  border-radius: 11px;
+  background: var(--messenger-surface-raised);
+  color: var(--messenger-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.msg-inbox-select-btn:hover,
+.msg-inbox-select-btn[aria-pressed="true"] {
+  border-color: rgba(249, 115, 22, 0.54);
+  color: var(--messenger-accent);
+}
+
+/* Filter pills: standalone pills (the picture), not the toolbar's boxed
+   group. The active pill keeps the toolbar's orange treatment. */
+.messages-page.workspace .msg-inbox-head .messages-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.messages-page.workspace .msg-inbox-head .messages-filter button {
+  border: 1px solid var(--messenger-border);
+  border-radius: 999px;
+  background: var(--messenger-surface-raised);
+}
+
+.messages-page.workspace .msg-inbox-head .messages-filter button.active,
+.messages-page.workspace .msg-inbox-head .messages-filter button:hover {
+  border-color: rgba(249, 115, 22, 0.26);
+  background: rgba(249, 115, 22, 0.12);
+  color: #fdba74;
+}
+
+/* The More dropdown and the keyboard-help popover are <details> menus.
+   They keep the D-1646 stacking value (z-index 30) so they paint above the
+   list rows, and anchor to the trailing edge so they stay inside the pane
+   (the pane clips overflow). */
+.msg-inbox-more-details,
+.msg-inbox-help-details {
+  position: relative;
+}
+
+.msg-inbox-more-details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--messenger-border);
+  border-radius: 999px;
+  background: var(--messenger-surface-raised);
+  color: var(--messenger-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.msg-inbox-more-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.msg-inbox-more-details > summary:hover,
+.msg-inbox-more-details[open] > summary {
+  border-color: rgba(249, 115, 22, 0.54);
+  color: var(--messenger-accent);
+}
+
+.msg-inbox-more-menu,
+.msg-inbox-help-popover {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 230px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: #0f172a;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.msg-inbox-more-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.msg-inbox-more-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.msg-inbox-more-menu button:hover:not(:disabled),
+.msg-inbox-more-menu button.active {
+  background: rgba(249, 115, 22, 0.12);
+  color: #fdba74;
+}
+
+.msg-inbox-more-menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.msg-inbox-more-sep {
+  height: 1px;
+  margin: 6px 4px;
+  background: rgba(148, 163, 184, 0.2);
+}
+
+.msg-inbox-help-popover {
+  min-width: 250px;
+  max-width: 300px;
+  color: #cbd5e1;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.msg-inbox-help-popover p {
+  margin: 6px 4px;
+}
+
+/* Bottom bar: Message Settings and Archived, relocated from the toolbar. */
+.msg-inbox-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--messenger-border);
+}
+
+.msg-inbox-foot button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--messenger-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.msg-inbox-foot button:hover,
+.msg-inbox-foot button[aria-pressed="true"] {
+  background: rgba(249, 115, 22, 0.1);
+  color: var(--messenger-accent);
+}
+
+/* Thread header overflow menu: the secondary tools live here, never as a
+   second toolbar above the chat. Same dark menu and z-index as the other
+   inbox menus. */
+.messages-thread-overflow {
+  position: relative;
+}
+
+.messages-thread-overflow > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.28);
+  color: #9da8bb;
+  cursor: pointer;
+  list-style: none;
+}
+
+.messages-thread-overflow > summary::-webkit-details-marker {
+  display: none;
+}
+
+.messages-thread-overflow > summary:hover,
+.messages-thread-overflow[open] > summary {
+  color: #dbeafe;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+.messages-thread-overflow-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: #0f172a;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.messages-thread-overflow-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.messages-thread-overflow-menu button:hover,
+.messages-thread-overflow-menu button[aria-pressed="true"] {
+  background: rgba(59, 130, 246, 0.14);
+  color: #bfdbfe;
+}
+
+.messages-thread-overflow-jump {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 10px;
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.messages-thread-overflow-jump select {
+  min-height: 30px;
+  max-width: 130px;
+  padding: 4px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.7);
+  color: #e8eef7;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+/* Thread header context badge (Hiring / Lead), mirroring the list-row
+   side badge. */
+.msg-thread-context-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.16);
+  color: #93c5fd;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+html:not(.dark) .msg-thread-context-badge {
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
 }

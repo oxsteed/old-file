@@ -60,6 +60,12 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   starters = [],
   showStarters = false,
   quickReplies = [],
+  // v2 slice 4: persona job actions, rendered first when a job exists
+  // (thread-owned: [{ id, label }]); onJobAction(id) runs the existing
+  // flow for that action (reschedule, Pay modal, quote panel, attach
+  // picker) or inserts text. Nothing sends until Send is pressed.
+  jobActions = [],
+  onJobAction = null,
   placeholder,
   disabled = false,
   uploadAttachment = uploadMessageAttachment,
@@ -283,6 +289,11 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       for (const file of list) {
         await addPendingFile(file);
       }
+    },
+    // v2 slice 4: the thread's "Send a photo" job action opens the same
+    // image picker as the toolbar button.
+    openImagePicker: () => {
+      imageInputRef.current?.click();
     },
   }));
 
@@ -536,6 +547,21 @@ const ConversationComposer = forwardRef(function ConversationComposer({
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {jobActions.length > 0 && !disabled && (
+        <div className="messages-quick-replies messages-job-actions" role="group" aria-label={t('messages.quickReplies.title')}>
+          {jobActions.map((action, index) => (
+            <button
+              key={action.id}
+              type="button"
+              className={`messages-quick-reply${index === 0 ? ' messages-quick-reply--primary' : ''}`}
+              onClick={() => onJobAction?.(action.id)} data-track-private
+            >
+              {action.label}
+            </button>
+          ))}
         </div>
       )}
 

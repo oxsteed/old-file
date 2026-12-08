@@ -145,6 +145,20 @@
   color: #cbd5e1;
 }
 
+.msg-list-job-chip.is-none {
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+/* v2: row money chip next to the job title (latest live quote total). */
+.msg-list-job-amount {
+  margin-left: 6px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
 .msg-list-pin-ico {
   margin-right: 5px;
   color: #fbbf24;
