@@ -49,12 +49,12 @@ ddescribe('franchise activation grants progressive territory access', () => {
     if (db) await db.end();
   });
 
-  async function newUser(label) {
+  async function newUser(label, role = 'customer') {
     const id = crypto.randomUUID();
     await db.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, default_mode, email_verified, is_active)
-       VALUES ($1, $2, 'x', $3, 'Fixture', 'customer', 'customer', TRUE, TRUE)`,
-      [id, `pa-franchise-${label}-${id}@example.invalid`, label],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, default_mode, email_verified, is_active, didit_status, didit_verified_at)
+       VALUES ($1, $2, 'x', $3, 'Fixture', $4, 'customer', TRUE, TRUE, 'verified', NOW())`,
+      [id, `pa-franchise-${label}-${id}@example.invalid`, label, role],
     );
     return id;
   }
@@ -66,9 +66,11 @@ ddescribe('franchise activation grants progressive territory access', () => {
       `INSERT INTO franchise_applications (
          program_id, applicant_user_id, owner_user_id, first_name, last_name, email,
          desired_country, desired_region, desired_city, desired_brand_name, status,
-         agreement_status, training_status, launch_readiness_status
+         agreement_status, training_status, launch_readiness_status,
+         acceptance_status, acceptance_decided_by
        ) VALUES ($1, $2, $2, 'Franchise', 'Fixture', $3, 'US', 'OH', 'Columbus', 'Fixture Territory',
-                 'approved', 'signed', 'completed', 'ready')
+                 'approved', 'signed', 'completed', 'ready',
+                 'accepted', $2)
        RETURNING id`,
       [program.id, ownerUserId, `franchise-app-${ownerUserId}@example.invalid`],
     )).rows[0];
@@ -88,13 +90,28 @@ ddescribe('franchise activation grants progressive territory access', () => {
   test('activation grants only the owner and status revocation removes it', async () => {
     const owner = await newUser('owner');
     const foreign = await newUser('foreign');
+    const maker = await newUser('maker', 'admin');
+    const checker = await newUser('checker', 'super_admin');
     const applicationId = await preparedApplication(owner);
+
+    // FRA-01 (Tier 1): activating the store is a launch, so it is
+    // maker-checker — the maker records the request (409) and a
+    // different admin completes it (201).
+    const requested = captureResponse();
+    await franchise.activateFranchiseStore({
+      params: { id: applicationId },
+      body: { business_name: 'Fixture Territory' },
+      user: { id: maker },
+    }, requested);
+    expect(requested.statusCode).toBe(409);
+    expect(requested.body.code).toBe('second_approver_required');
 
     const activated = captureResponse();
     await franchise.activateFranchiseStore({
       params: { id: applicationId },
       body: { business_name: 'Fixture Territory' },
-      user: { id: owner },
+      user: { id: checker },
+      isSuper: true,
     }, activated);
     expect(activated.statusCode).toBe(201);
 

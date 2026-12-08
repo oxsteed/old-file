@@ -31,7 +31,7 @@ const schema = `fr_royalty_park_${crypto.randomBytes(6).toString('hex')}`;
 const url = process.env.STATEMENT_TEST_DATABASE_URL;
 if (url) {
   const target = new URL(url);
-  if (!['127.0.0.1', 'localhost'].includes(target.hostname) || target.pathname !== '/credit_statement_test') {
+  if (!['127.0.0.1', 'localhost'].includes(target.hostname) || !['/credit_statement_test', '/credit_statement_test_fra'].includes(target.pathname)) {
     throw new Error('Franchise royalty fixtures require the disposable statement test database');
   }
   target.searchParams.set('options', `-c search_path=${schema},public`);
@@ -61,6 +61,7 @@ describeDb('Domain 8 #13: a permanently failing royalty source parks after the m
       owner_user_id UUID REFERENCES users(id),
       desired_city TEXT,
       desired_region TEXT,
+      desired_country TEXT,
       status TEXT NOT NULL DEFAULT 'draft'
     )`);
     await db.query(`CREATE TABLE ${schema}.franchise_agreements (
@@ -102,6 +103,7 @@ describeDb('Domain 8 #13: a permanently failing royalty source parks after the m
       location_id BIGINT,
       city TEXT,
       region TEXT,
+      country VARCHAR(2),
       description TEXT,
       error TEXT,
       attempts INTEGER NOT NULL DEFAULT 0,
@@ -114,8 +116,8 @@ describeDb('Domain 8 #13: a permanently failing royalty source parks after the m
     await db.query(`CREATE UNIQUE INDEX fr_royalty_park_failures_open ON ${schema}.franchise_royalty_failures (source_type, source_id) WHERE resolved_at IS NULL`);
     await db.query('INSERT INTO users(id) VALUES($1)', [owner]);
     await db.query(
-      `INSERT INTO franchise_applications (owner_user_id, desired_city, desired_region, status)
-       VALUES ($1, 'Denver', 'Colorado', 'launched')`,
+      `INSERT INTO franchise_applications (owner_user_id, desired_city, desired_region, desired_country, status)
+       VALUES ($1, 'Denver', 'Colorado', 'US', 'launched')`,
       [owner]
     );
     const { rows: [app] } = await db.query(
@@ -153,7 +155,7 @@ describeDb('Domain 8 #13: a permanently failing royalty source parks after the m
   test('a permanently failing source parks after 10 attempts, raises an incident, and is listable', async () => {
     expect(MAX_ROYALTY_FAILURE_ATTEMPTS).toBe(10);
     const args = {
-      client: failingFeeClient(), amountCents: 10000, city: 'Denver', region: 'Colorado',
+      client: failingFeeClient(), amountCents: 10000, city: 'Denver', region: 'Colorado', country: 'US',
       sourceType: 'job', sourceId: 'job-parked', description: 'test park',
     };
     await expect(accrueTerritoryRoyalty(args)).rejects.toThrow('simulated fee store outage');
