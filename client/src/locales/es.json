@@ -6108,7 +6108,10 @@
     "readAloudUnsupported": "La lectura en voz alta no es compatible con este navegador",
     "altTextLabel": "Describe esta imagen para lectores de pantalla",
     "altTextPlaceholder": "Ejemplo: una tubería con fuga bajo el fregadero",
-    "keyboardHint": "Usa las flechas para moverte entre conversaciones, Enter para abrir y Esc para volver."
+    "keyboardHint": "Usa las flechas para moverte entre conversaciones, Enter para abrir y Esc para volver.",
+    "keyboardHelp": "Atajos de teclado",
+    "shortcutListSearch": "Ctrl+K enfoca la búsqueda de conversaciones.",
+    "shortcutThreadSearch": "Ctrl+F busca dentro de la conversación abierta."
   },
   "msgComposer": {
     "draftPrefix": "Borrador: {{text}}",
@@ -53270,7 +53273,8 @@
       "paid": "Pagado",
       "open": "Pendiente",
       "unpaid": "Pendiente: {{amount}}",
-      "loadFailed": "No se pudieron cargar los detalles de la conversacion."
+      "loadFailed": "No se pudieron cargar los detalles de la conversacion.",
+    "createBooking": "Crear reserva"
     },
     "pay": {
       "shortcut": "Pagar {{amount}}"

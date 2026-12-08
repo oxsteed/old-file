@@ -89,6 +89,11 @@ export default function ConversationList({
   // v2 (D-1642): persona grouping ('customer' | 'helper' | 'business').
   // When set, the list groups by what the work needs instead of recency.
   persona = null,
+  // v2 slice 3 (D-1660): the workspace shell puts its own Select button in
+  // the left-pane header. Hide this list's enter-select toggle there so the
+  // pane has exactly one; the Done button and bulk bar still render while
+  // selectMode is on. Other surfaces keep the toggle (default false).
+  hideSelectToggle = false,
 
 }) {
   const { t, i18n } = useTranslation();
@@ -439,13 +444,15 @@ export default function ConversationList({
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              className="msg-list-select-toggle" data-track="ui.dbc4186eb0.12"
-              onClick={() => onSelectModeChange(true)}
-            >
-              {t('msgList.select')}
-            </button>
+            hideSelectToggle ? null : (
+              <button
+                type="button"
+                className="msg-list-select-toggle" data-track="ui.dbc4186eb0.12"
+                onClick={() => onSelectModeChange(true)}
+              >
+                {t('msgList.select')}
+              </button>
+            )
           )}
         </div>
       )}

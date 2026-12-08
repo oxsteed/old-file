@@ -441,3 +441,30 @@ export function matchesListFilter(conv, filter, { userId, newInbound } = {}) {
   if (filter === 'guests') return isGuestLead(conv);
   return true;
 }
+
+// ── Message page v2 slice 3 (D-1673): right-panel to thread wiring ────────
+// The context panel is a sibling of the thread, so its links open the
+// thread's existing surfaces (trust panel, notification settings, shared
+// files, gallery, share panels, schedule picker, quote share, finance
+// calculator) by dispatching a window event the thread listens for. No new
+// surface is invented: an event with no listener simply does nothing, and
+// the thread guards the provider-only ones (quote, schedule) with the same
+// canUseProviderTools check its toolbar uses.
+export const MSG_THREAD_PANEL_EVENTS = {
+  trust: 'oxs:msg-open-trust',
+  notify: 'oxs:msg-open-notify',
+  files: 'oxs:msg-open-files',
+  gallery: 'oxs:msg-open-gallery',
+  advisor: 'oxs:msg-open-advisor',
+  pop: 'oxs:msg-open-pop',
+  agreement: 'oxs:msg-open-agreement',
+  quote: 'oxs:msg-open-quote',
+  schedule: 'oxs:msg-open-schedule',
+};
+
+/** Dispatch a right-panel action to the mounted thread. */
+export function dispatchThreadPanelAction(action) {
+  const type = MSG_THREAD_PANEL_EVENTS[action];
+  if (!type || typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(type));
+}

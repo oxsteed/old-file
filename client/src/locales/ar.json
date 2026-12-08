@@ -6108,7 +6108,10 @@
     "readAloudUnsupported": "القراءة بصوت عالٍ غير مدعومة في هذا المتصفح",
     "altTextLabel": "صِف هذه الصورة لقارئات الشاشة",
     "altTextPlaceholder": "مثال: أنبوب يتسرب تحت الحوض",
-    "keyboardHint": "استخدم الأسهم للتنقل بين المحادثات، وEnter للفتح، وEsc للرجوع."
+    "keyboardHint": "استخدم الأسهم للتنقل بين المحادثات، وEnter للفتح، وEsc للرجوع.",
+    "keyboardHelp": "اختصارات لوحة المفاتيح",
+    "shortcutListSearch": "Ctrl+K يركّز على بحث المحادثات.",
+    "shortcutThreadSearch": "Ctrl+F يبحث داخل المحادثة المفتوحة."
   },
   "msgComposer": {
     "draftPrefix": "مسودة: {{text}}",
@@ -53384,7 +53387,8 @@
       "paid": "مدفوع",
       "open": "مفتوح",
       "unpaid": "غير مدفوع: {{amount}}",
-      "loadFailed": "تعذر تحميل تفاصيل المحادثة."
+      "loadFailed": "تعذر تحميل تفاصيل المحادثة.",
+    "createBooking": "إنشاء حجز"
     },
     "pay": {
       "shortcut": "ادفع {{amount}}"

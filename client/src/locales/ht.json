@@ -6409,7 +6409,10 @@
     "readAloudUnsupported": "Lekti byen fò pa sipòte nan navigatè sa a",
     "altTextLabel": "Dekri imaj sa a pou lektè ekran yo",
     "altTextPlaceholder": "Egzanp: yon tiyo k ap koule anba lavabo a",
-    "keyboardHint": "Sèvi ak flèch yo pou w deplase ant konvèsasyon yo, Antre pou ouvri, Echap pou retounen."
+    "keyboardHint": "Sèvi ak flèch yo pou w deplase ant konvèsasyon yo, Antre pou ouvri, Echap pou retounen.",
+    "keyboardHelp": "Rakoursi klavye",
+    "shortcutListSearch": "Ctrl+K mete konsantre sou rechèch konvèsasyon an.",
+    "shortcutThreadSearch": "Ctrl+F chèche nan konvèsasyon ki louvri a."
   },
   "msgComposer": {
     "draftPrefix": "Bouyon: {{text}}",
@@ -53270,7 +53273,8 @@
       "paid": "Peye",
       "open": "Louvri",
       "unpaid": "Poko peye: {{amount}}",
-      "loadFailed": "Nou pa t kapab chaje detay konvesasyon an."
+      "loadFailed": "Nou pa t kapab chaje detay konvesasyon an.",
+    "createBooking": "Kreye rezervasyon"
     },
     "pay": {
       "shortcut": "Peye {{amount}}"

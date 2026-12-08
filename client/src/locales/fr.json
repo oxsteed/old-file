@@ -6108,7 +6108,10 @@
     "readAloudUnsupported": "La lecture à voix haute n'est pas prise en charge par ce navigateur",
     "altTextLabel": "Décrivez cette image pour les lecteurs d'écran",
     "altTextPlaceholder": "Exemple : un tuyau qui fuit sous l'évier",
-    "keyboardHint": "Utilisez les flèches pour passer d'une conversation à l'autre, Entrée pour ouvrir, Échap pour revenir."
+    "keyboardHint": "Utilisez les flèches pour passer d'une conversation à l'autre, Entrée pour ouvrir, Échap pour revenir.",
+    "keyboardHelp": "Raccourcis clavier",
+    "shortcutListSearch": "Ctrl+K place le curseur dans la recherche de conversations.",
+    "shortcutThreadSearch": "Ctrl+F recherche dans la conversation ouverte."
   },
   "msgComposer": {
     "draftPrefix": "Brouillon : {{text}}",
@@ -53270,7 +53273,8 @@
       "paid": "Paye",
       "open": "Ouvert",
       "unpaid": "Impaye : {{amount}}",
-      "loadFailed": "Impossible de charger les details de la conversation."
+      "loadFailed": "Impossible de charger les details de la conversation.",
+    "createBooking": "Créer une réservation"
     },
     "pay": {
       "shortcut": "Payer {{amount}}"

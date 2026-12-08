@@ -6108,7 +6108,10 @@
     "readAloudUnsupported": "Reading aloud is not supported in this browser",
     "altTextLabel": "Describe this image for screen readers",
     "altTextPlaceholder": "Example: a leaking pipe under the sink",
-    "keyboardHint": "Use arrow keys to move between conversations, Enter to open, Esc to go back."
+    "keyboardHint": "Use arrow keys to move between conversations, Enter to open, Esc to go back.",
+    "keyboardHelp": "Keyboard shortcuts",
+    "shortcutListSearch": "Ctrl+K focuses the conversation search.",
+    "shortcutThreadSearch": "Ctrl+F searches inside the open conversation."
   },
   "msgComposer": {
     "draftPrefix": "Draft: {{text}}",
@@ -53270,7 +53273,8 @@
       "paid": "Paid",
       "open": "Open",
       "unpaid": "Unpaid: {{amount}}",
-      "loadFailed": "Could not load conversation details."
+      "loadFailed": "Could not load conversation details.",
+    "createBooking": "Create booking"
     },
     "pay": {
       "shortcut": "Pay {{amount}}"
