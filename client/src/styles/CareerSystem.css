@@ -320,6 +320,32 @@ html:not(.dark) .ox-careers-error,
 html:not(.dark) .ox-careers-notice, [data-theme='light'] .ox-careers-notice { background: #f8fafc; color: #273449; }
 html:not(.dark) .ox-careers-tab.active, [data-theme='light'] .ox-careers-tab.active { color: #c2410c; }
 
+/* ── Careers landing slice A (D-1694, D-1696): tab bar links, department
+   chips, value-prop cards, empty-state actions. ── */
+.ox-careers-tabs a.ox-careers-tab { display: inline-block; text-decoration: none; color: inherit; }
+.ox-careers-tabs a.ox-careers-tab:hover { color: #fb923c; }
+.ox-careers-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0 1.25rem; }
+.ox-careers-chip-btn { border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.25); background: transparent; color: #e2e8f0; padding: 0.4rem 0.85rem; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.ox-careers-chip-btn:hover { border-color: rgba(249, 115, 22, 0.6); color: #fb923c; }
+.ox-careers-chip-btn.active { border-color: rgba(249, 115, 22, 0.8); background: rgba(234, 88, 12, 0.16); color: #fb923c; }
+.ox-careers-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin-block: 0 1.25rem; }
+.ox-careers-value h3 { margin-block: 0 0.4rem; font-size: 1rem; }
+.ox-careers-value p { margin: 0; color: #94a3b8; font-size: 0.88rem; line-height: 1.55; }
+.ox-careers-empty-state { border: 1px solid rgba(148, 163, 184, 0.16); background: rgba(15, 23, 42, 0.72); border-radius: 1.25rem; padding: 1.15rem 1.2rem; }
+.ox-careers-empty-state .ox-careers-actions { margin-top: 0.75rem; }
+html:not(.dark) .ox-careers-chip-btn,
+[data-theme='light'] .ox-careers-chip-btn { color: #334155; border-color: #cbd5e1; background: #fff; }
+html:not(.dark) .ox-careers-chip-btn:hover,
+[data-theme='light'] .ox-careers-chip-btn:hover { color: #9a3412; border-color: #fb923c; background: #fff7ed; }
+html:not(.dark) .ox-careers-chip-btn.active,
+[data-theme='light'] .ox-careers-chip-btn.active { color: #c2410c; border-color: #ea580c; background: #ffedd5; }
+html:not(.dark) .ox-careers-value p,
+[data-theme='light'] .ox-careers-value p { color: #526176; }
+html:not(.dark) .ox-careers-empty-state,
+[data-theme='light'] .ox-careers-empty-state { background: #fff; border-color: #dbe3ec; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); }
+html:not(.dark) .ox-careers-tabs a.ox-careers-tab:hover,
+[data-theme='light'] .ox-careers-tabs a.ox-careers-tab:hover { color: #c2410c; }
+
 /* Applicant board (kanban) view */
 .ox-careers-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(14rem, 1fr); gap: 0.75rem; overflow-x: auto; padding-block-end: 0.5rem; }
 .ox-careers-board-col { border: 1px solid var(--ox-border, rgba(0,0,0,0.12)); border-radius: 0.5rem; padding: 0.5rem; min-block-size: 6rem; }

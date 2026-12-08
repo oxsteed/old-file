@@ -35779,7 +35779,25 @@
       "radius": "Distance",
       "withinKm": "Within {{km}} km",
       "search": "Search",
-      "postalNotFound": "We could not find that postal code. Check it and try again."
+      "postalNotFound": "We could not find that postal code. Check it and try again.",
+      "city": "City",
+      "cityNotFound": "We could not match that city to a location. Try a postal code instead."
+    },
+    "landing": {
+      "values": {
+        "pay": {
+          "title": "Transparent Pay",
+          "body": "Every role shows its pay before you apply."
+        },
+        "history": {
+          "title": "Verified History",
+          "body": "Employers see your verified OxSteed work history."
+        },
+        "local": {
+          "title": "Local Impact",
+          "body": "Find work near you, with businesses in your community."
+        }
+      }
     },
     "workplace": {
       "remote": "Remote",
@@ -36836,6 +36854,7 @@
           "sponsorship": "Visa sponsorship"
         },
         "clear": "Clear filters",
+        "browseAll": "Browse all roles",
         "results_one": "{{count}} job",
         "results_other": "{{count}} jobs",
         "pages": "Pages",

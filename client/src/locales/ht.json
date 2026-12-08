@@ -35779,7 +35779,25 @@
       "radius": "Distans",
       "withinKm": "Mwens pase {{km}} km",
       "search": "Chèche",
-      "postalNotFound": "Nou pa jwenn kòd postal sa a. Tcheke l epi eseye ankò."
+      "postalNotFound": "Nou pa jwenn kòd postal sa a. Tcheke l epi eseye ankò.",
+      "city": "Vil",
+      "cityNotFound": "Nou pa t kapab jwenn vil sa a sou kat la. Eseye yon kòd postal."
+    },
+    "landing": {
+      "values": {
+        "pay": {
+          "title": "Salè klè",
+          "body": "Chak pòs montre salè li anvan ou aplike."
+        },
+        "history": {
+          "title": "Istorik verifye",
+          "body": "Anplwayè yo wè istorik travay OxSteed ou ki verifye."
+        },
+        "local": {
+          "title": "Enpak lokal",
+          "body": "Jwenn travay toupre ou, ak biznis nan kominote ou."
+        }
+      }
     },
     "workplace": {
       "remote": "A distans",
@@ -36836,6 +36854,7 @@
           "sponsorship": "Parenaj viza"
         },
         "clear": "Efase filtè yo",
+        "browseAll": "Wè tout pòs yo",
         "results_one": "{{count}} travay",
         "results_other": "{{count}} travay",
         "pages": "Paj yo",

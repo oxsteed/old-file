@@ -35779,7 +35779,25 @@
       "radius": "Distance",
       "withinKm": "À moins de {{km}} km",
       "search": "Rechercher",
-      "postalNotFound": "Nous n'avons pas trouvé ce code postal. Vérifiez-le et réessayez."
+      "postalNotFound": "Nous n'avons pas trouvé ce code postal. Vérifiez-le et réessayez.",
+      "city": "Ville",
+      "cityNotFound": "Nous n'avons pas pu associer cette ville à un lieu. Essayez un code postal."
+    },
+    "landing": {
+      "values": {
+        "pay": {
+          "title": "Salaire transparent",
+          "body": "Chaque poste affiche son salaire avant de postuler."
+        },
+        "history": {
+          "title": "Historique vérifié",
+          "body": "Les employeurs voient votre historique de travail OxSteed vérifié."
+        },
+        "local": {
+          "title": "Impact local",
+          "body": "Trouvez du travail près de chez vous, auprès des entreprises de votre communauté."
+        }
+      }
     },
     "workplace": {
       "remote": "Télétravail",
@@ -36836,6 +36854,7 @@
           "sponsorship": "Parrainage de visa"
         },
         "clear": "Effacer les filtres",
+        "browseAll": "Voir tous les postes",
         "results_one": "{{count}} offre",
         "results_other": "{{count}} offres",
         "pages": "Pages",
