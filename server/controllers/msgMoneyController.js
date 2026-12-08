@@ -31,6 +31,20 @@ function bad(res, status, error, code, extra = {}) {
   return res.status(status).json({ error, code: code || 'error', ...extra });
 }
 
+/**
+ * D-1638: pg returns DATE columns as Date objects, which JSON would
+ * serialize as a full "Tue Dec 15 2026 00:00:00 GMT+0000 ..." string.
+ * The panel's When row needs a stable ISO date, so normalize here.
+ */
+function toIsoDate(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
+  }
+  const text = String(value).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+}
+
 const CHECKLIST_KINDS = new Set(['parts_ordered', 'arrival_time', 'completion_photo', 'note']);
 
 /** Participant check mirroring getConversationMeta (messageController). */
@@ -134,7 +148,12 @@ async function getMoneyContext(req, res, next) {
         [conversationId],
       ).catch(() => ({ rows: [] })),
       pool.query(
-        `SELECT id, status, service_name, requested_date, requested_start_time, requested_end_time, created_at
+        // D-1638: service_location is selected so the panel can render
+        // Where from real data (booking_requests.service_location,
+        // VARCHAR(500) per migration 176). The payout line stays
+        // consulting-only: there is no per-conversation payout source for
+        // job bookings, and no payout status is invented for them.
+        `SELECT id, status, service_name, requested_date, requested_start_time, requested_end_time, service_location, created_at
            FROM booking_requests WHERE conversation_id = $1
           ORDER BY created_at DESC LIMIT 5`,
         [conversationId],
@@ -208,9 +227,13 @@ async function getMoneyContext(req, res, next) {
         id: String(latestBooking.id),
         status: latestBooking.status,
         serviceName: latestBooking.service_name,
-        date: latestBooking.requested_date,
+        // D-1638: ISO date (see toIsoDate); start/end stay TIME strings.
+        date: toIsoDate(latestBooking.requested_date),
         start: latestBooking.requested_start_time,
         end: latestBooking.requested_end_time,
+        // D-1638: Where, from booking_requests.service_location (null
+        // when the requester left it blank); rendered only when present.
+        serviceLocation: latestBooking.service_location || null,
       } : null,
       quotes: quotes.map((q) => ({
         kind: q.kind,

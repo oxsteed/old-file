@@ -9,6 +9,7 @@ import {
   parseMessageHash,
   quoteSnippet,
   receiptForMessage,
+  receiptLabelKey,
   resolveReplyQuote,
   threadDateOptions,
 } from './msgThreadHelpers.js';
@@ -111,6 +112,41 @@ test('receiptForMessage walks sending, sent, delivered, seen', () => {
     receiptForMessage(msg('a', me, '2026-12-07T09:00:00'), { viewerId: me, lastReadAt: '2026-12-07T08:00:00' }).status,
     'sent',
   );
+});
+
+// Slice H verification (D-1638/D-1639): the Delivered proof, end to end
+// over the pieces the thread renders. The payload shape is the messages
+// row itself (SELECT m.* carries delivered_at/is_read/read_at, and the
+// fetch stamps delivered_at for inbound messages on read), the helper
+// derives 'delivered' from delivered_at with is_read false, and the
+// label key is the one ConversationThread.jsx renders as
+// "Delivered {time}".
+test('delivered receipt proof: delivered-not-read message renders Delivered with its time', () => {
+  // Payload-shaped row: recipient fetched (delivered_at stamped) but has
+  // not read yet (is_read false, read_at null).
+  const deliveredRow = msg('a', me, '2026-12-07T09:00:00', {
+    delivered_at: '2026-12-07T09:01:00',
+    is_read: false,
+    read_at: null,
+  });
+  const receipt = receiptForMessage(deliveredRow, { viewerId: me });
+  assert.deepEqual(receipt, { status: 'delivered', time: '2026-12-07T09:01:00' });
+  assert.deepEqual(receiptLabelKey(receipt), { key: 'msgThread.deliveredAt', time: '2026-12-07T09:01:00' });
+  // Seen wins the moment the row is read, even with delivered_at set.
+  const readRow = msg('a', me, '2026-12-07T09:00:00', {
+    delivered_at: '2026-12-07T09:01:00',
+    is_read: true,
+    read_at: '2026-12-07T09:02:00',
+  });
+  assert.deepEqual(
+    receiptLabelKey(receiptForMessage(readRow, { viewerId: me })),
+    { key: 'msgThread.seenAt', time: '2026-12-07T09:02:00' },
+  );
+  // Label mapping for the remaining receipt states.
+  assert.deepEqual(receiptLabelKey({ status: 'seen', time: null }), { key: 'msgThread.seen', time: null });
+  assert.deepEqual(receiptLabelKey({ status: 'sending', time: null }), { key: 'msgThread.sending', time: null });
+  assert.deepEqual(receiptLabelKey({ status: 'sent', time: null }), { key: 'msgThread.sent', time: null });
+  assert.equal(receiptLabelKey(null), null);
 });
 
 test('parseMessageHash accepts only the shared #msg-<id> scheme', () => {
