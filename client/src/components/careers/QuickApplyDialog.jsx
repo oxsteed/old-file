@@ -53,7 +53,7 @@ export default function QuickApplyDialog({ opening, onClose, onApplied, onNeedsF
       <legend>{label}</legend>
       {['yes', 'no'].map((v) => (
         <label key={v} className="ox-careers-check">
-          <input type="radio" name={`${uid}-${name}`} value={v} checked={value === v} onChange={() => set(v)} />
+          <input type="radio" name={`${uid}-${name}`} value={v} checked={value === v} onChange={() => set(v)} data-track="ui.3c1fe09c70.1" />
           <span>{t(`careers.hub.${v}`)}</span>
         </label>
       ))}
@@ -62,20 +62,20 @@ export default function QuickApplyDialog({ opening, onClose, onApplied, onNeedsF
 
   return (
     <dialog ref={ref} className="ox-careers-dialog" onClose={onClose} aria-labelledby={`${uid}-title`}>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} data-track="ui.3c1fe09c70.2">
         <h2 id={`${uid}-title`}>{t('careers.hub.quickApply')}</h2>
         <p className="ox-careers-subtle">{opening.title} · {opening.employer_name}</p>
         {yesNo('auth', authorized, setAuthorized, t('careers.apply.authorized', { country: opening.country_code || '' }))}
         {yesNo('sponsor', sponsorship, setSponsorship, t('careers.apply.sponsorship'))}
         <label className="ox-careers-check">
-          <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+          <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} data-track="ui.3c1fe09c70.3" />
           <span>{t('careers.hub.confirmAge')}</span>
         </label>
         {opening.background_check_required ? <p className="ox-careers-subtle">{t('careers.opening.backgroundCheck')}</p> : null}
         {error ? <p className="ox-careers-error" role="alert">{error}</p> : null}
         <div className="ox-careers-actions">
-          <button type="button" className="ox-careers-btn" onClick={() => ref.current?.close()}>{t('careers.hub.cancel')}</button>
-          <button type="submit" className="ox-careers-btn primary" disabled={!ready}>
+          <button type="button" className="ox-careers-btn" onClick={() => ref.current?.close()} data-track="ui.3c1fe09c70.4">{t('careers.hub.cancel')}</button>
+          <button type="submit" className="ox-careers-btn primary" disabled={!ready} data-track="ui.3c1fe09c70.5">
             {busy ? t('careers.apply.sending') : t('careers.apply.submit')}
           </button>
         </div>

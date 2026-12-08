@@ -73,7 +73,7 @@ export default function OpeningCard({
         {applied ? (
           <span className="ox-job-action done" role="status">{t('careers.hub.appliedCheck')}</span>
         ) : canQuick ? (
-          <button type="button" className="ox-job-action" onClick={() => onQuickApply(o)}>
+          <button type="button" className="ox-job-action" onClick={() => onQuickApply(o)} data-track="ui.ebe115b876.1">
             {t('careers.hub.quickApply')}
           </button>
         ) : (

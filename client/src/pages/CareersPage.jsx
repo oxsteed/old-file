@@ -320,7 +320,7 @@ export default function CareersPage() {
               <p className="ox-careers-kicker">{t('careers.kicker')}</p>
               <h3>{t('careers.noOpenings')}</h3>
               <p className="ox-careers-subtle">{t('careers.hub.emptyHint')}</p>
-              <button type="button" className="ox-careers-btn primary" onClick={clearAll}>{t('careers.mk.search.clear')}</button>
+              <button type="button" className="ox-careers-btn primary" onClick={clearAll} data-track="ui.22e920e77f.10">{t('careers.mk.search.clear')}</button>
             </div>
           ) : (
             <div className="ox-careers-grid ox-careers-grid-2">
