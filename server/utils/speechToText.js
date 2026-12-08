@@ -28,4 +28,12 @@ async function transcribeAudio(audioBuffer, languageHint = 'en') {
   throw new AppError('Server-side transcription is not available. Use voice input in your browser.', 501, 'transcription_unavailable');
 }
 
-module.exports = { transcribeAudio };
+/**
+ * True once a self-hosted transcriber is wired in above. Quick-create keeps
+ * its mic hidden until this returns true (security review F-04).
+ */
+function isTranscriberAvailable() {
+  return false;
+}
+
+module.exports = { transcribeAudio, isTranscriberAvailable };

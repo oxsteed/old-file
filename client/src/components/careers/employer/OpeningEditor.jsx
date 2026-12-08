@@ -36,7 +36,7 @@ function ComplianceBox({ result }) {
   );
 }
 
-export default function OpeningEditor({ ctx, openingId, locations = [], onSaved, onCancel }) {
+export default function OpeningEditor({ ctx, openingId, duplicateFromId = null, locations = [], onSaved, onCancel }) {
   const { t } = useTranslation();
   const platform = ctx.employerType === 'platform';
   const [form, setForm] = useState(() => openingToForm(null));
@@ -50,6 +50,23 @@ export default function OpeningEditor({ ctx, openingId, locations = [], onSaved,
 
   useEffect(() => {
     let active = true;
+    if (!openingId && duplicateFromId) {
+      // Quick create Q11: duplicate an opening into a NEW draft. Every save
+      // still runs validateOpeningForm and the server compliance checks
+      // (pay transparency included); the close date is cleared.
+      setLoading(true);
+      getEmployerOpening(duplicateFromId)
+        .then((r) => {
+          if (!active) return;
+          const copy = openingToForm(r.opening);
+          setForm({ ...copy, title: t('quickOpening.copyTitle', { title: copy.title }).slice(0, 200), status: 'draft', applications_close_at: '' });
+          setCompliance(null);
+          setCurrentStatus('draft');
+        })
+        .catch((err) => active && setFailure(err))
+        .finally(() => active && setLoading(false));
+      return () => { active = false; };
+    }
     if (!openingId) {
       setForm({ ...openingToForm(null), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' });
       setCompliance(null);
@@ -62,7 +79,8 @@ export default function OpeningEditor({ ctx, openingId, locations = [], onSaved,
       .catch((err) => active && setFailure(err))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
-  }, [openingId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openingId, duplicateFromId]);
 
   if (loading) return <Loading />;
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));

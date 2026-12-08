@@ -19,6 +19,7 @@ import { formatFoodMoney, listMyFoodOrders, listMyFoodRestaurantWallets } from '
 import { getOxsteedCreditAccount } from '../api/oxsteedCredit';
 import { formatCreditMinorUnits } from '../lib/creditCurrency';
 import '../styles/Dashboard.css';
+import { QuickPostHomeEntry } from '../components/quick/QuickPostFlow';
 
 // ── Icons ─────────────────────────────────────────────────────────────────
 const Ico = ({ children, size = 18, cls = 'text-gray-400' }) => (
@@ -184,6 +185,7 @@ function LaunchCustomerDashboard({
           <button type="button" onClick={onRetry} className="font-bold text-amber-300 underline underline-offset-4 hover:text-amber-200" data-track="ui.f7da0d332b.3">{t('dashboard.pulse.retry')}</button>
         </div>
       )}
+      <QuickPostHomeEntry />
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="customer-dashboard-hero customer-dashboard-hero--skills relative overflow-hidden rounded-3xl border border-orange-400/20 bg-gradient-to-br from-orange-500/20 via-gray-900 to-gray-950 p-6 sm:p-8">
           <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-orange-400/10 blur-2xl" />

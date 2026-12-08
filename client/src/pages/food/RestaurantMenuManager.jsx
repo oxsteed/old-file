@@ -17,6 +17,7 @@ import {
 } from '../../api/food';
 import { listMenuFoodCosts } from '../../api/restaurants';
 import { apiErrorMessage } from './foodShared';
+import QuickMenuImport from '../../components/quick/QuickMenuImport';
 import { useTranslation } from 'react-i18next';
 
 const blankItem = () => ({
@@ -232,15 +233,8 @@ export default function RestaurantMenuManager({ t, restaurant }) {
 
   const CSV_IMPORT_LIMIT = 300;
 
-  const handleCsvImport = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    const rows = parseCsv(await file.text());
-    if (!rows.length) {
-      toast.error(t('food.menuManager.csvEmpty', 'No menu rows were found in that CSV file.'));
-      return;
-    }
+  // Shared by the CSV import (published) and Quick menu import (drafts).
+  const runMenuImport = async (rows, publicationStatus = 'published') => {
     const report = { imported: 0, truncated: rows.length > CSV_IMPORT_LIMIT, skipped: [], failed: [] };
     const skipRow = (rowNumber, name, reason) => report.skipped.push({ rowNumber, name: name || '-', reason });
     await mutate(async () => {
@@ -275,7 +269,7 @@ export default function RestaurantMenuManager({ t, restaurant }) {
             categoryId: categoryId || undefined,
             tags: splitList(row.tags),
             allergens: splitList(row.allergens),
-            publicationStatus: 'published',
+            publicationStatus,
           });
           report.imported += 1;
         } catch (err) {
@@ -283,6 +277,28 @@ export default function RestaurantMenuManager({ t, restaurant }) {
         }
       }
     });
+    return report;
+  };
+
+  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const handleQuickMenuImport = async (items) => {
+    const report = await runMenuImport(items.map((item) => ({ name: item.name, price: item.price, category: item.category, description: item.description })), 'draft');
+    const problems = report.skipped.length + report.failed.length;
+    if (report.imported) toast.success(t('quickMenu.importedDrafts', { count: report.imported }));
+    if (problems) toast.error(t('quickMenu.importProblems', { count: problems, rows: [...report.skipped, ...report.failed].map((entry) => `${entry.name}: ${entry.reason}`).join('; ') }));
+    if (report.imported) setQuickMenuOpen(false);
+  };
+
+  const handleCsvImport = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const rows = parseCsv(await file.text());
+    if (!rows.length) {
+      toast.error(t('food.menuManager.csvEmpty', 'No menu rows were found in that CSV file.'));
+      return;
+    }
+    const report = await runMenuImport(rows, 'published');
     const reasonCounts = new Map();
     report.skipped.forEach((entry) => reasonCounts.set(entry.reason, (reasonCounts.get(entry.reason) || 0) + 1));
     const reasons = [...reasonCounts.entries()].map(([reason, count]) => `${count} ${reason}`).join(', ');
@@ -386,8 +402,13 @@ export default function RestaurantMenuManager({ t, restaurant }) {
             ? t('food.menuManager.hideFoodCost')
             : t('food.menuManager.showFoodCost')}
         </button>
+        <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => setQuickMenuOpen((open) => !open)} aria-expanded={quickMenuOpen} data-track="ui.e0bc80ad9e.51">
+          {t('quickMenu.open')}
+        </button>
         <input ref={csvInputRef} type="file" accept=".csv,text/csv" hidden onChange={handleCsvImport} />
       </div>}
+
+      {quickMenuOpen && <QuickMenuImport limit={CSV_IMPORT_LIMIT} onImport={handleQuickMenuImport} onClose={() => setQuickMenuOpen(false)} />}
 
       {foodCosts && (
         <section className="fd-menu-food-cost" aria-label={t('food.menuManager.foodCostTitle')} data-testid="menu-food-cost">

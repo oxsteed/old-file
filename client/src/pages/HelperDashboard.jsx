@@ -34,6 +34,9 @@ import HelperCapabilitiesCatalog from '../components/HelperCapabilitiesCatalog';
 import QuoteHistoryPanel from '../components/messaging/QuoteHistoryPanel';
 import { listAssignedMaintenanceRequests } from '../api/maintenanceRequests';
 import { TOOL_CAPACITY_UNITS } from '../types/toolDirectory';
+import { QuickModeToggle } from '../components/quick/QuickCompose';
+import QuickReceiptSnap from '../components/quick/QuickReceiptSnap';
+import { deriveQuickFields } from '../shared/quickFields';
 import '../components/messaging/SharedMessengerShell.css';
 import '../styles/HelperDashboard.css';
 import { Ico, IcoBriefcase, IcoSearch, IcoDollar, IcoStar, IcoBell, IcoShield, IcoCheck, IcoZap, IcoTarget, IcoChat, IcoSettings, IcoTrash, IcoUsers, IcoX, IcoHome, IcoClock, IcoCar, IcoHeart, IcoCalendar, IcoWrench, IcoFileText, Tag, Modal } from '../components/helperDashboard/ui';
@@ -410,6 +413,9 @@ export default function HelperDashboard() {
   const emptyTool  = { name:'', category:'', description:'', daily_rate:'', hourly_rate:'', deposit_amount:'', replacement_value:'', owner_rules:'', owner_custom_terms:'', owner_attestation_accepted:false, condition:'good', brand:'', model:'', is_available:true, requires_deposit:false, delivery_available:false, pickup_only:true, location_city:'', location_state:'', location_lat:'', location_lng:'', capacity_value:'', capacity_unit:'', weight_kg:'', size_length_cm:'', size_width_cm:'', size_height_cm:'', pickup_window_start:'', pickup_window_end:'', return_window_start:'', return_window_end:'', cleaning_instructions:'' };
   const [skillForm, setSkillForm] = useState(emptySkill);
   const [toolForm, setToolForm]   = useState(emptyTool);
+  // Quick create Q8: new listings open in Quick (photo, name, daily price,
+  // city from the profile, category from the name, owner attestation).
+  const [toolQuickMode, setToolQuickMode] = useState('quick');
   // 559: gallery editor state. toolGalleryUrls holds the listing's stored
   // photos (editing); toolGalleryNewFiles holds pending files for a new
   // listing (uploaded right after create). The first photo is the cover.
@@ -516,7 +522,8 @@ export default function HelperDashboard() {
   const openAddTool = () => {
     setEditingTool(null);
     setToolCatLookup([]);
-    setToolForm(emptyTool);
+    setToolForm({ ...emptyTool, location_city: user?.city || '', location_state: user?.state || '' });
+    setToolQuickMode('quick');
     setToolGalleryUrls([]);
     setToolGalleryNewFiles([]);
     setShowToolModal(true);
@@ -2494,6 +2501,13 @@ export default function HelperDashboard() {
       {/* Log Transaction - with recurring support */}
       <Modal open={showExpenseModal} onClose={()=>setShowExpenseModal(false)} title={t('dashboard.money.modalLogTransaction')}>
         <form onSubmit={handleAddExpense} className="space-y-4" data-track="ui.2144c8cfa1.42">
+          {expenseForm.type === 'expense' && (
+            <QuickReceiptSnap onResult={({ vendor, amount }) => setExpenseForm((p) => ({
+              ...p,
+              description: p.description || vendor,
+              amount: amount != null ? String(amount) : p.amount,
+            }))} />
+          )}
           <Select label={t('dashboard.money.typeLabel')} value={expenseForm.type} onChange={e=>setExpenseForm(p=>({...p,type:e.target.value}))}>
             <option value="expense">{t('dashboard.money.expenseOption')}</option><option value="income">{t('dashboard.money.incomeOption')}</option>
           </Select>
@@ -2785,8 +2799,9 @@ export default function HelperDashboard() {
 
       {/* Add / Edit Tool Modal - upgraded with richer fields */}
       <Modal open={showToolModal} onClose={()=>{setShowToolModal(false);setEditingTool(null);setToolCatLookup([]);toolGalleryNewFiles.forEach(({ preview }) => URL.revokeObjectURL(preview));setToolGalleryNewFiles([]);setToolGalleryUrls([]);}} title={editingTool ? t('dashboard.skillsTools.modalEditTool') : t('dashboard.skillsTools.modalAddTool')}>
-        <form onSubmit={handleSaveTool} className="space-y-4" data-track="ui.2144c8cfa1.59">
-          <Input label={t('dashboard.skillsTools.toolNameLabel')} required maxLength={200} placeholder={t('dashboard.skillsTools.toolNamePlaceholder')} value={toolForm.name} onChange={e=>setToolForm(p=>({...p,name:e.target.value}))}/>
+        {!editingTool && <QuickModeToggle mode={toolQuickMode} onChange={setToolQuickMode} className="qc-page-toggle" />}
+        <form onSubmit={handleSaveTool} className={`space-y-4${!editingTool && toolQuickMode === 'quick' ? ' qc-compact' : ''}`} data-track="ui.2144c8cfa1.59">
+          <Input label={t('dashboard.skillsTools.toolNameLabel')} required maxLength={200} placeholder={t('dashboard.skillsTools.toolNamePlaceholder')} onBlur={(e)=>{ if (toolQuickMode==='quick' && !editingTool) { const d=deriveQuickFields('tool', e.target.value); setToolForm(p=>({ ...p, category: p.category || d.category || '' })); } }} value={toolForm.name} onChange={e=>setToolForm(p=>({...p,name:e.target.value}))}/>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">
               {t('dashboard.skillsTools.toolGalleryLabel')}
@@ -2849,22 +2864,22 @@ export default function HelperDashboard() {
             <Input label={t('dashboard.skillsTools.dailyRateLabel')} type="number" step="0.01" min="0.01" required placeholder="0.00" value={toolForm.daily_rate} onChange={e=>setToolForm(p=>({...p,daily_rate:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.hourlyRateToolOptLabel')} type="number" step="0.01" min="0.01" placeholder="0.00" value={toolForm.hourly_rate} onChange={e=>setToolForm(p=>({...p,hourly_rate:e.target.value}))}/>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 qc-adv">
             <Input label={t('dashboard.skillsTools.brandOptLabel')} maxLength={100} placeholder={t('dashboard.skillsTools.brandPlaceholder')} value={toolForm.brand} onChange={e=>setToolForm(p=>({...p,brand:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.modelOptLabel')} maxLength={100} placeholder={t('dashboard.skillsTools.modelPlaceholder')} value={toolForm.model} onChange={e=>setToolForm(p=>({...p,model:e.target.value}))}/>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 qc-adv">
             <Input label={t('dashboard.skillsTools.capacityValueLabel')} type="number" step="0.01" min="0" placeholder="0" value={toolForm.capacity_value} onChange={e=>setToolForm(p=>({...p,capacity_value:e.target.value}))}/>
             <Select label={t('dashboard.skillsTools.capacityUnitLabel')} value={toolForm.capacity_unit} onChange={e=>setToolForm(p=>({...p,capacity_unit:e.target.value}))}>
               <option value="">{t('dashboard.skillsTools.capacityUnitNone')}</option>
               {TOOL_CAPACITY_UNITS.map((u)=>(<option key={u} value={u}>{u}</option>))}
             </Select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 qc-adv">
             <Input label={t('dashboard.skillsTools.weightKgLabel')} type="number" step="0.01" min="0" placeholder="0" value={toolForm.weight_kg} onChange={e=>setToolForm(p=>({...p,weight_kg:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.sizeLengthLabel')} type="number" step="0.01" min="0" placeholder="0" value={toolForm.size_length_cm} onChange={e=>setToolForm(p=>({...p,size_length_cm:e.target.value}))}/>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 qc-adv">
             <Input label={t('dashboard.skillsTools.sizeWidthLabel')} type="number" step="0.01" min="0" placeholder="0" value={toolForm.size_width_cm} onChange={e=>setToolForm(p=>({...p,size_width_cm:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.sizeHeightLabel')} type="number" step="0.01" min="0" placeholder="0" value={toolForm.size_height_cm} onChange={e=>setToolForm(p=>({...p,size_height_cm:e.target.value}))}/>
           </div>
@@ -2879,17 +2894,17 @@ export default function HelperDashboard() {
             <Input label={t('dashboard.skillsTools.cityOptLabel')} required maxLength={100} placeholder={t('dashboard.skillsTools.cityPlaceholder')} value={toolForm.location_city} onChange={e=>setToolForm(p=>({...p,location_city:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.stateOptLabel')} maxLength={50} placeholder={t('dashboard.skillsTools.statePlaceholder')} value={toolForm.location_state} onChange={e=>setToolForm(p=>({...p,location_state:e.target.value}))}/>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 qc-adv">
             <Input label={t('dashboard.skillsTools.locationLatLabel')} type="number" step="any" min="-90" max="90" placeholder="30.27" value={toolForm.location_lat} onChange={e=>setToolForm(p=>({...p,location_lat:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.locationLngLabel')} type="number" step="any" min="-180" max="180" placeholder="-97.74" value={toolForm.location_lng} onChange={e=>setToolForm(p=>({...p,location_lng:e.target.value}))}/>
           </div>
           {/* 574: owner pickup window; renters pick a time inside it. */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 qc-adv">
             <Input label={t('dashboard.skillsTools.pickupWindowStartLabel')} type="time" value={toolForm.pickup_window_start} onChange={e=>setToolForm(p=>({...p,pickup_window_start:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.pickupWindowEndLabel')} type="time" value={toolForm.pickup_window_end} onChange={e=>setToolForm(p=>({...p,pickup_window_end:e.target.value}))}/>
           </div>
           {/* 576: owner return window; renters pick a return time inside it. */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 qc-adv">
             <Input label={t('dashboard.skillsTools.returnWindowStartLabel')} type="time" value={toolForm.return_window_start} onChange={e=>setToolForm(p=>({...p,return_window_start:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.returnWindowEndLabel')} type="time" value={toolForm.return_window_end} onChange={e=>setToolForm(p=>({...p,return_window_end:e.target.value}))}/>
           </div>
@@ -2897,16 +2912,16 @@ export default function HelperDashboard() {
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.descriptionOptLabel')}</label>
             <textarea rows={2} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.toolDescPlaceholderShort')} value={toolForm.description} onChange={e=>setToolForm(p=>({...p,description:e.target.value}))}/>
           </div>
-          <div>
+          <div className="qc-adv">
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerRulesLabel', { defaultValue: 'Owner rules / handling notes' })}</label>
             <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerRulesPlaceholder', { defaultValue: 'Example: return clean, use only with wood, do not use in rain, include batteries/charger.' })} value={toolForm.owner_rules} onChange={e=>setToolForm(p=>({...p,owner_rules:e.target.value}))}/>
           </div>
           {/* 580: cleaning instructions the renter sees at booking and return. */}
-          <div>
+          <div className="qc-adv">
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.cleaningInstructionsLabel', { defaultValue: 'Cleaning instructions' })}</label>
             <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.cleaningInstructionsPlaceholder', { defaultValue: 'Example: wipe down with a damp cloth, empty the dust bag, coil the cord.' })} value={toolForm.cleaning_instructions} onChange={e=>setToolForm(p=>({...p,cleaning_instructions:e.target.value}))}/>
           </div>
-          <div>
+          <div className="qc-adv">
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerCustomTermsLabel', { defaultValue: 'Owner-provided rental terms' })}</label>
             <textarea rows={4} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerCustomTermsPlaceholder', { defaultValue: 'Optional. Add the agreement terms you want renters to accept, such as late return expectations, cleaning rules, missing accessory responsibility, or replacement expectations.' })} value={toolForm.owner_custom_terms} onChange={e=>setToolForm(p=>({...p,owner_custom_terms:e.target.value}))}/>
             <p className="mt-1 text-[11px] text-[var(--color-text-faint)]">{t('dashboard.skillsTools.ownerCustomTermsHint', { defaultValue: 'Renters will see these as owner-provided terms. OxSteed does not draft, review, validate, or guarantee them.' })}</p>
