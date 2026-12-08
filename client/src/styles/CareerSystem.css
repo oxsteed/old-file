@@ -711,6 +711,7 @@ html:not(.dark) .ox-careers-dialog,
    with pay big and right-aligned and a solid orange action. Scoped under
    .ox-careers-v3 so the other careers pages sharing this file are untouched. */
 .ox-careers-v3 .ox-careers-hero {
+  display: block;
   text-align: center;
   padding: 3.25rem 1.25rem 4.5rem;
   margin: -2rem -1.25rem 0;
@@ -756,8 +757,13 @@ html:not(.dark) .ox-careers-v3 .ox-careers-hero,
 }
 .ox-careers-v3 .ox-search-loc {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr;
   gap: 0.5rem;
+  min-width: 0;
+}
+.ox-careers-v3 .ox-search-loc > input,
+.ox-careers-v3 .ox-search-loc > select {
+  width: 100%;
   min-width: 0;
 }
 .ox-careers-v3 .ox-search-card > .ox-careers-btn.primary {
