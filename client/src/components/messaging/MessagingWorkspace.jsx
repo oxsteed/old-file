@@ -50,7 +50,6 @@ import {
   loadConversationDraftPreview,
   countNeedsReply,
   countVisibleUnread,
-  isBookingConversation,
   matchesListFilter,
   rowHasUnread,
 } from './messengerShellState';
@@ -532,10 +531,12 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   );
 
   // v2 slice 3 (D-1658): the Bookings pill shows its live count, same as
-  // the unread / needs-reply / guest pills.
+  // the unread / needs-reply / guest pills. It reuses matchesListFilter
+  // with the 'bookings' filter, so the count can never disagree with what
+  // the pill itself shows.
   const bookingsCount = useMemo(
-    () => conversations.filter(isBookingConversation).length,
-    [conversations]
+    () => conversations.filter((conv) => matchesListFilter(conv, 'bookings', { userId, newInbound })).length,
+    [conversations, userId, newInbound]
   );
 
   const filteredConversations = useMemo(() => {
@@ -889,6 +890,13 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const workspaceDir = isRtlLanguage(i18n.language) ? 'rtl' : 'ltr';
   const selectedConversation = [...conversations, ...archivedConversations]
     .find((conv) => String(conv.id) === String(selectedId));
+  // v2 slice 3 (D-1670): the thread refuses the provider-only panels on
+  // archived threads (canUseProviderTools needs !isArchived), so the panel
+  // hides its create buttons there instead of rendering dead ones.
+  // Archive/restore refetch both lists, so membership stays in sync with
+  // the thread's fetch-based isArchived.
+  const isSelectedArchived = archivedConversations
+    .some((conv) => String(conv.id) === String(selectedId));
   const threadRole = conversationSide(userId, selectedConversation);
   const chrome = resolveShellChrome({ hasThread, compact: true });
   const showStandaloneEmpty = !loading && !starting && !hasThread && !showArchived && conversations.length === 0;
@@ -1408,6 +1416,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               role={threadRole}
               collapsed={contextPanelCollapsed}
               onToggleCollapsed={() => setContextPanelCollapsed((value) => !value)}
+              providerMode={helperRoute}
+              isBusinessConversation={Boolean(businessId)}
+              isArchived={isSelectedArchived}
               // D-1639: the panel's "View quote history" link opens the
               // existing quote-history view, same as the More-menu button
               // (which also closes the open thread).

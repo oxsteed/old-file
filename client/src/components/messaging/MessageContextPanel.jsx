@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Phone } from 'lucide-react';
+import { Bell, Calculator, ChevronLeft, ChevronRight, FileText, Folder, Image, Phone, ShieldCheck } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import useMoneyContext from './useMoneyContext';
+import { dispatchThreadPanelAction } from './messengerShellState';
 import BookingTimeline from './BookingTimeline';
 import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
 import { attachmentTypeLabel, formatFileSize } from '../../utils/msgMedia';
@@ -87,7 +88,7 @@ function quoteStatusLabel(t, status) {
  * and the provider payout line. Replaces the provider-only contact
  * drawer for signed-in threads.
  */
-export default function MessageContextPanel({ conversationId, role = 'customer', onOpenQuoteHistory = null }) {
+export default function MessageContextPanel({ conversationId, role = 'customer', onOpenQuoteHistory = null, collapsed = false, onToggleCollapsed = null, providerMode = false, isBusinessConversation = false, isArchived = false }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
   const { data, loading, error, refresh } = useMoneyContext(conversationId);
@@ -145,6 +146,35 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
 
   if (!conversationId) return null;
 
+  // v2 slice 3 (D-1667): collapsed to a slim rail; the center pane expands
+  // into the freed column (the workspace switches its grid). The rail keeps
+  // the one action that matters: expand the panel back.
+  if (collapsed) {
+    return (
+      <aside className="msg-money-panel msg-money-panel--collapsed" aria-label={t('msgMoney.panel.title')}>
+        <button
+          type="button"
+          className="msg-money-panel-expand"
+          onClick={onToggleCollapsed}
+          aria-label={t('cancellationStats.expandDetails')}
+          title={t('cancellationStats.expandDetails')}
+        >
+          <ChevronLeft size={16} aria-hidden />
+        </button>
+      </aside>
+    );
+  }
+
+  // Provider side for the create actions (D-1669/D-1670): the quote share
+  // and booking-request endpoints are provider-gated on the server, and the
+  // thread only opens those panels in provider mode, so a customer never
+  // sees a button that cannot complete (orderable-only rule). Archived
+  // threads are excluded too: the thread's canUseProviderTools needs
+  // !isArchived, so the buttons would be dead there. Business threads are
+  // excluded as well; their quote/schedule path stays in the thread's
+  // provider toolbar, which already handles the business kind.
+  const isProviderSide = (role === 'helper' || Boolean(data?.isProvider)) && providerMode && !isBusinessConversation && !isArchived;
+
   const submitTip = async () => {
     const dollars = Number(tipAmount);
     if (!Number.isFinite(dollars) || dollars < 1 || dollars > 1000) {
@@ -175,6 +205,18 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
     <aside className="msg-money-panel" aria-label={t('msgMoney.panel.title')}>
       <header className="msg-money-panel-head">
         <h2>{t('msgMoney.panel.title')}</h2>
+        {/* v2 slice 3 (D-1667): collapse chevron by the title, as in the
+            picture. It points right, toward the edge the panel collapses
+            to; the collapsed rail points back left. */}
+        <button
+          type="button"
+          className="msg-money-panel-collapse"
+          onClick={onToggleCollapsed}
+          aria-label={t('cancellationStats.collapseDetails')}
+          title={t('cancellationStats.collapseDetails')}
+        >
+          <ChevronRight size={16} aria-hidden />
+        </button>
       </header>
       {loading ? <p className="msg-money-note">{t('common.loading')}</p> : null}
       {error ? (
@@ -218,6 +260,51 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
                 {t('msgMoney.call')}
               </a>
             ) : null}
+            {/* v2 slice 3 (D-1668): the picture's Contact links, wired to
+                the thread's existing surfaces via panel events (D-1673).
+                Safety & Trust, Notifications, and Media open thread panels
+                that do not exist for business-workspace threads, so those
+                links hide there; Shared files exists for every thread. */}
+            <div className="msg-money-contact-links">
+              {!isBusinessConversation ? (
+                <button
+                  type="button"
+                  className="msg-money-link"
+                  onClick={() => dispatchThreadPanelAction('trust')} data-track-private
+                >
+                  <ShieldCheck size={14} aria-hidden />
+                  {t('msgTrust.panel.title')}
+                </button>
+              ) : null}
+              {!isBusinessConversation ? (
+                <button
+                  type="button"
+                  className="msg-money-link"
+                  onClick={() => dispatchThreadPanelAction('notify')} data-track-private
+                >
+                  <Bell size={14} aria-hidden />
+                  {t('msgNotify.conversationNotifications')}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="msg-money-link"
+                onClick={() => dispatchThreadPanelAction('files')} data-track-private
+              >
+                <Folder size={14} aria-hidden />
+                {t('msgMedia.sharedFiles.title')}
+              </button>
+              {!isBusinessConversation ? (
+                <button
+                  type="button"
+                  className="msg-money-link"
+                  onClick={() => dispatchThreadPanelAction('gallery')} data-track-private
+                >
+                  <Image size={14} aria-hidden />
+                  {t('msgThread.gallery')}
+                </button>
+              ) : null}
+            </div>
           </section>
 
           <section className="msg-money-section" aria-label={t('msgMoney.panel.booking')}>
@@ -229,6 +316,22 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
             ) : (
               <p className="msg-money-note">{t('msgMoney.panel.noJob')}</p>
             )}
+            {/* v2 slice 3 (D-1669): the picture's "+ Create booking or link
+                job" in the no-job state. Only the create half exists: it
+                opens the thread's inbox schedule picker, which creates a
+                durable booking request through the existing provider-gated
+                endpoint. There is no link-an-existing-job flow anywhere, so
+                no "link job" button is rendered; a customer sees no button
+                at all, since the endpoint refuses non-providers. */}
+            {!data.job && isProviderSide ? (
+              <button
+                type="button"
+                className="msg-money-link"
+                onClick={() => dispatchThreadPanelAction('schedule')} data-track-private
+              >
+                {'+ '}{t('msgMoney.panel.createBooking')}
+              </button>
+            ) : null}
             {data.booking ? (
               <>
                 <p className="msg-money-note">{data.booking.serviceName}</p>
@@ -296,7 +399,57 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
                 })}
               </p>
             ) : null}
+            {/* v2 slice 3 (D-1670): the picture's "+ Create Quote" under the
+                totals. It opens the existing QuoteSharePanel in the thread
+                (provider-gated on the server); customers never see it. */}
+            {isProviderSide ? (
+              <button
+                type="button"
+                className="msg-money-create-quote"
+                onClick={() => dispatchThreadPanelAction('quote')} data-track-private
+              >
+                {'+ '}{t('businessQuotes.form.createQuote')}
+              </button>
+            ) : null}
           </section>
+
+          {/* v2 slice 3 (D-1668/D-1671): the picture's share link row. POP
+              and the finance calculator open the thread's existing panels
+              for either side; Agreement is provider-gated on the server, so
+              its link is provider-only. Client Intake has no signed-in
+              share surface (ClientIntakeSharePanel takes a guestSessionId
+              and is used only by the guest panel), so no link is rendered
+              for it instead of a dead one. */}
+          <div className="msg-money-links">
+            {!isBusinessConversation && !isArchived ? (
+              <button
+                type="button"
+                className="msg-money-link"
+                onClick={() => dispatchThreadPanelAction('pop')} data-track-private
+              >
+                <FileText size={14} aria-hidden />
+                {t('messages.popShare.button')}
+              </button>
+            ) : null}
+            {isProviderSide ? (
+              <button
+                type="button"
+                className="msg-money-link"
+                onClick={() => dispatchThreadPanelAction('agreement')} data-track-private
+              >
+                <FileText size={14} aria-hidden />
+                {t('messages.agreementShare.button')}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="msg-money-link"
+              onClick={() => dispatchThreadPanelAction('advisor')} data-track-private
+            >
+              <Calculator size={14} aria-hidden />
+              {t('messages.shell.aiAdvisorAria')}
+            </button>
+          </div>
 
           {/* D-1639: quote history list, rendered from the money-context
               quotes array (status, total, valid date, version). The link

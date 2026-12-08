@@ -633,6 +633,15 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
             </div>
 
             {profile && row(profile)}
+            {/* v2 slice 3 (D-1674): relocated from the inbox More menu, which
+                no longer lists them. Improve profile opens the same
+                dashboard profile-editor tab the Profile row above opens; it
+                is listed under the inbox's own label so helpers find it.
+                Find helpers is the /helpers directory, previously reachable
+                only from the primary nav. Post a Job needs no row: it is
+                already a primary button in the top nav. */}
+            {row({ id: 'improveProfile', to: '/dashboard?tab=editprofile', labelKey: 'messages.improveProfile' })}
+            {row({ id: 'findHelpers', to: '/helpers', labelKey: 'messages.findHelpers' })}
             {applications && row(applications, {
               badgeCount: badge,
               hint: badge > 0 ? `${badge} ${t('nav.appsHint')}` : null,
