@@ -1077,6 +1077,12 @@ const MyBookingsPageContent = () => {
         <p className="booking-card-note">
           {t('toolRentals.paymentInvoiceLine', { number: booking.invoice_number || '', amount: Number(booking.invoice_total_amount || 0).toFixed(2) })}
         </p>
+        {/* TR-01 (D-1629): the renter pays the owner directly off-platform;
+            OxSteed holds nothing. Shown in both renter states (before and
+            after recording payment). */}
+        {!isOwner && (
+          <p className="booking-card-note">{t('toolRentals.paymentOffPlatformDisclosure') || 'You pay the owner directly, outside OxSteed. OxSteed does not hold the money, and the deposit is held by the owner.'}</p>
+        )}
         {!isOwner && !proofRecorded && (
           <div className="booking-card-actions">
             <label>
@@ -1122,7 +1128,7 @@ const MyBookingsPageContent = () => {
                 {t('toolRentals.paymentConfirmReceipt') || 'Confirm receipt'}
               </button>
             </div>
-            <p className="booking-card-note">{t('toolRentals.paymentConfirmHint') || 'Confirm only when the money has arrived. This makes the invoice immutable and holds the deposit.'}</p>
+            <p className="booking-card-note">{t('toolRentals.paymentConfirmHint') || 'Confirm only when the money has arrived. This records your confirmation and makes the invoice immutable. The deposit is held by you, the owner, not by OxSteed.'}</p>
           </div>
         )}
       </div>
