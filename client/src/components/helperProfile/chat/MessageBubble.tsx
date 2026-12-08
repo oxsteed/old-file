@@ -12,7 +12,7 @@ import AgreementCard from './AgreementCard';
 import PaymentRequestCard from './PaymentRequestCard';
 import BookingRequestCard from './BookingRequestCard';
 import ClientIntakeCard from './ClientIntakeCard.jsx';
-import { parseQuoteMarker, stripQuoteMarkers } from './messengerQuotes.js';
+import { parseQuoteMarker, stripQuoteMarkers, resolveQuoteStatusEvent } from './messengerQuotes.js';
 import { parsePopMarker, stripPopMarkers } from './messengerPop.js';
 import { parseAgreementMarker, stripAgreementMarkers } from './messengerAgreements.js';
 import { parsePaymentRequestMarker, stripPaymentRequestMarkers } from './messengerCreditPay.js';
@@ -155,9 +155,20 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   };
   const displayLabel = labelMap[message.authorType];
 
+  // D-1633: a quote-status message is a system event, never a user bubble.
+  // The stored row carries the [quote_status:...] marker; a live echo
+  // carries quoteStatus in the message meta instead.
+  const statusEvent = resolveQuoteStatusEvent(
+    message.content,
+    t,
+    message as unknown as Record<string, unknown>,
+  );
+  const statusBookingParsed = parseBookingRequestMarker(message.content);
+  const statusCopyText = statusEvent ? (statusEvent.followUp || statusEvent.eventText) : '';
+
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(message.content);
+      await navigator.clipboard.writeText(statusCopyText || message.content);
     } catch {
       // silent fail
     }
@@ -182,7 +193,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
     }
   };
 
-  return (
+  const bubbleEl = (
     <div
       className={`flex gap-2.5 ${isUser ? 'flex-row-reverse' : 'flex-row'} group`}
       aria-label={t('helperProfile.chat.messageFrom', { name: displayLabel })}
@@ -222,6 +233,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
               if (payReqParsed) displayText = stripPaymentRequestMarkers(displayText);
               if (bookingReqParsed) displayText = stripBookingRequestMarkers(displayText);
               if (intakeParsed || intakeResponseParsed) displayText = stripClientIntakeMarkers(displayText);
+              if (statusEvent) displayText = statusEvent.followUp || '';
               return (
                 <>
                   {displayText ? (
@@ -443,6 +455,29 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
         )}
       </div>
     </div>
+  );
+  // D-1633: a status-only message renders as a centered system pill (same
+  // language as TimelineEventItem); a follow-up or booking card keeps the
+  // bubble underneath the pill.
+  if (!statusEvent) return bubbleEl;
+  const eventPill = (
+    <div className="flex items-center gap-2 justify-center" role="status" aria-label={statusEvent.eventText}>
+      <div className="flex-1 h-px bg-gray-800" aria-hidden="true" />
+      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-medium bg-gray-800/60 text-gray-400 border-gray-700 max-w-[80%] text-center">
+        <span>{statusEvent.eventText}</span>
+        <time dateTime={message.timestamp} className="text-xs opacity-60 ms-1">
+          {formatTimestamp(message.timestamp)}
+        </time>
+      </div>
+      <div className="flex-1 h-px bg-gray-800" aria-hidden="true" />
+    </div>
+  );
+  if (!statusEvent.followUp && !statusBookingParsed) return eventPill;
+  return (
+    <>
+      {eventPill}
+      {bubbleEl}
+    </>
   );
 };
 

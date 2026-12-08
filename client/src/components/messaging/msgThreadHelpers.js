@@ -3,6 +3,8 @@
  * No React, no I/O: covered by msgThreadHelpers.test.mjs via node --test.
  */
 
+import { stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
+
 /** Local calendar day key (YYYY-MM-DD) for a timestamp. */
 export function dayKeyOf(value) {
   const date = new Date(value);
@@ -121,7 +123,9 @@ export function parseMessageHash(hash) {
 /** Short plain-text snippet for a reply quote or a starred row. */
 export function quoteSnippet(text, maxLength = 120) {
   if (typeof text !== 'string') return '';
-  const clean = text.replace(/\s+/g, ' ').trim();
+  // D-1633: a snippet of a quote-status message must show its label, never
+  // the raw [quote_status:...] marker or quote id.
+  const clean = stripQuoteMarkers(text).replace(/\s+/g, ' ').trim();
   if (clean.length <= maxLength) return clean;
   return `${clean.slice(0, maxLength - 1).trimEnd()}…`;
 }

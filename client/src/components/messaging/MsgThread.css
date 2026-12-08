@@ -91,6 +91,36 @@
   white-space: nowrap;
 }
 
+/* Quote-status system event line (D-1633): a [quote_status:...] message
+   renders as a centered pill, never a user bubble. Same language as the
+   date separator above; the guest thread reuses this class too. */
+.msg-system-event {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 2px;
+  color: #9aa8bc;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.msg-system-event::before,
+.msg-system-event::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(148, 163, 184, 0.22);
+}
+
+.msg-system-event span {
+  padding: 2px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.55);
+  white-space: normal;
+  text-align: center;
+}
+
 /* New-messages divider at the first unread message (item 12). */
 .msg-unread-divider {
   display: flex;
@@ -558,6 +588,15 @@ html:not(.dark) .msg-date-separator {
 }
 
 html:not(.dark) .msg-date-separator span {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+}
+
+html:not(.dark) .msg-system-event {
+  color: var(--color-text-muted);
+}
+
+html:not(.dark) .msg-system-event span {
   background: var(--color-surface-2);
   border-color: var(--color-border);
 }

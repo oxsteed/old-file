@@ -231,6 +231,11 @@ export interface ChatMessage {
   clientMessageId?: string;
   deliveryStatus?: 'sending' | 'delivered' | 'failed';
   isRead?: boolean;
+  /** D-1633: live quote-event meta (emitQuoteStatusToThread); the bubble
+   * renderer turns a message carrying this into a system event line. */
+  quoteStatus?: string;
+  quoteKind?: string;
+  quoteId?: string | number;
   /** When message was read by recipient (ISO date string) */
   readAt?: string;
 }

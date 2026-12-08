@@ -3,6 +3,7 @@
  */
 
 import { draftStorageKey, loadMessageDraft } from '../../utils/messageDrafts.js';
+import { stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
 
 /** Build the available actions; moderation is presented in the overflow menu. */
 export function buildMessageActionItems({ canEdit = false, canDelete = false, canModerate = false, canReply = false, canStar = false, showHistory = false, isStarred = false } = {}) {
@@ -83,7 +84,9 @@ export function conversationDisplayName(conv, fallback = 'Conversation') {
 
 export function conversationPreview(conv) {
   if (!conv) return '';
-  return conv.last_message_preview || conv.last_message || '';
+  // D-1633: the inbox row preview of a quote-status message shows its
+  // label, never the raw [quote_status:...] marker or quote id.
+  return stripQuoteMarkers(conv.last_message_preview || conv.last_message || '');
 }
 
 /**

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import api from '../../api/axios';
 import { splitHighlight, stepMatchIndex } from './msgSearchUtils';
+import { stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
 import './MsgSearch.css';
 
 // In-thread search (item 61): find text across the whole conversation
@@ -81,7 +82,9 @@ export default function ConversationSearch({
   };
 
   const snippet = (content) => {
-    const text = String(content || '').replace(/\s+/g, ' ').trim();
+    // D-1633: a search hit on a quote-status message shows its label, never
+    // the raw [quote_status:...] marker or quote id.
+    const text = stripQuoteMarkers(String(content || '')).replace(/\s+/g, ' ').trim();
     const at = text.toLowerCase().indexOf(query.trim().toLowerCase());
     if (at === -1) return text.slice(0, 140);
     const start = Math.max(0, at - 50);
