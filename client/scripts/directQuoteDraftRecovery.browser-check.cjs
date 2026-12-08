@@ -29,7 +29,7 @@ test('Direct quote text and uploaded photos recover without crossing accounts or
       assert.equal(data.metadata.photoAttachments[0].key, 'synthetic-photo');
       await route.fulfill(submits === 1 ? { status: 503, json: { error: 'Synthetic outage' } } : { json: { referenceId: 'synthetic-quote' } });
     });
-    const url = fixture.origin + '/direct/request-quote';
+    const url = fixture.origin + '/direct/request-quote?mode=detailed';
     const details = page.getByRole('textbox', { name: /What should we know/ });
     const saved = () => page.evaluate(() => Object.entries(sessionStorage).find(([key]) => key.startsWith('oxs:direct-quote-draft:v1:'))?.[1]);
     await page.goto(url);
@@ -105,7 +105,7 @@ test('guest Direct quote edits survive immediate reload in the same tab', { time
     const context = await browser.newContext();
     await context.route('**/*', route => new URL(route.request().url()).origin === fixture.origin ? route.continue() : route.abort());
     const page = await context.newPage();
-    await page.goto(fixture.origin + '/direct/request-quote');
+    await page.goto(fixture.origin + '/direct/request-quote?mode=detailed');
     const details = page.getByRole('textbox', { name: /What should we know/ });
     await details.fill('Guest unfinished work');
     await page.reload({ waitUntil: 'domcontentloaded' });
