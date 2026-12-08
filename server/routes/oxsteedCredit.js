@@ -90,11 +90,19 @@ router.post(
 // Stripe top-ups (fiat money IN): create a top-up intent and read its status.
 router.post('/topups', creditMutationLimiter, rejectImpersonated, checkRestrictions('checkout'), topupController.createTopup);
 router.get('/topups', topupController.listMyTopups);
+// D-1587: the member's server-resolved top-up currency. Declared before
+// /topups/:id so 'currency' is never read as a top-up id.
+router.get('/topups/currency', topupController.getTopupCurrency);
 router.get('/topups/:id', topupController.getTopup);
 // Group 13, item 680 (D-376): retry a failed top-up from its own record —
 // same gates as creating a top-up, same existing creation path underneath.
 router.post('/topups/:id/retry', creditMutationLimiter, rejectImpersonated, checkRestrictions('checkout'), topupController.retryTopup);
 // Step-up challenge issuance for large top-ups (Phase 5 compliance).
+// D-1570: saved payment methods (owner-scoped; impersonation rejected).
+router.get('/payment-methods', topupController.listPaymentMethods);
+router.post('/payment-methods/setup-intent', creditMutationLimiter, rejectImpersonated, topupController.createPaymentMethodSetup);
+router.post('/payment-methods/confirm', creditMutationLimiter, rejectImpersonated, topupController.confirmPaymentMethodSetup);
+router.delete('/payment-methods/:id', creditMutationLimiter, rejectImpersonated, topupController.removePaymentMethod);
 router.post('/stepup-challenges', creditMutationLimiter, rejectImpersonated, topupController.issueTopupStepupChallenge);
 
 // Fiat money OUT: customer withdrawals to their connected bank account.

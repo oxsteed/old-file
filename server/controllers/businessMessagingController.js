@@ -12,6 +12,8 @@ const socketService = require('../services/socketService');
 const { sendNotification } = require('../services/notificationService');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
 const { ensureLegacyConversationLink } = require('../services/businessConversationSync');
+const { msgMediaKind } = require('../utils/msgMediaKind');
+const { recordScan } = require('../services/msgMediaScanRecord');
 
 function senderNameSql(alias = 'u') {
   return `NULLIF(TRIM(BOTH FROM CONCAT(COALESCE(${alias}.first_name, ''), ' ', COALESCE(${alias}.last_name, ''))), '')`;
@@ -423,6 +425,20 @@ async function uploadAttachment(req, res, next) {
     if (!uploadedKey) return next(new AppError('File storage unavailable', 503, 'storage_unavailable'));
     const url = await getSignedDownloadUrl(uploadedKey, 3600);
     if (!url) throw new AppError('File storage unavailable', 503, 'storage_unavailable');
+    // Slice D (item 40): audit-record the scan verdict set by
+    // validateFileUpload. Best-effort; never fails the upload.
+    const scan = req.file.scan && typeof req.file.scan === 'object' ? req.file.scan : null;
+    if (scan && scan.clean === true) {
+      await recordScan(pool, {
+        conversationId,
+        filename: originalname,
+        mimeType: mimetype,
+        sizeBytes: size,
+        provider: scan.provider,
+        clean: true,
+        signature: scan.signature || null,
+      });
+    }
     const key = uploadedKey;
     uploadedKey = null;
     return res.json({ url, key, name: originalname, size, mimeType: mimetype });
@@ -435,6 +451,81 @@ async function uploadAttachment(req, res, next) {
       conversationId: req.params.conversationId,
     });
     return next(new AppError('Upload failed', 500));
+  }
+}
+
+/**
+ * GET /businesses/:businessId/messages/:conversationId/attachments
+ * Slice D (item 36): shared-files list for a business conversation, newest
+ * first, with the same ?type= and ?q= filters as the main thread endpoint.
+ * private:// URLs are re-signed on read. No zip here: business attachments
+ * store private:// URLs rather than storage keys, so download-all on the
+ * client downloads the signed URLs one by one (D-1491).
+ */
+async function listConversationAttachments(req, res, next) {
+  try {
+    const { businessId, conversationId } = req.params;
+    await assertBusinessAccess(req, businessId);
+
+    const params = [conversationId, businessId];
+    const scope = messageScopeClause(req, params);
+    const conversation = await pool.query(
+      `SELECT id FROM business_conversations WHERE id = $1 AND business_id = $2${scope}`,
+      params,
+    );
+    if (!conversation.rows.length) {
+      return next(new AppError('Conversation not found', 404, 'not_found'));
+    }
+
+    const { rows } = await pool.query(
+      `SELECT bma.id, bma.message_id, bma.file_name, bma.file_url,
+              bma.file_size_bytes, bma.file_type, bma.created_at,
+              bm.sender_id, bm.created_at AS message_created_at
+       FROM business_message_attachments bma
+       JOIN business_messages bm ON bm.id = bma.message_id
+       WHERE bm.conversation_id = $1 AND bm.deleted_at IS NULL
+       ORDER BY bm.created_at DESC, bma.created_at ASC`,
+      [conversationId]
+    );
+
+    let attachments = await Promise.all(rows.map(async (row) => {
+      let url = row.file_url;
+      if (typeof url === 'string' && url.startsWith('private://')) {
+        url = await getSignedDownloadUrl(url.slice('private://'.length), 3600);
+      }
+      return {
+        messageId: row.message_id,
+        senderId: row.sender_id,
+        createdAt: row.message_created_at,
+        url: url || null,
+        key: null,
+        type: row.file_type || null,
+        filename: row.file_name || null,
+        size: Number.isFinite(Number(row.file_size_bytes)) ? Number(row.file_size_bytes) : null,
+        caption: null,
+        kind: msgMediaKind(row.file_type, row.file_name),
+      };
+    }));
+    attachments = attachments.filter((item) => item.url);
+
+    const kind = typeof req.query.type === 'string' ? req.query.type.trim().toLowerCase() : '';
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+    if (['image', 'video', 'pdf', 'document', 'other'].includes(kind)) {
+      attachments = attachments.filter((item) => item.kind === kind);
+    }
+    if (q) {
+      attachments = attachments.filter((item) =>
+        String(item.filename || '').toLowerCase().includes(q));
+    }
+    res.json({ attachments, total: attachments.length });
+  } catch (error) {
+    if (error instanceof AppError) return next(error);
+    logger.error('Error listing business conversation attachments', {
+      error: error.message,
+      businessId: req.params.businessId,
+      conversationId: req.params.conversationId,
+    });
+    return next(new AppError('Failed to list attachments', 500));
   }
 }
 
@@ -588,6 +679,7 @@ module.exports = {
   getConversation,
   sendMessage,
   uploadAttachment,
+  listConversationAttachments,
   createConversation,
   archiveConversation,
   restoreConversation,

@@ -790,6 +790,10 @@ router.post('/super/oxsteed-credit/rail/freeze', requireSuperAdmin, rejectImpers
 // unilateral by design; unfreeze additionally rejects impersonated sessions
 // and requires a fresh step-up challenge in the controller.
 router.post('/super/oxsteed-credit/rail/unfreeze', requireSuperAdmin, rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.unfreezeAdminCreditRail);
+// #76 (D-1566): partial kill switches, one money direction at a time.
+router.get('/super/oxsteed-credit/rail/directions', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.getAdminCreditDirections);
+router.post('/super/oxsteed-credit/rail/directions/:direction/freeze', requireSuperAdmin, rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.freezeAdminCreditDirection);
+router.post('/super/oxsteed-credit/rail/directions/:direction/unfreeze', requireSuperAdmin, rejectImpersonated, creditAdminMutationLimiter, oxsteedCreditCtrl.unfreezeAdminCreditDirection);
 // External reconciliation vs Stripe (Phase 4): run history and manual
 // triggers. Manual periods are capped at 31 days by the service.
 router.get('/super/oxsteed-credit/external-reconciliation', requireAdmin, requirePermission('view_financials'), oxsteedCreditCtrl.listAdminCreditExternalReconciliationRuns);

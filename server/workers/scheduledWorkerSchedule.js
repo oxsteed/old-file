@@ -132,17 +132,37 @@ function buildSchedule() {
       (options) => require('../services/logisticsTransitionGuards').sweepFundingDeadlines(require('../db'), options),
       15 * 60 * 1000, { limit: 200 }],
     ['lenderReservationExpiry',
-      (options) => require('../services/lender/workerJobs').expireStaleReservations(options),
+      (options) => {
+        const jobs = require('../services/lender/workerJobs');
+        return jobs.withLenderHeartbeat('lender-reservation-expiry', () => jobs.expireStaleReservations(options));
+      },
       60 * 60 * 1000, { limit: 200 }],
     ['lenderInviteExpiry',
-      (options) => require('../services/lender/workerJobs').expireInvitations(options),
+      (options) => {
+        const jobs = require('../services/lender/workerJobs');
+        return jobs.withLenderHeartbeat('lender-invite-expiry', () => jobs.expireInvitations(options));
+      },
       60 * 60 * 1000, { limit: 500 }],
     ['lenderDueInterestPayouts',
-      (options) => require('../services/lender/workerJobs').sweepDueInterestPayouts(options),
+      (options) => {
+        const jobs = require('../services/lender/workerJobs');
+        return jobs.withLenderHeartbeat('lender-due-interest-payouts', () => jobs.sweepDueInterestPayouts(options));
+      },
       24 * 60 * 60 * 1000, { limit: 100 }],
     ['lenderMaturitySweep',
-      (options) => require('../services/lender/workerJobs').matureCommitments(options),
+      (options) => {
+        const jobs = require('../services/lender/workerJobs');
+        return jobs.withLenderHeartbeat('lender-maturity-sweep', () => jobs.matureCommitments(options));
+      },
       24 * 60 * 60 * 1000, { limit: 200 }],
+    // Slice C (msg 26, D-1474): deliver due scheduled messages every
+    // minute. Each pass is fenced and claims rows with SKIP LOCKED, so
+    // replicas never double-send; the thread-load due-check in
+    // getMessages is the backstop when the worker is down.
+    ['deliverScheduledMessages',
+      (options) => require('../services/scheduledMessageDelivery')
+        .deliverDueScheduledMessages(require('../db'), options),
+      60 * 1000, { limit: 50 }],
   ];
 }
 

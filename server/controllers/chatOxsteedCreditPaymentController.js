@@ -947,7 +947,25 @@ exports.getPaymentRequest = async (req, res, next) => {
     }
     if (!allowed) return bad(res, 403, 'Not allowed to view this payment request', 'forbidden');
 
-    return res.json(toPublicPaymentRequestCard(payReq));
+    // Slice E (item 46): attach the refund status line from stored refund
+    // rows so the card shows Refunded / Partially refunded / Refund failed
+    // without opening the refund panel.
+    const card = toPublicPaymentRequestCard(payReq);
+    const { deriveRefundStatus } = require('../services/msgMoneyContext');
+    const { rows: refundRows } = await pool.query(
+      `SELECT status, amount_cents FROM chat_credit_refunds WHERE payment_request_id = $1`,
+      [payReq.id],
+    ).catch(() => ({ rows: [] }));
+    return res.json({
+      ...card,
+      requestType: payReq.request_type || 'payment',
+      refundedAmountCents: Number(payReq.refunded_amount_cents || 0),
+      refundStatus: deriveRefundStatus({
+        amountCents: payReq.amount_cents,
+        refundedAmountCents: payReq.refunded_amount_cents,
+        refunds: refundRows,
+      }),
+    });
   } catch (err) {
     next(err);
   }

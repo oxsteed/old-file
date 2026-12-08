@@ -53,7 +53,7 @@ const validateFileUpload = async (req, res, next) => {
         const ext = require('path').extname(file.originalname).toLowerCase();
         if (!safeTextExtensions.includes(ext)) {
           logger.warn('File type detection failed', { filename: file.originalname, size: file.size });
-          return res.status(400).json({ error: 'Security check failed: Could not determine file type.' });
+          return res.status(400).json({ error: 'Security check failed: Could not determine file type.', code: 'attachment_type_unknown' });
         }
       } else {
         // Check for discrepancies between detected MIME and what the browser/multer reported.
@@ -68,14 +68,14 @@ const validateFileUpload = async (req, res, next) => {
               reported: file.mimetype,
               detected: detected.mime,
             });
-            return res.status(400).json({ error: 'Security check failed: File content does not match the reported type.' });
+            return res.status(400).json({ error: 'Security check failed: File content does not match the reported type.', code: 'attachment_type_mismatch' });
           }
         }
 
         // Final allowlist check for sensitive binary types.
         const blockedMimes = ['application/x-msdownload', 'application/x-sh', 'text/javascript', 'application/javascript'];
         if (blockedMimes.includes(detected.mime)) {
-          return res.status(400).json({ error: 'Security violation: Executable or script files are not permitted.' });
+          return res.status(400).json({ error: 'Security violation: Executable or script files are not permitted.', code: 'attachment_blocked_type' });
         }
       }
     }
@@ -113,20 +113,25 @@ const validateFileUpload = async (req, res, next) => {
         if (!scan || typeof scan.clean !== 'boolean' || typeof scan.provider !== 'string') {
           throw new Error('Malware scanner returned an invalid result');
         }
+        // Slice D (item 40): keep the verdict on the file so the upload
+        // controller can audit-record it; the client maps the codes below
+        // to a specific blocked-type / virus notice instead of a generic
+        // upload failure.
+        file.scan = scan;
         if (!scan.clean) {
           logger.warn('Malware scanner rejected upload', {
             filename: file.originalname,
             provider: scan.provider,
             signature: scan.signature || undefined,
           });
-          return res.status(400).json({ error: 'Security check failed: The uploaded file was rejected.' });
+          return res.status(400).json({ error: 'Security check failed: The uploaded file was rejected.', code: 'attachment_virus_detected' });
         }
       } catch (scanError) {
         logger.error('Malware scanner unavailable', {
           filename: file.originalname,
           error: scanError.message,
         });
-        return res.status(503).json({ error: 'File security scanning is temporarily unavailable. Please try again.' });
+        return res.status(503).json({ error: 'File security scanning is temporarily unavailable. Please try again.', code: 'attachment_scan_unavailable' });
       }
 
       // Review P3-6-F07: strip EXIF/GPS from images centrally.

@@ -5,10 +5,13 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import {
   Archive,
+  Bell,
+  CheckCheck,
   FileText,
   MessageSquare,
   RefreshCw,
   Search,
+  Settings,
   UserCheck,
   UserRoundCheck,
 } from 'lucide-react';
@@ -17,7 +20,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../hooks/useSocket';
 import PageShell from '../PageShell';
 import PageMeta from '../PageMeta';
-import { formatInboxTime } from '../../utils/inboxTimeFormat';
 import { parseConversationStartParams, conversationStartRequestBody } from '../../utils/conversationStart';
 import {
   isGuestConversation,
@@ -27,10 +29,37 @@ import {
 } from '../../utils/inboxRole';
 import ConversationThread from './ConversationThread';
 import ConversationList from './ConversationList';
+import useMessageShortcuts from '../../hooks/useMessageShortcuts';
+import MessageContextPanel from './MessageContextPanel';
+import './MsgMoney.css';
+import PresenceDot from './PresenceDot';
+import MessageToast, { playMessageAlertSound } from './MessageToast';
+import NotificationSettingsPanel from './NotificationSettingsPanel';
+import { usePresence } from './usePresence';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
 import GuestInquiryPanel from './GuestInquiryPanel';
-import { resolveShellChrome, applyIncomingConversationUpdate } from './messengerShellState';
+import {
+  resolveShellChrome,
+  applyIncomingConversationUpdate,
+  applySentConversationUpdate,
+  loadConversationDraftPreview,
+  countNeedsReply,
+  countVisibleUnread,
+  matchesListFilter,
+  rowHasUnread,
+} from './messengerShellState';
+import { useMessageKeyboardNav } from './useMessageKeyboardNav';
+import { useMessageDisplayPrefs } from './useMessageDisplayPrefs';
+import MessageSettingsPanel from './MessageSettingsPanel';
+import { displayPrefClasses, isRtlLanguage } from './messageKeyboardNav';
+import './MsgA11y.css';
+import './MsgRtl.css';// Slice J (items 92, 95, 96, 99): pull-to-refresh, skeleton rows,
+// optimistic re-sort on send, compact list mode.
+import MobilePullToRefresh from './MobilePullToRefresh';
+import SkeletonRows from './SkeletonRows';
+import './MsgMobile.css';
+
 import {
   archiveBusinessConversation,
   getBusinessConversations,
@@ -66,7 +95,7 @@ function normalizeBusinessConversation(conversation) {
 }
 
 export default function MessagingWorkspace({ role = 'auto', businessId = null, embedded = false }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, hasHelperAccess } = useAuth();
   const location = useLocation();
   const helperRoute = Boolean(businessId) || location.pathname.startsWith('/helper/messages') || role === 'helper';
@@ -101,10 +130,27 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [filter, setFilter] = useState('all');
   const [sideFilter, setSideFilter] = useState('all');
   const [newInbound, setNewInbound] = useState(new Set());
+  // Slice A (item 9): bulk select mode for triaging many leads.
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(new Set());
   const [showQuoteHistory, setShowQuoteHistory] = useState(false);
+  // Slice I (item 83): server-persisted display prefs; the workspace root
+  // carries the pref classes and the settings panel lives in the toolbar.
+  const { prefs: displayPrefs, savePrefs: saveDisplayPrefs } = useMessageDisplayPrefs();
+  const [showWorkspaceSettings, setShowWorkspaceSettings] = useState(false);  // Slice H (items 79, 80): mark-all-read + new-message toasts.
+  const [messageToasts, setMessageToasts] = useState([]);
+  const [showInboxNotify, setShowInboxNotify] = useState(false);
   const [businessFilter, setBusinessFilter] = useState('all');
   const [managedBusinesses, setManagedBusinesses] = useState([]);
   const [starting, setStarting] = useState(false);
+  // Slice J, item 99: compact list mode, persisted per browser.
+  const [compactListMode, setCompactListMode] = useState(() => {
+    try { return localStorage.getItem('oxs:msg-compact-list') === 'on'; } catch { return false; }
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem('oxs:msg-compact-list', compactListMode ? 'on' : 'off'); } catch { /* ignore */ }
+  }, [compactListMode]);
 
   // Dependencies are evaluated during render, so initialize the list state
   // before registering its ref mirror effect.
@@ -117,6 +163,13 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     : null);
   const selectedId = selectedGuestId ? `guest-${selectedGuestId}` : conversationId || null;
   const hasThread = Boolean(conversationId || selectedInquiryId);
+  // Slice G (item 70): Ctrl/Cmd+K focuses the list search, Ctrl/Cmd+F
+  // opens in-thread search (dispatched as an event; the thread owns its
+  // panel). The hook finds the list input by id, so no ref is threaded.
+  useMessageShortcuts({
+    threadOpen: hasThread,
+    onOpenThreadSearch: () => window.dispatchEvent(new CustomEvent('oxs:msg-open-thread-search')),
+  });
   const userId = user?.id || null;
   const showHelperInbox = hasHelperInboxWork(userId, conversations, hasHelperAccess || helperRoute);
   const dualRole = showHelperInbox && conversations.some((conv) => conversationSide(userId, conv) === 'customer');
@@ -266,34 +319,78 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     return () => window.removeEventListener('oxsteed:messages-read', refreshAfterRead);
   }, [fetchConversations]);
 
+  // Slice J, item 96: optimistic re-sort on send. The thread dispatches
+  // oxs:conversation-sent the moment the user sends; the list jumps to
+  // the top immediately instead of waiting for the socket echo.
+  useEffect(() => {
+    const handleSent = (event) => {
+      const id = String(event?.detail?.conversationId || '');
+      if (!id) return;
+      const updated = applySentConversationUpdate(conversationsRef.current, id, {
+        lastMessage: event?.detail?.message?.content,
+        lastMessageAt: event?.detail?.message?.created_at,
+      });
+      if (updated) setConversations(updated);
+    };
+    window.addEventListener('oxs:conversation-sent', handleSent);
+    return () => window.removeEventListener('oxs:conversation-sent', handleSent);
+  }, []);
+
   // Targeted list update for an inbound socket message: refresh the
   // conversation's snippet/timestamp and re-sort. Falls back to a full
   // refetch only when the conversation is unknown (brand-new thread).
+  // Slice A (item 6, D-1458): an inbound message for a conversation that is
+  // not open bumps that row's unread_count by one so the badge shows the
+  // real number; muted rows stay silent.
   const applyInboundMessage = useCallback(({ conversationId: id, message }) => {
     if (!id) {
       void fetchConversations();
       return;
     }
     const targetId = String(id);
+    const target = conversationsRef.current.find((conv) => String(conv.id) === targetId);
+    const senderId = message?.sender_id ?? message?.senderId;
+    const isOwn = senderId != null
+      ? String(senderId) === String(userId)
+      : message?.sender_type === 'helper';
+    const isOpen = targetId === String(selectedId);
+    const muted = Boolean(target?.is_muted);
+    const inboundUnread = !isOwn && !isOpen && !muted;
     const updated = applyIncomingConversationUpdate(conversationsRef.current, targetId, {
       lastMessage: message?.content ?? message?.last_message ?? message?.message,
       lastMessageAt: message?.created_at,
+      lastMessageSenderId: senderId ?? null,
+      viewerId: userId,
+      unreadDelta: inboundUnread ? 1 : 0,
     });
     if (updated) {
       setConversations(updated);
     } else {
       void fetchConversations();
     }
-    const senderId = message?.sender_id ?? message?.senderId;
-    const isOwn = senderId != null
-      ? String(senderId) === String(userId)
-      : message?.sender_type === 'helper';
-    if (!isOwn && targetId !== String(selectedId)) {
+    if (inboundUnread) {
       setNewInbound((prev) => {
         const next = new Set(prev);
         next.add(targetId);
         return next;
       });
+      // Slice H (items 75, 80): toast with preview + Reply shortcut when
+      // the user is elsewhere on the page, plus the alert sound.
+      playMessageAlertSound();
+      const toastId = message?.id ? `msg-${message.id}` : `msg-${targetId}-${Date.now()}`;
+      setMessageToasts((prev) => {
+        if (prev.some((item) => item.id === toastId)) return prev;
+        const next = [...prev, {
+          id: toastId,
+          conversationId: targetId,
+          messageId: message?.id || null,
+          senderName: message?.sender_name || message?.senderName || '',
+          preview: String(message?.content ?? message?.last_message ?? message?.message ?? '').slice(0, 140),
+        }];
+        return next.slice(-3);
+      });
+    } else if (!isOwn) {
+      playMessageAlertSound();
     }
   }, [fetchConversations, selectedId, userId]);
 
@@ -388,9 +485,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     return () => { cancelled = true; };
   }, [location.search, basePath, businessId, navigate, t]);
 
+  // Slice A (item 4, D-1457): muted rows show no badge and count toward no
+  // unread total. Slice A (item 1): the needs-reply total drives the filter chip.
   const unreadCount = useMemo(
-    () => conversations.filter((conv) => Number(conv.unread_count) > 0 || newInbound.has(String(conv.id))).length,
+    () => countVisibleUnread(conversations, newInbound),
     [conversations, newInbound]
+  );
+
+  const needsReplyCount = useMemo(
+    () => countNeedsReply(conversations, userId, newInbound),
+    [conversations, newInbound, userId]
   );
 
   const guestCount = useMemo(
@@ -401,8 +505,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const filteredConversations = useMemo(() => {
     const q = query.trim().toLowerCase();
     return conversations.filter((conv) => {
-      const unread = parseInt(conv.unread_count, 10) > 0 || newInbound.has(String(conv.id));
-      if (filter === 'unread' && !unread) return false;
+      if (!matchesListFilter(conv, filter, { userId, newInbound })) return false;
       if (!conversationMatchesSide(userId, conv, sideFilter)) return false;
       if (!q) return true;
       return [
@@ -449,8 +552,48 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     return items;
   }, [conversations]);
 
-  const handleOpen = (conv) => {
+  // Slice H (item 71): presence for every visible counterpart.
+  const presenceUserIds = useMemo(
+    () => conversations.map((conv) => conv.other_user_id).filter(Boolean),
+    [conversations]
+  );
+  const presence = usePresence(presenceUserIds);
+
+  // Slice H (item 79): mark every direct conversation read.
+  const handleMarkAllRead = async () => {
+    try {
+      await api.post('/messages/notify/read-all');
+      setNewInbound(new Set());
+      setConversations((previous) => previous.map((conv) => ({ ...conv, unread_count: 0 })));
+      toast.success(t('msgNotify.markedAllRead'));
+    } catch (err) {
+      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+    }
+  };
+
+  const dismissMessageToast = useCallback(
+    (toastId) => setMessageToasts((prev) => prev.filter((item) => item.id !== toastId)),
+    []
+  );
+
+  // Slice H (items 78, 80): the toast Reply shortcut opens the exact
+  // conversation at the new message (#msg-<messageId>).
+  const replyToMessageToast = (toastItem) => {
+    dismissMessageToast(toastItem.id);
+    const convId = String(toastItem.conversationId || '');
+    const hash = toastItem.messageId ? `#msg-${toastItem.messageId}` : '';
+    if (convId.startsWith('guest-')) {
+      navigate(`${basePath}/guest/${convId.replace(/^guest-/i, '')}${hash}`);
+    } else if (convId) {
+      navigate(`${basePath}/${convId}${hash}`);
+    }
+  };
+
+    // Slice G (item 64): opts.messageId opens the thread at that bubble via
+  // the shared #msg-<messageId> deep link (slice B renders the element id).
+  const handleOpen = (conv, opts = {}) => {
     const convId = conv.id;
+    const messageId = opts?.messageId || null;
     setNewInbound((prev) => {
       const next = new Set(prev);
       next.delete(String(convId));
@@ -475,8 +618,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     if (embedded) {
       setEmbeddedInquiryId(null);
       setEmbeddedConversationId(String(convId));
+      if (messageId) {
+        try { window.history.replaceState(null, '', `#msg-${messageId}`); } catch { /* hash is best-effort */ }
+      }
     } else {
-      navigate(`${basePath}/${convId}`);
+      navigate(`${basePath}/${convId}${messageId ? `#msg-${messageId}` : ''}`);
     }
   };
 
@@ -543,6 +689,125 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     }
   };
 
+  // ── Slice A: list triage actions (items 3, 4, 9) ─────────────────────────
+  // Pin/mute/read run against the personal inbox endpoints. Business
+  // workspace rows are business_conversations, not conversations, so the
+  // row actions are not offered there; bulk archive still works via the
+  // business archive call.
+  const patchConversation = (conversationId, patch) => {
+    setConversations((previous) => previous.map((item) => (
+      String(item.id) === String(conversationId) ? { ...item, ...patch } : item
+    )));
+  };
+
+  const togglePin = async (conv) => {
+    const id = String(conv.id);
+    const next = !conv.is_pinned;
+    patchConversation(id, { is_pinned: next });
+    try {
+      if (next) await api.post(`/messages/conversations/${encodeURIComponent(id)}/pin`);
+      else await api.delete(`/messages/conversations/${encodeURIComponent(id)}/pin`);
+      toast.success(t(next ? 'msgList.pinnedToast' : 'msgList.unpinnedToast'));
+    } catch (err) {
+      patchConversation(id, { is_pinned: !next });
+      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+    }
+  };
+
+  const toggleMute = async (conv) => {
+    const id = String(conv.id);
+    const next = !conv.is_muted;
+    patchConversation(id, { is_muted: next });
+    try {
+      if (next) await api.post(`/messages/conversations/${encodeURIComponent(id)}/mute`);
+      else await api.delete(`/messages/conversations/${encodeURIComponent(id)}/mute`);
+      toast.success(t(next ? 'msgList.mutedToast' : 'msgList.unmutedToast'));
+    } catch (err) {
+      patchConversation(id, { is_muted: !next });
+      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+    }
+  };
+
+  const markReadRow = async (conv) => {
+    const id = String(conv.id);
+    try {
+      await api.post(`/messages/conversations/${encodeURIComponent(id)}/read`);
+      patchConversation(id, { unread_count: 0 });
+      setNewInbound((previous) => {
+        if (!previous.has(id)) return previous;
+        const next = new Set(previous);
+        next.delete(id);
+        return next;
+      });
+    } catch (err) {
+      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+    }
+  };
+
+  const toggleSelect = (conv) => {
+    const id = String(conv.id);
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleSelectModeChange = (next) => {
+    setSelectMode(next);
+    if (!next) setSelectedIds(new Set());
+  };
+
+  // Bulk actions (D-1460) reuse the per-conversation endpoints. A partial
+  // failure leaves the rest applied and reports the count.
+  const runBulk = async (ids, action, toastKey) => {
+    const results = await Promise.allSettled(ids.map((id) => action(id)));
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    const done = ids.length - failed;
+    if (done > 0) {
+      toast.success(t(toastKey, { count: done }));
+      setSelectedIds(new Set());
+      await fetchConversations();
+    }
+    if (failed > 0) toast.error(t('msgList.bulk.failed'));
+  };
+
+  const bulkMarkRead = (ids) => runBulk(
+    ids,
+    (id) => api.post(`/messages/conversations/${encodeURIComponent(id)}/read`),
+    'msgList.bulk.markedRead',
+  );
+
+  const bulkMute = (ids) => runBulk(
+    ids,
+    (id) => api.post(`/messages/conversations/${encodeURIComponent(id)}/mute`),
+    'msgList.bulk.muted',
+  );
+
+  const bulkArchive = (ids) => runBulk(
+    ids,
+    (id) => (businessId
+      ? archiveBusinessConversation(businessId, id)
+      : api.post(`/messages/conversations/${encodeURIComponent(id)}/archive`)),
+    'msgList.bulk.archived',
+  );
+
+  // Row archive: business workspace rows archive through the business API.
+  const archiveRow = async (conv) => {
+    if (businessId) {
+      try {
+        await archiveBusinessConversation(businessId, conv.id);
+        toast.success(t('messages.archived'));
+        await fetchConversations();
+      } catch (err) {
+        toast.error(err.response?.data?.error || t('messages.archiveFailed', { defaultValue: 'Failed to archive conversation' }));
+      }
+      return;
+    }
+    await archiveConversation(conv.id);
+  };
+
   const closeThread = () => {
     if (embedded) {
       setEmbeddedConversationId(null);
@@ -550,6 +815,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     }
     else navigate(basePath);
   };
+
+  // Slice I (item 81): arrow keys move between conversations, Enter opens,
+  // Esc returns to the list. Owned by useMessageKeyboardNav; Ctrl/Cmd+K and
+  // Ctrl/Cmd+F stay with slice G's shortcuts hook.
+  const keyboardNav = useMessageKeyboardNav({
+    items: filteredConversations,
+    selectedId,
+    hasThread,
+    onSelect: handleOpen,
+    onCloseThread: closeThread,
+  });
+  const workspaceDir = isRtlLanguage(i18n.language) ? 'rtl' : 'ltr';
   const selectedConversation = [...conversations, ...archivedConversations]
     .find((conv) => String(conv.id) === String(selectedId));
   const threadRole = conversationSide(userId, selectedConversation);
@@ -557,7 +834,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const showStandaloneEmpty = !loading && !starting && !hasThread && !showArchived && conversations.length === 0;
 
   const workspaceContent = (
-    <div className={`messages-page workspace${hasThread ? ' has-thread' : ''}${showStandaloneEmpty ? ' inbox-empty' : ''}`}>
+    <div
+      className={`messages-page workspace${hasThread ? ' has-thread' : ''}${showStandaloneEmpty ? ' inbox-empty' : ''} ${displayPrefClasses(displayPrefs)}`.trim()}
+      dir={workspaceDir}
+    >
         <header className="messages-hero compact shell-compact">
           <div>
             <p className="messages-kicker">
@@ -614,6 +894,33 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 {t('messages.unreadFilter')}
                 {unreadCount > 0 && <em>{unreadCount}</em>}
               </button>
+              {showHelperInbox && (
+                <>
+                  <button
+                    type="button"
+                    className={filter === 'needs-reply' ? 'active' : ''}
+                    onClick={() => setFilter('needs-reply')} data-track="ui.ff5a46a66a.13"
+                  >
+                    {t('msgList.filterNeedsReply')}
+                    {needsReplyCount > 0 && <em>{needsReplyCount}</em>}
+                  </button>
+                  <button
+                    type="button"
+                    className={filter === 'bookings' ? 'active' : ''}
+                    onClick={() => setFilter('bookings')} data-track="ui.ff5a46a66a.17"
+                  >
+                    {t('msgList.filterBookings')}
+                  </button>
+                  <button
+                    type="button"
+                    className={filter === 'guests' ? 'active' : ''}
+                    onClick={() => setFilter('guests')} data-track="ui.ff5a46a66a.18"
+                  >
+                    {t('msgList.filterGuestLeads')}
+                    {guestCount > 0 && <em>{guestCount}</em>}
+                  </button>
+                </>
+              )}
               {(showHelperInbox || businessId) && (
                 <button
                   type="button"
@@ -664,6 +971,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           <div className="messages-actions shell-demoted">
             <button
               type="button"
+              onClick={() => setShowWorkspaceSettings((value) => !value)}
+              aria-pressed={showWorkspaceSettings}
+              aria-label={t('msgA11y.settingsButton')}
+              title={t('msgA11y.settingsButton')} data-track="ui.ff5a46a66a.16"
+            >
+              <Settings size={15} />
+              {t('msgA11y.settingsButton')}
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 const next = !showArchived;
                 setShowArchived(next);
@@ -679,6 +996,33 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               <RefreshCw size={15} />
               {t('messages.refresh')}
             </button>
+            {/* Slice H (items 75-79): inbox notification settings + mark all read. */}
+            <button
+              type="button"
+              onClick={handleMarkAllRead}
+              disabled={loading || unreadCount === 0}
+              title={t('msgNotify.markAllRead')} data-track="ui.ff5a46a66a.8a"
+            >
+              <CheckCheck size={15} />
+              {t('msgNotify.markAllRead')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowInboxNotify((value) => !value)}
+              aria-pressed={showInboxNotify}
+              title={t('msgNotify.inboxSettings')} data-track="ui.ff5a46a66a.8b"
+            >
+              <Bell size={15} />
+              {t('msgNotify.notifications')}            </button>
+            {/* Slice J, item 99: compact list mode for many conversations. */}
+            <button
+              type="button"
+              onClick={() => setCompactListMode((value) => !value)}
+              aria-pressed={compactListMode}
+              title={compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')} data-track="ui.ff5a46a66a.19"
+            >
+              {compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')}
+            </button>
             <details className="messages-more-details">
               <summary>{t('messages.shell.moreActions')}</summary>
               <div className="messages-more-menu" role="menu">
@@ -692,7 +1036,19 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           </div>
         </section>
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}`}>
+        {showWorkspaceSettings && (
+          <MessageSettingsPanel
+            open={showWorkspaceSettings}
+            onClose={() => setShowWorkspaceSettings(false)}
+            displayPrefs={displayPrefs}
+            onDisplayPrefsChange={saveDisplayPrefs}
+          />
+        )}
+
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${hasThread && conversationId && !selectedGuestId ? ' has-context-panel' : ''}`}>        {showInboxNotify && (
+          <NotificationSettingsPanel mode="inbox" onClose={() => setShowInboxNotify(false)} />
+        )}
+
           {showStandaloneEmpty ? (
             loadError ? (
               <section className="messages-empty messages-empty--error" role="alert">
@@ -759,10 +1115,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     items={filteredArchivedConversations}
                     selectedId={selectedId}
                     onSelect={handleOpen}
+                    getDraftPreview={(conv) => loadConversationDraftPreview({
+                      userId, conversationId: conv.id, businessId,
+                    })}                    className={compactListMode ? 'msg-compact' : ''}
                     onRestore={(conversation) => restoreArchived(conversation.id)}
                     restorePendingId={archiveActionId}
                     restoreLabel={t('messages.restore')}
                     ariaLabel={t('messages.viewArchived')}
+                    userId={userId}
+                    dualRole={dualRole}
+                    newInbound={newInbound}
                   />
                   {archivedHasMore && (
                     <button
@@ -777,10 +1139,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 </>
               )
             ) : loading || starting ? (
-              <div className="messages-loading" role="status">
-                <div className="messages-spinner" aria-hidden="true" />
-                <p>{starting ? t('messages.startingConversation') : t('common.loading')}</p>
-              </div>
+              starting ? (
+                <div className="messages-loading" role="status">
+                  <div className="messages-spinner" aria-hidden="true" />
+                  <p>{t('messages.startingConversation')}</p>
+                </div>
+              ) : (
+                /* Slice J, item 95: skeleton rows while the first page loads. */
+                <SkeletonRows count={6} />
+              )
             ) : conversations.length === 0 && loadError ? (
               <div className="messages-empty compact">
                 <MessageSquare size={30} />
@@ -797,68 +1164,55 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 <h2>
                   {filter === 'unread'
                     ? t('messages.filteredUnreadEmpty.title')
-                    : t(showHelperInbox ? 'messages.helperFilteredEmpty.title' : 'messages.filteredEmpty.title')}
+                    : ['needs-reply', 'bookings', 'guests'].includes(filter)
+                      ? t('msgList.filteredEmpty.title')
+                      : t(showHelperInbox ? 'messages.helperFilteredEmpty.title' : 'messages.filteredEmpty.title')}
                 </h2>
                 <p>
                   {filter === 'unread'
                     ? t('messages.filteredUnreadEmpty.text')
-                    : t(showHelperInbox ? 'messages.helperFilteredEmpty.text' : 'messages.filteredEmpty.text')}
+                    : ['needs-reply', 'bookings', 'guests'].includes(filter)
+                      ? t('msgList.filteredEmpty.text')
+                      : t(showHelperInbox ? 'messages.helperFilteredEmpty.text' : 'messages.filteredEmpty.text')}
                 </p>
               </div>
             ) : (
               <>
+                <p className="msg-a11y-sr-only">{t('msgA11y.keyboardHint')}</p>                {/* Slice J, item 92: pull-to-refresh on the conversation list. */}
+                <MobilePullToRefresh
+                  onRefresh={() => fetchConversations()}
+                  refreshing={loading}
+                >
                 <ConversationList
                   items={filteredConversations}
                   selectedId={selectedId}
                   onSelect={handleOpen}
-                  getUnread={(conv) => parseInt(conv.unread_count, 10) > 0 || newInbound.has(String(conv.id))}
-                renderItem={(conv, { isActive, unread }) => {
-                  const isNew = newInbound.has(String(conv.id));
-                  const badge = isNew && !parseInt(conv.unread_count, 10) ? t('messages.newBadge') : conv.unread_count;
-                  const isGuestRow = isGuestConversation(conv);
-                  const side = conversationSide(userId, conv);
-                  const helperSide = side === 'helper';
-                  return (
-                    <button
-                      key={conv.id}
-                      type="button"
-                      onClick={() => handleOpen(conv)}
-                      className={`messages-row sms-conversation-row${unread ? ' unread' : ''}${isActive ? ' active' : ''}`}
-                      aria-current={isActive ? 'page' : undefined} data-track="ui.ff5a46a66a.13"
-                    >
-                      <div className={`messages-avatar${helperSide ? ' helper' : ''}`}>
-                        {(conv.other_user_name || '?').charAt(0).toUpperCase()}
-                      </div>
-                      <div className="messages-row-main">
-                        <div className="messages-row-top">
-                          <strong>
-                            {conv.other_user_name || (helperSide ? t('messages.customer') : t('common.helper'))}
-                            {isGuestRow && <em className="messages-guest-badge">{t('messages.guestInquiryBadge')}</em>}
-                            {dualRole && !isGuestRow && (
-                              <em className="messages-guest-badge">
-                                {helperSide ? t('messages.youAreHelper') : t('messages.youAreCustomer')}
-                              </em>
-                            )}
-                          </strong>
-                          <span>{formatInboxTime(conv.last_message_at || conv.created_at)}</span>
-                        </div>
-                        {(conv.conversation_business_name || conv.helper_business_name) && (
-                          <p className="messages-business">
-                            {helperSide
-                              ? t('messages.via', { name: conv.conversation_business_name || conv.helper_business_name })
-                              : (conv.helper_business_name || conv.conversation_business_name)}
-                          </p>
-                        )}
-                        {conv.job_title && (
-                          <p className="messages-job">{t('messages.re', { title: conv.job_title })}</p>
-                        )}
-                        <p className="messages-preview">{conv.last_message || t('messages.noMessages')}</p>
-                      </div>
-                      {unread && <span className="messages-unread">{badge}</span>}
-                    </button>
-                  );
-                }}
-              />
+                  focusedIndex={keyboardNav.focusedIndex}
+                  className={compactListMode ? 'msg-compact' : ''}
+                  onFocusIndexChange={keyboardNav.setFocusedIndex}
+                  listRef={keyboardNav.listRef}
+                  onListKeyDown={keyboardNav.handleListKeyDown}
+                  getUnread={(conv) => rowHasUnread(conv, newInbound)}
+                  getDraftPreview={(conv) => loadConversationDraftPreview({
+                    userId, conversationId: conv.id, businessId,
+                  })}
+                  userId={userId}
+                  dualRole={dualRole}
+                  newInbound={newInbound}
+                  onTogglePin={businessId ? null : togglePin}
+                  onToggleMute={businessId ? null : toggleMute}
+                  onMarkRead={businessId ? null : markReadRow}
+                  onArchive={archiveRow}
+                  selectMode={selectMode}
+                  onSelectModeChange={handleSelectModeChange}
+                  selectedIds={selectedIds}
+                  onToggleSelect={toggleSelect}
+                  onBulkMarkRead={businessId ? null : bulkMarkRead}
+                  onBulkArchive={bulkArchive}
+                  onBulkMute={businessId ? null : bulkMute}
+                  presence={presence}
+                />                </MobilePullToRefresh>
+
               {convHasMore && (
                 <button
                   type="button"
@@ -875,7 +1229,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             )}
           </div>
 
-          <div className="messages-thread-pane">
+          <div className="messages-thread-pane" onKeyDown={keyboardNav.handleThreadKeyDown}>
             {inquiryId || selectedGuestId ? (
               <GuestInquiryPanel
                 inquiryId={selectedGuestId}
@@ -891,6 +1245,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 onArchive={() => archiveConversation(conversationId)}
                 onRestore={() => restoreArchived(conversationId)}
                 businessId={businessId}
+                displayPrefs={displayPrefs}
+                onDisplayPrefsChange={saveDisplayPrefs}
               />
             ) : (
               <div className="messages-thread-empty desktop-only">
@@ -900,6 +1256,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               </div>
             )}
           </div>
+
+          {/* Slice E (item 41): persistent right-hand context panel. */}
+          {hasThread && conversationId && !selectedGuestId ? (
+            <MessageContextPanel conversationId={conversationId} role={threadRole} />
+          ) : null}
             </>
           )}
         </div>
@@ -919,6 +1280,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       ) : (
         <PageShell hideFooter>{workspaceContent}</PageShell>
       )}
+      <MessageToast toasts={messageToasts} onReply={replyToMessageToast} onDismiss={dismissMessageToast} />
     </>
   );
 }

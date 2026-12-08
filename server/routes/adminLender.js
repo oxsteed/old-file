@@ -10,6 +10,7 @@ const router = express.Router();
 
 router.get('/oversight', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.getOversight);
 router.get('/audit', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.listAudit);
+router.get('/payout-sweep-failures', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.listPayoutSweepFailures);
 router.get('/lenders', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.listLenders);
 
 router.post('/invites', authenticate, requireAdmin, requirePermission('review_lender_participation'), rejectImpersonated, ctrl.proposeInvite);

@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import api from '../../api/axios';
+import ReportModal from '../ReportModal';
+import MsgBlockForm from './MsgBlockForm';
+import './MsgTrust.css';
 
 export default function ConversationContactDrawer({
   open,
@@ -13,6 +16,19 @@ export default function ConversationContactDrawer({
   const [meta, setMeta] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  // Slice F (items 51, 52): block with reason/duration + report user live
+  // in the drawer next to the contact details.
+  const [trust, setTrust] = useState(null);
+  const [showReport, setShowReport] = useState(false);
+
+  useEffect(() => {
+    if (!open || !conversationId) return undefined;
+    let cancelled = false;
+    api.get(`/messages/conversations/${conversationId}/trust`)
+      .then(({ data }) => { if (!cancelled) setTrust(data); })
+      .catch(() => { /* trust actions degrade silently */ });
+    return () => { cancelled = true; };
+  }, [open, conversationId]);
 
   useEffect(() => {
     if (!open || (!conversationId && !guestSessionId)) return undefined;
@@ -75,6 +91,40 @@ export default function ConversationContactDrawer({
             <dd>{bookings.length ? bookings.join(', ') : t('messages.contactDrawer.none')}</dd>
           </div>
         </dl>
+      ) : null}
+      {conversationId && meta?.other_user_id ? (
+        <div className="msg-trust-drawer-actions">
+          <h4>{t('msgTrust.panel.title')}</h4>
+          <MsgBlockForm
+            conversationId={conversationId}
+            hasJob={Boolean(meta?.job_id)}
+            currentBlock={trust?.block}
+            onBlocked={async () => {
+              try {
+                const { data } = await api.get(`/messages/conversations/${conversationId}/trust`);
+                setTrust(data);
+              } catch { /* keep the last known block state */ }
+            }}
+            onUnblocked={async () => {
+              try {
+                const { data } = await api.get(`/messages/conversations/${conversationId}/trust`);
+                setTrust(data);
+              } catch { /* keep the last known block state */ }
+            }}
+          />
+          <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={() => setShowReport(true)} data-track="ui.4942202b29.2">
+            {t('msgTrust.drawer.reportUser')}
+          </button>
+        </div>
+      ) : null}
+      {showReport && meta?.other_user_id ? (
+        <ReportModal
+          userId={meta.other_user_id}
+          userName={name}
+          conversationId={conversationId}
+          onClose={() => setShowReport(false)}
+          onSuccess={() => setShowReport(false)}
+        />
       ) : null}
     </aside>
   );

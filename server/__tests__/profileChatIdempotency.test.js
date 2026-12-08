@@ -167,6 +167,7 @@ describe('profile chat delivery', () => {
       .mockResolvedValueOnce({ rows: [message] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ first_name: 'Customer', last_name: 'One', profile_photo_url: null }] })
+      .mockResolvedValueOnce({ rows: [] }) // digest prefs lookup (slice H, item 74)
       .mockResolvedValueOnce({ rows: [] }) // message notification outbox
       // Retry: admin-hidden check, availability, allow_live_chat gate,
       // conversation, conflict, original message, sender.

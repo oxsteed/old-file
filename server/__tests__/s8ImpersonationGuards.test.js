@@ -69,7 +69,9 @@ function expectGuarded(router, path, method) {
 describe('S8-C1: admin.js mutations reject impersonated sessions', () => {
   test('every admin mutation carries the guard except the impersonation mechanism routes', () => {
     const routes = mutationRoutes(adminRouter);
-    expect(routes.length).toBe(212);
+    // 212 at backup 8813dd4a5 + 2 Credit 25 rail freeze/unfreeze routes
+    // (D-1575..D-1578), both carrying rejectImpersonated.
+    expect(routes.length).toBe(214);
     const unguarded = routes.filter((r) => !r.handlers.includes(rejectImpersonated));
     expect(unguarded.map((r) => `${r.method.toUpperCase()} ${r.path}`).sort()).toEqual([
       'POST /users/:userId/impersonate',

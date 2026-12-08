@@ -1,0 +1,147 @@
+import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import api from '../../api/axios';
+import { TRANSLATE_LANGUAGES } from './messageKeyboardNav';
+import './MsgA11y.css';
+
+/**
+ * Slice I (items 83, 84, 85): message settings panel.
+ * Display prefs (larger text, high-contrast bubbles, reduced motion) are
+ * server-persisted per user and controlled by the parent. Per-conversation
+ * translate prefs (target language, translate-all) are loaded and saved
+ * here for the open conversation.
+ */
+export default function MessageSettingsPanel({
+  open = false,
+  onClose,
+  conversationId = null,
+  displayPrefs,
+  onDisplayPrefsChange,
+  translatePrefs = null,
+  onTranslatePrefsChange,
+}) {
+  const { t } = useTranslation();
+  const [translate, setTranslate] = useState(translatePrefs || { targetLanguage: 'auto', translateAll: false });
+  const [translateSaving, setTranslateSaving] = useState(false);
+  const [translateError, setTranslateError] = useState('');
+
+  useEffect(() => {
+    if (!open || !conversationId) return undefined;
+    let cancelled = false;
+    setTranslateError('');
+    api.get(`/messages/conversations/${conversationId}/translate-prefs`)
+      .then(({ data }) => {
+        if (!cancelled && data?.prefs) setTranslate(data.prefs);
+      })
+      .catch(() => { if (!cancelled) setTranslateError(t('msgA11y.translatePrefsFailed')); });
+    return () => { cancelled = true; };
+  }, [open, conversationId, t]);
+
+  useEffect(() => {
+    if (translatePrefs) setTranslate(translatePrefs);
+  }, [translatePrefs]);
+
+  if (!open) return null;
+
+  const saveTranslate = async (next) => {
+    setTranslate(next);
+    onTranslatePrefsChange?.(next);
+    if (!conversationId) return;
+    setTranslateSaving(true);
+    setTranslateError('');
+    try {
+      const { data } = await api.put(`/messages/conversations/${conversationId}/translate-prefs`, next);
+      if (data?.prefs) {
+        setTranslate(data.prefs);
+        onTranslatePrefsChange?.(data.prefs);
+      }
+    } catch {
+      setTranslateError(t('msgA11y.translatePrefsFailed'));
+    } finally {
+      setTranslateSaving(false);
+    }
+  };
+
+  const prefs = displayPrefs || {};
+  const toggleDisplay = (key) => {
+    onDisplayPrefsChange?.({ ...prefs, [key]: !prefs[key] });
+  };
+
+  return (
+    <section className="msg-a11y-settings" role="dialog" aria-label={t('msgA11y.settingsTitle')}>
+      <div className="msg-a11y-settings-head">
+        <h2>{t('msgA11y.settingsTitle')}</h2>
+        <button
+          type="button"
+          className="msg-a11y-settings-close"
+          onClick={onClose}
+          aria-label={t('common.close')}
+          data-track-private
+        >
+          <X size={16} aria-hidden />
+        </button>
+      </div>
+
+      <fieldset className="msg-a11y-settings-group">
+        <legend>{t('msgA11y.displayTitle')}</legend>
+        <label className="msg-a11y-toggle">
+          <input
+            type="checkbox"
+            checked={Boolean(prefs.largerText)}
+            onChange={() => toggleDisplay('largerText')} data-track-private
+          />
+          <span>{t('msgA11y.largerText')}</span>
+        </label>
+        <label className="msg-a11y-toggle">
+          <input
+            type="checkbox"
+            checked={Boolean(prefs.highContrastBubbles)}
+            onChange={() => toggleDisplay('highContrastBubbles')} data-track-private
+          />
+          <span>{t('msgA11y.highContrast')}</span>
+        </label>
+        <label className="msg-a11y-toggle">
+          <input
+            type="checkbox"
+            checked={Boolean(prefs.reducedMotion)}
+            onChange={() => toggleDisplay('reducedMotion')} data-track-private
+          />
+          <span>{t('msgA11y.reducedMotion')}</span>
+        </label>
+        <p className="msg-a11y-settings-hint">{t('msgA11y.displayHint')}</p>
+      </fieldset>
+
+      {conversationId && (
+        <fieldset className="msg-a11y-settings-group">
+          <legend>{t('msgA11y.translateTitle')}</legend>
+          <label className="msg-a11y-field" htmlFor="msg-a11y-translate-lang">
+            {t('msgA11y.translateLanguage')}
+          </label>
+          <select
+            id="msg-a11y-translate-lang"
+            className="msg-a11y-select"
+            value={translate.targetLanguage || 'auto'}
+            disabled={translateSaving}
+            onChange={(event) => saveTranslate({ ...translate, targetLanguage: event.target.value })}
+          >
+            {TRANSLATE_LANGUAGES.map((entry) => (
+              <option key={entry.code} value={entry.code}>{t(entry.labelKey)}</option>
+            ))}
+          </select>
+          <label className="msg-a11y-toggle">
+            <input
+              type="checkbox"
+              checked={Boolean(translate.translateAll)}
+              disabled={translateSaving}
+              onChange={(event) => saveTranslate({ ...translate, translateAll: event.target.checked })} data-track-private
+            />
+            <span>{t('msgA11y.translateAll')}</span>
+          </label>
+          <p className="msg-a11y-settings-hint">{t('msgA11y.translateAllHint')}</p>
+          {translateError && <p className="msg-a11y-settings-error" role="alert">{translateError}</p>}
+        </fieldset>
+      )}
+    </section>
+  );
+}
