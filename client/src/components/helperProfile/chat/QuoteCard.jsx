@@ -10,7 +10,8 @@ import {
   parseQuoteMarker,
   toChatQuoteStatus,
 } from './messengerQuotes.js';
-import { formatQuoteCountdown } from '../../messaging/msgMoneyHelpers.js';
+import { formatQuoteCountdown, resolveQuoteCountdownUnit, resolveQuoteScheduleAction } from '../../messaging/msgMoneyHelpers.js';
+import { toBookingChatStatus } from './messengerBookingRequests.js';
 import '../../messaging/MsgMoney.css';
 import PayWithCreditModal from './PayWithCreditModal.jsx';
 import { createMessageRequestId } from '../../../lib/messageRequestId';
@@ -31,6 +32,10 @@ export default function QuoteCard({
   guestAuthHeaders = null,
   onAccepted,
   onDeclined,
+  // D-1637: optional reschedule flow. Callers without one (history panel,
+  // guest inquiry panel) omit it and the card keeps the legacy Schedule
+  // button exactly as before; see resolveQuoteScheduleAction.
+  onReschedule = null,
   onRequestVerify,
   onStatusChange = null,
   conversationId = null,
@@ -111,16 +116,104 @@ export default function QuoteCard({
     return () => clearInterval(timer);
   }, [validUntil, expired]);
   const countdown = formatQuoteCountdown(validUntil, new Date(nowTick));
-  const countdownText = !countdown.hasDeadline || countdown.expired
+  const countdownUnit = resolveQuoteCountdownUnit(countdown);
+  const countdownText = !countdownUnit
     ? null
-    : countdown.days > 0
+    : countdownUnit === 'days'
       ? t('msgMoney.quote.expiresInDays', { count: countdown.days })
-      : countdown.hours > 0
+      : countdownUnit === 'hours'
         ? t('msgMoney.quote.expiresInHours', { count: countdown.hours })
         : t('msgMoney.quote.expiresInMinutes', { count: Math.max(1, countdown.minutes) });
   const respondGate = canCustomerRespond(quote || { kind, status, valid_until: parsed?.validUntil }, {
     isAuthenticated,
     guestVerified,
+  });
+
+  // D-1637: the booking linked to this quote, if any. The quote DTO already
+  // carries booking_request_id (server/services/chatQuotes.js); the booking
+  // itself comes from the same GET /chat/booking-requests/:id endpoint
+  // BookingRequestCard uses. Only fetched when a reschedule flow is wired
+  // (the thread passes onReschedule); panels without one never fetch.
+  // Until the booking loads, or if its fetch fails, the card offers neither
+  // action: a Schedule button here could only replay the existing booking
+  // (scheduleFromQuote is idempotent on a linked booking) while toasting
+  // success, and the booking card in the same thread still offers Reschedule.
+  const [linkedBooking, setLinkedBooking] = useState(null);
+  const [linkedBookingLoading, setLinkedBookingLoading] = useState(false);
+  const onRescheduleRef = useRef(onReschedule);
+  onRescheduleRef.current = onReschedule;
+  const loadLinkedBooking = useCallback(async () => {
+    const bookingRequestId = quote?.booking_request_id;
+    if (!bookingRequestId) {
+      setLinkedBooking(null);
+      return;
+    }
+    setLinkedBookingLoading(true);
+    try {
+      const { data } = await api.get(`/chat/booking-requests/${bookingRequestId}`, {
+        headers: guestAuthHeaders || undefined,
+      });
+      setLinkedBooking(data || null);
+    } catch {
+      setLinkedBooking(null);
+    } finally {
+      setLinkedBookingLoading(false);
+    }
+  }, [quote?.booking_request_id, guestAuthHeaders]);
+  useEffect(() => {
+    if (status !== 'accepted' || isProvider || readOnly || typeof onRescheduleRef.current !== 'function') return undefined;
+    if (!quote?.booking_request_id) {
+      setLinkedBooking(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setLinkedBookingLoading(true);
+    api.get(`/chat/booking-requests/${quote.booking_request_id}`, {
+      headers: guestAuthHeaders || undefined,
+    })
+      .then(({ data }) => { if (!cancelled) setLinkedBooking(data || null); })
+      .catch(() => { if (!cancelled) setLinkedBooking(null); })
+      .finally(() => { if (!cancelled) setLinkedBookingLoading(false); });
+    return () => { cancelled = true; };
+  }, [status, isProvider, readOnly, quote?.booking_request_id, guestAuthHeaders]);
+
+  // Thread messages are keyed by message id, so a mounted card does not
+  // remount when fetchMessages refreshes the thread after scheduling. Like
+  // BookingRequestCard, listen for oxs:booking-chat-updated: a schedule
+  // carries this quote's id (reload the quote to pick up booking_request_id,
+  // which scheduleFromQuote persists on the quote row), and a reschedule
+  // proposal for the linked booking refreshes the booking itself.
+  const linkedBookingRef = useRef(null);
+  linkedBookingRef.current = linkedBooking;
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handler = (evt) => {
+      const detail = evt?.detail;
+      if (!detail) return;
+      const detailQuoteId = detail.quoteId;
+      if (detailQuoteId && String(detailQuoteId) === String(quoteId)) {
+        load();
+        return;
+      }
+      const detailBookingId = detail.bookingId || detail.booking?.id;
+      if (detailBookingId && linkedBookingRef.current && String(detailBookingId) === String(linkedBookingRef.current.id)) {
+        if (detail.booking) setLinkedBooking(detail.booking);
+        else loadLinkedBooking();
+      }
+    };
+    window.addEventListener('oxs:booking-chat-updated', handler);
+    return () => window.removeEventListener('oxs:booking-chat-updated', handler);
+  }, [quoteId, load, loadLinkedBooking]);
+
+  const linkedBookingStatus = linkedBooking ? toBookingChatStatus(linkedBooking.status) : null;
+  const scheduleAction = resolveQuoteScheduleAction({
+    status,
+    isProvider,
+    readOnly,
+    hasRescheduleHandler: typeof onReschedule === 'function',
+    hasLinkedBooking: Boolean(quote?.booking_request_id),
+    linkedBookingLoading,
+    linkedBookingStatus,
   });
 
   const lineItems = Array.isArray(quote?.line_items) ? quote.line_items : [];
@@ -387,7 +480,7 @@ export default function QuoteCard({
         onPaid={(data) => onCreditPaid?.(data)}
       />
 
-      {!readOnly && status === 'accepted' && !isProvider && (
+      {scheduleAction === 'schedule' && (
         <button
           type="button"
           className="messenger-quote-card__btn messenger-quote-card__btn--primary messenger-quote-card__schedule"
@@ -395,6 +488,17 @@ export default function QuoteCard({
         >
           <Calendar className="w-3.5 h-3.5" />
           {t('helperProfile.messenger.quoteSchedule')}
+        </button>
+      )}
+
+      {scheduleAction === 'reschedule' && (
+        <button
+          type="button"
+          className="messenger-quote-card__btn messenger-quote-card__btn--primary messenger-quote-card__schedule"
+          onClick={() => onReschedule?.({ booking: linkedBooking, quote })} data-track-private
+        >
+          <Calendar className="w-3.5 h-3.5" />
+          {t('msgMoney.booking.reschedule')}
         </button>
       )}
     </div>
