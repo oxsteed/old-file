@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Phone } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import useMoneyContext from './useMoneyContext';
 import BookingTimeline from './BookingTimeline';
 import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
 import { attachmentTypeLabel, formatFileSize } from '../../utils/msgMedia';
+import { formatReplyDuration } from '../../utils/msgNotify';
 import PayWithCreditModal from '../helperProfile/chat/PayWithCreditModal.jsx';
 import './MsgMoney.css';
+import './MsgTrust.css';
+import './MsgNotify.css';
 
 const TIP_PRESETS_CENTS = [500, 1000, 2000];
 const PANEL_FILES_LIMIT = 5;
@@ -119,6 +123,26 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
     return () => { cancelled = true; };
   }, [conversationId]);
 
+  // D-1636: reply-time line, reusing the same reply-stats endpoint and
+  // applicability as the thread header (customer side only; the endpoint
+  // is participant-checked and returns a null median when the provider
+  // side has no replies, e.g. business conversations, so no line renders).
+  const [replyStats, setReplyStats] = useState(null);
+  useEffect(() => {
+    if (!conversationId || role === 'helper') {
+      setReplyStats(null);
+      return undefined;
+    }
+    let cancelled = false;
+    api.get(`/messages/notify/conversations/${conversationId}/reply-stats`)
+      .then(({ data }) => { if (!cancelled) setReplyStats(data || null); })
+      .catch(() => { if (!cancelled) setReplyStats(null); });
+    return () => { cancelled = true; };
+  }, [conversationId, role]);
+  const replyDuration = replyStats?.medianMinutes != null
+    ? formatReplyDuration(replyStats.medianMinutes)
+    : null;
+
   if (!conversationId) return null;
 
   const submitTip = async () => {
@@ -163,9 +187,36 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
         <div className="msg-money-panel-body">
           <section className="msg-money-section" aria-label={t('msgMoney.panel.contact')}>
             <h3>{t('msgMoney.panel.contact')}</h3>
-            <p className="msg-money-contact-name">{data.contact?.name || t('msgMoney.panel.unknownContact')}</p>
+            <p className="msg-money-contact-name">
+              {data.contact?.name || t('msgMoney.panel.unknownContact')}
+              {/* D-1636: Verified badge from money-context contact.verified
+                  (Didit verified + fresh). Same badge class and key as the
+                  thread header; the panel previously showed no badge. */}
+              {data.contact?.verified ? (
+                <span className="msg-trust-verified-badge">{t('msgTrust.verifiedBadge')}</span>
+              ) : null}
+            </p>
             {data.contact?.businessName ? (
               <p className="msg-money-note">{data.contact.businessName}</p>
+            ) : null}
+            {replyDuration ? (
+              <p className="msg-notify-reply-time">
+                {replyDuration.unit === 'minutes' && t('msgNotify.typicallyRepliesMinutes', { count: replyDuration.value })}
+                {replyDuration.unit === 'hours' && t('msgNotify.typicallyRepliesHours', { count: replyDuration.value })}
+                {replyDuration.unit === 'days' && t('msgNotify.typicallyRepliesDays', { count: replyDuration.value })}
+              </p>
+            ) : null}
+            {/* D-1634: same Call action as the header, same data. Shown
+                only when money-context returns an entitled callable phone. */}
+            {data.contact?.callablePhone ? (
+              <a
+                className="msg-money-call"
+                href={`tel:${String(data.contact.callablePhone).replace(/[^+\d]/g, '')}`}
+                data-track-private
+              >
+                <Phone size={14} aria-hidden />
+                {t('msgMoney.call')}
+              </a>
             ) : null}
           </section>
 

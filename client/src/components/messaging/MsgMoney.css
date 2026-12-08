@@ -251,6 +251,24 @@
   cursor: pointer;
 }
 
+/* D-1634: header/panel Call link. Neutral pill next to the green Pay pill:
+   the call is to a business public phone, not a payment action. */
+.msg-money-call {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  text-decoration: none;
+}
+
 /* Quote expiry countdown (item 44)
    D-1631: countdown/expired text uses the theme-aware design tokens. The
    hardcoded #b45309 was 3.53:1 and #b91c1c was 2.74:1 on the dark panel
