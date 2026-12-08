@@ -17,7 +17,7 @@ const API_NAMES = [
   'declineInterviewProposal', 'deleteCareerAlert', 'deleteCareerResume',
   'deleteProfileEntry', 'downloadResumePdf', 'getCareerAccessLog', 'getCareerEeo',
   'getCareerGrowth', 'getCareerPreferences', 'getCareerProfile', 'getCareerResumeUrl',
-  'getCareerTracker', 'getJobsForYou', 'getMyCareerMessages', 'getMyInterviewProposals',
+  'getCareerTracker', 'getCareerWorkSummary', 'getJobsForYou', 'getMyCareerMessages', 'getMyInterviewProposals',
   'getMyOnboarding', 'getMyReferrals', 'getScreenerDefaults', 'getStructuredProfile',
   'getTeamCareerMessages', 'importParsedResume', 'listCareerAlerts', 'listCareerFollows',
   'listMessageTemplates', 'listMyBackgroundChecks', 'listMyCareerApplications',
@@ -57,6 +57,9 @@ async function renderModule(entry, label) {
     '../components/PageShell': `export default ({ children }) => <main>{children}</main>;`,
     '../components/PageMeta': `export default () => null;`,
     'react-hot-toast': `export default { success: () => {}, error: () => {} };`,
+    // The page is behind ProtectedRoute, so a user always exists; the
+    // banner needs it to decide whether to fetch the work summary.
+    '../context/AuthContext': `import { createContext } from 'react'; export const AuthContext = createContext(null); export const useAuth = () => ({ user: { id: 'u1' } });`,
   };
   const result = await build({
     stdin: {
