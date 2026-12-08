@@ -353,6 +353,85 @@ export function groupListConversations(items = [], { now = new Date() } = {}) {
   return sections;
 }
 
+// ── Message page v2: persona list groupings (D-1642) ──────────────────────
+
+/** Section order per v2 persona. 'older' is the trailing fallback, not a persona group. */
+export const MSG_PERSONA_GROUPS = {
+  customer: ['needsYou', 'activeJobs', 'pastJobs'],
+  helper: ['newLeads', 'needsReply', 'scheduled', 'waitingPayment'],
+  business: ['new', 'active', 'resolved'],
+};
+
+/**
+ * v2 group for one row under a persona. Rules, in precedence order:
+ * - business: resolved status first, then unread is New, the rest Active.
+ *   Business rows carry no order data (no pickup code, items, or totals in
+ *   any messaging payload), so the rail groups by conversation state, not
+ *   order state; the order rail is a follow-up backend slice (D-1643).
+ * - helper: a reply owed on a thread with no booking yet is a New lead
+ *   (fresh inbound, nothing quoted); a reply owed on quoted work is Needs
+ *   reply; accepted/scheduled is Scheduled; completed is Waiting for
+ *   payment (the job is done, the money is not in yet); a quoted thread
+ *   with nothing owed sits in Needs reply (the ball is with the customer).
+ *   Guest leads have no booking state: unread is a New lead, read is Needs
+ *   reply (the helper is waiting on the guest). Dormant threads with no
+ *   booking and nothing owed fall through to 'older'.
+ * - customer: a reply owed is Needs you whatever the job state; a
+ *   completed job is Past jobs; everything else (including the common
+ *   no-job-yet chat) is Active jobs.
+ */
+export function personaGroupKey(conv, persona, { userId = null, newInbound = null } = {}) {
+  if (!conv) return null;
+  if (persona === 'business') {
+    if (String(conv.status || '').toLowerCase() === 'resolved') return 'resolved';
+    if (rowHasUnread(conv, newInbound)) return 'new';
+    return 'active';
+  }
+  if (persona === 'helper') {
+    if (isGuestLead(conv)) {
+      return isNeedsReply(conv, userId, newInbound) ? 'newLeads' : 'needsReply';
+    }
+    if (isNeedsReply(conv, userId, newInbound)) {
+      return resolveBookingStatus(conv) ? 'needsReply' : 'newLeads';
+    }
+    const status = resolveBookingStatus(conv);
+    if (status === 'scheduled' || status === 'accepted') return 'scheduled';
+    if (status === 'completed') return 'waitingPayment';
+    if (status === 'quoted') return 'needsReply';
+    return 'older';
+  }
+  if (isNeedsReply(conv, userId, newInbound)) return 'needsYou';
+  if (resolveBookingStatus(conv) === 'completed') return 'pastJobs';
+  return 'activeJobs';
+}
+
+/**
+ * Group a (pre-sorted, newest-first) list into v2 persona sections: Pinned
+ * first, then the persona groups in order, then Older for anything the
+ * persona rules leave unclassified. Empty groups are omitted and pinned
+ * rows never repeat in a persona group.
+ */
+export function groupPersonaConversations(items = [], persona = 'customer', opts = {}) {
+  const keys = MSG_PERSONA_GROUPS[persona] || MSG_PERSONA_GROUPS.customer;
+  const sections = [];
+  const pinned = items.filter(isPinnedConversation);
+  if (pinned.length) sections.push({ key: 'pinned', items: pinned });
+  const buckets = {};
+  for (const key of keys) buckets[key] = [];
+  const older = [];
+  for (const conv of items) {
+    if (isPinnedConversation(conv)) continue;
+    const key = personaGroupKey(conv, persona, opts);
+    if (key && Object.prototype.hasOwnProperty.call(buckets, key)) buckets[key].push(conv);
+    else older.push(conv);
+  }
+  for (const key of keys) {
+    if (buckets[key].length) sections.push({ key, items: buckets[key] });
+  }
+  if (older.length) sections.push({ key: 'older', items: older });
+  return sections;
+}
+
 /** List-filter predicate for the toolbar filters (all, unread, needs-reply, bookings, guests). */
 export function matchesListFilter(conv, filter, { userId, newInbound } = {}) {
   if (!filter || filter === 'all') return true;

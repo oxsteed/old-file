@@ -646,6 +646,18 @@ html:not(.dark) {
   align-items: center;
 }
 
+/* v2 (D-1646): the toolbar owns a stacking context above the workspace so
+   the More menu renders over the thread pane instead of being painted over
+   by it. Reproduced firsthand: with no toolbar z-index, elementFromPoint
+   at the open menu's center returned the guest card head (the live guest
+   screenshots showed only the menu's first row); with the toolbar at
+   z-index 30 the full menu paints above the thread pane. The notify panel
+   keeps its own z-index 60 above the toolbar. */
+.messages-toolbar {
+  position: relative;
+  z-index: 30;
+}
+
 .messages-actions.shell-demoted .messages-more-details {
   position: relative;
 }

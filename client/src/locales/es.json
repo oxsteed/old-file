@@ -5749,6 +5749,7 @@
     "restoreFailed": "No se pudo restaurar la conversación",
     "viewArchived": "Ver conversaciones archivadas",
     "noArchivedConversations": "No hay conversaciones archivadas",
+    "archivedEmptyHint": "Las conversaciones archivadas aparecerán aquí.",
     "attachNeedsConversation": "Adjuntar a conversación",
     "attachUploadFailed": "Error en la carga",
     "confirmDelete": "¿Eliminar este mensaje?",
@@ -5774,7 +5775,7 @@
       "guestLeads": "Leads de invitados"
     },
     "toolsAriaLabel": "Herramientas de mensajes",
-    "searchPlaceholder": "Busca personas, trabajos o mensajes...",
+    "searchPlaceholder": "Buscar conversaciones",
     "findHelpers": "Buscar ayudantes",
     "postJob": "Publicar un trabajo",
     "filteredEmpty": {
@@ -5831,7 +5832,7 @@
     "youAreCustomer": "Contratando",
     "helperMetaTitle": "Bandeja del ayudante - OxSteed",
     "helperMetaDesc": "Gestiona mensajes de clientes, conversaciones de trabajo e consultas de invitados.",
-    "helperSearchPlaceholder": "Busca clientes, negocios, trabajos o notas de leads...",
+    "helperSearchPlaceholder": "Buscar clientes y trabajos",
     "filteredUnreadEmpty": {
       "title": "Estás al día.",
       "text": "No hay conversaciones sin leer. Vuelve a Todos para ver el resto."
@@ -53444,7 +53445,17 @@
       "today": "Hoy",
       "yesterday": "Ayer",
       "thisWeek": "Esta semana",
-      "older": "Anteriores"
+      "older": "Anteriores",
+      "needsYou": "Te necesitan",
+      "activeJobs": "Trabajos activos",
+      "pastJobs": "Trabajos pasados",
+      "newLeads": "Leads nuevos",
+      "needsReply": "Necesita respuesta",
+      "scheduled": "Programados",
+      "waitingPayment": "Esperando pago",
+      "new": "Nuevos",
+      "active": "Activos",
+      "resolved": "Resueltos"
     },
     "booking": {
       "quoted": "Cotizado",
@@ -53452,6 +53463,7 @@
       "scheduled": "Programado",
       "completed": "Completado"
     },
+    "noJobYet": "Sin trabajo aún",
     "pin": "Fijar",
     "unpin": "Quitar fijación",
     "mute": "Silenciar",

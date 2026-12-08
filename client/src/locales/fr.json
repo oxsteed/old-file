@@ -5749,6 +5749,7 @@
     "restoreFailed": "Échec de la restauration de la conversation",
     "viewArchived": "Afficher les conversations archivées",
     "noArchivedConversations": "Aucune conversation archivée",
+    "archivedEmptyHint": "Les conversations archivées apparaîtront ici.",
     "attachNeedsConversation": "Joindre à la conversation",
     "attachUploadFailed": "Erreur d'envoi",
     "confirmDelete": "Supprimer ce message?",
@@ -5774,7 +5775,7 @@
       "guestLeads": "Prospects invités"
     },
     "toolsAriaLabel": "Outils de messagerie",
-    "searchPlaceholder": "Rechercher des personnes, missions ou messages...",
+    "searchPlaceholder": "Rechercher des conversations",
     "findHelpers": "Trouver des prestataires",
     "postJob": "Publier une mission",
     "filteredEmpty": {
@@ -5831,7 +5832,7 @@
     "youAreCustomer": "Embauche",
     "helperMetaTitle": "Boîte prestataire - OxSteed",
     "helperMetaDesc": "Gérez les messages clients, les conversations de mission et les demandes d’invités.",
-    "helperSearchPlaceholder": "Rechercher des clients, entreprises, missions ou notes…",
+    "helperSearchPlaceholder": "Rechercher clients et missions",
     "filteredUnreadEmpty": {
       "title": "Vous êtes à jour.",
       "text": "Aucune conversation non lue pour le moment. Revenez à Tous pour parcourir le reste."
@@ -53444,7 +53445,17 @@
       "today": "Aujourd'hui",
       "yesterday": "Hier",
       "thisWeek": "Cette semaine",
-      "older": "Plus anciens"
+      "older": "Plus anciens",
+      "needsYou": "Vous concerne",
+      "activeJobs": "Missions en cours",
+      "pastJobs": "Missions passées",
+      "newLeads": "Nouveaux prospects",
+      "needsReply": "À répondre",
+      "scheduled": "Planifiés",
+      "waitingPayment": "En attente de paiement",
+      "new": "Nouveaux",
+      "active": "Actifs",
+      "resolved": "Résolus"
     },
     "booking": {
       "quoted": "Devis",
@@ -53452,6 +53463,7 @@
       "scheduled": "Planifié",
       "completed": "Terminé"
     },
+    "noJobYet": "Pas encore de mission",
     "pin": "Épingler",
     "unpin": "Désépingler",
     "mute": "Mettre en sourdine",

@@ -15,12 +15,14 @@ import {
   conversationRowPreview,
   formatDraftRowPreview,
   groupListConversations,
+  groupPersonaConversations,
   isMutedConversation,
   isPinnedConversation,
   resolveBookingStatus,
   rowHasUnread,
   rowUnreadCount,
 } from './messengerShellState';
+import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
 import ConversationListSearch from './ConversationListSearch';
 import './MsgList.css';
 
@@ -84,9 +86,12 @@ export default function ConversationList({
   onBulkMute = null,  // Slice H (item 71): presence map keyed by user id; default rows show a
   // dot on the avatar when the counterpart id is known.
   presence = null,
+  // v2 (D-1642): persona grouping ('customer' | 'helper' | 'business').
+  // When set, the list groups by what the work needs instead of recency.
+  persona = null,
 
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // Slice G: server search state from ConversationListSearch. While active,
   // only the matching conversations render below the search panel.
   const [serverSearch, setServerSearch] = useState(null);
@@ -117,9 +122,11 @@ export default function ConversationList({
     : new Set(Array.isArray(selectedIds) ? selectedIds.map(String) : []);
   const selectedCount = selectedSet.size;
   const hasRowActions = Boolean(onTogglePin || onToggleMute || onMarkRead || onArchive);
-  const sections = showGroups && !renderItem
-    ? groupListConversations(visibleItems)
-    : [{ key: 'all', items: visibleItems }];
+  const sections = persona
+    ? groupPersonaConversations(visibleItems, persona, { userId, newInbound })
+    : showGroups && !renderItem
+      ? groupListConversations(visibleItems)
+      : [{ key: 'all', items: visibleItems }];
 
   const handleRowClick = (conv) => {
     const id = String(conv.id);
@@ -299,7 +306,7 @@ export default function ConversationList({
                 : businessName}
             </p>
           )}
-          {conv.job_title && (
+          {conv.job_title ? (
             <p className="messages-job">
               {bookingStatus ? (
                 <span className={`msg-list-job-chip is-${bookingStatus}`}>
@@ -307,8 +314,17 @@ export default function ConversationList({
                 </span>
               ) : null}
               <span>{conv.job_title}</span>
+              {conv.quote_amount_cents != null && (
+                <span className="msg-list-job-amount">
+                  {formatCents(conv.quote_amount_cents, i18n.language || 'en')}
+                </span>
+              )}
             </p>
-          )}
+          ) : persona === 'customer' ? (
+            <p className="messages-job">
+              <span className="msg-list-job-chip is-none">{t('msgList.noJobYet')}</span>
+            </p>
+          ) : null}
           <p className={`messages-preview${rowPreview.isDraft ? ' draft' : ''}`}>
             {rowPreview.isDraft
               ? t('msgComposer.draftPrefix', { text: preview })

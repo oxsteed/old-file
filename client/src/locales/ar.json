@@ -5749,6 +5749,7 @@
     "restoreFailed": "تعذر استعادة المحادثة",
     "viewArchived": "عرض المحادثات المؤرشفة",
     "noArchivedConversations": "لا توجد محادثات مؤرشفة",
+    "archivedEmptyHint": "ستظهر المحادثات المؤرشفة هنا.",
     "attachNeedsConversation": "نعلق على المحادثة",
     "attachUploadFailed": "فشل التحميل",
     "confirmDelete": "هل تريد حذف هذه الرسالة؟",
@@ -5774,7 +5775,7 @@
       "guestLeads": "عملاء زائرون"
     },
     "toolsAriaLabel": "أدوات الرسائل",
-    "searchPlaceholder": "ابحث عن أشخاص أو أعمال أو رسائل...",
+    "searchPlaceholder": "ابحث في المحادثات",
     "findHelpers": "العثور على مساعدين",
     "postJob": "نشر عمل",
     "filteredEmpty": {
@@ -5831,7 +5832,7 @@
     "youAreCustomer": "توظيف",
     "helperMetaTitle": "وارد المساعد - OxSteed",
     "helperMetaDesc": "أدر رسائل العملاء ومحادثات العمل واستفسارات الزوار.",
-    "helperSearchPlaceholder": "ابحث عن عملاء أو أعمال أو وظائف أو ملاحظات العملاء المحتملين...",
+    "helperSearchPlaceholder": "ابحث عن العملاء والوظائف",
     "filteredUnreadEmpty": {
       "title": "أنت محدّث.",
       "text": "لا توجد محادثات غير مقروءة الآن. عد إلى الكل لتصفح الباقي."
@@ -53558,7 +53559,17 @@
       "today": "اليوم",
       "yesterday": "أمس",
       "thisWeek": "هذا الأسبوع",
-      "older": "أقدم"
+      "older": "أقدم",
+      "needsYou": "تحتاج إليك",
+      "activeJobs": "الأعمال النشطة",
+      "pastJobs": "الأعمال السابقة",
+      "newLeads": "عملاء جدد محتملون",
+      "needsReply": "يحتاج إلى رد",
+      "scheduled": "مجدولة",
+      "waitingPayment": "بانتظار الدفع",
+      "new": "جديد",
+      "active": "نشطة",
+      "resolved": "تمت المعالجة"
     },
     "booking": {
       "quoted": "عرض سعر",
@@ -53566,6 +53577,7 @@
       "scheduled": "مجدول",
       "completed": "مكتمل"
     },
+    "noJobYet": "لا يوجد عمل بعد",
     "pin": "تثبيت",
     "unpin": "إلغاء التثبيت",
     "mute": "كتم",

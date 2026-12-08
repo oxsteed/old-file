@@ -5749,6 +5749,7 @@
     "restoreFailed": "Failed to restore conversation",
     "viewArchived": "View archived conversations",
     "noArchivedConversations": "No archived conversations",
+    "archivedEmptyHint": "Archived conversations will show up here.",
     "attachNeedsConversation": "Attach to conversation",
     "attachUploadFailed": "Upload failed",
     "confirmDelete": "Delete this message?",
@@ -5774,7 +5775,7 @@
       "guestLeads": "Guest leads"
     },
     "toolsAriaLabel": "Message tools",
-    "searchPlaceholder": "Search people, jobs, or messages...",
+    "searchPlaceholder": "Search conversations",
     "findHelpers": "Find helpers",
     "postJob": "Post a job",
     "filteredEmpty": {
@@ -5831,7 +5832,7 @@
     "youAreCustomer": "Hiring",
     "helperMetaTitle": "Helper Inbox - OxSteed",
     "helperMetaDesc": "Manage customer messages, job conversations, and guest profile inquiries.",
-    "helperSearchPlaceholder": "Search customers, businesses, jobs, or lead notes...",
+    "helperSearchPlaceholder": "Search customers and jobs",
     "filteredUnreadEmpty": {
       "title": "You're caught up.",
       "text": "No unread conversations right now. Switch back to All to browse the rest."
@@ -53444,7 +53445,17 @@
       "today": "Today",
       "yesterday": "Yesterday",
       "thisWeek": "This week",
-      "older": "Older"
+      "older": "Older",
+      "needsYou": "Needs you",
+      "activeJobs": "Active jobs",
+      "pastJobs": "Past jobs",
+      "newLeads": "New leads",
+      "needsReply": "Needs reply",
+      "scheduled": "Scheduled",
+      "waitingPayment": "Waiting for payment",
+      "new": "New",
+      "active": "Active",
+      "resolved": "Resolved"
     },
     "booking": {
       "quoted": "Quoted",
@@ -53452,6 +53463,7 @@
       "scheduled": "Scheduled",
       "completed": "Completed"
     },
+    "noJobYet": "No job yet",
     "pin": "Pin",
     "unpin": "Unpin",
     "mute": "Mute",

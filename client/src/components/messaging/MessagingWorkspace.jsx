@@ -26,6 +26,7 @@ import {
   conversationSide,
   conversationMatchesSide,
   hasHelperInboxWork,
+  resolveInboxPersona,
 } from '../../utils/inboxRole';
 import ConversationThread from './ConversationThread';
 import ConversationList from './ConversationList';
@@ -174,6 +175,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const userId = user?.id || null;
   const showHelperInbox = hasHelperInboxWork(userId, conversations, hasHelperAccess || helperRoute);
   const dualRole = showHelperInbox && conversations.some((conv) => conversationSide(userId, conv) === 'customer');
+  // v2 (D-1641): the inbox list groups by the workspace persona.
+  const inboxPersona = resolveInboxPersona({ businessId, helperRoute, sideFilter, showHelperInbox });
 
   useEffect(() => {
     if (businessId) return undefined;
@@ -987,7 +990,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               onClick={() => {
                 const next = !showArchived;
                 setShowArchived(next);
-                if (next) fetchArchived();
+                if (next) {
+                  fetchArchived();
+                  // v2 (D-1645): opening the archived list clears the open
+                  // thread. The old behavior left the live thread on screen
+                  // next to an empty archived list, so list and thread
+                  // disagreed about what was open.
+                  if (hasThread) closeThread();
+                }
               }}
               aria-pressed={showArchived}
               title={t('messages.viewArchived')} data-track="ui.ff5a46a66a.7"
@@ -1190,6 +1200,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   items={filteredConversations}
                   selectedId={selectedId}
                   onSelect={handleOpen}
+                  persona={inboxPersona}
                   focusedIndex={keyboardNav.focusedIndex}
                   className={compactListMode ? 'msg-compact' : ''}
                   onFocusIndexChange={keyboardNav.setFocusedIndex}
@@ -1251,6 +1262,21 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 displayPrefs={displayPrefs}
                 onDisplayPrefsChange={saveDisplayPrefs}
               />
+            ) : showArchived ? (
+              <div className="messages-thread-empty desktop-only">
+                <Archive size={32} />
+                {filteredArchivedConversations.length === 0 ? (
+                  <>
+                    <h2>{t('messages.noArchivedConversations')}</h2>
+                    <p>{t('messages.archivedEmptyHint')}</p>
+                  </>
+                ) : (
+                  <>
+                    <h2>{t('messages.selectConversation')}</h2>
+                    <p>{t('messages.selectConversationHint')}</p>
+                  </>
+                )}
+              </div>
             ) : (
               <div className="messages-thread-empty desktop-only">
                 <MessageSquare size={32} />
@@ -1292,7 +1318,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       {embedded ? (
         <div className="messages-embedded-workspace">{workspaceContent}</div>
       ) : (
-        <PageShell hideFooter>{workspaceContent}</PageShell>
+        <PageShell>{workspaceContent}</PageShell>
       )}
       <MessageToast toasts={messageToasts} onReply={replyToMessageToast} onDismiss={dismissMessageToast} />
     </>

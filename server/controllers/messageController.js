@@ -518,6 +518,11 @@ const getConversations = async (req, res) => {
               -- business tied to this specific conversation (when business_id is set)
               cb.business_name AS conversation_business_name,
               uc.cnt AS unread_count,
+              -- v2 (D-1644): latest live quote total for the row money chip.
+              -- Same source as money-context: newest non-superseded
+              -- helper/business quote for this conversation.
+              lq.total_cents AS quote_amount_cents,
+              lq.currency_code AS quote_currency,
               COUNT(*) OVER() AS _total_count
        FROM conversations c
        LEFT JOIN users h  ON c.helper_id   = h.id
@@ -537,6 +542,15 @@ const getConversations = async (req, res) => {
          FROM messages
          WHERE conversation_id = c.id AND sender_id != $1 AND is_read = FALSE
        ) uc ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT total_cents, currency_code FROM (
+           SELECT total_cents, currency_code, created_at FROM helper_quotes
+            WHERE conversation_id = c.id AND superseded_at IS NULL
+           UNION ALL
+           SELECT total_cents, 'USD' AS currency_code, created_at FROM business_quotes
+            WHERE conversation_id = c.id AND superseded_at IS NULL
+         ) quotes ORDER BY created_at DESC LIMIT 1
+       ) lq ON TRUE
        WHERE (
          c.customer_id = $1
          OR c.helper_id = $1
@@ -1971,11 +1985,22 @@ const getArchivedConversations = async (req, res) => {
                 WHEN c.helper_id   = $1 THEN cu.first_name || ' ' || cu.last_name
                 ELSE cu.first_name || ' ' || cu.last_name
               END AS other_user_name,
-              j.title AS job_title
+              j.title AS job_title,
+              lq.total_cents AS quote_amount_cents,
+              lq.currency_code AS quote_currency
        FROM conversations c
        LEFT JOIN users h  ON c.helper_id   = h.id
        LEFT JOIN users cu ON c.customer_id = cu.id
        LEFT JOIN jobs j   ON c.job_id      = j.id
+       LEFT JOIN LATERAL (
+         SELECT total_cents, currency_code FROM (
+           SELECT total_cents, currency_code, created_at FROM helper_quotes
+            WHERE conversation_id = c.id AND superseded_at IS NULL
+           UNION ALL
+           SELECT total_cents, 'USD' AS currency_code, created_at FROM business_quotes
+            WHERE conversation_id = c.id AND superseded_at IS NULL
+         ) quotes ORDER BY created_at DESC LIMIT 1
+       ) lq ON TRUE
        WHERE (
            c.customer_id = $1
            OR c.helper_id = $1

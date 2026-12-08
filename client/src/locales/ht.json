@@ -6050,6 +6050,7 @@
     "restoreFailed": "Nou pa t kapab retabli konvèsasyon an",
     "viewArchived": "Gade konvèsasyon achiv yo",
     "noArchivedConversations": "Pa gen konvèsasyon achiv",
+    "archivedEmptyHint": "Konvèsasyon achive yo ap parèt isit la.",
     "attachNeedsConversation": "Atache nan konvèsasyon",
     "attachUploadFailed": "Echèk envoy",
     "confirmDelete": "Efase mesaj sa?",
@@ -6075,7 +6076,7 @@
       "guestLeads": "Klient envite"
     },
     "toolsAriaLabel": "Zouti mesaj",
-    "searchPlaceholder": "Chèche moun, travay, oswa mesaj...",
+    "searchPlaceholder": "Chèche konvèsasyon",
     "findHelpers": "Jwenn èd",
     "postJob": "Afiche yon travay",
     "filteredEmpty": {
@@ -6132,7 +6133,7 @@
     "youAreCustomer": "Anbochaj",
     "helperMetaTitle": "Bwat èd - OxSteed",
     "helperMetaDesc": "Jere mesaj kliyan, konvèsasyon travay, ak demann envite.",
-    "helperSearchPlaceholder": "Chèche kliyan, biznis, travay, oswa nòt...",
+    "helperSearchPlaceholder": "Chèche kliyan ak travay",
     "filteredUnreadEmpty": {
       "title": "Ou a jou.",
       "text": "Pa gen konvèsasyon ki poko li kounye a. Retounen nan Tout pou wè rès yo."
@@ -53444,7 +53445,17 @@
       "today": "Jodi a",
       "yesterday": "Yè",
       "thisWeek": "Semèn sa a",
-      "older": "Pi ansyen"
+      "older": "Pi ansyen",
+      "needsYou": "Bezwen ou",
+      "activeJobs": "Travay aktif",
+      "pastJobs": "Travay pase",
+      "newLeads": "Nouvo kontak",
+      "needsReply": "Bezwen repons",
+      "scheduled": "Pwograme",
+      "waitingPayment": "Ap tann peman",
+      "new": "Nouvo",
+      "active": "Aktif",
+      "resolved": "Rezoud"
     },
     "booking": {
       "quoted": "Pri voye",
@@ -53452,6 +53463,7 @@
       "scheduled": "Pwograme",
       "completed": "Konplete"
     },
+    "noJobYet": "Poko gen travay",
     "pin": "Epingle",
     "unpin": "Retire epingle",
     "mute": "Koupe son",
