@@ -160,8 +160,8 @@ describe('notification deep links land on a tab the page reads (Dec 2 B1)', () =
     // S9: property notifications land on the maintenance tab.
     expect(src.upkeep).toContain('/workspace/maintenance');
     expect(src.work).toContain('/workspace/maintenance');
-    // S12: interview reminders land on the tracker tab with the application.
-    expect(src.scheduling).toContain('/careers/me?tab=tracker&application=${app.id}');
+    // S12: interview reminders land on the applications tab with the application.
+    expect(src.scheduling).toContain('/careers/me?tab=applications&application=${app.id}');
   });
 
   test('the destination pages read the params the links send', () => {
@@ -170,9 +170,10 @@ describe('notification deep links land on a tab the page reads (Dec 2 B1)', () =
     expect(calendar).toContain("'booking-requests'");
     const merchant = read('client/src/pages/food/FoodMerchantPage.jsx');
     expect(merchant).toContain("'operations'");
-    const tracker = read('client/src/components/careers/marketplace/TrackerTab.jsx');
-    expect(tracker).toContain("searchParams.get('application')");
-    expect(tracker).toContain(':interviews');
+    const applications = read('client/src/components/careers/worker/ApplicationsTab.jsx');
+    expect(applications).toContain("searchParams.get('application')");
+    expect(applications).toContain(':interviews');
+    expect(applications).toContain(':messages');
     const hub = read('client/src/pages/BusinessHubPage.jsx');
     expect(hub).toContain("properties: 'maintenance'");
     const scope = read('client/src/utils/launchScope.js');

@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { footerNavigation } from '../utils/footerNavigation';
 import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
 import { filterNavItems } from '../utils/featureAccess';
+import { JOIN_TEAM_OPEN_EVENT, consumeJoinTeamAfterLogin } from '../utils/joinTeam';
 import { useSupportWorkspaceAccess } from '../hooks/useSupportWorkspaceAccess';
 import useAccessProjection from '../hooks/useAccessProjection';
 import './Footer.css';
@@ -23,7 +24,9 @@ export default function Footer() {
   const [vortexOpen, setVortexOpen] = useState(false);
   const [vortexPrefill, setVortexPrefill] = useState('');
 
-  // After login, reopen Vortex with a token saved before sign-in.
+  // After login, reopen Vortex with a token saved before sign-in, or open
+  // the dialog for a visitor who tapped "Join a team with a code" while
+  // signed out (JoinTeamButton stashes oxs:openJoinTeam first, D-1686).
   useEffect(() => {
     if (!user) return;
     try {
@@ -33,10 +36,19 @@ export default function Footer() {
         setVortexPrefill(pending);
         setVortexOpen(true);
       }
+      if (consumeJoinTeamAfterLogin()) setVortexOpen(true);
     } catch {
       /* ignore */
     }
   }, [user]);
+
+  // The Vortex dialog has no route: Careers empty states open this same
+  // dialog by dispatching oxsteed:open-join-team (see utils/joinTeam).
+  useEffect(() => {
+    const open = () => setVortexOpen(true);
+    window.addEventListener(JOIN_TEAM_OPEN_EVENT, open);
+    return () => window.removeEventListener(JOIN_TEAM_OPEN_EVENT, open);
+  }, []);
   // Reads from the shared CookieConsentProvider - openSettings() here will
   // update the same showSettings state that <CookieConsent> is listening to.
   const { openSettings } = useCookieConsentContext();

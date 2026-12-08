@@ -35781,7 +35781,25 @@
       "radius": "Distance",
       "withinKm": "Within {{km}} km",
       "search": "Search",
-      "postalNotFound": "We could not find that postal code. Check it and try again."
+      "postalNotFound": "We could not find that postal code. Check it and try again.",
+      "city": "City",
+      "cityNotFound": "We could not match that city to a location. Try a postal code instead."
+    },
+    "landing": {
+      "values": {
+        "pay": {
+          "title": "Transparent Pay",
+          "body": "Every role shows its pay before you apply."
+        },
+        "history": {
+          "title": "Verified History",
+          "body": "Employers see your verified OxSteed work history."
+        },
+        "local": {
+          "title": "Local Impact",
+          "body": "Find work near you, with businesses in your community."
+        }
+      }
     },
     "workplace": {
       "remote": "Remote",
@@ -36010,14 +36028,68 @@
       "subtitle": "Your applications, offers, invitations and job profile in one place.",
       "tabs": {
         "applications": "Applications",
+        "saved": "My Saved Jobs",
+        "invitations": "Invitations & Offers",
         "jobs": "Jobs for you",
-        "invitations": "Invitations",
-        "profile": "Profile",
-        "privacy": "Privacy",
-        "tracker": "My jobs",
-        "alerts": "Alerts",
-        "resume": "Résumé",
-        "settings": "Settings"
+        "profile": "Profile & History",
+        "resume": "Résumé & Documents",
+        "alerts": "Alerts & Settings",
+        "privacy": "Privacy"
+      },
+      "uploadResume": "Upload Résumé",
+      "stats": {
+        "applications": "Applications",
+        "applicationsValue": "{{active}} Active, {{completed}} Completed",
+        "applicationsValueNone": "No applications yet",
+        "stepApplied": "Applied",
+        "stepScreening": "Screening",
+        "stepInterview": "Interview",
+        "stepOffer": "Offer",
+        "invitations": "Invitations & Offers",
+        "invitationsValue": "{{pending}} Pending, {{archived}} Archived",
+        "invitationsHint": "Employers can invite you directly based on your verified history",
+        "saved": "Saved & Alerts",
+        "savedValue": "{{saved}} saved jobs, {{alerts}} job alerts",
+        "history": "Verified Work History",
+        "historyValue_one": "{{count}} verified record",
+        "historyValue_other": "{{count}} verified records",
+        "historyEmpty": "No verified history yet",
+        "historyHint": "Verified facts from your linked work history",
+        "readyToApply": "Ready to apply?"
+      },
+      "strength": {
+        "title": "Candidate Profile Strength",
+        "completeProfile": "Complete Profile",
+        "identity": "Verified Identity",
+        "history": "Work History linked",
+        "skills": "Core Skills added",
+        "resume": "Upload updated Résumé",
+        "salary": "Add target salary"
+      },
+      "recommended": {
+        "title": "Recommended Roles For You",
+        "basedOn": "Based on {{place}}"
+      },
+      "prefs": {
+        "title": "Job Search Preferences",
+        "location": "Location",
+        "jobTypes": "Job types",
+        "status": "Status",
+        "notSet": "Not set",
+        "notOpen": "Not open to opportunities",
+        "edit": "Edit Preferences"
+      },
+      "resources": {
+        "title": "Quick Resources",
+        "howItWorks": "How OxSteed Hiring Works",
+        "interviewPrep": "Interview Prep Guide"
+      },
+      "empty": {
+        "noApplicationsTitle": "You haven't applied to any roles yet",
+        "noApplicationsBody": "Explore open roles matching your profile, or finish setting up your verified history to apply in 1 click.",
+        "completeProfile": "Complete Candidate Profile",
+        "noSavedTitle": "No saved jobs yet",
+        "noSavedBody": "Save jobs to come back to them later."
       }
     },
     "interview": {
@@ -36883,6 +36955,7 @@
           "guest_apply": "Guest apply allowed"
         },
         "clear": "Clear filters",
+        "browseAll": "Browse all roles",
         "results_one": "{{count}} job",
         "results_other": "{{count}} jobs",
         "pages": "Pages",
@@ -37233,6 +37306,32 @@
           "name": "Name"
         },
         "verifiedOnly": "Verified only",
+        "companyType": "Company type",
+        "companyTypes": {
+          "all": "All types",
+          "food": "Restaurant & Food",
+          "services": "Services",
+          "retail": "Retail & Shop",
+          "beauty": "Beauty & Wellness",
+          "consulting": "Consulting & Pro",
+          "health": "Healthcare",
+          "auto": "Auto & Transport"
+        },
+        "hiringStatus": "Hiring status",
+        "hiringStatuses": {
+          "hiring": "Hiring now",
+          "urgent": "Urgently hiring",
+          "all": "All companies"
+        },
+        "topRated": "Top rated 4.5+",
+        "count_one": "{{count}} company hiring",
+        "count_other": "{{count}} companies hiring",
+        "viewProfile": "View Company Profile",
+        "viewJobs_one": "View {{count}} job",
+        "viewJobs_other": "View {{count}} jobs",
+        "perks": {
+          "benefits": "Benefits"
+        },
         "none": "No companies match.",
         "openJobs_one": "{{count}} open job",
         "openJobs_other": "{{count}} open jobs",
@@ -37304,7 +37403,13 @@
         "jobTitle": "Job title",
         "country": "Country",
         "region": "State or region",
+        "location": "Location",
+        "locationPlaceholder": "City or town",
         "currency": "Currency",
+        "currencyRequired": "Enter a 3-letter currency code.",
+        "currencyPlaceholder": "3-letter code",
+        "countryPlaceholder": "Search for a country",
+        "needCurrencyOrCountry": "Add a currency, or pick a country it can be derived from.",
         "show": "Show pay",
         "notEnough_one": "Not enough data yet ({{count}} data point). Try a broader title.",
         "notEnough_other": "Not enough data yet ({{count}} data points). Try a broader title.",
@@ -37319,9 +37424,16 @@
         },
         "basis_one": "Based on {{count}} data point: {{postings}} from job posts and {{reports}} from pay reports.",
         "basis_other": "Based on {{count}} data points: {{postings}} from job posts and {{reports}} from pay reports.",
+        "viewJobs_one": "View {{count}} open role",
+        "viewJobs_other": "View {{count}} open roles",
         "method": "Yearly figures assume 2,080 working hours. Individual reports are only used once at least five people report the same job, and are checked before they count.",
         "share": "Share your pay",
         "shareHint": "Anonymous. Only people who work or worked here can share pay.",
+        "addPay": "Add your pay report",
+        "employer": "Employer",
+        "employerPlaceholder": "Search for the employer",
+        "employerRequired": "Choose the employer you worked for.",
+        "signInToShare": "Sign in to share your pay.",
         "amount": "Pay",
         "submit": "Share pay",
         "thanks": "Thanks. Your pay report is anonymous.",
@@ -37336,6 +37448,13 @@
         "contents": "On this page",
         "link": "Read our interview tips",
         "buildResume": "Build your résumé",
+        "checklist": {
+          "title": "Quick checklist",
+          "item1": "ID and work authorization ready",
+          "item2": "Quiet place with good signal",
+          "item3": "Arrive ten minutes early",
+          "item4": "One or two questions ready for the employer"
+        },
         "sections": {
           "before": {
             "title": "Before the interview",
@@ -37346,6 +37465,10 @@
           },
           "questions": {
             "title": "Common questions",
+            "q1": "Tell me about yourself",
+            "q2": "Why do you want to work here?",
+            "q3": "When can you start, and which shifts can you work?",
+            "q4": "Questions you can ask",
             "p1": "“Tell me about yourself”: two or three sentences about your work, then why this job.",
             "p2": "“Why do you want to work here?”: connect something real about the company to what you are good at.",
             "p3": "“When can you start and which shifts can you work?”: answer clearly and honestly.",

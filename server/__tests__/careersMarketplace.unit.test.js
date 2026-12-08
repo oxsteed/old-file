@@ -17,6 +17,7 @@ const { band, MATCH_SCHEMA } = require('../services/careers/marketplace/aiMatch'
 const { ENTITLEMENTS } = require('../services/careers/marketplace/plans');
 const { roomName, MAX_PEERS, MAX_SIGNAL_BYTES } = require('../realtime/careersInterviewRoom');
 const { safeReturnTo } = require('../services/careers/marketplace/calendarSync');
+const { summarizeDirectoryOpenings } = require('../services/careers/marketplace/employers');
 
 describe('screener questions', () => {
   test('presets can be deal-breakers only with an expected answer', () => {
@@ -193,5 +194,48 @@ describe('notification templates', () => {
     }
     // Each language has its own text (no silent English fallback).
     expect(seen.size).toBe(5);
+  });
+});
+
+describe('employer directory summary (D-1702)', () => {
+  const op = (over = {}) => ({
+    title: 'Line cook', min: 15, max: 19, period: 'hourly', currency: 'USD',
+    same_day: false, urgent: false, has_benefits: false, path_stage: 'part_time', ...over,
+  });
+  test('pay is the hourly-equivalent range in the most common currency', () => {
+    const s = summarizeDirectoryOpenings([
+      op({ title: 'Grill cook', min: 15, max: 19 }),
+      op({ title: 'Dishwasher', min: 12, max: 14 }),
+      op({ title: 'Manager', min: 52000, max: 62400, period: 'yearly' }),
+    ]);
+    expect(s.pay).toEqual({ min: 12, max: 30, currency_code: 'USD', period: 'hourly' });
+  });
+  test('openings in another currency do not widen the range', () => {
+    const s = summarizeDirectoryOpenings([
+      op({ min: 15, max: 19 }),
+      op({ title: 'Chef', min: 40, max: 50, currency: 'EUR' }),
+    ]);
+    expect(s.pay).toEqual({ min: 15, max: 19, currency_code: 'USD', period: 'hourly' });
+  });
+  test('no pay-bearing opening means no pay line, never a guessed one', () => {
+    expect(summarizeDirectoryOpenings([op({ min: null, max: null })]).pay).toBeNull();
+    expect(summarizeDirectoryOpenings([]).pay).toBeNull();
+    expect(summarizeDirectoryOpenings(undefined).pay).toBeNull();
+  });
+  test('perks come only from real opening signals', () => {
+    const s = summarizeDirectoryOpenings([
+      op({ same_day: true, urgent: true, has_benefits: true, path_stage: 'full_time' }),
+      op({ title: 'Dishwasher' }),
+    ]);
+    expect(s.perks).toEqual(['same_day', 'immediate_start', 'benefits', 'full_time']);
+    expect(summarizeDirectoryOpenings([op()]).perks).toEqual([]);
+    expect(summarizeDirectoryOpenings([op()], true).perks).toEqual(['same_day']);
+  });
+  test('roles are up to three distinct titles, most recent first', () => {
+    const s = summarizeDirectoryOpenings([
+      op({ title: 'Grill cook' }), op({ title: 'Dishwasher' }),
+      op({ title: 'Grill cook' }), op({ title: 'Server' }), op({ title: 'Host' }),
+    ]);
+    expect(s.roles).toEqual(['Grill cook', 'Dishwasher', 'Server']);
   });
 });

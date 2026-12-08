@@ -129,6 +129,14 @@ while (queue.length) {
         if (!privateElement) {
           total++;
           if (attr('data-track')&&ts.isStringLiteral(attr('data-track').initializer)) {named++;elementKeys.add(attr('data-track').initializer.text);}
+          else if (attr('data-track')) {
+            // Dynamic key (e.g. data-track={trackKey}): already tracked at
+            // runtime, and its value must already be registered elsewhere
+            // (JoinTeamButton's ui.footer.vortex_redeem lives on the footer
+            // button). Never insert a second attribute here: a duplicate
+            // data-track is invalid JSX.
+            named++;
+          }
           else {
             sequence++;
             const key = `ui.${crypto.createHash('sha256').update(relative).digest('hex').slice(0, 10)}.${sequence}`;

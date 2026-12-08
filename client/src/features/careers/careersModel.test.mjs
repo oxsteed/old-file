@@ -18,8 +18,20 @@ test('opening form requires pay and keeps the range ordered', () => {
   assert.equal(errs.compensation_min, 'payRequired');
   assert.equal(errs.compensation_max, 'payRequired');
   assert.equal(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', compensation_min: 20, compensation_max: 10 }).compensation_max, 'maxBelowMin');
-  assert.deepEqual(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', compensation_min: 15, compensation_max: 19 }), {});
+  assert.deepEqual(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', country_code: 'FR', compensation_min: 15, compensation_max: 19 }), {});
   assert.equal(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', compensation_min: 1, compensation_max: 2, background_check_required: true }).background_check_reason, 'required');
+});
+
+test('new openings start with no country or currency default (D-1688)', () => {
+  assert.equal(EMPTY_OPENING.country_code, '');
+  assert.equal(EMPTY_OPENING.currency_code, '');
+  // Fail closed: an on-site opening with no country picked is invalid until
+  // the employer chooses one; remote openings stay exempt.
+  assert.equal(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', compensation_min: 15, compensation_max: 19 }).country_code, 'required');
+  assert.deepEqual(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', workplace_type: 'remote', compensation_min: 15, compensation_max: 19 }), {});
+  // An existing row still round-trips its stored country and currency.
+  assert.equal(openingToForm({ country_code: 'US', currency_code: 'USD' }).country_code, 'US');
+  assert.equal(openingToForm({ country_code: 'US', currency_code: 'USD' }).currency_code, 'USD');
 });
 
 test('form payload: lists split, EOR only on shift/seasonal/temporary, platform drops team fields', () => {
@@ -148,4 +160,37 @@ test('offerConditionsFor mirrors identity, background check and EOR', async () =
   const { offerConditionsFor } = await import('./careersModel.js');
   assert.deepEqual(offerConditionsFor({}), ['identity_verified']);
   assert.deepEqual(offerConditionsFor({ background_check_required: true, employer_model: 'oxsteed_eor' }), ['identity_verified', 'background_check', 'eor_enrollment']);
+});
+
+test('profileStrength scores five equal items from the loaded profile (D-1731)', async () => {
+  const { profileStrength } = await import('./careersModel.js');
+  const empty = profileStrength({}, []);
+  assert.equal(empty.percent, 0);
+  assert.equal(empty.done, 0);
+  assert.deepEqual(empty.items, { identity: false, history: false, skills: false, resume: false, salary: false });
+  const full = profileStrength(
+    { skill_codes: ['cooking'], has_resume: true, min_pay_cents: 2000 },
+    [{ fact_type: 'id_verified' }, { fact_type: 'completed_jobs' }],
+  );
+  assert.equal(full.percent, 100);
+  assert.equal(full.done, 5);
+  // One verified fact that is not identity still counts as linked history.
+  const partial = profileStrength({ skill_codes: [], has_resume: false }, [{ fact_type: 'tenure' }]);
+  assert.equal(partial.percent, 20);
+  assert.equal(partial.items.history, true);
+  assert.equal(partial.items.identity, false);
+  // A zero target salary counts as set; a missing one does not.
+  assert.equal(profileStrength({ min_pay_cents: 0 }, []).items.salary, true);
+  assert.equal(profileStrength({}, []).items.salary, false);
+});
+
+test('applicationStageStep follows the highest stage reached (D-1732)', async () => {
+  const { applicationStageStep } = await import('./careersModel.js');
+  assert.equal(applicationStageStep([]), -1);
+  assert.equal(applicationStageStep([{ stage: 'received' }]), 0);
+  assert.equal(applicationStageStep([{ stage: 'received' }, { stage: 'screening' }]), 1);
+  assert.equal(applicationStageStep([{ stage: 'assessment' }]), 2);
+  assert.equal(applicationStageStep([{ stage: 'offer' }, { stage: 'rejected' }]), 3);
+  assert.equal(applicationStageStep([{ stage: 'rejected' }]), -1);
+  assert.equal(applicationStageStep([{ stage: 'hired' }]), 3);
 });

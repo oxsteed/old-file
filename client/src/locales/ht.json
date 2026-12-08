@@ -35781,7 +35781,25 @@
       "radius": "Distans",
       "withinKm": "Mwens pase {{km}} km",
       "search": "Chèche",
-      "postalNotFound": "Nou pa jwenn kòd postal sa a. Tcheke l epi eseye ankò."
+      "postalNotFound": "Nou pa jwenn kòd postal sa a. Tcheke l epi eseye ankò.",
+      "city": "Vil",
+      "cityNotFound": "Nou pa t kapab jwenn vil sa a sou kat la. Eseye yon kòd postal."
+    },
+    "landing": {
+      "values": {
+        "pay": {
+          "title": "Salè klè",
+          "body": "Chak pòs montre salè li anvan ou aplike."
+        },
+        "history": {
+          "title": "Istorik verifye",
+          "body": "Anplwayè yo wè istorik travay OxSteed ou ki verifye."
+        },
+        "local": {
+          "title": "Enpak lokal",
+          "body": "Jwenn travay toupre ou, ak biznis nan kominote ou."
+        }
+      }
     },
     "workplace": {
       "remote": "A distans",
@@ -36010,14 +36028,68 @@
       "subtitle": "Aplikasyon w, òf ou, envitasyon w ak pwofil travay ou nan yon sèl kote.",
       "tabs": {
         "applications": "Aplikasyon",
+        "saved": "Travay mwen anrejistre yo",
+        "invitations": "Envitasyon ak òf",
         "jobs": "Travay pou ou",
-        "invitations": "Envitasyon",
-        "profile": "Pwofil",
-        "privacy": "Konfidansyalite",
-        "tracker": "Travay mwen yo",
-        "alerts": "Alèt",
-        "resume": "CV",
-        "settings": "Paramèt"
+        "profile": "Pwofil ak istwa",
+        "resume": "CV ak dokiman",
+        "alerts": "Alèt ak paramèt",
+        "privacy": "Konfidansyalite"
+      },
+      "uploadResume": "Voye yon CV",
+      "stats": {
+        "applications": "Aplikasyon",
+        "applicationsValue": "{{active}} aktif, {{completed}} konplete",
+        "applicationsValueNone": "Ou poko aplike pou okenn travay",
+        "stepApplied": "Aplike",
+        "stepScreening": "Seleksyon",
+        "stepInterview": "Entèvyou",
+        "stepOffer": "Òf",
+        "invitations": "Envitasyon ak òf",
+        "invitationsValue": "{{pending}} an atant, {{archived}} achive",
+        "invitationsHint": "Anplwayè yo ka envite w dirèkteman dapre istwa verifye ou",
+        "saved": "Anrejistre ak alèt",
+        "savedValue": "{{saved}} travay anrejistre, {{alerts}} alèt travay",
+        "history": "Istwa travay verifye",
+        "historyValue_one": "{{count}} dosye verifye",
+        "historyValue_other": "{{count}} dosye verifye",
+        "historyEmpty": "Ou poko gen istwa verifye",
+        "historyHint": "Enfòmasyon verifye nan istwa travay ou lye a",
+        "readyToApply": "Ou pare pou aplike?"
+      },
+      "strength": {
+        "title": "Fòs pwofil kandida a",
+        "completeProfile": "Konplete pwofil la",
+        "identity": "Idantite verifye",
+        "history": "Istwa travay lye",
+        "skills": "Konpetans prensipal yo ajoute",
+        "resume": "Voye yon CV ajou",
+        "salary": "Ajoute salè ou vize a"
+      },
+      "recommended": {
+        "title": "Wòl yo rekòmande pou ou",
+        "basedOn": "Dapre {{place}}"
+      },
+      "prefs": {
+        "title": "Preferans rechèch travay",
+        "location": "Kote",
+        "jobTypes": "Kalite travay",
+        "status": "Estati",
+        "notSet": "Pa defini",
+        "notOpen": "Pa ouvè pou opòtinite",
+        "edit": "Modifye preferans yo"
+      },
+      "resources": {
+        "title": "Resous rapid",
+        "howItWorks": "Kijan anboch OxSteed fonksyone",
+        "interviewPrep": "Gid pou prepare entèvyou"
+      },
+      "empty": {
+        "noApplicationsTitle": "Ou poko aplike pou okenn wòl",
+        "noApplicationsBody": "Gade wòl ki louvri yo ki koresponn ak pwofil ou, oswa fini mete istwa verifye ou an plas pou aplike nan 1 klik.",
+        "completeProfile": "Konplete pwofil kandida a",
+        "noSavedTitle": "Ou poko anrejistre okenn travay",
+        "noSavedBody": "Anrejistre travay pou tounen sou yo pita."
       }
     },
     "interview": {
@@ -36883,6 +36955,7 @@
           "guest_apply": "Aplike kòm envite pèmèt"
         },
         "clear": "Efase filtè yo",
+        "browseAll": "Wè tout pòs yo",
         "results_one": "{{count}} travay",
         "results_other": "{{count}} travay",
         "pages": "Paj yo",
@@ -37233,6 +37306,32 @@
           "name": "Non"
         },
         "verifiedOnly": "Sèlman sa ki verifye",
+        "companyType": "Kalite konpayi",
+        "companyTypes": {
+          "all": "Tout kalite",
+          "food": "Restoran ak manje",
+          "services": "Sèvis",
+          "retail": "Komès ak boutik",
+          "beauty": "Bote ak byennèt",
+          "consulting": "Konsiltasyon ak pwofesyonèl",
+          "health": "Sante",
+          "auto": "Oto ak transpò"
+        },
+        "hiringStatus": "Estati anbochaj",
+        "hiringStatuses": {
+          "hiring": "Y ap anboche kounye a",
+          "urgent": "Anbochaj ijan",
+          "all": "Tout konpayi yo"
+        },
+        "topRated": "Pi byen note 4.5+",
+        "count_one": "{{count}} konpayi ap anboche",
+        "count_other": "{{count}} konpayi ap anboche",
+        "viewProfile": "Wè pwofil konpayi an",
+        "viewJobs_one": "Wè {{count}} djòb",
+        "viewJobs_other": "Wè {{count}} djòb",
+        "perks": {
+          "benefits": "Benefis"
+        },
         "none": "Pa gen konpayi ki koresponn.",
         "openJobs_one": "{{count}} travay louvri",
         "openJobs_other": "{{count}} travay louvri",
@@ -37304,7 +37403,13 @@
         "jobTitle": "Tit travay",
         "country": "Peyi",
         "region": "Eta oswa rejyon",
+        "location": "Kote",
+        "locationPlaceholder": "Vil oswa bouk",
         "currency": "Lajan",
+        "currencyRequired": "Antre yon kòd lajan 3 lèt.",
+        "currencyPlaceholder": "Kòd 3 lèt",
+        "countryPlaceholder": "Chèche yon peyi",
+        "needCurrencyOrCountry": "Mete yon lajan oswa chwazi yon peyi pou nou ka jwenn li.",
         "show": "Montre salè yo",
         "notEnough_one": "Poko gen ase done ({{count}} done). Eseye yon tit pi jeneral.",
         "notEnough_other": "Poko gen ase done ({{count}} done). Eseye yon tit pi jeneral.",
@@ -37319,9 +37424,16 @@
         },
         "basis_one": "Baze sou {{count}} done: {{postings}} nan travay ak {{reports}} nan rapò salè.",
         "basis_other": "Baze sou {{count}} done: {{postings}} nan travay ak {{reports}} nan rapò salè.",
+        "viewJobs_one": "Wè {{count}} djòb ki louvri",
+        "viewJobs_other": "Wè {{count}} djòb ki louvri",
         "method": "Chif chak ane yo konte 2,080 èdtan travay. Nou sèvi ak rapò endividyèl sèlman lè omwen senk moun rapòte menm pòs la, epi nou verifye yo anvan nou konte yo.",
         "share": "Pataje salè ou",
         "shareHint": "Li anonim. Se sèlman moun ki travay oswa ki te travay la ki ka pataje salè yo.",
+        "addPay": "Ajoute rapò peye ou",
+        "employer": "Anplwayè",
+        "employerPlaceholder": "Chèche anplwayè a",
+        "employerRequired": "Chwazi anplwayè ou te travay pou li a.",
+        "signInToShare": "Konekte pou w pataje peye ou.",
         "amount": "Salè",
         "submit": "Pataje salè",
         "thanks": "Mèsi. Rapò salè ou anonim.",
@@ -37336,6 +37448,13 @@
         "contents": "Sou paj sa a",
         "link": "Li konsèy nou pou entèvyou",
         "buildResume": "Fè CV ou",
+        "checklist": {
+          "title": "Lis rapid",
+          "item1": "Kat idantite ak otorizasyon travay pare",
+          "item2": "Yon kote kalm ak bon siyal",
+          "item3": "Rive dis minit anvan",
+          "item4": "Youn oswa de kesyon pare pou anplwayè a"
+        },
         "sections": {
           "before": {
             "title": "Anvan entèvyou a",
@@ -37346,6 +37465,10 @@
           },
           "questions": {
             "title": "Kesyon abityèl",
+            "q1": "Pale m de ou",
+            "q2": "Poukisa ou vle travay isit la?",
+            "q3": "Kilè ou ka kòmanse, epi ki orè ou ka travay?",
+            "q4": "Kesyon ou ka poze",
             "p1": "“Pale m de ou”: de oswa twa fraz sou travay ou ak poukisa ou vle travay sa a.",
             "p2": "“Poukisa ou vle travay isit la?”: konekte yon bagay vre sou konpayi an ak sa ou fè byen.",
             "p3": "“Ki lè ou ka kòmanse, ki orè ou ka fè?”: reponn klè ak onètete.",
@@ -53522,7 +53645,7 @@
       "open": "Louvri",
       "unpaid": "Poko peye: {{amount}}",
       "loadFailed": "Nou pa t kapab chaje detay konvesasyon an.",
-    "createBooking": "Kreye rezervasyon"
+      "createBooking": "Kreye rezervasyon"
     },
     "pay": {
       "shortcut": "Peye {{amount}}"
@@ -53914,9 +54037,7 @@
     "expandComposer": "Elaji redaktè a",
     "collapseComposer": "Redui redaktè a",
     "sendVoiceNote": "Voye nòt vokal la"
-  }
-,
-
+  },
   "msgSearch": {
     "listPlaceholder": "Chèche nan tout mesaj yo",
     "inThreadPlaceholder": "Chèche nan konvèsasyon sa a",

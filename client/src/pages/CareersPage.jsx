@@ -6,10 +6,12 @@ import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import JsonLd, { buildItemList } from '../components/JsonLd';
 import CountrySelect from '../components/CountrySelect';
+import JoinTeamButton from '../components/JoinTeamButton';
 import { useAuth } from '../context/AuthContext';
 import { useCookieConsentContext } from '../context/CookieConsentContext';
 import { hasGlobalPrivacyControl } from '../utils/consentScripts';
 import { createCareerAlert, listPublicCareerOpenings, trackCareerImpressions } from '../api/careers';
+import { suggestLocation } from '../api/geo';
 import { LoadError, useCareerErrors } from '../components/careers/ui';
 import OpeningCard from '../components/careers/OpeningCard';
 import HiringNear from '../components/careers/HiringNear';
@@ -19,7 +21,7 @@ import SearchSkeleton from '../components/careers/SearchSkeleton';
 import WorkProfileBanner from '../components/careers/WorkProfileBanner';
 import { DEPARTMENTS, PATH_STAGES, PAY_PERIODS, WORKPLACE_TYPES } from '../features/careers/careersModel';
 import {
-  alertCriteriaFrom, EXPERIENCE_LEVELS, INDUSTRIES, pageList, POSTED_WITHIN_DAYS, SEARCH_SORTS, searchParamsFrom,
+  alertCriteriaFrom, citySuggestionPostalCode, EXPERIENCE_LEVELS, INDUSTRIES, pageList, POSTED_WITHIN_DAYS, SEARCH_SORTS, searchParamsFrom,
 } from '../features/careers/marketplaceModel';
 import '../styles/CareerSystem.css';
 
@@ -33,13 +35,30 @@ export default function CareersPage() {
   const { businessId } = useParams();
   const errorText = useCareerErrors();
   const blank = {
-    q: '', country: '', workplace: '', employer: '', path: '', department: '', near: '', radius_km: 25,
+    q: '', city: '', country: '', workplace: '', employer: '', path: '', department: '', near: '', radius_km: 25,
     industry: '', experience: '', posted_within: '', pay_min: '', pay_period: 'hourly',
     same_day: false, urgent: false, sponsorship: false, guest_apply: false,
     sort: 'newest', page_size: 20,
   };
-  const [filters, setFilters] = useState(blank);
-  const [applied, setApplied] = useState(blank);
+  // Slice C (D-1714): deep links (e.g. the Salaries "View N open roles"
+  // link) hydrate the search from the URL so the landing page shows the
+  // matching roles instead of an unfiltered list. Employer-scoped views
+  // ignore the query string. Only q/country/city are read; a hydrated city
+  // still resolves through the D-1691 geo-suggest path on mount.
+  const urlFilters = () => {
+    if (businessId) return null;
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const next = {};
+      if (sp.get('q')) next.q = sp.get('q').slice(0, 120);
+      if (sp.get('country')) next.country = sp.get('country').slice(0, 2).toUpperCase();
+      if (sp.get('city')) next.city = sp.get('city').slice(0, 120);
+      return Object.keys(next).length ? next : null;
+    } catch { return null; }
+  };
+  const initialFilters = () => ({ ...blank, ...(urlFilters() || {}) });
+  const [filters, setFilters] = useState(initialFilters);
+  const [applied, setApplied] = useState(initialFilters);
   const [page, setPage] = useState(1);
   const [more, setMore] = useState(false);
   const [rows, setRows] = useState([]);
@@ -49,6 +68,10 @@ export default function CareersPage() {
   const [nearFound, setNearFound] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Slice A (D-1691): the postal code the last city search resolved to,
+  // and whether the typed city could not be matched to a location.
+  const [resolvedNear, setResolvedNear] = useState('');
+  const [cityUnresolved, setCityUnresolved] = useState(false);
   const [quick, setQuick] = useState(null);
   const [sent, setSent] = useState(() => new Set());
   const searchRoot = useRef(null);
@@ -79,6 +102,18 @@ export default function CareersPage() {
   }, [applied, businessId, page]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Slice C (D-1714): a hydrated city resolves through the same D-1691
+  // geo-suggest path as a typed city, so a deep link narrows by location
+  // instead of searching un-narrowed. Runs once on mount.
+  const hydratedCity = useRef(false);
+  useEffect(() => {
+    if (hydratedCity.current) return;
+    hydratedCity.current = true;
+    const initial = urlFilters();
+    if (initial?.city) submitSearch(null, { ...blank, ...initial });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!analyticsConsent || hasGlobalPrivacyControl() || typeof IntersectionObserver !== 'function'
@@ -119,7 +154,6 @@ export default function CareersPage() {
 
   const set = (key) => (value) => setFilters((prev) => ({ ...prev, [key]: value }));
   const search = (next = filters) => { setApplied(next); setPage(1); };
-  const clearAll = () => { setFilters(blank); search(blank); };
   const goTo = (n) => { setPage(n); window.scrollTo?.({ top: 0, behavior: 'smooth' }); };
   const criteria = alertCriteriaFrom(applied);
   const saveAlert = async () => {
@@ -128,6 +162,61 @@ export default function CareersPage() {
       toast.success(t('careers.mk.alerts.created'));
     } catch (err) { toast.error(errorText(err)); }
   };
+
+  // Slice A (D-1691): the openings API has no city filter, so a typed city
+  // resolves through the existing /geo/suggest endpoint to a postal code
+  // and reuses the existing `near` + radius search. A manually typed postal
+  // code always wins over the city; a city that resolves to no postal code
+  // searches un-narrowed and shows a hint instead of guessing a location.
+  const submitSearch = async (event, overrides = {}) => {
+    if (event) event.preventDefault();
+    const next = { ...filters, ...overrides };
+    const city = String(next.city || '').trim();
+    const near = String(next.near || '').trim();
+    if (city && (!near || near === resolvedNear)) {
+      try {
+        const zip = citySuggestionPostalCode(await suggestLocation(city));
+        if (zip) {
+          next.near = zip;
+          setResolvedNear(zip);
+          setCityUnresolved(false);
+        } else {
+          setCityUnresolved(true);
+        }
+      } catch {
+        setCityUnresolved(true);
+      }
+    } else if (!city) {
+      setResolvedNear('');
+      setCityUnresolved(false);
+    } else {
+      setCityUnresolved(false);
+    }
+    setFilters(next);
+    search(next);
+  };
+
+  // Editing the city invalidates the postal code it previously resolved to,
+  // so a stale zip never narrows a search for a different city.
+  const setCity = (value) => {
+    setFilters((prev) => ({ ...prev, city: value, near: prev.near === resolvedNear ? '' : prev.near }));
+    if (resolvedNear) setResolvedNear('');
+    if (String(value || '').trim() === '') setCityUnresolved(false);
+  };
+
+  // Slice A (D-1695): clearing the filters IS browsing all roles, the
+  // unfiltered result set, so Clear filters and Browse all roles share
+  // this reset; both are kept because the guide names both actions.
+  const resetFilters = () => {
+    setFilters(blank);
+    setResolvedNear('');
+    setCityUnresolved(false);
+    search(blank);
+  };
+
+  // Slice A (D-1696): a department chip applies immediately; clicking the
+  // active chip clears the department again.
+  const pickDepartment = (d) => submitSearch(null, { department: filters.department === d ? '' : d });
 
   // Quick apply: signed-out visitors sign in first; roles that need more than
   // the two answers open the full application instead.
@@ -170,56 +259,53 @@ export default function CareersPage() {
         <form
           className="ox-search"
           role="search"
-          onSubmit={(e) => { e.preventDefault(); search(); }} data-track="ui.22e920e77f.1"
+          onSubmit={(e) => { submitSearch(e); }} data-track="ui.22e920e77f.1"
         >
-          <div className="ox-careers-panel ox-search-bar">
-            <label className="ox-field ox-field-wide">
-              <span>{t('careers.hub.roleLabel')}</span>
-              <input value={filters.q} onChange={(e) => set('q')(e.target.value)} placeholder={t('careers.searchPlaceholder')} />
-            </label>
-            <label className="ox-field">
-              <span>{t('careers.hub.postalLabel')}</span>
-              <input value={filters.near} onChange={(e) => set('near')(e.target.value)} placeholder={t('careers.filters.near')} inputMode="text" autoComplete="postal-code" />
-            </label>
-            <label className="ox-field">
-              <span>{t('careers.hub.distanceLabel')}</span>
-              <select value={filters.radius_km} onChange={(e) => set('radius_km')(Number(e.target.value))}>
-                {[5, 10, 25, 50, 100].map((r) => <option key={r} value={r}>{t('careers.filters.withinKm', { km: r })}</option>)}
+          <input aria-label={t('careers.hub.roleLabel')} value={filters.q} onChange={(e) => set('q')(e.target.value)} placeholder={t('careers.searchPlaceholder')} />
+          <input aria-label={t('careers.filters.city')} value={filters.city} onChange={(e) => setCity(e.target.value)} placeholder={t('careers.filters.city')} />
+          <input aria-label={t('careers.filters.near')} value={filters.near} onChange={(e) => set('near')(e.target.value)} placeholder={t('careers.filters.near')} />
+          <select aria-label={t('careers.filters.radius')} value={filters.radius_km} onChange={(e) => set('radius_km')(Number(e.target.value))}>
+            {[5, 10, 25, 50, 100].map((r) => <option key={r} value={r}>{t('careers.filters.withinKm', { km: r })}</option>)}
+          </select>
+          <select aria-label={t('careers.fields.workplace')} value={filters.workplace} onChange={(e) => set('workplace')(e.target.value)}>
+            <option value="">{t('careers.filters.allWorkplaces')}</option>
+            {WORKPLACE_TYPES.map((w) => <option key={w} value={w}>{t(`careers.workplace.${w}`)}</option>)}
+          </select>
+          <select aria-label={t('careers.fields.pathStage')} value={filters.path} onChange={(e) => set('path')(e.target.value)}>
+            <option value="">{t('careers.filters.allTypes')}</option>
+            {PATH_STAGES.map((p) => <option key={p} value={p}>{t(`careers.path.${p}`)}</option>)}
+          </select>
+          <select aria-label={t('careers.fields.department')} value={filters.department} onChange={(e) => set('department')(e.target.value)}>
+            <option value="">{t('careers.filters.allDepartments')}</option>
+            {DEPARTMENTS.map((d) => <option key={d} value={d}>{t(`careers.department.${d}`)}</option>)}
+          </select>
+          <button type="button" className="ox-careers-btn" aria-expanded={more} onClick={() => setMore((v) => !v)} data-track="ui.22e920e77f.2">{more ? t('careers.mk.search.fewer') : t('careers.mk.search.more')}</button>
+          <button type="submit" className="ox-careers-btn primary" data-track="ui.22e920e77f.3">{t('careers.filters.search')}</button>
+          {more ? (
+            <div className="ox-careers-form-grid">
+              <CountrySelect value={filters.country} onChange={set('country')} />
+              {!businessId ? (
+                <select aria-label={t('careers.filters.employer')} value={filters.employer} onChange={(e) => set('employer')(e.target.value)}>
+                  <option value="">{t('careers.filters.allEmployers')}</option>
+                  <option value="platform">{t('careers.filters.oxsteed')}</option>
+                  <option value="business">{t('careers.filters.businesses')}</option>
+                </select>
+              ) : null}
+              <select aria-label={t('careers.mk.search.industry')} value={filters.industry} onChange={(e) => set('industry')(e.target.value)}>
+                <option value="">{t('careers.mk.search.allIndustries')}</option>
+                {INDUSTRIES.map((x) => <option key={x} value={x}>{t(`careers.mk.industry.${x}`)}</option>)}
               </select>
-            </label>
-            <button type="submit" className="ox-careers-btn primary ox-search-go" data-track="ui.22e920e77f.3">{t('careers.filters.search')}</button>
-          </div>
-
-          <div className="ox-careers-actions ox-search-links">
-            {user ? <Link className="ox-careers-btn" to="/careers/me">{t('careers.myCareers')}</Link> : null}
-            <Link className="ox-careers-btn" to="/careers/employers">{t('careers.mk.nav.employers')}</Link>
-            <Link className="ox-careers-btn" to="/careers/salaries">{t('careers.mk.nav.salaries')}</Link>
-            <Link className="ox-careers-btn" to="/careers/interview-tips">{t('careers.mk.nav.tips')}</Link>
-          </div>
-
-          <div className="ox-careers-panel ox-filter-panel">
-            <div className="ox-filter-grid">
-              <label className="ox-field">
-                <span>{t('careers.fields.pathStage')}</span>
-                <select value={filters.path} onChange={(e) => set('path')(e.target.value)}>
-                  <option value="">{t('careers.filters.allTypes')}</option>
-                  {PATH_STAGES.map((p) => <option key={p} value={p}>{t(`careers.path.${p}`)}</option>)}
-                </select>
-              </label>
-              <label className="ox-field">
-                <span>{t('careers.fields.workplace')}</span>
-                <select value={filters.workplace} onChange={(e) => set('workplace')(e.target.value)}>
-                  <option value="">{t('careers.filters.allWorkplaces')}</option>
-                  {WORKPLACE_TYPES.map((w) => <option key={w} value={w}>{t(`careers.workplace.${w}`)}</option>)}
-                </select>
-              </label>
-              <label className="ox-field">
-                <span>{t('careers.fields.department')}</span>
-                <select value={filters.department} onChange={(e) => set('department')(e.target.value)}>
-                  <option value="">{t('careers.filters.allDepartments')}</option>
-                  {DEPARTMENTS.map((d) => <option key={d} value={d}>{t(`careers.department.${d}`)}</option>)}
-                </select>
-              </label>
+              <select aria-label={t('careers.mk.search.experience')} value={filters.experience} onChange={(e) => set('experience')(e.target.value)}>
+                <option value="">{t('careers.mk.search.anyExperience')}</option>
+                {EXPERIENCE_LEVELS.map((x) => <option key={x} value={x}>{t(`careers.mk.experience.${x}`)}</option>)}
+              </select>
+              <select aria-label={t('careers.mk.search.posted')} value={filters.posted_within} onChange={(e) => set('posted_within')(e.target.value)}>
+                <option value="">{t('careers.mk.search.anyTime')}</option>
+                {POSTED_WITHIN_DAYS.map((d) => <option key={d} value={d}>{t('careers.mk.search.postedWithin', { count: d })}</option>)}
+              </select>
+              <select aria-label={t('careers.mk.search.perPage')} value={filters.page_size} onChange={(e) => set('page_size')(Number(e.target.value))}>
+                {[10, 20, 50].map((n) => <option key={n} value={n}>{t('careers.mk.search.perPageN', { count: n })}</option>)}
+              </select>
               <label className="ox-field">
                 <span>{t('careers.mk.search.payMin')}</span>
                 <input type="number" min="0" step="0.5" inputMode="decimal" value={filters.pay_min} onChange={(e) => set('pay_min')(e.target.value)} />
@@ -230,55 +316,51 @@ export default function CareersPage() {
                   {PAY_PERIODS.map((p) => <option key={p} value={p}>{t(`careers.period.${p}`)}</option>)}
                 </select>
               </label>
-              <div className="ox-field">
-                <span>&nbsp;</span>
-                <button type="button" className="ox-careers-btn" aria-expanded={more} onClick={() => setMore((v) => !v)} data-track="ui.22e920e77f.2">
-                  {more ? t('careers.mk.search.fewer') : t('careers.mk.search.more')}
-                </button>
-              </div>
             </div>
-
-            {more ? (
-              <div className="ox-careers-form-grid ox-filter-more">
-                <CountrySelect value={filters.country} onChange={set('country')} />
-                {!businessId ? (
-                  <select aria-label={t('careers.filters.employer')} value={filters.employer} onChange={(e) => set('employer')(e.target.value)}>
-                    <option value="">{t('careers.filters.allEmployers')}</option>
-                    <option value="platform">{t('careers.filters.oxsteed')}</option>
-                    <option value="business">{t('careers.filters.businesses')}</option>
-                  </select>
-                ) : null}
-                <select aria-label={t('careers.mk.search.industry')} value={filters.industry} onChange={(e) => set('industry')(e.target.value)}>
-                  <option value="">{t('careers.mk.search.allIndustries')}</option>
-                  {INDUSTRIES.map((x) => <option key={x} value={x}>{t(`careers.mk.industry.${x}`)}</option>)}
-                </select>
-                <select aria-label={t('careers.mk.search.experience')} value={filters.experience} onChange={(e) => set('experience')(e.target.value)}>
-                  <option value="">{t('careers.mk.search.anyExperience')}</option>
-                  {EXPERIENCE_LEVELS.map((x) => <option key={x} value={x}>{t(`careers.mk.experience.${x}`)}</option>)}
-                </select>
-                <select aria-label={t('careers.mk.search.posted')} value={filters.posted_within} onChange={(e) => set('posted_within')(e.target.value)}>
-                  <option value="">{t('careers.mk.search.anyTime')}</option>
-                  {POSTED_WITHIN_DAYS.map((d) => <option key={d} value={d}>{t('careers.mk.search.postedWithin', { count: d })}</option>)}
-                </select>
-                <select aria-label={t('careers.mk.search.perPage')} value={filters.page_size} onChange={(e) => set('page_size')(Number(e.target.value))}>
-                  {[10, 20, 50].map((n) => <option key={n} value={n}>{t('careers.mk.search.perPageN', { count: n })}</option>)}
-                </select>
-              </div>
-            ) : null}
-
-            <div className="ox-filter-flags">
-              {FLAGS.map((k) => (
-                <label key={k} className={`ox-flag${filters[k] ? ' on' : ''}`}>
-                  <input type="checkbox" checked={filters[k]} onChange={(e) => set(k)(e.target.checked)} data-track="ui.22e920e77f.4" />
-                  <span>{t(`careers.mk.search.flags.${k}`)}</span>
-                </label>
-              ))}
-              <button type="button" className="ox-link-btn" onClick={clearAll} data-track="ui.22e920e77f.5">{t('careers.mk.search.clear')}</button>
-            </div>
+          ) : null}
+          <div className="ox-filter-flags">
+            {FLAGS.map((k) => (
+              <label key={k} className={`ox-flag${filters[k] ? ' on' : ''}`}>
+                <input type="checkbox" checked={filters[k]} onChange={(e) => set(k)(e.target.checked)} data-track="ui.22e920e77f.4" />
+                <span>{t(`careers.mk.search.flags.${k}`)}</span>
+              </label>
+            ))}
+            <button type="button" className="ox-careers-btn" onClick={resetFilters} data-track="ui.22e920e77f.5">{t('careers.mk.search.clear')}</button>
           </div>
         </form>
-
+        {cityUnresolved ? <p className="ox-careers-error">{t('careers.filters.cityNotFound')}</p> : null}
         {!nearFound ? <p className="ox-careers-error">{t('careers.filters.postalNotFound')}</p> : null}
+        <nav className="ox-careers-tabs" aria-label={t('careers.kicker')}>
+          {user ? <Link className="ox-careers-tab" to="/careers/me">{t('careers.myCareers')}</Link> : null}
+          <Link className="ox-careers-tab" to="/careers/employers">{t('careers.mk.nav.employers')}</Link>
+          <Link className="ox-careers-tab" to="/careers/salaries">{t('careers.mk.nav.salaries')}</Link>
+          <Link className="ox-careers-tab" to="/careers/interview-tips">{t('careers.mk.nav.tips')}</Link>
+        </nav>
+        {!businessId ? (
+          <>
+            <div className="ox-careers-chips" role="group" aria-label={t('careers.fields.department')}>
+              {DEPARTMENTS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={`ox-careers-chip-btn${applied.department === d ? ' active' : ''}`}
+                  aria-pressed={applied.department === d}
+                  onClick={() => pickDepartment(d)} data-track="ui.22e920e77f.10"
+                >
+                  {t(`careers.department.${d}`)}
+                </button>
+              ))}
+            </div>
+            <div className="ox-careers-values">
+              {['pay', 'history', 'local'].map((k) => (
+                <article key={k} className="ox-careers-card ox-careers-value">
+                  <h3>{t(`careers.landing.values.${k}.title`)}</h3>
+                  <p>{t(`careers.landing.values.${k}.body`)}</p>
+                </article>
+              ))}
+            </div>
+          </>
+        ) : null}
         <div className="ox-careers-row ox-results-bar">
           <p className="ox-careers-subtle" aria-live="polite">{loading ? '' : resultsText}</p>
           <div className="ox-results-tools">
@@ -309,18 +391,19 @@ export default function CareersPage() {
             </div>
           </section>
         ) : null}
-
         <section className="ox-careers-section ox-hub-section" aria-label={t('careers.hub.allRoles')}>
           <div className="ox-section-head">
             <h2>{t('careers.hub.allRoles')}</h2>
             <p className="ox-careers-subtle">{t('careers.hub.allRolesSub', { sort: t(`careers.mk.search.sorts.${applied.sort}`) })}</p>
           </div>
           {loading && !rows.length ? <SearchSkeleton /> : !rows.length ? (
-            <div className="ox-careers-panel ox-empty">
-              <p className="ox-careers-kicker">{t('careers.kicker')}</p>
-              <h3>{t('careers.noOpenings')}</h3>
-              <p className="ox-careers-subtle">{t('careers.hub.emptyHint')}</p>
-              <button type="button" className="ox-careers-btn primary" onClick={clearAll} data-track="ui.22e920e77f.10">{t('careers.mk.search.clear')}</button>
+            <div className="ox-careers-empty-state">
+              <p className="ox-careers-empty">{t('careers.noOpenings')}</p>
+              <div className="ox-careers-actions">
+                <button type="button" className="ox-careers-btn" onClick={resetFilters} data-track="ui.22e920e77f.11">{t('careers.mk.search.clear')}</button>
+                <button type="button" className="ox-careers-btn primary" onClick={resetFilters} data-track="ui.22e920e77f.12">{t('careers.mk.search.browseAll')}</button>
+                <JoinTeamButton />
+              </div>
             </div>
           ) : (
             <div className="ox-careers-grid ox-careers-grid-2">

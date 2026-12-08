@@ -344,6 +344,10 @@ function formatAuthUser(user) {
     address_line1:         user.address_line1 || null,
     address_line2:         user.address_line2 || null,
     country:               user.country || 'US',
+    // D-1709: whether users.country is the user's own (migration 908) or
+    // the 'US' default (migration 117). Clients prefill a country default
+    // only when this is true; an unconfirmed 'US' must read as unknown.
+    country_confirmed:     !!user.country_confirmed,
     display_name_preference: user.display_name_preference || 'first_name',
     business_name:         user.business_name || null,
     is_listed:             user.is_listed !== undefined ? !!user.is_listed : true,
@@ -409,6 +413,7 @@ async function login(req, res, next) {
               u.tier, u.membership_tier, u.subscription_status,
               u.id_verified, u.background_check_passed,
               u.city, u.state, u.zip_code, u.totp_enabled,
+              u.country, u.country_confirmed,
               u.trial_started_at, u.trial_ends_at, u.didit_status, u.didit_verified_at,
               u.default_mode,
               u.failed_login_attempts, u.login_locked_until,
@@ -911,6 +916,7 @@ async function loginWith2FA(req, res, next) {
        u.tier_selected, u.w9_completed, u.terms_accepted,
        u.tier, u.membership_tier, u.subscription_status, u.id_verified,
        u.background_check_passed, u.city, u.state, u.zip_code,
+       u.country, u.country_confirmed,
        u.preferred_language, u.default_mode,
        u.trial_started_at, u.trial_ends_at, u.didit_status, u.didit_verified_at,
        COALESCE(u.didit_enforcement_required, FALSE) AS didit_enforcement_required,

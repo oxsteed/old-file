@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import toast from 'react-hot-toast';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
-import CountrySelect from '../components/CountrySelect';
-import { getSalaryInsights } from '../api/careers';
+import { SuggestDropdown } from '../components/SuggestDropdown';
+import { useAuth } from '../context/AuthContext';
+import { ALL_COUNTRIES, COUNTRY_CODES_SORTED, getCountryCurrency, getCountryName } from '../lib/countries';
+import { getSalaryInsights, listCareerEmployers, listPublicCareerOpenings, submitEmployerSalary } from '../api/careers';
+import { PAY_PERIODS } from '../features/careers/careersModel';
 import { Empty, Field, Loading, Notice, useCareerErrors } from '../components/careers/ui';
 import '../styles/CareerSystem.css';
 
@@ -13,20 +17,122 @@ const KEYS = ['p10', 'p25', 'median', 'p75', 'p90'];
 /** Salary insights: percentiles from posted pay and moderated worker reports. */
 export default function CareerSalariesPage() {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const errorText = useCareerErrors();
   const [params, setParams] = useSearchParams();
-  const [form, setForm] = useState({ title: params.get('title') || '', country: params.get('country') || '', region: params.get('region') || '', currency: params.get('currency') || 'USD' });
-  const [state, setState] = useState({ loading: false, data: null, error: null });
+  const paramCountry = params.get('country') || '';
+  const [form, setForm] = useState({
+    title: params.get('title') || '',
+    country: paramCountry,
+    region: params.get('region') || '',
+    location: params.get('location') || '',
+    // D-1712: Currency starts blank; there is no user currency source, and
+    // the old 'USD' initial value was a literal default, not the user's own.
+    currency: params.get('currency') || '',
+  });
+  const [countryQuery, setCountryQuery] = useState(() => (paramCountry ? getCountryName(paramCountry) || paramCountry : ''));
+  const [state, setState] = useState({ loading: false, data: null, jobsTotal: null, error: null });
+  const [formError, setFormError] = useState(null);
+  const seq = useRef(0);
   const money = (v, cur) => new Intl.NumberFormat(i18n.language, { style: 'currency', currency: cur, maximumFractionDigits: v < 100 ? 2 : 0 }).format(v);
+
+  // D-1709: prefill only from sources that are genuinely the user's own.
+  // Country only when the account confirms it (an unconfirmed 'US' is the
+  // registration default, not a known country); Location from the stored
+  // city/state on the auth payload. Runs once, never clobbers typed input.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || !user) return;
+    prefilled.current = true;
+    const confirmedCountry = user.country_confirmed && user.country ? String(user.country).toUpperCase() : '';
+    const userLocation = [user.city, user.state].filter(Boolean).join(', ');
+    if (!paramCountry && confirmedCountry) setCountryQuery(getCountryName(confirmedCountry) || confirmedCountry);
+    if (confirmedCountry || userLocation) {
+      setForm((f) => ({
+        ...f,
+        country: f.country || confirmedCountry,
+        location: f.location || userLocation,
+      }));
+    }
+  }, [user, paramCountry]);
+
+  // D-1710: searchable country combobox (name + ISO code). Typing a name
+  // that is not the picked country drops the picked code; submit re-resolves
+  // an exactly typed country name to its code.
+  const countryItems = useMemo(
+    () => COUNTRY_CODES_SORTED.map((code) => ({ id: code, title: ALL_COUNTRIES[code] || code, meta: code })),
+    [],
+  );
+  const setCountry = (code) => {
+    setForm((f) => {
+      const next = { ...f, country: code };
+      // D-1712: a picked country fills a blank Currency from that country's
+      // currency (null-safe: unknown country fills nothing, never 'USD').
+      // The filled value stays editable.
+      if (!f.currency.trim() && code) {
+        const derived = getCountryCurrency(code);
+        if (derived) next.currency = derived;
+      }
+      return next;
+    });
+    setFormError(null);
+  };
+  const onCountryQuery = (q) => {
+    setCountryQuery(q);
+    setForm((f) => (f.country && getCountryName(f.country) !== q ? { ...f, country: '' } : f));
+  };
+  const onCountrySelect = (item) => {
+    setCountry(item.id);
+    setCountryQuery(item.title);
+  };
+  const resolveCountry = () => {
+    if (form.country) return form.country;
+    const q = countryQuery.trim().toLowerCase();
+    if (!q) return '';
+    return COUNTRY_CODES_SORTED.find((c) => (ALL_COUNTRIES[c] || '').toLowerCase() === q) || '';
+  };
 
   const run = async (e) => {
     e?.preventDefault();
     if (form.title.trim().length < 2) return;
-    setParams(Object.fromEntries(Object.entries(form).filter(([, v]) => v)), { replace: true });
-    setState({ loading: true, data: null, error: null });
-    try { setState({ loading: false, data: await getSalaryInsights({ ...form, country: form.country || undefined, region: form.region || undefined }), error: null }); } catch (err) { setState({ loading: false, data: null, error: err }); }
+    const country = resolveCountry();
+    // D-1712: currency is the typed code, else the picked country's currency;
+    // with neither, the lookup is blocked here instead of guessing.
+    const currency = form.currency.trim().toUpperCase() || (country ? getCountryCurrency(country) || '' : '');
+    if (!currency) {
+      setFormError(t('careers.mk.salaries.needCurrencyOrCountry'));
+      return;
+    }
+    setFormError(null);
+    const mine = ++seq.current;
+    const lookup = { title: form.title.trim(), country, region: form.region.trim(), location: form.location.trim(), currency };
+    setParams(Object.fromEntries(Object.entries(lookup).filter(([, v]) => v)), { replace: true });
+    setState({ loading: true, data: null, jobsTotal: null, error: null });
+    try {
+      const data = await getSalaryInsights({
+        title: lookup.title,
+        country: country || undefined,
+        region: lookup.region || undefined,
+        currency,
+      });
+      // D-1714: how many matching open roles exist, from the existing
+      // openings search. A failed count just hides the link (D-1719).
+      let jobsTotal = null;
+      try {
+        const jobs = await listPublicCareerOpenings({ q: lookup.title, country: country || undefined });
+        jobsTotal = typeof jobs?.total === 'number' ? jobs.total : null;
+      } catch { jobsTotal = null; }
+      if (mine === seq.current) setState({ loading: false, data, jobsTotal, error: null });
+    } catch (err) {
+      if (mine === seq.current) setState({ loading: false, data: null, jobsTotal: null, error: err });
+    }
   };
   const d = state.data;
+  const jobsSearch = d?.available && state.jobsTotal > 0
+    ? `?${new URLSearchParams(Object.fromEntries(
+      Object.entries({ q: d.title, country: d.country || '', city: form.location.trim() }).filter(([, v]) => v),
+    )).toString()}`
+    : '';
   return (
     <PageShell>
       <PageMeta title={t('careers.mk.salaries.metaTitle')} description={t('careers.mk.salaries.metaDesc')} />
@@ -35,14 +141,29 @@ export default function CareerSalariesPage() {
         <h1>{t('careers.mk.salaries.title')}</h1>
         <p className="ox-careers-lead">{t('careers.mk.salaries.lead')}</p>
         <form className="ox-careers-panel" role="search" onSubmit={run} data-track="ui.596a1c2005.1">
-          <div className="ox-careers-form-grid">
+          <div className="ox-careers-salary-row">
             <Field label={t('careers.mk.salaries.jobTitle')} htmlFor="sal-title"><input id="sal-title" maxLength={120} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} /></Field>
-            <Field label={t('careers.mk.salaries.country')} htmlFor="sal-country"><CountrySelect id="sal-country" value={form.country} onChange={(v) => setForm((f) => ({ ...f, country: v }))} /></Field>
+            <Field label={t('careers.mk.salaries.country')} htmlFor="sal-country">
+              <SuggestDropdown
+                id="sal-country"
+                inputId="sal-country"
+                items={countryItems}
+                value={countryQuery}
+                onQueryChange={onCountryQuery}
+                onSelect={onCountrySelect}
+                placeholder={t('careers.mk.salaries.countryPlaceholder')}
+                ariaLabel={t('careers.mk.salaries.country')}
+              />
+            </Field>
             <Field label={t('careers.mk.salaries.region')} htmlFor="sal-region"><input id="sal-region" maxLength={80} value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))} /></Field>
-            <Field label={t('careers.mk.salaries.currency')} htmlFor="sal-cur"><input id="sal-cur" maxLength={3} dir="ltr" value={form.currency} onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value.toUpperCase() }))} /></Field>
+            <Field label={t('careers.mk.salaries.location')} htmlFor="sal-location"><input id="sal-location" maxLength={120} value={form.location} placeholder={t('careers.mk.salaries.locationPlaceholder')} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} /></Field>
+            <Field label={t('careers.mk.salaries.currency')} htmlFor="sal-cur"><input id="sal-cur" maxLength={3} dir="ltr" placeholder={t('careers.mk.salaries.currencyPlaceholder')} value={form.currency} onChange={(e) => { setFormError(null); setForm((f) => ({ ...f, currency: e.target.value.toUpperCase() })); }} /></Field>
+            <button type="submit" className="ox-careers-btn primary" disabled={form.title.trim().length < 2} data-track="ui.596a1c2005.2">{t('careers.mk.salaries.show')}</button>
           </div>
-          <button type="submit" className="ox-careers-btn primary" disabled={form.title.trim().length < 2} data-track="ui.596a1c2005.2">{t('careers.mk.salaries.show')}</button>
         </form>
+        {formError ? <Notice tone="error">{formError}</Notice> : null}
+        {/* D-1716: methodology directly under the form, not the page bottom. */}
+        <Notice>{t('careers.mk.salaries.method')}</Notice>
         {state.loading ? <Loading /> : null}
         {state.error ? <Notice tone="error">{errorText(state.error)}</Notice> : null}
         {d && !d.available ? <Empty>{t('careers.mk.salaries.notEnough', { count: d.sample })}</Empty> : null}
@@ -58,10 +179,114 @@ export default function CareerSalariesPage() {
               </tbody>
             </table>
             <p className="ox-careers-subtle">{t('careers.mk.salaries.basis', { count: d.sample, postings: d.from_postings, reports: d.from_reports })}</p>
+            {jobsSearch ? (
+              <div className="ox-careers-actions">
+                <Link className="ox-careers-btn primary" to={`/careers${jobsSearch}`}>{t('careers.mk.salaries.viewJobs', { count: state.jobsTotal })}</Link>
+              </div>
+            ) : null}
           </section>
         ) : null}
-        <Notice>{t('careers.mk.salaries.method')}</Notice>
+        <AddPayReport lookupTitle={form.title.trim()} lookupCurrency={form.currency.trim().toUpperCase()} />
       </div>
     </PageShell>
+  );
+}
+
+/**
+ * D-1715: pay-submission entry point on this page. Reuses the existing
+ * POST /careers/employers/:slug/salaries endpoint (and its worked-here
+ * eligibility) through an employer picker over the existing directory
+ * search. Opens collapsed; title and currency prefill from the lookup
+ * when the section opens.
+ */
+function AddPayReport({ lookupTitle, lookupCurrency }) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const errorText = useCareerErrors();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [items, setItems] = useState([]);
+  const [employer, setEmployer] = useState(null);
+  const [f, setF] = useState({ job_title: '', pay_amount: '', pay_period: 'hourly', currency_code: '' });
+  const [errors, setErrors] = useState({});
+  const searchSeq = useRef(0);
+
+  const toggle = () => {
+    if (!open) setF({ job_title: lookupTitle, pay_amount: '', pay_period: 'hourly', currency_code: lookupCurrency });
+    setOpen(!open);
+  };
+  const onEmployerQuery = (q) => {
+    setQuery(q);
+    setEmployer(null);
+    if (q.trim().length < 2) { setItems([]); return; }
+    const mine = ++searchSeq.current;
+    listCareerEmployers({ q: q.trim(), page_size: 6 })
+      .then((data) => {
+        if (mine !== searchSeq.current) return;
+        setItems((data.employers || []).map((e) => ({
+          id: e.slug,
+          title: e.name,
+          meta: [e.city, e.region].filter(Boolean).join(', '),
+        })));
+      })
+      .catch(() => { if (mine === searchSeq.current) setItems([]); });
+  };
+  const submit = async (e) => {
+    e.preventDefault();
+    // D-1706 shape: a blank currency fails closed here, so the form never
+    // sends a missing code for the server to default to USD (D-1713).
+    if (!employer) { setErrors({ employer: t('careers.mk.salaries.employerRequired') }); return; }
+    if (!/^[A-Za-z]{3}$/.test(f.currency_code.trim())) { setErrors({ currency_code: t('careers.mk.salaries.currencyRequired') }); return; }
+    setErrors({});
+    try {
+      await submitEmployerSalary(employer.slug, f);
+      toast.success(t('careers.mk.salaries.thanks'));
+      setOpen(false);
+      setQuery('');
+      setEmployer(null);
+      setItems([]);
+    } catch (err) {
+      setErrors(err?.response?.data?.fields || {});
+      toast.error(errorText(err));
+    }
+  };
+
+  return (
+    <section className="ox-careers-section">
+      <div className="ox-careers-actions">
+        <button type="button" className="ox-careers-btn" onClick={toggle} data-track="ui.596a1c2005.3">{t('careers.mk.salaries.addPay')}</button>
+      </div>
+      {open ? (
+        <form className="ox-careers-panel" onSubmit={submit} data-track="ui.596a1c2005.4">
+          <h3>{t('careers.mk.salaries.share')}</h3>
+          <p className="ox-careers-subtle">{t('careers.mk.salaries.shareHint')}</p>
+          {!user ? (
+            <p><Link className="ox-careers-btn" to={`/login?next=${encodeURIComponent('/careers/salaries')}`}>{t('careers.mk.salaries.signInToShare')}</Link></p>
+          ) : (
+            <>
+              <div className="ox-careers-form-grid">
+                <Field label={t('careers.mk.salaries.employer')} htmlFor="sr-employer" error={errors.employer}>
+                  <SuggestDropdown
+                    id="sr-employer"
+                    inputId="sr-employer"
+                    items={items}
+                    value={query}
+                    onQueryChange={onEmployerQuery}
+                    onSelect={(item) => { setEmployer({ slug: item.id, name: item.title }); setQuery(item.title); }}
+                    placeholder={t('careers.mk.salaries.employerPlaceholder')}
+                    ariaLabel={t('careers.mk.salaries.employer')}
+                  />
+                </Field>
+                <Field label={t('careers.mk.salaries.jobTitle')} htmlFor="sr-title" error={errors.job_title}><input id="sr-title" maxLength={120} value={f.job_title} onChange={(e) => setF((x) => ({ ...x, job_title: e.target.value }))} /></Field>
+                <Field label={t('careers.mk.salaries.amount')} htmlFor="sr-amount" error={errors.pay_amount}><input id="sr-amount" type="number" min="0" step="0.01" inputMode="decimal" value={f.pay_amount} onChange={(e) => setF((x) => ({ ...x, pay_amount: e.target.value }))} /></Field>
+                <Field label={t('careers.mk.search.payPeriod')} htmlFor="sr-period"><select id="sr-period" value={f.pay_period} onChange={(e) => setF((x) => ({ ...x, pay_period: e.target.value }))}>{PAY_PERIODS.map((p) => <option key={p} value={p}>{t(`careers.period.${p}`)}</option>)}</select></Field>
+                <Field label={t('careers.mk.salaries.currency')} htmlFor="sr-cur" error={errors.currency_code}><input id="sr-cur" maxLength={3} dir="ltr" placeholder={t('careers.mk.salaries.currencyPlaceholder')} value={f.currency_code} onChange={(e) => setF((x) => ({ ...x, currency_code: e.target.value.toUpperCase() }))} /></Field>
+              </div>
+              <button type="submit" className="ox-careers-btn primary" data-track="ui.596a1c2005.5">{t('careers.mk.salaries.submit')}</button>
+            </>
+          )}
+        </form>
+      ) : null}
+    </section>
   );
 }

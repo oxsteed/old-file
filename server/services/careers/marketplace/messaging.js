@@ -166,7 +166,7 @@ async function sendMessage(db, { app, side, sender, body, templateId = null }) {
       params: { openingTitle: app.opening_title, employerName: app.employer_name, applicantLabel: label },
       actionUrl: side === 'candidate'
         ? hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id })
-        : `/careers/me?tab=messages&application=${app.id}`,
+        : `/careers/me?tab=applications&application=${app.id}&section=messages`, // Slice E (D-1730): was ?tab=messages, which never existed; the applications tab reads ?application= and section=messages to expand the thread
       deliveryKey: `career_msg:${msg.id}:${userId}`,
       channels,
     });
