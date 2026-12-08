@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Droplets, Scissors, ShieldCheck, Sparkles } from 'lucide-react';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import QuickIntakeForm from '../components/quick/QuickIntakeForm';
+import { QuickModeToggle } from '../components/quick/QuickCompose';
 import { createPublicBeautyIntake, getPublicBeautyOperations } from '../api/beautyOperations';
 import '../styles/MaintenanceRequestPage.css';
 
@@ -40,6 +42,7 @@ export default function BeautyIntakeRequestPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [quickMode, setQuickMode] = useState('quick');
 
   useEffect(() => {
     let cancelled = false;
@@ -63,23 +66,25 @@ export default function BeautyIntakeRequestPage() {
     setForm((current) => ({ ...current, [name]: value }));
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (form.desired_service.trim().length < 3) return toast.error(t('beautyIntakePage.errors.missingService'));
-    if (!form.prep_acknowledged || !form.no_show_acknowledged) return toast.error(t('beautyIntakePage.errors.missingAcknowledgement'));
+  async function handleSubmit(event, override) {
+    event?.preventDefault();
+    const data = override || form;
+    if (data.desired_service.trim().length < 3) return toast.error(t('beautyIntakePage.errors.missingService'));
+    if (!data.prep_acknowledged || !data.no_show_acknowledged) return toast.error(t('beautyIntakePage.errors.missingAcknowledgement'));
     const payload = new FormData();
-    Object.entries(form).forEach(([key, value]) => {
+    Object.entries(data).forEach(([key, value]) => {
       if (key === 'photos') return;
       payload.append(key, value);
     });
     payload.append('template_slug', workspace?.business?.active_template || 'beauty_style');
-    Array.from(form.photos || []).slice(0, 5).forEach((file) => payload.append('photos', file));
+    Array.from(data.photos || []).slice(0, 5).forEach((file) => payload.append('photos', file));
 
     setSubmitting(true);
     try {
       const request = await createPublicBeautyIntake(businessId, payload);
       setSubmitted(request);
       toast.success(t('beautyIntakePage.messages.submitted'));
+      return true;
     } catch (error) {
       toast.error(error?.response?.data?.error || t('beautyIntakePage.errors.submitFailed'));
     } finally {
@@ -143,6 +148,18 @@ export default function BeautyIntakeRequestPage() {
           </div>
         </section>
 
+        <div className="qc-page-toggle"><QuickModeToggle mode={quickMode} onChange={setQuickMode} /></div>
+        {quickMode === 'quick' ? (
+          <div className="qc-page-quick">
+            <QuickIntakeForm
+              kind="beauty"
+              form={form}
+              businessId={businessId}
+              onSubmit={(next) => { setForm(next); return handleSubmit(null, next); }}
+              onSwitchDetailed={(next) => { setForm(next); setQuickMode('detailed'); }}
+            />
+          </div>
+        ) : (
         <form className="mrq-grid" onSubmit={handleSubmit} data-track="ui.81dbbd09a6.1">
           <section className="mrq-panel">
             <h2><Sparkles size={18} /> {t('beautyIntakePage.sections.serviceGoals')}</h2>
@@ -252,6 +269,7 @@ export default function BeautyIntakeRequestPage() {
             </button>
           </section>
         </form>
+        )}
       </main>
     </PageShell>
   );

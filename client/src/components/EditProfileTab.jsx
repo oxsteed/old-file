@@ -15,6 +15,7 @@ import { helperProfilePath } from '../utils/profileUrls';
 import ProfileStudioShell from './profileStudio/ProfileStudioShell';
 import ProfileMediaSection from './profileStudio/ProfileMediaSection';
 import PriceGuidance from './PriceGuidance';
+import QuickProfileDrafter from './quick/QuickProfileDrafter';
 import ProfilePreviewCard from './profileStudio/ProfilePreviewCard';
 import HelperAvailabilityEditor from './HelperAvailabilityEditor';
 import {
@@ -739,6 +740,11 @@ export default function EditProfileTab() {
           }
         }} data-track="ui.c78adb519b.2"
       >
+        <QuickProfileDrafter
+          hasExisting={Boolean(core.profile_headline || core.bio_long)}
+          onDraft={(draft) => setCore((c) => ({ ...c, ...draft }))}
+          onPickSkill={(name) => { setNewSkill((s) => ({ ...s, skill_name: name.slice(0, 100) })); setSection('skills'); }}
+        />
         <Input label={t('helperDashboard.tagline')} value={core.profile_headline}
           onChange={e => setCore({ ...core, profile_headline: e.target.value })}
           placeholder={t('helperDashboard.taglinePlaceholder')} maxLength={280} />

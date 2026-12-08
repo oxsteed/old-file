@@ -19,106 +19,9 @@ import PriceGuidance from '../components/PriceGuidance';
 import { SCHEMA_LIMITS, postJobFieldErrors } from '../utils/jobEditModel';
 import { notifyMoneyMoment } from '../utils/pwaInstall';
 import { notifyPushMoment } from '../utils/pushPrompt';
+import QuickPostFlow, { QuickPostChoice } from '../components/quick/QuickPostFlow';
 
-// ─── Category taxonomy ───────────────────────────────────────────────────────
-const CATEGORIES = [
-  { group: 'Electrical', options: [
-    { id: 'electrical-full',      name: 'Electrical - Full Rewire',       suggested: ['license','insurance','skillLevel','backgroundCheck'], defaults: { licenseType:'oh-electrician', minCoverage:'1m', minLevel:'advanced' } },
-    { id: 'electrical-repair',    name: 'Electrical - Repair / Panel',    suggested: ['license','insurance','skillLevel'],                    defaults: { licenseType:'oh-electrician', minCoverage:'1m', minLevel:'advanced' } },
-    { id: 'electrical-install',   name: 'Electrical - Installation',      suggested: ['license','insurance'],                                defaults: { licenseType:'oh-electrician', minCoverage:'1m' } },
-    { id: 'electrical-ev',        name: 'Electrical - EV Charger',        suggested: ['license','insurance'],                                defaults: { licenseType:'oh-electrician', minCoverage:'1m' } },
-    { id: 'electrical-solar',     name: 'Electrical - Solar Panels',      suggested: ['license','insurance','skillLevel'],                    defaults: { licenseType:'oh-electrician', minCoverage:'2m', minLevel:'advanced' } },
-    { id: 'electrical-generator', name: 'Electrical - Generator Install', suggested: ['license','insurance'],                                defaults: { licenseType:'oh-electrician', minCoverage:'1m' } },
-  ]},
-  { group: 'Plumbing', options: [
-    { id: 'plumbing-general',  name: 'Plumbing - General',          suggested: ['license','insurance'], defaults: { licenseType:'oh-plumber', minCoverage:'1m' } },
-    { id: 'plumbing-drain',    name: 'Plumbing - Drain / Sewer',    suggested: ['license','insurance'], defaults: { licenseType:'oh-plumber', minCoverage:'1m' } },
-    { id: 'plumbing-heater',   name: 'Plumbing - Water Heater',     suggested: ['license','insurance'], defaults: { licenseType:'oh-plumber', minCoverage:'1m' } },
-    { id: 'plumbing-fixture',  name: 'Plumbing - Fixture Install',  suggested: ['license','insurance'], defaults: { licenseType:'oh-plumber', minCoverage:'500k' } },
-    { id: 'plumbing-remodel',  name: 'Plumbing - Bathroom Remodel', suggested: ['license','insurance','skillLevel'], defaults: { licenseType:'oh-plumber', minCoverage:'1m', minLevel:'advanced' } },
-  ]},
-  { group: 'HVAC', options: [
-    { id: 'hvac-install',    name: 'HVAC - Full System Install', suggested: ['license','insurance','ownTools'], defaults: { licenseType:'oh-hvac', minCoverage:'1m' } },
-    { id: 'hvac-repair',     name: 'HVAC - Repair / Service',    suggested: ['license','insurance'],           defaults: { licenseType:'oh-hvac', minCoverage:'1m' } },
-    { id: 'hvac-duct',       name: 'HVAC - Duct Work',           suggested: ['license','insurance'],           defaults: { licenseType:'oh-hvac', minCoverage:'500k' } },
-    { id: 'hvac-minisplit',  name: 'HVAC - Mini-Split Install',  suggested: ['license','insurance'],           defaults: { licenseType:'oh-hvac', minCoverage:'1m' } },
-  ]},
-  { group: 'Construction', options: [
-    { id: 'roofing',        name: 'Roofing',                  suggested: ['insurance','skillLevel'],       defaults: { minCoverage:'1m', minLevel:'intermediate' } },
-    { id: 'roofing-repair', name: 'Roofing - Repair',         suggested: ['insurance'],                    defaults: { minCoverage:'500k' } },
-    { id: 'drywall',        name: 'Drywall',                  suggested: ['skillLevel'],                   defaults: { minLevel:'beginner' } },
-    { id: 'framing',        name: 'Framing',                  suggested: ['skillLevel','ownTools'],        defaults: { minLevel:'intermediate' } },
-    { id: 'concrete',       name: 'Concrete Work',            suggested: ['skillLevel','ownTools'],        defaults: { minLevel:'intermediate' } },
-    { id: 'foundation',     name: 'Foundation / Excavation',  suggested: ['license','insurance','skillLevel'], defaults: { minCoverage:'2m', minLevel:'advanced' } },
-    { id: 'masonry',        name: 'Masonry / Brickwork',      suggested: ['skillLevel'],                   defaults: { minLevel:'intermediate' } },
-    { id: 'decking',        name: 'Decking / Fencing',        suggested: ['skillLevel','ownTools'],        defaults: { minLevel:'intermediate' } },
-    { id: 'siding',         name: 'Siding / Exterior',        suggested: ['skillLevel'],                   defaults: { minLevel:'intermediate' } },
-    { id: 'insulation',     name: 'Insulation',               suggested: ['ownTools'],                     defaults: {} },
-    { id: 'windows-doors',  name: 'Windows & Doors',          suggested: ['skillLevel'],                   defaults: { minLevel:'intermediate' } },
-  ]},
-  { group: 'Interior Finishes', options: [
-    { id: 'painting-interior', name: 'Painting - Interior',    suggested: [],                       defaults: {} },
-    { id: 'painting-exterior', name: 'Painting - Exterior',    suggested: ['insurance'],            defaults: { minCoverage:'300k' } },
-    { id: 'flooring-hardwood', name: 'Flooring - Hardwood',    suggested: ['skillLevel','ownTools'],defaults: { minLevel:'intermediate' } },
-    { id: 'flooring-tile',     name: 'Flooring - Tile',        suggested: ['skillLevel','ownTools'],defaults: { minLevel:'intermediate' } },
-    { id: 'flooring-carpet',   name: 'Flooring - Carpet',      suggested: ['skillLevel'],           defaults: { minLevel:'beginner' } },
-    { id: 'carpentry-trim',    name: 'Carpentry - Trim',        suggested: ['skillLevel','ownTools'],defaults: { minLevel:'intermediate' } },
-    { id: 'carpentry-cabinets',name: 'Carpentry - Cabinets',    suggested: ['skillLevel','ownTools'],defaults: { minLevel:'advanced' } },
-    { id: 'carpentry-custom',  name: 'Carpentry - Custom',      suggested: ['skillLevel','ownTools'],defaults: { minLevel:'advanced' } },
-    { id: 'tile-backsplash',   name: 'Tile - Backsplash',       suggested: ['skillLevel'],           defaults: { minLevel:'intermediate' } },
-  ]},
-  { group: 'Home Services', options: [
-    { id: 'home-cleaning',    name: 'Home Cleaning',         suggested: ['backgroundCheck'], defaults: {} },
-    { id: 'deep-cleaning',    name: 'Deep Cleaning / Move-Out', suggested: ['backgroundCheck'], defaults: {} },
-    { id: 'handyman',         name: 'Handyman',              suggested: ['skillLevel'],      defaults: { minLevel:'intermediate' } },
-    { id: 'appliance-install',name: 'Appliance Installation',suggested: ['skillLevel'],      defaults: { minLevel:'beginner' } },
-    { id: 'appliance-repair', name: 'Appliance Repair',      suggested: ['skillLevel'],      defaults: { minLevel:'intermediate' } },
-    { id: 'smart-home',       name: 'Smart Home / AV Setup', suggested: ['skillLevel'],      defaults: { minLevel:'intermediate' } },
-  ]},
-  { group: 'Lawn & Outdoor', options: [
-    { id: 'lawn-mowing',       name: 'Lawn Mowing',              suggested: [],            defaults: {} },
-    { id: 'landscaping',       name: 'Landscaping / Garden',     suggested: [],            defaults: {} },
-    { id: 'tree-service',      name: 'Tree Service / Trimming',  suggested: ['insurance'], defaults: { minCoverage:'500k' } },
-    { id: 'snow-removal',      name: 'Snow Removal',             suggested: [],            defaults: {} },
-    { id: 'irrigation',        name: 'Irrigation / Sprinkler',   suggested: ['license'],   defaults: { licenseType:'other' } },
-    { id: 'outdoor-lighting',  name: 'Outdoor Lighting',         suggested: ['license'],   defaults: { licenseType:'oh-electrician' } },
-    { id: 'pool-service',      name: 'Pool Service / Repair',    suggested: ['license','insurance'], defaults: { licenseType:'other', minCoverage:'500k' } },
-  ]},
-  { group: 'Moving & Hauling', options: [
-    { id: 'moving-local',  name: 'Moving - Local',          suggested: ['crewSize'],                    defaults: { minCrew:2 } },
-    { id: 'moving-long',   name: 'Moving - Long Distance',  suggested: ['license','insurance','crewSize'], defaults: { licenseType:'other', minCoverage:'500k', minCrew:2 } },
-    { id: 'junk-removal',  name: 'Junk Removal / Hauling',  suggested: [],                              defaults: {} },
-    { id: 'furniture',     name: 'Furniture Assembly',       suggested: [],                              defaults: {} },
-  ]},
-  { group: 'Vehicles & Auto', options: [
-    { id: 'auto-repair',    name: 'Auto Repair',        suggested: ['skillLevel'],       defaults: { minLevel:'intermediate' } },
-    { id: 'auto-detailing', name: 'Auto Detailing',     suggested: [],                   defaults: {} },
-    { id: 'auto-body',      name: 'Auto Body / Paint',  suggested: ['skillLevel','ownTools'], defaults: { minLevel:'advanced' } },
-    { id: 'tire-change',    name: 'Tire Change',        suggested: [],                   defaults: {} },
-  ]},
-  { group: 'Care & Personal', options: [
-    { id: 'pet-care',         name: 'Pet Care / Sitting',  suggested: ['backgroundCheck'], defaults: {} },
-    { id: 'dog-walking',      name: 'Dog Walking',          suggested: ['backgroundCheck'], defaults: {} },
-    { id: 'childcare',        name: 'Childcare / Babysitting', suggested: ['backgroundCheck'], defaults: {} },
-    { id: 'senior-care',      name: 'Senior Care / Errands',  suggested: ['backgroundCheck'], defaults: {} },
-    { id: 'personal-training',name: 'Personal Training',     suggested: ['skillLevel'],      defaults: { minLevel:'intermediate' } },
-    { id: 'tutoring',         name: 'Tutoring / Teaching',   suggested: [],                  defaults: {} },
-  ]},
-  { group: 'Professional Services', options: [
-    { id: 'tech-support',  name: 'Tech Support / IT',         suggested: ['skillLevel'], defaults: { minLevel:'intermediate' } },
-    { id: 'photography',   name: 'Photography / Videography',  suggested: ['skillLevel'], defaults: { minLevel:'intermediate' } },
-    { id: 'event-setup',   name: 'Event Setup / Planning',     suggested: [],             defaults: {} },
-    { id: 'delivery',      name: 'Delivery & Errands',         suggested: [],             defaults: {} },
-    { id: 'security',      name: 'Security / Patrol',          suggested: ['license','backgroundCheck'], defaults: { licenseType:'other' } },
-  ]},
-  { group: 'General', options: [
-    { id: 'general-labor', name: 'General Labor',              suggested: [], defaults: {} },
-    { id: 'other',         name: 'Other / Specify in Description', suggested: [], defaults: {} },
-  ]},
-];
-
-// Flat lookup by id
-const CAT_BY_ID = CATEGORIES.flatMap(g => g.options).reduce((acc, o) => { acc[o.id] = o; return acc; }, {});
+import { CATEGORIES, CAT_BY_ID } from '../constants/jobCategories';
 
 // ─── Budget config ────────────────────────────────────────────────────────────
 const BUDGET_CFG = {
@@ -767,15 +670,52 @@ export default function PostJobPage() {
   const directHelperName = searchParams.get('helperName') || '';
   const fromBookingId    = searchParams.get('fromBooking') || '';
   const flowMode         = searchParams.get('mode') || '';
+  // Quick create: /post-job offers Quick vs Detailed; ?flow=quick|detailed
+  // picks one. Special entries (helper invite, booking, maintenance mode,
+  // share target, carried state) go straight to Detailed as before.
+  const quickFlowParam   = searchParams.get('flow') || '';
+  const repostId         = searchParams.get('repost') || '';
+  const quickSeedText    = String(location.state?.quickSeed || searchParams.get('q') || '').slice(0, 4000);
   const businessName     = searchParams.get('businessName') || '';
   const isMaintenanceRequestMode = flowMode === 'maintenance_request';
 
   const bookingPrefillApplied = useRef(false);
   const [form, setForm]     = useState(INIT);
+  const [quickKey, setQuickKey] = useState(0);
+  // Quick post → Detailed: carry the text, derived title/category, location,
+  // timing, budget and photos into the 4-step form (nothing is retyped).
+  const carryQuickToDetailed = useCallback(({ text, values = {} }, photos = []) => {
+    const files = (photos || []).slice(0, 5);
+    const cat = CAT_BY_ID[values.categoryId] ? values.categoryId : '';
+    const budget = Number(values.budget);
+    setForm((f) => ({
+      ...f,
+      title: values.title || f.title,
+      description: text || f.description,
+      categoryId: cat || f.categoryId,
+      categoryName: cat ? CAT_BY_ID[cat].name : f.categoryName,
+      locationCity: values.locationCity ?? f.locationCity,
+      locationState: values.locationState ?? f.locationState,
+      locationZip: values.locationZip ?? f.locationZip,
+      locationCountry: values.locationCountry ?? f.locationCountry,
+      urgency: values.when === 'asap' ? 'asap' : values.when === 'pick_date' ? 'flexible' : (values.when === 'this_week' ? 'this_week' : f.urgency),
+      scheduledDate: values.when === 'pick_date' ? (values.scheduledDate || '') : f.scheduledDate,
+      budgetType: budget > 0 ? 'fixed' : f.budgetType,
+      budgetAmount: budget > 0 ? budget : f.budgetAmount,
+      mediaTab: files.length ? 'photos' : f.mediaTab,
+      mediaFiles: files.length ? files : f.mediaFiles,
+      mediaPreviews: files.length ? files.map((file) => URL.createObjectURL(file)) : f.mediaPreviews,
+      step: 1,
+    }));
+    navigate('/post-job?flow=detailed', { replace: true });
+  }, [navigate]);
   const [errors, setErrors] = useState({});
   const [draftReady, setDraftReady] = useState(false);
   const [serverDraftReady, setServerDraftReady] = useState(false);
   const [draftRecovery, setDraftRecovery] = useState(null);
+  // Quick create: a saved detailed draft on this device skips the
+  // Quick/Detailed choice and reopens the draft where the user left it.
+  const [hasLocalDraft, setHasLocalDraft] = useState(false);
   const draftEdits = useRef(0);
   // UI gaps item 5: per-tab stash so switching media tabs keeps each
   // tab's files in-session instead of discarding them.
@@ -798,7 +738,7 @@ export default function PostJobPage() {
       setForm(f => ({ ...f, title: draft.title || f.title, description: draft.text || f.description,
         mediaTab: 'photos', mediaFiles: files, mediaPreviews: previews, step: 1 }));
       setShareStatus('ready');
-      const next = new URLSearchParams(searchParams); next.delete('share');
+      const next = new URLSearchParams(searchParams); next.delete('share'); next.set('flow', 'detailed');
       navigate({ pathname: '/post-job', search: next.toString() }, { replace: true });
     }).catch(() => { if (active) setShareStatus('error'); });
     return () => { active = false; };
@@ -911,7 +851,7 @@ export default function PostJobPage() {
         // restore carrying files belongs on the photos tab even when the
         // saved tab was video/audio (the non-photos save preserved them).
         setForm(f=>({...f,...local.payload,step:Math.min(4,Math.max(1,local.wizard_step||1)),mediaTab:files.length?'photos':(local.mediaTab||'photos'),mediaFiles:files,mediaPreviews:previews}));
-        setDraftRecovery((local.photoCount||0)>files.length?'photosUnavailable':'restored');setDraftReady(true);
+        setDraftRecovery((local.photoCount||0)>files.length?'photosUnavailable':'restored');setHasLocalDraft(true);setDraftReady(true);
       }
       setDraftReady(true);
       try {
@@ -974,6 +914,19 @@ export default function PostJobPage() {
       if (!installShown) notifyPushMoment('job_posted', { installEligible: false });
     }
   }, [form.submitted, form.submittedJob]);
+
+  // Quick-create Q4: the Detailed form starts from the profile location
+  // (city/state/ZIP/country from signup) when nothing else filled it.
+  useEffect(() => {
+    if (!draftReady || !user?.id) return;
+    setForm((f) => ((f.locationCity || f.locationCountry || f.locationInput) ? f : {
+      ...f,
+      locationCity: user.city || '',
+      locationState: user.state || '',
+      locationZip: user.zip_code || '',
+      locationCountry: user.country || '',
+    }));
+  }, [draftReady, user?.id, user?.city, user?.state, user?.zip_code, user?.country]);
 
   // ── Clear submitted state on unmount to prevent stale state ────────────────
   useEffect(() => {
@@ -1256,6 +1209,94 @@ export default function PostJobPage() {
     },
   }[form.step];
   const helperFitCount = activeReqs.length + (form.requiredSkills.length ? 1 : 0);
+
+  // ── Success overlay (shared by Detailed and Quick post) ────────────────
+  const successOverlay = (
+    form.submitted && form.submittedJob && (
+          <div
+            ref={successModalRef}
+            className="pjw-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pjw-success-title"
+          >
+            <div className="pjw-success-card">
+              <div className="pjw-success-icon" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              </div>
+              <h2 className="pjw-success-title" id="pjw-success-title">{t('postJob.jobPostedSuccess')}</h2>
+              <p className="pjw-success-sub">
+                {t('postJob.jobLiveMessage', { city: form.locationCity?.trim() || t('postJob.yourArea') })}
+              </p>
+              <div className="pjw-job-id">
+                JOB-{String(form.submittedJob.id || '').toUpperCase().slice(0, 8)}
+              </div>
+              <div className="pjw-success-actions">
+                <button
+                  type="button"
+                  className="pjw-btn pjw-btn-primary pjw-btn-full"
+                  onClick={() => navigate('/dashboard')}
+                  aria-label={t('postJob.viewMyJobsAriaLabel')} data-track="ui.2ed5b810ee.45"
+                >
+                  {t('postJob.viewMyJobs')}
+                </button>
+                <button
+                  type="button"
+                  className="pjw-btn pjw-btn-secondary pjw-btn-full"
+                  onClick={() => { setForm(INIT); setErrors({}); setQuickKey((k) => k + 1); }}
+                  aria-label={t('postJob.postAnotherJobAriaLabel')} data-track="ui.2ed5b810ee.46"
+                >
+                  {t('postJob.postAnotherJob')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+  );
+
+  // ── Quick create entry ───────────────────────────────────────────────────
+  const specialEntry = Boolean(directHelperId || fromBookingId || flowMode || shareId || searchParams.has('share_error') || location.state?.bookingPrefill);
+  const quickMode = !specialEntry && (quickFlowParam === 'quick' || Boolean(repostId));
+  const showChoice = !specialEntry && !quickFlowParam && !repostId && !hasLocalDraft;
+  const pickFlow = (flow) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('flow', flow);
+    navigate(`/post-job?${next.toString()}`, { state: quickSeedText ? { quickSeed: quickSeedText } : undefined });
+  };
+
+  if (showChoice && user?.id && !draftReady) {
+    // Wait for the on-device draft check so a saved draft is not hidden
+    // behind the choice screen (it reads IndexedDB, so this is brief).
+    return <PageShell><div className="qc-page" aria-busy="true" /></PageShell>;
+  }
+
+  if (showChoice) {
+    return (
+      <PageShell>
+        <PageMeta title={t('postJob.title')} description={t('postJob.metaDescription')} url="https://oxsteed.com/post-job" noIndex={true} />
+        <QuickPostChoice onPick={pickFlow} />
+      </PageShell>
+    );
+  }
+
+  if (quickMode) {
+    return (
+      <PageShell>
+        <div className="pjw-root">
+          <PageMeta title={t('quickPost.quickTitle')} description={t('postJob.metaDescription')} url="https://oxsteed.com/post-job" noIndex={true} />
+          <QuickPostFlow
+            key={`${quickKey}-${repostId}`}
+            createJob={createJob}
+            seedText={quickSeedText}
+            repostId={repostId}
+            onPosted={(job, values) => set({ submitted: true, submittedJob: job, locationCity: values.locationCity || '' })}
+            onSwitchDetailed={carryQuickToDetailed}
+          />
+          {successOverlay}
+        </div>
+      </PageShell>
+    );
+  }
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -2240,47 +2281,7 @@ export default function PostJobPage() {
           />
         )}
 
-        {/* ── Success Overlay ──────────────────────────────────────────────── */}
-        {form.submitted && form.submittedJob && (
-          <div
-            ref={successModalRef}
-            className="pjw-overlay"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="pjw-success-title"
-          >
-            <div className="pjw-success-card">
-              <div className="pjw-success-icon" aria-hidden="true">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-              </div>
-              <h2 className="pjw-success-title" id="pjw-success-title">{t('postJob.jobPostedSuccess')}</h2>
-              <p className="pjw-success-sub">
-                {t('postJob.jobLiveMessage', { city: form.locationCity?.trim() || t('postJob.yourArea') })}
-              </p>
-              <div className="pjw-job-id">
-                JOB-{String(form.submittedJob.id || '').toUpperCase().slice(0, 8)}
-              </div>
-              <div className="pjw-success-actions">
-                <button
-                  type="button"
-                  className="pjw-btn pjw-btn-primary pjw-btn-full"
-                  onClick={() => navigate('/dashboard')}
-                  aria-label={t('postJob.viewMyJobsAriaLabel')} data-track="ui.2ed5b810ee.45"
-                >
-                  {t('postJob.viewMyJobs')}
-                </button>
-                <button
-                  type="button"
-                  className="pjw-btn pjw-btn-secondary pjw-btn-full"
-                  onClick={() => { setForm(INIT); setErrors({}); }}
-                  aria-label={t('postJob.postAnotherJobAriaLabel')} data-track="ui.2ed5b810ee.46"
-                >
-                  {t('postJob.postAnotherJob')}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {successOverlay}
       </div>
     </PageShell>
   );

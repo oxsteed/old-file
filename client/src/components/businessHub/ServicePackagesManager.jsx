@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { Plus, Trash2, Edit2, Package, Gift, Minus } from 'lucide-react';
+import QuickAddRow from '../quick/QuickAddRow';
 
 export function ServicePackagesManager({ businessId }) {
   const { t } = useTranslation();
@@ -76,6 +77,23 @@ export function ServicePackagesManager({ businessId }) {
           </button>
         ))}
       </div>
+
+      {tab === 'packages' && !showForm && (
+        <QuickAddRow
+          label={t('quickAdd.package')}
+          onAdd={async ({ name, price }) => {
+            try {
+              await api.post(`/businesses/${businessId}/packages`, { name, description: '', total_sessions: 1, price_cents: Math.round(price * 100), validity_days: 90 });
+              toast.success(t('businessHub.packages.toastCreated'));
+              loadPackages();
+              return true;
+            } catch {
+              toast.error(t('common.failedSave'));
+              return false;
+            }
+          }}
+        />
+      )}
 
       {tab === 'packages' && (
         <>

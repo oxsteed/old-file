@@ -40,3 +40,6 @@
 .reservation-request__sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 [dir=rtl] .reservation-request__button svg,[dir=rtl] .reservation-request__summary button svg{transform:scaleX(-1)}
 @container(max-width:240px){.reservation-request__header{gap:8px}.reservation-request__header h3{font-size:18px}.reservation-request__steps{gap:8px}.reservation-request__steps li{font-size:11px}}
+
+/* Quick create Q19: "booking as" change link */
+.reservation-request__link{background:none;border:0;padding:0;color:var(--reservation-accent);font-weight:700;text-decoration:underline;cursor:pointer;font-size:inherit}

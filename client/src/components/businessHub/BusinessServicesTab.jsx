@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { Edit2, Trash2, Plus, Clock, DollarSign } from 'lucide-react';
 import '../../styles/BusinessServicesTab.css';
 import { ServiceBlockedTimes } from './ServiceBlockedTimes';
+import QuickAddRow from '../quick/QuickAddRow';
 
 // Helper: normalise a service row regardless of DB schema version
 function normaliseService(s) {
@@ -163,6 +164,26 @@ export function BusinessServicesTab({ businessId }) {
           <Plus size={18} /> {t('businessServices.btnNew')}
         </button>
       </div>
+      {!showForm && (
+        <QuickAddRow
+          label={t('quickAdd.service')}
+          withCategory
+          onAdd={async ({ name, price, category }) => {
+            try {
+              await api.post(`/businesses/${businessId}/services`, {
+                name, description: '', category, duration_minutes: 60, base_price_cents: Math.round(price * 100),
+                max_capacity: 1, min_notice_hours: 24, cancellation_policy_hours: 24, allow_online_booking: true, preparation_minutes: 0,
+              });
+              toast.success(t('businessServices.toastCreated'));
+              loadServices();
+              return true;
+            } catch (error) {
+              toast.error(error?.response?.data?.error || t('quickAdd.failed'));
+              return false;
+            }
+          }}
+        />
+      )}
       {showForm ? (
         <div className="bst-form-container">
           <h4>{selectedService ? t('businessServices.formTitleEdit') : t('businessServices.formTitleCreate')}</h4>
