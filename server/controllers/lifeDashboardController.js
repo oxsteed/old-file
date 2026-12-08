@@ -1169,13 +1169,25 @@ exports.createLifeVehicle = async (req, res) => {
     const modelId = stablePositiveInt(`${cleanMake}:${cleanModel}`);
     const parsedYear = parseInt(year, 10);
 
+    // D-1617 (HL-NEW-2): the upsert target depends on whether client_id is
+    // present. With client_id the partial unique index on
+    // (user_id, client_id) applies; without it, a duplicate hits the
+    // uq_user_vehicles_per_user expression index
+    // (user_id, make_id, model_id, COALESCE(year, 0)), which the old
+    // single (user_id, client_id) target did not cover, so every duplicate
+    // add without client_id raised and returned 500. The upsert SET list
+    // is identical on both paths (HL-NEW-3 mileage behavior untouched).
+    const conflictTarget = client_id
+      ? 'ON CONFLICT (user_id, client_id) WHERE client_id IS NOT NULL DO UPDATE'
+      : 'ON CONFLICT (user_id, make_id, model_id, COALESCE(year, 0)) DO UPDATE';
+
     const { rows } = await db.query(`
       INSERT INTO user_vehicles
         (user_id, client_id, make_id, make_name, model_id, model_name, year,
          nickname, notes, vin, mileage, last_oil_change_mile, last_service_date)
       VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, NULL, $8, NULLIF($9, ''),
               $10, $11, NULLIF($12, '')::date)
-      ON CONFLICT (user_id, client_id) WHERE client_id IS NOT NULL DO UPDATE
+      ${conflictTarget}
         SET make_id = EXCLUDED.make_id,
             make_name = EXCLUDED.make_name,
             model_id = EXCLUDED.model_id,
