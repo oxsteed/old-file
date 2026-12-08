@@ -36936,7 +36936,7 @@
         "pages": "Páginas",
         "prev": "Anterior",
         "next": "Siguiente",
-        "sortOrder": "Ordenar por salario"
+        "paySort": "Ordenar por salario"
       },
       "alerts": {
         "title": "Alertas de empleo",

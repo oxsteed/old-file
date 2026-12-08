@@ -475,7 +475,7 @@ export default function CareersPage() {
                 <select aria-label={t('careers.mk.search.sort')} value={filters.sort} onChange={(e) => setSort(e.target.value)}>
                   {SEARCH_SORTS.map((s) => <option key={s} value={s}>{t(`careers.mk.search.sorts.${s}`)}</option>)}
                 </select>
-                <select aria-label={t('careers.mk.search.sortOrder')} value={['pay_high', 'pay_low'].includes(filters.sort) ? filters.sort : 'pay_high'} onChange={(e) => setSort(e.target.value)}>
+                <select aria-label={t('careers.mk.search.paySort')} value={['pay_high', 'pay_low'].includes(filters.sort) ? filters.sort : 'pay_high'} onChange={(e) => setSort(e.target.value)}>
                   <option value="pay_high">{t('careers.mk.search.sorts.pay_high')}</option>
                   <option value="pay_low">{t('careers.mk.search.sorts.pay_low')}</option>
                 </select>

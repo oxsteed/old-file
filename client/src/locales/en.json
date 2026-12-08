@@ -36936,7 +36936,7 @@
         "pages": "Pages",
         "prev": "Previous",
         "next": "Next",
-        "sortOrder": "Sort by pay"
+        "paySort": "Sort by pay"
       },
       "alerts": {
         "title": "Job alerts",
