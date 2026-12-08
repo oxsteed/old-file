@@ -18,8 +18,20 @@ test('opening form requires pay and keeps the range ordered', () => {
   assert.equal(errs.compensation_min, 'payRequired');
   assert.equal(errs.compensation_max, 'payRequired');
   assert.equal(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', compensation_min: 20, compensation_max: 10 }).compensation_max, 'maxBelowMin');
-  assert.deepEqual(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', compensation_min: 15, compensation_max: 19 }), {});
+  assert.deepEqual(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', country_code: 'FR', compensation_min: 15, compensation_max: 19 }), {});
   assert.equal(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', compensation_min: 1, compensation_max: 2, background_check_required: true }).background_check_reason, 'required');
+});
+
+test('new openings start with no country or currency default (D-1688)', () => {
+  assert.equal(EMPTY_OPENING.country_code, '');
+  assert.equal(EMPTY_OPENING.currency_code, '');
+  // Fail closed: an on-site opening with no country picked is invalid until
+  // the employer chooses one; remote openings stay exempt.
+  assert.equal(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', compensation_min: 15, compensation_max: 19 }).country_code, 'required');
+  assert.deepEqual(validateOpeningForm({ ...EMPTY_OPENING, title: 'Cook', workplace_type: 'remote', compensation_min: 15, compensation_max: 19 }), {});
+  // An existing row still round-trips its stored country and currency.
+  assert.equal(openingToForm({ country_code: 'US', currency_code: 'USD' }).country_code, 'US');
+  assert.equal(openingToForm({ country_code: 'US', currency_code: 'USD' }).currency_code, 'USD');
 });
 
 test('form payload: lists split, EOR only on shift/seasonal/temporary, platform drops team fields', () => {

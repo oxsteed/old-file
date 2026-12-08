@@ -78,7 +78,10 @@ const list = (v) => (Array.isArray(v) ? v : String(v || '').split(','))
 
 export const EMPTY_OPENING = Object.freeze({
   title: '', department: 'restaurant', path_stage: 'part_time', employment_type: 'part_time', workplace_type: 'onsite',
-  country_code: 'US', region: '', city: '', postal_code: '', timezone: '', currency_code: 'USD',
+  // Global-first (D-1688): no country or currency is pre-filled. A new
+  // opening starts blank and the form/server require an explicit pick, so
+  // no US/USD default is ever presented or submitted.
+  country_code: '', region: '', city: '', postal_code: '', timezone: '', currency_code: '',
   compensation_min: '', compensation_max: '', compensation_period: 'hourly', work_authorization: 'local_authorized',
   sponsorship_available: false, description: '', requirements: '', benefits_summary: '', schedule_summary: '',
   team_role: 'employee', job_role_code: '', location_ids: [], employer_model: 'direct', allow_guest_applications: false,

@@ -144,6 +144,26 @@
   line-height: 1.45;
 }
 
+/* Careers slice F (D-1687): desktop/tablet clearance for the fixed OxSteed
+   Support launcher. The launcher sits at bottom 1.5rem (~24px, ~44px tall,
+   so it covers 24-68px above the viewport bottom) at >=1024px, and at
+   bottom 5.5rem (~88px, covering 88-132px) at 641-1023px, when the cookie
+   banner is dismissed (PwaExperience.css .fixed[data-pwa-support-launcher]).
+   The footer is outside <main>, so the launcher-clearance observer (which
+   only tracks controls inside <main>) never hides it here, and the base
+   2.5rem only leaves the Join button 60px above the viewport bottom, so
+   the signed-in Join button sat under the launcher at both widths. These
+   rules lift the whole bottom section (copyright + Join button) above the
+   launcher band, with the same safe-area handling as the phone rules.
+   Phone rules below are unchanged. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .site-footer__bottom { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)); }
+}
+
+@media (min-width: 1024px) {
+  .site-footer__bottom { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+}
+
 .site-footer__copyright { margin: 0; }
 
 .site-footer__contact {
