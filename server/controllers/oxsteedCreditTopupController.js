@@ -17,6 +17,18 @@ const { evaluateFundingCompliance } = require('../services/fiatComplianceService
 const { verifyStepupChallenge, topupRequiresStepup, issueStepupChallenge } = require('../services/stepupChallengeService');
 const topupService = require('../services/oxsteedCreditTopupService');
 const paymentMethodService = require('../services/creditPaymentMethodService');
+const featureRegistry = require('../services/access/featureRegistry');
+const { resolveTopupCurrency } = require('../services/creditCurrencyResolver');
+
+/**
+ * Resolve the money-in currency for a member (D-1581): the currency of
+ * their verified country (D-1555), never a client-supplied default.
+ * A requested currency that differs from the resolved one is refused.
+ */
+async function resolveTopupCurrencyFor(userId, requestedCurrency) {
+  const verifiedCountry = await featureRegistry.verifiedCountry(userId);
+  return resolveTopupCurrency({ verifiedCountry, requestedCurrency });
+}
 
 function clientBaseUrl() {
   return String(process.env.CLIENT_URL || process.env.APP_URL || 'https://oxsteed.com').replace(/\/+$/, '');
@@ -71,6 +83,10 @@ function formatTopup(topup) {
     // this top-up. Null on self-service top-ups and on business-funded
     // rows created before the method was recorded.
     businessPaymentMethodId: topup.business_payment_method_id ? String(topup.business_payment_method_id) : null,
+    // D-1585: the server-computed Stripe redirect return URL stored on
+    // the row. The client confirms with this value; it is never built
+    // client-side.
+    returnUrl: topup.return_url || null,
     // Derived, not stored (D-760, 677 decided): there is no second-person
     // approval step for business-funded top-ups. The funding authorization
     // IS the funder's creation act — owner/manager gate, step-up auth,
@@ -97,8 +113,14 @@ async function createTopup(req, res, next) {
       throw new AppError('Authentication is required', 401, 'auth_required');
     }
     const idempotencyKey = getIdempotencyKey(req);
-    const { amountCents, currencyCode } = req.body || {};
+    const { amountCents, currencyCode: requestedCurrencyCode } = req.body || {};
     const { requestIp, correlationId } = getRequestContext(req);
+
+    // D-1581: the currency is the verified country's currency, resolved
+    // before any gate or side effect; a client-supplied currency that
+    // differs is refused, never silently charged in another currency.
+    const resolved = await resolveTopupCurrencyFor(customerId, requestedCurrencyCode);
+    const currencyCode = resolved.currencyCode;
 
     // Step-up authentication (Phase 5): large top-ups require a fresh
     // single-use challenge verified before any persistent side effect.
@@ -136,6 +158,7 @@ async function createTopup(req, res, next) {
       customerId,
       amountCents,
       currencyCode,
+      countryCode: resolved.country,
       idempotencyKey,
       savedPaymentMethodId,
       returnUrl: `${clientBaseUrl()}/oxsteed-credit?topup_return=1`,
@@ -215,10 +238,18 @@ async function retryTopup(req, res, next) {
       correlationId,
     });
 
+    // D-1581: a retry reuses the original top-up's currency (its terms
+    // are fixed); only the verified country is re-resolved, for the
+    // payment-method table on the new intent.
+    const { country: retryCountry } = await featureRegistry.verifiedCountry(customerId);
     const { topup, clientSecret, replayed } = await topupService.retryTopup({
       customerId,
       topupId: req.params.id,
       idempotencyKey,
+      countryCode: retryCountry,
+      // D-1585/D-1590: the retry carries the same server-computed
+      // return URL as a fresh create.
+      returnUrl: `${clientBaseUrl()}/oxsteed-credit?topup_return=1`,
     });
 
     res.status(replayed ? 200 : 201).json({
@@ -327,8 +358,14 @@ async function createBusinessTopup(req, res, next) {
       );
     }
     const idempotencyKey = getIdempotencyKey(req);
-    const { amountCents, currencyCode } = req.body || {};
+    const { amountCents, currencyCode: requestedCurrencyCode } = req.body || {};
     const { requestIp, correlationId } = getRequestContext(req);
+
+    // D-1581: the money lands in the recipient member's wallet, so the
+    // currency is the recipient's verified-country currency, not the
+    // funder's and not a client-supplied default.
+    const resolved = await resolveTopupCurrencyFor(member.user_id, requestedCurrencyCode);
+    const currencyCode = resolved.currencyCode;
 
     // The funder pays: step-up binds to the funder, not the recipient.
     if (topupRequiresStepup(amountCents)) {
@@ -369,7 +406,11 @@ async function createBusinessTopup(req, res, next) {
       customerId: member.user_id,
       amountCents,
       currencyCode,
+      countryCode: resolved.country,
       idempotencyKey,
+      // D-1585: a business-funded top-up lands back on the Credit page
+      // after any redirect step, like a self-service one.
+      returnUrl: `${clientBaseUrl()}/oxsteed-credit?topup_return=1`,
       fundedBy: { userId: funderId, businessId, reason, businessPaymentMethodId: businessPaymentMethodId.trim() },
     });
 
@@ -474,11 +515,17 @@ async function retryBusinessTopup(req, res, next) {
       correlationId,
     });
 
+    // D-1590: the retry names methods by the RECIPIENT's current
+    // verified country (the money lands in their wallet), not the
+    // funder's, and carries the server-computed return URL.
+    const { country: recipientCountry } = await featureRegistry.verifiedCountry(original.customer_id);
     const { topup, clientSecret, replayed } = await topupService.retryBusinessTopup({
       businessId,
       funderId,
       topupId: req.params.topupId,
       idempotencyKey,
+      countryCode: recipientCountry,
+      returnUrl: `${clientBaseUrl()}/oxsteed-credit?topup_return=1`,
     });
 
     res.status(replayed ? 200 : 201).json({
@@ -518,16 +565,19 @@ async function issueTopupStepupChallenge(req, res, next) {
     if (!customerId) {
       throw new AppError('Authentication is required', 401, 'auth_required');
     }
-    const { amountCents, currencyCode } = req.body || {};
+    const { amountCents, currencyCode: requestedCurrencyCode } = req.body || {};
     if (!topupRequiresStepup(amountCents)) {
       throw new AppError('A step-up challenge is not required for this amount', 400, 'credit_stepup_not_required');
     }
+    // D-1581: the challenge binds to the verified-country currency, not
+    // to a client-supplied default; a mismatched request is refused.
+    const resolved = await resolveTopupCurrencyFor(customerId, requestedCurrencyCode);
     const { challenge, delivery } = await issueStepupChallenge({
       actorUserId: customerId,
       actorEmail: req.user?.email,
       actionType: 'topup',
       amountCents,
-      currencyCode: currencyCode || 'USD',
+      currencyCode: resolved.currencyCode,
     });
     res.status(201).json({
       challenge: {
@@ -555,8 +605,13 @@ async function listPaymentMethods(req, res, next) {
 
 async function createPaymentMethodSetup(req, res, next) {
   try {
-    const currency = typeof req.body?.currencyCode === 'string' ? req.body.currencyCode : 'USD';
-    res.status(201).json(await paymentMethodService.createSetupIntent(req.user.id, { currency }));
+    // D-1581: the saved method is set up in the member's verified-country
+    // currency; the client may not pick another one.
+    const resolved = await resolveTopupCurrencyFor(req.user.id, req.body?.currencyCode);
+    res.status(201).json(await paymentMethodService.createSetupIntent(req.user.id, {
+      currency: resolved.currencyCode,
+      countryCode: resolved.country,
+    }));
   } catch (err) {
     next(err);
   }
@@ -582,11 +637,69 @@ async function removePaymentMethod(req, res, next) {
   }
 }
 
+// D-1587: the top-up currency the server will resolve for this member,
+// exposed read-only so the client tops up in the verified-country
+// currency instead of its wallet currency (which 400s on mismatch,
+// D-1581). No requested currency is accepted here: the answer is the
+// resolved one, and an unresolvable country fails closed with the same
+// code the create path returns.
+async function getTopupCurrency(req, res, next) {
+  try {
+    const resolved = await resolveTopupCurrencyFor(req.user.id);
+    res.json({
+      currencyCode: resolved.currencyCode,
+      country: resolved.country,
+      source: resolved.source,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// D-1588: the same resolved currency for a named member of a business,
+// for the funder-side panel. The funder is owner/manager-gated and the
+// member must be an active member of this business; the currency is the
+// RECIPIENT's verified-country currency, not the funder's wallet
+// currency, so a funder topping up a member abroad never hits the
+// mismatch 400 either.
+async function getBusinessMemberTopupCurrency(req, res, next) {
+  try {
+    const businessId = Number(req.params.businessId);
+    if (!Number.isSafeInteger(businessId)) {
+      throw new AppError('A valid business is required', 400, 'validation_failed');
+    }
+    const access = await canManageBusinessFinance(req.user?.id, businessId);
+    if (!access) {
+      throw new AppError('Only the business owner or a manager can fund member Credit.', 403, 'business_credit_fund_required');
+    }
+    const memberId = req.query?.memberId || req.query?.member_id;
+    if (!memberId) throw new AppError('A member to fund is required', 400, 'credit_topup_member_required');
+    const { rows: [member] } = await db.query(
+      `SELECT bm.member_id, u.id AS user_id
+         FROM business_members bm JOIN users u ON u.id = bm.member_id
+        WHERE bm.business_id = $1 AND bm.member_id = $2 AND bm.status = 'active'`,
+      [businessId, String(memberId)]);
+    if (!member) {
+      throw new AppError('Member not found for this business', 404, 'credit_topup_member_not_found');
+    }
+    const resolved = await resolveTopupCurrencyFor(member.user_id);
+    res.json({
+      currencyCode: resolved.currencyCode,
+      country: resolved.country,
+      source: resolved.source,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   listPaymentMethods,
   createPaymentMethodSetup,
   confirmPaymentMethodSetup,
   removePaymentMethod,
+  getTopupCurrency,
+  getBusinessMemberTopupCurrency,
   createTopup,
   getTopup,
   retryTopup,

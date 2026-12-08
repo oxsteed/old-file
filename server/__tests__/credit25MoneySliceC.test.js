@@ -102,8 +102,12 @@ describe('D-1573/D-1574 load cooling and payout security cool-down', () => {
     ]);
     await cooling.assertLoadCooled(client, { customerId: USER, amountCents: 1, currencyCode: 'USD' });
     const call = client.calls.find(([sql]) => sql.includes('FROM oxsteed_credit_topups'));
-    expect(call[0]).toContain("payment_method_type = 'us_bank_account'");
+    // D-1598 (slice C): the long window covers every bank debit in the
+    // Slice A method table, not just ACH.
+    expect(call[0]).toContain('payment_method_type = ANY($5::text[])');
     expect(call[1][3]).toBe(168);
+    expect([...call[1][4]].sort()).toEqual(
+      ['acss_debit', 'au_becs_debit', 'bacs_debit', 'sepa_debit', 'us_bank_account']);
   });
 
   test('tier cooling hours are 72/48/24 by tier', () => {
@@ -127,7 +131,8 @@ describe('D-1567 explicit payment methods', () => {
       payment_method_types: ['card', 'us_bank_account'],
       payment_method_options: { us_bank_account: { verification_method: 'instant' } },
     });
-    expect(methods.intentMethodParams('EUR')).toEqual({ payment_method_types: ['card'] });
+    expect(methods.intentMethodParams('EUR')).toEqual({ payment_method_types: ['card', 'sepa_debit'] });
+    expect(methods.intentMethodParams('EUR', 'NL')).toEqual({ payment_method_types: ['card', 'sepa_debit', 'ideal'] });
     expect(methods.paymentMethodOptionsFor('usd', { verification: 'automatic' }).us_bank_account.verification_method).toBe('automatic');
   });
 
@@ -308,7 +313,7 @@ describe('D-1570 saved payment methods', () => {
 
   test('setup is refused once five methods are saved', async () => {
     route([{ match: 'COUNT(*)::int AS n FROM credit_saved_payment_methods', rows: [{ n: 5 }] }]);
-    await expect(savedMethods.createSetupIntent(USER, { getStripe: stripeWith({}) })).rejects.toMatchObject({ code: 'credit_saved_methods_full' });
+    await expect(savedMethods.createSetupIntent(USER, { currency: 'USD', getStripe: stripeWith({}) })).rejects.toMatchObject({ code: 'credit_saved_methods_full' });
   });
 
   test('removing another member\'s method is not found', async () => {

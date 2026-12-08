@@ -4,9 +4,10 @@
  * Load cooling and payout security cool-down (D-1573, D-1574).
  *
  * Money added by card or bank cannot leave the wallet until it cools:
- * 72 h (starter), 48 h (growing) or 24 h (established); bank (ACH) loads
- * always cool for the 168 h return window. After a new payout destination
- * is added, every cash-out waits a 24 h security cool-down.
+ * 72 h (starter), 48 h (growing) or 24 h (established); bank-debit loads
+ * (ACH, SEPA, ACSS, Bacs, AU BECS) always cool for the 168 h return
+ * window. After a new payout destination is added, every cash-out waits
+ * a 24 h security cool-down.
  *
  * Tiers (all thresholds are environment-tunable):
  *   starter      new account (< 30 days) or identity not verified
@@ -99,19 +100,25 @@ async function tierFor(client, userId) {
  * D-1573: money loaded by card or bank cannot leave the wallet (cash-out,
  * transfer to another member, settlement) until it cools. Returns the
  * amount still cooling and when the oldest part becomes free.
+ *
+ * Slice C (D-1598): the 168 h bank window covers every bank debit in the
+ * Slice A method table (ACH, SEPA, ACSS, Bacs, AU BECS), not just
+ * `us_bank_account`. A SEPA load used to cool for only 24-72 h because
+ * the query keyed the long window on the ACH type alone.
  */
 async function coolingAmount(client, { customerId, currencyCode, tier }) {
   const cfg = config();
   const hours = cfg.coolingHours[tier] ?? cfg.coolingHours.starter;
+  const { BANK_DEBIT_TYPES } = require('../stripePaymentMethodTypes');
   const { rows } = await client.query(
     `SELECT COALESCE(SUM(amount_cents), 0)::bigint AS n,
-            MIN(updated_at + (CASE WHEN payment_method_type = 'us_bank_account'
+            MIN(updated_at + (CASE WHEN payment_method_type = ANY($5::text[])
                   THEN $4::int ELSE $3::int END) * INTERVAL '1 hour') AS free_at
        FROM oxsteed_credit_topups
       WHERE customer_id = $1 AND currency_code = $2 AND status = 'completed'
-        AND updated_at > NOW() - (CASE WHEN payment_method_type = 'us_bank_account'
+        AND updated_at > NOW() - (CASE WHEN payment_method_type = ANY($5::text[])
               THEN $4::int ELSE $3::int END) * INTERVAL '1 hour'`,
-    [customerId, currencyCode, Math.round(hours), Math.round(cfg.bankCoolingHours)],
+    [customerId, currencyCode, Math.round(hours), Math.round(cfg.bankCoolingHours), [...BANK_DEBIT_TYPES]],
   );
   return { coolingCents: Number(rows[0]?.n || 0), freeAt: rows[0]?.free_at || null, hours };
 }

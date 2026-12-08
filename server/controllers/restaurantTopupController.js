@@ -28,7 +28,12 @@ const { isRestaurantOwner } = require('../services/scopeModel');
 const { evaluateFundingCompliance } = require('../services/fiatComplianceService');
 const { verifyStepupChallenge, issueStepupChallenge } = require('../services/stepupChallengeService');
 const topupService = require('../services/restaurantTopupService');
+const featureRegistry = require('../services/access/featureRegistry');
 const pool = require('../db');
+
+function clientBaseUrl() {
+  return String(process.env.CLIENT_URL || process.env.APP_URL || 'https://oxsteed.com').replace(/\/+$/, '');
+}
 
 function getIdempotencyKey(req) {
   const raw = req.get('Idempotency-Key') || req.body?.idempotencyKey || req.body?.idempotency_key;
@@ -64,6 +69,10 @@ function formatTopup(topup) {
     processingAt: topup.processing_at || null,
     failureCode: topup.failure_code || null,
     stripePaymentIntentId: topup.stripe_payment_intent_id || null,
+    // D-1585: the server-computed Stripe redirect return URL stored on
+    // the row. The client confirms with this value; it is never built
+    // client-side.
+    returnUrl: topup.return_url || null,
     expiresAt: topup.expires_at,
     createdAt: topup.created_at,
     updatedAt: topup.updated_at,
@@ -156,6 +165,12 @@ async function createTopup(req, res, next) {
       restaurantId,
       amountCents,
       idempotencyKey,
+      // D-1584: the method table is (restaurant currency, topping-up
+      // member's verified country). An unverified member passes null
+      // and gets the currency-only row, exactly as before.
+      countryCode: (await featureRegistry.verifiedCountry(userId))?.country || null,
+      // D-1585: the redirect lands back on the restaurant Credit page.
+      returnUrl: `${clientBaseUrl()}/restaurant-credit?restaurantId=${encodeURIComponent(String(restaurantId))}&topup_return=1`,
     });
 
     res.status(replayed ? 200 : 201).json({

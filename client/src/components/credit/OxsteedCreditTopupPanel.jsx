@@ -6,6 +6,7 @@ import { CardElement, Elements, useElements, useStripe } from '@stripe/react-str
 import {
   createOxsteedCreditTopup,
   getOxsteedCreditTopup,
+  getTopupCurrency,
   issueOxsteedCreditTopupStepup,
   listCreditPaymentMethods,
   retryOxsteedCreditTopup,
@@ -13,7 +14,7 @@ import {
 import SavedPaymentMethods from './SavedPaymentMethods';
 import { creditPayErrorMessage } from '../../lib/creditPayErrors';
 import { finishServerConfirmedPayment } from '../../lib/creditPayConfirm';
-import { createBusinessCreditTopup, getBusinessCreditTopup, listBusinessPaymentMethods, retryBusinessCreditTopup } from '../../api/businesses';
+import { createBusinessCreditTopup, getBusinessCreditTopup, getBusinessCreditTopupCurrency, listBusinessPaymentMethods, retryBusinessCreditTopup } from '../../api/businesses';
 import { createStableIdempotencyKeyStore } from '../../lib/idempotency';
 import { formatCreditMinorUnits, parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
@@ -40,7 +41,7 @@ function errorCode(error) {
   return error?.response?.data?.code || null;
 }
 
-function CardStep({ clientSecret, amountCents, currency, onConfirmed }) {
+function CardStep({ clientSecret, amountCents, currency, returnUrl, onConfirmed }) {
   const { t } = useTranslation('credit');
   const stripe = useStripe();
   const elements = useElements();
@@ -53,8 +54,13 @@ function CardStep({ clientSecret, amountCents, currency, onConfirmed }) {
     setSubmitting(true);
     setCardError('');
     try {
+      // D-1586: the server-pinned return URL rides the confirm, so a
+      // 3-D Secure step or a redirect method lands back on the Credit
+      // page. The method list itself is unchanged (PaymentElement UI
+      // still waits on mockup approval).
       const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
         payment_method: { card: elements.getElement(CardElement) },
+        ...(returnUrl ? { return_url: returnUrl } : {}),
       });
       if (error) {
         setCardError(error.message || t('restaurantTopups.cardFailed'));
@@ -113,6 +119,15 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   const [challengeId, setChallengeId] = useState(null);
   const [code, setCode] = useState('');
   const [intent, setIntent] = useState(null);
+  // D-1589: the server-resolved top-up currency (verified country).
+  // The wallet currency the page passes in can differ from it, and the
+  // server 400s a mismatched create; the resolved currency is the one
+  // the amount is parsed in and the create is sent with. Null until the
+  // read lands (or when it fails), in which case the prop is used and
+  // the server still enforces. US members resolve to USD, so nothing
+  // changes for them.
+  const [resolvedCurrency, setResolvedCurrency] = useState(null);
+  const effectiveCurrency = resolvedCurrency || currency;
   const [submitting, setSubmitting] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [message, setMessage] = useState(null);
@@ -198,6 +213,29 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   }, [businessFunding]);
   useEffect(() => { loadSavedMethods(); }, [loadSavedMethods]);
 
+  // D-1589: resolve the top-up currency from the server. Self-service
+  // reads the member's own resolved currency once; the business-funded
+  // flow reads the selected RECIPIENT's resolved currency whenever the
+  // member changes, since the recipient's country governs the create.
+  useEffect(() => {
+    if (businessFunding) return;
+    let live = true;
+    getTopupCurrency()
+      .then((data) => { if (live && data?.currencyCode) setResolvedCurrency(String(data.currencyCode).toUpperCase()); })
+      .catch(() => { /* fall back to the wallet currency; the server enforces */ });
+    return () => { live = false; };
+  }, [businessFunding]);
+  useEffect(() => {
+    if (!businessFunding) return;
+    if (!memberId) { setResolvedCurrency(null); return; }
+    let live = true;
+    getBusinessCreditTopupCurrency(businessFunding.businessId, memberId)
+      .then((data) => { if (live && data?.currencyCode) setResolvedCurrency(String(data.currencyCode).toUpperCase()); })
+      .catch(() => { /* fall back to the wallet currency; the server enforces */ });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [businessFunding, memberId]);
+
   // G-22 (D-1317): load the business's registered payment methods so
   // the funder picks one. A business with none registered cannot fund:
   // the form says so instead of letting the funder pay with a personal
@@ -252,7 +290,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
         status = null;
       }
       if (status === 'completed') {
-        keysRef.current.clear(businessFunding ? 'business-credit-topup' : 'credit-topup', { amountCents: cents, currency });
+        keysRef.current.clear(businessFunding ? 'business-credit-topup' : 'credit-topup', { amountCents: cents, currency: effectiveCurrency });
         toast.success(t(businessFunding ? 'walletTopup.businessCredited' : 'walletTopup.credited'));
         setMessage({ tone: 'success', text: t(businessFunding ? 'walletTopup.businessCredited' : 'walletTopup.credited') });
         reset();
@@ -262,7 +300,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
       if (status === 'processing') {
         // D-1568: a bank payment clears in a few business days. Stop
         // polling and say so; the webhook credits the wallet later.
-        keysRef.current.clear(businessFunding ? 'business-credit-topup' : 'credit-topup', { amountCents: cents, currency });
+        keysRef.current.clear(businessFunding ? 'business-credit-topup' : 'credit-topup', { amountCents: cents, currency: effectiveCurrency });
         setMessage({ tone: 'info', text: t('creditPay.bankProcessing') });
         reset();
         return;
@@ -281,13 +319,13 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
     };
     timerRef.current = setTimeout(tick, POLL_INTERVAL_MS);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currency, onCredited, stopPolling, t, businessFunding]);
+  }, [effectiveCurrency, onCredited, stopPolling, t, businessFunding]);
 
   const begin = async (cents, stepup) => {
     setSubmitting(true);
     try {
-      const key = keysRef.current.get(businessFunding ? 'business-credit-topup' : 'credit-topup', { amountCents: cents, currency });
-      const payload = { amountCents: cents, currencyCode: currency, ...(stepup || {}) };
+      const key = keysRef.current.get(businessFunding ? 'business-credit-topup' : 'credit-topup', { amountCents: cents, currency: effectiveCurrency });
+      const payload = { amountCents: cents, currencyCode: effectiveCurrency, ...(stepup || {}) };
       // G-22: the business-funded create names the member, records the reason,
       // and names the business payment method that funds it.
       const result = businessFunding
@@ -300,7 +338,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
         );
       const topupId = result?.topup?.id;
       if (!topupId) throw new Error('topup-missing');
-      setIntent({ topupId, clientSecret: result.clientSecret || null });
+      setIntent({ topupId, clientSecret: result.clientSecret || null, returnUrl: result?.topup?.returnUrl || null });
       if (result.confirmedServerSide) {
         // D-1570: the server already confirmed the charge. Finish any
         // 3-D Secure step in the browser, then poll for the webhook.
@@ -317,7 +355,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
     } catch (error) {
       if (errorCode(error) === 'credit_stepup_challenge_required' && !stepup) {
         try {
-          const issued = await issueOxsteedCreditTopupStepup({ amountCents: cents, currencyCode: currency });
+          const issued = await issueOxsteedCreditTopupStepup({ amountCents: cents, currencyCode: effectiveCurrency });
           setChallengeId(issued?.challenge?.id || null);
           setStep('stepup');
           toast.success(t('restaurantTopups.challengeSent'));
@@ -334,9 +372,9 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
 
   const submitAmount = (event) => {
     event.preventDefault();
-    const cents = parseCreditMajorAmount(amount, currency) || 0;
+    const cents = parseCreditMajorAmount(amount, effectiveCurrency) || 0;
     if (cents < MIN_CENTS) {
-      setMessage({ tone: 'error', text: t('walletTopup.invalidAmount', { min: formatCreditMinorUnits(MIN_CENTS, currency) }) });
+      setMessage({ tone: 'error', text: t('walletTopup.invalidAmount', { min: formatCreditMinorUnits(MIN_CENTS, effectiveCurrency) }) });
       return;
     }
     if (businessFunding) {
@@ -386,7 +424,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
         if (result.replayed) setMessage({ tone: 'info', text: t('walletTopup.retryExists') });
         poll(retryId, cents);
       } else {
-        setIntent({ topupId: retryId, clientSecret: result.clientSecret });
+        setIntent({ topupId: retryId, clientSecret: result.clientSecret, returnUrl: result?.topup?.returnUrl || null });
         setStep('card');
       }
     } catch (error) {
@@ -494,14 +532,14 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
           <label>
             <span>{t('restaurantTopups.amount')}</span>
             <div className="credit-money-input">
-              <span>{currency}</span>
+              <span>{effectiveCurrency}</span>
               <input inputMode="decimal" value={amount} disabled={disabled} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
             </div>
           </label>
           <div className="credit-quick-amounts" role="group" aria-label={t('restaurantTopups.quickAmounts')}>
             {QUICK_AMOUNTS.map((quick) => (
               <button key={quick} type="button" className="credit-chip" disabled={disabled} onClick={() => setAmount(String(quick))} data-track-private>
-                {formatCreditMinorUnits(quick * 100, currency)}
+                {formatCreditMinorUnits(quick * 100, effectiveCurrency)}
               </button>
             ))}
           </div>
@@ -533,7 +571,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
       )}
       {step === 'card' && intent?.clientSecret && (
         <Elements stripe={stripePromise}>
-          <CardStep clientSecret={intent.clientSecret} amountCents={amountCents} currency={currency} onConfirmed={() => poll(intent.topupId, amountCents)} />
+          <CardStep clientSecret={intent.clientSecret} amountCents={amountCents} currency={effectiveCurrency} returnUrl={intent.returnUrl} onConfirmed={() => poll(intent.topupId, amountCents)} />
         </Elements>
       )}
       {step === 'processing' && <p role="status" className="credit-modal-subtitle">{t('restaurantTopups.confirming')}</p>}

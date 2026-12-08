@@ -96,11 +96,19 @@ function validateInput(input) {
   if (!/^[A-Z]{3}$/.test(currencyCode)) errors.currency_code = 'destination_currency_invalid';
   if (holderName.length < 2) errors.holder_name = 'destination_holder_required';
   if (bankName.length < 2) errors.bank_name = 'destination_bank_required';
-  if (!/^[A-Z0-9]{4,34}$/.test(accountNumber)) errors.account_number = 'destination_account_invalid';
-  if (bankCode && !/^[A-Z0-9]{2,40}$/.test(bankCode)) errors.bank_code = 'destination_bank_code_invalid';
   if (!method) errors.verification_method = 'destination_method_invalid';
+  // Slice C (D-1594..D-1596): the account number and bank code must fit
+  // the destination country's payout format (IBAN, sort code, transit,
+  // BSB, ...), and the currency must be that country's currency. A
+  // country with no format fails closed inside the validator
+  // (credit_payout_destination_unsupported), as does a currency that is
+  // not the country's (credit_payout_destination_currency_mismatch);
+  // a number that does not fit the format is a field error, as before.
+  const formats = require('./creditPayoutDestinationFormats');
+  const checked = formats.validateDestinationDetails({ countryCode, currencyCode, bankCode, accountNumber });
+  Object.assign(errors, checked.errors);
   if (Object.keys(errors).length) throw new AppError('Check the bank account details', 400, 'validation_failed', errors);
-  return { countryCode, currencyCode, holderName, bankName, bankCode, accountNumber, method };
+  return { countryCode, currencyCode, holderName, bankName, bankCode: checked.bankCode, accountNumber: checked.accountNumber, method };
 }
 
 async function openReviewCase(client, { userId, destinationId, reason, details }) {

@@ -48504,6 +48504,8 @@
       "destination_bank_required": "أدخل اسم البنك.",
       "destination_account_invalid": "أدخل رقم حساب صالحًا (أحرف وأرقام).",
       "destination_bank_code_invalid": "تحقق من رمز البنك.",
+      "credit_payout_destination_unsupported": "لا يمكننا التحويل إلى حساب مصرفي في ذلك البلد بعد. اختر حسابًا في بلد ندعمه.",
+      "credit_payout_destination_currency_mismatch": "هذه العملة لا تطابق بلد الحساب. استخدم عملة ذلك البلد وحاول مجددًا.",
       "credit_stepup_challenge_invalid": "هذا الرمز غير صحيح.",
       "credit_stepup_challenge_expired": "انتهت صلاحية الرمز. اطلب رمزًا جديدًا.",
       "credit_stepup_challenge_required": "أدخل الرمز الذي أرسلناه إليك.",

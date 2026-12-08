@@ -714,7 +714,7 @@ const stripePromise = (() => {
   }
 })();
 
-function TopupCardForm({ clientSecret, amountCents, currency, onConfirmed }) {
+function TopupCardForm({ clientSecret, amountCents, currency, returnUrl, onConfirmed }) {
   const { t } = useTranslation('credit');
   const stripe = useStripe();
   const elements = useElements();
@@ -727,8 +727,12 @@ function TopupCardForm({ clientSecret, amountCents, currency, onConfirmed }) {
     setSubmitting(true);
     setCardError('');
     try {
+      // D-1586: the server-pinned return URL rides the confirm, so a
+      // 3-D Secure step or a redirect method lands back on the
+      // restaurant Credit page. The method list itself is unchanged.
       const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
         payment_method: { card: elements.getElement(CardElement) },
+        ...(returnUrl ? { return_url: returnUrl } : {}),
       });
       if (error) {
         setCardError(error.message || t('restaurantTopups.cardFailed'));
@@ -848,7 +852,7 @@ function TopupModal({ restaurantId, restaurantName, currency, onClose, onChanged
       const result = await createRestaurantTopupIntent(restaurantId, payload, idempotencyKey);
       const topupId = result?.topup?.id;
       if (!topupId) throw new Error('topup-intent-missing');
-      setIntent({ topupId, clientSecret: result?.clientSecret || null });
+      setIntent({ topupId, clientSecret: result?.clientSecret || null, returnUrl: result?.topup?.returnUrl || null });
       if (result?.replayed || !result?.clientSecret) {
         // Replayed idempotency key (or nothing to confirm): skip the card
         // form and go straight to status polling.
@@ -975,6 +979,7 @@ function TopupModal({ restaurantId, restaurantName, currency, onClose, onChanged
             clientSecret={intent.clientSecret}
             amountCents={amountCents}
             currency={currency}
+            returnUrl={intent.returnUrl}
             onConfirmed={() => startPolling(intent.topupId, amountCents)}
           />
         </Elements>
