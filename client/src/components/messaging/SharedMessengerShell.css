@@ -2,6 +2,38 @@
    (global /messages AND Business Hub Deals). Fixes smashed CopyEditDelete when
    MessagesPage.css is not imported by the parent. */
 
+/* D-1631: --messages-* theme tokens. Dark mode is the default (see
+   client/src/index.css: dark is .dark + data-theme="dark"); the base block
+   below is the dark theme and html:not(.dark) is the light theme. Before
+   this, all 65 var(--messages-*) uses fell back to their (light) fallback
+   values, so the Conversation details panel, timeline strip, checklist,
+   tip form and notify surfaces rendered light/white in dark mode. Dark
+   values match the live dark thread/list (MsgThread.css) and the design
+   system in index.css; light values are the previous fallback values,
+   kept verbatim so the light page is unchanged. */
+
+:root {
+  /* Dark theme (default). */
+  --messages-surface: #111827; /* = --color-surface */
+  --messages-surface-muted: #1a2235; /* = --color-surface-2 */
+  --messages-text: #f1f5f9; /* = --color-text */
+  --messages-text-muted: #9aa8bc; /* muted text in the MsgThread.css dark base */
+  --messages-border: rgba(148, 163, 184, 0.22); /* MsgThread.css dark borders */
+  --messages-link: #60a5fa; /* = --color-info; MsgThread.css dark link color */
+  --messages-chip-bg: rgba(148, 163, 184, 0.14); /* light-translucent pill on dark */
+}
+
+html:not(.dark) {
+  /* Light theme: the previous var() fallback values, kept verbatim. */
+  --messages-surface: #ffffff;
+  --messages-surface-muted: #f6f8fb;
+  --messages-text: #0f172a;
+  --messages-text-muted: #5b6678;
+  --messages-border: #d8dee9;
+  --messages-link: #2563eb;
+  --messages-chip-bg: rgba(2, 6, 23, 0.28);
+}
+
 .sms-conversation-list,
 .messages-panel.sms-conversation-list {
   display: flex;
@@ -746,7 +778,11 @@
   border: 1px solid var(--messages-border, rgba(148, 163, 184, 0.2));
   border-radius: 999px;
   background: var(--messages-chip-bg, rgba(2, 6, 23, 0.28));
-  color: var(--messages-text, #e2e8f0);
+  /* D-1631: quick-reply text stays light in both themes. The pill is dark
+     in light mode (chip-bg rgba(2, 6, 23, 0.28)) and light-translucent in
+     dark mode, so --messages-text (dark #0f172a in light mode) would be
+     unreadable here; light text is the design in both themes. */
+  color: #e2e8f0;
   font-size: 0.8rem;
   white-space: nowrap;
   cursor: pointer;
