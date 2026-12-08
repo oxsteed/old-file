@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Paperclip, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, WifiOff } from 'lucide-react';
@@ -65,7 +65,7 @@ import { isScamRisk, containsMutedWord } from './msgTrustUtils';
 import ConversationContactDrawer from './ConversationContactDrawer';
 import CreditRefundPanel from '../helperProfile/chat/CreditRefundPanel';
 import MessengerAvailabilityPicker from '../helperProfile/chat/MessengerAvailabilityPicker';
-import { parseQuoteMarker, stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
+import { parseQuoteMarker, stripQuoteMarkers, resolveQuoteStatusEvent } from '../helperProfile/chat/messengerQuotes.js';
 import { parsePopMarker, stripPopMarkers } from '../helperProfile/chat/messengerPop.js';
 import { parseAgreementMarker, stripAgreementMarkers } from '../helperProfile/chat/messengerAgreements.js';
 import { parsePaymentRequestMarker, stripPaymentRequestMarkers } from '../helperProfile/chat/messengerCreditPay.js';
@@ -1124,8 +1124,28 @@ export default function ConversationThread({
             const receipt = isMe
               ? receiptForMessage(msg, { viewerId: user?.id, lastReadAt })
               : null;
+            // D-1633: a quote-status message is a system event, never a user
+            // bubble. The marker (or a live echo carrying quoteStatus meta)
+            // resolves to a localized event line; any follow-up text after
+            // the label (request-changes note) still renders as a bubble,
+            // and a scheduled status keeps its booking card.
+            const statusEvent = resolveQuoteStatusEvent(msg.content, t, msg);
+            const statusBookingParsed = parseBookingRequestMarker(msg.content);
+            const statusCopyText = statusEvent ? (statusEvent.followUp || statusEvent.eventText) : '';
             const isLastInGroup = index === block.messages.length - 1;
-            return (
+            if (statusEvent && !statusEvent.followUp && !statusBookingParsed) {
+              return (
+                <div
+                  key={msg.id}
+                  id={messageDomId(msg.id)}
+                  className="msg-system-event"
+                  role="status"
+                >
+                  <span>{statusEvent.eventText}</span>
+                </div>
+              );
+            }
+            const bubble = (
               <div
                 key={msg.id}
                 id={messageDomId(msg.id)}
@@ -1174,6 +1194,7 @@ export default function ConversationThread({
                       if (agreementParsed) displayText = stripAgreementMarkers(displayText);
                       if (payReqParsed) displayText = stripPaymentRequestMarkers(displayText);
                       if (bookingReqParsed) displayText = stripBookingRequestMarkers(displayText);
+                      if (statusEvent) displayText = statusEvent.followUp || '';
                       return (
                         <>
                           {quote && (
@@ -1327,10 +1348,10 @@ export default function ConversationThread({
                       </span>
                     )}
                     <MessageBubbleActions
-                      onCopy={() => navigator.clipboard.writeText(parsed.text || msg.content || '')}
+                      onCopy={() => navigator.clipboard.writeText(statusCopyText || parsed.text || msg.content || '')}
                       onEdit={() => handleEditMessage(msg.id)}
                       onDelete={() => handleDeleteMessage(msg.id)}
-                      onReport={() => setReportMessage({ id: msg.id, preview: parsed.text || msg.content || '' })}
+                      onReport={() => setReportMessage({ id: msg.id, preview: statusCopyText || parsed.text || msg.content || '' })}
                       onBlock={handleBlockUser}
                       onUnblock={handleUnblockUser}
                       onReply={() => handleReplyTo(msg)}
@@ -1345,7 +1366,7 @@ export default function ConversationThread({
                       canStar={!isBusinessConversation && !msg._pending && !msg._failed}
                       showHistory={Boolean(msg.edited_at) && !isBusinessConversation}
                     />
-                    <ReadAloudButton text={parsed.text || msg.content || ''} lang={translateTarget} />
+                    <ReadAloudButton text={statusCopyText || parsed.text || msg.content || ''} lang={translateTarget} />
                   </div>
                 </>
               )}
@@ -1371,6 +1392,18 @@ export default function ConversationThread({
                 </div>
               )}
               </div>
+            );
+            // D-1633: a status message with a follow-up or a booking card
+            // keeps its bubble (follow-up text / card only); the event line
+            // renders above it.
+            if (!statusEvent) return bubble;
+            return (
+              <Fragment key={msg.id}>
+                <div id={messageDomId(msg.id)} className="msg-system-event" role="status">
+                  <span>{statusEvent.eventText}</span>
+                </div>
+                {bubble}
+              </Fragment>
             );
           });
         })}
