@@ -3,6 +3,7 @@
 const express = require('express');
 const request = require('supertest');
 const { mockQuery, resetMocks } = require('./setup');
+const pageVisibility = require('../services/pageVisibility');
 const { errorHandler } = require('../middleware/errorHandler');
 const {
   getSearchSuggestions,
@@ -26,6 +27,7 @@ function buildApp() {
 
 beforeEach(() => {
   resetMocks();
+  pageVisibility.invalidateCache();
   delete process.env.HOME_DEPOT_PRODUCT_FEED_URL;
   delete process.env.HOME_DEPOT_API_KEY;
 });
@@ -70,6 +72,7 @@ describe('marketplace products backend wiring', () => {
 describe('POST /api/marketplace/products/match-tools', () => {
   test('returns the best in-house match per tool name with a /products URL', async () => {
     mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // hidden rules: none
       .mockResolvedValueOnce({
         rows: [{ id: 12, name: 'DEWALT 20V Cordless Drill', price_cents: 9900, product_image_url: 'https://img/x.png', relevance: 0.9 }],
       })
@@ -88,14 +91,16 @@ describe('POST /api/marketplace/products/match-tools', () => {
     expect(res.body.matches['Cordless Drill'].url).toBe('/products?search=Cordless%20Drill');
     expect(res.body.matches['Unicorn Glue']).toBeNull();
     // Only available, active products are ever considered.
-    expect(mockQuery.mock.calls[0][0]).toMatch(/is_active = TRUE/);
-    expect(mockQuery.mock.calls[0][0]).toMatch(/is_available = TRUE/);
+    expect(mockQuery.mock.calls[1][0]).toMatch(/is_active = TRUE/);
+    expect(mockQuery.mock.calls[1][0]).toMatch(/is_available = TRUE/);
   });
 
   test('rejects a top hit that does not visibly contain the tool name', async () => {
-    mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 7, name: 'Garden Hose Nozzle', price_cents: 1200, product_image_url: null, relevance: 0.4 }],
-    });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // hidden rules: none
+      .mockResolvedValueOnce({
+        rows: [{ id: 7, name: 'Garden Hose Nozzle', price_cents: 1200, product_image_url: null, relevance: 0.4 }],
+      });
 
     const res = await request(buildApp())
       .post('/api/marketplace/products/match-tools')
@@ -106,15 +111,36 @@ describe('POST /api/marketplace/products/match-tools', () => {
   });
 
   test('dedupes repeated names into a single query', async () => {
-    mockQuery.mockResolvedValueOnce({ rows: [] });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // hidden rules: none
+      .mockResolvedValueOnce({ rows: [] });
 
     const res = await request(buildApp())
       .post('/api/marketplace/products/match-tools')
       .send({ names: ['Hammer', 'Hammer', '  Hammer '] });
 
     expect(res.status).toBe(200);
-    expect(mockQuery).toHaveBeenCalledTimes(1);
+    expect(mockQuery).toHaveBeenCalledTimes(2); // hidden-rules load + one match query
     expect(Object.keys(res.body.matches)).toEqual(['Hammer']);
+  });
+
+  test('drops the /products URL when that page is hidden, and keeps the match', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ pattern: '/products', scope: 'exact' }] }) // hidden rules
+      .mockResolvedValueOnce({
+        rows: [{ id: 12, name: 'DEWALT 20V Cordless Drill', price_cents: 9900, product_image_url: 'https://img/x.png', relevance: 0.9 }],
+      });
+
+    const res = await request(buildApp())
+      .post('/api/marketplace/products/match-tools')
+      .send({ names: ['Cordless Drill'] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.matches['Cordless Drill']).toMatchObject({
+      product_id: 12,
+      name: 'DEWALT 20V Cordless Drill',
+      url: null,
+    });
   });
 
   test('rejects missing, empty, and oversized name lists', async () => {
