@@ -187,3 +187,43 @@ describe('public sitemap coverage', () => {
     }
   });
 });
+
+describe('page visibility filtering (D-1756, D-1761)', () => {
+  const pageVisibility = require('../services/pageVisibility');
+
+  function queueListings(careerOpenings = []) {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // helpers
+      .mockResolvedValueOnce({ rows: [] }) // businesses
+      .mockResolvedValueOnce({ rows: [] }) // jobs
+      .mockResolvedValueOnce({ rows: [] }) // restaurants
+      .mockResolvedValueOnce({ rows: [] }) // tools
+      .mockResolvedValueOnce({ rows: [] }) // campaigns
+      .mockResolvedValueOnce({ rows: careerOpenings }) // career openings
+      .mockResolvedValueOnce({ rows: [] }) // business careers
+      .mockResolvedValueOnce({ rows: [] }) // media posts
+      .mockResolvedValueOnce({ rows: [] }) // media actors
+      .mockResolvedValueOnce({ rows: [] }); // media communities
+  }
+
+  test('a hidden exact page drops from the sitemap but not its dynamic children', async () => {
+    pageVisibility.invalidateCache();
+    queueListings([{ id: 9, updated_at: '2026-09-08T00:00:00.000Z' }]);
+    mockQuery.mockResolvedValueOnce({ rows: [{ pattern: '/careers', scope: 'exact' }] }); // hidden rules
+    const res = await request(buildApp()).get('/sitemap.xml');
+    expect(res.status).toBe(200);
+    expect(res.text).not.toContain('<loc>https://oxsteed.com/careers</loc>');
+    expect(res.text).toContain('<loc>https://oxsteed.com/careers/9</loc>');
+    expect(res.text).toContain('<loc>https://oxsteed.com/jobs</loc>');
+  });
+
+  test('a hidden section drops its dynamic entries but not the section page itself', async () => {
+    pageVisibility.invalidateCache();
+    queueListings([{ id: 9, updated_at: '2026-09-08T00:00:00.000Z' }]);
+    mockQuery.mockResolvedValueOnce({ rows: [{ pattern: '/careers/*', scope: 'section' }] }); // hidden rules
+    const res = await request(buildApp()).get('/sitemap.xml');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<loc>https://oxsteed.com/careers</loc>');
+    expect(res.text).not.toContain('<loc>https://oxsteed.com/careers/9</loc>');
+  });
+});

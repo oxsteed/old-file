@@ -1,6 +1,7 @@
 const pool = require('../db');
 const { sendError, sendSuccess } = require('../utils/apiError');
 const logger = require('../utils/logger');
+const { isPageHidden } = require('../services/pageVisibility');
 
 /**
  * Browse marketplace products with advanced filtering and sorting
@@ -764,6 +765,10 @@ const matchTools = async (req, res) => {
       return sendError(res, 400, 'Provide at least one valid tool name.');
     }
 
+    // Page Visibility (D-1756): the match links to the /products search
+    // page; when that page is hidden the link is dropped, not the match.
+    const productsHidden = await isPageHidden('/products');
+
     const results = await Promise.all(
       names.map(async (name) => {
         const { rows } = await pool.query(MATCH_TOOLS_SQL, [name]);
@@ -774,7 +779,7 @@ const matchTools = async (req, res) => {
           name: top.name,
           price_cents: top.price_cents,
           product_image_url: top.product_image_url,
-          url: `/products?search=${encodeURIComponent(name)}`,
+          url: productsHidden ? null : `/products?search=${encodeURIComponent(name)}`,
         }];
       })
     );

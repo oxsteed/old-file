@@ -21,6 +21,7 @@ const router = express.Router();
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { getPublicSiteUrl } = require('../utils/publicSiteUrl');
+const { isPageHidden } = require('../services/pageVisibility');
 
 const SUPPORTED_LANGUAGES = ['en', 'es', 'fr', 'ht', 'ar'];
 
@@ -407,9 +408,25 @@ router.get('/', async (_req, res) => {
       ),
     ];
 
+    // Page Visibility (D-1756, D-1761): drop every entry whose page is
+    // hidden. Runs after all listing queries, so the shared check's cached
+    // rule load cannot disturb their order. urlEntry always emits the
+    // "<loc>..." line, so the page path is recovered from the generated
+    // XML; a hidden "/careers/*" drops "/careers/:id" entries too, while a
+    // hidden "/jobs" exact drops "/jobs" but not "/jobs/public/:id".
+    const visibleEntries = [];
+    for (const entry of entries) {
+      const locMatch = entry.match(/<loc>([^<]+)<\/loc>/);
+      const entryPath = locMatch && locMatch[1].startsWith(origin)
+        ? locMatch[1].slice(origin.length)
+        : null;
+      if (entryPath && (await isPageHidden(entryPath))) continue;
+      visibleEntries.push(entry);
+    }
+
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${entries.join('\n')}
+${visibleEntries.join('\n')}
 </urlset>`;
 
     res.set('Content-Type', 'application/xml; charset=utf-8');

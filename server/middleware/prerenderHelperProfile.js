@@ -16,6 +16,7 @@ const { getPublicSiteUrl, absoluteUrl } = require('../utils/publicSiteUrl');
 const { buildPublicProfileDescription } = require('../utils/seoProfileDescription');
 const { resolvePublicDisplayName } = require('../utils/publicDisplayName');
 const { createTtlCache } = require('../utils/processState');
+const { isPageHidden } = require('../services/pageVisibility');
 
 let cachedTemplate = null;
 const SEO_LANGUAGES = new Set(['en', 'es', 'fr', 'ht', 'ar']);
@@ -1933,7 +1934,7 @@ async function handleLogisticsCampaign(campaignId, template, res, req) {
   return res.send(html);
 }
 
-function prerenderPublicPages(req, res, next) {
+async function prerenderPublicPages(req, res, next) {
   if (process.env.NODE_ENV !== 'production') return next();
   const p = req.path;
   // Admin documents belong to the admin shell contract, never the public SEO
@@ -1944,6 +1945,24 @@ function prerenderPublicPages(req, res, next) {
   }
   if (/^\/api(?:\/|$)/i.test(p)) return next();
   if (req.method !== 'GET') return next();
+
+  // Page Visibility (D-1756): this shell runs before the SPA fallback in
+  // production, so a hidden public page would otherwise serve prerendered
+  // SEO HTML and bypass the fallback 404. Admin requesters keep the
+  // prerendered page so the client banner can render. Admin status comes
+  // from the global parseAuthIdentity middleware (req.isAdmin / req.user).
+  // isPageHidden fails open on a DB error (see services/pageVisibility.js).
+  const isAdminRequester = req.isAdmin === true || req.isSuperAdmin === true
+    || (req.user && ['admin', 'super_admin'].includes(req.user.role));
+  if (!isAdminRequester) {
+    try {
+      if (await isPageHidden(p)) {
+        return res.status(404).set('Cache-Control', 'no-store').type('text/plain').send('Not found');
+      }
+    } catch (err) {
+      logger.warn('[prerender] page-visibility check failed; serving page', { error: err.message });
+    }
+  }
 
   const canonicalPath = p.length > 1 ? p.replace(/\/+$/, '') : p;
   if (canonicalPath !== p && (MARKETING_PAGES[canonicalPath] || isPublicSeoPath(canonicalPath))) {
