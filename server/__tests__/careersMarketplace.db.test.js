@@ -393,12 +393,47 @@ ddescribe('careers marketplace (real database)', () => {
     expect(pub.body.questions.length).toBe(1);
     const ans = await as(ids.owner).post(`${E}/questions/${q.body.question.id}/answers?business_id=${ids.biz}`, { body: 'Yes, Saturday and Sunday shifts.' });
     expect(ans.status).toBe(201);
-    expect((await as(ids.newbie).post(`/api/careers/employers/b-${ids.biz}/salaries`, { job_title: 'Cook', pay_amount: 16, pay_period: 'hourly' })).status).toBe(403);
-    expect((await as(ids.former).post(`/api/careers/employers/b-${ids.biz}/salaries`, { job_title: 'Cook', pay_amount: 16, pay_period: 'hourly' })).status).toBe(201);
-    const ins = await request(app).get('/api/careers/salaries?title=cook');
+    expect((await as(ids.newbie).post(`/api/careers/employers/b-${ids.biz}/salaries`, { job_title: 'Cook', pay_amount: 16, pay_period: 'hourly', currency_code: 'USD' })).status).toBe(403);
+    expect((await as(ids.former).post(`/api/careers/employers/b-${ids.biz}/salaries`, { job_title: 'Cook', pay_amount: 16, pay_period: 'hourly', currency_code: 'USD' })).status).toBe(201);
+    const ins = await request(app).get('/api/careers/salaries?title=cook&currency=USD');
     expect(ins.status).toBe(200);
     // One report is below the minimum, so no individual figure is shown.
     expect(JSON.stringify(ins.body)).not.toContain('"16"');
+  });
+
+  // D-1713 (D-1689): no USD fallback on the salary endpoints. A missing
+  // currency is derived from the request's country (insights) or the
+  // employer's country (reports); with neither it is rejected.
+  test('salary currency is derived from country or rejected, never defaulted to USD', async () => {
+    // Insights: country derivation, then rejection without a source.
+    const fr = await request(app).get('/api/careers/salaries?title=cook&country=FR');
+    expect(fr.status).toBe(200);
+    expect(fr.body.currency_code).toBe('EUR');
+    const bare = await request(app).get('/api/careers/salaries?title=cook');
+    expect(bare.status).toBe(400);
+    expect(bare.body.fields?.currency).toMatch(/currency code/);
+    expect((await request(app).get('/api/careers/salaries?title=cook&currency=USDD')).status).toBe(400);
+    expect((await request(app).get('/api/careers/salaries?title=cook&currency=EUR')).status).toBe(200);
+    // Reports: derived from the employer's country, rejected when the
+    // country cannot yield a currency (an unknown code stands in for "no
+    // country": businesses.address_country is NOT NULL DEFAULT 'US').
+    expect((await as(ids.former).post(`/api/careers/employers/b-${ids.biz}/salaries`, { job_title: 'Prep Cook', pay_amount: 15, pay_period: 'hourly', currency_code: 'USDD' })).status).toBe(400);
+    try {
+      await pool.query('UPDATE businesses SET address_country = $2 WHERE id = $1', [ids.biz, 'FR']);
+      const derived = await as(ids.former).post(`/api/careers/employers/b-${ids.biz}/salaries`, { job_title: 'Line Cook', pay_amount: 17, pay_period: 'hourly' });
+      expect(derived.status).toBe(201);
+      const { rows: [stored] } = await pool.query(
+        "SELECT currency_code FROM career_salary_reports WHERE business_id = $1 AND job_title_norm = 'line cook' ORDER BY id DESC LIMIT 1",
+        [ids.biz],
+      );
+      expect(stored.currency_code).toBe('EUR');
+      await pool.query('UPDATE businesses SET address_country = $2 WHERE id = $1', [ids.biz, 'XX']);
+      const noCountry = await as(ids.former).post(`/api/careers/employers/b-${ids.biz}/salaries`, { job_title: 'Prep Cook', pay_amount: 15, pay_period: 'hourly' });
+      expect(noCountry.status).toBe(400);
+      expect(noCountry.body.fields?.currency_code).toMatch(/currency code/);
+    } finally {
+      await pool.query('UPDATE businesses SET address_country = $2 WHERE id = $1', [ids.biz, 'US']);
+    }
   });
 
   // ── Screeners ─────────────────────────────────────────────────────────────

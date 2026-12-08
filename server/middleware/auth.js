@@ -246,6 +246,7 @@ async function authenticate(req, res, next) {
          u.tier, u.membership_tier, u.subscription_status,
          u.id_verified, u.background_check_passed,
          u.address_line1, u.address_line2, u.city, u.state, u.zip_code, u.country,
+         u.country_confirmed,
          u.bio, u.profile_photo_url,
          u.preferred_language,
          u.display_name_preference, u.is_active,

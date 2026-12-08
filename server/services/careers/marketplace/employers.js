@@ -13,6 +13,7 @@
 
 const { AppError } = require('../../../middleware/errorHandler');
 const { FieldErrors, text, bool } = require('../validation');
+const { COUNTRY_META } = require('../../../utils/countries');
 const { REVIEW_CATEGORIES, REVIEW_REPORT_REASONS, COMPENSATION_PERIODS } = require('../../careerCatalog');
 const { PUBLIC_FILTER } = require('../openings');
 const {
@@ -559,16 +560,30 @@ async function listQuestions(db, businessId, query = {}) {
 async function submitSalary(db, { userId, businessId, body }) {
   const elig = await reviewEligibility(db, userId, businessId);
   if (!elig.eligible) throw new AppError('Only people who worked here can share pay for this employer', 403, 'salary_not_eligible', { reason: elig.reason });
+  // The business row is read before currency validation: a missing code is
+  // derived from the employer's own country (D-1713), never defaulted to USD.
+  const { rows: [biz] } = await db.query('SELECT address_country, address_state FROM businesses WHERE id = $1', [businessId]);
   const errors = new FieldErrors();
   const title = text(body.job_title, 120);
   if (!title) errors.add('job_title', 'Add your job title');
   const amount = Number(body.pay_amount);
   if (!Number.isFinite(amount) || amount <= 0 || amount > 10000000) errors.add('pay_amount', 'Enter your pay');
   if (!COMPENSATION_PERIODS.includes(body.pay_period)) errors.add('pay_period', 'Choose a pay period');
-  const currency = String(body.currency_code || 'USD').toUpperCase();
-  if (!/^[A-Z]{3}$/.test(currency)) errors.add('currency_code', 'Use a 3-letter currency code');
+  // D-1713 (D-1689): no USD fallback. An explicit code must be a valid
+  // 3-letter code; a missing code is derived from the employer's country
+  // via COUNTRY_META (null for an unknown country, never 'USD'); with
+  // neither, the report is rejected instead of guessing a currency.
+  const rawCurrency = String(body.currency_code || '').trim();
+  let currency = null;
+  if (rawCurrency) {
+    if (!/^[A-Za-z]{3}$/.test(rawCurrency)) errors.add('currency_code', 'Use a 3-letter currency code');
+    else currency = rawCurrency.toUpperCase();
+  } else {
+    const bizCountry = /^[A-Za-z]{2}$/.test(String(biz?.address_country || '')) ? String(biz.address_country).toUpperCase() : null;
+    currency = bizCountry ? (COUNTRY_META[bizCountry]?.currency || null) : null;
+    if (!currency) errors.add('currency_code', 'Add a currency code, or a country it can be derived from');
+  }
   errors.throwIfAny();
-  const { rows: [biz] } = await db.query('SELECT address_country, address_state FROM businesses WHERE id = $1', [businessId]);
   try {
     const { rows: [row] } = await db.query(
       `INSERT INTO career_salary_reports (business_id, author_user_id, job_title, job_title_norm, pay_amount, pay_period, currency_code, country_code, region)
@@ -594,7 +609,19 @@ async function salaryInsights(db, query = {}) {
   if (!title || title.length < 2) throw new AppError('Validation failed', 400, 'validation_failed', { title: 'Enter a job title' });
   const country = /^[A-Za-z]{2}$/.test(String(query.country || '')) ? String(query.country).toUpperCase() : null;
   const region = text(query.region, 80) || null;
-  const currency = /^[A-Za-z]{3}$/.test(String(query.currency || '')) ? String(query.currency).toUpperCase() : 'USD';
+  // D-1713 (D-1689): no USD fallback. An explicit currency must be a valid
+  // 3-letter code; a missing one is derived from the request's country via
+  // COUNTRY_META (null for an unknown country, never 'USD'); with neither,
+  // the lookup is rejected instead of guessing a currency.
+  const rawCurrency = String(query.currency || '').trim();
+  let currency = null;
+  if (rawCurrency) {
+    if (!/^[A-Za-z]{3}$/.test(rawCurrency)) throw new AppError('Validation failed', 400, 'validation_failed', { currency: 'Use a 3-letter currency code' });
+    currency = rawCurrency.toUpperCase();
+  } else {
+    currency = country ? (COUNTRY_META[country]?.currency || null) : null;
+    if (!currency) throw new AppError('Validation failed', 400, 'validation_failed', { currency: 'Add a currency code, or a country it can be derived from' });
+  }
   const { rows: posted } = await db.query(
     `SELECT o.compensation_min::float8 AS lo, o.compensation_max::float8 AS hi, o.compensation_period
        FROM career_openings o LEFT JOIN businesses b ON b.id = o.business_id

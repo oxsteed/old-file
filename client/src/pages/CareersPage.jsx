@@ -33,8 +33,25 @@ export default function CareersPage() {
     industry: '', experience: '', posted_within: '', pay_min: '', pay_period: 'hourly', same_day: false, urgent: false, sponsorship: false,
     sort: 'newest', page_size: 20,
   };
-  const [filters, setFilters] = useState(blank);
-  const [applied, setApplied] = useState(blank);
+  // Slice C (D-1714): deep links (e.g. the Salaries "View N open roles"
+  // link) hydrate the search from the URL so the landing page shows the
+  // matching roles instead of an unfiltered list. Employer-scoped views
+  // ignore the query string. Only q/country/city are read; a hydrated city
+  // still resolves through the D-1691 geo-suggest path on mount.
+  const urlFilters = () => {
+    if (businessId) return null;
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const next = {};
+      if (sp.get('q')) next.q = sp.get('q').slice(0, 120);
+      if (sp.get('country')) next.country = sp.get('country').slice(0, 2).toUpperCase();
+      if (sp.get('city')) next.city = sp.get('city').slice(0, 120);
+      return Object.keys(next).length ? next : null;
+    } catch { return null; }
+  };
+  const initialFilters = () => ({ ...blank, ...(urlFilters() || {}) });
+  const [filters, setFilters] = useState(initialFilters);
+  const [applied, setApplied] = useState(initialFilters);
   const [page, setPage] = useState(1);
   const [more, setMore] = useState(false);
   const [rows, setRows] = useState([]);
@@ -72,6 +89,18 @@ export default function CareersPage() {
   }, [applied, businessId, page]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Slice C (D-1714): a hydrated city resolves through the same D-1691
+  // geo-suggest path as a typed city, so a deep link narrows by location
+  // instead of searching un-narrowed. Runs once on mount.
+  const hydratedCity = useRef(false);
+  useEffect(() => {
+    if (hydratedCity.current) return;
+    hydratedCity.current = true;
+    const initial = urlFilters();
+    if (initial?.city) submitSearch(null, { ...blank, ...initial });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!analyticsConsent || hasGlobalPrivacyControl() || typeof IntersectionObserver !== 'function'
