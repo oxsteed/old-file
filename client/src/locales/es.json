@@ -37205,6 +37205,32 @@
           "name": "Nombre"
         },
         "verifiedOnly": "Solo verificadas",
+        "companyType": "Tipo de empresa",
+        "companyTypes": {
+          "all": "Todos los tipos",
+          "food": "Restaurantes y comida",
+          "services": "Servicios",
+          "retail": "Comercio y tiendas",
+          "beauty": "Belleza y bienestar",
+          "consulting": "Consultoría y profesionales",
+          "health": "Salud",
+          "auto": "Autos y transporte"
+        },
+        "hiringStatus": "Estado de contratación",
+        "hiringStatuses": {
+          "hiring": "Contratando ahora",
+          "urgent": "Contratación urgente",
+          "all": "Todas las empresas"
+        },
+        "topRated": "Mejor valoradas 4.5+",
+        "count_one": "{{count}} empresa contratando",
+        "count_other": "{{count}} empresas contratando",
+        "viewProfile": "Ver perfil de la empresa",
+        "viewJobs_one": "Ver {{count}} empleo",
+        "viewJobs_other": "Ver {{count}} empleos",
+        "perks": {
+          "benefits": "Beneficios"
+        },
         "none": "Ninguna empresa coincide.",
         "openJobs_one": "{{count}} empleo abierto",
         "openJobs_other": "{{count}} empleos abiertos",
@@ -37277,6 +37303,8 @@
         "country": "País",
         "region": "Estado o región",
         "currency": "Moneda",
+        "currencyRequired": "Escribe un código de moneda de 3 letras.",
+        "currencyPlaceholder": "Código de 3 letras",
         "show": "Ver sueldos",
         "notEnough_one": "Todavía no hay suficientes datos ({{count}} dato). Prueba un puesto más general.",
         "notEnough_other": "Todavía no hay suficientes datos ({{count}} datos). Prueba un puesto más general.",

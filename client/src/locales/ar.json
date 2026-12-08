@@ -37264,6 +37264,32 @@
           "name": "الاسم"
         },
         "verifiedOnly": "الموثّقة فقط",
+        "companyType": "نوع الشركة",
+        "companyTypes": {
+          "all": "جميع الأنواع",
+          "food": "مطاعم وأغذية",
+          "services": "خدمات",
+          "retail": "تجارة ومتاجر",
+          "beauty": "الجمال والعافية",
+          "consulting": "استشارات ومهن",
+          "health": "رعاية صحية",
+          "auto": "سيارات ونقل"
+        },
+        "hiringStatus": "حالة التوظيف",
+        "hiringStatuses": {
+          "hiring": "توظيف الآن",
+          "urgent": "توظيف عاجل",
+          "all": "جميع الشركات"
+        },
+        "topRated": "الأعلى تقييمًا 4.5+",
+        "count_one": "{{count}} شركة توظّف",
+        "count_other": "{{count}} شركة توظّف",
+        "viewProfile": "عرض ملف الشركة",
+        "viewJobs_one": "عرض {{count}} وظيفة",
+        "viewJobs_other": "عرض {{count}} وظائف",
+        "perks": {
+          "benefits": "مزايا"
+        },
         "none": "لا توجد شركات مطابقة.",
         "openJobs_zero": "{{count}} وظيفة متاحة",
         "openJobs_one": "وظيفة متاحة واحدة ({{count}})",
@@ -37348,6 +37374,8 @@
         "country": "الدولة",
         "region": "الولاية أو المنطقة",
         "currency": "العملة",
+        "currencyRequired": "أدخل رمز عملة من 3 أحرف.",
+        "currencyPlaceholder": "رمز من 3 أحرف",
         "show": "عرض الرواتب",
         "notEnough_zero": "لا توجد بيانات كافية بعد ({{count}} نقطة بيانات). جرّب مسمى أعم.",
         "notEnough_one": "لا توجد بيانات كافية بعد ({{count}} نقطة بيانات). جرّب مسمى أعم.",

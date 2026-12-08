@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
@@ -49,11 +49,15 @@ function ReviewForm({ slug, onDone }) {
 function SalaryForm({ slug, onDone }) {
   const { t } = useTranslation();
   const errorText = useCareerErrors();
-  const [f, setF] = useState({ job_title: '', pay_amount: '', pay_period: 'hourly', currency_code: 'USD' });
+  const [f, setF] = useState({ job_title: '', pay_amount: '', pay_period: 'hourly', currency_code: '' });
   const [errors, setErrors] = useState({});
   return (
     <form className="ox-careers-panel" onSubmit={async (e) => {
-      e.preventDefault(); setErrors({});
+      e.preventDefault();
+      // D-1706: a blank currency fails closed here, so the form never sends
+      // a missing code for the server to default to USD (D-1689).
+      if (!/^[A-Za-z]{3}$/.test(f.currency_code.trim())) { setErrors({ currency_code: t('careers.mk.salaries.currencyRequired') }); return; }
+      setErrors({});
       try { await submitEmployerSalary(slug, f); toast.success(t('careers.mk.salaries.thanks')); onDone(); } catch (err) { setErrors(err?.response?.data?.fields || {}); toast.error(errorText(err)); }
     }} data-track="ui.20fe092b14.3"
     >
@@ -63,7 +67,7 @@ function SalaryForm({ slug, onDone }) {
         <Field label={t('careers.mk.salaries.jobTitle')} htmlFor="sr-title" error={errors.job_title}><input id="sr-title" maxLength={120} value={f.job_title} onChange={(e) => setF((x) => ({ ...x, job_title: e.target.value }))} /></Field>
         <Field label={t('careers.mk.salaries.amount')} htmlFor="sr-amount" error={errors.pay_amount}><input id="sr-amount" type="number" min="0" step="0.01" inputMode="decimal" value={f.pay_amount} onChange={(e) => setF((x) => ({ ...x, pay_amount: e.target.value }))} /></Field>
         <Field label={t('careers.mk.search.payPeriod')} htmlFor="sr-period"><select id="sr-period" value={f.pay_period} onChange={(e) => setF((x) => ({ ...x, pay_period: e.target.value }))}>{PAY_PERIODS.map((p) => <option key={p} value={p}>{t(`careers.period.${p}`)}</option>)}</select></Field>
-        <Field label={t('careers.mk.salaries.currency')} htmlFor="sr-cur" error={errors.currency_code}><input id="sr-cur" maxLength={3} dir="ltr" value={f.currency_code} onChange={(e) => setF((x) => ({ ...x, currency_code: e.target.value.toUpperCase() }))} /></Field>
+        <Field label={t('careers.mk.salaries.currency')} htmlFor="sr-cur" error={errors.currency_code}><input id="sr-cur" maxLength={3} dir="ltr" placeholder={t('careers.mk.salaries.currencyPlaceholder')} value={f.currency_code} onChange={(e) => setF((x) => ({ ...x, currency_code: e.target.value.toUpperCase() }))} /></Field>
       </div>
       <button type="submit" className="ox-careers-btn primary" data-track="ui.20fe092b14.4">{t('careers.mk.salaries.submit')}</button>
     </form>
@@ -160,8 +164,12 @@ function Questions({ slug, user }) {
 export default function CareerEmployerPage() {
   const { t, i18n } = useTranslation();
   const { slug } = useParams();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
-  const [tab, setTab] = useState('jobs');
+  // D-1703: the directory's View Company Profile / View N Jobs buttons link
+  // here with ?tab=about / ?tab=jobs; anything else starts on jobs.
+  const requestedTab = searchParams.get('tab');
+  const [tab, setTab] = useState(['jobs', 'about', 'reviews', 'questions', 'salaries'].includes(requestedTab) ? requestedTab : 'jobs');
   const [sharing, setSharing] = useState(false);
   const page = useLoad(() => getCareerEmployer(slug), [slug, user?.id]);
   const e = page.data?.employer;
@@ -176,6 +184,7 @@ export default function CareerEmployerPage() {
   }
   const key = e.is_platform ? { employer: 'platform' } : { business_id: e.id };
   const tabs = ['jobs', 'about', ...(e.is_platform ? [] : ['reviews', 'questions', 'salaries'])];
+  const activeTab = tabs.includes(tab) ? tab : 'jobs';
   return (
     <PageShell>
       <PageMeta title={t('careers.mk.employers.pageTitle', { name: e.name })} description={e.headline || t('careers.mk.employers.metaDesc')} />
@@ -205,13 +214,13 @@ export default function CareerEmployerPage() {
           {!e.is_platform && user ? <button type="button" className="ox-careers-btn" onClick={() => setSharing((v) => !v)} data-track="ui.20fe092b14.11">{t('careers.mk.salaries.share')}</button> : null}
         </div>
         {sharing ? <SalaryForm slug={slug} onDone={() => { setSharing(false); page.reload(); }} /> : null}
-        <Tabs label={e.name} active={tab} onChange={setTab} tabs={tabs.map((id) => ({ id, label: t(`careers.mk.employers.tabs.${id}`) }))} />
-        {tab === 'jobs' ? (
+        <Tabs label={e.name} active={activeTab} onChange={setTab} tabs={tabs.map((id) => ({ id, label: t(`careers.mk.employers.tabs.${id}`) }))} />
+        {activeTab === 'jobs' ? (
           jobs.loading && !jobs.data ? <Loading /> : (jobs.data?.openings || []).length
             ? <div className="ox-careers-grid">{jobs.data.openings.map((o) => <OpeningCard key={o.id} opening={o} />)}</div>
             : <Empty>{t('careers.mk.employers.noJobs')}</Empty>
         ) : null}
-        {tab === 'about' ? (
+        {activeTab === 'about' ? (
           <section className="ox-careers-section">
             {e.about ? <p className="ox-careers-prose">{e.about}</p> : <Empty>{t('careers.mk.employers.noAbout')}</Empty>}
             {e.why_join ? <><h2>{t('careers.mk.employers.whyJoin')}</h2><p className="ox-careers-prose">{e.why_join}</p></> : null}
@@ -223,9 +232,9 @@ export default function CareerEmployerPage() {
             </ul>
           </section>
         ) : null}
-        {tab === 'reviews' ? <Reviews slug={slug} user={user} /> : null}
-        {tab === 'questions' ? <Questions slug={slug} user={user} /> : null}
-        {tab === 'salaries' ? (
+        {activeTab === 'reviews' ? <Reviews slug={slug} user={user} /> : null}
+        {activeTab === 'questions' ? <Questions slug={slug} user={user} /> : null}
+        {activeTab === 'salaries' ? (
           <section className="ox-careers-section">
             {(page.data.salaries || []).length ? (
               <table className="ox-careers-table">

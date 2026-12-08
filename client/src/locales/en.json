@@ -37205,6 +37205,32 @@
           "name": "Name"
         },
         "verifiedOnly": "Verified only",
+        "companyType": "Company type",
+        "companyTypes": {
+          "all": "All types",
+          "food": "Restaurant & Food",
+          "services": "Services",
+          "retail": "Retail & Shop",
+          "beauty": "Beauty & Wellness",
+          "consulting": "Consulting & Pro",
+          "health": "Healthcare",
+          "auto": "Auto & Transport"
+        },
+        "hiringStatus": "Hiring status",
+        "hiringStatuses": {
+          "hiring": "Hiring now",
+          "urgent": "Urgently hiring",
+          "all": "All companies"
+        },
+        "topRated": "Top rated 4.5+",
+        "count_one": "{{count}} company hiring",
+        "count_other": "{{count}} companies hiring",
+        "viewProfile": "View Company Profile",
+        "viewJobs_one": "View {{count}} job",
+        "viewJobs_other": "View {{count}} jobs",
+        "perks": {
+          "benefits": "Benefits"
+        },
         "none": "No companies match.",
         "openJobs_one": "{{count}} open job",
         "openJobs_other": "{{count}} open jobs",
@@ -37277,6 +37303,8 @@
         "country": "Country",
         "region": "State or region",
         "currency": "Currency",
+        "currencyRequired": "Enter a 3-letter currency code.",
+        "currencyPlaceholder": "3-letter code",
         "show": "Show pay",
         "notEnough_one": "Not enough data yet ({{count}} data point). Try a broader title.",
         "notEnough_other": "Not enough data yet ({{count}} data points). Try a broader title.",

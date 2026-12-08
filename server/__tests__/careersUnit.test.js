@@ -54,6 +54,27 @@ describe('opening validation (Q12 pay everywhere)', () => {
     expect(errors.fields).toEqual({});
     expect(value.country_code).toBe('US');
   });
+  test('D-1705: a blank currency with no country to derive from is rejected', () => {
+    const { errors, value } = parseOpening(
+      opening({ workplace_type: 'remote', country_code: null, currency_code: '' }),
+      { employerType: 'business' }
+    );
+    expect(errors.fields.currency_code).toBeTruthy();
+    expect(value.currency_code).toBeNull();
+  });
+  test('D-1705: a remote opening with an explicit currency validates', () => {
+    const { errors, value } = parseOpening(
+      opening({ workplace_type: 'remote', country_code: null, currency_code: 'eur' }),
+      { employerType: 'business' }
+    );
+    expect(errors.fields).toEqual({});
+    expect(value.currency_code).toBe('EUR');
+  });
+  test('D-1705: currency still derives from the opening country', () => {
+    const { errors, value } = parseOpening(opening({ currency_code: '' }), { employerType: 'business' });
+    expect(errors.fields).toEqual({});
+    expect(value.currency_code).toBe('USD');
+  });
 });
 
 describe('pay transparency and discriminatory wording', () => {

@@ -339,6 +339,22 @@ ddescribe('careers marketplace (real database)', () => {
     expect(dir.status).toBe(200);
     const entry = dir.body.employers.find((e) => Number(e.business_id ?? e.id) === ids.biz);
     expect(entry).toBeTruthy();
+    // D-1702: pay, perks and roles come from the employer's public openings;
+    // the raw openings never leave the server.
+    expect(entry.pay).toEqual({ min: 12, max: 19, currency_code: 'USD', period: 'hourly' });
+    expect(entry.roles).toEqual(expect.arrayContaining(['Grill cook', 'Dishwasher']));
+    expect(entry.roles.length).toBeLessThanOrEqual(3);
+    expect(entry.perks).toEqual(expect.arrayContaining(['same_day', 'immediate_start']));
+    expect(entry.perks).not.toContain('benefits');
+    expect(entry.openings).toBeUndefined();
+    // D-1701/D-1708: company type, hiring status and top-rated filters.
+    await pool.query('UPDATE businesses SET industry_category = $2 WHERE id = $1', [ids.biz, 'food']);
+    const isBiz = (body) => body.employers.some((e) => Number(e.business_id ?? e.id) === ids.biz);
+    expect(isBiz((await request(app).get('/api/careers/employers?q=Market&company_type=food')).body)).toBe(true);
+    expect(isBiz((await request(app).get('/api/careers/employers?q=Market&company_type=retail')).body)).toBe(false);
+    expect(isBiz((await request(app).get('/api/careers/employers?q=Market&status=urgent')).body)).toBe(true);
+    expect(isBiz((await request(app).get('/api/careers/employers?q=Market&status=all')).body)).toBe(true);
+    expect(isBiz((await request(app).get('/api/careers/employers?q=Market&top_rated=true')).body)).toBe(false);
     const page = await request(app).get(`/api/careers/employers/b-${ids.biz}`);
     expect(page.status).toBe(200);
     expect(JSON.stringify(page.body)).toContain('Grill cook');

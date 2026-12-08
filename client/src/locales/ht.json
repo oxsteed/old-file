@@ -37205,6 +37205,32 @@
           "name": "Non"
         },
         "verifiedOnly": "Sèlman sa ki verifye",
+        "companyType": "Kalite konpayi",
+        "companyTypes": {
+          "all": "Tout kalite",
+          "food": "Restoran ak manje",
+          "services": "Sèvis",
+          "retail": "Komès ak boutik",
+          "beauty": "Bote ak byennèt",
+          "consulting": "Konsiltasyon ak pwofesyonèl",
+          "health": "Sante",
+          "auto": "Oto ak transpò"
+        },
+        "hiringStatus": "Estati anbochaj",
+        "hiringStatuses": {
+          "hiring": "Y ap anboche kounye a",
+          "urgent": "Anbochaj ijan",
+          "all": "Tout konpayi yo"
+        },
+        "topRated": "Pi byen note 4.5+",
+        "count_one": "{{count}} konpayi ap anboche",
+        "count_other": "{{count}} konpayi ap anboche",
+        "viewProfile": "Wè pwofil konpayi an",
+        "viewJobs_one": "Wè {{count}} djòb",
+        "viewJobs_other": "Wè {{count}} djòb",
+        "perks": {
+          "benefits": "Benefis"
+        },
         "none": "Pa gen konpayi ki koresponn.",
         "openJobs_one": "{{count}} travay louvri",
         "openJobs_other": "{{count}} travay louvri",
@@ -37277,6 +37303,8 @@
         "country": "Peyi",
         "region": "Eta oswa rejyon",
         "currency": "Lajan",
+        "currencyRequired": "Antre yon kòd lajan 3 lèt.",
+        "currencyPlaceholder": "Kòd 3 lèt",
         "show": "Montre salè yo",
         "notEnough_one": "Poko gen ase done ({{count}} done). Eseye yon tit pi jeneral.",
         "notEnough_other": "Poko gen ase done ({{count}} done). Eseye yon tit pi jeneral.",

@@ -52,6 +52,47 @@ async function resolveBusinessBySlug(db, slug) {
 
 // ── Directory ───────────────────────────────────────────────────────────────
 
+// Company types a directory search may filter on (D-1701): the stored
+// businesses.industry_category values (migration 353).
+const COMPANY_TYPES = ['food', 'services', 'retail', 'beauty', 'consulting', 'health', 'auto'];
+const DIRECTORY_PERKS = ['same_day', 'immediate_start', 'benefits', 'full_time'];
+
+/**
+ * Summarize one employer's public openings into the directory card fields
+ * (D-1702): pay range, perk chips and role names. Pure: unit-tested without
+ * a database. `openings` are the rows of the directory lateral below (most
+ * recent first, at most 50); `sameDayHiring` is the employer profile flag.
+ * Pay is the hourly-equivalent range in the most common pay currency; when
+ * the employer has no pay-bearing opening, pay is null and the card shows
+ * no pay line rather than a guessed one.
+ */
+function summarizeDirectoryOpenings(openings, sameDayHiring = false) {
+  const list = Array.isArray(openings) ? openings : [];
+  const roles = [...new Set(list.map((o) => String(o.title || '').trim()).filter(Boolean))].slice(0, 3);
+  const perks = [];
+  if (sameDayHiring || list.some((o) => o.same_day)) perks.push('same_day');
+  if (list.some((o) => o.urgent)) perks.push('immediate_start');
+  if (list.some((o) => o.has_benefits)) perks.push('benefits');
+  if (list.some((o) => o.path_stage === 'full_time')) perks.push('full_time');
+  const byCurrency = new Map();
+  for (const o of list) {
+    const lo = toHourly(o.min, o.period);
+    const hi = toHourly(o.max, o.period);
+    const cur = String(o.currency || '').toUpperCase();
+    if (lo == null || hi == null || !/^[A-Z]{3}$/.test(cur)) continue;
+    const e = byCurrency.get(cur) || { count: 0, min: Infinity, max: -Infinity };
+    e.count += 1;
+    e.min = Math.min(e.min, lo);
+    e.max = Math.max(e.max, hi);
+    byCurrency.set(cur, e);
+  }
+  let pay = null;
+  for (const [currency_code, e] of byCurrency) {
+    if (!pay || e.count > pay.count) pay = { min: round2(e.min), max: round2(e.max), currency_code, period: 'hourly' };
+  }
+  return { roles, perks, pay };
+}
+
 /**
  * GET /careers/employers: every listed business with at least one public
  * opening (or, with all=true, every verified business), with open-job
@@ -65,8 +106,17 @@ async function directory(db, query = {}) {
   if (q) { params.push(`%${q.replace(/[%_\\]/g, '\\$&')}%`); where.push(`b.business_name ILIKE $${params.length}`); }
   if (query.city) { params.push(text(query.city, 80)); where.push(`(lower(b.address_city) = lower($${params.length}) OR lower(b.service_city) = lower($${params.length}))`); }
   if (query.verified === 'true') where.push('b.is_business_verified = TRUE');
-  const hiringOnly = query.all !== 'true';
+  // D-1701: company type is an allowlisted industry_category; anything else
+  // is ignored rather than filtering everything out.
+  const companyType = String(query.company_type || '').toLowerCase();
+  if (COMPANY_TYPES.includes(companyType)) { params.push(companyType); where.push(`b.industry_category = $${params.length}`); }
+  const status = ['hiring', 'urgent', 'all'].includes(query.status) ? query.status : 'hiring';
+  const hiringOnly = query.all !== 'true' && status !== 'all';
   if (String(query.same_day) === 'true') where.push('COALESCE(ep.same_day_hiring, FALSE) = TRUE');
+  if (status === 'urgent') where.push(`EXISTS (SELECT 1 FROM career_openings o WHERE o.business_id = b.id AND ${PUBLIC_FILTER} AND COALESCE(o.urgently_hiring, FALSE) = TRUE)`);
+  // D-1708: top rated means a published-review average of 4.5 or higher;
+  // a null average never matches, so unrated employers are excluded.
+  if (String(query.top_rated) === 'true') where.push('rv.rating >= 4.5');
   const sort = query.sort === 'name' ? 'b.business_name ASC' : query.sort === 'rating' ? 'rating DESC NULLS LAST, open_jobs DESC' : 'open_jobs DESC, b.business_name ASC';
   const base = `
     FROM businesses b
@@ -80,6 +130,24 @@ async function directory(db, query = {}) {
       SELECT ROUND(AVG(r.overall)::numeric, 1) AS rating, COUNT(*)::int AS review_count
         FROM career_company_reviews r WHERE r.business_id = b.id AND r.status = 'published'
     ) rv ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT COALESCE(json_agg(json_build_object(
+        'title', o.title, 'min', o.compensation_min, 'max', o.compensation_max,
+        'period', o.compensation_period, 'currency', o.currency_code,
+        'same_day', COALESCE(o.same_day_hire, FALSE), 'urgent', COALESCE(o.urgently_hiring, FALSE),
+        'has_benefits', (COALESCE(o.benefits, '') <> '' OR COALESCE(o.benefits_summary, '') <> ''),
+        'path_stage', o.path_stage
+      ) ORDER BY o.published_at DESC), '[]'::json) AS openings
+      FROM (
+        SELECT o.title, o.compensation_min, o.compensation_max, o.compensation_period, o.currency_code,
+               o.same_day_hire, o.urgently_hiring, o.benefits, o.benefits_summary, o.path_stage,
+               COALESCE(o.published_at, o.created_at) AS published_at
+          FROM career_openings o
+         WHERE o.business_id = b.id AND ${PUBLIC_FILTER}
+         ORDER BY COALESCE(o.published_at, o.created_at) DESC
+         LIMIT 50
+      ) o
+    ) od ON TRUE
     WHERE ${where.join(' AND ')} ${hiringOnly ? 'AND oj.open_jobs > 0' : 'AND b.is_business_verified = TRUE'}`;
   const { rows: [{ total }] } = await db.query(`SELECT COUNT(*)::int AS total ${base}`, params);
   const { rows } = await db.query(
@@ -87,14 +155,19 @@ async function directory(db, query = {}) {
             COALESCE(b.address_city, b.service_city) AS city, COALESCE(b.address_state, b.service_state) AS region,
             b.industry_category, COALESCE(b.is_business_verified, FALSE) AS verified,
             COALESCE(ep.same_day_hiring, FALSE) AS same_day_hiring,
-            oj.open_jobs, rv.rating, rv.review_count,
+            oj.open_jobs, rv.rating, rv.review_count, od.openings,
             (SELECT COUNT(*)::int FROM career_employer_follows f WHERE f.business_id = b.id) AS followers
      ${base}
      ORDER BY ${sort}
      LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, size, offset]
   );
-  return { employers: rows, page, pageSize: size, total, pages: Math.max(1, Math.ceil(total / size)) };
+  // D-1702: the raw openings never leave the server; only the summary does.
+  const employers = rows.map((r) => {
+    const { openings, ...rest } = r;
+    return { ...rest, ...summarizeDirectoryOpenings(openings, r.same_day_hiring) };
+  });
+  return { employers, page, pageSize: size, total, pages: Math.max(1, Math.ceil(total / size)) };
 }
 
 // ── Public employer page ────────────────────────────────────────────────────
@@ -614,6 +687,9 @@ async function moderate(db, { kind, id, decision, admin, reason }) {
 module.exports = {
   SALARY_MIN_REPORTS,
   REVIEW_HIDE_REPORTS,
+  COMPANY_TYPES,
+  DIRECTORY_PERKS,
+  summarizeDirectoryOpenings,
   resolveBusinessBySlug,
   directory,
   publicEmployerPage,
