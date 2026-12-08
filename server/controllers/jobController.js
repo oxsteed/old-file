@@ -1990,6 +1990,10 @@ async function afterJobCompleted(result, actorId) {
         amountCents: Math.round(Number(jobForRoyalty.job_value) * 100),
         city: jobForRoyalty.location_city || null,
         region: jobForRoyalty.location_state || null,
+        // FRA-03 (D-1627): the job's ISO-2 location country scopes the
+        // match. The free-text location_country is never parsed (no
+        // name-to-code map exists); an absent code accrues nothing.
+        country: jobForRoyalty.location_country_code || null,
         sourceType: 'job',
         sourceId: String(jobForRoyalty.id),
         description: `Territory royalty — job #${jobForRoyalty.id} in ${jobForRoyalty.location_city || jobForRoyalty.location_state}`,

@@ -88,6 +88,7 @@ ddescribe('G-26 multi-territory franchise', () => {
   let ownerId;
   let strangerId;
   let adminId;
+  let checkerId;
   let businessAId;
   let businessBId;
   let appAId;
@@ -97,8 +98,8 @@ ddescribe('G-26 multi-territory franchise', () => {
     async function makeUser(email, role) {
       const id = crypto.randomUUID();
       await pool.query(
-        `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active)
-         VALUES ($1, $2, 'x', 'Test', 'User', $3, TRUE, TRUE)`,
+        `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, didit_status, didit_verified_at)
+         VALUES ($1, $2, 'x', 'Test', 'User', $3, TRUE, TRUE, 'verified', NOW())`,
         [id, email, role]
       );
       return id;
@@ -106,6 +107,9 @@ ddescribe('G-26 multi-territory franchise', () => {
     ownerId = await makeUser(`g26-owner-${Date.now()}@example.com`, 'customer');
     strangerId = await makeUser(`g26-stranger-${Date.now()}@example.com`, 'customer');
     adminId = await makeUser(`g26-admin-${Date.now()}@example.com`, 'admin');
+    // FRA-01 (Tier 1): launching is maker-checker, so a second,
+    // super-admin checker completes what the maker requests.
+    checkerId = await makeUser(`g26-checker-${Date.now()}@example.com`, 'super_admin');
 
     async function makeBusiness(name) {
       const { rows: [row] } = await pool.query(
@@ -128,8 +132,10 @@ ddescribe('G-26 multi-territory franchise', () => {
       const { rows: [row] } = await pool.query(
         `INSERT INTO franchise_applications
            (program_id, applicant_user_id, owner_user_id, first_name, last_name, email,
-            desired_country, desired_region, desired_city, status, linked_business_id, submitted_at)
-         VALUES ($1, $2, $2, 'Test', 'Owner', $3, 'US', $4, $5, 'approved', $6, $7)
+            desired_country, desired_region, desired_city, status, linked_business_id, submitted_at,
+            acceptance_status, acceptance_decided_by, agreement_status, launch_readiness_status)
+         VALUES ($1, $2, $2, 'Test', 'Owner', $3, 'US', $4, $5, 'approved', $6, $7,
+            'accepted', $2, 'signed', 'ready')
          RETURNING id`,
         [program.id, ownerId, `g26-${Date.now()}-${city}@example.com`, region, city, businessId, submittedAt]
       );
@@ -189,14 +195,30 @@ ddescribe('G-26 multi-territory franchise', () => {
     expect(res.payload.has_territory).toBe(false);
   });
 
-  test('launching issues per-territory grants, not a self grant', async () => {
-    const launch = await call(franchiseController.updateFranchiseApplication, {
+  // FRA-01 (Tier 1): a launch is maker-checker — the maker records the
+  // request (409) and a different admin completes it (200).
+  async function launchApplication(appId) {
+    const maker = await call(franchiseController.updateFranchiseApplication, {
       user: { id: adminId, role: 'admin' },
-      params: { id: appAId },
+      params: { id: appId },
       body: { status: 'launched' },
     });
-    expect(launch.err).toBeNull();
-    expect(launch.res.statusCode).toBe(200);
+    expect(maker.err).toBeNull();
+    expect(maker.res.statusCode).toBe(409);
+    expect(maker.res.payload.code).toBe('second_approver_required');
+    const checker = await call(franchiseController.updateFranchiseApplication, {
+      user: { id: checkerId, role: 'super_admin' },
+      isSuper: true,
+      params: { id: appId },
+      body: { status: 'launched' },
+    });
+    expect(checker.err).toBeNull();
+    expect(checker.res.statusCode).toBe(200);
+    return checker;
+  }
+
+  test('launching issues per-territory grants, not a self grant', async () => {
+    await launchApplication(appAId);
 
     const grants = await grantsFor(ownerId);
     expect(grants).toHaveLength(1);
@@ -218,12 +240,7 @@ ddescribe('G-26 multi-territory franchise', () => {
   });
 
   test('archiving one territory revokes only its grant', async () => {
-    const launchB = await call(franchiseController.updateFranchiseApplication, {
-      user: { id: adminId, role: 'admin' },
-      params: { id: appBId },
-      body: { status: 'launched' },
-    });
-    expect(launchB.err).toBeNull();
+    await launchApplication(appBId);
     expect((await grantsFor(ownerId)).filter((g) => g.status === 'active')).toHaveLength(2);
 
     const archiveA = await call(franchiseController.updateFranchiseApplication, {
