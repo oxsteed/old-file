@@ -8,6 +8,7 @@ import PageShell from '../../components/PageShell';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import UnsavedChangesGuard from '../../components/logistics/UnsavedChangesGuard';
 import toast from 'react-hot-toast';
+import QuickCompose, { QuickModeToggle } from '../../components/quick/QuickCompose';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
 
@@ -38,6 +39,11 @@ const UNIT_OPTIONS = [
   ['liter', 'liter'],
   ['meter', 'meter'],
 ];
+
+const QUICK_REQUEST_FIELDS = ['title', 'category', 'target_qty', 'target_unit', 'target_price_usd', 'deadline', 'destination_country', 'destination_city'];
+function pickRequestFields(values) {
+  return Object.fromEntries(QUICK_REQUEST_FIELDS.filter((key) => values[key] !== undefined && values[key] !== null).map((key) => [key, String(values[key])]));
+}
 
 const FREIGHT_OPTIONS = [
   ['air', 'air'],
@@ -99,14 +105,15 @@ export default function NewRequestPage() {
     form.notes !== ''
   );
 
-  const handleSubmit = async () => {
-    if (!form.title || !form.category) {
+  const handleSubmit = async (override) => {
+    const source = override && typeof override === 'object' && !override.nativeEvent ? override : form;
+    if (!source.title || !source.category) {
       toast.error(tx('logistics.requests.requiredFields', 'Title and category are required'));
       return;
     }
     setSubmitting(true);
     try {
-      const data = { ...form };
+      const data = { ...source };
       if (data.specs) { try { data.specs = JSON.parse(data.specs); } catch { data.specs = { notes: data.specs }; } }
       const r = await createSourcingRequest(data);
       toast.success(tx('logistics.requests.created', 'Sourcing request submitted!'));
@@ -119,6 +126,45 @@ export default function NewRequestPage() {
   };
 
   const lane = lanes.find((row) => String(row.id) === String(form.lane_id)) || null;
+
+  // Quick create Q10: "What do you want to source?" drafts title, category,
+  // quantity/unit, target price and deadline from one box. Lane access and
+  // compliance checks are unchanged (they run when a lane is picked in
+  // Detailed); the server's required fields (title, category) are derived.
+  const [quickMode, setQuickMode] = useState('quick');
+  const categoryOptions = CATEGORIES.map(([value, key]) => ({ value, label: tx(`logistics.requests.category.${key}`, value) }));
+  const unitOptions = UNIT_OPTIONS.map(([value, key]) => ({ value, label: tx(`logistics.requests.unitLabel.${key}`, value) }));
+  const quickConfig = {
+    domain: 'logistics',
+    label: t('quickLogistics.label'),
+    placeholder: t('quickLogistics.placeholder'),
+    minLength: 10,
+    composeFields: [
+      { name: 'destination_country', label: tx('logistics.requests.destCountry', 'Destination country'), maxLength: 100, autoComplete: 'country' },
+      { name: 'destination_city', label: tx('logistics.requests.destCity', 'Destination city'), maxLength: 100, autoComplete: 'address-level2' },
+    ],
+    suggestOptions: { allowed: CATEGORIES.map(([value]) => value) },
+    derive: (fields) => ({
+      title: fields.title,
+      category: CATEGORIES.some(([value]) => value === fields.category) ? fields.category : 'Other',
+      target_qty: fields.target_qty,
+      target_unit: UNIT_OPTIONS.some(([value]) => value === fields.target_unit) ? fields.target_unit : 'unit',
+      target_price_usd: fields.target_price_usd === '' || fields.target_price_usd == null ? '' : String(fields.target_price_usd),
+      deadline: fields.deadline,
+    }),
+    review: {
+      title: { name: 'title', label: tx('logistics.requests.titleLabel', 'Request Title'), minLength: 3, maxLength: 200, minMessage: tx('logistics.requests.requiredFields', 'Title and category are required') },
+      chips: [
+        { name: 'category', label: tx('logistics.requests.categoryLabel', 'Category'), type: 'select', options: categoryOptions, required: true },
+        { name: 'target_qty', label: t('quickLogistics.quantity'), type: 'number', min: 0, inputMode: 'numeric' },
+        { name: 'target_unit', label: t('quickLogistics.unit'), type: 'select', options: unitOptions },
+        { name: 'target_price_usd', label: t('quickLogistics.targetPrice'), type: 'number', min: 0, step: '0.01', inputMode: 'decimal' },
+        { name: 'deadline', label: t('quickLogistics.deadline'), type: 'date' },
+      ],
+      note: t('quickLogistics.note'),
+      submitLabel: tx('logistics.requests.submit', 'Submit Request'),
+    },
+  };
 
   return (
     <PageShell>
@@ -160,6 +206,19 @@ export default function NewRequestPage() {
             })}
           </div>
 
+          <QuickModeToggle mode={quickMode} onChange={setQuickMode} className="qc-page-toggle" />
+          {quickMode === 'quick' ? (
+            <QuickCompose
+              config={quickConfig}
+              initialValues={{ ...form, destination_country: form.destination_country || user?.country || '', destination_city: form.destination_city || user?.city || '' }}
+              onSwitchDetailed={(values) => { setForm((f) => ({ ...f, ...pickRequestFields(values), description: values.text || f.description })); setQuickMode('detailed'); }}
+              onSubmit={async (values) => {
+                const next = { ...form, ...pickRequestFields(values), description: values.text };
+                setForm(next);
+                await handleSubmit(next);
+              }}
+            />
+          ) : (
           <div className="lx-card">
             {step === 1 && (
               <>
@@ -329,6 +388,7 @@ export default function NewRequestPage() {
               </>
             )}
           </div>
+          )}
         </div>
       </LogisticsLayout>
     </PageShell>

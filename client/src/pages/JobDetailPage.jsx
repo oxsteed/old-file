@@ -48,6 +48,7 @@ import JobRevisionHistory from '../components/JobRevisionHistory';
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 import { listManagedBusinesses, requestJobRefund, listJobRefundRequests } from '../api/businesses';
 import { requestCustomerJobRefund, listCustomerJobRefundRequests } from '../api/jobs';
+import { BidSnippets, postedBudget } from '../components/quick/QuickBidHelpers';
 
 function formatBudget(job, t) {
   if (!job) return '-';
@@ -1039,6 +1040,11 @@ function JobDetailContent() {
                         onChange={e => setBidForm(p => ({ ...p, amount: e.target.value }))}
                         placeholder="0.00" />
                     </div>
+                    {postedBudget(job) != null && String(postedBudget(job)) !== String(bidForm.amount) && (
+                      <button type="button" className="qc-linkish qc-tap" onClick={() => setBidForm((p) => ({ ...p, amount: String(postedBudget(job)) }))} data-track="ui.573dfef74b.35">
+                        {t('quickBid.bidPosted', { amount: postedBudget(job) })}
+                      </button>
+                    )}
                   </div>
                   <div className="jdp-field">
                     <label htmlFor={`${fieldId}-hours`}>{t('jobDetail.estimatedHours')}</label>
@@ -1058,6 +1064,7 @@ function JobDetailContent() {
                     onChange={e => setBidForm(p => ({ ...p, message: e.target.value }))}
                     placeholder={t('jobDetail.bidMessagePlaceholder')} />
                   <span className="jdp-char-count">{bidForm.message.length} / 500</span>
+                  <BidSnippets userId={user?.id} message={bidForm.message} onUse={(snippet) => setBidForm((p) => ({ ...p, message: snippet.slice(0, 500) }))} />
                 </div>
                 <button type="submit" className="jdp-btn-primary jdp-bid-submit" disabled={bidLoading} data-track="ui.573dfef74b.13">
                   {bidLoading ? t('jobDetail.submittingBid') : `💼 ${t('jobDetail.submitBid')}`}
