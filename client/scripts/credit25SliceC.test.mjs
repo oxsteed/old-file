@@ -101,8 +101,13 @@ test('slice C items 15, 17: the top-up panel polls processing, charges saved met
   assert.match(panel, /savedPaymentMethodId: savedMethodId/, 'panel does not charge the selected saved method');
   assert.match(panel, /finishServerConfirmedPayment\(stripePromise, result\.clientSecret\)/, 'panel does not finish a server-confirmed charge');
   assert.match(panel, /<SavedPaymentMethods/, 'panel does not render the saved-methods list');
-  assert.doesNotMatch(panel, /PaymentElement/, 'panel builds the PaymentElement step, which waits on mockup approval');
-  assert.doesNotMatch(panel, /StripePaymentStep/, 'panel references the deferred StripePaymentStep screen');
+  // The deferral lives in a comment (D-1586: the PaymentElement UI still
+  // waits on mockup approval); check the executable code only, as the
+  // item-17 test does for SavedPaymentMethods. Indented comments count
+  // too: the D-1586 note sits inside CardStep's submit handler.
+  const code = panel.replace(/^\s*\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /PaymentElement/, 'panel builds the PaymentElement step, which waits on mockup approval');
+  assert.doesNotMatch(code, /StripePaymentStep/, 'panel references the deferred StripePaymentStep screen');
 });
 
 test('slice C item 17: the saved-methods list never invents a setup step', () => {
