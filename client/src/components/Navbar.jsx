@@ -345,7 +345,7 @@ function NavLink({ to, children, active, primary }) {
     <PrefetchLink
       to={to}
       aria-current={active ? 'page' : undefined}
-      className={primary ? 'ox-btn ox-btn-primary ox-nav-primary' : undefined}
+      className={primary ? 'ox-btn ox-btn-primary ox-nav-primary' : 'ox-nav-link'}
       style={{
         fontSize: 'var(--text-sm)',
         fontWeight: active ? 600 : 500,
