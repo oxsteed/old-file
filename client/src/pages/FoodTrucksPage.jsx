@@ -12,7 +12,7 @@ const FOOD_TRUCK_SUBTYPE = 'Food Truck';
 /** Food Truck Directory: every listed restaurant whose business subtype is
     'Food Truck', via the public restaurant list's subtype filter (D-1779). */
 export default function FoodTrucksPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [submittedQuery, setSubmittedQuery] = useState('');
   const [trucks, setTrucks] = useState([]);
