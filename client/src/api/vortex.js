@@ -56,8 +56,8 @@ export const approveMembership = (businessId, membershipId) =>
 export const denyMembership = (businessId, membershipId) =>
   api.post(`/businesses/${businessId}/memberships/${membershipId}/deny`).then((r) => r.data?.data);
 
-export const removeMembership = (businessId, membershipId) =>
-  api.post(`/businesses/${businessId}/memberships/${membershipId}/remove`).then((r) => r.data?.data);
+export const removeMembership = (businessId, membershipId, body) =>
+  api.post(`/businesses/${businessId}/memberships/${membershipId}/remove`, body || {}).then((r) => r.data?.data);
 
 // 297 (G5-34): pending-action summary shown in the remove confirm dialog.
 export const getOffboardingPreview = (businessId, membershipId) =>

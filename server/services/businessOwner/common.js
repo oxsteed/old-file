@@ -6,7 +6,7 @@
 const AppError = require('../../utils/appError');
 const logger = require('../../utils/logger');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const fail = (status, code, message) => { throw new AppError(message || code, status, code); };
+const fail = (status, code, message, fields) => { throw new AppError(message || code, status, code, fields || {}); };
 const invalid = (field) => fail(400, 'validation_failed', field ? `Invalid ${field}` : 'Invalid input');
 function text(value, max, { required = true, min = 1 } = {}) {
   if (value == null || value === '') { if (required) invalid(); return null; }

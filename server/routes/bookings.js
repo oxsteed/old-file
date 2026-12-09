@@ -110,6 +110,9 @@ router.post('/:bookingId/transfer', requireAuth, requireBookingProviderCapabilit
 // G5-11 (260): dispatch a pending business booking to a member (manager-gated).
 // No activation gate for the caller: dispatch is a business management action.
 router.post('/:bookingId/dispatch', requireAuth, requireBookingProviderCapability, bookingController.dispatchBookingRequest);
+// G5-R3 (slice B, D-1837): return a dispatched booking to the queue
+// (manager-gated, same capability as dispatch, no activation gate).
+router.post('/:bookingId/dispatch/return', requireAuth, requireBookingProviderCapability, bookingController.returnDispatch);
 // G5-12 (257): dispatch + transfer candidates for one booking (manager-gated).
 router.get('/:bookingId/transfer-candidates', requireAuth, bookingController.listTransferCandidates);
 router.post('/:bookingId/counter-propose', requireAuth, requireBookingProviderCapability, requireBookingProviderActivation, bookingController.counterProposeBooking);

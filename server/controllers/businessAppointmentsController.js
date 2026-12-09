@@ -390,7 +390,10 @@ async function getAppointment(req, res, next) {
     const result = await pool.query(
       `SELECT ba.*, bs.name as service_name, bs.duration_minutes,
               (SELECT json_agg(json_build_object('content', content, 'created_at', created_at, 'created_by', created_by_id) ORDER BY created_at DESC)
-               FROM business_appointment_notes WHERE appointment_id = ba.id) as notes
+               FROM business_appointment_notes WHERE appointment_id = ba.id) as notes,
+              (SELECT json_build_object('id', j.id, 'status', j.status)
+                 FROM jobs j JOIN booking_requests br ON br.converted_to_job_id = j.id
+                WHERE br.business_appointment_id = ba.id LIMIT 1) as linked_job
        FROM business_appointments ba
        LEFT JOIN business_services bs ON ba.service_id = bs.id
        WHERE ba.id = $1 AND ba.business_id = $2${recordScope}`,
@@ -572,7 +575,22 @@ async function updateAppointmentStatus(req, res, next) {
       const waitlistOffer = status === 'cancelled'
         ? await offerFreedSlotToWaitlist(client, { businessId, appointment: result.rows[0] })
         : null;
-      return { row: { ...result.rows[0], late_cancellation: lateCancellation }, waitlistOffer };
+      // G5-R20 (D-1839): completing the appointment does NOT complete the
+      // linked job — the job completion is a money event (escrow capture /
+      // Credit release) that needs the client-side completion flow. The job
+      // state rides the response instead, so the board can warn that the
+      // visit is done while the job is still in progress.
+      let linkedJob = null;
+      if (status === 'completed') {
+        const { rows: jobRows } = await client.query(
+          `SELECT j.id, j.status FROM jobs j
+            JOIN booking_requests br ON br.converted_to_job_id = j.id
+           WHERE br.business_appointment_id = $1 LIMIT 1`,
+          [appointmentId],
+        );
+        if (jobRows[0]) linkedJob = { id: jobRows[0].id, status: jobRows[0].status };
+      }
+      return { row: { ...result.rows[0], late_cancellation: lateCancellation, linked_job: linkedJob }, waitlistOffer };
     }, 'update_appointment_status');
 
     // Add note if provided

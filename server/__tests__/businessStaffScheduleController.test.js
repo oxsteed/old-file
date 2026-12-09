@@ -279,12 +279,20 @@ describe('businessStaffScheduleController availability and shift swaps', () => {
       // the pending row the manager decides is 'target_accepted'.
       // Phase 4 Track A: the select now carries the shift's date/times
       // so the reassignment can be validated for the target.
-      .mockResolvedValueOnce({ rows: [{ id: 19, shift_id: 7, status: 'target_accepted', target_user_id: '00000000-0000-4000-8000-0000000000bb', assigned_user_id: '00000000-0000-4000-8000-0000000000aa', shift_date: '2026-10-14', start_time: '09:00:00', end_time: '17:00:00', location_id: null, restaurant_id: null }] })
+      .mockResolvedValueOnce({ rows: [{ id: 19, shift_id: 7, status: 'target_accepted', target_user_id: '00000000-0000-4000-8000-0000000000bb', assigned_user_id: '00000000-0000-4000-8000-0000000000aa', shift_date: '2027-01-14', start_time: '09:00:00', end_time: '17:00:00', location_id: null, restaurant_id: null }] })
       // Phase 4 Track A: validateShift queries for the target, all clean.
       .mockResolvedValueOnce({ rows: [] }) // target's other shifts
       .mockResolvedValueOnce({ rows: [] }) // target's approved time-off
       .mockResolvedValueOnce({ rows: [] }) // target's availability windows
       .mockResolvedValueOnce({ rows: [] }) // target's labor profile
+      // G5-R10 (D-1835): approval moves the day's appointments with the
+      // shift — shiftWindow (tz + window) then reassignWindowWork (staff,
+      // crew, cover selects; no overlapping work here, so nothing moves).
+      .mockResolvedValueOnce({ rows: [{ timezone: 'UTC' }] }) // business timezone
+      .mockResolvedValueOnce({ rows: [{ start_at: '2027-01-14T09:00:00.000Z', end_at: '2027-01-14T17:00:00.000Z' }] }) // shift window
+      .mockResolvedValueOnce({ rows: [] }) // requester's appointments that day
+      .mockResolvedValueOnce({ rows: [] }) // requester's crew spots that day
+      .mockResolvedValueOnce({ rows: [] }) // target's overlapping appointments
       .mockResolvedValueOnce({ rows: [] }) // shift reassignment
       .mockResolvedValueOnce({ rows: [{ id: 19, status: 'approved' }] });
     const req = {
@@ -296,7 +304,7 @@ describe('businessStaffScheduleController availability and shift swaps', () => {
     await ctrl.approveShiftSwapRequest(req, res, next);
     expect(res.statusCode).toBe(200);
     expect(res.body.request.status).toBe('approved');
-    expect(mockQuery.mock.calls[5][0]).toMatch(/UPDATE business_staff_shifts SET user_id/);
+    expect(mockQuery.mock.calls[10][0]).toMatch(/UPDATE business_staff_shifts SET user_id/);
   });
 
   test('manager approval before target acceptance is a 409', async () => {

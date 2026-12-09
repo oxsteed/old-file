@@ -78,6 +78,15 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
     <section className="g56-panel" aria-label={hs.tr('title')}>
       <div className="g56-row"><h3 className="g56-grow">{a.service_name} · {hs.time(a.start_time)}</h3><button type="button" onClick={onClose} data-track="ui.68ec2fbbcd.4">{hs.tr('close')}</button></div>
       <p>{a.customer_name}{a.customer_notes && <> · {a.customer_notes}</>}</p>
+      {/* G5-R20 (D-1839): the visit is done but the linked job is still
+          open — the money event (escrow capture / Credit release) needs
+          the client-side completion flow, so warn instead of syncing. */}
+      {a.status === 'completed' && a.linked_job && a.linked_job.status !== 'completed' && (
+        <p className="g56-miss" role="status">{hs.tr('linkedJobStillOpen', { status: a.linked_job.status })} <a href={`/jobs/${a.linked_job.id}`}>{hs.tr('openLinkedJob')}</a></p>
+      )}
+      {a.linked_job && a.linked_job.status === 'completed' && (
+        <p className="g56-ok">{hs.tr('linkedJobCompleted')}</p>
+      )}
       <h4>{hs.tr('handoff')}</h4>
       {h.open_exceptions.length > 0 && <p className="g56-miss">{hs.tr('openIssues', { count: h.open_exceptions.length })}</p>}
       {h.acknowledged_at ? <p className="g56-ok">{hs.tr('acked', { date: hs.time(h.acknowledged_at) })}</p>

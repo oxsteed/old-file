@@ -6,7 +6,7 @@
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, int, isoDate, notify } = require('./common');
-const { tz, isStaff, canManage, routeTarget, OPEN_STATUSES } = require('./teamCommon');
+const { tz, isStaff, canManage, routeTarget } = require('./teamCommon');
 
 const myWorkUrl = id => `/business/${id}/workspace/my-work`;
 async function audit(db, businessId, actorId, action, targetType, targetId, after) {
@@ -100,11 +100,13 @@ async function taskHistory(businessId, userId, ctx, taskId) {
 }
 
 // 293: a member proposes a stand-in for an absence; on acceptance, open tasks
-// due in the window move to the delegate. Visits are listed for a manager to
-// reassign (a delegate is not auto-dispatched to customers).
+// due in the window move to the delegate. Visits in the window move too
+// (G5-R22, D-1836): a visit is skipped only when the delegate already holds
+// an overlapping appointment, and skipped visits are returned as conflicts
+// so the manager is told instead of the old "reassign them manually" notice.
 // Shared by respondDelegation and time-off approval (293): accepting a
 // delegation moves the absent member's open team tasks due inside the
-// window to the delegate and lists the visits a manager must reassign.
+// window to the delegate and moves the in-window visits that fit.
 // The window is half-open [startsAt, endsAtExclusive): endsAt is the last
 // day off, so tasks due on that day move too.
 async function applyAcceptedDelegation(db, { businessId, userId, delegateId, actorId, startsAt, endsAt }) {
@@ -113,9 +115,13 @@ async function applyAcceptedDelegation(db, { businessId, userId, delegateId, act
   const { rows: tasks } = await db.query("SELECT id FROM business_team_tasks WHERE business_id=$1 AND assignee_id=$2 AND status='open' AND due_at < $3", [businessId, userId, endsExclusive]);
   let moved = 0;
   if (tasks.length) moved = await moveTasks(db, businessId, actorId, userId, delegateId, tasks.map(t => String(t.id)), 'absence_delegation');
-  const { rows: visits } = await db.query(`SELECT id FROM business_appointments WHERE business_id=$1 AND staff_id=$2 AND status = ANY($5::text[])
-    AND start_time < $4 AND end_time > $3`, [businessId, userId, startsAt, endsExclusive, OPEN_STATUSES]);
-  return { moved, visits: visits.map(v => v.id) };
+  const { reassignWindowWork } = require('./teamCommon');
+  const work = await reassignWindowWork(db, {
+    businessId, fromUserId: userId, toUserId: delegateId,
+    startAt: new Date(startsAt).toISOString(), endAt: endsExclusive,
+    source: 'delegation', actorId, partial: true,
+  });
+  return { moved, visits: work.moved, conflicts: work.skipped };
 }
 async function delegations(businessId, userId) {
   const { rows } = await pool.query(`SELECT d.*, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS user_name, TRIM(CONCAT(g.first_name,' ',g.last_name)) AS delegate_name
@@ -146,16 +152,17 @@ async function respondDelegation(businessId, userId, delegationId, body) {
     const isOwner = String(d.user_id) === String(userId), isDelegate = String(d.delegate_id) === String(userId);
     if (body.response === 'cancel' ? !isOwner : !isDelegate) fail(404, 'not_found');
     if (body.response === 'cancel' ? !['proposed', 'accepted'].includes(d.status) : d.status !== 'proposed') fail(409, 'invalid_transition');
-    let moved = 0, visits = [];
+    let moved = 0, visits = [], conflicts = [];
     if (body.response === 'accept') {
       const applied = await applyAcceptedDelegation(db, { businessId, userId: d.user_id, delegateId: d.delegate_id, actorId: userId, startsAt: d.starts_at, endsAt: d.ends_at });
       moved = applied.moved;
-      visits = applied.visits.map(id => ({ id }));
+      visits = applied.visits;
+      conflicts = applied.conflicts;
     }
     const status = { accept: 'accepted', decline: 'declined', cancel: 'cancelled' }[body.response];
     const { rows: [r] } = await db.query('UPDATE business_absence_delegations SET status=$2, responded_at=NOW(), moved_count=moved_count+$3, skipped_count=$4 WHERE id=$1 RETURNING *',
-      [id, status, moved, visits.length]);
-    return { delegation: r, visits_needing_manager: visits.map(v => v.id) };
+      [id, status, moved, conflicts.length]);
+    return { delegation: r, visits_moved: visits, visits_needing_manager: conflicts.map(c => c.id) };
   }, 'business_delegation_respond');
   const d = out.delegation;
   if (body.response !== 'cancel') await notify(d.user_id, 'business_delegation_answered', { businessId }, `deleg-ans:${d.id}`, myWorkUrl(businessId));

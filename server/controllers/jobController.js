@@ -1904,6 +1904,18 @@ async function completeJobCore({ job, jobId, asClient, actorUserId = null, req =
       [jobId]
     );
 
+    // G5-R20 (slice B, D-1839): completing the job completes the linked
+    // business appointment too, in the same transaction. The booking link
+    // is the join: a business appointment becomes a job through its booking.
+    await client.query(
+      `UPDATE business_appointments a
+          SET status = 'completed', updated_at = NOW()
+        WHERE a.id IN (SELECT business_appointment_id FROM booking_requests
+                        WHERE converted_to_job_id = $1 AND business_appointment_id IS NOT NULL)
+          AND a.status NOT IN ('completed', 'cancelled')`,
+      [jobId]
+    );
+
     // Increment helper's completed_jobs_count and refresh search_rank_boost
     // so their discovery rank reflects their track record immediately.
     if (rows[0].assigned_helper_id) {

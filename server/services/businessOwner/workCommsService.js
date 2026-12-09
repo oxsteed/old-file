@@ -5,7 +5,7 @@
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, int, notify } = require('./common');
-const { tz, isStaff, workedAppointment, canManage, routeTarget, storeBoundary } = require('./teamCommon');
+const { tz, isStaff, workedAppointment, canManage, routeTarget, storeBoundary, reassignShiftWork, STAFF_SQL } = require('./teamCommon');
 const { isJobLinkedBusinessMember } = require('../jobCrewMessaging');
 
 const myWorkUrl = id => `/business/${id}/workspace/my-work`;
@@ -14,7 +14,7 @@ const readable = (db, b, a, u, ctx) => workedAppointment(db, b, a, u, { allowMan
 // 273 + 284: everything the next person needs before touching the job.
 async function handoff(businessId, userId, ctx, appointmentId) {
   const { appt } = await readable(pool, businessId, appointmentId, userId, ctx);
-  const [notes, checklist, progress, exceptions, docs, crew, ack, booking] = await Promise.all([
+  const [notes, checklist, progress, exceptions, docs, crew, ack, booking, linkedJob] = await Promise.all([
     pool.query(`SELECT n.id, n.note_type, n.content, n.is_pinned, n.created_at, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS author
       FROM business_appointment_notes n LEFT JOIN users u ON u.id=n.created_by_id WHERE n.appointment_id=$1 ORDER BY n.is_pinned DESC, n.created_at DESC LIMIT 20`, [appt.id]),
     pool.query(`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE done_at IS NOT NULL)::int AS done,
@@ -28,11 +28,16 @@ async function handoff(businessId, userId, ctx, appointmentId) {
     // D-461 (262, G5-25): the booking behind this appointment, so the
     // detail view can show the booking's visit checklist to the provider.
     pool.query('SELECT id FROM booking_requests WHERE business_appointment_id = $1 LIMIT 1', [appt.id]),
+    // G5-R20 (D-1839): the linked job's state, so the detail view can warn
+    // when the visit is done but the job (the money event) is still open.
+    pool.query(`SELECT j.id, j.status FROM jobs j JOIN booking_requests br ON br.converted_to_job_id = j.id
+      WHERE br.business_appointment_id = $1 LIMIT 1`, [appt.id]),
   ]);
   return {
     appointment: { id: appt.id, service_name: appt.service_name, start_time: appt.start_time, end_time: appt.end_time, status: appt.status,
       customer_name: appt.customer_name, customer_notes: appt.customer_notes || appt.notes || null, staff_id: appt.staff_id,
-      booking_id: booking.rows[0]?.id || null },
+      booking_id: booking.rows[0]?.id || null,
+      linked_job: linkedJob.rows[0] ? { id: linkedJob.rows[0].id, status: linkedJob.rows[0].status } : null },
     notes: notes.rows, checklist: checklist.rows[0], latest_progress: progress.rows[0] || null, open_exceptions: exceptions.rows,
     document_count: docs.rows[0].n, crew: crew.rows, acknowledged_at: ack.rows[0]?.acknowledged_at || null,
   };
@@ -76,7 +81,7 @@ async function inbox(businessId, userId) {
   const { rows: [st] } = await pool.query('SELECT last_seen_at FROM business_work_inbox_state WHERE business_id=$1 AND user_id=$2', [businessId, userId]);
   const since = st?.last_seen_at || new Date(0);
   const q = (sql, p) => pool.query(sql, p).then(r => r.rows);
-  const [mentions, dispatch, crew, exceptions, handovers, coverage, messages] = await Promise.all([
+  const [mentions, dispatch, crew, exceptions, handovers, coverage, coverageOpen, messages] = await Promise.all([
     q(`SELECT m.note_id AS id, 'mention' AS kind, m.appointment_id, m.created_at, n.content AS preview, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS from_name
       FROM business_note_mentions m JOIN business_appointment_notes n ON n.id=m.note_id LEFT JOIN users u ON u.id=m.mentioned_by
       WHERE m.business_id=$1 AND m.user_id=$2 AND m.read_at IS NULL ORDER BY m.created_at DESC LIMIT 50`, [businessId, userId]),
@@ -90,6 +95,13 @@ async function inbox(businessId, userId) {
       WHERE h.business_id=$1 AND h.to_user_id=$2 AND h.acknowledged_at IS NULL LIMIT 50`, [businessId, userId]),
     q(`SELECT r.id::text AS id, 'coverage' AS kind, NULL::uuid AS appointment_id, r.created_at, r.reason AS preview FROM business_shift_coverage_requests r
       WHERE r.business_id=$1 AND r.requester_id=$2 AND r.status IN ('approved','declined') AND COALESCE(r.decided_at, r.created_at) > $3 LIMIT 50`, [businessId, userId, since]),
+    // G5-R13 (D-1838): open cover requests from teammates also land in the
+    // inbox, so a member who clears notifications still sees them here.
+    q(`SELECT r.id::text AS id, 'coverage' AS kind, NULL::uuid AS appointment_id, r.created_at,
+        (TRIM(CONCAT(u.first_name,' ',u.last_name)) || ' · ' || s.shift_date::text || ' ' || LEFT(s.start_time::text, 5) || '–' || LEFT(s.end_time::text, 5) || COALESCE(' · ' || NULLIF(r.reason, ''), '')) AS preview
+      FROM business_shift_coverage_requests r JOIN business_staff_shifts s ON s.id=r.shift_id
+      LEFT JOIN users u ON u.id=r.requester_id
+      WHERE r.business_id=$1 AND r.requester_id<>$2 AND r.status='open' ORDER BY r.created_at DESC LIMIT 50`, [businessId, userId]),
     // D-1859 (G5-R16): unread business conversations, from the same
     // per-conversation unread count the messages list uses. Only
     // conversations the member participates in or is assigned to; a
@@ -108,7 +120,7 @@ async function inbox(businessId, userId) {
         AND (bc.assigned_to_user_id = $2 OR EXISTS (SELECT 1 FROM business_conversation_participants p WHERE p.conversation_id = bc.id AND p.user_id = $2))
       ORDER BY bc.last_message_at DESC NULLS LAST LIMIT 50`, [businessId, userId]),
   ]);
-  const items = [...mentions, ...dispatch, ...crew, ...exceptions, ...handovers, ...coverage,
+  const items = [...mentions, ...dispatch, ...crew, ...exceptions, ...handovers, ...coverage, ...coverageOpen,
     ...messages.filter((m) => Number(m.unread_count) > 0)]
     .map(i => ({ ...i, unread: new Date(i.created_at) > new Date(since) || i.kind === 'mention' || i.kind === 'message' }))
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -162,6 +174,16 @@ async function requestCoverage(businessId, userId, shiftId, body) {
       return r;
     } catch (e) { if (e.code === '23505') fail(409, 'coverage_open'); throw e; }
   }, 'business_coverage_request');
+  // G5-R13 (D-1838): an open request notifies every other active teammate,
+  // so a 6am cover post does not wait for someone to open the schedule.
+  // Best-effort: a failed send never fails the request itself.
+  try {
+    const { rows: mates } = await pool.query(
+      `SELECT s.user_id FROM (${STAFF_SQL}) s WHERE s.user_id <> $2`, [businessId, userId]);
+    for (const m of mates) {
+      await notify(m.user_id, 'business_coverage_requested', { businessId, shift_id: row.shift_id }, `cov-req:${row.id}:${m.user_id}`, myWorkUrl(businessId));
+    }
+  } catch (e) { /* notification is best-effort */ }
   return row;
 }
 async function claimCoverage(businessId, userId, requestId) {
@@ -193,16 +215,27 @@ async function decideCoverage(businessId, actorId, requestId, body) {
     if (!r) fail(404, 'not_found');
     if (r.status !== 'claimed') fail(409, 'invalid_transition');
     if ([String(r.requester_id), String(r.claimed_by)].includes(String(actorId))) fail(403, 'self_review');
+    let movedWork = null;
     if (body.decision === 'approve') {
       if (!(await isStaff(db, businessId, r.claimed_by))) fail(409, 'claimer_inactive');
+      const { rows: [shift] } = await db.query('SELECT * FROM business_staff_shifts WHERE id=$1 AND business_id=$2 FOR UPDATE', [r.shift_id, businessId]);
+      if (!shift) fail(409, 'shift_changed');
+      // G5-R10 (D-1835): approving the cover moves the day's work with the
+      // shift, in this transaction. A covering member who already holds an
+      // overlapping appointment blocks approval with the clash list rather
+      // than being double-booked.
+      movedWork = await reassignShiftWork(db, {
+        businessId, fromUserId: r.requester_id, toUserId: r.claimed_by, shift, source: 'coverage', actorId,
+      });
+      if (movedWork.blocked) fail(409, 'coverage_appointment_conflict', undefined, { appointments: movedWork.conflicts });
       const { rowCount } = await db.query('UPDATE business_staff_shifts SET user_id=$2 WHERE id=$1 AND user_id=$3 AND cancelled_at IS NULL', [r.shift_id, r.claimed_by, r.requester_id]);
       if (!rowCount) fail(409, 'shift_changed');
     }
     const { rows: [u] } = await db.query('UPDATE business_shift_coverage_requests SET status=$2, decided_by=$3, decided_at=NOW() WHERE id=$1 RETURNING *',
       [id, body.decision === 'approve' ? 'approved' : 'declined', actorId]);
-    return u;
+    return { ...u, appointments_moved: movedWork ? movedWork.moved : [] };
   }, 'business_coverage_decide');
-  for (const u of [row.requester_id, row.claimed_by]) await notify(u, 'business_coverage_decided', { businessId, decision: row.status }, `cov-dec:${row.id}:${u}`, myWorkUrl(businessId));
+  for (const u of [row.requester_id, row.claimed_by]) await notify(u, 'business_coverage_decided', { businessId, decision: row.status, appointments_moved: (row.appointments_moved || []).length }, `cov-dec:${row.id}:${u}`, myWorkUrl(businessId));
   return row;
 }
 async function cancelCoverage(businessId, userId, requestId) {

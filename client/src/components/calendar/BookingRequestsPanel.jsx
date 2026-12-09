@@ -83,12 +83,12 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
     };
   }, [socket, loadBookingRequests]);
 
-  const handleConfirmBooking = async (bookingId) => {
+  const handleConfirmBooking = async (bookingId, overrideTimeOff = false) => {
     if (actingRef.current) return;
     actingRef.current = bookingId;
     setActing({ id: bookingId, kind: 'confirm' });
     try {
-      await api.post(`/bookings/${bookingId}/accept`);
+      await api.post(`/bookings/${bookingId}/accept`, overrideTimeOff ? { override_time_off: true } : {});
       toast.success(t('calendar.bookingConfirmed', { defaultValue: 'Booking confirmed!' }));
       loadBookingRequests();
       onBookingConfirmed?.();
@@ -102,6 +102,16 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
         toast.error(t('calendar.errorSchedulingConflict'));
       } else if (code === 'HELPER_UNAVAILABLE') {
         toast.error(t('calendar.errorHelperUnavailable'));
+      } else if (code === 'on_time_off' && !overrideTimeOff) {
+        // G5-R2 (D-1831): a dispatched member on approved time-off cannot
+        // confirm the dispatch — unless they explicitly override it.
+        if (window.confirm(t('calendar.confirmAcceptTimeOffOverride'))) {
+          actingRef.current = null;
+          setActing(null);
+          await handleConfirmBooking(bookingId, true);
+          return;
+        }
+        toast.error(t('calendar.errorOnTimeOff'));
       } else {
         toast.error(err?.response?.data?.error || t('calendar.errorConfirmingBooking'));
       }
@@ -116,13 +126,34 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
     actingRef.current = bookingId;
     setActing({ id: bookingId, kind: 'decline' });
     try {
-      await api.post(`/bookings/${bookingId}/decline`);
-      toast.success(t('calendar.bookingDeclined', { defaultValue: 'Booking request declined.' }));
+      const { data } = await api.post(`/bookings/${bookingId}/decline`);
+      // G5-R3 (D-1837): declining a dispatched booking returns it to the
+      // queue instead of destroying the customer's request.
+      toast.success(t(data?.returned ? 'calendar.bookingReturnedToQueue' : 'calendar.bookingDeclined', { defaultValue: 'Booking request declined.' }));
       loadBookingRequests();
       onBookingConfirmed?.();
     } catch (err) {
       console.error('Error declining booking:', err);
       toast.error(t('calendar.errorDecliningBooking', { defaultValue: 'Failed to decline booking' }));
+    } finally {
+      actingRef.current = null;
+      setActing(null);
+    }
+  };
+
+  // G5-R3 (D-1837): a dispatched member sends the booking back to the
+  // queue without declining the customer's request.
+  const handleReturnToQueue = async (bookingId) => {
+    if (actingRef.current) return;
+    actingRef.current = bookingId;
+    setActing({ id: bookingId, kind: 'return' });
+    try {
+      await api.post(`/bookings/${bookingId}/dispatch/return`);
+      toast.success(t('calendar.bookingReturnedToQueue'));
+      loadBookingRequests();
+      onBookingConfirmed?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t('calendar.errorReturningToQueue'));
     } finally {
       actingRef.current = null;
       setActing(null);
@@ -190,25 +221,46 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
   // member confirms by accepting; the panel reloads so the dispatched
   // member sees it with the "dispatched to you" badge. D-1857 (G5-R6,
   // D-1813): an unqualified member 409s; the manager confirms once and
-  // the dispatch is retried with the explicit override.
-  const handleDispatchBooking = async (bookingId, memberId) => {
+  // the dispatch is retried with the explicit override. G5-R2 (D-1831):
+  // dispatching a member on approved time-off fails closed unless the
+  // manager confirms the override.
+  const handleDispatchBooking = async (bookingId, memberId, overrideTimeOff = false) => {
     if (dispatchingId) return;
     setDispatchingId(bookingId);
     try {
-      await api.post(`/bookings/${bookingId}/dispatch`, { memberId });
+      await api.post(`/bookings/${bookingId}/dispatch`, { memberId, ...(overrideTimeOff ? { override_time_off: true } : {}) });
       toast.success(t('calendar.bookingDispatched'));
       loadBookingRequests();
       onBookingConfirmed?.();
     } catch (err) {
-      if (err?.response?.data?.code === 'dispatch_unqualified'
+      const code = err?.response?.data?.code;
+      if (code === 'on_time_off' && !overrideTimeOff) {
+        if (window.confirm(t('calendar.confirmDispatchTimeOffOverride'))) {
+          setDispatchingId(null);
+          await handleDispatchBooking(bookingId, memberId, true);
+          return;
+        }
+        toast.error(t('calendar.errorOnTimeOff'));
+        return;
+      }
+      if (code === 'dispatch_unqualified'
         && window.confirm(t('calendar.confirmOverrideUnqualified'))) {
         try {
-          await api.post(`/bookings/${bookingId}/dispatch`, { memberId, override_unqualified: true });
+          await api.post(`/bookings/${bookingId}/dispatch`, { memberId, override_unqualified: true, ...(overrideTimeOff ? { override_time_off: true } : {}) });
           toast.success(t('calendar.bookingDispatched'));
           loadBookingRequests();
           onBookingConfirmed?.();
           return;
         } catch (retryErr) {
+          if (retryErr?.response?.data?.code === 'on_time_off' && !overrideTimeOff) {
+            if (window.confirm(t('calendar.confirmDispatchTimeOffOverride'))) {
+              setDispatchingId(null);
+              await handleDispatchBooking(bookingId, memberId, true);
+              return;
+            }
+            toast.error(t('calendar.errorOnTimeOff'));
+            return;
+          }
           toast.error(retryErr?.response?.data?.error || t('calendar.errorDispatchingBooking'));
           return;
         }
@@ -317,12 +369,15 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
             acting={acting && acting.id === booking.id ? acting.kind : null}
             onConfirm={() => handleConfirmBooking(booking.id)}
             onDecline={() => handleDeclineBooking(booking.id)}
+            // G5-R3 (D-1837): a dispatched member can send the booking
+            // back to the queue instead of declining the customer.
+            onReturnToQueue={() => handleReturnToQueue(booking.id)}
             onPropose={() => setProposingBooking(booking)}
             currentUserId={user?.id}
             // G5-11 (260): dispatch is a manager action on a pending
             // business booking; canRespond already follows the manager gate.
             onDispatch={booking.canRespond !== false && booking.businessId
-              ? (memberId) => handleDispatchBooking(booking.id, memberId)
+              ? (memberId, overrideTimeOff) => handleDispatchBooking(booking.id, memberId, overrideTimeOff)
               : undefined}
             dispatching={dispatchingId === booking.id}
             t={t}
@@ -406,7 +461,7 @@ function statusClass(status) {
   return 'pending';
 }
 
-function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onPropose, onTransfer, transferDraft, onTransferDraftChange, transferring, rescheduleProposal, currentUserId, onRescheduleDone, onDispatch, dispatching, onMarkArrived, markingArrived, t, locale }) {
+function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onReturnToQueue, onPropose, onTransfer, transferDraft, onTransferDraftChange, transferring, rescheduleProposal, currentUserId, onRescheduleDone, onDispatch, dispatching, onMarkArrived, markingArrived, t, locale }) {
   const _rawDate = booking.requestedDate || booking.requested_date;
   const requestedDate = _rawDate ? String(_rawDate).split('T')[0] : null;
   const startTime = booking.requestedStartTime || booking.requested_start_time || booking.start_time;
@@ -459,9 +514,12 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onP
     return `${c.name}${c.role ? ` (${c.role})` : ''}${flags.length ? ` — ${flags.join(', ')}` : ''}`;
   };
   // Ineligible members stay selectable: the flags warn, the manager
-  // decides. The server still fails closed on a real double-booking and
-  // on an unqualified target without an explicit override.
+  // decides. The server still fails closed on a real double-booking, on
+  // approved time-off without an override, and on an unqualified target
+  // without an explicit override.
   const selectableCandidates = (candidates || []).filter((c) => !c.current);
+  const [dispatchOverride, setDispatchOverride] = useState(false);
+  const selectedCandidate = selectableCandidates.find((c) => c.user_id === dispatchTarget);
 
   const formatDateDisplay = (date) => {
     if (!date || Number.isNaN(date.getTime())) return '—';
@@ -676,6 +734,22 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onP
               ? t('calendar.decliningBooking', { defaultValue: 'Declining...' })
               : t('calendar.decline', { defaultValue: 'Decline' })}
           </button>
+          {/* G5-R3 (D-1837): dispatched to the viewer — send it back to
+              the queue instead of declining the customer's request. */}
+          {dispatchedToMe && onReturnToQueue && (
+            <button
+              type="button"
+              className="btn-propose"
+              onClick={onReturnToQueue}
+              disabled={!!acting}
+              title={t('calendar.returnToQueue')} data-track="ui.79e8a0a062.4"
+            >
+              ↩{' '}
+              {acting === 'return'
+                ? t('calendar.returningToQueue')
+                : t('calendar.returnToQueue')}
+            </button>
+          )}
           {canPropose ? (
             <button
               type="button"
@@ -704,7 +778,7 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onP
               <button
                 type="button"
                 className="btn-confirm"
-                onClick={() => onDispatch(dispatchTarget)}
+                onClick={() => onDispatch(dispatchTarget, dispatchOverride)}
                 disabled={!!dispatching || !dispatchTarget}
                 title={t('calendar.dispatch')} data-track="ui.79e8a0a062.5"
               >
@@ -712,6 +786,12 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onP
                   ? t('calendar.dispatching')
                   : t('calendar.dispatch')}
               </button>
+              {selectedCandidate?.time_off && (
+                <label className="booking-dispatch-override">
+                  <input type="checkbox" checked={dispatchOverride} onChange={(e) => setDispatchOverride(e.target.checked)} disabled={!!dispatching} />
+                  {t('calendar.dispatchTimeOffOverride')}
+                </label>
+              )}
             </div>
           )}
         </div>

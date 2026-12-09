@@ -21,7 +21,8 @@ const { getLaborPolicy } = require('../services/restaurantPayrollService');
 // from epoch instants (DST-correct) in one shared module, and the
 // close-of-day sweep lives in restaurantPunchCloseout.js.
 const { applyAcceptedDelegation } = require('../services/businessOwner/workLeaveService');
-const { isStaff } = require('../services/businessOwner/teamCommon');
+const { isStaff, routeTarget, reassignShiftWork } = require('../services/businessOwner/teamCommon');
+const { sendNotification } = require('../services/notificationService');
 const { breakSeconds, computedHours, haversineMeters, finiteCoordinate } = require('../services/restaurantPunchHours');
 const { closeStalePunches } = require('../services/restaurantPunchCloseout');
 const { validateStaffPinForRestaurant } = require('../services/restaurantStaffIdentityService');
@@ -382,6 +383,11 @@ exports.replaceAvailability = async (req, res, next) => {
 exports.listShiftSwapRequests = async (req, res, next) => {
   const { businessId } = req.params;
   try {
+    // G5-R12 (D-1838): stale swaps expire on read (same pattern as booking
+    // expireIfStale): a request whose shift date has passed can no longer
+    // be answered or approved, so it is cancelled instead of sitting in
+    // 'requested' forever.
+    await expireStaleSwapRequests(pool, Number(businessId));
     const storeContext = await workforce.context(req);
     const manager = await isBusinessManager(req, businessId, req.user.id);
     const params = [businessId];
@@ -441,9 +447,42 @@ exports.createShiftSwapRequest = async (req, res, next) => {
       target_id: rows[0]?.id,
       after_state: rows[0],
     });
+    // G5-R11 (D-1838): the target is told at once; without this the request
+    // sits in 'requested' until someone opens the scheduler. Best-effort:
+    // a failed send never fails the request.
+    sendNotification({
+      userId: targetUserId,
+      type: 'business_shift_swap_requested',
+      data: { business_id: Number(businessId), shift_id: shift.id },
+      action_url: `/business/${businessId}/workspace/my-work`,
+      idempotencyKey: `swap-req:${rows[0]?.id}`,
+    }).catch((err) => logger.warn('Shift swap request notification failed', { businessId: Number(businessId), error: err.message }));
     return res.status(201).json({ request: rows[0] });
   } catch (err) { return next(err); }
 };
+
+// G5-R12 (D-1838): cancel swap requests whose shift date has passed. Called
+// on the list read so stale rows never reach a queue; the parties are told
+// best-effort, and a notification failure never fails the read.
+async function expireStaleSwapRequests(db, businessId) {
+  const { rows } = await db.query(
+    `UPDATE business_shift_swap_requests r SET status='cancelled', updated_at=NOW()
+      WHERE r.business_id=$1 AND r.status IN ('requested','target_accepted')
+        AND EXISTS (SELECT 1 FROM business_staff_shifts s WHERE s.id=r.shift_id AND s.shift_date < CURRENT_DATE)
+      RETURNING r.id, r.requester_user_id, r.target_user_id`,
+    [businessId]);
+  for (const r of rows) {
+    for (const u of [r.requester_user_id, r.target_user_id]) {
+      sendNotification({
+        userId: u, type: 'business_shift_swap_expired',
+        data: { business_id: Number(businessId), swap_request_id: r.id },
+        action_url: `/business/${businessId}/workspace/my-work`,
+        idempotencyKey: `swap-exp:${r.id}:${u}`,
+      }).catch(() => {});
+    }
+  }
+  return rows.length;
+}
 
 async function decideShiftSwap(req, res, next, status) {
   const { businessId, requestId } = req.params;
@@ -480,6 +519,10 @@ async function decideShiftSwap(req, res, next, status) {
       if(status==='approved')await workforce.assertStaff(storeContext,swap.target_user_id,client,scopedShift?.location_id);
       if (status === 'approved') {
         if (!swap.target_user_id) return { noTarget: true };
+        // G5-R12 (D-1838): a swap for a shift that already passed cannot
+        // be approved; the list read cancels it, this is the direct-call
+        // backstop.
+        if (new Date(swap.shift_date) < new Date(new Date().toISOString().slice(0, 10))) return { shiftPassed: true };
         // Phase 4 Track A: the reassignment is a shift write for the
         // target, so it gets the same conflict validation as create/
         // update. A blocking violation 409s and the swap stays pending.
@@ -491,6 +534,15 @@ async function decideShiftSwap(req, res, next, status) {
           restaurantId: swap.restaurant_id ?? null,
         });
         if (validation.violations.length) return { validation };
+        // G5-R10 (D-1835): approving the swap moves the day's work with
+        // the shift, in this transaction. A target who already holds an
+        // overlapping appointment blocks approval with the clash list.
+        const movedWork = await reassignShiftWork(client, {
+          businessId, fromUserId: swap.assigned_user_id, toUserId: swap.target_user_id,
+          shift: { shift_date: swap.shift_date, start_time: swap.start_time, end_time: swap.end_time },
+          source: 'shift_swap', actorId: req.user.id,
+        });
+        if (movedWork.blocked) return { appointmentConflicts: movedWork.conflicts };
         await client.query(
           `UPDATE business_staff_shifts SET user_id=$1
             WHERE id=$2 AND business_id=$3 AND user_id=$4 AND cancelled_at IS NULL`,
@@ -509,10 +561,17 @@ async function decideShiftSwap(req, res, next, status) {
     if (result.targetPending) return res.status(409).json({ error: 'The target staff member has not accepted this swap yet' });
     if (result.conflict) return res.status(409).json({ error: 'Shift swap request is no longer pending' });
     if (result.noTarget) return res.status(409).json({ error: 'A target staff member is required before approval' });
+    if (result.shiftPassed) return res.status(409).json({ error: 'The shift has already passed', code: 'shift_passed' });
     if (result.validation) {
       return res.status(409).json({
         error: 'shift_conflicts', code: 'shift_conflicts',
         violations: result.validation.violations, warnings: result.validation.warnings,
+      });
+    }
+    if (result.appointmentConflicts) {
+      return res.status(409).json({
+        error: 'The target already has work overlapping this shift', code: 'appointment_conflicts',
+        appointments: result.appointmentConflicts,
       });
     }
     await logBusinessAction(req, {
@@ -523,6 +582,16 @@ async function decideShiftSwap(req, res, next, status) {
       before_state: { status: result.beforeStatus || 'requested' },
       after_state: result.request,
     });
+    // G5-R12 (D-1838): the decision closes the chain for both parties.
+    for (const u of [result.request?.requester_user_id, result.request?.target_user_id]) {
+      if (!u) continue;
+      sendNotification({
+        userId: u, type: 'business_shift_swap_decided',
+        data: { business_id: Number(businessId), swap_request_id: result.request?.id, decision: status },
+        action_url: `/business/${businessId}/workspace/my-work`,
+        idempotencyKey: `swap-dec:${result.request?.id}:${u}`,
+      }).catch(() => {});
+    }
     return res.json({ request: result.request });
   } catch (err) { return next(err); }
 }
@@ -541,8 +610,9 @@ exports.respondShiftSwapRequest = async (req, res, next) => {
   try {
     const result = await withTransaction(pool, async (client) => {
       const { rows } = await client.query(
-        `SELECT * FROM business_shift_swap_requests
-          WHERE id=$1 AND business_id=$2 FOR UPDATE`,
+        `SELECT r.*, s.shift_date FROM business_shift_swap_requests r
+           JOIN business_staff_shifts s ON s.id=r.shift_id AND s.business_id=r.business_id AND s.cancelled_at IS NULL
+          WHERE r.id=$1 AND r.business_id=$2 FOR UPDATE`,
         [requestId, businessId]
       );
       const swap = rows[0];
@@ -551,6 +621,9 @@ exports.respondShiftSwapRequest = async (req, res, next) => {
         return { forbidden: true };
       }
       if (swap.status !== 'requested') return { conflict: true };
+      // G5-R12 (D-1838): a swap for a shift that already passed cannot be
+      // answered; the list read cancels it, this is the direct-call backstop.
+      if (new Date(swap.shift_date) < new Date(new Date().toISOString().slice(0, 10))) return { shiftPassed: true };
       const nextStatus = action === 'accept' ? 'target_accepted' : 'declined';
       const { rows: updated } = await client.query(
         `UPDATE business_shift_swap_requests
@@ -563,6 +636,7 @@ exports.respondShiftSwapRequest = async (req, res, next) => {
     if (result.missing) return res.status(404).json({ error: 'Shift swap request not found' });
     if (result.forbidden) return res.status(403).json({ error: 'Only the named target can respond to this swap request' });
     if (result.conflict) return res.status(409).json({ error: 'Shift swap request is no longer waiting for the target' });
+    if (result.shiftPassed) return res.status(409).json({ error: 'The shift has already passed', code: 'shift_passed' });
     await logBusinessAction(req, {
       business_id: Number(businessId),
       action: `business.staff.shift_swap.target_${action === 'accept' ? 'accepted' : 'declined'}`,
@@ -571,6 +645,21 @@ exports.respondShiftSwapRequest = async (req, res, next) => {
       before_state: { status: 'requested' },
       after_state: result.request,
     });
+    // G5-R12 (D-1838): on accept, the manager and the requester are told at
+    // once — the target-accepted state previously waited silently for a
+    // manager to open the scheduler. On decline, only the requester hears.
+    const notifyTargets = action === 'accept'
+      ? [result.request.requester_user_id, await routeTarget(pool, Number(businessId), result.request.requester_user_id)]
+      : [result.request.requester_user_id];
+    for (const u of [...new Set(notifyTargets.filter(Boolean))]) {
+      sendNotification({
+        userId: u,
+        type: action === 'accept' ? 'business_shift_swap_target_accepted' : 'business_shift_swap_target_declined',
+        data: { business_id: Number(businessId), swap_request_id: result.request?.id },
+        action_url: `/business/${businessId}/workspace/my-work`,
+        idempotencyKey: `swap-tgt:${action}:${result.request?.id}:${u}`,
+      }).catch((err) => logger.warn('Shift swap response notification failed', { businessId: Number(businessId), error: err.message }));
+    }
     return res.json({ request: result.request });
   } catch (err) { return next(err); }
 };
@@ -1749,8 +1838,6 @@ exports.closeStaleTimeEntries = async (req, res, next) => {
 // count published shifts, so a draft never blocks customer bookings or
 // inflates planned labor.
 
-const { sendNotification } = require('../services/notificationService');
-
 function shiftSummaryLabel(shifts) {
   if (shifts.length === 1) return shifts[0].role_label || 'Shift';
   return `${shifts.length} shifts`;
@@ -2526,7 +2613,7 @@ exports.decideTimeOffRequest = async (req, res, next) => {
       );
       if (delegation) {
         delegationMoves = await applyAcceptedDelegation(client, { businessId, userId: pending.user_id, delegateId: delegation.delegate_id, actorId: req.user.id, startsAt: pending.start_date, endsAt: pending.end_date });
-        await client.query('UPDATE business_absence_delegations SET moved_count = moved_count + $2, skipped_count = $3 WHERE id = $1', [delegation.id, delegationMoves.moved, delegationMoves.visits.length]);
+        await client.query('UPDATE business_absence_delegations SET moved_count = moved_count + $2, skipped_count = $3 WHERE id = $1', [delegation.id, delegationMoves.moved, delegationMoves.conflicts.length]);
       }
       return { request: updated, decrement, delegation, delegationMoves };
     }, 'decide_time_off_request');
@@ -2588,11 +2675,12 @@ exports.decideTimeOffRequest = async (req, res, next) => {
         businessId: Number(businessId), requestId: request.id, decision, error: err.message,
       });
     });
-    // 293: the delegate hears about moved tasks and the business owner
-    // hears about visits a manager must reassign. Both fire-and-forget:
-    // a failed send never fails the decision.
+    // 293: the delegate hears about moved tasks and visits; the business
+    // owner hears only about visits the delegate could not cover (a clash
+    // with their own appointments). Both fire-and-forget: a failed send
+    // never fails the decision.
     if (result.delegation && result.delegationMoves) {
-      if (result.delegationMoves.moved > 0) {
+      if (result.delegationMoves.moved > 0 || result.delegationMoves.visits.length > 0) {
         sendNotification({
           userId: result.delegation.delegate_id,
           type: 'business_task_assigned_to_you',
@@ -2605,13 +2693,13 @@ exports.decideTimeOffRequest = async (req, res, next) => {
           });
         });
       }
-      if (result.delegationMoves.visits.length > 0) {
+      if ((result.delegationMoves.conflicts || []).length > 0) {
         const { rows: [biz] } = await pool.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
         if (biz) {
           sendNotification({
             userId: biz.user_id,
             type: 'business_delegation_visits',
-            data: { business_id: Number(businessId), count: result.delegationMoves.visits.length },
+            data: { business_id: Number(businessId), count: result.delegationMoves.conflicts.length },
             action_url: `/business/${businessId}/workspace/owner-console`,
             idempotencyKey: `timeoff-deleg-visits:${result.delegation.id}`,
           }).catch((err) => {

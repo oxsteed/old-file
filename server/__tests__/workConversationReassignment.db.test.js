@@ -1,9 +1,10 @@
 'use strict';
 
 /**
- * 290 (D-930): conversation-linked reassignment requests. The assigned
- * agent raises a reassignment_request against a support conversation;
- * resolving one with a target is a 400 (the move goes through the
+ * 290 (D-930) / G5-R21 (D-1841): conversation-linked reassignment
+ * requests. The assigned agent raises a reassignment_request against a
+ * support conversation; resolving one with a target parks it as
+ * acknowledged with the move pending (the move itself goes through the
  * workspace reassign path, D-960), resolving without one closes it.
  *
  * Opt-in disposable database:
@@ -146,7 +147,7 @@ suite('290 conversation reassignment requests (DB)', () => {
     })).rejects.toMatchObject({ status: 404 });
   });
 
-  test('290: resolving with a target is a 400; resolving without one closes the request', async () => {
+  test('290: resolving with a target parks as move-pending; resolving without one closes the request', async () => {
     const row = await raiseException(bizId, AGENT_A, memberCtx, {
       kind: 'reassignment_request',
       category: 'skills',
@@ -154,9 +155,15 @@ suite('290 conversation reassignment requests (DB)', () => {
       conversation_id: CONVERSATION,
       request_id: `conv-reassign-${stamp}-4`,
     });
-    await expect(updateException(bizId, OWNER, ownerCtx, row.id, {
+    // G5-R21 (D-1841): the request stays open as acknowledged with the
+    // pending target recorded, instead of 400ing or closing unmoved.
+    const pending = await updateException(bizId, OWNER, ownerCtx, row.id, {
       status: 'resolved', resolution: 'Moving it through the workspace', reassign_to_user_id: AGENT_B,
-    })).rejects.toMatchObject({ status: 400, code: 'conversation_reassign_use_workspace' });
+    });
+    expect(pending.status).toBe('acknowledged');
+    expect(pending.move_pending_to).toBe(AGENT_B);
+    expect(String(pending.routed_to)).toBe(String(AGENT_B));
+    expect(pending.resolution).toMatch(/Move pending/);
 
     const closed = await updateException(bizId, OWNER, ownerCtx, row.id, {
       status: 'resolved', resolution: 'Handled: reassigned through the workspace',
