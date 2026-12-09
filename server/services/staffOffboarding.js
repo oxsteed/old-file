@@ -360,4 +360,61 @@ async function applyStaffOffboarding(client, {
   return { ...counts, offboardingRecord: record || null };
 }
 
-module.exports = { applyStaffOffboarding };
+// D-1866 (G5-R29): when a dispute resolves, a live job that offboarding
+// skipped because the dispute was open moves to the offboarding target.
+// Runs after the dispute resolution commits; never fails the resolution.
+// The job moves only when no open dispute remains for it, the assigned
+// helper has an offboarding record naming a target, and the job is
+// business-attributed to that business (same link rule as the offboarding
+// job move). Also stamps jobs.dispute_status='resolved' so the exclusion
+// predicate agrees with the disputes table.
+async function reassignJobsAfterDisputeResolved(jobId) {
+  const pool = require('../db');
+  const { withTransaction } = require('../utils/transaction');
+  try {
+    return await withTransaction(pool, async (client) => {
+      const { rows: [job] } = await client.query(
+        `SELECT id, assigned_helper_id, status, dispute_status FROM jobs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
+        [jobId]
+      );
+      if (!job || !job.assigned_helper_id || !['accepted', 'in_progress'].includes(job.status)) return null;
+      const { rows: open } = await client.query(
+        `SELECT 1 FROM disputes WHERE job_id = $1 AND status IN ('open', 'under_review') LIMIT 1`, [jobId]);
+      if (open.length) return null;
+      if (job.dispute_status && ['open', 'under_review'].includes(job.dispute_status)) {
+        await client.query(`UPDATE jobs SET dispute_status = 'resolved', updated_at = NOW() WHERE id = $1`, [jobId]);
+      }
+      const { rows: [rec] } = await client.query(
+        `SELECT r.business_id, r.reassigned_to_user_id FROM staff_offboarding_records r
+          WHERE r.user_id = $1 AND r.reassigned_to_user_id IS NOT NULL AND r.rehired_at IS NULL
+          ORDER BY r.removed_at DESC LIMIT 1`, [job.assigned_helper_id]);
+      if (!rec?.reassigned_to_user_id) return null;
+      const { rows: [linked] } = await client.query(
+        `SELECT 1 FROM jobs j WHERE j.id = $1
+           AND (EXISTS (SELECT 1 FROM appointments a JOIN booking_requests br ON br.appointment_id = a.id
+                         WHERE a.job_id = j.id AND br.business_id = $2)
+             OR EXISTS (SELECT 1 FROM business_team_tasks t WHERE t.job_id = j.id AND t.business_id = $2))`,
+        [jobId, rec.business_id]);
+      if (!linked) return null;
+      const { rows: [updated] } = await client.query(
+        `UPDATE jobs SET assigned_helper_id = $2, version = version + 1, updated_at = NOW()
+          WHERE id = $1 AND assigned_helper_id = $3 AND status IN ('accepted', 'in_progress')
+          RETURNING version, revision`, [jobId, rec.reassigned_to_user_id, job.assigned_helper_id]);
+      if (!updated) return null;
+      await client.query(
+        `INSERT INTO job_revisions
+           (job_id, version, revision, is_material, source, actor_id, actor_role, reason, changes, snapshot,
+            request_id, idempotency_key)
+         VALUES ($1, $2, $3, TRUE, 'system', $4, 'system', 'Dispute resolved: deferred offboarding reassignment', $5::jsonb, NULL, NULL, NULL)`,
+        [jobId, updated.version, updated.revision, rec.reassigned_to_user_id,
+          JSON.stringify({ assigned_helper_id: { from: job.assigned_helper_id, to: rec.reassigned_to_user_id } })]
+      );
+      return { job_id: jobId, reassigned_to: rec.reassigned_to_user_id, business_id: rec.business_id };
+    }, 'dispute_resolved_offboarding_reassign');
+  } catch (err) {
+    require('../utils/logger').warn('Deferred offboarding reassignment failed', { jobId, error: err.message });
+    return null;
+  }
+}
+
+module.exports = { applyStaffOffboarding, reassignJobsAfterDisputeResolved };

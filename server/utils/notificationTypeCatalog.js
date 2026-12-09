@@ -577,6 +577,8 @@ const NOTIFICATION_TYPES = [
   // role/permission-change notice.
   { type: 'member_role_changed', group: 'other' },
   { type: 'membership_expiring', group: 'other' },
+  // D-1866 (G5-R35): a scheduled end date was cleared.
+  { type: 'membership_expiry_cleared', group: 'other' },
   { type: 'metric_threshold_alert', group: 'other' },
   { type: 'reengagement_nudge', group: 'other' },
   { type: 'watchlist_booking', group: 'other' },
@@ -605,12 +607,16 @@ const NOTIFICATION_TYPES = [
   { type: 'business_work_exception_updated', group: 'work' },
   { type: 'job_exception_raised', group: 'work' },
   { type: 'job_exception_updated', group: 'work' },
+  // D-1855 (G5-R23): the client confirms the helper showed up.
+  { type: 'job_attendance_customer_confirmed', group: 'work' },
   { type: 'business_crew_allocated', group: 'work' },
   { type: 'business_crew_declined', group: 'work' },
   { type: 'business_team_mention', group: 'work' },
   { type: 'business_coverage_claimed', group: 'work' },
   { type: 'business_coverage_decided', group: 'work' },
   { type: 'business_job_follow_up', group: 'work' },
+  // D-1865 (G5-R26): an end-of-shift review was saved.
+  { type: 'business_end_of_shift_review', group: 'work' },
   { type: 'business_feedback_follow_up', group: 'work' },
   { type: 'business_feedback_for_you', group: 'work' },
   { type: 'business_shift_handover', group: 'work' },

@@ -39,6 +39,16 @@ function isParticipant(job, userId) {
     || (job.assigned_helper_id && String(job.assigned_helper_id) === String(userId));
 }
 
+// D-1864 (G5-R25): admission for the job exception surface. Participants
+// plus business members linked to the job (task, business booking, or the
+// job's business via the assigned helper). Async because the link check
+// reads the database.
+async function isAdmitted(job, userId) {
+  if (isParticipant(job, userId)) return true;
+  const { isJobLinkedBusinessMember } = require('./jobCrewMessaging');
+  return isJobLinkedBusinessMember(job, userId);
+}
+
 // D-459: the report routes to the helper's business owner when the raiser
 // is the assigned helper and belongs to an active business (the crew
 // manager); otherwise it routes to the job's client, who owns the job.
@@ -72,7 +82,7 @@ async function notifySafe(userId, type, jobId, key) {
 
 async function raise(jobId, userId, body) {
   const job = await loadJob(jobId);
-  if (!isParticipant(job, userId)) throw new AppError('Job not found', 404, 'job_not_found');
+  if (!(await isAdmitted(job, userId))) throw new AppError('Job not found', 404, 'job_not_found');
   const kind = body?.kind;
   if (!KINDS[kind]) throw new AppError('Invalid input', 400, 'validation_failed');
   if (!KINDS[kind].includes(body.category)) throw new AppError('Invalid input', 400, 'validation_failed');
@@ -114,8 +124,9 @@ async function summary(jobId, userId) {
   const { rows } = await pool.query(
     `${EXC_SELECT} WHERE e.job_id = $1 ORDER BY e.created_at DESC, e.id DESC`, [jobId],
   );
-  const visible = rows.filter((e) => isParticipant(job, userId) || String(e.routed_to) === String(userId));
-  if (!isParticipant(job, userId) && !visible.length) throw new AppError('Job not found', 404, 'job_not_found');
+  const admitted = await isAdmitted(job, userId);
+  const visible = rows.filter((e) => admitted || String(e.routed_to) === String(userId));
+  if (!admitted && !visible.length) throw new AppError('Job not found', 404, 'job_not_found');
   const isClient = String(job.client_id) === String(userId);
   return {
     job: { id: job.id, title: job.title, status: job.status },

@@ -338,15 +338,31 @@ async function isProviderForBooking(userId, booking) {
  */
 async function isBookingManagerForBooking(userId, booking) {
   if (!userId || !booking) return false;
-  if (booking.helper_id && String(booking.helper_id) === String(userId)) return true;
   let businessId = booking.business_id || null;
   if (!businessId && booking.conversation_id) {
     const { rows } = await pool.query(
       'SELECT business_id, helper_id FROM conversations WHERE id = $1',
       [booking.conversation_id],
     ).catch(() => ({ rows: [] }));
-    if (rows[0]?.helper_id && String(rows[0].helper_id) === String(userId)) return true;
+    if (rows[0]?.helper_id && String(rows[0].helper_id) === String(userId) && !rows[0]?.business_id) return true;
     businessId = rows[0]?.business_id || null;
+  }
+  if (booking.helper_id && String(booking.helper_id) === String(userId)) {
+    // D-1856 (G5-R5): the current-provider shortcut keeps working for
+    // helper-owned bookings, but for a business booking the current
+    // provider must still be the owner or an active member (both expiry
+    // columns live), or an expired member could keep acting on the job.
+    if (!businessId) return true;
+    const { rows: active } = await pool.query(
+      `SELECT 1 FROM businesses WHERE id = $1 AND user_id = $2 AND is_active = TRUE
+        UNION
+       SELECT 1 FROM business_members
+        WHERE business_id = $1 AND member_id = $2 AND status = 'active'
+          AND (access_valid_until IS NULL OR access_valid_until > NOW())
+          AND (expires_at IS NULL OR expires_at > NOW())`,
+      [businessId, userId],
+    ).catch(() => ({ rows: [] }));
+    return active.length > 0;
   }
   if (!businessId) return false;
   const { rows } = await pool.query(
@@ -354,6 +370,8 @@ async function isBookingManagerForBooking(userId, booking) {
        FROM businesses b
        LEFT JOIN business_members bm
          ON bm.business_id = b.id AND bm.member_id = $2 AND bm.status = 'active'
+        AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+        AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
       WHERE b.id = $1 AND b.is_active = TRUE`,
     [businessId, userId],
   ).catch(() => ({ rows: [] }));
@@ -488,9 +506,9 @@ async function listIncomingForProvider(providerUserId, { status, statuses } = {}
  * booking. Every active member of the business (owner included) with their
  * fit for the booking's requested slot, from the same fit check the
  * appointment queue uses (fitFor): scheduled/available, overlapping
- * appointment, approved time off. `qualified` (service-staff membership)
- * is deliberately NOT a criterion: a dispatched member confirms via the
- * normal accept path, which never required service-staff membership.
+ * appointment, approved time off, and service qualification. D-1857
+ * (G5-R6, D-1813): `qualified` (service-staff membership) is surfaced per
+ * candidate and feeds `eligible`; the owner always counts as qualified.
  * Business bookings only — a helper-owned booking has no member roster to
  * rank, so its transfer target stays a validated free-text id.
  * Returns null when the booking has no usable slot (request-only).
@@ -528,6 +546,11 @@ async function listBookingTransferCandidates(booking) {
   const byId = Object.fromEntries((fits || []).map((f) => [String(f.user_id), f]));
   const candidates = members.map((m) => {
     const f = byId[String(m.user_id)];
+    // D-1857 (G5-R6, D-1813): qualification is surfaced per candidate
+    // instead of dropped. The owner counts as qualified (they own the
+    // service); a member with no slot assessment has unknown
+    // qualification and is not blocked on it.
+    const qualified = m.role === 'owner' ? true : (f ? Boolean(f.qualified) : null);
     return {
       user_id: m.user_id,
       name: m.name || 'Member',
@@ -537,7 +560,8 @@ async function listBookingTransferCandidates(booking) {
       conflict: f ? Boolean(f.conflict) : null,
       time_off: f ? Boolean(f.time_off) : null,
       same_day: f ? f.same_day : null,
-      eligible: f ? !f.conflict && !f.time_off : true,
+      qualified,
+      eligible: f ? !f.conflict && !f.time_off && qualified !== false : true,
     };
   }).sort((a, b) => Number(b.eligible) - Number(a.eligible)
     || Number(b.available) - Number(a.available)

@@ -328,6 +328,16 @@ async function executeDisputeResolution({ disputeId, resolution, refundCents, no
   // P3-817: both parties hear the outcome.
   await notifyDisputeParties(disputeId, 'dispute_resolved', { resolution });
 
+  // D-1866 (G5-R29): a job offboarding skipped while this dispute was open
+  // now moves to the offboarding target. Best-effort, never fails the
+  // resolution (the helper swallows its own errors).
+  if (dispute.job_id) {
+    try {
+      const { reassignJobsAfterDisputeResolved } = require('../services/staffOffboarding');
+      await reassignJobsAfterDisputeResolved(dispute.job_id);
+    } catch (e) { logger.warn('Deferred offboarding reassignment skipped', { disputeId, error: e.message }); }
+  }
+
   return outcome;
 }
 

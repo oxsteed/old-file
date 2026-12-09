@@ -6,6 +6,7 @@ const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, int, notify } = require('./common');
 const { tz, isStaff, workedAppointment, canManage, routeTarget, storeBoundary } = require('./teamCommon');
+const { isJobLinkedBusinessMember } = require('../jobCrewMessaging');
 
 const myWorkUrl = id => `/business/${id}/workspace/my-work`;
 const readable = (db, b, a, u, ctx) => workedAppointment(db, b, a, u, { allowManager: canManage(ctx.role, ctx.permissions, 'jobs.view_all') });
@@ -75,7 +76,7 @@ async function inbox(businessId, userId) {
   const { rows: [st] } = await pool.query('SELECT last_seen_at FROM business_work_inbox_state WHERE business_id=$1 AND user_id=$2', [businessId, userId]);
   const since = st?.last_seen_at || new Date(0);
   const q = (sql, p) => pool.query(sql, p).then(r => r.rows);
-  const [mentions, dispatch, crew, exceptions, handovers, coverage] = await Promise.all([
+  const [mentions, dispatch, crew, exceptions, handovers, coverage, messages] = await Promise.all([
     q(`SELECT m.note_id AS id, 'mention' AS kind, m.appointment_id, m.created_at, n.content AS preview, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS from_name
       FROM business_note_mentions m JOIN business_appointment_notes n ON n.id=m.note_id LEFT JOIN users u ON u.id=m.mentioned_by
       WHERE m.business_id=$1 AND m.user_id=$2 AND m.read_at IS NULL ORDER BY m.created_at DESC LIMIT 50`, [businessId, userId]),
@@ -89,9 +90,27 @@ async function inbox(businessId, userId) {
       WHERE h.business_id=$1 AND h.to_user_id=$2 AND h.acknowledged_at IS NULL LIMIT 50`, [businessId, userId]),
     q(`SELECT r.id::text AS id, 'coverage' AS kind, NULL::uuid AS appointment_id, r.created_at, r.reason AS preview FROM business_shift_coverage_requests r
       WHERE r.business_id=$1 AND r.requester_id=$2 AND r.status IN ('approved','declined') AND COALESCE(r.decided_at, r.created_at) > $3 LIMIT 50`, [businessId, userId, since]),
+    // D-1859 (G5-R16): unread business conversations, from the same
+    // per-conversation unread count the messages list uses. Only
+    // conversations the member participates in or is assigned to; a
+    // message item clears only when the conversation is read, never by
+    // "mark seen".
+    q(`SELECT bc.id::text AS id, 'message' AS kind, NULL::uuid AS appointment_id, bc.last_message_at AS created_at,
+        (SELECT bm_last.content FROM business_messages bm_last WHERE bm_last.conversation_id = bc.id AND bm_last.deleted_at IS NULL ORDER BY bm_last.created_at DESC LIMIT 1) AS preview,
+        bc.customer_name AS from_name, bc.id AS conversation_id,
+        (SELECT COUNT(*) FROM business_messages bm_unread
+          LEFT JOIN business_conversation_participants bcp ON bcp.conversation_id = bc.id AND bcp.user_id = $2
+          WHERE bm_unread.conversation_id = bc.id AND bm_unread.deleted_at IS NULL
+            AND bm_unread.sender_id IS DISTINCT FROM $2
+            AND (bcp.last_read_at IS NULL OR bm_unread.created_at > bcp.last_read_at)) AS unread_count
+      FROM business_conversations bc
+      WHERE bc.business_id = $1 AND bc.status IN ('active', 'resolved')
+        AND (bc.assigned_to_user_id = $2 OR EXISTS (SELECT 1 FROM business_conversation_participants p WHERE p.conversation_id = bc.id AND p.user_id = $2))
+      ORDER BY bc.last_message_at DESC NULLS LAST LIMIT 50`, [businessId, userId]),
   ]);
-  const items = [...mentions, ...dispatch, ...crew, ...exceptions, ...handovers, ...coverage]
-    .map(i => ({ ...i, unread: new Date(i.created_at) > new Date(since) || i.kind === 'mention' }))
+  const items = [...mentions, ...dispatch, ...crew, ...exceptions, ...handovers, ...coverage,
+    ...messages.filter((m) => Number(m.unread_count) > 0)]
+    .map(i => ({ ...i, unread: new Date(i.created_at) > new Date(since) || i.kind === 'mention' || i.kind === 'message' }))
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   return { items, unread: items.filter(i => i.unread).length, last_seen_at: st?.last_seen_at || null };
 }
@@ -244,4 +263,76 @@ async function notes(businessId, userId, ctx, appointmentId) {
   return { appointment_id: appt.id, notes: rows };
 }
 
-module.exports = { teammates, handoff, acknowledgeHandoff, addNote, notes, inbox, markInboxSeen, coverage, requestCoverage, claimCoverage, decideCoverage, cancelCoverage, day };
+// D-1861 (G5-R18) + D-1862 (G5-R19): the OxSteed-job side of the
+// handoff/notes surfaces. Jobs carry no business id, so admission is the
+// client, the assigned helper, or a business member linked to the job
+// (D-1864 helper in jobCrewMessaging).
+async function jobAdmission(jobId, userId) {
+  const { rows: [job] } = await pool.query(
+    `SELECT id, client_id, assigned_helper_id, status, title, scheduled_start_at, scheduled_date,
+            location_city, location_state, attendance_confirmed_at, arrived_at, metadata
+       FROM jobs WHERE id = $1 AND deleted_at IS NULL`, [jobId]);
+  if (!job) fail(404, 'not_found');
+  if (String(job.client_id) === String(userId)
+    || (job.assigned_helper_id && String(job.assigned_helper_id) === String(userId))) return job;
+  if (await isJobLinkedBusinessMember(job, userId)) return job;
+  fail(404, 'not_found');
+}
+
+// D-1861: the handoff summary for a reassigned OxSteed job, in the
+// appointment-handoff shape: what was done (progress updates, materials),
+// what is still open (exceptions), and the attendance state.
+async function jobHandoff(jobId, userId) {
+  const job = await jobAdmission(jobId, userId);
+  const [updates, materials, exceptions] = await Promise.all([
+    pool.query(`SELECT id, body, created_at, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS author
+      FROM helper_work_updates w LEFT JOIN users u ON u.id=w.helper_id WHERE w.job_id=$1 ORDER BY w.created_at DESC LIMIT 10`, [job.id]),
+    pool.query(`SELECT m.*, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS recorded_by_name
+      FROM helper_job_work_materials m LEFT JOIN users u ON u.id=m.recorded_by WHERE m.job_id=$1 ORDER BY m.created_at, m.id`, [job.id]),
+    pool.query(`SELECT id, kind, category, severity, status, description FROM job_exceptions
+      WHERE job_id=$1 AND status IN ('open','acknowledged') ORDER BY created_at`, [job.id]),
+  ]);
+  return {
+    job: { id: job.id, title: job.title, status: job.status, scheduled_start_at: job.scheduled_start_at,
+      scheduled_date: job.scheduled_date, location_city: job.location_city, location_state: job.location_state,
+      attendance_confirmed_at: job.attendance_confirmed_at, arrived_at: job.arrived_at,
+      attestation_method: job.metadata?.attendance_attestation_method || null,
+      assigned_helper_id: job.assigned_helper_id },
+    updates: updates.rows,
+    materials: materials.rows,
+    total_material_cost_cents: materials.rows.reduce((n, r) => n + Number(r.cost_cents || 0), 0),
+    open_exceptions: exceptions.rows,
+  };
+}
+
+// D-1862: team-visible notes on the job itself. Stored as a capped array
+// in jobs.metadata (no new table; the slice forbids new migrations). The
+// helper's private_notes stay helper-private and untouched.
+async function jobTeamNotes(jobId, userId) {
+  const job = await jobAdmission(jobId, userId);
+  const notes = Array.isArray(job.metadata?.team_notes) ? job.metadata.team_notes : [];
+  const ids = [...new Set(notes.map((n) => n.author_id).filter(Boolean).map(String))];
+  const { rows: users } = ids.length
+    ? await pool.query("SELECT id, TRIM(CONCAT(first_name,' ',last_name)) AS name FROM users WHERE id = ANY($1::uuid[])", [ids])
+    : { rows: [] };
+  const name = Object.fromEntries(users.map((u) => [String(u.id), u.name]));
+  return { job_id: job.id, notes: notes.map((n) => ({ ...n, author: name[String(n.author_id)] || null })) };
+}
+async function addJobTeamNote(jobId, userId, body) {
+  const content = text(body?.content, 4000);
+  const note = await withTransaction(pool, async (db) => {
+    const job = await jobAdmission(jobId, userId);
+    const { rows: [locked] } = await db.query(
+      'SELECT metadata FROM jobs WHERE id = $1 FOR UPDATE', [job.id]);
+    const existing = Array.isArray(locked?.metadata?.team_notes) ? locked.metadata.team_notes : [];
+    const entry = { id: require('crypto').randomUUID(), author_id: String(userId), content, created_at: new Date().toISOString() };
+    const next = [...existing, entry].slice(-50);
+    await db.query(
+      `UPDATE jobs SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{team_notes}', $2::jsonb, true), updated_at = NOW() WHERE id = $1`,
+      [job.id, JSON.stringify(next)]);
+    return entry;
+  }, 'job_team_note_add');
+  return { note };
+}
+
+module.exports = { teammates, handoff, acknowledgeHandoff, addNote, notes, inbox, markInboxSeen, coverage, requestCoverage, claimCoverage, decideCoverage, cancelCoverage, day, jobHandoff, jobTeamNotes, addJobTeamNote };

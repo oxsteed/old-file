@@ -1424,6 +1424,27 @@ exports.helperCancelAcceptedBooking = async (req, res) => {
   }
 };
 
+// D-1857 (G5-R6, D-1813): is the member qualified for the booking's
+// service, via the same fitFor check the appointment queue uses? Returns
+// null when the booking has no usable slot or no service, so the check is
+// skipped rather than guessed. The business owner always counts as
+// qualified.
+async function isQualifiedForBooking(booking, memberId) {
+  if (!booking.business_id) return null;
+  const slot = bookingLifecycle.parseBookingSlot(booking);
+  if (!slot || !booking.service_id) return null;
+  const { rows: [owner] } = await pool.query(
+    'SELECT 1 FROM businesses WHERE id = $1 AND user_id = $2 AND is_active = TRUE',
+    [booking.business_id, memberId]
+  );
+  if (owner) return true;
+  const { fitFor } = require('../services/businessOwner/teamCommon');
+  const fits = await fitFor(pool, booking.business_id, [memberId], {
+    start_time: slot.startDate, end_time: slot.endDate, service_id: booking.service_id, id: '',
+  });
+  return fits[0] ? Boolean(fits[0].qualified) : null;
+}
+
 /**
  * G-37: transfer an accepted booking to another eligible provider.
  * Preserves the booking (status stays accepted), its deposit (payment_*
@@ -1479,15 +1500,28 @@ exports.transferBookingRequest = async (req, res) => {
       return sendError(res, 404, 'New provider not found');
     }
     if (booking.business_id) {
+      // D-1856 (G5-R5): an expired member (either expiry column) is not
+      // an eligible transfer target, even though the picker hides them.
       const { rows: [membership] } = await pool.query(
         `SELECT 1 FROM businesses WHERE id = $1 AND user_id = $2 AND is_active = TRUE
           UNION
          SELECT 1 FROM business_members
-          WHERE business_id = $1 AND member_id = $2 AND status = 'active'`,
+          WHERE business_id = $1 AND member_id = $2 AND status = 'active'
+            AND (access_valid_until IS NULL OR access_valid_until > NOW())
+            AND (expires_at IS NULL OR expires_at > NOW())`,
         [booking.business_id, newHelperId]
       );
       if (!membership) {
         return sendError(res, 400, 'New provider is not a member of this business', 'transfer_target_ineligible');
+      }
+      // D-1857 (G5-R6, D-1813): an unqualified member needs an explicit
+      // override, recorded in the audit trail with the manager.
+      const qualified = await isQualifiedForBooking(booking, newHelperId);
+      if (qualified === false && !req.body?.override_unqualified) {
+        return sendError(res, 409, 'New provider is not qualified for this service. Pass override_unqualified to transfer anyway.', 'transfer_unqualified');
+      }
+      if (qualified === false) {
+        await logBookingAudit(bookingId, 'transfer_override_unqualified', actorId, 'manager', 'accepted', 'accepted');
       }
     } else {
       const access = require('../services/access/accessService');
@@ -1579,9 +1613,23 @@ exports.transferBookingRequest = async (req, res) => {
     }
 
     logger.info('Booking transferred', { bookingId, actorId, previousHelperId, newHelperId });
+    // D-1861 (G5-R18): when the booking carries a converted OxSteed job,
+    // the new provider receives the job handoff with the transfer, so the
+    // replacement starts with what was done and what is still open.
+    // Best-effort: a handoff failure never fails the transfer.
+    let handoff = null;
+    if (updated.converted_to_job_id) {
+      try {
+        const { jobHandoff } = require('../services/businessOwner/workCommsService');
+        handoff = await jobHandoff(updated.converted_to_job_id, newHelperId);
+      } catch (e) {
+        logger.warn('Transfer handoff unavailable', { bookingId, error: e.message });
+      }
+    }
     res.json({
       success: true,
       data: transformBooking(updated),
+      ...(handoff ? { handoff } : {}),
     });
   } catch (err) {
     logger.error('Error transferring booking', { error: err.message });
@@ -1631,16 +1679,34 @@ exports.dispatchBookingRequest = async (req, res) => {
       return sendError(res, 400, 'The customer cannot be the provider', 'validation_failed');
     }
 
+    // D-1856 (G5-R5): an expired member (either expiry column) is not an
+    // eligible dispatch target, even though the picker hides them.
     const { rows: [membership] } = await pool.query(
       `SELECT 1 FROM businesses WHERE id = $1 AND user_id = $2 AND is_active = TRUE
         UNION
        SELECT 1 FROM business_members
-        WHERE business_id = $1 AND member_id = $2 AND status = 'active'`,
+        WHERE business_id = $1 AND member_id = $2 AND status = 'active'
+          AND (access_valid_until IS NULL OR access_valid_until > NOW())
+          AND (expires_at IS NULL OR expires_at > NOW())`,
       [booking.business_id, memberId]
     );
     if (!membership) {
       return sendError(res, 400, 'Member is not part of this business', 'dispatch_target_ineligible');
     }
+
+    // D-1857 (G5-R6, D-1813): an unqualified member needs an explicit
+    // override, recorded in the audit trail with the manager.
+    const qualified = await isQualifiedForBooking(booking, memberId);
+    if (qualified === false && !req.body?.override_unqualified) {
+      return sendError(res, 409, 'Member is not qualified for this service. Pass override_unqualified to dispatch anyway.', 'dispatch_unqualified');
+    }
+    if (qualified === false) {
+      await logBookingAudit(bookingId, 'dispatch_override_unqualified', actorId, 'manager', 'pending', 'pending');
+    }
+
+    // D-1858 (G5-R7): remember the previous dispatch holder so a
+    // re-dispatch can tell them the booking moved.
+    const previousHelperId = booking.dispatch_status === 'pending' ? booking.helper_id : null;
 
     const updatedResult = await withTransaction(pool, async (client) => {
       const updated = await client.query(
@@ -1676,6 +1742,18 @@ exports.dispatchBookingRequest = async (req, res) => {
         data: { bookingId: booking.id, dispatchedBy: actorId },
         action_url: '/calendar?tab=bookingRequests',
       });
+      // D-1858 (G5-R7): a re-dispatch tells the previous holder the
+      // booking moved, so they do not travel to a job they no longer hold.
+      if (previousHelperId && String(previousHelperId) !== String(memberId)) {
+        broadcastToUser(previousHelperId, 'booking:updated', { bookingId: booking.id, status: 'pending' });
+        await sendNotification({
+          userId: previousHelperId,
+          type: 'booking_dispatched',
+          body: `${booking.service_name}, ${booking.requested_date} was reassigned to another team member.`,
+          data: { bookingId: booking.id, dispatchedBy: actorId, reassigned: true },
+          action_url: '/calendar?tab=bookingRequests',
+        });
+      }
     } catch (e) {
       logger.warn('Failed to notify member of booking dispatch', { error: e.message });
     }

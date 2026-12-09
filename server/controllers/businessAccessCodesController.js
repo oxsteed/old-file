@@ -745,15 +745,35 @@ exports.removeMembership = async (req, res, next) => {
     });
     res.json({ data: { ok: true, offboarding } });
 
+    // D-1866 (G5-R39): the removed member learns what happened to their
+    // work: the offboarding counts and the name of the person it moved to.
+    let reassignedToName = null;
+    try {
+      if (offboarding?.reassignedToUserId) {
+        const { rows: [u] } = await pool.query("SELECT TRIM(CONCAT(first_name,' ',last_name)) AS name FROM users WHERE id = $1", [offboarding.reassignedToUserId]);
+        reassignedToName = u?.name || null;
+      }
+    } catch { /* name is best-effort; the counts still go out */ }
+    const movedSummary = offboarding
+      ? ` Your open work moved${reassignedToName ? ` to ${reassignedToName}` : ''}: ${offboarding.teamTasksReassigned || 0} tasks, ${offboarding.bookingsReassigned || 0} bookings, ${offboarding.appointmentsReassigned || 0} appointments, ${offboarding.jobsReassigned || 0} jobs.`
+      : '';
     // Fire-and-forget: notify the removed member (S-19: type + params).
     sendNotification({
       userId: rows[0].member_id,
       type: 'member_removed',
       title: 'Removed from team',
-      body: `You were removed from the team of "${req.business.business_name}".`,
+      body: `You were removed from the team of "${req.business.business_name}".${movedSummary}`,
       data: {
         business_id: req.business.id, membership_id: mid,
         params: { businessName: req.business.business_name, role: rows[0].role },
+        offboarding: offboarding ? {
+          team_tasks_reassigned: offboarding.teamTasksReassigned || 0,
+          bookings_reassigned: offboarding.bookingsReassigned || 0,
+          appointments_reassigned: offboarding.appointmentsReassigned || 0,
+          jobs_reassigned: offboarding.jobsReassigned || 0,
+          reassigned_to_user_id: offboarding.reassignedToUserId || null,
+          reassigned_to_name: reassignedToName,
+        } : null,
       },
       // G5-47 (300): the notice links to the member's remaining access.
       action_url: '/vortex#remaining-access',

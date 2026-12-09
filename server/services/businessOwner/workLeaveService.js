@@ -192,7 +192,31 @@ async function saveEndOfShift(businessId, userId, body) {
   const summary = await endOfShift(businessId, userId);
   const { rows: [r] } = await pool.query(`INSERT INTO business_shift_reviews(business_id,user_id,review_date,notes,unresolved) VALUES($1,$2,$3,$4,$5)
     ON CONFLICT (business_id,user_id,review_date) DO UPDATE SET notes=EXCLUDED.notes, unresolved=EXCLUDED.unresolved RETURNING *`, [businessId, userId, summary.date, notes, JSON.stringify(summary.unresolved)]);
+  // D-1865 (G5-R26): the review is no longer write-only — the route
+  // target (location manager, else a manager, else the owner) is told
+  // the moment it is saved. Best-effort: a failed send never fails the save.
+  try {
+    const target = await routeTarget(pool, businessId, userId);
+    if (target && String(target) !== String(userId)) {
+      const { rows: [u] } = await pool.query("SELECT TRIM(CONCAT(first_name,' ',last_name)) AS name FROM users WHERE id=$1", [userId]);
+      await notify(target, 'business_end_of_shift_review', { businessId, params: { memberName: u?.name || 'A team member', date: summary.date } },
+        `shift-review:${businessId}:${userId}:${summary.date}`, `/business/${businessId}/workspace/owner-console`);
+    }
+  } catch (e) { /* notification is best-effort */ }
   return r;
+}
+
+// D-1865 (G5-R26): today's end-of-shift reviews + unresolved items, for
+// the owner/manager console. Managers see every member's review; the
+// unresolved JSON is the same shape saveEndOfShift stored.
+async function todayReviews(businessId) {
+  const zone = await tz(pool, businessId);
+  const { rows: [{ d }] } = await pool.query('SELECT timezone($1, NOW())::date AS d', [zone]);
+  const { rows } = await pool.query(
+    `SELECT r.*, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS member_name
+       FROM business_shift_reviews r JOIN users u ON u.id = r.user_id
+      WHERE r.business_id = $1 AND r.review_date = $2 ORDER BY r.created_at DESC`, [businessId, d]);
+  return { date: d, reviews: rows };
 }
 
 // 297: what is still on you before you leave.
@@ -245,4 +269,4 @@ async function leave(businessId, userId, body) {
 }
 
 module.exports = { handovers, createHandover, acknowledgeHandover, replaceTaskOwner, transferUnfinished, taskHistory, delegations, proposeDelegation, respondDelegation, applyAcceptedDelegation,
-  endOfShift, saveEndOfShift, leavePreview, leave };
+  endOfShift, saveEndOfShift, todayReviews, leavePreview, leave };

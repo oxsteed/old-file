@@ -135,6 +135,20 @@ const jobLifecycleNotifications = {
       'Èd ou a rive sou plas la. Louvri travay la pou swiv vizit la.',
       'وصل المساعد إلى الموقع. افتح العمل لمتابعة الزيارة.'),
   },
+  // D-1855 (G5-R23): the client confirms the helper showed up, upgrading
+  // a self-attested attendance stamp to customer_confirmed.
+  job_attendance_customer_confirmed: {
+    title: t('Customer confirmed your attendance',
+      'El cliente confirmó tu asistencia',
+      'Le client a confirmé votre présence',
+      'Kliyan an konfime ou te prezan',
+      'أكّد العميل حضورك'),
+    body: t('The customer confirmed you showed up for the job. Open the job to see the updated attendance.',
+      'El cliente confirmó que te presentaste al trabajo. Abre el trabajo para ver la asistencia actualizada.',
+      'Le client a confirmé votre présence pour le travail. Ouvrez le travail pour voir la présence mise à jour.',
+      'Kliyan an konfime ou te prezan pou travay la. Louvri travay la pou wè prezans ki mete a jou a.',
+      'أكّد العميل حضورك للعمل. افتح العمل لرؤية الحضور المحدَّث.'),
+  },
   job_no_show: {
     title: t('No-show recorded for your job',
       'Se registró una ausencia en tu trabajo',

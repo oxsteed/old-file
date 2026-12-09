@@ -96,6 +96,12 @@ const businessTeamNotifications = {
     title: t('A job needs a follow-up', 'Un trabajo necesita seguimiento', 'Une intervention nécessite un suivi', 'Yon travay bezwen yon swivi', 'عمل يحتاج إلى متابعة'),
     body: t('The completion record asks for a follow-up visit or call.', 'El registro de finalización pide una visita o llamada de seguimiento.', 'Le compte rendu demande une visite ou un appel de suivi.', 'Rapò fen travay la mande yon vizit oswa yon apèl swivi.', 'يطلب سجل الإنجاز زيارة أو مكالمة متابعة.'),
   },
+  // D-1865 (G5-R26): the route target is told when a member saves an
+  // end-of-shift review, so the review is read the same day.
+  business_end_of_shift_review: {
+    title: t('{memberName} saved an end-of-shift review', '{memberName} guardó una revisión de fin de turno', '{memberName} a enregistré un bilan de fin de poste', '{memberName} anrejistre yon revizyon fen chanjman', 'حفظ {memberName} مراجعة نهاية المناوبة'),
+    body: t('Review it in the owner console. It may list unresolved items for tomorrow.', 'Revísala en la consola del dueño. Puede listar pendientes para mañana.', 'Consultez-la dans la console du propriétaire. Elle peut lister des points non résolus pour demain.', 'Revize l nan konsòl pwopriyetè a. Li ka bay lis bagay ki pa rezoud pou demen.', 'راجعها في لوحة المالك. قد تسرد عناصر غير محسومة للغد.'),
+  },
   business_feedback_follow_up: {
     title: t('Low customer rating to follow up', 'Calificación baja de un cliente para dar seguimiento', 'Note client basse à suivre', 'Yon kliyan bay yon nòt ki ba, fè swivi', 'تقييم منخفض من عميل يحتاج إلى متابعة'),
     body: t('A customer rated a visit 3 stars or less. Reach out from the owner console.', 'Un cliente calificó una visita con 3 estrellas o menos. Contáctalo desde la consola del dueño.', 'Un client a noté une intervention 3 étoiles ou moins. Contactez-le depuis la console du propriétaire.', 'Yon kliyan bay yon vizit 3 zetwal oswa mwens. Kontakte l nan konsòl pwopriyetè a.', 'قيّم عميل زيارة بثلاث نجوم أو أقل. تواصل معه من لوحة المالك.'),
