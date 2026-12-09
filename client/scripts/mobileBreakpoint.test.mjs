@@ -63,8 +63,8 @@ test('the PWA launcher offset flips at the shared 1024px breakpoint', async () =
   assert.match(css, /shared mobile breakpoint|MOBILE_BREAKPOINT_PX/);
 });
 
-test('the Navbar 1360px hamburger rule is a documented nav-density exception', async () => {
+test('the Navbar 1500px hamburger rule is a documented nav-density exception', async () => {
   const css = await src('src/components/Navbar.css');
-  assert.match(css, /@media \(max-width: 1360px\)/);
+  assert.match(css, /@media \(max-width: 1500px\)/);
   assert.match(css, /nav-density breakpoint, not device identity/);
 });
