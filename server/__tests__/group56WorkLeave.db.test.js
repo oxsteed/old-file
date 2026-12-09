@@ -56,16 +56,21 @@ describeDb('Groups 5-6: team member continuity and leave', () => {
     const h = (await request(app).get(`${B()}/work/tasks/${t1}/history`).set(as(employee)).expect(200)).body;
     expect(h.events[0]).toMatchObject({ from_user_id: employee, to_user_id: other, reason: 'Workload' });
   });
-  test('293: absence delegation moves tasks and flags visits for a manager', async () => {
+  test('293: absence delegation moves tasks and visits to the delegate', async () => {
     const t = await task(employee, 30);
-    await mk(employee, 30);
+    const v = await mk(employee, 30);
     const d = (await request(app).post(`${B()}/work/delegations`).set(as(employee)).send({ delegate_id: other, starts_at: at(1), ends_at: at(48) }).expect(201)).body;
     await request(app).post(`${B()}/work/delegations`).set(as(employee)).send({ delegate_id: other, starts_at: at(2), ends_at: at(40) }).expect(409);
     await request(app).post(`${B()}/work/delegations/${d.id}/respond`).set(as(employee)).send({ response: 'accept' }).expect(404);
     const r = (await request(app).post(`${B()}/work/delegations/${d.id}/respond`).set(as(other)).send({ response: 'accept' }).expect(200)).body;
-    expect(r.delegation).toMatchObject({ status: 'accepted', moved_count: 1, skipped_count: 1 });
+    // G5-R22 (D-1836): the in-window visit moves to the delegate instead
+    // of being listed for a manager; skipped_count is now only the visits
+    // the delegate could not cover (a clash with their own work).
+    expect(r.delegation).toMatchObject({ status: 'accepted', moved_count: 1, skipped_count: 0 });
     const { rows: [moved] } = await pool.query('SELECT assignee_id FROM business_team_tasks WHERE id=$1', [t]);
     expect(moved.assignee_id).toBe(other);
+    const { rows: [visit] } = await pool.query('SELECT staff_id FROM business_appointments WHERE id=$1', [v]);
+    expect(visit.staff_id).toBe(other);
   });
   test('292: resolving a task reassignment request moves the task; appointment requests resolve without moving', async () => {
     const t = await task(employee);
