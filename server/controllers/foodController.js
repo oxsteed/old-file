@@ -28,6 +28,15 @@ const { resolveLocationRow } = require('../services/restaurantLocationService');
 const { pickupInfo: getRestaurantPickupInfo } = require('../services/restaurantPersona/ownerService');
 const { pendingQuestions: getPendingSubstitutionQuestions } = require('../services/restaurantPersona/teamService');
 const storeMenu = require('../services/restaurantStoreMenuService');
+const { listBusinessCategories } = require('../services/businessCategories');
+// Canonical business subtype values (businessCategories.js) keyed by
+// lowercase, so `?subtype=food truck` resolves to the stored 'Food Truck'
+// value and anything outside the catalog is rejected, not silently ignored.
+const BUSINESS_SUBTYPE_BY_LOWER = new Map(
+  listBusinessCategories().flatMap((category) =>
+    category.subtypes.map((subtype) => [subtype.toLowerCase(), subtype])
+  )
+);
 // F-19: chain-grade tax (per-store rules, VAT/GST inclusive mode, fee
 // taxability, tax-exempt orders, rule snapshots).
 const {
@@ -402,6 +411,18 @@ function normalizeString(value, max = 255) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return trimmed ? trimmed.slice(0, max) : null;
+}
+
+// Resolve a `?subtype=` query value to the canonical subtype stored on
+// businesses.business_type ('Food Truck', 'Bakery', ...). Returns
+// { subtype: null, error: null } when absent; an unknown value is an error
+// so a mistyped filter fails loudly instead of returning an empty list.
+function resolveBusinessSubtype(value) {
+  const raw = normalizeString(value, 60);
+  if (!raw) return { subtype: null, error: null };
+  const canonical = BUSINESS_SUBTYPE_BY_LOWER.get(raw.toLowerCase());
+  if (!canonical) return { subtype: null, error: `Unsupported business subtype: ${value}` };
+  return { subtype: canonical, error: null };
 }
 
 // F-01/F-10: timezones are validated on every write. An invalid IANA name
@@ -2362,6 +2383,15 @@ exports.listRestaurants = async (req, res, next) => {
       filters.push(`$${params.length} = ANY(fr.cuisine_tags)`);
     }
 
+    // Subtype filter (D-1779): the subtype lives on the owning business
+    // (businesses.business_type), not on the restaurant row.
+    const { subtype, error: subtypeError } = resolveBusinessSubtype(req.query.subtype);
+    if (subtypeError) return next(new AppError(subtypeError, 400, 'validation_failed'));
+    if (subtype) {
+      params.push(subtype);
+      filters.push(`b.business_type = $${params.length}`);
+    }
+
     const country = req.query.country ? normalizeCountry(req.query.country) : null;
     if (country) {
       params.push(country);
@@ -2482,6 +2512,13 @@ exports.listRestaurants = async (req, res, next) => {
       if (cuisine) {
         params.push(cuisine);
         filters.push(`$${params.length} = ANY(fr.cuisine_tags)`);
+      }
+      // Same subtype filter as the main branch (D-1779); the value was
+      // already validated above, so only the canonical value can reach here.
+      const { subtype: legacySubtype } = resolveBusinessSubtype(req.query.subtype);
+      if (legacySubtype) {
+        params.push(legacySubtype);
+        filters.push(`b.business_type = $${params.length}`);
       }
       const country = req.query.country ? normalizeCountry(req.query.country) : null;
       if (country) {
