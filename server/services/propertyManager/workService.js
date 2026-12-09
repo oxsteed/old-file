@@ -4,6 +4,7 @@
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, isoDate, notify, ownerOf } = require('../businessOwner/common');
+const { canReadBusinessFinance } = require('../../utils/businessOwnership');
 const { cents, day, oneOf, property, propertyAccess, requestAccess, propertyPeople } = require('./access');
 
 const OPEN = `status NOT IN ('completed','cancelled','rejected')`;
@@ -161,13 +162,21 @@ async function quotes(businessId, requestId, user, role) {
     quotes: rows.map(q => ({ ...q, lowest: q.status !== 'rejected' && q.amount_cents === low, over_lowest_cents: low == null ? null : q.amount_cents - low, needs_approval: p?.approval_threshold_cents != null && q.amount_cents > p.approval_threshold_cents })) };
 }
 async function selectQuote(businessId, quoteId, user) {
+  // G6-R2 (D-1823): picking a quote commits spend, so it needs finance
+  // read. The response also carries the approval picture (same
+  // needs_approval rule as quotes()) so the picker can say so.
+  if (!await canReadBusinessFinance(user, businessId)) fail(403, 'business_finance_read_required');
   return withTransaction(pool, async db => {
     const { rows: [q] } = await db.query('SELECT * FROM property_work_quotes WHERE id::text=$1 AND business_id=$2 FOR UPDATE', [String(quoteId), businessId]);
     if (!q) fail(404, 'not_found');
     await db.query(`UPDATE property_work_quotes SET status=CASE WHEN id=$2 THEN 'selected' ELSE 'rejected' END WHERE request_id=$1`, [q.request_id, q.id]);
     await db.query('UPDATE property_maintenance_requests SET estimated_cost=$2::numeric/100, updated_at=NOW() WHERE id=$1', [q.request_id, q.amount_cents]);
     await event(db, q.request_id, user, 'quote_selected', null, { quote_id: q.id, amount_cents: q.amount_cents });
-    return { ...q, status: 'selected' };
+    const { rows: [r] } = await db.query('SELECT approval_status, property_id FROM property_maintenance_requests WHERE id=$1', [q.request_id]);
+    const p = r?.property_id ? await property(db, businessId, r.property_id) : null;
+    const threshold = p?.approval_threshold_cents ?? null;
+    return { ...q, status: 'selected', threshold_cents: threshold, approval_status: r?.approval_status ?? null,
+      needs_approval: threshold != null && q.amount_cents > threshold };
   });
 }
 // 320 work order issuance: approved vendor, approval satisfied
@@ -175,10 +184,17 @@ async function issueWorkOrder(businessId, requestId, user, role, body) {
   return withTransaction(pool, async db => {
     const { request: r } = await requestAccess(db, businessId, requestId, user, role, { lock: true, adminOnly: true });
     if (['completed', 'cancelled', 'rejected'].includes(r.status)) fail(409, 'request_closed');
+    // G6-R2 (D-1823): issuing a work order commits spend, so it needs
+    // finance read, checked after access so a non-team caller still gets
+    // the access failure first.
+    if (!await canReadBusinessFinance(user, businessId)) fail(403, 'business_finance_read_required');
     let quote = null;
     if (body?.quote_id) {
       ({ rows: [quote] } = await db.query('SELECT * FROM property_work_quotes WHERE id::text=$1 AND request_id=$2', [String(body.quote_id), r.id]));
       if (!quote) fail(404, 'not_found');
+      // G6-R2 (D-1823): a rejected quote is dead; issuing against it
+      // would resurrect a quote the team already turned down.
+      if (quote.status === 'rejected') fail(409, 'quote_rejected');
     }
     const v = await usableVendor(db, businessId, quote ? quote.vendor_id : body?.vendor_id);
     const nte = cents(body?.not_to_exceed_cents ?? quote?.amount_cents, 'not_to_exceed_cents', { required: true });

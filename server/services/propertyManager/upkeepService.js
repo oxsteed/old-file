@@ -348,15 +348,36 @@ async function addInvoice(businessId, user, body) {
 }
 async function decideInvoice(businessId, id, user, body) {
   const decision = oneOf(body?.decision, ['approved', 'rejected'], 'decision');
+  // G6-R44 (D-1824): an invoice over the work-order limit is a second
+  // person's call. The manager who created it cannot approve their own
+  // overrun; the property owner decides, or the business owner when no
+  // property owner is linked, or another manager does.
+  const { rows: [row] } = await pool.query(`SELECT i.*, p.owner_user_id AS property_owner_id, p.label AS property_label
+    FROM property_vendor_invoices i LEFT JOIN properties p ON p.id=i.property_id
+    WHERE i.id::text=$1 AND i.business_id=$2`, [String(id), businessId]);
+  if (!row) fail(404, 'not_found');
+  const owner = row.property_owner_id || (await ownerOf(pool, businessId)).user_id;
+  if (row.match_status === 'over' && String(user) !== String(owner) && row.created_by != null && String(user) === String(row.created_by)) fail(403, 'invoice_over_self_approval');
   const { rows: [inv] } = await pool.query(`UPDATE property_vendor_invoices SET match_status=$3, decided_by=$4, decided_at=NOW(), match_note=COALESCE($5, match_note)
     WHERE id::text=$1 AND business_id=$2 AND match_status IN ('unmatched','matched','over') RETURNING *`, [String(id), businessId, decision, user, text(body?.note, 500, { required: false })]);
   if (!inv) fail(404, 'not_found');
+  if (row.match_status === 'over' && owner && String(owner) !== String(user)) {
+    await notify(owner, 'property_invoice_decided', { property: row.property_label || 'Property', decision, amount_cents: row.amount_cents }, `property_invoice_decided:${row.id}:${decision}:${Date.now()}`, `/business/${businessId}/workspace/maintenance`);
+  }
   return inv;
 }
-async function invoices(businessId, { status } = {}) {
-  const { rows } = await pool.query(`SELECT i.*, v.name AS vendor, o.number AS work_order, o.not_to_exceed_cents, p.label AS property FROM property_vendor_invoices i JOIN property_vendors v ON v.id=i.vendor_id
+async function invoices(businessId, { status } = {}, user, role) {
+  const { rows } = await pool.query(`SELECT i.*, v.name AS vendor, o.number AS work_order, o.not_to_exceed_cents, p.label AS property, p.owner_user_id AS property_owner_id FROM property_vendor_invoices i JOIN property_vendors v ON v.id=i.vendor_id
     LEFT JOIN property_work_orders o ON o.id=i.work_order_id LEFT JOIN properties p ON p.id=i.property_id WHERE i.business_id=$1 AND ($2::text IS NULL OR i.match_status=$2) ORDER BY i.created_at DESC LIMIT 200`,
   [businessId, ['unmatched', 'matched', 'over', 'approved', 'rejected'].includes(status) ? status : null]);
-  return { invoices: rows };
+  // G6-R44 (D-1825): the console disables the decide buttons for the
+  // creator of an over-limit invoice, so each row carries whether this
+  // caller may decide it and why not.
+  const businessOwner = user ? (await ownerOf(pool, businessId)).user_id : null;
+  return { invoices: rows.map(r => {
+    const isOwner = role === 'owner' || (user != null && (String(user) === String(r.property_owner_id) || String(user) === String(businessOwner)));
+    const blocked = r.match_status === 'over' && !isOwner && r.created_by != null && user != null && String(user) === String(r.created_by);
+    return { ...r, can_decide: !blocked, decide_blocked_reason: blocked ? 'invoice_over_self_approval' : null };
+  }) };
 }
 module.exports = { STEPS, createSchedule, completeSchedule, updateSchedule, bookOccurrence, calendar, alerts, slaBreaches, sendSlaBreachAlerts, realertSlaBreach, emergencies, startTurnover, updateStep, closeTurnover, turnoverBoard, costs, unitSpend, budgetAlerts, addInvoice, decideInvoice, invoices, nextSeasonal };

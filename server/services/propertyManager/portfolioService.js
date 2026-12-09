@@ -5,6 +5,7 @@ const logger = require('../../utils/logger');
 const { maskEmail } = require('../../utils/directQuote');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, isoDate, notify, ownerOf } = require('../businessOwner/common');
+const { canReadBusinessFinance } = require('../../utils/businessOwnership');
 const { ACTIVE_ASSIGNMENT, cents, oneOf, property, propertyAccess } = require('./access');
 
 const TYPES = ['single_family', 'multi_family', 'condo', 'commercial', 'mixed_use', 'other'];
@@ -70,7 +71,7 @@ async function updateProperty(businessId, propertyId, body) {
 // 302-305 profile with units, common areas, history
 async function profile(businessId, propertyId, user, role) {
   const { property: p, admin, roles } = await propertyAccess(pool, businessId, propertyId, user, role);
-  const [units, areas, assignments, history] = await Promise.all([
+  const [units, areas, assignments, historyRows] = await Promise.all([
     pool.query(`SELECT id, unit_label, property_type, occupancy_status, contact_name, contact_phone, contact_email, access_summary, priority_tier FROM property_portfolio_units WHERE property_id=$1 ORDER BY unit_label`, [p.id]),
     pool.query('SELECT id, name, kind, access_notes, archived_at FROM property_common_areas WHERE property_id=$1 AND archived_at IS NULL ORDER BY name', [p.id]),
     pool.query(`SELECT a.id, a.role, a.unit_id, a.user_id, a.contact_name, a.contact_email, a.contact_phone, a.status, a.invite_email, a.starts_at, a.ends_at, a.reviewed_at,
@@ -78,7 +79,12 @@ async function profile(businessId, propertyId, user, role) {
         WHERE a.property_id=$1 AND ((a.status='active' AND a.starts_at <= NOW() AND (a.ends_at IS NULL OR a.ends_at > NOW())) OR (a.status='invited' AND $2::boolean)) ORDER BY a.role, a.created_at`, [p.id, admin]),
     pool.query(`SELECT id, title, status, urgency, issue_category, unit_label, created_at, status_updated_at, actual_cost FROM property_maintenance_requests WHERE property_id=$1 ORDER BY created_at DESC LIMIT 100`, [p.id]),
   ]);
-  return { property: p, can_manage: admin, my_roles: roles, units: units.rows, common_areas: areas.rows, assignments: admin ? assignments.rows : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user), history: history.rows };
+  // G6-R42 (D-1821): actual_cost is finance data. A reader without
+  // finance read sees the history with the cost nulled — the panel already
+  // renders a null cost as a dash — mirroring the legacy list strip.
+  const canReadFinance = await canReadBusinessFinance(user, businessId);
+  const history = canReadFinance ? historyRows.rows : historyRows.rows.map(r => ({ ...r, actual_cost: null }));
+  return { property: p, can_manage: admin, my_roles: roles, units: units.rows, common_areas: areas.rows, assignments: admin ? assignments.rows : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user), history };
 }
 async function archive(businessId, propertyId, user, body) {
   const reason = text(body?.reason, 500, { required: false });

@@ -3714,6 +3714,16 @@ function MaintenanceRequestsTab({ businessId, data, currency, onRefresh, onUpdat
           <div className="bh-maint-list">
             {visibleRequests.map((request) => {
               const draft = getDraft(request);
+              // G6-R1 (D-1820): the server says, per row, whether converting
+              // is blocked for this viewer and why; the button is disabled
+              // with that reason instead of 409ing after the click.
+              const convertBlockedText = request.convert_blocked_reason === 'owner_approval_pending'
+                ? t('businessHub.rooms.convertApprovalPending')
+                : request.convert_blocked_reason === 'owner_approval_declined'
+                  ? t('businessHub.rooms.convertApprovalDeclined')
+                  : request.convert_blocked_reason === 'owner_approval_required'
+                    ? t('businessHub.rooms.convertApprovalRequired')
+                    : '';
               return (
                 <article className="bh-maint-card" key={request.id}>
                   <div className="bh-maint-main">
@@ -3828,7 +3838,7 @@ function MaintenanceRequestsTab({ businessId, data, currency, onRefresh, onUpdat
                     {request.status === 'completed' && !request.follow_up_done_at && (
                       <button className="bh-btn" onClick={() => onUpdate(request.id, { status: request.status, follow_up_done: true })} data-track="ui.83b215c0c9.117">{t('businessHub.rooms.markFollowUpDone')}</button>
                     )}
-                    <button className="bh-btn" onClick={() => onConvert(request.id)} disabled={!!request.job_id} data-track="ui.83b215c0c9.64">
+                    <button className="bh-btn" onClick={() => onConvert(request.id)} disabled={!!request.job_id || !!request.convert_blocked_reason} title={convertBlockedText || undefined} data-track="ui.83b215c0c9.64">
                       {request.job_id ? t('businessHub.rooms.alreadyConverted') : t('businessHub.rooms.convertToJob')}
                     </button>
                     <Link className="bh-btn" to="/helpers">{t('businessHub.rooms.findHelper')}</Link>

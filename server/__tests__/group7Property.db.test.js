@@ -94,7 +94,10 @@ describeDb('Group 7: property manager', () => {
     const inv = (await request(app).post(`${B()}/invoices`).set(as(manager)).send({ vendor_id: vendorId, work_order_id: wo.id, invoice_number: 'INV-1', amount_cents: 90000 }).expect(201)).body;
     expect(inv.match_status).toBe('over');
     await request(app).post(`${B()}/invoices`).set(as(manager)).send({ vendor_id: vendorId, work_order_id: wo.id, invoice_number: 'INV-1', amount_cents: 1 }).expect(409);
-    await request(app).post(`${B()}/invoices/${inv.id}/decision`).set(as(manager)).send({ decision: 'approved' }).expect(200);
+    // G6-R44 (slice A): the manager created this over-limit invoice, so
+    // they cannot decide it; the business owner decides it instead.
+    await request(app).post(`${B()}/invoices/${inv.id}/decision`).set(as(manager)).send({ decision: 'approved' }).expect(403);
+    await request(app).post(`${B()}/invoices/${inv.id}/decision`).set(as(owner)).send({ decision: 'approved' }).expect(200);
     const costs = (await request(app).get(`${B()}/costs`).set(as(manager)).expect(200)).body;
     const row = costs.properties.find(p => p.id === pid);
     expect(row).toMatchObject({ month_spend_cents: 90000, over_budget: false, reserve_funded_pct: 25, reserve_short_cents: 150000 });
