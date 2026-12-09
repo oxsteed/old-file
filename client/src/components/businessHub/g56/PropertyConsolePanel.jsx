@@ -919,7 +919,7 @@ function TransferSection({ base, propertyId, businessId, p, onBack, onTransferre
       <form onSubmit={transferProperty} className="g56-row" data-track="ui.e96cf59a5b.81">
         <label>{p.tr('transferBusinessId')}<input value={toBusiness} onChange={(ev) => setToBusiness(ev.target.value)} dir="ltr" /></label>
         <label>{p.tr('transferHandoverNote')}<input value={handoverNote} maxLength={2000} onChange={(ev) => setHandoverNote(ev.target.value)} /></label>
-        <label><input type="checkbox" checked={confirmConverted} onChange={(ev) => setConfirmConverted(ev.target.checked)} /> {p.tr('transferConfirmConverted')}</label>
+        <label><input type="checkbox" checked={confirmConverted} onChange={(ev) => setConfirmConverted(ev.target.checked)} data-track="ui.e96cf59a5b.99" /> {p.tr('transferConfirmConverted')}</label>
         <button type="submit" disabled={p.busy || !toBusiness.trim()} data-track="ui.e96cf59a5b.82">{p.tr('transferBusiness')}</button>
       </form>
       <form onSubmit={async (ev) => { ev.preventDefault(); if (!revokeUser.trim()) return; const v = await p.send('post', `${base}/p/${propertyId}/revoke`, { user_id: revokeUser.trim() }); if (v) { setRevokeResult(v); setRevokeUser(''); } }} className="g56-row" data-track="ui.e96cf59a5b.41">

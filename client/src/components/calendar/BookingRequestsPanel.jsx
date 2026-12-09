@@ -788,7 +788,7 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onR
               </button>
               {selectedCandidate?.time_off && (
                 <label className="booking-dispatch-override">
-                  <input type="checkbox" checked={dispatchOverride} onChange={(e) => setDispatchOverride(e.target.checked)} disabled={!!dispatching} />
+                  <input type="checkbox" checked={dispatchOverride} onChange={(e) => setDispatchOverride(e.target.checked)} disabled={!!dispatching} data-track="ui.79e8a0a062.7" />
                   {t('calendar.dispatchTimeOffOverride')}
                 </label>
               )}

@@ -311,7 +311,7 @@ export default function VortexPage() {
                     ))}
                   </ul>
                   <p className="text-sm mt-2">
-                    <a href="/settings/applications" className="underline">{t('vortex.remainingAccess.viewInvites')}</a>
+                    <a href="/settings/applications" className="underline" data-track="ui.8277289111.8">{t('vortex.remainingAccess.viewInvites')}</a>
                   </p>
                 </div>
               )}

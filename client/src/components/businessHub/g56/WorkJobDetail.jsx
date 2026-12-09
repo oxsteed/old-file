@@ -82,7 +82,7 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
           open — the money event (escrow capture / Credit release) needs
           the client-side completion flow, so warn instead of syncing. */}
       {a.status === 'completed' && a.linked_job && a.linked_job.status !== 'completed' && (
-        <p className="g56-miss" role="status">{hs.tr('linkedJobStillOpen', { status: a.linked_job.status })} <a href={`/jobs/${a.linked_job.id}`}>{hs.tr('openLinkedJob')}</a></p>
+        <p className="g56-miss" role="status">{hs.tr('linkedJobStillOpen', { status: a.linked_job.status })} <a href={`/jobs/${a.linked_job.id}`} data-track="ui.68ec2fbbcd.15">{hs.tr('openLinkedJob')}</a></p>
       )}
       {a.linked_job && a.linked_job.status === 'completed' && (
         <p className="g56-ok">{hs.tr('linkedJobCompleted')}</p>
