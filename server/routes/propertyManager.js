@@ -87,6 +87,9 @@ router.post(`${P}/turnovers/:turnoverId/close`, ...adminW, ...perm('jobs.change_
 router.get(`${P}/costs`, ...admin, requireFinanceRead(), ...perm('business.view'), h(req => upkeep.costs(B(req), req.query)));
 router.post(`${P}/costs/alerts`, ...adminW, ...perm('business.edit_profile'), h(req => upkeep.budgetAlerts(B(req), req.query)));
 router.get(`${P}/p/:propertyId/unit-spend`, ...admin, requireFinanceRead(), ...perm('business.view'), h(req => upkeep.unitSpend(B(req), req.params.propertyId, U(req), R(req), req.query)));
+// 340 reserve ledger (G6-R29, D-1818, D-1853): admin-only, like costs.
+router.get(`${P}/p/:propertyId/reserve`, ...admin, ...perm('business.view'), h(req => upkeep.reserveMovements(B(req), req.params.propertyId, U(req), R(req))));
+router.post(`${P}/p/:propertyId/reserve`, ...adminW, ...perm('business.edit_profile'), h(made(req => upkeep.addReserveMovement(B(req), req.params.propertyId, U(req), req.body))));
 router.get(`${P}/invoices`, ...admin, ...perm('invoices.view'), h(req => upkeep.invoices(B(req), req.query, U(req), R(req))));
 router.post(`${P}/invoices`, ...adminW, ...perm('invoices.create'), h(made(req => upkeep.addInvoice(B(req), U(req), req.body))));
 router.post(`${P}/invoices/:invoiceId/decision`, ...adminW, ...perm('invoices.create'), h(req => upkeep.decideInvoice(B(req), req.params.invoiceId, U(req), req.body)));

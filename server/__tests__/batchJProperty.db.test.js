@@ -191,7 +191,11 @@ describeDb('Batch J: property case, transfer, escalation', () => {
     await pool.query("INSERT INTO property_vendors(business_id,created_by,name,trade,email,status) VALUES($1,$2,'Carry Co','plumbing','carry@example.invalid','approved')", [bizB, owner]);
     const { rows: [{ id: jobId }] } = await pool.query("INSERT INTO jobs(client_id,title,description,property_id) VALUES($1,'x','y',$2) RETURNING id", [owner, pid2]);
     await pool.query('UPDATE property_maintenance_requests SET job_id=$2 WHERE id=$1', [reqTransfer, jobId]);
-    await request(app).post(`${B()}/p/${pid2}/transfer`).set(as(owner)).send({ to_business_id: bizB }).expect(409);
+    // D-1849 (slice C): converted jobs no longer block outright; they need
+    // an explicit confirmation plus a handover note naming the move.
+    const noConfirm = await request(app).post(`${B()}/p/${pid2}/transfer`).set(as(owner)).send({ to_business_id: bizB }).expect(409);
+    expect(noConfirm.body.code).toBe('transfer_needs_confirmation');
+    await request(app).post(`${B()}/p/${pid2}/transfer`).set(as(owner)).send({ to_business_id: bizB, confirm_converted: true }).expect(409);
     await pool.query('UPDATE property_maintenance_requests SET job_id=NULL WHERE id=$1', [reqTransfer]);
     await pool.query('DELETE FROM jobs WHERE id=$1', [jobId]);
     await request(app).post(`${B()}/p/${pid2}/transfer`).set(as(manager)).send({ to_business_id: bizB }).expect(403);

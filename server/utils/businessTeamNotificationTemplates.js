@@ -183,6 +183,10 @@ const businessTeamNotifications = {
     title: t('Property handed over', 'Propiedad transferida', 'Propriété transférée', 'Pwopriyete transfere', 'تم تسليم العقار'),
     body: t('{property} now has a new manager.', '{property} ahora tiene un nuevo administrador.', '{property} a maintenant un nouveau gestionnaire.', '{property} gen yon nouvo manadjè kounye a.', 'لدى {property} مدير جديد الآن.'),
   },
+  property_transferred: {
+    title: t('Property transferred', 'Propiedad transferida a otro negocio', 'Propriété transférée à une autre entreprise', 'Pwopriyete transfere nan yon lòt biznis', 'تم نقل العقار إلى نشاط تجاري آخر'),
+    body: t('{property} moved to another business of yours, with its open work and converted jobs.', '{property} se trasladó a otro negocio tuyo, con su trabajo abierto y sus trabajos convertidos.', '{property} a été transférée vers une autre de vos entreprises, avec ses travaux ouverts et ses tâches converties.', '{property} te deplase nan yon lòt biznis ou, ak travay ki ouvè yo ak travay ki konvèti yo.', 'نُقل {property} إلى نشاط تجاري آخر لك، مع أعماله المفتوحة ومهامه المحوّلة.'),
+  },
   property_contact_updated: {
     title: t('Your property contact changed', 'Cambió tu contacto de la propiedad', 'Votre contact pour la propriété a changé', 'Kontak pwopriyete ou chanje', 'تغيّر جهة الاتصال الخاصة بعقارك'),
     body: t('Your management contact for {property} changed. Open requests continue as before.', 'Tu contacto de administración para {property} cambió. Las solicitudes abiertas siguen igual.', 'Votre contact de gestion pour {property} a changé. Les demandes ouvertes continuent.', 'Kontak jesyon w pou {property} chanje. Demann ki ouvè yo kontinye.', 'تغيّرت جهة الإدارة لعقار {property}. تستمر الطلبات المفتوحة كما هي.'),

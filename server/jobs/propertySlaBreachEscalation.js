@@ -13,6 +13,7 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendSlaBreachAlerts } = require('../services/propertyManager/upkeepService');
+const { clearLapsedEntryPermissions } = require('../services/propertyManager/workService');
 
 const JOB_NAME = 'property-sla-breach-escalation';
 const CRON_EXPRESSION = '*/15 * * * *'; // every 15 minutes
@@ -33,6 +34,16 @@ async function runPropertySlaBreachEscalationJob(dbClient) {
     }
   }
   const result = { businesses: rows.length, breaches, notified, failed };
+  // D-1848 (G6-R45): the same 15-minute cadence clears stored entry
+  // booleans whose visit no longer authorizes entry (denied, never
+  // selected, or lapsed window), so a helper reading the raw flag never
+  // sees a stale grant.
+  try {
+    const cleared = await clearLapsedEntryPermissions(db);
+    result.entry_permissions_cleared = cleared.cleared;
+  } catch (err) {
+    logger.error('Property entry-permission lapse clear failed', { error: err.message });
+  }
   if (breaches > 0 || failed > 0) {
     logger.info('Property SLA breach escalation sweep completed', { ...result, job: JOB_NAME });
   }

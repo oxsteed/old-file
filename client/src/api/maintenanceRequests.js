@@ -37,5 +37,5 @@ export const listMyMaintenanceRequests = () =>
 export const getOccupantEntry = (requestId) =>
   api.get(`/me/property/entry/${requestId}`).then((r) => r.data);
 
-export const selectEntryWindow = (requestId, start) =>
-  api.post(`/me/property/entry/${requestId}/window`, { start }).then((r) => r.data);
+export const selectEntryWindow = (requestId, start, { consent } = {}) =>
+  api.post(`/me/property/entry/${requestId}/window`, { start, ...(consent ? { consent } : {}) }).then((r) => r.data);

@@ -3,7 +3,7 @@
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, notify, ownerOf } = require('../businessOwner/common');
-const { cents, day, oneOf, property, propertyAccess, propertyPeople } = require('./access');
+const { cents, day, oneOf, property, propertyAccess, propertyPeople, readScope, assignmentExistsSql } = require('./access');
 
 const KINDS = ['inspection', 'equipment', 'seasonal', 'vendor'];
 // AppFolio-style make-ready sequence. `after` = steps that must be done first.
@@ -86,19 +86,25 @@ async function calendar(businessId, user, role, { from, to, property_id: propert
   const f = day(from, 'from') || today(); const t = day(to, 'to') || addDays(f, 90);
   const admin = ['owner', 'manager'].includes(role);
   if (propertyId) await propertyAccess(pool, businessId, propertyId, user, role);
-  const scope = `($3::uuid IS NULL OR p.id=$3) AND ($4::boolean OR EXISTS (SELECT 1 FROM property_staff_assignments a WHERE a.property_id=p.id AND a.user_id=$5 AND a.status='active' AND (a.ends_at IS NULL OR a.ends_at > NOW())))`;
-  const args = [f, t, propertyId || null, admin, user, businessId];
+  // D-1843: the shared scope uses the full live-assignment check
+  // (starts_at + membership validity), and a unit-contact-only caller sees
+  // only rows tied to their units; a property-wide schedule (no unit_id)
+  // is not theirs.
+  const scope = await readScope(pool, businessId, user, role);
+  const propScope = `($3::uuid IS NULL OR p.id=$3) AND ($4::boolean OR ${assignmentExistsSql('p.id', '$5')})`;
+  const unitScope = (col) => `($7::boolean IS FALSE OR ${col} = ANY($8::uuid[]))`;
+  const args = [f, t, propertyId || null, admin, user, businessId, scope.unitOnly, scope.unitIds];
   const { rows } = await pool.query(`
     SELECT 'schedule' AS source, s.id, s.kind, s.title, s.next_due_on AS due_on, p.id AS property_id, p.label AS property, (s.next_due_on < CURRENT_DATE) AS overdue
-      FROM property_maintenance_schedules s JOIN properties p ON p.id=s.property_id WHERE s.business_id=$6 AND s.active AND s.next_due_on <= $2 AND ${scope}
+      FROM property_maintenance_schedules s JOIN properties p ON p.id=s.property_id WHERE s.business_id=$6 AND s.active AND s.next_due_on <= $2 AND ${propScope} AND ${unitScope('s.unit_id')}
     UNION ALL
     SELECT 'compliance', c.id, c.record_type, c.title, c.due_date, p.id, p.label, (c.due_date < CURRENT_DATE)
       FROM property_compliance_records c JOIN property_portfolio_units u ON u.id=c.unit_id JOIN properties p ON p.id=u.property_id
-      WHERE c.business_id=$6 AND c.status<>'complete' AND c.due_date IS NOT NULL AND c.due_date <= $2 AND ${scope}
+      WHERE c.business_id=$6 AND c.status<>'complete' AND c.due_date IS NOT NULL AND c.due_date <= $2 AND ${propScope} AND ${unitScope('c.unit_id')}
     UNION ALL
     SELECT 'move_in', tv.id, 'turnover', u.unit_label, tv.move_in_on, p.id, p.label, (tv.move_in_on < CURRENT_DATE AND tv.status='open')
       FROM property_turnovers tv JOIN property_portfolio_units u ON u.id=tv.unit_id JOIN properties p ON p.id=tv.property_id
-      WHERE tv.business_id=$6 AND tv.status IN ('open','ready') AND tv.move_in_on BETWEEN $1 AND $2 AND ${scope}
+      WHERE tv.business_id=$6 AND tv.status IN ('open','ready') AND tv.move_in_on BETWEEN $1 AND $2 AND ${propScope} AND ${unitScope('tv.unit_id')}
     ORDER BY due_on`, args);
   return { from: f, to: t, items: rows.filter(r => r.overdue || (r.due_on && new Date(r.due_on) >= new Date(`${f}T00:00:00Z`))) };
 }
@@ -109,13 +115,15 @@ async function calendar(businessId, user, role, { from, to, property_id: propert
 // is what notifies on it.
 async function emergencies(businessId, user, role) {
   const admin = ['owner', 'manager'].includes(role);
+  const scope = await readScope(pool, businessId, user, role);
   const { rows } = await pool.query(`SELECT r.id, r.title, r.status, r.urgency, r.unit_label, r.sla_target_at, r.sla_alerted_at, r.sla_realerted_at, r.sla_realert_count, p.id AS property_id, p.label AS property,
       EXTRACT(EPOCH FROM (NOW() - r.sla_target_at))/3600 AS hours_overdue
     FROM property_maintenance_requests r LEFT JOIN properties p ON p.id=r.property_id
     WHERE r.business_id=$1 AND r.urgency IN ('emergency','urgent') AND r.status NOT IN ('completed','cancelled','rejected')
-      AND ($2::boolean OR EXISTS (SELECT 1 FROM property_staff_assignments a WHERE a.property_id=r.property_id AND a.user_id=$3 AND a.status='active' AND (a.ends_at IS NULL OR a.ends_at > NOW())))
+      AND ($2::boolean OR ${assignmentExistsSql('r.property_id', '$3')})
+      AND ($4::boolean IS FALSE OR r.unit_id = ANY($5::uuid[]))
     ORDER BY CASE r.urgency WHEN 'emergency' THEN 0 WHEN 'urgent' THEN 1 ELSE 2 END, r.sla_target_at ASC NULLS LAST, r.created_at DESC`,
-  [businessId, admin, user]);
+  [businessId, admin, user, scope.unitOnly, scope.unitIds]);
   return { emergencies: rows.map(r => ({ ...r, breached: r.sla_target_at ? new Date(r.sla_target_at) < new Date() : false })) };
 }
 // 330 missed maintenance alerts (notify once per due date)
@@ -151,12 +159,14 @@ async function slaBreachRows(businessId) {
 async function slaBreaches(businessId, user, role) {
   const admin = ['owner', 'manager'].includes(role);
   if (admin) return slaBreachRows(businessId);
+  const scope = await readScope(pool, businessId, user, role);
   const { rows } = await pool.query(`SELECT r.id, r.title, r.status, r.urgency, r.unit_label, r.sla_target_at, r.sla_alerted_at, r.sla_realerted_at, r.sla_realert_count, p.id AS property_id, p.label AS property,
       EXTRACT(EPOCH FROM (NOW() - r.sla_target_at))/3600 AS hours_overdue
     FROM property_maintenance_requests r LEFT JOIN properties p ON p.id=r.property_id
     WHERE r.business_id=$1 AND r.sla_target_at IS NOT NULL AND r.sla_target_at < NOW() AND r.status NOT IN ('completed','cancelled','rejected')
-      AND EXISTS (SELECT 1 FROM property_staff_assignments a WHERE a.property_id=r.property_id AND a.user_id=$2 AND a.status='active' AND (a.ends_at IS NULL OR a.ends_at > NOW()))
-    ORDER BY r.sla_target_at`, [businessId, user]);
+      AND ${assignmentExistsSql('r.property_id', '$2')}
+      AND ($3::boolean IS FALSE OR r.unit_id = ANY($4::uuid[]))
+    ORDER BY r.sla_target_at`, [businessId, user, scope.unitOnly, scope.unitIds]);
   return rows;
 }
 // 330 alert leg, shared with Batch J's breach escalation job (341): notify
@@ -272,12 +282,14 @@ async function closeTurnover(businessId, id, user, role, body) {
 // 335 move-in readiness board
 async function turnoverBoard(businessId, user, role) {
   const admin = ['owner', 'manager'].includes(role);
+  const scope = await readScope(pool, businessId, user, role);
   const { rows } = await pool.query(`SELECT tv.*, u.unit_label, p.label AS property,
       (SELECT COUNT(*)::int FROM property_keys k WHERE k.unit_id=tv.unit_id AND k.status='out') AS keys_out
     FROM property_turnovers tv JOIN property_portfolio_units u ON u.id=tv.unit_id JOIN properties p ON p.id=tv.property_id
     WHERE tv.business_id=$1 AND tv.status IN ('open','ready')
-      AND ($2::boolean OR EXISTS (SELECT 1 FROM property_staff_assignments a WHERE a.property_id=p.id AND a.user_id=$3 AND a.status='active' AND (a.ends_at IS NULL OR a.ends_at > NOW())))
-    ORDER BY tv.move_in_on NULLS LAST, tv.created_at`, [businessId, admin, user]);
+      AND ($2::boolean OR ${assignmentExistsSql('p.id', '$3')})
+      AND ($4::boolean IS FALSE OR tv.unit_id = ANY($5::uuid[]))
+    ORDER BY tv.move_in_on NULLS LAST, tv.created_at`, [businessId, admin, user, scope.unitOnly, scope.unitIds]);
   return { turnovers: rows.map(r => {
     const done = r.steps.filter(s => s.status === 'done').length;
     const daysLeft = r.move_in_on ? Math.round((new Date(r.move_in_on) - new Date(`${today()}T00:00:00Z`)) / 864e5) : null;
@@ -380,4 +392,63 @@ async function invoices(businessId, { status } = {}, user, role) {
     return { ...r, can_decide: !blocked, decide_blocked_reason: blocked ? 'invoice_over_self_approval' : null };
   }) };
 }
-module.exports = { STEPS, createSchedule, completeSchedule, updateSchedule, bookOccurrence, calendar, alerts, slaBreaches, sendSlaBreachAlerts, realertSlaBreach, emergencies, startTurnover, updateStep, closeTurnover, turnoverBoard, costs, unitSpend, budgetAlerts, addInvoice, decideInvoice, invoices, nextSeasonal };
+// 340 maintenance reserve ledger (G6-R29, D-1818, D-1850, D-1853).
+// The balance is the signed SUM of movements; reserve_balance_cents is
+// only a cached derived value, refreshed in the same transaction as each
+// movement. Reads and writes are admin-only at the route (finance data).
+const RESERVE_SUM = `COALESCE(SUM(CASE WHEN direction='contribution' THEN amount_cents WHEN direction='withdrawal' THEN -amount_cents ELSE 0 END),0)`;
+async function reserveBalance(db, propertyId) {
+  const { rows: [{ balance }] } = await db.query(`SELECT (${RESERVE_SUM})::int AS balance FROM property_reserve_movements WHERE property_id=$1`, [propertyId]);
+  return balance;
+}
+async function reserveMovements(businessId, propertyId, user, role) {
+  const { property: p } = await propertyAccess(pool, businessId, propertyId, user, role);
+  const { rows } = await pool.query(`SELECT m.*, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS actor_name
+    FROM property_reserve_movements m LEFT JOIN users u ON u.id=m.actor_id WHERE m.property_id=$1 ORDER BY m.created_at DESC, m.id DESC`, [p.id]);
+  return { property_id: p.id, balance_cents: await reserveBalance(pool, p.id), target_cents: p.reserve_target_cents, movements: rows };
+}
+async function addReserveMovement(businessId, propertyId, user, body) {
+  const direction = oneOf(body?.direction, ['contribution', 'withdrawal'], 'direction');
+  const amount = cents(body?.amount_cents, 'amount_cents', { required: true });
+  if (!amount || amount <= 0) invalid('amount_cents');
+  const reason = text(body?.reason, 500);
+  return withTransaction(pool, async db => {
+    const p = await property(db, businessId, propertyId, { lock: true });
+    if (direction === 'withdrawal') {
+      const balance = await reserveBalance(db, p.id);
+      if (amount > balance) fail(409, 'reserve_insufficient');
+    }
+    const { rows: [m] } = await db.query(`INSERT INTO property_reserve_movements(property_id, direction, amount_cents, reason, actor_id)
+      VALUES($1,$2,$3,$4,$5) RETURNING *`, [p.id, direction, amount, reason, user]);
+    const balance = await reserveBalance(db, p.id);
+    await db.query('UPDATE properties SET reserve_balance_cents=$2, updated_at=NOW() WHERE id=$1', [p.id, balance]);
+    return { ...m, balance_cents: balance };
+  });
+}
+// 329 (G6-R30, D-1851): auto-book due recurring vendor schedules. Reuses
+// bookOccurrence (which dedupes per schedule + due date), then advances
+// next_due_on by the schedule's own rule without marking the work done:
+// the occurrence request is the work item now. Only active vendor-kind
+// schedules; inactive schedules and other kinds still need a human.
+async function sweepDueVendorSchedules() {
+  const { rows: due } = await pool.query(`SELECT s.id, s.business_id, s.next_due_on, s.months, s.interval_days
+    FROM property_maintenance_schedules s WHERE s.kind='vendor' AND s.active AND s.next_due_on <= CURRENT_DATE ORDER BY s.next_due_on`);
+  let booked = 0; let already = 0; let advanced = 0; let failed = 0;
+  for (const s of due) {
+    try {
+      const owner = (await ownerOf(pool, s.business_id)).user_id;
+      const out = await bookOccurrence(s.business_id, s.id, owner, 'owner');
+      if (out.created) booked += 1; else already += 1;
+      const done = s.next_due_on.toISOString?.().slice(0, 10) || String(s.next_due_on).slice(0, 10);
+      const next = s.months?.length ? nextSeasonal(done, s.months) : addDays(done, s.interval_days);
+      const { rowCount } = await pool.query('UPDATE property_maintenance_schedules SET next_due_on=$2, alerted_for=NULL WHERE id=$1 AND next_due_on=$3', [s.id, next, done]);
+      advanced += rowCount;
+    } catch (err) {
+      failed += 1;
+      // One bad schedule must not block the rest of the sweep.
+      require('../utils/logger').warn('Vendor booking sweep failed for schedule', { schedule_id: s.id, error: err.message });
+    }
+  }
+  return { due: due.length, booked, already_booked: already, advanced, failed };
+}
+module.exports = { STEPS, createSchedule, completeSchedule, updateSchedule, bookOccurrence, calendar, alerts, slaBreaches, sendSlaBreachAlerts, realertSlaBreach, emergencies, startTurnover, updateStep, closeTurnover, turnoverBoard, costs, unitSpend, budgetAlerts, addInvoice, decideInvoice, invoices, nextSeasonal, reserveMovements, addReserveMovement, sweepDueVendorSchedules };

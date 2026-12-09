@@ -54,6 +54,7 @@ function EntryWindowPicker({ requestId }) {
   const [entry, setEntry] = useState(null);
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState('');
+  const [consentGiven, setConsentGiven] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState('');
   useEffect(() => {
@@ -66,13 +67,18 @@ function EntryWindowPicker({ requestId }) {
   if (failed) return <p className="mrq-muted">{t('maintenanceRequestPage.entryWindows.noEntry')}</p>;
   if (!entry) return <p className="mrq-muted">{t('maintenanceRequestPage.loading')}</p>;
   const windows = Array.isArray(entry.offered_windows) ? entry.offered_windows : [];
+  // D-1848 (G6-R21): picking a time must not silently grant entry consent.
+  // Consent already recorded on the entry stands; otherwise the occupant
+  // must check the grant box before the window can be selected.
+  const consentAlreadyGranted = entry.consent === 'granted';
+  const canPick = consentAlreadyGranted || consentGiven;
   const choose = async () => {
-    if (!picked || saving) return;
+    if (!picked || !canPick || saving) return;
     setSaving(true);
     try {
-      const out = await selectEntryWindow(requestId, picked);
+      const out = await selectEntryWindow(requestId, picked, { consent: consentAlreadyGranted ? undefined : 'granted' });
       setSaved(out?.selected?.start || picked);
-      setEntry((cur) => (cur ? { ...cur, selected_start: out?.selected?.start || picked, selected_end: out?.selected?.end || cur.selected_end } : cur));
+      setEntry((cur) => (cur ? { ...cur, selected_start: out?.selected?.start || picked, selected_end: out?.selected?.end || cur.selected_end, consent: 'granted' } : cur));
     } catch {
       toast.error(t('maintenanceRequestPage.messages.sendFailed'));
     } finally { setSaving(false); }
@@ -95,7 +101,15 @@ function EntryWindowPicker({ requestId }) {
               </label>
             ))}
           </div>
-          <button type="button" className="mrq-btn primary" disabled={!picked || saving} onClick={choose} data-track="ui.bc430134f8.8">
+          {consentAlreadyGranted ? (
+            <p className="mrq-muted">{t('maintenanceRequestPage.entryWindows.consentAlreadyGranted')}</p>
+          ) : (
+            <label className="mrq-check">
+              <input type="checkbox" checked={consentGiven} onChange={(e) => setConsentGiven(e.target.checked)} data-track="ui.bc430134f8.10" />
+              <span>{t('maintenanceRequestPage.entryWindows.consentGrant')}</span>
+            </label>
+          )}
+          <button type="button" className="mrq-btn primary" disabled={!picked || !canPick || saving} onClick={choose} data-track="ui.bc430134f8.8">
             {t('maintenanceRequestPage.entryWindows.select')}
           </button>
           {saved && <p className="mrq-muted">{t('maintenanceRequestPage.entryWindows.saved')}</p>}
