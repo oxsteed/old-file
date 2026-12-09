@@ -12579,6 +12579,9 @@
       "saveUpdate": "حفظ التحديث",
       "alreadyConverted": "تم التحويل بالفعل",
       "convertToJob": "تحويل إلى عمل",
+      "convertApprovalPending": "لا تزال موافقة المالك قيد الانتظار لهذا الإصلاح.",
+      "convertApprovalDeclined": "تم رفض موافقة المالك لهذا الإصلاح.",
+      "convertApprovalRequired": "هذا الإصلاح يتجاوز حد الموافقة. اطلب من المالك الموافقة عليه أولاً.",
       "findHelper": "العثور على مساعد",
       "inactive": "غير نشط"
     },

@@ -10,7 +10,7 @@ if (raw) {
   process.env.DATABASE_URL = raw;
 }
 jest.mock('../middleware/auth', () => {
-  const authenticate = (req, res, next) => { const id = req.get('x-user'); if (!id) return res.sendStatus(401); req.user = { id }; next(); };
+  const authenticate = (req, res, next) => { const id = req.get('x-user'); if (!id) return res.sendStatus(401); req.user = { id, email_verified: true }; next(); };
   return { authenticate, requireAuth: authenticate };
 });
 jest.mock('../services/notificationService', () => ({ sendNotification: jest.fn().mockResolvedValue({ success: true }) }));
@@ -39,10 +39,10 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
   afterAll(async () => { await pool.query('DELETE FROM businesses WHERE id=$1', [bizId]); await pool.end(); });
   const B = () => `/api/businesses/${bizId}/properties`;
   const M = () => `/api/maintenance-requests/business/${bizId}`;
-  const mkReq = async (pid, title, urgency = 'normal') => (await pool.query(
+  const mkReq = async (pid, title, urgency = 'normal', description = 'd') => (await pool.query(
     `INSERT INTO property_maintenance_requests(business_id,owner_id,requester_id,status,urgency,issue_category,title,description,property_id)
-     VALUES($1,$2,$3,'reported',$4,'plumbing',$5,'d',$6) RETURNING id`,
-    [bizId, owner, tenant, urgency, title, pid])).rows[0].id;
+     VALUES($1,$2,$3,'reported',$4,'plumbing',$5,$6,$7) RETURNING id`,
+    [bizId, owner, tenant, urgency, title, description, pid])).rows[0].id;
 
   test('316: threshold defaults to $0 (fail closed); owner self-approves, manager pends', async () => {
     // No owner_user_id on this property, so the business owner is the
@@ -137,5 +137,136 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     const err = next.mock.calls[0][0];
     expect(err.statusCode).toBe(409);
     expect(err.code).toBe('property_archived');
+  });
+
+  // G6-R1 (slice A): convertToJob ran the whole approval system past —
+  // any team member could publish an open-budget public job. The direct
+  // controller calls below are the archived-test pattern: they prove the
+  // threshold/approval logic without the route's email/terms guards.
+  async function convertDirect(userId, reqId) {
+    const res = { statusCode: 200 };
+    res.status = jest.fn((code) => { res.statusCode = code; return res; });
+    res.json = jest.fn((payload) => { res.payload = payload; return res; });
+    const next = jest.fn();
+    await maintenanceRequestController.convertToJob({ user: { id: userId }, params: { id: reqId }, body: {} }, res, next);
+    return { res, err: next.mock.calls[0] ? next.mock.calls[0][0] : null };
+  }
+  const longDesc = 'A persistent leak under the kitchen sink needs a licensed plumber to repair it properly.';
+  async function mkConvertProperty(label, threshold) {
+    return (await request(app).post(B()).set(as(manager)).send({ label, address: '1 Main St', address_city: 'Springfield', address_country: 'US', approval_threshold_cents: threshold }).expect(201)).body.id;
+  }
+  async function cleanupJob(jobId) {
+    if (jobId) await pool.query('DELETE FROM jobs WHERE id=$1', [jobId]);
+  }
+
+  test('G6-R1: manager convert above the threshold 409s; owner self-approves and converts', async () => {
+    const pid = await mkConvertProperty('Convert Court', 50000);
+    const reqId = await mkReq(pid, 'Convert leak, no estimate', 'normal', longDesc);
+    // No estimate recorded, so the spend is unbounded: any set threshold
+    // (here $500) blocks a non-owner converter.
+    const denied = await convertDirect(manager, reqId);
+    expect(denied.err).toMatchObject({ statusCode: 409, code: 'owner_approval_required' });
+    const { rows: [still] } = await pool.query('SELECT job_id FROM property_maintenance_requests WHERE id=$1', [reqId]);
+    expect(still.job_id).toBeNull();
+    // The owner converts the same request: D-498 self-approval, recorded.
+    const ok = await convertDirect(owner, reqId);
+    expect(ok.err).toBeNull();
+    expect(ok.res.statusCode).toBe(201);
+    expect(ok.res.payload.job).toMatchObject({ budget_type: 'open', status: 'published' });
+    const { rows: [r] } = await pool.query('SELECT job_id, approval_status, approval_decided_by FROM property_maintenance_requests WHERE id=$1', [reqId]);
+    expect(r.approval_status).toBe('approved');
+    expect(String(r.approval_decided_by)).toBe(owner);
+    const { rows: [ev] } = await pool.query("SELECT event_type FROM property_maintenance_request_events WHERE request_id=$1 AND event_type='approval_self_approved'", [reqId]);
+    expect(ev).toBeDefined();
+    await cleanupJob(ok.res.payload.job.id);
+  });
+
+  test('G6-R1: pending approval refuses convert for manager and owner; declined refuses too', async () => {
+    const pid = await mkConvertProperty('Pending Court', 50000);
+    const pendingId = await mkReq(pid, 'Convert pending', 'normal', longDesc);
+    await request(app).post(`${B()}/requests/${pendingId}/approval`).set(as(manager)).send({ amount_cents: 60000 }).expect(200);
+    expect((await convertDirect(manager, pendingId)).err).toMatchObject({ statusCode: 409, code: 'owner_approval_pending' });
+    expect((await convertDirect(owner, pendingId)).err).toMatchObject({ statusCode: 409, code: 'owner_approval_pending' });
+    const declinedId = await mkReq(pid, 'Convert declined', 'normal', longDesc);
+    await request(app).post(`${B()}/requests/${declinedId}/approval`).set(as(manager)).send({ amount_cents: 60000 }).expect(200);
+    await request(app).post(`/api/me/property/approvals/${declinedId}`).set(as(owner)).send({ decision: 'declined' }).expect(200);
+    expect((await convertDirect(manager, declinedId)).err).toMatchObject({ statusCode: 409, code: 'owner_approval_declined' });
+    expect((await convertDirect(owner, declinedId)).err).toMatchObject({ statusCode: 409, code: 'owner_approval_declined' });
+  });
+
+  test('G6-R1: approved approval covering the estimate converts; insufficient approval 409s for manager, self-approves for owner', async () => {
+    const pid = await mkConvertProperty('Covered Court', 50000);
+    const coveredId = await mkReq(pid, 'Convert covered', 'normal', longDesc);
+    await pool.query('UPDATE property_maintenance_requests SET estimated_cost=$2 WHERE id=$1', [coveredId, 550.00]);
+    await request(app).post(`${B()}/requests/${coveredId}/approval`).set(as(manager)).send({ amount_cents: 60000 }).expect(200);
+    await request(app).post(`/api/me/property/approvals/${coveredId}`).set(as(owner)).send({ decision: 'approved' }).expect(200);
+    const covered = await convertDirect(manager, coveredId);
+    expect(covered.err).toBeNull();
+    expect(covered.res.statusCode).toBe(201);
+    await cleanupJob(covered.res.payload.job.id);
+
+    const shortId = await mkReq(pid, 'Convert short approval', 'normal', longDesc);
+    await pool.query('UPDATE property_maintenance_requests SET estimated_cost=$2 WHERE id=$1', [shortId, 700.00]);
+    await request(app).post(`${B()}/requests/${shortId}/approval`).set(as(manager)).send({ amount_cents: 60000 }).expect(200);
+    await request(app).post(`/api/me/property/approvals/${shortId}`).set(as(owner)).send({ decision: 'approved' }).expect(200);
+    expect((await convertDirect(manager, shortId)).err).toMatchObject({ statusCode: 409, code: 'owner_approval_required' });
+    const ownerOk = await convertDirect(owner, shortId);
+    expect(ownerOk.err).toBeNull();
+    expect(ownerOk.res.statusCode).toBe(201);
+    const { rows: [r] } = await pool.query('SELECT approval_amount_cents FROM property_maintenance_requests WHERE id=$1', [shortId]);
+    expect(r.approval_amount_cents).toBe(70000);
+    await cleanupJob(ownerOk.res.payload.job.id);
+
+    // Under the threshold with no approval at all: converts freely.
+    const underId = await mkReq(pid, 'Convert under threshold', 'normal', longDesc);
+    await pool.query('UPDATE property_maintenance_requests SET estimated_cost=$2 WHERE id=$1', [underId, 100.00]);
+    const under = await convertDirect(manager, underId);
+    expect(under.err).toBeNull();
+    expect(under.res.statusCode).toBe(201);
+    await cleanupJob(under.res.payload.job.id);
+  });
+
+  test('G6-R1: the list carries convert_blocked_reason for the viewer', async () => {
+    const pid = await mkConvertProperty('Reason Court', 50000);
+    const blockedId = await mkReq(pid, 'Convert reason blocked', 'normal', longDesc);
+    const pendingId = await mkReq(pid, 'Convert reason pending', 'normal', longDesc);
+    await request(app).post(`${B()}/requests/${pendingId}/approval`).set(as(manager)).send({ amount_cents: 60000 }).expect(200);
+    const asManager = (await request(app).get(M()).set(as(manager)).expect(200)).body.requests;
+    const row = (id) => asManager.find(x => String(x.id) === String(id));
+    expect(row(blockedId).convert_blocked_reason).toBe('owner_approval_required');
+    expect(row(pendingId).convert_blocked_reason).toBe('owner_approval_pending');
+    const asOwner = (await request(app).get(M()).set(as(owner)).expect(200)).body.requests;
+    const ownerRow = (id) => asOwner.find(x => String(x.id) === String(id));
+    // The owner self-approves, so the threshold never blocks them; a
+    // pending approval still blocks (the decision itself is outstanding).
+    expect(ownerRow(blockedId).convert_blocked_reason).toBeNull();
+    expect(ownerRow(pendingId).convert_blocked_reason).toBe('owner_approval_pending');
+  });
+
+  test('G6-R1: impersonated convert is rejected at the route', async () => {
+    const jwt = require('jsonwebtoken');
+    const pid = await mkConvertProperty('Impersonation Court', 50000);
+    const reqId = await mkReq(pid, 'Convert impersonated', 'normal', longDesc);
+    const token = jwt.sign({ id: manager, impersonated_by: owner }, 'slice-a-test');
+    const res = await request(app).post(`/api/maintenance-requests/${reqId}/convert-to-job`).set(as(manager)).set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('impersonation_blocked');
+  });
+
+  test('G6-R1: convert succeeds through the route for the owner', async () => {
+    // Full chain: authenticate, rejectImpersonated, email, terms, convert.
+    await pool.query(
+      `INSERT INTO user_consents (user_id, consent_type, version, ip_hash, user_agent, accepted_at)
+       VALUES ($1, 'terms_of_service', '2026-10-13', 'x', 'test', NOW()),
+              ($1, 'privacy_policy', '2026-10-13', 'x', 'test', NOW())
+       ON CONFLICT DO NOTHING`,
+      [owner],
+    );
+    const pid = await mkConvertProperty('Route Court', 50000);
+    const reqId = await mkReq(pid, 'Convert via route', 'normal', longDesc);
+    await pool.query('UPDATE property_maintenance_requests SET estimated_cost=$2 WHERE id=$1', [reqId, 100.00]);
+    const res = await request(app).post(`/api/maintenance-requests/${reqId}/convert-to-job`).set(as(owner)).expect(201);
+    expect(res.body.job).toMatchObject({ budget_type: 'open', status: 'published' });
+    await cleanupJob(res.body.job.id);
   });
 });

@@ -12579,6 +12579,9 @@
       "saveUpdate": "Save update",
       "alreadyConverted": "Already converted",
       "convertToJob": "Convert to job",
+      "convertApprovalPending": "Owner approval is still pending for this repair.",
+      "convertApprovalDeclined": "Owner approval was declined for this repair.",
+      "convertApprovalRequired": "This repair is over the approval limit. Ask the owner to approve it first.",
       "findHelper": "Find helper",
       "inactive": "Inactive"
     },

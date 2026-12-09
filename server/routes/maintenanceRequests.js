@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const requireBusinessAccess = require('../middleware/requireBusinessAccess');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { scopeExempt } = require('../middleware/scopeGates');
 const { authenticate } = require('../middleware/auth');
 const requireEmailVerified = require('../middleware/requireEmailVerified');
@@ -29,7 +30,9 @@ router.get('/:id', authenticate, controller.getRequest);
 router.patch('/:id', authenticate, controller.updateRequest);
 // Review P2-9-F10: converting a maintenance request to a job posts a public
 // job, so it goes through the same guards as POST /api/jobs (verified email,
-// current terms, job-posting restrictions).
-router.post('/:id/convert-to-job', authenticate, requireEmailVerified, requireTermsAcceptance, checkRestrictions('job_posting'), controller.convertToJob);
+// current terms, job-posting restrictions). G6-R1: impersonated sessions
+// cannot convert either — the check runs first, before the email/terms
+// guards, so an impersonated convert fails on impersonation, not on them.
+router.post('/:id/convert-to-job', authenticate, rejectImpersonated, requireEmailVerified, requireTermsAcceptance, checkRestrictions('job_posting'), controller.convertToJob);
 
 module.exports = router;

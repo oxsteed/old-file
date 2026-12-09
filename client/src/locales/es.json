@@ -12579,6 +12579,9 @@
       "saveUpdate": "Guardar actualización",
       "alreadyConverted": "Ya convertido",
       "convertToJob": "Convertir en trabajo",
+      "convertApprovalPending": "La aprobación del propietario aún está pendiente para esta reparación.",
+      "convertApprovalDeclined": "La aprobación del propietario fue rechazada para esta reparación.",
+      "convertApprovalRequired": "Esta reparación supera el límite de aprobación. Pide al propietario que la apruebe primero.",
       "findHelper": "Buscar ayudante",
       "inactive": "Inactivo"
     },

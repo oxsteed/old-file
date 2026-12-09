@@ -12880,6 +12880,9 @@
       "saveUpdate": "Sove mizajou",
       "alreadyConverted": "Deja transfòme",
       "convertToJob": "Transfòme an travay",
+      "convertApprovalPending": "Apwobasyon pwopriyetè a toujou ap tann pou reparasyon sa a.",
+      "convertApprovalDeclined": "Pwopriyetè a te refize apwobasyon pou reparasyon sa a.",
+      "convertApprovalRequired": "Reparasyon sa a depase limit apwobasyon an. Mande pwopriyetè a apwouve li anvan.",
       "findHelper": "Chèche asistan",
       "inactive": "Inaktif"
     },

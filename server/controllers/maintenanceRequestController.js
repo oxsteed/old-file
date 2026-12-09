@@ -406,10 +406,36 @@ exports.listBusinessRequests = async (req, res, next) => {
       statsParams
     );
 
+    // G6-R1 (D-1819/D-1820): the maintenance tab's Convert button needs to
+    // know, per row, whether converting is blocked for this viewer, and
+    // why — so the button can be disabled with the reason instead of
+    // 409ing after the click. Same rules as convertToJob, computed here
+    // from the pre-strip rows (the finance strip below removes the
+    // estimate the threshold rule reads).
+    const { rows: props } = await pool.query(
+      'SELECT id, approval_threshold_cents, owner_user_id FROM properties WHERE business_id=$1', [businessId]);
+    const { rows: [biz] } = await pool.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
+    const thresholds = new Map(props.map(p => [String(p.id), p]));
+    const isOwnerViewer = (row) => String(req.user.id) === String(biz?.user_id)
+      || (row.property_id && String(thresholds.get(String(row.property_id))?.owner_user_id || '') === String(req.user.id));
+    const convertBlockedReason = (row) => {
+      if (row.approval_status === 'declined') return 'owner_approval_declined';
+      if (row.approval_status === 'pending') return 'owner_approval_pending';
+      const p = row.property_id ? thresholds.get(String(row.property_id)) : null;
+      if (!p || p.approval_threshold_cents == null) return null;
+      const amount = row.estimated_cost != null ? Math.round(Number(row.estimated_cost) * 100) : null;
+      const covered = row.approval_status === 'approved' && amount != null && (row.approval_amount_cents ?? 0) >= amount;
+      if (amount == null || (amount > p.approval_threshold_cents && !covered)) {
+        return isOwnerViewer(row) ? null : 'owner_approval_required';
+      }
+      return null;
+    };
+    const reasons = new Map(rows.map(r => [String(r.id), convertBlockedReason(r)]));
+
     // G-8: cost totals are finance data; hide them from team members
     // without finance read instead of returning them to any member.
     const canReadFinance = await canReadBusinessFinance(req.user.id, businessId);
-    const requests = await withHydratedPhotosList(rows);
+    const requests = (await withHydratedPhotosList(rows)).map(r => ({ ...r, convert_blocked_reason: reasons.get(String(r.id)) ?? null }));
     if (!canReadFinance) {
       return res.json({
         requests: requests.map(withoutCosts),
@@ -793,6 +819,13 @@ exports.convertToJob = async (req, res, next) => {
     if (!access) throw new AppError('Not authorized', 403, 'forbidden');
     if (request.job_id) throw new AppError('Request already has a job', 409, 'state_conflict');
 
+    // G6-R1 (D-1819): the legacy convert path published an open-budget
+    // public job with no threshold, approval, or impersonation check. A
+    // declined or pending approval refuses outright, for every caller:
+    // converting past it would bypass the owner's decision itself.
+    if (request.approval_status === 'declined') throw new AppError('Owner approval was declined for this request', 409, 'owner_approval_declined');
+    if (request.approval_status === 'pending') throw new AppError('Owner approval is still pending for this request', 409, 'owner_approval_pending');
+
     // G-17: carry the canonical property onto the job. The property's
     // address is the job location when one is linked; the free-text
     // property_label stays in the description only.
@@ -809,6 +842,28 @@ exports.convertToJob = async (req, res, next) => {
     // be posted against it. Fail closed; the manager re-links the request
     // to an active property first.
     if (property && property.status === 'archived') throw new AppError('Property is archived', 409, 'property_archived');
+
+    // G6-R1 (D-1819): the issueWorkOrder over-threshold rule, applied to
+    // the convert. The job is open-budget, so the amount is the request's
+    // estimated cost when one is recorded, and unbounded when none is:
+    // with no estimate any set threshold (including the $0 fail-closed
+    // default) blocks a non-owner converter. An approved approval only
+    // covers the convert when its amount reaches the estimate.
+    if (property && property.approval_threshold_cents != null) {
+      const amount = request.estimated_cost != null ? Math.round(Number(request.estimated_cost) * 100) : null;
+      const covered = request.approval_status === 'approved' && amount != null && (request.approval_amount_cents ?? 0) >= amount;
+      const over = amount == null || (amount > property.approval_threshold_cents && !covered);
+      if (over) {
+        // D-498: an owner converting their own spend self-approves; the
+        // approval is recorded (auditable) instead of pending on another
+        // approver. A non-owner converter still stops at 409.
+        const ownerUserId = property.owner_user_id || request.business_owner_id;
+        if (String(req.user.id) !== String(ownerUserId)) throw new AppError('This repair is over the approval limit. Ask the owner to approve it first.', 409, 'owner_approval_required');
+        await client.query(`UPDATE property_maintenance_requests SET approval_status='approved', approval_amount_cents=$2, approval_decided_by=$3, approval_decided_at=NOW(), updated_at=NOW() WHERE id=$1`, [request.id, amount, req.user.id]);
+        await insertEvent(client, request.id, req.user.id, 'approval_self_approved', request.status, request.status, null, { amount_cents: amount, threshold_cents: property.approval_threshold_cents });
+        request.approval_status = 'approved'; request.approval_amount_cents = amount;
+      }
+    }
 
     // Review P2-9-F10: this used to INSERT into jobs directly, skipping the
     // shared job-posting validation. Run the constructed input through the
