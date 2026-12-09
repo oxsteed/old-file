@@ -1,97 +1,111 @@
 .site-footer {
-  position: relative;
-  overflow: hidden;
   border-top: 1px solid var(--color-border);
-  background:
-    radial-gradient(circle at 8% 0%, rgba(234, 88, 12, 0.09), transparent 34%),
-    linear-gradient(180deg, var(--color-bg), var(--color-surface-2) 45%, var(--color-surface));
+  background: var(--color-bg);
   color: var(--color-text);
-  padding: 2rem 0 1.25rem;
-}
-
-.site-footer::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-primary), transparent);
-  opacity: 0.55;
+  padding: 3.5rem 0 2.25rem;
 }
 
 .site-footer__inner { position: relative; z-index: 1; }
 
 .site-footer__top {
   display: grid;
-  grid-template-columns: minmax(240px, 0.85fr) minmax(0, 2fr);
-  align-items: start;
-  gap: clamp(1.5rem, 3vw, 3rem);
-  padding-bottom: 1.5rem;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 4rem;
+  margin-bottom: 3.25rem;
 }
 
-.site-footer__brand {
-  position: relative;
-  overflow: hidden;
-  min-width: 0;
-  padding: 1.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: 1.5rem;
-  background: linear-gradient(145deg, var(--color-surface), var(--color-surface-2));
-  box-shadow: var(--shadow-md);
-}
-
-.site-footer__brand::after {
-  content: '';
-  position: absolute;
-  inset-inline-end: -4rem;
-  bottom: -5rem;
-  width: 10rem;
-  height: 10rem;
-  border-radius: 50%;
-  background: var(--color-primary-bg);
-  pointer-events: none;
-}
-
-.site-footer__brand > * { position: relative; z-index: 1; }
+.site-footer__brand { min-width: 0; }
 
 .site-footer__brand-link {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 0.5rem;
+  gap: 0.625rem;
+  margin-bottom: 1.125rem;
   color: var(--color-text);
   font-family: var(--font-display);
-  font-size: 1.9rem;
-  font-weight: 400;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1;
   text-decoration: none;
 }
 
-.site-footer__mark { width: 2rem; height: 2rem; flex: 0 0 auto; }
+.site-footer__mark { width: 2.125rem; height: 2.125rem; flex: 0 0 auto; }
 
 .site-footer__tagline {
-  margin: 0;
-  max-width: 30ch;
-  font-size: 0.95rem;
+  margin: 0 0 1.25rem;
+  max-width: 32.5rem;
+  font-size: 1.0625rem;
   line-height: 1.55;
 }
 
+.site-footer__location-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4375rem;
+  margin-bottom: 1.375rem;
+  padding: 0.4375rem 0.875rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  font-size: 0.875rem;
+}
+
+.site-footer__location-pill > span { min-width: 0; overflow-wrap: anywhere; }
+
+.site-footer__location-pill svg { color: var(--color-primary); flex: none; }
+
+.site-footer__contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.75rem;
+  font-size: 0.9375rem;
+}
+
+.site-footer__contact-link {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.site-footer__social-row {
+  display: flex;
+  gap: 1.125rem;
+  margin-top: 1.25rem;
+}
+
+.site-footer__social-row a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--color-text-faint);
+}
+
+.site-footer__newsletter { min-width: 0; }
+
 .site-footer__link-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   align-content: start;
-  gap: 1.25rem clamp(1rem, 2vw, 2rem);
-  padding-top: 0.35rem;
+  gap: 2rem;
+  margin-bottom: 3rem;
 }
 
 .site-footer__group { display: flex; min-width: 0; flex-direction: column; }
 
 .site-footer__heading {
-  margin: 0 0 0.5rem;
+  margin: 0 0 1rem;
   color: var(--color-primary);
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   line-height: 1.4;
   text-transform: uppercase;
 }
@@ -102,10 +116,10 @@
   min-width: 0;
   min-height: 44px;
   align-items: center;
-  padding: 0.5rem 0;
+  padding: 0.34375rem 0;
   color: var(--color-text-muted);
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   line-height: 1.45;
   text-align: start;
   overflow-wrap: anywhere;
@@ -123,19 +137,16 @@
   border-radius: var(--radius-sm);
 }
 
-.site-footer__legal-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: clamp(1rem, 2vw, 2rem);
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 1rem;
-  background: var(--color-surface-2);
+.site-footer__divider {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 0 0 1.75rem;
 }
 
 .site-footer__bottom {
-  padding-top: 1rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 2.5rem;
   /* Keep the last wrapped legal row clear of the fixed assistant launcher
      (bottom: 24px, ~44px tall) on tablet widths; phones override below. */
   padding-bottom: 2.5rem;
@@ -143,6 +154,85 @@
   font-size: 0.8rem;
   line-height: 1.45;
 }
+
+.site-footer__bottom-copy { min-width: 0; }
+
+.site-footer__copyright {
+  margin: 0 0 0.875rem;
+  font-size: 0.90625rem;
+  line-height: 1.6;
+}
+
+.site-footer__legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 0.875rem;
+  line-height: 1.9;
+}
+
+.site-footer__legal-links .site-footer__link,
+.site-footer__legal-links .site-footer__cookie-button {
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.875rem;
+}
+
+.site-footer__legal-sep { margin: 0 0.4375rem; color: var(--color-text-faint); }
+
+.site-footer__badges {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.site-footer__badge-row { display: flex; gap: 0.75rem; }
+
+/* App Store badge: intentionally near-black in both themes, per the Apple
+   badge treatment in the mockup. */
+.site-footer__store-badge {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5625rem;
+  padding: 0.375rem 0.6875rem;
+  border: 1px solid #334155;
+  border-radius: 0.5rem;
+  background: #000;
+  color: #fff;
+  text-decoration: none;
+}
+
+.site-footer__store-badge:hover { color: #fff; }
+
+.site-footer__store-badge-small {
+  display: block;
+  font-size: 0.5625rem;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.site-footer__store-badge-big {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.site-footer__verified {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  color: var(--color-text-faint);
+  font-size: 0.875rem;
+}
+
+.site-footer__verified svg { color: #22c55e; }
 
 /* Careers slice F (D-1687): desktop/tablet clearance for the fixed OxSteed
    Support launcher. The launcher sits at bottom 1.5rem (~24px, ~44px tall,
@@ -164,37 +254,21 @@
   .site-footer__bottom { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
 }
 
-.site-footer__copyright { margin: 0; }
-
-.site-footer__contact {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  margin-top: 0.75rem;
-}
-
-.site-footer__contact-link {
-  display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 44px;
-  align-items: center;
-  color: var(--color-text);
-  font-size: 0.85rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  text-decoration: none;
-}
-
 @media (max-width: 900px) {
-  .site-footer__top { grid-template-columns: 1fr; gap: 1.5rem; }
-  .site-footer__link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-footer__top { grid-template-columns: 1fr; gap: 2.5rem; }
+  .site-footer__link-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  .site-footer { padding-top: 2.75rem; }
+  .site-footer__tagline { font-size: 1rem; }
+  .site-footer__link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 1.25rem; }
+  .site-footer__bottom { flex-direction: column; gap: 1.5rem; }
+  .site-footer__badges { align-items: flex-start; }
+  .site-footer__contact { gap: 1rem; }
 }
 
 @media (max-width: 640px) {
-  .site-footer { padding-top: 1.5rem; }
-  .site-footer__link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .site-footer__legal-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
   .site-footer__bottom { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
 }
 
@@ -203,7 +277,6 @@
      scrolled to its end. Without this, the last wrapped footer links sit
      underneath the launcher on narrow screens and translated layouts. */
   .site-footer { padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
-  .site-footer__link-grid { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
