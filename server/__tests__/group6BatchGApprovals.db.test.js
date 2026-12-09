@@ -310,4 +310,58 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     expect(spendDenied.body.code).toBe('business_finance_read_required');
     await request(app).get(`${B()}/p/${pid}/unit-spend`).set(as(manager)).expect(200);
   });
+
+  // G6-R2 (slice A): selectQuote and issueWorkOrder committed spend with
+  // no finance check, and issueWorkOrder would issue against a quote the
+  // team had already rejected.
+  async function mkFinanceDeniedManager() {
+    const denied = randomUUID();
+    await pool.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,phone) VALUES($1,$2,'x','Finance','Denied','customer',TRUE,TRUE,'555-0100')", [denied, `g6g-${denied}@example.invalid`]);
+    const { rows: [{ id: membership }] } = await pool.query(
+      "INSERT INTO business_members(business_id,owner_id,member_id,invite_email,role,status,accepted_at) VALUES($1,$2,$3,$4,'manager','active',NOW()) RETURNING id",
+      [bizId, owner, denied, `g6g-${denied}@x.invalid`]);
+    for (const code of ['invoices.view', 'payments.view', 'payouts.view']) {
+      await pool.query(`INSERT INTO membership_permission_overrides(membership_id, permission_id, effect) VALUES($1, (SELECT id FROM team_permissions WHERE code=$2), 'deny')`, [membership, code]);
+    }
+    return denied;
+  }
+
+  test('G6-R2: selectQuote needs finance read and surfaces needs_approval', async () => {
+    const denied = await mkFinanceDeniedManager();
+    const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Quote Court' }).expect(201)).body.id;
+    const reqId = await mkReq(pid, 'Quote finance check', 'normal', longDesc);
+    const vendorId = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'G Pipe Q', trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    const q = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 5000 }).expect(201)).body.id;
+    // The property carries the $0 fail-closed default threshold, so a
+    // $50 quote is over it.
+    const deniedRes = await request(app).post(`${B()}/quotes/${q}/select`).set(as(denied));
+    expect(deniedRes.status).toBe(403);
+    expect(deniedRes.body.code).toBe('business_finance_read_required');
+    const ok = (await request(app).post(`${B()}/quotes/${q}/select`).set(as(manager)).expect(200)).body;
+    expect(ok.status).toBe('selected');
+    expect(ok.needs_approval).toBe(true);
+    expect(ok.threshold_cents).toBe(0);
+  });
+
+  test('G6-R2: issueWorkOrder needs finance read and refuses a rejected quote', async () => {
+    const denied = await mkFinanceDeniedManager();
+    const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'WO Quote Court' }).expect(201)).body.id;
+    const reqId = await mkReq(pid, 'WO rejected quote', 'normal', longDesc);
+    const vendorId = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'G Pipe W', trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    const qa = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 5000 }).expect(201)).body.id;
+    const qb = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 6000 }).expect(201)).body.id;
+    await request(app).post(`${B()}/quotes/${qa}/select`).set(as(manager)).expect(200);
+    // Selecting A rejected B.
+    const { rows: [b] } = await pool.query('SELECT status FROM property_work_quotes WHERE id=$1', [qb]);
+    expect(b.status).toBe('rejected');
+    // The denied manager is stopped by the finance gate, before the
+    // quote is even looked at.
+    const deniedRes = await request(app).post(`${B()}/requests/${reqId}/work-orders`).set(as(denied)).send({ quote_id: qa });
+    expect(deniedRes.status).toBe(403);
+    expect(deniedRes.body.code).toBe('business_finance_read_required');
+    // A manager issuing against the rejected quote is refused outright.
+    const rejectedRes = await request(app).post(`${B()}/requests/${reqId}/work-orders`).set(as(manager)).send({ quote_id: qb });
+    expect(rejectedRes.status).toBe(409);
+    expect(rejectedRes.body.code).toBe('quote_rejected');
+  });
 });

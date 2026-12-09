@@ -526,7 +526,7 @@ function RequestDetail({ base, requestId, onClose }) {
               <td>{quote.vendor}</td><td>{money(quote.amount_cents)}{quote.lowest ? ` (${q.tr('lowest')})` : ''}</td>
               <td>{quote.scope || '—'}</td><td>{quote.available_on || '—'}</td>
               <td>{quote.status}{quote.needs_approval ? ` · ${q.tr('needsApproval')}` : ''}</td>
-              <td>{quote.status !== 'selected' && <button type="button" disabled={q.busy} onClick={() => q.send('post', `${base}/quotes/${quote.id}/select`, {})} data-track="ui.e96cf59a5b.19">{q.tr('selectQuote')}</button>}</td>
+              <td>{quote.status !== 'selected' && <button type="button" disabled={q.busy} onClick={() => q.send('post', `${base}/quotes/${quote.id}/select`, {})} title={quote.needs_approval && q.data.approval_status !== 'approved' ? q.tr('selectNeedsApproval') : undefined} data-track="ui.e96cf59a5b.19">{q.tr('selectQuote')}</button>}</td>
             </tr>
           ))}</tbody>
         </table>
@@ -540,7 +540,7 @@ function RequestDetail({ base, requestId, onClose }) {
       </form>
       <form onSubmit={issueWO} className="g56-row" data-track="ui.e96cf59a5b.22">
         <label>{q.common('vendor')}<select value={woForm.vendor_id} onChange={(ev) => setWoForm({ ...woForm, vendor_id: ev.target.value, quote_id: '' })}><option value="">—</option>{(v.data?.vendors || []).map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
-        <label>{q.tr('quotes')}<select value={woForm.quote_id} onChange={(ev) => setWoForm({ ...woForm, quote_id: ev.target.value })}><option value="">—</option>{q.data.quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.vendor} · {money(quote.amount_cents)}</option>)}</select></label>
+        <label>{q.tr('quotes')}<select value={woForm.quote_id} onChange={(ev) => setWoForm({ ...woForm, quote_id: ev.target.value })}><option value="">—</option>{q.data.quotes.filter((quote) => quote.status !== 'rejected').map((quote) => <option key={quote.id} value={quote.id}>{quote.vendor} · {money(quote.amount_cents)}</option>)}</select></label>
         <label>{q.tr('notToExceed')}<input inputMode="decimal" value={woForm.nte} onChange={(ev) => setWoForm({ ...woForm, nte: ev.target.value })} dir="ltr" /></label>
         <label>{q.common('scope')}<input value={woForm.scope} maxLength={4000} onChange={(ev) => setWoForm({ ...woForm, scope: ev.target.value })} /></label>
         <button type="submit" disabled={q.busy} data-track="ui.e96cf59a5b.23">{q.tr('issueWorkOrder')}</button>
