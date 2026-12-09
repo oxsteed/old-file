@@ -22,7 +22,7 @@ export function footerNavigation(user, { showSupportWorkspace = false, visibilit
   const explore = [
     link('/helpers', 'nav.findHelp'),
     link('/restaurants', 'nav.orderFood'),
-    link('/careers', 'footer.browseJobs'),
+    link('/jobs', 'footer.browseJobs'),
     link('/helpers', 'hero.browseHelpers'),
     link('/discover', 'homePage.search.discoverAll'),
     link('/discover', 'footer.topRatedServices'),

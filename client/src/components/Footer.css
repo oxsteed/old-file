@@ -75,6 +75,19 @@
   text-decoration: none;
 }
 
+.site-footer__social-row {
+  display: flex;
+  gap: 1.125rem;
+  margin-top: 1.25rem;
+}
+
+.site-footer__social-row a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--color-text-faint);
+}
+
 .site-footer__newsletter { min-width: 0; }
 
 .site-footer__link-grid {
@@ -174,6 +187,8 @@
   align-items: flex-end;
   gap: 0.75rem;
 }
+
+.site-footer__badge-row { display: flex; gap: 0.75rem; }
 
 /* App Store badge: intentionally near-black in both themes, per the Apple
    badge treatment in the mockup. */

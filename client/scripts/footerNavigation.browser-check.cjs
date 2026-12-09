@@ -24,6 +24,7 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     '../api/businesses': `export const redeemVortexToken=async value=>{window.redeemedInvite=value;return {business_name:'Synthetic Team',role:'employee'};};`,
     '../api/vortex': `export const previewVortexCode=async()=>({business_name:'Synthetic Team',role:'employee'}); export const redeemVortexCode=async()=>({business_name:'Synthetic Team',status:'active'});`,
     '../api/newsletter': `export const subscribeNewsletter=async()=>{window.subscribedNewsletter=true;return {ok:true};};`,
+    '../api/siteLinks': `export const getSiteLinks=async()=>({appStore:'https://apps.apple.com/us/app/oxsteed-marketplace/id6784977367'});`,
     './browserLocation': `export const getSharedBrowserLocation=async()=>null; export const getSharedBrowserLocationResult=async()=>({coords:null,error:'permission_denied'});`,
     '../utils/browserLocation': `export const getSharedBrowserLocation=async()=>null; export const getSharedBrowserLocationResult=async()=>({coords:null,error:'permission_denied'});`,
     '../hooks/useSocket': `export const useSocket=()=>({socket:null});`,
@@ -67,7 +68,7 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.configure);
     // The public footer stays customer-first. Signed-in accounts get their
     // personal entry points, while team/staff workspaces remain access-gated.
-    const expected=[['/helpers','/restaurants','/careers','/helpers','/discover','/discover'],['/direct','/delivery','/media','/products'],['/how-it-works','/tool-rentals','/learn'],['/about','/careers','/careers/employers','/careers/salaries','/careers/interview-tips'],['/login','/join','/dashboard','/dashboard','/oxsteed-credit'],['/support','/support']];
+    const expected=[['/helpers','/restaurants','/jobs','/helpers','/discover','/discover'],['/direct','/delivery','/media','/products'],['/how-it-works','/tool-rentals','/learn'],['/about','/careers','/careers/employers','/careers/salaries','/careers/interview-tips'],['/login','/join','/dashboard','/dashboard','/oxsteed-credit'],['/support','/support']];
     for(const language of ['en','fr','ar'])for(const theme of ['dark','light'])for(const mode of ['guest','customer','helper','business_owner']){
       await page.evaluate(options=>window.configure(options),{mode,language,theme});
       for(const width of [320,390,768,1360,1600]){
@@ -105,6 +106,9 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     await page.locator('.newsletter-signup__button').click();
     await page.locator('.newsletter-signup__success').waitFor();
     assert.equal(await page.evaluate(()=>window.subscribedNewsletter),true,'newsletter posts through the subscribe contract');
+    assert.equal(await page.locator('.site-footer__store-badge').count(),1,'only the prefilled App Store badge renders');
+    assert.equal(await page.locator('.site-footer__store-badge[href="https://apps.apple.com/us/app/oxsteed-marketplace/id6784977367"]').count(),1,'App Store badge links the seeded URL');
+    assert.equal(await page.locator('.site-footer__social-row').count(),0,'unset social links stay hidden');
     await page.locator('.site-footer__cookie-button').focus();await page.keyboard.press('Enter');await page.getByRole('dialog').waitFor();
     assert.equal(await page.getByRole('dialog').count(),1);await page.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('dialog').waitFor({state:'detached'});
     assert.equal(await page.locator('.site-footer__group a[href="/vortex"]').count(),0,'team access is not advertised publicly');
