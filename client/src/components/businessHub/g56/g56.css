@@ -6,6 +6,7 @@
 .g56-list li { padding-block: 6px; border-block-end: 1px solid var(--color-border, #e5e7eb); }
 .g56-ok { color: #047857; }
 .g56-miss { color: #b45309; }
+.g56-note { color: #6b7280; font-size: 0.9em; }
 .g56-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .g56-row label { display: inline-flex; flex-direction: column; gap: 4px; }
 .g56-badge { display: inline-block; padding-inline: 8px; border-radius: 999px; background: #eef2ff; font-size: 0.85em; }

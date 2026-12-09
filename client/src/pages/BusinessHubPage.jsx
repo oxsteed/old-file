@@ -1410,29 +1410,54 @@ function BusinessHubInner() {
       } catch { toast.error(t('businessHub.toastMemberRemoveFail')); }
       return;
     }
-    // 297 (G5-34): show what the removal will move before asking.
+    // 297 (G5-34) / G5-R34 (D-1842): show everything the removal will
+    // move before asking — all 8 preview counts, not just tasks + visits.
     // A failed preview falls back to the plain confirm, never blocks.
     let preview = null;
     try { preview = await getOffboardingPreview(bizId, member.id); } catch { preview = null; }
+    const counts = preview?.counts || {};
+    const blockers = (preview?.blockers || []).filter((b) => b === 'visit_in_progress' || b === 'clocked_in');
+    const blockerText = blockers.map((b) => t(b === 'clocked_in' ? 'businessHub.removeBlockerClockedIn' : 'businessHub.removeBlockerVisitInProgress')).join(' ');
     const label = preview
-      ? t('businessHub.confirmRemoveMemberWithWork', {
+      ? t('businessHub.confirmRemoveMemberFull', {
         name,
-        tasks: preview.counts?.open_tasks ?? 0,
-        visits: preview.counts?.upcoming_visits ?? 0,
-      })
+        tasks: counts.open_tasks ?? 0,
+        visits: counts.upcoming_visits ?? 0,
+        inProgress: counts.in_progress_visits ?? 0,
+        crew: counts.crew_spots ?? 0,
+        exceptions: counts.exceptions_routed_to_me ?? 0,
+        coverage: counts.coverage_claims ?? 0,
+        shifts: counts.future_shifts ?? 0,
+        clockIns: counts.open_clock_ins ?? 0,
+      }) + (blockerText ? ` ${t('businessHub.confirmRemoveMemberBlockers', { blockers: blockerText })}` : '')
       : t('businessHub.confirmRemoveMember', { name });
     if (!window.confirm(label)) return;
+    // G5-R30 (D-1832): blockers need an explicit second confirm — the
+    // removal moves in-progress work to a manager and closes the punch.
+    let overrideBlockers = false;
+    if (blockers.length) {
+      if (!window.confirm(t('businessHub.confirmRemoveMemberOverride', { name }))) return;
+      overrideBlockers = true;
+    }
     try {
       // Active members are kicked via the dedicated remove endpoint.
       // Pending invites — including invites sent to existing users — are
       // cancelled through revokeMember (S-10): the Vortex-gated deny
       // endpoint 503s while Vortex is launch-hidden, which left owners
       // unable to withdraw an invite sent to the wrong person.
-      const removed = await removeMembership(bizId, member.id);
+      const removed = await removeMembership(bizId, member.id, overrideBlockers ? { override_blockers: true } : undefined);
       setLastOffboarding({ name, offboarding: removed?.offboarding || null });
       toast.success(t('businessHub.toastMemberRemoved'));
       await loadTeam();
-    } catch { toast.error(t('businessHub.toastMemberRemoveFail')); }
+    } catch (e) {
+      // Server backstop: a direct call (or a stale preview) that hits a
+      // blocker without the override gets a 409, not a silent removal.
+      if (e?.response?.status === 409 && e?.response?.data?.code === 'remove_blocked') {
+        toast.error(t('businessHub.toastMemberRemoveBlocked'));
+      } else {
+        toast.error(t('businessHub.toastMemberRemoveFail'));
+      }
+    }
   }
 
   async function handleResendInvite(member) {
