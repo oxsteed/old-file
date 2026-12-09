@@ -3,7 +3,17 @@
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, notify, ownerOf } = require('../businessOwner/common');
-const { cents, day, oneOf, property, propertyAccess, propertyPeople } = require('./access');
+const { cents, day, oneOf, property, propertyAccess, propertyPeople, ACTIVE_ASSIGNMENT } = require('./access');
+
+// G6-R50 (slice E): the staff scope fragment, mirroring propertyAccess in
+// ./access. The assignment must be active AND started AND unexpired, and the
+// underlying business membership must be active and unexpired. Slice C
+// (G6-R3) may replace these fragments with a propertyAccess-based check;
+// the semantics are identical by construction.
+const STAFF_SCOPE = (propCol, userParam) => `EXISTS (SELECT 1 FROM property_staff_assignments a
+  JOIN business_members m ON m.business_id=a.business_id AND m.member_id=a.user_id AND m.status='active'
+    AND (m.access_valid_until IS NULL OR m.access_valid_until > NOW()) AND (m.expires_at IS NULL OR m.expires_at > NOW())
+  WHERE a.property_id=${propCol} AND a.user_id=${userParam} AND ${ACTIVE_ASSIGNMENT})`;
 
 const KINDS = ['inspection', 'equipment', 'seasonal', 'vendor'];
 // AppFolio-style make-ready sequence. `after` = steps that must be done first.
@@ -49,6 +59,8 @@ async function scheduleFor(db, businessId, id, user, role, lock) {
 async function completeSchedule(businessId, id, user, role, body) {
   return withTransaction(pool, async db => {
     const s = await scheduleFor(db, businessId, id, user, role, true);
+    // G6-R47 (slice E, D-1871): completing an inactive schedule is refused.
+    if (!s.active) fail(409, 'schedule_inactive');
     const done = day(body?.done_on, 'done_on') || today();
     const next = s.months?.length ? nextSeasonal(done, s.months) : addDays(done, s.interval_days);
     const { rows: [out] } = await db.query('UPDATE property_maintenance_schedules SET last_done_on=$2, next_due_on=$3, alerted_for=NULL WHERE id=$1 RETURNING *', [s.id, done, next]);
@@ -69,6 +81,8 @@ async function updateSchedule(businessId, id, user, role, body) {
 async function bookOccurrence(businessId, id, user, role) {
   return withTransaction(pool, async db => {
     const s = await scheduleFor(db, businessId, id, user, role, true);
+    // G6-R47 (slice E, D-1871): booking against an inactive schedule is refused.
+    if (!s.active) fail(409, 'schedule_inactive');
     const p = await property(db, businessId, s.property_id);
     const { rows: [v] } = s.vendor_id ? await db.query('SELECT name FROM property_vendors WHERE id=$1', [s.vendor_id]) : { rows: [] };
     const { rows: [u] } = s.unit_id ? await db.query('SELECT unit_label FROM property_portfolio_units WHERE id=$1', [s.unit_id]) : { rows: [] };
@@ -86,7 +100,7 @@ async function calendar(businessId, user, role, { from, to, property_id: propert
   const f = day(from, 'from') || today(); const t = day(to, 'to') || addDays(f, 90);
   const admin = ['owner', 'manager'].includes(role);
   if (propertyId) await propertyAccess(pool, businessId, propertyId, user, role);
-  const scope = `($3::uuid IS NULL OR p.id=$3) AND ($4::boolean OR EXISTS (SELECT 1 FROM property_staff_assignments a WHERE a.property_id=p.id AND a.user_id=$5 AND a.status='active' AND (a.ends_at IS NULL OR a.ends_at > NOW())))`;
+  const scope = `($3::uuid IS NULL OR p.id=$3) AND ($4::boolean OR ${STAFF_SCOPE('p.id', '$5')})`;
   const args = [f, t, propertyId || null, admin, user, businessId];
   const { rows } = await pool.query(`
     SELECT 'schedule' AS source, s.id, s.kind, s.title, s.next_due_on AS due_on, p.id AS property_id, p.label AS property, (s.next_due_on < CURRENT_DATE) AS overdue
@@ -113,7 +127,7 @@ async function emergencies(businessId, user, role) {
       EXTRACT(EPOCH FROM (NOW() - r.sla_target_at))/3600 AS hours_overdue
     FROM property_maintenance_requests r LEFT JOIN properties p ON p.id=r.property_id
     WHERE r.business_id=$1 AND r.urgency IN ('emergency','urgent') AND r.status NOT IN ('completed','cancelled','rejected')
-      AND ($2::boolean OR EXISTS (SELECT 1 FROM property_staff_assignments a WHERE a.property_id=r.property_id AND a.user_id=$3 AND a.status='active' AND (a.ends_at IS NULL OR a.ends_at > NOW())))
+      AND ($2::boolean OR ${STAFF_SCOPE('r.property_id', '$3')})
     ORDER BY CASE r.urgency WHEN 'emergency' THEN 0 WHEN 'urgent' THEN 1 ELSE 2 END, r.sla_target_at ASC NULLS LAST, r.created_at DESC`,
   [businessId, admin, user]);
   return { emergencies: rows.map(r => ({ ...r, breached: r.sla_target_at ? new Date(r.sla_target_at) < new Date() : false })) };
@@ -155,7 +169,7 @@ async function slaBreaches(businessId, user, role) {
       EXTRACT(EPOCH FROM (NOW() - r.sla_target_at))/3600 AS hours_overdue
     FROM property_maintenance_requests r LEFT JOIN properties p ON p.id=r.property_id
     WHERE r.business_id=$1 AND r.sla_target_at IS NOT NULL AND r.sla_target_at < NOW() AND r.status NOT IN ('completed','cancelled','rejected')
-      AND EXISTS (SELECT 1 FROM property_staff_assignments a WHERE a.property_id=r.property_id AND a.user_id=$2 AND a.status='active' AND (a.ends_at IS NULL OR a.ends_at > NOW()))
+      AND ${STAFF_SCOPE('r.property_id', '$2')}
     ORDER BY r.sla_target_at`, [businessId, user]);
   return rows;
 }
@@ -188,6 +202,8 @@ async function realertSlaBreach(businessId, requestId, user, role) {
   if (!req) fail(404, 'not_found');
   if (['completed', 'cancelled', 'rejected'].includes(req.status)) fail(409, 'request_closed');
   if (!req.sla_target_at || new Date(req.sla_target_at) >= new Date()) fail(409, 'not_breached');
+  // G6-R51 (slice E): a "Reminder" must not fire before the first alert.
+  if (!req.sla_alerted_at) fail(409, 'sla_not_alerted');
   const owner = (await ownerOf(pool, businessId)).user_id;
   const people = req.property_id ? await propertyPeople(pool, req.property_id, ['manager', 'coverage']) : [];
   const count = (req.sla_realert_count || 0) + 1;
@@ -210,6 +226,10 @@ async function startTurnover(businessId, propertyId, user, body) {
   if (moveOut && moveIn && moveIn < moveOut) invalid('move_in_on');
   const steps = STEPS.map(s => ({ key: s.key, status: 'pending', request_ids: [] }));
   return withTransaction(pool, async db => {
+    // G6-R57 (slice E, D-1874): remember the pre-turnover occupancy on the
+    // move_out_inspection step (no new column allowed); cancel restores it.
+    const { rows: [occ] } = await db.query('SELECT occupancy_status FROM property_portfolio_units WHERE id=$1 FOR UPDATE', [unit]);
+    steps[0].prior_occupancy = occ?.occupancy_status || 'vacant';
     const { rows: [tv] } = await db.query(`INSERT INTO property_turnovers(business_id, property_id, unit_id, move_out_on, move_in_on, steps, created_by) VALUES($1,$2,$3,$4,$5,$6,$7)
       ON CONFLICT DO NOTHING RETURNING *`, [businessId, p.id, unit, moveOut, moveIn, JSON.stringify(steps), user]);
     if (!tv) fail(409, 'turnover_open');
@@ -233,7 +253,16 @@ async function updateStep(businessId, id, stepKey, user, role, body) {
     const step = { ...(state[stepKey] || { key: stepKey, request_ids: [] }) };
     if (Array.isArray(body?.request_ids)) {
       const ids = body.request_ids.map(x => uuid(x, 'request_ids'));
-      if (ids.length) { const { rows } = await db.query('SELECT id FROM property_maintenance_requests WHERE id = ANY($1::uuid[]) AND business_id=$2', [ids, businessId]); if (rows.length !== new Set(ids).size) fail(404, 'not_found'); }
+      if (ids.length) {
+        // G6-R57 (slice E, D-1874): linked repairs must belong to this
+        // turnover's property, not just to the business.
+        const { rows } = await db.query('SELECT id FROM property_maintenance_requests WHERE id = ANY($1::uuid[]) AND business_id=$2 AND property_id=$3', [ids, businessId, tv.property_id]);
+        if (rows.length !== new Set(ids).size) {
+          const { rows: inBiz } = await db.query('SELECT id FROM property_maintenance_requests WHERE id = ANY($1::uuid[]) AND business_id=$2', [ids, businessId]);
+          if (inBiz.length === new Set(ids).size) fail(409, 'turnover_request_wrong_property');
+          fail(404, 'not_found');
+        }
+      }
       step.request_ids = [...new Set(ids)];
     }
     if (status === 'done') {
@@ -264,7 +293,13 @@ async function closeTurnover(businessId, id, user, role, body) {
     const tv = await turnoverFor(db, businessId, id, user, role);
     if (status === 'completed' && tv.status !== 'ready') fail(409, 'turnover_not_ready');
     if (!['open', 'ready'].includes(tv.status)) fail(409, 'turnover_closed');
-    await db.query(`UPDATE property_portfolio_units SET occupancy_status=$2, updated_at=NOW() WHERE id=$1`, [tv.unit_id, status === 'completed' ? 'occupied' : 'vacant']);
+    // G6-R57 (slice E, D-1874): cancel restores the pre-turnover occupancy
+    // remembered on the move_out_inspection step; legacy rows without it
+    // fall back to 'vacant', the previous behavior.
+    const prior = status === 'cancelled'
+      ? (Array.isArray(tv.steps) ? tv.steps.find(s => s.key === 'move_out_inspection')?.prior_occupancy : null) || 'vacant'
+      : 'occupied';
+    await db.query(`UPDATE property_portfolio_units SET occupancy_status=$2, updated_at=NOW() WHERE id=$1`, [tv.unit_id, prior]);
     const { rows: [out] } = await db.query('UPDATE property_turnovers SET status=$2, updated_at=NOW() WHERE id=$1 RETURNING *', [tv.id, status]);
     return out;
   });
@@ -276,7 +311,7 @@ async function turnoverBoard(businessId, user, role) {
       (SELECT COUNT(*)::int FROM property_keys k WHERE k.unit_id=tv.unit_id AND k.status='out') AS keys_out
     FROM property_turnovers tv JOIN property_portfolio_units u ON u.id=tv.unit_id JOIN properties p ON p.id=tv.property_id
     WHERE tv.business_id=$1 AND tv.status IN ('open','ready')
-      AND ($2::boolean OR EXISTS (SELECT 1 FROM property_staff_assignments a WHERE a.property_id=p.id AND a.user_id=$3 AND a.status='active' AND (a.ends_at IS NULL OR a.ends_at > NOW())))
+      AND ($2::boolean OR ${STAFF_SCOPE('p.id', '$3')})
     ORDER BY tv.move_in_on NULLS LAST, tv.created_at`, [businessId, admin, user]);
   return { turnovers: rows.map(r => {
     const done = r.steps.filter(s => s.status === 'done').length;
@@ -336,6 +371,9 @@ async function addInvoice(businessId, user, body) {
     ({ rows: [wo] } = await pool.query(`SELECT o.*, r.property_id, r.unit_id, (SELECT COALESCE(SUM(i.amount_cents),0)::int FROM property_vendor_invoices i WHERE i.work_order_id=o.id AND i.match_status<>'rejected') AS billed
       FROM property_work_orders o JOIN property_maintenance_requests r ON r.id=o.request_id WHERE o.id::text=$1 AND o.business_id=$2`, [String(b.work_order_id), businessId]));
     if (!wo) fail(404, 'not_found');
+    // G6-R58 (slice E, D-1875): refuse invoices against non-issued work
+    // orders instead of letting cancelled-WO invoices into SPEND.
+    if (wo.status !== 'issued') fail(409, 'work_order_not_issued');
     if (wo.vendor_id !== vendor) fail(409, 'invoice_vendor_mismatch');
     propertyId = wo.property_id; unitId = wo.unit_id;
     status = wo.billed + amount <= wo.not_to_exceed_cents ? 'matched' : 'over';
