@@ -1,4 +1,241 @@
 {
+  "foodTrucks": {
+    "kicker": "Food on wheels",
+    "metaTitle": "Food Truck Directory | OxSteed",
+    "metaDesc": "Find food trucks near you and order from them on OxSteed.",
+    "title": "Food Truck Directory",
+    "lead": "Mobile kitchens and street food, all in one place. Every truck below is a listed OxSteed restaurant; where online ordering is on, you can order straight from its page.",
+    "searchLabel": "Search food trucks",
+    "searchPlaceholder": "Search by truck name or dish...",
+    "searchButton": "Search",
+    "loading": "Finding food trucks...",
+    "loadingMore": "Loading...",
+    "loadMore": "Load more trucks",
+    "errorTitle": "We could not load the food trucks",
+    "errorBody": "Something went wrong while loading the directory. Try again.",
+    "errorRetry": "Try again",
+    "emptyTitle": "No food trucks listed yet",
+    "emptyBody": "No food trucks are listed right now. Check back soon, or browse all restaurants.",
+    "emptyBrowseFood": "Browse all restaurants",
+    "resultsCount": "Food trucks found: {{count}}",
+    "card": {
+      "verified": "Verified",
+      "notAcceptingOrders": "Not accepting orders right now",
+      "viewMenu": "View menu"
+    },
+    "ownerTitle": "Run a food truck?",
+    "ownerBody": "List your truck on OxSteed so neighbors can find it, see your menu, and order ahead.",
+    "ownerCta": "List your truck",
+    "browseFood": "Browse all food"
+  },
+  "community": {
+    "kicker": "Neighbors",
+    "metaTitle": "Community Board | OxSteed",
+    "metaDesc": "Recommendations, help, hiring, and local news on OxSteed.",
+    "title": "Community Board",
+    "lead": "The Community Board is where neighbors help neighbors: recommendations, help offered, hiring notices, and local news. Taking part happens on OxSteed's live surfaces, linked below.",
+    "sections": {
+      "about": {
+        "title": "What the board is",
+        "body": "The Community Board is OxSteed's shared neighborhood space. It gathers what locals are sharing: who can help, who is hiring, what is happening nearby, and which local businesses neighbors recommend. There is no separate board to join; the board lives in the things people already do here."
+      },
+      "participate": {
+        "title": "How to take part",
+        "body": "You take part by doing the thing, not by signing up for a list. Post a job when you need help, find a helper when something needs doing, or learn a skill you can offer back.",
+        "postJob": "Post a job",
+        "findHelp": "Find help",
+        "learn": "Learn a skill"
+      },
+      "belongs": {
+        "title": "What belongs here",
+        "body": "Good board posts help a neighbor decide or act. These are the kinds of things that belong:",
+        "item1": "A recommendation for a local business or helper you used.",
+        "item2": "Help you can offer, or help you need, in your neighborhood.",
+        "item3": "A job or gig you are hiring for, or looking for.",
+        "item4": "News about a local event, opening, or closure."
+      },
+      "guidelines": {
+        "title": "A few ground rules",
+        "body": "The board works when everyone treats it like a neighbor's front porch:",
+        "item1": "Be honest about what you offer and what you charge.",
+        "item2": "No spam, no scams, and no posting other people's private details.",
+        "item3": "If something looks wrong, report it to support and we will look."
+      }
+    },
+    "findHelp": "Find help",
+    "postJob": "Post a job",
+    "learn": "Learn"
+  },
+  "blog": {
+    "kicker": "Stories from OxSteed",
+    "metaTitle": "Blog & Local Stories | OxSteed",
+    "metaDesc": "Notes from the OxSteed team about neighbors, local food, and hiring close to home.",
+    "title": "Blog & Local Stories",
+    "lead": "Notes from the OxSteed team about neighbors, local food, and hiring close to home.",
+    "stories": {
+      "neighbors": {
+        "title": "Why we built OxSteed for neighbors first",
+        "meta": "December 2026 · OxSteed team",
+        "p1": "OxSteed started with a simple observation: the people who can fix your sink, cook your dinner, or drive your delivery usually live a few streets away. The marketplace exists to make that distance disappear, so finding help feels like asking a neighbor, not filing a ticket.",
+        "p2": "Everything on the site follows from that: verified profiles, clear prices before you book, and reviews from real completed jobs. If a feature does not help a neighbor trust another neighbor, it does not ship.",
+        "cta": "About OxSteed"
+      },
+      "trucks": {
+        "title": "Food trucks: the smallest restaurants with the biggest reach",
+        "meta": "December 2026 · OxSteed team",
+        "p1": "A food truck is a whole restaurant on four wheels: a menu, regulars, and a kitchen that moves to where people are. For many owners it is the first step into running a food business, with lower costs than a storefront and a direct line to the lunch crowd.",
+        "p2": "That is why the truck directory lists trucks alongside every other restaurant on OxSteed. Find one, see its menu and hours, and order ahead when online ordering is on, so the food is ready when you arrive.",
+        "cta": "Browse food trucks"
+      },
+      "hiring": {
+        "title": "Hiring locally keeps the money close to home",
+        "meta": "December 2026 · OxSteed team",
+        "p1": "When a small business hires someone nearby, the pay stays in the neighborhood: the helper shops locally, the business grows, and the next job goes to another neighbor. Local hiring is the quiet engine behind every strong main street.",
+        "p2": "On OxSteed, businesses post roles and helpers apply with verified work history, so both sides can see who they are dealing with before the first shift. Transparent pay is shown up front, not discovered after the interview.",
+        "cta": "Browse careers"
+      }
+    },
+    "browseFood": "Browse food",
+    "findHelp": "Find help",
+    "aboutOxsteed": "About OxSteed"
+  },
+  "press": {
+    "kicker": "For journalists",
+    "metaTitle": "Press & Newsroom | OxSteed",
+    "metaDesc": "Facts about OxSteed, who to contact, and the latest news.",
+    "title": "Press & Newsroom",
+    "lead": "Facts about OxSteed, who to contact, and the latest news.",
+    "sections": {
+      "about": {
+        "title": "About OxSteed",
+        "body": "OxSteed is a services marketplace that connects neighbors: customers post jobs and order food, local helpers and businesses do the work, and everyone builds a verified history together. The company is based in Springfield, Ohio, and built for local communities."
+      },
+      "contact": {
+        "title": "Press contact",
+        "body": "For press inquiries, interviews, or comment, email the OxSteed team. We reply to press mail at this address."
+      },
+      "brand": {
+        "title": "Name and logo",
+        "body": "OxSteed is written with a capital O and S. For logos and brand assets, write to the press contact above and tell us where the story will run."
+      },
+      "releases": {
+        "title": "Press releases",
+        "body": "Releases from OxSteed, newest first.",
+        "empty": "No press releases have been published yet. When OxSteed has news to share, it will appear here."
+      }
+    },
+    "aboutOxsteed": "About OxSteed",
+    "contactPress": "Contact press"
+  },
+  "faqs": {
+    "kicker": "Help",
+    "metaTitle": "FAQs | OxSteed",
+    "metaDesc": "Answers to common questions about OxSteed: accounts, food orders, jobs, Credit, and support.",
+    "title": "Frequently Asked Questions",
+    "lead": "Quick answers about how OxSteed works. If your question is not here, support is one step away.",
+    "groups": {
+      "start": {
+        "title": "Getting started",
+        "items": {
+          "whatIs": {
+            "q": "What is OxSteed?",
+            "a": "OxSteed is a services marketplace for neighbors: customers find local helpers and businesses, order food from nearby restaurants, and hire for jobs and careers. Everything runs in one account."
+          },
+          "createAccount": {
+            "q": "How do I create an account?",
+            "a": "Choose Join and sign up with your email address. Once your account is ready, you can post jobs, order food, and apply for work from the same place."
+          },
+          "cantSignIn": {
+            "q": "I can't sign in. What do I do?",
+            "a": "Check that you are using the email you signed up with, then use the forgot-password link on the sign-in page to reset your password. If that does not work, contact support."
+          }
+        }
+      },
+      "food": {
+        "title": "Food & ordering",
+        "items": {
+          "howToOrder": {
+            "q": "How do I order food?",
+            "a": "Browse the food directory, open a restaurant, add dishes to your cart, and check out. Checkout only shows the payment methods that restaurant supports."
+          },
+          "trackOrder": {
+            "q": "How do I track my food order?",
+            "a": "Your order confirmation includes a tracking link. Open it any time to see the order’s status; you do not need to sign in to view it."
+          },
+          "paymentMethods": {
+            "q": "Which payment methods can I use?",
+            "a": "It depends on the restaurant. At checkout you will only see the methods that restaurant has set up and that you can use for that order."
+          },
+          "pickupOrDelivery": {
+            "q": "Can I get pickup or delivery?",
+            "a": "It depends on the restaurant. Each restaurant page shows whether it offers pickup, delivery, or dining in, and whether it is accepting orders right now."
+          }
+        }
+      },
+      "jobs": {
+        "title": "Jobs & hiring",
+        "items": {
+          "postJob": {
+            "q": "How do I post a job?",
+            "a": "Choose Post a job and describe the work, the location, and your budget. You will need to sign in first. Helpers can then bid, and you pick the one you want."
+          },
+          "findWork": {
+            "q": "How do I find work on OxSteed?",
+            "a": "Browse open jobs and apply for the ones that fit your skills, or browse careers at local businesses. Your completed work builds the verified history employers look at."
+          },
+          "hireHelper": {
+            "q": "How do I hire a helper?",
+            "a": "Post the job with clear details, review the bids from local helpers, and choose one. You can message the helper before the work starts."
+          }
+        }
+      },
+      "credit": {
+        "title": "OxSteed Credit",
+        "items": {
+          "whatIsCredit": {
+            "q": "What is OxSteed Credit?",
+            "a": "OxSteed Credit is the balance you hold on OxSteed for paying and receiving payment here. You can see it on your Credit page once you are signed in."
+          },
+          "creditBalance": {
+            "q": "Where do I see my Credit balance and statements?",
+            "a": "Your Credit page shows your balance, and your statements show every Credit movement. Both need you to be signed in."
+          }
+        }
+      },
+      "support": {
+        "title": "Safety & support",
+        "items": {
+          "getHelp": {
+            "q": "How do I get help or report a problem?",
+            "a": "Use support escalation to reach the team with the details, or email support@oxsteed.com. Include the order or job number if you have one."
+          },
+          "accountSettings": {
+            "q": "How do I change my account settings?",
+            "a": "Open Settings from your account. There you can change your password, turn on two-factor authentication and passkeys, review sessions, and manage notifications."
+          },
+          "privacy": {
+            "q": "How is my information handled?",
+            "a": "Read the privacy policy for the full picture on what is collected, why, and the controls you have, including Do not sell or share."
+          }
+        }
+      }
+    },
+    "links": {
+      "about": "About OxSteed",
+      "join": "Join OxSteed",
+      "resetPassword": "Reset your password",
+      "browseFood": "Browse food",
+      "postJob": "Post a job",
+      "browseJobs": "Browse jobs",
+      "credit": "OxSteed Credit",
+      "statements": "Credit statements",
+      "support": "Contact support",
+      "settings": "Account settings",
+      "privacy": "Privacy policy"
+    },
+    "contactSupport": "Contact support",
+    "howItWorks": "How it works"
+  },
   "accessControl": {
     "level": {
       "public": "Public",

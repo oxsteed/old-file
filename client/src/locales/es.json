@@ -1,4 +1,241 @@
 {
+  "foodTrucks": {
+    "kicker": "Comida sobre ruedas",
+    "metaTitle": "Directorio de food trucks | OxSteed",
+    "metaDesc": "Encuentra food trucks cerca de ti y pide en OxSteed.",
+    "title": "Directorio de food trucks",
+    "lead": "Cocinas móviles y comida callejera, todo en un solo lugar. Cada camión es un restaurante registrado en OxSteed; donde el pedido en línea está activo, puedes pedir directamente desde su página.",
+    "searchLabel": "Buscar food trucks",
+    "searchPlaceholder": "Busca por nombre del camión o plato...",
+    "searchButton": "Buscar",
+    "loading": "Buscando food trucks...",
+    "loadingMore": "Cargando...",
+    "loadMore": "Cargar más camiones",
+    "errorTitle": "No pudimos cargar los food trucks",
+    "errorBody": "Algo salió mal al cargar el directorio. Inténtalo de nuevo.",
+    "errorRetry": "Intentar de nuevo",
+    "emptyTitle": "Aún no hay food trucks registrados",
+    "emptyBody": "No hay food trucks registrados en este momento. Vuelve pronto o explora todos los restaurantes.",
+    "emptyBrowseFood": "Ver todos los restaurantes",
+    "resultsCount": "Food trucks encontrados: {{count}}",
+    "card": {
+      "verified": "Verificado",
+      "notAcceptingOrders": "No acepta pedidos ahora",
+      "viewMenu": "Ver menú"
+    },
+    "ownerTitle": "¿Tienes un food truck?",
+    "ownerBody": "Registra tu camión en OxSteed para que los vecinos lo encuentren, vean tu menú y pidan con anticipación.",
+    "ownerCta": "Registra tu camión",
+    "browseFood": "Ver toda la comida"
+  },
+  "community": {
+    "kicker": "Vecinos",
+    "metaTitle": "Tablón comunitario | OxSteed",
+    "metaDesc": "Recomendaciones, ayuda, empleo y noticias locales en OxSteed.",
+    "title": "Tablón comunitario",
+    "lead": "El tablón comunitario es donde los vecinos se ayudan: recomendaciones, ayuda ofrecida, avisos de empleo y noticias locales. Participar es usar las funciones de OxSteed, enlazadas abajo.",
+    "sections": {
+      "about": {
+        "title": "Qué es el tablón",
+        "body": "El tablón comunitario es el espacio compartido del vecindario en OxSteed. Reúne lo que comparten los vecinos: quién puede ayudar, quién contrata, qué pasa cerca y qué negocios locales recomiendan los vecinos. No hay que unirse a un tablón aparte; el tablón vive en lo que la gente ya hace aquí."
+      },
+      "participate": {
+        "title": "Cómo participar",
+        "body": "Se participa haciendo la acción, no apuntándose a una lista. Publica un trabajo cuando necesites ayuda, busca un ayudante cuando algo necesite hacerse, o aprende una habilidad que puedas ofrecer.",
+        "postJob": "Publicar un trabajo",
+        "findHelp": "Buscar ayuda",
+        "learn": "Aprender una habilidad"
+      },
+      "belongs": {
+        "title": "Qué cabe aquí",
+        "body": "Una buena publicación ayuda a un vecino a decidir o actuar. Estas son las cosas que caben:",
+        "item1": "Una recomendación de un negocio local o ayudante que hayas usado.",
+        "item2": "Ayuda que puedes ofrecer, o ayuda que necesitas, en tu vecindario.",
+        "item3": "Un trabajo o encargo para el que contratas, o que buscas.",
+        "item4": "Noticias de un evento, apertura o cierre local."
+      },
+      "guidelines": {
+        "title": "Algunas reglas básicas",
+        "body": "El tablón funciona cuando todos lo tratan como el porche de un vecino:",
+        "item1": "Sé honesto sobre lo que ofreces y lo que cobras.",
+        "item2": "Nada de spam, estafas ni publicar datos privados de otros.",
+        "item3": "Si algo parece incorrecto, repórtalo a soporte y lo revisaremos."
+      }
+    },
+    "findHelp": "Buscar ayuda",
+    "postJob": "Publicar un trabajo",
+    "learn": "Aprender"
+  },
+  "blog": {
+    "kicker": "Historias de OxSteed",
+    "metaTitle": "Blog e historias locales | OxSteed",
+    "metaDesc": "Notas del equipo de OxSteed sobre vecinos, comida local y contratación cercana.",
+    "title": "Blog e historias locales",
+    "lead": "Notas del equipo de OxSteed sobre vecinos, comida local y contratación cerca de casa.",
+    "stories": {
+      "neighbors": {
+        "title": "Por qué construimos OxSteed pensando primero en los vecinos",
+        "meta": "Diciembre de 2026 · Equipo de OxSteed",
+        "p1": "OxSteed nació de una observación simple: las personas que pueden arreglar tu fregadero, cocinar tu cena o entregar tu pedido suelen vivir a unas calles de distancia. El mercado existe para que esa distancia desaparezca, y encontrar ayuda se sienta como pedirle a un vecino, no como abrir un ticket.",
+        "p2": "Todo en el sitio se sigue de ahí: perfiles verificados, precios claros antes de reservar y reseñas de trabajos reales completados. Si una función no ayuda a un vecino a confiar en otro vecino, no se publica.",
+        "cta": "Sobre OxSteed"
+      },
+      "trucks": {
+        "title": "Food trucks: los restaurantes más pequeños con mayor alcance",
+        "meta": "Diciembre de 2026 · Equipo de OxSteed",
+        "p1": "Un food truck es un restaurante completo sobre cuatro ruedas: un menú, clientes habituales y una cocina que se mueve hacia donde está la gente. Para muchos dueños es el primer paso para tener un negocio de comida, con costos menores que un local y una línea directa con la gente del almuerzo.",
+        "p2": "Por eso el directorio de camiones muestra los camiones junto a todos los demás restaurantes de OxSteed. Encuentra uno, mira su menú y horarios, y pide con anticipación cuando el pedido en línea esté activo, para que la comida esté lista cuando llegues.",
+        "cta": "Ver food trucks"
+      },
+      "hiring": {
+        "title": "Contratar localmente mantiene el dinero cerca de casa",
+        "meta": "Diciembre de 2026 · Equipo de OxSteed",
+        "p1": "Cuando un pequeño negocio contrata a alguien cercano, el pago se queda en el vecindario: el ayudante compra localmente, el negocio crece y el siguiente trabajo va a otro vecino. La contratación local es el motor silencioso de cada calle principal fuerte.",
+        "p2": "En OxSteed, los negocios publican puestos y los ayudantes aplican con historial de trabajo verificado, así ambas partes pueden ver con quién tratan antes del primer turno. El pago transparente se muestra por adelantado, no se descubre después de la entrevista.",
+        "cta": "Ver empleos"
+      }
+    },
+    "browseFood": "Ver comida",
+    "findHelp": "Buscar ayuda",
+    "aboutOxsteed": "Sobre OxSteed"
+  },
+  "press": {
+    "kicker": "Para periodistas",
+    "metaTitle": "Prensa y sala de noticias | OxSteed",
+    "metaDesc": "Datos sobre OxSteed, a quién contactar y las últimas noticias.",
+    "title": "Prensa y sala de noticias",
+    "lead": "Datos sobre OxSteed, a quién contactar y las últimas noticias.",
+    "sections": {
+      "about": {
+        "title": "Sobre OxSteed",
+        "body": "OxSteed es un mercado de servicios que conecta vecinos: los clientes publican trabajos y piden comida, los ayudantes y negocios locales hacen el trabajo, y todos construyen juntos un historial verificado. La empresa tiene su sede en Springfield, Ohio, y está hecha para las comunidades locales."
+      },
+      "contact": {
+        "title": "Contacto de prensa",
+        "body": "Para consultas de prensa, entrevistas o comentarios, escribe al equipo de OxSteed. Respondemos al correo de prensa en esta dirección."
+      },
+      "brand": {
+        "title": "Nombre y logotipo",
+        "body": "OxSteed se escribe con O y S mayúsculas. Para logotipos y recursos de marca, escribe al contacto de prensa y cuéntanos dónde se publicará la historia."
+      },
+      "releases": {
+        "title": "Comunicados de prensa",
+        "body": "Comunicados de OxSteed, del más reciente al más antiguo.",
+        "empty": "Aún no se ha publicado ningún comunicado de prensa. Cuando OxSteed tenga noticias para compartir, aparecerán aquí."
+      }
+    },
+    "aboutOxsteed": "Sobre OxSteed",
+    "contactPress": "Contactar prensa"
+  },
+  "faqs": {
+    "kicker": "Ayuda",
+    "metaTitle": "Preguntas frecuentes | OxSteed",
+    "metaDesc": "Respuestas a preguntas comunes sobre OxSteed: cuentas, pedidos de comida, trabajos, Credit y soporte.",
+    "title": "Preguntas frecuentes",
+    "lead": "Respuestas rápidas sobre cómo funciona OxSteed. Si tu pregunta no está aquí, el soporte está a un paso.",
+    "groups": {
+      "start": {
+        "title": "Primeros pasos",
+        "items": {
+          "whatIs": {
+            "q": "¿Qué es OxSteed?",
+            "a": "OxSteed es un mercado de servicios para vecinos: los clientes encuentran ayudantes y negocios locales, piden comida de restaurantes cercanos y contratan para trabajos y empleos. Todo funciona con una sola cuenta."
+          },
+          "createAccount": {
+            "q": "¿Cómo creo una cuenta?",
+            "a": "Elige Unirse y regístrate con tu correo electrónico. Cuando tu cuenta esté lista, podrás publicar trabajos, pedir comida y solicitar empleo desde el mismo lugar."
+          },
+          "cantSignIn": {
+            "q": "No puedo iniciar sesión. ¿Qué hago?",
+            "a": "Comprueba que usas el correo con el que te registraste y luego usa el enlace de contraseña olvidada en la página de inicio de sesión para restablecerla. Si no funciona, contacta con soporte."
+          }
+        }
+      },
+      "food": {
+        "title": "Comida y pedidos",
+        "items": {
+          "howToOrder": {
+            "q": "¿Cómo pido comida?",
+            "a": "Explora el directorio de comida, abre un restaurante, añade platos a tu carrito y paga. En el pago solo verás los métodos que ese restaurante admite."
+          },
+          "trackOrder": {
+            "q": "¿Cómo sigo mi pedido de comida?",
+            "a": "Tu confirmación de pedido incluye un enlace de seguimiento. Ábrelo cuando quieras para ver el estado del pedido; no necesitas iniciar sesión para verlo."
+          },
+          "paymentMethods": {
+            "q": "¿Qué métodos de pago puedo usar?",
+            "a": "Depende del restaurante. Al pagar solo verás los métodos que ese restaurante ha configurado y que puedes usar para ese pedido."
+          },
+          "pickupOrDelivery": {
+            "q": "¿Puedo pedir para recoger o a domicilio?",
+            "a": "Depende del restaurante. Cada página de restaurante indica si ofrece recogida, entrega a domicilio o comer en el local, y si acepta pedidos en este momento."
+          }
+        }
+      },
+      "jobs": {
+        "title": "Trabajos y contratación",
+        "items": {
+          "postJob": {
+            "q": "¿Cómo publico un trabajo?",
+            "a": "Elige Publicar un trabajo y describe el trabajo, la ubicación y tu presupuesto. Primero tendrás que iniciar sesión. Los ayudantes podrán ofertar y tú elegirás a quien quieras."
+          },
+          "findWork": {
+            "q": "¿Cómo encuentro trabajo en OxSteed?",
+            "a": "Explora los trabajos abiertos y solicita los que se ajusten a tus habilidades, o explora empleos en negocios locales. Tu trabajo completado construye el historial verificado que miran los empleadores."
+          },
+          "hireHelper": {
+            "q": "¿Cómo contrato a un ayudante?",
+            "a": "Publica el trabajo con detalles claros, revisa las ofertas de ayudantes locales y elige uno. Puedes enviarle un mensaje antes de que empiece el trabajo."
+          }
+        }
+      },
+      "credit": {
+        "title": "OxSteed Credit",
+        "items": {
+          "whatIsCredit": {
+            "q": "¿Qué es OxSteed Credit?",
+            "a": "OxSteed Credit es el saldo que tienes en OxSteed para pagar y recibir pagos aquí. Puedes verlo en tu página de Credit cuando hayas iniciado sesión."
+          },
+          "creditBalance": {
+            "q": "¿Dónde veo mi saldo y extractos de Credit?",
+            "a": "Tu página de Credit muestra tu saldo y tus extractos muestran cada movimiento de Credit. Para ambas necesitas haber iniciado sesión."
+          }
+        }
+      },
+      "support": {
+        "title": "Seguridad y soporte",
+        "items": {
+          "getHelp": {
+            "q": "¿Cómo obtengo ayuda o reporto un problema?",
+            "a": "Usa la escalación de soporte para contactar al equipo con los detalles, o escribe a support@oxsteed.com. Incluye el número de pedido o trabajo si lo tienes."
+          },
+          "accountSettings": {
+            "q": "¿Cómo cambio la configuración de mi cuenta?",
+            "a": "Abre Configuración desde tu cuenta. Allí puedes cambiar tu contraseña, activar la autenticación de dos factores y las passkeys, revisar sesiones y gestionar notificaciones."
+          },
+          "privacy": {
+            "q": "¿Cómo se maneja mi información?",
+            "a": "Lee la política de privacidad para ver el panorama completo sobre qué se recopila, por qué y qué controles tienes, incluido No vender ni compartir."
+          }
+        }
+      }
+    },
+    "links": {
+      "about": "Sobre OxSteed",
+      "join": "Unirse a OxSteed",
+      "resetPassword": "Restablecer tu contraseña",
+      "browseFood": "Ver comida",
+      "postJob": "Publicar un trabajo",
+      "browseJobs": "Ver trabajos",
+      "credit": "OxSteed Credit",
+      "statements": "Extractos de Credit",
+      "support": "Contactar soporte",
+      "settings": "Configuración de cuenta",
+      "privacy": "Política de privacidad"
+    },
+    "contactSupport": "Contactar soporte",
+    "howItWorks": "Cómo funciona"
+  },
   "accessControl": {
     "level": {
       "public": "Público",
