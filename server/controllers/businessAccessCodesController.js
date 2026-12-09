@@ -438,6 +438,7 @@ exports.redeemCode = async (req, res, next) => {
             SET status = $1,
                 role = $2,
                 accepted_at = $3,
+                expires_at = NULL,
                 role_updated_at = NOW(),
                 role_updated_by = $4
           WHERE id = $5
@@ -581,7 +582,7 @@ exports.approveMembership = async (req, res, next) => {
     }
     const { rows, rowCount } = await pool.query(
       `UPDATE business_members
-          SET status = 'active', accepted_at = COALESCE(accepted_at, NOW())
+          SET status = 'active', accepted_at = COALESCE(accepted_at, NOW()), expires_at = NULL
         WHERE id = $1 AND business_id = $2 AND status = 'pending'
         RETURNING id, member_id, role`,
       [mid, req.business.id]

@@ -223,6 +223,46 @@ describeDb('Slice B item 11: rehire is an invite, not a restore', () => {
     expect(String(off.rehired_membership_id)).toBe(String(invite.id));
   });
 
+  test('G5-R1: accepting an invite clears the invite TTL so the member stays in ACTIVE_MEMBER', async () => {
+    const fresh = crypto.randomUUID();
+    const freshEmail = `g5r1-${fresh}@example.invalid`;
+    await db.query(
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active)
+       VALUES ($1, $2, 'x', 'G5R1', 'Fixture', 'customer', TRUE, TRUE)`,
+      [fresh, freshEmail],
+    );
+    const { rows: [{ id: inviteId }] } = await db.query(
+      `INSERT INTO business_members (business_id, owner_id, member_id, invite_email, role, status, expires_at)
+       VALUES ($1, $2, $3, $4, 'employee', 'pending', NOW() + INTERVAL '13 days') RETURNING id`,
+      [businessId, owner, fresh, freshEmail],
+    );
+    try {
+      const res = await request(app)
+        .post(`/api/businesses/invitations/${inviteId}/accept`)
+        .set('x-test-user', fresh)
+        .set('x-test-user-email', freshEmail);
+      expect(res.status).toBe(200);
+      expect(res.body.member.status).toBe('active');
+      const { rows: [row] } = await db.query('SELECT status, expires_at FROM business_members WHERE id = $1', [inviteId]);
+      expect(row.status).toBe('active');
+      // Pre-fix the accept left expires_at set, so the member silently fell
+      // out of the Groups 5-6 ACTIVE_MEMBER predicate 14 days after the
+      // invite was issued (requestPermission 409s, dispatch pickers drop
+      // them). The accept must clear it.
+      expect(row.expires_at).toBeNull();
+      const { rows: [live] } = await db.query(
+        `SELECT 1 FROM business_members WHERE id = $1 AND status='active' AND member_id IS NOT NULL
+          AND (access_valid_until IS NULL OR access_valid_until > NOW())
+          AND (expires_at IS NULL OR expires_at > NOW())`,
+        [inviteId],
+      );
+      expect(live).toBeDefined();
+    } finally {
+      await db.query('DELETE FROM notifications WHERE user_id = $1', [fresh]);
+      await db.query('DELETE FROM business_members WHERE id = $1', [inviteId]);
+    }
+  });
+
   test('BT-10: rehire by email alone is rejected (no email oracle)', async () => {
     actAs(manager, 'manager');
     const res = await call(manager, 'post', `/api/businesses/${businessId}/members/rehire`, { email: memberEmail });

@@ -943,7 +943,8 @@ async function acceptInvitation(req, res) {
         `UPDATE business_members
          SET status      = 'active',
              member_id   = $1,
-             accepted_at = NOW()
+             accepted_at = NOW(),
+             expires_at  = NULL
          WHERE id        = $2
            AND (member_id = $1 OR invite_email = $3)
            AND status    = 'pending'
