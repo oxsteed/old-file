@@ -39,6 +39,10 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 import { subscribeSocketReconnect } from './hooks/useSocket';
 import { routeLoaders } from './utils/routePrefetch';
 const ImpersonatePage = lazyWithRetry(() => import('./pages/ImpersonatePage'));
+// Page Visibility (D-1763): admin-only banner, lazy so its code stays out
+// of the PWA startup bundle; it renders null for everyone except admins
+// on a hidden page.
+const HiddenPageBanner = lazyWithRetry(() => import('./components/HiddenPageBanner'));
 const HomePage = lazyWithRetry(() => import('./pages/HomePage'));
 const StarterHome = lazyWithRetry(() => import('./components/featureAccess/StarterHome'));
 const Login = lazyWithRetry(() => import('./pages/Login'));
@@ -512,6 +516,17 @@ export default function App() {
   const isStatusHost = typeof window !== 'undefined'
     && window.location.hostname.toLowerCase() === 'status.oxsteed.com';
 
+  // Page Visibility (D-1760): warm the hidden-patterns cache once per
+  // session. Render paths (nav, footer, palette) only read the pure
+  // match cache; they must never fire a fetch during render, or inert
+  // sandboxes (customerProfilePreview fixture) see an unexpected fetch.
+  // The fetch layer is dynamically imported so its code stays out of the
+  // PWA startup bundle. Later renders filter with warm data, and the
+  // server still 404s a hidden page until then.
+  useEffect(() => {
+    import('./utils/pageVisibilityClient').then((m) => m.ensureHiddenPagePatterns());
+  }, []);
+
   // Hide the AI support launcher on Media pages.
   function SupportWidgetGate() {
     const { pathname } = useLocation();
@@ -545,6 +560,9 @@ export default function App() {
                 <RouteMeta />
                 <PageviewBeacon />
                 <ImpersonationBanner />
+                <Suspense fallback={null}>
+                  <HiddenPageBanner />
+                </Suspense>
                 <Toaster position="top-right" toastOptions={{ duration: 4000 }} />
                 <CommandPalette />
                 <PwaInstallPrompt />

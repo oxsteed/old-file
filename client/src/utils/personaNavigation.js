@@ -2,6 +2,7 @@
 // The server-owned GET /api/me/access snapshot is the only source of protected
 // destinations. Persona labels are descriptive metadata used to group and
 // emphasize links; they cannot grant access.
+import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
 
 export const PERSONA_NAVIGATION_CATALOG = Object.freeze([
   { id: 'customer', variants: ['customer', 'restaurant_customer'], scope: 'personal', primary: 'home', setup: [], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
@@ -294,7 +295,10 @@ export function deriveAdaptiveNavigation(projection, { showSupportWorkspace = fa
   ];
   if (!isProjectionReady(projection)) {
     account.push(link('settings', '/settings', 'nav.settings', { section: 'account' }), link('help', '/support', 'nav.help', { section: 'account' }), link('wallet', '/wallet', 'nav.wallet', { section: 'money' }), link('statements', '/statements', 'statementCenter.title', { section: 'money' }));
-    return { mode: 'customer', primary, account, workspaces: [], personas: ['customer'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'], showBusinessSwitcher: false, projectionNotice };
+    // Page Visibility (D-1760): drop links to hidden pages. The filter is
+    // a no-op until the one-per-session hidden-patterns fetch resolves;
+    // the server still 404s a hidden page in the meantime.
+    return { mode: 'customer', primary: filterVisiblePageLinks(primary), account: filterVisiblePageLinks(account), workspaces: [], personas: ['customer'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'], showBusinessSwitcher: false, projectionNotice };
   }
 
   const access = projection.access;
@@ -339,6 +343,8 @@ export function deriveAdaptiveNavigation(projection, { showSupportWorkspace = fa
   const staffAccess = showSupportWorkspace || (access.personal || []).some((capability) => STAFF_CAPABILITIES.has(capability));
   if (staffAccess) addUnique(account, link('support', '/support/agent', 'nav.supportWorkspace', { staffShell: true, section: 'account' }));
   account.push(link('settings', '/settings', 'nav.settings', { section: 'account' }), link('help', '/support', 'nav.help', { section: 'account' }), link('wallet', '/wallet', 'nav.wallet', { section: 'money' }), link('statements', '/statements', 'statementCenter.title', { section: 'money' }));
-  return { mode: 'customer', primary, account, workspaces, personas: personas.length ? personas : ['customer'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'], showBusinessSwitcher: hasBusinessWorkspace, projectionNotice };
+  // Page Visibility (D-1760): drop links to hidden pages (see the
+  // not-ready return above for the same note).
+  return { mode: 'customer', primary: filterVisiblePageLinks(primary), account: filterVisiblePageLinks(account), workspaces: filterVisiblePageLinks(workspaces), personas: personas.length ? personas : ['customer'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'], showBusinessSwitcher: hasBusinessWorkspace, projectionNotice };
 }
 

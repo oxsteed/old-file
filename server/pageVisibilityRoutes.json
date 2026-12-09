@@ -1,0 +1,1522 @@
+[
+  {
+    "path": "/",
+    "section": "home",
+    "title": "Home"
+  },
+  {
+    "path": "/about",
+    "section": "about",
+    "title": "About"
+  },
+  {
+    "path": "/accessibility",
+    "section": "accessibility",
+    "title": "Accessibility"
+  },
+  {
+    "path": "/activity",
+    "section": "activity",
+    "title": "Activity"
+  },
+  {
+    "path": "/affiliate",
+    "section": "affiliate",
+    "title": "Affiliate"
+  },
+  {
+    "path": "/agreements/:id",
+    "section": "agreements",
+    "title": "Agreements Id"
+  },
+  {
+    "path": "/agreements/new",
+    "section": "agreements",
+    "title": "New Agreement"
+  },
+  {
+    "path": "/b/:businessId",
+    "section": "b",
+    "title": "Business Page"
+  },
+  {
+    "path": "/bids/:bidId",
+    "section": "bids",
+    "title": "Bid Detail"
+  },
+  {
+    "path": "/book/:id",
+    "section": "book",
+    "title": "Book"
+  },
+  {
+    "path": "/book/business/:id",
+    "section": "book",
+    "title": "Book a Business"
+  },
+  {
+    "path": "/business-hub",
+    "section": "business-hub",
+    "title": "Business Hub"
+  },
+  {
+    "path": "/business-launch-status",
+    "section": "business-launch-status",
+    "title": "Business Launch Status"
+  },
+  {
+    "path": "/business/:businessId/beauty-intake",
+    "section": "business",
+    "title": "Business Business Id Beauty Intake"
+  },
+  {
+    "path": "/business/:businessId/careers",
+    "section": "business",
+    "title": "Business Business Id Careers"
+  },
+  {
+    "path": "/business/:businessId/continuity-intake",
+    "section": "business",
+    "title": "Business Business Id Continuity Intake"
+  },
+  {
+    "path": "/business/:businessId/creative-intake",
+    "section": "business",
+    "title": "Business Business Id Creative Intake"
+  },
+  {
+    "path": "/business/:businessId/maintenance-request",
+    "section": "business",
+    "title": "Business Business Id Maintenance Request"
+  },
+  {
+    "path": "/business/:businessId/onboarding",
+    "section": "business",
+    "title": "Business Business Id Onboarding"
+  },
+  {
+    "path": "/business/:businessId/professional-intake",
+    "section": "business",
+    "title": "Business Business Id Professional Intake"
+  },
+  {
+    "path": "/business/:businessId/trades-request",
+    "section": "business",
+    "title": "Business Business Id Trades Request"
+  },
+  {
+    "path": "/business/:businessId/workspace",
+    "section": "business",
+    "title": "Business Business Id Workspace"
+  },
+  {
+    "path": "/business/:businessId/workspace/:tab",
+    "section": "business",
+    "title": "Business Business Id Workspace Tab"
+  },
+  {
+    "path": "/business/:id",
+    "section": "business",
+    "title": "Business Profile"
+  },
+  {
+    "path": "/business/:id/ai-preview",
+    "section": "business",
+    "title": "Business Id Ai Preview"
+  },
+  {
+    "path": "/business/edit-profile",
+    "section": "business",
+    "title": "Edit Business Profile"
+  },
+  {
+    "path": "/business/statements",
+    "section": "business",
+    "title": "Business Statements"
+  },
+  {
+    "path": "/businesses/public/:businessId",
+    "section": "businesses",
+    "title": "Business Page"
+  },
+  {
+    "path": "/calendar",
+    "section": "calendar",
+    "title": "Calendar"
+  },
+  {
+    "path": "/calendar/appointments/:appointmentId",
+    "section": "calendar",
+    "title": "Calendar Appointments Appointment Id"
+  },
+  {
+    "path": "/car-care",
+    "section": "car-care",
+    "title": "Car Care"
+  },
+  {
+    "path": "/careers",
+    "section": "careers",
+    "title": "Careers"
+  },
+  {
+    "path": "/careers/:id",
+    "section": "careers",
+    "title": "Career Opening"
+  },
+  {
+    "path": "/careers/:id/confirm",
+    "section": "careers",
+    "title": "Careers Id Confirm"
+  },
+  {
+    "path": "/careers/employers",
+    "section": "careers",
+    "title": "Career Employers"
+  },
+  {
+    "path": "/careers/employers/:slug",
+    "section": "careers",
+    "title": "Careers Employers Slug"
+  },
+  {
+    "path": "/careers/interview-room/:id",
+    "section": "careers",
+    "title": "Careers Interview Room Id"
+  },
+  {
+    "path": "/careers/interview-tips",
+    "section": "careers",
+    "title": "Interview Tips"
+  },
+  {
+    "path": "/careers/me",
+    "section": "careers",
+    "title": "My Career Applications"
+  },
+  {
+    "path": "/careers/salaries",
+    "section": "careers",
+    "title": "Career Salaries"
+  },
+  {
+    "path": "/cart/:cartId",
+    "section": "cart",
+    "title": "Cart Cart Id"
+  },
+  {
+    "path": "/checkout/:cartId",
+    "section": "checkout",
+    "title": "Checkout Cart Id"
+  },
+  {
+    "path": "/consultant-availability",
+    "section": "consultant-availability",
+    "title": "Consultant Availability"
+  },
+  {
+    "path": "/consultants/:userId",
+    "section": "consultants",
+    "title": "Consultants User Id"
+  },
+  {
+    "path": "/consulting",
+    "section": "consulting",
+    "title": "Consulting"
+  },
+  {
+    "path": "/consulting-intake",
+    "section": "consulting-intake",
+    "title": "Consulting Intake"
+  },
+  {
+    "path": "/consulting/contractor-dashboard",
+    "section": "consulting",
+    "title": "Consulting Contractor Dashboard"
+  },
+  {
+    "path": "/consulting/portal",
+    "section": "consulting",
+    "title": "Consulting Portal"
+  },
+  {
+    "path": "/cookie-policy",
+    "section": "cookie-policy",
+    "title": "Cookie Policy"
+  },
+  {
+    "path": "/credit/apply",
+    "section": "credit",
+    "title": "Credit Apply"
+  },
+  {
+    "path": "/dashboard",
+    "section": "dashboard",
+    "title": "Dashboard"
+  },
+  {
+    "path": "/dashboard/ai-preview",
+    "section": "dashboard",
+    "title": "Dashboard Ai Preview"
+  },
+  {
+    "path": "/dashboard/edit-profile",
+    "section": "dashboard",
+    "title": "Dashboard Edit Profile"
+  },
+  {
+    "path": "/delivery",
+    "section": "delivery",
+    "title": "Delivery"
+  },
+  {
+    "path": "/delivery/jobs/:id",
+    "section": "delivery",
+    "title": "Delivery Jobs Id"
+  },
+  {
+    "path": "/delivery/operations",
+    "section": "delivery",
+    "title": "Delivery Operations"
+  },
+  {
+    "path": "/delivery/operations/tracking/:id",
+    "section": "delivery",
+    "title": "Delivery Operations Tracking Id"
+  },
+  {
+    "path": "/delivery/payouts",
+    "section": "delivery",
+    "title": "Delivery Payouts"
+  },
+  {
+    "path": "/delivery/payouts/:payoutId",
+    "section": "delivery",
+    "title": "Delivery Payouts Payout Id"
+  },
+  {
+    "path": "/delivery/shifts",
+    "section": "delivery",
+    "title": "Delivery Shifts"
+  },
+  {
+    "path": "/delivery/weekly-report",
+    "section": "delivery",
+    "title": "Delivery Weekly Report"
+  },
+  {
+    "path": "/direct",
+    "section": "direct",
+    "title": "Direct"
+  },
+  {
+    "path": "/direct/account",
+    "section": "direct",
+    "title": "Direct Account"
+  },
+  {
+    "path": "/direct/admin",
+    "section": "direct",
+    "title": "Direct Admin"
+  },
+  {
+    "path": "/direct/admin/calendar",
+    "section": "direct",
+    "title": "Direct Admin Calendar"
+  },
+  {
+    "path": "/direct/admin/catalog",
+    "section": "direct",
+    "title": "Direct Admin Catalog"
+  },
+  {
+    "path": "/direct/admin/customers/:userId",
+    "section": "direct",
+    "title": "Direct Admin Customers User Id"
+  },
+  {
+    "path": "/direct/admin/dashboard",
+    "section": "direct",
+    "title": "Direct Admin Dashboard"
+  },
+  {
+    "path": "/direct/admin/email-test",
+    "section": "direct",
+    "title": "Direct Admin Email Test"
+  },
+  {
+    "path": "/direct/admin/inbox",
+    "section": "direct",
+    "title": "Direct Admin Inbox"
+  },
+  {
+    "path": "/direct/admin/jobs/:id",
+    "section": "direct",
+    "title": "Direct Admin Jobs Id"
+  },
+  {
+    "path": "/direct/admin/payments/:id",
+    "section": "direct",
+    "title": "Direct Admin Payments Id"
+  },
+  {
+    "path": "/direct/admin/quotes/:id",
+    "section": "direct",
+    "title": "Direct Admin Quotes Id"
+  },
+  {
+    "path": "/direct/admin/reports",
+    "section": "direct",
+    "title": "Direct Admin Reports"
+  },
+  {
+    "path": "/direct/admin/settings",
+    "section": "direct",
+    "title": "Direct Admin Settings"
+  },
+  {
+    "path": "/direct/admin/team",
+    "section": "direct",
+    "title": "Direct Admin Team"
+  },
+  {
+    "path": "/direct/book-slot",
+    "section": "direct",
+    "title": "Direct Book Slot"
+  },
+  {
+    "path": "/direct/book/:id",
+    "section": "direct",
+    "title": "Direct Book Id"
+  },
+  {
+    "path": "/direct/history",
+    "section": "direct",
+    "title": "Direct History"
+  },
+  {
+    "path": "/direct/jobs/:id",
+    "section": "direct",
+    "title": "Direct Jobs Id"
+  },
+  {
+    "path": "/direct/jobs/:id/change",
+    "section": "direct",
+    "title": "Direct Jobs Id Change"
+  },
+  {
+    "path": "/direct/payments/:id",
+    "section": "direct",
+    "title": "Direct Payments Id"
+  },
+  {
+    "path": "/direct/payments/:id/proof",
+    "section": "direct",
+    "title": "Direct Payments Id Proof"
+  },
+  {
+    "path": "/direct/quotes/:id",
+    "section": "direct",
+    "title": "Direct Quotes Id"
+  },
+  {
+    "path": "/direct/request-quote",
+    "section": "direct",
+    "title": "Direct Request Quote"
+  },
+  {
+    "path": "/direct/request-quote/thanks",
+    "section": "direct",
+    "title": "Direct Request Quote Thanks"
+  },
+  {
+    "path": "/direct/service-area",
+    "section": "direct",
+    "title": "Direct Service Area"
+  },
+  {
+    "path": "/direct/services",
+    "section": "direct",
+    "title": "Direct Services"
+  },
+  {
+    "path": "/direct/skills",
+    "section": "direct",
+    "title": "Direct Skills"
+  },
+  {
+    "path": "/direct/support",
+    "section": "direct",
+    "title": "Direct Support"
+  },
+  {
+    "path": "/direct/tools",
+    "section": "direct",
+    "title": "Direct Tools"
+  },
+  {
+    "path": "/direct/view-quote",
+    "section": "direct",
+    "title": "Direct View Quote"
+  },
+  {
+    "path": "/discover",
+    "section": "discover",
+    "title": "Discover"
+  },
+  {
+    "path": "/disputes",
+    "section": "disputes",
+    "title": "Disputes"
+  },
+  {
+    "path": "/disputes/:id",
+    "section": "disputes",
+    "title": "Disputes Id"
+  },
+  {
+    "path": "/do-not-sell",
+    "section": "do-not-sell",
+    "title": "Do Not Sell"
+  },
+  {
+    "path": "/enforcement-policy",
+    "section": "enforcement-policy",
+    "title": "Enforcement Policy"
+  },
+  {
+    "path": "/features",
+    "section": "features",
+    "title": "Features"
+  },
+  {
+    "path": "/food",
+    "section": "food",
+    "title": "Food"
+  },
+  {
+    "path": "/food/kiosk/:restaurantId",
+    "section": "food",
+    "title": "Food Kiosk Restaurant Id"
+  },
+  {
+    "path": "/food/kitchen/:restaurantId",
+    "section": "food",
+    "title": "Food Kitchen Restaurant Id"
+  },
+  {
+    "path": "/food/kitchen/:restaurantId/pair",
+    "section": "food",
+    "title": "Food Kitchen Restaurant Id Pair"
+  },
+  {
+    "path": "/food/merchant",
+    "section": "food",
+    "title": "Food Merchant"
+  },
+  {
+    "path": "/food/orders/:orderId",
+    "section": "food",
+    "title": "Food Orders Order Id"
+  },
+  {
+    "path": "/food/queue/:restaurantId",
+    "section": "food",
+    "title": "Food Queue Restaurant Id"
+  },
+  {
+    "path": "/food/restaurants/:restaurantId",
+    "section": "food",
+    "title": "Food Restaurants Restaurant Id"
+  },
+  {
+    "path": "/franchise/apply",
+    "section": "franchise",
+    "title": "Franchise Apply"
+  },
+  {
+    "path": "/franchise/my-locations",
+    "section": "franchise",
+    "title": "Franchise My Locations"
+  },
+  {
+    "path": "/franchise/status",
+    "section": "franchise",
+    "title": "Franchise Status"
+  },
+  {
+    "path": "/franchise/territory",
+    "section": "franchise",
+    "title": "Franchise Territory"
+  },
+  {
+    "path": "/h/:helperId",
+    "section": "h",
+    "title": "H Helper Id"
+  },
+  {
+    "path": "/help/:restaurantAppHelpSlug",
+    "section": "help",
+    "title": "Help Restaurant App Help Slug"
+  },
+  {
+    "path": "/help/crew",
+    "section": "help",
+    "title": "Help Crew"
+  },
+  {
+    "path": "/help/display",
+    "section": "help",
+    "title": "Help Display"
+  },
+  {
+    "path": "/help/inventory",
+    "section": "help",
+    "title": "Help Inventory"
+  },
+  {
+    "path": "/help/kitchen",
+    "section": "help",
+    "title": "Help Kitchen"
+  },
+  {
+    "path": "/help/manager",
+    "section": "help",
+    "title": "Help Manager"
+  },
+  {
+    "path": "/help/pos",
+    "section": "help",
+    "title": "Help Pos"
+  },
+  {
+    "path": "/help/restaurant",
+    "section": "help",
+    "title": "Help Restaurant"
+  },
+  {
+    "path": "/help/runner",
+    "section": "help",
+    "title": "Help Runner"
+  },
+  {
+    "path": "/helper-dashboard",
+    "section": "helper-dashboard",
+    "title": "Helper Dashboard"
+  },
+  {
+    "path": "/helper-earnings/statements",
+    "section": "helper-earnings",
+    "title": "Helper Earnings Statements"
+  },
+  {
+    "path": "/helper/clients",
+    "section": "helper",
+    "title": "Helper Clients"
+  },
+  {
+    "path": "/helper/messages",
+    "section": "helper",
+    "title": "Helper Messages"
+  },
+  {
+    "path": "/helper/messages/:conversationId",
+    "section": "helper",
+    "title": "Helper Messages Conversation Id"
+  },
+  {
+    "path": "/helper/messages/guest/:inquiryId",
+    "section": "helper",
+    "title": "Helper Messages Guest Inquiry Id"
+  },
+  {
+    "path": "/helper/payouts",
+    "section": "helper",
+    "title": "Helper Payouts"
+  },
+  {
+    "path": "/helper/profile/edit",
+    "section": "helper",
+    "title": "Helper Profile Edit"
+  },
+  {
+    "path": "/helpers",
+    "section": "helpers",
+    "title": "Helpers"
+  },
+  {
+    "path": "/helpers/:id",
+    "section": "helpers",
+    "title": "Helper Profile"
+  },
+  {
+    "path": "/helpers/public/:helperId",
+    "section": "helpers",
+    "title": "Helpers Public Helper Id"
+  },
+  {
+    "path": "/hire",
+    "section": "hire",
+    "title": "Hire"
+  },
+  {
+    "path": "/house",
+    "section": "house",
+    "title": "House"
+  },
+  {
+    "path": "/household",
+    "section": "household",
+    "title": "Household"
+  },
+  {
+    "path": "/how-it-works",
+    "section": "how-it-works",
+    "title": "How It Works"
+  },
+  {
+    "path": "/how-it-works/:area",
+    "section": "how-it-works",
+    "title": "How It Works Area"
+  },
+  {
+    "path": "/invest",
+    "section": "invest",
+    "title": "Invest"
+  },
+  {
+    "path": "/invest/apply",
+    "section": "invest",
+    "title": "Invest Apply"
+  },
+  {
+    "path": "/invest/entity/raise",
+    "section": "invest",
+    "title": "Invest Entity Raise"
+  },
+  {
+    "path": "/invest/entity/raises",
+    "section": "invest",
+    "title": "Invest Entity Raises"
+  },
+  {
+    "path": "/invest/entity/raises/:id",
+    "section": "invest",
+    "title": "Invest Entity Raises Id"
+  },
+  {
+    "path": "/invest/entity/raises/:id/edit",
+    "section": "invest",
+    "title": "Invest Entity Raises Id Edit"
+  },
+  {
+    "path": "/invest/my-investments",
+    "section": "invest",
+    "title": "Invest My Investments"
+  },
+  {
+    "path": "/invest/opportunities/:id",
+    "section": "invest",
+    "title": "Invest Opportunities Id"
+  },
+  {
+    "path": "/invest/opportunities/:id/commit",
+    "section": "invest",
+    "title": "Invest Opportunities Id Commit"
+  },
+  {
+    "path": "/investments",
+    "section": "investments",
+    "title": "Investments"
+  },
+  {
+    "path": "/investor/dashboard",
+    "section": "investor",
+    "title": "Investor Dashboard"
+  },
+  {
+    "path": "/invoices",
+    "section": "invoices",
+    "title": "Invoices"
+  },
+  {
+    "path": "/jobs",
+    "section": "jobs",
+    "title": "Jobs"
+  },
+  {
+    "path": "/jobs/:id",
+    "section": "jobs",
+    "title": "Job Detail"
+  },
+  {
+    "path": "/jobs/:id/edit",
+    "section": "jobs",
+    "title": "Jobs Id Edit"
+  },
+  {
+    "path": "/jobs/public/:jobId",
+    "section": "jobs",
+    "title": "Public Job"
+  },
+  {
+    "path": "/join",
+    "section": "join",
+    "title": "Join"
+  },
+  {
+    "path": "/kits/:kitId",
+    "section": "kits",
+    "title": "Kits Kit Id"
+  },
+  {
+    "path": "/learn",
+    "section": "learn",
+    "title": "Learn"
+  },
+  {
+    "path": "/legal/account-termination",
+    "section": "legal",
+    "title": "Legal Account Termination"
+  },
+  {
+    "path": "/legal/arbitration",
+    "section": "legal",
+    "title": "Legal Arbitration"
+  },
+  {
+    "path": "/legal/background-check",
+    "section": "legal",
+    "title": "Legal Background Check"
+  },
+  {
+    "path": "/legal/credit-terms",
+    "section": "legal",
+    "title": "Legal Credit Terms"
+  },
+  {
+    "path": "/legal/dispute-resolution",
+    "section": "legal",
+    "title": "Legal Dispute Resolution"
+  },
+  {
+    "path": "/legal/escrow-policy",
+    "section": "legal",
+    "title": "Legal Escrow Policy"
+  },
+  {
+    "path": "/legal/independent-contractor",
+    "section": "legal",
+    "title": "Legal Independent Contractor"
+  },
+  {
+    "path": "/lender/dashboard",
+    "section": "lender",
+    "title": "Lender Dashboard"
+  },
+  {
+    "path": "/lender/raises",
+    "section": "lender",
+    "title": "Lender Raises"
+  },
+  {
+    "path": "/lender/raises/:id",
+    "section": "lender",
+    "title": "Lender Raises Id"
+  },
+  {
+    "path": "/life-dashboard/expenses",
+    "section": "life-dashboard",
+    "title": "Life Dashboard Expenses"
+  },
+  {
+    "path": "/life-dashboard/goals",
+    "section": "life-dashboard",
+    "title": "Life Dashboard Goals"
+  },
+  {
+    "path": "/life-dashboard/home-tasks",
+    "section": "life-dashboard",
+    "title": "Life Dashboard Home Tasks"
+  },
+  {
+    "path": "/logistics",
+    "section": "logistics",
+    "title": "Logistics"
+  },
+  {
+    "path": "/logistics/admin-control",
+    "section": "logistics",
+    "title": "Logistics Admin Control"
+  },
+  {
+    "path": "/logistics/allocations/:id",
+    "section": "logistics",
+    "title": "Logistics Allocations Id"
+  },
+  {
+    "path": "/logistics/business-procurement",
+    "section": "logistics",
+    "title": "Logistics Business Procurement"
+  },
+  {
+    "path": "/logistics/buyer",
+    "section": "logistics",
+    "title": "Logistics Buyer"
+  },
+  {
+    "path": "/logistics/campaigns",
+    "section": "logistics",
+    "title": "Logistics Campaigns"
+  },
+  {
+    "path": "/logistics/campaigns/:id",
+    "section": "logistics",
+    "title": "Logistics Campaigns Id"
+  },
+  {
+    "path": "/logistics/campaigns/:id/edit",
+    "section": "logistics",
+    "title": "Logistics Campaigns Id Edit"
+  },
+  {
+    "path": "/logistics/campaigns/new",
+    "section": "logistics",
+    "title": "Logistics Campaigns New"
+  },
+  {
+    "path": "/logistics/checkout",
+    "section": "logistics",
+    "title": "Logistics Checkout"
+  },
+  {
+    "path": "/logistics/compliance",
+    "section": "logistics",
+    "title": "Logistics Compliance"
+  },
+  {
+    "path": "/logistics/compliance-workspace",
+    "section": "logistics",
+    "title": "Logistics Compliance Workspace"
+  },
+  {
+    "path": "/logistics/compliance-workspace/customs",
+    "section": "logistics",
+    "title": "Logistics Compliance Workspace Customs"
+  },
+  {
+    "path": "/logistics/compliance-workspace/restrictions",
+    "section": "logistics",
+    "title": "Logistics Compliance Workspace Restrictions"
+  },
+  {
+    "path": "/logistics/compliance-workspace/review",
+    "section": "logistics",
+    "title": "Logistics Compliance Workspace Review"
+  },
+  {
+    "path": "/logistics/distribution",
+    "section": "logistics",
+    "title": "Logistics Distribution"
+  },
+  {
+    "path": "/logistics/distributor",
+    "section": "logistics",
+    "title": "Logistics Distributor"
+  },
+  {
+    "path": "/logistics/finance",
+    "section": "logistics",
+    "title": "Logistics Finance"
+  },
+  {
+    "path": "/logistics/operations",
+    "section": "logistics",
+    "title": "Logistics Operations"
+  },
+  {
+    "path": "/logistics/operations/allocations",
+    "section": "logistics",
+    "title": "Logistics Operations Allocations"
+  },
+  {
+    "path": "/logistics/operations/disputes",
+    "section": "logistics",
+    "title": "Logistics Operations Disputes"
+  },
+  {
+    "path": "/logistics/operations/finance",
+    "section": "logistics",
+    "title": "Logistics Operations Finance"
+  },
+  {
+    "path": "/logistics/operations/organizer-approvals",
+    "section": "logistics",
+    "title": "Logistics Operations Organizer Approvals"
+  },
+  {
+    "path": "/logistics/operations/shipment-ops",
+    "section": "logistics",
+    "title": "Logistics Operations Shipment Ops"
+  },
+  {
+    "path": "/logistics/operations/sourcing-ops",
+    "section": "logistics",
+    "title": "Logistics Operations Sourcing Ops"
+  },
+  {
+    "path": "/logistics/operations/warehouse-ops",
+    "section": "logistics",
+    "title": "Logistics Operations Warehouse Ops"
+  },
+  {
+    "path": "/logistics/orders",
+    "section": "logistics",
+    "title": "Logistics Orders"
+  },
+  {
+    "path": "/logistics/orders/:id",
+    "section": "logistics",
+    "title": "Logistics Orders Id"
+  },
+  {
+    "path": "/logistics/organizer",
+    "section": "logistics",
+    "title": "Logistics Organizer"
+  },
+  {
+    "path": "/logistics/payments",
+    "section": "logistics",
+    "title": "Logistics Payments"
+  },
+  {
+    "path": "/logistics/requests/:id",
+    "section": "logistics",
+    "title": "Logistics Requests Id"
+  },
+  {
+    "path": "/logistics/requests/new",
+    "section": "logistics",
+    "title": "Logistics Requests New"
+  },
+  {
+    "path": "/logistics/shipments",
+    "section": "logistics",
+    "title": "Logistics Shipments"
+  },
+  {
+    "path": "/logistics/shipments/:id",
+    "section": "logistics",
+    "title": "Logistics Shipments Id"
+  },
+  {
+    "path": "/logistics/sourcing",
+    "section": "logistics",
+    "title": "Logistics Sourcing"
+  },
+  {
+    "path": "/logistics/warehousing",
+    "section": "logistics",
+    "title": "Logistics Warehousing"
+  },
+  {
+    "path": "/marketplace/orders/:orderId",
+    "section": "marketplace",
+    "title": "Marketplace Orders Order Id"
+  },
+  {
+    "path": "/marketplace/returns",
+    "section": "marketplace",
+    "title": "Marketplace Returns"
+  },
+  {
+    "path": "/media",
+    "section": "media",
+    "title": "Media"
+  },
+  {
+    "path": "/media/:handle",
+    "section": "media",
+    "title": "Media Handle"
+  },
+  {
+    "path": "/media/bookmarks",
+    "section": "media",
+    "title": "Media Bookmarks"
+  },
+  {
+    "path": "/media/communities",
+    "section": "media",
+    "title": "Media Communities"
+  },
+  {
+    "path": "/media/communities/:slug",
+    "section": "media",
+    "title": "Media Communities Slug"
+  },
+  {
+    "path": "/media/compose",
+    "section": "media",
+    "title": "Media Compose"
+  },
+  {
+    "path": "/media/creator",
+    "section": "media",
+    "title": "Media Creator"
+  },
+  {
+    "path": "/media/messages",
+    "section": "media",
+    "title": "Media Messages"
+  },
+  {
+    "path": "/media/notifications",
+    "section": "media",
+    "title": "Media Notifications"
+  },
+  {
+    "path": "/media/post/:id",
+    "section": "media",
+    "title": "Media Post Id"
+  },
+  {
+    "path": "/media/search",
+    "section": "media",
+    "title": "Media Search"
+  },
+  {
+    "path": "/media/verification",
+    "section": "media",
+    "title": "Media Verification"
+  },
+  {
+    "path": "/media/verify-identity",
+    "section": "media",
+    "title": "Media Verify Identity"
+  },
+  {
+    "path": "/messages",
+    "section": "messages",
+    "title": "Messages"
+  },
+  {
+    "path": "/messages/:conversationId",
+    "section": "messages",
+    "title": "Messages Conversation Id"
+  },
+  {
+    "path": "/messages/conversations/:conversationId",
+    "section": "messages",
+    "title": "Messages Conversations Conversation Id"
+  },
+  {
+    "path": "/messages/guest/:inquiryId",
+    "section": "messages",
+    "title": "Messages Guest Inquiry Id"
+  },
+  {
+    "path": "/my-bids",
+    "section": "my-bids",
+    "title": "My Bids"
+  },
+  {
+    "path": "/my-bookings",
+    "section": "my-bookings",
+    "title": "My Bookings"
+  },
+  {
+    "path": "/my-jobs",
+    "section": "my-jobs",
+    "title": "My Jobs"
+  },
+  {
+    "path": "/my-quotes",
+    "section": "my-quotes",
+    "title": "My Quotes"
+  },
+  {
+    "path": "/network",
+    "section": "network",
+    "title": "Network"
+  },
+  {
+    "path": "/offers/:id",
+    "section": "offers",
+    "title": "Offers Id"
+  },
+  {
+    "path": "/orders",
+    "section": "orders",
+    "title": "Orders"
+  },
+  {
+    "path": "/orders/:id",
+    "section": "orders",
+    "title": "Orders Id"
+  },
+  {
+    "path": "/oxsteed-credit",
+    "section": "oxsteed-credit",
+    "title": "Oxsteed Credit"
+  },
+  {
+    "path": "/oxsteed-credit/cards",
+    "section": "oxsteed-credit",
+    "title": "Oxsteed Credit Cards"
+  },
+  {
+    "path": "/oxsteed-credit/statements",
+    "section": "oxsteed-credit",
+    "title": "Oxsteed Credit Statements"
+  },
+  {
+    "path": "/oxsteed-credit/statements/archive",
+    "section": "oxsteed-credit",
+    "title": "Oxsteed Credit Statements Archive"
+  },
+  {
+    "path": "/oxsteed-credit/transactions/:transactionId",
+    "section": "oxsteed-credit",
+    "title": "Oxsteed Credit Transactions Transaction Id"
+  },
+  {
+    "path": "/planned-needs",
+    "section": "planned-needs",
+    "title": "Planned Needs"
+  },
+  {
+    "path": "/post-job",
+    "section": "post-job",
+    "title": "Post a Job"
+  },
+  {
+    "path": "/privacy",
+    "section": "privacy",
+    "title": "Privacy"
+  },
+  {
+    "path": "/privacy/data-download",
+    "section": "privacy",
+    "title": "Privacy Data Download"
+  },
+  {
+    "path": "/privacy/upcoming",
+    "section": "privacy",
+    "title": "Privacy Upcoming"
+  },
+  {
+    "path": "/products",
+    "section": "products",
+    "title": "Products"
+  },
+  {
+    "path": "/profile/:id",
+    "section": "profile",
+    "title": "Public Profile"
+  },
+  {
+    "path": "/profile/tool-rentals",
+    "section": "profile",
+    "title": "Profile Tool Rentals"
+  },
+  {
+    "path": "/promote",
+    "section": "promote",
+    "title": "Promote"
+  },
+  {
+    "path": "/qr-generator",
+    "section": "qr-generator",
+    "title": "Qr Generator"
+  },
+  {
+    "path": "/qr-payments",
+    "section": "qr-payments",
+    "title": "Qr Payments"
+  },
+  {
+    "path": "/quote-request",
+    "section": "quote-request",
+    "title": "Quote Request"
+  },
+  {
+    "path": "/receipts",
+    "section": "receipts",
+    "title": "Receipts"
+  },
+  {
+    "path": "/request-quote",
+    "section": "request-quote",
+    "title": "Request Quote"
+  },
+  {
+    "path": "/restaurant-credit",
+    "section": "restaurant-credit",
+    "title": "Restaurant Credit"
+  },
+  {
+    "path": "/restaurant-credit/statements",
+    "section": "restaurant-credit",
+    "title": "Restaurant Credit Statements"
+  },
+  {
+    "path": "/restaurant-credit/statements/archive",
+    "section": "restaurant-credit",
+    "title": "Restaurant Credit Statements Archive"
+  },
+  {
+    "path": "/restaurant-settlement/statements",
+    "section": "restaurant-settlement",
+    "title": "Restaurant Settlement Statements"
+  },
+  {
+    "path": "/restaurants",
+    "section": "restaurants",
+    "title": "Restaurants"
+  },
+  {
+    "path": "/restaurants/:restaurantId/credit-reconciliation",
+    "section": "restaurants",
+    "title": "Restaurants Restaurant Id Credit Reconciliation"
+  },
+  {
+    "path": "/restaurants/:restaurantId/portal",
+    "section": "restaurants",
+    "title": "Restaurants Restaurant Id Portal"
+  },
+  {
+    "path": "/restaurants/inventory/:restaurantId",
+    "section": "restaurants",
+    "title": "Restaurants Inventory Restaurant Id"
+  },
+  {
+    "path": "/restaurants/kiosk/:restaurantId",
+    "section": "restaurants",
+    "title": "Restaurants Kiosk Restaurant Id"
+  },
+  {
+    "path": "/restaurants/kitchen/:restaurantId",
+    "section": "restaurants",
+    "title": "Restaurants Kitchen Restaurant Id"
+  },
+  {
+    "path": "/restaurants/kitchen/:restaurantId/pair",
+    "section": "restaurants",
+    "title": "Restaurants Kitchen Restaurant Id Pair"
+  },
+  {
+    "path": "/restaurants/merchant",
+    "section": "restaurants",
+    "title": "Restaurants Merchant"
+  },
+  {
+    "path": "/restaurants/merchant/support",
+    "section": "restaurants",
+    "title": "Restaurants Merchant Support"
+  },
+  {
+    "path": "/restaurants/merchant/support/cases/:caseId",
+    "section": "restaurants",
+    "title": "Restaurants Merchant Support Cases Case Id"
+  },
+  {
+    "path": "/restaurants/pos/:restaurantId",
+    "section": "restaurants",
+    "title": "Restaurants Pos Restaurant Id"
+  },
+  {
+    "path": "/restaurants/queue/:restaurantId",
+    "section": "restaurants",
+    "title": "Restaurants Queue Restaurant Id"
+  },
+  {
+    "path": "/restaurants/r/:restaurantId",
+    "section": "restaurants",
+    "title": "Restaurant"
+  },
+  {
+    "path": "/restaurants/runner/:restaurantId",
+    "section": "restaurants",
+    "title": "Restaurants Runner Restaurant Id"
+  },
+  {
+    "path": "/restaurants/screens/:restaurantId/:screenRole",
+    "section": "restaurants",
+    "title": "Restaurants Screens Restaurant Id Screen Role"
+  },
+  {
+    "path": "/restaurants/support/cases",
+    "section": "restaurants",
+    "title": "Restaurants Support Cases"
+  },
+  {
+    "path": "/restaurants/support/cases/:caseId",
+    "section": "restaurants",
+    "title": "Restaurants Support Cases Case Id"
+  },
+  {
+    "path": "/saved-searches",
+    "section": "saved-searches",
+    "title": "Saved Searches"
+  },
+  {
+    "path": "/security",
+    "section": "security",
+    "title": "Security"
+  },
+  {
+    "path": "/settings",
+    "section": "settings",
+    "title": "Settings"
+  },
+  {
+    "path": "/settings/applications",
+    "section": "settings",
+    "title": "Settings Applications"
+  },
+  {
+    "path": "/settings/country",
+    "section": "settings",
+    "title": "Settings Country"
+  },
+  {
+    "path": "/settings/locations",
+    "section": "settings",
+    "title": "Settings Locations"
+  },
+  {
+    "path": "/settings/notifications",
+    "section": "settings",
+    "title": "Settings Notifications"
+  },
+  {
+    "path": "/settings/passkeys",
+    "section": "settings",
+    "title": "Settings Passkeys"
+  },
+  {
+    "path": "/settings/payment-policies",
+    "section": "settings",
+    "title": "Settings Payment Policies"
+  },
+  {
+    "path": "/settings/privacy",
+    "section": "settings",
+    "title": "Settings Privacy"
+  },
+  {
+    "path": "/settings/sessions",
+    "section": "settings",
+    "title": "Settings Sessions"
+  },
+  {
+    "path": "/settings/your-data",
+    "section": "settings",
+    "title": "Settings Your Data"
+  },
+  {
+    "path": "/statements",
+    "section": "statements",
+    "title": "Statements"
+  },
+  {
+    "path": "/statements/:documentId/accessible",
+    "section": "statements",
+    "title": "Statements Document Id Accessible"
+  },
+  {
+    "path": "/statements/:documentId/entries/:entryId",
+    "section": "statements",
+    "title": "Statements Document Id Entries Entry Id"
+  },
+  {
+    "path": "/statements/audit-requests",
+    "section": "statements",
+    "title": "Statements Audit Requests"
+  },
+  {
+    "path": "/statements/audit-requests/invite",
+    "section": "statements",
+    "title": "Statements Audit Requests Invite"
+  },
+  {
+    "path": "/statements/exports/:jobId",
+    "section": "statements",
+    "title": "Statements Exports Job Id"
+  },
+  {
+    "path": "/support",
+    "section": "support",
+    "title": "Support"
+  },
+  {
+    "path": "/support/agent",
+    "section": "support",
+    "title": "Support Agent"
+  },
+  {
+    "path": "/support/agent/workspace",
+    "section": "support",
+    "title": "Support Agent Workspace"
+  },
+  {
+    "path": "/support/escalation",
+    "section": "support",
+    "title": "Support Escalation"
+  },
+  {
+    "path": "/support/my-tickets/:ticketId",
+    "section": "support",
+    "title": "Support My Tickets Ticket Id"
+  },
+  {
+    "path": "/templates",
+    "section": "templates",
+    "title": "Templates"
+  },
+  {
+    "path": "/terms",
+    "section": "terms",
+    "title": "Terms"
+  },
+  {
+    "path": "/tool-rentals",
+    "section": "tool-rentals",
+    "title": "Tool Rentals"
+  },
+  {
+    "path": "/tool-rentals/:toolId",
+    "section": "tool-rentals",
+    "title": "Tool Rentals Tool Id"
+  },
+  {
+    "path": "/tool-rentals/analytics",
+    "section": "tool-rentals",
+    "title": "Tool Rentals Analytics"
+  },
+  {
+    "path": "/translator",
+    "section": "translator",
+    "title": "Translator"
+  },
+  {
+    "path": "/upgrade",
+    "section": "upgrade",
+    "title": "Upgrade"
+  },
+  {
+    "path": "/vehicles",
+    "section": "vehicles",
+    "title": "Vehicles"
+  },
+  {
+    "path": "/vortex",
+    "section": "vortex",
+    "title": "Vortex"
+  },
+  {
+    "path": "/wallet",
+    "section": "wallet",
+    "title": "Wallet"
+  }
+]

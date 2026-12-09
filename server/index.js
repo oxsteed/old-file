@@ -43,6 +43,7 @@ const { createSpaFallback } = require('./middleware/spaFallback');
 // ── ROUTES ───────────────────────────────────────────────────
 const sitemapRoutes = require('./routes/sitemap');
 const robotsRoutes = require('./routes/robots');
+const pageVisibilityRoutes = require('./routes/pageVisibility');
 const authRoutes = require('./routes/auth');
 const usersRoutes = require('./routes/users');
 const subscriptionRoutes = require('./routes/subscription');
@@ -590,6 +591,7 @@ app.use('/api/quick-compose', quickComposeRoutes);
 app.use('/api/entities', entityRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/page-visibility', pageVisibilityRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin', agentJobActionsRoutes);
 app.use('/api/admin/statements', statementAdminRoutes);

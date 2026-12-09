@@ -203,6 +203,7 @@ const ADMIN_SPA_ROUTES = Object.freeze([
   '/admin/super/reliability',
   '/admin/super/visitors',
   '/admin/super/profile-visibility',
+  '/admin/super/page-visibility',
   '/admin/super/featured-placements',
   '/admin/super/statement-operations',
   '/admin/settings',

@@ -1,6 +1,7 @@
 import { LAUNCH_VISIBILITY } from './launchScope.js';
 import { canUseQrGenerator } from './modeAccess.js';
 import { deriveAdaptiveNavigation } from './personaNavigation.js';
+import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
 
 const link = (to, labelKey) => ({ to, labelKey });
 
@@ -52,5 +53,8 @@ export function footerNavigation(user, { showSupportWorkspace = false, visibilit
       .map((item) => link(item.to, item.labelKey));
     if (contextual.length) groups.splice(3, 0, { id: 'your-access', labelKey: 'footer.yourAccess', links: contextual });
   }
-  return groups;
+  // Page Visibility (D-1760): drop links to hidden pages. The filter is a
+  // no-op until the one-per-session hidden-patterns fetch resolves; the
+  // server still 404s a hidden page in the meantime.
+  return groups.map((group) => ({ ...group, links: filterVisiblePageLinks(group.links) }));
 }

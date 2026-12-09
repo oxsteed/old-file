@@ -21,6 +21,7 @@ const payrollReports = require('../controllers/restaurantPayrollController');
 const { requireRestaurantAccess } = require('../middleware/scopeGates');
 const profileVisCtrl  = require('../controllers/profileVisibilityController');
 const profileVisApprCtrl = require('../controllers/profileVisibilityApprovalsController');
+const pageVisCtrl     = require('../controllers/pageVisibilityController');
 const convAdminCtrl   = require('../controllers/conversationsAdminController');
 const moderationCtrl  = require('../controllers/moderationController');
 const paymentsCtrl    = require('../controllers/paymentsAdminController');
@@ -196,6 +197,15 @@ router.get('/profile-visibility/:type/:id/preview', requireAdmin, requirePermiss
 router.get('/profile-visibility/:type/:id/preview-content', requireAdmin, requirePermission('manage_profile_visibility'), profileVisCtrl.getProfilePreviewContent);
 router.post('/profile-visibility/:type/:id/undo', requireAdmin, rejectImpersonated, requirePermission('manage_profile_visibility'), profileVisCtrl.undoVisibilityChange);
 router.put('/profile-visibility',        requireAdmin, rejectImpersonated, requirePermission('manage_profile_visibility'), profileVisCtrl.setProfileVisibility);
+
+// ── Page visibility (admin override) ────────────────────────────────────────
+// Hide/restore public routes (exact) or whole sections (/x/*). Single admin
+// with a required reason (D-1757); grant manage_page_visibility (D-1758).
+router.get('/page-visibility/search', requireAdmin, requirePermission('manage_page_visibility'), pageVisCtrl.searchRoutes);
+router.get('/page-visibility/counts', requireAdmin, requirePermission('manage_page_visibility'), pageVisCtrl.getCounts);
+router.get('/page-visibility/audit', requireAdmin, requirePermission('manage_page_visibility'), pageVisCtrl.listAudit);
+router.post('/page-visibility/hide', requireAdmin, rejectImpersonated, requirePermission('manage_page_visibility'), pageVisCtrl.hideRoute);
+router.post('/page-visibility/restore', requireAdmin, rejectImpersonated, requirePermission('manage_page_visibility'), pageVisCtrl.restoreRoute);
 
 // Tool Rentals
 router.get('/tool-rentals',             requireAdmin, requirePermission('manage_operations'), bizModCtrl.listToolRentals);

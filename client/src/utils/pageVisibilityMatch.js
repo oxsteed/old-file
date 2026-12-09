@@ -1,0 +1,104 @@
+// Pure page-visibility matching + the session cache (D-1760..D-1762).
+//
+// Matching mirrors the server's D-1761 semantics exactly: normalize by
+// stripping a single trailing slash (root "/" stays); an exact rule matches
+// a concrete path segment-by-segment where a ":param" segment matches any
+// one segment; a section rule "/x/*" matches any path strictly under "/x"
+// (at least one more segment), so "/careers/*" hides "/careers/salaries"
+// but NOT "/careers" itself.
+//
+// This module has no network code on purpose: nav, footer, and palette
+// import it on every render, so it must stay small and out of the fetch
+// layer. The fetch layer lives in pageVisibilityClient.js, which populates
+// the cache here; render paths only read the cache. Until the cache loads
+// the filter is a no-op and the server still 404s a hidden page.
+
+let cachedHiddenPatterns = null; // null = not fetched yet
+
+/** Strip query/hash, then a single trailing slash (root "/" stays). */
+export function normalizePagePath(path) {
+  if (typeof path !== 'string') return '/';
+  const withoutQuery = path.split(/[?#]/, 1)[0] || '/';
+  if (withoutQuery.length > 1 && withoutQuery.endsWith('/')) return withoutQuery.slice(0, -1);
+  return withoutQuery || '/';
+}
+
+function pathSegments(path) {
+  return normalizePagePath(path).split('/').filter(Boolean);
+}
+
+function exactPatternMatches(pattern, path) {
+  const ruleSegments = pathSegments(pattern);
+  const pathParts = pathSegments(path);
+  if (ruleSegments.length !== pathParts.length) return false;
+  return ruleSegments.every((segment, index) => segment.startsWith(':') || segment === pathParts[index]);
+}
+
+function sectionPatternMatches(pattern, path) {
+  // A section rule is "/x/*": it matches any path strictly under "/x".
+  const base = normalizePagePath(pattern.replace(/\/\*$/, ''));
+  const normalized = normalizePagePath(path);
+  if (base === '/') return normalized !== '/' && normalized.startsWith('/');
+  if (normalized === base) return false;
+  return normalized.startsWith(`${base}/`);
+}
+
+/**
+ * Whether one hidden rule ({ pattern, scope }) hides `path`.
+ * A pattern ending in "/*" is treated as a section rule even if the
+ * scope field is missing, so a malformed payload cannot widen a match
+ * the wrong way: an exact "/careers/*" string never matches by segments.
+ */
+export function pagePatternMatches(pattern, scope, path) {
+  if (typeof pattern !== 'string' || !pattern.startsWith('/')) return false;
+  if (scope === 'section' || pattern.endsWith('/*')) return sectionPatternMatches(pattern, path);
+  return exactPatternMatches(pattern, path);
+}
+
+/** Whether any rule in `patterns` hides `path`. */
+export function isPathHidden(path, patterns) {
+  if (!Array.isArray(patterns) || patterns.length === 0) return false;
+  return patterns.some((rule) => pagePatternMatches(rule?.pattern, rule?.scope, path));
+}
+
+/** The cached patterns, or [] before the first fetch resolves. */
+export function getCachedHiddenPagePatterns() {
+  return cachedHiddenPatterns || [];
+}
+
+/** Whether the patterns have been fetched (even when the list is empty). */
+export function hasCachedHiddenPagePatterns() {
+  return cachedHiddenPatterns !== null;
+}
+
+/** Synchronous check against the session cache (false until loaded). */
+export function isPageHiddenCached(path) {
+  return isPathHidden(path, cachedHiddenPatterns);
+}
+
+/** Set by the fetch layer (pageVisibilityClient.js) when patterns load. */
+export function setCachedHiddenPagePatterns(patterns) {
+  cachedHiddenPatterns = Array.isArray(patterns) ? patterns : [];
+}
+
+/** Clear the cache (before a re-fetch after a restore). */
+export function clearCachedHiddenPagePatterns() {
+  cachedHiddenPatterns = null;
+}
+
+/**
+ * Drop links whose destination is hidden per the session cache.
+ * Items are { to, ... } nav/footer link objects or { path, ... } palette
+ * page objects; the input array is not mutated. Pure render helper: it
+ * never fires a fetch. The one-per-session fetch is kicked off by the
+ * App-level mount effect, so later derivations filter with warm data.
+ */
+export function filterVisiblePageLinks(links) {
+  if (!Array.isArray(links)) return links;
+  if (!cachedHiddenPatterns || cachedHiddenPatterns.length === 0) return links;
+  return links.filter((item) => {
+    if (!item) return false;
+    const destination = typeof item.to === 'string' ? item.to : item.path;
+    return typeof destination !== 'string' || !isPathHidden(destination, cachedHiddenPatterns);
+  });
+}
