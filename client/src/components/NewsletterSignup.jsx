@@ -48,7 +48,7 @@ export default function NewsletterSignup() {
     <div className="newsletter-signup">
       <h2 className="newsletter-signup__heading">{t('newsletter.title')}</h2>
       <p className="newsletter-signup__description">{t('newsletter.description')}</p>
-      <form className="newsletter-signup__form" onSubmit={handleSubmit}>
+      <form className="newsletter-signup__form" onSubmit={handleSubmit} data-track="ui.b4e4d19af0.1">
         <label className="newsletter-signup__label" htmlFor="newsletter-signup-email">
           {t('newsletter.emailLabel')}
         </label>

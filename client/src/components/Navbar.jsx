@@ -58,10 +58,14 @@ export default function Navbar() {
   const isActive = (path) => location.pathname === path;
   // N-16: the guest bar offers the same discovery destinations the footer's
   // Explore and first Resources links do, taken from one source so they cannot drift.
+  // The bar takes only the first three Explore links (D-1805): the footer
+  // column grew to six, and all six plus the Resources links measure ~1750px
+  // in French at a 1600px viewport, overflowing the desktop bar. The full
+  // six stay in the footer; the bar keeps Find Help, Order Food, Browse Jobs.
   const guestPrimaryLinks = (() => {
     const groups = footerNavigation(null);
     // The footer-only Access entry stays out of the guest bar.
-    const explore = (groups.find((group) => group.id === 'explore')?.links || []).filter((item) => item.to !== '/access');
+    const explore = (groups.find((group) => group.id === 'explore')?.links || []).filter((item) => item.to !== '/access').slice(0, 3);
     const resources = (groups.find((group) => group.id === 'resources')?.links || []).slice(0, 2);
     return filterNavItems([...explore, ...resources], featureAccess);
   })();
