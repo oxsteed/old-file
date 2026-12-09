@@ -232,3 +232,56 @@ describe('discover search routes', () => {
     expect(popularToolSql).toMatch(/u\.onboarding_completed = TRUE/);
   });
 });
+
+describe('page visibility filtering (D-1756)', () => {
+  const pageVisibility = require('../services/pageVisibility');
+  const helperRows = [{
+    id: 12,
+    first_name: 'Sam',
+    last_name: 'Rivera',
+    display_name_preference: 'first_name',
+    primary_business_name: null,
+    subtitle: 'Licensed plumber for urgent repairs',
+    image_url: null,
+    service_city: 'Austin',
+    service_state: 'TX',
+    lat: null,
+    lng: null,
+    avg_rating: '4.8',
+    total_reviews: '17',
+    is_identity_verified: true,
+    is_background_checked: true,
+    is_available_now: true,
+    freshness_ts: new Date().toISOString(),
+    matched_name: true,
+    matched_skill: true,
+    matched_profile: false,
+  }];
+
+  function queueSearch(rulesRows) {
+    mockQuery
+      .mockResolvedValueOnce({ rows: helperRows }) // helpers
+      .mockResolvedValueOnce({ rows: [] }) // jobs
+      .mockResolvedValueOnce({ rows: [] }) // businesses
+      .mockResolvedValueOnce({ rows: [] }) // tools
+      .mockResolvedValueOnce({ rows: [] }) // products
+      .mockResolvedValueOnce({ rows: rulesRows }) // hidden rules
+      .mockResolvedValueOnce({ rows: [], rowCount: 1 }); // discover log
+  }
+
+  test('drops results whose detail URL is hidden, and keeps them otherwise', async () => {
+    pageVisibility.invalidateCache();
+    queueSearch([]);
+    const visible = await request(buildApp()).get('/api/discover').query({ q: 'plumber', limit: 10 });
+    expect(visible.status).toBe(200);
+    expect(visible.body.results.map((r) => r.url)).toContain('/helpers/12');
+    expect(visible.body.total).toBe(1);
+
+    pageVisibility.invalidateCache();
+    queueSearch([{ pattern: '/helpers/*', scope: 'section' }]);
+    const hidden = await request(buildApp()).get('/api/discover').query({ q: 'plumber', limit: 10 });
+    expect(hidden.status).toBe(200);
+    expect(hidden.body.results).toHaveLength(0);
+    expect(hidden.body.total).toBe(0);
+  });
+});

@@ -126,23 +126,34 @@ test('helper steps never fake Paid: payment evidence is required', () => {
 });
 
 test('helper hero carries the quote amount and today booking only when today', () => {
-  const now = new Date(2026, 11, 8, 15, 0, 0);
+  // deriveHelperHero decides "today" from the real clock (isBookingToday
+  // defaults now to new Date()), so the dates must be relative to today:
+  // the hardcoded 2026-12-08 dates passed only while the real date was
+  // Dec 8 and failed from Dec 9 UTC onward.
+  const pad = (n) => String(n).padStart(2, '0');
+  const dateString = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const addDays = (d, n) => { const copy = new Date(d); copy.setDate(copy.getDate() + n); return copy; };
+  const today = new Date();
+  const now = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 15, 0, 0);
+  const todayString = dateString(today);
+  const tomorrowString = dateString(addDays(today, 1));
+  const validUntilString = dateString(addDays(today, 2));
   const hero = deriveHelperHero({
     money: money({
       job: { title: 'Fix sink' },
-      quotes: [{ id: 'q1', status: 'sent', totalCents: 18500, validUntil: '2026-12-10' }],
-      booking: { id: 'b1', status: 'accepted', date: '2026-12-08', start: '10:00:00', end: '11:00:00', serviceName: 'Fix sink' },
+      quotes: [{ id: 'q1', status: 'sent', totalCents: 18500, validUntil: validUntilString }],
+      booking: { id: 'b1', status: 'accepted', date: todayString, start: '10:00:00', end: '11:00:00', serviceName: 'Fix sink' },
     }),
   });
   assert.equal(hero.amountCents, 18500);
-  assert.equal(hero.validUntil, '2026-12-10');
+  assert.equal(hero.validUntil, validUntilString);
   assert.equal(hero.canProposeTime, true);
   assert.equal(isBookingToday(hero.todayBooking, now), true);
 
   const notToday = deriveHelperHero({
     money: money({
       quotes: [{ id: 'q1', status: 'sent', totalCents: 18500 }],
-      booking: { id: 'b1', status: 'accepted', date: '2026-12-09', start: '10:00:00', end: null },
+      booking: { id: 'b1', status: 'accepted', date: tomorrowString, start: '10:00:00', end: null },
     }),
   });
   assert.equal(notToday.todayBooking, null);

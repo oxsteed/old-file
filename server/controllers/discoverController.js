@@ -14,6 +14,20 @@ const { resolvePublicDisplayName } = require('../utils/publicDisplayName');
 const { publicHelperStandingPredicate } = require('./helpersController');
 const accessRegistry = require('../services/access/featureRegistry');
 const { sectorForResultType } = require('../services/access/sectorCatalog');
+const { isPageHidden } = require('../services/pageVisibility');
+
+// Page Visibility (D-1756): drop results whose detail URL is a hidden
+// page. Result URLs carry no query string except tool rows
+// ("/tool-rentals?openTool=..."), which is stripped before the check.
+async function filterHiddenPages(results) {
+  const visible = [];
+  for (const result of results || []) {
+    const url = typeof result.url === 'string' ? result.url.split('?')[0] : null;
+    if (url && (await isPageHidden(url))) continue;
+    visible.push(result);
+  }
+  return visible;
+}
 
 /**
  * Access control center: drop results whose owning sector this person may
@@ -643,14 +657,15 @@ exports.discoverSearch = async (req, res) => {
       locality,
     });
     const ranked = await filterBySectorAccess(unfiltered, req.user, previewAsOf(req));
-    const page = ranked.slice(offset, offset + limit);
+    const visible = await filterHiddenPages(ranked);
+    const page = visible.slice(offset, offset + limit);
     await logDiscoverQuery({
       req,
       query: qn,
       radius: radiusNum,
       latNum: latN,
       lngNum: lngN,
-      resultCount: ranked.length,
+      resultCount: visible.length,
     });
     return res.json({
       query: qn,
@@ -658,10 +673,10 @@ exports.discoverSearch = async (req, res) => {
       radiusMiles: radiusNum,
       results: page,
       contentSignature,
-      total: ranked.length,
+      total: visible.length,
       offset,
       limit,
-      hasMore: offset + limit < ranked.length,
+      hasMore: offset + limit < visible.length,
     });
   } catch (err) {
     if (err.status === 400) return res.status(400).json({ error: err.message });
@@ -866,7 +881,7 @@ exports.discoverPopular = async (req, res) => {
     });
 
     const resultType = ['helper', 'job', 'tool', 'business', 'product'].includes(req.query.type) ? req.query.type : null;
-    const visible = await filterBySectorAccess(out, req.user, previewAsOf(req));
+    const visible = await filterHiddenPages(await filterBySectorAccess(out, req.user, previewAsOf(req)));
     return res.json({ results: (resultType ? visible.filter(result => result.type === resultType) : visible).slice(0, 16), radiusMiles: radius });
   } catch (err) {
     if (err.status === 400) return res.status(400).json({ error: err.message });

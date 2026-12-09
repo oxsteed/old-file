@@ -131,6 +131,9 @@ jobs:
         working-directory: client
         run: node scripts/growthInstrumentation.mjs --check
 
+      - name: Page visibility route registry check
+        run: node scripts/generatePageVisibilityRoutes.mjs --check
+
       - name: Growth policy and notice content consistency
         run: node scripts/growth-policy-manifest.cjs --check
 
