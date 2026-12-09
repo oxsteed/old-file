@@ -385,8 +385,11 @@ async function transferProperty(businessId, propertyId, actor, body) {
     let handoverNote = null;
     if (jobsCarried.length) {
       if (body?.confirm_converted !== true) fail(409, 'transfer_needs_confirmation');
+      // A missing or blank note is an incomplete confirmation (409), not a
+      // validation error: text() would 400 on a missing value before the
+      // confirmation check below could run.
+      if (!String(body?.handover_note || '').trim()) fail(409, 'transfer_needs_confirmation');
       handoverNote = text(body?.handover_note, 2000);
-      if (!handoverNote) fail(409, 'transfer_needs_confirmation');
     }
     const { rows: vendors } = await db.query(`SELECT DISTINCT v.name, v.trade, v.contact_name, v.phone, v.email, v.license_number FROM property_vendors v WHERE v.id IN (
         SELECT o.vendor_id FROM property_work_orders o JOIN property_maintenance_requests r ON r.id=o.request_id WHERE r.property_id=$1
