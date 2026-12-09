@@ -8341,7 +8341,17 @@
     "aftercareTitle": "العناية اللاحقة",
     "privateNotesTitle": "ملاحظاتك الخاصة",
     "privateNotesOnlyYou": "أنت وحدك من يمكنه رؤية هذه الملاحظات.",
-    "privateNotesEdit": "عدل الملاحظات"
+    "privateNotesEdit": "عدل الملاحظات",
+    "attendanceCustomerConfirmed": "أكّد العميل الحضور.",
+    "confirmAttendanceAsCustomer": "تأكيد حضور المساعد",
+    "attendanceCustomerConfirmedNote": "أكّد العميل الحضور.",
+    "attendanceSelfAttestedNote": "أكّد المساعد الحضور بنفسه.",
+    "teamNotes": {
+      "title": "ملاحظات الفريق حول هذا العمل",
+      "empty": "لا توجد ملاحظات فريق بعد.",
+      "noteLabel": "إضافة ملاحظة",
+      "post": "نشر الملاحظة"
+    }
   },
   "myJobs": {
     "cancelUndoNote": "سيكون لديك 5 ثوانٍ للتراجع بعد التأكيد.",
@@ -12675,7 +12685,14 @@
     "confirmUnlinkPayment": "إلغاء ربط هذا الدفع بالفاتورة {{num}}؟",
     "invoiceUnlinkPaymentSuccess": "تم إلغاء ربط الدفع.",
     "invoiceUnlinkPaymentFailed": "تعذّر إلغاء ربط الدفع.",
-    "invoiceLinkPaymentInvalid": "أدخل مرجع دفع ومبلغًا أكبر من صفر."
+    "invoiceLinkPaymentInvalid": "أدخل مرجع دفع ومبلغًا أكبر من صفر.",
+    "confirmRemoveMemberWithWorkFull": "هل تريد إزالة {{name}} من هذا النشاط التجاري؟ لديه {{tasks}} مهام مفتوحة، و{{visits}} زيارات قادمة، و{{inProgressVisits}} زيارات جارية، و{{crewSpots}} أماكن طاقم، و{{exceptions}} استثناءات موجَّهة، و{{coverageClaims}} طلبات تغطية، و{{futureShifts}} مناوبات مستقبلية، و{{openClockIns}} تسجيلات حضور مفتوحة. العوائق: {{blockers}}. سينتقل عمله المفتوح إلى مدير.",
+    "offboardingBlocker": {
+      "owner_must_transfer": "يجب على المالك التحويل أولاً",
+      "visit_in_progress": "زيارة جارية",
+      "clocked_in": "مسجَّل حضوره",
+      "none": "لا يوجد"
+    }
   },
   "plans": {
     "free": "حر",
@@ -17884,7 +17901,9 @@
     "transferProviderPlaceholder": "معرّف المستخدم للمزود الجديد",
     "transferProviderRequired": "أدخل معرّف المستخدم للمزود الجديد.",
     "transferReasonPlaceholder": "السبب (اختياري)",
-    "transferringBooking": "جارٍ التحويل..."
+    "transferringBooking": "جارٍ التحويل...",
+    "candidateUnqualified": "غير مؤهل لهذه الخدمة",
+    "confirmOverrideUnqualified": "هذا العضو غير مؤهل لهذه الخدمة. هل تريد الإرسال على أي حال وتسجيل التجاوز؟"
   },
   "myBookings": {
     "unknownTool": "أداة غير معروفة",
@@ -20740,7 +20759,9 @@
       "subtitle": "الأنشطة التجارية التي ما زلت تنتمي إليها، وأي منح وصول ما زلت تحملها.",
       "businesses": "عضويات الأنشطة التجارية",
       "grants": "منح الوصول",
-      "none": "ليس لديك أي وصول متبقٍ إلى الأنشطة التجارية."
+      "none": "ليس لديك أي وصول متبقٍ إلى الأنشطة التجارية.",
+      "pendingInvites": "دعوات معلقة",
+      "viewInvites": "مراجعة دعواتك"
     }
   },
   "corporateOrg": {
@@ -51144,7 +51165,12 @@
     "jobId": "معرّف المهمة",
     "jobIdHelp": "اختياري: مهمة OxSteed التي تتعلق بها هذه المهمة",
     "forJob": "للمهمة",
-    "scopeAll": "الجميع"
+    "scopeAll": "الجميع",
+    "replaceOwner": "تغيير المسؤول",
+    "replace": "استبدال",
+    "history": "السجل",
+    "hideHistory": "إخفاء السجل",
+    "noHistory": "لا توجد تغييرات مسؤول مسجلة بعد."
   },
   "helperG4": {
     "reputation": {
@@ -52036,7 +52062,8 @@
         "crew": "الفريق",
         "exception": "مشكلة",
         "handover": "تسليم",
-        "coverage": "تغطية"
+        "coverage": "تغطية",
+        "message": "رسالة"
       },
       "board": "عملي",
       "requests": "الطلبات",
@@ -52209,7 +52236,9 @@
         "crew_checked_in": "وصل الفريق",
         "dispatch_confirmed": "تم تأكيد الإرسال",
         "dispatch_declined": "تم رفض الإرسال"
-      }
+      },
+      "completionNotAllowed": "يمكن فقط للشخص المعيَّن أو قائد الفريق أو المدير حفظ سجل إنجاز.",
+      "materialFromJob": "من العمل"
     },
     "team": {
       "sev": {
@@ -52270,7 +52299,10 @@
       "stInProgress": "قيد التنفيذ",
       "stCompleted": "مكتملة",
       "stCancelled": "ملغاة",
-      "lastProgress": "آخر تقدم"
+      "lastProgress": "آخر تقدم",
+      "shiftReviews": "مراجعات نهاية المناوبة لهذا اليوم",
+      "noShiftReviews": "لا توجد مراجعات نهاية مناوبة محفوظة اليوم بعد.",
+      "unresolvedItems": "{{count}} عناصر غير محسومة"
     },
     "sched": {
       "coverage": "تغطية الوردية",
@@ -54542,5 +54574,4 @@
     "viewProfile": "عرض الملف",
     "pages": "الصفحات"
   }
-
 }

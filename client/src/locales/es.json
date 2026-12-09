@@ -8341,7 +8341,17 @@
     "aftercareTitle": "Cuidado posterior",
     "privateNotesTitle": "Tus notas privadas",
     "privateNotesOnlyYou": "Solo tú puedes ver estas notas.",
-    "privateNotesEdit": "Editar notas"
+    "privateNotesEdit": "Editar notas",
+    "attendanceCustomerConfirmed": "Asistencia confirmada por el cliente.",
+    "confirmAttendanceAsCustomer": "Confirmar que el ayudante se presentó",
+    "attendanceCustomerConfirmedNote": "La asistencia fue confirmada por el cliente.",
+    "attendanceSelfAttestedNote": "La asistencia fue confirmada por el ayudante (autodeclarada).",
+    "teamNotes": {
+      "title": "Notas del equipo sobre este trabajo",
+      "empty": "Aún no hay notas del equipo.",
+      "noteLabel": "Añadir una nota",
+      "post": "Publicar nota"
+    }
   },
   "myJobs": {
     "cancelUndoNote": "Tendrás 5 segundos para deshacerlo después de confirmar.",
@@ -12675,7 +12685,14 @@
     "confirmUnlinkPayment": "¿Desvincular este pago de la factura {{num}}?",
     "invoiceUnlinkPaymentSuccess": "Pago desvinculado.",
     "invoiceUnlinkPaymentFailed": "No se pudo desvincular el pago.",
-    "invoiceLinkPaymentInvalid": "Escribe una referencia de pago y un importe mayor que cero."
+    "invoiceLinkPaymentInvalid": "Escribe una referencia de pago y un importe mayor que cero.",
+    "confirmRemoveMemberWithWorkFull": "¿Eliminar a {{name}} de este negocio? Tiene {{tasks}} tareas abiertas, {{visits}} visitas próximas, {{inProgressVisits}} visitas en curso, {{crewSpots}} puestos de equipo, {{exceptions}} excepciones asignadas, {{coverageClaims}} solicitudes de cobertura, {{futureShifts}} turnos futuros y {{openClockIns}} turnos abiertos. Bloqueos: {{blockers}}. Su trabajo abierto pasará a un gerente.",
+    "offboardingBlocker": {
+      "owner_must_transfer": "el dueño debe transferir primero",
+      "visit_in_progress": "visita en curso",
+      "clocked_in": "con turno abierto",
+      "none": "ninguno"
+    }
   },
   "plans": {
     "free": "Gratis",
@@ -17881,7 +17898,9 @@
     "transferProviderPlaceholder": "ID de usuario del nuevo proveedor",
     "transferProviderRequired": "Ingresa el ID de usuario del nuevo proveedor.",
     "transferReasonPlaceholder": "Motivo (opcional)",
-    "transferringBooking": "Transfiriendo..."
+    "transferringBooking": "Transfiriendo...",
+    "candidateUnqualified": "sin cualificación para este servicio",
+    "confirmOverrideUnqualified": "Este miembro no está cualificado para este servicio. ¿Enviar de todos modos y registrar la excepción?"
   },
   "verifyEmail": {
     "title": "Verifica tu correo",
@@ -20729,7 +20748,9 @@
       "subtitle": "Negocios a los que aún perteneces y concesiones de acceso que aún tienes.",
       "businesses": "Membresías de negocios",
       "grants": "Concesiones de acceso",
-      "none": "No tienes acceso restante a negocios."
+      "none": "No tienes acceso restante a negocios.",
+      "pendingInvites": "Invitaciones pendientes",
+      "viewInvites": "Revisar tus invitaciones"
     }
   },
   "corporateOrg": {
@@ -51026,7 +51047,12 @@
     "jobId": "ID del trabajo",
     "jobIdHelp": "Opcional: el trabajo de OxSteed al que corresponde esta tarea",
     "forJob": "Para el trabajo",
-    "scopeAll": "Todo el equipo"
+    "scopeAll": "Todo el equipo",
+    "replaceOwner": "Cambiar responsable",
+    "replace": "Reemplazar",
+    "history": "Historial",
+    "hideHistory": "Ocultar historial",
+    "noHistory": "Aún no hay cambios de responsable registrados."
   },
   "helperG4": {
     "reputation": {
@@ -51918,7 +51944,8 @@
         "crew": "Equipo",
         "exception": "Problema",
         "handover": "Entrega",
-        "coverage": "Cobertura"
+        "coverage": "Cobertura",
+        "message": "Mensaje"
       },
       "board": "Mi trabajo",
       "requests": "Solicitudes",
@@ -52091,7 +52118,9 @@
         "crew_checked_in": "Equipo llegó",
         "dispatch_confirmed": "Despacho confirmado",
         "dispatch_declined": "Despacho rechazado"
-      }
+      },
+      "completionNotAllowed": "Solo la persona asignada, el responsable del equipo o un gerente puede guardar un registro de finalización.",
+      "materialFromJob": "del trabajo"
     },
     "team": {
       "sev": {
@@ -52152,7 +52181,10 @@
       "stInProgress": "En curso",
       "stCompleted": "Completadas",
       "stCancelled": "Canceladas",
-      "lastProgress": "último progreso"
+      "lastProgress": "último progreso",
+      "shiftReviews": "Revisiones de fin de turno de hoy",
+      "noShiftReviews": "Aún no hay revisiones de fin de turno guardadas hoy.",
+      "unresolvedItems": "{{count}} pendientes sin resolver"
     },
     "sched": {
       "coverage": "Cobertura de turno",
@@ -54424,5 +54456,4 @@
     "viewProfile": "Ver perfil",
     "pages": "Páginas"
   }
-
 }

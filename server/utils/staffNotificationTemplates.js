@@ -187,6 +187,24 @@ const staffNotifications = {
       ar: 'سينتهي وصولك إلى "{businessName}" بصفة {role} في {expiresAt}.',
     },
   },
+  // D-1866 (G5-R35): clearing a scheduled end date tells the member
+  // their access no longer ends.
+  membership_expiry_cleared: {
+    title: {
+      en: 'Your access to {businessName} no longer ends',
+      es: 'Tu acceso a {businessName} ya no termina',
+      fr: 'Votre accès à {businessName} ne se termine plus',
+      ht: 'Aksè ou nan {businessName} pa ap fini ankò',
+      ar: 'لم يعد وصولك إلى {businessName} ينتهي',
+    },
+    body: {
+      en: 'The scheduled end date for your access to "{businessName}" as a {role} was cleared.',
+      es: 'La fecha de finalización programada de tu acceso a "{businessName}" como {role} fue eliminada.',
+      fr: 'La date de fin prévue de votre accès à « {businessName} » en tant que {role} a été annulée.',
+      ht: 'Dat fen yo te pwograme pou aksè ou nan "{businessName}" kòm {role} anile.',
+      ar: 'تم إلغاء تاريخ الانتهاء المجدول لوصولك إلى "{businessName}" بصفة {role}.',
+    },
+  },
   career_hired: {
     title: {
       en: 'You were hired at {businessName}',

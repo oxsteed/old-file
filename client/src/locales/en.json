@@ -8341,7 +8341,17 @@
     "aftercareTitle": "Aftercare",
     "privateNotesTitle": "Your private notes",
     "privateNotesOnlyYou": "Only you can see these notes.",
-    "privateNotesEdit": "Edit notes"
+    "privateNotesEdit": "Edit notes",
+    "attendanceCustomerConfirmed": "Attendance confirmed by the customer.",
+    "confirmAttendanceAsCustomer": "Confirm the helper showed up",
+    "attendanceCustomerConfirmedNote": "Attendance was confirmed by the customer.",
+    "attendanceSelfAttestedNote": "Attendance was confirmed by the helper (self-attested).",
+    "teamNotes": {
+      "title": "Team notes on this job",
+      "empty": "No team notes yet.",
+      "noteLabel": "Add a note",
+      "post": "Post note"
+    }
   },
   "myJobs": {
     "cancelUndoNote": "You will have 5 seconds to undo after confirming.",
@@ -12675,7 +12685,14 @@
     "confirmUnlinkPayment": "Unlink this payment from invoice {{num}}?",
     "invoiceUnlinkPaymentSuccess": "Payment unlinked.",
     "invoiceUnlinkPaymentFailed": "Could not unlink the payment.",
-    "invoiceLinkPaymentInvalid": "Enter a payment reference and an amount greater than zero."
+    "invoiceLinkPaymentInvalid": "Enter a payment reference and an amount greater than zero.",
+    "confirmRemoveMemberWithWorkFull": "Remove {{name}} from this business? They have {{tasks}} open tasks, {{visits}} upcoming visits, {{inProgressVisits}} visits in progress, {{crewSpots}} crew spots, {{exceptions}} routed exceptions, {{coverageClaims}} coverage claims, {{futureShifts}} future shifts, and {{openClockIns}} open clock-ins. Blockers: {{blockers}}. Their open work will move to a manager.",
+    "offboardingBlocker": {
+      "owner_must_transfer": "owner must transfer first",
+      "visit_in_progress": "visit in progress",
+      "clocked_in": "clocked in",
+      "none": "none"
+    }
   },
   "plans": {
     "free": "Free",
@@ -17881,7 +17898,9 @@
     "transferProviderPlaceholder": "New provider user id",
     "transferProviderRequired": "Enter the new provider’s user id.",
     "transferReasonPlaceholder": "Reason (optional)",
-    "transferringBooking": "Transferring..."
+    "transferringBooking": "Transferring...",
+    "candidateUnqualified": "not qualified for this service",
+    "confirmOverrideUnqualified": "This member is not qualified for this service. Dispatch anyway and record the override?"
   },
   "myBookings": {
     "unknownTool": "Unknown tool",
@@ -20729,7 +20748,9 @@
       "subtitle": "Businesses you still belong to, and any access grants you still hold.",
       "businesses": "Business memberships",
       "grants": "Access grants",
-      "none": "You have no remaining business access."
+      "none": "You have no remaining business access.",
+      "pendingInvites": "Pending invitations",
+      "viewInvites": "Review your invitations"
     }
   },
   "corporateOrg": {
@@ -51026,7 +51047,12 @@
     "jobId": "Job ID",
     "jobIdHelp": "Optional: the OxSteed job this task is for",
     "forJob": "For job",
-    "scopeAll": "Everyone"
+    "scopeAll": "Everyone",
+    "replaceOwner": "Replace owner",
+    "replace": "Replace",
+    "history": "History",
+    "hideHistory": "Hide history",
+    "noHistory": "No owner changes recorded yet."
   },
   "helperG4": {
     "reputation": {
@@ -51918,7 +51944,8 @@
         "crew": "Crew",
         "exception": "Issue",
         "handover": "Handover",
-        "coverage": "Shift cover"
+        "coverage": "Shift cover",
+        "message": "Message"
       },
       "board": "My work",
       "requests": "Requests",
@@ -52091,7 +52118,9 @@
         "crew_checked_in": "Crew checked in",
         "dispatch_confirmed": "Dispatch confirmed",
         "dispatch_declined": "Dispatch declined"
-      }
+      },
+      "completionNotAllowed": "Only the assignee, the crew lead, or a manager can save a completion record.",
+      "materialFromJob": "from job"
     },
     "team": {
       "sev": {
@@ -52152,7 +52181,10 @@
       "stInProgress": "In progress",
       "stCompleted": "Completed",
       "stCancelled": "Cancelled",
-      "lastProgress": "last progress"
+      "lastProgress": "last progress",
+      "shiftReviews": "Today's end-of-shift reviews",
+      "noShiftReviews": "No end-of-shift reviews saved today yet.",
+      "unresolvedItems": "{{count}} unresolved items"
     },
     "sched": {
       "coverage": "Shift cover",
@@ -53829,7 +53861,7 @@
       "open": "Open",
       "unpaid": "Unpaid: {{amount}}",
       "loadFailed": "Could not load conversation details.",
-    "createBooking": "Create booking"
+      "createBooking": "Create booking"
     },
     "pay": {
       "shortcut": "Pay {{amount}}"
@@ -54221,9 +54253,7 @@
     "expandComposer": "Expand composer",
     "collapseComposer": "Collapse composer",
     "sendVoiceNote": "Send voice note"
-  }
-,
-
+  },
   "msgSearch": {
     "listPlaceholder": "Search all messages",
     "inThreadPlaceholder": "Search in this conversation",
@@ -54426,5 +54456,4 @@
     "viewProfile": "View profile",
     "pages": "Pages"
   }
-
 }

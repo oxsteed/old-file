@@ -68,6 +68,10 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
   const h = hs.data; const a = h.appointment;
   const items = cl.data?.items || (Array.isArray(cl.data) ? cl.data : []);
   const rec = comp.data?.record;
+  // D-1866 (G5-R28): only the assignee, the crew lead, or a manager can
+  // save a completion record; the form is disabled for other crew with a
+  // note instead of letting them fill it in and hit a 403.
+  const canSaveCompletion = comp.data ? comp.data.can_save_completion !== false : true;
   const form = cf || { summary: rec?.summary || '', follow_up_needed: !!rec?.follow_up_needed, follow_up_note: rec?.follow_up_note || '', customer_signoff_name: rec?.customer_signoff_name || '' };
   const people = tm.data?.teammates || [];
   return (
@@ -114,12 +118,13 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
         <ul className="g56-list">{docs.data.documents.map(d => <li key={d.id}><strong>{d.title}</strong> {d.body}{d.url && <> · <a href={d.url} target="_blank" rel="noopener noreferrer" data-track="ui.68ec2fbbcd.10">{hs.tr('openLink')}</a></>}</li>)}</ul></>}
 
       <h4>{hs.tr('completion')}{comp.data?.required && ` (${hs.tr('required')})`}</h4>
+      {!canSaveCompletion && <p className="g56-miss" role="note">{hs.tr('completionNotAllowed')}</p>}
       <div className="g56-row">
-        <label className="g56-grow">{hs.tr('summary')}<textarea value={form.summary} onChange={e => setCf({ ...form, summary: e.target.value })} maxLength={2000} /></label>
-        <label>{hs.tr('signoff')}<input value={form.customer_signoff_name} onChange={e => setCf({ ...form, customer_signoff_name: e.target.value })} maxLength={120} /></label>
-        <label><span><input type="checkbox" checked={form.follow_up_needed} onChange={e => setCf({ ...form, follow_up_needed: e.target.checked })} data-track="ui.68ec2fbbcd.11" /> {hs.tr('followUp')}</span></label>
-        {form.follow_up_needed && <label className="g56-grow">{hs.tr('followUpNote')}<input value={form.follow_up_note} onChange={e => setCf({ ...form, follow_up_note: e.target.value })} maxLength={1000} /></label>}
-        <button type="button" disabled={comp.busy || form.summary.trim().length < 5} onClick={async () => { if (await comp.send('put', `${base}/completion`, { ...form, expectedVersion: rec?.version })) setCf(null); }} data-track="ui.68ec2fbbcd.12">{hs.tr('saveRecord')}</button>
+        <label className="g56-grow">{hs.tr('summary')}<textarea value={form.summary} onChange={e => setCf({ ...form, summary: e.target.value })} maxLength={2000} disabled={!canSaveCompletion} /></label>
+        <label>{hs.tr('signoff')}<input value={form.customer_signoff_name} onChange={e => setCf({ ...form, customer_signoff_name: e.target.value })} maxLength={120} disabled={!canSaveCompletion} /></label>
+        <label><span><input type="checkbox" checked={form.follow_up_needed} onChange={e => setCf({ ...form, follow_up_needed: e.target.checked })} disabled={!canSaveCompletion} data-track="ui.68ec2fbbcd.11" /> {hs.tr('followUp')}</span></label>
+        {form.follow_up_needed && <label className="g56-grow">{hs.tr('followUpNote')}<input value={form.follow_up_note} onChange={e => setCf({ ...form, follow_up_note: e.target.value })} maxLength={1000} disabled={!canSaveCompletion} /></label>}
+        <button type="button" disabled={!canSaveCompletion || comp.busy || form.summary.trim().length < 5} onClick={async () => { if (await comp.send('put', `${base}/completion`, { ...form, expectedVersion: rec?.version })) setCf(null); }} data-track="ui.68ec2fbbcd.12">{hs.tr('saveRecord')}</button>
       </div>
       {comp.errorText && <p className="g56-error" role="alert">{comp.errorText}</p>}
 
@@ -133,8 +138,8 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
           if (await mat.send('post', `${base}/materials`, { name: m.name, quantity: Number(m.quantity), unit: m.unit || undefined, cost_cents: m.cost === '' ? undefined : Math.round(Number(m.cost) * 100) })) setM({ name: '', quantity: '1', unit: '', cost: '' });
         }} data-track="ui.68ec2fbbcd.13">{hs.tr('add')}</button>
       </div>
-      <ul className="g56-list">{(mat.data?.materials || []).map(x => <li key={x.id}>{x.name} · {Number(x.quantity)} {x.unit}{x.cost_cents != null && ` · ${(x.cost_cents / 100).toFixed(2)}`}
-        <button type="button" disabled={mat.busy} onClick={() => mat.send('delete', `/businesses/${businessId}/work/materials/${x.id}`)} data-track="ui.68ec2fbbcd.14">{hs.tr('remove')}</button></li>)}</ul>
+      <ul className="g56-list">{(mat.data?.materials || []).map(x => <li key={`${x.source || 'appointment'}-${x.id}`}>{x.name} · {Number(x.quantity)} {x.unit}{x.cost_cents != null && ` · ${(x.cost_cents / 100).toFixed(2)}`}{x.source === 'job' && <> · <span className="g56-badge">{hs.tr('materialFromJob')}</span></>}
+        {x.source !== 'job' && <button type="button" disabled={mat.busy} onClick={() => mat.send('delete', `/businesses/${businessId}/work/materials/${x.id}`)} data-track="ui.68ec2fbbcd.14">{hs.tr('remove')}</button>}</li>)}</ul>
 
       <Blocker businessId={businessId} appointmentId={appointmentId} />
 

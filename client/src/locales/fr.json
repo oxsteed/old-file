@@ -8341,7 +8341,17 @@
     "aftercareTitle": "Entretien",
     "privateNotesTitle": "Vos notes privées",
     "privateNotesOnlyYou": "Vous seul pouvez voir ces notes.",
-    "privateNotesEdit": "Modifier les notes"
+    "privateNotesEdit": "Modifier les notes",
+    "attendanceCustomerConfirmed": "Présence confirmée par le client.",
+    "confirmAttendanceAsCustomer": "Confirmer que le prestataire est venu",
+    "attendanceCustomerConfirmedNote": "La présence a été confirmée par le client.",
+    "attendanceSelfAttestedNote": "La présence a été confirmée par le prestataire (auto-déclarée).",
+    "teamNotes": {
+      "title": "Notes d'équipe sur ce travail",
+      "empty": "Aucune note d'équipe pour l'instant.",
+      "noteLabel": "Ajouter une note",
+      "post": "Publier la note"
+    }
   },
   "myJobs": {
     "cancelUndoNote": "Vous aurez 5 secondes pour annuler après confirmation.",
@@ -12675,7 +12685,14 @@
     "confirmUnlinkPayment": "Dissocier ce paiement de la facture {{num}} ?",
     "invoiceUnlinkPaymentSuccess": "Paiement dissocié.",
     "invoiceUnlinkPaymentFailed": "Impossible de dissocier le paiement.",
-    "invoiceLinkPaymentInvalid": "Saisissez une référence de paiement et un montant supérieur à zéro."
+    "invoiceLinkPaymentInvalid": "Saisissez une référence de paiement et un montant supérieur à zéro.",
+    "confirmRemoveMemberWithWorkFull": "Retirer {{name}} de cette entreprise ? Il ou elle a {{tasks}} tâches ouvertes, {{visits}} visites à venir, {{inProgressVisits}} visites en cours, {{crewSpots}} places d’équipe, {{exceptions}} exceptions routées, {{coverageClaims}} demandes de remplacement, {{futureShifts}} quarts futurs et {{openClockIns}} pointages ouverts. Blocages : {{blockers}}. Son travail ouvert sera transféré à un responsable.",
+    "offboardingBlocker": {
+      "owner_must_transfer": "le propriétaire doit d'abord transférer",
+      "visit_in_progress": "visite en cours",
+      "clocked_in": "pointé présent",
+      "none": "aucun"
+    }
   },
   "plans": {
     "free": "Gratuit",
@@ -17881,7 +17898,9 @@
     "transferProviderPlaceholder": "Identifiant du nouveau prestataire",
     "transferProviderRequired": "Saisissez l’identifiant du nouveau prestataire.",
     "transferReasonPlaceholder": "Raison (facultatif)",
-    "transferringBooking": "Transfert en cours..."
+    "transferringBooking": "Transfert en cours...",
+    "candidateUnqualified": "non qualifié pour ce service",
+    "confirmOverrideUnqualified": "Ce membre n'est pas qualifié pour ce service. Envoyer quand même et consigner la dérogation ?"
   },
   "verifyEmail": {
     "title": "Vérifiez votre e-mail",
@@ -20729,7 +20748,9 @@
       "subtitle": "Les entreprises dont vous faites encore partie et les accès que vous détenez encore.",
       "businesses": "Adhésions aux entreprises",
       "grants": "Accès accordés",
-      "none": "Vous n’avez plus aucun accès à une entreprise."
+      "none": "Vous n’avez plus aucun accès à une entreprise.",
+      "pendingInvites": "Invitations en attente",
+      "viewInvites": "Voir vos invitations"
     }
   },
   "corporateOrg": {
@@ -51026,7 +51047,12 @@
     "jobId": "ID de la mission",
     "jobIdHelp": "Facultatif : la mission OxSteed concernée par cette tâche",
     "forJob": "Pour la mission",
-    "scopeAll": "Toute l'équipe"
+    "scopeAll": "Toute l'équipe",
+    "replaceOwner": "Changer de responsable",
+    "replace": "Remplacer",
+    "history": "Historique",
+    "hideHistory": "Masquer l'historique",
+    "noHistory": "Aucun changement de responsable enregistré pour l’instant."
   },
   "helperG4": {
     "reputation": {
@@ -51918,7 +51944,8 @@
         "crew": "Équipe",
         "exception": "Problème",
         "handover": "Passation",
-        "coverage": "Remplacement"
+        "coverage": "Remplacement",
+        "message": "Message"
       },
       "board": "Mon travail",
       "requests": "Demandes",
@@ -52091,7 +52118,9 @@
         "crew_checked_in": "Équipe arrivée",
         "dispatch_confirmed": "Affectation confirmée",
         "dispatch_declined": "Affectation refusée"
-      }
+      },
+      "completionNotAllowed": "Seuls la personne assignée, le chef d'équipe ou un responsable peuvent enregistrer un compte rendu.",
+      "materialFromJob": "du travail"
     },
     "team": {
       "sev": {
@@ -52152,7 +52181,10 @@
       "stInProgress": "En cours",
       "stCompleted": "Terminés",
       "stCancelled": "Annulés",
-      "lastProgress": "dernière progression"
+      "lastProgress": "dernière progression",
+      "shiftReviews": "Bilans de fin de poste du jour",
+      "noShiftReviews": "Aucun bilan de fin de poste enregistré aujourd'hui pour l'instant.",
+      "unresolvedItems": "{{count}} points non résolus"
     },
     "sched": {
       "coverage": "Remplacement de quart",
@@ -54424,5 +54456,4 @@
     "viewProfile": "Voir le profil",
     "pages": "Pages"
   }
-
 }

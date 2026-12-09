@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useId, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useId, useRef } from 'react';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import useJobs from '../hooks/useJobs';
 import useAuth from '../hooks/useAuth';
@@ -218,6 +218,40 @@ function JobRefundRequestSection({ job, fieldId }) {
           </div>
         ))}
       </div>}
+    </section>
+  );
+}
+
+// D-1862 (G5-R19): team-visible notes on the job itself, for the client,
+// the assigned helper, and linked business members. The server 404s
+// anyone else, and the section hides itself then.
+function JobTeamNotes({ jobId }) {
+  const { t } = useTranslation();
+  const [data, setData] = useState(null);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const { data: result } = await api.get(`/jobs/${encodeURIComponent(jobId)}/team-notes`);
+      setData(result);
+    } catch {
+      setData({ denied: true });
+    }
+  }, [jobId]);
+  useEffect(() => { load(); }, [load]);
+  if (!data || data.denied) return null;
+  return (
+    <section className="jdp-card" aria-labelledby={`job-team-notes-${jobId}`}>
+      <h2 id={`job-team-notes-${jobId}`} className="jdp-section-title">{t('jobDetail.teamNotes.title')}</h2>
+      {!(data.notes || []).length ? <p>{t('jobDetail.teamNotes.empty')}</p> : (
+        <ul className="g56-list">{data.notes.map((n) => (
+          <li key={n.id}>{n.content} · {n.author || ''} · {new Date(n.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</li>
+        ))}</ul>
+      )}
+      <div className="jdp-modal-actions">
+        <label className="grow">{t('jobDetail.teamNotes.noteLabel')} <input value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} /></label>
+        <button type="button" className="jdp-btn-ghost" disabled={busy || !text.trim()} onClick={async () => { setBusy(true); try { await api.post(`/jobs/${encodeURIComponent(jobId)}/team-notes`, { content: text.trim() }); setText(''); await load(); } catch { /* error surfaces on reload */ } finally { setBusy(false); } }} data-track="ui.573dfef74b.36">{t('jobDetail.teamNotes.post')}</button>
+      </div>
     </section>
   );
 }
@@ -527,6 +561,21 @@ function JobDetailContent() {
       await api.post(`/jobs/${id}/attendance`);
       fetchJob(id);
       toast.success(t('jobDetail.attendanceConfirmed'));
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  // D-1855 (G5-R23): the client confirms the helper showed up, upgrading
+  // a self-attested stamp to customer_confirmed. Optional, never a gate.
+  async function handleCustomerConfirmAttendance() {
+    setActionLoading(true);
+    try {
+      await api.post(`/jobs/${id}/attendance/customer-confirm`);
+      fetchJob(id);
+      toast.success(t('jobDetail.attendanceCustomerConfirmed'));
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -923,6 +972,13 @@ function JobDetailContent() {
           {isAssignedHelper && job.attendance_confirmed_at && <p role="status" className="jdp-completion-pending">
             {t('jobDetail.attendanceConfirmedAt', { time: new Date(job.attendance_confirmed_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })}
           </p>}
+          {(isOwner || isAssignedHelper) && job.attendance_confirmed_at && <p role="status" className="jdp-completion-pending">
+            {job.attestation_method === 'customer_confirmed' ? t('jobDetail.attendanceCustomerConfirmedNote') : t('jobDetail.attendanceSelfAttestedNote')}
+          </p>}
+          {/* D-1855 (G5-R23): the client confirms the helper showed up. */}
+          {isOwner && job.attendance_confirmed_at && job.attestation_method !== 'customer_confirmed' && ['accepted', 'in_progress'].includes(job.status) && <div className="jdp-secondary-action">
+            <button type="button" className="jdp-btn-ghost" onClick={handleCustomerConfirmAttendance} disabled={actionLoading || loading} data-track="ui.573dfef74b.35">{t('jobDetail.confirmAttendanceAsCustomer')}</button>
+          </div>}
           {/* G-15: the assigned helper marks arrival; the customer sees it. */}
           {isAssignedHelper && ['accepted', 'in_progress'].includes(job.status) && !job.arrived_at && <div className="jdp-secondary-action">
             <button type="button" className="jdp-btn-ghost" onClick={handleArrive} disabled={actionLoading || loading} data-track="ui.573dfef74b.18">{t('jobDetail.markArrived')}</button>
@@ -980,7 +1036,11 @@ function JobDetailContent() {
           {(isOwner || isAssignedHelper) && job.assigned_helper_id && ['accepted', 'in_progress', 'completed', 'closed'].includes(job.status) && <JobWorkRecord jobId={id} />}
           {(isOwner || isAssignedHelper) && job.assigned_helper_id && <JobRescheduleProposals jobId={id} userId={user?.id} canPropose={job.status === 'accepted'} onChanged={() => fetchJob(id)} />}
           {(isOwner || isAssignedHelper) && job.assigned_helper_id && <JobChangeRequests jobId={id} userId={user?.id} isHelper={isAssignedHelper} canWrite={['accepted', 'in_progress'].includes(job.status)} currency={job.currency_code || 'USD'} onChanged={() => fetchJob(id)} />}
-          {(isOwner || isAssignedHelper) && job.assigned_helper_id && <JobExceptions jobId={id} canRaise={['accepted', 'in_progress'].includes(job.status)} />}
+          {/* D-1864 (G5-R25): the exceptions section renders for any
+              signed-in viewer; the component hides itself when the server
+              does not admit them (client, helper, or linked member). */}
+          {user && job.assigned_helper_id && <JobExceptions jobId={id} canRaise={['accepted', 'in_progress'].includes(job.status)} />}
+          {user && job.assigned_helper_id && <JobTeamNotes jobId={id} />}
           {isAssignedHelper && job.status === 'accepted' && !job.arrived_at && <JobHandback jobId={id} onDone={(msg) => { toast.success(msg); navigate('/dashboard'); }} />}
           {isAssignedHelper && <HelperJobSupport jobId={id} />}
           {/* G1-B7: the customer files booking-linked support from the job

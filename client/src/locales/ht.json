@@ -8642,7 +8642,17 @@
     "aftercareTitle": "Swen apre",
     "privateNotesTitle": "Nòt prive ou yo",
     "privateNotesOnlyYou": "Se ou sèl ki ka wè nòt sa yo.",
-    "privateNotesEdit": "Modifye nòt yo"
+    "privateNotesEdit": "Modifye nòt yo",
+    "attendanceCustomerConfirmed": "Kliyan an konfime prezans lan.",
+    "confirmAttendanceAsCustomer": "Konfime èd la te vini",
+    "attendanceCustomerConfirmedNote": "Kliyan an te konfime prezans lan.",
+    "attendanceSelfAttestedNote": "Èd la te konfime prezans lan li menm.",
+    "teamNotes": {
+      "title": "Nòt ekip sou travay sa a",
+      "empty": "Poko gen nòt ekip.",
+      "noteLabel": "Ajoute yon nòt",
+      "post": "Pibliye nòt la"
+    }
   },
   "myJobs": {
     "cancelUndoNote": "W ap gen 5 segonn pou defèt li apre konfimasyon.",
@@ -12976,7 +12986,14 @@
     "confirmUnlinkPayment": "Delye peman sa a nan fakti {{num}}?",
     "invoiceUnlinkPaymentSuccess": "Peman an delye.",
     "invoiceUnlinkPaymentFailed": "Pa t ka delye peman an.",
-    "invoiceLinkPaymentInvalid": "Antre yon referans peman ak yon montan ki pi gran pase zewo."
+    "invoiceLinkPaymentInvalid": "Antre yon referans peman ak yon montan ki pi gran pase zewo.",
+    "confirmRemoveMemberWithWorkFull": "Retire {{name}} nan biznis sa a? Li gen {{tasks}} travay ouvè, {{visits}} vizit k ap vini, {{inProgressVisits}} vizit an kou, {{crewSpots}} plas ekip, {{exceptions}} eksepsyon yo te voye, {{coverageClaims}} demann ranplasman, {{futureShifts}} chanjman nan lavni, ak {{openClockIns}} lè travay ouvè. Blokaj: {{blockers}}. Travay ouvè li a ap pase bay yon manadjè.",
+    "offboardingBlocker": {
+      "owner_must_transfer": "pwopriyetè a dwe transfere anvan",
+      "visit_in_progress": "vizit an kou",
+      "clocked_in": "li nan travay",
+      "none": "okenn"
+    }
   },
   "plans": {
     "free": "Gratis",
@@ -17881,7 +17898,9 @@
     "transferProviderPlaceholder": "ID itilizatè nouvo prestatè a",
     "transferProviderRequired": "Antre ID itilizatè nouvo prestatè a.",
     "transferReasonPlaceholder": "Rezon (si ou vle)",
-    "transferringBooking": "Y ap transfere..."
+    "transferringBooking": "Y ap transfere...",
+    "candidateUnqualified": "pa kalifye pou sèvis sa a",
+    "confirmOverrideUnqualified": "Manm sa a pa kalifye pou sèvis sa a. Voye l kanmenm epi anrejistre egzanpsyon an?"
   },
   "verifyEmail": {
     "title": "Verifye imèl ou",
@@ -20729,7 +20748,9 @@
       "subtitle": "Biznis ou fè pati yo toujou, ak tout aksè ou genyen toujou.",
       "businesses": "Manm biznis yo",
       "grants": "Aksè yo te bay",
-      "none": "Ou pa gen okenn aksè biznis ki rete."
+      "none": "Ou pa gen okenn aksè biznis ki rete.",
+      "pendingInvites": "Envitasyon k ap tann",
+      "viewInvites": "Wè envitasyon ou yo"
     }
   },
   "corporateOrg": {
@@ -51026,7 +51047,12 @@
     "jobId": "ID travay la",
     "jobIdHelp": "Si ou vle: travay OxSteed ke travay sa a konsène",
     "forJob": "Pou travay la",
-    "scopeAll": "Tout ekip la"
+    "scopeAll": "Tout ekip la",
+    "replaceOwner": "Chanje responsab",
+    "replace": "Ranplase",
+    "history": "Istorik",
+    "hideHistory": "Kache istorik",
+    "noHistory": "Poko gen chanjman responsab ki anrejistre."
   },
   "helperG4": {
     "reputation": {
@@ -51918,7 +51944,8 @@
         "crew": "Ekip",
         "exception": "Pwoblèm",
         "handover": "Remiz",
-        "coverage": "Ranplasman"
+        "coverage": "Ranplasman",
+        "message": "Mesaj"
       },
       "board": "Travay mwen",
       "requests": "Demann",
@@ -52091,7 +52118,9 @@
         "crew_checked_in": "Ekip rive",
         "dispatch_confirmed": "Konfime travay la",
         "dispatch_declined": "Refize travay la"
-      }
+      },
+      "completionNotAllowed": "Se moun yo te asiyen an, chèf ekip la, oswa yon manadjè ki ka anrejistre yon rapò fen travay.",
+      "materialFromJob": "soti nan travay la"
     },
     "team": {
       "sev": {
@@ -52152,7 +52181,10 @@
       "stInProgress": "An kou",
       "stCompleted": "Konplete",
       "stCancelled": "Anile",
-      "lastProgress": "dènye pwogrè"
+      "lastProgress": "dènye pwogrè",
+      "shiftReviews": "Revizyon fen chanjman jodi a",
+      "noShiftReviews": "Poko gen revizyon fen chanjman ki anrejistre jodi a.",
+      "unresolvedItems": "{{count}} bagay ki pa rezoud"
     },
     "sched": {
       "coverage": "Ranplasman ekip",
@@ -54424,5 +54456,4 @@
     "viewProfile": "Gade pwofil",
     "pages": "Paj"
   }
-
 }
