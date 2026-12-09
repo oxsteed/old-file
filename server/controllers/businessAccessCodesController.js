@@ -713,6 +713,19 @@ exports.removeMembership = async (req, res, next) => {
     if (actorRole && !canActOnRole(actorRole, rows[0].role)) {
       return sendError(res, 403, 'You can only remove members with a role below your own.', 'target_rank_too_high');
     }
+    // G5-R30 (D-1832): the same blockers self-leave enforces (clocked in,
+    // visit in progress) apply to manager removal. The confirm dialog
+    // surfaces them from the preview; this is the server backstop, so a
+    // direct API call cannot remove a member mid-shift either. An explicit
+    // override still allows it (recorded in the audit metadata) — the work
+    // moves to the reassignment target either way.
+    const { leavePreview } = require('../services/businessOwner/workLeaveService');
+    const preview = await leavePreview(req.business.id, rows[0].member_id);
+    const blockers = (preview.blockers || []).filter((b) => b === 'visit_in_progress' || b === 'clocked_in');
+    const overrideBlockers = req.body?.override_blockers === true;
+    if (blockers.length && !overrideBlockers) {
+      return sendError(res, 409, 'This member is clocked in or has a visit in progress. Confirm the override to remove them anyway.', 'remove_blocked', { blockers, counts: preview.counts });
+    }
     // S-11: the revoke and the offboarding cleanup (PIN deactivation,
     // open-drawer flagging, work reassignment to a manager, offboarding
     // record) commit together.
@@ -741,7 +754,7 @@ exports.removeMembership = async (req, res, next) => {
       target_type: 'business_member',
       target_id: mid,
       after_state: { status: 'revoked', role: rows[0].role },
-      metadata: { offboarding },
+      metadata: { offboarding, ...(blockers.length ? { blockers_overridden: blockers } : {}) },
     });
     res.json({ data: { ok: true, offboarding } });
 

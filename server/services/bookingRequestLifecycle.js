@@ -1145,6 +1145,31 @@ async function emitBookingEvent({ booking, event, actorId = null }) {
 }
 
 /**
+ * G5-R2 (slice B, D-1831): approved time-off check for a booking slot.
+ * Runs fitFor for the booking's requested slot; returns the fit (or null
+ * when the booking has no agreed slot yet, e.g. request-only). Callers fail
+ * closed on fit.time_off unless an explicit override was passed.
+ */
+async function bookingTimeOffFit(db, booking, memberId) {
+  const slot = parseBookingSlot(booking);
+  if (!slot || !booking.business_id) return null;
+  const { fitFor } = require('./businessOwner/teamCommon');
+  const [fit] = await fitFor(db, booking.business_id, [memberId], {
+    start_time: slot.startDate,
+    end_time: slot.endDate,
+    service_id: booking.service_id || null,
+    id: '',
+  });
+  return fit || null;
+}
+function timeOffError() {
+  const err = new Error('Member is on approved time off for this booking');
+  err.code = 'on_time_off';
+  err.status = 409;
+  return err;
+}
+
+/**
  * Accept: pending | counter_proposed → accepted + appointment confirm/create.
  *
  * Refuses stale (lapsed-window) and already auto-posted bookings, and
@@ -1154,7 +1179,7 @@ async function emitBookingEvent({ booking, event, actorId = null }) {
  * BEFORE the status flip, so two requests racing for the same time cannot
  * both confirm: the loser gets a 409 and its booking stays untouched.
  */
-async function acceptBookingRequest({ booking, actorId, actorType = 'helper', appointmentSource = 'booking_accept' }) {
+async function acceptBookingRequest({ booking, actorId, actorType = 'helper', appointmentSource = 'booking_accept', overrideTimeOff = false }) {
   const gate = canProviderRespond(booking);
   if (!gate.ok) {
     const err = new Error(gate.reason || 'invalid_status');
@@ -1247,6 +1272,20 @@ async function acceptBookingRequest({ booking, actorId, actorType = 'helper', ap
         );
       }
 
+      // G5-R2 (D-1831): a dispatched member on approved time-off cannot
+      // confirm the dispatch by accepting, unless an explicit override was
+      // passed (recorded in the audit log below). Non-dispatched accepts
+      // are untouched: nobody was dispatched and the manager gate already
+      // decided. Request-only bookings have no slot and never reach here.
+      let timeOffOverride = false;
+      if (current.business_id && current.dispatch_status === 'pending' && current.helper_id) {
+        const fit = await bookingTimeOffFit(client, current, current.helper_id);
+        if (fit?.time_off) {
+          if (!overrideTimeOff) throw timeOffError();
+          timeOffOverride = true;
+        }
+      }
+
       const { rows } = await client.query(
         `UPDATE booking_requests
             SET status = 'accepted',
@@ -1287,6 +1326,7 @@ async function acceptBookingRequest({ booking, actorId, actorType = 'helper', ap
         throw err;
       }
       await logAudit(updated.id, 'accepted', actorId, actorType, oldStatus, 'accepted', client);
+      if (timeOffOverride) await logAudit(updated.id, 'accept_time_off_override', actorId, actorType, oldStatus, 'accepted', client);
       // Mirror the DB link the confirm step wrote (business or helper side).
       const linked = {
         ...updated,
@@ -1316,7 +1356,69 @@ async function acceptBookingRequest({ booking, actorId, actorType = 'helper', ap
 }
 
 /**
+ * G5-R3 (slice B, D-1837): return a dispatched booking to the queue. The
+ * request stays pending with no provider, the linked appointment (if any)
+ * is unassigned rather than cancelled, and the manager hears about it from
+ * the controller. Only a pending dispatch can be returned.
+ */
+async function returnDispatchToQueue({ booking, actorId, actorType = 'helper', reason = null }) {
+  if (booking.status !== 'pending' || booking.dispatch_status !== 'pending' || !booking.helper_id) {
+    const err = new Error('Only a pending dispatched booking can be returned to the queue');
+    err.code = 'invalid_status';
+    err.status = 409;
+    throw err;
+  }
+  if (isStalePending(booking)) {
+    await expireIfStale(booking);
+    throw expiredError();
+  }
+  const previousHelperId = booking.helper_id;
+  const note = reason ? String(reason).trim().slice(0, 500) : null;
+  const updated = await withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      `UPDATE booking_requests
+          SET helper_id = NULL, dispatch_status = NULL, dispatched_at = NULL,
+              helper_response_reason = $2, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1 AND status = 'pending' AND dispatch_status = 'pending'
+        RETURNING *`,
+      [booking.id, note],
+    );
+    if (!rows[0]) {
+      const err = new Error('Booking is no longer pending');
+      err.code = 'invalid_status';
+      err.status = 409;
+      throw err;
+    }
+    // The visit itself survives: a linked business appointment goes back to
+    // unassigned (its dispatch cleared) instead of being cancelled, and a
+    // linked helper appointment is unassigned the same way.
+    if (booking.business_appointment_id) {
+      await client.query(
+        `UPDATE business_appointments SET staff_id = NULL, dispatch_status = NULL, dispatch_responded_at = NULL, updated_at = NOW()
+          WHERE id = $1 AND staff_id = $2 AND status IN ('pending','confirmed')`,
+        [booking.business_appointment_id, previousHelperId],
+      );
+    }
+    if (booking.appointment_id) {
+      await client.query(
+        `UPDATE appointments SET helper_id = NULL, updated_at = NOW()
+          WHERE id = $1 AND helper_id = $2 AND status = 'requested'`,
+        [booking.appointment_id, previousHelperId],
+      );
+    }
+    await logAudit(booking.id, 'dispatch_returned', actorId, actorType, 'pending', 'pending', client);
+    return rows[0];
+  }, 'booking_dispatch_return');
+  await emitBookingEvent({ booking: updated, event: 'dispatch_returned', actorId });
+  return { booking: updated, previousHelperId };
+}
+
+/**
  * Decline: pending | counter_proposed → declined; cancel linked appointment.
+ * G5-R3 (D-1837): declining a DISPATCHED booking returns it to the queue
+ * instead (same path as returnDispatchToQueue, flagged `returned`), so the
+ * customer's request survives a member who cannot do the work. Declining a
+ * non-dispatched request keeps the existing decline semantics.
  */
 async function declineBookingRequest({ booking, actorId, actorType = 'helper', reason = null }) {
   const gate = canProviderRespond(booking);
@@ -1329,6 +1431,10 @@ async function declineBookingRequest({ booking, actorId, actorType = 'helper', r
   if (isStalePending(booking)) {
     await expireIfStale(booking);
     throw expiredError();
+  }
+  if (booking.dispatch_status === 'pending' && booking.helper_id) {
+    const returned = await returnDispatchToQueue({ booking, actorId, actorType, reason });
+    return { booking: returned.booking, returned: true, previousHelperId: returned.previousHelperId };
   }
   const oldStatus = booking.status;
   const note = reason ? String(reason).trim().slice(0, 500) : null;
@@ -2011,6 +2117,8 @@ module.exports = {
   listBusinessMemberUserIds,
   acceptBookingRequest,
   declineBookingRequest,
+  returnDispatchToQueue,
+  bookingTimeOffFit,
   proposeBookingTime,
   proposeBookingReschedule,
   respondToBookingReschedule,
