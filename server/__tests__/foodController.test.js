@@ -393,6 +393,28 @@ describe('food controller', () => {
     expect(mockQuery.mock.calls[0][1]).toContain('US');
   });
 
+  test('filters the public restaurant list by business subtype', async () => {
+    mockQuery.mockResolvedValueOnce({
+      rows: [{ id: 9, display_name: 'Ox Taco Truck', total_count: 1 }],
+    });
+
+    const res = await request(buildApp())
+      .get('/api/food/restaurants?subtype=food%20truck');
+
+    expect(res.status).toBe(200);
+    expect(res.body.restaurants).toHaveLength(1);
+    expect(mockQuery.mock.calls[0][0]).toMatch(/b\.business_type = \$/);
+    expect(mockQuery.mock.calls[0][1]).toContain('Food Truck');
+  });
+
+  test('rejects an unknown business subtype with 400', async () => {
+    const res = await request(buildApp())
+      .get('/api/food/restaurants?subtype=Not%20A%20Subtype');
+
+    expect(res.status).toBe(400);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
   test('returns bounded discovery pagination and applies an allowlisted sort', async () => {
     mockQuery.mockResolvedValueOnce({
       rows: [{ id: 7, display_name: 'Ox Burger', total_count: 29 }],

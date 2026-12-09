@@ -42,13 +42,16 @@
           .ox-nav-mobile-controls .ox-nav-avatar-btn { padding-inline-end: 4px; }
           .ox-nav-mobile-controls .ox-lang-code { display: none; }
         }
-        /* Mobile/PWA M8 exception: the 1360px hamburger threshold is a
+        /* Mobile/PWA M8 exception: the hamburger threshold is a
            nav-density breakpoint, not device identity. The nav collapses
            on narrow desktop windows that still count as desktop for the
            FAB colour, the sticky Book bar and chat fullscreen, which all
            use the shared 1024px token (useIsMobile). Do not "fix" this
-           threshold to 1024px. */
-        @media (max-width: 1360px) {
+           threshold to 1024px. D-1812 raised it from 1360px to 1500px:
+           the French guest bar still spilled past the viewport at
+           1440px, and the dense-bar rules below only cover the widths
+           where the desktop bar shows. */
+        @media (max-width: 1500px) {
           .ox-nav-desktop { display: none !important; }
           .ox-nav-mobile-controls { display: flex !important; }
           .ox-nav-mobile-menu {
@@ -334,7 +337,7 @@
   background: rgba(15, 23, 42, 0.35);
   z-index: 70;
 }
-@media (max-width: 1360px) {
+@media (max-width: 1500px) {
   .ox-nav-account-panel.ox-acct-panel--drawer {
     position: fixed;
     top: calc(3.75rem + var(--ox-impersonation-banner-height, 0px));
@@ -349,4 +352,21 @@
 .ox-nav-account-panel.ox-acct-panel {
   max-height: none;
   overflow: visible;
+}
+
+/* D-1812: dense desktop bar (1501-1830px). The French guest bar
+   measures ~1510px of content against a 1200px container, so it spills
+   past the viewport at every width below ~1820px (the restaurant
+   discovery overflow: 1630px of scrollWidth at a 1440px viewport,
+   1710px at 1600px). Compact without removing any destination: the
+   palette kbd hint hides (the icon button stays clickable, the hotkey
+   still works), the language code hides (the flag stays), link padding
+   trims from 0.625rem to 0.375rem, and the brand shows the bull mark
+   without the wordmark. The 1500px hamburger threshold covers narrower
+   windows. Flip: restore any piece if the bar ever gains room. */
+@media (max-width: 1830px) {
+  .ox-navbar-container .ox-nav-desktop .ox-nav-kbd-hint { display: none; }
+  .ox-navbar-container .ox-nav-desktop .ox-lang-code { display: none; }
+  .ox-navbar-container .ox-nav-desktop .ox-nav-link { padding-inline: 0.375rem !important; }
+  .ox-navbar .ox-nav-brand-name { display: none; }
 }

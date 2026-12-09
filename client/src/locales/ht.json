@@ -1,4 +1,241 @@
 {
+  "foodTrucks": {
+    "kicker": "Manje sou wou",
+    "metaTitle": "Anyè kamyon manje | OxSteed",
+    "metaDesc": "Jwenn kamyon manje toupre ou epi kòmande sou OxSteed.",
+    "title": "Anyè kamyon manje",
+    "lead": "Kwizin mobil ak manje lari, tout nan yon sèl kote. Chak kamyon anba a se yon restoran ki enskri sou OxSteed; kote kòmand sou entènèt la aktive, ou ka kòmande dirèkteman nan paj li.",
+    "searchLabel": "Chèche kamyon manje",
+    "searchPlaceholder": "Chèche pa non kamyon an oswa pa plat...",
+    "searchButton": "Chèche",
+    "loading": "N ap chèche kamyon manje...",
+    "loadingMore": "N ap chaje...",
+    "loadMore": "Chaje plis kamyon",
+    "errorTitle": "Nou pa t kapab chaje kamyon manje yo",
+    "errorBody": "Yon bagay pa t mache pandan anyè a t ap chaje. Eseye ankò.",
+    "errorRetry": "Eseye ankò",
+    "emptyTitle": "Pa gen kamyon manje ki enskri pou kounye a",
+    "emptyBody": "Pa gen kamyon manje ki enskri kounye a. Tounen byento, oswa gade tout restoran yo.",
+    "emptyBrowseFood": "Gade tout restoran yo",
+    "resultsCount": "Kamyon manje yo jwenn: {{count}}",
+    "card": {
+      "verified": "Verifye",
+      "notAcceptingOrders": "Li pa pran kòmand kounye a",
+      "viewMenu": "Wè meni an"
+    },
+    "ownerTitle": "Ou gen yon kamyon manje?",
+    "ownerBody": "Enskri kamyon ou sou OxSteed pou vwazen yo ka jwenn li, wè meni ou, epi kòmande davans.",
+    "ownerCta": "Enskri kamyon ou",
+    "browseFood": "Gade tout manje"
+  },
+  "community": {
+    "kicker": "Vwazen",
+    "metaTitle": "Tablo kominotè | OxSteed",
+    "metaDesc": "Rekòmandasyon, èd, travay ak nouvèl lokal sou OxSteed.",
+    "title": "Tablo kominotè",
+    "lead": "Tablo kominotè a se kote vwazen yo ede youn lòt: rekòmandasyon, èd yo ofri, avi anbochaj, ak nouvèl lokal. Patisipe se sèvi ak fonksyon OxSteed yo, ki lye anba a.",
+    "sections": {
+      "about": {
+        "title": "Kisa tablo a ye",
+        "body": "Tablo kominotè a se espas katye OxSteed pataje a. Li rasanble sa moun nan zòn nan ap pataje: kiyès ki ka ede, kiyès k ap anboche, kisa k ap pase toupre, ak ki biznis lokal vwazen yo rekòmande. Pa gen yon tablo apa pou rantre; tablo a ap viv nan sa moun yo deja fè isit la."
+      },
+      "participate": {
+        "title": "Kijan pou patisipe",
+        "body": "Ou patisipe lè ou fè aksyon an, pa lè ou enskri sou yon lis. Pibliye yon travay lè ou bezwen èd, jwenn yon moun pou ede ou lè yon bagay dwe fèt, oswa aprann yon konpetans ou ka ofri an retou.",
+        "postJob": "Pibliye yon travay",
+        "findHelp": "Jwenn èd",
+        "learn": "Aprann yon konpetans"
+      },
+      "belongs": {
+        "title": "Kisa ki gen plas isit la",
+        "body": "Yon bon piblikasyon ede yon vwazen deside oswa aji. Men kalite bagay ki gen plas:",
+        "item1": "Yon rekòmandasyon pou yon biznis lokal oswa yon moun ki te ede ou.",
+        "item2": "Èd ou ka ofri, oswa èd ou bezwen, nan katye ou.",
+        "item3": "Yon travay oswa yon kontra w ap anboche pou li, oswa w ap chèche.",
+        "item4": "Nouvèl sou yon evènman lokal, yon ouvèti, oswa yon fèmti."
+      },
+      "guidelines": {
+        "title": "Kèk règ debaz",
+        "body": "Tablo a mache lè tout moun trete li tankou galri yon vwazen:",
+        "item1": "Di verite sou sa ou ofri ak sa ou fè peye.",
+        "item2": "Pa gen spam, pa gen eskrokri, epi pa pibliye enfòmasyon prive lòt moun.",
+        "item3": "Si yon bagay sanble pa nòmal, rapòte li bay sipò epi n ap gade."
+      }
+    },
+    "findHelp": "Jwenn èd",
+    "postJob": "Pibliye yon travay",
+    "learn": "Aprann"
+  },
+  "blog": {
+    "kicker": "Istwa OxSteed",
+    "metaTitle": "Blog ak istwa lokal | OxSteed",
+    "metaDesc": "Nòt ekip OxSteed la sou vwazen, manje lokal ak anbochaj toupre lakay.",
+    "title": "Blog ak istwa lokal",
+    "lead": "Nòt ekip OxSteed la sou vwazen, manje lokal, ak anbochaj toupre lakay.",
+    "stories": {
+      "neighbors": {
+        "title": "Poukisa nou te bati OxSteed pou vwazen yo an premye",
+        "meta": "Desanm 2026 · Ekip OxSteed",
+        "p1": "OxSteed te kòmanse ak yon obsèvasyon senp: moun ki ka repare lavabo ou, kwit manje ou, oswa pote livrezon ou, souvan rete kèk lari lwen ou. Mache a egziste pou fè distans sa a disparèt, pou jwenn èd santi tankou mande yon vwazen, pa tankou louvri yon tikè.",
+        "p2": "Tout bagay sou sit la soti nan sa: pwofil verifye, pri klè anvan ou rezève, ak revizyon ki soti nan travay reyèl ki fini. Si yon fonksyon pa ede yon vwazen fè yon lòt vwazen konfyans, li pa pibliye.",
+        "cta": "Sou OxSteed"
+      },
+      "trucks": {
+        "title": "Kamyon manje: pi piti restoran yo ak pi gwo rive",
+        "meta": "Desanm 2026 · Ekip OxSteed",
+        "p1": "Yon kamyon manje se yon restoran antye sou kat wou: yon meni, kliyan regilye, ak yon kwizin ki deplase kote moun yo ye. Pou anpil pwopriyetè, se premye pa pou gen yon biznis manje, ak mwens depans pase yon boutik epi yon lyen dirèk ak foul midi a.",
+        "p2": "Se poutèt sa anyè kamyon yo mete kamyon yo ansanm ak tout lòt restoran OxSteed yo. Jwenn youn, gade meni li ak lè li, epi kòmande davans lè kòmand sou entènèt la aktive, pou manje a pare lè ou rive.",
+        "cta": "Gade kamyon manje yo"
+      },
+      "hiring": {
+        "title": "Anboche lokal kenbe lajan an toupre lakay",
+        "meta": "Desanm 2026 · Ekip OxSteed",
+        "p1": "Lè yon ti biznis anboche yon moun ki toupre, peye a rete nan katye a: moun ki ede a achte lokal, biznis la grandi, epi pwochen travay la ale bay yon lòt vwazen. Anbochaj lokal se motè silansye dèyè chak gwo lari ki solid.",
+        "p2": "Sou OxSteed, biznis yo pibliye pòs epi moun k ap ede yo aplike ak istwa travay verifye, pou tou de bò yo ka wè ak kiyès y ap fè fas anvan premye chif la. Peye transparan an parèt davans, li pa dekouvri apre entèvyou a.",
+        "cta": "Gade karyè yo"
+      }
+    },
+    "browseFood": "Gade manje",
+    "findHelp": "Jwenn èd",
+    "aboutOxsteed": "Sou OxSteed"
+  },
+  "press": {
+    "kicker": "Pou jounalis yo",
+    "metaTitle": "Laprès ak sal nouvèl | OxSteed",
+    "metaDesc": "Enfòmasyon sou OxSteed, kiyès pou kontakte, ak dènye nouvèl yo.",
+    "title": "Laprès ak sal nouvèl",
+    "lead": "Enfòmasyon sou OxSteed, kiyès pou kontakte, ak dènye nouvèl yo.",
+    "sections": {
+      "about": {
+        "title": "Sou OxSteed",
+        "body": "OxSteed se yon mache sèvis ki konekte vwazen: kliyan yo pibliye travay epi kòmande manje, moun lokal ki ede yo ak biznis yo fè travay la, epi tout moun bati yon istwa verifye ansanm. Konpayi an chita nan Springfield, Ohio, epi li bati pou kominote lokal yo."
+      },
+      "contact": {
+        "title": "Kontak laprès",
+        "body": "Pou kesyon laprès, entèvyou, oswa kòmantè, voye yon imèl bay ekip OxSteed la. N ap reponn laprès nan adrès sa a."
+      },
+      "brand": {
+        "title": "Non ak logo",
+        "body": "OxSteed ekri ak yon O majiskil ak yon S majiskil. Pou logo ak byen mak, ekri kontak laprès ki anwo a epi di nou ki kote istwa a ap parèt."
+      },
+      "releases": {
+        "title": "Kominike laprès",
+        "body": "Kominike OxSteed yo, soti nan pi resan an rive nan pi ansyen an.",
+        "empty": "Pa gen okenn kominike laprès ki pibliye pou kounye a. Lè OxSteed gen nouvèl pou pataje, l ap parèt isit la."
+      }
+    },
+    "aboutOxsteed": "Sou OxSteed",
+    "contactPress": "Kontakte laprès"
+  },
+  "faqs": {
+    "kicker": "Èd",
+    "metaTitle": "Kesyon yo poze souvan | OxSteed",
+    "metaDesc": "Repons pou kesyon komen sou OxSteed: kont, kòmand manje, travay, Credit, ak sipò.",
+    "title": "Kesyon yo poze souvan",
+    "lead": "Repons rapid sou kijan OxSteed mache. Si kesyon ou an pa isit la, sipò a yon pa lwen.",
+    "groups": {
+      "start": {
+        "title": "Premye pa yo",
+        "items": {
+          "whatIs": {
+            "q": "Kisa OxSteed ye?",
+            "a": "OxSteed se yon mache sèvis pou vwazen: kliyan yo jwenn moun lokal ki ede yo ak biznis yo, yo kòmande manje nan restoran ki toupre yo, epi yo anboche pou travay ak karyè. Tout bagay mache ak yon sèl kont."
+          },
+          "createAccount": {
+            "q": "Kijan mwen kreye yon kont?",
+            "a": "Chwazi Rantre epi enskri ak adrès imèl ou. Lè kont ou pare, ou ka pibliye travay, kòmande manje, epi aplike pou travay nan menm kote a."
+          },
+          "cantSignIn": {
+            "q": "Mwen pa ka konekte. Kisa mwen dwe fè?",
+            "a": "Tcheke si w ap sèvi ak imèl ou te enskri avè l la, apre sa sèvi ak lyen modpas bliye a sou paj koneksyon an pou re-inisyalize li. Si sa pa mache, kontakte sipò."
+          }
+        }
+      },
+      "food": {
+        "title": "Manje ak kòmand",
+        "items": {
+          "howToOrder": {
+            "q": "Kijan mwen kòmande manje?",
+            "a": "Gade anyè manje a, louvri yon restoran, ajoute plat nan panye ou, epi peye. Nan kes la, ou ap wè sèlman metòd restoran sa a aksepte."
+          },
+          "trackOrder": {
+            "q": "Kijan mwen swiv kòmand manje mwen an?",
+            "a": "Konfimasyon kòmand ou an gen yon lyen pou swiv li. Louvri li nenpòt lè pou wè eta kòmand lan; ou pa bezwen konekte pou wè li."
+          },
+          "paymentMethods": {
+            "q": "Ki metòd peman mwen ka sèvi?",
+            "a": "Sa depann de restoran an. Nan kes la, ou ap wè sèlman metòd restoran sa a te mete an plas epi ou ka sèvi pou kòmand sa a."
+          },
+          "pickupOrDelivery": {
+            "q": "Èske mwen ka pran manje a oswa resevwa li lakay?",
+            "a": "Sa depann de restoran an. Chak paj restoran montre si li ofri pou pote ale, livrezon, oswa manje sou plas, epi si li ap pran kòmand kounye a."
+          }
+        }
+      },
+      "jobs": {
+        "title": "Travay ak anbochaj",
+        "items": {
+          "postJob": {
+            "q": "Kijan mwen pibliye yon travay?",
+            "a": "Chwazi Pibliye yon travay epi dekri travay la, kote a, ak bidjè ou. Ou ap bezwen konekte anvan. Moun ki ede yo ka fè òf, epi ou chwazi moun ou vle a."
+          },
+          "findWork": {
+            "q": "Kijan mwen jwenn travay sou OxSteed?",
+            "a": "Gade travay ki louvri yo epi aplike pou sa ki mache ak konpetans ou yo, oswa gade karyè nan biznis lokal yo. Travay ou fini yo bati istwa verifye anplwayè yo ap gade."
+          },
+          "hireHelper": {
+            "q": "Kijan mwen anboche yon moun ki ede?",
+            "a": "Pibliye travay la ak detay klè, gade òf moun lokal ki ede yo, epi chwazi youn. Ou ka voye yon mesaj ba li anvan travay la kòmanse."
+          }
+        }
+      },
+      "credit": {
+        "title": "OxSteed Credit",
+        "items": {
+          "whatIsCredit": {
+            "q": "Kisa OxSteed Credit ye?",
+            "a": "OxSteed Credit se balans ou gen sou OxSteed pou peye epi resevwa peman isit la. Ou ka wè li sou paj Credit ou lè ou konekte."
+          },
+          "creditBalance": {
+            "q": "Ki kote mwen wè balans Credit mwen ak deklarasyon mwen yo?",
+            "a": "Paj Credit ou montre balans ou, epi deklarasyon ou yo montre chak mouvman Credit. Tou de mande pou ou konekte."
+          }
+        }
+      },
+      "support": {
+        "title": "Sekirite ak sipò",
+        "items": {
+          "getHelp": {
+            "q": "Kijan mwen jwenn èd oswa rapòte yon pwoblèm?",
+            "a": "Sèvi ak eskalasyon sipò a pou kontakte ekip la ak detay yo, oswa voye yon imèl bay support@oxsteed.com. Mete nimewo kòmand lan oswa travay la si ou gen li."
+          },
+          "accountSettings": {
+            "q": "Kijan mwen chanje paramèt kont mwen an?",
+            "a": "Louvri Paramèt nan kont ou. La, ou ka chanje modpas ou, aktive otantifikasyon ak de faktè ak kle aksè, gade sesyon yo, epi jere notifikasyon yo."
+          },
+          "privacy": {
+            "q": "Kijan yo trete enfòmasyon mwen yo?",
+            "a": "Li politik konfidansyalite a pou wè tout tablo a sou sa yo kolekte, poukisa, ak kontwòl ou genyen yo, ki gen ladan Pa vann ni pataje."
+          }
+        }
+      }
+    },
+    "links": {
+      "about": "Sou OxSteed",
+      "join": "Rantre nan OxSteed",
+      "resetPassword": "Re-inisyalize modpas ou",
+      "browseFood": "Gade manje",
+      "postJob": "Pibliye yon travay",
+      "browseJobs": "Gade travay yo",
+      "credit": "OxSteed Credit",
+      "statements": "Deklarasyon Credit",
+      "support": "Kontakte sipò",
+      "settings": "Paramèt kont",
+      "privacy": "Politik konfidansyalite"
+    },
+    "contactSupport": "Kontakte sipò",
+    "howItWorks": "Kijan li mache"
+  },
   "accessControl": {
     "level": {
       "public": "Piblik",
@@ -4501,7 +4738,50 @@
     "vortexCodeRedeemed": "Ou rantre nan {{name}}.",
     "vortexCodePending": "Demann voye. Yo avèti pwopriyetè a pou apwouve aksè ou.",
     "creditTerms": "Kondisyon OxSteed Credit",
-    "access": "Aksè"
+    "access": "Aksè",
+    "brandTagline": "Èd lokal, manje, ak sèvis pou biznis. N ap konekte èd kalifye, restoran lokal, ak biznis endepandan.",
+    "locationPill": "{{city}}, {{region}} · Fèt pou kominote lokal yo",
+    "locationCityOnly": "{{city}} · Fèt pou kominote lokal yo",
+    "connectingNeighbors": "N ap konekte vwazen nan {{city}}, {{state}} ak lòt kote.",
+    "connectingNeighborsCity": "N ap konekte vwazen nan {{city}} ak lòt kote.",
+    "copyrightSuffix": "OxSteed LLC. Tout dwa rezève.",
+    "verifiedSafeLocal": "Verifye, an sekirite epi lokal",
+    "appStoreDownload": "Telechaje sou",
+    "appStore": "App Store",
+    "googlePlayDownload": "Pran li sou",
+    "googlePlay": "Google Play",
+    "topRatedServices": "Sèvis ki pi byen note yo",
+    "foodTruckDirectory": "Anyè kamyon manje",
+    "communityBoard": "Tablo kominotè",
+    "blogStories": "Blòg ak istwa lokal",
+    "trustSafety": "Konfyans ak sekirite",
+    "pressNewsroom": "Laprès ak sal nouvèl",
+    "referralProgram": "Pwogram referans",
+    "trustVerification": "Konfyans ak verifikasyon",
+    "reportIssue": "Rapòte yon pwoblèm",
+    "faqs": "FAQ",
+    "safetyCenter": "Sant sekirite",
+    "pro": "OxSteed Pro (pou Helpers)",
+    "aboutOxsteed": "Sou OxSteed",
+    "careersHiring": "Karyè (N ap anboche!)",
+    "companiesHiring": "Konpayi k ap anboche",
+    "salariesPay": "Salè ak peman",
+    "interviewTips": "Konsèy pou entèvyou",
+    "toolRentalGuide": "Gid pou lwe zouti",
+    "signInRegister": "Konekte / Enskri",
+    "helpCenter": "Sant èd",
+    "contactSupport": "Kontakte sipò"
+  },
+  "newsletter": {
+    "title": "Rete enfòme sou sèvis ak travay lokal yo",
+    "description": "Antre nan bilten kominotè nou an pou resevwa alèt èd lokal ak opòtinite biznis.",
+    "emailPlaceholder": "Mete adrès imèl ou",
+    "emailLabel": "Adrès imèl",
+    "subscribe": "Abòne",
+    "subscribing": "N ap abòne…",
+    "noSpam": "Pa gen spam. Ou ka dezabòne nenpòt lè.",
+    "success": "Mèsi, ou sou lis la.",
+    "errorGeneric": "Nou pa t kapab abòne ou. Tanpri eseye ankò."
   },
   "accountTermination": {
     "pageTitle": "Règleman Fèmti Kont",
@@ -40531,6 +40811,23 @@
     "bannerRestore": "Retabli",
     "bannerRestoring": "N ap retabli..."
   },
+  "siteLinks": {
+    "pageTitle": "Lyen sit la",
+    "pageSubtitle": "Lyen sosyal ak boutik aplikasyon yo ki parèt nan pye paj la.",
+    "clearHint": "Kite yon chan vid pou kache lyen sa a nan pye paj la.",
+    "fieldFacebook": "URL Facebook",
+    "fieldInstagram": "URL Instagram",
+    "fieldLinkedin": "URL LinkedIn",
+    "fieldX": "URL X",
+    "fieldGooglePlay": "URL Google Play",
+    "fieldAppStore": "URL App Store",
+    "save": "Anrejistre",
+    "saving": "N ap anrejistre...",
+    "savedSuccessfully": "Anrejistre avèk siksè",
+    "saveError": "Erè pandan anrejistreman lyen an",
+    "loadErrorTitle": "Yo pa t kapab chaje lyen sit yo",
+    "loadErrorMessage": "Yo pa t kapab chaje lyen sit yo."
+  },
   "adminVisitors": {
     "title": "Istorik vizitè yo",
     "subtitle": "Chak vizit ki anrejistre ak kote vizitè a ye. Adrès IP yo pa janm estoke.",
@@ -54209,6 +54506,170 @@
     "noResultsHint": "Eseye yon lòt non oswa yon lòt travay.",
     "jumpToMessage": "Ale nan mesaj la",
     "conversation": "Konvèsasyon"
+  },
+  "referrals": {
+    "metaTitle": "Pwogram Referans | OxSteed",
+    "metaDesc": "Envite zanmi ak vwazen vin sou OxSteed epi genyen rekonpans lè yo enskri.",
+    "title": "Pwogram Referans",
+    "lead": "Ou konnen yon moun ki bezwen èd lakay li, oswa yon moun ki bon nan bay li? Envite l sou OxSteed epi genyen lè l enskri.",
+    "howTitle": "Kijan li mache",
+    "step1Title": "Pataje lyen ou",
+    "step1Body": "Kopye lyen referans pèsonèl ou epi voye l bay zanmi, fanmi, oswa vwazen.",
+    "step2Title": "Yo vin sou OxSteed",
+    "step2Body": "Yo enskri ak lyen ou, konsa nou konnen referans lan soti nan ou.",
+    "step3Title": "Ou genyen yon rekonpans",
+    "step3Body": "Lè yo enskri epi yo kòmanse, rekonpans ou bay kòm Kredi OxSteed.",
+    "rewardTitle": "Sa ou genyen",
+    "rewardBody": "Rekonpans yo bay kòm Kredi OxSteed sou kont ou. Pa gen limit sou kantite moun ou ka refere.",
+    "browseJobsCta": "Gade travay yo",
+    "howItWorksCta": "Kijan OxSteed mache",
+    "yourReferralsTitle": "Referans ou yo",
+    "yourReferralsBody": "Lyen ou, estatistik ou, ak moun ki te vin gras a ou.",
+    "signInTitle": "Konekte pou jwenn lyen ou",
+    "signInBody": "Lyen referans pèsonèl ou chita sou kont ou. Konekte pou kopye l epi swiv referans ou yo.",
+    "signInCta": "Konekte",
+    "joinCta": "Kreye yon kont"
+  },
+  "supportReport": {
+    "metaTitle": "Rapòte yon Pwoblèm | Sipò OxSteed",
+    "metaDesc": "Rapòte yon pwoblèm bay sipò OxSteed. Di nou sa ki te pase epi n ap reponn ou.",
+    "title": "Rapòte yon Pwoblèm",
+    "lead": "Gen yon bagay ki pa mache? Di nou sa ki te pase. Nou li chak rapò epi nou reponn pa imèl.",
+    "name": "Non ou",
+    "email": "Imèl",
+    "subject": "Sijè",
+    "category": "Kategori",
+    "categories": {
+      "general": "Jeneral",
+      "billing": "Faktirasyon",
+      "technical": "Pwoblèm teknik",
+      "account": "Kont",
+      "dispute": "Diskisyon sou yon travay",
+      "verification": "Verifikasyon",
+      "accessibility": "Aksesibilite",
+      "other": "Lòt"
+    },
+    "priority": "Priyorite",
+    "priorities": {
+      "low": "Ba",
+      "normal": "Nòmal",
+      "high": "Wo",
+      "urgent": "Ijan"
+    },
+    "message": "Kisa ki te pase?",
+    "messagePlaceholder": "Dekri pwoblèm nan ak plis detay posib, enkli sa ou te espere ki ta rive.",
+    "jobId": "Travay ki gen rapò (si ou vle)",
+    "jobIdPlaceholder": "ID travay la, si se sou yon travay espesifik",
+    "jobIdHint": "Si se sou yon travay espesifik, kole ID li pou sipò ka jwenn li pi vit.",
+    "submit": "Voye rapò a",
+    "submitting": "N ap voye…",
+    "successTitle": "Rapò a resevwa",
+    "successBody": "Mèsi. Nimewo tikè ou se {{number}}. N ap reponn ou pa imèl.",
+    "viewTicket": "Gade tikè ou",
+    "backToDashboard": "Retounen nan tablodbò",
+    "safetyCta": "Sant Sekirite",
+    "errorGeneric": "Nou pa t kapab voye rapò ou. Tanpri eseye ankò.",
+    "disputeNote": "Si se sou yon travay ki kouvri pa yon akò travay siyen, fè yon reklamasyon garanti sou akò a anvan; sipò ap dirije ou si sa aplikab."
+  },
+  "safety": {
+    "metaTitle": "Sant Sekirite | OxSteed",
+    "metaDesc": "Kijan pou rete an sekirite lè w ap anboche epi travay sou OxSteed, ak sa pou fè si yon bagay pa mache.",
+    "title": "Sant Sekirite",
+    "lead": "Anboche yon vwazen oswa pran yon travay ta dwe santi l an sekirite. Men abitid ki kenbe l konsa, ak sa pou fè lè yon bagay pa mache.",
+    "quickTitle": "Ou bezwen èd kounye a?",
+    "quickBody": "Si yon bagay te mal pase ak yon travay oswa yon kont, rapòte l epi ekip sipò nou an ap reponn ou.",
+    "reportCta": "Rapòte yon pwoblèm",
+    "trustCta": "Kijan konfyans mache",
+    "supportCta": "Kontakte sipò",
+    "beforeTitle": "Anvan ou anboche oswa ou aksepte travay",
+    "beforeBody": "Tcheke pwofil lòt moun nan: idantite verifye, estati verifikasyon dosye, nòt, ak revizyon travay ki te fini. Li detay travay la byen epi dakò sou limit, pri, ak lè pa ekri anvan yon moun kòmanse.",
+    "beforeBody2": "Pa janm pataje modpas, kòd yon sèl fwa, oswa enfòmasyon peman deyò OxSteed. Yon vrè asistan oswa kliyan p ap janm mande yo.",
+    "duringTitle": "Pandan travay la ap fèt",
+    "duringBody": "Kenbe mesaj ak peman yo sou OxSteed pou gen yon tras si gen diskisyon. Pou travay an pèsòn, rankontre kote ki gen moun pou premye vizit la, epi di yon moun ou fè konfyans kote w ap ale.",
+    "duringBody2": "Si plan yo chanje, mete rezervasyon an ajou olye ou anile pa mesaj. Tras la pwoteje tou de bò yo.",
+    "paymentsTitle": "Peye epi resevwa peman",
+    "paymentsBody": "Peye atravè OxSteed, pa janm an kach oswa ak kat kado. Peman deyò platfòm nan pa ka swiv, ranbouse, oswa kouvri pa okenn pwoteksyon.",
+    "paymentsBody2": "Asistan yo peye atravè metòd peman sou kont yo. Si yon peman mande ou kite OxSteed, kanpe epi rapòte l.",
+    "afterTitle": "Apre travay la",
+    "afterBody": "Kite yon revizyon onèt: se konsa pwochen moun nan ap deside. Si travay la pa bon, di l anvan nan travay la pou asistan an ka korije l, apre sèvi ak garanti akò travay la oswa yon diskisyon si li toujou pa rezoud.",
+    "afterBody2": "Kenbe foto ak mesaj travay la jiskaske ou satisfè. Yo se prèv si yon reklamasyon nesesè pita.",
+    "wrongTitle": "Si yon bagay pa mache",
+    "wrongBody": "Rapòte l sou sit sa a: sèvi ak Rapòte yon Pwoblèm epi mete travay la, sa ki te pase, ak sa ou ta renmen ki rive apre. Si ou santi ou an danje, kontakte sèvis ijans lokal yo anvan, apre di nou.",
+    "wrongBody2": "Pou diskisyon lajan, akò travay siyen an se premye etap la: fè yon reklamasyon garanti sou akò a, epi sipò ka ede si li pa rezoud la."
+  },
+  "trust": {
+    "metaTitle": "Konfyans ak Sekirite | OxSteed",
+    "metaDesc": "Kijan OxSteed verifye idantite, tcheke dosye, epi kenbe anbochman fyab.",
+    "title": "Konfyans ak Sekirite",
+    "lead": "Konfyans se yon bagay yo genyen, yo pa deklare l. Men kijan OxSteed tcheke ki moun moun yo ye, montre vrè istwa travay, epi rezoud pwoblèm.",
+    "yourStatusTitle": "Verifikasyon ou",
+    "yourStatusBody": "Men eta verifikasyon ou kounye a sou OxSteed. Verifikasyon idantite ak dosye yo jere nan paj amelyorasyon ak paramèt ou yo.",
+    "verifiedBadge": "Idantite verifye",
+    "notVerifiedBadge": "Idantite pa verifye",
+    "backgroundPassed": "Verifikasyon dosye pase",
+    "backgroundNotPassed": "Verifikasyon dosye pa pase",
+    "upgradeCta": "Gade Pro ak verifikasyon",
+    "pillarIdentityTitle": "Idantite verifye",
+    "pillarIdentityBody": "Asistan yo ka fè yon verifikasyon idantite Didit, epi manm Pro yo montre yon badj verifye sou pwofil yo.",
+    "pillarReviewsTitle": "Vrè istwa travay",
+    "pillarReviewsBody": "Nòt ak revizyon yo soti nan travay ki te fini, ak kantite travay yo bò kote yo.",
+    "pillarSupportTitle": "Yon ekip dèyè",
+    "pillarSupportBody": "Chak rapò rive nan ekip sipò nou an, epi diskisyon yo swiv akò travay siyen an anvan.",
+    "identityTitle": "Kijan verifikasyon idantite mache",
+    "identityBody": "Yon verifikasyon idantite Didit konfime moun ki dèyè pwofil la. Revizyon an montre sèlman yon vèdik ak yon rezime korespondans: li pa janm montre nimewo dokiman, ID nasyonal, adrès, oswa imaj dokiman.",
+    "identityBody2": "Verifikasyon obligatwa pou Pro, epi kèk fonksyonalite mande l anvan ou ka sèvi ak yo. Ou ka konplete l nan kont ou lè yo mande ou.",
+    "backgroundTitle": "Verifikasyon dosye",
+    "backgroundBody": "Manm Pro yo kalifye pou yon verifikasyon dosye, epi rezilta a parèt sou pwofil yo. Yon verifikasyon ki pase vle di yo te fè l epi li te pwòp nan moman yo te fè l la.",
+    "backgroundBody2": "Yon verifikasyon dosye se yon siy pami lòt yo: toujou li revizyon yo ak istwa travay la tou.",
+    "reviewsTitle": "Nòt ak revizyon",
+    "reviewsBody": "Revizyon yo soti nan travay ki te fini, kidonk dosye a reflete vrè travay. Yon asistan ki pa gen revizyon pou kounye a se nouvo, pa moun ou pa ka fè konfyans: tcheke pwofil li, konpetans li, ak verifikasyon li olye de sa.",
+    "reviewsBody2": "Revizyon ki vyole règ nou yo ka rapòte bay sipò.",
+    "reportTitle": "Ou wè yon bagay ki kraze konfyans?",
+    "reportBody": "Fo pwofil, fo revizyon, oswa nenpòt moun ki mande ou peye deyò OxSteed dwe rapòte. Mete lyen oswa non pou sipò ka aji vit.",
+    "reportCta": "Rapòte yon pwoblèm",
+    "safetyCta": "Sant Sekirite"
+  },
+  "pro": {
+    "metaTitle": "OxSteed Pro pou Asistan | OxSteed",
+    "metaDesc": "OxSteed Pro pou asistan: badj verifye, plasman priyoritè, òf sou nenpòt travay, ak plis.",
+    "title": "OxSteed Pro",
+    "lead": "Pro se plan pou asistan ki fè lavi yo sou OxSteed: verifye, vizib, epi premye nan liy pou travay.",
+    "pricingTitle": "Pri",
+    "billingToggle": "Peryòd faktirasyon",
+    "yearlySavings": "Faktirasyon anyèl ekonomize {{pct}}%: apepre {{monthly}} pa mwa.",
+    "monthlyNote": "Yo fakti chak mwa. Chanje pou anyèl pou ekonomize.",
+    "comingSoon": "Peman Pro ap vini byento. Aksyon faktirasyon yo se enfòmasyon sèlman pandan lansman an.",
+    "upgradeCta": "Konpare plan yo",
+    "featuresTitle": "Tout sa Pro genyen",
+    "whoTitle": "Pou ki moun Pro ye?",
+    "whoBody": "Pro se pou asistan ki vle plis travay sou OxSteed: badj verifye a, plasman priyoritè nan rechèch, ak òf sou nenpòt travay.",
+    "whoBody2": "Kliyan yo jwenn tou ak Pro tablodbò lavi a, asistan yo sove, ak swivi antretyen kay la.",
+    "billingTitle": "Kijan faktirasyon mache",
+    "billingBody": "Pro koute $14.99 pa mwa, oswa $79.99 pa ane. Plan ou renouvle jiskaske ou anile, epi resi yo disponib nan paj abònman ou.",
+    "billingBody2": "Ou ka chanje ant faktirasyon mansyèl ak anyèl nan paj amelyorasyon an.",
+    "cancelTitle": "Èske mwen ka anile?",
+    "cancelBody": "Wi. Jere oswa anile abònman ou nan Paramèt, anba abònman ou. Ou kenbe Pro jiskaske fen peryòd ou te peye a.",
+    "cancelBody2": "Si ou te abòne anvan epi ou te anile, ou ka retounen nan paj amelyorasyon an lè peman an louvri."
+  },
+  "topRated": {
+    "metaTitle": "Sèvis ki pi byen note | OxSteed",
+    "metaDesc": "Asistan ki pi byen note sou OxSteed, klase pa revizyon travay ki te fini.",
+    "title": "Sèvis ki pi byen note",
+    "lead": "Asistan ki pi byen note sou OxSteed, klase pa nòt mwayèn revizyon yo.",
+    "minRating": "Nòt minimòm",
+    "minRatingValue": "{{rating}} zetwal oswa plis",
+    "verifiedOnly": "Idantite verifye sèlman",
+    "loading": "N ap chaje asistan ki pi byen note yo…",
+    "loadError": "Nou pa t kapab chaje asistan ki pi byen note yo. Tanpri eseye pita.",
+    "none": "Okenn asistan poko rive nan nòt sa a.",
+    "browseAll": "Gade tout asistan yo",
+    "count": "{{count}} asistan ki pi byen note",
+    "reviews": "{{count}} revizyon",
+    "jobsCompleted": "{{count}} travay fini",
+    "verified": "Verifye",
+    "backgroundChecked": "Dosye verifye",
+    "viewProfile": "Gade pwofil",
+    "pages": "Paj"
   }
 
 }

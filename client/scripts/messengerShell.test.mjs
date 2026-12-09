@@ -293,7 +293,7 @@ test('global navigation switches to the existing compact menu before links wrap'
   // CSP migration: the navbar stylesheet moved from the NAVBAR_STYLES
   // <style> block to Navbar.css; the compact-menu rules live there now.
   const navbarStyles = await readFile(join(root, 'src/components/Navbar.css'), 'utf8');
-  assert.match(navbarStyles, /@media \(max-width: 1360px\)/);
+  assert.match(navbarStyles, /@media \(max-width: 1500px\)/);
   assert.match(navbar, /whiteSpace:\s*'nowrap'/);
   assert.match(navbarStyles, /max-width:\s*1600px/);
 });
