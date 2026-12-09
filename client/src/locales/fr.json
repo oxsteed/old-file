@@ -53963,18 +53963,6 @@
     "jumpToMessage": "Aller au message",
     "conversation": "Conversation"
   },
-  "careersCompanies": {
-    "metaTitle": "Entreprises qui recrutent | OxSteed",
-    "metaDesc": "Entreprises qui recrutent actuellement sur OxSteed. Parcourez les employeurs avec des postes ouverts et postulez.",
-    "title": "Entreprises qui recrutent",
-    "lead": "Employeurs avec des postes ouverts sur OxSteed en ce moment. Recherchez par nom ou par ville, puis consultez les offres.",
-    "backToCareers": "Retour aux carrières",
-    "search": "Rechercher des entreprises",
-    "city": "Ville",
-    "none": "Aucune entreprise ne correspond à cette recherche pour le moment.",
-    "viewDirectory": "Voir l’annuaire complet des employeurs",
-    "count": "{{count}} entreprises qui recrutent"
-  },
   "referrals": {
     "metaTitle": "Programme de parrainage | OxSteed",
     "metaDesc": "Invitez vos amis et voisins sur OxSteed et gagnez des récompenses quand ils s’inscrivent.",

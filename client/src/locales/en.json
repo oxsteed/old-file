@@ -53965,18 +53965,6 @@
     "jumpToMessage": "Jump to message",
     "conversation": "Conversation"
   },
-  "careersCompanies": {
-    "metaTitle": "Companies Hiring | OxSteed",
-    "metaDesc": "Companies hiring now on OxSteed. Browse employers with open roles and apply.",
-    "title": "Companies Hiring",
-    "lead": "Employers with open roles on OxSteed right now. Search by name or city, then view the company's open jobs.",
-    "backToCareers": "Back to Careers",
-    "search": "Search companies",
-    "city": "City",
-    "none": "No companies match this search right now.",
-    "viewDirectory": "View full employer directory",
-    "count": "{{count}} companies hiring"
-  },
   "referrals": {
     "metaTitle": "Referral Program | OxSteed",
     "metaDesc": "Invite friends and neighbors to OxSteed and earn rewards when they join.",

@@ -53963,18 +53963,6 @@
     "jumpToMessage": "Ale nan mesaj la",
     "conversation": "Konvèsasyon"
   },
-  "careersCompanies": {
-    "metaTitle": "Konpayi k ap anboche | OxSteed",
-    "metaDesc": "Konpayi k ap anboche kounye a sou OxSteed. Gade anplwayè ki gen pòs ouvè epi aplike.",
-    "title": "Konpayi k ap anboche",
-    "lead": "Anplwayè ki gen pòs ouvè sou OxSteed kounye a. Chèche pa non oswa pa vil, apre gade pòs yo.",
-    "backToCareers": "Retounen nan Karyè",
-    "search": "Chèche konpayi",
-    "city": "Vil",
-    "none": "Okenn konpayi pa koresponn ak rechèch sa a pou kounye a.",
-    "viewDirectory": "Gade anyè konplè anplwayè yo",
-    "count": "{{count}} konpayi k ap anboche"
-  },
   "referrals": {
     "metaTitle": "Pwogram Referans | OxSteed",
     "metaDesc": "Envite zanmi ak vwazen vin sou OxSteed epi genyen rekonpans lè yo enskri.",

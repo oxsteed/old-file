@@ -1,7 +1,7 @@
 # ROUTES-D — Slice D route registration (for the coordinator)
 
 Slice D built the pages but registered no routes (App.jsx is coordinator-owned).
-Add the lines below verbatim. All seven pages are public: `<Guarded>` only,
+Add the lines below verbatim. All six pages are public: `<Guarded>` only,
 no `<ProtectedRoute>` — each page handles guests itself (sign-in CTA on
 /referrals, prefilled-but-optional identity on /support/report, stored
 verification state on /trust shown only when signed in).
@@ -9,7 +9,6 @@ verification state on /trust shown only when signed in).
 ## 1. Lazy imports (near the other page imports in `client/src/App.jsx`, e.g. after the `CareerEmployersPage` import)
 
 ```jsx
-const CareerCompaniesPage = lazyWithRetry(() => import('./pages/CareerCompaniesPage'));
 const ReferralsPage = lazyWithRetry(() => import('./pages/ReferralsPage'));
 const SupportReportPage = lazyWithRetry(() => import('./pages/SupportReportPage'));
 const SafetyPage = lazyWithRetry(() => import('./pages/SafetyPage'));
@@ -21,7 +20,6 @@ const TopRatedPage = lazyWithRetry(() => import('./pages/TopRatedPage'));
 ## 2. Routes (inside the `<Routes>` block)
 
 ```jsx
-<Route path="/careers/companies" element={<Guarded><CareerCompaniesPage /></Guarded>} />
 <Route path="/referrals" element={<Guarded><ReferralsPage /></Guarded>} />
 <Route path="/support/report" element={<Guarded><SupportReportPage /></Guarded>} />
 <Route path="/safety" element={<Guarded><SafetyPage /></Guarded>} />
@@ -30,10 +28,14 @@ const TopRatedPage = lazyWithRetry(() => import('./pages/TopRatedPage'));
 <Route path="/top-rated" element={<Guarded><TopRatedPage /></Guarded>} />
 ```
 
-Suggested placement: `/careers/companies` next to the other `/careers/*`
-routes; `/support/report` next to `/support/escalation`; `/top-rated` next
-to `/helpers`; `/pro` next to `/upgrade`; `/referrals`, `/safety`, `/trust`
-next to `/about`.
+Suggested placement: `/support/report` next to `/support/escalation`;
+`/top-rated` next to `/helpers`; `/pro` next to `/upgrade`; `/referrals`,
+`/safety`, `/trust` next to `/about`.
+
+**No route for Companies Hiring.** The footer links Companies Hiring to the
+live `/careers/employers` page (CareerEmployersPage, already registered).
+Emile confirmed 2026-12-09 that it is not a missing page; no
+`/careers/companies` page exists in this slice.
 
 ## 3. Notes for the coordinator
 

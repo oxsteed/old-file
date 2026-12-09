@@ -1,5 +1,5 @@
 /* FooterMissingPages.css — shared styles for the footer missing-pages batch
- * (Slice D: /careers/companies, /referrals, /support/report, /safety,
+ * (Slice D: /referrals, /support/report, /safety,
  * /trust, /pro, /top-rated). All colors come from the shared theme tokens
  * in client/src/index.css so light and dark both render correctly.
  * No inline styles: the CSP gate (scripts/noNewInlineStyles.mjs) forbids
