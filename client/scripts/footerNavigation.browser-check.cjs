@@ -8,7 +8,7 @@ const { chromium } = require('playwright-core');
 const root = path.resolve(__dirname, '..');
 const catalogs = Object.fromEntries(['en','fr','ar'].map(language => {
   const legacy = JSON.parse(fs.readFileSync(path.join(root, `src/locales/${language}.json`)));
-  return [language, {translation: Object.fromEntries(['footer','nav','common','modes','statementCenter','cookieConsent'].map(key=>[key,legacy[key]]))}];
+  return [language, {translation: Object.fromEntries(['footer','newsletter','nav','common','modes','statementCenter','cookieConsent'].map(key=>[key,legacy[key]]))}];
 }));
 
 test('footer layouts, shared support access, cookie settings and preserved invitation flow', {timeout:120_000}, async () => {
@@ -23,6 +23,9 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     }};`,
     '../api/businesses': `export const redeemVortexToken=async value=>{window.redeemedInvite=value;return {business_name:'Synthetic Team',role:'employee'};};`,
     '../api/vortex': `export const previewVortexCode=async()=>({business_name:'Synthetic Team',role:'employee'}); export const redeemVortexCode=async()=>({business_name:'Synthetic Team',status:'active'});`,
+    '../api/newsletter': `export const subscribeNewsletter=async()=>{window.subscribedNewsletter=true;return {ok:true};};`,
+    './browserLocation': `export const getSharedBrowserLocation=async()=>null; export const getSharedBrowserLocationResult=async()=>({coords:null,error:'permission_denied'});`,
+    '../utils/browserLocation': `export const getSharedBrowserLocation=async()=>null; export const getSharedBrowserLocationResult=async()=>({coords:null,error:'permission_denied'});`,
     '../hooks/useSocket': `export const useSocket=()=>({socket:null});`,
     '../utils/consentScripts': `export const bootConsentedScripts=()=>{};export const initAnalytics=()=>{};export const disableAnalytics=()=>{};export const initMarketing=()=>{};export const initFunctional=()=>{};export const disableMarketing=()=>{};export const hasGlobalPrivacyControl=()=>false;`,
     './PrefetchLink': `export {Link as default} from 'react-router-dom';`,
@@ -64,13 +67,13 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.configure);
     // The public footer stays customer-first. Signed-in accounts get their
     // personal entry points, while team/staff workspaces remain access-gated.
-    const expected=[['/helpers','/restaurants','/access'],['/how-it-works','/tool-rentals','/learn'],['/direct','/delivery','/media','/products'],['/about','/careers','/careers/employers','/careers/salaries','/careers/interview-tips','/support'],['/login','/join']];
+    const expected=[['/helpers','/restaurants','/careers','/helpers','/discover','/discover'],['/direct','/delivery','/media','/products'],['/how-it-works','/tool-rentals','/learn'],['/about','/careers','/careers/employers','/careers/salaries','/careers/interview-tips'],['/login','/join','/dashboard','/dashboard','/oxsteed-credit'],['/support','/support']];
     for(const language of ['en','fr','ar'])for(const theme of ['dark','light'])for(const mode of ['guest','customer','helper','business_owner']){
       await page.evaluate(options=>window.configure(options),{mode,language,theme});
       for(const width of [320,390,768,1360,1600]){
         await page.setViewportSize({width,height:850});await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
-        const accountLinks=mode==='guest'?expected[4]:['/dashboard','/post-job','/careers/me'];
-        assert.deepEqual(await page.locator('.site-footer__group').evaluateAll(groups=>groups.map(group=>[...group.querySelectorAll('a')].map(a=>a.getAttribute('href')))),[...expected.slice(0,4),accountLinks],`${mode} ${language} ${theme} ${width}`);
+        const accountLinks=mode==='guest'?expected[4]:['/post-job','/dashboard','/dashboard','/oxsteed-credit','/careers/me'];
+        assert.deepEqual(await page.locator('.site-footer__group').evaluateAll(groups=>groups.map(group=>[...group.querySelectorAll('a')].map(a=>a.getAttribute('href')))),[...expected.slice(0,4),accountLinks,expected[5]],`${mode} ${language} ${theme} ${width}`);
         assert.equal(await page.locator('.site-footer__legal-links a').count(),7);
         assert.equal(await page.locator('.site-footer__legal-links button').count(),1);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`no overflow ${language} ${width}`);
@@ -81,7 +84,7 @@ test('footer layouts, shared support access, cookie settings and preserved invit
             unlabeled:[...footer.querySelectorAll('nav')].filter(node=>!node.getAttribute('aria-label')&&!document.getElementById(node.getAttribute('aria-labelledby'))).length};
         });
         assert.deepEqual(report.short,[],'44px footer targets');assert.deepEqual(report.covered,[],`assistant clearance ${language} ${width}`);assert.equal(report.unlabeled,0);
-        if(width>900){const brand=await page.locator('.site-footer__brand').boundingBox();const grid=await page.locator('.site-footer__link-grid').boundingBox();assert.ok(Math.abs(brand.y-grid.y)<10);assert.ok(brand.height<300,'brand card fits content');}
+        if(width>900){const brand=await page.locator('.site-footer__brand').boundingBox();const newsletter=await page.locator('.site-footer__newsletter').boundingBox();const grid=await page.locator('.site-footer__link-grid').boundingBox();assert.ok(Math.abs(brand.y-newsletter.y)<10,'brand and newsletter share the top row');assert.ok(grid.y>=brand.y+brand.height-10,'link grid sits below the top row');assert.ok(brand.height<300,'brand block fits content');}
         if(process.env.FOOTER_SCREENSHOT_DIR&&mode==='business_owner'&&theme==='dark'&&[390,1600].includes(width)){
           fs.mkdirSync(process.env.FOOTER_SCREENSHOT_DIR,{recursive:true});
           await page.locator('.ox-navbar').evaluate(node=>node.style.visibility='hidden');
@@ -91,13 +94,17 @@ test('footer layouts, shared support access, cookie settings and preserved invit
       }
     }
     await page.setViewportSize({width:1600,height:850});await page.evaluate(()=>window.configure({mode:'customer',userId:10}));
-    const footerTargets=page.locator('.site-footer a,.site-footer button');
+    const footerTargets=page.locator('.site-footer a,.site-footer button,.site-footer input');
     await footerTargets.first().focus();
     for(let index=0;index<await footerTargets.count();index++){
       assert.equal(await footerTargets.nth(index).evaluate(node=>node===document.activeElement),true,'natural footer tab order');
       assert.ok(await footerTargets.nth(index).evaluate(node=>getComputedStyle(node).outlineStyle!=='none'),'visible keyboard focus');
       await page.keyboard.press('Tab');
     }
+    await page.locator('.newsletter-signup__input').fill('visitor@example.com');
+    await page.locator('.newsletter-signup__button').click();
+    await page.locator('.newsletter-signup__success').waitFor();
+    assert.equal(await page.evaluate(()=>window.subscribedNewsletter),true,'newsletter posts through the subscribe contract');
     await page.locator('.site-footer__cookie-button').focus();await page.keyboard.press('Enter');await page.getByRole('dialog').waitFor();
     assert.equal(await page.getByRole('dialog').count(),1);await page.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('dialog').waitFor({state:'detached'});
     assert.equal(await page.locator('.site-footer__group a[href="/vortex"]').count(),0,'team access is not advertised publicly');
