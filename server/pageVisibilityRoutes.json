@@ -45,6 +45,11 @@
     "title": "Bid Detail"
   },
   {
+    "path": "/blog",
+    "section": "blog",
+    "title": "Blog"
+  },
+  {
     "path": "/book/:id",
     "section": "book",
     "title": "Book"
@@ -208,6 +213,11 @@
     "path": "/checkout/:cartId",
     "section": "checkout",
     "title": "Checkout Cart Id"
+  },
+  {
+    "path": "/community",
+    "section": "community",
+    "title": "Community"
   },
   {
     "path": "/consultant-availability",
@@ -485,6 +495,11 @@
     "title": "Enforcement Policy"
   },
   {
+    "path": "/faqs",
+    "section": "faqs",
+    "title": "FAQs"
+  },
+  {
     "path": "/features",
     "section": "features",
     "title": "Features"
@@ -493,6 +508,11 @@
     "path": "/food",
     "section": "food",
     "title": "Food"
+  },
+  {
+    "path": "/food-trucks",
+    "section": "food-trucks",
+    "title": "Food Trucks"
   },
   {
     "path": "/food/kiosk/:restaurantId",
@@ -1190,6 +1210,11 @@
     "title": "Post a Job"
   },
   {
+    "path": "/press",
+    "section": "press",
+    "title": "Press"
+  },
+  {
     "path": "/privacy",
     "section": "privacy",
     "title": "Privacy"
@@ -1203,6 +1228,11 @@
     "path": "/privacy/upcoming",
     "section": "privacy",
     "title": "Privacy Upcoming"
+  },
+  {
+    "path": "/pro",
+    "section": "pro",
+    "title": "OxSteed Pro"
   },
   {
     "path": "/products",
@@ -1243,6 +1273,11 @@
     "path": "/receipts",
     "section": "receipts",
     "title": "Receipts"
+  },
+  {
+    "path": "/referrals",
+    "section": "referrals",
+    "title": "Referrals"
   },
   {
     "path": "/request-quote",
@@ -1353,6 +1388,11 @@
     "path": "/restaurants/support/cases/:caseId",
     "section": "restaurants",
     "title": "Restaurants Support Cases Case Id"
+  },
+  {
+    "path": "/safety",
+    "section": "safety",
+    "title": "Safety Center"
   },
   {
     "path": "/saved-searches",
@@ -1470,6 +1510,11 @@
     "title": "Support My Tickets Ticket Id"
   },
   {
+    "path": "/support/report",
+    "section": "support",
+    "title": "Report an Issue"
+  },
+  {
     "path": "/templates",
     "section": "templates",
     "title": "Templates"
@@ -1495,9 +1540,19 @@
     "title": "Tool Rentals Analytics"
   },
   {
+    "path": "/top-rated",
+    "section": "top-rated",
+    "title": "Top Rated Services"
+  },
+  {
     "path": "/translator",
     "section": "translator",
     "title": "Translator"
+  },
+  {
+    "path": "/trust",
+    "section": "trust",
+    "title": "Trust & Safety"
   },
   {
     "path": "/upgrade",
