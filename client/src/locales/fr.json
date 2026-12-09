@@ -40722,6 +40722,23 @@
     "bannerRestore": "Restaurer",
     "bannerRestoring": "Restauration..."
   },
+  "siteLinks": {
+    "pageTitle": "Liens du site",
+    "pageSubtitle": "Liens sociaux et des boutiques d'applications affichés dans le pied de page.",
+    "clearHint": "Laissez un champ vide pour masquer ce lien dans le pied de page.",
+    "fieldFacebook": "URL Facebook",
+    "fieldInstagram": "URL Instagram",
+    "fieldLinkedin": "URL LinkedIn",
+    "fieldX": "URL X",
+    "fieldGooglePlay": "URL Google Play",
+    "fieldAppStore": "URL App Store",
+    "save": "Enregistrer",
+    "saving": "Enregistrement...",
+    "savedSuccessfully": "Enregistré avec succès",
+    "saveError": "Erreur lors de l'enregistrement du lien",
+    "loadErrorTitle": "Échec du chargement des liens du site",
+    "loadErrorMessage": "Impossible de charger les liens du site."
+  },
   "adminVisitors": {
     "title": "Historique des visiteurs",
     "subtitle": "Chaque visite enregistrée avec la localisation du visiteur. Les adresses IP ne sont jamais stockées.",

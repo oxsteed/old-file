@@ -40837,6 +40837,23 @@
     "bannerRestore": "استعادة",
     "bannerRestoring": "جارٍ الاستعادة..."
   },
+  "siteLinks": {
+    "pageTitle": "روابط الموقع",
+    "pageSubtitle": "روابط التواصل الاجتماعي ومتاجر التطبيقات المعروضة في تذييل الصفحة.",
+    "clearHint": "اترك الحقل فارغًا لإخفاء ذلك الرابط في التذييل.",
+    "fieldFacebook": "رابط فيسبوك",
+    "fieldInstagram": "رابط إنستغرام",
+    "fieldLinkedin": "رابط لينكدإن",
+    "fieldX": "رابط إكس",
+    "fieldGooglePlay": "رابط Google Play",
+    "fieldAppStore": "رابط App Store",
+    "save": "حفظ",
+    "saving": "جارٍ الحفظ...",
+    "savedSuccessfully": "تم الحفظ بنجاح",
+    "saveError": "خطأ أثناء حفظ الرابط",
+    "loadErrorTitle": "تعذّر تحميل روابط الموقع",
+    "loadErrorMessage": "تعذّر تحميل روابط الموقع."
+  },
   "adminVisitors": {
     "title": "سجل الزوار",
     "subtitle": "كل زيارة مسجلة مع موقع الزائر. لا يتم تخزين عناوين IP أبدًا.",
