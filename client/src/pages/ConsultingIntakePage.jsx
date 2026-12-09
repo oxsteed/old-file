@@ -14,6 +14,8 @@ import {
   COUNTRY_CODES_SORTED,
 } from '../lib/countries';
 import './ConsultingIntakePage.css';
+import { QuickTextBox } from '../components/quick/QuickCompose';
+import { deriveQuickFields } from '../shared/quickFields';
 
 // Phase data structure (names will be translated at runtime)
 const BUSINESS_PHASES = Array.from({ length: 25 }, (_, i) => ({
@@ -318,7 +320,7 @@ export default function ConsultingIntakePage() {
     email: user?.email || '',
     first_name: user?.first_name || '',
     last_name: user?.last_name || '',
-    phone: '',
+    phone: user?.phone || '',
     referral_source: '',
 
     // Step 2
@@ -340,6 +342,25 @@ export default function ConsultingIntakePage() {
     // Step 4
     package_selected: '',
   });
+
+  // Quick create Q9: one sentence about the business pre-selects the skill,
+  // the setup items and a suggested package. The package choice and the
+  // payment step stay explicit (nothing is chosen for the customer).
+  const [quickDescribe, setQuickDescribe] = useState('');
+  const [suggestedPackage, setSuggestedPackage] = useState('');
+  const [quickApplied, setQuickApplied] = useState(false);
+  const applyQuickDescribe = () => {
+    const allIds = new Set(Object.values(SETUP_ITEMS_GROUPED_KEYS).flat().map((item) => item.id));
+    const derived = deriveQuickFields('consulting', quickDescribe, { skills: SKILL_OPTIONS });
+    setForm((prev) => ({
+      ...prev,
+      skill_description: prev.skill_description || derived.skill_description || '',
+      setup_items_selected: prev.setup_items_selected.length ? prev.setup_items_selected : (derived.setup_items_selected || []).filter((id) => allIds.has(id)),
+      additional_notes: prev.additional_notes || quickDescribe.trim().slice(0, 2000),
+    }));
+    setSuggestedPackage(derived.suggested_package || '');
+    setQuickApplied(true);
+  };
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -607,6 +628,15 @@ export default function ConsultingIntakePage() {
             )}
 
             {/* STEP 1: CONTACT */}
+            {step === 1 && (
+              <div className="qc-composer qc-consulting-quick">
+                <QuickTextBox id="consulting-quick-describe" label={t('quickConsulting.label')} value={quickDescribe} onChange={setQuickDescribe} placeholder={t('quickConsulting.placeholder')} maxLength={2000} />
+                <div className="qc-compose-actions">
+                  <span className="qc-hint-line">{quickApplied ? t('quickConsulting.applied') : t('quickConsulting.hint')}</span>
+                  <button type="button" className="qc-btn qc-btn-ghost" disabled={quickDescribe.trim().length < 10} onClick={applyQuickDescribe} data-track="ui.b0ba1057d1.12">{t('quickConsulting.apply')}</button>
+                </div>
+              </div>
+            )}
             {step === 1 && <Step1Contact form={form} handleInputChange={handleInputChange} t={t} />}
 
             {/* STEP 2: SKILL & OFFER */}
@@ -627,6 +657,7 @@ export default function ConsultingIntakePage() {
             )}
 
             {/* STEP 4: PACKAGE SELECTION */}
+            {step === 4 && suggestedPackage && <p className="qc-hint-line ok" role="status">{t('quickConsulting.suggestedPackage', { name: packages[suggestedPackage]?.name || suggestedPackage })}</p>}
             {step === 4 && <Step4PackageSelection form={form} setForm={setForm} packages={packages} t={t} />}
 
             {/* STEP 5: CONFIRMATION */}

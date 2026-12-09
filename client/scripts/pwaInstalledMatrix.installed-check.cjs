@@ -73,7 +73,7 @@ for (const profile of profiles) {
           : route.abort(),
       );
       try {
-        await page.goto(fixture.origin + '/post-job', {
+        await page.goto(fixture.origin + '/post-job?flow=detailed', {
           waitUntil: 'domcontentloaded',
         });
         await page
@@ -266,7 +266,7 @@ for (const profile of profiles) {
         // that reload has committed. A second reload also returns readyState
         // to "loading", so this wait includes it. Do not wait for window load.
         await page.waitForFunction(() => document.readyState !== 'loading');
-        const postJobUrl = fixture.origin + '/post-job';
+        const postJobUrl = fixture.origin + '/post-job?flow=detailed';
         try {
           await page.goto(postJobUrl, { waitUntil: 'domcontentloaded' });
         } catch (error) {

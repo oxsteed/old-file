@@ -5,6 +5,8 @@ import { AlertTriangle, Car, CheckCircle2, ShieldCheck, Wrench } from 'lucide-re
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import QuickIntakeForm from '../components/quick/QuickIntakeForm';
+import { QuickModeToggle } from '../components/quick/QuickCompose';
 import api from '../api/axios';
 import { createPublicTradesRequest, getPublicTradesOperations } from '../api/tradesOperations';
 import { getMaintenanceBusiness } from '../api/maintenanceRequests';
@@ -42,6 +44,7 @@ export default function TradesDiagnosticRequestPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [quickMode, setQuickMode] = useState('quick');
 
   useEffect(() => {
     let cancelled = false;
@@ -88,23 +91,25 @@ export default function TradesDiagnosticRequestPage() {
     }));
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (form.title.trim().length < 6) return toast.error(t('tradesRequest.toast.titleTooShort'));
-    if (form.description.trim().length < 20) return toast.error(t('tradesRequest.toast.descriptionTooShort'));
+  async function handleSubmit(event, override) {
+    event?.preventDefault();
+    const data = override || form;
+    if (data.title.trim().length < 6) return toast.error(t('tradesRequest.toast.titleTooShort'));
+    if (data.description.trim().length < 20) return toast.error(t('tradesRequest.toast.descriptionTooShort'));
     const payload = new FormData();
-    Object.entries(form).forEach(([key, value]) => {
+    Object.entries(data).forEach(([key, value]) => {
       if (key === 'photos') return;
       payload.append(key, value);
     });
     payload.append('template_slug', workspace?.business?.active_template || 'trades_pro');
-    Array.from(form.photos || []).slice(0, 5).forEach((file) => payload.append('photos', file));
+    Array.from(data.photos || []).slice(0, 5).forEach((file) => payload.append('photos', file));
 
     setSubmitting(true);
     try {
       const request = await createPublicTradesRequest(businessId, payload);
       setSubmitted(request);
       toast.success(t('tradesRequest.toast.requestSent'));
+      return true;
     } catch (error) {
       toast.error(error?.response?.data?.error || t('tradesRequest.toast.sendFailed'));
     } finally {
@@ -177,6 +182,18 @@ export default function TradesDiagnosticRequestPage() {
           </div>
         </section>
 
+        <div className="qc-page-toggle"><QuickModeToggle mode={quickMode} onChange={setQuickMode} /></div>
+        {quickMode === 'quick' ? (
+          <div className="qc-page-quick">
+            <QuickIntakeForm
+              kind="trades"
+              form={form} issueOptions={issueTypeOptions}
+              businessId={businessId}
+              onSubmit={(next) => { setForm(next); return handleSubmit(null, next); }}
+              onSwitchDetailed={(next) => { setForm(next); setQuickMode('detailed'); }}
+            />
+          </div>
+        ) : (
         <form className="mrq-grid" onSubmit={handleSubmit} data-track="ui.fde50c2e74.1">
           <section className="mrq-panel">
             <h2><Wrench size={18} /> {t('tradesRequest.sections.problemDetails')}</h2>
@@ -312,6 +329,7 @@ export default function TradesDiagnosticRequestPage() {
             </button>
           </section>
         </form>
+        )}
       </main>
     </PageShell>
   );

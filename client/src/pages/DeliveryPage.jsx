@@ -23,6 +23,9 @@ import {
 import AddressAutocomplete from '../components/AddressAutocomplete';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import { QuickModeToggle } from '../components/quick/QuickCompose';
+import { deriveQuickFields } from '../shared/quickFields';
+import { readLastSubmission, rememberLastSubmission } from '../hooks/useProfilePrefill';
 import { useAuth } from '../context/AuthContext';
 import { canAccessOperationsWorkspace } from '../utils/logisticsWorkspaces';
 import { selectOpenJobs } from '../utils/deliveryDriverJobs';
@@ -67,6 +70,14 @@ import { DeclineForm, OfferCountdown, hasRouteCoords, isOfferExpired } from '../
 import '../styles/DeliveryPage.css';
 
 const SERVICE_OPTIONS = ['standard', 'same_day', 'rush'];
+// Quick "Send something": default package size → dimensions (in) and weight (lb).
+const QUICK_PACKAGE_DEFAULTS = {
+  small: { lengthIn: '12', widthIn: '10', heightIn: '6', weightLbs: '5' },
+  medium: { lengthIn: '18', widthIn: '14', heightIn: '12', weightLbs: '15' },
+  large: { lengthIn: '30', widthIn: '24', heightIn: '20', weightLbs: '40' },
+  oversized: { lengthIn: '48', widthIn: '30', heightIn: '30', weightLbs: '80' },
+};
+
 const CONTENTS = ['general', 'documents', 'food', 'groceries', 'furniture', 'electronics', 'tools', 'appliances', 'plants', 'parcels'];
 
 
@@ -313,7 +324,8 @@ function CustomerDelivery({ t, initial, onPosted }) {
   // pickup window, and the drop-off window follows the pickup window. The
   // windows are computed once at quote time and kept in a ref so the booking
   // posts the exact windows it was quoted for (the quote hash covers them).
-  const [timing, setTiming] = useState('scheduled');
+  // Quick create Q5: ASAP is the default unless a prefill (reorder) carries windows.
+  const [timing, setTiming] = useState(() => (initial ? 'scheduled' : 'asap'));
   const quotedWindowsRef = useRef(null);
   const [proofPreference, setProofPreference] = useState('recipient_confirmation');
   const [quote, setQuote] = useState(null);
@@ -322,6 +334,49 @@ function CustomerDelivery({ t, initial, onPosted }) {
   const [clientRequestId, setClientRequestId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Quick create Q5 ("Send something"): pickup, drop-off and "what is it?"
+  // with ASAP by default. The sender contact comes from the profile, the
+  // pickup from the last delivery; package size, contents and handling flags
+  // are derived from the description and package dimensions/weight default by
+  // size. Everything the server needs (both contacts, declared value, proof,
+  // windows and the quote hash) is still sent; Detailed shows every field.
+  const { user: quickUser } = useAuth();
+  const [quickMode, setQuickMode] = useState('quick');
+  const quickTouched = useRef({});
+  const quickPrefilled = useRef(false);
+  useEffect(() => {
+    if (quickPrefilled.current || !quickUser?.id) return;
+    quickPrefilled.current = true;
+    setOriginContact((current) => (current.name || current.phone ? current : {
+      ...current,
+      name: [quickUser.first_name, quickUser.last_name].filter(Boolean).join(' '),
+      phone: quickUser.phone || '',
+    }));
+    const last = readLastSubmission(quickUser.id, 'delivery')?.values;
+    if (!initial?.originText && last?.originText && last?.origin) {
+      setOriginText((current) => current || last.originText);
+      setOrigin((current) => (current?.address ? current : last.origin));
+    }
+  }, [initial, quickUser]);
+  const applyQuickDescription = (text) => {
+    if (quickMode !== 'quick' || String(text || '').trim().length < 3) return;
+    const derived = deriveQuickFields('delivery', text);
+    if (!quickTouched.current.contents && CONTENTS.includes(derived.contentsCategory)) setContentsCategory(derived.contentsCategory);
+    if (!quickTouched.current.package && derived.packageType) {
+      setPackageType(derived.packageType);
+      const dims = QUICK_PACKAGE_DEFAULTS[derived.packageType];
+      if (dims && !quickTouched.current.dimensions) {
+        setDimensions({ lengthIn: dims.lengthIn, widthIn: dims.widthIn, heightIn: dims.heightIn });
+        if (!quickTouched.current.weight) setWeightLbs(dims.weightLbs);
+      }
+    }
+    if (!quickTouched.current.fragile && derived.fragile) setFragile(true);
+    if (!quickTouched.current.perishable && derived.perishable) setPerishable(true);
+  };
+  useEffect(() => {
+    if (quickMode !== 'quick' || quickTouched.current.dimensions) return;
+    setDimensions((current) => (current.lengthIn || current.widthIn || current.heightIn ? current : (({ lengthIn, widthIn, heightIn }) => ({ lengthIn, widthIn, heightIn }))(QUICK_PACKAGE_DEFAULTS[packageType] || QUICK_PACKAGE_DEFAULTS.small)));
+  }, [quickMode, packageType]);
 
   const payload = useCallback((windowsOverride) => {
     const windows = windowsOverride || {
@@ -405,6 +460,7 @@ function CustomerDelivery({ t, initial, onPosted }) {
       const response = await createDelivery({ ...payload(timing === 'asap' ? quotedWindowsRef.current : undefined), origin: quote?.origin || origin, destination: quote?.destination || destination, notes, quoteId: quote?.id, clientRequestId: requestId });
       setPosted(response.job);
       setProofPin(response.proofPin || '');
+      if (quickUser?.id && originText && origin?.lat != null) rememberLastSubmission(quickUser.id, 'delivery', { originText, origin });
       setQuote(null);
       onPosted?.();
     } catch (requestError) {
@@ -424,7 +480,8 @@ function CustomerDelivery({ t, initial, onPosted }) {
             <p>{t('delivery.customer.body')}</p>
           </div>
         </div>
-        <form onSubmit={getQuote} className="delivery-form" data-track="ui.2f5c44f3da.8">
+        <QuickModeToggle mode={quickMode} onChange={setQuickMode} className="qc-page-toggle" quickLabel={t('quickDelivery.quick')} />
+        <form onSubmit={getQuote} className={`delivery-form${quickMode === 'quick' ? ' qc-compact' : ''}`} data-track="ui.2f5c44f3da.8">
           <fieldset className="delivery-form-fields" disabled={busy}>
           <div className="delivery-stop-grid">
             <label className="delivery-field">
@@ -456,16 +513,16 @@ function CustomerDelivery({ t, initial, onPosted }) {
               />
             </label>
           </div>
-          <div className="delivery-options-grid">
+          <div className="delivery-options-grid qc-adv">
             <label className="delivery-field">
               <span>{t('delivery.customer.package')}</span>
-              <select className="delivery-input" value={packageType} onChange={(event) => { setPackageType(event.target.value); setQuote(null); }}>
+              <select className="delivery-input" value={packageType} onChange={(event) => { quickTouched.current.package = true; setPackageType(event.target.value); setQuote(null); }}>
                 {PACKAGE_OPTIONS.map((option) => <option key={option} value={option}>{t(`delivery.packageTypes.${option}`)}</option>)}
               </select>
             </label>
             <label className="delivery-field">
               <span>{t('delivery.customer.weight')}</span>
-              <input className="delivery-input" type="number" min="0.1" max="300" step="0.1" required value={weightLbs} onChange={(event) => { setWeightLbs(event.target.value); setQuote(null); }} />
+              <input className="delivery-input" type="number" min="0.1" max="300" step="0.1" required value={weightLbs} onChange={(event) => { quickTouched.current.weight = true; setWeightLbs(event.target.value); setQuote(null); }} />
             </label>
             <label className="delivery-field">
               <span>{t('delivery.customer.serviceLevel')}</span>
@@ -476,16 +533,22 @@ function CustomerDelivery({ t, initial, onPosted }) {
           </div>
           <label className="delivery-field">
             <span>{t('delivery.customer.itemDescription')}</span>
-            <input className="delivery-input" value={itemDescription} maxLength={500} onChange={(event) => { setItemDescription(event.target.value); setQuote(null); }} placeholder={t('delivery.customer.itemDescriptionPlaceholder')} />
+            <input className="delivery-input" value={itemDescription} maxLength={500} onChange={(event) => { setItemDescription(event.target.value); setQuote(null); }} onBlur={(event) => applyQuickDescription(event.target.value)} placeholder={t('delivery.customer.itemDescriptionPlaceholder')} />
           </label>
-          <p className="delivery-estimate-defaults">{t('delivery.pricing.weight')}</p>
+          {quickMode === 'quick' && (
+            <p className="delivery-estimate-defaults">
+              {t('quickDelivery.packageSummary', { size: t(`delivery.packageTypes.${packageType}`), weight: weightLbs, l: dimensions.lengthIn, w: dimensions.widthIn, h: dimensions.heightIn })}{' '}
+              <button type="button" className="qc-linkish" onClick={() => setQuickMode('detailed')} data-track="ui.2f5c44f3da.54">{t('quickCompose.change')}</button>
+            </p>
+          )}
+          <p className="delivery-estimate-defaults qc-adv">{t('delivery.pricing.weight')}</p>
           <div className="delivery-options-grid">
-            <label className="delivery-field"><span>{t('delivery.operations.pieces')}</span><input className="delivery-input" type="number" min="1" max="1000" step="1" required value={pieces} onChange={(event) => { setPieces(event.target.value); setQuote(null); }} /></label>
-            <label className="delivery-field"><span>{t('delivery.operations.contents')}</span><select className="delivery-input" value={contentsCategory} onChange={(event) => { setContentsCategory(event.target.value); setQuote(null); }}>{CONTENTS.map((category) => <option key={category} value={category}>{t(`delivery.ui.contents.${category}`)}</option>)}</select></label>
+            <label className="delivery-field qc-adv"><span>{t('delivery.operations.pieces')}</span><input className="delivery-input" type="number" min="1" max="1000" step="1" required value={pieces} onChange={(event) => { setPieces(event.target.value); setQuote(null); }} /></label>
+            <label className="delivery-field qc-adv"><span>{t('delivery.operations.contents')}</span><select className="delivery-input" value={contentsCategory} onChange={(event) => { quickTouched.current.contents = true; setContentsCategory(event.target.value); setQuote(null); }}>{CONTENTS.map((category) => <option key={category} value={category}>{t(`delivery.ui.contents.${category}`)}</option>)}</select></label>
             <label className="delivery-field"><span>{t('delivery.operations.declaredValue')}</span><input className="delivery-input" type="number" min="0.01" max="10000" step="0.01" required value={declaredValue} onChange={(event) => { setDeclaredValue(event.target.value); setQuote(null); }} placeholder="0.00" /></label>
           </div>
-          <div className="delivery-options-grid">
-            {['lengthIn', 'widthIn', 'heightIn'].map((key) => <label className="delivery-field" key={key}><span>{t(`delivery.operations.${key}`)}</span><input className="delivery-input" type="number" min="0.1" max="120" step="0.1" required value={dimensions[key]} onChange={(event) => { setDimensions((previous) => ({ ...previous, [key]: event.target.value })); setQuote(null); }} /></label>)}
+          <div className="delivery-options-grid qc-adv">
+            {['lengthIn', 'widthIn', 'heightIn'].map((key) => <label className="delivery-field" key={key}><span>{t(`delivery.operations.${key}`)}</span><input className="delivery-input" type="number" min="0.1" max="120" step="0.1" required value={dimensions[key]} onChange={(event) => { quickTouched.current.dimensions = true; setDimensions((previous) => ({ ...previous, [key]: event.target.value })); setQuote(null); }} /></label>)}
           </div>
           <div className="delivery-options-grid">
             <label className="delivery-field"><span>{t('delivery.operations.pickupContact')}</span><input className="delivery-input" required value={originContact.name} onChange={(event) => setOriginContact((previous) => ({ ...previous, name: event.target.value }))} /></label>
@@ -510,11 +573,11 @@ function CustomerDelivery({ t, initial, onPosted }) {
           </div>
           )}
           <div className="delivery-options-grid delivery-checkbox-row">
-            <label><input type="checkbox" checked={fragile} onChange={(event) => setFragile(event.target.checked)} data-track="ui.2f5c44f3da.11" /> {t('delivery.operations.fragile')}</label>
-            <label><input type="checkbox" checked={perishable} onChange={(event) => setPerishable(event.target.checked)} data-track="ui.2f5c44f3da.12" /> {t('delivery.operations.perishable')}</label>
+            <label><input type="checkbox" checked={fragile} onChange={(event) => { quickTouched.current.fragile = true; setFragile(event.target.checked); }} data-track="ui.2f5c44f3da.11" /> {t('delivery.operations.fragile')}</label>
+            <label><input type="checkbox" checked={perishable} onChange={(event) => { quickTouched.current.perishable = true; setPerishable(event.target.checked); }} data-track="ui.2f5c44f3da.12" /> {t('delivery.operations.perishable')}</label>
             <label className="delivery-field"><span>{t('delivery.operations.proof')}</span><select className="delivery-input" value={proofPreference} onChange={(event) => setProofPreference(event.target.value)}><option value="recipient_confirmation">{t('delivery.proofTypes.recipient_confirmation')}</option><option value="pin">{t('delivery.proofTypes.pin')}</option><option value="signature">{t('delivery.proofTypes.signature')}</option><option value="photo">{t('delivery.proofTypes.photo')}</option></select></label>
           </div>
-          <fieldset className="delivery-fieldset"><legend>{t('delivery.operations.handling')}</legend><div className="delivery-checkbox-row">
+          <fieldset className="delivery-fieldset qc-adv"><legend>{t('delivery.operations.handling')}</legend><div className="delivery-checkbox-row">
             {['stairs', 'loadingHelp', 'dolly', 'liftgate', 'parkingRequired', 'temperatureControl'].map((key) => <label key={key}><input type="checkbox" checked={handlingRequirements[key] === true} onChange={(event) => setHandlingRequirements((previous) => ({ ...previous, [key]: event.target.checked }))} data-track="ui.2f5c44f3da.13" /> {t(`delivery.operations.${key}`)}</label>)}
           </div></fieldset>
           <label className="delivery-field">

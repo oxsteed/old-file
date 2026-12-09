@@ -19,7 +19,7 @@ test('restaurant survives loading, deduplicates dish suggestions, and recovers f
   const mocks = {
     'react-i18next': `const t = (key, options = {}) => options.defaultValue || key;
       export const useTranslation = () => ({ t, i18n: { resolvedLanguage: 'en' } });`,
-    '../../context/AuthContext': `export const useAuth = () => ({ user: null });`,
+    '../../context/AuthContext': `import { createContext } from 'react'; export const AuthContext = createContext(null); export const useAuth = () => ({ user: null });`,
     '../../api/food': `export const getFoodRestaurant = id => new Promise((resolve, reject) => {
         window.restaurantRequests[id] = { resolve, reject };
       });
@@ -76,7 +76,7 @@ test('restaurant survives loading, deduplicates dish suggestions, and recovers f
     plugins: [{ name: 'restaurant-render-dependencies', setup(plugin) {
       plugin.onResolve({ filter: /.*/ }, args => mocks[args.path]
         ? { path: args.path, namespace: 'restaurant-test' } : undefined);
-      plugin.onLoad({ filter: /.*/, namespace: 'restaurant-test' }, args => ({ contents: mocks[args.path], loader: 'jsx' }));
+      plugin.onLoad({ filter: /.*/, namespace: 'restaurant-test' }, args => ({ contents: mocks[args.path], loader: 'jsx', resolveDir: path.resolve(__dirname, '..') }));
     }}],
   });
   const server = http.createServer((req, res) => {

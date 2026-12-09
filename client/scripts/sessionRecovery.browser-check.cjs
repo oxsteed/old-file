@@ -14,7 +14,7 @@ test('built app recovers a cold outage and transient refresh without losing a pr
     });
     await context.route('**/*', route => new URL(route.request().url()).origin === fixture.origin ? route.continue() : route.abort());
     const page = await context.newPage();
-    await page.goto(fixture.origin + '/post-job');
+    await page.goto(fixture.origin + '/post-job?flow=detailed');
     const title = page.getByRole('textbox', { name: /Job Title/i });
     await title.waitFor();
     const reject = page.getByRole('button', { name: 'Reject All', exact: true });
@@ -29,14 +29,14 @@ test('built app recovers a cold outage and transient refresh without losing a pr
     await page.getByRole('heading', { name: 'We couldn’t check your session' }).waitFor({ timeout: 12000 }).catch(async error => {
       throw new Error(`${error.message}\nRendered recovery page: ${(await page.locator('body').innerText()).slice(0,2500)}`);
     });
-    assert.ok(page.url().endsWith('/post-job'));
+    assert.equal(new URL(page.url()).pathname, '/post-job');
     assert.equal(await page.locator('.pwa-connection').count(), 0, 'one primary recovery action');
     assert.equal(await title.count(), 0);
     assert.equal(await page.locator('#email').count(), 0);
     // Both tabs remain unverified during the shared outage; recovery in one
     // must not make the other trust a browser-stored profile.
     const other = await context.newPage();
-    await other.goto(fixture.origin + '/post-job');
+    await other.goto(fixture.origin + '/post-job?flow=detailed');
     await other.getByRole('heading', { name: 'We couldn’t check your session' }).waitFor();
     const firstTabMeRequestsBeforeRecovery = fixture.state.requests.filter(({ path }) => path === '/api/auth/me').length;
     delete fixture.state.failures['/api/auth/me'];
@@ -81,7 +81,7 @@ test('built app recovers a cold outage and transient refresh without losing a pr
     assert.equal(await title.count(), 0);
     fixture.state.user = { id:'another-account',role:'customer',default_mode:'customer',email_verified:true,didit_status:'verified',preferred_language:'en' };
     fixture.state.draft = null;
-    await page.goto(fixture.origin + '/post-job');
+    await page.goto(fixture.origin + '/post-job?flow=detailed');
     await title.waitFor();
     assert.equal(await title.inputValue(), '');
     assert.equal(await page.locator('.pjw-preview-grid img').count(), 0);
@@ -89,7 +89,7 @@ test('built app recovers a cold outage and transient refresh without losing a pr
     // Logout in a sibling tab must clear this tab's private form through the
     // shared session transition, rather than waiting for cookie expiry.
     const logoutTab = await context.newPage();
-    await logoutTab.goto(fixture.origin + '/post-job');
+    await logoutTab.goto(fixture.origin + '/post-job?flow=detailed');
     await logoutTab.getByRole('textbox', { name: /Job Title/i }).waitFor();
     // Sign out lives in the account drawer now, not in the hamburger menu
     // (which opens primary navigation only). Open it from the avatar.
