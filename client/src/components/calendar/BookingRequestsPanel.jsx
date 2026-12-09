@@ -132,6 +132,9 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
   // G-37: hand an accepted booking to another eligible provider. The
   // booking, its deposit, and its appointment are preserved; only the
   // provider moves. The server validates the target and fails closed.
+  // D-1857 (G5-R6, D-1813): an unqualified target 409s with
+  // transfer_unqualified; the manager confirms once and the request is
+  // retried with the explicit override, which the server logs.
   const handleTransferBooking = async (bookingId) => {
     const draft = transferDrafts[bookingId] || {};
     const newHelperId = String(draft.newHelperId || '').trim();
@@ -155,6 +158,28 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
       loadBookingRequests();
       onBookingConfirmed?.();
     } catch (err) {
+      if (err?.response?.data?.code === 'transfer_unqualified'
+        && window.confirm(t('calendar.confirmOverrideUnqualified'))) {
+        try {
+          await api.post(`/bookings/${bookingId}/transfer`, {
+            newHelperId,
+            reason: String(draft.reason || '').trim() || undefined,
+            override_unqualified: true,
+          });
+          toast.success(t('calendar.bookingTransferred'));
+          setTransferDrafts((current) => {
+            const next = { ...current };
+            delete next[bookingId];
+            return next;
+          });
+          loadBookingRequests();
+          onBookingConfirmed?.();
+          return;
+        } catch (retryErr) {
+          toast.error(retryErr?.response?.data?.error || t('calendar.errorTransferringBooking'));
+          return;
+        }
+      }
       toast.error(err?.response?.data?.error || t('calendar.errorTransferringBooking'));
     } finally {
       setTransferringId(null);
@@ -163,7 +188,9 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
 
   // G5-11 (260): dispatch a pending business booking to a member. The
   // member confirms by accepting; the panel reloads so the dispatched
-  // member sees it with the "dispatched to you" badge.
+  // member sees it with the "dispatched to you" badge. D-1857 (G5-R6,
+  // D-1813): an unqualified member 409s; the manager confirms once and
+  // the dispatch is retried with the explicit override.
   const handleDispatchBooking = async (bookingId, memberId) => {
     if (dispatchingId) return;
     setDispatchingId(bookingId);
@@ -173,6 +200,19 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
       loadBookingRequests();
       onBookingConfirmed?.();
     } catch (err) {
+      if (err?.response?.data?.code === 'dispatch_unqualified'
+        && window.confirm(t('calendar.confirmOverrideUnqualified'))) {
+        try {
+          await api.post(`/bookings/${bookingId}/dispatch`, { memberId, override_unqualified: true });
+          toast.success(t('calendar.bookingDispatched'));
+          loadBookingRequests();
+          onBookingConfirmed?.();
+          return;
+        } catch (retryErr) {
+          toast.error(retryErr?.response?.data?.error || t('calendar.errorDispatchingBooking'));
+          return;
+        }
+      }
       toast.error(err?.response?.data?.error || t('calendar.errorDispatchingBooking'));
     } finally {
       setDispatchingId(null);
@@ -412,10 +452,15 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onP
     if (c.time_off) flags.push(t('calendar.candidateTimeOff'));
     if (c.conflict) flags.push(t('calendar.candidateOverlap'));
     if (c.available === false) flags.push(t('calendar.candidateUnavailable'));
+    // D-1857 (G5-R6, D-1813): qualification is surfaced per candidate
+    // instead of hidden; dispatching/transferring to an unqualified
+    // member needs a confirmed override.
+    if (c.qualified === false) flags.push(t('calendar.candidateUnqualified'));
     return `${c.name}${c.role ? ` (${c.role})` : ''}${flags.length ? ` — ${flags.join(', ')}` : ''}`;
   };
   // Ineligible members stay selectable: the flags warn, the manager
-  // decides. The server still fails closed on a real double-booking.
+  // decides. The server still fails closed on a real double-booking and
+  // on an unqualified target without an explicit override.
   const selectableCandidates = (candidates || []).filter((c) => !c.current);
 
   const formatDateDisplay = (date) => {

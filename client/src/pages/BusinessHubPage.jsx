@@ -1410,15 +1410,23 @@ function BusinessHubInner() {
       } catch { toast.error(t('businessHub.toastMemberRemoveFail')); }
       return;
     }
-    // 297 (G5-34): show what the removal will move before asking.
+    // 297 (G5-34, D-1866): show the full offboarding preview before
+    // asking: all 8 counts plus any blockers, not just tasks and visits.
     // A failed preview falls back to the plain confirm, never blocks.
     let preview = null;
     try { preview = await getOffboardingPreview(bizId, member.id); } catch { preview = null; }
     const label = preview
-      ? t('businessHub.confirmRemoveMemberWithWork', {
+      ? t('businessHub.confirmRemoveMemberWithWorkFull', {
         name,
         tasks: preview.counts?.open_tasks ?? 0,
         visits: preview.counts?.upcoming_visits ?? 0,
+        inProgressVisits: preview.counts?.in_progress_visits ?? 0,
+        crewSpots: preview.counts?.crew_spots ?? 0,
+        exceptions: preview.counts?.exceptions_routed_to_me ?? 0,
+        coverageClaims: preview.counts?.coverage_claims ?? 0,
+        futureShifts: preview.counts?.future_shifts ?? 0,
+        openClockIns: preview.counts?.open_clock_ins ?? 0,
+        blockers: (preview.blockers || []).map((b) => t(`businessHub.offboardingBlocker.${b}`, { defaultValue: b })).join(', ') || t('businessHub.offboardingBlocker.none'),
       })
       : t('businessHub.confirmRemoveMember', { name });
     if (!window.confirm(label)) return;
