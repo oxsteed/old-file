@@ -284,6 +284,7 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   visitors: defineRoute('/admin/super/visitors', { grant: 'view_visitor_analytics' }),
   profileVisibility: defineRoute('/admin/super/profile-visibility', { grant: 'manage_profile_visibility' }),
   pageVisibility: defineRoute('/admin/super/page-visibility', { grant: 'manage_page_visibility' }),
+  siteLinks: defineRoute('/admin/super/site-links', { grant: 'manage_site_links' }),
 });
 
 export const adminRoute = (key) => {

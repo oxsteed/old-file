@@ -1,0 +1,374 @@
+/* Shared styles for the footer-linked information pages (Slice C):
+   Food Trucks, Community Board, Blog, Press, FAQs. Theme tokens only,
+   so light and dark both render from the same rules. */
+
+.ox-info {
+  --info-ink: var(--app-text, #172033);
+  --info-muted: var(--muted-text, #667085);
+  --info-surface: var(--card-bg, #ffffff);
+  --info-border: var(--border-color, rgba(15, 23, 42, 0.12));
+  --info-accent: var(--color-primary, #f97316);
+  --info-accent-soft: color-mix(in srgb, var(--info-accent) 12%, transparent);
+  color: var(--info-ink);
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.ox-info-eyebrow {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  color: var(--info-accent);
+  font-weight: 800;
+  margin: 0 0 0.6rem;
+}
+
+.ox-info h1 {
+  margin: 0;
+  font-size: clamp(1.9rem, 4.5vw, 2.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.ox-info-lead {
+  color: var(--info-muted);
+  max-width: 44rem;
+  line-height: 1.65;
+  margin: 0.75rem 0 1.5rem;
+}
+
+.ox-info-jump {
+  margin: 0 0 1.5rem;
+}
+
+.ox-info-jump ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ox-info-jump a {
+  display: inline-block;
+  border: 1px solid var(--info-border);
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  color: var(--info-ink);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.ox-info-jump a:hover {
+  border-color: var(--info-accent);
+}
+
+.ox-info-panel {
+  border: 1px solid var(--info-border);
+  background: var(--info-surface);
+  border-radius: 1.25rem;
+  padding: 1.15rem 1.25rem;
+}
+
+.ox-info-panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.ox-info-panel p {
+  margin: 0.5rem 0;
+  line-height: 1.65;
+  color: var(--info-muted);
+}
+
+.ox-info-panel p strong,
+.ox-info-panel li strong {
+  color: var(--info-ink);
+}
+
+.ox-info-panel ul {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+  line-height: 1.65;
+  color: var(--info-muted);
+}
+
+.ox-info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.ox-info-actions.center {
+  justify-content: center;
+}
+
+.ox-info-section {
+  margin-top: 2rem;
+}
+
+.ox-info-btn {
+  display: inline-block;
+  border: 1px solid var(--info-border);
+  border-radius: 0.9rem;
+  padding: 0.65rem 1.1rem;
+  color: var(--info-ink);
+  background: var(--info-surface);
+  text-decoration: none;
+  font-weight: 650;
+}
+
+.ox-info-btn:hover {
+  border-color: var(--info-accent);
+}
+
+.ox-info-btn.primary {
+  background: var(--info-accent);
+  border-color: var(--info-accent);
+  color: #ffffff;
+}
+
+.ox-info-btn.primary:hover {
+  filter: brightness(0.95);
+}
+
+/* Single-open accordion: one section open at a time, all closed by default. */
+.ox-info-acc {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.ox-info-acc-group {
+  margin: 1.5rem 0 0.35rem;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+
+.ox-info-acc-item {
+  border: 1px solid var(--info-border);
+  background: var(--info-surface);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+.ox-info-acc-item > button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  background: none;
+  border: 0;
+  color: var(--info-ink);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ox-info-acc-item > button:hover {
+  background: var(--info-accent-soft);
+}
+
+.ox-info-acc-item > button:focus-visible {
+  outline: 2px solid var(--info-accent);
+  outline-offset: -2px;
+}
+
+.ox-info-acc-chevron {
+  flex: none;
+  color: var(--info-muted);
+  font-weight: 400;
+}
+
+.ox-info-acc-body {
+  padding: 0 1.1rem 1.1rem;
+  color: var(--info-muted);
+  line-height: 1.65;
+}
+
+.ox-info-acc-body p {
+  margin: 0.5rem 0;
+}
+
+.ox-info-acc-body p:first-child {
+  margin-top: 0;
+}
+
+.ox-info-acc-body a {
+  color: var(--info-accent);
+}
+
+.ox-info-acc-meta {
+  display: block;
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--info-muted);
+}
+
+/* Search row (Food Trucks). */
+.ox-info-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0 0 1.25rem;
+}
+
+.ox-info-search input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  border-radius: 0.9rem;
+  border: 1px solid var(--info-border);
+  background: var(--info-surface);
+  color: var(--info-ink);
+  padding: 0.7rem 0.9rem;
+  font: inherit;
+}
+
+.ox-info-search button {
+  border-radius: 0.9rem;
+  border: 1px solid var(--info-accent);
+  background: var(--info-accent);
+  color: #ffffff;
+  padding: 0.7rem 1.2rem;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+/* Truck cards. */
+.ox-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.ox-info-card {
+  display: block;
+  border: 1px solid var(--info-border);
+  background: var(--info-surface);
+  border-radius: 1.25rem;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ox-info-card:hover {
+  border-color: var(--info-accent);
+}
+
+.ox-info-card-cover {
+  display: block;
+  width: 100%;
+  height: 9rem;
+  object-fit: cover;
+  background: var(--info-accent-soft);
+}
+
+.ox-info-card-cover-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+}
+
+.ox-info-card-body {
+  padding: 1rem 1.1rem 1.15rem;
+}
+
+.ox-info-card-body h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.ox-info-card-meta {
+  display: block;
+  margin-top: 0.4rem;
+  color: var(--info-muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.ox-info-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+
+.ox-info-chip {
+  border-radius: 999px;
+  border: 1px solid var(--info-border);
+  padding: 0.15rem 0.6rem;
+  font-size: 0.82rem;
+  color: var(--info-muted);
+}
+
+.ox-info-tag {
+  display: inline-block;
+  margin-top: 0.6rem;
+  border-radius: 999px;
+  background: var(--info-accent-soft);
+  color: var(--info-accent);
+  padding: 0.2rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.ox-info-card-cta {
+  display: inline-block;
+  margin-top: 0.75rem;
+  color: var(--info-accent);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+/* States. */
+.ox-info-empty,
+.ox-info-status {
+  border: 1px dashed var(--info-border);
+  border-radius: 1.25rem;
+  padding: 2rem 1.25rem;
+  text-align: center;
+  color: var(--info-muted);
+  line-height: 1.65;
+}
+
+.ox-info-empty h2 {
+  color: var(--info-ink);
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+}
+
+.ox-info-count {
+  color: var(--info-muted);
+  font-size: 0.92rem;
+  margin: 0 0 1rem;
+}
+
+.ox-info-load-more {
+  display: block;
+  margin: 1.5rem auto 0;
+  border-radius: 0.9rem;
+  border: 1px solid var(--info-border);
+  background: var(--info-surface);
+  color: var(--info-ink);
+  padding: 0.7rem 1.4rem;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ox-info-load-more:hover {
+  border-color: var(--info-accent);
+}
+
+.ox-info-load-more:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

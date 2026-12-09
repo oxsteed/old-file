@@ -1,8 +1,8 @@
 // Mobile/PWA M8: "mobile" is defined four different ways (SupportWidget
 // fullscreen at <640px, FAB/sticky-bar colour and visibility at lg: = 1024px,
-// Navbar hamburger at 1360px, PWA launcher offset at 640px). One shared
+// Navbar hamburger at 1500px (D-1812), PWA launcher offset at 640px). One shared
 // breakpoint token (1024px) must drive the FAB colour, the sticky Book bar
-// and the chat fullscreen logic; the Navbar 1360px rule stays as a documented
+// and the chat fullscreen logic; the Navbar 1500px rule stays as a documented
 // nav-density exception, not device identity.
 //
 // Run: node --test scripts/mobileBreakpoint.test.mjs
@@ -63,8 +63,8 @@ test('the PWA launcher offset flips at the shared 1024px breakpoint', async () =
   assert.match(css, /shared mobile breakpoint|MOBILE_BREAKPOINT_PX/);
 });
 
-test('the Navbar 1360px hamburger rule is a documented nav-density exception', async () => {
+test('the Navbar 1500px hamburger rule is a documented nav-density exception', async () => {
   const css = await src('src/components/Navbar.css');
-  assert.match(css, /@media \(max-width: 1360px\)/);
+  assert.match(css, /@media \(max-width: 1500px\)/);
   assert.match(css, /nav-density breakpoint, not device identity/);
 });

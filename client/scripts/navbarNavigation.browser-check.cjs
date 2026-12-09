@@ -145,20 +145,21 @@ test('projection navbar renders responsive priorities, accessible disclosures an
       }
     }
     // Logged-out navigation is a customer discovery surface. It must not
-    // advertise specialist logistics/jobs or a persona-oriented join flow.
+    // advertise specialist logistics or a persona-oriented join flow.
+    // Browse Jobs is customer discovery, not a specialist destination, so
+    // it sits in the guest bar alongside Find Help and Order Food (D-1805).
     await page.evaluate(() => window.configure({ anonymous: true, language: 'en', theme: 'dark' }));
     await page.setViewportSize({ width: 1600, height: 850 });
   // N-16: guest primary links align with the public footer catalog.
-    assert.deepEqual(await page.locator('.ox-nav-desktop > a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))), ['/helpers', '/restaurants', '/how-it-works', '/tool-rentals', '/login', '/join']);
+    assert.deepEqual(await page.locator('.ox-nav-desktop > a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))), ['/helpers', '/restaurants', '/jobs', '/how-it-works', '/community', '/login', '/join']);
     assert.equal(await page.locator('.ox-nav-desktop > a.ox-btn-primary').getAttribute('href'), '/join');
-    assert.equal(await page.locator('.ox-nav-desktop > a[href="/jobs"]').count(), 0);
     assert.equal(await page.locator('.ox-nav-desktop > a[href="/logistics"]').count(), 0);
     await page.setViewportSize({ width: 390, height: 850 });
     const guestMenu = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
     await guestMenu.click(); await waitExpanded(guestMenu, 'true');
     assert.deepEqual(
       await page.locator('.ox-nav-mobile-menu > a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))),
-      ['/helpers', '/restaurants', '/how-it-works', '/tool-rentals', '/login'],
+      ['/helpers', '/restaurants', '/jobs', '/how-it-works', '/community', '/login'],
     );
     assert.equal(await page.locator('.ox-nav-mobile-menu a.ox-nav-primary').getAttribute('href'), '/join');
     await guestMenu.click();
