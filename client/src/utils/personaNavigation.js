@@ -2,7 +2,7 @@
 // The server-owned GET /api/me/access snapshot is the only source of protected
 // destinations. Persona labels are descriptive metadata used to group and
 // emphasize links; they cannot grant access.
-import { filterVisiblePageLinks } from './pageVisibilityClient.js';
+import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
 
 export const PERSONA_NAVIGATION_CATALOG = Object.freeze([
   { id: 'customer', variants: ['customer', 'restaurant_customer'], scope: 'personal', primary: 'home', setup: [], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },

@@ -1,7 +1,7 @@
 import { LAUNCH_VISIBILITY } from './launchScope.js';
 import { canUseQrGenerator } from './modeAccess.js';
 import { deriveAdaptiveNavigation } from './personaNavigation.js';
-import { filterVisiblePageLinks } from './pageVisibilityClient.js';
+import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
 
 const link = (to, labelKey) => ({ to, labelKey });
 

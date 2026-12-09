@@ -7,7 +7,7 @@
 import { getLaunchRedirect } from './launchScope';
 import { paletteAllowedDestinations, isPalettePageVisible, derivePalettePages } from './paletteVisibility';
 import { CLIENT_PAGE_EXTRAS, CLIENT_ACTIONS } from './paletteRegistry';
-import { filterVisiblePageLinks } from './pageVisibilityClient.js';
+import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
 
 /**
  * Build the client palette's pages and actions for a projection.
