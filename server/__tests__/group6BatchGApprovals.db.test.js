@@ -269,4 +269,45 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     expect(res.body.job).toMatchObject({ budget_type: 'open', status: 'published' });
     await cleanupJob(res.body.job.id);
   });
+
+  // G6-R42 (slice A): profile() history leaked actual_cost to any assigned
+  // staff, and the costs / unit-spend endpoints served spend figures to
+  // anyone with business.view.
+  test('G6-R42: profile history hides actual_cost without finance read; costs and unit-spend need finance read', async () => {
+    const denied = randomUUID();
+    await pool.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,phone) VALUES($1,$2,'x','Finance','Denied','customer',TRUE,TRUE,'555-0100')", [denied, `g6g-${denied}@example.invalid`]);
+    const { rows: [{ id: deniedMembership }] } = await pool.query(
+      "INSERT INTO business_members(business_id,owner_id,member_id,invite_email,role,status,accepted_at) VALUES($1,$2,$3,$4,'manager','active',NOW()) RETURNING id",
+      [bizId, owner, denied, `g6g-${denied}@x.invalid`]);
+    // All three finance read codes denied, before the first request as
+    // this user (the effective-permissions cache is 30s).
+    for (const code of ['invoices.view', 'payments.view', 'payouts.view']) {
+      await pool.query(`INSERT INTO membership_permission_overrides(membership_id, permission_id, effect) VALUES($1, (SELECT id FROM team_permissions WHERE code=$2), 'deny')`, [deniedMembership, code]);
+    }
+    const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Cost Court', address: '1 Main St', address_city: 'Springfield', address_country: 'US' }).expect(201)).body.id;
+    const reqId = await mkReq(pid, 'Cost history leak', 'normal', longDesc);
+    await pool.query('UPDATE property_maintenance_requests SET actual_cost=$2, status=$3 WHERE id=$1', [reqId, 123.45, 'completed']);
+    // Assigned staff can read the profile but must not see the cost.
+    await pool.query(`INSERT INTO property_staff_assignments(business_id, property_id, user_id, role, status, starts_at) VALUES($1,$2,$3,'building_staff','active',NOW())`, [bizId, pid, staff]);
+
+    const asStaff = (await request(app).get(`${B()}/p/${pid}`).set(as(staff)).expect(200)).body;
+    const staffRow = asStaff.history.find(r => String(r.id) === String(reqId));
+    expect(staffRow).toBeDefined();
+    expect(staffRow.actual_cost).toBeNull();
+    const asDenied = (await request(app).get(`${B()}/p/${pid}`).set(as(denied)).expect(200)).body;
+    const deniedRow = asDenied.history.find(r => String(r.id) === String(reqId));
+    expect(deniedRow.actual_cost).toBeNull();
+    const asManager = (await request(app).get(`${B()}/p/${pid}`).set(as(manager)).expect(200)).body;
+    const managerRow = asManager.history.find(r => String(r.id) === String(reqId));
+    expect(Number(managerRow.actual_cost)).toBe(123.45);
+
+    const costsDenied = await request(app).get(`${B()}/costs`).set(as(denied));
+    expect(costsDenied.status).toBe(403);
+    expect(costsDenied.body.code).toBe('business_finance_read_required');
+    await request(app).get(`${B()}/costs`).set(as(manager)).expect(200);
+    const spendDenied = await request(app).get(`${B()}/p/${pid}/unit-spend`).set(as(denied));
+    expect(spendDenied.status).toBe(403);
+    expect(spendDenied.body.code).toBe('business_finance_read_required');
+    await request(app).get(`${B()}/p/${pid}/unit-spend`).set(as(manager)).expect(200);
+  });
 });

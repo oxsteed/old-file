@@ -912,6 +912,10 @@ function UpkeepSection({ base }) {
           ))}</tbody>
         </table>
       )}
+      {/* G6-R42 (D-1829): spend figures are finance data; without finance
+          read the whole costs block stays hidden instead of showing an
+          access error where the numbers would be. */}
+      {co.error === 'noAccess' ? null : (<>
       <h4>{co.tr('costs')}</h4>
       {!co.data ? (co.errorText && <p className="g56-error">{co.errorText}</p>) : (
         <>
@@ -925,7 +929,7 @@ function UpkeepSection({ base }) {
             ))}</tbody>
           </table>
         </>
-      )}
+      )}</>)}
       <h4>{inv.tr('invoices')}</h4>
       {!inv.data ? (inv.errorText && <p className="g56-error">{inv.errorText}</p>) : inv.data.invoices.length === 0 ? <p>{inv.common('empty')}</p> : (
         <table className="g56-table">
@@ -1177,7 +1181,9 @@ function OwnerIncidentsSection() {
 function UnitSpendSection({ base, propertyId, p }) {
   const u = useBizG56(`${base}/p/${propertyId}/unit-spend`, 'properties');
   const money = useMoney();
-  if (!u.data) return u.errorText ? <p className="g56-error">{u.errorText}</p> : null;
+  // G6-R42 (D-1829): unit spend is finance data; without finance read the
+  // section stays hidden instead of showing an access error.
+  if (!u.data) return u.error === 'noAccess' ? null : (u.errorText ? <p className="g56-error">{u.errorText}</p> : null);
   return (
     <div>
       <h4>{u.tr('unitSpend')}</h4>

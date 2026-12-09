@@ -7,6 +7,7 @@ const express = require('express');
 const { authenticate } = require('../middleware/auth');
 const requireBusinessAccess = require('../middleware/requireBusinessAccess');
 const requirePermission = require('../middleware/requirePermission');
+const { requireFinanceRead } = require('../middleware/requireBusinessFinance');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const portfolio = require('../services/propertyManager/portfolioService');
 const work = require('../services/propertyManager/workService');
@@ -80,9 +81,12 @@ router.post(`${P}/p/:propertyId/turnovers`, ...adminW, ...perm('business.edit_pr
 router.post(`${P}/turnovers/:turnoverId/steps/:step`, ...memberW, ...perm('jobs.change_status'), h(req => upkeep.updateStep(B(req), req.params.turnoverId, req.params.step, U(req), R(req), req.body)));
 router.post(`${P}/turnovers/:turnoverId/close`, ...adminW, ...perm('jobs.change_status'), h(req => upkeep.closeTurnover(B(req), req.params.turnoverId, U(req), R(req), req.body)));
 // 336-340 costs
-router.get(`${P}/costs`, ...admin, ...perm('business.view'), h(req => upkeep.costs(B(req), req.query)));
+// G6-R42 (D-1822): spend figures are finance data; the totals and the
+// per-unit breakdown need finance read, not just business view. The
+// alerts POST stays ungated: it returns only counts, no spend figures.
+router.get(`${P}/costs`, ...admin, requireFinanceRead(), ...perm('business.view'), h(req => upkeep.costs(B(req), req.query)));
 router.post(`${P}/costs/alerts`, ...adminW, ...perm('business.edit_profile'), h(req => upkeep.budgetAlerts(B(req), req.query)));
-router.get(`${P}/p/:propertyId/unit-spend`, ...admin, ...perm('business.view'), h(req => upkeep.unitSpend(B(req), req.params.propertyId, U(req), R(req), req.query)));
+router.get(`${P}/p/:propertyId/unit-spend`, ...admin, requireFinanceRead(), ...perm('business.view'), h(req => upkeep.unitSpend(B(req), req.params.propertyId, U(req), R(req), req.query)));
 router.get(`${P}/invoices`, ...admin, ...perm('invoices.view'), h(req => upkeep.invoices(B(req), req.query)));
 router.post(`${P}/invoices`, ...adminW, ...perm('invoices.create'), h(made(req => upkeep.addInvoice(B(req), U(req), req.body))));
 router.post(`${P}/invoices/:invoiceId/decision`, ...adminW, ...perm('invoices.create'), h(req => upkeep.decideInvoice(B(req), req.params.invoiceId, U(req), req.body)));
