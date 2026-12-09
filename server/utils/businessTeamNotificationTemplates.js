@@ -92,13 +92,13 @@ const businessTeamNotifications = {
     title: t('A shift cover was decided', 'Se decidió una cobertura de turno', 'Un remplacement de quart a été décidé', 'Yo pran desizyon sou yon ranplasman ekip', 'تم البت في تغطية وردية'),
     body: t('Open My work to see whether it was approved and your schedule.', 'Abre Mi trabajo para ver si se aprobó y tu horario.', 'Ouvrez Mon travail pour voir s’il a été approuvé et votre planning.', 'Louvri Travay mwen pou wè si yo apwouve l ak orè ou.', 'افتح عملي لمعرفة ما إذا تمت الموافقة عليها ولرؤية جدولك.'),
   },
-  // G5-R13 (slice B, D-1838): a teammate asks for cover — every other
+  // G5-R13 (slice B, D-1838): a teammate asks for cover: every other
   // active member hears about it, not only the manager.
   business_coverage_requested: {
     title: t('A teammate needs a shift covered', 'Un compañero necesita que cubran su turno', 'Un collègue cherche un remplaçant pour son quart', 'Yon kolèg bezwen yon moun pou kouvri ekip li', 'أحد الزملاء يحتاج إلى من يغطي ورديته'),
     body: t('A teammate asked for cover. Open My work to claim it.', 'Un compañero pidió cobertura. Abre Mi trabajo para tomarla.', 'Un collègue demande un remplacement. Ouvrez Mon travail pour le prendre.', 'Yon kolèg mande ranplasman. Louvri Travay mwen pou pran li.', 'طلب أحد الزملاء تغطية. افتح عملي لتتولاها.'),
   },
-  // G5-R11/R12 (slice B, D-1838): the swap chain — target asked, target
+  // G5-R11/R12 (slice B, D-1838): the swap chain: target asked, target
   // answered (manager + requester hear), decision made, request expired.
   business_shift_swap_requested: {
     title: t('A teammate asked to swap shifts', 'Un compañero pidió intercambiar turnos', 'Un collègue demande un échange de quarts', 'Yon kolèg mande echanje ekip', 'طلب أحد الزملاء تبديل الورديات'),

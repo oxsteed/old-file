@@ -2249,11 +2249,11 @@ const T = {
       ar: 'عاد حجز موزَّع إلى قائمة الانتظار',
     },
     body: {
-      en: 'A team member could not take a dispatched booking. It is pending again — assign it to someone else.',
-      fr: 'Un membre de l’équipe n’a pas pu prendre une réservation dispatchée. Elle est de nouveau en attente — assignez-la à quelqu’un d’autre.',
+      en: 'A team member could not take a dispatched booking. It is pending again. Assign it to someone else.',
+      fr: 'Un membre de l’équipe n’a pas pu prendre une réservation dispatchée. Elle est de nouveau en attente. Assignez-la à quelqu’un d’autre.',
       es: 'Un miembro del equipo no pudo tomar una reserva asignada. Vuelve a estar pendiente: asígnala a otra persona.',
-      ht: 'Yon manm ekip pa t ka pran yon rezèvasyon yo te asiyen. Li an atant ankò — bay yon lòt moun li.',
-      ar: 'تعذّر على أحد أعضاء الفريق تولي حجز موزَّع. عاد إلى الانتظار — أسنده إلى شخص آخر.',
+      ht: 'Yon manm ekip pa t ka pran yon rezèvasyon yo te asiyen. Li an atant ankò. Bay yon lòt moun li.',
+      ar: 'تعذّر على أحد أعضاء الفريق تولي حجز موزَّع. عاد إلى الانتظار. أسنده إلى شخص آخر.',
     },
   },
   vortex_approval_requested: {
