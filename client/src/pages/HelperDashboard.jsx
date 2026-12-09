@@ -115,6 +115,9 @@ export default function HelperDashboard() {
   // Maintenance requests assigned to this helper (their discoverable work queue).
   const [assignedMaintenance, setAssignedMaintenance] = useState([]);
   const [assignedMaintenanceLoaded, setAssignedMaintenanceLoaded] = useState(false);
+  // G6-8 (slice E): the assigned queue pages, 100 at a time.
+  const [assignedMaintenancePage, setAssignedMaintenancePage] = useState(0);
+  const [assignedMaintenanceTotal, setAssignedMaintenanceTotal] = useState(0);
   const [myBids, setMyBids] = useState([]);
   const { jobs: nearbyJobs, status: nearbyStatus, locationSource: nearbyLocationSource, retry: retryNearbyJobs } = useNearbyJobs({
     enabled: initialized && !!user && isOnboardingComplete,
@@ -160,11 +163,11 @@ export default function HelperDashboard() {
   useEffect(() => {
     if (!initialized || !user) return;
     let cancelled = false;
-    listAssignedMaintenanceRequests()
-      .then((rows) => { if (!cancelled) { setAssignedMaintenance(rows || []); setAssignedMaintenanceLoaded(true); } })
+    listAssignedMaintenanceRequests({ offset: assignedMaintenancePage * 100, limit: 100 })
+      .then((data) => { if (!cancelled) { setAssignedMaintenance(data?.requests || []); setAssignedMaintenanceTotal(data?.total || 0); setAssignedMaintenanceLoaded(true); } })
       .catch(() => { if (!cancelled) setAssignedMaintenanceLoaded(true); });
     return () => { cancelled = true; };
-  }, [initialized, user]);
+  }, [initialized, user, assignedMaintenancePage]);
 
   // Detect "selected Pro during registration but hasn't paid yet"
   const selectedProNoPay = !subscription?.status && user?.effective_tier==='pro' && !!user?.tier_selected;
@@ -1512,7 +1515,7 @@ export default function HelperDashboard() {
             <Card className="mb-6">
               <CardHeader
                 icon={IcoWrench}
-                title={`${t('helperDashboard.assignedMaintenanceTitle')} (${assignedMaintenance.length})`}
+                title={`${t('helperDashboard.assignedMaintenanceTitle')} (${assignedMaintenanceTotal})`}
               />
               {assignedMaintenance.length === 0 ? (
                 <p className="text-sm text-[var(--color-text-faint)]">{t('helperDashboard.assignedMaintenanceEmpty')}</p>
@@ -1544,6 +1547,13 @@ export default function HelperDashboard() {
                     </li>
                   ))}
                 </ul>
+              )}
+              {assignedMaintenanceTotal > 100 && (
+                <div className="mt-3 flex items-center gap-2 text-sm">
+                  <button type="button" className="underline hover:text-[var(--color-primary)] disabled:opacity-50" disabled={assignedMaintenancePage === 0} onClick={() => setAssignedMaintenancePage(assignedMaintenancePage - 1)} data-track="ui.2144c8cfa1.72">{t('common.previous')}</button>
+                  <span className="text-[var(--color-text-faint)]">{t('common.pageStatus', { from: assignedMaintenancePage * 100 + 1, to: Math.min(assignedMaintenanceTotal, assignedMaintenancePage * 100 + assignedMaintenance.length), total: assignedMaintenanceTotal })}</span>
+                  <button type="button" className="underline hover:text-[var(--color-primary)] disabled:opacity-50" disabled={assignedMaintenancePage * 100 + assignedMaintenance.length >= assignedMaintenanceTotal} onClick={() => setAssignedMaintenancePage(assignedMaintenancePage + 1)} data-track="ui.2144c8cfa1.73">{t('common.next')}</button>
+                </div>
               )}
             </Card>
           )}

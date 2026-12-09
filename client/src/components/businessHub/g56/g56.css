@@ -13,6 +13,9 @@
 .g56-cell { text-align: center; font-size: 0.75em; padding-block: 4px; border-radius: 4px; }
 .g56-error { color: #b91c1c; }
 .g56-table { width: 100%; border-collapse: collapse; }
+/* G6-R53 (slice E): console tables scroll horizontally on narrow screens
+   instead of overflowing the viewport. */
+.g56-table-wrap { overflow-x: auto; }
 .g56-table th, .g56-table td { text-align: start; padding-block: 4px; padding-inline: 6px; border-block-end: 1px solid var(--color-border, #e5e7eb); }
 .g56-dayhead { min-inline-size: 3em; }
 .g56-grow { flex: 1; }

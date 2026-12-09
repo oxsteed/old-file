@@ -13,14 +13,18 @@ import '../styles/MaintenanceRequestPage.css';
 function MyRequestsSection({ businessId }) {
   const { t } = useTranslation();
   const [requests, setRequests] = useState(null);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState(null);
+  useEffect(() => { setPage(0); }, [businessId]);
   useEffect(() => {
     let cancelled = false;
-    listMyMaintenanceRequests()
-      .then((rows) => { if (!cancelled) setRequests(rows.filter((r) => String(r.business_id) === String(businessId))); })
+    // G6-8 (slice E): page server-side, filtered to this business.
+    listMyMaintenanceRequests({ business_id: businessId, offset: page * 100, limit: 100 })
+      .then((data) => { if (!cancelled) { setRequests(data?.requests || []); setTotal(data?.total || 0); } })
       .catch(() => { if (!cancelled) setRequests(null); });
     return () => { cancelled = true; };
-  }, [businessId]);
+  }, [businessId, page]);
   if (!requests) return null;
   if (requests.length === 0) {
     return (
@@ -45,6 +49,13 @@ function MyRequestsSection({ businessId }) {
           </li>
         ))}
       </ul>
+      {total > 100 && (
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.75rem' }}>
+          <button type="button" className="mrq-btn" disabled={page === 0} onClick={() => setPage(page - 1)} data-track="ui.bc430134f8.10">{t('common.previous')}</button>
+          <span className="mrq-muted">{t('common.pageStatus', { from: page * 100 + 1, to: Math.min(total, page * 100 + requests.length), total })}</span>
+          <button type="button" className="mrq-btn" disabled={page * 100 + requests.length >= total} onClick={() => setPage(page + 1)} data-track="ui.bc430134f8.11">{t('common.next')}</button>
+        </div>
+      )}
     </section>
   );
 }

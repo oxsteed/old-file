@@ -4052,7 +4052,8 @@
     "continue": "Continuar",
     "confirmDeleteRule": "¿Eliminar esta regla?",
     "confirmDeleteProduct": "¿Eliminar este producto?",
-    "hide": "Ocultar"
+    "hide": "Ocultar",
+    "pageStatus": "Mostrando {from} a {to} de {total}"
   },
   "jobs": {
     "title": "Detalles del Trabajo",
@@ -12578,6 +12579,7 @@
       "resolutionPlaceholder": "Qué se arregló, qué necesita aprobación o qué debe cobrarse.",
       "saveUpdate": "Guardar actualización",
       "alreadyConverted": "Ya convertido",
+      "duplicateRequest": "Solicitud duplicada",
       "convertToJob": "Convertir en trabajo",
       "findHelper": "Buscar ayudante",
       "inactive": "Inactivo"
@@ -51399,7 +51401,13 @@
       "follow_up_not_ready": "El seguimiento requiere una solicitud completada.",
       "request_converted": "Esta solicitud ya tiene un trabajo, por lo que no puede moverse a otra propiedad.",
       "property_archived": "Esta propiedad está archivada.",
-      "duplicate_property": "Ya existe una propiedad con esta etiqueta."
+      "duplicate_property": "Ya existe una propiedad con esta etiqueta.",
+      "duplicate_request": "Esta solicitud es un duplicado de otra solicitud.",
+      "work_order_not_issued": "La orden de trabajo ya no está emitida.",
+      "schedule_inactive": "Este horario está inactivo.",
+      "sla_not_alerted": "La primera alerta de SLA aún no se ha enviado.",
+      "work_order_number_conflict": "El número de orden de trabajo ya está en uso. Inténtalo de nuevo.",
+      "turnover_request_wrong_property": "Esa solicitud pertenece a otra propiedad."
     },
     "launch": {
       "title": "Estado de lanzamiento",
@@ -52423,7 +52431,23 @@
       "relocationUntil": "Regreso antes del",
       "linkedRequest": "Solicitud vinculada",
       "viewCase": "Ver caso",
-      "noLinkedRequest": "Sin solicitud vinculada"
+      "noLinkedRequest": "Sin solicitud vinculada",
+      "approveVendor": "Aprobar proveedor",
+      "unlinkDuplicate": "Desvincular duplicado",
+      "dueBackAt": "Fecha de devolución",
+      "myProperties": "Mis propiedades",
+      "myPropertiesEmpty": "Aún no tienes propiedades asignadas.",
+      "actualCost": "Costo real",
+      "keysToRecover": "Llaves por recuperar",
+      "reassignTo": "Reasignar a {name}",
+      "revokeFor": "Revocar acceso de {name}",
+      "selectMember": "Selecciona un miembro del equipo",
+      "archiveForceConfirm": "¿Archivar {label}? Tiene {count} solicitudes abiertas que quedarán sin atender.",
+      "archiveEndedAssignments": "La archivación terminó {count} asignaciones.",
+      "reinstateAssignments": "Restablecer asignaciones",
+      "revokedAssignments": "Se terminaron {count} asignaciones.",
+      "noKeysToRecover": "No hay llaves por recuperar.",
+      "cancelTurnover": "Cancelar traspaso"
     },
     "ops": {
       "title": "Consola de operaciones",
