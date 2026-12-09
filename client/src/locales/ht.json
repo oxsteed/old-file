@@ -40485,6 +40485,23 @@
     "bannerRestore": "Retabli",
     "bannerRestoring": "N ap retabli..."
   },
+  "siteLinks": {
+    "pageTitle": "Lyen sit la",
+    "pageSubtitle": "Lyen sosyal ak boutik aplikasyon yo ki parèt nan pye paj la.",
+    "clearHint": "Kite yon chan vid pou kache lyen sa a nan pye paj la.",
+    "fieldFacebook": "URL Facebook",
+    "fieldInstagram": "URL Instagram",
+    "fieldLinkedin": "URL LinkedIn",
+    "fieldX": "URL X",
+    "fieldGooglePlay": "URL Google Play",
+    "fieldAppStore": "URL App Store",
+    "save": "Anrejistre",
+    "saving": "N ap anrejistre...",
+    "savedSuccessfully": "Anrejistre avèk siksè",
+    "saveError": "Erè pandan anrejistreman lyen an",
+    "loadErrorTitle": "Yo pa t kapab chaje lyen sit yo",
+    "loadErrorMessage": "Yo pa t kapab chaje lyen sit yo."
+  },
   "adminVisitors": {
     "title": "Istorik vizitè yo",
     "subtitle": "Chak vizit ki anrejistre ak kote vizitè a ye. Adrès IP yo pa janm estoke.",

@@ -205,6 +205,7 @@ const AdminEnforcementDashboard = lazyWithRetry(() => import('./pages/AdminEnfor
 const VisitorHistoryPage = lazyWithRetry(() => import('./pages/VisitorHistoryPage'));
 const ProfileVisibilityPage = lazyWithRetry(() => import('./pages/ProfileVisibilityPage'));
 const PageVisibilityPage = lazyWithRetry(() => import('./pages/PageVisibilityPage'));
+const SiteLinksPage = lazyWithRetry(() => import('./pages/SiteLinksPage'));
 const LearnSubmissionsAdmin = lazyWithRetry(() => import('./pages/LearnSubmissionsAdmin'));
 const LearnProductLinksAdmin = lazyWithRetry(() => import('./pages/LearnProductLinksAdmin'));
 const LearnAiSuggestionsAdmin = lazyWithRetry(() => import('./pages/LearnAiSuggestionsAdmin'));
@@ -506,6 +507,9 @@ export default function AdminApp() {
           } />
           <Route path={adminRoute('pageVisibility').relative} element={
             <GrantGuard grant={adminRoute('pageVisibility').grant}><PageVisibilityPage /></GrantGuard>
+          } />
+          <Route path={adminRoute('siteLinks').relative} element={
+            <GrantGuard grant={adminRoute('siteLinks').grant}><SiteLinksPage /></GrantGuard>
           } />
           <Route path={adminRoute('payouts').relative} element={
             <GrantGuard grant={adminRoute('payouts').grant}><Payouts /></GrantGuard>

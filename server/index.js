@@ -592,6 +592,7 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/page-visibility', pageVisibilityRoutes);
 app.use('/api/newsletter', newsletterRoutes);
+app.use('/api/site-links', require('./routes/siteLinks'));
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin', agentJobActionsRoutes);
 app.use('/api/admin/statements', statementAdminRoutes);

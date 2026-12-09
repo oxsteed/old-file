@@ -40485,6 +40485,23 @@
     "bannerRestore": "Restore",
     "bannerRestoring": "Restoring..."
   },
+  "siteLinks": {
+    "pageTitle": "Site Links",
+    "pageSubtitle": "Social and app-store links shown in the footer.",
+    "clearHint": "Leave a field empty to hide that link in the footer.",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "Save",
+    "saving": "Saving...",
+    "savedSuccessfully": "Saved successfully",
+    "saveError": "Error saving link",
+    "loadErrorTitle": "Failed to load site links",
+    "loadErrorMessage": "Could not load site links."
+  },
   "adminVisitors": {
     "title": "Visitor history",
     "subtitle": "Every recorded site visit with visitor location. Raw IP addresses are never stored.",

@@ -40485,6 +40485,23 @@
     "bannerRestore": "Restaurar",
     "bannerRestoring": "Restaurando..."
   },
+  "siteLinks": {
+    "pageTitle": "Enlaces del sitio",
+    "pageSubtitle": "Enlaces sociales y de tiendas de aplicaciones que se muestran en el pie de página.",
+    "clearHint": "Deje un campo vacío para ocultar ese enlace en el pie de página.",
+    "fieldFacebook": "URL de Facebook",
+    "fieldInstagram": "URL de Instagram",
+    "fieldLinkedin": "URL de LinkedIn",
+    "fieldX": "URL de X",
+    "fieldGooglePlay": "URL de Google Play",
+    "fieldAppStore": "URL de App Store",
+    "save": "Guardar",
+    "saving": "Guardando...",
+    "savedSuccessfully": "Guardado correctamente",
+    "saveError": "Error al guardar el enlace",
+    "loadErrorTitle": "No se pudieron cargar los enlaces del sitio",
+    "loadErrorMessage": "No se pudieron cargar los enlaces del sitio."
+  },
   "adminVisitors": {
     "title": "Historial de visitantes",
     "subtitle": "Cada visita registrada con la ubicación del visitante. Las direcciones IP nunca se almacenan.",
