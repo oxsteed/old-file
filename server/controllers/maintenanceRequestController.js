@@ -9,7 +9,25 @@ const { copyObject, deleteFile, getPublicUrl } = require('../utils/storage');
 const { uploadFilesOrThrow } = require('../utils/uploadBatch');
 const { notifyIntakeReceived } = require('../utils/intakeNotifications');
 const { sendNotification } = require('../services/notificationService');
+const permissionsService = require('../services/permissionsService');
 const logger = require('../utils/logger');
+
+// G6-R46 (D-1827): the legacy maintenance-request routes carry no
+// business id in the path for single-request reads/writes, so no
+// route-level requireBusinessAccess can resolve a permission set. The
+// controller resolves the caller's effective set once the request's
+// business is known. The business owner holds every permission.
+async function requireTeamPermission(businessId, userId, code) {
+  const { rows: [biz] } = await pool.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
+  if (biz && String(biz.user_id) === String(userId)) return;
+  const { rows: [m] } = await pool.query(
+    `SELECT id, role FROM business_members WHERE business_id=$1 AND member_id=$2
+     AND status='active' AND member_id IS NOT NULL AND (access_valid_until IS NULL OR access_valid_until > NOW()) AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1`,
+    [businessId, userId]);
+  if (!m) throw new AppError('Not authorized', 403, 'forbidden');
+  const { permissions } = await permissionsService.getEffectivePermissions({ businessId, userId, role: m.role, membershipId: m.id });
+  if (!permissions.has(code)) throw new AppError('You do not have permission to do this', 403, 'permission_denied');
+}
 
 const VALID_STATUSES = new Set([
   'reported',
@@ -516,6 +534,9 @@ exports.getRequest = async (req, res, next) => {
     if (!request) throw new AppError('Maintenance request not found', 404, 'not_found');
     const isTeam = String(request.business_owner_id) === String(req.user.id)
       || Boolean(await canAccessBusinessTeam(req.user.id, request.business_id));
+    // G6-R46 (D-1827): team reads of a single request need business.view;
+    // the requester and the assigned helper pass through unchanged.
+    if (isTeam) await requireTeamPermission(request.business_id, req.user.id, 'business.view');
     const tenantOnly = !isTeam && String(request.assigned_helper_id || '') !== String(req.user.id);
     const { rows: events } = await pool.query(
       `SELECT e.*, u.first_name, u.last_name
@@ -556,6 +577,10 @@ exports.updateRequest = async (req, res, next) => {
     if (!access && existing.assigned_helper_id !== req.user.id) {
       throw new AppError('Not authorized', 403, 'forbidden');
     }
+    // G6-R46 (D-1827): team mutations of a request need
+    // jobs.change_status; the assigned-helper path passes through
+    // unchanged.
+    if (access) await requireTeamPermission(existing.business_id, req.user.id, 'jobs.change_status');
     // WP-057: an assigned helper who is not on the business team may progress
     // the work but cannot reassign it or write the business's internal notes.
     if (!access) {
@@ -817,6 +842,8 @@ exports.convertToJob = async (req, res, next) => {
     if (!request) throw new AppError('Maintenance request not found', 404, 'not_found');
     const access = await canAccessBusinessTeam(req.user.id, request.business_id);
     if (!access) throw new AppError('Not authorized', 403, 'forbidden');
+    // G6-R46 (D-1827): converting a request is a job mutation.
+    await requireTeamPermission(request.business_id, req.user.id, 'jobs.change_status');
     if (request.job_id) throw new AppError('Request already has a job', 409, 'state_conflict');
 
     // G6-R1 (D-1819): the legacy convert path published an open-budget

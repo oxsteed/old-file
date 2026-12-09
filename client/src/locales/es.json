@@ -51340,6 +51340,7 @@
       "owner_approval_pending": "La aprobación del propietario aún está pendiente para esta reparación.",
       "business_finance_read_required": "Necesitas acceso de lectura financiera para ver o usar esto.",
       "invoice_over_self_approval": "Una factura sobre el límite necesita que otra persona la decida. Tú creaste esta factura.",
+      "permission_denied": "No tienes permiso para hacer esto.",
       "quote_rejected": "Esa cotización fue rechazada. Elige otra cotización.",
       "work_authorization_required": "La política del negocio exige autorización antes de empezar.",
       "work_start_role_required": "Tu función no puede empezar trabajos según la política del negocio.",

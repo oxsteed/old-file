@@ -411,4 +411,26 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     expect(inv.match_status).toBe('unmatched');
     await request(app).post(`${B()}/invoices/${inv.id}/decision`).set(as(manager)).send({ decision: 'approved' }).expect(200);
   });
+
+  // G6-R46 (slice A): converting a request is a job mutation, so it needs
+  // jobs.change_status. An employee who holds the code converts; one with
+  // the code denied stops at 403 before any approval logic runs.
+  test('G6-R46: convert needs jobs.change_status', async () => {
+    const deniedEmp = crypto.randomUUID();
+    await pool.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,phone) VALUES($1,$2,'x','Jobs','Denied','customer',TRUE,TRUE,'555-0100')", [deniedEmp, `g6g-${deniedEmp}@example.invalid`]);
+    const { rows: [{ id: deniedMembership }] } = await pool.query(
+      "INSERT INTO business_members(business_id,owner_id,member_id,invite_email,role,status,accepted_at) VALUES($1,$2,$3,$4,'employee','active',NOW()) RETURNING id",
+      [bizId, owner, deniedEmp, `g6g-${deniedEmp}@x.invalid`]);
+    await pool.query(`INSERT INTO membership_permission_overrides(membership_id, permission_id, effect) VALUES($1, (SELECT id FROM team_permissions WHERE code='jobs.change_status'), 'deny')`, [deniedMembership]);
+    const pid = await mkConvertProperty('Convert Permission Court', 50000);
+    const reqId = await mkReq(pid, 'Convert permission check', 'normal', longDesc);
+    await pool.query('UPDATE property_maintenance_requests SET estimated_cost=$2 WHERE id=$1', [reqId, 100.00]);
+    // Under the threshold, so the only gate in the way is the permission.
+    const denied = await convertDirect(deniedEmp, reqId);
+    expect(denied.err).toMatchObject({ statusCode: 403, code: 'permission_denied' });
+    const ok = await convertDirect(staff, reqId);
+    expect(ok.err).toBeNull();
+    expect(ok.res.statusCode).toBe(201);
+    await cleanupJob(ok.res.payload.job.id);
+  });
 });

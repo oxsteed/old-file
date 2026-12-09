@@ -51340,6 +51340,7 @@
       "owner_approval_pending": "L’approbation du propriétaire est toujours en attente pour cette réparation.",
       "business_finance_read_required": "Vous devez disposer d’un accès en lecture aux finances pour voir ou utiliser ceci.",
       "invoice_over_self_approval": "Une facture au-dessus du plafond doit être décidée par une seconde personne. Vous avez créé cette facture.",
+      "permission_denied": "Vous n’avez pas l’autorisation de faire cela.",
       "quote_rejected": "Ce devis a été refusé. Choisissez un autre devis.",
       "work_authorization_required": "La règle de l’entreprise exige une autorisation avant le début.",
       "work_start_role_required": "Votre rôle ne peut pas démarrer les travaux selon les règles.",

@@ -51340,6 +51340,7 @@
       "owner_approval_pending": "Owner approval is still pending for this repair.",
       "business_finance_read_required": "You need finance read access to see or use this.",
       "invoice_over_self_approval": "An over-limit invoice needs a second person to decide it. You created this invoice.",
+      "permission_denied": "You do not have permission to do this.",
       "quote_rejected": "That quote was rejected. Choose a different quote.",
       "work_authorization_required": "The business policy requires authorization before work starts.",
       "work_start_role_required": "Your role can’t start work under this business’s policy.",
