@@ -71,8 +71,9 @@ describe('S8-C1: admin.js mutations reject impersonated sessions', () => {
     const routes = mutationRoutes(adminRouter);
     // 212 at backup 8813dd4a5 + 2 Credit 25 rail freeze/unfreeze routes
     // (D-1575..D-1578), both carrying rejectImpersonated, + 2 Page Visibility
-    // hide/restore routes (D-1756..D-1764), both carrying rejectImpersonated.
-    expect(routes.length).toBe(216);
+    // hide/restore routes (D-1756..D-1764), both carrying rejectImpersonated,
+    // + 1 Site Links update route (D-1798..D-1802), carrying rejectImpersonated.
+    expect(routes.length).toBe(217);
     const unguarded = routes.filter((r) => !r.handlers.includes(rejectImpersonated));
     expect(unguarded.map((r) => `${r.method.toUpperCase()} ${r.path}`).sort()).toEqual([
       'POST /users/:userId/impersonate',
