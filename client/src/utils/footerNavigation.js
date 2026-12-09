@@ -25,6 +25,10 @@ export function footerNavigation(user, { showSupportWorkspace = false, visibilit
     link('/helpers', 'hero.browseHelpers'),
     link('/discover', 'homePage.search.discoverAll'),
     link('/top-rated', 'footer.topRatedServices'),
+    // D-1808: Access stays in Explore. The navbar deliberately excludes it
+    // (Navbar.jsx, "the footer-only Access entry"), so the footer is the
+    // guest entry point to the page that opens every other area.
+    link('/access', 'footer.access'),
   ];
   const services = [link('/direct', 'footer.direct'), link('/pro', 'footer.pro'), link('/delivery', 'footer.delivery')];
   if (visibility.oxsteedMedia) services.push(link('/media', 'footer.media'));

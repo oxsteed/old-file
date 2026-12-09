@@ -6,7 +6,7 @@ import { LAUNCH_VISIBILITY } from '../src/utils/launchScope.js';
 
 const paths = groups => groups.map(group => group.links.map(item => item.to));
 const signedInAccount = ['/post-job', '/dashboard', '/dashboard', '/oxsteed-credit', '/referrals', '/careers/me'];
-const expected = [['/helpers', '/restaurants', '/jobs', '/helpers', '/discover', '/top-rated'],
+const expected = [['/helpers', '/restaurants', '/jobs', '/helpers', '/discover', '/top-rated', '/access'],
   ['/direct', '/pro', '/delivery', '/media', '/products', '/food-trucks'],
   ['/how-it-works', '/community', '/tool-rentals', '/learn', '/blog', '/trust'],
   ['/about', '/careers', '/careers/employers', '/careers/salaries', '/careers/interview-tips', '/press'],
