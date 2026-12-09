@@ -616,6 +616,18 @@ const publicIntakeLimiter = rateLimit({
   message: { error: 'Too many requests sent. Please try again later.', code: 'intake_rate_limited' },
 });
 
+// Footer newsletter subscribe (D-1776): unauthenticated public form, 10 per
+// hour per caller, Redis-backed, same shape as publicIntakeLimiter.
+const newsletterLimiter = rateLimit({
+  ...createStoreOption('rl:newsletter:'),
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => (req.user?.id ? `u:${req.user.id}` : `ip:${req.ip}`),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many subscription attempts. Please try again later.', code: 'newsletter_rate_limited' },
+});
+
 // Payments limiter: 20 per hour per user
 // Protects PaymentIntent creation/capture from abuse and accidental retries.
 const paymentsLimiter = rateLimit({
@@ -1113,6 +1125,7 @@ module.exports = {
   userChatLimiter,
   userUploadLimiter,
   publicIntakeLimiter,
+  newsletterLimiter,
   discoverLimiter,
   discoverAuthLimiter,
   geoLimiter,
