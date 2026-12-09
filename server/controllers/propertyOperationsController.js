@@ -435,6 +435,24 @@ exports.updateUnit = async (req, res, next) => {
     if (contactEmail && !EMAIL_RE.test(contactEmail)) {
       throw new AppError('Contact email is invalid', 400, 'validation_failed');
     }
+    // D-1846 (G6-R25): a unit cannot be flipped to occupied while its
+    // turnover is still open; the readiness board is the only way back to
+    // occupied. A write that already says occupied is not refused.
+    const wantedOccupancy = trimString(req.body.occupancy_status, 32) || null;
+    if (wantedOccupancy === 'occupied') {
+      const { rows: [current] } = await pool.query(
+        'SELECT occupancy_status FROM property_portfolio_units WHERE id = $1 AND business_id = $2',
+        [req.params.unitId, req.business.id]
+      );
+      if (!current) throw new AppError('Unit not found', 404, 'not_found');
+      if (current.occupancy_status !== 'occupied') {
+        const { rows: [open] } = await pool.query(
+          "SELECT 1 FROM property_turnovers WHERE unit_id = $1 AND business_id = $2 AND status IN ('open','ready') LIMIT 1",
+          [req.params.unitId, req.business.id]
+        );
+        if (open) throw new AppError('Unit has an open turnover', 409, 'turnover_open');
+      }
+    }
     const { rows } = await pool.query(
       `UPDATE property_portfolio_units
        SET property_label = COALESCE($1, property_label),

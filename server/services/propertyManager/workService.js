@@ -5,6 +5,7 @@ const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, isoDate, notify, ownerOf } = require('../businessOwner/common');
 const { cents, day, oneOf, property, propertyAccess, requestAccess, propertyPeople } = require('./access');
+const { deliverOccupantNotice } = require('../../utils/propertyOccupantNotice');
 
 const OPEN = `status NOT IN ('completed','cancelled','rejected')`;
 const TRADES = ['general', 'plumbing', 'electrical', 'hvac', 'appliance', 'roofing', 'pest', 'cleaning', 'landscaping', 'locksmith', 'painting', 'other'];
@@ -237,7 +238,13 @@ async function getEntry(businessId, requestId, user, role) {
   const { rows: [e] } = await pool.query('SELECT * FROM property_entry_records WHERE request_id=$1', [r.id]);
   const entry = visibleEntry(e) || null;
   const entry_authorized = Boolean(entry && entry.consent === 'granted' && entry.selected_end && new Date(entry.selected_end) > new Date());
-  return { request_id: r.id, permission_to_enter: r.permission_to_enter, entry_authorized, entry };
+  // D-1848: the stored boolean is derived. If it still says granted while
+  // the visit is not authorized, reconcile the row so the next reader of
+  // the raw flag (helper UI, convertToJob) sees the truth too.
+  if (r.permission_to_enter && !entry_authorized) {
+    await pool.query('UPDATE property_maintenance_requests SET permission_to_enter=FALSE, updated_at=NOW() WHERE id=$1', [r.id]).catch(() => {});
+  }
+  return { request_id: r.id, permission_to_enter: entry_authorized, entry_authorized, entry };
 }
 async function saveEntry(businessId, requestId, user, role, body) {
   const b = body || {};
@@ -267,7 +274,13 @@ async function saveEntry(businessId, requestId, user, role, body) {
         selected_start=CASE WHEN $7::jsonb IS NULL THEN property_entry_records.selected_start END, selected_end=CASE WHEN $7::jsonb IS NULL THEN property_entry_records.selected_end END,
         instructions=COALESCE(EXCLUDED.instructions, property_entry_records.instructions), instructions_expire_at=COALESCE(EXCLUDED.instructions_expire_at, property_entry_records.instructions_expire_at), updated_at=NOW()
       RETURNING *`, [businessId, r.id, consent ?? null, method, text(b.consent_given_by, 160, { required: false }), user, windows ? JSON.stringify(windows) : null, text(b.instructions, 2000, { required: false }), expires]);
-    if (consent) await db.query('UPDATE property_maintenance_requests SET permission_to_enter=$2, updated_at=NOW() WHERE id=$1', [r.id, consent === 'granted']);
+    // D-1848: the stored boolean is derived, never set from the consent
+    // alone. A grant with no selected window authorizes nothing yet, and a
+    // denial (or a re-offered window list, which clears the selection)
+    // clears it. Recompute from the record just written.
+    const { rows: [cur] } = await db.query('SELECT consent, selected_end FROM property_entry_records WHERE request_id=$1', [r.id]);
+    const authorized = cur?.consent === 'granted' && cur.selected_end && new Date(cur.selected_end) > new Date();
+    await db.query('UPDATE property_maintenance_requests SET permission_to_enter=$2, updated_at=NOW() WHERE id=$1', [r.id, Boolean(authorized)]);
     if (consent) await event(db, r.id, user, `entry_consent_${consent}`, null, { method });
     return visibleEntry(e);
   });
@@ -276,10 +289,11 @@ async function notifyOccupant(businessId, requestId, user, role) {
   const { request: r } = await requestAccess(pool, businessId, requestId, user, role);
   const { rows: [e] } = await pool.query('SELECT * FROM property_entry_records WHERE request_id=$1', [r.id]);
   if (!e || !e.offered_windows.length) fail(409, 'no_entry_windows');
-  if (!r.requester_id) fail(409, 'occupant_has_no_account');
-  await pool.query('UPDATE property_entry_records SET occupant_notified_at=NOW() WHERE id=$1', [e.id]);
-  await notify(r.requester_id, 'property_entry_scheduled', { title: r.title }, `property_entry_scheduled:${e.id}:${e.updated_at.getTime?.() || Date.now()}`, `/business/${businessId}/maintenance-request`);
-  return { notified: true };
+  // D-1852: an occupant with no account is reached on the stored contact
+  // instead of 409ing; an account holder still gets the in-app notice.
+  const delivered = await deliverOccupantNotice(r, { type: 'property_entry_scheduled', data: { title: r.title }, actionUrl: `/business/${businessId}/maintenance-request`, idempotencyKey: `property_entry_scheduled:${e.id}:${e.updated_at.getTime?.() || Date.now()}` });
+  if (delivered.notified) await pool.query('UPDATE property_entry_records SET occupant_notified_at=NOW() WHERE id=$1', [e.id]);
+  return { notified: delivered.notified, channel: delivered.channel };
 }
 // Occupant (requester) side
 async function occupantEntry(user, requestId) {
@@ -290,24 +304,32 @@ async function occupantEntry(user, requestId) {
 }
 async function selectWindow(user, requestId, body) {
   const start = isoDate(body?.start, 'start');
+  // D-1848: picking a time must not silently grant entry consent. An
+  // explicit grant is required unless the entry record already carries one.
+  const grantsConsent = body?.consent === 'granted';
+  if (body?.consent !== undefined && !grantsConsent) invalid('consent');
   const out = await withTransaction(pool, async db => {
     const { rows: [r] } = await db.query('SELECT id, title, business_id, property_id FROM property_maintenance_requests WHERE id::text=$1 AND requester_id=$2', [String(requestId), user]);
     if (!r) fail(404, 'not_found');
     const { rows: [e] } = await db.query('SELECT * FROM property_entry_records WHERE request_id=$1 FOR UPDATE', [r.id]);
     const w = e?.offered_windows.find(x => new Date(x.start).getTime() === new Date(start).getTime());
     if (!w) fail(409, 'window_not_offered');
-    await db.query(`UPDATE property_entry_records SET selected_start=$2, selected_end=$3, selected_by=$4, consent=COALESCE(consent,'granted'), consent_method=COALESCE(consent_method,'portal'),
-      consent_recorded_at=COALESCE(consent_recorded_at,NOW()),
+    if (e?.consent !== 'granted' && !grantsConsent) fail(409, 'entry_consent_required');
+    await db.query(`UPDATE property_entry_records SET selected_start=$2, selected_end=$3, selected_by=$4, consent=CASE WHEN $5::varchar='granted' THEN 'granted'::varchar ELSE consent END, consent_method=CASE WHEN $5::varchar='granted' THEN COALESCE(consent_method,'portal') ELSE consent_method END,
+      consent_recorded_at=CASE WHEN $5::varchar='granted' THEN COALESCE(consent_recorded_at,NOW()) ELSE consent_recorded_at END,
       instructions_expire_at=CASE WHEN instructions IS NULL THEN instructions_expire_at ELSE LEAST(COALESCE(instructions_expire_at, $3::timestamptz), $3::timestamptz) END,
-      updated_at=NOW() WHERE id=$1`, [e.id, w.start, w.end, user]);
-    await db.query(`UPDATE property_maintenance_requests SET scheduled_start_at=$2, scheduled_end_at=$3, permission_to_enter=TRUE, updated_at=NOW() WHERE id=$1`, [r.id, w.start, w.end]);
+      updated_at=NOW() WHERE id=$1`, [e.id, w.start, w.end, user, grantsConsent ? 'granted' : null]);
+    // D-1848: the visit is authorized only for a granted consent whose
+    // window has not ended yet.
+    const authorized = new Date(w.end) > new Date();
+    await db.query(`UPDATE property_maintenance_requests SET scheduled_start_at=$2, scheduled_end_at=$3, permission_to_enter=$4, updated_at=NOW() WHERE id=$1`, [r.id, w.start, w.end, authorized]);
     await event(db, r.id, user, 'entry_window_selected', null, w);
-    return { r, w };
+    return { r, w, authorized };
   });
   const people = out.r.property_id ? await propertyPeople(pool, out.r.property_id, ['manager', 'coverage']) : [];
   const targets = people.length ? people : [(await ownerOf(pool, out.r.business_id)).user_id];
   for (const t of targets) await notify(t, 'property_entry_window_selected', { title: out.r.title }, `property_entry_window_selected:${out.r.id}:${out.w.start}`, reqUrl(out.r.business_id));
-  return { selected: out.w };
+  return { selected: out.w, permission_to_enter: out.authorized };
 }
 // 324 key handover tracking
 async function keys(businessId, propertyId, user, role) {
@@ -355,18 +377,35 @@ async function keyAction(businessId, keyId, user, role, action, body) {
   });
 }
 // 341 emergency routing
+// D-1845: the recipient set + alert, shared by the manual route button and
+// the emergency-urgency auto-route at intake. `actor` is excluded from the
+// page list (the router already knows); the event records who routed it.
+async function routeEmergencyCore(db, businessId, r, actor) {
+  const owner = (await ownerOf(db, businessId)).user_id;
+  const people = r.property_id ? await propertyPeople(db, r.property_id) : [];
+  const targets = [...new Set([...people, owner].map(String))].filter(id => id !== String(actor));
+  const { rows: [s] } = await db.query('SELECT emergency_phone, emergency_instructions FROM property_operation_settings WHERE business_id=$1', [businessId]).catch(() => ({ rows: [] }));
+  for (const t of targets) await notify(t, 'property_emergency', { title: r.title }, `property_emergency:${r.id}`, reqUrl(businessId));
+  await event(db, r.id, actor, 'emergency_routed', null, { notified: targets.length });
+  const { rows: contacts } = await db.query(`SELECT a.role, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS name, u.phone FROM property_staff_assignments a JOIN users u ON u.id=a.user_id
+    WHERE a.property_id=$1 AND a.user_id = ANY($2::uuid[])`, [r.property_id, people]).catch(() => ({ rows: [] }));
+  return { notified: targets.length, contacts, emergency_phone: s?.emergency_phone || null, emergency_instructions: s?.emergency_instructions || null };
+}
+// D-1845: auto-route an emergency-urgency intake. Never throws: intake
+// already committed, and a failed page must not fail the intake.
+async function autoRouteEmergency(businessId, r) {
+  try {
+    const owner = (await ownerOf(pool, businessId)).user_id;
+    return await routeEmergencyCore(pool, businessId, r, owner);
+  } catch (err) {
+    require('../utils/logger').warn('[property] emergency auto-route failed', { requestId: r?.id, error: err.message });
+    return null;
+  }
+}
 async function routeEmergency(businessId, requestId, user, role) {
   const { request: r } = await requestAccess(pool, businessId, requestId, user, role);
   if (r.urgency !== 'emergency') fail(409, 'not_an_emergency');
-  const owner = (await ownerOf(pool, businessId)).user_id;
-  const people = r.property_id ? await propertyPeople(pool, r.property_id) : [];
-  const targets = [...new Set([...people, owner].map(String))].filter(id => id !== String(user));
-  const { rows: [s] } = await pool.query('SELECT emergency_phone, emergency_instructions FROM property_operation_settings WHERE business_id=$1', [businessId]).catch(() => ({ rows: [] }));
-  for (const t of targets) await notify(t, 'property_emergency', { title: r.title }, `property_emergency:${r.id}`, reqUrl(businessId));
-  await event(pool, r.id, user, 'emergency_routed', null, { notified: targets.length });
-  const { rows: contacts } = await pool.query(`SELECT a.role, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS name, u.phone FROM property_staff_assignments a JOIN users u ON u.id=a.user_id
-    WHERE a.property_id=$1 AND a.user_id = ANY($2::uuid[])`, [r.property_id, people]).catch(() => ({ rows: [] }));
-  return { notified: targets.length, contacts, emergency_phone: s?.emergency_phone || null, emergency_instructions: s?.emergency_instructions || null };
+  return routeEmergencyCore(pool, businessId, r, user);
 }
 // 342-345 incidents
 // D-435: an assignee must be a real user; a bad id is rejected, never stored.
@@ -465,5 +504,19 @@ async function caseFolder(businessId, incidentId, user, role) {
     WHERE c.business_id=$1 AND u.property_id=$2 AND c.document_url IS NOT NULL ORDER BY c.due_date DESC NULLS LAST LIMIT 20`, [businessId, i.property_id]);
   return { incident: i, request: req ? { ...req, events } : null, evidence: i.evidence || [], documents };
 }
+// D-1848: lapse sweep for the stored entry boolean. A request whose
+// entry record no longer authorizes a visit (consent denied or never
+// granted, no window selected, or the selected window ended) must not
+// keep permission_to_enter=TRUE. Rows with no entry record are untouched:
+// an intake-checkbox grant with no entry record yet has no window to
+// lapse against, and the derived rule takes over once staff records one.
+// Runs inside the 15-minute SLA-breach job; returns the cleared count.
+async function clearLapsedEntryPermissions(dbClient) {
+  const db = dbClient || pool;
+  const { rows } = await db.query(`UPDATE property_maintenance_requests r SET permission_to_enter=FALSE, updated_at=NOW()
+    WHERE r.permission_to_enter AND EXISTS (SELECT 1 FROM property_entry_records e WHERE e.request_id=r.id
+      AND (e.consent IS DISTINCT FROM 'granted' OR e.selected_end IS NULL OR e.selected_end <= NOW())) RETURNING 1`);
+  return { cleared: rows.length };
+}
 module.exports = { TRADES, duplicates, linkDuplicate, requestApproval, approvalInbox, approvalEvents, decideApproval, vendors, createVendor, updateVendor, addQuote, quotes, selectQuote, issueWorkOrder, closeWorkOrder, workOrders,
-  getEntry, saveEntry, notifyOccupant, occupantEntry, selectWindow, keys, addKey, keyAction, routeEmergency, incidents, createIncident, updateIncident, addEvidence, shareWithOwner, ownerIncidents, caseFolder };
+  getEntry, saveEntry, notifyOccupant, occupantEntry, selectWindow, keys, addKey, keyAction, routeEmergency, routeEmergencyCore, autoRouteEmergency, clearLapsedEntryPermissions, incidents, createIncident, updateIncident, addEvidence, shareWithOwner, ownerIncidents, caseFolder };

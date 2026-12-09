@@ -44,19 +44,31 @@ function profileFields(body, partial) {
   if (body.property_type !== undefined) out.property_type = oneOf(body.property_type, TYPES, 'property_type', null);
   if (body.owner_name !== undefined) out.owner_name = text(body.owner_name, 160, { required: false });
   if (body.notes !== undefined) out.notes = text(body.notes, 4000, { required: false });
-  for (const k of ['approval_threshold_cents', 'monthly_budget_cents', 'reserve_target_cents', 'reserve_balance_cents']) if (body[k] !== undefined) out[k] = cents(body[k], k);
+  for (const k of ['approval_threshold_cents', 'monthly_budget_cents', 'reserve_target_cents']) if (body[k] !== undefined) out[k] = cents(body[k], k);
   if (body.owner_user_id !== undefined) out.owner_user_id = body.owner_user_id ? uuid(body.owner_user_id, 'owner_user_id') : null;
   return out;
 }
 async function createProperty(businessId, user, body) {
   const f = profileFields(body || {}, false);
+  // D-1850: the free balance edit is gone (updateProperty can no longer
+  // set reserve_balance_cents), but creating a property may still carry an
+  // initial balance: it is recorded as one opening contribution with
+  // reason opening_balance, in the same transaction as the insert.
+  const openingBalance = cents(body?.reserve_balance_cents, 'reserve_balance_cents');
   // G6-17 (Batch G, D-500): same duplicate-label guard as the legacy
   // createProperty — no duplicate active label in the business.
   const { rows: dup } = await pool.query('SELECT 1 FROM properties WHERE business_id=$1 AND archived_at IS NULL AND LOWER(label)=LOWER($2) LIMIT 1', [businessId, f.label]);
   if (dup.length) fail(409, 'duplicate_property');
-  const keys = Object.keys(f);
-  const { rows: [p] } = await pool.query(`INSERT INTO properties(business_id, created_by, ${keys.join(',')}) VALUES($1,$2,${keys.map((_, i) => `$${i + 3}`).join(',')}) RETURNING *`, [businessId, user, ...keys.map(k => f[k])]);
-  return p;
+  return withTransaction(pool, async db => {
+    const keys = Object.keys(f);
+    const { rows: [p] } = await db.query(`INSERT INTO properties(business_id, created_by, ${keys.join(',')}) VALUES($1,$2,${keys.map((_, i) => `$${i + 3}`).join(',')}) RETURNING *`, [businessId, user, ...keys.map(k => f[k])]);
+    if (openingBalance) {
+      await db.query(`INSERT INTO property_reserve_movements(property_id, direction, amount_cents, reason, actor_id) VALUES($1,'contribution',$2,'opening_balance',$3)`, [p.id, openingBalance, user]);
+      await db.query('UPDATE properties SET reserve_balance_cents=$2 WHERE id=$1', [p.id, openingBalance]);
+      p.reserve_balance_cents = openingBalance;
+    }
+    return p;
+  });
 }
 async function updateProperty(businessId, propertyId, body) {
   const f = profileFields(body || {}, true);
@@ -69,16 +81,23 @@ async function updateProperty(businessId, propertyId, body) {
 }
 // 302-305 profile with units, common areas, history
 async function profile(businessId, propertyId, user, role) {
-  const { property: p, admin, roles } = await propertyAccess(pool, businessId, propertyId, user, role);
+  const { property: p, admin, roles, unitIds } = await propertyAccess(pool, businessId, propertyId, user, role);
   const [units, areas, assignments, history] = await Promise.all([
     pool.query(`SELECT id, unit_label, property_type, occupancy_status, contact_name, contact_phone, contact_email, access_summary, priority_tier FROM property_portfolio_units WHERE property_id=$1 ORDER BY unit_label`, [p.id]),
     pool.query('SELECT id, name, kind, access_notes, archived_at FROM property_common_areas WHERE property_id=$1 AND archived_at IS NULL ORDER BY name', [p.id]),
     pool.query(`SELECT a.id, a.role, a.unit_id, a.user_id, a.contact_name, a.contact_email, a.contact_phone, a.status, a.invite_email, a.starts_at, a.ends_at, a.reviewed_at,
         NULLIF(TRIM(CONCAT(us.first_name,' ',us.last_name)),'') AS user_name FROM property_staff_assignments a LEFT JOIN users us ON us.id=a.user_id
         WHERE a.property_id=$1 AND ((a.status='active' AND a.starts_at <= NOW() AND (a.ends_at IS NULL OR a.ends_at > NOW())) OR (a.status='invited' AND $2::boolean)) ORDER BY a.role, a.created_at`, [p.id, admin]),
-    pool.query(`SELECT id, title, status, urgency, issue_category, unit_label, created_at, status_updated_at, actual_cost FROM property_maintenance_requests WHERE property_id=$1 ORDER BY created_at DESC LIMIT 100`, [p.id]),
+    pool.query(`SELECT id, title, status, urgency, issue_category, unit_id, unit_label, created_at, status_updated_at, actual_cost FROM property_maintenance_requests WHERE property_id=$1 ORDER BY created_at DESC LIMIT 100`, [p.id]),
   ]);
-  return { property: p, can_manage: admin, my_roles: roles, units: units.rows, common_areas: areas.rows, assignments: admin ? assignments.rows : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user), history: history.rows };
+  // D-1843: a unit-contact-only caller sees only their units and their
+  // units' requests; staff reads never carry finance data.
+  const unitOnly = !admin && roles.length > 0 && roles.every(r => r === 'unit_contact');
+  const unitSet = new Set((unitIds || []).map(String));
+  const visibleUnits = unitOnly ? units.rows.filter(u => unitSet.has(String(u.id))) : units.rows;
+  let visibleHistory = unitOnly ? history.rows.filter(r => r.unit_id && unitSet.has(String(r.unit_id))) : history.rows;
+  if (!admin) visibleHistory = visibleHistory.map(({ actual_cost: _actualCost, ...rest }) => rest);
+  return { property: p, can_manage: admin, my_roles: roles, units: visibleUnits, common_areas: areas.rows, assignments: admin ? assignments.rows : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user), history: visibleHistory };
 }
 async function archive(businessId, propertyId, user, body) {
   const reason = text(body?.reason, 500, { required: false });
@@ -335,16 +354,17 @@ async function notifyOccupants(businessId, propertyId, actor) {
   for (const r of rows) await notify(r.requester_id, 'property_contact_updated', { property: p.label }, `property_contact_updated:${p.id}:${r.requester_id}:${stamp}`, `/business/${businessId}/maintenance-request`);
   return { notified: rows.length };
 }
-// 347 property transfer between businesses (fail-closed, D-518): the
-// caller must own BOTH businesses; the property moves with its units,
-// requests, schedules, keys, incidents, turnovers, work orders, quotes,
-// invoices, common areas, entry records and compliance records in one
-// transaction. Converted work never moves: any linked request with a job,
-// or any job naming the property directly, refuses the transfer with 409.
-// Staff assignments end (their members belong to the source business).
-// Vendor contacts carry over (348): the property's vendors are copied
-// into the target business's directory, deduped by name + email, so the
-// relationships survive the move.
+// 347 property transfer between businesses (D-1849, D-1817): the caller
+// must own BOTH businesses; the property moves with its units, requests,
+// schedules, keys, incidents, turnovers, work orders, quotes, invoices,
+// common areas, entry records and compliance records in one transaction.
+// Converted work moves with it: jobs naming the property are re-pointed
+// to the target business owner, and the requests were already re-pointed.
+// Converted jobs need an explicit manager confirmation plus a handover
+// note. Staff assignments end (their members belong to the source
+// business). Vendor contacts carry over (348): the property's vendors are
+// copied into the target business's directory, deduped by name + email, so
+// the relationships survive the move. Both business owners are notified.
 async function transferProperty(businessId, propertyId, actor, body) {
   const toBusinessId = Number(body?.to_business_id ?? body?.toBusinessId);
   if (!Number.isInteger(toBusinessId)) invalid('to_business_id');
@@ -358,10 +378,16 @@ async function transferProperty(businessId, propertyId, actor, body) {
     if (p.status !== 'active') fail(409, 'property_archived');
     const { rows: dup } = await db.query('SELECT 1 FROM properties WHERE business_id=$1 AND archived_at IS NULL AND LOWER(label)=LOWER($2) LIMIT 1', [toBusinessId, p.label]);
     if (dup.length) fail(409, 'duplicate_property');
-    const { rows: [converted] } = await db.query('SELECT COUNT(*)::int n FROM property_maintenance_requests WHERE property_id=$1 AND job_id IS NOT NULL', [p.id]);
-    if (converted.n) fail(409, 'property_has_converted_requests');
-    const { rows: [jobbed] } = await db.query('SELECT COUNT(*)::int n FROM jobs WHERE property_id=$1', [p.id]);
-    if (jobbed.n) fail(409, 'property_has_converted_requests');
+    // D-1849: converted jobs no longer block the transfer; they are
+    // re-pointed below. The confirmation + handover note are required
+    // while any exist.
+    const { rows: jobsCarried } = await db.query('SELECT id, title FROM jobs WHERE property_id=$1 ORDER BY created_at', [p.id]);
+    let handoverNote = null;
+    if (jobsCarried.length) {
+      if (body?.confirm_converted !== true) fail(409, 'transfer_needs_confirmation');
+      handoverNote = text(body?.handover_note, 2000);
+      if (!handoverNote) fail(409, 'transfer_needs_confirmation');
+    }
     const { rows: vendors } = await db.query(`SELECT DISTINCT v.name, v.trade, v.contact_name, v.phone, v.email, v.license_number FROM property_vendors v WHERE v.id IN (
         SELECT o.vendor_id FROM property_work_orders o JOIN property_maintenance_requests r ON r.id=o.request_id WHERE r.property_id=$1
         UNION SELECT s.vendor_id FROM property_maintenance_schedules s WHERE s.property_id=$1 AND s.vendor_id IS NOT NULL)`, [p.id]);
@@ -378,6 +404,7 @@ async function transferProperty(businessId, propertyId, actor, body) {
     await move('properties', 'UPDATE properties SET business_id=$2 WHERE id=$1', [p.id, toBusinessId]);
     await move('units', 'UPDATE property_portfolio_units SET business_id=$2 WHERE property_id=$1', [p.id, toBusinessId]);
     await move('requests', 'UPDATE property_maintenance_requests SET business_id=$2, owner_id=$3 WHERE property_id=$1', [p.id, toBusinessId, to.user_id]);
+    await move('jobs', 'UPDATE jobs SET client_id=$2 WHERE property_id=$1', [p.id, to.user_id]);
     await move('schedules', 'UPDATE property_maintenance_schedules SET business_id=$2 WHERE property_id=$1', [p.id, toBusinessId]);
     await move('keys', 'UPDATE property_keys SET business_id=$2 WHERE property_id=$1', [p.id, toBusinessId]);
     await move('incidents', 'UPDATE property_incidents SET business_id=$2 WHERE property_id=$1', [p.id, toBusinessId]);
@@ -389,8 +416,13 @@ async function transferProperty(businessId, propertyId, actor, body) {
     await move('entry_records', `UPDATE property_entry_records SET business_id=$2 WHERE request_id IN (SELECT id FROM property_maintenance_requests WHERE property_id=$1)`, [p.id, toBusinessId]);
     await move('compliance_records', `UPDATE property_compliance_records SET business_id=$2 WHERE unit_id IN (SELECT id FROM property_portfolio_units WHERE property_id=$1)`, [p.id, toBusinessId]);
     moved.assignments_ended = (await db.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$2, end_reason='transferred' WHERE property_id=$1 AND status='active'`, [p.id, actor])).rowCount;
-    return { property_id: p.id, from_business_id: businessId, to_business_id: toBusinessId, moved, vendors_carried: vendorsCarried };
+    return { property_id: p.id, property_label: p.label, from_business_id: businessId, from_owner_id: from.user_id, to_business_id: toBusinessId, to_owner_id: to.user_id, moved, vendors_carried: vendorsCarried, jobs_carried: jobsCarried, handover_note: handoverNote };
   });
+  // D-1849: both businesses are notified (both owners are the caller by
+  // the ownership check, so the two notices differ by direction).
+  for (const [target, direction] of [[out.from_owner_id, 'out'], [out.to_owner_id, 'in']]) {
+    await notify(target, 'property_transferred', { property: out.property_label, direction, jobs_carried: out.jobs_carried.length, handover_note: out.handover_note }, `property_transferred:${out.property_id}:${direction}:${out.to_business_id}`, url(out.to_business_id));
+  }
   return { ...out, handover: await handoverExport(toBusinessId, propertyId) };
 }
 // 346 portfolio handover export (G6-13): the whole portfolio as JSON, or
@@ -436,7 +468,7 @@ async function portfolioExport(businessId, { format = 'json', section = 'propert
 async function revokeAccess(businessId, propertyId, actor, body) {
   const userId = uuid(body?.user_id, 'user_id');
   const p = await property(pool, businessId, propertyId);
-  const { rows } = await pool.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$3, end_reason='revoked' WHERE property_id=$1 AND user_id=$2 AND status='active' RETURNING id`, [p.id, userId, actor]);
+  const { rows } = await pool.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$3, end_reason='revoked' WHERE property_id=$1 AND user_id=$2 AND status IN ('active','invited') RETURNING id`, [p.id, userId, actor]);
   if (!rows.length) fail(404, 'not_found');
   const { rows: keys } = await pool.query(`SELECT id, label, due_back_at FROM property_keys WHERE property_id=$1 AND holder_user_id=$2 AND status='out'`, [p.id, userId]);
   await notify(userId, 'property_access_revoked', { property: p.label }, `property_access_revoked:${rows[0].id}`, null);

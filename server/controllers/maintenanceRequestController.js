@@ -9,6 +9,8 @@ const { copyObject, deleteFile, getPublicUrl } = require('../utils/storage');
 const { uploadFilesOrThrow } = require('../utils/uploadBatch');
 const { notifyIntakeReceived } = require('../utils/intakeNotifications');
 const { sendNotification } = require('../services/notificationService');
+const { autoRouteEmergency } = require('../services/propertyManager/workService');
+const { deliverOccupantNotice } = require('../utils/propertyOccupantNotice');
 const logger = require('../utils/logger');
 
 const VALID_STATUSES = new Set([
@@ -282,15 +284,29 @@ exports.createRequest = async (req, res, next) => {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      // D-1844: resolve the unit from the submitted label within the
+      // property. Exactly one case-insensitive match sets unit_id; zero
+      // matches or more than one leaves it NULL and records the outcome,
+      // never a guess.
+      const unitLabel = trimString(req.body.unit_label || req.body.unitLabel, 100) || null;
+      let unitId = null;
+      if (propertyId && unitLabel) {
+        const { rows: units } = await client.query(
+          'SELECT id FROM property_portfolio_units WHERE property_id=$1 AND LOWER(unit_label)=LOWER($2)',
+          [propertyId, unitLabel]
+        );
+        if (units.length === 1) { unitId = units[0].id; templateIntake.unit_resolution = 'matched'; }
+        else templateIntake.unit_resolution = units.length === 0 ? 'unmatched' : 'ambiguous';
+      }
       const { rows: [request] } = await client.query(
         `INSERT INTO property_maintenance_requests (
            business_id, owner_id, requester_id, urgency, issue_category, title, description,
            property_label, unit_label, access_notes, preferred_times, permission_to_enter,
            contact_name, contact_email, contact_phone, photo_urls, workflow_stage,
            intake_channel, billable_party, template_intake, sla_target_at, follow_up_due_at,
-           property_id
+           property_id, unit_id
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20::jsonb,$21,$22,$23)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20::jsonb,$21,$22,$23,$24)
          RETURNING *`,
         [
           business.id,
@@ -301,7 +317,7 @@ exports.createRequest = async (req, res, next) => {
           title,
           description,
           trimString(req.body.property_label || req.body.propertyLabel, 200) || null,
-          trimString(req.body.unit_label || req.body.unitLabel, 100) || null,
+          unitLabel,
           trimString(req.body.access_notes || req.body.accessNotes, 2000) || null,
           trimString(req.body.preferred_times || req.body.preferredTimes, 1200) || null,
           req.body.permission_to_enter === true || req.body.permission_to_enter === 'true',
@@ -316,6 +332,7 @@ exports.createRequest = async (req, res, next) => {
           slaTargetAt,
           followUpDueAt,
           propertyId,
+          unitId,
         ]
       );
       await insertEvent(client, request.id, req.user.id, 'created', null, 'reported', 'Tenant submitted maintenance request');
@@ -323,6 +340,9 @@ exports.createRequest = async (req, res, next) => {
       // Notify the business owner: submitted maintenance intakes must be observable.
       // Fire-and-forget: the helper never throws and never blocks the response.
       notifyIntakeReceived({ businessId: business.id, intakeId: request.id, area: 'maintenance' });
+      // D-1845: an emergency-urgency intake auto-runs the emergency route
+      // immediately instead of waiting for a human click or the SLA breach.
+      if (urgency === 'emergency') autoRouteEmergency(business.id, request);
       return res.status(201).json({ request: await withHydratedPhotos(request) });
     } catch (err) {
       await client.query('ROLLBACK');
@@ -724,18 +744,15 @@ exports.updateRequest = async (req, res, next) => {
     // silent so the occupant is not spammed. Never notifies the actor
     // about their own change. Fire-and-forget: never blocks the update.
     // Batch J (349) extends this same hook to tenant-visible note updates.
+    // D-1852: an occupant with no account is reached on the stored
+    // contact (email/phone) per best_update_channel instead of being
+    // silently skipped; the helper never throws.
     const requester = request.requester_id || null;
-    if (statusChanged && requester && String(requester) !== String(req.user.id)) {
-      sendNotification({
-        userId: requester,
+    if (statusChanged && String(requester || '') !== String(req.user.id)) {
+      deliverOccupantNotice(request, {
         type: 'property_request_status',
-        data: {
-          request_id: String(request.id),
-          business_id: String(request.business_id),
-          title: request.title || '',
-          status: nextStatus,
-        },
-        action_url: `/business/${request.business_id}/maintenance-request`,
+        data: { request_id: String(request.id), business_id: String(request.business_id), title: request.title || '', status: nextStatus },
+        actionUrl: `/business/${request.business_id}/maintenance-request`,
         idempotencyKey: `property-request-status:${request.id}:${nextStatus}:${request.status_updated_at ? new Date(request.status_updated_at).getTime() : Date.now()}`,
       }).catch((err) => logger.warn('[maintenance] requester status notification failed', {
         requestId: request.id,
@@ -747,17 +764,11 @@ exports.updateRequest = async (req, res, next) => {
     // the status notice above already covers an update that also changes
     // the status, and owner-only notes stay silent.
     const notesChanged = (existing.tenant_visible_notes || '') !== (tenantVisibleNotes || '');
-    if (!statusChanged && notesChanged && requester && String(requester) !== String(req.user.id)) {
-      sendNotification({
-        userId: requester,
+    if (!statusChanged && notesChanged && String(requester || '') !== String(req.user.id)) {
+      deliverOccupantNotice(request, {
         type: 'property_request_status',
-        data: {
-          request_id: String(request.id),
-          business_id: String(request.business_id),
-          title: request.title || '',
-          status: nextStatus,
-        },
-        action_url: `/business/${request.business_id}/maintenance-request`,
+        data: { request_id: String(request.id), business_id: String(request.business_id), title: request.title || '', status: nextStatus },
+        actionUrl: `/business/${request.business_id}/maintenance-request`,
         idempotencyKey: `property-request-note:${request.id}:${request.updated_at ? new Date(request.updated_at).getTime() : Date.now()}`,
       }).catch((err) => logger.warn('[maintenance] requester note notification failed', {
         requestId: request.id,

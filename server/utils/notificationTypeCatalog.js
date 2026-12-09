@@ -623,6 +623,7 @@ const NOTIFICATION_TYPES = [
   { type: 'business_member_left', group: 'work' },
   { type: 'property_assigned', group: 'work' },
   { type: 'property_manager_changed', group: 'work' },
+  { type: 'property_transferred', group: 'work' },
   { type: 'property_contact_updated', group: 'work' },
   { type: 'property_access_revoked', group: 'work' },
   { type: 'property_approval_requested', group: 'work' },
