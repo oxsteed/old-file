@@ -165,6 +165,10 @@ const businessTeamNotifications = {
     title: t('Owner decision received', 'Decisión del propietario recibida', 'Décision du propriétaire reçue', 'Desizyon pwopriyetè a rive', 'وصل قرار المالك'),
     body: t('The owner decided on {title} at {property}.', 'El propietario decidió sobre {title} en {property}.', 'Le propriétaire a statué sur {title} à {property}.', 'Pwopriyetè a deside sou {title} nan {property}.', 'قرر المالك بشأن {title} في {property}.'),
   },
+  property_invoice_decided: {
+    title: t('Over-limit invoice decided', 'Factura sobre el límite decidida', 'Facture au-dessus du plafond décidée', 'Fakti ki depase limit la deside', 'تم البت في فاتورة تجاوزت الحد'),
+    body: t('An invoice for {property} over the agreed limit was decided. Open the console to review it.', 'Se decidió una factura de {property} que superaba el límite acordado. Abre la consola para revisarla.', 'Une facture de {property} au-dessus du plafond convenu a été décidée. Ouvrez la console pour la vérifier.', 'Yo deside yon fakti pou {property} ki te depase limit yo te dakò a. Louvri konsole la pou revize l.', 'تم البت في فاتورة تخص {property} تجاوزت الحد المتفق عليه. افتح وحدة التحكم لمراجعتها.'),
+  },
   property_entry_scheduled: {
     title: t('Choose a visit time', 'Elige un horario de visita', 'Choisissez une heure de visite', 'Chwazi yon lè pou vizit la', 'اختر موعد الزيارة'),
     body: t('Pick a time for us to enter for {title}.', 'Elige un horario para entrar por {title}.', 'Choisissez quand nous pouvons entrer pour {title}.', 'Chwazi ki lè nou ka antre pou {title}.', 'اختر وقتاً لدخولنا من أجل {title}.'),

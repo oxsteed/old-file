@@ -627,6 +627,7 @@ const NOTIFICATION_TYPES = [
   { type: 'property_access_revoked', group: 'work' },
   { type: 'property_approval_requested', group: 'work' },
   { type: 'property_approval_decided', group: 'work' },
+  { type: 'property_invoice_decided', group: 'work' },
   { type: 'property_entry_scheduled', group: 'work' },
   { type: 'property_entry_window_selected', group: 'work' },
   { type: 'property_request_status', group: 'work' },

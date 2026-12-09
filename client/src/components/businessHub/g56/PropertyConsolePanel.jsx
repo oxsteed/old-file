@@ -940,9 +940,12 @@ function UpkeepSection({ base }) {
               <td>
                 {['unmatched', 'matched', 'over'].includes(row.match_status) && (
                   <>
-                    <button type="button" disabled={inv.busy} onClick={() => inv.send('post', `${base}/invoices/${row.id}/decision`, { decision: 'approved' })} data-track="ui.e96cf59a5b.50">{inv.common('approve')}</button>
+                    {/* G6-R44 (D-1825): the creator of an over-limit invoice
+                        cannot decide it; both buttons disable with the
+                        reason instead of 403ing after the click. */}
+                    <button type="button" disabled={inv.busy || row.can_decide === false} title={row.can_decide === false ? inv.tr('invoiceOverSelfApproval') : undefined} onClick={() => inv.send('post', `${base}/invoices/${row.id}/decision`, { decision: 'approved' })} data-track="ui.e96cf59a5b.50">{inv.common('approve')}</button>
                     {' '}
-                    <button type="button" disabled={inv.busy} onClick={() => inv.send('post', `${base}/invoices/${row.id}/decision`, { decision: 'rejected' })} data-track="ui.e96cf59a5b.51">{inv.common('decline')}</button>
+                    <button type="button" disabled={inv.busy || row.can_decide === false} title={row.can_decide === false ? inv.tr('invoiceOverSelfApproval') : undefined} onClick={() => inv.send('post', `${base}/invoices/${row.id}/decision`, { decision: 'rejected' })} data-track="ui.e96cf59a5b.51">{inv.common('decline')}</button>
                   </>
                 )}
               </td>

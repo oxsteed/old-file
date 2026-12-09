@@ -274,7 +274,7 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
   // staff, and the costs / unit-spend endpoints served spend figures to
   // anyone with business.view.
   test('G6-R42: profile history hides actual_cost without finance read; costs and unit-spend need finance read', async () => {
-    const denied = randomUUID();
+    const denied = crypto.randomUUID();
     await pool.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,phone) VALUES($1,$2,'x','Finance','Denied','customer',TRUE,TRUE,'555-0100')", [denied, `g6g-${denied}@example.invalid`]);
     const { rows: [{ id: deniedMembership }] } = await pool.query(
       "INSERT INTO business_members(business_id,owner_id,member_id,invite_email,role,status,accepted_at) VALUES($1,$2,$3,$4,'manager','active',NOW()) RETURNING id",
@@ -315,7 +315,7 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
   // no finance check, and issueWorkOrder would issue against a quote the
   // team had already rejected.
   async function mkFinanceDeniedManager() {
-    const denied = randomUUID();
+    const denied = crypto.randomUUID();
     await pool.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,phone) VALUES($1,$2,'x','Finance','Denied','customer',TRUE,TRUE,'555-0100')", [denied, `g6g-${denied}@example.invalid`]);
     const { rows: [{ id: membership }] } = await pool.query(
       "INSERT INTO business_members(business_id,owner_id,member_id,invite_email,role,status,accepted_at) VALUES($1,$2,$3,$4,'manager','active',NOW()) RETURNING id",
@@ -363,5 +363,52 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     const rejectedRes = await request(app).post(`${B()}/requests/${reqId}/work-orders`).set(as(manager)).send({ quote_id: qb });
     expect(rejectedRes.status).toBe(409);
     expect(rejectedRes.body.code).toBe('quote_rejected');
+  });
+
+  // G6-R44 (slice A): deciding an over-limit invoice was a one-person
+  // act — the manager who filed the overrun could approve it themselves.
+  test('G6-R44: creator cannot decide an over-limit invoice; a different manager can, and the owner is notified', async () => {
+    const { sendNotification } = require('../services/notificationService');
+    const manager2 = crypto.randomUUID();
+    await pool.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,phone) VALUES($1,$2,'x','Second','Manager','customer',TRUE,TRUE,'555-0100')", [manager2, `g6g-${manager2}@example.invalid`]);
+    await pool.query("INSERT INTO business_members(business_id,owner_id,member_id,invite_email,role,status,accepted_at) VALUES($1,$2,$3,$4,'manager','active',NOW())", [bizId, owner, manager2, `g6g-${manager2}@x.invalid`]);
+    const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Invoice Court' }).expect(201)).body.id;
+    const reqId = await mkReq(pid, 'Invoice overrun', 'normal', longDesc);
+    const vendorId = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'G Pipe I', trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    const q = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 5000 }).expect(201)).body.id;
+    const wo = (await request(app).post(`${B()}/requests/${reqId}/work-orders`).set(as(owner)).send({ quote_id: q }).expect(201)).body;
+    expect(wo.not_to_exceed_cents).toBe(5000);
+    const inv = (await request(app).post(`${B()}/invoices`).set(as(manager)).send({ vendor_id: vendorId, work_order_id: wo.id, invoice_number: 'INV-OVER-1', amount_cents: 90000 }).expect(201)).body;
+    expect(inv.match_status).toBe('over');
+    // The creator is refused, and the list says so per row.
+    const selfRes = await request(app).post(`${B()}/invoices/${inv.id}/decision`).set(as(manager)).send({ decision: 'approved' });
+    expect(selfRes.status).toBe(403);
+    expect(selfRes.body.code).toBe('invoice_over_self_approval');
+    const listAsManager = (await request(app).get(`${B()}/invoices`).set(as(manager)).expect(200)).body.invoices;
+    const rowAsManager = listAsManager.find(r => String(r.id) === String(inv.id));
+    expect(rowAsManager.can_decide).toBe(false);
+    expect(rowAsManager.decide_blocked_reason).toBe('invoice_over_self_approval');
+    const listAsOwner = (await request(app).get(`${B()}/invoices`).set(as(owner)).expect(200)).body.invoices;
+    expect(listAsOwner.find(r => String(r.id) === String(inv.id)).can_decide).toBe(true);
+    // A different manager decides; the business owner (no property owner
+    // linked) is notified once.
+    const before = sendNotification.mock.calls.filter(c => c[0].type === 'property_invoice_decided').length;
+    await request(app).post(`${B()}/invoices/${inv.id}/decision`).set(as(manager2)).send({ decision: 'approved' }).expect(200);
+    const calls = sendNotification.mock.calls.filter(c => c[0].type === 'property_invoice_decided');
+    expect(calls.length).toBe(before + 1);
+    expect(calls[calls.length - 1][0].userId).toBe(owner);
+    // The owner deciding their own over invoice sends no notification.
+    const inv2 = (await request(app).post(`${B()}/invoices`).set(as(manager)).send({ vendor_id: vendorId, work_order_id: wo.id, invoice_number: 'INV-OVER-2', amount_cents: 60000 }).expect(201)).body;
+    expect(inv2.match_status).toBe('over');
+    await request(app).post(`${B()}/invoices/${inv2.id}/decision`).set(as(owner)).send({ decision: 'approved' }).expect(200);
+    expect(sendNotification.mock.calls.filter(c => c[0].type === 'property_invoice_decided').length).toBe(before + 1);
+  });
+
+  test('G6-R44: unmatched invoices keep the existing rule', async () => {
+    const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Invoice Direct Court' }).expect(201)).body.id;
+    const vendorId = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'G Pipe D', trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    const inv = (await request(app).post(`${B()}/invoices`).set(as(manager)).send({ vendor_id: vendorId, property_id: pid, invoice_number: 'INV-DIRECT-1', amount_cents: 1000 }).expect(201)).body;
+    expect(inv.match_status).toBe('unmatched');
+    await request(app).post(`${B()}/invoices/${inv.id}/decision`).set(as(manager)).send({ decision: 'approved' }).expect(200);
   });
 });
