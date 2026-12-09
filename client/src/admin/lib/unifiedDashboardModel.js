@@ -217,6 +217,7 @@ export const GROUP_DETAIL_ROUTES = Object.freeze({
   reliability: 'settings',
   profileVisibility: 'content',
   pageVisibility: 'content',
+  siteLinks: 'content',
   searchLogs: 'settings',
   conversations: 'support',
   search: 'people',
