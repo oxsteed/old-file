@@ -68,7 +68,7 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.configure);
     // The public footer stays customer-first. Signed-in accounts get their
     // personal entry points, while team/staff workspaces remain access-gated.
-    const expected=[['/helpers','/restaurants','/jobs','/helpers','/discover','/top-rated'],['/direct','/pro','/delivery','/media','/products','/food-trucks'],['/how-it-works','/community','/tool-rentals','/learn','/blog','/trust'],['/about','/careers','/careers/employers','/careers/salaries','/careers/interview-tips','/press'],['/login','/join','/dashboard','/dashboard','/oxsteed-credit','/referrals'],['/support','/support','/trust','/support/report','/faqs','/safety']];
+    const expected=[['/helpers','/restaurants','/jobs','/helpers','/discover','/top-rated','/access'],['/direct','/pro','/delivery','/media','/products','/food-trucks'],['/how-it-works','/community','/tool-rentals','/learn','/blog','/trust'],['/about','/careers','/careers/employers','/careers/salaries','/careers/interview-tips','/press'],['/login','/join','/dashboard','/dashboard','/oxsteed-credit','/referrals'],['/support','/support','/trust','/support/report','/faqs','/safety']];
     for(const language of ['en','fr','ar'])for(const theme of ['dark','light'])for(const mode of ['guest','customer','helper','business_owner']){
       await page.evaluate(options=>window.configure(options),{mode,language,theme});
       for(const width of [320,390,768,1360,1600]){
