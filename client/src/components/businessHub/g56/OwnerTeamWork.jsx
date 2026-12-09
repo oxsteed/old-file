@@ -91,7 +91,7 @@ function Issues({ businessId }) {
       {!p.data.exceptions.length ? <p>{p.common('none')}</p> : <ul className="g56-list">{p.data.exceptions.map(e => (
         <li key={e.id} className={e.overdue ? 'g56-miss' : ''}><span className="g56-badge">{p.tr(`sev.${e.severity}`)}</span> {e.raised_by_name}: {e.description} · {e.service_name}{e.conversation_subject && <> · {e.conversation_subject}</>} · {p.time(e.created_at)}
           {e.escalation_level > 0 && <span className="g56-badge">{p.tr('escalated')}</span>}
-          {e.resolution && <span className="g56-note"> — {e.resolution}</span>}
+          {e.resolution && <span className="g56-note"> · {e.resolution}</span>}
           {!closed && <div className="g56-row">
             <input aria-label={p.tr('resolution')} placeholder={p.tr('resolution')} value={res[e.id] || ''} onChange={ev => setRes({ ...res, [e.id]: ev.target.value })} maxLength={1000} />
             {e.kind === 'reassignment_request' && (e.task_id || e.appointment_id || e.conversation_id) && (
