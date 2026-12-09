@@ -230,23 +230,31 @@ async function storeWeeklyReport(db, report) {
 // notification service; a notification failure never loses a stored
 // report.
 async function generateWeeklyReports(db, { now = new Date() } = {}) {
+  // D-1811: the candidate window is relative to `now`, not wall-clock
+  // NOW(). The sweep takes `now` so tests (and any replay) can run it
+  // for a historical week; the five legs below used NOW(), so a test
+  // with fixed November dates aged out of the 21-day window as real
+  // time passed Dec 9 and the sweep silently skipped its drivers.
+  // In production `now` defaults to the current time, so the window
+  // is unchanged there.
   const { rows: candidates } = await db.query(
     `SELECT DISTINCT driver_user_id FROM (
        SELECT helper_user_id AS driver_user_id FROM delivery_jobs
-        WHERE helper_user_id IS NOT NULL AND delivered_at >= NOW() - INTERVAL '21 days'
+        WHERE helper_user_id IS NOT NULL AND delivered_at >= $1::timestamptz - INTERVAL '21 days'
        UNION
        SELECT internal_driver_user_id FROM delivery_jobs
-        WHERE internal_driver_user_id IS NOT NULL AND delivered_at >= NOW() - INTERVAL '21 days'
+        WHERE internal_driver_user_id IS NOT NULL AND delivered_at >= $1::timestamptz - INTERVAL '21 days'
        UNION
        SELECT driver_user_id FROM delivery_driver_payouts
-        WHERE created_at >= NOW() - INTERVAL '21 days'
+        WHERE created_at >= $1::timestamptz - INTERVAL '21 days'
        UNION
        SELECT helper_user_id AS driver_user_id FROM delivery_jobs
-        WHERE helper_user_id IS NOT NULL AND cancelled_at >= NOW() - INTERVAL '21 days'
+        WHERE helper_user_id IS NOT NULL AND cancelled_at >= $1::timestamptz - INTERVAL '21 days'
        UNION
        SELECT internal_driver_user_id FROM delivery_jobs
-        WHERE internal_driver_user_id IS NOT NULL AND cancelled_at >= NOW() - INTERVAL '21 days'
+        WHERE internal_driver_user_id IS NOT NULL AND cancelled_at >= $1::timestamptz - INTERVAL '21 days'
      ) candidates WHERE driver_user_id IS NOT NULL`,
+    [now],
   );
   let generated = 0;
   let skipped = 0;

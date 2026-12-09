@@ -1,0 +1,440 @@
+/* FooterMissingPages.css — shared styles for the footer missing-pages batch
+ * (Slice D: /referrals, /support/report, /safety,
+ * /trust, /pro, /top-rated). All colors come from the shared theme tokens
+ * in client/src/index.css so light and dark both render correctly.
+ * No inline styles: the CSP gate (scripts/noNewInlineStyles.mjs) forbids
+ * new style={} attributes. */
+
+.fm-page {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.fm-wrap {
+  max-width: 960px;
+  margin-inline: auto;
+  padding: var(--space-8) var(--space-4) var(--space-16);
+}
+
+.fm-hero {
+  margin-bottom: var(--space-8);
+}
+
+.fm-hero h1 {
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0 0 var(--space-3);
+}
+
+.fm-lead {
+  font-size: var(--text-lg);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  margin: 0;
+  max-width: 62ch;
+}
+
+.fm-back {
+  display: inline-block;
+  margin-bottom: var(--space-6);
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.fm-back:hover {
+  text-decoration: underline;
+}
+
+.fm-card {
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+}
+
+/* Direct children of the wrapper stack with a gap; cards inside a grid do
+ * not (the grid gap handles them). */
+.fm-wrap > .fm-card + .fm-card,
+.fm-wrap > .fm-grid + .fm-card,
+.fm-wrap > .fm-card + .fm-grid,
+.fm-wrap > .fm-accordion + .fm-card {
+  margin-top: var(--space-4);
+}
+
+.fm-card h2 {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  margin: 0 0 var(--space-2);
+}
+
+.fm-card h3 {
+  font-size: var(--text-base);
+  font-weight: 700;
+  margin: 0 0 var(--space-2);
+}
+
+.fm-card p {
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  margin: 0 0 var(--space-3);
+}
+
+.fm-card p:last-child {
+  margin-bottom: 0;
+}
+
+.fm-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .fm-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fm-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.fm-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  font-weight: 700;
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-3);
+}
+
+.fm-chip {
+  display: inline-block;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  padding: 0.25rem 0.625rem;
+  margin: 0 var(--space-1) var(--space-1) 0;
+}
+
+.fm-chip-good {
+  background: var(--color-success-bg);
+  border-color: transparent;
+  color: var(--color-success);
+}
+
+.fm-chip-warn {
+  background: var(--color-warning-bg);
+  border-color: transparent;
+  color: var(--color-warning);
+}
+
+.fm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.fm-muted {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.fm-small {
+  color: var(--color-text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+/* ── Single-open accordion: all sections start collapsed. ── */
+.fm-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.fm-acc-item {
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+}
+
+.fm-acc-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  color: var(--color-text);
+  font-size: var(--text-base);
+  font-weight: 600;
+  font-family: var(--font-body);
+}
+
+.fm-acc-button:hover {
+  background: var(--color-surface-translucent);
+}
+
+.fm-acc-chevron {
+  flex-shrink: 0;
+  color: var(--color-text-faint);
+  transition: transform var(--transition-fast);
+}
+
+.fm-acc-item-open .fm-acc-chevron {
+  transform: rotate(180deg);
+}
+
+.fm-acc-body {
+  padding: 0 var(--space-5) var(--space-5);
+  color: var(--color-text-muted);
+  line-height: 1.7;
+}
+
+.fm-acc-body p {
+  margin: 0 0 var(--space-3);
+}
+
+.fm-acc-body p:last-child {
+  margin-bottom: 0;
+}
+
+.fm-acc-body ul {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-5);
+}
+
+.fm-acc-body li {
+  margin-bottom: var(--space-2);
+}
+
+/* ── Forms ── */
+.fm-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.fm-field label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+}
+
+.fm-field input,
+.fm-field select,
+.fm-field textarea {
+  width: 100%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: var(--text-base);
+  font-family: var(--font-body);
+  padding: 0.625rem 0.875rem;
+}
+
+.fm-field input:focus,
+.fm-field select:focus,
+.fm-field textarea:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+  border-color: var(--color-primary);
+}
+
+.fm-field textarea {
+  min-height: 9rem;
+  resize: vertical;
+}
+
+.fm-field-row {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .fm-field-row-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fm-error {
+  background: var(--color-error-bg);
+  border: 1px solid var(--color-error);
+  color: var(--color-error);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.fm-success {
+  background: var(--color-success-bg);
+  border: 1px solid var(--color-success);
+  color: var(--color-success);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.fm-success strong {
+  display: block;
+  margin-bottom: var(--space-1);
+}
+
+/* ── Directory cards (Top Rated) ── */
+.fm-helper-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fm-helper-name {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  margin: 0;
+}
+
+.fm-helper-name a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.fm-helper-name a:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.fm-rating {
+  color: var(--color-warning);
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+
+.fm-rating-count {
+  color: var(--color-text-faint);
+  font-weight: 400;
+}
+
+.fm-helper-meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.fm-empty {
+  text-align: center;
+  padding: var(--space-12) var(--space-4);
+}
+
+.fm-empty p {
+  color: var(--color-text-muted);
+  margin: 0 0 var(--space-4);
+}
+
+.fm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+  margin-bottom: var(--space-6);
+}
+
+.fm-toolbar .fm-field {
+  flex: 1 1 12rem;
+}
+
+.fm-count {
+  color: var(--color-text-faint);
+  font-size: var(--text-sm);
+  margin: 0 0 var(--space-4);
+}
+
+.fm-pager {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: center;
+  margin-top: var(--space-8);
+  flex-wrap: wrap;
+}
+
+/* ── Pro pricing ── */
+.fm-price {
+  font-size: var(--text-4xl);
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.fm-price-period {
+  color: var(--color-text-faint);
+  font-size: var(--text-sm);
+}
+
+.fm-feature-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fm-feature-list li {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.fm-feature-check {
+  color: var(--color-success);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.fm-toggle {
+  display: inline-flex;
+  gap: var(--space-2);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-1);
+}
+
+.fm-toggle button {
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.fm-toggle button[aria-pressed="true"] {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+}

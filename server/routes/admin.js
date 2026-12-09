@@ -207,6 +207,15 @@ router.get('/page-visibility/audit', requireAdmin, requirePermission('manage_pag
 router.post('/page-visibility/hide', requireAdmin, rejectImpersonated, requirePermission('manage_page_visibility'), pageVisCtrl.hideRoute);
 router.post('/page-visibility/restore', requireAdmin, rejectImpersonated, requirePermission('manage_page_visibility'), pageVisCtrl.restoreRoute);
 
+// ── Footer site links ───────────────────────────────────────────────────────
+// Social icons and app-store badges shown in the footer (D-1797..D-1802).
+// Narrow grant manage_site_links (D-1798), catalogued in
+// adminPermissionController so createGrant can mint it (D-1010 lesson:
+// a route-enforced grant missing from the catalogue can never be held).
+const siteLinksCtrl = require('../controllers/siteLinksController');
+router.get('/site-links', requireAdmin, requirePermission('manage_site_links'), siteLinksCtrl.getAdminLinks);
+router.put('/site-links', requireAdmin, rejectImpersonated, requirePermission('manage_site_links'), siteLinksCtrl.updateAdminLinks);
+
 // Tool Rentals
 router.get('/tool-rentals',             requireAdmin, requirePermission('manage_operations'), bizModCtrl.listToolRentals);
 router.put('/tool-rentals/:id/toggle',  requireAdmin, rejectImpersonated, requirePermission('manage_operations'), bizModCtrl.toggleToolRental);

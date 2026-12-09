@@ -14,6 +14,9 @@ import { filterNavItems } from '../utils/featureAccess';
 import { JOIN_TEAM_OPEN_EVENT, consumeJoinTeamAfterLogin } from '../utils/joinTeam';
 import { useSupportWorkspaceAccess } from '../hooks/useSupportWorkspaceAccess';
 import useAccessProjection from '../hooks/useAccessProjection';
+import NewsletterSignup from './NewsletterSignup';
+import { getSiteLinks } from '../api/siteLinks';
+import { resolveVisitorLocation, FALLBACK_LOCATION } from '../utils/visitorLocation';
 import './Footer.css';
 
 const OXSTEED_MAIN_PHONE = '+1 (937) 408-5169';
@@ -23,6 +26,9 @@ export default function Footer() {
   const year = new Date().getFullYear();
   const [vortexOpen, setVortexOpen] = useState(false);
   const [vortexPrefill, setVortexPrefill] = useState('');
+  // Visitor location (D-1767). Starts on the Springfield, Ohio fallback so
+  // the pill never shifts the layout while the browser position resolves.
+  const [location, setLocation] = useState(FALLBACK_LOCATION);
 
   // After login, reopen Vortex with a token saved before sign-in, or open
   // the dialog for a visitor who tapped "Join a team with a code" while
@@ -63,6 +69,32 @@ export default function Footer() {
     .map((group) => ({ ...group, links: filterNavItems(group.links, featureAccess) }))
     .filter((group) => !Array.isArray(group.links) || group.links.length);
 
+  // Site links (D-1803): social profiles + store badges from
+  // GET /api/site-links. Each icon/badge renders only when its URL is set.
+  const [siteLinks, setSiteLinks] = useState({});
+  useEffect(() => {
+    let active = true;
+    getSiteLinks().then((links) => { if (active) setSiteLinks(links); });
+    return () => { active = false; };
+  }, []);
+
+  // Visitor's own location: profile city/state when signed in, else the
+  // shared browser location reverse-geocoded, else the Springfield fallback.
+  useEffect(() => {
+    let active = true;
+    resolveVisitorLocation(user).then((resolved) => {
+      if (active) setLocation(resolved);
+    });
+    return () => { active = false; };
+  }, [user?.id, user?.city, user?.state]);
+
+  const locationPill = location.region
+    ? t('footer.locationPill', { city: location.city, region: location.region })
+    : t('footer.locationCityOnly', { city: location.city });
+  const neighborsLine = location.state
+    ? t('footer.connectingNeighbors', { city: location.city, state: location.state })
+    : t('footer.connectingNeighborsCity', { city: location.city });
+
   return (
     <>
     <footer className="site-footer">
@@ -73,7 +105,11 @@ export default function Footer() {
               <OxSteedIcon className="site-footer__mark" size={26} />
               OxSteed
             </Link>
-            <p className="site-footer__tagline">{t('footer.compactTagline')}</p>
+            <p className="site-footer__tagline">{t('footer.brandTagline')}</p>
+            <span className="site-footer__location-pill">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0z" /><circle cx="12" cy="10" r="3" /></svg>
+              <span>{locationPill}</span>
+            </span>
             <div className="site-footer__contact">
               <a href="mailto:support@oxsteed.com" className="site-footer__contact-link" data-track="ui.618acf1427.1">
                 <bdi>support@oxsteed.com</bdi>
@@ -86,58 +122,134 @@ export default function Footer() {
                 <bdi dir="ltr">{OXSTEED_MAIN_PHONE}</bdi>
               </a>
             </div>
+            {(siteLinks.facebook || siteLinks.instagram || siteLinks.linkedin || siteLinks.x) && (
+              <div className="site-footer__social-row">
+                {siteLinks.facebook && (
+                  <a href={siteLinks.facebook} target="_blank" rel="noreferrer" aria-label="Facebook" data-track="ui.618acf1427.17">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.4v7A10 10 0 0 0 22 12z" /></svg>
+                  </a>
+                )}
+                {siteLinks.instagram && (
+                  <a href={siteLinks.instagram} target="_blank" rel="noreferrer" aria-label="Instagram" data-track="ui.618acf1427.18">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" /><circle cx="12" cy="12" r="4.2" /><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none" /></svg>
+                  </a>
+                )}
+                {siteLinks.linkedin && (
+                  <a href={siteLinks.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn" data-track="ui.618acf1427.19">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.55V9h3.57v11.45z" /></svg>
+                  </a>
+                )}
+                {siteLinks.x && (
+                  <a href={siteLinks.x} target="_blank" rel="noreferrer" aria-label="X" data-track="ui.618acf1427.20">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.67l7.73-8.84L1.25 2.25h6.83l4.71 6.23 5.45-6.23zm-1.16 17.52h1.83L7.08 4.13H5.12l11.96 15.64z" /></svg>
+                  </a>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="site-footer__link-grid">
-            {groups.map(group => (
-              <nav key={group.id} className="site-footer__group" aria-labelledby={`${footerId}-${group.id}`}>
-                <h2 id={`${footerId}-${group.id}`} className="site-footer__heading">{t(group.labelKey)}</h2>
-                {group.links.map(item => (
-                  <FooterLink
-                    key={item.to}
-                    to={item.to}
-                    ariaLabel={group.id === 'your-access' ? `${t(item.labelKey)} — ${t(group.labelKey)}` : undefined}
-                  >
-                    {t(item.labelKey)}
-                  </FooterLink>
-                ))}
-              </nav>
-            ))}
+          <div className="site-footer__newsletter">
+            <NewsletterSignup />
           </div>
         </div>
 
-        <div className="site-footer__utility">
-          <nav className="site-footer__legal-links" aria-label={t('footer.legal')}>
-            <FooterLink to="/terms">{t('footer.terms')}</FooterLink>
-            <FooterLink to="/legal/credit-terms">{t('footer.creditTerms')}</FooterLink>
-            <FooterLink to="/privacy">{t('footer.privacy')}</FooterLink>
-            <FooterLink to="/security">{t('footer.security')}</FooterLink>
-            <FooterLink to="/cookie-policy">{t('footer.cookiePolicy')}</FooterLink>
-            <FooterLink to="/do-not-sell">{t('footer.doNotSell')}</FooterLink>
-            <FooterLink to="/accessibility">{t('footer.accessibility')}</FooterLink>
-            <button
-              type="button"
-              onClick={openSettings}
-              aria-label={t('footer.manageCookies')}
-              className="site-footer__cookie-button" data-track="ui.618acf1427.3"
-            >
-              {t('footer.manageCookies')}
-            </button>
-          </nav>
+        <div className="site-footer__link-grid">
+          {groups.map(group => (
+            <nav key={group.id} className="site-footer__group" aria-labelledby={`${footerId}-${group.id}`}>
+              <h2 id={`${footerId}-${group.id}`} className="site-footer__heading">{t(group.labelKey)}</h2>
+              {group.links.map(item => (
+                <FooterLink
+                  key={`${item.to}::${item.labelKey}`}
+                  to={item.to}
+                  ariaLabel={group.id === 'your-access' ? `${t(item.labelKey)} — ${t(group.labelKey)}` : undefined}
+                >
+                  {t(item.labelKey)}
+                </FooterLink>
+              ))}
+            </nav>
+          ))}
         </div>
+
+        <hr className="site-footer__divider" />
 
         <div className="site-footer__bottom">
-          <p className="site-footer__copyright">&copy; {year} OxSteed LLC</p>
-          {user && (
-            <button
-              type="button"
-              className="site-footer__link"
-              onClick={() => setVortexOpen(true)}
-              data-track="ui.footer.vortex_redeem"
-            >
-              {t('footer.joinTeamWithCode')}
-            </button>
-          )}
+          <div className="site-footer__bottom-copy">
+            <p className="site-footer__copyright">&copy; {year} {t('footer.copyrightSuffix')}<br />{neighborsLine}</p>
+            <nav className="site-footer__legal-links" aria-label={t('footer.legal')}>
+              <FooterLink to="/terms">{t('footer.terms')}</FooterLink>
+              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
+              <FooterLink to="/legal/credit-terms">{t('footer.creditTerms')}</FooterLink>
+              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
+              <FooterLink to="/privacy">{t('footer.privacy')}</FooterLink>
+              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
+              <FooterLink to="/security">{t('footer.security')}</FooterLink>
+              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
+              <FooterLink to="/cookie-policy">{t('footer.cookiePolicy')}</FooterLink>
+              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
+              <FooterLink to="/do-not-sell">{t('footer.doNotSell')}</FooterLink>
+              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
+              <FooterLink to="/accessibility">{t('footer.accessibility')}</FooterLink>
+              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={openSettings}
+                aria-label={t('footer.manageCookies')}
+                className="site-footer__cookie-button" data-track="ui.618acf1427.3"
+              >
+                {t('footer.manageCookies')}
+              </button>
+            </nav>
+            {user && (
+              <button
+                type="button"
+                className="site-footer__link"
+                onClick={() => setVortexOpen(true)}
+                data-track="ui.footer.vortex_redeem"
+              >
+                {t('footer.joinTeamWithCode')}
+              </button>
+            )}
+          </div>
+          <div className="site-footer__badges">
+            {(siteLinks.appStore || siteLinks.googlePlay) && (
+              <div className="site-footer__badge-row">
+                {siteLinks.appStore && (
+                  <a
+                    className="site-footer__store-badge"
+                    href={siteLinks.appStore}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-track="ui.618acf1427.16"
+                  >
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.05 12.54c-.03-2.89 2.36-4.27 2.47-4.34-1.35-1.97-3.44-2.24-4.18-2.27-1.78-.18-3.47 1.05-4.37 1.05-.9 0-2.29-1.02-3.77-1-1.94.03-3.72 1.13-4.72 2.86-2.01 3.49-.51 8.66 1.45 11.5.96 1.39 2.1 2.94 3.6 2.88 1.45-.06 2-.93 3.74-.93s2.24.93 3.77.9c1.56-.03 2.55-1.41 3.5-2.8 1.1-1.61 1.55-3.17 1.58-3.25-.04-.02-3.03-1.16-3.06-4.6zM14.14 4.1c.8-.97 1.34-2.32 1.19-3.66-1.15.05-2.55.77-3.38 1.74-.74.86-1.39 2.23-1.22 3.55 1.29.1 2.6-.65 3.41-1.63z" /></svg>
+                    <span>
+                      <span className="site-footer__store-badge-small">{t('footer.appStoreDownload')}</span>
+                      <span className="site-footer__store-badge-big">{t('footer.appStore')}</span>
+                    </span>
+                  </a>
+                )}
+                {siteLinks.googlePlay && (
+                  <a
+                    className="site-footer__store-badge"
+                    href={siteLinks.googlePlay}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-track="ui.618acf1427.21"
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#00d9ff" d="M3.6 2.3 13.7 12 3.6 21.7c-.4-.2-.6-.6-.6-1.2V3.5c0-.6.2-1 .6-1.2z" /><path fill="#ffce00" d="m17.4 8.3-3.7 3.7L3.6 2.3c.3-.2.8-.2 1.3.1l12.5 5.9z" /><path fill="#ff3a44" d="m17.4 15.7-12.5 5.9c-.5.3-1 .3-1.3.1l10.1-9.7 3.7 3.7z" /><path fill="#00f076" d="m20.7 10.5-3.3 1.5-3.7-3.7 3.7-3.7 3.3 1.5c1 .5 1 1.9 0 2.4z" transform="translate(0 3.5)" /></svg>
+                    <span>
+                      <span className="site-footer__store-badge-small">{t('footer.googlePlayDownload')}</span>
+                      <span className="site-footer__store-badge-big">{t('footer.googlePlay')}</span>
+                    </span>
+                  </a>
+                )}
+              </div>
+            )}
+            <p className="site-footer__verified">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+              {t('footer.verifiedSafeLocal')}
+            </p>
+          </div>
         </div>
       </div>
 

@@ -89,6 +89,17 @@ const CareerEmployersPage = lazyWithRetry(() => import('./pages/CareerEmployersP
 const CareerEmployerPage = lazyWithRetry(() => import('./pages/CareerEmployerPage'));
 const CareerSalariesPage = lazyWithRetry(() => import('./pages/CareerSalariesPage'));
 const CareerInterviewTipsPage = lazyWithRetry(() => import('./pages/CareerInterviewTipsPage'));
+const FoodTrucksPage = lazyWithRetry(() => import('./pages/FoodTrucksPage'));
+const CommunityPage = lazyWithRetry(() => import('./pages/CommunityPage'));
+const BlogPage = lazyWithRetry(() => import('./pages/BlogPage'));
+const PressPage = lazyWithRetry(() => import('./pages/PressPage'));
+const FaqsPage = lazyWithRetry(() => import('./pages/FaqsPage'));
+const ReferralsPage = lazyWithRetry(() => import('./pages/ReferralsPage'));
+const SupportReportPage = lazyWithRetry(() => import('./pages/SupportReportPage'));
+const SafetyPage = lazyWithRetry(() => import('./pages/SafetyPage'));
+const TrustPage = lazyWithRetry(() => import('./pages/TrustPage'));
+const ProPage = lazyWithRetry(() => import('./pages/ProPage'));
+const TopRatedPage = lazyWithRetry(() => import('./pages/TopRatedPage'));
 const CareerInterviewRoomPage = lazyWithRetry(() => import('./pages/CareerInterviewRoomPage'));
 const ForgotPasswordPage = lazyWithRetry(() => import('./pages/ForgotPassword'));
 const ResetPasswordPage = lazyWithRetry(() => import('./pages/ResetPassword'));
@@ -621,6 +632,17 @@ export default function App() {
                     <Route path="/learn"                   element={<Guarded><LearnModePage /></Guarded>} />
                     <Route path="/translator"              element={<Guarded><TranslatorWorkspacePage /></Guarded>} />
                     <Route path="/about"                   element={<Guarded><AboutPage /></Guarded>} />
+                    <Route path="/food-trucks"            element={<Guarded><FoodTrucksPage /></Guarded>} />
+                    <Route path="/community"             element={<Guarded><CommunityPage /></Guarded>} />
+                    <Route path="/blog"                  element={<Guarded><BlogPage /></Guarded>} />
+                    <Route path="/press"                 element={<Guarded><PressPage /></Guarded>} />
+                    <Route path="/faqs"                  element={<Guarded><FaqsPage /></Guarded>} />
+                    <Route path="/referrals"             element={<Guarded><ReferralsPage /></Guarded>} />
+                    <Route path="/support/report"         element={<Guarded><SupportReportPage /></Guarded>} />
+                    <Route path="/safety"                 element={<Guarded><SafetyPage /></Guarded>} />
+                    <Route path="/trust"                  element={<Guarded><TrustPage /></Guarded>} />
+                    <Route path="/pro"                    element={<Guarded><ProPage /></Guarded>} />
+                    <Route path="/top-rated"              element={<Guarded><TopRatedPage /></Guarded>} />
                     <Route path="/careers"                 element={<Guarded><CareersPage /></Guarded>} />
                     <Route path="/careers/me"              element={<Guarded><ProtectedRoute><RouteErrorBoundary><MyCareerApplicationsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/careers/employers"       element={<Guarded><CareerEmployersPage /></Guarded>} />

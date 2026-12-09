@@ -6,52 +6,91 @@ import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
 const link = (to, labelKey) => ({ to, labelKey });
 
 export function footerNavigation(user, { showSupportWorkspace = false, visibility = LAUNCH_VISIBILITY, projection = null } = {}) {
-  // The public footer is a customer-facing discovery surface. Professional,
-  // team, and staff destinations stay out of it unless the account already
-  // has the corresponding verified access. This keeps the footer consistent
+  // The footer is a customer-facing discovery surface. Professional, team,
+  // and staff destinations stay out of it unless the account already has
+  // the corresponding verified access. This keeps the footer consistent
   // with the adaptive authenticated navbar without creating a second policy
   // engine.
+  //
+  // Six fixed columns (footer redesign, D-1767..D-1774). Only links with a
+  // live route are listed: the pictured links with no route stay out per the
+  // orderable-only rule. The missing pages landed with this build (D-1806),
+  // so their links are live now. "Companies Hiring" maps to the live
+  // /careers/employers page. "Top Rated Services" points at /top-rated
+  // (D-1807), not /discover.
   const explore = [
     link('/helpers', 'nav.findHelp'),
     link('/restaurants', 'nav.orderFood'),
-    // Everyone starts as a customer; the Access page opens every other area.
+    link('/jobs', 'footer.browseJobs'),
+    link('/helpers', 'hero.browseHelpers'),
+    link('/discover', 'homePage.search.discoverAll'),
+    link('/top-rated', 'footer.topRatedServices'),
+    // D-1808: Access stays in Explore. The navbar deliberately excludes it
+    // (Navbar.jsx, "the footer-only Access entry"), so the footer is the
+    // guest entry point to the page that opens every other area.
     link('/access', 'footer.access'),
   ];
-  const resources = [
-    link('/how-it-works', 'footer.howOxsteedWorks'),
-    link('/tool-rentals', 'toolRentals.browsePage'),
-    link('/learn', 'nav.learnToDiy'),
-  ];
-  const services = [link('/direct', 'footer.direct'), link('/delivery', 'footer.delivery')];
+  const services = [link('/direct', 'footer.direct'), link('/pro', 'footer.pro'), link('/delivery', 'footer.delivery')];
   if (visibility.oxsteedMedia) services.push(link('/media', 'footer.media'));
   if (visibility.productMarketplace) services.push(link('/products', 'footer.products'));
+  services.push(link('/food-trucks', 'footer.foodTruckDirectory'));
+  const resources = [
+    link('/how-it-works', 'footer.howOxsteedWorks'),
+    link('/community', 'footer.communityBoard'),
+    link('/tool-rentals', 'footer.toolRentalGuide'),
+    link('/learn', 'nav.learnToDiy'),
+    link('/blog', 'footer.blogStories'),
+    link('/trust', 'footer.trustSafety'),
+  ];
   const company = [
-    link('/about', 'footer.about'),
-    link('/careers', 'footer.careers'),
-    // D-1741: the landing tab bar is gone, so the four sub-pages stay
-    // reachable from the footer company group.
-    link('/careers/employers', 'careers.mk.nav.employers'),
-    link('/careers/salaries', 'careers.mk.nav.salaries'),
-    link('/careers/interview-tips', 'careers.mk.nav.tips'),
-    link('/support', 'footer.support'),
+    link('/about', 'footer.aboutOxsteed'),
+    link('/careers', 'footer.careersHiring'),
+    link('/careers/employers', 'footer.companiesHiring'),
+    link('/careers/salaries', 'footer.salariesPay'),
+    link('/careers/interview-tips', 'footer.interviewTips'),
+    link('/press', 'footer.pressNewsroom'),
   ];
   const account = user
-    ? [link('/dashboard', 'nav.dashboard'), link('/post-job', 'nav.postJob'), link('/careers/me', 'careers.myCareers')]
-    : [link('/login', 'nav.signIn'), link('/join', 'nav.postJob')];
+    ? [
+        link('/post-job', 'nav.postJob'),
+        link('/dashboard', 'helperDashboard.title'),
+        link('/dashboard', 'nav.businessWorkspace'),
+        link('/oxsteed-credit', 'nav.credit'),
+        link('/referrals', 'footer.referralProgram'),
+        link('/careers/me', 'careers.myCareers'),
+      ]
+    : [
+        link('/login', 'footer.signInRegister'),
+        link('/join', 'nav.postJob'),
+        link('/dashboard', 'helperDashboard.title'),
+        link('/dashboard', 'nav.businessWorkspace'),
+        link('/oxsteed-credit', 'nav.credit'),
+        link('/referrals', 'footer.referralProgram'),
+      ];
+  const support = [
+    link('/support', 'footer.helpCenter'),
+    link('/support', 'footer.contactSupport'),
+    link('/trust', 'footer.trustVerification'),
+    link('/support/report', 'footer.reportIssue'),
+    link('/faqs', 'footer.faqs'),
+    link('/safety', 'footer.safetyCenter'),
+  ];
   if (visibility.genericQrGenerator && canUseQrGenerator(user)) resources.push(link('/qr-generator', 'footer.qrGenerator'));
   if (user && showSupportWorkspace) account.push(link('/support/agent', 'nav.supportWorkspace'));
   const groups = [
     { id: 'explore', labelKey: 'footer.explore', links: explore },
-    { id: 'resources', labelKey: 'nav.resources', links: resources },
     { id: 'services', labelKey: 'footer.services', links: services },
+    { id: 'resources', labelKey: 'nav.resources', links: resources },
     { id: 'company', labelKey: 'footer.company', links: company },
     { id: 'account', labelKey: 'nav.account', links: account },
+    { id: 'support', labelKey: 'footer.support', links: support },
   ];
   if (user && projection?.flags?.accessProjection && projection.access) {
     const contextual = deriveAdaptiveNavigation(projection, { showSupportWorkspace }).account
       .filter((item) => item.persona || item.workspace || item.staffShell || item.protected)
       .map((item) => link(item.to, item.labelKey));
-    if (contextual.length) groups.splice(3, 0, { id: 'your-access', labelKey: 'footer.yourAccess', links: contextual });
+    // The your-access group sits directly under ACCOUNT in the new layout.
+    if (contextual.length) groups.splice(5, 0, { id: 'your-access', labelKey: 'footer.yourAccess', links: contextual });
   }
   // Page Visibility (D-1760): drop links to hidden pages. The filter is a
   // no-op until the one-per-session hidden-patterns fetch resolves; the

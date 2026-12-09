@@ -1,4 +1,241 @@
 {
+  "foodTrucks": {
+    "kicker": "Comida sobre ruedas",
+    "metaTitle": "Directorio de food trucks | OxSteed",
+    "metaDesc": "Encuentra food trucks cerca de ti y pide en OxSteed.",
+    "title": "Directorio de food trucks",
+    "lead": "Cocinas móviles y comida callejera, todo en un solo lugar. Cada camión es un restaurante registrado en OxSteed; donde el pedido en línea está activo, puedes pedir directamente desde su página.",
+    "searchLabel": "Buscar food trucks",
+    "searchPlaceholder": "Busca por nombre del camión o plato...",
+    "searchButton": "Buscar",
+    "loading": "Buscando food trucks...",
+    "loadingMore": "Cargando...",
+    "loadMore": "Cargar más camiones",
+    "errorTitle": "No pudimos cargar los food trucks",
+    "errorBody": "Algo salió mal al cargar el directorio. Inténtalo de nuevo.",
+    "errorRetry": "Intentar de nuevo",
+    "emptyTitle": "Aún no hay food trucks registrados",
+    "emptyBody": "No hay food trucks registrados en este momento. Vuelve pronto o explora todos los restaurantes.",
+    "emptyBrowseFood": "Ver todos los restaurantes",
+    "resultsCount": "Food trucks encontrados: {{count}}",
+    "card": {
+      "verified": "Verificado",
+      "notAcceptingOrders": "No acepta pedidos ahora",
+      "viewMenu": "Ver menú"
+    },
+    "ownerTitle": "¿Tienes un food truck?",
+    "ownerBody": "Registra tu camión en OxSteed para que los vecinos lo encuentren, vean tu menú y pidan con anticipación.",
+    "ownerCta": "Registra tu camión",
+    "browseFood": "Ver toda la comida"
+  },
+  "community": {
+    "kicker": "Vecinos",
+    "metaTitle": "Tablón comunitario | OxSteed",
+    "metaDesc": "Recomendaciones, ayuda, empleo y noticias locales en OxSteed.",
+    "title": "Tablón comunitario",
+    "lead": "El tablón comunitario es donde los vecinos se ayudan: recomendaciones, ayuda ofrecida, avisos de empleo y noticias locales. Participar es usar las funciones de OxSteed, enlazadas abajo.",
+    "sections": {
+      "about": {
+        "title": "Qué es el tablón",
+        "body": "El tablón comunitario es el espacio compartido del vecindario en OxSteed. Reúne lo que comparten los vecinos: quién puede ayudar, quién contrata, qué pasa cerca y qué negocios locales recomiendan los vecinos. No hay que unirse a un tablón aparte; el tablón vive en lo que la gente ya hace aquí."
+      },
+      "participate": {
+        "title": "Cómo participar",
+        "body": "Se participa haciendo la acción, no apuntándose a una lista. Publica un trabajo cuando necesites ayuda, busca un ayudante cuando algo necesite hacerse, o aprende una habilidad que puedas ofrecer.",
+        "postJob": "Publicar un trabajo",
+        "findHelp": "Buscar ayuda",
+        "learn": "Aprender una habilidad"
+      },
+      "belongs": {
+        "title": "Qué cabe aquí",
+        "body": "Una buena publicación ayuda a un vecino a decidir o actuar. Estas son las cosas que caben:",
+        "item1": "Una recomendación de un negocio local o ayudante que hayas usado.",
+        "item2": "Ayuda que puedes ofrecer, o ayuda que necesitas, en tu vecindario.",
+        "item3": "Un trabajo o encargo para el que contratas, o que buscas.",
+        "item4": "Noticias de un evento, apertura o cierre local."
+      },
+      "guidelines": {
+        "title": "Algunas reglas básicas",
+        "body": "El tablón funciona cuando todos lo tratan como el porche de un vecino:",
+        "item1": "Sé honesto sobre lo que ofreces y lo que cobras.",
+        "item2": "Nada de spam, estafas ni publicar datos privados de otros.",
+        "item3": "Si algo parece incorrecto, repórtalo a soporte y lo revisaremos."
+      }
+    },
+    "findHelp": "Buscar ayuda",
+    "postJob": "Publicar un trabajo",
+    "learn": "Aprender"
+  },
+  "blog": {
+    "kicker": "Historias de OxSteed",
+    "metaTitle": "Blog e historias locales | OxSteed",
+    "metaDesc": "Notas del equipo de OxSteed sobre vecinos, comida local y contratación cercana.",
+    "title": "Blog e historias locales",
+    "lead": "Notas del equipo de OxSteed sobre vecinos, comida local y contratación cerca de casa.",
+    "stories": {
+      "neighbors": {
+        "title": "Por qué construimos OxSteed pensando primero en los vecinos",
+        "meta": "Diciembre de 2026 · Equipo de OxSteed",
+        "p1": "OxSteed nació de una observación simple: las personas que pueden arreglar tu fregadero, cocinar tu cena o entregar tu pedido suelen vivir a unas calles de distancia. El mercado existe para que esa distancia desaparezca, y encontrar ayuda se sienta como pedirle a un vecino, no como abrir un ticket.",
+        "p2": "Todo en el sitio se sigue de ahí: perfiles verificados, precios claros antes de reservar y reseñas de trabajos reales completados. Si una función no ayuda a un vecino a confiar en otro vecino, no se publica.",
+        "cta": "Sobre OxSteed"
+      },
+      "trucks": {
+        "title": "Food trucks: los restaurantes más pequeños con mayor alcance",
+        "meta": "Diciembre de 2026 · Equipo de OxSteed",
+        "p1": "Un food truck es un restaurante completo sobre cuatro ruedas: un menú, clientes habituales y una cocina que se mueve hacia donde está la gente. Para muchos dueños es el primer paso para tener un negocio de comida, con costos menores que un local y una línea directa con la gente del almuerzo.",
+        "p2": "Por eso el directorio de camiones muestra los camiones junto a todos los demás restaurantes de OxSteed. Encuentra uno, mira su menú y horarios, y pide con anticipación cuando el pedido en línea esté activo, para que la comida esté lista cuando llegues.",
+        "cta": "Ver food trucks"
+      },
+      "hiring": {
+        "title": "Contratar localmente mantiene el dinero cerca de casa",
+        "meta": "Diciembre de 2026 · Equipo de OxSteed",
+        "p1": "Cuando un pequeño negocio contrata a alguien cercano, el pago se queda en el vecindario: el ayudante compra localmente, el negocio crece y el siguiente trabajo va a otro vecino. La contratación local es el motor silencioso de cada calle principal fuerte.",
+        "p2": "En OxSteed, los negocios publican puestos y los ayudantes aplican con historial de trabajo verificado, así ambas partes pueden ver con quién tratan antes del primer turno. El pago transparente se muestra por adelantado, no se descubre después de la entrevista.",
+        "cta": "Ver empleos"
+      }
+    },
+    "browseFood": "Ver comida",
+    "findHelp": "Buscar ayuda",
+    "aboutOxsteed": "Sobre OxSteed"
+  },
+  "press": {
+    "kicker": "Para periodistas",
+    "metaTitle": "Prensa y sala de noticias | OxSteed",
+    "metaDesc": "Datos sobre OxSteed, a quién contactar y las últimas noticias.",
+    "title": "Prensa y sala de noticias",
+    "lead": "Datos sobre OxSteed, a quién contactar y las últimas noticias.",
+    "sections": {
+      "about": {
+        "title": "Sobre OxSteed",
+        "body": "OxSteed es un mercado de servicios que conecta vecinos: los clientes publican trabajos y piden comida, los ayudantes y negocios locales hacen el trabajo, y todos construyen juntos un historial verificado. La empresa tiene su sede en Springfield, Ohio, y está hecha para las comunidades locales."
+      },
+      "contact": {
+        "title": "Contacto de prensa",
+        "body": "Para consultas de prensa, entrevistas o comentarios, escribe al equipo de OxSteed. Respondemos al correo de prensa en esta dirección."
+      },
+      "brand": {
+        "title": "Nombre y logotipo",
+        "body": "OxSteed se escribe con O y S mayúsculas. Para logotipos y recursos de marca, escribe al contacto de prensa y cuéntanos dónde se publicará la historia."
+      },
+      "releases": {
+        "title": "Comunicados de prensa",
+        "body": "Comunicados de OxSteed, del más reciente al más antiguo.",
+        "empty": "Aún no se ha publicado ningún comunicado de prensa. Cuando OxSteed tenga noticias para compartir, aparecerán aquí."
+      }
+    },
+    "aboutOxsteed": "Sobre OxSteed",
+    "contactPress": "Contactar prensa"
+  },
+  "faqs": {
+    "kicker": "Ayuda",
+    "metaTitle": "Preguntas frecuentes | OxSteed",
+    "metaDesc": "Respuestas a preguntas comunes sobre OxSteed: cuentas, pedidos de comida, trabajos, Credit y soporte.",
+    "title": "Preguntas frecuentes",
+    "lead": "Respuestas rápidas sobre cómo funciona OxSteed. Si tu pregunta no está aquí, el soporte está a un paso.",
+    "groups": {
+      "start": {
+        "title": "Primeros pasos",
+        "items": {
+          "whatIs": {
+            "q": "¿Qué es OxSteed?",
+            "a": "OxSteed es un mercado de servicios para vecinos: los clientes encuentran ayudantes y negocios locales, piden comida de restaurantes cercanos y contratan para trabajos y empleos. Todo funciona con una sola cuenta."
+          },
+          "createAccount": {
+            "q": "¿Cómo creo una cuenta?",
+            "a": "Elige Unirse y regístrate con tu correo electrónico. Cuando tu cuenta esté lista, podrás publicar trabajos, pedir comida y solicitar empleo desde el mismo lugar."
+          },
+          "cantSignIn": {
+            "q": "No puedo iniciar sesión. ¿Qué hago?",
+            "a": "Comprueba que usas el correo con el que te registraste y luego usa el enlace de contraseña olvidada en la página de inicio de sesión para restablecerla. Si no funciona, contacta con soporte."
+          }
+        }
+      },
+      "food": {
+        "title": "Comida y pedidos",
+        "items": {
+          "howToOrder": {
+            "q": "¿Cómo pido comida?",
+            "a": "Explora el directorio de comida, abre un restaurante, añade platos a tu carrito y paga. En el pago solo verás los métodos que ese restaurante admite."
+          },
+          "trackOrder": {
+            "q": "¿Cómo sigo mi pedido de comida?",
+            "a": "Tu confirmación de pedido incluye un enlace de seguimiento. Ábrelo cuando quieras para ver el estado del pedido; no necesitas iniciar sesión para verlo."
+          },
+          "paymentMethods": {
+            "q": "¿Qué métodos de pago puedo usar?",
+            "a": "Depende del restaurante. Al pagar solo verás los métodos que ese restaurante ha configurado y que puedes usar para ese pedido."
+          },
+          "pickupOrDelivery": {
+            "q": "¿Puedo pedir para recoger o a domicilio?",
+            "a": "Depende del restaurante. Cada página de restaurante indica si ofrece recogida, entrega a domicilio o comer en el local, y si acepta pedidos en este momento."
+          }
+        }
+      },
+      "jobs": {
+        "title": "Trabajos y contratación",
+        "items": {
+          "postJob": {
+            "q": "¿Cómo publico un trabajo?",
+            "a": "Elige Publicar un trabajo y describe el trabajo, la ubicación y tu presupuesto. Primero tendrás que iniciar sesión. Los ayudantes podrán ofertar y tú elegirás a quien quieras."
+          },
+          "findWork": {
+            "q": "¿Cómo encuentro trabajo en OxSteed?",
+            "a": "Explora los trabajos abiertos y solicita los que se ajusten a tus habilidades, o explora empleos en negocios locales. Tu trabajo completado construye el historial verificado que miran los empleadores."
+          },
+          "hireHelper": {
+            "q": "¿Cómo contrato a un ayudante?",
+            "a": "Publica el trabajo con detalles claros, revisa las ofertas de ayudantes locales y elige uno. Puedes enviarle un mensaje antes de que empiece el trabajo."
+          }
+        }
+      },
+      "credit": {
+        "title": "OxSteed Credit",
+        "items": {
+          "whatIsCredit": {
+            "q": "¿Qué es OxSteed Credit?",
+            "a": "OxSteed Credit es el saldo que tienes en OxSteed para pagar y recibir pagos aquí. Puedes verlo en tu página de Credit cuando hayas iniciado sesión."
+          },
+          "creditBalance": {
+            "q": "¿Dónde veo mi saldo y extractos de Credit?",
+            "a": "Tu página de Credit muestra tu saldo y tus extractos muestran cada movimiento de Credit. Para ambas necesitas haber iniciado sesión."
+          }
+        }
+      },
+      "support": {
+        "title": "Seguridad y soporte",
+        "items": {
+          "getHelp": {
+            "q": "¿Cómo obtengo ayuda o reporto un problema?",
+            "a": "Usa la escalación de soporte para contactar al equipo con los detalles, o escribe a support@oxsteed.com. Incluye el número de pedido o trabajo si lo tienes."
+          },
+          "accountSettings": {
+            "q": "¿Cómo cambio la configuración de mi cuenta?",
+            "a": "Abre Configuración desde tu cuenta. Allí puedes cambiar tu contraseña, activar la autenticación de dos factores y las passkeys, revisar sesiones y gestionar notificaciones."
+          },
+          "privacy": {
+            "q": "¿Cómo se maneja mi información?",
+            "a": "Lee la política de privacidad para ver el panorama completo sobre qué se recopila, por qué y qué controles tienes, incluido No vender ni compartir."
+          }
+        }
+      }
+    },
+    "links": {
+      "about": "Sobre OxSteed",
+      "join": "Unirse a OxSteed",
+      "resetPassword": "Restablecer tu contraseña",
+      "browseFood": "Ver comida",
+      "postJob": "Publicar un trabajo",
+      "browseJobs": "Ver trabajos",
+      "credit": "OxSteed Credit",
+      "statements": "Extractos de Credit",
+      "support": "Contactar soporte",
+      "settings": "Configuración de cuenta",
+      "privacy": "Política de privacidad"
+    },
+    "contactSupport": "Contactar soporte",
+    "howItWorks": "Cómo funciona"
+  },
   "accessControl": {
     "level": {
       "public": "Público",
@@ -4200,7 +4437,50 @@
     "vortexCodeRedeemed": "Te uniste a {{name}}.",
     "vortexCodePending": "Solicitud enviada. El propietario ha sido notificado para aprobar tu acceso.",
     "creditTerms": "Términos de OxSteed Credit",
-    "access": "Acceso"
+    "access": "Acceso",
+    "brandTagline": "Ayuda local, comida y servicios para negocios. Conectamos ayudantes calificados, restaurantes locales y negocios independientes.",
+    "locationPill": "{{city}}, {{region}} · Hecho para comunidades locales",
+    "locationCityOnly": "{{city}} · Hecho para comunidades locales",
+    "connectingNeighbors": "Conectando vecinos en {{city}}, {{state}} y más allá.",
+    "connectingNeighborsCity": "Conectando vecinos en {{city}} y más allá.",
+    "copyrightSuffix": "OxSteed LLC. Todos los derechos reservados.",
+    "verifiedSafeLocal": "Verificado, seguro y local",
+    "appStoreDownload": "Descárgala en",
+    "appStore": "App Store",
+    "googlePlayDownload": "Consíguelo en",
+    "googlePlay": "Google Play",
+    "topRatedServices": "Servicios mejor valorados",
+    "foodTruckDirectory": "Directorio de food trucks",
+    "communityBoard": "Tablón comunitario",
+    "blogStories": "Blog e historias locales",
+    "trustSafety": "Confianza y seguridad",
+    "pressNewsroom": "Prensa y sala de noticias",
+    "referralProgram": "Programa de referidos",
+    "trustVerification": "Confianza y verificación",
+    "reportIssue": "Reportar un problema",
+    "faqs": "FAQs",
+    "safetyCenter": "Centro de seguridad",
+    "pro": "OxSteed Pro (para Helpers)",
+    "aboutOxsteed": "Acerca de OxSteed",
+    "careersHiring": "Empleo (¡Estamos contratando!)",
+    "companiesHiring": "Empresas que contratan",
+    "salariesPay": "Salarios y sueldos",
+    "interviewTips": "Consejos para entrevistas",
+    "toolRentalGuide": "Guía de alquiler de herramientas",
+    "signInRegister": "Iniciar sesión / Registrarse",
+    "helpCenter": "Centro de ayuda",
+    "contactSupport": "Contactar con soporte"
+  },
+  "newsletter": {
+    "title": "Mantente al tanto de los servicios y empleos locales",
+    "description": "Únete a nuestro boletín comunitario para recibir alertas de ayuda local y oportunidades de negocio.",
+    "emailPlaceholder": "Escribe tu correo electrónico",
+    "emailLabel": "Correo electrónico",
+    "subscribe": "Suscribirse",
+    "subscribing": "Suscribiendo…",
+    "noSpam": "Sin spam. Cancela cuando quieras.",
+    "success": "Gracias, ya estás en la lista.",
+    "errorGeneric": "No se pudo completar la suscripción. Inténtalo de nuevo."
   },
   "accountTermination": {
     "pageTitle": "Política de Cancelación de Cuenta",
@@ -40531,6 +40811,23 @@
     "bannerRestore": "Restaurar",
     "bannerRestoring": "Restaurando..."
   },
+  "siteLinks": {
+    "pageTitle": "Enlaces del sitio",
+    "pageSubtitle": "Enlaces sociales y de tiendas de aplicaciones que se muestran en el pie de página.",
+    "clearHint": "Deje un campo vacío para ocultar ese enlace en el pie de página.",
+    "fieldFacebook": "URL de Facebook",
+    "fieldInstagram": "URL de Instagram",
+    "fieldLinkedin": "URL de LinkedIn",
+    "fieldX": "URL de X",
+    "fieldGooglePlay": "URL de Google Play",
+    "fieldAppStore": "URL de App Store",
+    "save": "Guardar",
+    "saving": "Guardando...",
+    "savedSuccessfully": "Guardado correctamente",
+    "saveError": "Error al guardar el enlace",
+    "loadErrorTitle": "No se pudieron cargar los enlaces del sitio",
+    "loadErrorMessage": "No se pudieron cargar los enlaces del sitio."
+  },
   "adminVisitors": {
     "title": "Historial de visitantes",
     "subtitle": "Cada visita registrada con la ubicación del visitante. Las direcciones IP nunca se almacenan.",
@@ -54209,6 +54506,170 @@
     "noResultsHint": "Prueba con otro nombre o trabajo.",
     "jumpToMessage": "Ir al mensaje",
     "conversation": "Conversación"
+  },
+  "referrals": {
+    "metaTitle": "Programa de referidos | OxSteed",
+    "metaDesc": "Invita a amigos y vecinos a OxSteed y gana recompensas cuando se unan.",
+    "title": "Programa de referidos",
+    "lead": "¿Conoces a alguien que necesita ayuda en casa, o a alguien excelente ofreciéndola? Invítalo a OxSteed y gana cuando se una.",
+    "howTitle": "Cómo funciona",
+    "step1Title": "Comparte tu enlace",
+    "step1Body": "Copia tu enlace personal de referido y envíalo a amigos, familiares o vecinos.",
+    "step2Title": "Ellos se unen a OxSteed",
+    "step2Body": "Se registran a través de tu enlace, así sabemos que el referido vino de ti.",
+    "step3Title": "Ganas una recompensa",
+    "step3Body": "Cuando se unen y empiezan, tu recompensa se emite como Crédito OxSteed.",
+    "rewardTitle": "Lo que ganas",
+    "rewardBody": "Las recompensas se emiten como Crédito OxSteed en tu cuenta. No hay límite de personas que puedes referir.",
+    "browseJobsCta": "Explorar empleos",
+    "howItWorksCta": "Cómo funciona OxSteed",
+    "yourReferralsTitle": "Tus referidos",
+    "yourReferralsBody": "Tu enlace, tus estadísticas y las personas que se unieron a través de ti.",
+    "signInTitle": "Inicia sesión para obtener tu enlace",
+    "signInBody": "Tu enlace personal de referido está en tu cuenta. Inicia sesión para copiarlo y seguir tus referidos.",
+    "signInCta": "Iniciar sesión",
+    "joinCta": "Crear una cuenta"
+  },
+  "supportReport": {
+    "metaTitle": "Reportar un problema | Soporte de OxSteed",
+    "metaDesc": "Reporta un problema al soporte de OxSteed. Cuéntanos qué pasó y te responderemos.",
+    "title": "Reportar un problema",
+    "lead": "¿Algo salió mal? Cuéntanos qué pasó. Leemos cada reporte y respondemos por correo.",
+    "name": "Tu nombre",
+    "email": "Correo electrónico",
+    "subject": "Asunto",
+    "category": "Categoría",
+    "categories": {
+      "general": "General",
+      "billing": "Facturación",
+      "technical": "Problema técnico",
+      "account": "Cuenta",
+      "dispute": "Disputa sobre un trabajo",
+      "verification": "Verificación",
+      "accessibility": "Accesibilidad",
+      "other": "Otro"
+    },
+    "priority": "Prioridad",
+    "priorities": {
+      "low": "Baja",
+      "normal": "Normal",
+      "high": "Alta",
+      "urgent": "Urgente"
+    },
+    "message": "¿Qué pasó?",
+    "messagePlaceholder": "Describe el problema con el mayor detalle posible, incluyendo lo que esperabas que pasara.",
+    "jobId": "Trabajo relacionado (opcional)",
+    "jobIdPlaceholder": "ID del trabajo, si se trata de un trabajo específico",
+    "jobIdHint": "Si se trata de un trabajo específico, pega su ID para que soporte lo encuentre más rápido.",
+    "submit": "Enviar reporte",
+    "submitting": "Enviando…",
+    "successTitle": "Reporte recibido",
+    "successBody": "Gracias. Tu número de ticket es {{number}}. Te responderemos por correo.",
+    "viewTicket": "Ver tu ticket",
+    "backToDashboard": "Volver al panel",
+    "safetyCta": "Centro de seguridad",
+    "errorGeneric": "No pudimos enviar tu reporte. Inténtalo de nuevo.",
+    "disputeNote": "Si se trata de un trabajo cubierto por un acuerdo de trabajo firmado, presenta primero una reclamación de garantía sobre el acuerdo; soporte te indicará si aplica."
+  },
+  "safety": {
+    "metaTitle": "Centro de seguridad | OxSteed",
+    "metaDesc": "Cómo mantenerte seguro al contratar y trabajar en OxSteed, y qué hacer si algo sale mal.",
+    "title": "Centro de seguridad",
+    "lead": "Contratar a un vecino o aceptar un trabajo debería sentirse seguro. Estos son los hábitos que lo mantienen así, y qué hacer cuando algo sale mal.",
+    "quickTitle": "¿Necesitas ayuda ahora mismo?",
+    "quickBody": "Si algo salió mal con un trabajo o una cuenta, repórtalo y nuestro equipo de soporte te responderá.",
+    "reportCta": "Reportar un problema",
+    "trustCta": "Cómo funciona la confianza",
+    "supportCta": "Contactar soporte",
+    "beforeTitle": "Antes de contratar o aceptar trabajo",
+    "beforeBody": "Revisa el perfil de la otra persona: identidad verificada, estado de verificación de antecedentes, calificaciones y reseñas de trabajos completados. Lee los detalles del trabajo con cuidado y acuerda alcance, precio y plazos por escrito antes de que empiece.",
+    "beforeBody2": "Nunca compartas contraseñas, códigos de un solo uso ni datos de pago fuera de OxSteed. Un ayudante o cliente real nunca te los pedirá.",
+    "duringTitle": "Mientras se realiza el trabajo",
+    "duringBody": "Mantén los mensajes y pagos en OxSteed para que haya un registro si algo se disputa. Para trabajos presenciales, encuéntrense donde haya gente alrededor en la primera visita, y avísale a alguien de confianza a dónde vas.",
+    "duringBody2": "Si los planes cambian, actualiza la reserva en lugar de cancelar por mensaje. El registro protege a ambas partes.",
+    "paymentsTitle": "Pagar y cobrar",
+    "paymentsBody": "Paga a través de OxSteed, nunca en efectivo ni con tarjetas de regalo. Los pagos fuera de la plataforma no se pueden rastrear, reembolsar ni cubrir con ninguna protección.",
+    "paymentsBody2": "Los ayudantes cobran a través del método de pago de su cuenta. Si un pago te pide salir de OxSteed, detente y repórtalo.",
+    "afterTitle": "Después del trabajo",
+    "afterBody": "Deja una reseña honesta: así decide la próxima persona. Si el trabajo no está bien, dilo primero en el trabajo para que el ayudante pueda corregirlo, y luego usa la garantía del acuerdo de trabajo o una disputa si sigue sin resolverse.",
+    "afterBody2": "Guarda fotos y mensajes del trabajo hasta que estés satisfecho. Son la evidencia si luego se necesita una reclamación.",
+    "wrongTitle": "Si algo sale mal",
+    "wrongBody": "Repórtalo desde este sitio: usa Reportar un problema e incluye el trabajo, qué pasó y qué te gustaría que pasara. Si te sientes inseguro, contacta primero a los servicios de emergencia locales y luego cuéntanos.",
+    "wrongBody2": "Para disputas de dinero, el acuerdo de trabajo firmado es el primer paso: presenta una reclamación de garantía sobre el acuerdo, y soporte puede ayudar si no se resuelve allí."
+  },
+  "trust": {
+    "metaTitle": "Confianza y seguridad | OxSteed",
+    "metaDesc": "Cómo OxSteed verifica la identidad, revisa antecedentes y mantiene la contratación confiable.",
+    "title": "Confianza y seguridad",
+    "lead": "La confianza se gana, no se declara. Así es como OxSteed verifica quiénes son las personas, muestra historiales reales y resuelve problemas.",
+    "yourStatusTitle": "Tu verificación",
+    "yourStatusBody": "Este es tu estado de verificación actual en OxSteed. Las verificaciones de identidad y de antecedentes se gestionan desde tus páginas de mejora y configuración.",
+    "verifiedBadge": "Identidad verificada",
+    "notVerifiedBadge": "Identidad no verificada",
+    "backgroundPassed": "Verificación de antecedentes aprobada",
+    "backgroundNotPassed": "Verificación de antecedentes no aprobada",
+    "upgradeCta": "Ver Pro y verificación",
+    "pillarIdentityTitle": "Identidad verificada",
+    "pillarIdentityBody": "Los ayudantes pueden completar una verificación de identidad con Didit, y los miembros Pro muestran una insignia verificada en su perfil.",
+    "pillarReviewsTitle": "Historiales reales",
+    "pillarReviewsBody": "Las calificaciones y reseñas provienen de trabajos completados, con el conteo de trabajos junto a ellas.",
+    "pillarSupportTitle": "Un equipo detrás",
+    "pillarSupportBody": "Cada reporte llega a nuestro equipo de soporte, y las disputas siguen primero el acuerdo de trabajo firmado.",
+    "identityTitle": "Cómo funciona la verificación de identidad",
+    "identityBody": "Una verificación de identidad con Didit confirma a la persona detrás del perfil. La revisión muestra solo un veredicto y un resumen de coincidencia: nunca expone números de documento, identificaciones nacionales, direcciones ni imágenes de documentos.",
+    "identityBody2": "La verificación es necesaria para Pro, y algunas funciones la piden antes de poder usarlas. Puedes completarla desde tu cuenta cuando se te pida.",
+    "backgroundTitle": "Verificaciones de antecedentes",
+    "backgroundBody": "Los miembros Pro pueden optar a una verificación de antecedentes, y el resultado aparece en su perfil. Una verificación aprobada significa que se completó y estaba limpia cuando se realizó.",
+    "backgroundBody2": "Una verificación de antecedentes es una señal entre otras: lee siempre las reseñas y el historial de trabajos también.",
+    "reviewsTitle": "Calificaciones y reseñas",
+    "reviewsBody": "Las reseñas provienen de trabajos completados, así que el registro refleja trabajo real. Un ayudante sin reseñas aún es nuevo, no poco confiable: revisa su perfil, habilidades y verificación.",
+    "reviewsBody2": "Las reseñas que incumplen nuestras normas se pueden reportar a soporte.",
+    "reportTitle": "¿Ves algo que rompe la confianza?",
+    "reportBody": "Perfiles falsos, reseñas falsas o cualquiera que te pida pagar fuera de OxSteed debe reportarse. Incluye enlaces o nombres para que soporte pueda actuar rápido.",
+    "reportCta": "Reportar un problema",
+    "safetyCta": "Centro de seguridad"
+  },
+  "pro": {
+    "metaTitle": "OxSteed Pro para ayudantes | OxSteed",
+    "metaDesc": "OxSteed Pro para ayudantes: insignia verificada, colocación prioritaria, ofertas en cualquier trabajo y más.",
+    "title": "OxSteed Pro",
+    "lead": "Pro es el plan para ayudantes que se ganan la vida en OxSteed: verificados, visibles y primeros en la fila para trabajar.",
+    "pricingTitle": "Precios",
+    "billingToggle": "Periodo de facturación",
+    "yearlySavings": "La facturación anual ahorra {{pct}}%: unos {{monthly}} al mes.",
+    "monthlyNote": "Se factura mensualmente. Cambia a anual para ahorrar.",
+    "comingSoon": "El pago de Pro llegará pronto. Las acciones de facturación son solo informativas durante el lanzamiento.",
+    "upgradeCta": "Comparar planes",
+    "featuresTitle": "Todo lo que incluye Pro",
+    "whoTitle": "¿Para quién es Pro?",
+    "whoBody": "Pro es para ayudantes que quieren más trabajo de OxSteed: la insignia verificada, la colocación prioritaria en búsquedas y ofertas en cualquier trabajo.",
+    "whoBody2": "Los clientes también obtienen con Pro el panel de vida, ayudantes guardados y seguimiento de mantenimiento del hogar.",
+    "billingTitle": "Cómo funciona la facturación",
+    "billingBody": "Pro cuesta $14.99 al mes, o $79.99 al año. Tu plan se renueva hasta que canceles, y los recibos están disponibles en tu página de suscripción.",
+    "billingBody2": "Puedes cambiar entre facturación mensual y anual en la página de mejora.",
+    "cancelTitle": "¿Puedo cancelar?",
+    "cancelBody": "Sí. Gestiona o cancela tu suscripción desde Configuración, en tu suscripción. Conservas Pro hasta el final del periodo que pagaste.",
+    "cancelBody2": "Si te suscribiste antes y cancelaste, puedes volver desde la página de mejora cuando se abra el pago."
+  },
+  "topRated": {
+    "metaTitle": "Servicios mejor valorados | OxSteed",
+    "metaDesc": "Los ayudantes mejor valorados de OxSteed, ordenados por las reseñas de trabajos completados.",
+    "title": "Servicios mejor valorados",
+    "lead": "Los ayudantes mejor valorados de OxSteed, ordenados por su puntuación media de reseñas.",
+    "minRating": "Valoración mínima",
+    "minRatingValue": "{{rating}} estrellas o más",
+    "verifiedOnly": "Solo identidad verificada",
+    "loading": "Cargando ayudantes mejor valorados…",
+    "loadError": "No pudimos cargar los ayudantes mejor valorados. Inténtalo más tarde.",
+    "none": "Ningún ayudante alcanza esta valoración todavía.",
+    "browseAll": "Explorar todos los ayudantes",
+    "count": "{{count}} ayudantes mejor valorados",
+    "reviews": "{{count}} reseñas",
+    "jobsCompleted": "{{count}} trabajos completados",
+    "verified": "Verificado",
+    "backgroundChecked": "Antecedentes verificados",
+    "viewProfile": "Ver perfil",
+    "pages": "Páginas"
   }
 
 }
