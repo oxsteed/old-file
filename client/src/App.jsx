@@ -36,6 +36,7 @@ const GrowthPrivacy = lazyWithRetry(() => import('./growth/PrivacyControls'));
 const GrowthOffer = lazyWithRetry(() => import('./growth/OfferPage'));
 import ImpersonationBanner from './components/ImpersonationBanner';
 import HiddenPageBanner from './components/HiddenPageBanner';
+import { ensureHiddenPagePatterns } from './utils/pageVisibilityClient';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { subscribeSocketReconnect } from './hooks/useSocket';
 import { routeLoaders } from './utils/routePrefetch';
@@ -512,6 +513,14 @@ function DisplayInstallRestore() {
 export default function App() {
   const isStatusHost = typeof window !== 'undefined'
     && window.location.hostname.toLowerCase() === 'status.oxsteed.com';
+
+  // Page Visibility (D-1760): warm the hidden-patterns cache once per
+  // session. Render paths (nav, footer, palette) only read the cache;
+  // they must never fire a fetch during render, or inert sandboxes
+  // (customerProfilePreview fixture) see an unexpected fetch. The fetch
+  // is shared with the admin banner effect; later renders filter with
+  // warm data, and the server still 404s a hidden page until then.
+  useEffect(() => { ensureHiddenPagePatterns(); }, []);
 
   // Hide the AI support launcher on Media pages.
   function SupportWidgetGate() {

@@ -120,13 +120,14 @@ export function refreshHiddenPagePatterns() {
 /**
  * Drop links whose destination is hidden per the session cache.
  * Items are { to, ... } nav/footer link objects or { path, ... } palette
- * page objects; the input array is not mutated. Kicks off the
- * one-per-session fetch on first use so later derivations (after a route
- * change re-renders the nav) filter with warm data.
+ * page objects; the input array is not mutated. Pure render helper: it
+ * never fires a fetch. The one-per-session fetch is kicked off by the
+ * App-level mount effect (and the admin banner effect), so later
+ * derivations filter with warm data. Before the cache loads the filter
+ * is a no-op and the server still 404s a hidden page if one is clicked.
  */
 export function filterVisiblePageLinks(links) {
   if (!Array.isArray(links)) return links;
-  if (cachedHiddenPatterns === null) void ensureHiddenPagePatterns();
   if (!cachedHiddenPatterns || cachedHiddenPatterns.length === 0) return links;
   return links.filter((item) => {
     if (!item) return false;
