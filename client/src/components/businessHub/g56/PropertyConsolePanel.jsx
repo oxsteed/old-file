@@ -48,7 +48,7 @@ export default function PropertyConsolePanel({ businessId }) {
       />
       {transferReceipt && (
         <p role="status" className="g56-ok">
-          {transferReceipt.label} · {transferReceipt.movedRequests} · {transferReceipt.movedUnits} · {transferReceipt.vendorsCarried}
+          {transferReceipt.label} · {transferReceipt.movedRequests} · {transferReceipt.movedUnits} · {transferReceipt.vendorsCarried} · {transferReceipt.jobsCarried}
         </p>
       )}
       {selectedId && (
@@ -217,7 +217,7 @@ function PropertyDetail({ base, propertyId, onBack, onTransferred }) {
       const v = String(fd.get(key) || '').trim();
       if (v) body[key] = v;
     }
-    for (const key of ['monthly_budget_cents', 'approval_threshold_cents', 'reserve_target_cents', 'reserve_balance_cents']) {
+    for (const key of ['monthly_budget_cents', 'approval_threshold_cents', 'reserve_target_cents']) {
       const v = toCents(fd.get(key));
       if (v != null) body[key] = v;
     }
@@ -235,7 +235,6 @@ function PropertyDetail({ base, propertyId, onBack, onTransferred }) {
           <label>{p.tr('monthlyBudget')}<input name="monthly_budget_cents" inputMode="decimal" defaultValue={dollars(property.monthly_budget_cents)} dir="ltr" /></label>
           <label>{p.tr('approvalThreshold')}<input name="approval_threshold_cents" inputMode="decimal" defaultValue={dollars(property.approval_threshold_cents)} dir="ltr" /></label>
           <label>{p.tr('reserveTarget')}<input name="reserve_target_cents" inputMode="decimal" defaultValue={dollars(property.reserve_target_cents)} dir="ltr" /></label>
-          <label>{p.tr('reserveBalance')}<input name="reserve_balance_cents" inputMode="decimal" defaultValue={dollars(property.reserve_balance_cents)} dir="ltr" /></label>
           <label>{p.common('notes')}<input name="notes" defaultValue={property.notes || ''} maxLength={4000} /></label>
           <button type="submit" disabled={p.busy} data-track="ui.e96cf59a5b.8">{p.tr('saveProfile')}</button>
         </form>
@@ -255,7 +254,42 @@ function PropertyDetail({ base, propertyId, onBack, onTransferred }) {
       <TransferSection base={base} propertyId={propertyId} p={p} onBack={onBack} onTransferred={onTransferred} />
       <TurnoverStartSection base={base} propertyId={propertyId} units={units} p={p} />
       <UnitSpendSection base={base} propertyId={propertyId} p={p} />
+      {p.data.can_manage && <ReserveSection base={base} propertyId={propertyId} p={p} />}
       <ScheduleCreateSection base={base} propertyId={propertyId} units={units} p={p} />
+    </div>
+  );
+}
+
+// 340 reserve ledger (G6-R29, D-1818): the balance is derived from the
+// movements below, so there is no free balance edit anywhere. A
+// contribution adds, a withdrawal subtracts and cannot overdraw.
+function ReserveSection({ base, propertyId, p }) {
+  const r = useBizG56(`${base}/p/${propertyId}/reserve`, 'properties');
+  const money = useMoney();
+  const [form, setForm] = useState({ amount: '', reason: '' });
+  const add = async (direction) => {
+    const amountCents = toCents(form.amount);
+    if (amountCents == null || !form.reason.trim()) return;
+    const created = await r.send('post', `${base}/p/${propertyId}/reserve`, { direction, amount_cents: amountCents, reason: form.reason.trim() });
+    if (created) setForm({ amount: '', reason: '' });
+  };
+  if (!r.data) return r.errorText ? <p className="g56-error">{r.errorText}</p> : null;
+  return (
+    <div>
+      <h4>{r.tr('reserve')}</h4>
+      <p className="g56-muted">{r.tr('reserveBalance')}: {money(r.data.balance_cents)}{r.data.target_cents != null && <> · {r.tr('reserveTarget')}: {money(r.data.target_cents)}</>}</p>
+      <Notice p={r} />
+      {r.data.movements.length === 0 ? <p>{r.common('empty')}</p> : (
+        <ul className="g56-list">{r.data.movements.map((m) => (
+          <li key={m.id}>{m.direction} · {money(m.amount_cents)} · {m.reason}{m.actor_name ? ` · ${m.actor_name}` : ''} · {r.time(m.created_at)}</li>
+        ))}</ul>
+      )}
+      <div className="g56-row">
+        <label>{r.tr('reserveAmount')}<input value={form.amount} inputMode="decimal" maxLength={20} onChange={(e) => setForm({ ...form, amount: e.target.value })} dir="ltr" /></label>
+        <label>{r.tr('reserveReason')}<input value={form.reason} maxLength={500} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
+        <button type="button" disabled={r.busy || !form.amount.trim() || !form.reason.trim()} onClick={() => add('contribution')} data-track="ui.e96cf59a5b.90">{r.tr('reserveContribute')}</button>
+        <button type="button" disabled={r.busy || !form.amount.trim() || !form.reason.trim()} onClick={() => add('withdrawal')} data-track="ui.e96cf59a5b.91">{r.tr('reserveWithdraw')}</button>
+      </div>
     </div>
   );
 }
@@ -728,6 +762,8 @@ function TransferSection({ base, propertyId, p, onBack, onTransferred }) {
   const [revokeUser, setRevokeUser] = useState('');
   const [handover, setHandover] = useState(null);
   const [toBusiness, setToBusiness] = useState('');
+  const [handoverNote, setHandoverNote] = useState('');
+  const [confirmConverted, setConfirmConverted] = useState(false);
   const showHandover = async () => {
     const v = await p.send('get', `${base}/p/${propertyId}/handover`);
     if (v) setHandover(v);
@@ -736,18 +772,24 @@ function TransferSection({ base, propertyId, p, onBack, onTransferred }) {
   // fail-closed (caller must own both businesses); on success the detail
   // view closes and the receipt stays at the top of the console, because
   // the property no longer belongs to this business.
+  // D-1849: when converted jobs exist, the server requires the confirm
+  // checkbox plus a handover note; the fields ride on every transfer so
+  // the manager can fill them before the server asks.
   const transferProperty = async (ev) => {
     ev.preventDefault();
     if (!toBusiness.trim()) return;
-    const v = await p.send('post', `${base}/p/${propertyId}/transfer`, { to_business_id: toBusiness.trim() });
+    const v = await p.send('post', `${base}/p/${propertyId}/transfer`, { to_business_id: toBusiness.trim(), confirm_converted: confirmConverted, handover_note: handoverNote.trim() || undefined });
     if (v) {
       onTransferred({
         label: `${p.tr('transferDone')}: ${v.handover?.property?.label || ''}`,
         movedRequests: `${p.tr('movedRequests')}: ${v.moved?.requests ?? '—'}`,
         movedUnits: `${p.tr('movedUnits')}: ${v.moved?.units ?? '—'}`,
         vendorsCarried: `${p.tr('vendorsCarried')}: ${v.vendors_carried ?? '—'}`,
+        jobsCarried: `${p.tr('jobsCarried')}: ${v.jobs_carried?.length ?? '—'}`,
       });
       setToBusiness('');
+      setHandoverNote('');
+      setConfirmConverted(false);
       onBack();
     }
   };
@@ -782,6 +824,8 @@ function TransferSection({ base, propertyId, p, onBack, onTransferred }) {
       </form>
       <form onSubmit={transferProperty} className="g56-row" data-track="ui.e96cf59a5b.81">
         <label>{p.tr('transferBusinessId')}<input value={toBusiness} onChange={(ev) => setToBusiness(ev.target.value)} dir="ltr" /></label>
+        <label>{p.tr('transferHandoverNote')}<input value={handoverNote} maxLength={2000} onChange={(ev) => setHandoverNote(ev.target.value)} /></label>
+        <label><input type="checkbox" checked={confirmConverted} onChange={(ev) => setConfirmConverted(ev.target.checked)} /> {p.tr('transferConfirmConverted')}</label>
         <button type="submit" disabled={p.busy || !toBusiness.trim()} data-track="ui.e96cf59a5b.82">{p.tr('transferBusiness')}</button>
       </form>
       <form onSubmit={async (ev) => { ev.preventDefault(); if (!revokeUser.trim()) return; const v = await p.send('post', `${base}/p/${propertyId}/revoke`, { user_id: revokeUser.trim() }); if (v) setRevokeUser(''); }} className="g56-row" data-track="ui.e96cf59a5b.41">
