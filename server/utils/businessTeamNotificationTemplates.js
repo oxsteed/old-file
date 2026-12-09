@@ -92,6 +92,34 @@ const businessTeamNotifications = {
     title: t('A shift cover was decided', 'Se decidió una cobertura de turno', 'Un remplacement de quart a été décidé', 'Yo pran desizyon sou yon ranplasman ekip', 'تم البت في تغطية وردية'),
     body: t('Open My work to see whether it was approved and your schedule.', 'Abre Mi trabajo para ver si se aprobó y tu horario.', 'Ouvrez Mon travail pour voir s’il a été approuvé et votre planning.', 'Louvri Travay mwen pou wè si yo apwouve l ak orè ou.', 'افتح عملي لمعرفة ما إذا تمت الموافقة عليها ولرؤية جدولك.'),
   },
+  // G5-R13 (slice B, D-1838): a teammate asks for cover — every other
+  // active member hears about it, not only the manager.
+  business_coverage_requested: {
+    title: t('A teammate needs a shift covered', 'Un compañero necesita que cubran su turno', 'Un collègue cherche un remplaçant pour son quart', 'Yon kolèg bezwen yon moun pou kouvri ekip li', 'أحد الزملاء يحتاج إلى من يغطي ورديته'),
+    body: t('A teammate asked for cover. Open My work to claim it.', 'Un compañero pidió cobertura. Abre Mi trabajo para tomarla.', 'Un collègue demande un remplacement. Ouvrez Mon travail pour le prendre.', 'Yon kolèg mande ranplasman. Louvri Travay mwen pou pran li.', 'طلب أحد الزملاء تغطية. افتح عملي لتتولاها.'),
+  },
+  // G5-R11/R12 (slice B, D-1838): the swap chain — target asked, target
+  // answered (manager + requester hear), decision made, request expired.
+  business_shift_swap_requested: {
+    title: t('A teammate asked to swap shifts', 'Un compañero pidió intercambiar turnos', 'Un collègue demande un échange de quarts', 'Yon kolèg mande echanje ekip', 'طلب أحد الزملاء تبديل الورديات'),
+    body: t('You were named as the swap target. Accept or decline in My work.', 'Te nombraron como objetivo del intercambio. Acepta o rechaza en Mi trabajo.', 'Vous êtes la cible de l’échange. Acceptez ou refusez dans Mon travail.', 'Yo chwazi w kòm sib echanj la. Aksepte oswa refize nan Travay mwen.', 'تم تسميتك كطرف في التبديل. اقبل أو ارفض في عملي.'),
+  },
+  business_shift_swap_target_accepted: {
+    title: t('A swap target accepted', 'El objetivo del intercambio aceptó', 'La cible de l’échange a accepté', 'Sib echanj la aksepte', 'قبل طرف التبديل'),
+    body: t('A teammate accepted a shift swap. Approve or decline it in the schedule.', 'Un compañero aceptó un intercambio de turno. Apruébalo o recházalo en el horario.', 'Un collègue a accepté un échange de quart. Approuvez ou refusez dans le planning.', 'Yon kolèg aksepte yon echanj ekip. Apwouve oswa refize nan orè a.', 'قبل أحد الزملاء تبديل وردية. وافق أو ارفض في الجدول.'),
+  },
+  business_shift_swap_target_declined: {
+    title: t('A swap target declined', 'El objetivo del intercambio rechazó', 'La cible de l’échange a refusé', 'Sib echanj la refize', 'رفض طرف التبديل'),
+    body: t('A teammate declined your shift swap request.', 'Un compañero rechazó tu solicitud de intercambio de turno.', 'Un collègue a refusé votre demande d’échange de quart.', 'Yon kolèg refize demann echanj ekip ou.', 'رفض أحد الزملاء طلب تبديل ورديتك.'),
+  },
+  business_shift_swap_decided: {
+    title: t('A shift swap was decided', 'Se decidió un intercambio de turno', 'Un échange de quarts a été décidé', 'Yo pran desizyon sou yon echanj ekip', 'تم البت في تبديل وردية'),
+    body: t('Open My work to see the decision and your schedule.', 'Abre Mi trabajo para ver la decisión y tu horario.', 'Ouvrez Mon travail pour voir la décision et votre planning.', 'Louvri Travay mwen pou wè desizyon an ak orè ou.', 'افتح عملي لرؤية القرار وجدولك.'),
+  },
+  business_shift_swap_expired: {
+    title: t('A shift swap expired', 'Un intercambio de turno venció', 'Un échange de quarts a expiré', 'Yon echanj ekip ekspire', 'انتهت صلاحية تبديل وردية'),
+    body: t('A shift swap request expired because its shift passed.', 'Una solicitud de intercambio de turno venció porque su turno ya pasó.', 'Une demande d’échange de quart a expiré car son quart est passé.', 'Yon demann echanj ekip ekspire paske ekip la pase.', 'انتهت صلاحية طلب تبديل وردية لأن موعد ورديته قد مر.'),
+  },
   business_job_follow_up: {
     title: t('A job needs a follow-up', 'Un trabajo necesita seguimiento', 'Une intervention nécessite un suivi', 'Yon travay bezwen yon swivi', 'عمل يحتاج إلى متابعة'),
     body: t('The completion record asks for a follow-up visit or call.', 'El registro de finalización pide una visita o llamada de seguimiento.', 'Le compte rendu demande une visite ou un appel de suivi.', 'Rapò fen travay la mande yon vizit oswa yon apèl swivi.', 'يطلب سجل الإنجاز زيارة أو مكالمة متابعة.'),

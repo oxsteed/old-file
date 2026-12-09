@@ -2239,6 +2239,23 @@ const T = {
       ar: 'تم إسناد حجز إليك. أكّده لإضافته إلى تقويمك.',
     },
   },
+  // G5-R3 (slice B, D-1837): a dispatched booking was returned to the queue.
+  booking_dispatch_returned: {
+    title: {
+      en: 'A dispatched booking returned to the queue',
+      fr: 'Une réservation dispatchée est revenue dans la file',
+      es: 'Una reserva asignada volvió a la cola',
+      ht: 'Yon rezèvasyon yo te asiyen retounen nan fil la',
+      ar: 'عاد حجز موزَّع إلى قائمة الانتظار',
+    },
+    body: {
+      en: 'A team member could not take a dispatched booking. It is pending again — assign it to someone else.',
+      fr: 'Un membre de l’équipe n’a pas pu prendre une réservation dispatchée. Elle est de nouveau en attente — assignez-la à quelqu’un d’autre.',
+      es: 'Un miembro del equipo no pudo tomar una reserva asignada. Vuelve a estar pendiente: asígnala a otra persona.',
+      ht: 'Yon manm ekip pa t ka pran yon rezèvasyon yo te asiyen. Li an atant ankò — bay yon lòt moun li.',
+      ar: 'تعذّر على أحد أعضاء الفريق تولي حجز موزَّع. عاد إلى الانتظار — أسنده إلى شخص آخر.',
+    },
+  },
   vortex_approval_requested: {
     title: {
       en: 'Approval needed',

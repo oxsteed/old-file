@@ -103,6 +103,8 @@ const NOTIFICATION_TYPES = [
   { type: 'booking_transferred', group: 'work' },
   // G5-11 (260): a pending business booking dispatched to a member.
   { type: 'booking_dispatched', group: 'work' },
+  // G5-R3 (slice B, D-1837): a dispatched booking returned to the queue.
+  { type: 'booking_dispatch_returned', group: 'work' },
   { type: 'booking_request_new', group: 'work' },
   { type: 'booking_reschedule_accepted', group: 'work' },
   { type: 'booking_reschedule_declined', group: 'work' },
@@ -610,6 +612,12 @@ const NOTIFICATION_TYPES = [
   { type: 'business_team_mention', group: 'work' },
   { type: 'business_coverage_claimed', group: 'work' },
   { type: 'business_coverage_decided', group: 'work' },
+  { type: 'business_coverage_requested', group: 'work' },
+  { type: 'business_shift_swap_requested', group: 'work' },
+  { type: 'business_shift_swap_target_accepted', group: 'work' },
+  { type: 'business_shift_swap_target_declined', group: 'work' },
+  { type: 'business_shift_swap_decided', group: 'work' },
+  { type: 'business_shift_swap_expired', group: 'work' },
   { type: 'business_job_follow_up', group: 'work' },
   { type: 'business_feedback_follow_up', group: 'work' },
   { type: 'business_feedback_for_you', group: 'work' },
