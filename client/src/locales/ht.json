@@ -4052,7 +4052,8 @@
     "continue": "Kontinye",
     "confirmDeleteRule": "Efase règ sa a?",
     "confirmDeleteProduct": "Efase pwodui sa a?",
-    "hide": "Kache"
+    "hide": "Kache",
+    "pageStatus": "N ap montre {from} rive {to} sou {total}"
   },
   "trial": {
     "active": "Esè aktif",
@@ -12897,6 +12898,7 @@
       "resolutionPlaceholder": "Sa ki repare, sa ki bezwen apwobasyon oswa sa ki dwe faktire.",
       "saveUpdate": "Sove mizajou",
       "alreadyConverted": "Deja transfòme",
+      "duplicateRequest": "Demann doub",
       "convertToJob": "Transfòme an travay",
       "convertApprovalPending": "Apwobasyon pwopriyetè a toujou ap tann pou reparasyon sa a.",
       "convertApprovalDeclined": "Pwopriyetè a te refize apwobasyon pou reparasyon sa a.",
@@ -51461,7 +51463,13 @@
       "request_converted": "Demann sa a gen yon travay deja, li pa ka deplase nan yon lòt pwopriyete.",
       "property_archived": "Pwopriyete sa a achive.",
       "duplicate_property": "Gen yon pwopriyete ki gen non sa a deja.",
-      "entry_consent_required": "Lokatè a dwe bay pèmisyon pou antre anvan yo chwazi yon fenèt vizit."
+      "entry_consent_required": "Lokatè a dwe bay pèmisyon pou antre anvan yo chwazi yon fenèt vizit.",
+      "duplicate_request": "Demann sa a se yon doub yon lòt demann.",
+      "work_order_not_issued": "Lòd travay la pa emèt ankò.",
+      "schedule_inactive": "Orè sa a inaktif.",
+      "sla_not_alerted": "Premye alèt SLA a poko voye.",
+      "work_order_number_conflict": "Nimewo lòd travay la deja itilize. Eseye ankò.",
+      "turnover_request_wrong_property": "Demann sa a pou yon lòt pwopriyete."
     },
     "launch": {
       "title": "Estati lansman",
@@ -52508,7 +52516,23 @@
       "relocationUntil": "Retou anvan",
       "linkedRequest": "Demann ki lye",
       "viewCase": "Wè dosye a",
-      "noLinkedRequest": "Pa gen demann ki lye"
+      "noLinkedRequest": "Pa gen demann ki lye",
+      "approveVendor": "Apwouve founisè a",
+      "unlinkDuplicate": "Dekonekte doub la",
+      "dueBackAt": "Dat pou retounen",
+      "myProperties": "Pwopriyete m yo",
+      "myPropertiesEmpty": "Pa gen pwopriyete yo ba ou pou kounye a.",
+      "actualCost": "Kou reyèl",
+      "keysToRecover": "Kle pou rekipere",
+      "reassignTo": "Rebay bay {name}",
+      "revokeFor": "Retire aksè {name}",
+      "selectMember": "Chwazi yon manm ekip la",
+      "archiveForceConfirm": "Achive {label}? Li gen {count} demann ouvè ki pral rete san swivi.",
+      "archiveEndedAssignments": "Achiv la te mete fen nan {count} afektasyon.",
+      "reinstateAssignments": "Retabli afektasyon yo",
+      "revokedAssignments": "Yo mete fen nan {count} afektasyon.",
+      "noKeysToRecover": "Pa gen kle pou rekipere.",
+      "cancelTurnover": "Anile chanjman an"
     },
     "ops": {
       "title": "Konsòl operasyon",

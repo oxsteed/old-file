@@ -49,6 +49,8 @@ async function scheduleFor(db, businessId, id, user, role, lock) {
 async function completeSchedule(businessId, id, user, role, body) {
   return withTransaction(pool, async db => {
     const s = await scheduleFor(db, businessId, id, user, role, true);
+    // G6-R47 (slice E, D-1871): completing an inactive schedule is refused.
+    if (!s.active) fail(409, 'schedule_inactive');
     const done = day(body?.done_on, 'done_on') || today();
     const next = s.months?.length ? nextSeasonal(done, s.months) : addDays(done, s.interval_days);
     const { rows: [out] } = await db.query('UPDATE property_maintenance_schedules SET last_done_on=$2, next_due_on=$3, alerted_for=NULL WHERE id=$1 RETURNING *', [s.id, done, next]);
@@ -69,6 +71,8 @@ async function updateSchedule(businessId, id, user, role, body) {
 async function bookOccurrence(businessId, id, user, role) {
   return withTransaction(pool, async db => {
     const s = await scheduleFor(db, businessId, id, user, role, true);
+    // G6-R47 (slice E, D-1871): booking against an inactive schedule is refused.
+    if (!s.active) fail(409, 'schedule_inactive');
     const p = await property(db, businessId, s.property_id);
     const { rows: [v] } = s.vendor_id ? await db.query('SELECT name FROM property_vendors WHERE id=$1', [s.vendor_id]) : { rows: [] };
     const { rows: [u] } = s.unit_id ? await db.query('SELECT unit_label FROM property_portfolio_units WHERE id=$1', [s.unit_id]) : { rows: [] };
@@ -198,6 +202,8 @@ async function realertSlaBreach(businessId, requestId, user, role) {
   if (!req) fail(404, 'not_found');
   if (['completed', 'cancelled', 'rejected'].includes(req.status)) fail(409, 'request_closed');
   if (!req.sla_target_at || new Date(req.sla_target_at) >= new Date()) fail(409, 'not_breached');
+  // G6-R51 (slice E): a "Reminder" must not fire before the first alert.
+  if (!req.sla_alerted_at) fail(409, 'sla_not_alerted');
   const owner = (await ownerOf(pool, businessId)).user_id;
   const people = req.property_id ? await propertyPeople(pool, req.property_id, ['manager', 'coverage']) : [];
   const count = (req.sla_realert_count || 0) + 1;
@@ -220,6 +226,10 @@ async function startTurnover(businessId, propertyId, user, body) {
   if (moveOut && moveIn && moveIn < moveOut) invalid('move_in_on');
   const steps = STEPS.map(s => ({ key: s.key, status: 'pending', request_ids: [] }));
   return withTransaction(pool, async db => {
+    // G6-R57 (slice E, D-1874): remember the pre-turnover occupancy on the
+    // move_out_inspection step (no new column allowed); cancel restores it.
+    const { rows: [occ] } = await db.query('SELECT occupancy_status FROM property_portfolio_units WHERE id=$1 FOR UPDATE', [unit]);
+    steps[0].prior_occupancy = occ?.occupancy_status || 'vacant';
     const { rows: [tv] } = await db.query(`INSERT INTO property_turnovers(business_id, property_id, unit_id, move_out_on, move_in_on, steps, created_by) VALUES($1,$2,$3,$4,$5,$6,$7)
       ON CONFLICT DO NOTHING RETURNING *`, [businessId, p.id, unit, moveOut, moveIn, JSON.stringify(steps), user]);
     if (!tv) fail(409, 'turnover_open');
@@ -243,7 +253,16 @@ async function updateStep(businessId, id, stepKey, user, role, body) {
     const step = { ...(state[stepKey] || { key: stepKey, request_ids: [] }) };
     if (Array.isArray(body?.request_ids)) {
       const ids = body.request_ids.map(x => uuid(x, 'request_ids'));
-      if (ids.length) { const { rows } = await db.query('SELECT id FROM property_maintenance_requests WHERE id = ANY($1::uuid[]) AND business_id=$2', [ids, businessId]); if (rows.length !== new Set(ids).size) fail(404, 'not_found'); }
+      if (ids.length) {
+        // G6-R57 (slice E, D-1874): linked repairs must belong to this
+        // turnover's property, not just to the business.
+        const { rows } = await db.query('SELECT id FROM property_maintenance_requests WHERE id = ANY($1::uuid[]) AND business_id=$2 AND property_id=$3', [ids, businessId, tv.property_id]);
+        if (rows.length !== new Set(ids).size) {
+          const { rows: inBiz } = await db.query('SELECT id FROM property_maintenance_requests WHERE id = ANY($1::uuid[]) AND business_id=$2', [ids, businessId]);
+          if (inBiz.length === new Set(ids).size) fail(409, 'turnover_request_wrong_property');
+          fail(404, 'not_found');
+        }
+      }
       step.request_ids = [...new Set(ids)];
     }
     if (status === 'done') {
@@ -274,7 +293,13 @@ async function closeTurnover(businessId, id, user, role, body) {
     const tv = await turnoverFor(db, businessId, id, user, role);
     if (status === 'completed' && tv.status !== 'ready') fail(409, 'turnover_not_ready');
     if (!['open', 'ready'].includes(tv.status)) fail(409, 'turnover_closed');
-    await db.query(`UPDATE property_portfolio_units SET occupancy_status=$2, updated_at=NOW() WHERE id=$1`, [tv.unit_id, status === 'completed' ? 'occupied' : 'vacant']);
+    // G6-R57 (slice E, D-1874): cancel restores the pre-turnover occupancy
+    // remembered on the move_out_inspection step; legacy rows without it
+    // fall back to 'vacant', the previous behavior.
+    const prior = status === 'cancelled'
+      ? (Array.isArray(tv.steps) ? tv.steps.find(s => s.key === 'move_out_inspection')?.prior_occupancy : null) || 'vacant'
+      : 'occupied';
+    await db.query(`UPDATE property_portfolio_units SET occupancy_status=$2, updated_at=NOW() WHERE id=$1`, [tv.unit_id, prior]);
     const { rows: [out] } = await db.query('UPDATE property_turnovers SET status=$2, updated_at=NOW() WHERE id=$1 RETURNING *', [tv.id, status]);
     return out;
   });
@@ -348,6 +373,9 @@ async function addInvoice(businessId, user, body) {
     ({ rows: [wo] } = await pool.query(`SELECT o.*, r.property_id, r.unit_id, (SELECT COALESCE(SUM(i.amount_cents),0)::int FROM property_vendor_invoices i WHERE i.work_order_id=o.id AND i.match_status<>'rejected') AS billed
       FROM property_work_orders o JOIN property_maintenance_requests r ON r.id=o.request_id WHERE o.id::text=$1 AND o.business_id=$2`, [String(b.work_order_id), businessId]));
     if (!wo) fail(404, 'not_found');
+    // G6-R58 (slice E, D-1875): refuse invoices against non-issued work
+    // orders instead of letting cancelled-WO invoices into SPEND.
+    if (wo.status !== 'issued') fail(409, 'work_order_not_issued');
     if (wo.vendor_id !== vendor) fail(409, 'invoice_vendor_mismatch');
     propertyId = wo.property_id; unitId = wo.unit_id;
     status = wo.billed + amount <= wo.not_to_exceed_cents ? 'matched' : 'over';

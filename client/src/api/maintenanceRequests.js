@@ -17,8 +17,9 @@ export const createBusinessProperty = (businessId, payload) =>
   api.post(`/maintenance-requests/business/${businessId}/properties`, payload).then((r) => r.data?.property);
 
 // Requests assigned to the signed-in helper (their work queue).
-export const listAssignedMaintenanceRequests = () =>
-  api.get('/maintenance-requests/assigned').then((r) => r.data?.requests || []);
+// G6-8 (slice E): accepts {limit, offset}; returns the page plus total.
+export const listAssignedMaintenanceRequests = (params = {}) =>
+  api.get('/maintenance-requests/assigned', { params }).then((r) => r.data);
 
 export const updateMaintenanceRequest = (requestId, payload) =>
   api.patch(`/maintenance-requests/${requestId}`, payload).then((r) => r.data?.request);
@@ -31,8 +32,9 @@ export const getMaintenanceRequest = (requestId) =>
 
 // 323 (D-434): the signed-in occupant's own requests, with the entry-window
 // picker. The server scopes both calls to the requester; a stranger gets 404.
-export const listMyMaintenanceRequests = () =>
-  api.get('/maintenance-requests/my').then((r) => r.data?.requests || []);
+// G6-8 (slice E): accepts {limit, offset}; returns the page plus total.
+export const listMyMaintenanceRequests = (params = {}) =>
+  api.get('/maintenance-requests/my', { params }).then((r) => r.data);
 
 export const getOccupantEntry = (requestId) =>
   api.get(`/me/property/entry/${requestId}`).then((r) => r.data);

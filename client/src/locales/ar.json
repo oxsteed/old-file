@@ -4052,7 +4052,8 @@
     "continue": "متابعة",
     "confirmDeleteRule": "حذف هذه القاعدة؟",
     "confirmDeleteProduct": "حذف هذا المنتج؟",
-    "hide": "إخفاء"
+    "hide": "إخفاء",
+    "pageStatus": "عرض {from} إلى {to} من {total}"
   },
   "jobs": {
     "title": "تفاصيل الوظيفة",
@@ -12596,6 +12597,7 @@
       "resolutionPlaceholder": "ما تم إصلاحه وما يحتاج إلى موافقة أو ما يجب فوترته.",
       "saveUpdate": "حفظ التحديث",
       "alreadyConverted": "تم التحويل بالفعل",
+      "duplicateRequest": "طلب مكرر",
       "convertToJob": "تحويل إلى عمل",
       "convertApprovalPending": "لا تزال موافقة المالك قيد الانتظار لهذا الإصلاح.",
       "convertApprovalDeclined": "تم رفض موافقة المالك لهذا الإصلاح.",
@@ -51579,7 +51581,13 @@
       "request_converted": "هذا الطلب لديه مهمة بالفعل، لذا لا يمكن نقله إلى عقار آخر.",
       "property_archived": "هذا العقار مؤرشف.",
       "duplicate_property": "يوجد عقار بهذا الاسم بالفعل.",
-      "entry_consent_required": "يجب أن يمنح الساكن إذن الدخول قبل اختيار نافذة زيارة."
+      "entry_consent_required": "يجب أن يمنح الساكن إذن الدخول قبل اختيار نافذة زيارة.",
+      "duplicate_request": "هذا الطلب مكرر لطلب آخر.",
+      "work_order_not_issued": "أمر العمل لم يعد صادرًا.",
+      "schedule_inactive": "هذا الجدول غير نشط.",
+      "sla_not_alerted": "لم يتم إرسال أول تنبيه لاتفاقية مستوى الخدمة بعد.",
+      "work_order_number_conflict": "رقم أمر العمل مستخدم بالفعل. حاول مرة أخرى.",
+      "turnover_request_wrong_property": "هذا الطلب يخص عقارًا آخر."
     },
     "launch": {
       "title": "حالة الإطلاق",
@@ -52626,7 +52634,23 @@
       "relocationUntil": "العودة قبل",
       "linkedRequest": "الطلب المرتبط",
       "viewCase": "عرض الملف",
-      "noLinkedRequest": "لا يوجد طلب مرتبط"
+      "noLinkedRequest": "لا يوجد طلب مرتبط",
+      "approveVendor": "اعتماد المورّد",
+      "unlinkDuplicate": "إلغاء ربط المكرر",
+      "dueBackAt": "تاريخ الإعادة",
+      "myProperties": "عقاراتي",
+      "myPropertiesEmpty": "لم يتم تعيين أي عقارات لك بعد.",
+      "actualCost": "التكلفة الفعلية",
+      "keysToRecover": "مفاتيح يجب استرجاعها",
+      "reassignTo": "إعادة التعيين إلى {name}",
+      "revokeFor": "إلغاء وصول {name}",
+      "selectMember": "اختر عضوًا في الفريق",
+      "archiveForceConfirm": "أرشفة {label}؟ لديها {count} طلبات مفتوحة ستظل دون معالجة.",
+      "archiveEndedAssignments": "أنهى الأرشيف {count} تعيينات.",
+      "reinstateAssignments": "إعادة التعيينات",
+      "revokedAssignments": "تم إنهاء {count} تعيينات.",
+      "noKeysToRecover": "لا توجد مفاتيح لاسترجاعها.",
+      "cancelTurnover": "إلغاء التجهيز"
     },
     "ops": {
       "title": "وحدة تحكم العمليات",

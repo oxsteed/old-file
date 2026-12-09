@@ -127,7 +127,11 @@ async function vendors(businessId, { trade } = {}) {
   return { vendors: rows, trades: TRADES };
 }
 async function createVendor(businessId, user, body) {
-  const f = vendorFields(body || {}, false); const k = Object.keys(f);
+  // G6-R5 (slice E, D-1867-range): a vendor created without an explicit status
+  // starts 'pending', never 'approved'; approval is the updateVendor path.
+  const f = vendorFields(body || {}, false);
+  if (!('status' in f)) f.status = 'pending';
+  const k = Object.keys(f);
   const { rows: [v] } = await pool.query(`INSERT INTO property_vendors(business_id, created_by, ${k.join(',')}) VALUES($1,$2,${k.map((_, i) => `$${i + 3}`).join(',')}) RETURNING *`, [businessId, user, ...k.map(x => f[x])]);
   return v;
 }
@@ -214,10 +218,17 @@ async function issueWorkOrder(businessId, requestId, user, role, body) {
       }
     }
     if (r.approval_status === 'declined') fail(409, 'owner_approval_declined');
-    const { rows: [{ n }] } = await db.query('SELECT COUNT(*)::int + 1 AS n FROM property_work_orders WHERE business_id=$1', [businessId]);
+    // G6-R52 (slice E, D-1872): serialize numbering per business with an
+    // advisory lock and take MAX+1 of the numeric suffix; COUNT+1 collided
+    // under concurrency. The two conflict causes get distinct codes.
+    await db.query(`SELECT pg_advisory_xact_lock(hashtext('property_wo:' || $1::text))`, [String(businessId)]);
+    const { rows: [{ n }] } = await db.query(`SELECT COALESCE(MAX(CAST(SUBSTRING(number FROM 4) AS int)), 0) + 1 AS n FROM property_work_orders WHERE business_id=$1`, [businessId]);
     const { rows: [wo] } = await db.query(`INSERT INTO property_work_orders(business_id, request_id, vendor_id, quote_id, number, scope, not_to_exceed_cents, issued_by)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING *`, [businessId, r.id, v.id, quote?.id || null, `WO-${String(n).padStart(5, '0')}`, text(body?.scope ?? quote?.scope ?? r.title, 4000), nte, user]);
-    if (!wo) fail(409, 'work_order_open');
+    if (!wo) {
+      const { rows: [open] } = await db.query(`SELECT id FROM property_work_orders WHERE request_id=$1 AND status='issued'`, [r.id]);
+      fail(409, open ? 'work_order_open' : 'work_order_number_conflict');
+    }
     await db.query(`UPDATE property_maintenance_requests SET vendor_name=$2, estimated_cost=$3::numeric/100, status=CASE WHEN status IN ('reported','accepted') THEN 'assigned' ELSE status END, status_updated_at=NOW(), updated_at=NOW() WHERE id=$1`, [r.id, v.name, nte]);
     await event(db, r.id, user, 'work_order_issued', null, { work_order: wo.number, vendor: v.name, not_to_exceed_cents: nte });
     return { ...wo, vendor: v.name, vendor_contact: { name: v.contact_name, phone: v.phone, email: v.email } };
@@ -225,9 +236,13 @@ async function issueWorkOrder(businessId, requestId, user, role, body) {
 }
 async function closeWorkOrder(businessId, workOrderId, user, body) {
   const status = oneOf(body?.status, ['completed', 'cancelled'], 'status');
+  // G6-R35 (slice E, D-1870): capture the actual cost on close when the
+  // console supplies one; the invoice path stays authoritative.
+  const actual = cents(body?.actual_cost_cents, 'actual_cost_cents');
   const { rows: [wo] } = await pool.query(`UPDATE property_work_orders SET status=$3, completed_at=CASE WHEN $3='completed' THEN NOW() END WHERE id::text=$1 AND business_id=$2 AND status='issued' RETURNING *`, [String(workOrderId), businessId, status]);
   if (!wo) fail(404, 'not_found');
-  await event(pool, wo.request_id, user, `work_order_${status}`, null, { work_order: wo.number });
+  if (actual != null) await pool.query(`UPDATE property_maintenance_requests SET actual_cost=$2::numeric/100 WHERE id=$1 AND actual_cost IS NULL`, [wo.request_id, actual]);
+  await event(pool, wo.request_id, user, `work_order_${status}`, null, { work_order: wo.number, ...(actual != null ? { actual_cost_cents: actual } : {}) });
   return wo;
 }
 async function workOrders(businessId, { status } = {}) {

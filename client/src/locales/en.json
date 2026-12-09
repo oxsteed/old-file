@@ -4052,7 +4052,8 @@
     "continue": "Continue",
     "confirmDeleteRule": "Delete this rule?",
     "confirmDeleteProduct": "Delete this product?",
-    "hide": "Hide"
+    "hide": "Hide",
+    "pageStatus": "Showing {from} to {to} of {total}"
   },
   "jobs": {
     "title": "Job Details",
@@ -12596,6 +12597,7 @@
       "resolutionPlaceholder": "What was fixed, what still needs approval, or what should be billed.",
       "saveUpdate": "Save update",
       "alreadyConverted": "Already converted",
+      "duplicateRequest": "Duplicate request",
       "convertToJob": "Convert to job",
       "convertApprovalPending": "Owner approval is still pending for this repair.",
       "convertApprovalDeclined": "Owner approval was declined for this repair.",
@@ -51461,7 +51463,13 @@
       "request_converted": "This request already has a job, so it cannot move to another property.",
       "property_archived": "This property is archived.",
       "duplicate_property": "A property with this label already exists.",
-      "entry_consent_required": "The occupant must grant entry permission before a visit window can be selected."
+      "entry_consent_required": "The occupant must grant entry permission before a visit window can be selected.",
+      "duplicate_request": "This request is a duplicate of another request.",
+      "work_order_not_issued": "The work order is no longer issued.",
+      "schedule_inactive": "This schedule is inactive.",
+      "sla_not_alerted": "The first SLA alert has not gone out yet.",
+      "work_order_number_conflict": "The work order number is already in use. Try again.",
+      "turnover_request_wrong_property": "That request belongs to a different property."
     },
     "launch": {
       "title": "Launch status",
@@ -52508,7 +52516,23 @@
       "relocationUntil": "Return by",
       "linkedRequest": "Linked request",
       "viewCase": "View case",
-      "noLinkedRequest": "No linked request"
+      "noLinkedRequest": "No linked request",
+      "approveVendor": "Approve vendor",
+      "unlinkDuplicate": "Unlink duplicate",
+      "dueBackAt": "Due back",
+      "myProperties": "My properties",
+      "myPropertiesEmpty": "No properties assigned to you yet.",
+      "actualCost": "Actual cost",
+      "keysToRecover": "Keys to recover",
+      "reassignTo": "Reassign to {name}",
+      "revokeFor": "Revoke access for {name}",
+      "selectMember": "Select a team member",
+      "archiveForceConfirm": "Archive {label}? It has {count} open requests that will be stranded.",
+      "archiveEndedAssignments": "{count} assignments were ended by the archive.",
+      "reinstateAssignments": "Reinstate assignments",
+      "revokedAssignments": "Ended {count} assignments.",
+      "noKeysToRecover": "No keys to recover.",
+      "cancelTurnover": "Cancel turnover"
     },
     "ops": {
       "title": "Operations console",

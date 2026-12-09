@@ -385,6 +385,9 @@ exports.listBusinessRequests = async (req, res, next) => {
     const propertyId = typeof req.query.property_id === 'string' && /^[0-9a-f-]{36}$/i.test(req.query.property_id)
       ? req.query.property_id
       : null;
+    // G6-8 (slice E): pagination; default page size preserved at 100.
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 100);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
     const params = [businessId];
     let where = 'WHERE r.business_id = $1';
     if (status) {
@@ -395,6 +398,7 @@ exports.listBusinessRequests = async (req, res, next) => {
       params.push(propertyId);
       where += ` AND r.property_id = $${params.length}`;
     }
+    params.push(limit, offset);
 
     const { rows } = await pool.query(
       `SELECT r.*, u.first_name, u.last_name, u.email AS requester_email,
@@ -419,7 +423,7 @@ exports.listBusinessRequests = async (req, res, next) => {
          END,
          r.sla_target_at ASC NULLS LAST,
          r.created_at DESC
-       LIMIT 100`,
+       LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
 
@@ -478,9 +482,11 @@ exports.listBusinessRequests = async (req, res, next) => {
       return res.json({
         requests: requests.map(withoutCosts),
         stats: { ...stats, actual_cost_total: null },
+        limit,
+        offset,
       });
     }
-    return res.json({ requests, stats });
+    return res.json({ requests, stats, limit, offset });
   } catch (err) {
     next(err);
   }
@@ -856,6 +862,10 @@ exports.convertToJob = async (req, res, next) => {
     // G6-R46 (D-1827): converting a request is a job mutation.
     await requireTeamPermission(request.business_id, req.user.id, 'jobs.change_status');
     if (request.job_id) throw new AppError('Request already has a job', 409, 'state_conflict');
+    // G6-R4 (slice E, D-1867): a duplicate-linked request must not convert;
+    // the duplicate stays open for its own triage. Slice A owns the G6-R1
+    // changes on this same function; this check is the duplicate leg only.
+    if (request.duplicate_of_id) throw new AppError('Request is a duplicate of another request', 409, 'duplicate_request');
 
     // G6-R1 (D-1819): the legacy convert path published an open-budget
     // public job with no threshold, approval, or impersonation check. A
@@ -1048,17 +1058,29 @@ exports.convertToJob = async (req, res, next) => {
 
 exports.listMyRequests = async (req, res, next) => {
   try {
+    // G6-8 (slice E): pagination; default page size preserved at 100.
+    // The optional business_id filter lets the per-business history page
+    // server-side instead of paging an unfiltered list and filtering
+    // client-side.
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 100);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
+    const businessId = Number(req.query.business_id);
+    const scoped = Number.isInteger(businessId) && businessId > 0;
     const { rows } = await pool.query(
       `SELECT r.*, b.business_name
        FROM property_maintenance_requests r
        JOIN businesses b ON b.id = r.business_id
-       WHERE r.requester_id = $1
+       WHERE r.requester_id = $1 ${scoped ? 'AND r.business_id = $4' : ''}
        ORDER BY r.created_at DESC
-       LIMIT 100`,
-      [req.user.id]
+       LIMIT $2 OFFSET $3`,
+      scoped ? [req.user.id, limit, offset, businessId] : [req.user.id, limit, offset]
+    );
+    const { rows: [total] } = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM property_maintenance_requests WHERE requester_id = $1 ${scoped ? 'AND business_id = $2' : ''}`,
+      scoped ? [req.user.id, businessId] : [req.user.id]
     );
     // WP-057: the requester's history never carries the business's internal notes.
-    return res.json({ requests: (await withHydratedPhotosList(rows)).map(forTenant) });
+    return res.json({ requests: (await withHydratedPhotosList(rows)).map(forTenant), total: total.total, limit, offset });
   } catch (err) {
     next(err);
   }
@@ -1068,16 +1090,23 @@ exports.listMyRequests = async (req, res, next) => {
 // requester's history and must not silently change meaning by account role.
 exports.listAssignedRequests = async (req, res, next) => {
   try {
+    // G6-8 (slice E): pagination; default page size preserved at 100.
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 100);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
     const { rows } = await pool.query(
       `SELECT r.*, b.business_name
          FROM property_maintenance_requests r
          JOIN businesses b ON b.id = r.business_id
         WHERE r.assigned_helper_id = $1
         ORDER BY COALESCE(r.scheduled_start_at, r.created_at) ASC
-        LIMIT 100`,
+        LIMIT $2 OFFSET $3`,
+      [req.user.id, limit, offset]
+    );
+    const { rows: [total] } = await pool.query(
+      'SELECT COUNT(*)::int AS total FROM property_maintenance_requests WHERE assigned_helper_id = $1',
       [req.user.id]
     );
-    return res.json({ requests: await withHydratedPhotosList(rows) });
+    return res.json({ requests: await withHydratedPhotosList(rows), total: total.total, limit, offset });
   } catch (err) {
     next(err);
   }

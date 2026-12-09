@@ -4052,7 +4052,8 @@
     "continue": "Continuer",
     "confirmDeleteRule": "Supprimer cette règle ?",
     "confirmDeleteProduct": "Supprimer ce produit ?",
-    "hide": "Masquer"
+    "hide": "Masquer",
+    "pageStatus": "Affichage de {from} à {to} sur {total}"
   },
   "jobs": {
     "title": "Détails de la mission",
@@ -12596,6 +12597,7 @@
       "resolutionPlaceholder": "Ce qui a été réparé, ce qui doit être approuvé ou facturé.",
       "saveUpdate": "Enregistrer la mise à jour",
       "alreadyConverted": "Déjà converti",
+      "duplicateRequest": "Demande en double",
       "convertToJob": "Convertir en travail",
       "convertApprovalPending": "L’approbation du propriétaire est toujours en attente pour cette réparation.",
       "convertApprovalDeclined": "L’approbation du propriétaire a été refusée pour cette réparation.",
@@ -51461,7 +51463,13 @@
       "request_converted": "Cette demande a déjà un travail, elle ne peut pas être déplacée vers un autre bien.",
       "property_archived": "Ce bien est archivé.",
       "duplicate_property": "Un bien avec ce libellé existe déjà.",
-      "entry_consent_required": "L’occupant doit accorder l’autorisation d’entrée avant de choisir une fenêtre de visite."
+      "entry_consent_required": "L’occupant doit accorder l’autorisation d’entrée avant de choisir une fenêtre de visite.",
+      "duplicate_request": "Cette demande est un doublon d’une autre demande.",
+      "work_order_not_issued": "L’ordre de travail n’est plus émis.",
+      "schedule_inactive": "Ce planning est inactif.",
+      "sla_not_alerted": "La première alerte SLA n’a pas encore été envoyée.",
+      "work_order_number_conflict": "Le numéro d’ordre de travail est déjà utilisé. Réessayez.",
+      "turnover_request_wrong_property": "Cette demande appartient à une autre propriété."
     },
     "launch": {
       "title": "État du lancement",
@@ -52508,7 +52516,23 @@
       "relocationUntil": "Retour avant le",
       "linkedRequest": "Demande liée",
       "viewCase": "Voir le dossier",
-      "noLinkedRequest": "Aucune demande liée"
+      "noLinkedRequest": "Aucune demande liée",
+      "approveVendor": "Approuver le fournisseur",
+      "unlinkDuplicate": "Dissocier le doublon",
+      "dueBackAt": "À rendre le",
+      "myProperties": "Mes propriétés",
+      "myPropertiesEmpty": "Aucune propriété ne vous est encore attribuée.",
+      "actualCost": "Coût réel",
+      "keysToRecover": "Clés à récupérer",
+      "reassignTo": "Réattribuer à {name}",
+      "revokeFor": "Révoquer l’accès de {name}",
+      "selectMember": "Sélectionner un membre de l’équipe",
+      "archiveForceConfirm": "Archiver {label} ? Elle a {count} demandes ouvertes qui resteront sans suite.",
+      "archiveEndedAssignments": "L’archivage a mis fin à {count} attributions.",
+      "reinstateAssignments": "Rétablir les attributions",
+      "revokedAssignments": "{count} attributions terminées.",
+      "noKeysToRecover": "Aucune clé à récupérer.",
+      "cancelTurnover": "Annuler le changement"
     },
     "ops": {
       "title": "Console des opérations",

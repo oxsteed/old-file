@@ -226,6 +226,26 @@ function Roster({ businessId }) {
   );
 }
 
+// G6-R7 (slice E, D-1868): assigned non-manager staff get their properties
+// here, in My Work, instead of the owner/manager-only console.
+function MyProperties({ businessId }) {
+  const p = useBizG56(`/businesses/${businessId}/properties/mine`, 'properties');
+  if (!p.data) return p.errorText ? <section className="g56-panel"><p className="g56-error">{p.errorText}</p></section> : null;
+  return (
+    <section className="g56-panel">
+      <h3>{p.tr('myProperties')}</h3>
+      {p.data.properties.length === 0 ? <p>{p.tr('myPropertiesEmpty')}</p> : (
+        <ul className="g56-list">{p.data.properties.map((row) => (
+          <li key={row.id}>
+            {row.label}{row.address ? ` · ${row.address}` : ''} · {(row.roles || []).join(', ')} · {p.tr('openRequests')}: {row.open_requests}
+            {row.ends_at ? ` · ${p.tr('endsAt')}: ${p.time(row.ends_at)}` : ''}
+          </li>
+        ))}</ul>
+      )}
+    </section>
+  );
+}
+
 export default function TeamMemberWork({ businessId, role }) {
   const [open, setOpen] = useState(null);
   if (!businessId) return null;
@@ -238,6 +258,7 @@ export default function TeamMemberWork({ businessId, role }) {
       <Queue businessId={businessId} />
       <Day businessId={businessId} />
       <Roster businessId={businessId} />
+      {role && !['owner', 'manager'].includes(role) && <MyProperties businessId={businessId} />}
       <TeamMemberSchedule businessId={businessId} role={role} />
     </div>
   );
