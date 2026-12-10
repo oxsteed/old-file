@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * SWEEP-3/4/5/7/8/9 (2026-12-10 audit auto-fix loop): rejectImpersonated
+ * SWEEP-3/4/5/7/8/9/10/11 (2026-12-10 audit auto-fix loop): rejectImpersonated
  * coverage on the audit-request, msgTrust, messageNotify, queue-closure,
- * media-admin, and bookings mutation routes.
+ * media-admin, bookings, featureAccess, and lenderInvitations mutations.
  *
  * These tests walk the Express router stacks and assert the guard
  * middleware is mounted on the exact routes, so a future route edit cannot
@@ -19,6 +19,8 @@ const messageNotifyRouter = require('../routes/messageNotify');
 const queueClosureRouter = require('../routes/queueClosure');
 const mediaAdminRouter = require('../routes/mediaAdmin');
 const bookingsRouter = require('../routes/bookings');
+const featureAccessRouter = require('../routes/featureAccess');
+const lenderInvitationsRouter = require('../routes/lenderInvitations');
 
 const auditRequestsRouter = auditRequestsFactory();
 
@@ -171,6 +173,75 @@ describe('SWEEP-9: rejectImpersonated on messageNotify mutations', () => {
   ];
   test.each(guarded)('%s carries rejectImpersonated', (path) => {
     expectGuarded(messageNotifyRouter, path);
+  });
+});
+
+describe('SWEEP-10: rejectImpersonated on featureAccess redeem/request mutations', () => {
+  const guarded = [
+    '/sectors/redeem',
+    '/:key/redeem',
+    '/:key/request',
+  ];
+  test.each(guarded)('POST %s carries rejectImpersonated', (path) => {
+    expectGuarded(featureAccessRouter, path);
+  });
+
+  test('behavioral: an impersonated session gets 403 on redeem', async () => {
+    mockAuthState.impersonated = true;
+    const res = await request(appWith(featureAccessRouter)).post('/some-feature/redeem').send({});
+    expect(res.statusCode).toBe(403);
+    expect(res.body.code).toBe('impersonation_blocked');
+  });
+
+  test('behavioral: a non-impersonated session passes the guard on redeem', async () => {
+    mockAuthState.impersonated = false;
+    const res = await request(appWith(featureAccessRouter)).post('/some-feature/redeem').send({});
+    expect(res.statusCode).not.toBe(403);
+    expect(res.body.code).not.toBe('impersonation_blocked');
+  });
+});
+
+describe('SWEEP-11: rejectImpersonated on lenderInvitations mutations', () => {
+  const guarded = [
+    '/verify',
+    '/accept',
+    '/accept-existing',
+  ];
+  test.each(guarded)('POST %s carries rejectImpersonated', (path) => {
+    expectGuarded(lenderInvitationsRouter, path);
+  });
+
+  // /verify carries no auth middleware, so the guard's own token
+  // inspection is the whole defense: a Bearer token carrying an
+  // impersonation claim must be refused. jwt.decode does not verify a
+  // signature, so an unsigned token with the claim is enough proof.
+  function impersonationBearer() {
+    const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    return `Bearer ${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub: 'admin-1', impersonated_by: 'admin-1' })}.x`;
+  }
+
+  test('behavioral: /verify refuses a token carrying impersonation claims', async () => {
+    const res = await request(appWith(lenderInvitationsRouter))
+      .post('/verify')
+      .set('Authorization', impersonationBearer())
+      .send({ token: 'x' });
+    expect(res.statusCode).toBe(403);
+    expect(res.body.code).toBe('impersonation_blocked');
+  });
+
+  test('behavioral: /verify passes the guard without an impersonation token', async () => {
+    const res = await request(appWith(lenderInvitationsRouter))
+      .post('/verify')
+      .send({ token: 'x' });
+    expect(res.statusCode).not.toBe(403);
+    expect(res.body.code).not.toBe('impersonation_blocked');
+  });
+
+  test('behavioral: an impersonated session gets 403 on accept-existing', async () => {
+    mockAuthState.impersonated = true;
+    const res = await request(appWith(lenderInvitationsRouter)).post('/accept-existing').send({});
+    expect(res.statusCode).toBe(403);
+    expect(res.body.code).toBe('impersonation_blocked');
   });
 });
 
