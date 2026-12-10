@@ -55,6 +55,7 @@ export const listDeliveryStops = (id) => api.get(`/delivery/jobs/${id}/stops`).t
 export const addDeliveryStop = (id, payload) => mutate('post', `/delivery/jobs/${id}/stops`, payload);
 export const reorderDeliveryStops = (id, stopIds) => mutate('post', `/delivery/jobs/${id}/stops/reorder`, { stopIds });
 export const completeDeliveryStop = (id, stopId) => mutate('post', `/delivery/jobs/${id}/stops/${stopId}/complete`);
+export const skipDeliveryStop = (id, stopId, reason) => mutate('post', `/delivery/jobs/${id}/stops/${stopId}/skip`, { reason });
 // Group 9 partials Wave 2 Batch O (462/464/469/470/475): the driver
 // note on a stop (G9-A13), the free waiting notice (G9-A10), the
 // driver resume after ops ack (G9-A7), and the redelivery-attempt

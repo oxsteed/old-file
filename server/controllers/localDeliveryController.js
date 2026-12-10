@@ -991,6 +991,61 @@ exports.completeStop = async (req, res, next) => {
   } finally { client?.release(); }
 };
 
+// ── Group 9 audit fix 2026-12-10 (G9-N10, D-1910): skip a stop ──────
+// A stop that is cancelled mid-route or unreachable has no way off the
+// driver's sequence. The assigned driver skips it: the row is kept for
+// the record (status 'skipped', never hard-deleted), the skip is
+// audited as a delivery_stop_skipped activity event, and the stop drops
+// out of the pending sequence (the offline checklist and the window
+// sweep both treat only 'pending' stops as active). The actor mirrors
+// completeStop: the assigned driver only, while the job is active.
+// Virtual stops materialize first, like a completion.
+exports.skipStop = async (req, res, next) => {
+  let client;
+  try {
+    const job = await loadAuthorizedJob(req.params.id, req.user);
+    if (!stopAssigned(job, req.user)) throw new AppError('Only the assigned driver can skip a stop', 403, 'delivery_stop_forbidden');
+    if (STOP_TERMINAL_STATUSES.has(job.status)) throw new AppError('Stops cannot be skipped on a finished job', 409, 'delivery_stop_unavailable');
+    const reason = text(req.body?.reason, 500) || null;
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
+    if (!locked || STOP_TERMINAL_STATUSES.has(locked.status)) throw new AppError('Stops cannot be skipped on a finished job', 409, 'delivery_stop_unavailable');
+    await ensureJobStops(client, job);
+    let stop;
+    const virtualType = req.params.stopId === 'virtual-pickup' ? 'pickup'
+      : req.params.stopId === 'virtual-dropoff' ? 'dropoff' : null;
+    if (virtualType) {
+      ({ rows: [stop] } = await client.query(
+        `SELECT * FROM delivery_job_stops WHERE delivery_job_id = $1 AND stop_type = $2
+          ORDER BY stop_order ASC, id ASC LIMIT 1 FOR UPDATE`,
+        [job.id, virtualType],
+      ));
+    } else if (/^\d+$/.test(String(req.params.stopId))) {
+      ({ rows: [stop] } = await client.query(
+        'SELECT * FROM delivery_job_stops WHERE id = $1 AND delivery_job_id = $2 FOR UPDATE',
+        [req.params.stopId, job.id],
+      ));
+    }
+    if (!stop) throw new AppError('Delivery stop not found', 404, 'delivery_stop_not_found');
+    if (stop.status !== 'pending') throw new AppError('This stop is already done', 409, 'delivery_stop_conflict');
+    const { rows: [skipped] } = await client.query(
+      `UPDATE delivery_job_stops
+          SET status = 'skipped', completed_at = NOW(), completed_by_user_id = $2, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [stop.id, req.user.id],
+    );
+    await recordActivity(client, job.id, req.user.id, 'delivery_stop_skipped', {
+      stopId: stop.id, stopType: stop.stop_type, reason,
+    });
+    await client.query('COMMIT');
+    res.json({ success: true, stop: skipped });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    next(error);
+  } finally { client?.release(); }
+};
+
 // ── Group 9 partials Wave 2 Batch O (462/464, G9-A13, D-543) ──────
 // The driver note on a stop: route notes are no longer view-only. The
 // assigned driver writes a short note per stop (gate code, where to
