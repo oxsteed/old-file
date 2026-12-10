@@ -14,6 +14,9 @@ jest.mock('../utils/businessOwnership', () => ({
   canAccessBusinessTeam: jest.fn().mockResolvedValue(true),
   canReadBusinessFinance: jest.fn().mockResolvedValue(true),
 }));
+jest.mock('../services/permissionsService', () => ({
+  getEffectivePermissions: jest.fn().mockResolvedValue({ permissions: new Set(['jobs.change_status']) }),
+}));
 jest.mock('../middleware/scopeGates', () => ({
   businessScopeSatisfies: jest.fn().mockReturnValue(false),
 }));
@@ -498,6 +501,11 @@ describe('G6-R4 convertToJob refuses duplicates', () => {
         id: 'r1', business_id: BIZ, duplicate_of_id: 'd1', job_id: null,
         title: 'Leak', description: 'Water', category: 'plumbing', urgency: 'normal',
       }] }],
+      // G6-R46 (slice A, D-1827): requireTeamPermission runs before the
+      // duplicate check; the caller is a team member holding
+      // jobs.change_status, not the business owner.
+      [/SELECT user_id FROM businesses/, { rows: [{ user_id: 'other-owner' }] }],
+      [/FROM business_members/, { rows: [{ id: 'm1', role: 'manager' }] }],
     ]);
     const next = jest.fn();
     await maintCtrl.convertToJob(
