@@ -40807,7 +40807,8 @@
     "bannerText": "Masquée au public par {{name}}, {{date}}",
     "bannerTextUnknown": "Masquée au public",
     "bannerRestore": "Restaurer",
-    "bannerRestoring": "Restauration..."
+    "bannerRestoring": "Restauration...",
+    "bannerRestoreFailed": "Impossible de restaurer cette page. Veuillez réessayer."
   },
   "siteLinks": {
     "pageTitle": "Liens du site",

@@ -40807,7 +40807,8 @@
     "bannerText": "Hidden from the public by {{name}}, {{date}}",
     "bannerTextUnknown": "Hidden from the public",
     "bannerRestore": "Restore",
-    "bannerRestoring": "Restoring..."
+    "bannerRestoring": "Restoring...",
+    "bannerRestoreFailed": "Could not restore this page. Please try again."
   },
   "siteLinks": {
     "pageTitle": "Site Links",
