@@ -332,12 +332,15 @@ exports.sendNotification = async ({
     }
     const notificationText = tNotif(type, language, renderParams);
     const emailTranslations = tNotifEmail(type, language);
-    // S-C2 (D-1876): the Groups 5+6 catalog templates give every type a
-    // real title, but only as a FALLBACK. A caller that supplies its own
-    // title owns the wording (e.g. the cash-out settlement emails, whose
-    // subjects are specific to the event); template-first precedence
-    // silently replaced those caller titles with generic ones.
-    const finalTitle = title || notificationText.title;
+    // D-1887 (supersedes D-1883): the template title wins over a caller
+    // title. The template is the curated, localized source of truth: a
+    // Spanish recipient gets the Spanish title, never the caller's
+    // English one (staffNotificationLocalization pins this). D-1883
+    // flipped this to caller-first to save the cash-out subjects, but
+    // that broke localization for every staff type. The cash-out
+    // subjects are fixed at the source instead: the S-C2 templates for
+    // credit_cashout_paid/failed now carry the specific wording.
+    const finalTitle = notificationText.title || title;
     const translationBody = notificationText.body || '';
     // S-19: a structured (params) notification whose localized template
     // interpolates those params uses the template alone; appending the caller's English body would

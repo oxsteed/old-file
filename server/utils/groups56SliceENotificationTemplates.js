@@ -247,11 +247,11 @@ exports.groups56SliceENotifications = {
     body: empty,
   },
   credit_cashout_failed: {
-    title: t('Cash-out failed', 'El retiro falló', 'Échec du retrait', 'Retrè a echwe', 'فشل السحب'),
+    title: t('Your cash-out failed', 'Tu retiro falló', 'Votre retrait a échoué', 'Retrè ou a echwe', 'فشل سحبك'),
     body: empty,
   },
   credit_cashout_paid: {
-    title: t('Cash-out sent', 'Retiro enviado', 'Retrait envoyé', 'Retrè a voye', 'تم إرسال السحب'),
+    title: t('Your cash-out was paid', 'Tu retiro fue pagado', 'Votre retrait a été payé', 'Retrè ou a peye', 'تم دفع سحبك'),
     body: empty,
   },
   support_follow_up_due: {
