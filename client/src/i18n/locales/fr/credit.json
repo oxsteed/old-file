@@ -139,6 +139,8 @@
   "creditApplyPartnerTerminated": "Partenaire fermé",
   "creditApplyPartnerStatusReason": "Motif : {{reason}}",
   "creditApplyPartnerStatusChangedAt": "Modifié le {{date}}",
+  "creditApplyParticipantStatusReason": "Motif : {{reason}}",
+  "creditApplyParticipantStatusChangedAt": "Modifié le {{date}}",
   "creditApplyStatusSuspended": "Demande suspendue",
   "creditApplyChecklistBlocked": "Bloqué",
   "creditApplyChecklistDetailApprovalRequested": "Approbation demandée, en attente d'un deuxième administrateur.",

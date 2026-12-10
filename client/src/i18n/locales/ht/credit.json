@@ -139,6 +139,8 @@
   "creditApplyPartnerTerminated": "Patenè fèmen",
   "creditApplyPartnerStatusReason": "Rezon: {{reason}}",
   "creditApplyPartnerStatusChangedAt": "Chanje {{date}}",
+  "creditApplyParticipantStatusReason": "Rezon: {{reason}}",
+  "creditApplyParticipantStatusChangedAt": "Chanje {{date}}",
   "creditApplyStatusSuspended": "Aplikasyon sispann",
   "creditApplyChecklistBlocked": "Bloke",
   "creditApplyChecklistDetailApprovalRequested": "Apwobasyon yo mande, n ap tann yon dezyèm administratè.",

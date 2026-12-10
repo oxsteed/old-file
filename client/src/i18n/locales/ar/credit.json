@@ -139,6 +139,8 @@
   "creditApplyPartnerTerminated": "تم إغلاق الشريك",
   "creditApplyPartnerStatusReason": "السبب: {{reason}}",
   "creditApplyPartnerStatusChangedAt": "تم التغيير في {{date}}",
+  "creditApplyParticipantStatusReason": "السبب: {{reason}}",
+  "creditApplyParticipantStatusChangedAt": "تم التغيير في {{date}}",
   "creditApplyStatusSuspended": "الطلب موقوف",
   "creditApplyChecklistBlocked": "محظور",
   "creditApplyChecklistDetailApprovalRequested": "تم طلب الموافقة، بانتظار مسؤول ثانٍ.",

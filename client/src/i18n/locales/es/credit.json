@@ -139,6 +139,8 @@
   "creditApplyPartnerTerminated": "Socio cerrado",
   "creditApplyPartnerStatusReason": "Motivo: {{reason}}",
   "creditApplyPartnerStatusChangedAt": "Cambiado el {{date}}",
+  "creditApplyParticipantStatusReason": "Motivo: {{reason}}",
+  "creditApplyParticipantStatusChangedAt": "Cambiado el {{date}}",
   "creditApplyStatusSuspended": "Solicitud suspendida",
   "creditApplyChecklistBlocked": "Bloqueado",
   "creditApplyChecklistDetailApprovalRequested": "Aprobación solicitada, a la espera de un segundo administrador.",

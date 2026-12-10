@@ -274,6 +274,50 @@ describeDb('Group 13 Slice 4i: understand limits (691-695)', () => {
     expect(await notificationsFor(owner.id, 'credit_participant_status_changed')).toHaveLength(1);
   });
 
+  // G13-C1: a directly-suspended participant is told why — the reason
+  // travels in the notice body and data, and the apply-page read
+  // surfaces the latest suspension reason + date from the audit event.
+  test('G13-C1: suspending a participant notifies the owner with the reason, and getParticipant surfaces it', async () => {
+    const { suspendParticipant, getParticipant } = require('../services/oxsteedCreditParticipantService');
+    const owner = await makeUser();
+    const { rows: [business] } = await pool.query(
+      `INSERT INTO businesses (user_id, business_name, is_primary, is_active)
+       VALUES ($1, 'Fixture Business', TRUE, TRUE) RETURNING id`,
+      [owner.id],
+    );
+    const participant = await seedParticipant({
+      participantType: 'business', businessId: business.id, status: 'active', diditVerified: true,
+    });
+    const result = await suspendParticipant({
+      participantId: participant.id, actorUserId: admin.id, reason: 'Repeated chargebacks',
+    });
+    expect(result.participant.status).toBe('suspended');
+    expect(result.replayed).toBe(false);
+    const notes = await notificationsFor(owner.id, 'credit_participant_status_changed');
+    expect(notes).toHaveLength(1);
+    expect(notes[0].body).toContain('suspended');
+    expect(notes[0].body).toContain('Reason: Repeated chargebacks');
+    expect(notes[0].data.status).toBe('suspended');
+    expect(notes[0].data.status_reason).toBe('Repeated chargebacks');
+    const read = await getParticipant(participant.id);
+    expect(read.status).toBe('suspended');
+    expect(read.statusReason).toBe('Repeated chargebacks');
+    expect(read.statusChangedAt).toBeTruthy();
+  });
+
+  // G13-C1: the apply page renders the participant's own suspension
+  // reason + date next to the status, mirroring the D-576 partner block.
+  test('G13-C1: the apply page renders the participant suspension reason', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const page = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'client', 'src', 'pages', 'CreditApplyPage.jsx'),
+      'utf8',
+    );
+    expect(page).toContain(`t('creditApplyParticipantStatusReason'`);
+    expect(page).toContain(`t('creditApplyParticipantStatusChangedAt'`);
+  });
+
   // 694: admin enrollment notifies the enrolled subject.
   test('694: enroll notifies the enrolled subject of the pending status', async () => {
     const { enrollParticipant } = require('../services/oxsteedCreditParticipantService');
