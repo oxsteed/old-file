@@ -660,7 +660,7 @@ router.get('/categories', async (req, res) => {
   }
 });
 
-// GET /api/tool-rentals/browse?category=&city=&name=&priceMin=&priceMax=&sort=&limit=30&startDate=&endDate=
+// GET /api/tool-rentals/browse?category=&city=&name=&priceMin=&priceMax=&subTypes=&sort=&limit=30&startDate=&endDate=
 // Group 11 item 562: a browse-level date filter. When startDate+endDate are
 // given, listings with an overlapping live booking (pending / invoice_sent /
 // payment_confirmed, same overlap rule as createBooking) are excluded, so
