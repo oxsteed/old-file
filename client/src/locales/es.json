@@ -13228,7 +13228,7 @@
     "topUpTitle": "Registrar un monto planeado",
     "topUpAmount": "Monto",
     "topUpSubmit": "Registrar monto",
-    "topUpNote": "Esto solo actualiza tu plan. No se mueve dinero ni se aparta nada.",
+    "topUpNote": "Este monto se retiene como Crédito OxSteed hasta que se contrate el trabajo o se cancele el plan. Aún no se gasta.",
     "suggestionsTitle": "Necesidades sugeridas",
     "suggestionRepeat": "Planificar de nuevo: {{title}} (hace {{days}} días)",
     "findHelper": "Buscar ayudante",

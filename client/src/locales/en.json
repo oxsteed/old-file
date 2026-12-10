@@ -13228,7 +13228,7 @@
     "topUpTitle": "Log a planned amount",
     "topUpAmount": "Amount",
     "topUpSubmit": "Log amount",
-    "topUpNote": "This only updates your plan. No money moves and nothing is set aside.",
+    "topUpNote": "This amount is held as OxSteed Credit until the job is hired or the plan is cancelled. It is not spent yet.",
     "suggestionsTitle": "Suggested planned needs",
     "suggestionRepeat": "Plan again: {{title}} ({{days}} days since last)",
     "findHelper": "Find a helper",

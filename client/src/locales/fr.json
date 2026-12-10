@@ -13228,7 +13228,7 @@
     "topUpTitle": "Noter un montant prévu",
     "topUpAmount": "Montant",
     "topUpSubmit": "Noter un montant",
-    "topUpNote": "Cela met seulement votre plan à jour. Aucun argent ne bouge et rien n'est mis de côté.",
+    "topUpNote": "Ce montant est retenu en Crédit OxSteed jusqu'à l'embauche pour le travail ou l'annulation du plan. Il n'est pas encore dépensé.",
     "suggestionsTitle": "Besoins suggérés",
     "suggestionRepeat": "Planifier à nouveau : {{title}} (il y a {{days}} jours)",
     "findHelper": "Trouver un aide",
