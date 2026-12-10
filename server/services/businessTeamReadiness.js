@@ -37,9 +37,21 @@ async function read(businessId,userId){
  const {rows:tasks}=await pool.query(`SELECT t.*,t.status='open' AND t.due_at<NOW() AS overdue,u.first_name,u.last_name,j.title AS job_title FROM business_team_tasks t LEFT JOIN users u ON u.id=t.assignee_id LEFT JOIN jobs j ON j.id=t.job_id WHERE t.business_id=$1 AND ($3::boolean OR t.assignee_id=$2 OR t.created_by=$2) ORDER BY (t.status='open') DESC,t.due_at LIMIT 100`,[businessId,userId,owner]);
  const {rows:[counts]}=await pool.query("SELECT COUNT(*)::int AS overdue FROM business_team_tasks WHERE business_id=$1 AND ($3::boolean OR assignee_id=$2 OR created_by=$2) AND status='open' AND due_at<NOW()",[businessId,userId,owner]);
  const members=canAllocate?(await pool.query("SELECT u.id,u.first_name,u.last_name,bm.id AS membership_id,bm.permission_version,bm.access_valid_until FROM users u LEFT JOIN business_members bm ON bm.business_id=$1 AND bm.member_id=u.id AND bm.status='active' WHERE u.id=$2 OR bm.id IS NOT NULL ORDER BY u.first_name,u.id LIMIT 200",[businessId,business.user_id])).rows:[];
+ // D-1860 (G5-R17): managers holding documents.manage may publish
+ // scoped documents. The route enforces the grant; the read exposes the
+ // flag so the form renders for exactly those managers (the owner
+ // always can).
+ let canPublishDocuments=owner;
+ if(!owner&&membership?.role==='manager'){
+  try{
+   const {getEffectivePermissions}=require('./permissionsService');
+   const {permissions}=await getEffectivePermissions({businessId,userId:String(userId),role:membership.role,membershipId:membership.id});
+   canPublishDocuments=permissions.has('documents.manage');
+  }catch{canPublishDocuments=false;}
+ }
  const offboarding=owner?(await pool.query(`SELECT r.id,r.reason,r.removed_at,r.retain_until,r.team_tasks_reassigned,r.crew_tasks_reassigned,r.corrective_actions_reassigned,r.pins_deactivated,r.drawers_flagged,u.first_name,u.last_name FROM staff_offboarding_records r LEFT JOIN users u ON u.id=r.user_id WHERE r.business_id=$1 ORDER BY r.removed_at DESC LIMIT 100`,[businessId])).rows:[];
  const expiryHistory=owner?(await pool.query('SELECT membership_id,event,expires_at,created_at FROM business_membership_expiry_history WHERE business_id=$1 ORDER BY id DESC LIMIT 100',[businessId])).rows:[];
- return {owner,canAllocate,documents,history,tasks,members,offboarding,expiryHistory,access_valid_until:membership?.access_valid_until||null,overdue_count:counts.overdue};
+ return {owner,canAllocate,canPublishDocuments,documents,history,tasks,members,offboarding,expiryHistory,access_valid_until:membership?.access_valid_until||null,overdue_count:counts.overdue};
 }
 async function publish(businessId,userId,body){
  if(!['guide','policy'].includes(body?.kind)||!Number.isInteger(body.expectedVersion)||body.expectedVersion<0)fail(400,'validation_failed');const title=text(body.title,200),content=text(body.body,4000);
@@ -49,8 +61,10 @@ async function publish(businessId,userId,body){
  const jobId=body.job_id==null?null:(uuid(body.job_id)?String(body.job_id):fail(400,'validation_failed'));
  const assigneeId=body.assignee_id==null?null:(uuid(body.assignee_id)?String(body.assignee_id):fail(400,'validation_failed'));
  return withTransaction(pool,async db=>{
-  const {owner,business}=await actor(db,businessId,userId);
-  if(!owner)fail(403,'access_required');
+  const {owner,business,membership}=await actor(db,businessId,userId);
+  // D-1860 (G5-R17): owner or manager; the route's documents.manage
+  // grant is the actual gate, this is the role half.
+  if(!owner&&membership?.role!=='manager')fail(403,'access_required');
   if(jobId&&!(await jobBelongsToBusiness(db,jobId,businessId,business.user_id)))fail(404,'not_found');
   if(assigneeId&&assigneeId!==String(business.user_id)&&!(await db.query("SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active' AND (access_valid_until IS NULL OR access_valid_until>NOW()) FOR SHARE",[businessId,assigneeId])).rows.length)fail(404,'not_found');
   await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`team-document:${businessId}:${body.kind}:${jobId||''}:${assigneeId||''}`]);

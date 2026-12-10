@@ -75,4 +75,100 @@ const storeBoundary = (locCol, bizParam, userParam) => `(${locCol} IS NULL OR NO
   OR EXISTS (SELECT 1 FROM restaurant_location_memberships lm JOIN business_members bm ON bm.id=lm.membership_id
     WHERE bm.business_id=${bizParam} AND bm.member_id=${userParam} AND bm.status='active' AND lm.status='active' AND lm.location_id=${locCol}))`;
 
-module.exports = { storeBoundary, ACTIVE_MEMBER, STAFF_SQL, OPEN_STATUSES, tz, isStaff, workedAppointment, canManage, routeTarget, fitFor };
+// G5-R10/R22 (slice B, D-1835/D-1836): move a day's appointments with a
+// shift (or an absence window). The shift's date + wall-clock times convert
+// to instants in the business time zone; an end at or before the start is
+// an overnight shift ending the next day.
+async function shiftWindow(db, businessId, shift) {
+  const zone = await tz(db, businessId);
+  const date = shift.shift_date instanceof Date ? shift.shift_date.toISOString().slice(0, 10) : String(shift.shift_date).slice(0, 10);
+  const start = String(shift.start_time).slice(0, 8);
+  const end = String(shift.end_time).slice(0, 8);
+  const { rows: [w] } = await db.query(
+    `SELECT (($1::date + $2::time) AT TIME ZONE $4) AS start_at,
+            ((CASE WHEN $3::time <= $2::time THEN (($1::date + 1) + $3::time) ELSE ($1::date + $3::time) END) AT TIME ZONE $4) AS end_at`,
+    [date, start, end, zone]);
+  return w;
+}
+
+const WORK_APPT_SELECT = `SELECT a.id, a.start_time, a.end_time, a.customer_name, s.name AS service_name
+  FROM business_appointments a LEFT JOIN business_services s ON s.id = a.service_id`;
+
+// Move the appointments overlapping [startAt, endAt) from one member to
+// another, staff rows plus crew spots, in the caller's transaction. A move
+// resets a pending dispatch so the new assignee must confirm, and writes an
+// assignment event per moved visit (source: coverage / shift_swap /
+// delegation). When the covering member already holds an overlapping
+// appointment of their own, the move must not double-book them: with
+// partial=false the whole move is refused ({ blocked: true, conflicts:
+// the cover's own clashing appointments }); with partial=true only the
+// clashing visits are skipped ({ skipped: [...] }) and the rest still move.
+async function reassignWindowWork(db, { businessId, fromUserId, toUserId, startAt, endAt, source, partial = false, actorId = null }) {
+  const statuses = OPEN_STATUSES;
+  const { rows: staffAppts } = await db.query(
+    `${WORK_APPT_SELECT} WHERE a.business_id=$1 AND a.staff_id=$2 AND a.status = ANY($5::text[])
+       AND a.start_time < $4 AND a.end_time > $3 ORDER BY a.start_time`,
+    [businessId, fromUserId, startAt, endAt, statuses]);
+  const { rows: crewAppts } = await db.query(
+    `${WORK_APPT_SELECT} JOIN business_appointment_crew c ON c.appointment_id = a.id
+      WHERE a.business_id=$1 AND c.user_id=$2 AND c.attendance <> 'declined' AND a.status = ANY($5::text[])
+        AND a.start_time < $4 AND a.end_time > $3 ORDER BY a.start_time`,
+    [businessId, fromUserId, startAt, endAt, statuses]);
+  const staffIds = new Set(staffAppts.map(a => String(a.id)));
+  const crewOnly = crewAppts.filter(a => !staffIds.has(String(a.id)));
+  const candidates = [...staffAppts, ...crewOnly];
+  const candidateIds = candidates.map(a => String(a.id));
+  // The cover's own overlapping work, excluding the visits being moved.
+  const { rows: coverAppts } = await db.query(
+    `${WORK_APPT_SELECT} WHERE a.business_id=$1 AND a.status = ANY($5::text[])
+       AND a.start_time < $4 AND a.end_time > $3
+       AND (a.staff_id=$2 OR EXISTS (SELECT 1 FROM business_appointment_crew c WHERE c.appointment_id=a.id AND c.user_id=$2 AND c.attendance <> 'declined'))
+       AND NOT (a.id::text = ANY($6::text[])) ORDER BY a.start_time`,
+    [businessId, toUserId, startAt, endAt, statuses, candidateIds]);
+  const overlaps = (a, b) => new Date(a.start_time) < new Date(b.end_time) && new Date(a.end_time) > new Date(b.start_time);
+  const clashesFor = (candidate) => coverAppts.filter(c => overlaps(candidate, c));
+  const blocked = candidates.filter(c => clashesFor(c).length > 0);
+  if (blocked.length && !partial) {
+    const clashIds = new Set(blocked.flatMap(c => clashesFor(c)).map(c => String(c.id)));
+    return { blocked: true, conflicts: coverAppts.filter(c => clashIds.has(String(c.id))), moved: [], movedCrew: 0, skipped: [] };
+  }
+  const moving = partial ? candidates.filter(c => !blocked.includes(c)) : candidates;
+  const moved = [];
+  for (const a of moving) {
+    if (staffIds.has(String(a.id))) {
+      await db.query(`UPDATE business_appointments SET staff_id=$2, updated_at=NOW(),
+          dispatch_status = CASE WHEN dispatch_status IS NULL THEN NULL ELSE 'pending' END,
+          dispatch_responded_at = CASE WHEN dispatch_status IS NULL THEN dispatch_responded_at ELSE NULL END
+        WHERE id=$1 AND staff_id=$3 AND status = ANY($4::text[])`,
+        [a.id, toUserId, fromUserId, statuses]);
+      await db.query(`INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source)
+        VALUES($1,$2,$3,$4,$5,$6)`, [a.id, businessId, fromUserId, toUserId, actorId || toUserId, source]);
+      moved.push(a.id);
+    }
+  }
+  let movedCrew = 0;
+  for (const a of moving) {
+    if (staffIds.has(String(a.id))) continue; // staff move above already owns it
+    const { rows: [holder] } = await db.query(
+      'SELECT staff_id, EXISTS (SELECT 1 FROM business_appointment_crew WHERE appointment_id=$1 AND user_id=$2) AS already_crew FROM business_appointments WHERE id=$1',
+      [a.id, toUserId]);
+    if (holder && (String(holder.staff_id) === String(toUserId) || holder.already_crew)) {
+      // The cover already holds this visit (as staff or crew): drop the
+      // old member's crew spot instead of duplicating the cover onto it.
+      await db.query('DELETE FROM business_appointment_crew WHERE appointment_id=$1 AND user_id=$2', [a.id, fromUserId]);
+    } else {
+      const { rowCount } = await db.query(
+        'UPDATE business_appointment_crew SET user_id=$2 WHERE appointment_id=$1 AND user_id=$3', [a.id, toUserId, fromUserId]);
+      movedCrew += rowCount || 0;
+    }
+  }
+  return { blocked: false, conflicts: [], moved, movedCrew, skipped: blocked.map(b => ({ ...b, conflicts_with: clashesFor(b) })) };
+}
+
+// Shift-shaped wrapper: the shift row carries a date + wall-clock times.
+async function reassignShiftWork(db, opts) {
+  const w = await shiftWindow(db, opts.businessId, opts.shift);
+  return reassignWindowWork(db, { ...opts, startAt: w.start_at, endAt: w.end_at });
+}
+
+module.exports = { storeBoundary, ACTIVE_MEMBER, STAFF_SQL, OPEN_STATUSES, tz, isStaff, workedAppointment, canManage, routeTarget, fitFor, shiftWindow, reassignWindowWork, reassignShiftWork };

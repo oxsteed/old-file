@@ -63,6 +63,9 @@ export default function JobExceptions({ jobId, canRaise }) {
   };
 
   if (!data && !error) return null;
+  // D-1864 (G5-R25): a viewer the server does not admit (not the client,
+  // the helper, or a linked business member) sees nothing, not an error.
+  if (!data && error === 'job_not_found') return null;
   const cats = KINDS[f.kind] || [];
   const exceptions = data?.exceptions || [];
   return (

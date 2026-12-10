@@ -92,9 +92,43 @@ const businessTeamNotifications = {
     title: t('A shift cover was decided', 'Se decidió una cobertura de turno', 'Un remplacement de quart a été décidé', 'Yo pran desizyon sou yon ranplasman ekip', 'تم البت في تغطية وردية'),
     body: t('Open My work to see whether it was approved and your schedule.', 'Abre Mi trabajo para ver si se aprobó y tu horario.', 'Ouvrez Mon travail pour voir s’il a été approuvé et votre planning.', 'Louvri Travay mwen pou wè si yo apwouve l ak orè ou.', 'افتح عملي لمعرفة ما إذا تمت الموافقة عليها ولرؤية جدولك.'),
   },
+  // G5-R13 (slice B, D-1838): a teammate asks for cover: every other
+  // active member hears about it, not only the manager.
+  business_coverage_requested: {
+    title: t('A teammate needs a shift covered', 'Un compañero necesita que cubran su turno', 'Un collègue cherche un remplaçant pour son quart', 'Yon kolèg bezwen yon moun pou kouvri ekip li', 'أحد الزملاء يحتاج إلى من يغطي ورديته'),
+    body: t('A teammate asked for cover. Open My work to claim it.', 'Un compañero pidió cobertura. Abre Mi trabajo para tomarla.', 'Un collègue demande un remplacement. Ouvrez Mon travail pour le prendre.', 'Yon kolèg mande ranplasman. Louvri Travay mwen pou pran li.', 'طلب أحد الزملاء تغطية. افتح عملي لتتولاها.'),
+  },
+  // G5-R11/R12 (slice B, D-1838): the swap chain: target asked, target
+  // answered (manager + requester hear), decision made, request expired.
+  business_shift_swap_requested: {
+    title: t('A teammate asked to swap shifts', 'Un compañero pidió intercambiar turnos', 'Un collègue demande un échange de quarts', 'Yon kolèg mande echanje ekip', 'طلب أحد الزملاء تبديل الورديات'),
+    body: t('You were named as the swap target. Accept or decline in My work.', 'Te nombraron como objetivo del intercambio. Acepta o rechaza en Mi trabajo.', 'Vous êtes la cible de l’échange. Acceptez ou refusez dans Mon travail.', 'Yo chwazi w kòm sib echanj la. Aksepte oswa refize nan Travay mwen.', 'تم تسميتك كطرف في التبديل. اقبل أو ارفض في عملي.'),
+  },
+  business_shift_swap_target_accepted: {
+    title: t('A swap target accepted', 'El objetivo del intercambio aceptó', 'La cible de l’échange a accepté', 'Sib echanj la aksepte', 'قبل طرف التبديل'),
+    body: t('A teammate accepted a shift swap. Approve or decline it in the schedule.', 'Un compañero aceptó un intercambio de turno. Apruébalo o recházalo en el horario.', 'Un collègue a accepté un échange de quart. Approuvez ou refusez dans le planning.', 'Yon kolèg aksepte yon echanj ekip. Apwouve oswa refize nan orè a.', 'قبل أحد الزملاء تبديل وردية. وافق أو ارفض في الجدول.'),
+  },
+  business_shift_swap_target_declined: {
+    title: t('A swap target declined', 'El objetivo del intercambio rechazó', 'La cible de l’échange a refusé', 'Sib echanj la refize', 'رفض طرف التبديل'),
+    body: t('A teammate declined your shift swap request.', 'Un compañero rechazó tu solicitud de intercambio de turno.', 'Un collègue a refusé votre demande d’échange de quart.', 'Yon kolèg refize demann echanj ekip ou.', 'رفض أحد الزملاء طلب تبديل ورديتك.'),
+  },
+  business_shift_swap_decided: {
+    title: t('A shift swap was decided', 'Se decidió un intercambio de turno', 'Un échange de quarts a été décidé', 'Yo pran desizyon sou yon echanj ekip', 'تم البت في تبديل وردية'),
+    body: t('Open My work to see the decision and your schedule.', 'Abre Mi trabajo para ver la decisión y tu horario.', 'Ouvrez Mon travail pour voir la décision et votre planning.', 'Louvri Travay mwen pou wè desizyon an ak orè ou.', 'افتح عملي لرؤية القرار وجدولك.'),
+  },
+  business_shift_swap_expired: {
+    title: t('A shift swap expired', 'Un intercambio de turno venció', 'Un échange de quarts a expiré', 'Yon echanj ekip ekspire', 'انتهت صلاحية تبديل وردية'),
+    body: t('A shift swap request expired because its shift passed.', 'Una solicitud de intercambio de turno venció porque su turno ya pasó.', 'Une demande d’échange de quart a expiré car son quart est passé.', 'Yon demann echanj ekip ekspire paske ekip la pase.', 'انتهت صلاحية طلب تبديل وردية لأن موعد ورديته قد مر.'),
+  },
   business_job_follow_up: {
     title: t('A job needs a follow-up', 'Un trabajo necesita seguimiento', 'Une intervention nécessite un suivi', 'Yon travay bezwen yon swivi', 'عمل يحتاج إلى متابعة'),
     body: t('The completion record asks for a follow-up visit or call.', 'El registro de finalización pide una visita o llamada de seguimiento.', 'Le compte rendu demande une visite ou un appel de suivi.', 'Rapò fen travay la mande yon vizit oswa yon apèl swivi.', 'يطلب سجل الإنجاز زيارة أو مكالمة متابعة.'),
+  },
+  // D-1865 (G5-R26): the route target is told when a member saves an
+  // end-of-shift review, so the review is read the same day.
+  business_end_of_shift_review: {
+    title: t('{memberName} saved an end-of-shift review', '{memberName} guardó una revisión de fin de turno', '{memberName} a enregistré un bilan de fin de poste', '{memberName} anrejistre yon revizyon fen chanjman', 'حفظ {memberName} مراجعة نهاية المناوبة'),
+    body: t('Review it in the owner console. It may list unresolved items for tomorrow.', 'Revísala en la consola del dueño. Puede listar pendientes para mañana.', 'Consultez-la dans la console du propriétaire. Elle peut lister des points non résolus pour demain.', 'Revize l nan konsòl pwopriyetè a. Li ka bay lis bagay ki pa rezoud pou demen.', 'راجعها في لوحة المالك. قد تسرد عناصر غير محسومة للغد.'),
   },
   business_feedback_follow_up: {
     title: t('Low customer rating to follow up', 'Calificación baja de un cliente para dar seguimiento', 'Note client basse à suivre', 'Yon kliyan bay yon nòt ki ba, fè swivi', 'تقييم منخفض من عميل يحتاج إلى متابعة'),
@@ -149,6 +183,10 @@ const businessTeamNotifications = {
     title: t('Property handed over', 'Propiedad transferida', 'Propriété transférée', 'Pwopriyete transfere', 'تم تسليم العقار'),
     body: t('{property} now has a new manager.', '{property} ahora tiene un nuevo administrador.', '{property} a maintenant un nouveau gestionnaire.', '{property} gen yon nouvo manadjè kounye a.', 'لدى {property} مدير جديد الآن.'),
   },
+  property_transferred: {
+    title: t('Property transferred', 'Propiedad transferida a otro negocio', 'Propriété transférée à une autre entreprise', 'Pwopriyete transfere nan yon lòt biznis', 'تم نقل العقار إلى نشاط تجاري آخر'),
+    body: t('{property} moved to another business of yours, with its open work and converted jobs.', '{property} se trasladó a otro negocio tuyo, con su trabajo abierto y sus trabajos convertidos.', '{property} a été transférée vers une autre de vos entreprises, avec ses travaux ouverts et ses tâches converties.', '{property} te deplase nan yon lòt biznis ou, ak travay ki ouvè yo ak travay ki konvèti yo.', 'نُقل {property} إلى نشاط تجاري آخر لك، مع أعماله المفتوحة ومهامه المحوّلة.'),
+  },
   property_contact_updated: {
     title: t('Your property contact changed', 'Cambió tu contacto de la propiedad', 'Votre contact pour la propriété a changé', 'Kontak pwopriyete ou chanje', 'تغيّر جهة الاتصال الخاصة بعقارك'),
     body: t('Your management contact for {property} changed. Open requests continue as before.', 'Tu contacto de administración para {property} cambió. Las solicitudes abiertas siguen igual.', 'Votre contact de gestion pour {property} a changé. Les demandes ouvertes continuent.', 'Kontak jesyon w pou {property} chanje. Demann ki ouvè yo kontinye.', 'تغيّرت جهة الإدارة لعقار {property}. تستمر الطلبات المفتوحة كما هي.'),
@@ -164,6 +202,10 @@ const businessTeamNotifications = {
   property_approval_decided: {
     title: t('Owner decision received', 'Decisión del propietario recibida', 'Décision du propriétaire reçue', 'Desizyon pwopriyetè a rive', 'وصل قرار المالك'),
     body: t('The owner decided on {title} at {property}.', 'El propietario decidió sobre {title} en {property}.', 'Le propriétaire a statué sur {title} à {property}.', 'Pwopriyetè a deside sou {title} nan {property}.', 'قرر المالك بشأن {title} في {property}.'),
+  },
+  property_invoice_decided: {
+    title: t('Over-limit invoice decided', 'Factura sobre el límite decidida', 'Facture au-dessus du plafond décidée', 'Fakti ki depase limit la deside', 'تم البت في فاتورة تجاوزت الحد'),
+    body: t('An invoice for {property} over the agreed limit was decided. Open the console to review it.', 'Se decidió una factura de {property} que superaba el límite acordado. Abre la consola para revisarla.', 'Une facture de {property} au-dessus du plafond convenu a été décidée. Ouvrez la console pour la vérifier.', 'Yo deside yon fakti pou {property} ki te depase limit yo te dakò a. Louvri konsole la pou revize l.', 'تم البت في فاتورة تخص {property} تجاوزت الحد المتفق عليه. افتح وحدة التحكم لمراجعتها.'),
   },
   property_entry_scheduled: {
     title: t('Choose a visit time', 'Elige un horario de visita', 'Choisissez une heure de visite', 'Chwazi yon lè pou vizit la', 'اختر موعد الزيارة'),

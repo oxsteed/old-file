@@ -103,6 +103,8 @@ const NOTIFICATION_TYPES = [
   { type: 'booking_transferred', group: 'work' },
   // G5-11 (260): a pending business booking dispatched to a member.
   { type: 'booking_dispatched', group: 'work' },
+  // G5-R3 (slice B, D-1837): a dispatched booking returned to the queue.
+  { type: 'booking_dispatch_returned', group: 'work' },
   { type: 'booking_request_new', group: 'work' },
   { type: 'booking_reschedule_accepted', group: 'work' },
   { type: 'booking_reschedule_declined', group: 'work' },
@@ -577,6 +579,8 @@ const NOTIFICATION_TYPES = [
   // role/permission-change notice.
   { type: 'member_role_changed', group: 'other' },
   { type: 'membership_expiring', group: 'other' },
+  // D-1866 (G5-R35): a scheduled end date was cleared.
+  { type: 'membership_expiry_cleared', group: 'other' },
   { type: 'metric_threshold_alert', group: 'other' },
   { type: 'reengagement_nudge', group: 'other' },
   { type: 'watchlist_booking', group: 'other' },
@@ -605,12 +609,22 @@ const NOTIFICATION_TYPES = [
   { type: 'business_work_exception_updated', group: 'work' },
   { type: 'job_exception_raised', group: 'work' },
   { type: 'job_exception_updated', group: 'work' },
+  // D-1855 (G5-R23): the client confirms the helper showed up.
+  { type: 'job_attendance_customer_confirmed', group: 'work' },
   { type: 'business_crew_allocated', group: 'work' },
   { type: 'business_crew_declined', group: 'work' },
   { type: 'business_team_mention', group: 'work' },
   { type: 'business_coverage_claimed', group: 'work' },
   { type: 'business_coverage_decided', group: 'work' },
+  { type: 'business_coverage_requested', group: 'work' },
+  { type: 'business_shift_swap_requested', group: 'work' },
+  { type: 'business_shift_swap_target_accepted', group: 'work' },
+  { type: 'business_shift_swap_target_declined', group: 'work' },
+  { type: 'business_shift_swap_decided', group: 'work' },
+  { type: 'business_shift_swap_expired', group: 'work' },
   { type: 'business_job_follow_up', group: 'work' },
+  // D-1865 (G5-R26): an end-of-shift review was saved.
+  { type: 'business_end_of_shift_review', group: 'work' },
   { type: 'business_feedback_follow_up', group: 'work' },
   { type: 'business_feedback_for_you', group: 'work' },
   { type: 'business_shift_handover', group: 'work' },
@@ -621,12 +635,17 @@ const NOTIFICATION_TYPES = [
   { type: 'business_delegation_answered', group: 'work' },
   { type: 'business_delegation_visits', group: 'work' },
   { type: 'business_member_left', group: 'work' },
+  // D-1866 (G5-R37): the rehire-accept call site emits member_rehired;
+  // catalog it so the N3 sync check sees the live call site.
+  { type: 'member_rehired', group: 'work' },
   { type: 'property_assigned', group: 'work' },
   { type: 'property_manager_changed', group: 'work' },
+  { type: 'property_transferred', group: 'work' },
   { type: 'property_contact_updated', group: 'work' },
   { type: 'property_access_revoked', group: 'work' },
   { type: 'property_approval_requested', group: 'work' },
   { type: 'property_approval_decided', group: 'work' },
+  { type: 'property_invoice_decided', group: 'work' },
   { type: 'property_entry_scheduled', group: 'work' },
   { type: 'property_entry_window_selected', group: 'work' },
   { type: 'property_request_status', group: 'work' },

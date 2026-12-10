@@ -4054,7 +4054,8 @@
     "continue": "متابعة",
     "confirmDeleteRule": "حذف هذه القاعدة؟",
     "confirmDeleteProduct": "حذف هذا المنتج؟",
-    "hide": "إخفاء"
+    "hide": "إخفاء",
+    "pageStatus": "عرض {from} إلى {to} من {total}"
   },
   "jobs": {
     "title": "تفاصيل الوظيفة",
@@ -8343,7 +8344,17 @@
     "aftercareTitle": "العناية اللاحقة",
     "privateNotesTitle": "ملاحظاتك الخاصة",
     "privateNotesOnlyYou": "أنت وحدك من يمكنه رؤية هذه الملاحظات.",
-    "privateNotesEdit": "عدل الملاحظات"
+    "privateNotesEdit": "عدل الملاحظات",
+    "attendanceCustomerConfirmed": "أكّد العميل الحضور.",
+    "confirmAttendanceAsCustomer": "تأكيد حضور المساعد",
+    "attendanceCustomerConfirmedNote": "أكّد العميل الحضور.",
+    "attendanceSelfAttestedNote": "أكّد المساعد الحضور بنفسه.",
+    "teamNotes": {
+      "title": "ملاحظات الفريق حول هذا العمل",
+      "empty": "لا توجد ملاحظات فريق بعد.",
+      "noteLabel": "إضافة ملاحظة",
+      "post": "نشر الملاحظة"
+    }
   },
   "myJobs": {
     "cancelUndoNote": "سيكون لديك 5 ثوانٍ للتراجع بعد التأكيد.",
@@ -10194,6 +10205,12 @@
     "confirmCancelInvite": "هل تريد إلغاء الدعوة إلى {{email}}؟",
     "confirmRemoveMember": "هل تريد إزالة {{name}} من هذا النشاط التجاري؟",
     "confirmRemoveMemberWithWork": "إزالة {{name}} من هذا النشاط التجاري؟ لديه {{tasks}} مهام مفتوحة و{{visits}} زيارات قادمة، وسيتم نقلها إلى مدير.",
+    "confirmRemoveMemberFull": "هل تريد إزالة {{name}} من هذا العمل؟ لديه {{tasks}} مهمة مفتوحة، و{{visits}} زيارة قادمة، و{{inProgress}} زيارة جارية، و{{crew}} موقع طاقم، و{{exceptions}} استثناءً موجّهًا، و{{coverage}} تغطية مطالب بها، و{{shifts}} وردية مستقبلية، و{{clockIns}} تسجيل حضور مفتوح. ينتقل عمله إلى مدير.",
+    "confirmRemoveMemberBlockers": "عوائق: {{blockers}}",
+    "confirmRemoveMemberOverride": "هل تريد إزالة {{name}} على أي حال؟ ينتقل عمله الجاري إلى مدير ويُغلق أي تسجيل حضور مفتوح.",
+    "removeBlockerClockedIn": "مسجّل حضوره.",
+    "removeBlockerVisitInProgress": "زيارة جارية.",
+    "toastMemberRemoveBlocked": "هذا العضو مسجّل حضوره أو لديه زيارة جارية. أكّد التجاوز لإزالته.",
     "errBusinessNameRequired": "الاسم التجاري مطلوب.",
     "errClientNameRequired": "اسم العميل مطلوب.",
     "errDueDateRequired": "تاريخ الاستحقاق مطلوب.",
@@ -10890,6 +10907,7 @@
         "timeOffOverlap": "تقع ضمن إجازة {{type}} معتمدة (من {{startDate}} إلى {{endDate}}).",
         "borrowOverlap": "يتعارض مع إعارة معتمدة في متجر آخر بتاريخ {{borrowDate}} (من {{borrowStart}} إلى {{borrowEnd}}).",
         "availabilityOutsideWindow": "خارج أوقات توفر الموظف في {{shiftDate}} (من {{start}} إلى {{end}}).",
+        "appointmentConflict": "لدى الهدف بالفعل {{service}} في {{start}}، وهو ما يتداخل مع هذه الوردية.",
         "availabilityNoWindow": "لم يسجل الموظف أي توفر ليوم {{shiftDate}}.",
         "minorDailyHours": "سيعمل القاصر {{hours}} ساعات في {{shiftDate}} (الحد {{limit}} ساعات).",
         "minorWeeklyHours": "سيعمل القاصر {{hours}} ساعات في أسبوع {{weekStart}} (الحد {{limit}} ساعات).",
@@ -10916,7 +10934,8 @@
         "note": "ملاحظة (اختياري)",
         "requested": "تم طلب التبديل. سيُطلب من الزميل الموافقة.",
         "requestFail": "تعذّر طلب التبديل",
-        "targetRequired": "اختر من تريد التبديل معه"
+        "targetRequired": "اختر من تريد التبديل معه",
+        "shiftPassed": "انتهى موعد تلك الوردية بالفعل."
       },
       "weekGrid": {
         "title": "الأسبوع في لمحة",
@@ -12580,7 +12599,11 @@
       "resolutionPlaceholder": "ما تم إصلاحه وما يحتاج إلى موافقة أو ما يجب فوترته.",
       "saveUpdate": "حفظ التحديث",
       "alreadyConverted": "تم التحويل بالفعل",
+      "duplicateRequest": "طلب مكرر",
       "convertToJob": "تحويل إلى عمل",
+      "convertApprovalPending": "لا تزال موافقة المالك قيد الانتظار لهذا الإصلاح.",
+      "convertApprovalDeclined": "تم رفض موافقة المالك لهذا الإصلاح.",
+      "convertApprovalRequired": "هذا الإصلاح يتجاوز حد الموافقة. اطلب من المالك الموافقة عليه أولاً.",
       "findHelper": "العثور على مساعد",
       "inactive": "غير نشط"
     },
@@ -12677,7 +12700,14 @@
     "confirmUnlinkPayment": "إلغاء ربط هذا الدفع بالفاتورة {{num}}؟",
     "invoiceUnlinkPaymentSuccess": "تم إلغاء ربط الدفع.",
     "invoiceUnlinkPaymentFailed": "تعذّر إلغاء ربط الدفع.",
-    "invoiceLinkPaymentInvalid": "أدخل مرجع دفع ومبلغًا أكبر من صفر."
+    "invoiceLinkPaymentInvalid": "أدخل مرجع دفع ومبلغًا أكبر من صفر.",
+    "confirmRemoveMemberWithWorkFull": "هل تريد إزالة {{name}} من هذا النشاط التجاري؟ لديه {{tasks}} مهام مفتوحة، و{{visits}} زيارات قادمة، و{{inProgressVisits}} زيارات جارية، و{{crewSpots}} أماكن طاقم، و{{exceptions}} استثناءات موجَّهة، و{{coverageClaims}} طلبات تغطية، و{{futureShifts}} مناوبات مستقبلية، و{{openClockIns}} تسجيلات حضور مفتوحة. العوائق: {{blockers}}. سينتقل عمله المفتوح إلى مدير.",
+    "offboardingBlocker": {
+      "owner_must_transfer": "يجب على المالك التحويل أولاً",
+      "visit_in_progress": "زيارة جارية",
+      "clocked_in": "مسجَّل حضوره",
+      "none": "لا يوجد"
+    }
   },
   "plans": {
     "free": "حر",
@@ -17769,6 +17799,14 @@
     "dispatch": "إسناد",
     "dispatching": "جارٍ الإسناد...",
     "bookingDispatched": "تم إسناد الحجز.",
+    "confirmAcceptTimeOffOverride": "أنت في إجازة معتمدة لهذا الحجز. هل تريد تأكيده على أي حال؟",
+    "confirmDispatchTimeOffOverride": "هذا العضو في إجازة معتمدة لهذا الحجز. هل تريد إسناده إليه على أي حال؟",
+    "errorOnTimeOff": "هذا العضو في إجازة معتمدة لهذا الحجز.",
+    "bookingReturnedToQueue": "عاد الحجز إلى قائمة الانتظار.",
+    "errorReturningToQueue": "تعذّرت إعادة الحجز إلى قائمة الانتظار.",
+    "returnToQueue": "إعادة إلى قائمة الانتظار",
+    "returningToQueue": "جارٍ الإعادة...",
+    "dispatchTimeOffOverride": "إسناد على أي حال (في إجازة معتمدة)",
     "errorDispatchingBooking": "فشل في إسناد الحجز",
     "dispatchedToYou": "تم إسناد هذا الحجز إليك. أكّده أدناه.",
     "candidateTimeOff": "في إجازة",
@@ -17886,7 +17924,9 @@
     "transferProviderPlaceholder": "معرّف المستخدم للمزود الجديد",
     "transferProviderRequired": "أدخل معرّف المستخدم للمزود الجديد.",
     "transferReasonPlaceholder": "السبب (اختياري)",
-    "transferringBooking": "جارٍ التحويل..."
+    "transferringBooking": "جارٍ التحويل...",
+    "candidateUnqualified": "غير مؤهل لهذه الخدمة",
+    "confirmOverrideUnqualified": "هذا العضو غير مؤهل لهذه الخدمة. هل تريد الإرسال على أي حال وتسجيل التجاوز؟"
   },
   "myBookings": {
     "unknownTool": "أداة غير معروفة",
@@ -20742,7 +20782,9 @@
       "subtitle": "الأنشطة التجارية التي ما زلت تنتمي إليها، وأي منح وصول ما زلت تحملها.",
       "businesses": "عضويات الأنشطة التجارية",
       "grants": "منح الوصول",
-      "none": "ليس لديك أي وصول متبقٍ إلى الأنشطة التجارية."
+      "none": "ليس لديك أي وصول متبقٍ إلى الأنشطة التجارية.",
+      "pendingInvites": "دعوات معلقة",
+      "viewInvites": "مراجعة دعواتك"
     }
   },
   "corporateOrg": {
@@ -26851,6 +26893,8 @@
       "select": "اختيار هذه النافذة",
       "noEntry": "لا يوجد سجل دخول بعد.",
       "consent": "إذن الدخول",
+      "consentAlreadyGranted": "تم منح إذن الدخول بالفعل.",
+      "consentGrant": "أسمح بالدخول خلال النافذة المحددة.",
       "saved": "تم اختيار النافذة."
     }
   },
@@ -51202,7 +51246,12 @@
     "jobId": "معرّف المهمة",
     "jobIdHelp": "اختياري: مهمة OxSteed التي تتعلق بها هذه المهمة",
     "forJob": "للمهمة",
-    "scopeAll": "الجميع"
+    "scopeAll": "الجميع",
+    "replaceOwner": "تغيير المسؤول",
+    "replace": "استبدال",
+    "history": "السجل",
+    "hideHistory": "إخفاء السجل",
+    "noHistory": "لا توجد تغييرات مسؤول مسجلة بعد."
   },
   "helperG4": {
     "reputation": {
@@ -51508,10 +51557,18 @@
       "issue_not_reportable": "لا يمكن الإبلاغ عن هذه الزيارة بعد.",
       "onboarding_not_ready": "هذه الخطوة ليست جاهزة للتأكيد بعد.",
       "quote_approval_required": "يحتاج عرض السعر هذا إلى موافقة قبل إرساله.",
+      "owner_approval_required": "هذا الإصلاح يتجاوز حد الموافقة. اطلب من المالك الموافقة عليه أولاً.",
+      "owner_approval_declined": "تم رفض موافقة المالك لهذا الإصلاح.",
+      "owner_approval_pending": "لا تزال موافقة المالك قيد الانتظار لهذا الإصلاح.",
+      "business_finance_read_required": "تحتاج إلى صلاحية قراءة الشؤون المالية لعرض هذا أو استخدامه.",
+      "invoice_over_self_approval": "تحتاج الفاتورة التي تتجاوز الحد إلى شخص ثانٍ للبت فيها. أنت من أنشأ هذه الفاتورة.",
+      "permission_denied": "ليس لديك إذن للقيام بذلك.",
+      "quote_rejected": "تم رفض عرض السعر هذا. اختر عرض سعر آخر.",
       "work_authorization_required": "تتطلب سياسة النشاط التجاري تفويضًا قبل بدء العمل.",
       "work_start_role_required": "لا يمكن لدورك بدء العمل وفق سياسة هذا النشاط التجاري.",
       "refund_owner_approval_required": "يجب أن يطلب المالك المبالغ المستردة التي تتجاوز الحد.",
       "repairs_open": "لا تزال الإصلاحات المرتبطة مفتوحة",
+      "reserve_insufficient": "السحب أكبر من رصيد الاحتياطي.",
       "payment_already_matched": "إحدى هذه الدفعات مطابقة بالفعل لإيداع آخر.",
       "category_exists": "توجد فئة بهذا الاسم بالفعل.",
       "category_limit": "لقد بلغت الحد الأقصى وهو 100 فئة.",
@@ -51534,6 +51591,11 @@
       "transfer_already_open": "يوجد نقل مفتوح بالفعل.",
       "transfer_not_pending": "لم يعد هذا النقل مفتوحًا.",
       "transfer_stale": "تغيّر الفريق. ابدأ نقلًا جديدًا.",
+      "coverage_appointment_conflict": "لدى العضو المغطّي عمل يتداخل مع هذه الوردية.",
+      "appointment_reassign_conflict": "لدى المسؤول الجديد عمل يتداخل مع هذه الزيارة.",
+      "appointment_reassign_on_time_off": "المسؤول الجديد في إجازة معتمدة لهذه الزيارة.",
+      "appointment_reassign_not_assigned": "المسؤول الجديد غير مُسند إلى هذه الخدمة.",
+      "appointment_not_open": "لم تعد تلك الزيارة مفتوحة.",
       "not_transfer_recipient": "هذا النقل لشخص آخر.",
       "deputy_not_eligible": "اختر مديرًا أو ممثلًا نشطًا.",
       "duplicate_invoice": "توجد فاتورة بهذا الرقم بالفعل لهذا المورّد",
@@ -51571,11 +51633,19 @@
       "closure_notice_required": "اكتب إشعار العملاء قبل الإغلاق.",
       "property_has_live_requests": "لا يزال هذا العقار يحتوي على طلبات مفتوحة. أكملها أو انقلها قبل الحذف.",
       "transfer_not_permitted": "يمكن فقط لمالك يملك النشاطين التجاريين نقل عقار.",
+      "transfer_needs_confirmation": "يحتوي هذا العقار على مهام محوّلة. أكّد النقل وأضف ملاحظة تسليم تذكر المهام.",
       "property_has_converted_requests": "يحتوي هذا العقار على أعمال محوّلة تبقى ضمن نشاطه التجاري الحالي.",
       "follow_up_not_ready": "تتطلب المتابعة طلبًا مكتملًا.",
       "request_converted": "هذا الطلب لديه مهمة بالفعل، لذا لا يمكن نقله إلى عقار آخر.",
       "property_archived": "هذا العقار مؤرشف.",
-      "duplicate_property": "يوجد عقار بهذا الاسم بالفعل."
+      "duplicate_property": "يوجد عقار بهذا الاسم بالفعل.",
+      "entry_consent_required": "يجب أن يمنح الساكن إذن الدخول قبل اختيار نافذة زيارة.",
+      "duplicate_request": "هذا الطلب مكرر لطلب آخر.",
+      "work_order_not_issued": "أمر العمل لم يعد صادرًا.",
+      "schedule_inactive": "هذا الجدول غير نشط.",
+      "sla_not_alerted": "لم يتم إرسال أول تنبيه لاتفاقية مستوى الخدمة بعد.",
+      "work_order_number_conflict": "رقم أمر العمل مستخدم بالفعل. حاول مرة أخرى.",
+      "turnover_request_wrong_property": "هذا الطلب يخص عقارًا آخر."
     },
     "launch": {
       "title": "حالة الإطلاق",
@@ -52094,7 +52164,8 @@
         "crew": "الفريق",
         "exception": "مشكلة",
         "handover": "تسليم",
-        "coverage": "تغطية"
+        "coverage": "تغطية",
+        "message": "رسالة"
       },
       "board": "عملي",
       "requests": "الطلبات",
@@ -52164,6 +52235,9 @@
       "pinned": "مثبتة",
       "openIssues": "{{count}} مشكلة مفتوحة في هذا العمل",
       "acked": "قرأت هذا في {{date}}",
+      "linkedJobStillOpen": "اكتملت الزيارة، لكن العمل المرتبط ما زال {{status}}.",
+      "openLinkedJob": "فتح العمل",
+      "linkedJobCompleted": "اكتمل العمل المرتبط.",
       "ack": "قرأت هذا",
       "checklist": "قائمة التحقق",
       "addItem": "إضافة خطوة",
@@ -52267,7 +52341,9 @@
         "crew_checked_in": "وصل الفريق",
         "dispatch_confirmed": "تم تأكيد الإرسال",
         "dispatch_declined": "تم رفض الإرسال"
-      }
+      },
+      "completionNotAllowed": "يمكن فقط للشخص المعيَّن أو قائد الفريق أو المدير حفظ سجل إنجاز.",
+      "materialFromJob": "من العمل"
     },
     "team": {
       "sev": {
@@ -52301,6 +52377,7 @@
       "escalated": "مُصعّد",
       "resolution": "الحل",
       "reassignTo": "إعادة تعيين إلى",
+      "reassignConversationHint": "بالنسبة إلى محادثة، يؤدي حلّ الطلب إلى إبقائه نقلًا معلّقًا حتى تُعاد إسناد المحادثة في مساحة العمل.",
       "acknowledge": "تأكيد الاستلام",
       "resolve": "حل",
       "dismiss": "رفض",
@@ -52328,7 +52405,10 @@
       "stInProgress": "قيد التنفيذ",
       "stCompleted": "مكتملة",
       "stCancelled": "ملغاة",
-      "lastProgress": "آخر تقدم"
+      "lastProgress": "آخر تقدم",
+      "shiftReviews": "مراجعات نهاية المناوبة لهذا اليوم",
+      "noShiftReviews": "لا توجد مراجعات نهاية مناوبة محفوظة اليوم بعد.",
+      "unresolvedItems": "{{count}} عناصر غير محسومة"
     },
     "sched": {
       "coverage": "تغطية الوردية",
@@ -52349,7 +52429,11 @@
       "sendHandover": "إرسال التسليم",
       "ack": "تم الاستلام",
       "away": "الغياب وتسليم العمل",
-      "awayHelp": "اختر زميلًا ينوب عنك. تنتقل مهامك إليه عند قبوله، ويعيد المدير إسناد الزيارات.",
+      "awayHelp": "اختر زميلًا ينوب عنك. تنتقل مهامك وزياراتك إليه عند قبوله؛ وتبقى الزيارة معك فقط إذا تعارضت مع عمله، ويتم إخطار المدير.",
+      "swaps": "تبديل الورديات",
+      "acceptSwap": "قبول التبديل",
+      "declineSwap": "رفض التبديل",
+      "swapsFromTeammate": "من زميل",
       "delegate": "البديل",
       "from": "من",
       "until": "حتى",
@@ -52475,6 +52559,8 @@
       "selected": "مختار",
       "lowest": "الأدنى",
       "needsApproval": "يحتاج موافقة",
+      "selectNeedsApproval": "عرض السعر هذا يتجاوز حد الموافقة. اطلب موافقة المالك قبل إصدار أمر العمل.",
+      "invoiceOverSelfApproval": "تحتاج الفاتورة التي تتجاوز الحد إلى شخص ثانٍ للبت فيها. لا يمكن لمن أنشأها الموافقة على تجاوزه الخاص.",
       "issueWorkOrder": "إصدار أمر عمل",
       "notToExceed": "حد أقصى",
       "requestApproval": "طلب الموافقة",
@@ -52504,6 +52590,10 @@
       "monthSpend": "هذا الشهر",
       "budget": "الميزانية",
       "reserve": "الاحتياطي",
+      "reserveAmount": "المبلغ",
+      "reserveContribute": "إضافة مساهمة",
+      "reserveReason": "السبب",
+      "reserveWithdraw": "سحب",
       "invoices": "الفواتير",
       "addInvoice": "إضافة فاتورة",
       "matchStatus": "المطابقة",
@@ -52586,9 +52676,12 @@
       "exportVendorsCsv": "تصدير الموردين (CSV)",
       "transferBusiness": "نقل إلى نشاط تجاري آخر",
       "transferBusinessId": "معرّف النشاط التجاري الهدف",
+      "transferConfirmConverted": "نقل المهام المحوّلة إلى النشاط التجاري الآخر",
+      "transferHandoverNote": "ملاحظة التسليم",
       "transferDone": "تم النقل",
       "movedRequests": "الطلبات المنقولة",
       "movedUnits": "الوحدات المنقولة",
+      "jobsCarried": "المهام المنقولة",
       "vendorsCarried": "الموردون المنقولون",
       "vendorContacts": "جهات اتصال الموردين",
       "caseFolder": "ملف القضية",
@@ -52599,7 +52692,23 @@
       "relocationUntil": "العودة قبل",
       "linkedRequest": "الطلب المرتبط",
       "viewCase": "عرض الملف",
-      "noLinkedRequest": "لا يوجد طلب مرتبط"
+      "noLinkedRequest": "لا يوجد طلب مرتبط",
+      "approveVendor": "اعتماد المورّد",
+      "unlinkDuplicate": "إلغاء ربط المكرر",
+      "dueBackAt": "تاريخ الإعادة",
+      "myProperties": "عقاراتي",
+      "myPropertiesEmpty": "لم يتم تعيين أي عقارات لك بعد.",
+      "actualCost": "التكلفة الفعلية",
+      "keysToRecover": "مفاتيح يجب استرجاعها",
+      "reassignTo": "إعادة التعيين إلى {name}",
+      "revokeFor": "إلغاء وصول {name}",
+      "selectMember": "اختر عضوًا في الفريق",
+      "archiveForceConfirm": "أرشفة {label}؟ لديها {count} طلبات مفتوحة ستظل دون معالجة.",
+      "archiveEndedAssignments": "أنهى الأرشيف {count} تعيينات.",
+      "reinstateAssignments": "إعادة التعيينات",
+      "revokedAssignments": "تم إنهاء {count} تعيينات.",
+      "noKeysToRecover": "لا توجد مفاتيح لاسترجاعها.",
+      "cancelTurnover": "إلغاء التجهيز"
     },
     "ops": {
       "title": "وحدة تحكم العمليات",
@@ -54801,5 +54910,4 @@
     "viewProfile": "عرض الملف",
     "pages": "الصفحات"
   }
-
 }

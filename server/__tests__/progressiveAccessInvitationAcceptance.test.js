@@ -108,6 +108,12 @@ describe('invitation acceptance account binding', () => {
       .mockResolvedValueOnce({ rows: [] })
       // 306/309 (D-961): the same transaction activates any pending
       // property invite for the accepter. None is pending here.
+      .mockResolvedValueOnce({ rows: [] })
+      // D-1866 (G5-R37): the post-commit rehire check reads the
+      // offboarding record the accept just stamped, to emit member_rehired.
+      // No record was stamped here, so the check finds nothing and the
+      // notification never fires; the read itself is a fifth pool-level
+      // query, outside the transaction, and cannot double-accept.
       .mockResolvedValueOnce({ rows: [] });
     const res = response();
 
@@ -120,8 +126,9 @@ describe('invitation acceptance account binding', () => {
     // Acceptance runs in one transaction: the pre-check SELECT comes first,
     // the membership transition is a single conditional UPDATE, and the
     // rehired_at stamp plus the property activation are further statements
-    // in the same transaction, not pool-level queries outside it.
-    expect(pool.query).toHaveBeenCalledTimes(4);
+    // in the same transaction, not pool-level queries outside it. The
+    // D-1866 rehire read above is the one pool-level query outside it.
+    expect(pool.query).toHaveBeenCalledTimes(5);
     expect(pool.query.mock.calls[0][0]).toContain('rehire_owner_approval_required');
     expect(pool.query.mock.calls[1][0]).toContain("SET status      = 'active'");
     expect(pool.query.mock.calls[1][0]).toContain("status    = 'pending'");

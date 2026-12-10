@@ -4054,7 +4054,8 @@
     "continue": "Continuar",
     "confirmDeleteRule": "¿Eliminar esta regla?",
     "confirmDeleteProduct": "¿Eliminar este producto?",
-    "hide": "Ocultar"
+    "hide": "Ocultar",
+    "pageStatus": "Mostrando {from} a {to} de {total}"
   },
   "jobs": {
     "title": "Detalles del Trabajo",
@@ -8343,7 +8344,17 @@
     "aftercareTitle": "Cuidado posterior",
     "privateNotesTitle": "Tus notas privadas",
     "privateNotesOnlyYou": "Solo tú puedes ver estas notas.",
-    "privateNotesEdit": "Editar notas"
+    "privateNotesEdit": "Editar notas",
+    "attendanceCustomerConfirmed": "Asistencia confirmada por el cliente.",
+    "confirmAttendanceAsCustomer": "Confirmar que el ayudante se presentó",
+    "attendanceCustomerConfirmedNote": "La asistencia fue confirmada por el cliente.",
+    "attendanceSelfAttestedNote": "La asistencia fue confirmada por el ayudante (autodeclarada).",
+    "teamNotes": {
+      "title": "Notas del equipo sobre este trabajo",
+      "empty": "Aún no hay notas del equipo.",
+      "noteLabel": "Añadir una nota",
+      "post": "Publicar nota"
+    }
   },
   "myJobs": {
     "cancelUndoNote": "Tendrás 5 segundos para deshacerlo después de confirmar.",
@@ -10215,6 +10226,7 @@
         "timeOffOverlap": "Coincide con tiempo libre aprobado de tipo {{type}} (del {{startDate}} al {{endDate}}).",
         "borrowOverlap": "Se solapa con un préstamo aprobado en otra tienda el {{borrowDate}} (de {{borrowStart}} a {{borrowEnd}}).",
         "availabilityOutsideWindow": "Fuera de la disponibilidad del empleado el {{shiftDate}} (de {{start}} a {{end}}).",
+        "appointmentConflict": "La persona ya tiene {{service}} a las {{start}}, que se solapa con este turno.",
         "availabilityNoWindow": "El empleado no tiene disponibilidad registrada para el {{shiftDate}}.",
         "minorDailyHours": "El menor trabajaría {{hours}} horas el {{shiftDate}} (límite de {{limit}} horas).",
         "minorWeeklyHours": "El menor trabajaría {{hours}} horas en la semana del {{weekStart}} (límite de {{limit}} horas).",
@@ -10241,7 +10253,8 @@
         "note": "Nota (opcional)",
         "requested": "Cambio solicitado. Se pedirá a la persona que acepte.",
         "requestFail": "No se pudo solicitar el cambio",
-        "targetRequired": "Elige con quién cambiar"
+        "targetRequired": "Elige con quién cambiar",
+        "shiftPassed": "Ese turno ya pasó."
       },
       "weekGrid": {
         "title": "Semana de un vistazo",
@@ -10867,6 +10880,12 @@
     "confirmCancelInvite": "¿Cancelar invitación a {{email}}?",
     "confirmRemoveMember": "¿Eliminar a {{name}} de este negocio?",
     "confirmRemoveMemberWithWork": "¿Quitar a {{name}} de este negocio? Tiene {{tasks}} tareas abiertas y {{visits}} visitas próximas, que pasarán a un gerente.",
+    "confirmRemoveMemberFull": "¿Eliminar a {{name}} de este negocio? Tiene {{tasks}} tareas abiertas, {{visits}} visitas próximas, {{inProgress}} visitas en curso, {{crew}} puestos de equipo, {{exceptions}} excepciones asignadas, {{coverage}} coberturas reclamadas, {{shifts}} turnos futuros y {{clockIns}} fichajes abiertos. Su trabajo pasa a un gerente.",
+    "confirmRemoveMemberBlockers": "Bloqueos: {{blockers}}",
+    "confirmRemoveMemberOverride": "¿Eliminar a {{name}} de todos modos? Su trabajo en curso pasa a un gerente y cualquier fichaje abierto se cierra.",
+    "removeBlockerClockedIn": "Fichado.",
+    "removeBlockerVisitInProgress": "Visita en curso.",
+    "toastMemberRemoveBlocked": "Este miembro está fichado o tiene una visita en curso. Confirma la anulación para eliminarlo.",
     "errBusinessNameRequired": "El nombre del negocio es obligatorio.",
     "errClientNameRequired": "El nombre del cliente es obligatorio.",
     "errDueDateRequired": "La fecha de vencimiento es obligatoria.",
@@ -12580,7 +12599,11 @@
       "resolutionPlaceholder": "Qué se arregló, qué necesita aprobación o qué debe cobrarse.",
       "saveUpdate": "Guardar actualización",
       "alreadyConverted": "Ya convertido",
+      "duplicateRequest": "Solicitud duplicada",
       "convertToJob": "Convertir en trabajo",
+      "convertApprovalPending": "La aprobación del propietario aún está pendiente para esta reparación.",
+      "convertApprovalDeclined": "La aprobación del propietario fue rechazada para esta reparación.",
+      "convertApprovalRequired": "Esta reparación supera el límite de aprobación. Pide al propietario que la apruebe primero.",
       "findHelper": "Buscar ayudante",
       "inactive": "Inactivo"
     },
@@ -12677,7 +12700,14 @@
     "confirmUnlinkPayment": "¿Desvincular este pago de la factura {{num}}?",
     "invoiceUnlinkPaymentSuccess": "Pago desvinculado.",
     "invoiceUnlinkPaymentFailed": "No se pudo desvincular el pago.",
-    "invoiceLinkPaymentInvalid": "Escribe una referencia de pago y un importe mayor que cero."
+    "invoiceLinkPaymentInvalid": "Escribe una referencia de pago y un importe mayor que cero.",
+    "confirmRemoveMemberWithWorkFull": "¿Eliminar a {{name}} de este negocio? Tiene {{tasks}} tareas abiertas, {{visits}} visitas próximas, {{inProgressVisits}} visitas en curso, {{crewSpots}} puestos de equipo, {{exceptions}} excepciones asignadas, {{coverageClaims}} solicitudes de cobertura, {{futureShifts}} turnos futuros y {{openClockIns}} turnos abiertos. Bloqueos: {{blockers}}. Su trabajo abierto pasará a un gerente.",
+    "offboardingBlocker": {
+      "owner_must_transfer": "el dueño debe transferir primero",
+      "visit_in_progress": "visita en curso",
+      "clocked_in": "con turno abierto",
+      "none": "ninguno"
+    }
   },
   "plans": {
     "free": "Gratis",
@@ -17766,6 +17796,14 @@
     "dispatch": "Asignar",
     "dispatching": "Asignando...",
     "bookingDispatched": "Reserva asignada.",
+    "confirmAcceptTimeOffOverride": "Tienes tiempo libre aprobado para esta reserva. ¿Confirmarla de todos modos?",
+    "confirmDispatchTimeOffOverride": "Este miembro tiene tiempo libre aprobado para esta reserva. ¿Asignársela de todos modos?",
+    "errorOnTimeOff": "Este miembro tiene tiempo libre aprobado para esta reserva.",
+    "bookingReturnedToQueue": "Reserva devuelta a la cola.",
+    "errorReturningToQueue": "No se pudo devolver la reserva a la cola.",
+    "returnToQueue": "Devolver a la cola",
+    "returningToQueue": "Devolviendo...",
+    "dispatchTimeOffOverride": "Asignar de todos modos (con tiempo libre aprobado)",
     "errorDispatchingBooking": "No se pudo asignar la reserva",
     "dispatchedToYou": "Te asignaron esta reserva. Confírmala abajo.",
     "candidateTimeOff": "con permiso aprobado",
@@ -17883,7 +17921,9 @@
     "transferProviderPlaceholder": "ID de usuario del nuevo proveedor",
     "transferProviderRequired": "Ingresa el ID de usuario del nuevo proveedor.",
     "transferReasonPlaceholder": "Motivo (opcional)",
-    "transferringBooking": "Transfiriendo..."
+    "transferringBooking": "Transfiriendo...",
+    "candidateUnqualified": "sin cualificación para este servicio",
+    "confirmOverrideUnqualified": "Este miembro no está cualificado para este servicio. ¿Enviar de todos modos y registrar la excepción?"
   },
   "verifyEmail": {
     "title": "Verifica tu correo",
@@ -20731,7 +20771,9 @@
       "subtitle": "Negocios a los que aún perteneces y concesiones de acceso que aún tienes.",
       "businesses": "Membresías de negocios",
       "grants": "Concesiones de acceso",
-      "none": "No tienes acceso restante a negocios."
+      "none": "No tienes acceso restante a negocios.",
+      "pendingInvites": "Invitaciones pendientes",
+      "viewInvites": "Revisar tus invitaciones"
     }
   },
   "corporateOrg": {
@@ -26840,6 +26882,8 @@
       "select": "Seleccionar esta ventana",
       "noEntry": "Aún no hay registro de entrada.",
       "consent": "Permiso de entrada",
+      "consentAlreadyGranted": "El permiso de entrada ya fue otorgado.",
+      "consentGrant": "Permito la entrada durante la ventana seleccionada.",
       "saved": "Ventana seleccionada."
     }
   },
@@ -51072,7 +51116,12 @@
     "jobId": "ID del trabajo",
     "jobIdHelp": "Opcional: el trabajo de OxSteed al que corresponde esta tarea",
     "forJob": "Para el trabajo",
-    "scopeAll": "Todo el equipo"
+    "scopeAll": "Todo el equipo",
+    "replaceOwner": "Cambiar responsable",
+    "replace": "Reemplazar",
+    "history": "Historial",
+    "hideHistory": "Ocultar historial",
+    "noHistory": "Aún no hay cambios de responsable registrados."
   },
   "helperG4": {
     "reputation": {
@@ -51378,10 +51427,18 @@
       "issue_not_reportable": "Aún no se puede reportar esta visita.",
       "onboarding_not_ready": "Ese paso aún no está listo para confirmar.",
       "quote_approval_required": "Esta cotización necesita aprobación antes de enviarse.",
+      "owner_approval_required": "Esta reparación supera el límite de aprobación. Pide al propietario que la apruebe primero.",
+      "owner_approval_declined": "La aprobación del propietario fue rechazada para esta reparación.",
+      "owner_approval_pending": "La aprobación del propietario aún está pendiente para esta reparación.",
+      "business_finance_read_required": "Necesitas acceso de lectura financiera para ver o usar esto.",
+      "invoice_over_self_approval": "Una factura sobre el límite necesita que otra persona la decida. Tú creaste esta factura.",
+      "permission_denied": "No tienes permiso para hacer esto.",
+      "quote_rejected": "Esa cotización fue rechazada. Elige otra cotización.",
       "work_authorization_required": "La política del negocio exige autorización antes de empezar.",
       "work_start_role_required": "Tu función no puede empezar trabajos según la política del negocio.",
       "refund_owner_approval_required": "Los reembolsos por encima del límite debe pedirlos el dueño.",
       "repairs_open": "Las reparaciones vinculadas siguen abiertas",
+      "reserve_insufficient": "El retiro es mayor que el saldo de reserva.",
       "payment_already_matched": "Uno de esos pagos ya está conciliado con otro depósito.",
       "category_exists": "Ya existe una categoría con ese nombre.",
       "category_limit": "Alcanzaste el límite de 100 categorías.",
@@ -51404,6 +51461,11 @@
       "transfer_already_open": "Ya hay una transferencia abierta.",
       "transfer_not_pending": "Esta transferencia ya no está abierta.",
       "transfer_stale": "El equipo cambió. Inicia una nueva transferencia.",
+      "coverage_appointment_conflict": "El miembro que cubre ya tiene trabajo que se solapa con este turno.",
+      "appointment_reassign_conflict": "La nueva persona asignada ya tiene trabajo que se solapa con esta visita.",
+      "appointment_reassign_on_time_off": "La nueva persona asignada tiene tiempo libre aprobado para esta visita.",
+      "appointment_reassign_not_assigned": "La nueva persona asignada no está asignada a este servicio.",
+      "appointment_not_open": "Esa visita ya no está abierta.",
       "not_transfer_recipient": "Esta transferencia es para otra persona.",
       "deputy_not_eligible": "Elige un gerente o representante activo.",
       "duplicate_invoice": "Ya existe una factura con este número para este proveedor",
@@ -51441,11 +51503,19 @@
       "closure_notice_required": "Escribe el aviso al cliente antes de cerrar.",
       "property_has_live_requests": "Esta propiedad todavía tiene solicitudes abiertas. Complétalas o muévelas antes de eliminarla.",
       "transfer_not_permitted": "Solo un propietario que posee ambos negocios puede transferir una propiedad.",
+      "transfer_needs_confirmation": "Esta propiedad tiene trabajos convertidos. Confirma el traslado y agrega una nota de entrega que nombre los trabajos.",
       "property_has_converted_requests": "Esta propiedad tiene trabajo convertido que permanece en su negocio actual.",
       "follow_up_not_ready": "El seguimiento requiere una solicitud completada.",
       "request_converted": "Esta solicitud ya tiene un trabajo, por lo que no puede moverse a otra propiedad.",
       "property_archived": "Esta propiedad está archivada.",
-      "duplicate_property": "Ya existe una propiedad con esta etiqueta."
+      "duplicate_property": "Ya existe una propiedad con esta etiqueta.",
+      "entry_consent_required": "La persona ocupante debe otorgar el permiso de entrada antes de elegir una ventana de visita.",
+      "duplicate_request": "Esta solicitud es un duplicado de otra solicitud.",
+      "work_order_not_issued": "La orden de trabajo ya no está emitida.",
+      "schedule_inactive": "Este horario está inactivo.",
+      "sla_not_alerted": "La primera alerta de SLA aún no se ha enviado.",
+      "work_order_number_conflict": "El número de orden de trabajo ya está en uso. Inténtalo de nuevo.",
+      "turnover_request_wrong_property": "Esa solicitud pertenece a otra propiedad."
     },
     "launch": {
       "title": "Estado de lanzamiento",
@@ -51964,7 +52034,8 @@
         "crew": "Equipo",
         "exception": "Problema",
         "handover": "Entrega",
-        "coverage": "Cobertura"
+        "coverage": "Cobertura",
+        "message": "Mensaje"
       },
       "board": "Mi trabajo",
       "requests": "Solicitudes",
@@ -52034,6 +52105,9 @@
       "pinned": "Fijada",
       "openIssues": "{{count}} problema(s) abierto(s) en este trabajo",
       "acked": "Lo leíste el {{date}}",
+      "linkedJobStillOpen": "La visita terminó, pero el trabajo vinculado sigue {{status}}.",
+      "openLinkedJob": "Abrir el trabajo",
+      "linkedJobCompleted": "El trabajo vinculado está completado.",
       "ack": "Lo leí",
       "checklist": "Lista de pasos",
       "addItem": "Agregar paso",
@@ -52137,7 +52211,9 @@
         "crew_checked_in": "Equipo llegó",
         "dispatch_confirmed": "Despacho confirmado",
         "dispatch_declined": "Despacho rechazado"
-      }
+      },
+      "completionNotAllowed": "Solo la persona asignada, el responsable del equipo o un gerente puede guardar un registro de finalización.",
+      "materialFromJob": "del trabajo"
     },
     "team": {
       "sev": {
@@ -52171,6 +52247,7 @@
       "escalated": "Escalado",
       "resolution": "Resolución",
       "reassignTo": "Reasignar a",
+      "reassignConversationHint": "Para una conversación, resolverla deja la solicitud como traslado pendiente hasta que se reasigne en el espacio de trabajo.",
       "acknowledge": "Confirmar recibido",
       "resolve": "Resolver",
       "dismiss": "Descartar",
@@ -52198,7 +52275,10 @@
       "stInProgress": "En curso",
       "stCompleted": "Completadas",
       "stCancelled": "Canceladas",
-      "lastProgress": "último progreso"
+      "lastProgress": "último progreso",
+      "shiftReviews": "Revisiones de fin de turno de hoy",
+      "noShiftReviews": "Aún no hay revisiones de fin de turno guardadas hoy.",
+      "unresolvedItems": "{{count}} pendientes sin resolver"
     },
     "sched": {
       "coverage": "Cobertura de turno",
@@ -52219,7 +52299,11 @@
       "sendHandover": "Enviar entrega",
       "ack": "Entendido",
       "away": "Ausencias y traspasos",
-      "awayHelp": "Elige a un compañero que te cubra. Tus tareas pasan a él cuando acepte; un gerente reasigna las visitas.",
+      "awayHelp": "Elige a un compañero que te cubra. Tus tareas y visitas pasan a él cuando acepte; una visita solo se queda contigo si choca con su propio trabajo, y se avisa al gerente.",
+      "swaps": "Intercambios de turno",
+      "acceptSwap": "Aceptar intercambio",
+      "declineSwap": "Rechazar intercambio",
+      "swapsFromTeammate": "de un compañero",
       "delegate": "Suplente",
       "from": "Desde",
       "until": "Hasta",
@@ -52345,6 +52429,8 @@
       "selected": "Seleccionada",
       "lowest": "Más baja",
       "needsApproval": "Necesita aprobación",
+      "selectNeedsApproval": "Esta cotización supera el límite de aprobación. Solicita la aprobación del propietario antes de emitir la orden de trabajo.",
+      "invoiceOverSelfApproval": "Una factura sobre el límite necesita que otra persona la decida. Quien la creó no puede aprobar su propio exceso.",
       "issueWorkOrder": "Emitir orden de trabajo",
       "notToExceed": "No exceder",
       "requestApproval": "Solicitar aprobación",
@@ -52374,6 +52460,10 @@
       "monthSpend": "Este mes",
       "budget": "Presupuesto",
       "reserve": "Reserva",
+      "reserveAmount": "Monto",
+      "reserveContribute": "Agregar aporte",
+      "reserveReason": "Motivo",
+      "reserveWithdraw": "Retirar",
       "invoices": "Facturas",
       "addInvoice": "Agregar factura",
       "matchStatus": "Coincidencia",
@@ -52456,9 +52546,12 @@
       "exportVendorsCsv": "Exportar CSV de proveedores",
       "transferBusiness": "Transferir a otro negocio",
       "transferBusinessId": "ID del negocio destino",
+      "transferConfirmConverted": "Trasladar los trabajos convertidos al otro negocio",
+      "transferHandoverNote": "Nota de entrega",
       "transferDone": "Transferido",
       "movedRequests": "Solicitudes trasladadas",
       "movedUnits": "Unidades trasladadas",
+      "jobsCarried": "Trabajos trasladados",
       "vendorsCarried": "Proveedores transferidos",
       "vendorContacts": "Contactos de proveedores",
       "caseFolder": "Carpeta del caso",
@@ -52469,7 +52562,23 @@
       "relocationUntil": "Regreso antes del",
       "linkedRequest": "Solicitud vinculada",
       "viewCase": "Ver caso",
-      "noLinkedRequest": "Sin solicitud vinculada"
+      "noLinkedRequest": "Sin solicitud vinculada",
+      "approveVendor": "Aprobar proveedor",
+      "unlinkDuplicate": "Desvincular duplicado",
+      "dueBackAt": "Fecha de devolución",
+      "myProperties": "Mis propiedades",
+      "myPropertiesEmpty": "Aún no tienes propiedades asignadas.",
+      "actualCost": "Costo real",
+      "keysToRecover": "Llaves por recuperar",
+      "reassignTo": "Reasignar a {name}",
+      "revokeFor": "Revocar acceso de {name}",
+      "selectMember": "Selecciona un miembro del equipo",
+      "archiveForceConfirm": "¿Archivar {label}? Tiene {count} solicitudes abiertas que quedarán sin atender.",
+      "archiveEndedAssignments": "La archivación terminó {count} asignaciones.",
+      "reinstateAssignments": "Restablecer asignaciones",
+      "revokedAssignments": "Se terminaron {count} asignaciones.",
+      "noKeysToRecover": "No hay llaves por recuperar.",
+      "cancelTurnover": "Cancelar traspaso"
     },
     "ops": {
       "title": "Consola de operaciones",
@@ -54671,5 +54780,4 @@
     "viewProfile": "Ver perfil",
     "pages": "Páginas"
   }
-
 }

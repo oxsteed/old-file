@@ -438,6 +438,7 @@ exports.redeemCode = async (req, res, next) => {
             SET status = $1,
                 role = $2,
                 accepted_at = $3,
+                expires_at = NULL,
                 role_updated_at = NOW(),
                 role_updated_by = $4
           WHERE id = $5
@@ -581,7 +582,7 @@ exports.approveMembership = async (req, res, next) => {
     }
     const { rows, rowCount } = await pool.query(
       `UPDATE business_members
-          SET status = 'active', accepted_at = COALESCE(accepted_at, NOW())
+          SET status = 'active', accepted_at = COALESCE(accepted_at, NOW()), expires_at = NULL
         WHERE id = $1 AND business_id = $2 AND status = 'pending'
         RETURNING id, member_id, role`,
       [mid, req.business.id]
@@ -713,6 +714,19 @@ exports.removeMembership = async (req, res, next) => {
     if (actorRole && !canActOnRole(actorRole, rows[0].role)) {
       return sendError(res, 403, 'You can only remove members with a role below your own.', 'target_rank_too_high');
     }
+    // G5-R30 (D-1832): the same blockers self-leave enforces (clocked in,
+    // visit in progress) apply to manager removal. The confirm dialog
+    // surfaces them from the preview; this is the server backstop, so a
+    // direct API call cannot remove a member mid-shift either. An explicit
+    // override still allows it (recorded in the audit metadata) — the work
+    // moves to the reassignment target either way.
+    const { leavePreview } = require('../services/businessOwner/workLeaveService');
+    const preview = await leavePreview(req.business.id, rows[0].member_id);
+    const blockers = (preview.blockers || []).filter((b) => b === 'visit_in_progress' || b === 'clocked_in');
+    const overrideBlockers = req.body?.override_blockers === true;
+    if (blockers.length && !overrideBlockers) {
+      return sendError(res, 409, 'This member is clocked in or has a visit in progress. Confirm the override to remove them anyway.', 'remove_blocked', { blockers, counts: preview.counts });
+    }
     // S-11: the revoke and the offboarding cleanup (PIN deactivation,
     // open-drawer flagging, work reassignment to a manager, offboarding
     // record) commit together.
@@ -741,19 +755,39 @@ exports.removeMembership = async (req, res, next) => {
       target_type: 'business_member',
       target_id: mid,
       after_state: { status: 'revoked', role: rows[0].role },
-      metadata: { offboarding },
+      metadata: { offboarding, ...(blockers.length ? { blockers_overridden: blockers } : {}) },
     });
     res.json({ data: { ok: true, offboarding } });
 
+    // D-1866 (G5-R39): the removed member learns what happened to their
+    // work: the offboarding counts and the name of the person it moved to.
+    let reassignedToName = null;
+    try {
+      if (offboarding?.reassignedToUserId) {
+        const { rows: [u] } = await pool.query("SELECT TRIM(CONCAT(first_name,' ',last_name)) AS name FROM users WHERE id = $1", [offboarding.reassignedToUserId]);
+        reassignedToName = u?.name || null;
+      }
+    } catch { /* name is best-effort; the counts still go out */ }
+    const movedSummary = offboarding
+      ? ` Your open work moved${reassignedToName ? ` to ${reassignedToName}` : ''}: ${offboarding.teamTasksReassigned || 0} tasks, ${offboarding.bookingsReassigned || 0} bookings, ${offboarding.appointmentsReassigned || 0} appointments, ${offboarding.jobsReassigned || 0} jobs.`
+      : '';
     // Fire-and-forget: notify the removed member (S-19: type + params).
     sendNotification({
       userId: rows[0].member_id,
       type: 'member_removed',
       title: 'Removed from team',
-      body: `You were removed from the team of "${req.business.business_name}".`,
+      body: `You were removed from the team of "${req.business.business_name}".${movedSummary}`,
       data: {
         business_id: req.business.id, membership_id: mid,
         params: { businessName: req.business.business_name, role: rows[0].role },
+        offboarding: offboarding ? {
+          team_tasks_reassigned: offboarding.teamTasksReassigned || 0,
+          bookings_reassigned: offboarding.bookingsReassigned || 0,
+          appointments_reassigned: offboarding.appointmentsReassigned || 0,
+          jobs_reassigned: offboarding.jobsReassigned || 0,
+          reassigned_to_user_id: offboarding.reassignedToUserId || null,
+          reassigned_to_name: reassignedToName,
+        } : null,
       },
       // G5-47 (300): the notice links to the member's remaining access.
       action_url: '/vortex#remaining-access',

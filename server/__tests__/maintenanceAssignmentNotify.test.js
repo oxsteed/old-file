@@ -54,7 +54,13 @@ function routeQueries(existing) {
     return { rows: [], rowCount: 0 };
   });
   mockQuery.mockImplementation(async (sql) => {
-    if (String(sql).trim().toUpperCase() === 'BEGIN') return { rows: [] };
+    const text = String(sql);
+    if (text.trim().toUpperCase() === 'BEGIN') return { rows: [] };
+    // G6-R46 (D-1827): updateRequest re-checks the caller's team
+    // permission after loading the request. The caller here is the
+    // business owner, so the owner lookup returns them and the check
+    // passes without a permission-set lookup.
+    if (text.includes('FROM businesses')) return { rows: [{ user_id: OWNER_ID }] };
     return { rows: [], rowCount: 0 };
   });
   const { Pool } = require('pg');

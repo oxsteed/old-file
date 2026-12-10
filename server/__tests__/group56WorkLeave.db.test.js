@@ -56,16 +56,21 @@ describeDb('Groups 5-6: team member continuity and leave', () => {
     const h = (await request(app).get(`${B()}/work/tasks/${t1}/history`).set(as(employee)).expect(200)).body;
     expect(h.events[0]).toMatchObject({ from_user_id: employee, to_user_id: other, reason: 'Workload' });
   });
-  test('293: absence delegation moves tasks and flags visits for a manager', async () => {
+  test('293: absence delegation moves tasks and visits to the delegate', async () => {
     const t = await task(employee, 30);
-    await mk(employee, 30);
+    const v = await mk(employee, 30);
     const d = (await request(app).post(`${B()}/work/delegations`).set(as(employee)).send({ delegate_id: other, starts_at: at(1), ends_at: at(48) }).expect(201)).body;
     await request(app).post(`${B()}/work/delegations`).set(as(employee)).send({ delegate_id: other, starts_at: at(2), ends_at: at(40) }).expect(409);
     await request(app).post(`${B()}/work/delegations/${d.id}/respond`).set(as(employee)).send({ response: 'accept' }).expect(404);
     const r = (await request(app).post(`${B()}/work/delegations/${d.id}/respond`).set(as(other)).send({ response: 'accept' }).expect(200)).body;
-    expect(r.delegation).toMatchObject({ status: 'accepted', moved_count: 1, skipped_count: 1 });
+    // G5-R22 (D-1836): the in-window visit moves to the delegate instead
+    // of being listed for a manager; skipped_count is now only the visits
+    // the delegate could not cover (a clash with their own work).
+    expect(r.delegation).toMatchObject({ status: 'accepted', moved_count: 1, skipped_count: 0 });
     const { rows: [moved] } = await pool.query('SELECT assignee_id FROM business_team_tasks WHERE id=$1', [t]);
     expect(moved.assignee_id).toBe(other);
+    const { rows: [visit] } = await pool.query('SELECT staff_id FROM business_appointments WHERE id=$1', [v]);
+    expect(visit.staff_id).toBe(other);
   });
   test('292: resolving a task reassignment request moves the task; appointment requests resolve without moving', async () => {
     const t = await task(employee);
@@ -80,12 +85,22 @@ describeDb('Groups 5-6: team member continuity and leave', () => {
     expect(done.reassigned_to).toBe(other);
     expect((await pool.query('SELECT assignee_id FROM business_team_tasks WHERE id=$1', [t])).rows[0].assignee_id).toBe(other);
     expect((await pool.query('SELECT 1 FROM business_team_task_events WHERE task_id=$1 AND to_user_id=$2', [t, other])).rows.length).toBeGreaterThan(0);
-    // Appointment-linked: a target is refused (calendar path owns it); resolving bare closes it.
+    // Appointment-linked (G5-R21, D-1841): resolving with a target now
+    // applies the staff move in-transaction under the calendar guards
+    // (service-staff assignment, window free, not on approved time-off),
+    // and trails an assignment event. The old "target is refused" rule
+    // is gone; resolving bare still closes without moving.
     const a = await mk(employee, 50);
     const e3 = (await request(app).post(`${B()}/work/exceptions`).set(as(employee)).send({ kind: 'reassignment_request', category: 'schedule', description: 'Cannot make this visit', request_id: `rr3-${Date.now()}`, appointment_id: String(a) }).expect(201)).body;
-    await request(app).patch(`${B()}/work/exceptions/${e3.id}`).set(as(manager)).send({ status: 'resolved', resolution: 'Use the calendar', reassign_to_user_id: other, expectedVersion: e3.version }).expect(400);
-    const bare = (await request(app).patch(`${B()}/work/exceptions/${e3.id}`).set(as(manager)).send({ status: 'resolved', resolution: 'Use the calendar', expectedVersion: e3.version }).expect(200)).body;
+    const done3 = (await request(app).patch(`${B()}/work/exceptions/${e3.id}`).set(as(manager)).send({ status: 'resolved', resolution: 'Moved to cover', reassign_to_user_id: other, expectedVersion: e3.version }).expect(200)).body;
+    expect(done3).toMatchObject({ status: 'resolved', reassigned_to: other });
+    expect((await pool.query('SELECT staff_id FROM business_appointments WHERE id=$1', [a])).rows[0].staff_id).toBe(other);
+    expect((await pool.query("SELECT 1 FROM business_appointment_assignment_events WHERE appointment_id=$1 AND to_staff_id=$2 AND source='exception_reassign'", [a, other])).rows.length).toBeGreaterThan(0);
+    const a2 = await mk(employee, 60);
+    const e4 = (await request(app).post(`${B()}/work/exceptions`).set(as(employee)).send({ kind: 'reassignment_request', category: 'schedule', description: 'Cannot make this visit either', request_id: `rr4-${Date.now()}`, appointment_id: String(a2) }).expect(201)).body;
+    const bare = (await request(app).patch(`${B()}/work/exceptions/${e4.id}`).set(as(manager)).send({ status: 'resolved', resolution: 'Use the calendar', expectedVersion: e4.version }).expect(200)).body;
     expect(bare).toMatchObject({ status: 'resolved', reassigned_to: null });
+    expect((await pool.query('SELECT staff_id FROM business_appointments WHERE id=$1', [a2])).rows[0].staff_id).toBe(employee);
   });
   test('295: end-of-shift review lists unresolved work and saves once per day', async () => {
     const a = await mk(employee, 0.01);

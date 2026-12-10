@@ -61,4 +61,37 @@ async function isCrewMessengerForJobConversation(queryable, conversationId, user
   return canCrewMessageJob(job, userId);
 }
 
-module.exports = { jobCrewBusinessId, canCrewMessageJob, isCrewMessengerForJobConversation };
+// D-1864 (G5-R25): a business member linked to the job — an active
+// member of the job's business (via the assigned helper, the D-459
+// pattern), or a member linked only through a team task
+// (business_team_tasks.job_id) or a business booking
+// (booking_requests.converted_to_job_id) — may use the job surfaces
+// (exceptions, team notes, handoff). Mirrors canCrewMessageJob minus the
+// messages.reply requirement: these surfaces are work coordination, not
+// customer messaging.
+async function isJobLinkedBusinessMember(job, userId) {
+  if (!job || !userId) return false;
+  const businessId = await jobCrewBusinessId(job);
+  if (businessId) {
+    const { rows } = await pool.query(
+      `SELECT 1 FROM businesses WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL AND is_active = TRUE
+       UNION ALL
+       SELECT 1 FROM business_members WHERE business_id = $1 AND member_id = $2 AND status = 'active'`,
+      [businessId, userId]
+    );
+    if (rows.length) return true;
+  }
+  const { rows: linked } = await pool.query(
+    `SELECT 1 FROM business_team_tasks t
+       JOIN business_members bm ON bm.business_id = t.business_id AND bm.member_id = $2 AND bm.status = 'active'
+      WHERE t.job_id = $1
+     UNION
+     SELECT 1 FROM booking_requests br
+       JOIN business_members bm ON bm.business_id = br.business_id AND bm.member_id = $2 AND bm.status = 'active'
+      WHERE br.converted_to_job_id = $1`,
+    [job.id, userId]
+  );
+  return linked.length > 0;
+}
+
+module.exports = { jobCrewBusinessId, canCrewMessageJob, isCrewMessengerForJobConversation, isJobLinkedBusinessMember };

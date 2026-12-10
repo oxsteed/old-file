@@ -1410,29 +1410,55 @@ function BusinessHubInner() {
       } catch { toast.error(t('businessHub.toastMemberRemoveFail')); }
       return;
     }
-    // 297 (G5-34): show what the removal will move before asking.
+    // 297 (G5-34, D-1866) / G5-R34 (D-1842): show everything the removal
+    // will move before asking, all 8 preview counts plus any blockers,
+    // not just tasks and visits.
     // A failed preview falls back to the plain confirm, never blocks.
     let preview = null;
     try { preview = await getOffboardingPreview(bizId, member.id); } catch { preview = null; }
+    const counts = preview?.counts || {};
+    const blockers = (preview?.blockers || []).filter((b) => b === 'visit_in_progress' || b === 'clocked_in');
+    const blockerText = blockers.map((b) => t(b === 'clocked_in' ? 'businessHub.removeBlockerClockedIn' : 'businessHub.removeBlockerVisitInProgress')).join(' ');
     const label = preview
-      ? t('businessHub.confirmRemoveMemberWithWork', {
+      ? t('businessHub.confirmRemoveMemberFull', {
         name,
-        tasks: preview.counts?.open_tasks ?? 0,
-        visits: preview.counts?.upcoming_visits ?? 0,
-      })
+        tasks: counts.open_tasks ?? 0,
+        visits: counts.upcoming_visits ?? 0,
+        inProgress: counts.in_progress_visits ?? 0,
+        crew: counts.crew_spots ?? 0,
+        exceptions: counts.exceptions_routed_to_me ?? 0,
+        coverage: counts.coverage_claims ?? 0,
+        shifts: counts.future_shifts ?? 0,
+        clockIns: counts.open_clock_ins ?? 0,
+      }) + (blockerText ? ` ${t('businessHub.confirmRemoveMemberBlockers', { blockers: blockerText })}` : '')
       : t('businessHub.confirmRemoveMember', { name });
     if (!window.confirm(label)) return;
+    // G5-R30 (D-1832): blockers need an explicit second confirm — the
+    // removal moves in-progress work to a manager and closes the punch.
+    let overrideBlockers = false;
+    if (blockers.length) {
+      if (!window.confirm(t('businessHub.confirmRemoveMemberOverride', { name }))) return;
+      overrideBlockers = true;
+    }
     try {
       // Active members are kicked via the dedicated remove endpoint.
       // Pending invites — including invites sent to existing users — are
       // cancelled through revokeMember (S-10): the Vortex-gated deny
       // endpoint 503s while Vortex is launch-hidden, which left owners
       // unable to withdraw an invite sent to the wrong person.
-      const removed = await removeMembership(bizId, member.id);
+      const removed = await removeMembership(bizId, member.id, overrideBlockers ? { override_blockers: true } : undefined);
       setLastOffboarding({ name, offboarding: removed?.offboarding || null });
       toast.success(t('businessHub.toastMemberRemoved'));
       await loadTeam();
-    } catch { toast.error(t('businessHub.toastMemberRemoveFail')); }
+    } catch (e) {
+      // Server backstop: a direct call (or a stale preview) that hits a
+      // blocker without the override gets a 409, not a silent removal.
+      if (e?.response?.status === 409 && e?.response?.data?.code === 'remove_blocked') {
+        toast.error(t('businessHub.toastMemberRemoveBlocked'));
+      } else {
+        toast.error(t('businessHub.toastMemberRemoveFail'));
+      }
+    }
   }
 
   async function handleResendInvite(member) {
@@ -3564,9 +3590,12 @@ function MaintenanceRequestsTab({ businessId, data, currency, onRefresh, onUpdat
   // G-17: property filter + property management for this business.
   const [properties, setProperties] = useState([]);
   const [propertyFilter, setPropertyFilter] = useState('');
-  const [filteredData, setFilteredData] = useState(null);
   const [showPropertyForm, setShowPropertyForm] = useState(false);
   const [propertyForm, setPropertyForm] = useState({ label: '', address: '' });
+  // G6-8 (slice E): page through the list, 100 at a time. Page 0 uses the
+  // parent-loaded data; later pages (and any filtered page) fetch their own.
+  const [page, setPage] = useState(0);
+  const [pageData, setPageData] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -3576,19 +3605,24 @@ function MaintenanceRequestsTab({ businessId, data, currency, onRefresh, onUpdat
     return () => { cancelled = true; };
   }, [businessId]);
 
-  useEffect(() => { setFilteredData(null); }, [businessId]);
+  useEffect(() => { setPage(0); setPageData(null); }, [businessId, propertyFilter]);
 
-  const visibleRequests = filteredData ? filteredData.requests : requests;
-  const visibleStats = filteredData ? filteredData.stats : stats;
+  useEffect(() => {
+    if (page === 0 && !propertyFilter) { setPageData(null); return undefined; }
+    let cancelled = false;
+    listBusinessMaintenanceRequests(businessId, { ...(propertyFilter ? { property_id: propertyFilter } : {}), offset: page * 100, limit: 100 })
+      .then((d) => { if (!cancelled) setPageData(d); })
+      .catch(() => { if (!cancelled) toast.error(t('businessHub.maintenance.toastLoadFail')); });
+    return () => { cancelled = true; };
+  }, [businessId, propertyFilter, page]);
 
-  async function applyPropertyFilter(nextFilter) {
+  const visibleRequests = pageData ? pageData.requests : requests;
+  const visibleStats = pageData ? pageData.stats : stats;
+
+  function applyPropertyFilter(nextFilter) {
     setPropertyFilter(nextFilter);
-    if (!nextFilter) { setFilteredData(null); onRefresh(); return; }
-    try {
-      setFilteredData(await listBusinessMaintenanceRequests(businessId, { property_id: nextFilter }));
-    } catch {
-      toast.error(t('businessHub.maintenance.toastLoadFail'));
-    }
+    setPage(0);
+    if (!nextFilter) onRefresh();
   }
 
   async function handleCreateProperty(event) {
@@ -3706,6 +3740,16 @@ function MaintenanceRequestsTab({ businessId, data, currency, onRefresh, onUpdat
           <div className="bh-maint-list">
             {visibleRequests.map((request) => {
               const draft = getDraft(request);
+              // G6-R1 (D-1820): the server says, per row, whether converting
+              // is blocked for this viewer and why; the button is disabled
+              // with that reason instead of 409ing after the click.
+              const convertBlockedText = request.convert_blocked_reason === 'owner_approval_pending'
+                ? t('businessHub.rooms.convertApprovalPending')
+                : request.convert_blocked_reason === 'owner_approval_declined'
+                  ? t('businessHub.rooms.convertApprovalDeclined')
+                  : request.convert_blocked_reason === 'owner_approval_required'
+                    ? t('businessHub.rooms.convertApprovalRequired')
+                    : '';
               return (
                 <article className="bh-maint-card" key={request.id}>
                   <div className="bh-maint-main">
@@ -3820,14 +3864,23 @@ function MaintenanceRequestsTab({ businessId, data, currency, onRefresh, onUpdat
                     {request.status === 'completed' && !request.follow_up_done_at && (
                       <button className="bh-btn" onClick={() => onUpdate(request.id, { status: request.status, follow_up_done: true })} data-track="ui.83b215c0c9.117">{t('businessHub.rooms.markFollowUpDone')}</button>
                     )}
-                    <button className="bh-btn" onClick={() => onConvert(request.id)} disabled={!!request.job_id} data-track="ui.83b215c0c9.64">
-                      {request.job_id ? t('businessHub.rooms.alreadyConverted') : t('businessHub.rooms.convertToJob')}
+                    {/* G6-R4 (slice E, D-1867): a duplicate-linked request
+                        must not convert; the server 409s it too. */}
+                    <button className="bh-btn" onClick={() => onConvert(request.id)} disabled={!!request.job_id || !!request.convert_blocked_reason || !!request.duplicate_of_id} title={convertBlockedText || undefined} data-track="ui.83b215c0c9.64">
+                      {request.job_id ? t('businessHub.rooms.alreadyConverted') : request.duplicate_of_id ? t('businessHub.rooms.duplicateRequest') : t('businessHub.rooms.convertToJob')}
                     </button>
                     <Link className="bh-btn" to="/helpers">{t('businessHub.rooms.findHelper')}</Link>
                   </div>
                 </article>
               );
             })}
+          </div>
+        )}
+        {visibleStats.total > 100 && (
+          <div className="bh-maint-pager" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', padding: '0 1rem 1rem' }}>
+            <button className="bh-btn" type="button" disabled={page === 0} onClick={() => setPage(page - 1)} data-track="ui.83b215c0c9.121">{t('common.previous')}</button>
+            <span>{t('common.pageStatus', { from: page * 100 + 1, to: Math.min(visibleStats.total, page * 100 + visibleRequests.length), total: visibleStats.total })}</span>
+            <button className="bh-btn" type="button" disabled={page * 100 + visibleRequests.length >= visibleStats.total} onClick={() => setPage(page + 1)} data-track="ui.83b215c0c9.122">{t('common.next')}</button>
           </div>
         )}
       </div>

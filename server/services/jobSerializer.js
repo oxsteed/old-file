@@ -93,6 +93,13 @@ function serializeJob(row, { user = null, role = null } = {}) {
     const { creditCollateralHoldId, creditCollateralKey, ...rest } = out.metadata;
     out.metadata = rest;
   }
+  // D-1855 (G5-R23): how the attendance stamp was attested is visible to
+  // the parties, so a self-attested completion is distinguishable from a
+  // customer-confirmed one. Public viewers never see it.
+  if (viewer !== 'public' && row.metadata && typeof row.metadata === 'object'
+    && ['self_attested', 'customer_confirmed'].includes(row.metadata.attendance_attestation_method)) {
+    out.attestation_method = row.metadata.attendance_attestation_method;
+  }
   if (Object.prototype.hasOwnProperty.call(out, 'scheduled_start_at')) {
     out.scheduled_start_at = toIso(out.scheduled_start_at);
   }

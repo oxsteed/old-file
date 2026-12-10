@@ -452,14 +452,32 @@ async function revokeMember(req, res) {
 
       // Notify the revoked user (S-01: body/data columns, same transaction)
       if (member.member_id) {
+        // D-1866 (G5-R39): the removed member learns what happened to
+        // their work: the offboarding counts and the reassignment target.
+        let reassignedToName = null;
+        try {
+          if (offboarding?.reassignedToUserId) {
+            const { rows: [u] } = await client.query("SELECT TRIM(CONCAT(first_name,' ',last_name)) AS name FROM users WHERE id = $1", [offboarding.reassignedToUserId]);
+            reassignedToName = u?.name || null;
+          }
+        } catch { /* name is best-effort */ }
+        const movedSummary = ` Your open work moved${reassignedToName ? ` to ${reassignedToName}` : ''}: ${offboarding.teamTasksReassigned || 0} tasks, ${offboarding.bookingsReassigned || 0} bookings, ${offboarding.appointmentsReassigned || 0} appointments, ${offboarding.jobsReassigned || 0} jobs.`;
         await insertNotification(client, {
           userId: member.member_id,
           type: 'member_removed',
           title: `Removed from "${biz.business_name}"`,
-          body: `You have been removed as a ${member.role} from "${biz.business_name}".`,
+          body: `You have been removed as a ${member.role} from "${biz.business_name}".${movedSummary}`,
           data: {
             business_id: biz.id, business_name: biz.business_name, role: member.role,
             params: { businessName: biz.business_name, role: member.role },
+            offboarding: {
+              team_tasks_reassigned: offboarding.teamTasksReassigned || 0,
+              bookings_reassigned: offboarding.bookingsReassigned || 0,
+              appointments_reassigned: offboarding.appointmentsReassigned || 0,
+              jobs_reassigned: offboarding.jobsReassigned || 0,
+              reassigned_to_user_id: offboarding.reassignedToUserId || null,
+              reassigned_to_name: reassignedToName,
+            },
           },
           // G5-47 (300): the notice links to the member's remaining access.
           action_url: '/vortex#remaining-access',
@@ -779,6 +797,9 @@ async function rehireMember(req, res) {
           rehire: true,
           params: { businessName: biz.business_name, role: member.role },
         },
+        // D-1866 (G5-R36): the invite links to the pending-invitations
+        // surface where it can be accepted.
+        action_url: '/settings/applications',
       });
       return { member, offboardingRecord: record || null, trainingCompletions: completions, requiresOwnerApproval };
     });
@@ -943,7 +964,8 @@ async function acceptInvitation(req, res) {
         `UPDATE business_members
          SET status      = 'active',
              member_id   = $1,
-             accepted_at = NOW()
+             accepted_at = NOW(),
+             expires_at  = NULL
          WHERE id        = $2
            AND (member_id = $1 OR invite_email = $3)
            AND status    = 'pending'
@@ -1016,6 +1038,28 @@ async function acceptInvitation(req, res) {
       metadata: { rehire: !!record.rehire_owner_approval_required },
       business_id: record.business_id,
     });
+    // D-1866 (G5-R37): the accept of a rehire invite emits member_rehired,
+    // closing the dead-code gap (the template and listener existed; no
+    // server code ever emitted it). A rehire is recognised by the
+    // offboarding record this accept just stamped rehired_at on.
+    try {
+      const { rows: [rehired] } = await pool.query(
+        `SELECT id FROM staff_offboarding_records WHERE rehired_membership_id = $1 AND rehired_at IS NOT NULL LIMIT 1`,
+        [record.id]
+      );
+      if (rehired) {
+        const { sendNotification } = require('../services/notificationService');
+        const { rows: [biz] } = await pool.query('SELECT business_name FROM businesses WHERE id = $1', [record.business_id]);
+        await sendNotification({
+          userId: req.user.id,
+          type: 'member_rehired',
+          data: { business_id: record.business_id, membership_id: record.id,
+            params: { businessName: biz?.business_name || '', role: record.role } },
+          action_url: '/vortex#remaining-access',
+          idempotencyKey: `member-rehired:${record.id}`,
+        });
+      }
+    } catch (_rehiredErr) { /* the accept already committed; never fail it */ }
     // 306/309: tell the new member about each property assignment that
     // just activated with their acceptance.
     for (const a of (record.activatedAssignments || [])) {

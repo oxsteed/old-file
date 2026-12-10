@@ -18,7 +18,7 @@ const { errorHandler } = require('../middleware/errorHandler');
 const {
   createJob, getJobs, getJob, getPublicJob, updateJob, patchJob, getJobRevisions,
   cancelJob, assignHelper, startJob, markJobArrived, markJobNoShow, requestJobChanges,
-  completeJob, closeJob, getMyJobs, confirmJobAttendance,
+  completeJob, closeJob, getMyJobs, confirmJobAttendance, confirmJobAttendanceByCustomer,
 } = require('../controllers/jobController');
 const {
   raiseJobException, getJobExceptions, updateJobException,
@@ -108,6 +108,15 @@ const jobHandback = require('../services/jobHandbackService');
 router.post('/:id/hand-back', authenticate, rejectImpersonated, jobEditLimiter, async (req, res, next) => { try { res.json({ handback: await jobHandback.handBack(req.user.id, req.params.id, req.body) }); } catch (e) { next(e); } });
 router.post('/:id/arrive',   authenticate, rejectImpersonated, markJobArrived);
 router.post('/:id/attendance', authenticate, rejectImpersonated, confirmJobAttendance);
+// D-1855 (G5-R23): the client confirms the helper showed up, upgrading a
+// self-attested stamp to customer_confirmed. Optional, never a gate.
+router.post('/:id/attendance/customer-confirm', authenticate, rejectImpersonated, confirmJobAttendanceByCustomer);
+// D-1861 (G5-R18) + D-1862 (G5-R19): job handoff summary and team-visible
+// job notes for the client, the assigned helper, and linked business members.
+const workComms = require('../services/businessOwner/workCommsService');
+router.get('/:id/handoff', authenticate, async (req, res, next) => { try { res.json(await workComms.jobHandoff(req.params.id, req.user.id)); } catch (e) { next(e); } });
+router.get('/:id/team-notes', authenticate, async (req, res, next) => { try { res.json(await workComms.jobTeamNotes(req.params.id, req.user.id)); } catch (e) { next(e); } });
+router.post('/:id/team-notes', authenticate, rejectImpersonated, async (req, res, next) => { try { res.status(201).json(await workComms.addJobTeamNote(req.params.id, req.user.id, req.body)); } catch (e) { next(e); } });
 // G5-5 (265): job exceptions, participant-scoped and manager-routed.
 router.get('/:id/exceptions', authenticate, getJobExceptions);
 router.post('/:id/exceptions', authenticate, rejectImpersonated, raiseJobException);
