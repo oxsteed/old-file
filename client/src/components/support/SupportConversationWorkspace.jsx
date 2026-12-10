@@ -114,6 +114,11 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   // loaded through the same redacted read admins use.
   const [linkedBooking, setLinkedBooking] = useState(null);
   const [linkedBookingError, setLinkedBookingError] = useState(false);
+  // G1-D14: the tool-rental booking linked to the open conversation
+  // (channel_metadata.tool_booking_id), loaded through the same redacted
+  // read admins use.
+  const [linkedToolBooking, setLinkedToolBooking] = useState(null);
+  const [linkedToolBookingError, setLinkedToolBookingError] = useState(false);
   const [agents, setAgents] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('active');
@@ -531,6 +536,25 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       .catch(() => { if (active) setLinkedBookingError(true); });
     return () => { active = false; };
   }, [linkedBookingId]);
+
+  // G1-D14: load the tool-rental booking linked to the open conversation,
+  // when the customer filed it from a tool-rental booking card. Same
+  // fail-closed fetch as the helper-booking leg above.
+  const linkedToolBookingId = detail?.channel_metadata?.tool_booking_id || null;
+  useEffect(() => {
+    if (!linkedToolBookingId) {
+      setLinkedToolBooking(null);
+      setLinkedToolBookingError(false);
+      return;
+    }
+    let active = true;
+    setLinkedToolBooking(null);
+    setLinkedToolBookingError(false);
+    api.get(`/support/tool-bookings/${linkedToolBookingId}`)
+      .then(({ data }) => { if (active) setLinkedToolBooking(data || null); })
+      .catch(() => { if (active) setLinkedToolBookingError(true); });
+    return () => { active = false; };
+  }, [linkedToolBookingId]);
 
   useEffect(() => {
     if (!selectedId || detailLoading) return;
@@ -1408,6 +1432,27 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                             <div><dt className="text-slate-500">{t('adminSupportBooking.helper')}</dt><dd>{linkedBooking.booking.helper?.name || linkedBooking.booking.helper?.email || t('adminSupportBooking.unassigned')}</dd></div>
                             <div><dt className="text-slate-500">{t('adminSupportBooking.paymentStatus')}</dt><dd>{linkedBooking.payment?.status || '—'}{linkedBooking.payment?.amountCents != null ? ` · ${new Intl.NumberFormat(i18n.language || 'en', { style: 'currency', currency: 'USD' }).format(linkedBooking.payment.amountCents / 100)}` : ''}</dd></div>
                             {linkedBooking.job && <div><dt className="text-slate-500">{t('adminSupportBooking.convertedJob')}</dt><dd>{linkedBooking.job.title || linkedBooking.job.id} · {linkedBooking.job.status}</dd></div>}
+                          </dl>
+                        )}
+                      </div>
+                    )}
+                    {/* G1-D14: tool-rental booking linked to this
+                        conversation, filed from the renter's booking card.
+                        Same redacted read admins use; never shown when
+                        the conversation links no tool booking. */}
+                    {linkedToolBookingId && (
+                      <div className="mt-3 rounded-xl border border-orange-500/30 bg-orange-500/5 p-3" data-track-private>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-orange-200">{copy('linkedToolBookingTitle')}</p>
+                        {linkedToolBookingError && <p className="mt-1 text-xs text-red-300">{t('adminSupportBooking.loadFailed')}</p>}
+                        {!linkedToolBooking && !linkedToolBookingError && <p className="mt-1 text-xs text-slate-400">{t('adminSupportBooking.loading')}</p>}
+                        {linkedToolBooking?.toolBooking && (
+                          <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-slate-300 sm:grid-cols-2">
+                            <div><dt className="text-slate-500">{t('adminSupportBooking.tool')}</dt><dd className="font-medium text-slate-100">{linkedToolBooking.toolBooking.toolName || '—'}</dd></div>
+                            <div><dt className="text-slate-500">{t('adminSupportBooking.status')}</dt><dd>{linkedToolBooking.toolBooking.status}</dd></div>
+                            <div><dt className="text-slate-500">{t('adminSupportBooking.rentalDates')}</dt><dd>{linkedToolBooking.toolBooking.startDate ? new Date(`${linkedToolBooking.toolBooking.startDate}T12:00:00`).toLocaleDateString(i18n.language) : '—'}{linkedToolBooking.toolBooking.endDate ? ` - ${new Date(`${linkedToolBooking.toolBooking.endDate}T12:00:00`).toLocaleDateString(i18n.language)}` : ''}</dd></div>
+                            <div><dt className="text-slate-500">{t('adminSupportBooking.renter')}</dt><dd>{linkedToolBooking.toolBooking.renter?.name || linkedToolBooking.toolBooking.renter?.email || '—'}</dd></div>
+                            <div><dt className="text-slate-500">{t('adminSupportBooking.owner')}</dt><dd>{linkedToolBooking.toolBooking.owner?.name || linkedToolBooking.toolBooking.owner?.email || '—'}</dd></div>
+                            <div><dt className="text-slate-500">{t('adminSupportBooking.totalPrice')}</dt><dd>{linkedToolBooking.toolBooking.totalPrice != null ? new Intl.NumberFormat(i18n.language || 'en', { style: 'currency', currency: 'USD' }).format(Number(linkedToolBooking.toolBooking.totalPrice)) : '—'}</dd></div>
                           </dl>
                         )}
                       </div>

@@ -1378,6 +1378,21 @@ const MyBookingsPageContent = () => {
       </div>
       {renderReceipt(booking)}
 
+      {/* G1-D14: booking-linked support for tool rentals. Renter only:
+          the server attaches a tool booking only for its renter
+          (tool_rentals_bookings.customer_id), so the owner gets no link
+          that would 403. */}
+      {!isOwner && (
+        <div className="booking-card-actions">
+          <Link
+            to={buildBookingSupportHandoff({ toolBookingId: booking.id, bookingLabel: booking.name, returnTo: '/my-bookings' })}
+            className="booking-action-btn booking-action-invoice"
+          >
+            {t('booking.getHelp')}
+          </Link>
+        </div>
+      )}
+
       {!isOwner && booking.status !== 'cancelled' && booking.status !== 'completed' && (
         <div className="booking-card-actions">
           <button

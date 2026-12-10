@@ -90,15 +90,20 @@ function summarizeTimeline(timeline) {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TOOL_BOOKING_ID_RE = /^\d{1,18}$/;
 
 /**
  * G1-B7: build a handoff from a booking or job detail to /support/escalation.
  * The ids travel in the query string so a refresh keeps the linkage; the
  * display label travels in location.state only (never trusted server-side —
  * the server re-derives the real linkage from the ids).
+ * G1-D14: a tool-rental booking id (BIGSERIAL, not a UUID) rides the
+ * separate toolBookingId leg; the server verifies it against the
+ * renter's own tool_rentals_bookings row.
  * @param {object} opts
  * @param {string} [opts.jobId]
  * @param {string} [opts.bookingId]
+ * @param {string|number} [opts.toolBookingId]
  * @param {string} [opts.bookingLabel] display-only service/job title
  * @param {string} [opts.returnTo] absolute path+search, e.g. /my-bookings
  * @returns {{ pathname: string, search: string, state: object }}
@@ -106,6 +111,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function buildBookingSupportHandoff({
   jobId,
   bookingId,
+  toolBookingId,
   bookingLabel,
   returnTo,
 } = {}) {
@@ -113,6 +119,7 @@ export function buildBookingSupportHandoff({
   params.set('from', 'booking');
   if (jobId && UUID_RE.test(String(jobId))) params.set('jobId', String(jobId));
   if (bookingId && UUID_RE.test(String(bookingId))) params.set('bookingId', String(bookingId));
+  if (toolBookingId && TOOL_BOOKING_ID_RE.test(String(toolBookingId))) params.set('toolBookingId', String(toolBookingId));
   if (returnTo && typeof returnTo === 'string' && returnTo.startsWith('/')) {
     params.set('returnTo', returnTo.slice(0, 500));
   }
@@ -124,6 +131,7 @@ export function buildBookingSupportHandoff({
       from: 'booking',
       jobId: jobId && UUID_RE.test(String(jobId)) ? String(jobId) : null,
       bookingId: bookingId && UUID_RE.test(String(bookingId)) ? String(bookingId) : null,
+      toolBookingId: toolBookingId && TOOL_BOOKING_ID_RE.test(String(toolBookingId)) ? String(toolBookingId) : null,
       bookingLabel: typeof bookingLabel === 'string' && bookingLabel.trim()
         ? bookingLabel.trim().slice(0, 120)
         : null,
@@ -132,13 +140,16 @@ export function buildBookingSupportHandoff({
   };
 }
 
-/** UUIDs for the booking linkage carried by a handoff. */
+/** UUIDs for the booking linkage carried by a handoff; tool-booking ids
+ * are BIGSERIAL integers and ride the separate toolBookingId leg. */
 function readBookingLink(state, params) {
   const rawJobId = state.jobId || params.get('jobId') || null;
   const rawBookingId = state.bookingId || params.get('bookingId') || null;
+  const rawToolBookingId = state.toolBookingId || params.get('toolBookingId') || null;
   return {
     jobId: rawJobId && UUID_RE.test(String(rawJobId)) ? String(rawJobId) : null,
     bookingId: rawBookingId && UUID_RE.test(String(rawBookingId)) ? String(rawBookingId) : null,
+    toolBookingId: rawToolBookingId && TOOL_BOOKING_ID_RE.test(String(rawToolBookingId)) ? String(rawToolBookingId) : null,
     bookingLabel: typeof state.bookingLabel === 'string' && state.bookingLabel.trim()
       ? state.bookingLabel.trim().slice(0, 120)
       : null,
@@ -178,6 +189,6 @@ export function readSupportEscalationHandoff(location = {}) {
     messageSummary,
     isFromProfile,
     ...bookingLink,
-    isFromBooking: from === 'booking' || Boolean(bookingLink.jobId || bookingLink.bookingId),
+    isFromBooking: from === 'booking' || Boolean(bookingLink.jobId || bookingLink.bookingId || bookingLink.toolBookingId),
   };
 }
