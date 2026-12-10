@@ -243,8 +243,15 @@ async function updateException(businessId, userId, ctx, exceptionId, body) {
         if (!['pending', 'confirmed'].includes(a.status)) fail(409, 'appointment_not_open');
         if (String(a.staff_id) === String(reassignTo)) invalid('reassign_to_user_id');
         if (!(await isStaff(db, businessId, reassignTo))) invalid('reassign_to_user_id');
+        // D-1881: the service-staff guard queried business_service_staff
+        // with columns the table never had (business_id, user_id,
+        // is_active). The table carries service_id + staff_id +
+        // is_available; the business scope comes from joining
+        // business_services. Without the join every appointment
+        // reassignment failed on "column business_id does not exist".
         const { rows: [svc] } = await db.query(
-          'SELECT 1 FROM business_service_staff WHERE business_id=$1 AND service_id=$2 AND user_id=$3 AND is_active',
+          `SELECT 1 FROM business_service_staff s JOIN business_services bs ON bs.id = s.service_id
+            WHERE bs.business_id=$1 AND s.service_id=$2 AND s.staff_id=$3 AND s.is_available`,
           [businessId, a.service_id, reassignTo]);
         if (!svc) fail(409, 'appointment_reassign_not_assigned');
         const [fit] = await fitFor(db, businessId, [reassignTo], a);

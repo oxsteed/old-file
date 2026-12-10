@@ -75,10 +75,14 @@ async function call(handler, req) {
 }
 async function makeUser(tag) {
   const id = crypto.randomUUID();
+  // Run-unique email: the suite's afterAll soft-deletes the business but
+  // never removes the users, so a fixed tag email collides on the next run
+  // against the same disposable DB (users_email_key). The suffix keeps the
+  // suite re-runnable; the tag stays readable in the address.
   await pool.query(
     `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active)
      VALUES ($1, $2, 'x', $3, $4, 'customer', TRUE, TRUE)`,
-    [id, `g56b-${tag}@example.invalid`, 'Slice', 'Bee'],
+    [id, `g56b-${tag}-${id.slice(0, 8)}@example.invalid`, 'Slice', 'Bee'],
   );
   return id;
 }
@@ -118,11 +122,15 @@ ddescribe('Groups 5-6 slice B (DB)', () => {
       "INSERT INTO business_appointments(business_id,service_id,staff_id,start_time,end_time,status,customer_name) VALUES($1,$2,$3,$4,$5,'confirmed','Cust') RETURNING id",
       [bizId, serviceId, employee, at(3, '10:00'), at(3, '11:00')]));
     // A pending business booking for the same slot, linked to the appointment.
+    // helper_id is NOT NULL since migration 176, so the fixture starts with
+    // the appointment's staff (employee); dispatch re-points it. It must
+    // not start as `other`: the R2 test dispatches to `other` and the
+    // dispatch refuses when the target already holds the booking.
     ({ rows: [{ id: bookingId }] } = await pool.query(
       `INSERT INTO booking_requests(customer_id,helper_id,business_id,business_appointment_id,service_id,service_name,status,
          requested_date,requested_start_time,requested_end_time,expires_at)
-       VALUES($1,NULL,$2,$3,$4,'Clean','pending',$5,'10:00:00','11:00:00',NOW() + INTERVAL '7 days') RETURNING id`,
-      [customer, bizId, apptId, serviceId, futureDate(3)]));
+       VALUES($1,$2,$3,$4,$5,'Clean','pending',$6,'10:00:00','11:00:00',NOW() + INTERVAL '7 days') RETURNING id`,
+      [customer, employee, bizId, apptId, serviceId, futureDate(3)]));
   });
 
   afterAll(async () => {
@@ -280,6 +288,12 @@ ddescribe('Groups 5-6 slice B (DB)', () => {
     await pool.query(
       "INSERT INTO business_time_entries(business_id,user_id,clock_in_at) VALUES($1,$2,NOW())",
       [bizId, employee]);
+    // Own shift for this test: the shared shiftId no longer belongs to the
+    // employee by now (the R10 coverage approval reassigned it to the
+    // claimer), so asserting on it couples this test to R10's outcome.
+    const { rows: [{ id: ownShift }] } = await pool.query(
+      "INSERT INTO business_staff_shifts(business_id,user_id,shift_date,start_time,end_time,role_label,published_at) VALUES($1,$2,$3,'09:00','17:00','Cleaner',NOW()) RETURNING id",
+      [bizId, employee, futureDate(4)]);
     const { rows: [{ id: mrow }] } = await pool.query(
       "SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'",
       [bizId, employee]);
@@ -296,7 +310,7 @@ ddescribe('Groups 5-6 slice B (DB)', () => {
     expect(ok.res.statusCode).toBe(200);
     const { rows: [m] } = await pool.query('SELECT status FROM business_members WHERE id=$1', [mrow]);
     expect(m.status).toBe('revoked');
-    const { rows: [shift] } = await pool.query('SELECT cancelled_at FROM business_staff_shifts WHERE id=$1', [shiftId]);
+    const { rows: [shift] } = await pool.query('SELECT cancelled_at FROM business_staff_shifts WHERE id=$1', [ownShift]);
     expect(shift.cancelled_at).toBeTruthy();
     const { rows: [punch] } = await pool.query(
       "SELECT clock_out_at, system_closed_reason FROM business_time_entries WHERE business_id=$1 AND user_id=$2 ORDER BY clock_in_at DESC LIMIT 1",
