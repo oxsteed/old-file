@@ -148,9 +148,6 @@ const REVIEWED = {
   // server-side from that record, never from a client-sent id alone
   // (D-383). No query reads across devices or restaurants.
   'services/creditKioskCashier.js': DEVICE_BOUND,
-  // RC-4: the dispense confirmation reads only the authenticated device's own
-  // open cashier shift (device_id = the device that took the cash-out).
-  'services/creditKioskCashOutDispense.js': DEVICE_BOUND,
   // Group 13 slice 4h (686-690): every read is filtered by the caller's
   // resolved scope — the kiosk door reads only the authenticated device's
   // paired location (resolveDeviceScope, D-383), the HQ door only
