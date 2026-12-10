@@ -1832,6 +1832,20 @@ exports.updateOwnDriverProfile = async (req, res, next) => {
       ? existing.max_pieces : Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1));
     const nextVehicleType = (req.body.vehicleType ?? req.body.vehicle_type) === undefined
       ? existing.vehicle_type : (text(req.body.vehicleType ?? req.body.vehicle_type, 32) || null);
+    const nextInsuranceExpiresAt = pickDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, existing.insurance_expires_at, 'insuranceExpiresAt');
+    const nextAvailableFrom = pickDate(req.body.availableFrom ?? req.body.available_from, existing.available_from, 'availableFrom');
+    const nextAvailableUntil = pickDate(req.body.availableUntil ?? req.body.available_until, existing.available_until, 'availableUntil');
+    // G9-N9: an inverted window can never claim (availableDuring fails
+    // every window) and a past insurance date blocks every claim with
+    // insurance_expired, so refuse both at save time instead of saving
+    // a profile that can never be used. The merged values are checked,
+    // so moving one end past the stored other end refuses too.
+    if (nextAvailableFrom && nextAvailableUntil && new Date(nextAvailableFrom) > new Date(nextAvailableUntil)) {
+      throw new AppError('Availability must start before it ends', 400, 'delivery_availability_window_invalid');
+    }
+    if (nextInsuranceExpiresAt && new Date(nextInsuranceExpiresAt).getTime() < Date.now()) {
+      throw new AppError('Insurance expiry must be in the future', 400, 'delivery_insurance_expired');
+    }
     const { rows } = await pool.query(
       `UPDATE delivery_driver_profiles SET
          vehicle_type = $2, max_payload_lbs = $3,
@@ -1853,9 +1867,9 @@ exports.updateOwnDriverProfile = async (req, res, next) => {
         nextServiceArea, nextMaxPieces,
         pickBool(req.body.fragileSupported ?? req.body.fragile_supported, existing.fragile_supported),
         pickBool(req.body.perishableSupported ?? req.body.perishable_supported, existing.perishable_supported),
-        pickDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, existing.insurance_expires_at, 'insuranceExpiresAt'),
-        pickDate(req.body.availableFrom ?? req.body.available_from, existing.available_from, 'availableFrom'),
-        pickDate(req.body.availableUntil ?? req.body.available_until, existing.available_until, 'availableUntil')],
+        nextInsuranceExpiresAt,
+        nextAvailableFrom,
+        nextAvailableUntil],
     );
     res.json({ success: true, profile: { ...rows[0], service_area: coerceStoredServiceArea(rows[0].service_area) } });
   } catch (error) {

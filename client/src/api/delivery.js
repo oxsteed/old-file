@@ -347,6 +347,11 @@ export function deliveryError(error, t, fallback = 'delivery.errors.status') {
     // offline points at the Driving toggle; claimTooFar is the 50-mile
     // distance sanity.
     serviceAreaRequired: ['delivery_service_area_required'],
+    // G9-N9: the profile save refuses an inverted availability window
+    // and a past insurance expiry; surface the server reason, not the
+    // generic status error.
+    availabilityWindowInvalid: ['delivery_availability_window_invalid'],
+    insuranceExpired: ['delivery_insurance_expired'],
     offline: ['delivery_driver_offline'],
     claimTooFar: ['delivery_claim_too_far'],
     // Group 9 partials Wave 2 Batch N (467/468, G9-A4, D-540): the
