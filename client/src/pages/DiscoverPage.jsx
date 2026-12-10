@@ -410,7 +410,7 @@ export default function DiscoverPage() {
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link to="/post-job" className="sp-btn inline-flex items-center justify-center px-4 py-2 rounded-lg bg-orange-500 text-white text-sm font-medium hover:bg-orange-600">
+              <Link to={`/post-job?flow=quick${q.trim() ? `&q=${encodeURIComponent(q.trim().slice(0, 300))}` : ''}`} className="sp-btn inline-flex items-center justify-center px-4 py-2 rounded-lg bg-orange-500 text-white text-sm font-medium hover:bg-orange-600">
                 {t('discover.ctaPostJob')}
               </Link>
               <Link to="/tool-rentals" className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-gray-600 text-sm text-gray-200 hover:bg-gray-800">
@@ -543,7 +543,7 @@ export default function DiscoverPage() {
               >
                 {t('discover.widenRadius', { next: Math.min(150, radius + 25) })}
               </button>
-              <Link to="/post-job" className="px-4 py-2 rounded-lg bg-orange-500 text-sm text-white font-medium hover:bg-orange-600">
+              <Link to={`/post-job?flow=quick${q.trim() ? `&q=${encodeURIComponent(q.trim().slice(0, 300))}` : ''}`} className="px-4 py-2 rounded-lg bg-orange-500 text-sm text-white font-medium hover:bg-orange-600">
                 {t('discover.ctaPostJob')}
               </Link>
               <Link to="/tool-rentals" className="px-4 py-2 rounded-lg border border-gray-600 text-sm text-gray-200 hover:bg-gray-800">

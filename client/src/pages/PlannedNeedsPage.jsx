@@ -39,6 +39,8 @@ import SeasonalPacks from '../components/SeasonalPacks';
 import PlannedNeedHoldStatus from '../components/PlannedNeedHoldStatus';
 import PulseScoreSettings from '../components/PulseScoreSettings';
 import '../styles/PlannedNeedsPage.css';
+import QuickTextLine from '../components/quick/QuickTextLine';
+import { deriveQuickFields } from '../shared/quickFields';
 
 const WINDOWS = ['1w', '2w', '1m', '3m', '6m', '1y', '5y', '10y'];
 const DEFAULT_WINDOW = '3m';
@@ -410,6 +412,21 @@ export default function PlannedNeedsPage() {
     setError('');
     setModal('add');
   }
+  // Quick create Q17: "dentist in March, $200" → the add form opens with
+  // title, due date, cost and category filled; the person reviews and saves.
+  function openQuickAdd(text) {
+    const derived = deriveQuickFields('plannedNeed', text);
+    setForm({
+      ...DEFAULT_FORM,
+      title: derived.title || text.slice(0, 160),
+      due_date: derived.due_date || '',
+      estimated_cost: derived.estimated_cost === '' || derived.estimated_cost == null ? '' : String(derived.estimated_cost),
+      category: ['car_care', 'personal_care', 'other'].includes(derived.category) ? derived.category : 'other',
+      description: text.slice(0, 500),
+    });
+    setError('');
+    setModal('add');
+  }
   function openEdit(need) {
     setSelected(need);
     setForm({
@@ -624,6 +641,8 @@ export default function PlannedNeedsPage() {
             {t('plannedNeeds.addBtn')}
           </button>
         </div>
+
+        <QuickTextLine id="pn-quick-add" label={t('quickPlanned.label')} placeholder={t('quickPlanned.placeholder')} onSubmit={openQuickAdd} actionLabel={t('quickPlanned.action')} />
 
         <div className="pn-quick-stats" role="region" aria-label={t('plannedNeeds.quickStatsAria')}>
           <div className="pn-quick-stats-inner">

@@ -20,6 +20,7 @@ const launchContext = vm.createContext({
   React,
   Link: ({ to, children, ...props }) => React.createElement('a', { ...props, href: to }, children),
   LAUNCH_VISIBILITY: { personalLifeDashboard: false },
+  QuickPostHomeEntry: () => React.createElement('div', { 'data-quick-post-entry': '' }),
   formatCreditMinorUnits,
   formatFoodMoney: (amount, currency = 'USD') => formatCreditMinorUnits(amount, currency),
 });
