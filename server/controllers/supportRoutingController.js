@@ -443,9 +443,30 @@ exports.createConversation = async (req, res) => {
         }
       }
     }
+    // G1-D14: tool-rental booking linkage. Tool-booking ids are
+    // BIGSERIAL integers, not UUIDs, so they ride a separate leg: the
+    // renter (tool_rentals_bookings.customer_id) may attach their own
+    // rental; the tool owner and strangers fail closed (403). No job
+    // or helper booking is ever derived from a tool booking.
+    const rawToolBookingId = req.body?.tool_booking_id ?? req.body?.toolBookingId ?? null;
+    if (rawToolBookingId != null && !/^\d{1,18}$/.test(String(rawToolBookingId))) {
+      return sendValidationError(res, { toolBookingId: 'Must be a valid tool booking id' });
+    }
+    let linkedToolBookingId = rawToolBookingId ? String(rawToolBookingId) : null;
+    if (linkedToolBookingId) {
+      const { rows: toolBookingRows } = await pool.query(
+        `SELECT id, customer_id, owner_id FROM tool_rentals_bookings WHERE id = $1`,
+        [linkedToolBookingId]
+      );
+      const toolBooking = toolBookingRows[0];
+      if (!toolBooking || String(toolBooking.customer_id) !== String(customerId)) {
+        return sendError(res, 403, 'Access denied');
+      }
+    }
     const linkedMetadata = {};
     if (linkedJobId) linkedMetadata.job_id = linkedJobId;
     if (linkedBookingId) linkedMetadata.booking_id = linkedBookingId;
+    if (linkedToolBookingId) linkedMetadata.tool_booking_id = linkedToolBookingId;
     if (visitorEmail != null && (String(visitorEmail).trim().length > 255 || !normalizedVisitorEmail || !/^\S+@\S+\.\S+$/.test(normalizedVisitorEmail))) {
       return sendValidationError(res, { visitorEmail: 'Must be a valid email address' });
     }
@@ -551,6 +572,7 @@ exports.createConversation = async (req, res) => {
         idempotent: true,
         ...(linkedJobId ? { jobId: linkedJobId } : {}),
         ...(linkedBookingId ? { bookingId: linkedBookingId } : {}),
+        ...(linkedToolBookingId ? { toolBookingId: linkedToolBookingId } : {}),
       });
     }
 
@@ -570,6 +592,7 @@ exports.createConversation = async (req, res) => {
       confidence: routing.confidence,
       ...(linkedJobId ? { jobId: linkedJobId } : {}),
       ...(linkedBookingId ? { bookingId: linkedBookingId } : {}),
+      ...(linkedToolBookingId ? { toolBookingId: linkedToolBookingId } : {}),
     };
 
     // If routed to agent, assign immediately

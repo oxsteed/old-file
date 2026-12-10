@@ -45,6 +45,18 @@ function itemTitle(t, item) {
   return t('nav.myApplications');
 }
 
+// G1-D10: a revoked grant's public reason, when the server surfaced one.
+// Grant-specific codes translate under progressiveAccess.grantReasons,
+// request-decision codes under progressiveAccess.reasons; an unknown
+// code renders nothing (the server already filters internal codes to
+// null, this is the second fail-closed layer).
+function grantReasonText(t, item) {
+  if (item.source !== 'access_grant' || !item.publicReasonCode) return '';
+  const grantText = t(`progressiveAccess.grantReasons.${item.publicReasonCode}`, { ns: 'common', defaultValue: '' });
+  if (grantText) return grantText;
+  return t(`progressiveAccess.reasons.${item.publicReasonCode}`, { ns: 'common', defaultValue: '' });
+}
+
 export default function ApplicationsInbox({
   refreshKey = 0,
   accountId = null,
@@ -181,6 +193,7 @@ export default function ApplicationsInbox({
 
 function ApplicationRow({ item, t, language, accountId, onContinue, onDetails, onAccept, onDecline, onApplyAgain }) {
   const title = itemTitle(t, item);
+  const grantReason = grantReasonText(t, item);
   const showNeeded = item.needsAction && (item.status === 'draft' || item.status === 'needs_information' || item.status === 'invited');
   const reapplyBlocked = item.status === 'declined' && item.reapplyAfter && new Date(item.reapplyAfter).getTime() > Date.now();
   // A new-business owner application can start the linked Business Launch
@@ -206,6 +219,9 @@ function ApplicationRow({ item, t, language, accountId, onContinue, onDetails, o
           </p>
         )}
         <p className="ox-apps-meta">{formatWhen(item.updatedAt || item.createdAt, language)}</p>
+        {grantReason && (
+          <p className="ox-apps-meta">{grantReason}</p>
+        )}
         {item.businessLaunch && (
           <p className="ox-apps-meta">
             {t('businessLaunchStatus.businessLaunchRequest')} · {t(`businessLaunchStatus.status_${item.businessLaunch.status}`)}

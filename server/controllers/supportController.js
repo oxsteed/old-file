@@ -1601,3 +1601,73 @@ exports.getSupportBooking = async (req, res) => {
     return res.status(500).json({ error: 'Failed to load booking.' });
   }
 };
+
+// G1-D14 (D-1900): the tool-rental booking linked to a conversation
+// (channel_metadata.tool_booking_id), for the support workspace. Same
+// gate as getSupportBooking: admin/super_admin, or an active platform
+// support agent. Business agents stay out; the read is the booking's
+// own parties and price only (no payment internals exist on the row).
+exports.getSupportToolBooking = async (req, res) => {
+  const isAdmin = ['admin', 'super_admin'].includes(req.user?.role);
+  if (!isAdmin) {
+    try {
+      const platformAgent = await supportEmployerService.findPlatformAgent(req.user?.id);
+      if (!platformAgent) {
+        return res.status(403).json({ error: 'Admin access required.' });
+      }
+    } catch (err) {
+      logger.error('getSupportToolBooking agent check error', { err: err.message });
+      return res.status(500).json({ error: 'Failed to load tool booking.' });
+    }
+  }
+  const toolBookingId = String(req.params.toolBookingId || '');
+  if (!/^\d{1,18}$/.test(toolBookingId)) {
+    return res.status(404).json({ error: 'Tool booking not found.' });
+  }
+  try {
+    const { rows: [tb] } = await db.query(
+      `SELECT b.id, b.tool_id, b.status, b.start_date, b.end_date,
+              b.total_price, b.created_at,
+              b.customer_id, b.owner_id,
+              t.name AS tool_name, t.category AS tool_category,
+              cu.first_name AS renter_first_name, cu.last_name AS renter_last_name,
+              cu.email AS renter_email,
+              ou.first_name AS owner_first_name, ou.last_name AS owner_last_name,
+              ou.email AS owner_email
+         FROM tool_rentals_bookings b
+         JOIN tool_rentals t ON t.id = b.tool_id
+         LEFT JOIN users cu ON cu.id = b.customer_id
+         LEFT JOIN users ou ON ou.id = b.owner_id
+        WHERE b.id = $1`,
+      [toolBookingId]
+    );
+    if (!tb) return res.status(404).json({ error: 'Tool booking not found.' });
+
+    return res.json({
+      toolBooking: {
+        id: tb.id,
+        toolId: tb.tool_id,
+        toolName: tb.tool_name,
+        toolCategory: tb.tool_category,
+        status: tb.status,
+        startDate: tb.start_date,
+        endDate: tb.end_date,
+        totalPrice: tb.total_price,
+        createdAt: tb.created_at,
+        renter: {
+          id: tb.customer_id,
+          name: [tb.renter_first_name, tb.renter_last_name].filter(Boolean).join(' ') || null,
+          email: tb.renter_email || null,
+        },
+        owner: {
+          id: tb.owner_id,
+          name: [tb.owner_first_name, tb.owner_last_name].filter(Boolean).join(' ') || null,
+          email: tb.owner_email || null,
+        },
+      },
+    });
+  } catch (err) {
+    logger.error('getSupportToolBooking error', { err: err.message });
+    return res.status(500).json({ error: 'Failed to load tool booking.' });
+  }
+};

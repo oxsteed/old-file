@@ -1504,7 +1504,26 @@ const T = {
       ar: 'إن حاجة العناية الشخصية الخاصة بك {title} ستحين غداً وستُنشر للمساعدين حينها. راجعها أو ألغِها الآن إذا تغيرت خططك.',
     },
   },
-  // Group 1, item 27 (G1-B2): the vehicle owner is reminded when an
+  // Group 1, item 28 (G1-D13, D-1899): the overdue catch-up for a
+  // personal-care need whose activation day passed without a reminder.
+  // Same title as the due-soon reminder; the body says past due, never
+  // "coming up tomorrow".
+  planned_need_reminder_overdue: {
+    title: {
+      en: 'Personal care reminder',
+      fr: 'Rappel de soin personnel',
+      es: 'Recordatorio de cuidado personal',
+      ht: 'Rapèl swen pèsonèl',
+      ar: 'تذكير بالعناية الشخصية',
+    },
+    body: {
+      en: 'Your personal care need {title} is past due and has not been posted for helpers yet. Review or cancel it now if your plans changed.',
+      fr: 'Votre besoin de soin personnel {title} est en retard et n’a pas encore été publié pour les prestataires. Vérifiez-le ou annulez-le maintenant si vos plans ont changé.',
+      es: 'Tu necesidad de cuidado personal {title} está vencida y aún no se ha publicado para los ayudantes. Revísala o cancélala ahora si tus planes cambiaron.',
+      ht: 'Bezwen swen pèsonèl ou {title} an reta epi li poko pibliye pou asistan yo. Verifye li oswa anile li kounye a si plan ou yo chanje.',
+      ar: 'إن حاجة العناية الشخصية الخاصة بك {title} متأخرة ولم تُنشر للمساعدين بعد. راجعها أو ألغِها الآن إذا تغيرت خططك.',
+    },
+  },
   // oil change or service is due or due soon. The body names the
   // vehicle via params; the kind and status ride in data, and Car Care
   // renders the exact derivation. One type for both kinds and both

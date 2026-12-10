@@ -994,6 +994,8 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
           // conversation for the support workspace.
           jobId: handoff?.jobId || undefined,
           bookingId: handoff?.bookingId || undefined,
+          // G1-D14: tool-rental booking linkage (BIGSERIAL id, renter only).
+          toolBookingId: handoff?.toolBookingId || undefined,
         });
 
       localStorage.setItem('oxs:visitorName', visitorName);
@@ -1305,7 +1307,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
                     <p className="text-slate-300 leading-7">{t('support.escalation.ticketCTA')}</p>
                     {/* G1-B7: the booking or job this ticket is about, carried
                         in from the booking/job detail page. Display only. */}
-                    {(handoff?.jobId || handoff?.bookingId) && (
+                    {(handoff?.jobId || handoff?.bookingId || handoff?.toolBookingId) && (
                       <p className="mt-2 text-sm leading-6 text-orange-200" role="status">
                         {handoff.bookingLabel
                           ? t('support.escalation.bookingHelpContext', { label: handoff.bookingLabel })

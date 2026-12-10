@@ -154,7 +154,7 @@ async function runVehicleServiceReminderJob(dbClient, now = new Date()) {
             status: reminder.status,
             params: { vehicle: label },
           },
-          action_url: '/dashboard', // Dec 2 B2 (D-1107): was '/car-care' (launch-bounced to /dashboard); no vehicles surface exists to land on
+          action_url: '/car-care', // G1-D12: land on the Car Care page, where the reminder's vehicles live (the old '/dashboard' target plus its "no vehicles surface exists" comment were wrong: /car-care exists).
           idempotencyKey: deliveryKey(vehicle, reminder),
         });
         if (result && result.success) notified += 1;

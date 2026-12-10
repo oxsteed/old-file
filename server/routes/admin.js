@@ -704,6 +704,8 @@ router.get('/support/tickets/:ticketId',              requireAdmin, requirePermi
 // customer/provider only; this is the support path, payment internals
 // redacted in the controller.
 router.get('/support/bookings/:bookingId',             requireAdmin, requirePermission('manage_support'), supportCtrl.getSupportBooking);
+// G1-D14 / D-1900: read-only tool-rental booking detail for support.
+router.get('/support/tool-bookings/:toolBookingId',     requireAdmin, requirePermission('manage_support'), supportCtrl.getSupportToolBooking);
 // ADM-094: ticket mutation endpoints are region-scoped server-side (fail
 // closed), same as the list/detail endpoints above.
 router.post('/support/tickets/:ticketId/claim',       requireAdmin, rejectImpersonated, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.claimTicket);
