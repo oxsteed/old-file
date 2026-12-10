@@ -21,7 +21,7 @@ const SEARCH_RESULTS = {
   total: 4, page: 1, limit: 25, hasMore: false,
 };
 
-function apiMock() {
+function apiMock({ failRestore = false } = {}) {
   return `export default {
     get: async (url) => {
       window.requests.push(url);
@@ -37,6 +37,7 @@ function apiMock() {
     post: async (url, body) => {
       window.writes.push({ url, body });
       await new Promise(resolve => setTimeout(resolve, 30));
+      if (${failRestore} && url.endsWith('/restore')) throw new Error('restore failed');
       return { data: { rule: { ...body, is_hidden: url.endsWith('/hide') } } };
     },
     put: async () => { window.writes.push({ url: 'PUT', body: null }); throw new Error('Unexpected write'); }
@@ -219,6 +220,84 @@ test('admin banner shows on a hidden page with a restore button', async () => {
     const restoreWrite = await page.evaluate(() => window.writes.find((w) => w.url.endsWith('/restore')));
     assert.deepEqual(restoreWrite.body, { pattern: '/careers/salaries', scope: 'exact' });
     await banner.waitFor({ state: 'detached' });
+    assert.deepEqual(errors, []);
+  } finally {
+    if (browser) await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('SWEEP-2: admin banner shows an error when restore fails, and stays visible', async () => {
+  const root = path.resolve(__dirname, '..');
+  const catalog = JSON.parse(fs.readFileSync(path.join(root, 'src/locales/en.json'), 'utf8'));
+  const mocks = {
+    '../api/axios': apiMock({ failRestore: true }),
+    '../hooks/useAuth': `const value = { user: { id: 'operator', role: 'super_admin' } }; export const useAuth = () => value;`,
+    '../utils/logger': `export default { error() {}, warn() {} };`,
+    'react-i18next': i18nMock,
+  };
+  const bundle = await build({
+    stdin: {
+      resolveDir: root, loader: 'jsx', contents: `
+      import React from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { MemoryRouter } from 'react-router-dom';
+      import Banner from './src/components/HiddenPageBanner.jsx';
+      createRoot(document.getElementById('root')).render(
+        <MemoryRouter initialEntries={['/careers/salaries']}><Banner /></MemoryRouter>
+      );
+    `,
+    },
+    bundle: true, write: false, jsx: 'automatic', loader: { '.css': 'empty' },
+    define: { 'import.meta.env': '{}' },
+    plugins: [{
+      name: 'page-visibility-banner-fixtures',
+      setup(plugin) {
+        plugin.onResolve({ filter: /.*/ }, (args) => (mocks[args.path]
+          ? { path: args.path, namespace: 'fixture' } : undefined));
+        plugin.onLoad({ filter: /.*/, namespace: 'fixture' }, (args) => ({
+          contents: mocks[args.path], loader: 'js', resolveDir: root,
+        }));
+      },
+    }],
+  });
+  const server = http.createServer((request, response) => {
+    if (request.url === '/app.js') {
+      response.setHeader('Content-Type', 'text/javascript');
+      response.end(bundle.outputFiles[0].contents);
+      return;
+    }
+    response.setHeader('Content-Type', 'text/html; charset=utf-8');
+    response.end(`<div id="root"></div><script>
+      window.catalog=${JSON.stringify(catalog).replace(/</g, '\\u003c')};
+      window.requests=[]; window.writes=[];
+      </script><script type="module" src="/app.js"></script>`);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true, channel: 'chrome' });
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.fetch = async (url) => ({
+        ok: true,
+        json: async () => ({ hidden: [{ pattern: '/careers/*', scope: 'section' }] }),
+      });
+    });
+    await page.goto(`http://127.0.0.1:${server.address().port}`);
+    const banner = page.getByTestId('hidden-page-banner');
+    await banner.waitFor();
+    const restoreButton = page.getByTestId('hidden-page-banner-restore');
+    await restoreButton.click();
+    await page.waitForFunction(() => window.writes.some((w) => w.url.endsWith('/restore')));
+    // The restore failed: the error is shown, the button is usable again,
+    // and the banner stays (the page is still hidden).
+    await page.getByTestId('hidden-page-banner-restore-error').waitFor();
+    await page.getByText('Could not restore this page. Please try again.', { exact: true }).waitFor();
+    assert.equal(await restoreButton.isEnabled(), true);
+    await banner.waitFor({ state: 'attached' });
     assert.deepEqual(errors, []);
   } finally {
     if (browser) await browser.close();

@@ -40923,7 +40923,8 @@
     "bannerText": "مخفية عن الجمهور بواسطة {{name}}، {{date}}",
     "bannerTextUnknown": "مخفية عن الجمهور",
     "bannerRestore": "استعادة",
-    "bannerRestoring": "جارٍ الاستعادة..."
+    "bannerRestoring": "جارٍ الاستعادة...",
+    "bannerRestoreFailed": "تعذّرت استعادة هذه الصفحة. يُرجى المحاولة مرة أخرى."
   },
   "siteLinks": {
     "pageTitle": "روابط الموقع",

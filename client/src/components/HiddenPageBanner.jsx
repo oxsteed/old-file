@@ -34,6 +34,7 @@ export default function HiddenPageBanner() {
 
   const [rule, setRule] = useState(null); // { pattern, scope, hidden_by_name, hidden_at } or null
   const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState(false);
 
   useEffect(() => {
     if (!isAdminRole(user?.role)) {
@@ -73,12 +74,14 @@ export default function HiddenPageBanner() {
   const restore = async () => {
     if (!rule || restoring) return;
     setRestoring(true);
+    setRestoreError(false);
     try {
       await api.post('/admin/page-visibility/restore', { pattern: rule.pattern, scope: rule.scope });
       await refreshHiddenPagePatterns();
       setRule(null);
     } catch (err) {
       logger.error('hidden page banner restore failed', { message: err.message });
+      setRestoreError(true);
     } finally {
       setRestoring(false);
     }
@@ -96,6 +99,11 @@ export default function HiddenPageBanner() {
   return (
     <div className="hidden-page-banner" role="status" data-testid="hidden-page-banner">
       <span className="hidden-page-banner-text">{text}</span>
+      {restoreError ? (
+        <span className="hidden-page-banner-error" role="alert" data-testid="hidden-page-banner-restore-error">
+          {copy('bannerRestoreFailed')}
+        </span>
+      ) : null}
       <button
         type="button"
         className="hidden-page-banner-restore"

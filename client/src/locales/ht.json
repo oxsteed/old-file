@@ -40808,7 +40808,8 @@
     "bannerText": "Kache pou piblik la pa {{name}}, {{date}}",
     "bannerTextUnknown": "Kache pou piblik la",
     "bannerRestore": "Retabli",
-    "bannerRestoring": "N ap retabli..."
+    "bannerRestoring": "N ap retabli...",
+    "bannerRestoreFailed": "Nou pa t kapab retabli paj sa a. Tanpri eseye ankò."
   },
   "siteLinks": {
     "pageTitle": "Lyen sit la",

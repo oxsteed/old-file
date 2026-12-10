@@ -10,6 +10,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import useAccessProjection from '../hooks/useAccessProjection';
+import { isAdminRole } from '../utils/pageVisibilityMatch';
 import './CommandPalette.css';
 
 // PWA startup budget (2026-11-05): commandPaletteItems pulls in the admin
@@ -249,9 +250,10 @@ function ClientCommandPalette({initialOpen = false}) {
 
   const staticItems = useMemo(() => {
     if (!itemsModule) return [];
-    const { pages, actions } = itemsModule.buildClientItems(t, projection);
+    // SWEEP-1: signed-in admins see hidden pages as normal in the palette.
+    const { pages, actions } = itemsModule.buildClientItems(t, projection, { isAdmin: isAdminRole(user?.role) });
     return [...pages, ...actions];
-  }, [itemsModule, t, projection]);
+  }, [itemsModule, t, projection, user?.role]);
 
   // Palette item 3 (D-723): live items are fetched fresh on every open,
   // not once per mount, so an order placed or a booking accepted since
