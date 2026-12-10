@@ -204,7 +204,7 @@ ddescribe('G1-B2: vehicle service reminders', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].title).toBe('Vehicle service reminder');
     expect(rows[0].body).toContain('G1-B2 oilDueMiles');
-    expect(rows[0].action_url).toBe('/car-care');
+    expect(rows[0].action_url).toBe('/dashboard'); // D-1107: /car-care stays launch-bounced; the reminder links to /dashboard directly (G1-D12 parked).
     expect(rows[0].delivery_key).toBe(
       `vehicle-service-reminder:${vehicles.oilDueMiles}:oil_change:due:500:none`,
     );
