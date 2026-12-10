@@ -154,7 +154,11 @@ ddescribe('Phase 3 Track C: swap target acceptance and availability', () => {
     await addMember(businessId, owner, bob, 'employee');
     await addMember(businessId, owner, carol, 'employee');
     fx = { owner, businessId, alice, bob, carol };
-    shiftId = await makeShift(businessId, alice, '2026-11-07');
+    // D-1838 (G5-R12): a swap for a shift that already passed cannot be
+    // answered or approved, so the fixture shift must stay in the future;
+    // a fixed date ages out (the 2026-11-07 literal broke 2026-12-10).
+    const future = new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+    shiftId = await makeShift(businessId, alice, future);
   });
 
   const swapReq = (userId, extra = {}) => mockReq({
