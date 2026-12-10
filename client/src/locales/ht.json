@@ -25759,6 +25759,7 @@
       "deviceStrandsSubtitle": "Aksyon san koneksyon ki nan fil ap tann ak pwen ki poko voye ki te rete sou yon aparèy chofè a kite oswa deklare pèdi. Rekonsilye chak travay pou anyen pa pèdi an silans.",
       "deviceStrandsEmpty": "Pa gen travay ki rete sou aparèy pou rekonsilye.",
       "deviceStrandsSummary": "{{actions}} aksyon nan fil ap tann · {{points}} pwen ki poko voye",
+      "deviceStrandsUnaccounted": "Fil la pa konte: aparèy sa a te pèdi ak yon travay ki te aktif, epi aksyon li yo nan fil yo enkoni. Tcheke travay la anvan ou fè rekonsilyasyon.",
       "deviceStrandsNote": "Sa ki te fèt",
       "deviceStrandsNoteHint": "Te re-antre, te deja senkronize, oswa konfime pèdi — kisa ki te rive aksyon ki te rete yo?",
       "deviceStrandsReconcile": "Make rekonsilye",

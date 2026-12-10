@@ -25759,6 +25759,7 @@
       "deviceStrandsSubtitle": "Queued offline actions and unsent points left on a device the driver switched away from or marked lost. Reconcile each job so nothing is silently dropped.",
       "deviceStrandsEmpty": "No stranded device work to reconcile.",
       "deviceStrandsSummary": "{{actions}} queued action(s) · {{points}} unsent point(s)",
+      "deviceStrandsUnaccounted": "Queue unaccounted: this device was lost with a live job, and its queued actions are unknown. Check the job before reconciling.",
       "deviceStrandsNote": "What was done",
       "deviceStrandsNoteHint": "Re-keyed, already synced, or confirmed lost — what happened to the stranded actions?",
       "deviceStrandsReconcile": "Mark reconciled",

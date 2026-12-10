@@ -25759,6 +25759,7 @@
       "deviceStrandsSubtitle": "Actions hors ligne en attente et points non envoyés restés sur un appareil que le conducteur a quitté ou déclaré perdu. Rapprochez chaque mission pour que rien ne se perde en silence.",
       "deviceStrandsEmpty": "Aucun travail bloqué à rapprocher.",
       "deviceStrandsSummary": "{{actions}} action(s) en attente · {{points}} point(s) non envoyé(s)",
+      "deviceStrandsUnaccounted": "File non comptabilisée : cet appareil a été perdu avec une mission en cours, et ses actions en attente sont inconnues. Vérifiez la mission avant de rapprocher.",
       "deviceStrandsNote": "Mesure prise",
       "deviceStrandsNoteHint": "Resaisi, déjà synchronisé ou confirmé perdu — qu’est-il advenu des actions bloquées ?",
       "deviceStrandsReconcile": "Marquer comme rapproché",

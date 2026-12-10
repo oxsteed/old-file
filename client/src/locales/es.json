@@ -25759,6 +25759,7 @@
       "deviceStrandsSubtitle": "Acciones sin conexión en cola y puntos sin enviar que quedaron en un dispositivo del que el conductor cambió o que marcó como perdido. Concilie cada trabajo para que nada se pierda en silencio.",
       "deviceStrandsEmpty": "No hay trabajo varado por dispositivo para conciliar.",
       "deviceStrandsSummary": "{{actions}} acción(es) en cola · {{points}} punto(s) sin enviar",
+      "deviceStrandsUnaccounted": "Cola sin contabilizar: este dispositivo se perdió con un trabajo activo y sus acciones en cola son desconocidas. Revisa el trabajo antes de conciliar.",
       "deviceStrandsNote": "Qué se hizo",
       "deviceStrandsNoteHint": "Reingresado, ya sincronizado o confirmado perdido: ¿qué pasó con las acciones varadas?",
       "deviceStrandsReconcile": "Marcar como conciliado",
