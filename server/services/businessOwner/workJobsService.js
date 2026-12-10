@@ -271,7 +271,15 @@ async function updateException(businessId, userId, ctx, exceptionId, body) {
           [a.id, userId, `Reassigned via exception #${e.id} to the new staff member. Awaiting confirmation.`]);
         reassignedTo = reassignTo;
       } else if (e.conversation_id && reassignTo) {
-        if (!(await isStaff(db, businessId, reassignTo))) invalid('reassign_to_user_id');
+        // D-1882: the conversation's people are support_agents, not
+        // business_members — isStaff (business_members) always refused a
+        // support agent, so resolving with a target could never park as
+        // move-pending. Validate the target as an active support agent
+        // of this business, mirroring the raise path's agent check.
+        const { rows: [agent] } = await db.query(
+          `SELECT 1 FROM support_agents WHERE business_id=$1 AND user_id=$2 AND status='active'`,
+          [businessId, reassignTo]);
+        if (!agent) invalid('reassign_to_user_id');
         const { rows: [t] } = await db.query(
           `SELECT TRIM(CONCAT(first_name,' ',last_name)) AS name FROM users WHERE id=$1`, [reassignTo]);
         targetStatus = 'acknowledged';
