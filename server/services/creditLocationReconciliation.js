@@ -755,6 +755,27 @@ async function listLocationExceptions(client, scope, { status = null, limit = 20
     if (entry.locationId != null && entry.locationId === scope.locationId) locationRows.push(entry.exception);
     else if (entry.locationId == null) restaurantRows.push(entry.exception);
   }
+  // G13-C4: `total` must count the whole scoped set, not just the
+  // survivors of the 200-row candidate cap above. The display window
+  // stays capped, but a second narrow query reads only the attribution
+  // signals (id, reference, details) for every scoped candidate so
+  // both totals are exact. `truncated` mirrors the 709 checklist: true
+  // when the displayed slice omits rows the total counts.
+  const { rows: allCandidates } = await client.query(
+    `SELECT id, reference_id, details
+       FROM reconciliation_exceptions e
+      ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
+      ORDER BY e.created_at DESC, e.id DESC`,
+    params,
+  );
+  const allResolved = await resolveExceptionLocations(client, scope.restaurantId, allCandidates);
+  let exactLocationTotal = 0;
+  let exactRestaurantTotal = 0;
+  for (const entry of allResolved) {
+    if (!entry.restaurantScoped) continue;
+    if (entry.locationId != null && entry.locationId === scope.locationId) exactLocationTotal += 1;
+    else if (entry.locationId == null) exactRestaurantTotal += 1;
+  }
   const attached = await attachAdjustmentsAndAnnotations(client, [...locationRows, ...restaurantRows]);
   const format = (row) => {
     const extra = attached.get(row.id) || { adjustments: [], annotations: [] };
@@ -764,12 +785,19 @@ async function listLocationExceptions(client, scope, { status = null, limit = 20
       annotationCount: extra.annotations.length,
     });
   };
+  const locationExceptions = locationRows.slice(0, parsedLimit).map(format);
+  const restaurantExceptions = restaurantRows.slice(0, parsedLimit).map(format);
   return {
     location: scope.location,
-    exceptions: locationRows.slice(0, parsedLimit).map(format),
-    total: locationRows.length,
+    exceptions: locationExceptions,
+    total: exactLocationTotal,
+    truncated: exactLocationTotal > locationExceptions.length,
     restaurantLevel: scope.includeRestaurantLevel
-      ? { exceptions: restaurantRows.slice(0, parsedLimit).map(format), total: restaurantRows.length }
+      ? {
+        exceptions: restaurantExceptions,
+        total: exactRestaurantTotal,
+        truncated: exactRestaurantTotal > restaurantExceptions.length,
+      }
       : null,
   };
 }
