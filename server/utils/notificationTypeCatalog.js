@@ -635,6 +635,9 @@ const NOTIFICATION_TYPES = [
   { type: 'business_delegation_answered', group: 'work' },
   { type: 'business_delegation_visits', group: 'work' },
   { type: 'business_member_left', group: 'work' },
+  // D-1866 (G5-R37): the rehire-accept call site emits member_rehired;
+  // catalog it so the N3 sync check sees the live call site.
+  { type: 'member_rehired', group: 'work' },
   { type: 'property_assigned', group: 'work' },
   { type: 'property_manager_changed', group: 'work' },
   { type: 'property_transferred', group: 'work' },

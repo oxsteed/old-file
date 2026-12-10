@@ -332,7 +332,12 @@ exports.sendNotification = async ({
     }
     const notificationText = tNotif(type, language, renderParams);
     const emailTranslations = tNotifEmail(type, language);
-    const finalTitle = notificationText.title || title;
+    // S-C2 (D-1876): the Groups 5+6 catalog templates give every type a
+    // real title, but only as a FALLBACK. A caller that supplies its own
+    // title owns the wording (e.g. the cash-out settlement emails, whose
+    // subjects are specific to the event); template-first precedence
+    // silently replaced those caller titles with generic ones.
+    const finalTitle = title || notificationText.title;
     const translationBody = notificationText.body || '';
     // S-19: a structured (params) notification whose localized template
     // interpolates those params uses the template alone; appending the caller's English body would
