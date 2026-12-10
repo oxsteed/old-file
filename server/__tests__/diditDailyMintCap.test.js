@@ -34,7 +34,10 @@ test('a user at the daily mint cap gets 429 and no provider call', async () => {
 
 test('a reusable session bypasses the cap without a provider call', async () => {
   const { encrypt } = require('../utils/encryption');
-  const payload = encrypt(JSON.stringify({ verificationUrl: 'https://verify.example.test/open', verification_url: 'https://verify.example.test/open', sessionToken: 't', session_token: 't' }));
+  // G13-A3-R1: a stored future expiry reuses without the legacy-age
+  // lookup (that lookup only runs for payloads minted before expiry
+  // storage began, which carry no expiresAt).
+  const payload = encrypt(JSON.stringify({ verificationUrl: 'https://verify.example.test/open', verification_url: 'https://verify.example.test/open', sessionToken: 't', session_token: 't', expiresAt: '2030-01-01T00:00:00.000Z', expires_at: '2030-01-01T00:00:00.000Z' }));
   mockQuery.mockResolvedValueOnce({ rows: [{ didit_status: 'pending', didit_session_id: 'saved-1', didit_session_payload_ciphertext: payload, identity_verified: false, id_verified: false }] });
   const fetchMock = jest.fn();
   const original = global.fetch;
