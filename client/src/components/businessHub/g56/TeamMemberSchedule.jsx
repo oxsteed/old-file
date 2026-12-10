@@ -2,6 +2,7 @@
 // delegation, unfinished work transfer, my visit feedback, and leaving.
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../../hooks/useAuth';
 import { useBizG56 } from './useBizG56';
 import './g56.css';
 
@@ -29,6 +30,30 @@ function Coverage({ businessId }) {
         <ul className="g56-list">{p.data.awaiting_approval.map(r => <li key={r.id}>{when(r)} · {r.requester_name} → {r.claimed_by_name}
           <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/coverage/${r.id}/decision`, { decision: 'approve' })} data-track="ui.af40cdbf1b.4">{p.tr('approveBtn')}</button>
           <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/coverage/${r.id}/decision`, { decision: 'decline' })} data-track="ui.af40cdbf1b.5">{p.tr('declineBtn')}</button></li>)}</ul></>}
+      {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
+    </section>
+  );
+}
+
+function Swaps({ businessId, team }) {
+  const p = useBizG56(`/businesses/${businessId}/staff/shift-swaps`, 'sched');
+  const { user } = useAuth();
+  if (!p.data) return null;
+  // G5-R11 (D-1838): incoming swap requests name this member as the
+  // target — they answer here instead of waiting for a manager to open
+  // the scheduler. Expired requests are cancelled on read by the server.
+  const incoming = (p.data.requests || []).filter((r) => String(r.target_user_id) === String(user?.id) && r.status === 'requested');
+  if (!incoming.length && !p.errorText) return null;
+  const nameOf = (id) => (team || []).find((m) => String(m.id) === String(id))?.name || '';
+  return (
+    <section className="g56-panel">
+      <h3>{p.tr('swaps')}</h3>
+      <ul className="g56-list">{incoming.map((r) => <li key={r.id}>
+        {String(r.shift_date).slice(0, 10)} {String(r.start_time || '').slice(0, 5)}–{String(r.end_time || '').slice(0, 5)} · {nameOf(r.requester_user_id) || p.tr('swapsFromTeammate')}
+        <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/staff/shift-swaps/${r.id}/respond`, { action: 'accept' })} data-track="ui.af40cdbf1b.15">{p.tr('acceptSwap')}</button>
+        <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/staff/shift-swaps/${r.id}/respond`, { action: 'decline' })} data-track="ui.af40cdbf1b.16">{p.tr('declineSwap')}</button>
+      </li>)}</ul>
+      {p.notice && <p className="g56-ok">{p.common('saved')}</p>}
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
     </section>
   );
@@ -143,6 +168,7 @@ export default function TeamMemberSchedule({ businessId, role }) {
   const team = tm.data?.teammates || [];
   return (<>
     <Coverage businessId={businessId} />
+    <Swaps businessId={businessId} team={team} />
     <Handovers businessId={businessId} team={team} />
     <Delegation businessId={businessId} team={team} />
     <Feedback businessId={businessId} />

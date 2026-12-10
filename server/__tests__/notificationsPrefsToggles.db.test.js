@@ -638,6 +638,11 @@ ddescribe('Track C preference toggles (DB)', () => {
         { file: 'services/paymentRefundService.js', name: 'type', expansions: ['refund', 'refund_failed'] },
         // Lender sector: notifyLender fan-out in services/lender/notifications.js.
         { file: 'services/lender/notifications.js', name: 'type', expansions: ['lender_funds_confirmed', 'lender_payout_released', 'lender_funding_failed', 'lender_funding_disputed', 'lender_funding_refunded', 'lender_withdrawal_requested', 'lender_withdrawal_released', 'lender_raise_opened', 'lender_invite_sent'] },
+        // Groups 5+6 slice C (G6-R31, D-1852): deliverOccupantNotice
+        // fan-out in utils/propertyOccupantNotice.js; the two types are
+        // the only ones its callers pass (request status, entry scheduled).
+        // Both resolve through tNotif, so no caller title is needed.
+        { file: 'utils/propertyOccupantNotice.js', name: 'type', expansions: ['property_request_status', 'property_entry_scheduled'] },
         { file: 'services/pooledOrderService.js', name: 'type', expansions: ['logistics_campaign_approved', 'logistics_campaign_revisions_requested', 'logistics_campaign_rejected'] },
         // G7-13: the notifyPayoutOwner fan-out also sends
         // payout_draft_created (manager draft, line 265); the expansions

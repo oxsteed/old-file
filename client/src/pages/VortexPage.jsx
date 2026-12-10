@@ -93,6 +93,17 @@ export default function VortexPage() {
     return () => { cancelled = true; };
   }, []);
 
+  // D-1866 (G5-R38): a member_removed notice links here with
+  // #remaining-access; scroll to the section instead of landing at the
+  // top of the page. Waits for the memberships to load so the section
+  // is rendered before scrolling.
+  useEffect(() => {
+    if (window.location.hash !== '#remaining-access' || loadingBiz) return undefined;
+    const el = document.getElementById('remaining-access');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return undefined;
+  }, [loadingBiz]);
+
   const owned = useMemo(() => bizList.items.filter((b) => b.is_owner), [bizList]);
   const memberships = useMemo(() => bizList.items.filter((b) => !b.is_owner), [bizList]);
 
@@ -271,7 +282,7 @@ export default function VortexPage() {
           </p>
           {loadingBiz ? (
             <p className="text-sm text-[color:var(--muted-text)]">{t('vortex.loadingWorkspaces', { defaultValue: 'Loading your workspaces...' })}</p>
-          ) : bizList.items.filter((b) => b.status === 'active').length === 0 && grants.filter((g) => g.status === 'active').length === 0 ? (
+          ) : bizList.items.filter((b) => b.status === 'active').length === 0 && bizList.items.filter((b) => b.status === 'pending').length === 0 && grants.filter((g) => g.status === 'active').length === 0 ? (
             <p className="text-sm text-[color:var(--muted-text)]">{t('vortex.remainingAccess.none')}</p>
           ) : (
             <>
@@ -285,6 +296,23 @@ export default function VortexPage() {
                       </li>
                     ))}
                   </ul>
+                </div>
+              )}
+              {/* D-1866 (G5-R38): pending invites (including a rehire
+                  invite) are listed here, with a link to accept them. */}
+              {bizList.items.filter((b) => b.status === 'pending').length > 0 && (
+                <div className="mb-3">
+                  <h3 className="text-sm font-semibold mb-2 text-[color:var(--app-text)]">{t('vortex.remainingAccess.pendingInvites')}</h3>
+                  <ul className="space-y-1">
+                    {bizList.items.filter((b) => b.status === 'pending').map((b) => (
+                      <li key={`${b.business_id}-${b.role}`} className="text-sm text-[color:var(--app-text)]">
+                        {b.business_name} · {roleLabel(t, b.role)} · {statusBadge(t, 'pending')}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-sm mt-2">
+                    <a href="/settings/applications" className="underline" data-track="ui.8277289111.8">{t('vortex.remainingAccess.viewInvites')}</a>
+                  </p>
                 </div>
               )}
               {grants.filter((g) => g.status === 'active').length > 0 && (

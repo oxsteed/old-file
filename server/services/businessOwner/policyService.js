@@ -98,12 +98,16 @@ async function update(businessId, actorId, body) {
 const isApprover = (role, perms, code) => role === 'owner' || Boolean(perms && perms.has && perms.has(code) && RANK[role] >= RANK.manager);
 
 // 226 quotes: sending a quote above the threshold needs an approver, or an
-// approval recorded for exactly the current total.
-async function assertQuoteSendAllowed(db, businessId, quoteId, role, perms) {
+// approval recorded for exactly the current total. The optional totalCents
+// override (BO-B1, slice E, D-1876) lets updateQuote re-check the gate
+// against the new total before it is stored, instead of the stored one.
+async function assertQuoteSendAllowed(db, businessId, quoteId, role, perms, { totalCents } = {}) {
   const policy = await policyRow(db, businessId);
   if (!policy.quote_approval_cents || isApprover(role, perms, 'quotes.approve_discounts')) return;
   const { rows: [q] } = await db.query('SELECT total_cents, approved_total_cents FROM business_quotes WHERE id=$1 AND business_id=$2', [quoteId, businessId]);
-  if (q && Number(q.total_cents) > policy.quote_approval_cents && Number(q.approved_total_cents) !== Number(q.total_cents)) fail(409, 'quote_approval_required', 'This quote needs approval before it can be sent');
+  if (!q) return;
+  const total = totalCents != null ? Number(totalCents) : Number(q.total_cents);
+  if (total > policy.quote_approval_cents && Number(q.approved_total_cents) !== total) fail(409, 'quote_approval_required', 'This quote needs approval before it can be sent');
 }
 async function approveQuote(businessId, actorId, quoteId) {
   const id = int(quoteId, { min: 1, field: 'quote' });

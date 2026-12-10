@@ -190,6 +190,8 @@ router.post('/:businessId/work/delegations', ...write('any', 'business.view'), h
 router.post('/:businessId/work/delegations/:delegationId/respond', ...write('any', 'business.view'), h(async (req, res) => res.json(await workLeave.respondDelegation(req.business.id, req.user.id, req.params.delegationId, req.body))));
 router.get('/:businessId/work/end-of-shift', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workLeave.endOfShift(req.business.id, req.user.id))));
 router.put('/:businessId/work/end-of-shift', ...write('any', 'business.view'), h(async (req, res) => res.json(await workLeave.saveEndOfShift(req.business.id, req.user.id, req.body))));
+// D-1865 (G5-R26): today's end-of-shift reviews for the owner/manager console.
+router.get('/:businessId/owner/shift-reviews', ...biz('manager', 'jobs.view_all'), h(async (req, res) => res.json(await workLeave.todayReviews(req.business.id))));
 router.get('/:businessId/work/leave-preview', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workLeave.leavePreview(req.business.id, req.user.id))));
 router.post('/:businessId/work/leave', ...write('any', 'calendar.manage_self'), h(async (req, res) => res.json(await workLeave.leave(req.business.id, req.user.id, req.body))));
 

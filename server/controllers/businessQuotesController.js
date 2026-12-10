@@ -144,9 +144,19 @@ exports.updateQuote = async (req, res, next) => {
     if (status !== undefined && !VALID_STATUSES.has(status)) {
       return res.status(400).json({ error: 'Invalid quote status' });
     }
+    // BO-B1 (slice E, D-1876): a quote reaches 'sent' only through sendQuote,
+    // which runs the approval gate; the update body must never flip it.
+    if (status === 'sent') {
+      return res.status(409).json({ error: 'Quotes must be sent through the send endpoint', code: 'quote_send_via_send' });
+    }
 
     const nextItems = nextItemsResult.items;
     const { subtotal, tax, total } = calculateTotals(nextItems, nextTaxRate);
+    // BO-B1 (slice E, D-1876): raising the total on a non-draft quote
+    // re-runs the approval gate against the new total before it is stored.
+    if (existing.status !== 'draft' && total > Number(existing.total_cents)) {
+      await require('../services/businessOwner/policyService').assertQuoteSendAllowed(pool, businessId, quoteId, req.businessRole, req.permissions, { totalCents: total });
+    }
     const row = await pool.query(
       `UPDATE business_quotes SET client_name=$1, client_email=$2, title=$3, line_items=$4,
        subtotal_cents=$5, tax_rate=$6, total_cents=$7, valid_until=$8, status=COALESCE($9,status), updated_at=NOW()

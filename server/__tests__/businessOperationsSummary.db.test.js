@@ -59,13 +59,19 @@ run('business-local operational counts on real PostgreSQL', () => {
       CREATE TABLE business_conversation_participants(conversation_id int,user_id uuid,last_read_message_id int,last_read_at timestamptz,PRIMARY KEY(conversation_id,user_id));
       CREATE TABLE business_message_attachments(id serial PRIMARY KEY,message_id int,file_name text,file_url text,file_size_bytes bigint,file_type text,created_at timestamptz DEFAULT now());
       CREATE TABLE business_invoices(id serial PRIMARY KEY,business_id int,status text,total numeric(12,2),amount_paid numeric(12,2),due_date date,currency_code text);
+      -- G5-R20 (D-1839): getAppointment surfaces the linked job, so the
+      -- synthetic schema carries the two tables that lookup reads. The
+      -- synthetic ids are ints (like business_appointments here), unlike
+      -- the uuid ids in the real schema; the join types stay consistent.
+      CREATE TABLE jobs(id int PRIMARY KEY,status text);
+      CREATE TABLE booking_requests(id int PRIMARY KEY,converted_to_job_id int,business_appointment_id int);
       INSERT INTO businesses VALUES(1,'America/New_York','service',NULL),(2,'UTC','service',NULL)`);
   });
   afterAll(async () => {
     if (db) { await db.query('ROLLBACK'); await db.query('SET search_path TO public'); await db.query(`DROP SCHEMA ${schema} CASCADE`); client.release(); }
     await pool?.end();
   });
-  beforeEach(async () => { await db.query('TRUNCATE business_appointments,business_appointment_notes,business_service_blocked_times,business_messages,business_conversations,business_conversation_participants,business_message_attachments,users,business_invoices RESTART IDENTITY'); });
+  beforeEach(async () => { await db.query('TRUNCATE business_appointments,business_appointment_notes,business_service_blocked_times,business_messages,business_conversations,business_conversation_participants,business_message_attachments,users,business_invoices,jobs,booking_requests RESTART IDENTITY'); });
   async function read(extra) {
     // Prove the entire collector is compatible with a read-only transaction.
     await db.query('BEGIN READ ONLY');

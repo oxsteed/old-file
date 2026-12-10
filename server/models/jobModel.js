@@ -154,18 +154,12 @@ exports.revealAddress = async (jobId, helperId) => {
   if (!job.attendance_confirmed_at) {
     throw new Error('Attendance must be confirmed before address is revealed.');
   }
-  // Verify within 12 hours of scheduled start
-  if (job.scheduled_start_at) {
-    const hoursUntilStart = (
-      new Date(job.scheduled_start_at) - new Date()
-    ) / (1000 * 60 * 60);
-    if (hoursUntilStart > 12) {
-      throw new Error(
-        `Address will be available ${Math.floor(hoursUntilStart - 12)} ` +
-        `hours from now (12 hours before job start).`
-      );
-    }
-  }
+  // D-1855 (G5-R14/R23): the 12-hour rule is deleted. Attendance can now
+  // only be confirmed inside the 2-hour-before-start window (see
+  // confirmJobAttendance), which is stricter, so a confirmed attendance
+  // is always within 12 hours of the start and this check could never
+  // fire. The live address gate is the serializer's
+  // attendance_confirmed_at check.
   // Already revealed -- return existing data
   if (job.address_revealed_to === helperId) {
     return {
@@ -199,10 +193,16 @@ exports.revealAddress = async (jobId, helperId) => {
 };
 
 // --- Confirm Attendance ---
+// D-1855 (G5-R14/R23): the stamp records how it was attested in
+// metadata.attendance_attestation_method ('self_attested' here; the
+// customer confirm action upgrades it to 'customer_confirmed'). The
+// window itself is enforced by the controller (confirmJobAttendance),
+// mirroring the arrival rule.
 exports.confirmAttendance = async (jobId, helperId) => {
   const { rows } = await db.query(
     `UPDATE jobs
      SET attendance_confirmed_at = now(),
+         metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{attendance_attestation_method}', '"self_attested"'::jsonb, true),
          updated_at              = now()
      WHERE id = $1
        AND assigned_helper_id = $2
@@ -213,6 +213,28 @@ exports.confirmAttendance = async (jobId, helperId) => {
   );
   if (!rows.length) {
     throw new Error('Cannot confirm attendance for this job.');
+  }
+  return rows[0];
+};
+
+// D-1855 (G5-R23): the client confirms the helper actually showed up.
+// Upgrades a self-attested stamp to customer_confirmed; never a gate to
+// complete (completion reads the stamp either way). No-op when the stamp
+// is already customer-confirmed; 409 when there is no stamp yet.
+exports.confirmAttendanceByCustomer = async (jobId, clientId) => {
+  const { rows } = await db.query(
+    `UPDATE jobs
+     SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{attendance_attestation_method}', '"customer_confirmed"'::jsonb, true),
+         updated_at = now()
+     WHERE id = $1
+       AND client_id = $2
+       AND deleted_at IS NULL
+       AND attendance_confirmed_at IS NOT NULL
+     RETURNING *`,
+    [jobId, clientId]
+  );
+  if (!rows.length) {
+    throw new Error('Attendance has not been confirmed for this job yet.');
   }
   return rows[0];
 };

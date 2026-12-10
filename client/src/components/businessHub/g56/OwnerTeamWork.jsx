@@ -78,8 +78,10 @@ function Issues({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/exceptions${closed ? '?status=closed' : ''}`, 'team');
   const tm = useBizG56(`/businesses/${businessId}/work/teammates`, 'team');
   const [res, setRes] = useState({});
-  // 292 (G5-21): the member a task-linked reassignment request moves
-  // to, keyed by exception id.
+  // 292 (G5-21) / D-1841: the member a reassignment request moves to,
+  // keyed by exception id. Task- and appointment-linked requests apply
+  // the move on resolve; a conversation-linked request parks as
+  // move-pending until the workspace reassign lands.
   const [reassignTo, setReassignTo] = useState({});
   if (!p.data) return null;
   return (
@@ -89,14 +91,16 @@ function Issues({ businessId }) {
       {!p.data.exceptions.length ? <p>{p.common('none')}</p> : <ul className="g56-list">{p.data.exceptions.map(e => (
         <li key={e.id} className={e.overdue ? 'g56-miss' : ''}><span className="g56-badge">{p.tr(`sev.${e.severity}`)}</span> {e.raised_by_name}: {e.description} · {e.service_name}{e.conversation_subject && <> · {e.conversation_subject}</>} · {p.time(e.created_at)}
           {e.escalation_level > 0 && <span className="g56-badge">{p.tr('escalated')}</span>}
+          {e.resolution && <span className="g56-note"> · {e.resolution}</span>}
           {!closed && <div className="g56-row">
             <input aria-label={p.tr('resolution')} placeholder={p.tr('resolution')} value={res[e.id] || ''} onChange={ev => setRes({ ...res, [e.id]: ev.target.value })} maxLength={1000} />
-            {e.kind === 'reassignment_request' && e.task_id && (
+            {e.kind === 'reassignment_request' && (e.task_id || e.appointment_id || e.conversation_id) && (
               <label>{p.tr('reassignTo')}
                 <select aria-label={p.tr('reassignTo')} value={reassignTo[e.id] || ''} onChange={ev => setReassignTo({ ...reassignTo, [e.id]: ev.target.value })}>
                   <option value="">—</option>
                   {(tm.data?.teammates || []).filter(m => String(m.id) !== String(e.raised_by)).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
+                {e.conversation_id && <span className="g56-note">{p.tr('reassignConversationHint')}</span>}
               </label>
             )}
             {e.status === 'open' && <button type="button" disabled={p.busy} onClick={() => p.send('patch', `/businesses/${businessId}/work/exceptions/${e.id}`, { status: 'acknowledged', expectedVersion: e.version })} data-track="ui.234c9937d9.10">{p.tr('acknowledge')}</button>}
@@ -195,6 +199,27 @@ function Report({ businessId }) {
   );
 }
 
+function ShiftReviews({ businessId }) {
+  const p = useBizG56(`/businesses/${businessId}/owner/shift-reviews`, 'team');
+  if (!p.data) return null;
+  const unresolvedCount = (r) => {
+    const u = r.unresolved || {};
+    return ['in_progress', 'missing_completion', 'required_checklist_open', 'open_tasks', 'open_exceptions']
+      .reduce((n, k) => n + (Array.isArray(u[k]) ? u[k].length : 0), 0);
+  };
+  return (
+    <section className="g56-panel">
+      <h3>{p.tr('shiftReviews')}</h3>
+      {!p.data.reviews.length ? <p>{p.tr('noShiftReviews')}</p> : <ul className="g56-list">{p.data.reviews.map(r => (
+        <li key={r.id} className={unresolvedCount(r) > 0 ? 'g56-miss' : ''}><strong>{r.member_name}</strong> · {p.time(r.created_at)}
+          {r.notes && <> · {r.notes}</>}
+          {unresolvedCount(r) > 0 && <> · {p.tr('unresolvedItems', { count: unresolvedCount(r) })}</>}
+        </li>))}</ul>}
+      {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
+    </section>
+  );
+}
+
 export default function OwnerTeamWork({ businessId, role }) {
   if (!businessId || !['owner', 'manager'].includes(role)) return null;
   return (<>
@@ -202,6 +227,7 @@ export default function OwnerTeamWork({ businessId, role }) {
     <Requests businessId={businessId} />
     <Dispatch businessId={businessId} />
     <Issues businessId={businessId} />
+    <ShiftReviews businessId={businessId} />
     <FollowUps businessId={businessId} />
     <Crews businessId={businessId} />
     <Checklists businessId={businessId} />
