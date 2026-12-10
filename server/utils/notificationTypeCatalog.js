@@ -274,6 +274,10 @@ const NOTIFICATION_TYPES = [
   { type: 'supplier_return_ship_reminder', group: 'orders' },
   { type: 'delivery:delivery_approaching', group: 'orders' },
   { type: 'driver_document_renewal', group: 'orders' },
+  // Group 9 audit fix 2026-12-10 (G9-N6): document decisions notify the
+  // driver. Separate types from the renewal reminder (see i18n.js).
+  { type: 'driver_document_verified', group: 'orders' },
+  { type: 'driver_document_rejected', group: 'orders' },
   // Group 9 partials Wave 2 Batch L (451, G9-A8): the driver hears when
   // ops approves their profile and when a payout is approved or paid.
   { type: 'driver_approved', group: 'work' },
@@ -554,6 +558,12 @@ const NOTIFICATION_TYPES = [
   // G1-B3 (D-689): the customer is reminded once, the day before a
   // personal-care need activates, that it posts for helpers tomorrow.
   { type: 'planned_need_reminder', group: 'account' },
+  // G1-D13 (D-1899): the overdue catch-up tick for a personal-care need
+  // whose activation day passed without a reminder (missed scheduler
+  // day, or a need that stayed unpublished past its activation day).
+  // A distinct type from the due-soon reminder so its copy can say
+  // "past due" instead of "coming up tomorrow".
+  { type: 'planned_need_reminder_overdue', group: 'account' },
   // G1-B2 (D-693): the vehicle owner is reminded once per
   // vehicle+kind+status+service-anchor when an oil change or service
   // is due or due soon (weekly sweeper).

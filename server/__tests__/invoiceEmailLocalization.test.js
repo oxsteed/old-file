@@ -129,6 +129,32 @@ describe('invoice email localization', () => {
     expect(subject).toBe(INVOICE_COPY[lang].subject('INV-2026-0001'));
   });
 
+  // G11-A16 (D-1919): the CTA must land the renter on the booking's
+  // payment section (My Bookings, payment form open), not on the browse
+  // page with a toast. The invoice carries booking_id at the email site.
+  test('CTA points at the booking payment section when the invoice has a booking', async () => {
+    const result = await sendInvoiceEmail(
+      fixtureInvoice({ booking_id: 99 }),
+      'jean.paul@example.com',
+      1,
+      'en',
+    );
+    expect(result.success).toBe(true);
+    const sent = email.sendEmail.mock.calls[0][0];
+    expect(sent.text).toContain('https://oxsteed.com/my-bookings?bookingId=99&openPayment=1');
+    expect(sent.html).toContain('my-bookings?bookingId=99');
+    expect(sent.html).not.toContain('rentalInvoiceId');
+    expect(sent.text).not.toContain('rentalInvoiceId');
+  });
+
+  test('CTA falls back to the invoice deep link when the invoice has no booking', async () => {
+    const result = await sendInvoiceEmail(fixtureInvoice(), 'jean.paul@example.com', 1, 'en');
+    expect(result.success).toBe(true);
+    const sent = email.sendEmail.mock.calls[0][0];
+    expect(sent.text).toContain('https://oxsteed.com/tool-rentals?rentalInvoiceId=42');
+    expect(sent.html).toContain('tool-rentals?rentalInvoiceId=42');
+  });
+
   test('defaults to English when language is missing or unsupported', () => {
     const htmlDefault = renderInvoiceHTML(fixtureInvoice(), QR_STUB);
     expect(htmlDefault).toContain('Billing information');

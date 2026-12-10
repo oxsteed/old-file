@@ -24,6 +24,7 @@ import AddressAutocomplete from '../components/AddressAutocomplete';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import { useAuth } from '../context/AuthContext';
+import { isDiditVerificationFresh } from '../utils/diditGate';
 import { canAccessOperationsWorkspace } from '../utils/logisticsWorkspaces';
 import { selectOpenJobs } from '../utils/deliveryDriverJobs';
 import {
@@ -1259,6 +1260,11 @@ function DriverOnboarding({ t, profile, onRegistered, canRegister = true }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  // G9-N5: the approval stall is invisible without this. The auth user
+  // carries didit_status + didit_verified_at (formatAuthUser), and the
+  // client diditGate mirror applies the same 2-year freshness rule as
+  // the server approval gate, so a stale verification reads as not done.
+  const { user } = useAuth();
 
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
   const setEquipment = (key, value) => setForm((prev) => ({ ...prev, equipment: { ...prev.equipment, [key]: value } }));
@@ -1304,12 +1310,26 @@ function DriverOnboarding({ t, profile, onRegistered, canRegister = true }) {
   };
 
   if ((profile && profile.approved !== true) || done) {
+    // G9-N5: show the Didit status and a start/resume link. The
+    // self-serve entry point is /verify-identity (DiditPanel, POST
+    // /api/didit/session) with returnTo back to /delivery. A verified
+    // but stale check still blocks approval, so it reads as not done.
+    const diditStatus = user?.didit_status || 'pending';
+    const diditLabelKey = ['verified', 'pending', 'skipped', 'failed', 'duplicate', 'expired'].includes(diditStatus) ? diditStatus : 'pending';
+    const diditDone = diditStatus === 'verified' && isDiditVerificationFresh(user?.didit_verified_at);
     return (
       <section className="delivery-panel delivery-onboard" aria-live="polite">
         <div className="delivery-panel__heading">
           <div className="delivery-icon-badge"><Clock3 size={20} aria-hidden="true" /></div>
           <div><h2>{t('delivery.driver.pendingTitle')}</h2><p>{t('delivery.driver.pendingBody')}</p></div>
         </div>
+        <p>{t('delivery.driver.diditStatus', { status: t(`delivery.driver.diditStatuses.${diditLabelKey}`) })}</p>
+        {!diditDone && (
+          <>
+            <p>{t('delivery.driver.diditRequiredBody')}</p>
+            <Link className="delivery-button delivery-button--primary" to="/verify-identity?returnTo=/delivery" data-track="ui.2f5c44f3da.41">{t('delivery.driver.diditStart')}</Link>
+          </>
+        )}
       </section>
     );
   }

@@ -63,6 +63,15 @@ export default function PublicTrackingPage() {
     const eta = data.eta || {};
     const milestones = data.milestones || [];
     const support = data.supportContact || {};
+    const exception = data.exception || null;
+    // G9-B10: the customer-safe exception line. The code label reuses
+    // delivery.ui.issueCodes (the same labels the detail page shows);
+    // the raw code is the fallback for a code without a label yet,
+    // matching this file's milestoneLabel precedent. No description,
+    // notes, contacts, or totals ever reach this page.
+    const exceptionLabel = exception
+      ? t(`delivery.ui.issueCodes.${exception.code}`, { defaultValue: exception.code })
+      : null;
     return (
       <div className="delivery-detail-grid">
         <section className="delivery-panel">
@@ -106,6 +115,15 @@ export default function PublicTrackingPage() {
             <p className="delivery-alert delivery-alert--warning" role="status">
               {t('delivery.tracking.public.staleEta')}
             </p>
+          )}
+          {exception && (
+            <div className="delivery-alert delivery-alert--warning" role="status">
+              <p>
+                <strong>{t('delivery.tracking.public.exceptionTitle')}:</strong>
+                {' '}{t('delivery.tracking.public.exceptionBody', { issue: exceptionLabel })}
+              </p>
+              {exception.returned && <p>{t('delivery.tracking.public.exceptionReturned')}</p>}
+            </div>
           )}
         </section>
 

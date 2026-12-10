@@ -21,6 +21,23 @@
 const pool = require('../../db');
 const logger = require('../../utils/logger');
 const signupIntent = require('./signupIntent');
+const { PUBLIC_REASON_CODES } = require('./policyRegistry');
+
+// G1-D10: grant status_reason_code values the applicant may see. The
+// request-decision codes (PUBLIC_REASON_CODES) plus the grant-specific
+// G-33 codes already translated under progressiveAccess.grantReasons.
+// Anything else (e.g. 'investor_invite', 'policy_violation') is an
+// internal code and stays null: a raw internal reason is never shown.
+const PUBLIC_GRANT_REASON_CODES = new Set([
+  ...PUBLIC_REASON_CODES,
+  'account_deleted',
+  'territory_assigned',
+  'territory_assignment_ended',
+]);
+
+function publicGrantReasonCode(code) {
+  return typeof code === 'string' && PUBLIC_GRANT_REASON_CODES.has(code) ? code : null;
+}
 
 const CANONICAL = Object.freeze([
   'draft', 'submitted', 'in_review', 'needs_information', 'approved', 'declined', 'withdrawn', 'invited',
@@ -158,7 +175,7 @@ async function loadAccessRequests(userId) {
 
 async function loadGrants(userId) {
   const { rows } = await pool.query(
-    `SELECT id, capability, status, source_request_id, granted_at
+    `SELECT id, capability, status, source_request_id, granted_at, status_reason_code
        FROM access_grants
       WHERE user_id = $1
       ORDER BY granted_at DESC
@@ -296,7 +313,9 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       decidedAt: iso(g.granted_at),
       reapplyAfter: null,
       canReapply: false,
-      publicReasonCode: null,
+      // G1-D10: surface the public revocation reason instead of nulling
+      // it; non-public codes are filtered to null by publicGrantReasonCode.
+      publicReasonCode: publicGrantReasonCode(g.status_reason_code),
       reviewerPrompt: null,
       responseDueAt: null,
       href: '/settings/applications',
@@ -496,6 +515,8 @@ async function listMyApplications(user, { filter = 'all' } = {}) {
 
 module.exports = {
   listMyApplications,
+  buildItems,
+  publicGrantReasonCode,
   CANONICAL,
   mapAccessRequest,
   mapFranchise,

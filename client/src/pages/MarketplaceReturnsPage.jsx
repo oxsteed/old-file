@@ -11,7 +11,7 @@ import ReturnsQueueTable from '../components/ReturnsQueueTable';
 // out from the helper's own carts only (the server scopes by
 // shopping_carts.helper_id, so another merchant's returns never reach
 // this page). Read-only: deciding a return is the admin queue's job.
-const RETURN_STATUSES = ['', 'requested', 'approved', 'declined', 'refunded', 'cancelled'];
+const RETURN_STATUSES = ['', 'requested', 'approved', 'declined', 'return_shipped', 'received', 'replacement_shipped', 'refunded', 'cancelled'];
 
 export default function MarketplaceReturnsPage() {
   const { t } = useTranslation();

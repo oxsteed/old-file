@@ -1688,9 +1688,9 @@ function NeedCard({ need, currency = 'USD', onEdit, onCancel, onComplete, onUpda
           </Link>
         )}
 
-        {isActive && need.preferred_helper_id && need.status === 'published' && <PlannedNeedHoldStatus need={need} onUpdate={onUpdate} />}
+        {need.preferred_helper_id && need.status === 'published' && <PlannedNeedHoldStatus need={need} onUpdate={onUpdate} />}
 
-        {cost > 0 && isActive && (
+        {cost > 0 && (isActive || need.status === 'published') && (
           <div className="pn-meter-wrap">
             <div className="pn-meter-labels">
               <span>{t('plannedNeeds.reserved', { amount: fmt$(reserved, currency) })}</span>

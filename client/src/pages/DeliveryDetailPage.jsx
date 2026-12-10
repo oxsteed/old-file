@@ -19,7 +19,7 @@ import {
   requestDeliveryReschedule, requestDeliveryReturn, reviewDeliveryExtra,
   syncDeliveryExtraPayment, syncDeliveryPayment, updateDeliveryStatus, uploadDeliveryProof,
   uploadDeliveryItemPhoto, claimDeliveryJob, declineDeliveryJob,
-  addDeliveryStop, reorderDeliveryStops, completeDeliveryStop, updateDeliveryStopNote,
+  addDeliveryStop, reorderDeliveryStops, completeDeliveryStop, skipDeliveryStop, updateDeliveryStopNote,
   sendDeliveryWaitingNotice, resumeDeliveryJob, requestDeliveryRedelivery, reviewDeliveryRedelivery,
   obtainDeliveryPin, deliveryDate, deliveryMoney, deliveryUnit, deliveryError, deliveryClaimReasons,
   getJobExceptions, listJobDocuments, downloadDeliveryReceipt,
@@ -371,6 +371,11 @@ export default function DeliveryDetailPage() {
           {isAssigned && windowWarnings.length > 0 && <WindowWarningBanner warnings={windowWarnings} t={t} date={date} />}
           <DeliveryStops job={job} stops={stops} warnings={windowWarnings} isAssigned={isAssigned} isOwner={isCustomer} t={t} date={date} busy={busy}
             onComplete={(stopId) => act(() => completeDeliveryStop(id, stopId))}
+            onSkip={(stopId) => {
+              const reason = window.prompt(t('delivery.driver.stopSkipReason'));
+              if (reason == null) return Promise.resolve();
+              return act(() => skipDeliveryStop(id, stopId, reason.trim() || undefined));
+            }}
             onMove={(stopIds) => act(() => reorderDeliveryStops(id, stopIds))}
             onNote={(stopId, note) => act(() => updateDeliveryStopNote(id, stopId, note))}
             onAdd={(payload) => act(() => addDeliveryStop(id, payload))} />

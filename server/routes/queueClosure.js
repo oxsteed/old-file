@@ -10,6 +10,7 @@
 
 const express = require('express');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const queueClosureController = require('../controllers/queueClosureController');
 
 const router = express.Router();
@@ -18,10 +19,10 @@ router.use(requireAdmin, requirePermission('manage_operations'));
 
 router.get('/:queue', queueClosureController.listQueue);
 router.get('/:queue/:id/checklist', queueClosureController.getChecklist);
-router.post('/:queue/:id/close', queueClosureController.closeItem);
-router.post('/:queue/:id/reopen', queueClosureController.reopenItem);
-router.post('/:queue/:id/reassign', queueClosureController.reassignItem);
-router.post('/:queue/:id/escalate', queueClosureController.escalateItem);
-router.post('/:queue/:id/verify', queueClosureController.verifyIncident);
+router.post('/:queue/:id/close', rejectImpersonated, queueClosureController.closeItem);
+router.post('/:queue/:id/reopen', rejectImpersonated, queueClosureController.reopenItem);
+router.post('/:queue/:id/reassign', rejectImpersonated, queueClosureController.reassignItem);
+router.post('/:queue/:id/escalate', rejectImpersonated, queueClosureController.escalateItem);
+router.post('/:queue/:id/verify', rejectImpersonated, queueClosureController.verifyIncident);
 
 module.exports = router;

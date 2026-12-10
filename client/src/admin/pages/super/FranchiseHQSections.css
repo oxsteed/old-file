@@ -184,3 +184,47 @@ textarea.frhq-field {
   font-family: inherit;
   padding: 0;
 }
+
+/* G12-C1 (D-1921): pending maker-checker launch request — queue badge
+   and detail banner. Amber matches the page's launch accent. */
+.frhq-row-badge-launch {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.18);
+  color: #fdba74;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.frhq-launch-banner {
+  background: rgba(249, 115, 22, 0.08);
+  border: 1px solid rgba(249, 115, 22, 0.45);
+  border-radius: 24px;
+  box-shadow: 0 24px 70px rgba(2, 6, 23, 0.42);
+  padding: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.frhq-launch-banner-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.frhq-launch-banner-title {
+  font-weight: 700;
+  color: #fdba74;
+}
+
+.frhq-launch-banner-text {
+  color: #e5e7eb;
+  font-size: 0.9rem;
+}
+
+.frhq-launch-banner-note {
+  color: #94a3b8;
+  font-size: 0.86rem;
+}

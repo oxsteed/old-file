@@ -445,6 +445,9 @@ router.get('/conversations/:conversationId', supportConversationsController.getC
 // authenticated (router.use(requireAuth)) but NOT admin-only, so the
 // support workspace can open the booking linked to a conversation.
 router.get('/bookings/:bookingId', supportTicketController.getSupportBooking);
+// G1-D14 / D-1900: the same redacted tool-booking read for the platform's
+// own support agents (non-admin), mirroring the booking read above.
+router.get('/tool-bookings/:toolBookingId', supportTicketController.getSupportToolBooking);
 router.get('/conversations/:conversationId/lifecycle', supportConversationsController.getConversationLifecycle);
 router.get('/conversations/:conversationId/customer-360', supportConversationsController.getCustomer360);
 router.get('/conversations/:conversationId/download', supportConversationsController.downloadConversation);

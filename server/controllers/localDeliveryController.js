@@ -29,7 +29,7 @@ const { getJobExceptionSummary, getOpsExceptionSummary } = require('../services/
 const { listJobDocuments } = require('../services/deliveryDocumentService');
 const { buildDeliveryReceiptData, renderDeliveryReceiptPdf } = require('../services/deliveryReceiptPdf');
 const { adjustPayout, listAdjustmentsForPayouts } = require('../services/deliveryPayoutAdjustmentService');
-const { APPROVAL_MODES, resolveApprovalMode } = require('../services/deliveryDriverApprovalService');
+const { APPROVAL_MODES, resolveApprovalMode, isDriverIdentityVerified } = require('../services/deliveryDriverApprovalService');
 const { createDispute, resolveDispute } = require('../services/deliveryDisputeService');
 const { buildWeeklyReport, driverTimezone } = require('../services/deliveryWeeklyReportService');
 const { renderWeeklyReportPdf } = require('../services/deliveryWeeklyReportPdf');
@@ -991,6 +991,61 @@ exports.completeStop = async (req, res, next) => {
   } finally { client?.release(); }
 };
 
+// ── Group 9 audit fix 2026-12-10 (G9-N10, D-1910): skip a stop ──────
+// A stop that is cancelled mid-route or unreachable has no way off the
+// driver's sequence. The assigned driver skips it: the row is kept for
+// the record (status 'skipped', never hard-deleted), the skip is
+// audited as a delivery_stop_skipped activity event, and the stop drops
+// out of the pending sequence (the offline checklist and the window
+// sweep both treat only 'pending' stops as active). The actor mirrors
+// completeStop: the assigned driver only, while the job is active.
+// Virtual stops materialize first, like a completion.
+exports.skipStop = async (req, res, next) => {
+  let client;
+  try {
+    const job = await loadAuthorizedJob(req.params.id, req.user);
+    if (!stopAssigned(job, req.user)) throw new AppError('Only the assigned driver can skip a stop', 403, 'delivery_stop_forbidden');
+    if (STOP_TERMINAL_STATUSES.has(job.status)) throw new AppError('Stops cannot be skipped on a finished job', 409, 'delivery_stop_unavailable');
+    const reason = text(req.body?.reason, 500) || null;
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
+    if (!locked || STOP_TERMINAL_STATUSES.has(locked.status)) throw new AppError('Stops cannot be skipped on a finished job', 409, 'delivery_stop_unavailable');
+    await ensureJobStops(client, job);
+    let stop;
+    const virtualType = req.params.stopId === 'virtual-pickup' ? 'pickup'
+      : req.params.stopId === 'virtual-dropoff' ? 'dropoff' : null;
+    if (virtualType) {
+      ({ rows: [stop] } = await client.query(
+        `SELECT * FROM delivery_job_stops WHERE delivery_job_id = $1 AND stop_type = $2
+          ORDER BY stop_order ASC, id ASC LIMIT 1 FOR UPDATE`,
+        [job.id, virtualType],
+      ));
+    } else if (/^\d+$/.test(String(req.params.stopId))) {
+      ({ rows: [stop] } = await client.query(
+        'SELECT * FROM delivery_job_stops WHERE id = $1 AND delivery_job_id = $2 FOR UPDATE',
+        [req.params.stopId, job.id],
+      ));
+    }
+    if (!stop) throw new AppError('Delivery stop not found', 404, 'delivery_stop_not_found');
+    if (stop.status !== 'pending') throw new AppError('This stop is already done', 409, 'delivery_stop_conflict');
+    const { rows: [skipped] } = await client.query(
+      `UPDATE delivery_job_stops
+          SET status = 'skipped', completed_at = NOW(), completed_by_user_id = $2, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [stop.id, req.user.id],
+    );
+    await recordActivity(client, job.id, req.user.id, 'delivery_stop_skipped', {
+      stopId: stop.id, stopType: stop.stop_type, reason,
+    });
+    await client.query('COMMIT');
+    res.json({ success: true, stop: skipped });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    next(error);
+  } finally { client?.release(); }
+};
+
 // ── Group 9 partials Wave 2 Batch O (462/464, G9-A13, D-543) ──────
 // The driver note on a stop: route notes are no longer view-only. The
 // assigned driver writes a short note per stop (gate code, where to
@@ -1663,7 +1718,7 @@ exports.internalDrivers = async (_req, res, next) => {
     // expired documents. Job-scoped checks (pieces, payload, dimensions,
     // service area vs a specific job) stay in capabilityFailures at
     // assignment time; they cannot be evaluated without a job.
-    const { rows } = await pool.query(`SELECT dp.*, u.email, u.first_name, u.last_name,
+    const { rows } = await pool.query(`SELECT dp.*, u.email, u.first_name, u.last_name, u.didit_status, u.didit_verified_at,
       (SELECT COUNT(*) FROM delivery_jobs j WHERE j.status IN ('assigned','picked_up','in_transit')
         AND (j.helper_user_id = dp.user_id OR j.internal_driver_user_id = dp.user_id)) AS active_jobs,
       (SELECT COALESCE(SUM(j.pieces), 0) FROM delivery_jobs j WHERE j.status IN ('assigned','picked_up','in_transit')
@@ -1677,6 +1732,11 @@ exports.internalDrivers = async (_req, res, next) => {
     const drivers = rows.map((row) => {
       const reasons = [];
       if (row.approved !== true || row.active !== true) reasons.push('not_approved_or_active');
+      // G9-N5: the Didit stall is visible here. The approval gate needs a
+      // fresh verified check (same predicate as resolveApprovalMode), so
+      // an unverified or stale driver reads as not ready with the reason
+      // named, and ops can chase it from this list.
+      if (!isDriverIdentityVerified({ didit_status: row.didit_status, didit_verified_at: row.didit_verified_at })) reasons.push('didit_required');
       if (row.insurance_acknowledged !== true) reasons.push('insurance');
       if (row.insurance_expires_at && Number.isFinite(Date.parse(row.insurance_expires_at)) && Date.parse(row.insurance_expires_at) < nowMs) reasons.push('insurance_expired');
       if (row.available_from && Number.isFinite(Date.parse(row.available_from)) && Date.parse(row.available_from) > nowMs) reasons.push('availability_not_started');
@@ -1832,6 +1892,20 @@ exports.updateOwnDriverProfile = async (req, res, next) => {
       ? existing.max_pieces : Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1));
     const nextVehicleType = (req.body.vehicleType ?? req.body.vehicle_type) === undefined
       ? existing.vehicle_type : (text(req.body.vehicleType ?? req.body.vehicle_type, 32) || null);
+    const nextInsuranceExpiresAt = pickDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, existing.insurance_expires_at, 'insuranceExpiresAt');
+    const nextAvailableFrom = pickDate(req.body.availableFrom ?? req.body.available_from, existing.available_from, 'availableFrom');
+    const nextAvailableUntil = pickDate(req.body.availableUntil ?? req.body.available_until, existing.available_until, 'availableUntil');
+    // G9-N9: an inverted window can never claim (availableDuring fails
+    // every window) and a past insurance date blocks every claim with
+    // insurance_expired, so refuse both at save time instead of saving
+    // a profile that can never be used. The merged values are checked,
+    // so moving one end past the stored other end refuses too.
+    if (nextAvailableFrom && nextAvailableUntil && new Date(nextAvailableFrom) > new Date(nextAvailableUntil)) {
+      throw new AppError('Availability must start before it ends', 400, 'delivery_availability_window_invalid');
+    }
+    if (nextInsuranceExpiresAt && new Date(nextInsuranceExpiresAt).getTime() < Date.now()) {
+      throw new AppError('Insurance expiry must be in the future', 400, 'delivery_insurance_expired');
+    }
     const { rows } = await pool.query(
       `UPDATE delivery_driver_profiles SET
          vehicle_type = $2, max_payload_lbs = $3,
@@ -1853,9 +1927,9 @@ exports.updateOwnDriverProfile = async (req, res, next) => {
         nextServiceArea, nextMaxPieces,
         pickBool(req.body.fragileSupported ?? req.body.fragile_supported, existing.fragile_supported),
         pickBool(req.body.perishableSupported ?? req.body.perishable_supported, existing.perishable_supported),
-        pickDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, existing.insurance_expires_at, 'insuranceExpiresAt'),
-        pickDate(req.body.availableFrom ?? req.body.available_from, existing.available_from, 'availableFrom'),
-        pickDate(req.body.availableUntil ?? req.body.available_until, existing.available_until, 'availableUntil')],
+        nextInsuranceExpiresAt,
+        nextAvailableFrom,
+        nextAvailableUntil],
     );
     res.json({ success: true, profile: { ...rows[0], service_area: coerceStoredServiceArea(rows[0].service_area) } });
   } catch (error) {
@@ -2186,6 +2260,13 @@ exports.verifyDriverDocument = async (req, res, next) => {
       if (!existing) throw new AppError('Document not found', 404, 'delivery_not_found');
       throw new AppError('This document has already been decided', 409, 'delivery_document_already_decided');
     }
+    // G9-N6: the decision is silent without this. Notify the driver
+    // with the decision type (verified/rejected), not the renewal
+    // reminder: that title would mislabel the event. Fire-and-forget
+    // like the approval notice; the decision already landed. The type
+    // is a ternary of two literals (not a template) so the N3 catalog
+    // test can extract both branches.
+    await notifyDriver(rows[0].driver_user_id, decision === 'verified' ? 'driver_document_verified' : 'driver_document_rejected', { document_id: String(rows[0].id), document_type: rows[0].document_type }, '/delivery', `driver-document-${decision}:${rows[0].id}:${new Date(rows[0].verified_at).getTime()}`);
     res.json({ success: true, document: rows[0] });
   } catch (error) {
     next(error);
