@@ -79,11 +79,15 @@ describeDb('Groups 5+6 slice C: G6-R3/R26/R27/R25/R22/R45/R21/R24/R29/R30/R31', 
     const prof = (await request(app).get(`${B()}/p/${pid}`).set(as(contact)).expect(200)).body;
     expect(prof.units.map(u => u.unit_label)).toEqual(['2A']);
     expect(prof.history.map(h => h.unit_label)).toEqual(['2A']);
-    expect(prof.history[0]).not.toHaveProperty('actual_cost');
+    // Merge note: the coordinator kept slice A's G6-R42 nulling semantics
+    // in profile() (actual_cost: null for readers without finance read),
+    // combined with slice C's unit scoping. The value is not leaked; the
+    // panel renders a null cost as a dash.
+    expect(prof.history[0].actual_cost).toBeNull();
     const staffProf = (await request(app).get(`${B()}/p/${pid}`).set(as(staff)).expect(200)).body;
     expect(staffProf.units.map(u => u.unit_label).sort()).toEqual(['2A', '2B']);
     expect(staffProf.history.length).toBe(2);
-    expect(staffProf.history.every(h => !('actual_cost' in h))).toBe(true);
+    expect(staffProf.history.every(h => h.actual_cost === null)).toBe(true);
     const mgrProf = (await request(app).get(`${B()}/p/${pid}`).set(as(manager)).expect(200)).body;
     expect(mgrProf.history.find(h => h.id === reqA).actual_cost).toBe('12.50');
     await request(app).get(`${B()}/requests/${reqB}/entry`).set(as(contact)).expect(404);
