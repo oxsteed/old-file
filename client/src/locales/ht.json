@@ -4640,6 +4640,8 @@
     "backToProfile": "Tounen nan pwofil",
     "pendingTitle": "Ap verifye...",
     "pendingSubtitle": "Ap tann Didit konfime idantite ou. Sa pran kèk segonn anjeneral.",
+    "waitingSubtitle": "N ap tann konfimasyon Didit la toujou. Sa ka pran kèk minit si verifikasyon an poko fini.",
+    "checkAgain": "Tcheke ankò",
     "verifiedTitle": "Idantite Verifye",
     "verifiedSubtitle": "Ap redirije nan tablo de bò ou...",
     "verifiedToast": "Idantite verifye!",

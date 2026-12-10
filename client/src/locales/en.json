@@ -4339,6 +4339,8 @@
     "backToProfile": "Back to profile",
     "pendingTitle": "Verifying...",
     "pendingSubtitle": "Waiting for Didit to confirm your identity. This usually takes a few seconds.",
+    "waitingSubtitle": "Still waiting for Didit to confirm. This can take a few minutes if verification is still in progress.",
+    "checkAgain": "Check again",
     "verifiedTitle": "Identity Verified",
     "verifiedSubtitle": "Redirecting to your dashboard...",
     "verifiedToast": "Identity verified!",
