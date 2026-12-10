@@ -11,6 +11,8 @@
  */
 
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const express = require('express');
+const request = require('supertest');
 const auditRequestsFactory = require('../routes/auditRequests');
 const msgTrustRouter = require('../routes/msgTrust');
 const messageNotifyRouter = require('../routes/messageNotify');
@@ -19,6 +21,75 @@ const mediaAdminRouter = require('../routes/mediaAdmin');
 const bookingsRouter = require('../routes/bookings');
 
 const auditRequestsRouter = auditRequestsFactory();
+
+// Behavioral proof: the mounted guard rejects an impersonated session
+// end to end through each router. Authentication itself is stubbed (the
+// stub sets req.isImpersonated from mockAuthState, exactly what a real
+// impersonation token produces); the guard under test is the real one,
+// mounted in the real router stacks.
+const mockAuthState = { impersonated: true };
+jest.mock('../middleware/auth', () => {
+  const actual = jest.requireActual('../middleware/auth');
+  return {
+    ...actual,
+    authenticate: (req, _res, next) => {
+      req.user = { id: 'user-1', role: 'customer' };
+      req.isImpersonated = mockAuthState.impersonated;
+      next();
+    },
+    requireAuth: (req, _res, next) => {
+      req.user = { id: 'user-1', role: 'customer' };
+      req.isImpersonated = mockAuthState.impersonated;
+      next();
+    },
+    optionalAuth: (_req, _res, next) => next(),
+  };
+});
+jest.mock('../middleware/adminAuth', () => {
+  const actual = jest.requireActual('../middleware/adminAuth');
+  return {
+    ...actual,
+    requireAdmin: (req, _res, next) => {
+      req.user = { id: 'admin-1', role: 'admin' };
+      req.isImpersonated = mockAuthState.impersonated;
+      next();
+    },
+    requirePermission: () => (_req, _res, next) => next(),
+  };
+});
+
+function appWith(router) {
+  const app = express();
+  app.use(express.json());
+  app.use(router);
+  app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: err.message || 'error' }));
+  return app;
+}
+
+describe('behavioral: an impersonated session gets 403 on one mutation per file', () => {
+  const cases = [
+    ['auditRequests', auditRequestsRouter, 'post', '/x/evidence/e1/approve', {}],
+    ['msgTrust', msgTrustRouter, 'post', '/conversations/c1/block', { reason: 'spam' }],
+    ['messageNotify', messageNotifyRouter, 'put', '/dnd', { enabled: true }],
+    ['queueClosure', queueClosureRouter, 'post', '/support-tickets/1/close', {}],
+    ['mediaAdmin', mediaAdminRouter, 'post', '/posts/p1/counter-notices', {}],
+    ['bookings', bookingsRouter, 'post', '/b1/dispatch/return', {}],
+  ];
+  test.each(cases)('%s: impersonated session is rejected', async (_name, router, method, path, body) => {
+    mockAuthState.impersonated = true;
+    const res = await request(appWith(router))[method](path).send(body);
+    expect(res.statusCode).toBe(403);
+    expect(res.body.code).toBe('impersonation_blocked');
+  });
+  test.each(cases)('%s: a non-impersonated session passes the guard', async (_name, router, method, path, body) => {
+    mockAuthState.impersonated = false;
+    const res = await request(appWith(router))[method](path).send(body);
+    // The downstream handler may 400/404/500 (validation, missing row, no
+    // DB in this suite); what matters is the guard let it through.
+    expect(res.statusCode).not.toBe(403);
+    expect(res.body.code).not.toBe('impersonation_blocked');
+  });
+});
 
 function routeHandlers(router, path) {
   const matches = [];
