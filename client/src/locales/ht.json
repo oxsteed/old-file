@@ -18531,7 +18531,7 @@
     "blockedTimeTitle": "Tan yo rezève pou travay ou",
     "noSlotFound": "Dat pwograme pa defini, yo te disponib lè ou te bezwen yo.",
     "feeTitle": "Frè rekonesans pou anilasyon",
-    "feeExplain": "Sa a se 10% nan bidjè travay la (maksimòm $100). Li al dirèkteman bay {{helper}} pou rekonèt tan yo rezève ak lòt travay yo ka refize.",
+    "feeExplain": "Sa a se {{pct}}% nan plafon anilasyon 10% lan (maksimòm $100). Li al dirèkteman bay {{helper}} pou rekonèt tan yo rezève ak lòt travay yo ka refize.",
     "feePhilosophy": "Sa a se rekonesans enpak sou lavi yo, pa yon amann platfòm.",
     "feeZeroAdvance": "Pa gen frè. Ou ap anile plis pase 3 jou alavans, ba yo tan pou repwograme.",
     "feeZeroOffPlatform": "Pa gen frè OxSteed paske travay sa a itilize yon metòd peman andeyò platfòm.",

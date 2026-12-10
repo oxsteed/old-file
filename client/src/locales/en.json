@@ -19497,7 +19497,7 @@
     "blockedTimeTitle": "Time they set aside for your job",
     "noSlotFound": "Scheduled date not set. They were available when you needed them.",
     "feeTitle": "Cancellation recognition fee",
-    "feeExplain": "This is 10% of the job budget (capped at $100). It goes directly to {{helper}} to recognise the time they blocked and the other work they may have turned down.",
+    "feeExplain": "This is {{pct}}% of the 10% cancellation cap (capped at $100). It goes directly to {{helper}} to recognise the time they blocked and the other work they may have turned down.",
     "feePhilosophy": "This is recognition of the impact on their livelihood, not a platform fine.",
     "feeZeroAdvance": "No fee. You're cancelling more than 3 days in advance, giving them time to rebook.",
     "feeZeroOffPlatform": "No OxSteed fee because this job uses an off-platform payment method.",

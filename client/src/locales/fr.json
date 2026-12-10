@@ -18531,7 +18531,7 @@
     "blockedTimeTitle": "Temps réservé pour votre travail",
     "noSlotFound": "Date non définie, ils étaient disponibles quand vous en aviez besoin.",
     "feeTitle": "Frais de reconnaissance pour annulation",
-    "feeExplain": "C'est 10 % du budget du travail (plafonné à 100 $). Cela va directement à {{helper}} pour reconnaître le temps bloqué et le travail qu'ils ont peut-être refusé.",
+    "feeExplain": "Cela représente {{pct}} % du plafond d'annulation de 10 % (plafonné à 100 $). Cela va directement à {{helper}} pour reconnaître le temps bloqué et le travail qu'ils ont peut-être refusé.",
     "feePhilosophy": "C'est la reconnaissance de l'impact sur leur subsistance, pas une amende de la plateforme.",
     "feeZeroAdvance": "Aucun frais. Vous annulez plus de 3 jours à l'avance, leur laissant le temps de se réorganiser.",
     "feeZeroOffPlatform": "Aucun frais OxSteed car ce travail utilise un mode de paiement hors plateforme.",
