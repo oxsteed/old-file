@@ -26128,7 +26128,10 @@
         "supportHint": "Contacta al soporte de entregas sobre este envío.",
         "backHome": "Volver al inicio de OxSteed",
         "documentsTitle": "Documentos de entrega",
-        "documentsEmpty": "No hay documentos compartidos para esta entrega."
+        "documentsEmpty": "No hay documentos compartidos para esta entrega.",
+      "exceptionTitle": "Problema con la entrega",
+      "exceptionBody": "Hay un problema abierto con esta entrega: {{issue}}. Estamos trabajando en ello.",
+      "exceptionReturned": "El paquete está de regreso al remitente."
       },
       "milestones": {
         "placed": "Entrega solicitada",

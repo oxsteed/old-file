@@ -321,8 +321,14 @@ ddescribe('Group 9 audit fix 2026-12-10 slice G', () => {
     expect(state.exception.returned).toBe(false);
     expect(state.exception.description).toBeUndefined();
 
+    // The state-integrity trigger only allows failed -> returned, and
+    // requires a return time plus verified proof for the transition.
     await pool.query(
-      "UPDATE delivery_jobs SET status = 'returned', returned_at = NOW() WHERE id = $1",
+      "UPDATE delivery_jobs SET status = 'failed', dispatch_state = 'exception' WHERE id = $1",
+      [job.id],
+    );
+    await pool.query(
+      "UPDATE delivery_jobs SET status = 'returned', dispatch_state = 'returned', returned_at = NOW(), proof_verified_at = NOW() WHERE id = $1",
       [job.id],
     );
     const returned = await linkService.getCustomerTrackingState(job.id);

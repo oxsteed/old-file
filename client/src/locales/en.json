@@ -26128,7 +26128,10 @@
         "supportHint": "Contact delivery support about this shipment.",
         "backHome": "Back to OxSteed home",
         "documentsTitle": "Delivery documents",
-        "documentsEmpty": "No documents shared for this delivery."
+        "documentsEmpty": "No documents shared for this delivery.",
+      "exceptionTitle": "Delivery issue",
+      "exceptionBody": "There is an open issue with this delivery: {{issue}}. We are working on it.",
+      "exceptionReturned": "The package is on its way back to the sender."
       },
       "milestones": {
         "placed": "Delivery requested",

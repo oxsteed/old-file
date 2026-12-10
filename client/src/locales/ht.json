@@ -26128,7 +26128,10 @@
         "supportHint": "Kontakte sipò livrezon konsènan chajman sa a.",
         "backHome": "Retounen nan akèy OxSteed",
         "documentsTitle": "Dokiman livrezon",
-        "documentsEmpty": "Pa gen dokiman yo pataje pou livrezon sa a."
+        "documentsEmpty": "Pa gen dokiman yo pataje pou livrezon sa a.",
+      "exceptionTitle": "Pwoblèm livrezon",
+      "exceptionBody": "Gen yon pwoblèm ki louvri ak livrezon sa a: {{issue}}. N ap travay sou li.",
+      "exceptionReturned": "Pakè a sou wout li retou bay moun k ap voye li a."
       },
       "milestones": {
         "placed": "Livrezon mande",

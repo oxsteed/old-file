@@ -26128,7 +26128,10 @@
         "supportHint": "Contactez le support livraison au sujet de cet envoi.",
         "backHome": "Retour à l'accueil OxSteed",
         "documentsTitle": "Documents de livraison",
-        "documentsEmpty": "Aucun document partagé pour cette livraison."
+        "documentsEmpty": "Aucun document partagé pour cette livraison.",
+      "exceptionTitle": "Problème de livraison",
+      "exceptionBody": "Il y a un problème en cours avec cette livraison : {{issue}}. Nous y travaillons.",
+      "exceptionReturned": "Le colis est en cours de retour vers l'expéditeur."
       },
       "milestones": {
         "placed": "Livraison demandée",
