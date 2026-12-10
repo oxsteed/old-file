@@ -24987,6 +24987,16 @@
       "earningsAccruedLabel": "Ganancias acumuladas",
       "earningsPaidLabel": "Ganancias pagadas",
       "adjustmentsLabel": "Ajustes",
+      "adjustmentsNetLabel": "Ajustes (netos)",
+      "payoutsByStatusTitle": "Pagos por estado",
+      "payoutsByStatusEmpty": "Sin pagos esta semana.",
+      "payoutStatuses": {
+        "accrued": "Devengado",
+        "approved": "Aprobado",
+        "paid": "Pagado",
+        "voided": "Anulado"
+      },
+      "payoutStatusCount": "{{count}} pagos",
       "exceptionsLabel": "Excepciones",
       "availabilityLabel": "Disponibilidad",
       "jobsTitle": "Trabajos",

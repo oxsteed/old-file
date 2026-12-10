@@ -24987,6 +24987,16 @@
       "earningsAccruedLabel": "Earnings accrued",
       "earningsPaidLabel": "Earnings paid",
       "adjustmentsLabel": "Adjustments",
+      "adjustmentsNetLabel": "Adjustments (net)",
+      "payoutsByStatusTitle": "Payouts by status",
+      "payoutsByStatusEmpty": "No payouts this week.",
+      "payoutStatuses": {
+        "accrued": "Accrued",
+        "approved": "Approved",
+        "paid": "Paid",
+        "voided": "Voided"
+      },
+      "payoutStatusCount": "{{count}} payouts",
       "exceptionsLabel": "Exceptions",
       "availabilityLabel": "Availability",
       "jobsTitle": "Jobs",

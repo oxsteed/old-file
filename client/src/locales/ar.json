@@ -24998,6 +24998,16 @@
       "earningsAccruedLabel": "الأرباح المستحقة",
       "earningsPaidLabel": "الأرباح المدفوعة",
       "adjustmentsLabel": "التعديلات",
+      "adjustmentsNetLabel": "التسويات (الصافية)",
+      "payoutsByStatusTitle": "الدفعات حسب الحالة",
+      "payoutsByStatusEmpty": "لا دفعات هذا الأسبوع.",
+      "payoutStatuses": {
+        "accrued": "مستحق",
+        "approved": "معتمد",
+        "paid": "مدفوع",
+        "voided": "ملغى"
+      },
+      "payoutStatusCount": "{{count}} دفعة",
       "exceptionsLabel": "الاستثناءات",
       "availabilityLabel": "التوفر",
       "jobsTitle": "المهام",

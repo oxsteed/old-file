@@ -24987,6 +24987,16 @@
       "earningsAccruedLabel": "Lajan ou te fè",
       "earningsPaidLabel": "Lajan yo te peye",
       "adjustmentsLabel": "Ajisteman",
+      "adjustmentsNetLabel": "Ajisteman (nèt)",
+      "payoutsByStatusTitle": "Peman pa estati",
+      "payoutsByStatusEmpty": "Pa gen peman semèn sa a.",
+      "payoutStatuses": {
+        "accrued": "Akumile",
+        "approved": "Apwouve",
+        "paid": "Peye",
+        "voided": "Anile"
+      },
+      "payoutStatusCount": "{{count}} peman",
       "exceptionsLabel": "Eksepsyon",
       "availabilityLabel": "Disponibilite",
       "jobsTitle": "Travay",
