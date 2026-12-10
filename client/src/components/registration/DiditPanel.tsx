@@ -23,6 +23,11 @@ const DIDIT_EXPIRED_STATUSES = ['expired', 'abandoned', 'canceled', 'cancelled']
 export default function DiditPanel({ onVerified, onBack }: Props) {
   const [status, setStatus] = useState<DiditStatus>('idle');
   const [duplicateHint, setDuplicateHint] = useState('');
+  // G13-N2: the 5-minute poll window expiring is not a failure — the
+  // session may still be alive while the user is slow completing
+  // verification. When the window lapses the panel stays on "still
+  // waiting" and offers a manual check instead of flipping to failed.
+  const [pollTimedOut, setPollTimedOut] = useState(false);
   const [skipping, setSkipping] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const { refreshUser } = useAuth();
@@ -102,6 +107,7 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
 
   const startPolling = () => {
     if (pollRef.current) clearInterval(pollRef.current);
+    setPollTimedOut(false);
 
     pollRef.current = setInterval(async () => {
       try {
@@ -130,15 +136,24 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
 
     setTimeout(() => {
       if (pollRef.current) {
+        // G13-N2: the poll window lapsed while the server still reports
+        // pending. Stop polling, but do not call it a failure: the
+        // session is still alive and the user can check again.
         clearInterval(pollRef.current);
-        if (status === 'pending') setStatus('failed');
+        pollRef.current = null;
+        setPollTimedOut(true);
       }
     }, 5 * 60 * 1000);
+  };
+
+  const handleCheckAgain = () => {
+    startPolling();
   };
 
   const handleRetry = () => {
     setStatus('idle');
     setDuplicateHint('');
+    setPollTimedOut(false);
   };
 
   return (
@@ -248,8 +263,13 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
           </div>
           <h2 className="text-xl font-bold text-white">{t('didit.pendingTitle')}</h2>
           <p className="text-sm text-gray-400 max-w-[30ch]">
-            {t('didit.pendingSubtitle')}
+            {pollTimedOut ? t('didit.waitingSubtitle') : t('didit.pendingSubtitle')}
           </p>
+          {pollTimedOut && (
+            <button type="button" onClick={handleCheckAgain} className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-lg transition-colors">
+              {t('didit.checkAgain')}
+            </button>
+          )}
         </div>
       )}
 
