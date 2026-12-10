@@ -88,10 +88,23 @@ function QuietHoursPanel() {
       });
   }, [t]);
 
+  // G1-D9: quiet hours were enforced in UTC because this panel never sent
+  // a timezone (notification_preferences.timezone defaults to 'UTC').
+  // Send the browser zone with every save so the server evaluates the
+  // window in the user's own timezone; the server validates it is a real
+  // IANA zone and fails closed to UTC on garbage.
+  const browserTimeZone = () => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+    } catch {
+      return null;
+    }
+  };
+
   const save = useCallback(async (next) => {
     setSaving(true);
     try {
-      await api.put('/calendar/notification-preferences', next);
+      await api.put('/calendar/notification-preferences', { ...next, timezone: browserTimeZone() });
       toast.success(t('notifications.quietHours.saved'));
     } catch {
       toast.error(t('notifications.quietHours.failedSave'));
