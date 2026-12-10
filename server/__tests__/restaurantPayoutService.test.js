@@ -56,10 +56,16 @@ const RESTAURANT = {
   owner_id: 'user-1',
 };
 
-function mockClient({ restaurant = RESTAURANT, balanceCents = 5000, payout = null } = {}) {
+const REVIEWER_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const REVIEWER = { id: REVIEWER_ID, first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.com' };
+const PAYOUT_ID = '12345678-1234-4123-8123-123456789012';
+
+function mockClient({ restaurant = RESTAURANT, balanceCents = 5000, payout = null, reviewer = REVIEWER } = {}) {
   const client = { query: jest.fn(), release: jest.fn() };
   client.query.mockImplementation(async (sql, params) => {
     if (sql.includes('SELECT funds_settled FROM restaurant_payouts')) return { rows: [{ funds_settled: false }] };
+    // G14-N1: the display-name lookup for the payout reviewer.
+    if (sql.includes('FROM users WHERE id = ANY')) return { rows: reviewer === null ? [] : [reviewer] };
     // Finding 2: approve/worker revalidate the CURRENT Connect account.
     // The test restaurant's snapshot account is its current account.
     if (sql.includes('FROM restaurant_connect_accounts')) {
@@ -870,4 +876,44 @@ test('a retriable transfer failure (attempts left) does not send payout_failed',
 
   expect(result).toMatchObject({ processed: true, payoutId: 'payout-1', attention: false });
   expect(sendNotification).not.toHaveBeenCalled();
+});
+
+// G14-N1: the payout detail resolves the reviewer to a display name
+// instead of showing the raw UUID; the id stays the authority and is
+// the fallback when the reviewer row is gone.
+test('getPayout resolves reviewed_by to a display name', async () => {
+  const payout = {
+    id: PAYOUT_ID, restaurant_id: 42, currency_code: 'USD', amount_cents: 2000,
+    status: 'completed', reviewed_by: REVIEWER_ID, reviewed_at: '2026-12-01T10:00:00.000Z',
+  };
+  const client = mockClient({ payout });
+  const result = await service.getPayout(client, { restaurantId: 42, userId: 'user-1', payoutId: PAYOUT_ID });
+  expect(result.reviewed_by).toBe(REVIEWER_ID);
+  expect(result.reviewed_by_name).toBe('Ada Lovelace');
+});
+
+test('getPayout falls back to a null name when the reviewer row is gone', async () => {
+  const payout = {
+    id: PAYOUT_ID, restaurant_id: 42, currency_code: 'USD', amount_cents: 2000,
+    status: 'completed', reviewed_by: REVIEWER_ID, reviewed_at: '2026-12-01T10:00:00.000Z',
+  };
+  const client = mockClient({ payout, reviewer: null });
+  const result = await service.getPayout(client, { restaurantId: 42, userId: 'user-1', payoutId: PAYOUT_ID });
+  expect(result.reviewed_by).toBe(REVIEWER_ID);
+  expect(result.reviewed_by_name).toBeNull();
+});
+
+test('getPayout leaves reviewed_by_name null when the payout was never reviewed', async () => {
+  const payout = {
+    id: PAYOUT_ID, restaurant_id: 42, currency_code: 'USD', amount_cents: 2000,
+    status: 'requested', reviewed_by: null,
+  };
+  const client = mockClient({ payout });
+  const result = await service.getPayout(client, { restaurantId: 42, userId: 'user-1', payoutId: PAYOUT_ID });
+  expect(result.reviewed_by).toBeNull();
+  expect(result.reviewed_by_name).toBeNull();
+  expect(client.query).not.toHaveBeenCalledWith(
+    expect.stringContaining('FROM users WHERE id = ANY'),
+    expect.anything(),
+  );
 });

@@ -215,12 +215,16 @@ function DatasetRecoveryNote({ dataset }) {
 export default function InvestorDashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const accessProjection = useAccessProjection(user);
 
   const [period, setPeriod] = useState('30d');
   const [kpis, setKpis] = useState(null);
   const [kpiScope, setKpiScope] = useState(null);
+  // G14 (D-1928/D-1929): the freshness stamp for the KPI read — when
+  // the figures were computed and which sources were unavailable, so a
+  // partial read warns instead of showing fail-open zeros as real values.
+  const [kpiFreshness, setKpiFreshness] = useState(null);
   const [chart, setChart] = useState([]);
   const [franchise, setFranchise] = useState(null);
   const [supDem, setSupDem] = useState(null);
@@ -288,6 +292,7 @@ export default function InvestorDashboardPage() {
       if (k.error) throw new Error(k.error);
       setKpis(k.kpis);
       setKpiScope(k.scope ?? null);
+      setKpiFreshness(k.freshness ?? null);
       setChart(c.chart ?? []);
       setFranchise(f);
       setSupDem(s);
@@ -419,6 +424,22 @@ export default function InvestorDashboardPage() {
               <p className="text-xs text-gray-400">{t('investorDashboard.scope.position', { count: kpiScope.entityIds?.length ?? 0 })}</p>
               <p className="text-xs text-gray-400">{t('investorDashboard.scope.positionPlatformWide')}</p>
             </>
+          )}
+
+          {/* G14 (D-1928/D-1929): dataset freshness for the KPI read.
+              A current read names when the figures were computed; a
+              partial read names the sources that could not be loaded, so
+              a zero below is never mistaken for a real value. */}
+          {!loading && kpiFreshness?.state === 'current' && kpiFreshness.computedAt && (
+            <p className="text-xs text-gray-400">{t('investorDashboard.freshness.current', { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(kpiFreshness.computedAt)) })}</p>
+          )}
+          {!loading && kpiFreshness?.state === 'partial' && (
+            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+              <p className="text-sm font-semibold text-white">{t('investorDashboard.freshness.partialTitle')}</p>
+              <p className="mt-1 text-sm text-gray-300 leading-relaxed">
+                {t('investorDashboard.freshness.partialCopy', { sources: (kpiFreshness.unavailableSources ?? []).map((source) => t(`investorDashboard.freshness.sources.${source}`)).join(', ') })}
+              </p>
+            </div>
           )}
 
           {/* ── KPI grid ───────────────────────────────────────────── */}

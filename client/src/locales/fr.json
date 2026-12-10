@@ -29185,6 +29185,19 @@
       "position_one": "Limité à vos positions ({{count}} entité).",
       "position_other": "Limité à vos positions ({{count}} entités)."
     },
+    "freshness": {
+      "current": "Chiffres au {{date}}.",
+      "partialTitle": "Certains chiffres peuvent être incomplets",
+      "partialCopy": "{{sources}} n’ont pas pu être chargés, donc les chiffres affichés à zéro peuvent ne pas être des valeurs réelles.",
+      "sources": {
+        "users": "Totaux des utilisateurs",
+        "helper_profiles": "Profils des aides",
+        "jobs": "Missions",
+        "platform_ledger": "Revenus",
+        "subscriptions": "Abonnements",
+        "payouts": "Paiements"
+      }
+    },
     "entityReporting": {
       "title": "Rapports des entités",
       "help": "Les entités couvertes par votre audience de rapports et vos participations actives dans chacune.",
@@ -29281,7 +29294,9 @@
         "adminRole": "Accès aux rapports — questions sur votre audience et vos jeux de données",
         "noAdminOnRecord": "Aucun administrateur de rapports enregistré",
         "openMessages": "Ouvrir les messages"
-      }
+      },
+      "showing": "Affichage de {{shown}} entités sur {{total}}",
+      "showMore": "Afficher plus"
     }
   },
   "healthAlertsDashboard": {
