@@ -29,7 +29,7 @@ const { getJobExceptionSummary, getOpsExceptionSummary } = require('../services/
 const { listJobDocuments } = require('../services/deliveryDocumentService');
 const { buildDeliveryReceiptData, renderDeliveryReceiptPdf } = require('../services/deliveryReceiptPdf');
 const { adjustPayout, listAdjustmentsForPayouts } = require('../services/deliveryPayoutAdjustmentService');
-const { APPROVAL_MODES, resolveApprovalMode } = require('../services/deliveryDriverApprovalService');
+const { APPROVAL_MODES, resolveApprovalMode, isDriverIdentityVerified } = require('../services/deliveryDriverApprovalService');
 const { createDispute, resolveDispute } = require('../services/deliveryDisputeService');
 const { buildWeeklyReport, driverTimezone } = require('../services/deliveryWeeklyReportService');
 const { renderWeeklyReportPdf } = require('../services/deliveryWeeklyReportPdf');
@@ -1718,7 +1718,7 @@ exports.internalDrivers = async (_req, res, next) => {
     // expired documents. Job-scoped checks (pieces, payload, dimensions,
     // service area vs a specific job) stay in capabilityFailures at
     // assignment time; they cannot be evaluated without a job.
-    const { rows } = await pool.query(`SELECT dp.*, u.email, u.first_name, u.last_name,
+    const { rows } = await pool.query(`SELECT dp.*, u.email, u.first_name, u.last_name, u.didit_status, u.didit_verified_at,
       (SELECT COUNT(*) FROM delivery_jobs j WHERE j.status IN ('assigned','picked_up','in_transit')
         AND (j.helper_user_id = dp.user_id OR j.internal_driver_user_id = dp.user_id)) AS active_jobs,
       (SELECT COALESCE(SUM(j.pieces), 0) FROM delivery_jobs j WHERE j.status IN ('assigned','picked_up','in_transit')
@@ -1732,6 +1732,11 @@ exports.internalDrivers = async (_req, res, next) => {
     const drivers = rows.map((row) => {
       const reasons = [];
       if (row.approved !== true || row.active !== true) reasons.push('not_approved_or_active');
+      // G9-N5: the Didit stall is visible here. The approval gate needs a
+      // fresh verified check (same predicate as resolveApprovalMode), so
+      // an unverified or stale driver reads as not ready with the reason
+      // named, and ops can chase it from this list.
+      if (!isDriverIdentityVerified({ didit_status: row.didit_status, didit_verified_at: row.didit_verified_at })) reasons.push('didit_required');
       if (row.insurance_acknowledged !== true) reasons.push('insurance');
       if (row.insurance_expires_at && Number.isFinite(Date.parse(row.insurance_expires_at)) && Date.parse(row.insurance_expires_at) < nowMs) reasons.push('insurance_expired');
       if (row.available_from && Number.isFinite(Date.parse(row.available_from)) && Date.parse(row.available_from) > nowMs) reasons.push('availability_not_started');

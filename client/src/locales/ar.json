@@ -25402,7 +25402,8 @@
         "insurance_expired": "التأمين منتهي",
         "availability_not_started": "التوفر لم يبدأ بعد",
         "availability_ended": "انتهى التوفر",
-        "documents_expired": "المستند منتهي"
+        "documents_expired": "المستند منتهي",
+        "didit_required": "التحقق من الهوية (Didit) غير مكتمل"
       },
       "unavailableReasons": {
         "no_answer": "لا إجابة",
@@ -25713,6 +25714,7 @@
       "capacityPieces": "القطع: {{committed}} من {{max}}",
       "capacityPayload": "الحمولة: {{committed}} رطل من {{max}} رطل",
       "capacityAvailability": "التوفر",
+      "capacityDidit": "التحقق من الهوية",
       "capacityServiceArea": "منطقة الخدمة",
       "capacityReady": "جاهز",
       "capacityNotReady": "غير جاهز",
@@ -26153,6 +26155,17 @@
       "verified": "سائق معتمد",
       "pendingTitle": "الموافقة معلقة",
       "pendingBody": "تم إرسال ملف السائق الخاص بك. ستراجعه العمليات قريباً، ويمكنك قبول عمليات التوصيل بعد الموافقة عليه.",
+      "diditStatus": "التحقق من الهوية: {{status}}",
+      "diditStatuses": {
+        "verified": "تم التحقق",
+        "pending": "قيد الانتظار",
+        "skipped": "تم تخطيه",
+        "failed": "فشل",
+        "duplicate": "مكرر",
+        "expired": "منتهي"
+      },
+      "diditRequiredBody": "الموافقة تحتاج أيضًا إلى التحقق من الهوية. أكمل التحقق من الهوية، وستتمكن العمليات من الموافقة على ملفك.",
+      "diditStart": "التحقق من هويتي",
       "workTitle": "عمليات التوصيل التي تقبلها",
       "offerExpiresHours": "ينتهي هذا العرض خلال {{hours}} س {{minutes}} د",
       "offerExpiresMinutes": "ينتهي هذا العرض خلال {{minutes}} د",

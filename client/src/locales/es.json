@@ -25391,7 +25391,8 @@
         "insurance_expired": "Seguro vencido",
         "availability_not_started": "La disponibilidad aún no comienza",
         "availability_ended": "Disponibilidad terminada",
-        "documents_expired": "Documento vencido"
+        "documents_expired": "Documento vencido",
+        "didit_required": "Verificación de identidad (Didit) sin completar"
       },
       "unavailableReasons": {
         "no_answer": "Sin respuesta",
@@ -25702,6 +25703,7 @@
       "capacityPieces": "Piezas: {{committed}} de {{max}}",
       "capacityPayload": "Carga: {{committed}} lb de {{max}} lb",
       "capacityAvailability": "Disponibilidad",
+      "capacityDidit": "Verificación de identidad",
       "capacityServiceArea": "Zona de servicio",
       "capacityReady": "Listo",
       "capacityNotReady": "No listo",
@@ -26142,6 +26144,17 @@
       "verified": "Conductor verificado",
       "pendingTitle": "Aprobación pendiente",
       "pendingBody": "Tu perfil de conductor fue enviado. Operaciones lo revisará pronto y podrás aceptar entregas cuando sea aprobado.",
+      "diditStatus": "Verificación de identidad: {{status}}",
+      "diditStatuses": {
+        "verified": "Verificada",
+        "pending": "Pendiente",
+        "skipped": "Omitida",
+        "failed": "Fallida",
+        "duplicate": "Duplicada",
+        "expired": "Vencida"
+      },
+      "diditRequiredBody": "La aprobación también necesita verificación de identidad. Completa la verificación de identidad y operaciones podrá aprobar tu perfil.",
+      "diditStart": "Verificar mi identidad",
       "workTitle": "Entregas que aceptas",
       "offerExpiresHours": "La oferta vence en {{hours}} h {{minutes}} min",
       "offerExpiresMinutes": "La oferta vence en {{minutes}} min",

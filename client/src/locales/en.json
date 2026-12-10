@@ -25391,7 +25391,8 @@
         "insurance_expired": "Insurance expired",
         "availability_not_started": "Availability has not started",
         "availability_ended": "Availability ended",
-        "documents_expired": "Document expired"
+        "documents_expired": "Document expired",
+        "didit_required": "Identity verification (Didit) not complete"
       },
       "unavailableReasons": {
         "no_answer": "No answer",
@@ -25702,6 +25703,7 @@
       "capacityPieces": "Pieces: {{committed}} of {{max}}",
       "capacityPayload": "Payload: {{committed}} lb of {{max}} lb",
       "capacityAvailability": "Availability",
+      "capacityDidit": "Identity verification",
       "capacityServiceArea": "Service area",
       "capacityReady": "Ready",
       "capacityNotReady": "Not ready",
@@ -26142,6 +26144,17 @@
       "verified": "Driver verified",
       "pendingTitle": "Approval pending",
       "pendingBody": "Your driver profile was submitted. Operations will review it shortly, and you can claim deliveries once it is approved.",
+      "diditStatus": "Identity verification: {{status}}",
+      "diditStatuses": {
+        "verified": "Verified",
+        "pending": "Pending",
+        "skipped": "Skipped",
+        "failed": "Failed",
+        "duplicate": "Duplicate",
+        "expired": "Expired"
+      },
+      "diditRequiredBody": "Approval also needs identity verification. Complete the identity check, then operations can approve your profile.",
+      "diditStart": "Verify my identity",
       "workTitle": "Deliveries you claim",
       "offerExpiresHours": "Offer expires in {{hours}}h {{minutes}}m",
       "offerExpiresMinutes": "Offer expires in {{minutes}} min",

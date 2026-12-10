@@ -25391,7 +25391,8 @@
         "insurance_expired": "Assurance expirée",
         "availability_not_started": "Disponibilité pas encore commencée",
         "availability_ended": "Disponibilité terminée",
-        "documents_expired": "Document expiré"
+        "documents_expired": "Document expiré",
+        "didit_required": "Vérification d'identité (Didit) non terminée"
       },
       "unavailableReasons": {
         "no_answer": "Sans réponse",
@@ -25702,6 +25703,7 @@
       "capacityPieces": "Colis : {{committed}} sur {{max}}",
       "capacityPayload": "Charge : {{committed}} lb sur {{max}} lb",
       "capacityAvailability": "Disponibilité",
+      "capacityDidit": "Vérification d'identité",
       "capacityServiceArea": "Zone de service",
       "capacityReady": "Prêt",
       "capacityNotReady": "Pas prêt",
@@ -26142,6 +26144,17 @@
       "verified": "Conducteur vérifié",
       "pendingTitle": "Approbation en attente",
       "pendingBody": "Votre profil de conducteur a été envoyé. Les opérations l'examineront bientôt et vous pourrez accepter des livraisons une fois approuvé.",
+      "diditStatus": "Vérification d'identité : {{status}}",
+      "diditStatuses": {
+        "verified": "Vérifiée",
+        "pending": "En attente",
+        "skipped": "Ignorée",
+        "failed": "Échouée",
+        "duplicate": "Doublon",
+        "expired": "Expirée"
+      },
+      "diditRequiredBody": "L'approbation nécessite aussi une vérification d'identité. Terminez la vérification d'identité, puis les opérations pourront approuver votre profil.",
+      "diditStart": "Vérifier mon identité",
       "workTitle": "Livraisons que vous prenez",
       "offerExpiresHours": "L’offre expire dans {{hours}} h {{minutes}} min",
       "offerExpiresMinutes": "L’offre expire dans {{minutes}} min",

@@ -25391,7 +25391,8 @@
         "insurance_expired": "Asirans ekspire",
         "availability_not_started": "Disponibilite a poko kòmanse",
         "availability_ended": "Disponibilite a fini",
-        "documents_expired": "Dokiman ekspire"
+        "documents_expired": "Dokiman ekspire",
+        "didit_required": "Verifikasyon idantite (Didit) poko fini"
       },
       "unavailableReasons": {
         "no_answer": "Pa gen repons",
@@ -25702,6 +25703,7 @@
       "capacityPieces": "Pakè: {{committed}} sou {{max}}",
       "capacityPayload": "Chaj: {{committed}} lb sou {{max}} lb",
       "capacityAvailability": "Disponibilite",
+      "capacityDidit": "Verifikasyon idantite",
       "capacityServiceArea": "Zòn sèvis",
       "capacityReady": "Pare",
       "capacityNotReady": "Pa pare",
@@ -26142,6 +26144,17 @@
       "verified": "Chofè verifye",
       "pendingTitle": "Apwobasyon an atant",
       "pendingBody": "Pwofil chofè w la te voye. Operasyon yo pral verifye li byento, epi w ap ka pran livrezon lè li apwouve.",
+      "diditStatus": "Verifikasyon idantite: {{status}}",
+      "diditStatuses": {
+        "verified": "Verifye",
+        "pending": "An atant",
+        "skipped": "Yo sote li",
+        "failed": "Li echwe",
+        "duplicate": "Doub",
+        "expired": "Ekspire"
+      },
+      "diditRequiredBody": "Apwobasyon an bezwen verifikasyon idantite tou. Konplete verifikasyon idantite a, epi operasyon yo ap ka apwouve pwofil ou a.",
+      "diditStart": "Verifye idantite mwen",
       "workTitle": "Livrezon ou pran yo",
       "offerExpiresHours": "Òf la ap ekspire nan {{hours}} è {{minutes}} min",
       "offerExpiresMinutes": "Òf la ap ekspire nan {{minutes}} min",
