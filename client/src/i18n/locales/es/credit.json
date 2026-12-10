@@ -2606,6 +2606,8 @@
     "attentionPendingTopupsCopy": "Esperando a que se confirme el pago.",
     "attentionFailedTopups": "{{count}} recargas fallidas",
     "attentionFailedTopupsCopy": "No se completaron. Abre una para reintentarla.",
+    "attentionAttentionTopups": "{{count}} recargas necesitan atención",
+    "attentionAttentionTopupsCopy": "Tu pago llegó, pero el dinero aún no está en tu saldo. Abre una para ver los detalles.",
     "attentionReleasableHolds": "{{count}} autorizaciones sin usar",
     "attentionReleasableHoldsCopy": "Libera las que ya no necesites.",
     "viewActivity": "Ver",
@@ -2963,6 +2965,8 @@
   "pendingTopupsCopy": "Recargas que aún no se han acreditado. El dinero se suma a tu saldo cuando se confirme el pago.",
   "failedTopups": "Recargas fallidas",
   "failedTopupsCopy": "Estos pagos no se completaron y no se añadió dinero. Abre uno para reintentarlo.",
+  "attentionTopups": "Recargas que necesitan atención",
+  "attentionTopupsCopy": "Recibimos estos pagos, pero aún no pudimos sumarlos a tu saldo. Nuestro equipo ya fue avisado. No inicies una nueva recarga por el mismo monto hasta que se resuelva.",
   "viewTopup": "Ver recarga",
   "requestedAt": "Solicitada {{date}}",
   "consentHistory": {

@@ -2606,6 +2606,8 @@
     "attentionPendingTopupsCopy": "Waiting for payment to clear.",
     "attentionFailedTopups": "{{count}} failed top-ups",
     "attentionFailedTopupsCopy": "These did not go through. Open one to retry it.",
+    "attentionAttentionTopups": "{{count}} top-ups need attention",
+    "attentionAttentionTopupsCopy": "Your payment arrived but the money is not in your balance yet. Open one for details.",
     "attentionReleasableHolds": "{{count}} unused authorizations",
     "attentionReleasableHoldsCopy": "Release the ones you no longer need.",
     "viewActivity": "View",
@@ -2963,6 +2965,8 @@
   "pendingTopupsCopy": "Top-ups that have not cleared yet. The money is added to your balance once the payment clears.",
   "failedTopups": "Failed top-ups",
   "failedTopupsCopy": "These payments did not go through and no money was added. Open one to retry it.",
+  "attentionTopups": "Top-ups needing attention",
+  "attentionTopupsCopy": "We received these payments but could not add them to your balance yet. Our team has been alerted. Do not start a new top-up for the same amount until this is resolved.",
   "viewTopup": "View top-up",
   "requestedAt": "Requested {{date}}",
   "consentHistory": {

@@ -235,6 +235,9 @@ const NOTIFICATION_TYPES = [
   { type: 'payment_dispute_updated', group: 'payments' },
   { type: 'payment_failed', group: 'payments' },
   { type: 'payment_receipt', group: 'payments' },
+  // G13-N1: a Stripe-paid top-up parked as requires_attention notifies
+  // its customer that the payment arrived but the credit is held.
+  { type: 'credit_topup_requires_attention', group: 'payments' },
   { type: 'payment_received', group: 'payments' },
   { type: 'payment_released', group: 'payments' },
   { type: 'payout_approved', group: 'payments' },
