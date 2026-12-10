@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -14,7 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { SuggestDropdown } from '../../../components/SuggestDropdown';
-import { useAuth } from '../../../hooks/useAuth';
+import { AuthContext } from '../../../context/AuthContext';
 import FranchiseLocationServices from '../../../pages/FranchiseLocationServices';
 import FranchiseOpeningConfirmation from '../../../pages/FranchiseOpeningConfirmation';
 import FranchiseTerritoryInvitations from '../../../pages/FranchiseTerritoryInvitations';
@@ -211,7 +211,13 @@ function FranchiseRow({ item, isActive, onClick }) {
 
 export default function FranchiseHQPage() {
   const { t } = useTranslation();
-  const { user: me } = useAuth();
+  // G12-C1 (D-1925): the current user id only decides requester-vs-second-admin
+  // display in the launch banner. The page renders standalone in fixtures
+  // without an AuthProvider, so read the context directly and treat a missing
+  // provider as an unknown current user (me is null). The maker-checker gate
+  // itself is enforced server-side by the review endpoint, which 409s the
+  // requester; nothing here is a permission check.
+  const { user: me } = useContext(AuthContext) || {};
   const [applications, setApplications] = useState([]);
 
   // Typeahead suggestions from the latest loaded franchise-application rows.

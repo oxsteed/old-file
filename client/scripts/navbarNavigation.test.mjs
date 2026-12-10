@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { navbarNavigation, navbarLinkActive, navbarWorkspacePath } from '../src/utils/navbarNavigation.js';
 import { hasProAccess, hasBusinessHubAccess } from '../src/utils/modeAccess.js';
+import { setCachedHiddenPagePatterns, clearCachedHiddenPagePatterns } from '../src/utils/pageVisibilityMatch.js';
 
 // WP-104: navigation is projection-only. Every account gets the customer
 // primary links, whatever its role or default_mode; capabilities add account
@@ -39,6 +40,22 @@ test('role and default_mode no longer change the navigation', () => {
   const baseline = navbarNavigation({ role: 'customer', default_mode: 'customer' });
   for (const user of [{ role: 'helper' }, { role: 'helper', default_mode: 'helper' }, { role: 'helper', default_mode: 'business_owner' }, { role: 'admin', default_mode: 'admin' }]) {
     assert.deepEqual(navbarNavigation(user), baseline);
+  }
+});
+
+// SWEEP-1 (D-1924): the Page Visibility admin exemption in the navbar comes
+// from the projection's access.admin marker, never from the user record. An
+// admin role without the marker keeps nothing; the marker keeps hidden links.
+test('SWEEP-1: hidden nav links are kept for a projection marked admin, not for an admin role alone', () => {
+  setCachedHiddenPagePatterns([{ pattern: '/restaurants', scope: 'exact' }]);
+  try {
+    const adminProjection = { flags: { accessProjection: true }, access: { personal: ['customer'], organizations: [], admin: true } };
+    const plainProjection = { flags: { accessProjection: true }, access: { personal: ['customer'], organizations: [] } };
+    assert.ok(navbarNavigation({ role: 'customer' }, { projection: adminProjection }).primary.some((item) => item.to === '/restaurants'));
+    assert.ok(!navbarNavigation({ role: 'admin', default_mode: 'admin' }, { projection: plainProjection }).primary.some((item) => item.to === '/restaurants'));
+    assert.ok(!navbarNavigation(null, { projection: plainProjection }).primary.some((item) => item.to === '/restaurants'));
+  } finally {
+    clearCachedHiddenPagePatterns();
   }
 });
 
