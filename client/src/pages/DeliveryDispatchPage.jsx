@@ -219,9 +219,15 @@ function CapacityOverview({ drivers, t, language }) {
     {drivers.map((driver) => {
       const name = [driver.first_name, driver.last_name].filter(Boolean).join(' ') || driver.email || driver.user_id;
       const readiness = driver.readiness || { state: 'not_ready', reasons: [] };
+      // G9-N5: the Didit column. The server list carries didit_status;
+      // the label reuses the driver diditStatuses keys so ops and the
+      // driver read the same words for the same state.
+      const diditStatus = driver.didit_status || 'pending';
+      const diditLabelKey = ['verified', 'pending', 'skipped', 'failed', 'duplicate', 'expired'].includes(diditStatus) ? diditStatus : 'pending';
       return <article key={driver.user_id} className="delivery-review-item">
         <h4>{name} · {readiness.state === 'ready' ? t('delivery.dispatch.capacityReady') : t('delivery.dispatch.capacityNotReady')}</h4>
         <p>{t('delivery.dispatch.capacityActiveJobs', { count: driver.activeJobs ?? 0 })} · {t('delivery.dispatch.capacityPieces', { committed: driver.committedPieces ?? 0, max: driver.max_pieces ?? 0 })} · {t('delivery.dispatch.capacityPayload', { committed: driver.committedPayloadLbs ?? 0, max: driver.max_payload_lbs ?? 0 })}</p>
+        <p>{t('delivery.dispatch.capacityDidit')}: {t(`delivery.driver.diditStatuses.${diditLabelKey}`)}</p>
         <p>{t('delivery.dispatch.capacityAvailability')}: {availability(driver)}</p>
         <p>{t('delivery.dispatch.capacityServiceArea')}: {area(driver)}</p>
         {readiness.reasons?.length > 0 && <p>{readiness.reasons.map((reason) => t(`delivery.ui.readinessReasons.${reason}`)).join(' · ')}</p>}
@@ -389,7 +395,12 @@ function DeviceStrands({ t, language, busy, run }) {
       return <article key={strand.id} className="delivery-review-item">
         <h4>{strand.job_reference || strand.delivery_job_id} · {t(`delivery.dispatch.deviceStrandsSource.${strand.source}`)}</h4>
         <p>{name} · {deliveryDate(strand.created_at, language)}</p>
-        <p>{t('delivery.dispatch.deviceStrandsSummary', { actions: strand.queued_actions, points: strand.unsynced_points })}</p>
+        {/* G9-B17 (D-1911): a zero-count 'lost' row is the server's
+          unaccounted-queue flag (the queue contents are unknown), never
+          a client count of zero stranded actions. Say so plainly. */}
+        {strand.source === 'lost' && Number(strand.queued_actions) === 0 && Number(strand.unsynced_points) === 0
+          ? <p>{t('delivery.dispatch.deviceStrandsUnaccounted')}</p>
+          : <p>{t('delivery.dispatch.deviceStrandsSummary', { actions: strand.queued_actions, points: strand.unsynced_points })}</p>}
         <form onSubmit={(event) => { event.preventDefault(); run(async () => { await reconcileDeviceStrand(strand.id, entry.note || ''); await load(); }); }} data-track="ui.49bdb74b31.31"><fieldset className="delivery-form-fields" disabled={busy}>
           <label className="delivery-field">{t('delivery.dispatch.deviceStrandsNote')}<input className="delivery-input" maxLength={2000} value={entry.note || ''} onChange={(event) => set(strand.id, 'note', event.target.value)} placeholder={t('delivery.dispatch.deviceStrandsNoteHint')} /></label>
           <button className="delivery-button delivery-button--primary" data-track="ui.49bdb74b31.32">{t('delivery.dispatch.deviceStrandsReconcile')}</button>

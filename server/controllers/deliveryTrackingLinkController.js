@@ -174,6 +174,9 @@ exports.publicTrack = async (req, res, next) => {
       approximateArea: state.approximateArea,
       maskedPickup: state.maskedPickup,
       maskedDropoff: state.maskedDropoff,
+      // G9-B10: the customer-safe exception line (latest open issue
+      // code + return state), null when nothing is open.
+      exception: state.exception || null,
       supportContact: SUPPORT_CONTACT,
       documents,
     });

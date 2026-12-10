@@ -59,6 +59,7 @@ router.get('/jobs/:id/stops', requireAuth, controller.listStops);
 router.post('/jobs/:id/stops', requireAuth, rejectImpersonated, controller.addStop);
 router.post('/jobs/:id/stops/reorder', requireAuth, rejectImpersonated, controller.reorderStops);
 router.post('/jobs/:id/stops/:stopId/complete', requireAuth, rejectImpersonated, controller.completeStop);
+router.post('/jobs/:id/stops/:stopId/skip', requireAuth, rejectImpersonated, controller.skipStop);
 // Group 9 partials Wave 2 Batch O (462/464, G9-A13, D-543): the driver
 // note on a stop — route notes are no longer view-only.
 router.post('/jobs/:id/stops/:stopId/note', requireAuth, rejectImpersonated, controller.updateStopNote);

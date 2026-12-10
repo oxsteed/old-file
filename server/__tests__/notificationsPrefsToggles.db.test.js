@@ -652,7 +652,9 @@ ddescribe('Track C preference toggles (DB)', () => {
         // fan-out in the delivery controller; the four types are the only
         // ones its callers pass (approval, payout approved, payout paid,
         // payout voided — N16 remainder, D-651).
-        { file: 'controllers/localDeliveryController.js', name: 'type', expansions: ['driver_approved', 'driver_payout_approved', 'driver_payout_paid', 'driver_payout_voided'] },
+        // Group 9 audit fix 2026-12-10 (G9-N6): document decisions notify
+        // the driver too (verified/rejected).
+        { file: 'controllers/localDeliveryController.js', name: 'type', expansions: ['driver_approved', 'driver_payout_approved', 'driver_payout_paid', 'driver_payout_voided', 'driver_document_verified', 'driver_document_rejected'] },
         { file: 'services/supportNotificationService.js', name: 'type', expansions: ['support_sla_breach'] },
         // G11 checkpoint 1 (D-603): notifyRental fan-out in the
         // tool-rental notifications helper; the two types are the only

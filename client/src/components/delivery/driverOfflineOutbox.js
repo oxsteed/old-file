@@ -295,7 +295,9 @@ export function checklistItems(job, stops, entries) {
     state: stateFor(pickedUp, (entry) => statusIs(entry, 'picked_up')),
   });
   for (const stop of stops || []) {
-    const done = stop.status === 'completed' || Boolean(stop.completed_at);
+    // G9-N10 (D-1910): a skipped stop is done for the checklist, like a
+    // completed one. It stays in the list for the record.
+    const done = stop.status !== 'pending';
     items.push({
       key: `stop:${stop.id}`,
       labelKey: 'delivery.offline.checklistStop',

@@ -773,6 +773,41 @@ async function getAssignmentStatus(deliveryJobId) {
 }
 
 /**
+ * Group 9 audit fix 2026-12-10 (G9-B17, D-1911): the unaccounted-queue
+ * flag. Runs inside the setDeviceStatus transaction when a device is
+ * revoked. Skips when the device has no driver (vehicle trackers hold
+ * no offline action queue), when strand rows already exist for it (the
+ * client reported the queue from the old browser, or a flag already
+ * landed), and when the driver has no active jobs (nothing could be
+ * queued). Otherwise one row per active job, source 'lost', zero
+ * counts: the row means "this device was lost with live jobs and the
+ * queue contents are unknown", and the ops reconcile queue renders
+ * that wording, not a stranded count.
+ */
+async function flagUnaccountedDeviceQueue(client, device) {
+  if (!device?.driver_user_id) return [];
+  const { rows: [existing] } = await client.query(
+    'SELECT COUNT(*)::int AS n FROM delivery_device_transfer_strands WHERE old_device_id = $1',
+    [device.id]
+  );
+  if (existing.n > 0) return [];
+  const { rows: jobs } = await client.query(
+    `SELECT id FROM delivery_jobs
+      WHERE (helper_user_id = $1 OR internal_driver_user_id = $1)
+        AND status IN ('assigned', 'picked_up', 'in_transit')`,
+    [device.driver_user_id]
+  );
+  if (!jobs.length) return [];
+  return insertStrandRows(client, {
+    driverUserId: device.driver_user_id,
+    oldDeviceId: device.id,
+    newDeviceId: null,
+    source: 'lost',
+    entries: jobs.map((job) => ({ deliveryJobId: job.id, queuedActions: 0, unsyncedPoints: 0 })),
+  });
+}
+
+/**
  * Change a registered device's lifecycle state. Revoking or pausing a device
  * also transitions any active assignment bound to it, so a device that has
  * been removed cannot continue ingesting tracking data.
@@ -839,6 +874,26 @@ async function setDeviceStatus({ deviceId, actorUserId, status, allowOperations 
           payload: { reason: status === 'revoked' ? 'device_revoked' : 'device_paused', device_id: deviceId },
         });
       }
+    }
+
+    // Group 9 audit fix 2026-12-10 (G9-B17, D-1911): a lost phone strands
+    // its queued offline actions with no server record, because the
+    // count only exists in the lost browser's localStorage. When a device
+    // is revoked with active jobs and no strand rows were ever recorded
+    // for it, flag one unaccounted row per active job so the ops
+    // reconcile queue surfaces the gap instead of a silent zero. No
+    // migration: the flag reuses the existing strands table with
+    // source 'lost' and zero counts. Zero-count 'lost' rows can only
+    // come from here: the client-reported path drops zero entries in
+    // normalizeStrandedOutbox, so ops reads 0/0 as "queue unaccounted",
+    // never as "nothing was queued". Fail-closed on purpose: the queue
+    // may have been empty, but the server cannot verify that, and one
+    // reconcile click costs less than a lost pickup or proof action.
+    // Transfer revokes never reach this path (transferTrackingDevice
+    // revokes with its own UPDATE), and a second revoke records
+    // nothing twice.
+    if (status === 'revoked') {
+      await flagUnaccountedDeviceQueue(client, device);
     }
 
     return updated;
