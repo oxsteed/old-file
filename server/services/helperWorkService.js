@@ -121,10 +121,18 @@ async function listMaterials(jobId, userId) {
   // D-1863 (G5-R24): the same visit's appointment materials are read here
   // too, marked with their store, so the helper sees what the business
   // logged on the appointment. Writes stay in their own store.
+  // D-1886 (integration fix): the lookup used to UNION the
+  // business_appointments id (uuid) with the legacy appointments id
+  // (bigint), which PostgreSQL refuses ("UNION types uuid and bigint
+  // cannot be matched"), so every materials list 500d. The legacy
+  // branch is dropped, not cast: the materials read below keys on
+  // business_appointment_materials.appointment_id, a uuid, so a bigint
+  // legacy id could never match anything there. A job whose visit lives
+  // only in the legacy appointments table has no appointment materials
+  // reachable through this store.
   const { rows: apptRows } = await pool.query(
     `SELECT a.id AS appointment_id FROM business_appointments a
-       JOIN booking_requests br ON br.business_appointment_id = a.id AND br.converted_to_job_id = $1
-     UNION SELECT a.id FROM appointments a WHERE a.job_id = $1 LIMIT 1`, [job.id]);
+       JOIN booking_requests br ON br.business_appointment_id = a.id AND br.converted_to_job_id = $1 LIMIT 1`, [job.id]);
   let extra = [];
   if (apptRows[0]?.appointment_id) {
     const { rows: am } = await pool.query(`SELECT m.id, m.name AS description, m.quantity, m.unit, m.cost_cents, m.note, m.created_at,
