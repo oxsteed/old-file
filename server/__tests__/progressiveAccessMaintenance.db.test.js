@@ -185,4 +185,55 @@ ddescribe('maintenance requests and property records stay scoped (WP-057, real d
     expect((await request(app).put(`/api/property-operations/business/${siteA}/compliance-records/${upper.body.record.id}`)
       .set('x-test-user', mgr).send({ record_type: 'safety' })).status).toBe(200);
   });
+
+  // G6-R46 (slice A): the two legacy routers ran on role floors alone —
+  // no BT-1 permission code was checked. A manager with the read code
+  // denied, a manager with the edit code denied, and an employee with
+  // the job-status code denied each stop at 403 permission_denied.
+  test('G6-R46: legacy routers enforce BT-1 permission codes', async () => {
+    const ownerC = await newUser('ownerC');
+    const mgrView = await newUser('mgrView');
+    const mgrEdit = await newUser('mgrEdit');
+    const empJobs = await newUser('empJobs');
+    const empPlain = await newUser('empPlain');
+    const tenantC = await newUser('tenantC');
+    const siteC = await newBusiness(ownerC, 'Gamma Apartments');
+    async function addMember(userId, role) {
+      const { rows: [{ id }] } = await pool.query(
+        `INSERT INTO business_members (business_id, owner_id, member_id, role, invite_email, status, accepted_at)
+         VALUES ($1, $2, $3, $4, $5, 'active', NOW()) RETURNING id`,
+        [siteC, ownerC, userId, role, `g46-${userId}@example.invalid`]);
+      return id;
+    }
+    async function deny(membershipId, code) {
+      await pool.query(`INSERT INTO membership_permission_overrides(membership_id, permission_id, effect) VALUES($1, (SELECT id FROM team_permissions WHERE code=$2), 'deny')`, [membershipId, code]);
+    }
+    // Overrides go in before the first request as each user (the
+    // effective-permissions cache is 30s).
+    await deny(await addMember(mgrView, 'manager'), 'business.view');
+    await deny(await addMember(mgrEdit, 'manager'), 'business.edit_profile');
+    await deny(await addMember(empJobs, 'employee'), 'jobs.change_status');
+    await addMember(empPlain, 'employee');
+    const reqC = await requestFor(siteC, ownerC, tenantC, '1A');
+
+    // Reads need business.view.
+    const deniedView = await as(mgrView).get(`/api/maintenance-requests/business/${siteC}/properties`);
+    expect(deniedView.status).toBe(403);
+    expect(deniedView.body.code).toBe('permission_denied');
+    expect((await as(mgrView).get(`/api/maintenance-requests/business/${siteC}`)).status).toBe(403);
+    expect((await as(mgrView).get(`/api/property-operations/business/${siteC}`)).status).toBe(403);
+    // Writes need business.edit_profile.
+    expect((await as(mgrEdit).post(`/api/maintenance-requests/business/${siteC}/properties`, { label: 'Nope' })).status).toBe(403);
+    expect((await request(app).put(`/api/property-operations/business/${siteC}/settings`).set('x-test-user', mgrEdit).send({})).status).toBe(403);
+    expect((await as(mgrEdit).post(`/api/property-operations/business/${siteC}/units`, { unit_label: 'U1' })).status).toBe(403);
+    expect((await as(mgrEdit).post(`/api/property-operations/business/${siteC}/packages`, { name: 'P1' })).status).toBe(403);
+    expect((await as(mgrEdit).post(`/api/property-operations/business/${siteC}/compliance-records`, { record_type: 'fire', title: 'T' })).status).toBe(403);
+    // Single-request mutation needs jobs.change_status; the read needs
+    // business.view, which this employee still holds.
+    expect((await as(empJobs).patch(`/api/maintenance-requests/${reqC}`, { status: 'accepted' })).status).toBe(403);
+    expect((await as(empJobs).get(`/api/maintenance-requests/${reqC}`)).status).toBe(200);
+    // Controls: the same calls succeed for members who hold the codes.
+    expect((await as(empPlain).get(`/api/maintenance-requests/${reqC}`)).status).toBe(200);
+    expect((await as(empPlain).patch(`/api/maintenance-requests/${reqC}`, { status: 'accepted' })).status).toBe(200);
+  });
 });

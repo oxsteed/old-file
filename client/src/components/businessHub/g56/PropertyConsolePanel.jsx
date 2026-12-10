@@ -48,11 +48,11 @@ export default function PropertyConsolePanel({ businessId }) {
       />
       {transferReceipt && (
         <p role="status" className="g56-ok">
-          {transferReceipt.label} · {transferReceipt.movedRequests} · {transferReceipt.movedUnits} · {transferReceipt.vendorsCarried}
+          {transferReceipt.label} · {transferReceipt.movedRequests} · {transferReceipt.movedUnits} · {transferReceipt.vendorsCarried} · {transferReceipt.jobsCarried}
         </p>
       )}
       {selectedId && (
-        <PropertyDetail base={base} propertyId={selectedId} onBack={() => setSelectedId(null)} onTransferred={setTransferReceipt} />
+        <PropertyDetail key={selectedId} base={base} propertyId={selectedId} businessId={businessId} onBack={() => setSelectedId(null)} onTransferred={setTransferReceipt} />
       )}
       <EmergencySection base={base} />
       <AccessReviewSection base={base} />
@@ -69,6 +69,9 @@ function PortfolioSection({ base, showArchived, setShowArchived, selectedId, onS
   const p = useBizG56(`${base}${showArchived ? '?archived=1' : ''}`, 'properties');
   const [form, setForm] = useState({ label: '', property_type: 'single_family', address: '', address_city: '' });
   const [exportError, setExportError] = useState('');
+  // G6-R54 (slice E, D-1873): after a restore that ended assignments, offer
+  // to reinstate exactly those rows.
+  const [reinstateOffer, setReinstateOffer] = useState(null);
   // 346 (Batch J): portfolio export download. The API returns JSON or a
   // CSV attachment; a blob download keeps it a file, not a panel payload.
   const downloadExport = async (format, section) => {
@@ -98,7 +101,19 @@ function PortfolioSection({ base, showArchived, setShowArchived, selectedId, onS
   };
   const archive = async (id, archived) => {
     const path = `${base}/p/${id}/${archived ? 'restore' : 'archive'}`;
-    await p.send('post', path, archived ? {} : { reason: '' });
+    if (archived) {
+      // G6-R54 (slice E, D-1873): the restore reports how many assignments
+      // the archive ended; offer to reinstate them.
+      const out = await p.send('post', path, {});
+      if (out && out.ended_assignments > 0) setReinstateOffer({ id, count: out.ended_assignments });
+      return;
+    }
+    // G6-R54 (slice E, D-1873): force-archive only after confirming with
+    // the stranded open-request count from the portfolio row.
+    const row = p.data?.properties.find((x) => String(x.id) === String(id));
+    const force = row && row.open_requests > 0;
+    if (force && !window.confirm(p.tr('archiveForceConfirm', { label: row.label, count: row.open_requests }))) return;
+    await p.send('post', path, { reason: '', ...(force ? { force: true } : {}) });
   };
   return (
     <div>
@@ -134,38 +149,46 @@ function PortfolioSection({ base, showArchived, setShowArchived, selectedId, onS
       {!p.data ? null : p.data.properties.length === 0 ? (
         <p>{p.tr('empty')}</p>
       ) : (
-        <table className="g56-table">
-          <thead><tr>
-            <th scope="col">{p.tr('label')}</th><th scope="col">{p.tr('city')}</th><th scope="col">{p.tr('type')}</th>
-            <th scope="col">{p.tr('units')}</th><th scope="col">{p.tr('vacant')}</th>
-            <th scope="col">{p.tr('openRequests')}</th><th scope="col">{p.tr('urgent')}</th>
-            <th scope="col">{p.tr('pendingApprovals')}</th><th scope="col">{p.tr('managers')}</th><th scope="col"><span className="g56-sr">{p.common('view')}</span></th>
-          </tr></thead>
-          <tbody>{p.data.properties.map((r) => (
-            <tr key={r.id} className={selectedId === String(r.id) ? 'g56-row--selected' : ''}>
-              <td>{r.label}</td><td>{r.address_city || '—'}</td><td>{r.property_type}</td>
-              <td>{r.units}</td><td>{r.vacant}</td><td>{r.open_requests}</td><td>{r.urgent_requests}</td>
-              <td>{r.pending_approvals}</td><td>{r.managers || '—'}</td>
-              <td>
-                <button type="button" disabled={p.busy} onClick={() => onSelect(String(r.id))} data-track="ui.e96cf59a5b.4">{p.common('view')}</button>
-                {' '}
-                {p.data.can_manage && (
-                  <button type="button" disabled={p.busy} onClick={() => archive(r.id, Boolean(r.archived_at))} data-track="ui.e96cf59a5b.5">
-                    {r.archived_at ? p.tr('restore') : p.tr('archive')}
-                  </button>
-                )}
-                {' '}
-                {p.data.can_manage && (
-                  <button type="button" disabled={p.busy} onClick={async () => { if (!window.confirm(p.tr('deletePropertyConfirm', { label: r.label }))) return; await p.send('delete', `${base}/p/${r.id}`); }} data-track="ui.e96cf59a5b.73">
-                    {p.tr('deleteProperty')}
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}</tbody>
-        </table>
+        <div className="g56-table-wrap">
+          <table className="g56-table">
+            <thead><tr>
+              <th scope="col">{p.tr('label')}</th><th scope="col">{p.tr('city')}</th><th scope="col">{p.tr('type')}</th>
+              <th scope="col">{p.tr('units')}</th><th scope="col">{p.tr('vacant')}</th>
+              <th scope="col">{p.tr('openRequests')}</th><th scope="col">{p.tr('urgent')}</th>
+              <th scope="col">{p.tr('pendingApprovals')}</th><th scope="col">{p.tr('managers')}</th><th scope="col"><span className="g56-sr">{p.common('view')}</span></th>
+            </tr></thead>
+            <tbody>{p.data.properties.map((r) => (
+              <tr key={r.id} className={selectedId === String(r.id) ? 'g56-row--selected' : ''}>
+                <td>{r.label}</td><td>{r.address_city || '—'}</td><td>{r.property_type}</td>
+                <td>{r.units}</td><td>{r.vacant}</td><td>{r.open_requests}</td><td>{r.urgent_requests}</td>
+                <td>{r.pending_approvals}</td><td>{r.managers || '—'}</td>
+                <td>
+                  <button type="button" disabled={p.busy} onClick={() => onSelect(String(r.id))} data-track="ui.e96cf59a5b.4">{p.common('view')}</button>
+                  {' '}
+                  {p.data.can_manage && (
+                    <button type="button" disabled={p.busy} onClick={() => archive(r.id, Boolean(r.archived_at))} data-track="ui.e96cf59a5b.5">
+                      {r.archived_at ? p.tr('restore') : p.tr('archive')}
+                    </button>
+                  )}
+                  {' '}
+                  {p.data.can_manage && (
+                    <button type="button" disabled={p.busy} onClick={async () => { if (!window.confirm(p.tr('deletePropertyConfirm', { label: r.label }))) return; await p.send('delete', `${base}/p/${r.id}`); }} data-track="ui.e96cf59a5b.73">
+                      {p.tr('deleteProperty')}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
       {p.data?.totals && <p className="g56-muted">{p.tr('portfolio')}: {p.data.totals.properties}</p>}
+      {reinstateOffer && (
+        <p role="status" className="g56-ok">
+          {p.tr('archiveEndedAssignments', { count: reinstateOffer.count })}{' '}
+          <button type="button" disabled={p.busy} onClick={async () => { const out = await p.send('post', `${base}/p/${reinstateOffer.id}/reinstate-assignments`, {}); if (out) setReinstateOffer(null); }} data-track="ui.e96cf59a5b.91">{p.tr('reinstateAssignments')}</button>
+        </p>
+      )}
     </div>
   );
 }
@@ -187,8 +210,14 @@ function EmergencySection({ base }) {
             {row.sla_target_at ? ` · ${e.tr('slaTarget')}: ${e.time(row.sla_target_at)}` : ''}
             {row.breached ? ` · ${e.tr('breached')}${row.hours_overdue != null ? ` (${Math.round(Number(row.hours_overdue))} ${e.tr('hoursOverdue')})` : ''}` : ''}
             {' '}
-            <button type="button" disabled={e.busy} onClick={() => e.send('post', `${base}/requests/${row.id}/emergency`, {})} data-track="ui.e96cf59a5b.77">{e.tr('routeEmergency')}</button>
-            {row.breached ? (<>
+            {/* G6-R55 (slice E): the server 409s routeEmergency unless the
+                urgency is 'emergency', so the button only renders there. */}
+            {row.urgency === 'emergency' && (
+              <button type="button" disabled={e.busy} onClick={() => e.send('post', `${base}/requests/${row.id}/emergency`, {})} data-track="ui.e96cf59a5b.77">{e.tr('routeEmergency')}</button>
+            )}
+            {/* G6-R51 (slice E): a re-alert must not fire before the first
+                alert, so the button only renders once sla_alerted_at exists. */}
+            {row.breached && row.sla_alerted_at != null ? (<>
               {' '}
               <button type="button" disabled={e.busy} onClick={() => e.send('post', `${base}/requests/${row.id}/re-alert`, {})} data-track="ui.e96cf59a5b.87">{e.tr('realert')}</button>
               {row.sla_realert_count > 0 ? ` · ${e.tr('realerted', { count: row.sla_realert_count })}` : ''}
@@ -200,11 +229,26 @@ function EmergencySection({ base }) {
   );
 }
 
-function PropertyDetail({ base, propertyId, onBack, onTransferred }) {
+// G6-R32/G6-R59 (slice E): team-member picker with names instead of a raw
+// user UUID. Only members with an account (user_id) are pickable; the
+// assign/reassign forms filter further to active members.
+function useMembers(businessId) {
+  const m = useBizG56(`/businesses/${businessId}/members`, 'properties');
+  const list = (m.data?.members || []).filter((x) => x.user_id);
+  const nameOf = (id) => {
+    const x = list.find((y) => String(y.user_id) === String(id));
+    return x ? ([x.first_name, x.last_name].filter(Boolean).join(' ') || x.member_email || x.invite_email || String(id)) : String(id || '');
+  };
+  return { list, nameOf };
+}
+
+function PropertyDetail({ base, propertyId, businessId, onBack, onTransferred }) {
   // Batch G: the profile route is GET/PATCH /p/:propertyId — the /profile
   // suffix never existed server-side, so the detail view 404'd and the
   // assignments/requests/keys/transfer sections never loaded.
-  const p = useBizG56(`${base}/p/${propertyId}`, 'properties');
+  // G6-8 (slice E): history pages through ?history_offset (page size 100).
+  const [historyOffset, setHistoryOffset] = useState(0);
+  const p = useBizG56(`${base}/p/${propertyId}${historyOffset ? `?history_offset=${historyOffset}` : ''}`, 'properties');
   const money = useMoney();
   const [requestId, setRequestId] = useState(null);
   if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
@@ -217,7 +261,7 @@ function PropertyDetail({ base, propertyId, onBack, onTransferred }) {
       const v = String(fd.get(key) || '').trim();
       if (v) body[key] = v;
     }
-    for (const key of ['monthly_budget_cents', 'approval_threshold_cents', 'reserve_target_cents', 'reserve_balance_cents']) {
+    for (const key of ['monthly_budget_cents', 'approval_threshold_cents', 'reserve_target_cents']) {
       const v = toCents(fd.get(key));
       if (v != null) body[key] = v;
     }
@@ -235,7 +279,6 @@ function PropertyDetail({ base, propertyId, onBack, onTransferred }) {
           <label>{p.tr('monthlyBudget')}<input name="monthly_budget_cents" inputMode="decimal" defaultValue={dollars(property.monthly_budget_cents)} dir="ltr" /></label>
           <label>{p.tr('approvalThreshold')}<input name="approval_threshold_cents" inputMode="decimal" defaultValue={dollars(property.approval_threshold_cents)} dir="ltr" /></label>
           <label>{p.tr('reserveTarget')}<input name="reserve_target_cents" inputMode="decimal" defaultValue={dollars(property.reserve_target_cents)} dir="ltr" /></label>
-          <label>{p.tr('reserveBalance')}<input name="reserve_balance_cents" inputMode="decimal" defaultValue={dollars(property.reserve_balance_cents)} dir="ltr" /></label>
           <label>{p.common('notes')}<input name="notes" defaultValue={property.notes || ''} maxLength={4000} /></label>
           <button type="submit" disabled={p.busy} data-track="ui.e96cf59a5b.8">{p.tr('saveProfile')}</button>
         </form>
@@ -248,14 +291,49 @@ function PropertyDetail({ base, propertyId, onBack, onTransferred }) {
       </p>
       <UnitsSection base={base} propertyId={propertyId} units={units} p={p} />
       <AreasSection base={base} propertyId={propertyId} areas={areas} p={p} />
-      <AssignmentsSection base={base} propertyId={propertyId} assignments={assignments} units={units} p={p} />
-      <RequestsSection base={base} history={history} p={p} requestId={requestId} setRequestId={setRequestId} />
+      <AssignmentsSection base={base} propertyId={propertyId} businessId={businessId} assignments={assignments} units={units} p={p} />
+      <RequestsSection base={base} history={history} p={p} requestId={requestId} setRequestId={setRequestId} historyTotal={p.data.history_total} historyOffset={historyOffset} onHistoryPage={setHistoryOffset} />
       <IncidentsSection base={base} propertyId={propertyId} p={p} />
-      <KeysSection base={base} propertyId={propertyId} p={p} />
-      <TransferSection base={base} propertyId={propertyId} p={p} onBack={onBack} onTransferred={onTransferred} />
+      <KeysSection base={base} propertyId={propertyId} units={units} p={p} />
+      <TransferSection base={base} propertyId={propertyId} businessId={businessId} p={p} onBack={onBack} onTransferred={onTransferred} />
       <TurnoverStartSection base={base} propertyId={propertyId} units={units} p={p} />
       <UnitSpendSection base={base} propertyId={propertyId} p={p} />
+      {p.data.can_manage && <ReserveSection base={base} propertyId={propertyId} p={p} />}
       <ScheduleCreateSection base={base} propertyId={propertyId} units={units} p={p} />
+    </div>
+  );
+}
+
+// 340 reserve ledger (G6-R29, D-1818): the balance is derived from the
+// movements below, so there is no free balance edit anywhere. A
+// contribution adds, a withdrawal subtracts and cannot overdraw.
+function ReserveSection({ base, propertyId, p }) {
+  const r = useBizG56(`${base}/p/${propertyId}/reserve`, 'properties');
+  const money = useMoney();
+  const [form, setForm] = useState({ amount: '', reason: '' });
+  const add = async (direction) => {
+    const amountCents = toCents(form.amount);
+    if (amountCents == null || !form.reason.trim()) return;
+    const created = await r.send('post', `${base}/p/${propertyId}/reserve`, { direction, amount_cents: amountCents, reason: form.reason.trim() });
+    if (created) setForm({ amount: '', reason: '' });
+  };
+  if (!r.data) return r.errorText ? <p className="g56-error">{r.errorText}</p> : null;
+  return (
+    <div>
+      <h4>{r.tr('reserve')}</h4>
+      <p className="g56-muted">{r.tr('reserveBalance')}: {money(r.data.balance_cents)}{r.data.target_cents != null && <> · {r.tr('reserveTarget')}: {money(r.data.target_cents)}</>}</p>
+      <Notice p={r} />
+      {r.data.movements.length === 0 ? <p>{r.common('empty')}</p> : (
+        <ul className="g56-list">{r.data.movements.map((m) => (
+          <li key={m.id}>{m.direction} · {money(m.amount_cents)} · {m.reason}{m.actor_name ? ` · ${m.actor_name}` : ''} · {r.time(m.created_at)}</li>
+        ))}</ul>
+      )}
+      <div className="g56-row">
+        <label>{r.tr('reserveAmount')}<input value={form.amount} inputMode="decimal" maxLength={20} onChange={(e) => setForm({ ...form, amount: e.target.value })} dir="ltr" /></label>
+        <label>{r.tr('reserveReason')}<input value={form.reason} maxLength={500} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
+        <button type="button" disabled={r.busy || !form.amount.trim() || !form.reason.trim()} onClick={() => add('contribution')} data-track="ui.e96cf59a5b.90">{r.tr('reserveContribute')}</button>
+        <button type="button" disabled={r.busy || !form.amount.trim() || !form.reason.trim()} onClick={() => add('withdrawal')} data-track="ui.e96cf59a5b.91">{r.tr('reserveWithdraw')}</button>
+      </div>
     </div>
   );
 }
@@ -272,10 +350,12 @@ function UnitsSection({ base, propertyId, units, p }) {
     <div>
       <h4>{p.tr('unitList')}</h4>
       {units.length === 0 ? <p>{p.common('empty')}</p> : (
-        <table className="g56-table">
-          <thead><tr><th scope="col">{p.tr('unitLabel')}</th><th scope="col">{p.tr('occupancy')}</th><th scope="col">{p.tr('contactName')}</th><th scope="col">{p.tr('contactPhone')}</th><th scope="col">{p.tr('contactEmail')}</th></tr></thead>
-          <tbody>{units.map((u) => <tr key={u.id}><td>{u.unit_label}</td><td>{u.occupancy_status}</td><td>{u.contact_name || '—'}</td><td>{u.contact_phone || '—'}</td><td>{u.contact_email || '—'}</td></tr>)}</tbody>
-        </table>
+        <div className="g56-table-wrap">
+          <table className="g56-table">
+            <thead><tr><th scope="col">{p.tr('unitLabel')}</th><th scope="col">{p.tr('occupancy')}</th><th scope="col">{p.tr('contactName')}</th><th scope="col">{p.tr('contactPhone')}</th><th scope="col">{p.tr('contactEmail')}</th></tr></thead>
+            <tbody>{units.map((u) => <tr key={u.id}><td>{u.unit_label}</td><td>{u.occupancy_status}</td><td>{u.contact_name || '—'}</td><td>{u.contact_phone || '—'}</td><td>{u.contact_email || '—'}</td></tr>)}</tbody>
+          </table>
+        </div>
       )}
       {p.data.can_manage && (
         <form onSubmit={add} className="g56-row" data-track="ui.e96cf59a5b.9">
@@ -319,7 +399,9 @@ function AreasSection({ base, propertyId, areas, p }) {
   );
 }
 
-function AssignmentsSection({ base, propertyId, assignments, units, p }) {
+function AssignmentsSection({ base, propertyId, businessId, assignments, units, p }) {
+  const { list: members } = useMembers(businessId);
+  const activeMembers = members.filter((x) => x.status === 'active');
   const [form, setForm] = useState({ role: 'manager', user_id: '', contact_name: '', contact_email: '', contact_phone: '', unit_id: '', starts_at: '', ends_at: '' });
   // 306 (D-931) + 309 (D-932): invite by email. The same endpoint mints
   // the member invite + a pending assignment; unit_contact invites are
@@ -359,28 +441,32 @@ function AssignmentsSection({ base, propertyId, assignments, units, p }) {
     <div>
       <h4>{p.tr('assignments')}</h4>
       {assignments.length === 0 ? <p>{p.common('empty')}</p> : (
-        <table className="g56-table">
-          <thead><tr><th scope="col">{p.common('role')}</th><th scope="col">{p.tr('contactName')}</th><th scope="col">{p.tr('startsAt')}</th><th scope="col">{p.tr('endsAt')}</th><th scope="col">{p.tr('inviteStatus')}</th><th scope="col"><span className="g56-sr">{p.tr('endAssignment')}</span></th></tr></thead>
-          <tbody>{assignments.map((a) => (
-            <tr key={a.id}>
-              <td>{a.role}</td><td>{a.user_name || a.contact_name || a.contact_email || a.invite_email || '—'}</td>
-              <td>{p.time(a.starts_at)}</td><td>{a.ends_at ? p.time(a.ends_at) : '—'}</td>
-              <td>{a.status === 'invited' ? p.tr('invited') : '—'}</td>
-              <td>
-                <button type="button" disabled={p.busy} onClick={() => p.send('post', `${base}/assignments/${a.id}/review`, { decision: 'keep' })} data-track="ui.e96cf59a5b.13">{p.tr('keep')}</button>
-                {' '}
-                {/* Batch G: no POST /assignments/:id/end route exists; ending
-                    goes through the review endpoint, like AccessReviewSection. */}
-                <button type="button" disabled={p.busy} onClick={() => p.send('post', `${base}/assignments/${a.id}/review`, { decision: 'end' })} data-track="ui.e96cf59a5b.14">{p.tr('endAssignment')}</button>
-              </td>
-            </tr>
-          ))}</tbody>
-        </table>
+        <div className="g56-table-wrap">
+          <table className="g56-table">
+            <thead><tr><th scope="col">{p.common('role')}</th><th scope="col">{p.tr('contactName')}</th><th scope="col">{p.tr('startsAt')}</th><th scope="col">{p.tr('endsAt')}</th><th scope="col">{p.tr('inviteStatus')}</th><th scope="col"><span className="g56-sr">{p.tr('endAssignment')}</span></th></tr></thead>
+            <tbody>{assignments.map((a) => (
+              <tr key={a.id}>
+                <td>{a.role}</td><td>{a.user_name || a.contact_name || a.contact_email || a.invite_email || '—'}</td>
+                <td>{p.time(a.starts_at)}</td><td>{a.ends_at ? p.time(a.ends_at) : '—'}</td>
+                <td>{a.status === 'invited' ? p.tr('invited') : '—'}</td>
+                <td>
+                  <button type="button" disabled={p.busy} onClick={() => p.send('post', `${base}/assignments/${a.id}/review`, { decision: 'keep' })} data-track="ui.e96cf59a5b.13">{p.tr('keep')}</button>
+                  {' '}
+                  {/* Batch G: no POST /assignments/:id/end route exists; ending
+                      goes through the review endpoint, like AccessReviewSection. */}
+                  <button type="button" disabled={p.busy} onClick={() => p.send('post', `${base}/assignments/${a.id}/review`, { decision: 'end' })} data-track="ui.e96cf59a5b.14">{p.tr('endAssignment')}</button>
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
       {p.data.can_manage && (
         <form onSubmit={assign} className="g56-row" data-track="ui.e96cf59a5b.15">
           <label>{p.common('role')}<select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>{ROLES.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
-          <label>{p.tr('userId')}<input value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })} dir="ltr" /></label>
+          {/* G6-R59 (slice E): pick a team member by name; the raw UUID
+              input is gone. Only active members can be assigned directly. */}
+          <label>{p.tr('selectMember')}<select value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })}><option value="">—</option>{activeMembers.map((x) => <option key={x.user_id} value={x.user_id}>{[x.first_name, x.last_name].filter(Boolean).join(' ') || x.member_email || x.invite_email} · {x.role}</option>)}</select></label>
           {form.role === 'unit_contact' && (
             <>
               <label>{p.tr('unitLabel')}<select value={form.unit_id} onChange={(e) => setForm({ ...form, unit_id: e.target.value })}><option value="">—</option>{units.map((u) => <option key={u.id} value={u.id}>{u.unit_label}</option>)}</select></label>
@@ -412,22 +498,32 @@ function AssignmentsSection({ base, propertyId, assignments, units, p }) {
   );
 }
 
-function RequestsSection({ base, history, p, requestId, setRequestId }) {
+function RequestsSection({ base, history, p, requestId, setRequestId, historyTotal, historyOffset, onHistoryPage }) {
   const money = useMoney();
   return (
     <div>
       <h4>{p.tr('requests')}</h4>
       {history.length === 0 ? <p>{p.common('empty')}</p> : (
-        <table className="g56-table">
-          <thead><tr><th scope="col">{p.common('title')}</th><th scope="col">{p.common('status')}</th><th scope="col">{p.tr('urgency')}</th><th scope="col">{p.tr('category')}</th><th scope="col">{p.tr('unitLabel')}</th><th scope="col">{p.common('created')}</th><th scope="col">{p.tr('cost')}</th><th scope="col"><span className="g56-sr">{p.common('view')}</span></th></tr></thead>
-          <tbody>{history.map((r) => (
-            <tr key={r.id} className={requestId === String(r.id) ? 'g56-row--selected' : ''}>
-              <td>{r.title}</td><td>{r.status}</td><td>{r.urgency}</td><td>{r.issue_category || '—'}</td>
-              <td>{r.unit_label || '—'}</td><td>{p.time(r.created_at)}</td><td>{r.actual_cost == null ? '—' : money(Math.round(Number(r.actual_cost) * 100))}</td>
-              <td><button type="button" onClick={() => setRequestId(String(r.id))} data-track="ui.e96cf59a5b.17">{p.common('view')}</button></td>
-            </tr>
-          ))}</tbody>
-        </table>
+        <div className="g56-table-wrap">
+          <table className="g56-table">
+            <thead><tr><th scope="col">{p.common('title')}</th><th scope="col">{p.common('status')}</th><th scope="col">{p.tr('urgency')}</th><th scope="col">{p.tr('category')}</th><th scope="col">{p.tr('unitLabel')}</th><th scope="col">{p.common('created')}</th><th scope="col">{p.tr('cost')}</th><th scope="col"><span className="g56-sr">{p.common('view')}</span></th></tr></thead>
+            <tbody>{history.map((r) => (
+              <tr key={r.id} className={requestId === String(r.id) ? 'g56-row--selected' : ''}>
+                <td>{r.title}</td><td>{r.status}</td><td>{r.urgency}</td><td>{r.issue_category || '—'}</td>
+                <td>{r.unit_label || '—'}</td><td>{p.time(r.created_at)}</td><td>{r.actual_cost == null ? '—' : money(Math.round(Number(r.actual_cost) * 100))}</td>
+                <td><button type="button" onClick={() => setRequestId(String(r.id))} data-track="ui.e96cf59a5b.17">{p.common('view')}</button></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      {/* G6-8 (slice E): page through the profile history, 100 at a time. */}
+      {historyTotal != null && historyTotal > 100 && (
+        <div className="g56-row">
+          <button type="button" disabled={historyOffset === 0} onClick={() => onHistoryPage(Math.max(0, historyOffset - 100))} data-track="ui.e96cf59a5b.92">{p.t('common.previous')}</button>
+          <span className="g56-muted">{p.t('common.pageStatus', { from: historyOffset + 1, to: Math.min(historyTotal, historyOffset + history.length), total: historyTotal })}</span>
+          <button type="button" disabled={historyOffset + history.length >= historyTotal} onClick={() => onHistoryPage(historyOffset + 100)} data-track="ui.e96cf59a5b.93">{p.t('common.next')}</button>
+        </div>
       )}
       {requestId && <RequestDetail base={base} requestId={requestId} onClose={() => setRequestId(null)} />}
     </div>
@@ -441,7 +537,13 @@ function DuplicatesSection({ base, requestId, dup }) {
     <div>
       <h5>{dup.tr('duplicates')}</h5>
       <Notice p={dup} />
-      {dup.data.duplicate_of_id && <p className="g56-muted">{dup.tr('duplicateOf')}: {dup.data.duplicate_of_id}</p>}
+      {dup.data.duplicate_of_id && (
+        <p className="g56-muted">{dup.tr('duplicateOf')}: {dup.data.duplicate_of_id}{' '}
+          {/* G6-R8 (slice E): unlink the duplicate; the server already
+              supports duplicate_of_id: null. */}
+          <button type="button" disabled={dup.busy} onClick={() => dup.send('post', `${base}/requests/${requestId}/duplicate`, { duplicate_of_id: null })} data-track="ui.e96cf59a5b.94">{dup.tr('unlinkDuplicate')}</button>
+        </p>
+      )}
       {dup.data.candidates.length === 0 ? <p>{dup.common('empty')}</p> : (
         <form onSubmit={async (ev) => { ev.preventDefault(); if (target) await dup.send('post', `${base}/requests/${requestId}/duplicate`, { duplicate_of_id: target }); }} className="g56-row" data-track="ui.e96cf59a5b.58">
           <label>{dup.tr('duplicateOf')}
@@ -519,17 +621,19 @@ function RequestDetail({ base, requestId, onClose }) {
       <h5>{q.tr('quotes')}</h5>
       <DuplicatesSection base={base} requestId={requestId} dup={dup} />
       {q.data.quotes.length === 0 ? <p>{q.common('empty')}</p> : (
-        <table className="g56-table">
-          <thead><tr><th scope="col">{q.common('vendor')}</th><th scope="col">{q.common('amount')}</th><th scope="col">{q.common('scope')}</th><th scope="col">{q.tr('availableOn')}</th><th scope="col">{q.common('status')}</th><th scope="col"><span className="g56-sr">{q.tr('selectQuote')}</span></th></tr></thead>
-          <tbody>{q.data.quotes.map((quote) => (
-            <tr key={quote.id}>
-              <td>{quote.vendor}</td><td>{money(quote.amount_cents)}{quote.lowest ? ` (${q.tr('lowest')})` : ''}</td>
-              <td>{quote.scope || '—'}</td><td>{quote.available_on || '—'}</td>
-              <td>{quote.status}{quote.needs_approval ? ` · ${q.tr('needsApproval')}` : ''}</td>
-              <td>{quote.status !== 'selected' && <button type="button" disabled={q.busy} onClick={() => q.send('post', `${base}/quotes/${quote.id}/select`, {})} data-track="ui.e96cf59a5b.19">{q.tr('selectQuote')}</button>}</td>
-            </tr>
-          ))}</tbody>
-        </table>
+        <div className="g56-table-wrap">
+          <table className="g56-table">
+            <thead><tr><th scope="col">{q.common('vendor')}</th><th scope="col">{q.common('amount')}</th><th scope="col">{q.common('scope')}</th><th scope="col">{q.tr('availableOn')}</th><th scope="col">{q.common('status')}</th><th scope="col"><span className="g56-sr">{q.tr('selectQuote')}</span></th></tr></thead>
+            <tbody>{q.data.quotes.map((quote) => (
+              <tr key={quote.id}>
+                <td>{quote.vendor}</td><td>{money(quote.amount_cents)}{quote.lowest ? ` (${q.tr('lowest')})` : ''}</td>
+                <td>{quote.scope || '—'}</td><td>{quote.available_on || '—'}</td>
+                <td>{quote.status}{quote.needs_approval ? ` · ${q.tr('needsApproval')}` : ''}</td>
+                <td>{quote.status !== 'selected' && <button type="button" disabled={q.busy} onClick={() => q.send('post', `${base}/quotes/${quote.id}/select`, {})} title={quote.needs_approval && q.data.approval_status !== 'approved' ? q.tr('selectNeedsApproval') : undefined} data-track="ui.e96cf59a5b.19">{q.tr('selectQuote')}</button>}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
       <form onSubmit={addQuote} className="g56-row" data-track="ui.e96cf59a5b.20">
         <label>{q.common('vendor')}<select value={quoteForm.vendor_id} onChange={(ev) => setQuoteForm({ ...quoteForm, vendor_id: ev.target.value })}><option value="">—</option>{(v.data?.vendors || []).map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
@@ -540,7 +644,7 @@ function RequestDetail({ base, requestId, onClose }) {
       </form>
       <form onSubmit={issueWO} className="g56-row" data-track="ui.e96cf59a5b.22">
         <label>{q.common('vendor')}<select value={woForm.vendor_id} onChange={(ev) => setWoForm({ ...woForm, vendor_id: ev.target.value, quote_id: '' })}><option value="">—</option>{(v.data?.vendors || []).map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
-        <label>{q.tr('quotes')}<select value={woForm.quote_id} onChange={(ev) => setWoForm({ ...woForm, quote_id: ev.target.value })}><option value="">—</option>{q.data.quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.vendor} · {money(quote.amount_cents)}</option>)}</select></label>
+        <label>{q.tr('quotes')}<select value={woForm.quote_id} onChange={(ev) => setWoForm({ ...woForm, quote_id: ev.target.value })}><option value="">—</option>{q.data.quotes.filter((quote) => quote.status !== 'rejected').map((quote) => <option key={quote.id} value={quote.id}>{quote.vendor} · {money(quote.amount_cents)}</option>)}</select></label>
         <label>{q.tr('notToExceed')}<input inputMode="decimal" value={woForm.nte} onChange={(ev) => setWoForm({ ...woForm, nte: ev.target.value })} dir="ltr" /></label>
         <label>{q.common('scope')}<input value={woForm.scope} maxLength={4000} onChange={(ev) => setWoForm({ ...woForm, scope: ev.target.value })} /></label>
         <button type="submit" disabled={q.busy} data-track="ui.e96cf59a5b.23">{q.tr('issueWorkOrder')}</button>
@@ -579,7 +683,7 @@ function RequestDetail({ base, requestId, onClose }) {
 
 function IncidentsSection({ base, propertyId, p }) {
   const i = useBizG56(`${base}/p/${propertyId}/incidents`, 'properties');
-  const [form, setForm] = useState({ title: '', severity: 'major', relocation_note: '', category: '', assigned_to: '' });
+  const [form, setForm] = useState({ title: '', severity: 'major', relocation_note: '', relocation_until: '', category: '', assigned_to: '' });
   const [evForm, setEvForm] = useState({ incident_id: '', url: '', label: '', kind: 'photo' });
   const [fuForm, setFuForm] = useState({ incident_id: '', follow_up_on: '' });
   // 344 (Batch J): case folder for the selected incident.
@@ -590,9 +694,10 @@ function IncidentsSection({ base, propertyId, p }) {
     if (!form.title.trim()) return;
     const created = await i.send('post', `${base}/p/${propertyId}/incidents`, {
       title: form.title.trim(), severity: form.severity, relocation_note: form.relocation_note.trim() || undefined,
+      relocation_until: form.relocation_until || undefined,
       category: form.category.trim() || undefined, assigned_to: form.assigned_to.trim() || undefined,
     });
-    if (created) setForm({ title: '', severity: 'major', relocation_note: '', category: '', assigned_to: '' });
+    if (created) setForm({ title: '', severity: 'major', relocation_note: '', relocation_until: '', category: '', assigned_to: '' });
   };
   const addEvidence = async (ev) => {
     ev.preventDefault();
@@ -625,7 +730,10 @@ function IncidentsSection({ base, propertyId, p }) {
         <label>{i.tr('severity')}<select value={form.severity} onChange={(ev) => setForm({ ...form, severity: ev.target.value })}>{SEVERITIES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
         <label>{i.tr('category')}<input value={form.category} maxLength={80} onChange={(ev) => setForm({ ...form, category: ev.target.value })} /></label>
         <label>{i.tr('assigneeUserId')}<input value={form.assigned_to} onChange={(ev) => setForm({ ...form, assigned_to: ev.target.value })} dir="ltr" /></label>
-        <label>{i.common('notes')}<input value={form.relocation_note} maxLength={2000} onChange={(ev) => setForm({ ...form, relocation_note: ev.target.value })} /></label>
+        {/* G6-R34 (slice E): the note field is the relocation note, and the
+            form now carries the return date. */}
+        <label>{i.tr('relocationNote')}<input value={form.relocation_note} maxLength={2000} onChange={(ev) => setForm({ ...form, relocation_note: ev.target.value })} /></label>
+        <label>{i.tr('relocationUntil')}<input type="date" value={form.relocation_until} onChange={(ev) => setForm({ ...form, relocation_until: ev.target.value })} /></label>
         <button type="submit" disabled={i.busy || !form.title.trim()} data-track="ui.e96cf59a5b.31">{i.tr('createIncident')}</button>
       </form>
       <form onSubmit={addEvidence} className="g56-row" data-track="ui.e96cf59a5b.60">
@@ -672,15 +780,21 @@ function IncidentsSection({ base, propertyId, p }) {
   );
 }
 
-function KeysSection({ base, propertyId, p }) {
+function KeysSection({ base, propertyId, units, p }) {
   const k = useBizG56(`${base}/p/${propertyId}/keys`, 'properties');
   const [label, setLabel] = useState('');
-  const [holder, setHolder] = useState('');
+  const [unitId, setUnitId] = useState('');
+  // G6-R59 (slice E): holder and due date are per-row state, not one
+  // shared textbox; a check-out used to take the holder typed for another key.
+  const [holders, setHolders] = useState({});
+  const [dueDates, setDueDates] = useState({});
   const add = async (ev) => {
     ev.preventDefault();
     if (!label.trim()) return;
-    const created = await k.send('post', `${base}/p/${propertyId}/keys`, { label: label.trim() });
-    if (created) setLabel('');
+    // G6-R23 (slice E): a console-created key carries its unit, so the
+    // turnover keys_returned gate and the overdue flag can engage.
+    const created = await k.send('post', `${base}/p/${propertyId}/keys`, { label: label.trim(), unit_id: unitId || undefined });
+    if (created) { setLabel(''); setUnitId(''); }
   };
   if (!k.data) return k.errorText ? <p className="g56-error">{k.errorText}</p> : null;
   return (
@@ -688,29 +802,35 @@ function KeysSection({ base, propertyId, p }) {
       <h4>{k.tr('keys')}</h4>
       <Notice p={k} />
       {k.data.keys.length === 0 ? <p>{k.common('empty')}</p> : (
-        <table className="g56-table">
-          <thead><tr><th scope="col">{k.tr('keyLabel')}</th><th scope="col">{k.tr('unitLabel')}</th><th scope="col">{k.common('status')}</th><th scope="col"><span className="g56-sr">{k.tr('checkOut')}</span></th></tr></thead>
-          <tbody>{k.data.keys.map((row) => (
-            <tr key={row.id}>
-              <td>{row.label}</td><td>{row.unit_label || '—'}</td><td>{row.status}{row.overdue ? ` · ${k.tr('overdue')}` : ''}</td>
-              <td>
-                {row.status !== 'out' ? (
-                  <button type="button" disabled={k.busy} onClick={() => k.send('post', `${base}/keys/${row.id}/check-out`, { holder_name: holder.trim() || undefined })} data-track="ui.e96cf59a5b.32">{k.tr('checkOut')}</button>
-                ) : (
-                  <>
-                    <button type="button" disabled={k.busy} onClick={() => k.send('post', `${base}/keys/${row.id}/return`, {})} data-track="ui.e96cf59a5b.33">{k.tr('checkIn')}</button>
-                    {' '}
-                    <button type="button" disabled={k.busy} onClick={() => k.send('post', `${base}/keys/${row.id}/lost`, {})} data-track="ui.e96cf59a5b.34">{k.tr('lost')}</button>
-                  </>
-                )}
-              </td>
-            </tr>
-          ))}</tbody>
-        </table>
+        <div className="g56-table-wrap">
+          <table className="g56-table">
+            <thead><tr><th scope="col">{k.tr('keyLabel')}</th><th scope="col">{k.tr('unitLabel')}</th><th scope="col">{k.common('status')}</th><th scope="col"><span className="g56-sr">{k.tr('checkOut')}</span></th></tr></thead>
+            <tbody>{k.data.keys.map((row) => (
+              <tr key={row.id}>
+                <td>{row.label}</td><td>{row.unit_label || '—'}</td><td>{row.status}{row.overdue ? ` · ${k.tr('overdue')}` : ''}</td>
+                <td>
+                  {row.status !== 'out' ? (
+                    <span className="g56-row">
+                      <label>{k.tr('contactName')}<input value={holders[row.id] || ''} maxLength={160} onChange={(ev) => setHolders({ ...holders, [row.id]: ev.target.value })} /></label>
+                      <label>{k.tr('dueBackAt')}<input type="date" value={dueDates[row.id] || ''} onChange={(ev) => setDueDates({ ...dueDates, [row.id]: ev.target.value })} /></label>
+                      <button type="button" disabled={k.busy} onClick={() => k.send('post', `${base}/keys/${row.id}/check-out`, { holder_name: (holders[row.id] || '').trim() || undefined, due_back_at: dueDates[row.id] || undefined })} data-track="ui.e96cf59a5b.32">{k.tr('checkOut')}</button>
+                    </span>
+                  ) : (
+                    <>
+                      <button type="button" disabled={k.busy} onClick={() => k.send('post', `${base}/keys/${row.id}/return`, {})} data-track="ui.e96cf59a5b.33">{k.tr('checkIn')}</button>
+                      {' '}
+                      <button type="button" disabled={k.busy} onClick={() => k.send('post', `${base}/keys/${row.id}/lost`, {})} data-track="ui.e96cf59a5b.34">{k.tr('lost')}</button>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
       <form onSubmit={add} className="g56-row" data-track="ui.e96cf59a5b.35">
         <label>{k.tr('keyLabel')}<input value={label} maxLength={80} onChange={(ev) => setLabel(ev.target.value)} /></label>
-        <label>{k.tr('contactName')}<input value={holder} maxLength={160} onChange={(ev) => setHolder(ev.target.value)} /></label>
+        <label>{k.tr('unitLabel')}<select value={unitId} onChange={(ev) => setUnitId(ev.target.value)}><option value="">—</option>{units.map((u) => <option key={u.id} value={u.id}>{u.unit_label}</option>)}</select></label>
         <button type="submit" disabled={k.busy || !label.trim()} data-track="ui.e96cf59a5b.36">{k.tr('addKey')}</button>
       </form>
       {k.data.keys.some((row) => (row.events || []).length > 0) && (
@@ -723,11 +843,18 @@ function KeysSection({ base, propertyId, p }) {
   );
 }
 
-function TransferSection({ base, propertyId, p, onBack, onTransferred }) {
+function TransferSection({ base, propertyId, businessId, p, onBack, onTransferred }) {
+  const { list: members, nameOf } = useMembers(businessId);
+  const activeMembers = members.filter((x) => x.status === 'active');
   const [toUser, setToUser] = useState('');
   const [revokeUser, setRevokeUser] = useState('');
+  // G6-R49 (slice E): the revoke result, including keys_to_recover, is kept
+  // and rendered instead of thrown away.
+  const [revokeResult, setRevokeResult] = useState(null);
   const [handover, setHandover] = useState(null);
   const [toBusiness, setToBusiness] = useState('');
+  const [handoverNote, setHandoverNote] = useState('');
+  const [confirmConverted, setConfirmConverted] = useState(false);
   const showHandover = async () => {
     const v = await p.send('get', `${base}/p/${propertyId}/handover`);
     if (v) setHandover(v);
@@ -736,18 +863,24 @@ function TransferSection({ base, propertyId, p, onBack, onTransferred }) {
   // fail-closed (caller must own both businesses); on success the detail
   // view closes and the receipt stays at the top of the console, because
   // the property no longer belongs to this business.
+  // D-1849: when converted jobs exist, the server requires the confirm
+  // checkbox plus a handover note; the fields ride on every transfer so
+  // the manager can fill them before the server asks.
   const transferProperty = async (ev) => {
     ev.preventDefault();
     if (!toBusiness.trim()) return;
-    const v = await p.send('post', `${base}/p/${propertyId}/transfer`, { to_business_id: toBusiness.trim() });
+    const v = await p.send('post', `${base}/p/${propertyId}/transfer`, { to_business_id: toBusiness.trim(), confirm_converted: confirmConverted, handover_note: handoverNote.trim() || undefined });
     if (v) {
       onTransferred({
         label: `${p.tr('transferDone')}: ${v.handover?.property?.label || ''}`,
         movedRequests: `${p.tr('movedRequests')}: ${v.moved?.requests ?? '—'}`,
         movedUnits: `${p.tr('movedUnits')}: ${v.moved?.units ?? '—'}`,
         vendorsCarried: `${p.tr('vendorsCarried')}: ${v.vendors_carried ?? '—'}`,
+        jobsCarried: `${p.tr('jobsCarried')}: ${v.jobs_carried?.length ?? '—'}`,
       });
       setToBusiness('');
+      setHandoverNote('');
+      setConfirmConverted(false);
       onBack();
     }
   };
@@ -776,18 +909,31 @@ function TransferSection({ base, propertyId, p, onBack, onTransferred }) {
           )}
         </>
       )}
+      {/* G6-R32 (slice E): pick the new manager by name; the button names
+          the person, which is the confirmation. Only active members can
+          be assigned directly. */}
       <form onSubmit={async (ev) => { ev.preventDefault(); if (!toUser.trim()) return; const v = await p.send('post', `${base}/p/${propertyId}/reassign`, { to_user_id: toUser.trim() }); if (v) setToUser(''); }} className="g56-row" data-track="ui.e96cf59a5b.39">
-        <label>{p.tr('userId')}<input value={toUser} onChange={(ev) => setToUser(ev.target.value)} dir="ltr" /></label>
-        <button type="submit" disabled={p.busy || !toUser.trim()} data-track="ui.e96cf59a5b.40">{p.tr('reassign')}</button>
+        <label>{p.tr('selectMember')}<select value={toUser} onChange={(ev) => setToUser(ev.target.value)}><option value="">—</option>{activeMembers.map((x) => <option key={x.user_id} value={x.user_id}>{nameOf(x.user_id)} · {x.role}</option>)}</select></label>
+        <button type="submit" disabled={p.busy || !toUser.trim()} data-track="ui.e96cf59a5b.40">{toUser ? p.tr('reassignTo', { name: nameOf(toUser) }) : p.tr('reassign')}</button>
       </form>
       <form onSubmit={transferProperty} className="g56-row" data-track="ui.e96cf59a5b.81">
         <label>{p.tr('transferBusinessId')}<input value={toBusiness} onChange={(ev) => setToBusiness(ev.target.value)} dir="ltr" /></label>
+        <label>{p.tr('transferHandoverNote')}<input value={handoverNote} maxLength={2000} onChange={(ev) => setHandoverNote(ev.target.value)} /></label>
+        <label><input type="checkbox" checked={confirmConverted} onChange={(ev) => setConfirmConverted(ev.target.checked)} data-track="ui.e96cf59a5b.99" /> {p.tr('transferConfirmConverted')}</label>
         <button type="submit" disabled={p.busy || !toBusiness.trim()} data-track="ui.e96cf59a5b.82">{p.tr('transferBusiness')}</button>
       </form>
-      <form onSubmit={async (ev) => { ev.preventDefault(); if (!revokeUser.trim()) return; const v = await p.send('post', `${base}/p/${propertyId}/revoke`, { user_id: revokeUser.trim() }); if (v) setRevokeUser(''); }} className="g56-row" data-track="ui.e96cf59a5b.41">
-        <label>{p.tr('userId')}<input value={revokeUser} onChange={(ev) => setRevokeUser(ev.target.value)} dir="ltr" /></label>
-        <button type="submit" disabled={p.busy || !revokeUser.trim()} data-track="ui.e96cf59a5b.42">{p.tr('revokeAccess')}</button>
+      <form onSubmit={async (ev) => { ev.preventDefault(); if (!revokeUser.trim()) return; const v = await p.send('post', `${base}/p/${propertyId}/revoke`, { user_id: revokeUser.trim() }); if (v) { setRevokeResult(v); setRevokeUser(''); } }} className="g56-row" data-track="ui.e96cf59a5b.41">
+        <label>{p.tr('selectMember')}<select value={revokeUser} onChange={(ev) => setRevokeUser(ev.target.value)}><option value="">—</option>{members.map((x) => <option key={x.user_id} value={x.user_id}>{nameOf(x.user_id)} · {x.role}</option>)}</select></label>
+        <button type="submit" disabled={p.busy || !revokeUser.trim()} data-track="ui.e96cf59a5b.42">{revokeUser ? p.tr('revokeFor', { name: nameOf(revokeUser) }) : p.tr('revokeAccess')}</button>
       </form>
+      {revokeResult && (
+        <p role="status" className="g56-ok">
+          {p.tr('revokedAssignments', { count: revokeResult.ended })}{' '}
+          {revokeResult.keys_to_recover?.length > 0
+            ? `${p.tr('keysToRecover')}: ${revokeResult.keys_to_recover.map((key) => `${key.label}${key.due_back_at ? ` (${String(key.due_back_at).slice(0, 10)})` : ''}`).join(', ')}`
+            : p.tr('noKeysToRecover')}
+        </p>
+      )}
     </div>
   );
 }
@@ -825,30 +971,41 @@ function AccessReviewSection({ base }) {
       <Notice p={p} />
       <p className="g56-muted">{p.tr('flagged')}: {p.data.flagged}</p>
       {p.data.assignments.length === 0 ? <p>{p.common('empty')}</p> : (
-        <table className="g56-table">
-          <thead><tr><th scope="col">{p.tr('label')}</th><th scope="col">{p.common('role')}</th><th scope="col">{p.tr('contactName')}</th><th scope="col">{p.tr('keysOut')}</th><th scope="col">{p.tr('flagged')}</th><th scope="col"><span className="g56-sr">{p.tr('reviewAssignment')}</span></th></tr></thead>
-          <tbody>{p.data.assignments.map((a) => {
-            const flags = [a.member_inactive && p.tr('memberInactive'), a.ending_soon && p.tr('endingSoon'), a.review_due && p.tr('reviewDue')].filter(Boolean);
-            return (
-              <tr key={a.id}>
-                <td>{a.property}</td><td>{a.role}</td><td>{a.user_name || a.contact_name || '—'}</td>
-                <td>{a.keys_out}</td><td>{flags.length ? flags.join(' · ') : '—'}</td>
-                <td>
-                  <button type="button" disabled={p.busy} onClick={() => p.send('post', `${base}/assignments/${a.id}/review`, { decision: 'keep' })} data-track="ui.e96cf59a5b.45">{p.tr('keep')}</button>
-                  {' '}
-                  <button type="button" disabled={p.busy} onClick={() => p.send('post', `${base}/assignments/${a.id}/review`, { decision: 'end' })} data-track="ui.e96cf59a5b.46">{p.tr('endAssignment')}</button>
-                </td>
-              </tr>
-            );
-          })}</tbody>
-        </table>
+        <div className="g56-table-wrap">
+          <table className="g56-table">
+            <thead><tr><th scope="col">{p.tr('label')}</th><th scope="col">{p.common('role')}</th><th scope="col">{p.tr('contactName')}</th><th scope="col">{p.tr('keysOut')}</th><th scope="col">{p.tr('flagged')}</th><th scope="col"><span className="g56-sr">{p.tr('reviewAssignment')}</span></th></tr></thead>
+            <tbody>{p.data.assignments.map((a) => {
+              // G6-R6 (slice E): invited rows are included now; flag them so
+              // a pending grant is not mistaken for an active one.
+              const flags = [a.invited && p.tr('invited'), a.member_inactive && p.tr('memberInactive'), a.ending_soon && p.tr('endingSoon'), a.review_due && p.tr('reviewDue')].filter(Boolean);
+              return (
+                <tr key={a.id}>
+                  <td>{a.property}</td><td>{a.role}</td><td>{a.user_name || a.contact_name || '—'}</td>
+                  <td>{a.keys_out}</td><td>{flags.length ? flags.join(' · ') : '—'}</td>
+                  <td>
+                    <button type="button" disabled={p.busy} onClick={() => p.send('post', `${base}/assignments/${a.id}/review`, { decision: 'keep' })} data-track="ui.e96cf59a5b.45">{p.tr('keep')}</button>
+                    {' '}
+                    <button type="button" disabled={p.busy} onClick={() => p.send('post', `${base}/assignments/${a.id}/review`, { decision: 'end' })} data-track="ui.e96cf59a5b.46">{p.tr('endAssignment')}</button>
+                  </td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </div>
       )}
     </div>
   );
 }
 
 function UpkeepSection({ base }) {
-  const cal = useBizG56(`${base}/calendar`, 'properties');
+  // G6-R33 (slice E): month navigation; the calendar endpoint already
+  // accepts from/to, the panel just never passed them.
+  const [monthOffset, setMonthOffset] = useState(0);
+  const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + monthOffset, 1));
+  const monthFrom = monthStart.toISOString().slice(0, 10);
+  const monthTo = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+  const monthLabel = monthStart.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' });
+  const cal = useBizG56(`${base}/calendar?from=${monthFrom}&to=${monthTo}`, 'properties');
   const al = useBizG56(`${base}/alerts`, 'properties');
   const tv = useBizG56(`${base}/turnovers`, 'properties');
   const co = useBizG56(`${base}/costs`, 'properties');
@@ -871,6 +1028,11 @@ function UpkeepSection({ base }) {
     <div>
       <h3>{cal.tr('upkeep')}</h3>
       <h4>{cal.tr('calendar')}</h4>
+      <div className="g56-row">
+        <button type="button" onClick={() => setMonthOffset(monthOffset - 1)} data-track="ui.e96cf59a5b.95">{cal.t('common.previous')}</button>
+        <span className="g56-muted">{monthLabel}</span>
+        <button type="button" onClick={() => setMonthOffset(monthOffset + 1)} data-track="ui.e96cf59a5b.96">{cal.t('common.next')}</button>
+      </div>
       {!cal.data ? (cal.errorText && <p className="g56-error">{cal.errorText}</p>) : cal.data.items.length === 0 ? <p>{cal.common('empty')}</p> : (
         <ul className="g56-list">{cal.data.items.map((row, idx) => <li key={row.id || idx}>{row.title || row.kind} · {row.due_on || ''}{row.overdue ? ` · ${cal.tr('overdue')}` : ''}{row.source === 'schedule' && <button type="button" disabled={cal.busy} onClick={() => cal.send('post', `${base}/schedules/${row.id}/book`, {})} data-track="ui.e96cf59a5b.64">{cal.tr('bookOccurrence')}</button>}</li>)}</ul>
       )}
@@ -882,7 +1044,7 @@ function UpkeepSection({ base }) {
           {al.data.sla_breaches?.length > 0 && (
             <>
               <p className="g56-muted">{al.tr('slaBreaches')}: {al.data.sla_breaches.length}</p>
-              <ul className="g56-list">{al.data.sla_breaches.map((row, idx) => <li key={row.id || idx}>{row.title}{row.property ? ` · ${row.property}` : ''}{row.sla_target_at ? ` · ${al.time(row.sla_target_at)}` : ''}{row.sla_realert_count > 0 ? ` · ${al.tr('realerted', { count: row.sla_realert_count })}` : ''}{' '}<button type="button" disabled={al.busy} onClick={() => al.send('post', `${base}/requests/${row.id}/re-alert`, {})} data-track="ui.e96cf59a5b.88">{al.tr('realert')}</button></li>)}</ul>
+              <ul className="g56-list">{al.data.sla_breaches.map((row, idx) => <li key={row.id || idx}>{row.title}{row.property ? ` · ${row.property}` : ''}{row.sla_target_at ? ` · ${al.time(row.sla_target_at)}` : ''}{row.sla_realert_count > 0 ? ` · ${al.tr('realerted', { count: row.sla_realert_count })}` : ''}{' '}{/* G6-R51 (slice E): no re-alert before the first alert. */}{row.sla_alerted_at != null && <button type="button" disabled={al.busy} onClick={() => al.send('post', `${base}/requests/${row.id}/re-alert`, {})} data-track="ui.e96cf59a5b.88">{al.tr('realert')}</button>}</li>)}</ul>
             </>
           )}
           <button type="button" disabled={al.busy} onClick={() => al.send('post', `${base}/alerts/notify`, {})} data-track="ui.e96cf59a5b.47">{al.tr('notifyNow')}</button>
@@ -892,59 +1054,80 @@ function UpkeepSection({ base }) {
       <h4>{tv.tr('turnovers')}</h4>
       <Notice p={tv} />
       {!tv.data ? (tv.errorText && <p className="g56-error">{tv.errorText}</p>) : tv.data.turnovers.length === 0 ? <p>{tv.common('empty')}</p> : (
-        <table className="g56-table">
-          <thead><tr><th scope="col">{tv.tr('label')}</th><th scope="col">{tv.tr('unitLabel')}</th><th scope="col">{tv.common('status')}</th><th scope="col">{tv.tr('due')}</th><th scope="col"><span className="g56-sr">{tv.tr('completeTurnover')}</span></th></tr></thead>
-          <tbody>{tv.data.turnovers.map((row) => (
-            <tr key={row.id}>
-              <td>{row.property}</td><td>{row.unit_label}</td><td>{row.status} · {row.done_steps}/{row.total_steps}{row.at_risk ? ` · ${tv.tr('overdue')}` : ''}{row.keys_out ? ` · ${tv.tr('keysOut')}: ${row.keys_out}` : ''}</td>
-              <td>{row.move_in_on || '—'}</td>
-              <td>
-                {row.steps?.map((s) => (
-                  <span key={s.key}>
-                    <button type="button" disabled={tv.busy} onClick={() => tv.send('post', `${base}/turnovers/${row.id}/steps/${s.key}`, { status: s.status === 'done' ? 'pending' : 'done' })} data-track="ui.e96cf59a5b.48">{s.key}: {s.status}{s.key === 'repairs' && s.request_ids?.length ? ` (${s.request_ids.length})` : ''}</button>
-                    {' '}
-                  </span>
-                ))}
-                <TurnoverRepairLink base={base} row={row} tv={tv} />
-                <button type="button" disabled={tv.busy || row.status !== 'ready'} onClick={() => tv.send('post', `${base}/turnovers/${row.id}/close`, { status: 'completed' })} data-track="ui.e96cf59a5b.49">{tv.tr('completeTurnover')}</button>
-              </td>
-            </tr>
-          ))}</tbody>
-        </table>
+        <div className="g56-table-wrap">
+          <table className="g56-table">
+            <thead><tr><th scope="col">{tv.tr('label')}</th><th scope="col">{tv.tr('unitLabel')}</th><th scope="col">{tv.common('status')}</th><th scope="col">{tv.tr('due')}</th><th scope="col"><span className="g56-sr">{tv.tr('completeTurnover')}</span></th></tr></thead>
+            <tbody>{tv.data.turnovers.map((row) => (
+              <tr key={row.id}>
+                <td>{row.property}</td><td>{row.unit_label}</td><td>{row.status} · {row.done_steps}/{row.total_steps}{row.at_risk ? ` · ${tv.tr('overdue')}` : ''}{row.keys_out ? ` · ${tv.tr('keysOut')}: ${row.keys_out}` : ''}</td>
+                <td>{row.move_in_on || '—'}</td>
+                <td>
+                  {row.steps?.map((s) => (
+                    <span key={s.key}>
+                      <button type="button" disabled={tv.busy} onClick={() => tv.send('post', `${base}/turnovers/${row.id}/steps/${s.key}`, { status: s.status === 'done' ? 'pending' : 'done' })} data-track="ui.e96cf59a5b.48">{s.key}: {s.status}{s.key === 'repairs' && s.request_ids?.length ? ` (${s.request_ids.length})` : ''}</button>
+                      {' '}
+                    </span>
+                  ))}
+                  <TurnoverRepairLink base={base} row={row} tv={tv} />
+                  <button type="button" disabled={tv.busy || row.status !== 'ready'} onClick={() => tv.send('post', `${base}/turnovers/${row.id}/close`, { status: 'completed' })} data-track="ui.e96cf59a5b.49">{tv.tr('completeTurnover')}</button>
+                  {/* G6-R57 (slice E): cancel restores the pre-turnover
+                      occupancy remembered at start. */}
+                  {['open', 'ready'].includes(row.status) && (
+                    <>
+                      {' '}
+                      <button type="button" disabled={tv.busy} onClick={() => tv.send('post', `${base}/turnovers/${row.id}/close`, { status: 'cancelled' })} data-track="ui.e96cf59a5b.97">{tv.tr('cancelTurnover')}</button>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
+      {/* G6-R42 (D-1829): spend figures are finance data; without finance
+          read the whole costs block stays hidden instead of showing an
+          access error where the numbers would be. */}
+      {co.error === 'noAccess' ? null : (<>
       <h4>{co.tr('costs')}</h4>
       {!co.data ? (co.errorText && <p className="g56-error">{co.errorText}</p>) : (
         <>
           <p className="g56-muted">{co.tr('monthSpend')}: {money(co.data.total_spend_cents)} · {co.tr('overdue')}: {co.data.over_budget}</p>
           <button type="button" disabled={co.busy} onClick={() => co.send('post', `${base}/costs/alerts`, {})} data-track="ui.e96cf59a5b.65">{co.tr('sendBudgetAlerts')}</button>
           <Notice p={co} />
-          <table className="g56-table">
-            <thead><tr><th scope="col">{co.tr('label')}</th><th scope="col">{co.tr('monthSpend')}</th><th scope="col">{co.tr('budget')}</th><th scope="col">{co.tr('variance')}</th><th scope="col">{co.tr('reserve')}</th><th scope="col">{co.tr('reserveTarget')}</th></tr></thead>
-            <tbody>{co.data.properties.map((row) => (
-              <tr key={row.id}><td>{row.label}</td><td>{money(row.month_spend_cents)}</td><td>{row.monthly_budget_cents == null ? '—' : money(row.monthly_budget_cents)}</td><td>{row.variance_cents == null ? '—' : money(row.variance_cents)}{row.over_budget ? ` · ${co.tr('overdue')}` : ''}</td><td>{row.reserve_balance_cents == null ? '—' : money(row.reserve_balance_cents)}</td><td>{row.reserve_target_cents == null ? '—' : money(row.reserve_target_cents)}{row.reserve_funded_pct != null ? ` · ${row.reserve_funded_pct}%` : ''}</td></tr>
-            ))}</tbody>
-          </table>
+          <div className="g56-table-wrap">
+            <table className="g56-table">
+              <thead><tr><th scope="col">{co.tr('label')}</th><th scope="col">{co.tr('monthSpend')}</th><th scope="col">{co.tr('budget')}</th><th scope="col">{co.tr('variance')}</th><th scope="col">{co.tr('reserve')}</th><th scope="col">{co.tr('reserveTarget')}</th></tr></thead>
+              <tbody>{co.data.properties.map((row) => (
+                <tr key={row.id}><td>{row.label}</td><td>{money(row.month_spend_cents)}</td><td>{row.monthly_budget_cents == null ? '—' : money(row.monthly_budget_cents)}</td><td>{row.variance_cents == null ? '—' : money(row.variance_cents)}{row.over_budget ? ` · ${co.tr('overdue')}` : ''}</td><td>{row.reserve_balance_cents == null ? '—' : money(row.reserve_balance_cents)}</td><td>{row.reserve_target_cents == null ? '—' : money(row.reserve_target_cents)}{row.reserve_funded_pct != null ? ` · ${row.reserve_funded_pct}%` : ''}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
         </>
-      )}
+      )}</>)}
       <h4>{inv.tr('invoices')}</h4>
       {!inv.data ? (inv.errorText && <p className="g56-error">{inv.errorText}</p>) : inv.data.invoices.length === 0 ? <p>{inv.common('empty')}</p> : (
-        <table className="g56-table">
-          <thead><tr><th scope="col">{inv.common('vendor')}</th><th scope="col">{inv.common('amount')}</th><th scope="col">{inv.tr('matchStatus')}</th><th scope="col">{inv.tr('label')}</th><th scope="col"><span className="g56-sr">{inv.tr('invoiceDecision')}</span></th></tr></thead>
-          <tbody>{inv.data.invoices.map((row) => (
-            <tr key={row.id}>
-              <td>{row.vendor}</td><td>{money(row.amount_cents)}</td><td>{row.match_status}</td><td>{row.property || '—'}</td>
-              <td>
-                {['unmatched', 'matched', 'over'].includes(row.match_status) && (
-                  <>
-                    <button type="button" disabled={inv.busy} onClick={() => inv.send('post', `${base}/invoices/${row.id}/decision`, { decision: 'approved' })} data-track="ui.e96cf59a5b.50">{inv.common('approve')}</button>
-                    {' '}
-                    <button type="button" disabled={inv.busy} onClick={() => inv.send('post', `${base}/invoices/${row.id}/decision`, { decision: 'rejected' })} data-track="ui.e96cf59a5b.51">{inv.common('decline')}</button>
-                  </>
-                )}
-              </td>
-            </tr>
-          ))}</tbody>
-        </table>
+        <div className="g56-table-wrap">
+          <table className="g56-table">
+            <thead><tr><th scope="col">{inv.common('vendor')}</th><th scope="col">{inv.common('amount')}</th><th scope="col">{inv.tr('matchStatus')}</th><th scope="col">{inv.tr('label')}</th><th scope="col"><span className="g56-sr">{inv.tr('invoiceDecision')}</span></th></tr></thead>
+            <tbody>{inv.data.invoices.map((row) => (
+              <tr key={row.id}>
+                <td>{row.vendor}</td><td>{money(row.amount_cents)}</td><td>{row.match_status}</td><td>{row.property || '—'}</td>
+                <td>
+                  {['unmatched', 'matched', 'over'].includes(row.match_status) && (
+                    <>
+                      {/* G6-R44 (D-1825): the creator of an over-limit invoice
+                          cannot decide it; both buttons disable with the
+                          reason instead of 403ing after the click. */}
+                      <button type="button" disabled={inv.busy || row.can_decide === false} title={row.can_decide === false ? inv.tr('invoiceOverSelfApproval') : undefined} onClick={() => inv.send('post', `${base}/invoices/${row.id}/decision`, { decision: 'approved' })} data-track="ui.e96cf59a5b.50">{inv.common('approve')}</button>
+                      {' '}
+                      <button type="button" disabled={inv.busy || row.can_decide === false} title={row.can_decide === false ? inv.tr('invoiceOverSelfApproval') : undefined} onClick={() => inv.send('post', `${base}/invoices/${row.id}/decision`, { decision: 'rejected' })} data-track="ui.e96cf59a5b.51">{inv.common('decline')}</button>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
       <VendorsInvoiceForm base={base} inv={inv} invoiceForm={invoiceForm} setInvoiceForm={setInvoiceForm} addInvoice={addInvoice} properties={co.data?.properties || []} />
     </div>
@@ -1003,11 +1186,19 @@ function VendorsSection({ base }) {
       <h3>{v.tr('vendors')}</h3>
       <Notice p={v} />
       {v.data.vendors.length === 0 ? <p>{v.common('empty')}</p> : (
-        <ul className="g56-list">{v.data.vendors.map((row) => <li key={row.id}>{row.name}{row.trade ? ` · ${row.trade}` : ''} · {row.status}{row.insurance_expired ? ` · ${v.tr('insuranceExpired')}` : ''} · {v.tr('workOrders')}: {row.work_orders}</li>)}</ul>
+        <ul className="g56-list">{v.data.vendors.map((row) => <li key={row.id}>{row.name}{row.trade ? ` · ${row.trade}` : ''} · {row.status}{row.insurance_expired ? ` · ${v.tr('insuranceExpired')}` : ''} · {v.tr('workOrders')}: {row.work_orders}
+          {/* G6-R5 (slice E): new vendors start 'pending'; approve them here. */}
+          {row.status === 'pending' && (<>
+            {' '}
+            <button type="button" disabled={v.busy} onClick={() => v.send('patch', `${base}/vendors/${row.id}`, { status: 'approved' })} data-track="ui.e96cf59a5b.98">{v.tr('approveVendor')}</button>
+          </>)}
+        </li>)}</ul>
       )}
       <form onSubmit={create} className="g56-row" data-track="ui.e96cf59a5b.54">
         <label>{v.tr('vendorName')}<input value={form.name} maxLength={160} onChange={(ev) => setForm({ ...form, name: ev.target.value })} /></label>
-        <label>{v.tr('trade')}<input value={form.trade} maxLength={120} onChange={(ev) => setForm({ ...form, trade: ev.target.value })} /></label>
+        {/* G6-R59 (slice E): trade is a closed enum server-side; pick from
+            the list instead of free text that 400s. */}
+        <label>{v.tr('trade')}<select value={form.trade} onChange={(ev) => setForm({ ...form, trade: ev.target.value })}><option value="">—</option>{(v.data.trades || []).map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
         <label>{v.tr('contactPhone')}<input value={form.phone} maxLength={40} onChange={(ev) => setForm({ ...form, phone: ev.target.value })} dir="ltr" /></label>
         <label>{v.tr('contactEmail')}<input value={form.email} maxLength={255} onChange={(ev) => setForm({ ...form, email: ev.target.value })} dir="ltr" /></label>
         <button type="submit" disabled={v.busy || !form.name.trim()} data-track="ui.e96cf59a5b.55">{v.tr('createVendor')}</button>
@@ -1019,30 +1210,36 @@ function VendorsSection({ base }) {
 function WorkOrdersSection({ base }) {
   const w = useBizG56(`${base}/work-orders`, 'properties');
   const money = useMoney();
+  // G6-R35 (slice E): per-row actual cost captured on close.
+  const [costs, setCosts] = useState({});
   if (!w.data) return w.errorText ? <p className="g56-error">{w.errorText}</p> : null;
   return (
     <div>
       <h3>{w.tr('workOrders')}</h3>
       <Notice p={w} />
       {w.data.work_orders.length === 0 ? <p>{w.common('empty')}</p> : (
-        <table className="g56-table">
-          <thead><tr><th scope="col">{w.tr('workOrders')}</th><th scope="col">{w.common('vendor')}</th><th scope="col">{w.common('title')}</th><th scope="col">{w.common('status')}</th><th scope="col">{w.tr('notToExceed')}</th><th scope="col"><span className="g56-sr">{w.tr('closeWorkOrder')}</span></th></tr></thead>
-          <tbody>{w.data.work_orders.map((row) => (
-            <tr key={row.id}>
-              <td>{row.number}</td><td>{row.vendor}</td><td>{row.title}</td><td>{row.status}</td>
-              <td>{money(row.not_to_exceed_cents)}</td>
-              <td>
-                {row.status === 'issued' && (
-                  <>
-                    <button type="button" disabled={w.busy} onClick={() => w.send('post', `${base}/work-orders/${row.id}/close`, { status: 'completed' })} data-track="ui.e96cf59a5b.56">{w.tr('closeWorkOrder')}</button>
-                    {' '}
-                    <button type="button" disabled={w.busy} onClick={() => w.send('post', `${base}/work-orders/${row.id}/close`, { status: 'cancelled' })} data-track="ui.e96cf59a5b.57">{w.common('decline')}</button>
-                  </>
-                )}
-              </td>
-            </tr>
-          ))}</tbody>
-        </table>
+        <div className="g56-table-wrap">
+          <table className="g56-table">
+            <thead><tr><th scope="col">{w.tr('workOrders')}</th><th scope="col">{w.common('vendor')}</th><th scope="col">{w.common('title')}</th><th scope="col">{w.common('status')}</th><th scope="col">{w.tr('notToExceed')}</th><th scope="col"><span className="g56-sr">{w.tr('closeWorkOrder')}</span></th></tr></thead>
+            <tbody>{w.data.work_orders.map((row) => (
+              <tr key={row.id}>
+                <td>{row.number}</td><td>{row.vendor}</td><td>{row.title}</td><td>{row.status}</td>
+                <td>{money(row.not_to_exceed_cents)}</td>
+                <td>
+                  {row.status === 'issued' && (
+                    <>
+                      <label>{w.tr('actualCost')}<input inputMode="decimal" value={costs[row.id] || ''} onChange={(ev) => setCosts({ ...costs, [row.id]: ev.target.value })} dir="ltr" /></label>
+                      {' '}
+                      <button type="button" disabled={w.busy} onClick={() => { const c = toCents(costs[row.id]); w.send('post', `${base}/work-orders/${row.id}/close`, { status: 'completed', ...(c != null ? { actual_cost_cents: c } : {}) }); }} data-track="ui.e96cf59a5b.56">{w.tr('closeWorkOrder')}</button>
+                      {' '}
+                      <button type="button" disabled={w.busy} onClick={() => w.send('post', `${base}/work-orders/${row.id}/close`, { status: 'cancelled' })} data-track="ui.e96cf59a5b.57">{w.common('decline')}</button>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
     </div>
   );
@@ -1073,43 +1270,47 @@ function OwnerApprovalsSection() {
           <form onSubmit={(ev) => ev.preventDefault()} className="g56-row" data-track="ui.e96cf59a5b.72">
             <label>{p.tr('approvalNote')}<input value={note} maxLength={1000} onChange={(ev) => setNote(ev.target.value)} /></label>
           </form>
-          <table className="g56-table">
-            <thead><tr><th scope="col">{p.tr('label')}</th><th scope="col">{p.common('title')}</th><th scope="col">{p.common('amount')}</th><th scope="col">{p.tr('urgency')}</th><th scope="col">{p.tr('unitLabel')}</th><th scope="col">{p.tr('requestedAt')}</th><th scope="col"><span className="g56-sr">{p.tr('auditTrail')}</span></th></tr></thead>
-            <tbody>{approvals.map((row) => (
-              <tr key={row.id}>
-                <td>{row.property}</td><td>{row.title}{row.approval_note ? ` · ${row.approval_note}` : ''}</td>
-                <td>{money(row.approval_amount_cents)}</td><td>{row.urgency}</td><td>{row.unit_label || '—'}</td>
-                <td>{p.time(row.approval_requested_at)}</td>
-                <td>
-                  <button type="button" disabled={p.busy} onClick={() => decide(row.id, 'approved')} data-track="ui.e96cf59a5b.68">{p.common('approve')}</button>
-                  {' '}
-                  <button type="button" disabled={p.busy} onClick={() => decide(row.id, 'declined')} data-track="ui.e96cf59a5b.69">{p.common('decline')}</button>
-                  {' '}
-                  <button type="button" onClick={() => setTrailId(trailId === String(row.id) ? null : String(row.id))} data-track="ui.e96cf59a5b.70">{trailId === String(row.id) ? p.tr('hideTrail') : p.tr('showTrail')}</button>
-                  {trailId === String(row.id) && <ApprovalTrail requestId={String(row.id)} />}
-                </td>
-              </tr>
-            ))}</tbody>
-          </table>
+          <div className="g56-table-wrap">
+            <table className="g56-table">
+              <thead><tr><th scope="col">{p.tr('label')}</th><th scope="col">{p.common('title')}</th><th scope="col">{p.common('amount')}</th><th scope="col">{p.tr('urgency')}</th><th scope="col">{p.tr('unitLabel')}</th><th scope="col">{p.tr('requestedAt')}</th><th scope="col"><span className="g56-sr">{p.tr('auditTrail')}</span></th></tr></thead>
+              <tbody>{approvals.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.property}</td><td>{row.title}{row.approval_note ? ` · ${row.approval_note}` : ''}</td>
+                  <td>{money(row.approval_amount_cents)}</td><td>{row.urgency}</td><td>{row.unit_label || '—'}</td>
+                  <td>{p.time(row.approval_requested_at)}</td>
+                  <td>
+                    <button type="button" disabled={p.busy} onClick={() => decide(row.id, 'approved')} data-track="ui.e96cf59a5b.68">{p.common('approve')}</button>
+                    {' '}
+                    <button type="button" disabled={p.busy} onClick={() => decide(row.id, 'declined')} data-track="ui.e96cf59a5b.69">{p.common('decline')}</button>
+                    {' '}
+                    <button type="button" onClick={() => setTrailId(trailId === String(row.id) ? null : String(row.id))} data-track="ui.e96cf59a5b.70">{trailId === String(row.id) ? p.tr('hideTrail') : p.tr('showTrail')}</button>
+                    {trailId === String(row.id) && <ApprovalTrail requestId={String(row.id)} />}
+                  </td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         </>
       )}
       {decided.length > 0 && (
         <>
           <h4>{p.tr('decidedApprovals')}</h4>
-          <table className="g56-table">
-            <thead><tr><th scope="col">{p.tr('label')}</th><th scope="col">{p.common('title')}</th><th scope="col">{p.common('amount')}</th><th scope="col">{p.common('status')}</th><th scope="col">{p.tr('decidedAt')}</th><th scope="col"><span className="g56-sr">{p.tr('auditTrail')}</span></th></tr></thead>
-            <tbody>{decided.map((row) => (
-              <tr key={row.id}>
-                <td>{row.property}</td><td>{row.title}</td><td>{money(row.approval_amount_cents)}</td>
-                <td>{row.approval_status}{row.decided_by ? ` · ${row.decided_by}` : ''}</td>
-                <td>{p.time(row.approval_decided_at)}</td>
-                <td>
-                  <button type="button" onClick={() => setTrailId(trailId === String(row.id) ? null : String(row.id))} data-track="ui.e96cf59a5b.71">{trailId === String(row.id) ? p.tr('hideTrail') : p.tr('showTrail')}</button>
-                  {trailId === String(row.id) && <ApprovalTrail requestId={String(row.id)} />}
-                </td>
-              </tr>
-            ))}</tbody>
-          </table>
+          <div className="g56-table-wrap">
+            <table className="g56-table">
+              <thead><tr><th scope="col">{p.tr('label')}</th><th scope="col">{p.common('title')}</th><th scope="col">{p.common('amount')}</th><th scope="col">{p.common('status')}</th><th scope="col">{p.tr('decidedAt')}</th><th scope="col"><span className="g56-sr">{p.tr('auditTrail')}</span></th></tr></thead>
+              <tbody>{decided.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.property}</td><td>{row.title}</td><td>{money(row.approval_amount_cents)}</td>
+                  <td>{row.approval_status}{row.decided_by ? ` · ${row.decided_by}` : ''}</td>
+                  <td>{p.time(row.approval_decided_at)}</td>
+                  <td>
+                    <button type="button" onClick={() => setTrailId(trailId === String(row.id) ? null : String(row.id))} data-track="ui.e96cf59a5b.71">{trailId === String(row.id) ? p.tr('hideTrail') : p.tr('showTrail')}</button>
+                    {trailId === String(row.id) && <ApprovalTrail requestId={String(row.id)} />}
+                  </td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         </>
       )}
     </div>
@@ -1154,20 +1355,22 @@ function OwnerIncidentsSection() {
       {groups.map((g) => (
         <div key={g.property}>
           <h4>{g.property}{g.business ? ` · ${g.business}` : ''}</h4>
-          <table className="g56-table">
-            <thead><tr><th scope="col">{p.common('title')}</th><th scope="col">{p.tr('category')}</th><th scope="col">{p.tr('assignee')}</th><th scope="col">{p.tr('severity')}</th><th scope="col">{p.common('status')}</th><th scope="col">{p.tr('followUpOn')}</th><th scope="col">{p.tr('sharedAt')}</th></tr></thead>
-            <tbody>{g.rows.map((row) => (
-              <tr key={row.id}>
-                <td>{row.title}{row.owner_summary ? ` · ${row.owner_summary}` : ''}</td>
-                <td>{row.category || p.tr('uncategorised')}</td>
-                <td>{row.assignee_name || p.tr('unassigned')}</td>
-                <td>{row.severity}</td>
-                <td>{row.status}</td>
-                <td>{row.follow_up_on ? String(row.follow_up_on).slice(0, 10) : '—'}</td>
-                <td>{p.time(row.owner_shared_at)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
+          <div className="g56-table-wrap">
+            <table className="g56-table">
+              <thead><tr><th scope="col">{p.common('title')}</th><th scope="col">{p.tr('category')}</th><th scope="col">{p.tr('assignee')}</th><th scope="col">{p.tr('severity')}</th><th scope="col">{p.common('status')}</th><th scope="col">{p.tr('followUpOn')}</th><th scope="col">{p.tr('sharedAt')}</th></tr></thead>
+              <tbody>{g.rows.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.title}{row.owner_summary ? ` · ${row.owner_summary}` : ''}</td>
+                  <td>{row.category || p.tr('uncategorised')}</td>
+                  <td>{row.assignee_name || p.tr('unassigned')}</td>
+                  <td>{row.severity}</td>
+                  <td>{row.status}</td>
+                  <td>{row.follow_up_on ? String(row.follow_up_on).slice(0, 10) : '—'}</td>
+                  <td>{p.time(row.owner_shared_at)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         </div>
       ))}
     </div>
@@ -1177,16 +1380,20 @@ function OwnerIncidentsSection() {
 function UnitSpendSection({ base, propertyId, p }) {
   const u = useBizG56(`${base}/p/${propertyId}/unit-spend`, 'properties');
   const money = useMoney();
-  if (!u.data) return u.errorText ? <p className="g56-error">{u.errorText}</p> : null;
+  // G6-R42 (D-1829): unit spend is finance data; without finance read the
+  // section stays hidden instead of showing an access error.
+  if (!u.data) return u.error === 'noAccess' ? null : (u.errorText ? <p className="g56-error">{u.errorText}</p> : null);
   return (
     <div>
       <h4>{u.tr('unitSpend')}</h4>
       <p className="g56-muted">{u.tr('months')}: {u.data.months} · {u.tr('cost')}: {money(u.data.building_wide_cents)}</p>
       {u.data.units.length === 0 ? <p>{u.common('empty')}</p> : (
-        <table className="g56-table">
-          <thead><tr><th scope="col">{u.tr('unitLabel')}</th><th scope="col">{u.tr('cost')}</th><th scope="col">{u.common('quantity')}</th></tr></thead>
-          <tbody>{u.data.units.map((row) => <tr key={row.id}><td>{row.unit_label}</td><td>{money(row.spend_cents)}</td><td>{row.items}</td></tr>)}</tbody>
-        </table>
+        <div className="g56-table-wrap">
+          <table className="g56-table">
+            <thead><tr><th scope="col">{u.tr('unitLabel')}</th><th scope="col">{u.tr('cost')}</th><th scope="col">{u.common('quantity')}</th></tr></thead>
+            <tbody>{u.data.units.map((row) => <tr key={row.id}><td>{row.unit_label}</td><td>{money(row.spend_cents)}</td><td>{row.items}</td></tr>)}</tbody>
+          </table>
+        </div>
       )}
     </div>
   );

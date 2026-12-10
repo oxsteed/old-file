@@ -4052,7 +4052,8 @@
     "continue": "Kontinye",
     "confirmDeleteRule": "Efase règ sa a?",
     "confirmDeleteProduct": "Efase pwodui sa a?",
-    "hide": "Kache"
+    "hide": "Kache",
+    "pageStatus": "N ap montre {from} rive {to} sou {total}"
   },
   "trial": {
     "active": "Esè aktif",
@@ -8642,7 +8643,17 @@
     "aftercareTitle": "Swen apre",
     "privateNotesTitle": "Nòt prive ou yo",
     "privateNotesOnlyYou": "Se ou sèl ki ka wè nòt sa yo.",
-    "privateNotesEdit": "Modifye nòt yo"
+    "privateNotesEdit": "Modifye nòt yo",
+    "attendanceCustomerConfirmed": "Kliyan an konfime prezans lan.",
+    "confirmAttendanceAsCustomer": "Konfime èd la te vini",
+    "attendanceCustomerConfirmedNote": "Kliyan an te konfime prezans lan.",
+    "attendanceSelfAttestedNote": "Èd la te konfime prezans lan li menm.",
+    "teamNotes": {
+      "title": "Nòt ekip sou travay sa a",
+      "empty": "Poko gen nòt ekip.",
+      "noteLabel": "Ajoute yon nòt",
+      "post": "Pibliye nòt la"
+    }
   },
   "myJobs": {
     "cancelUndoNote": "W ap gen 5 segonn pou defèt li apre konfimasyon.",
@@ -10514,6 +10525,7 @@
         "timeOffOverlap": "Li tonbe nan konje {{type}} ki apwouve ({{startDate}} rive {{endDate}}).",
         "borrowOverlap": "Li kwoze yon prete apwouve nan yon lòt magazen {{borrowDate}} a ({{borrowStart}} rive {{borrowEnd}}).",
         "availabilityOutsideWindow": "Li deyò disponiblite anplwaye a {{shiftDate}} a ({{start}} rive {{end}}).",
+        "appointmentConflict": "Moun nan gen {{service}} deja a {{start}}, ki tonbe sou ekip sa a.",
         "availabilityNoWindow": "Anplwaye a pa gen okenn disponiblite anrejistre pou {{shiftDate}} a.",
         "minorDailyHours": "Minè a ta travay {{hours}} èdtan {{shiftDate}} a (limit {{limit}} èdtan).",
         "minorWeeklyHours": "Minè a ta travay {{hours}} èdtan nan semèn {{weekStart}} a (limit {{limit}} èdtan).",
@@ -10540,7 +10552,8 @@
         "note": "Nòt (opsyonèl)",
         "requested": "Echanj la mande. Yo pral mande moun nan pou l aksepte.",
         "requestFail": "Pa t kapab mande echanj la",
-        "targetRequired": "Chwazi ak ki moun pou echanje"
+        "targetRequired": "Chwazi ak ki moun pou echanje",
+        "shiftPassed": "Ekip sa a deja pase."
       },
       "weekGrid": {
         "title": "Semèn nan yon sèl kou",
@@ -11166,6 +11179,12 @@
     "confirmCancelInvite": "Anile envitasyon pou {{email}}?",
     "confirmRemoveMember": "Retire {{name}} nan biznis sa a?",
     "confirmRemoveMemberWithWork": "Retire {{name}} nan biznis sa a? Li gen {{tasks}} travay ouvè ak {{visits}} vizit k ap vini, y ap pase bay yon manadjè.",
+    "confirmRemoveMemberFull": "Retire {{name}} nan biznis sa a? Li gen {{tasks}} travay ouvè, {{visits}} vizit k ap vini, {{inProgress}} vizit an kou, {{crew}} plas ekip, {{exceptions}} eksepsyon yo voye ba li, {{coverage}} ranplasman li pran, {{shifts}} ekip k ap vini, ak {{clockIns}} pwen antre ouvè. Travay li ale bay yon manadjè.",
+    "confirmRemoveMemberBlockers": "Blokaj: {{blockers}}",
+    "confirmRemoveMemberOverride": "Retire {{name}} kanmenm? Travay li an kou ale bay yon manadjè epi nenpòt pwen antre ouvè fèmen.",
+    "removeBlockerClockedIn": "Li pwen antre.",
+    "removeBlockerVisitInProgress": "Vizit an kou.",
+    "toastMemberRemoveBlocked": "Manm sa a pwen antre oswa li gen yon vizit an kou. Konfime depasman an pou retire li.",
     "errBusinessNameRequired": "Non biznis la obligatwa.",
     "errClientNameRequired": "Non kliyan an obligatwa.",
     "errDueDateRequired": "Dat limit la obligatwa.",
@@ -12879,7 +12898,11 @@
       "resolutionPlaceholder": "Sa ki repare, sa ki bezwen apwobasyon oswa sa ki dwe faktire.",
       "saveUpdate": "Sove mizajou",
       "alreadyConverted": "Deja transfòme",
+      "duplicateRequest": "Demann doub",
       "convertToJob": "Transfòme an travay",
+      "convertApprovalPending": "Apwobasyon pwopriyetè a toujou ap tann pou reparasyon sa a.",
+      "convertApprovalDeclined": "Pwopriyetè a te refize apwobasyon pou reparasyon sa a.",
+      "convertApprovalRequired": "Reparasyon sa a depase limit apwobasyon an. Mande pwopriyetè a apwouve li anvan.",
       "findHelper": "Chèche asistan",
       "inactive": "Inaktif"
     },
@@ -12976,7 +12999,14 @@
     "confirmUnlinkPayment": "Delye peman sa a nan fakti {{num}}?",
     "invoiceUnlinkPaymentSuccess": "Peman an delye.",
     "invoiceUnlinkPaymentFailed": "Pa t ka delye peman an.",
-    "invoiceLinkPaymentInvalid": "Antre yon referans peman ak yon montan ki pi gran pase zewo."
+    "invoiceLinkPaymentInvalid": "Antre yon referans peman ak yon montan ki pi gran pase zewo.",
+    "confirmRemoveMemberWithWorkFull": "Retire {{name}} nan biznis sa a? Li gen {{tasks}} travay ouvè, {{visits}} vizit k ap vini, {{inProgressVisits}} vizit an kou, {{crewSpots}} plas ekip, {{exceptions}} eksepsyon yo te voye, {{coverageClaims}} demann ranplasman, {{futureShifts}} chanjman nan lavni, ak {{openClockIns}} lè travay ouvè. Blokaj: {{blockers}}. Travay ouvè li a ap pase bay yon manadjè.",
+    "offboardingBlocker": {
+      "owner_must_transfer": "pwopriyetè a dwe transfere anvan",
+      "visit_in_progress": "vizit an kou",
+      "clocked_in": "li nan travay",
+      "none": "okenn"
+    }
   },
   "plans": {
     "free": "Gratis",
@@ -17764,6 +17794,14 @@
     "dispatch": "Asiyen",
     "dispatching": "Y ap asiyen...",
     "bookingDispatched": "Rezèvasyon an asiyen.",
+    "confirmAcceptTimeOffOverride": "Ou nan konje yo apwouve pou rezèvasyon sa a. Konfime li kanmenm?",
+    "confirmDispatchTimeOffOverride": "Manm sa a nan konje yo apwouve pou rezèvasyon sa a. Bay li kanmenm?",
+    "errorOnTimeOff": "Manm sa a nan konje yo apwouve pou rezèvasyon sa a.",
+    "bookingReturnedToQueue": "Rezèvasyon an retounen nan fil la.",
+    "errorReturningToQueue": "Pa t ka retounen rezèvasyon an nan fil la.",
+    "returnToQueue": "Retounen nan fil la",
+    "returningToQueue": "Y ap retounen...",
+    "dispatchTimeOffOverride": "Bay li kanmenm (nan konje yo apwouve)",
     "errorDispatchingBooking": "Echwe pou asiyen rezèvasyon an",
     "dispatchedToYou": "Yo asiyen rezèvasyon sa a ba ou. Konfime li anba a.",
     "candidateTimeOff": "nan konje",
@@ -17881,7 +17919,9 @@
     "transferProviderPlaceholder": "ID itilizatè nouvo prestatè a",
     "transferProviderRequired": "Antre ID itilizatè nouvo prestatè a.",
     "transferReasonPlaceholder": "Rezon (si ou vle)",
-    "transferringBooking": "Y ap transfere..."
+    "transferringBooking": "Y ap transfere...",
+    "candidateUnqualified": "pa kalifye pou sèvis sa a",
+    "confirmOverrideUnqualified": "Manm sa a pa kalifye pou sèvis sa a. Voye l kanmenm epi anrejistre egzanpsyon an?"
   },
   "verifyEmail": {
     "title": "Verifye imèl ou",
@@ -20729,7 +20769,9 @@
       "subtitle": "Biznis ou fè pati yo toujou, ak tout aksè ou genyen toujou.",
       "businesses": "Manm biznis yo",
       "grants": "Aksè yo te bay",
-      "none": "Ou pa gen okenn aksè biznis ki rete."
+      "none": "Ou pa gen okenn aksè biznis ki rete.",
+      "pendingInvites": "Envitasyon k ap tann",
+      "viewInvites": "Wè envitasyon ou yo"
     }
   },
   "corporateOrg": {
@@ -26838,6 +26880,8 @@
       "select": "Chwazi fenèt sa a",
       "noEntry": "Poko gen okenn dosye antre.",
       "consent": "Pèmisyon pou antre",
+      "consentAlreadyGranted": "Pèmisyon pou antre deja bay.",
+      "consentGrant": "Mwen pèmèt yo antre pandan fenèt mwen chwazi a.",
       "saved": "Yo chwazi fenèt la."
     }
   },
@@ -51026,7 +51070,12 @@
     "jobId": "ID travay la",
     "jobIdHelp": "Si ou vle: travay OxSteed ke travay sa a konsène",
     "forJob": "Pou travay la",
-    "scopeAll": "Tout ekip la"
+    "scopeAll": "Tout ekip la",
+    "replaceOwner": "Chanje responsab",
+    "replace": "Ranplase",
+    "history": "Istorik",
+    "hideHistory": "Kache istorik",
+    "noHistory": "Poko gen chanjman responsab ki anrejistre."
   },
   "helperG4": {
     "reputation": {
@@ -51332,10 +51381,18 @@
       "issue_not_reportable": "Ou poko ka siyale vizit sa a.",
       "onboarding_not_ready": "Etap sa a poko pare pou konfime.",
       "quote_approval_required": "Devi sa a bezwen apwobasyon anvan yo voye l.",
+      "owner_approval_required": "Reparasyon sa a depase limit apwobasyon an. Mande pwopriyetè a apwouve li anvan.",
+      "owner_approval_declined": "Pwopriyetè a te refize apwobasyon pou reparasyon sa a.",
+      "owner_approval_pending": "Apwobasyon pwopriyetè a toujou ap tann pou reparasyon sa a.",
+      "business_finance_read_required": "Ou bezwen aksè lekti finans pou wè oswa itilize sa a.",
+      "invoice_over_self_approval": "Yon fakti ki depase limit la bezwen yon dezyèm moun pou deside l. Se ou ki te kreye fakti sa a.",
+      "permission_denied": "Ou pa gen pèmisyon pou fè sa a.",
+      "quote_rejected": "Yo te rejte devi sa a. Chwazi yon lòt devi.",
       "work_authorization_required": "Règ biznis la mande otorizasyon anvan travay kòmanse.",
       "work_start_role_required": "Wòl ou pa ka kòmanse travay dapre règ biznis la.",
       "refund_owner_approval_required": "Se pwopriyetè a ki dwe mande ranbousman ki pi wo pase limit la.",
       "repairs_open": "Reparasyon yo lye yo poko fèmen",
+      "reserve_insufficient": "Retrè a pi gwo pase balans rezèv la.",
       "payment_already_matched": "Youn nan peman sa yo deja mache ak yon lòt depo.",
       "category_exists": "Gen yon kategori ki gen non sa a deja.",
       "category_limit": "Ou rive nan limit 100 kategori.",
@@ -51358,6 +51415,11 @@
       "transfer_already_open": "Gen yon transfè ki ouvè deja.",
       "transfer_not_pending": "Transfè sa a pa ouvè ankò.",
       "transfer_stale": "Ekip la chanje. Kòmanse yon nouvo transfè.",
+      "coverage_appointment_conflict": "Manm k ap kouvri a gen travay deja ki tonbe sou ekip sa a.",
+      "appointment_reassign_conflict": "Nouvo moun nan gen travay deja ki tonbe sou vizit sa a.",
+      "appointment_reassign_on_time_off": "Nouvo moun nan nan konje yo apwouve pou vizit sa a.",
+      "appointment_reassign_not_assigned": "Nouvo moun nan pa asiyen nan sèvis sa a.",
+      "appointment_not_open": "Vizit sa a pa ouvè ankò.",
       "not_transfer_recipient": "Transfè sa a se pou yon lòt moun.",
       "deputy_not_eligible": "Chwazi yon manadjè oswa reprezantan aktif.",
       "duplicate_invoice": "Gen yon fakti ak nimewo sa a deja pou founisè sa a",
@@ -51395,11 +51457,19 @@
       "closure_notice_required": "Ekri avi pou kliyan an anvan ou fèmen.",
       "property_has_live_requests": "Pwopriyete sa a gen demann ki poko fèmen. Fèmen yo oswa deplase yo anvan ou efase li.",
       "transfer_not_permitted": "Se yon pwopriyetè ki posede tou de biznis yo ki ka transfere yon pwopriyete.",
+      "transfer_needs_confirmation": "Pwopriyete sa a gen travay ki konvèti. Konfime deplasman an epi ajoute yon nòt remiz ki nonmen travay yo.",
       "property_has_converted_requests": "Pwopriyete sa a gen travay ki deja konvèti epi ki rete nan biznis aktyèl li.",
       "follow_up_not_ready": "Swivi a bezwen yon demann ki fini.",
       "request_converted": "Demann sa a gen yon travay deja, li pa ka deplase nan yon lòt pwopriyete.",
       "property_archived": "Pwopriyete sa a achive.",
-      "duplicate_property": "Gen yon pwopriyete ki gen non sa a deja."
+      "duplicate_property": "Gen yon pwopriyete ki gen non sa a deja.",
+      "entry_consent_required": "Lokatè a dwe bay pèmisyon pou antre anvan yo chwazi yon fenèt vizit.",
+      "duplicate_request": "Demann sa a se yon doub yon lòt demann.",
+      "work_order_not_issued": "Lòd travay la pa emèt ankò.",
+      "schedule_inactive": "Orè sa a inaktif.",
+      "sla_not_alerted": "Premye alèt SLA a poko voye.",
+      "work_order_number_conflict": "Nimewo lòd travay la deja itilize. Eseye ankò.",
+      "turnover_request_wrong_property": "Demann sa a pou yon lòt pwopriyete."
     },
     "launch": {
       "title": "Estati lansman",
@@ -51918,7 +51988,8 @@
         "crew": "Ekip",
         "exception": "Pwoblèm",
         "handover": "Remiz",
-        "coverage": "Ranplasman"
+        "coverage": "Ranplasman",
+        "message": "Mesaj"
       },
       "board": "Travay mwen",
       "requests": "Demann",
@@ -51988,6 +52059,9 @@
       "pinned": "Kloure",
       "openIssues": "{{count}} pwoblèm louvri sou travay sa a",
       "acked": "Ou li sa {{date}}",
+      "linkedJobStillOpen": "Vizit la fini, men travay ki lye a toujou {{status}}.",
+      "openLinkedJob": "Louvri travay la",
+      "linkedJobCompleted": "Travay ki lye a fini.",
       "ack": "Mwen li sa",
       "checklist": "Lis etap",
       "addItem": "Ajoute etap",
@@ -52091,7 +52165,9 @@
         "crew_checked_in": "Ekip rive",
         "dispatch_confirmed": "Konfime travay la",
         "dispatch_declined": "Refize travay la"
-      }
+      },
+      "completionNotAllowed": "Se moun yo te asiyen an, chèf ekip la, oswa yon manadjè ki ka anrejistre yon rapò fen travay.",
+      "materialFromJob": "soti nan travay la"
     },
     "team": {
       "sev": {
@@ -52125,6 +52201,7 @@
       "escalated": "Monte",
       "resolution": "Solisyon",
       "reassignTo": "Reasiyen bay",
+      "reassignConversationHint": "Pou yon konvèsasyon, rezoud li kite demann lan an atant pou deplase jiskaske yo reasiyen konvèsasyon an nan espas travay la.",
       "acknowledge": "Konfime resepsyon",
       "resolve": "Rezoud",
       "dismiss": "Rejte",
@@ -52152,7 +52229,10 @@
       "stInProgress": "An kou",
       "stCompleted": "Konplete",
       "stCancelled": "Anile",
-      "lastProgress": "dènye pwogrè"
+      "lastProgress": "dènye pwogrè",
+      "shiftReviews": "Revizyon fen chanjman jodi a",
+      "noShiftReviews": "Poko gen revizyon fen chanjman ki anrejistre jodi a.",
+      "unresolvedItems": "{{count}} bagay ki pa rezoud"
     },
     "sched": {
       "coverage": "Ranplasman ekip",
@@ -52173,7 +52253,11 @@
       "sendHandover": "Voye remiz",
       "ack": "Mwen resevwa l",
       "away": "Absans ak remèt travay",
-      "awayHelp": "Chwazi yon kolèg pou ranplase w. Travay ou ale ba li lè li aksepte; yon manadjè chanje moun pou vizit yo.",
+      "awayHelp": "Chwazi yon kolèg pou ranplase w. Travay ak vizit ou ale ba li lè li aksepte; yon vizit rete avè w sèlman si li tonbe sou pwòp travay li, epi yo avèti manadjè a.",
+      "swaps": "Echanj ekip",
+      "acceptSwap": "Aksepte echanj",
+      "declineSwap": "Refize echanj",
+      "swapsFromTeammate": "yon kolèg",
       "delegate": "Ranplasan",
       "from": "Soti",
       "until": "Jiska",
@@ -52299,6 +52383,8 @@
       "selected": "Chwazi",
       "lowest": "Pi ba",
       "needsApproval": "Bezwen apwobasyon",
+      "selectNeedsApproval": "Devi sa a depase limit apwobasyon an. Mande apwobasyon pwopriyetè a anvan ou bay lòd travay la.",
+      "invoiceOverSelfApproval": "Yon fakti ki depase limit la bezwen yon dezyèm moun pou deside l. Moun ki te kreye l la pa ka apwouve pwòp depasman li.",
       "issueWorkOrder": "Bay lòd travay",
       "notToExceed": "Pa depase",
       "requestApproval": "Mande apwobasyon",
@@ -52328,6 +52414,10 @@
       "monthSpend": "Mwa sa a",
       "budget": "Bidjè",
       "reserve": "Rezèv",
+      "reserveAmount": "Kantite",
+      "reserveContribute": "Ajoute yon kontribisyon",
+      "reserveReason": "Rezon",
+      "reserveWithdraw": "Retire",
       "invoices": "Fakti",
       "addInvoice": "Ajoute fakti",
       "matchStatus": "Korespondans",
@@ -52410,9 +52500,12 @@
       "exportVendorsCsv": "Ekspòte founisè yo (CSV)",
       "transferBusiness": "Transfere nan yon lòt biznis",
       "transferBusinessId": "ID biznis sib la",
+      "transferConfirmConverted": "Deplase travay ki konvèti yo nan lòt biznis la",
+      "transferHandoverNote": "Nòt remiz",
       "transferDone": "Transfere",
       "movedRequests": "Demann yo deplase",
       "movedUnits": "Inite yo deplase",
+      "jobsCarried": "Travay yo pote",
       "vendorsCarried": "Founisè yo pote",
       "vendorContacts": "Kontak founisè",
       "caseFolder": "Dosye ka a",
@@ -52423,7 +52516,23 @@
       "relocationUntil": "Retou anvan",
       "linkedRequest": "Demann ki lye",
       "viewCase": "Wè dosye a",
-      "noLinkedRequest": "Pa gen demann ki lye"
+      "noLinkedRequest": "Pa gen demann ki lye",
+      "approveVendor": "Apwouve founisè a",
+      "unlinkDuplicate": "Dekonekte doub la",
+      "dueBackAt": "Dat pou retounen",
+      "myProperties": "Pwopriyete m yo",
+      "myPropertiesEmpty": "Pa gen pwopriyete yo ba ou pou kounye a.",
+      "actualCost": "Kou reyèl",
+      "keysToRecover": "Kle pou rekipere",
+      "reassignTo": "Rebay bay {name}",
+      "revokeFor": "Retire aksè {name}",
+      "selectMember": "Chwazi yon manm ekip la",
+      "archiveForceConfirm": "Achive {label}? Li gen {count} demann ouvè ki pral rete san swivi.",
+      "archiveEndedAssignments": "Achiv la te mete fen nan {count} afektasyon.",
+      "reinstateAssignments": "Retabli afektasyon yo",
+      "revokedAssignments": "Yo mete fen nan {count} afektasyon.",
+      "noKeysToRecover": "Pa gen kle pou rekipere.",
+      "cancelTurnover": "Anile chanjman an"
     },
     "ops": {
       "title": "Konsòl operasyon",
@@ -54424,5 +54533,4 @@
     "viewProfile": "Gade pwofil",
     "pages": "Paj"
   }
-
 }

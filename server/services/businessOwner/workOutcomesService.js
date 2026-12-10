@@ -33,11 +33,14 @@ async function bookingFeedback(businessId, userId, ctx) {
 
 // 281
 async function completion(businessId, userId, ctx, appointmentId) {
-  const { appt } = await readable(pool, businessId, appointmentId, userId, ctx);
+  const { appt, assignee, crewRole, manager } = await readable(pool, businessId, appointmentId, userId, ctx);
   const { rows: [r] } = await pool.query(`SELECT c.*, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS recorded_by_name FROM business_appointment_completions c
     LEFT JOIN users u ON u.id=c.recorded_by WHERE c.appointment_id=$1`, [appt.id]);
   const policy = await policyRow(pool, businessId);
-  return { record: r || null, required: !!policy.require_completion_record };
+  // D-1866 (G5-R28): only the assignee, the crew lead, or a manager can
+  // save (see saveCompletion's 403); the client disables the form for
+  // everyone else instead of letting them fill it in and fail.
+  return { record: r || null, required: !!policy.require_completion_record, can_save_completion: !!(assignee || crewRole === 'lead' || manager) };
 }
 async function saveCompletion(businessId, userId, ctx, appointmentId, body) {
   const summary = text(body?.summary, 2000, { min: 5 });
@@ -72,7 +75,27 @@ async function materials(businessId, userId, ctx, appointmentId) {
   const { appt } = await readable(pool, businessId, appointmentId, userId, ctx);
   const { rows } = await pool.query(`SELECT m.*, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS recorded_by_name FROM business_appointment_materials m
     LEFT JOIN users u ON u.id=m.recorded_by WHERE m.appointment_id=$1 ORDER BY m.created_at`, [appt.id]);
-  return { materials: rows, total_cost_cents: rows.reduce((n, r) => n + Number(r.cost_cents || 0), 0) };
+  // D-1863 (G5-R24): the same visit's job materials are read here too,
+  // marked with their store, so the manager sees what the helper logged
+  // on the job work record. Writes stay in their own store.
+  const jobRows = await linkedJobMaterials(appt);
+  const all = [...rows.map((r) => ({ ...r, source: 'appointment' })), ...jobRows];
+  return { materials: all, total_cost_cents: all.reduce((n, r) => n + Number(r.cost_cents || 0), 0) };
+}
+// The OxSteed job behind this appointment, if any, and its material lines
+// in the appointment-material shape.
+async function linkedJobMaterials(appt) {
+  let jobId = appt.job_id || null;
+  if (!jobId) {
+    const { rows: [b] } = await pool.query(
+      'SELECT converted_to_job_id FROM booking_requests WHERE business_appointment_id = $1 LIMIT 1', [appt.id]);
+    jobId = b?.converted_to_job_id || null;
+  }
+  if (!jobId) return [];
+  const { rows } = await pool.query(`SELECT m.id, m.description AS name, m.quantity, m.unit, m.cost_cents, m.note, m.created_at,
+      TRIM(CONCAT(u.first_name,' ',u.last_name)) AS recorded_by_name
+    FROM helper_job_work_materials m LEFT JOIN users u ON u.id=m.recorded_by WHERE m.job_id=$1 ORDER BY m.created_at, m.id`, [jobId]);
+  return rows.map((r) => ({ ...r, source: 'job', job_id: jobId }));
 }
 async function addMaterial(businessId, userId, ctx, appointmentId, body) {
   const name = text(body?.name, 120);

@@ -7,6 +7,7 @@ const express = require('express');
 const { authenticate } = require('../middleware/auth');
 const requireBusinessAccess = require('../middleware/requireBusinessAccess');
 const requirePermission = require('../middleware/requirePermission');
+const { requireFinanceRead } = require('../middleware/requireBusinessFinance');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const portfolio = require('../services/propertyManager/portfolioService');
 const work = require('../services/propertyManager/workService');
@@ -29,10 +30,11 @@ const P = '/:businessId/properties';
 router.get(`${P}`, ...member, ...perm('business.view'), h(req => portfolio.portfolio(B(req), U(req), R(req), { archived: req.query.archived === '1' })));
 router.get(`${P}/mine`, ...member, ...perm('business.view'), h(req => portfolio.mine(B(req), U(req))));
 router.post(`${P}`, ...adminW, ...perm('business.edit_profile'), h(made(req => portfolio.createProperty(B(req), U(req), req.body))));
-router.get(`${P}/p/:propertyId`, ...member, ...perm('business.view'), h(req => portfolio.profile(B(req), req.params.propertyId, U(req), R(req))));
+router.get(`${P}/p/:propertyId`, ...member, ...perm('business.view'), h(req => portfolio.profile(B(req), req.params.propertyId, U(req), R(req), req.query)));
 router.patch(`${P}/p/:propertyId`, ...adminW, ...perm('business.edit_profile'), h(req => portfolio.updateProperty(B(req), req.params.propertyId, req.body)));
 router.post(`${P}/p/:propertyId/archive`, ...adminW, ...perm('business.edit_profile'), h(req => portfolio.archive(B(req), req.params.propertyId, U(req), req.body)));
 router.post(`${P}/p/:propertyId/restore`, ...adminW, ...perm('business.edit_profile'), h(req => portfolio.restore(B(req), req.params.propertyId)));
+router.post(`${P}/p/:propertyId/reinstate-assignments`, ...adminW, ...perm('business.edit_profile'), h(req => portfolio.reinstateAssignments(B(req), req.params.propertyId, U(req))));
 router.delete(`${P}/p/:propertyId`, ...adminW, ...perm('business.edit_profile'), h(req => portfolio.deleteProperty(B(req), req.params.propertyId)));
 router.post(`${P}/p/:propertyId/units`, ...adminW, ...perm('business.edit_profile'), h(made(req => portfolio.addUnit(B(req), req.params.propertyId, req.body))));
 router.post(`${P}/p/:propertyId/common-areas`, ...adminW, ...perm('business.edit_profile'), h(made(req => portfolio.addArea(B(req), req.params.propertyId, req.body))));
@@ -65,7 +67,7 @@ for (const action of ['check_out', 'return', 'lost']) router.post(`${P}/keys/:ke
 // 326-330 prevention
 router.get(`${P}/calendar`, ...member, ...perm(['calendar.view_all', 'calendar.view_self']), h(req => upkeep.calendar(B(req), U(req), R(req), req.query)));
 router.post(`${P}/p/:propertyId/schedules`, ...adminW, ...perm('calendar.manage_all'), h(made(req => upkeep.createSchedule(B(req), req.params.propertyId, U(req), req.body))));
-router.patch(`${P}/schedules/:scheduleId`, ...memberW, ...perm('jobs.change_status'), h(req => upkeep.updateSchedule(B(req), req.params.scheduleId, U(req), R(req), req.body)));
+router.patch(`${P}/schedules/:scheduleId`, ...adminW, ...perm('calendar.manage_all'), h(req => upkeep.updateSchedule(B(req), req.params.scheduleId, U(req), R(req), req.body)));
 router.post(`${P}/schedules/:scheduleId/done`, ...memberW, ...perm('jobs.change_status'), h(req => upkeep.completeSchedule(B(req), req.params.scheduleId, U(req), R(req), req.body)));
 router.post(`${P}/schedules/:scheduleId/book`, ...memberW, ...perm('jobs.change_status'), h(req => upkeep.bookOccurrence(B(req), req.params.scheduleId, U(req), R(req))));
 router.get(`${P}/alerts`, ...member, ...perm('business.view'), h(req => upkeep.alerts(B(req), U(req), R(req))));
@@ -80,10 +82,16 @@ router.post(`${P}/p/:propertyId/turnovers`, ...adminW, ...perm('business.edit_pr
 router.post(`${P}/turnovers/:turnoverId/steps/:step`, ...memberW, ...perm('jobs.change_status'), h(req => upkeep.updateStep(B(req), req.params.turnoverId, req.params.step, U(req), R(req), req.body)));
 router.post(`${P}/turnovers/:turnoverId/close`, ...adminW, ...perm('jobs.change_status'), h(req => upkeep.closeTurnover(B(req), req.params.turnoverId, U(req), R(req), req.body)));
 // 336-340 costs
-router.get(`${P}/costs`, ...admin, ...perm('business.view'), h(req => upkeep.costs(B(req), req.query)));
+// G6-R42 (D-1822): spend figures are finance data; the totals and the
+// per-unit breakdown need finance read, not just business view. The
+// alerts POST stays ungated: it returns only counts, no spend figures.
+router.get(`${P}/costs`, ...admin, requireFinanceRead(), ...perm('business.view'), h(req => upkeep.costs(B(req), req.query)));
 router.post(`${P}/costs/alerts`, ...adminW, ...perm('business.edit_profile'), h(req => upkeep.budgetAlerts(B(req), req.query)));
-router.get(`${P}/p/:propertyId/unit-spend`, ...admin, ...perm('business.view'), h(req => upkeep.unitSpend(B(req), req.params.propertyId, U(req), R(req), req.query)));
-router.get(`${P}/invoices`, ...admin, ...perm('invoices.view'), h(req => upkeep.invoices(B(req), req.query)));
+router.get(`${P}/p/:propertyId/unit-spend`, ...admin, requireFinanceRead(), ...perm('business.view'), h(req => upkeep.unitSpend(B(req), req.params.propertyId, U(req), R(req), req.query)));
+// 340 reserve ledger (G6-R29, D-1818, D-1853): admin-only, like costs.
+router.get(`${P}/p/:propertyId/reserve`, ...admin, ...perm('business.view'), h(req => upkeep.reserveMovements(B(req), req.params.propertyId, U(req), R(req))));
+router.post(`${P}/p/:propertyId/reserve`, ...adminW, ...perm('business.edit_profile'), h(made(req => upkeep.addReserveMovement(B(req), req.params.propertyId, U(req), req.body))));
+router.get(`${P}/invoices`, ...admin, ...perm('invoices.view'), h(req => upkeep.invoices(B(req), req.query, U(req), R(req))));
 router.post(`${P}/invoices`, ...adminW, ...perm('invoices.create'), h(made(req => upkeep.addInvoice(B(req), U(req), req.body))));
 router.post(`${P}/invoices/:invoiceId/decision`, ...adminW, ...perm('invoices.create'), h(req => upkeep.decideInvoice(B(req), req.params.invoiceId, U(req), req.body)));
 // 341-345 incidents

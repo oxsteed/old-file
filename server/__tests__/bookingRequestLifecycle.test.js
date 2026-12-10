@@ -109,10 +109,15 @@ describe('bookingRequestLifecycle', () => {
       // G5-39: listIncomingForProvider runs validateBookingSlot per
       // pending/counter_proposed row (one overlap query each). No overlap.
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [] });
+      .mockResolvedValueOnce({ rows: [] })
+      // D-1856 (G5-R5): row 'b' carries a conversation_id, so the
+      // mutation gate looks the conversation up before the helper
+      // shortcut; it is helper-owned with no business, so canRespond
+      // stays true.
+      .mockResolvedValueOnce({ rows: [{ helper_id: 'h1', business_id: null }] });
 
     const rows = await lifecycle.listIncomingForProvider('h1');
-    expect(pool.query).toHaveBeenCalledTimes(4);
+    expect(pool.query).toHaveBeenCalledTimes(5);
     const bizSql = pool.query.mock.calls[0][0];
     expect(bizSql).toMatch(/businesses/);
     const sql = pool.query.mock.calls[1][0];

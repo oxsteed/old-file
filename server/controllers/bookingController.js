@@ -8,6 +8,7 @@ const { sendValidationError, sendError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { uuidv4 } = require('../utils/uuid');
 const { sendNotification } = require('../services/notificationService');
+const { routeTarget } = require('../services/businessOwner/teamCommon');
 const { broadcastToUser } = require('../services/socketService');
 const recipientSvc = require('../services/bookingRecipientService');
 const bookingLifecycle = require('../services/bookingRequestLifecycle');
@@ -1145,6 +1146,7 @@ exports.acceptBookingRequest = async (req, res) => {
         actorId,
         actorType: 'helper',
         appointmentSource: 'calendar_accept',
+        overrideTimeOff: req.body?.override_time_off === true,
       });
     } catch (e) {
       const status = e.status || 400;
@@ -1215,6 +1217,26 @@ exports.declineBookingRequest = async (req, res) => {
     }
 
     const updated = result.booking;
+    // G5-R3 (D-1837): a dispatched decline returned the request to the
+    // queue instead of declining it — no customer decline notice, no chat
+    // post, and the manager hears about it instead.
+    if (result.returned) {
+      try {
+        const target = await routeTarget(pool, updated.business_id, booking.helper_id);
+        if (target) {
+          await sendNotification({
+            userId: target, type: 'booking_dispatch_returned',
+            data: { bookingId: updated.id, business_id: updated.business_id, returnedBy: actorId },
+            action_url: `/business/${updated.business_id}/workspace/my-work`,
+            idempotencyKey: `dispatch-return:${updated.id}:${actorId}`,
+          });
+        }
+      } catch (e) {
+        logger.warn('Dispatch return manager notification failed', { error: e.message });
+      }
+      logger.info('Dispatched booking returned to queue', { bookingId, actorId });
+      return res.json({ success: true, data: transformBooking(updated), returned: true });
+    }
     await notifyCustomerOfBookingResponse(booking.customer_id, updated, 'declined');
 
     if (updated.conversation_id || updated.guest_session_id) {
@@ -1424,6 +1446,27 @@ exports.helperCancelAcceptedBooking = async (req, res) => {
   }
 };
 
+// D-1857 (G5-R6, D-1813): is the member qualified for the booking's
+// service, via the same fitFor check the appointment queue uses? Returns
+// null when the booking has no usable slot or no service, so the check is
+// skipped rather than guessed. The business owner always counts as
+// qualified.
+async function isQualifiedForBooking(booking, memberId) {
+  if (!booking.business_id) return null;
+  const slot = bookingLifecycle.parseBookingSlot(booking);
+  if (!slot || !booking.service_id) return null;
+  const { rows: [owner] } = await pool.query(
+    'SELECT 1 FROM businesses WHERE id = $1 AND user_id = $2 AND is_active = TRUE',
+    [booking.business_id, memberId]
+  );
+  if (owner) return true;
+  const { fitFor } = require('../services/businessOwner/teamCommon');
+  const fits = await fitFor(pool, booking.business_id, [memberId], {
+    start_time: slot.startDate, end_time: slot.endDate, service_id: booking.service_id, id: '',
+  });
+  return fits[0] ? Boolean(fits[0].qualified) : null;
+}
+
 /**
  * G-37: transfer an accepted booking to another eligible provider.
  * Preserves the booking (status stays accepted), its deposit (payment_*
@@ -1479,15 +1522,28 @@ exports.transferBookingRequest = async (req, res) => {
       return sendError(res, 404, 'New provider not found');
     }
     if (booking.business_id) {
+      // D-1856 (G5-R5): an expired member (either expiry column) is not
+      // an eligible transfer target, even though the picker hides them.
       const { rows: [membership] } = await pool.query(
         `SELECT 1 FROM businesses WHERE id = $1 AND user_id = $2 AND is_active = TRUE
           UNION
          SELECT 1 FROM business_members
-          WHERE business_id = $1 AND member_id = $2 AND status = 'active'`,
+          WHERE business_id = $1 AND member_id = $2 AND status = 'active'
+            AND (access_valid_until IS NULL OR access_valid_until > NOW())
+            AND (expires_at IS NULL OR expires_at > NOW())`,
         [booking.business_id, newHelperId]
       );
       if (!membership) {
         return sendError(res, 400, 'New provider is not a member of this business', 'transfer_target_ineligible');
+      }
+      // D-1857 (G5-R6, D-1813): an unqualified member needs an explicit
+      // override, recorded in the audit trail with the manager.
+      const qualified = await isQualifiedForBooking(booking, newHelperId);
+      if (qualified === false && !req.body?.override_unqualified) {
+        return sendError(res, 409, 'New provider is not qualified for this service. Pass override_unqualified to transfer anyway.', 'transfer_unqualified');
+      }
+      if (qualified === false) {
+        await logBookingAudit(bookingId, 'transfer_override_unqualified', actorId, 'manager', 'accepted', 'accepted');
       }
     } else {
       const access = require('../services/access/accessService');
@@ -1579,9 +1635,23 @@ exports.transferBookingRequest = async (req, res) => {
     }
 
     logger.info('Booking transferred', { bookingId, actorId, previousHelperId, newHelperId });
+    // D-1861 (G5-R18): when the booking carries a converted OxSteed job,
+    // the new provider receives the job handoff with the transfer, so the
+    // replacement starts with what was done and what is still open.
+    // Best-effort: a handoff failure never fails the transfer.
+    let handoff = null;
+    if (updated.converted_to_job_id) {
+      try {
+        const { jobHandoff } = require('../services/businessOwner/workCommsService');
+        handoff = await jobHandoff(updated.converted_to_job_id, newHelperId);
+      } catch (e) {
+        logger.warn('Transfer handoff unavailable', { bookingId, error: e.message });
+      }
+    }
     res.json({
       success: true,
       data: transformBooking(updated),
+      ...(handoff ? { handoff } : {}),
     });
   } catch (err) {
     logger.error('Error transferring booking', { error: err.message });
@@ -1631,15 +1701,43 @@ exports.dispatchBookingRequest = async (req, res) => {
       return sendError(res, 400, 'The customer cannot be the provider', 'validation_failed');
     }
 
+    // D-1856 (G5-R5): an expired member (either expiry column) is not an
+    // eligible dispatch target, even though the picker hides them.
     const { rows: [membership] } = await pool.query(
       `SELECT 1 FROM businesses WHERE id = $1 AND user_id = $2 AND is_active = TRUE
         UNION
        SELECT 1 FROM business_members
-        WHERE business_id = $1 AND member_id = $2 AND status = 'active'`,
+        WHERE business_id = $1 AND member_id = $2 AND status = 'active'
+          AND (access_valid_until IS NULL OR access_valid_until > NOW())
+          AND (expires_at IS NULL OR expires_at > NOW())`,
       [booking.business_id, memberId]
     );
     if (!membership) {
       return sendError(res, 400, 'Member is not part of this business', 'dispatch_target_ineligible');
+    }
+
+    // D-1857 (G5-R6, D-1813): an unqualified member needs an explicit
+    // override, recorded in the audit trail with the manager.
+    const qualified = await isQualifiedForBooking(booking, memberId);
+    if (qualified === false && !req.body?.override_unqualified) {
+      return sendError(res, 409, 'Member is not qualified for this service. Pass override_unqualified to dispatch anyway.', 'dispatch_unqualified');
+    }
+    if (qualified === false) {
+      await logBookingAudit(bookingId, 'dispatch_override_unqualified', actorId, 'manager', 'pending', 'pending');
+    }
+
+    // D-1858 (G5-R7): remember the previous dispatch holder so a
+    // re-dispatch can tell them the booking moved.
+    const previousHelperId = booking.dispatch_status === 'pending' ? booking.helper_id : null;
+
+    // G5-R2 (D-1831): dispatching a member who is on approved time-off for
+    // the booking's slot fails closed, the same way the appointment claim
+    // path does. An explicit override still dispatches it and is recorded
+    // in the audit log.
+    const overrideTimeOff = req.body?.override_time_off === true;
+    const fit = await bookingLifecycle.bookingTimeOffFit(pool, booking, memberId);
+    if (fit?.time_off && !overrideTimeOff) {
+      return sendError(res, 409, 'Member is on approved time off for this booking', 'on_time_off');
     }
 
     const updatedResult = await withTransaction(pool, async (client) => {
@@ -1667,15 +1765,42 @@ exports.dispatchBookingRequest = async (req, res) => {
     }
 
     await logBookingAudit(bookingId, 'dispatched', actorId, 'helper', 'pending', 'pending');
+    if (overrideTimeOff && fit?.time_off) {
+      await logBookingAudit(bookingId, 'dispatch_time_off_override', actorId, 'helper', 'pending', 'pending');
+    }
     try {
       broadcastToUser(memberId, 'booking:updated', { bookingId: booking.id, status: 'pending' });
+      // G5-R4 (D-1840): helpers open their calendar booking requests; any
+      // other member lands on the business workspace board, where the
+      // dispatched request shows — the customer calendar has no trace of it.
+      let dispatchActionUrl = '/calendar?tab=bookingRequests';
+      try {
+        const { rows: [targetUser] } = await pool.query('SELECT role FROM users WHERE id=$1', [memberId]);
+        if (targetUser && !['helper', 'helper_pro', 'broker'].includes(targetUser.role)) {
+          dispatchActionUrl = `/business/${booking.business_id}/workspace/my-work`;
+        }
+      } catch (e) {
+        logger.warn('Dispatch deep link fell back to the calendar', { error: e.message });
+      }
       await sendNotification({
         userId: memberId,
         type: 'booking_dispatched',
         body: `${booking.service_name}, ${booking.requested_date} ${booking.requested_start_time}-${booking.requested_end_time}`,
         data: { bookingId: booking.id, dispatchedBy: actorId },
-        action_url: '/calendar?tab=bookingRequests',
+        action_url: dispatchActionUrl,
       });
+      // D-1858 (G5-R7): a re-dispatch tells the previous holder the
+      // booking moved, so they do not travel to a job they no longer hold.
+      if (previousHelperId && String(previousHelperId) !== String(memberId)) {
+        broadcastToUser(previousHelperId, 'booking:updated', { bookingId: booking.id, status: 'pending' });
+        await sendNotification({
+          userId: previousHelperId,
+          type: 'booking_dispatched',
+          body: `${booking.service_name}, ${booking.requested_date} was reassigned to another team member.`,
+          data: { bookingId: booking.id, dispatchedBy: actorId, reassigned: true },
+          action_url: '/calendar?tab=bookingRequests',
+        });
+      }
     } catch (e) {
       logger.warn('Failed to notify member of booking dispatch', { error: e.message });
     }
@@ -1688,6 +1813,57 @@ exports.dispatchBookingRequest = async (req, res) => {
   } catch (err) {
     logger.error('Error dispatching booking', { error: err.message });
     sendError(res, 500, 'Failed to dispatch booking');
+  }
+};
+
+/**
+ * G5-R3 (slice B, D-1837): return a dispatched booking to the queue.
+ * Manager-gated (same gate as dispatch). The manager who dispatched it is
+ * the actor; the booking's owner is notified so the queue gets re-worked.
+ */
+exports.returnDispatch = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    const actorId = req.user.id;
+    const { reason } = req.body || {};
+
+    const booking = await bookingLifecycle.loadBooking(bookingId);
+    if (!booking) {
+      return sendError(res, 404, 'Booking request not found');
+    }
+    if (!(await bookingLifecycle.isBookingManagerForBooking(actorId, booking))) {
+      return sendError(res, 403, 'Only the provider or a business manager can return this booking to the queue', 'forbidden');
+    }
+
+    let result;
+    try {
+      result = await bookingLifecycle.returnDispatchToQueue({
+        booking, actorId, actorType: 'helper', reason: reason || null,
+      });
+    } catch (e) {
+      const status = e.status || 400;
+      return sendError(res, status, e.message || 'Cannot return booking to queue', e.code);
+    }
+
+    try {
+      const target = await routeTarget(pool, booking.business_id, booking.helper_id);
+      if (target) {
+        await sendNotification({
+          userId: target, type: 'booking_dispatch_returned',
+          data: { bookingId: booking.id, business_id: booking.business_id, returnedBy: actorId },
+          action_url: `/business/${booking.business_id}/workspace/my-work`,
+          idempotencyKey: `dispatch-return:${booking.id}:${actorId}`,
+        });
+      }
+    } catch (e) {
+      logger.warn('Dispatch return manager notification failed', { error: e.message });
+    }
+
+    logger.info('Booking dispatch returned to queue', { bookingId, actorId });
+    res.json({ success: true, data: transformBooking(result.booking), returned: true });
+  } catch (err) {
+    logger.error('Error returning booking to queue', { error: err.message });
+    sendError(res, 500, 'Failed to return booking to queue');
   }
 };
 

@@ -9,7 +9,27 @@ const { copyObject, deleteFile, getPublicUrl } = require('../utils/storage');
 const { uploadFilesOrThrow } = require('../utils/uploadBatch');
 const { notifyIntakeReceived } = require('../utils/intakeNotifications');
 const { sendNotification } = require('../services/notificationService');
+const permissionsService = require('../services/permissionsService');
+const { autoRouteEmergency } = require('../services/propertyManager/workService');
+const { deliverOccupantNotice } = require('../utils/propertyOccupantNotice');
 const logger = require('../utils/logger');
+
+// G6-R46 (D-1827): the legacy maintenance-request routes carry no
+// business id in the path for single-request reads/writes, so no
+// route-level requireBusinessAccess can resolve a permission set. The
+// controller resolves the caller's effective set once the request's
+// business is known. The business owner holds every permission.
+async function requireTeamPermission(businessId, userId, code) {
+  const { rows: [biz] } = await pool.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
+  if (biz && String(biz.user_id) === String(userId)) return;
+  const { rows: [m] } = await pool.query(
+    `SELECT id, role FROM business_members WHERE business_id=$1 AND member_id=$2
+     AND status='active' AND member_id IS NOT NULL AND (access_valid_until IS NULL OR access_valid_until > NOW()) AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1`,
+    [businessId, userId]);
+  if (!m) throw new AppError('Not authorized', 403, 'forbidden');
+  const { permissions } = await permissionsService.getEffectivePermissions({ businessId, userId, role: m.role, membershipId: m.id });
+  if (!permissions.has(code)) throw new AppError('You do not have permission to do this', 403, 'permission_denied');
+}
 
 const VALID_STATUSES = new Set([
   'reported',
@@ -282,15 +302,29 @@ exports.createRequest = async (req, res, next) => {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      // D-1844: resolve the unit from the submitted label within the
+      // property. Exactly one case-insensitive match sets unit_id; zero
+      // matches or more than one leaves it NULL and records the outcome,
+      // never a guess.
+      const unitLabel = trimString(req.body.unit_label || req.body.unitLabel, 100) || null;
+      let unitId = null;
+      if (propertyId && unitLabel) {
+        const { rows: units } = await client.query(
+          'SELECT id FROM property_portfolio_units WHERE property_id=$1 AND LOWER(unit_label)=LOWER($2)',
+          [propertyId, unitLabel]
+        );
+        if (units.length === 1) { unitId = units[0].id; templateIntake.unit_resolution = 'matched'; }
+        else templateIntake.unit_resolution = units.length === 0 ? 'unmatched' : 'ambiguous';
+      }
       const { rows: [request] } = await client.query(
         `INSERT INTO property_maintenance_requests (
            business_id, owner_id, requester_id, urgency, issue_category, title, description,
            property_label, unit_label, access_notes, preferred_times, permission_to_enter,
            contact_name, contact_email, contact_phone, photo_urls, workflow_stage,
            intake_channel, billable_party, template_intake, sla_target_at, follow_up_due_at,
-           property_id
+           property_id, unit_id
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20::jsonb,$21,$22,$23)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20::jsonb,$21,$22,$23,$24)
          RETURNING *`,
         [
           business.id,
@@ -301,7 +335,7 @@ exports.createRequest = async (req, res, next) => {
           title,
           description,
           trimString(req.body.property_label || req.body.propertyLabel, 200) || null,
-          trimString(req.body.unit_label || req.body.unitLabel, 100) || null,
+          unitLabel,
           trimString(req.body.access_notes || req.body.accessNotes, 2000) || null,
           trimString(req.body.preferred_times || req.body.preferredTimes, 1200) || null,
           req.body.permission_to_enter === true || req.body.permission_to_enter === 'true',
@@ -316,6 +350,7 @@ exports.createRequest = async (req, res, next) => {
           slaTargetAt,
           followUpDueAt,
           propertyId,
+          unitId,
         ]
       );
       await insertEvent(client, request.id, req.user.id, 'created', null, 'reported', 'Tenant submitted maintenance request');
@@ -323,6 +358,9 @@ exports.createRequest = async (req, res, next) => {
       // Notify the business owner: submitted maintenance intakes must be observable.
       // Fire-and-forget: the helper never throws and never blocks the response.
       notifyIntakeReceived({ businessId: business.id, intakeId: request.id, area: 'maintenance' });
+      // D-1845: an emergency-urgency intake auto-runs the emergency route
+      // immediately instead of waiting for a human click or the SLA breach.
+      if (urgency === 'emergency') autoRouteEmergency(business.id, request);
       return res.status(201).json({ request: await withHydratedPhotos(request) });
     } catch (err) {
       await client.query('ROLLBACK');
@@ -347,6 +385,9 @@ exports.listBusinessRequests = async (req, res, next) => {
     const propertyId = typeof req.query.property_id === 'string' && /^[0-9a-f-]{36}$/i.test(req.query.property_id)
       ? req.query.property_id
       : null;
+    // G6-8 (slice E): pagination; default page size preserved at 100.
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 100);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
     const params = [businessId];
     let where = 'WHERE r.business_id = $1';
     if (status) {
@@ -357,6 +398,7 @@ exports.listBusinessRequests = async (req, res, next) => {
       params.push(propertyId);
       where += ` AND r.property_id = $${params.length}`;
     }
+    params.push(limit, offset);
 
     const { rows } = await pool.query(
       `SELECT r.*, u.first_name, u.last_name, u.email AS requester_email,
@@ -381,7 +423,7 @@ exports.listBusinessRequests = async (req, res, next) => {
          END,
          r.sla_target_at ASC NULLS LAST,
          r.created_at DESC
-       LIMIT 100`,
+       LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
 
@@ -406,17 +448,45 @@ exports.listBusinessRequests = async (req, res, next) => {
       statsParams
     );
 
+    // G6-R1 (D-1819/D-1820): the maintenance tab's Convert button needs to
+    // know, per row, whether converting is blocked for this viewer, and
+    // why — so the button can be disabled with the reason instead of
+    // 409ing after the click. Same rules as convertToJob, computed here
+    // from the pre-strip rows (the finance strip below removes the
+    // estimate the threshold rule reads).
+    const { rows: props } = await pool.query(
+      'SELECT id, approval_threshold_cents, owner_user_id FROM properties WHERE business_id=$1', [businessId]);
+    const { rows: [biz] } = await pool.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
+    const thresholds = new Map(props.map(p => [String(p.id), p]));
+    const isOwnerViewer = (row) => String(req.user.id) === String(biz?.user_id)
+      || (row.property_id && String(thresholds.get(String(row.property_id))?.owner_user_id || '') === String(req.user.id));
+    const convertBlockedReason = (row) => {
+      if (row.approval_status === 'declined') return 'owner_approval_declined';
+      if (row.approval_status === 'pending') return 'owner_approval_pending';
+      const p = row.property_id ? thresholds.get(String(row.property_id)) : null;
+      if (!p || p.approval_threshold_cents == null) return null;
+      const amount = row.estimated_cost != null ? Math.round(Number(row.estimated_cost) * 100) : null;
+      const covered = row.approval_status === 'approved' && amount != null && (row.approval_amount_cents ?? 0) >= amount;
+      if (amount == null || (amount > p.approval_threshold_cents && !covered)) {
+        return isOwnerViewer(row) ? null : 'owner_approval_required';
+      }
+      return null;
+    };
+    const reasons = new Map(rows.map(r => [String(r.id), convertBlockedReason(r)]));
+
     // G-8: cost totals are finance data; hide them from team members
     // without finance read instead of returning them to any member.
     const canReadFinance = await canReadBusinessFinance(req.user.id, businessId);
-    const requests = await withHydratedPhotosList(rows);
+    const requests = (await withHydratedPhotosList(rows)).map(r => ({ ...r, convert_blocked_reason: reasons.get(String(r.id)) ?? null }));
     if (!canReadFinance) {
       return res.json({
         requests: requests.map(withoutCosts),
         stats: { ...stats, actual_cost_total: null },
+        limit,
+        offset,
       });
     }
-    return res.json({ requests, stats });
+    return res.json({ requests, stats, limit, offset });
   } catch (err) {
     next(err);
   }
@@ -490,6 +560,9 @@ exports.getRequest = async (req, res, next) => {
     if (!request) throw new AppError('Maintenance request not found', 404, 'not_found');
     const isTeam = String(request.business_owner_id) === String(req.user.id)
       || Boolean(await canAccessBusinessTeam(req.user.id, request.business_id));
+    // G6-R46 (D-1827): team reads of a single request need business.view;
+    // the requester and the assigned helper pass through unchanged.
+    if (isTeam) await requireTeamPermission(request.business_id, req.user.id, 'business.view');
     const tenantOnly = !isTeam && String(request.assigned_helper_id || '') !== String(req.user.id);
     const { rows: events } = await pool.query(
       `SELECT e.*, u.first_name, u.last_name
@@ -530,6 +603,10 @@ exports.updateRequest = async (req, res, next) => {
     if (!access && existing.assigned_helper_id !== req.user.id) {
       throw new AppError('Not authorized', 403, 'forbidden');
     }
+    // G6-R46 (D-1827): team mutations of a request need
+    // jobs.change_status; the assigned-helper path passes through
+    // unchanged.
+    if (access) await requireTeamPermission(existing.business_id, req.user.id, 'jobs.change_status');
     // WP-057: an assigned helper who is not on the business team may progress
     // the work but cannot reassign it or write the business's internal notes.
     if (!access) {
@@ -724,18 +801,15 @@ exports.updateRequest = async (req, res, next) => {
     // silent so the occupant is not spammed. Never notifies the actor
     // about their own change. Fire-and-forget: never blocks the update.
     // Batch J (349) extends this same hook to tenant-visible note updates.
+    // D-1852: an occupant with no account is reached on the stored
+    // contact (email/phone) per best_update_channel instead of being
+    // silently skipped; the helper never throws.
     const requester = request.requester_id || null;
-    if (statusChanged && requester && String(requester) !== String(req.user.id)) {
-      sendNotification({
-        userId: requester,
+    if (statusChanged && String(requester || '') !== String(req.user.id)) {
+      deliverOccupantNotice(request, {
         type: 'property_request_status',
-        data: {
-          request_id: String(request.id),
-          business_id: String(request.business_id),
-          title: request.title || '',
-          status: nextStatus,
-        },
-        action_url: `/business/${request.business_id}/maintenance-request`,
+        data: { request_id: String(request.id), business_id: String(request.business_id), title: request.title || '', status: nextStatus },
+        actionUrl: `/business/${request.business_id}/maintenance-request`,
         idempotencyKey: `property-request-status:${request.id}:${nextStatus}:${request.status_updated_at ? new Date(request.status_updated_at).getTime() : Date.now()}`,
       }).catch((err) => logger.warn('[maintenance] requester status notification failed', {
         requestId: request.id,
@@ -747,17 +821,11 @@ exports.updateRequest = async (req, res, next) => {
     // the status notice above already covers an update that also changes
     // the status, and owner-only notes stay silent.
     const notesChanged = (existing.tenant_visible_notes || '') !== (tenantVisibleNotes || '');
-    if (!statusChanged && notesChanged && requester && String(requester) !== String(req.user.id)) {
-      sendNotification({
-        userId: requester,
+    if (!statusChanged && notesChanged && String(requester || '') !== String(req.user.id)) {
+      deliverOccupantNotice(request, {
         type: 'property_request_status',
-        data: {
-          request_id: String(request.id),
-          business_id: String(request.business_id),
-          title: request.title || '',
-          status: nextStatus,
-        },
-        action_url: `/business/${request.business_id}/maintenance-request`,
+        data: { request_id: String(request.id), business_id: String(request.business_id), title: request.title || '', status: nextStatus },
+        actionUrl: `/business/${request.business_id}/maintenance-request`,
         idempotencyKey: `property-request-note:${request.id}:${request.updated_at ? new Date(request.updated_at).getTime() : Date.now()}`,
       }).catch((err) => logger.warn('[maintenance] requester note notification failed', {
         requestId: request.id,
@@ -791,7 +859,20 @@ exports.convertToJob = async (req, res, next) => {
     if (!request) throw new AppError('Maintenance request not found', 404, 'not_found');
     const access = await canAccessBusinessTeam(req.user.id, request.business_id);
     if (!access) throw new AppError('Not authorized', 403, 'forbidden');
+    // G6-R46 (D-1827): converting a request is a job mutation.
+    await requireTeamPermission(request.business_id, req.user.id, 'jobs.change_status');
     if (request.job_id) throw new AppError('Request already has a job', 409, 'state_conflict');
+    // G6-R4 (slice E, D-1867): a duplicate-linked request must not convert;
+    // the duplicate stays open for its own triage. Slice A owns the G6-R1
+    // changes on this same function; this check is the duplicate leg only.
+    if (request.duplicate_of_id) throw new AppError('Request is a duplicate of another request', 409, 'duplicate_request');
+
+    // G6-R1 (D-1819): the legacy convert path published an open-budget
+    // public job with no threshold, approval, or impersonation check. A
+    // declined or pending approval refuses outright, for every caller:
+    // converting past it would bypass the owner's decision itself.
+    if (request.approval_status === 'declined') throw new AppError('Owner approval was declined for this request', 409, 'owner_approval_declined');
+    if (request.approval_status === 'pending') throw new AppError('Owner approval is still pending for this request', 409, 'owner_approval_pending');
 
     // G-17: carry the canonical property onto the job. The property's
     // address is the job location when one is linked; the free-text
@@ -810,6 +891,28 @@ exports.convertToJob = async (req, res, next) => {
     // to an active property first.
     if (property && property.status === 'archived') throw new AppError('Property is archived', 409, 'property_archived');
 
+    // G6-R1 (D-1819): the issueWorkOrder over-threshold rule, applied to
+    // the convert. The job is open-budget, so the amount is the request's
+    // estimated cost when one is recorded, and unbounded when none is:
+    // with no estimate any set threshold (including the $0 fail-closed
+    // default) blocks a non-owner converter. An approved approval only
+    // covers the convert when its amount reaches the estimate.
+    if (property && property.approval_threshold_cents != null) {
+      const amount = request.estimated_cost != null ? Math.round(Number(request.estimated_cost) * 100) : null;
+      const covered = request.approval_status === 'approved' && amount != null && (request.approval_amount_cents ?? 0) >= amount;
+      const over = amount == null || (amount > property.approval_threshold_cents && !covered);
+      if (over) {
+        // D-498: an owner converting their own spend self-approves; the
+        // approval is recorded (auditable) instead of pending on another
+        // approver. A non-owner converter still stops at 409.
+        const ownerUserId = property.owner_user_id || request.business_owner_id;
+        if (String(req.user.id) !== String(ownerUserId)) throw new AppError('This repair is over the approval limit. Ask the owner to approve it first.', 409, 'owner_approval_required');
+        await client.query(`UPDATE property_maintenance_requests SET approval_status='approved', approval_amount_cents=$2, approval_decided_by=$3, approval_decided_at=NOW(), updated_at=NOW() WHERE id=$1`, [request.id, amount, req.user.id]);
+        await insertEvent(client, request.id, req.user.id, 'approval_self_approved', request.status, request.status, null, { amount_cents: amount, threshold_cents: property.approval_threshold_cents });
+        request.approval_status = 'approved'; request.approval_amount_cents = amount;
+      }
+    }
+
     // Review P2-9-F10: this used to INSERT into jobs directly, skipping the
     // shared job-posting validation. Run the constructed input through the
     // same schema POST /api/jobs uses so invalid jobs fail fast at 422.
@@ -826,10 +929,18 @@ exports.convertToJob = async (req, res, next) => {
       category_name: request.issue_category,
       budget_type: 'open',
       urgency: request.urgency === 'emergency' || request.urgency === 'urgent' ? 'asap' : 'flexible',
-      location_address: request.property_label || request.address_street || null,
-      location_city: request.address_city || null,
-      location_state: request.address_state || null,
-      location_zip: request.address_zip || null,
+      // D-1884 (G6-R1 integration fix): the location used to come from
+      // the business address alone, so a business with no stored address
+      // could never convert — the shared job schema requires
+      // location_city and the convert failed 422 on every such business.
+      // The linked property's address is now the location (G-17: the
+      // property's address is the job location when one is linked),
+      // falling back to the business address, which is also the only
+      // source of country (properties do not store one).
+      location_address: property?.address || request.property_label || request.address_street || null,
+      location_city: property?.address_city || request.address_city || null,
+      location_state: property?.address_state || request.address_state || null,
+      location_zip: property?.address_zip || request.address_zip || null,
       location_country: request.address_country || null,
       scheduled_date: request.scheduled_start_at ? new Date(request.scheduled_start_at).toISOString().slice(0, 10) : null,
       scheduled_time: request.scheduled_start_at || null,
@@ -955,17 +1066,29 @@ exports.convertToJob = async (req, res, next) => {
 
 exports.listMyRequests = async (req, res, next) => {
   try {
+    // G6-8 (slice E): pagination; default page size preserved at 100.
+    // The optional business_id filter lets the per-business history page
+    // server-side instead of paging an unfiltered list and filtering
+    // client-side.
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 100);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
+    const businessId = Number(req.query.business_id);
+    const scoped = Number.isInteger(businessId) && businessId > 0;
     const { rows } = await pool.query(
       `SELECT r.*, b.business_name
        FROM property_maintenance_requests r
        JOIN businesses b ON b.id = r.business_id
-       WHERE r.requester_id = $1
+       WHERE r.requester_id = $1 ${scoped ? 'AND r.business_id = $4' : ''}
        ORDER BY r.created_at DESC
-       LIMIT 100`,
-      [req.user.id]
+       LIMIT $2 OFFSET $3`,
+      scoped ? [req.user.id, limit, offset, businessId] : [req.user.id, limit, offset]
+    );
+    const { rows: [total] } = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM property_maintenance_requests WHERE requester_id = $1 ${scoped ? 'AND business_id = $2' : ''}`,
+      scoped ? [req.user.id, businessId] : [req.user.id]
     );
     // WP-057: the requester's history never carries the business's internal notes.
-    return res.json({ requests: (await withHydratedPhotosList(rows)).map(forTenant) });
+    return res.json({ requests: (await withHydratedPhotosList(rows)).map(forTenant), total: total.total, limit, offset });
   } catch (err) {
     next(err);
   }
@@ -975,16 +1098,23 @@ exports.listMyRequests = async (req, res, next) => {
 // requester's history and must not silently change meaning by account role.
 exports.listAssignedRequests = async (req, res, next) => {
   try {
+    // G6-8 (slice E): pagination; default page size preserved at 100.
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 100);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
     const { rows } = await pool.query(
       `SELECT r.*, b.business_name
          FROM property_maintenance_requests r
          JOIN businesses b ON b.id = r.business_id
         WHERE r.assigned_helper_id = $1
         ORDER BY COALESCE(r.scheduled_start_at, r.created_at) ASC
-        LIMIT 100`,
+        LIMIT $2 OFFSET $3`,
+      [req.user.id, limit, offset]
+    );
+    const { rows: [total] } = await pool.query(
+      'SELECT COUNT(*)::int AS total FROM property_maintenance_requests WHERE assigned_helper_id = $1',
       [req.user.id]
     );
-    return res.json({ requests: await withHydratedPhotosList(rows) });
+    return res.json({ requests: await withHydratedPhotosList(rows), total: total.total, limit, offset });
   } catch (err) {
     next(err);
   }

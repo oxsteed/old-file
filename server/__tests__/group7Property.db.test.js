@@ -73,6 +73,10 @@ describeDb('Group 7: property manager', () => {
     expect((await request(app).post(`${B()}/requests/${dup}/duplicate`).set(as(staff)).send({ duplicate_of_id: reqId }).expect(200)).body.duplicate_of_id).toBe(reqId);
     await request(app).post(`${B()}/requests/${reqId}/duplicate`).set(as(staff)).send({ duplicate_of_id: dup }).expect(409);
     vendorId = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'Pipe Pros', trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    // G6-R5 (slice E): new vendors default to pending; a vendor must be
+    // approved before it can quote. Old Pipes below stays pending (and
+    // its insurance is expired), so its quote still 409s.
+    await request(app).patch(`${B()}/vendors/${vendorId}`).set(as(manager)).send({ status: 'approved' }).expect(200);
     const v2 = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'Old Pipes', trade: 'plumbing', insurance_expires_on: '2001-01-01' }).expect(201)).body.id;
     await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: v2, amount_cents: 100 }).expect(409);
     const q1 = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 80000 }).expect(201)).body.id;
@@ -94,7 +98,10 @@ describeDb('Group 7: property manager', () => {
     const inv = (await request(app).post(`${B()}/invoices`).set(as(manager)).send({ vendor_id: vendorId, work_order_id: wo.id, invoice_number: 'INV-1', amount_cents: 90000 }).expect(201)).body;
     expect(inv.match_status).toBe('over');
     await request(app).post(`${B()}/invoices`).set(as(manager)).send({ vendor_id: vendorId, work_order_id: wo.id, invoice_number: 'INV-1', amount_cents: 1 }).expect(409);
-    await request(app).post(`${B()}/invoices/${inv.id}/decision`).set(as(manager)).send({ decision: 'approved' }).expect(200);
+    // G6-R44 (slice A): the manager created this over-limit invoice, so
+    // they cannot decide it; the business owner decides it instead.
+    await request(app).post(`${B()}/invoices/${inv.id}/decision`).set(as(manager)).send({ decision: 'approved' }).expect(403);
+    await request(app).post(`${B()}/invoices/${inv.id}/decision`).set(as(owner)).send({ decision: 'approved' }).expect(200);
     const costs = (await request(app).get(`${B()}/costs`).set(as(manager)).expect(200)).body;
     const row = costs.properties.find(p => p.id === pid);
     expect(row).toMatchObject({ month_spend_cents: 90000, over_budget: false, reserve_funded_pct: 25, reserve_short_cents: 150000 });

@@ -3,7 +3,7 @@ const { attributePromotionJobHire } = require('../analytics/promotionAttribution
 const { scoreAndMatch } = require('../services/matchService');
 const { uploadFile, getPublicUrl, deleteFile } = require('../utils/storage');
 const logger = require('../utils/logger');
-const { fuzzCoords, confirmAttendance } = require('../models/jobModel');
+const { fuzzCoords, confirmAttendance, confirmAttendanceByCustomer } = require('../models/jobModel');
 const { withTransaction, withJobTransaction } = require('../utils/transaction');
 const { captureAuthorizedPaymentWithClient, reconcileJobAuthorizationFromStripe } = require('../services/paymentCaptureService');
 const { assertNoPendingAdjustment } = require('../services/jobPaymentReauthorizationService');
@@ -1550,6 +1550,17 @@ exports.confirmJobAttendance = async (req, res, next) => {
     if (!['accepted', 'in_progress'].includes(job.status)) {
       throw new AppError(`Attendance cannot be confirmed in '${job.status}' state`, 400, 'invalid_job_state');
     }
+    // D-1855 (G5-R14): the scheduled-start window, mirroring arrival
+    // (jobStartGuard, 2 hours before start). A job with no schedule at
+    // all keeps the previous behavior (no time check).
+    const { start_at: startAt } = await jobStartGuard(id);
+    if (startAt) {
+      const { rows: [early] } = await pool.query(
+        `SELECT ($1::timestamptz - $2::interval) > NOW() AS too_early`, [startAt, ARRIVAL_EARLY_WINDOW]);
+      if (early?.too_early) {
+        throw new AppError('Attendance can be confirmed from 2 hours before the scheduled start', 409, 'attendance_too_early', { scheduled_start: new Date(startAt).toISOString() });
+      }
+    }
     let result;
     try {
       result = await confirmAttendance(id, req.user.id);
@@ -1557,6 +1568,47 @@ exports.confirmJobAttendance = async (req, res, next) => {
       throw new AppError('Cannot confirm attendance for this job.', 409, 'attendance_not_confirmed');
     }
     res.json({ message: 'Attendance confirmed', job: serializeJob(result, { user: req.user }) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// D-1855 (G5-R23): the client confirms the helper showed up, upgrading a
+// self-attested stamp to customer_confirmed. Optional, never a gate to
+// complete; the helper is notified so the upgrade is visible to them.
+exports.confirmJobAttendanceByCustomer = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { rows: jobRows } = await pool.query(
+      `SELECT id, client_id, assigned_helper_id, status, attendance_confirmed_at
+         FROM jobs WHERE id = $1 AND deleted_at IS NULL`,
+      [id]
+    );
+    const job = jobRows[0];
+    if (!job || String(job.client_id) !== String(req.user.id)) {
+      throw new AppError('Job not found or you are not the client', 404, 'job_not_found');
+    }
+    if (!job.attendance_confirmed_at) {
+      throw new AppError('Attendance has not been confirmed for this job yet', 409, 'attendance_not_confirmed');
+    }
+    let result;
+    try {
+      result = await confirmAttendanceByCustomer(id, req.user.id);
+    } catch (modelErr) {
+      throw new AppError('Attendance cannot be confirmed for this job.', 409, 'attendance_not_confirmed');
+    }
+    if (result.assigned_helper_id) {
+      await sendNotification({
+        userId: result.assigned_helper_id,
+        type: 'job_attendance_customer_confirmed',
+        data: { job_id: result.id },
+        action_url: `/jobs/${result.id}`,
+        idempotencyKey: `job-attendance-customer:${result.id}`,
+      }).catch((notifErr) => logger.warn('Failed to send customer attendance confirmation', {
+        jobId: result.id, error: notifErr.message,
+      }));
+    }
+    res.json({ message: 'Attendance confirmed by customer', job: serializeJob(result, { user: req.user }) });
   } catch (err) {
     next(err);
   }
@@ -1852,6 +1904,18 @@ async function completeJobCore({ job, jobId, asClient, actorUserId = null, req =
       [jobId]
     );
 
+    // G5-R20 (slice B, D-1839): completing the job completes the linked
+    // business appointment too, in the same transaction. The booking link
+    // is the join: a business appointment becomes a job through its booking.
+    await client.query(
+      `UPDATE business_appointments a
+          SET status = 'completed', updated_at = NOW()
+        WHERE a.id IN (SELECT business_appointment_id FROM booking_requests
+                        WHERE converted_to_job_id = $1 AND business_appointment_id IS NOT NULL)
+          AND a.status NOT IN ('completed', 'cancelled')`,
+      [jobId]
+    );
+
     // Increment helper's completed_jobs_count and refresh search_rank_boost
     // so their discovery rank reflects their track record immediately.
     if (rows[0].assigned_helper_id) {
@@ -1871,6 +1935,26 @@ async function completeJobCore({ job, jobId, asClient, actorUserId = null, req =
 
     const { emitDomainEvent, jobEventProps } = require('../growth/emit');
     await emitDomainEvent(client, 'job.completed', jobEventProps(rows[0]), { userId: actorUserId || rows[0].client_id });
+    // D-1855 (G5-R23): the completion audit records how attendance was
+    // attested (self_attested vs customer_confirmed), so a completion
+    // built on the helper's own word is visible as such. Best-effort:
+    // a revision-write failure must never fail the completion itself.
+    try {
+      const attestation = rows[0].metadata && typeof rows[0].metadata === 'object'
+        ? rows[0].metadata.attendance_attestation_method : null;
+      if (attestation) {
+        await client.query(
+          `INSERT INTO job_revisions
+             (job_id, version, revision, is_material, source, actor_id, actor_role, reason, changes, snapshot,
+              request_id, idempotency_key)
+           VALUES ($1, $2, $3, TRUE, 'system', $4, 'system', 'Job completed', $5::jsonb, NULL, NULL, NULL)`,
+          [jobId, rows[0].version, rows[0].revision, actorUserId || rows[0].client_id,
+            JSON.stringify({ attestation_method: attestation })]
+        );
+      }
+    } catch (auditErr) {
+      logger.warn('Failed to record completion attestation audit', { jobId, error: auditErr.message });
+    }
     return rows[0];
   }, 'complete_job');
 }

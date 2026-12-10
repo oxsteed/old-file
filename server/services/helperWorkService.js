@@ -118,7 +118,31 @@ async function listMaterials(jobId, userId) {
   const job = await jobFor(pool, jobId, userId);
   const { rows } = await pool.query(`SELECT m.*, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS recorded_by_name
     FROM helper_job_work_materials m LEFT JOIN users u ON u.id=m.recorded_by WHERE m.job_id=$1 ORDER BY m.created_at, m.id`, [job.id]);
-  return { materials: rows, total_cost_cents: rows.reduce((n, r) => n + Number(r.cost_cents || 0), 0) };
+  // D-1863 (G5-R24): the same visit's appointment materials are read here
+  // too, marked with their store, so the helper sees what the business
+  // logged on the appointment. Writes stay in their own store.
+  // D-1886 (integration fix): the lookup used to UNION the
+  // business_appointments id (uuid) with the legacy appointments id
+  // (bigint), which PostgreSQL refuses ("UNION types uuid and bigint
+  // cannot be matched"), so every materials list 500d. The legacy
+  // branch is dropped, not cast: the materials read below keys on
+  // business_appointment_materials.appointment_id, a uuid, so a bigint
+  // legacy id could never match anything there. A job whose visit lives
+  // only in the legacy appointments table has no appointment materials
+  // reachable through this store.
+  const { rows: apptRows } = await pool.query(
+    `SELECT a.id AS appointment_id FROM business_appointments a
+       JOIN booking_requests br ON br.business_appointment_id = a.id AND br.converted_to_job_id = $1 LIMIT 1`, [job.id]);
+  let extra = [];
+  if (apptRows[0]?.appointment_id) {
+    const { rows: am } = await pool.query(`SELECT m.id, m.name AS description, m.quantity, m.unit, m.cost_cents, m.note, m.created_at,
+        TRIM(CONCAT(u.first_name,' ',u.last_name)) AS recorded_by_name
+      FROM business_appointment_materials m LEFT JOIN users u ON u.id=m.recorded_by
+      WHERE m.appointment_id=$1 ORDER BY m.created_at`, [apptRows[0].appointment_id]);
+    extra = am.map((r) => ({ ...r, source: 'appointment', appointment_id: apptRows[0].appointment_id }));
+  }
+  const all = [...rows.map((r) => ({ ...r, source: 'job' })), ...extra];
+  return { materials: all, total_cost_cents: all.reduce((n, r) => n + Number(r.cost_cents || 0), 0) };
 }
 async function addMaterial(jobId, userId, body) {
   const description = materialText(body?.description, 200);

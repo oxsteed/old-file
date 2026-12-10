@@ -344,11 +344,15 @@ describe('shift conflict validation: approved labor borrows (finding 37)', () =>
 });
 
 describe('shift conflict validation on swap approval', () => {
+  // D-1838 (G5-R12): decideShiftSwap refuses a shift that already passed,
+  // so the swap fixture date must stay in the future; the file-wide DAY
+  // (2026-10-14) is now past and must not be used here.
+  const SWAP_DAY = new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString().slice(0, 10);
   function swapRow(overrides = {}) {
     return {
       id: 19, shift_id: 7, status: 'target_accepted',
       target_user_id: TARGET, assigned_user_id: STAFF,
-      shift_date: DAY, start_time: '09:00:00', end_time: '17:00:00',
+      shift_date: SWAP_DAY, start_time: '09:00:00', end_time: '17:00:00',
       location_id: null, restaurant_id: null,
       ...overrides,
     };
@@ -364,7 +368,7 @@ describe('shift conflict validation on swap approval', () => {
   test('approval is blocked when the target already has an overlapping shift', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [swapRow()] }) // swap + shift
-      .mockResolvedValueOnce({ rows: [{ id: 11, shift_date: DAY, start_time: '12:00:00', end_time: '20:00:00' }] }); // target's shifts
+      .mockResolvedValueOnce({ rows: [{ id: 11, shift_date: SWAP_DAY, start_time: '12:00:00', end_time: '20:00:00' }] }); // target's shifts
     const res = mockRes();
     await ctrl.approveShiftSwapRequest(approveReq(), res, next);
 
@@ -382,6 +386,15 @@ describe('shift conflict validation on swap approval', () => {
       .mockResolvedValueOnce({ rows: [] }) // target's approved time-off
       .mockResolvedValueOnce({ rows: [] }) // target's availability windows
       .mockResolvedValueOnce({ rows: [] }) // target's labor profile
+      // D-1835 (G5-R10): approve now moves the day's work with the shift.
+      // reassignShiftWork reads the business timezone and the shift
+      // window, then finds no appointments to move; all five of its
+      // reads resolve here so the two UPDATEs below keep their queued rows.
+      .mockResolvedValueOnce({ rows: [{ tz: 'UTC' }] }) // business timezone
+      .mockResolvedValueOnce({ rows: [{ start_at: `${SWAP_DAY}T09:00:00.000Z`, end_at: `${SWAP_DAY}T17:00:00.000Z` }] }) // shift window
+      .mockResolvedValueOnce({ rows: [] }) // staff appointments in the window
+      .mockResolvedValueOnce({ rows: [] }) // crew appointments in the window
+      .mockResolvedValueOnce({ rows: [] }) // cover's overlapping appointments
       .mockResolvedValueOnce({ rows: [] }) // shift reassignment
       .mockResolvedValueOnce({ rows: [{ id: 19, status: 'approved' }] }); // request close
     const res = mockRes();

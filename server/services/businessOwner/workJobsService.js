@@ -218,25 +218,74 @@ async function updateException(businessId, userId, ctx, exceptionId, body) {
     if (String(e.raised_by) === String(userId) && body.status !== 'acknowledged') fail(403, 'self_review');
     if (body.expectedVersion != null && Number(body.expectedVersion) !== e.version) fail(409, 'conflict');
     if (['resolved', 'dismissed'].includes(e.status)) fail(409, 'invalid_transition');
-    // 292 (G5-21): resolving a reassignment request applies the move.
-    // A task-linked request moves the team's own task to the chosen
-    // member in this transaction (assignee change + task event trail +
-    // notice to the new assignee). An appointment-linked request has
-    // no target applied here: appointments reassign through the
-    // calendar path, which enforces the service-assignment and
-    // window-free guards — a target on such a request is a 400, and
-    // resolving without one closes the request as before.
-    // 290 (D-930, D-960): a conversation-linked request follows the
-    // appointment leg, not the task leg. The move goes through the
-    // workspace reassign path (POST /support/:businessId/conversations/
-    // :conversationId/reassign), which enforces the employer and
-    // capacity guards; a target here is a 400, and resolving without
-    // one closes the request as before.
+    // 292 (G5-21, D-1841): resolving a reassignment request applies the
+    // move where it is safe to do in this transaction. A task-linked
+    // request moves the team's own task to the chosen member (assignee
+    // change + task event trail + notice to the new assignee). An
+    // appointment-linked request applies the staff move in this
+    // transaction too, under the calendar path's guards (service-staff
+    // assignment, window free, not on approved time-off); a guard failure
+    // 409s and the request stays open. A conversation-linked request
+    // cannot move in this transaction — the workspace reassign path spans
+    // conversation_assignments, support_queue, queue events and the admin
+    // log — so it parks as acknowledged with the pending target in
+    // routed_to and a resolution saying the move is pending.
     let reassignedTo = null;
+    let movePendingTo = null;
+    let targetStatus = body.status;
+    let finalResolution = resolution;
     if (body.status === 'resolved' && e.kind === 'reassignment_request') {
-      if (e.appointment_id && reassignTo) fail(400, 'appointment_reassign_use_calendar');
-      if (e.conversation_id && reassignTo) fail(400, 'conversation_reassign_use_workspace');
-      if (e.task_id && reassignTo) {
+      if (e.appointment_id && reassignTo) {
+        const { rows: [a] } = await db.query(
+          `SELECT * FROM business_appointments WHERE id=$1 AND business_id=$2 FOR UPDATE`,
+          [e.appointment_id, businessId]);
+        if (!a) fail(404, 'not_found');
+        if (!['pending', 'confirmed'].includes(a.status)) fail(409, 'appointment_not_open');
+        if (String(a.staff_id) === String(reassignTo)) invalid('reassign_to_user_id');
+        if (!(await isStaff(db, businessId, reassignTo))) invalid('reassign_to_user_id');
+        // D-1881: the service-staff guard queried business_service_staff
+        // with columns the table never had (business_id, user_id,
+        // is_active). The table carries service_id + staff_id +
+        // is_available; the business scope comes from joining
+        // business_services. Without the join every appointment
+        // reassignment failed on "column business_id does not exist".
+        const { rows: [svc] } = await db.query(
+          `SELECT 1 FROM business_service_staff s JOIN business_services bs ON bs.id = s.service_id
+            WHERE bs.business_id=$1 AND s.service_id=$2 AND s.staff_id=$3 AND s.is_available`,
+          [businessId, a.service_id, reassignTo]);
+        if (!svc) fail(409, 'appointment_reassign_not_assigned');
+        const [fit] = await fitFor(db, businessId, [reassignTo], a);
+        if (fit?.conflict) fail(409, 'appointment_reassign_conflict');
+        if (fit?.time_off) fail(409, 'appointment_reassign_on_time_off');
+        await db.query(
+          `UPDATE business_appointments SET staff_id=$2, dispatch_status='pending', dispatch_responded_at=NULL, updated_at=NOW()
+            WHERE id=$1 AND business_id=$3`,
+          [a.id, reassignTo, businessId]);
+        await db.query(
+          `INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source)
+           VALUES($1,$2,$3,$4,$5,'exception_reassign')`,
+          [a.id, businessId, a.staff_id, reassignTo, userId]);
+        await db.query(
+          `INSERT INTO business_appointment_notes(appointment_id,created_by_id,note_type,content)
+           VALUES($1,$2,'internal',$3)`,
+          [a.id, userId, `Reassigned via exception #${e.id} to the new staff member. Awaiting confirmation.`]);
+        reassignedTo = reassignTo;
+      } else if (e.conversation_id && reassignTo) {
+        // D-1882: the conversation's people are support_agents, not
+        // business_members — isStaff (business_members) always refused a
+        // support agent, so resolving with a target could never park as
+        // move-pending. Validate the target as an active support agent
+        // of this business, mirroring the raise path's agent check.
+        const { rows: [agent] } = await db.query(
+          `SELECT 1 FROM support_agents WHERE business_id=$1 AND user_id=$2 AND status='active'`,
+          [businessId, reassignTo]);
+        if (!agent) invalid('reassign_to_user_id');
+        const { rows: [t] } = await db.query(
+          `SELECT TRIM(CONCAT(first_name,' ',last_name)) AS name FROM users WHERE id=$1`, [reassignTo]);
+        targetStatus = 'acknowledged';
+        movePendingTo = reassignTo;
+        finalResolution = `${resolution} (Move pending: reassignment to ${t?.name || 'the named member'} has not landed yet. Reassign the conversation in the workspace to close this request.)`;
+      } else if (e.task_id && reassignTo) {
         const { rows: [t] } = await db.query("SELECT id, assignee_id FROM business_team_tasks WHERE id=$1 AND business_id=$2 AND status='open' FOR UPDATE", [e.task_id, businessId]);
         if (!t) fail(404, 'not_found');
         if (String(t.assignee_id) === String(reassignTo)) invalid('reassign_to_user_id');
@@ -249,11 +298,13 @@ async function updateException(businessId, userId, ctx, exceptionId, body) {
     const { rows: [r] } = await db.query(`UPDATE business_work_exceptions SET status=$2, version=version+1, updated_at=NOW(),
         acknowledged_by=COALESCE(acknowledged_by,$3), acknowledged_at=COALESCE(acknowledged_at,NOW()),
         resolved_by=CASE WHEN $2 IN ('resolved','dismissed') THEN $3::uuid END, resolved_at=CASE WHEN $2 IN ('resolved','dismissed') THEN NOW() END,
-        resolution=COALESCE($4, resolution) WHERE id=$1 RETURNING *`, [e.id, body.status, userId, resolution]);
-    return { ...r, reassigned_to: reassignedTo };
+        routed_to=CASE WHEN $5::uuid IS NOT NULL THEN $5::uuid ELSE routed_to END,
+        resolution=COALESCE($4, resolution) WHERE id=$1 RETURNING *`, [e.id, targetStatus, userId, finalResolution, movePendingTo]);
+    return { ...r, reassigned_to: reassignedTo, move_pending_to: movePendingTo };
   }, 'business_exception_update');
   await notify(row.raised_by, 'business_work_exception_updated', { businessId }, `exc-upd:${row.id}:${row.version}`, myWorkUrl(businessId));
   if (row.reassigned_to) await notify(row.reassigned_to, 'business_task_assigned_to_you', { businessId }, `task-move:${row.task_id}:${row.reassigned_to}`, myWorkUrl(businessId));
+  if (row.move_pending_to) await notify(row.move_pending_to, 'business_task_assigned_to_you', { businessId }, `conv-move:${row.conversation_id}:${row.move_pending_to}`, myWorkUrl(businessId));
   return row;
 }
 // 289: the person who raised it can push an overdue item one level up (to the owner).

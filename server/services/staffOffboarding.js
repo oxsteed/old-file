@@ -46,6 +46,16 @@
  *   - G5-32 (Batch E, 298): the member's workspace contexts for this
  *     business are deleted here, so every removal path (remove, legacy
  *     revoke, expiry, self-leave) clears them, not just self-leave.
+ *   - G5-R31/R32/R33 (Groups 5-6 slice B, D-1833/D-1834): the remove path
+ *     now cleans up exactly what self-leave does — future shifts are
+ *     cancelled (never silently reassigned), open punches are system-closed
+ *     as 'offboarded', coverage requests are cancelled/reopened, open
+ *     routed exceptions move to the reassignment target, crew spots on open
+ *     appointments are deleted, absence delegations are cancelled, and all
+ *     open standalone business appointments move to the reassignment target
+ *     (with assignment-event rows). The counts object carries the new
+ *     counters; the staff_offboarding_records row keeps its existing columns
+ *     (no migration in this slice).
  *
  * G5-32 business-scoped sessions (approved-decisions batch, D-926):
  * sessions carry a business id, stamped when the user selects a
@@ -119,6 +129,14 @@ async function applyStaffOffboarding(client, {
     reassignedToUserId: null,
     offboardingRecord: null,
     refreshTokensRevoked: 0,
+    shiftsCancelled: 0,
+    timeEntriesClosed: 0,
+    coverageCancelled: 0,
+    coverageReopened: 0,
+    exceptionsRerouted: 0,
+    crewSpotsRemoved: 0,
+    delegationsCancelled: 0,
+    standaloneAppointmentsReassigned: 0,
   };
   if (!client || !businessId || !userId) return empty;
 
@@ -169,6 +187,78 @@ async function applyStaffOffboarding(client, {
 
   // S-11: open work is reassigned to a manager, never orphaned to NULL.
   const reassignTo = await resolveReassignTarget(client, businessId, reassignToUserId);
+
+  // G5-R32 (D-1834): mirror the four leave() cleanups, so the remove path
+  // stops dropping what self-leave handles. These run after the target is
+  // resolved because the reroute needs it; leave() runs the same statements
+  // before calling here, so on the self-leave path they match zero rows the
+  // second time (idempotent).
+  const coverageAsRequester = await client.query(
+    `UPDATE business_shift_coverage_requests SET status='cancelled'
+      WHERE business_id=$1 AND requester_id=$2 AND status IN ('open','claimed') RETURNING id`,
+    [businessId, userId]);
+  const coverageAsClaimer = await client.query(
+    `UPDATE business_shift_coverage_requests SET status='open', claimed_by=NULL, claimed_at=NULL
+      WHERE business_id=$1 AND claimed_by=$2 AND status='claimed' RETURNING id`,
+    [businessId, userId]);
+  const exceptions = await client.query(
+    `UPDATE business_work_exceptions SET routed_to=$3, updated_at=NOW(), version=version+1
+      WHERE business_id=$1 AND routed_to=$2 AND status IN ('open','acknowledged') RETURNING id`,
+    [businessId, userId, reassignTo]);
+  const crewSpots = await client.query(
+    `DELETE FROM business_appointment_crew c USING business_appointments a
+      WHERE a.id=c.appointment_id AND c.business_id=$1 AND c.user_id=$2 AND a.status IN ('pending','confirmed') RETURNING c.appointment_id`,
+    [businessId, userId]);
+  const delegations = await client.query(
+    `UPDATE business_absence_delegations SET status='cancelled'
+      WHERE business_id=$1 AND (user_id=$2 OR delegate_id=$2) AND status IN ('proposed','accepted') AND ends_at > NOW() RETURNING id`,
+    [businessId, userId]);
+
+  // G5-R31 (D-1833): future shifts are cancelled, never left staffed by a
+  // removed member; an open punch is system-closed as 'offboarded' (the
+  // same flag the close-of-day sweep stamps), with hours derived from the
+  // punch. Wage history itself is kept: rows are closed, not deleted.
+  const shifts = await client.query(
+    `UPDATE business_staff_shifts SET cancelled_at=NOW()
+      WHERE business_id=$1 AND user_id=$2 AND cancelled_at IS NULL AND shift_date >= CURRENT_DATE RETURNING id`,
+    [businessId, userId]);
+  const punches = await client.query(
+    `UPDATE business_time_entries
+        SET clock_out_at=NOW(), system_closed_at=NOW(), system_closed_reason='offboarded',
+            hours_worked=NULLIF(ROUND(EXTRACT(EPOCH FROM (NOW() - clock_in_at)) / 3600, 2), 0)
+      WHERE business_id=$1 AND user_id=$2 AND clock_in_at IS NOT NULL AND clock_out_at IS NULL AND voided_at IS NULL
+      RETURNING id`,
+    [businessId, userId]);
+
+  // G5-R33 (D-1834): standalone appointments (created directly, no booking)
+  // move to the same target as everything else. A dispatched visit keeps
+  // its pending dispatch so the new assignee must confirm it. Runs before
+  // the booking loop below, which then finds those rows already moved.
+  // D-1888 (integration fix): the standalone move used to take every open
+  // appointment, including booking-linked ones, so the booking loop below
+  // found them already moved and counted zero — the G-37 offboarding
+  // test (appointmentsReassigned = 1) failed. Standalone means no
+  // booking: booking-linked appointments move in the booking loop, where
+  // they are counted.
+  let standaloneAppointmentsReassigned = 0;
+  if (reassignTo) {
+    const { rows: standalone } = await client.query(
+      `UPDATE business_appointments SET staff_id=$3, updated_at=NOW(),
+           dispatch_status = CASE WHEN dispatch_status IS NULL THEN NULL ELSE 'pending' END,
+           dispatch_responded_at = CASE WHEN dispatch_status IS NULL THEN dispatch_responded_at ELSE NULL END
+         WHERE business_id=$1 AND staff_id=$2 AND status IN ('pending','confirmed','in_progress')
+           AND NOT EXISTS (SELECT 1 FROM booking_requests br WHERE br.business_appointment_id = business_appointments.id)
+         RETURNING id, staff_id`,
+      [businessId, userId, reassignTo]);
+    standaloneAppointmentsReassigned = standalone.length;
+    for (const a of standalone) {
+      await client.query(
+        `INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source)
+         VALUES($1,$2,$3,$4,$5,'offboarding')`,
+        [a.id, businessId, userId, reassignTo, removedBy || reassignTo]);
+    }
+  }
+
   const teamTasks=await client.query("UPDATE business_team_tasks SET assignee_id=$3,version=version+1 WHERE business_id=$1 AND assignee_id=$2 AND status='open' RETURNING id",[businessId,userId,reassignTo]);
 
   const crewTasks = await client.query(
@@ -330,6 +420,14 @@ async function applyStaffOffboarding(client, {
     workspaceContextsCleared: contexts.rowCount || 0,
     reassignedToUserId: reassignTo,
     refreshTokensRevoked: refreshTokens.rowCount || 0,
+    shiftsCancelled: shifts.rowCount || 0,
+    timeEntriesClosed: punches.rowCount || 0,
+    coverageCancelled: coverageAsRequester.rowCount || 0,
+    coverageReopened: coverageAsClaimer.rowCount || 0,
+    exceptionsRerouted: exceptions.rowCount || 0,
+    crewSpotsRemoved: crewSpots.rowCount || 0,
+    delegationsCancelled: delegations.rowCount || 0,
+    standaloneAppointmentsReassigned,
   };
 
   // S-11: the offboarding record + retention deadline, written in the
@@ -360,4 +458,61 @@ async function applyStaffOffboarding(client, {
   return { ...counts, offboardingRecord: record || null };
 }
 
-module.exports = { applyStaffOffboarding };
+// D-1866 (G5-R29): when a dispute resolves, a live job that offboarding
+// skipped because the dispute was open moves to the offboarding target.
+// Runs after the dispute resolution commits; never fails the resolution.
+// The job moves only when no open dispute remains for it, the assigned
+// helper has an offboarding record naming a target, and the job is
+// business-attributed to that business (same link rule as the offboarding
+// job move). Also stamps jobs.dispute_status='resolved' so the exclusion
+// predicate agrees with the disputes table.
+async function reassignJobsAfterDisputeResolved(jobId) {
+  const pool = require('../db');
+  const { withTransaction } = require('../utils/transaction');
+  try {
+    return await withTransaction(pool, async (client) => {
+      const { rows: [job] } = await client.query(
+        `SELECT id, assigned_helper_id, status, dispute_status FROM jobs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
+        [jobId]
+      );
+      if (!job || !job.assigned_helper_id || !['accepted', 'in_progress'].includes(job.status)) return null;
+      const { rows: open } = await client.query(
+        `SELECT 1 FROM disputes WHERE job_id = $1 AND status IN ('open', 'under_review') LIMIT 1`, [jobId]);
+      if (open.length) return null;
+      if (job.dispute_status && ['open', 'under_review'].includes(job.dispute_status)) {
+        await client.query(`UPDATE jobs SET dispute_status = 'resolved', updated_at = NOW() WHERE id = $1`, [jobId]);
+      }
+      const { rows: [rec] } = await client.query(
+        `SELECT r.business_id, r.reassigned_to_user_id FROM staff_offboarding_records r
+          WHERE r.user_id = $1 AND r.reassigned_to_user_id IS NOT NULL AND r.rehired_at IS NULL
+          ORDER BY r.removed_at DESC LIMIT 1`, [job.assigned_helper_id]);
+      if (!rec?.reassigned_to_user_id) return null;
+      const { rows: [linked] } = await client.query(
+        `SELECT 1 FROM jobs j WHERE j.id = $1
+           AND (EXISTS (SELECT 1 FROM appointments a JOIN booking_requests br ON br.appointment_id = a.id
+                         WHERE a.job_id = j.id AND br.business_id = $2)
+             OR EXISTS (SELECT 1 FROM business_team_tasks t WHERE t.job_id = j.id AND t.business_id = $2))`,
+        [jobId, rec.business_id]);
+      if (!linked) return null;
+      const { rows: [updated] } = await client.query(
+        `UPDATE jobs SET assigned_helper_id = $2, version = version + 1, updated_at = NOW()
+          WHERE id = $1 AND assigned_helper_id = $3 AND status IN ('accepted', 'in_progress')
+          RETURNING version, revision`, [jobId, rec.reassigned_to_user_id, job.assigned_helper_id]);
+      if (!updated) return null;
+      await client.query(
+        `INSERT INTO job_revisions
+           (job_id, version, revision, is_material, source, actor_id, actor_role, reason, changes, snapshot,
+            request_id, idempotency_key)
+         VALUES ($1, $2, $3, TRUE, 'system', $4, 'system', 'Dispute resolved: deferred offboarding reassignment', $5::jsonb, NULL, NULL, NULL)`,
+        [jobId, updated.version, updated.revision, rec.reassigned_to_user_id,
+          JSON.stringify({ assigned_helper_id: { from: job.assigned_helper_id, to: rec.reassigned_to_user_id } })]
+      );
+      return { job_id: jobId, reassigned_to: rec.reassigned_to_user_id, business_id: rec.business_id };
+    }, 'dispute_resolved_offboarding_reassign');
+  } catch (err) {
+    require('../utils/logger').warn('Deferred offboarding reassignment failed', { jobId, error: err.message });
+    return null;
+  }
+}
+
+module.exports = { applyStaffOffboarding, reassignJobsAfterDisputeResolved };

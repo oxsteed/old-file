@@ -57,6 +57,8 @@ const { startDeliveryWeeklyReportJob } = require('../jobs/deliveryWeeklyReport')
 const { startSupportTicketSlaJob } = require('../jobs/supportTicketSlaJob');
 const { startEscalationPolicySweeperJob } = require('../jobs/escalationPolicySweeper'); // Slice C item 30 (G18-A7)
 const { startPropertySlaBreachEscalationJob } = require('../jobs/propertySlaBreachEscalation'); // Batch J (341)
+const { startPropertyVendorBookingJob } = require('../jobs/propertyVendorBookingSweeper'); // Groups 5+6 slice C (G6-R30)
+const { startPropertyBudgetAlertsJob } = require('../jobs/propertyBudgetAlerts'); // G6-R28 (slice E)
 const { startHelperCompletionAutoConfirmJob } = require('../jobs/helperCompletionAutoConfirm');
 const { startScheduledDeletionJob } = require('../jobs/scheduledDeletionJob');
 const { startWorkAgreementProposalTimeoutJob } = require('../jobs/workAgreementProposalTimeout');
@@ -250,6 +252,8 @@ class BackgroundWorkers {
       startSupportTicketSlaJob();
       startEscalationPolicySweeperJob(); // Slice C item 30 (G18-A7)
       startPropertySlaBreachEscalationJob(); // Batch J (341)
+      startPropertyVendorBookingJob(); // Groups 5+6 slice C (G6-R30)
+      startPropertyBudgetAlertsJob(); // G6-R28 (slice E)
       startHelperCompletionAutoConfirmJob();
       startWorkAgreementProposalTimeoutJob();
       startRecurringJobScheduler();

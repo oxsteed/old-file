@@ -123,9 +123,22 @@ export function StaffScheduler({ businessId, isManager = false }) {
       loadSwaps();
       loadShifts();
     } catch (err) {
-      const violations = err?.response?.data?.violations;
+      const data = err?.response?.data || {};
+      const violations = data.violations;
       if (err?.response?.status === 409 && Array.isArray(violations) && violations.length) {
         setSwapViolations((prev) => ({ ...prev, [id]: violations }));
+        return;
+      }
+      // G5-R10 (D-1835): approval blocked because the target already holds
+      // work overlapping the shift — the conflicting appointments ride the
+      // 409, so the manager sees exactly what blocks the swap.
+      if (err?.response?.status === 409 && data.code === 'appointment_conflicts' && Array.isArray(data.appointments)) {
+        setSwapViolations((prev) => ({ ...prev, [id]: data.appointments.map((a) => ({ code: 'appointment_conflict', params: { service: a.service_name || a.id, start: a.start_time } })) }));
+        return;
+      }
+      if (err?.response?.status === 409 && data.code === 'shift_passed') {
+        toast.error(t('businessHub.staffScheduler.swaps.shiftPassed'));
+        loadSwaps();
         return;
       }
       toast.error(t(decision === 'approve' ? 'businessHub.staffScheduler.swaps.approveFail' : 'businessHub.staffScheduler.swaps.rejectFail'));
@@ -143,6 +156,7 @@ export function StaffScheduler({ businessId, isManager = false }) {
       case 'borrow_overlap': return t('businessHub.staffScheduler.validation.borrowOverlap', p);
       case 'time_off_overlap': return t('businessHub.staffScheduler.validation.timeOffOverlap', p);
       case 'availability_outside_window': return t('businessHub.staffScheduler.validation.availabilityOutsideWindow', p);
+      case 'appointment_conflict': return t('businessHub.staffScheduler.validation.appointmentConflict', p);
       case 'availability_no_window': return t('businessHub.staffScheduler.validation.availabilityNoWindow', p);
       case 'minor_daily_hours': return t('businessHub.staffScheduler.validation.minorDailyHours', p);
       case 'minor_weekly_hours': return t('businessHub.staffScheduler.validation.minorWeeklyHours', p);
