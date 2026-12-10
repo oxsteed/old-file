@@ -234,6 +234,12 @@ async function applyStaffOffboarding(client, {
   // move to the same target as everything else. A dispatched visit keeps
   // its pending dispatch so the new assignee must confirm it. Runs before
   // the booking loop below, which then finds those rows already moved.
+  // D-1888 (integration fix): the standalone move used to take every open
+  // appointment, including booking-linked ones, so the booking loop below
+  // found them already moved and counted zero — the G-37 offboarding
+  // test (appointmentsReassigned = 1) failed. Standalone means no
+  // booking: booking-linked appointments move in the booking loop, where
+  // they are counted.
   let standaloneAppointmentsReassigned = 0;
   if (reassignTo) {
     const { rows: standalone } = await client.query(
@@ -241,6 +247,7 @@ async function applyStaffOffboarding(client, {
            dispatch_status = CASE WHEN dispatch_status IS NULL THEN NULL ELSE 'pending' END,
            dispatch_responded_at = CASE WHEN dispatch_status IS NULL THEN dispatch_responded_at ELSE NULL END
          WHERE business_id=$1 AND staff_id=$2 AND status IN ('pending','confirmed','in_progress')
+           AND NOT EXISTS (SELECT 1 FROM booking_requests br WHERE br.business_appointment_id = business_appointments.id)
          RETURNING id, staff_id`,
       [businessId, userId, reassignTo]);
     standaloneAppointmentsReassigned = standalone.length;
