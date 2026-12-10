@@ -248,7 +248,7 @@ export default function FranchiseIntakePage() {
               authenticated-only, so guests see the sign-in gate here instead
               of a form whose submission would 401. */}
           {user ? (
-          <form onSubmit={handleSubmit} style={{ marginTop: '1.5rem', border: '1px solid rgba(148,163,184,0.16)', borderRadius: '32px', background: 'rgba(15,23,42,0.88)', padding: '1.5rem' }} data-track="ui.ecc5611e10.1">
+          <form onSubmit={handleSubmit} style={{ marginTop: '1.5rem', border: '1px solid rgba(148,163,184,0.16)', borderRadius: '32px', background: 'rgba(15,23,42,0.88)', padding: '1.5rem' }} data-track="ui.ecc5611e10.1" data-track-private>
             <div style={{ display: 'grid', gap: '1.5rem' }}>
               <section>
                 <h2 style={sectionTitleStyle}>{t('franchiseIntakePage.sections.applicantInformation')}</h2>
