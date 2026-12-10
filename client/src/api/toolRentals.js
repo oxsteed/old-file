@@ -20,6 +20,7 @@ export const toolRentalsApi = {
     if (filters.name) params.name = filters.name;
     if (filters.priceMin) params.priceMin = filters.priceMin;
     if (filters.priceMax) params.priceMax = filters.priceMax;
+    if (filters.subTypes) params.subTypes = filters.subTypes;
     if (filters.startDate) params.startDate = filters.startDate;
     if (filters.endDate) params.endDate = filters.endDate;
     if (filters.capacityMin !== null && filters.capacityMin !== undefined) params.capacityMin = filters.capacityMin;
