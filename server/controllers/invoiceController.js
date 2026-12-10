@@ -479,7 +479,12 @@ const generateInvoicePDF = async (req, res) => {
     const paymentView = rentalInvoicePaymentView(invoice);
 
     const baseUrl = process.env.CLIENT_URL || 'https://oxsteed.com';
-    const paymentLink = `${baseUrl}/tool-rentals?rentalInvoiceId=${encodeURIComponent(invoice.id)}`;
+    // G11-A16 (D-1919): same CTA as the invoice email — the QR must
+    // land the renter on the booking's payment section, not on the
+    // browse page with a toast. tri.* carries booking_id.
+    const paymentLink = invoice.booking_id
+      ? `${baseUrl}/my-bookings?bookingId=${encodeURIComponent(invoice.booking_id)}&openPayment=1`
+      : `${baseUrl}/tool-rentals?rentalInvoiceId=${encodeURIComponent(invoice.id)}`;
     const qrCodeDataUrl = await QRCode.toDataURL(paymentLink);
 
     const doc = new PDFDocument();
