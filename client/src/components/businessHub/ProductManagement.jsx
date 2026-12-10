@@ -9,6 +9,7 @@ import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import '../../styles/ProductManagement.css';
+import QuickAddRow, { autoSku } from '../quick/QuickAddRow';
 
 export function ProductManagement({ businessId }) {
   const { t } = useTranslation();
@@ -141,6 +142,24 @@ export function ProductManagement({ businessId }) {
           + {t('products.addProduct', { defaultValue: 'Add Product' })}
         </button>
       </div>
+
+      <QuickAddRow
+        label={t('quickAdd.product')}
+        withCategory
+        onAdd={async ({ name, price, category }) => {
+          try {
+            const res = await api.post(`/businesses/${businessId}/products`, {
+              name, category: category || t('quickAdd.generalCategory'), description: '', price, cost: 0, sku: autoSku(name),
+            });
+            setProducts((current) => [res.data.data, ...current]);
+            toast.success(t('products.created', { defaultValue: 'Product created' }));
+            return true;
+          } catch (err) {
+            toast.error(err?.response?.data?.error || t('quickAdd.failed'));
+            return false;
+          }
+        }}
+      />
 
       {/* Low Stock Alerts */}
       {lowStockAlerts.length > 0 && (

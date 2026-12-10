@@ -11,6 +11,8 @@ import { createMessageRequestId } from '../lib/messageRequestId';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { routeLoaders } from '../utils/routePrefetch';
 import AddressAutocomplete from '../components/AddressAutocomplete';
+import { QuickModeToggle } from '../components/quick/QuickCompose';
+import { deriveQuickFields } from '../shared/quickFields';
 import {
   acceptDirectRequest,
   changeDirectRequest,
@@ -349,7 +351,7 @@ function DirectQuoteRequestForm({ draftScope }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const linkedServiceNameCandidate = String(searchParams.get('service') || '').trim().slice(0, 120);
   const linkedServiceSlugCandidate = String(searchParams.get('serviceSlug') || '').trim().toLowerCase();
   const linkedServiceSlug = linkedServiceSlugCandidate.length <= 140 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(linkedServiceSlugCandidate)
@@ -408,6 +410,30 @@ function DirectQuoteRequestForm({ draftScope }) {
   }, [catalogServices, catalogServiceSearch]);
   const linkedServiceName = selectedCatalogServices[0]?.name || linkedServiceNameCandidate;
   const primaryCatalogService = selectedCatalogServices[0];
+  // Quick create Q1: one "what do you need?" box + ZIP + work location.
+  // Name/email/phone come from the profile (shown only when missing);
+  // services are suggested from the Direct catalog by keyword and the
+  // customer taps to add them. Same draft, same submit, same validation.
+  // The chosen mode lives in the URL (?mode=detailed) so a reload or a
+  // restored draft reopens the same form instead of jumping back to Quick.
+  const quickMode = searchParams.get('mode') === 'detailed' ? 'detailed' : 'quick';
+  const setQuickMode = (mode) => {
+    const next = new URLSearchParams(searchParams);
+    if (mode === 'detailed') next.set('mode', 'detailed'); else next.delete('mode');
+    setSearchParams(next, { replace: true });
+  };
+  const contactKnown = Boolean(form.first_name.trim() && form.last_name.trim() && form.email.trim());
+  const [showQuickContact, setShowQuickContact] = useState(false);
+  const quickSuggestions = useMemo(() => {
+    if (quickMode !== 'quick' || form.details.trim().length < 6 || !catalogServices.length) return [];
+    const derived = deriveQuickFields('direct', form.details, {
+      services: catalogServices.slice(0, 400).map((service) => ({ id: String(service.id).toLowerCase(), name: service.name, categoryName: service.categoryName, description: service.description })),
+    });
+    return (derived.serviceIds || [])
+      .map((id) => catalogServices.find((service) => String(service.id).toLowerCase() === id))
+      .filter(Boolean)
+      .filter((service) => !selectedServiceIds.includes(String(service.id).toLowerCase()));
+  }, [quickMode, form.details, catalogServices, selectedServiceIds]);
 
   useEffect(() => {
     let active = true;
@@ -599,6 +625,78 @@ function DirectQuoteRequestForm({ draftScope }) {
         </div>
       )}
     >
+      <QuickModeToggle mode={quickMode} onChange={setQuickMode} className="qc-page-toggle" />
+      {quickMode === 'quick' ? (
+        <form onSubmit={handleSubmit} className="qc-composer qc-direct-quick" data-track="ui.274fdc7e8e.35">
+          <Field label={t('quickDirect.whatDoYouNeed')} required hint={t('quickDirect.whatHint')}>
+            <Textarea rows={5} value={form.details} onChange={update('details')} placeholder={t('quickDirect.placeholder')} maxLength={4000} />
+          </Field>
+          {(selectedCatalogServices.length > 0 || quickSuggestions.length > 0) && (
+            <div className="qc-field">
+              <span className="qc-label">{t('directPortal.request.fields.selectedServices', { defaultValue: 'Services for this request' })}</span>
+              <div className="qc-chips">
+                {selectedCatalogServices.map((service) => (
+                  <button key={service.id} type="button" className="qc-chip on" aria-pressed="true" onClick={() => toggleCatalogService(service.id)} data-track="ui.274fdc7e8e.36">
+                    {service.name} <X size={12} aria-hidden="true" />
+                  </button>
+                ))}
+                {quickSuggestions.map((service) => (
+                  <button key={service.id} type="button" className="qc-chip" aria-pressed="false" onClick={() => toggleCatalogService(service.id)} data-track="ui.274fdc7e8e.37">
+                    + {service.name}
+                  </button>
+                ))}
+              </div>
+              {quickSuggestions.length > 0 && <p className="qc-hint-line">{t('quickDirect.suggestedHint')}</p>}
+            </div>
+          )}
+          <div className="qc-location-grid">
+            <Field label={t('directPortal.request.fields.serviceZipCode')} required>
+              <Input inputMode="numeric" autoComplete="postal-code" value={form.service_zip_code} onChange={update('service_zip_code')} placeholder={t('directPortal.request.placeholders.serviceZipCode')} maxLength={5} />
+              {zipCoverage === 'outside' && <p role="status" className="qc-hint-line warn">{t('directPortal.request.hints.outsideServiceArea', { defaultValue: 'This ZIP is outside our usual service areas. You can still send the request.' })}</p>}
+            </Field>
+            <Field label={t('directPortal.request.fields.workLocation')} required>
+              <Input autoComplete="street-address" value={form.service_location} onChange={update('service_location')} placeholder={t('directPortal.request.placeholders.workLocation')} />
+            </Field>
+          </div>
+          <div className="qc-field">
+            <label className="qc-linkish qc-upload-link">
+              <UploadCloud size={15} aria-hidden="true" /> {t('directPortal.request.uploadPhotos', { defaultValue: 'Upload photos' })}
+              <input type="file" accept="image/*" multiple onChange={handleUpload} className="qc-sr-only" />
+            </label>
+            {uploading && <p className="qc-hint-line" role="status">{t('directPortal.request.uploadingPhotos', { defaultValue: 'Uploading photos…' })}</p>}
+            {attachments.length > 0 && (
+              <ul className="qc-file-list">
+                {attachments.map((attachment) => (
+                  <li key={attachment.key || attachment.url}>
+                    <span>{attachment.name || t('directPortal.request.photoAttachment', { defaultValue: 'Photo attachment' })}</span>
+                    <button type="button" onClick={() => removeAttachment(attachment.key)} aria-label={t('directPortal.request.actions.removeAttachment', { defaultValue: 'Remove attachment' })} data-track="ui.274fdc7e8e.38"><X size={12} aria-hidden="true" /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {contactKnown && !showQuickContact ? (
+            <p className="qc-hint-line ok">
+              {t('quickDirect.sendingAs', { name: `${form.first_name} ${form.last_name}`.trim(), email: form.email })}{' '}
+              <button type="button" className="qc-linkish" onClick={() => setShowQuickContact(true)} data-track="ui.274fdc7e8e.39">{t('quickCompose.change')}</button>
+            </p>
+          ) : (
+            <div className="qc-location-grid">
+              <Field label={t('directPortal.request.fields.firstName')} required><Input autoComplete="given-name" value={form.first_name} onChange={update('first_name')} /></Field>
+              <Field label={t('directPortal.request.fields.lastName')} required><Input autoComplete="family-name" value={form.last_name} onChange={update('last_name')} /></Field>
+              <Field label={t('directPortal.request.fields.email')} required><Input type="email" autoComplete="email" value={form.email} onChange={update('email')} /></Field>
+              <Field label={t('directPortal.request.fields.phone')}><Input type="tel" autoComplete="tel" value={form.phone} onChange={update('phone')} /></Field>
+            </div>
+          )}
+          <p className="qc-note">{t('quickDirect.noChargeNote')}</p>
+          <div className="qc-compose-actions">
+            <button type="button" className="qc-linkish" onClick={() => setQuickMode('detailed')} data-track="ui.274fdc7e8e.40">{t('quickDirect.addDetails')}</button>
+            <button type="submit" disabled={loading || uploading || !canSubmit} className="qc-btn qc-btn-primary" data-track="ui.274fdc7e8e.41">
+              <Send size={15} aria-hidden="true" /> {loading ? t('quickCompose.sending') : t('quickDirect.send')}
+            </button>
+          </div>
+        </form>
+      ) : (
       <form onSubmit={handleSubmit} className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]" data-track="ui.274fdc7e8e.1">
         <div className="space-y-6">
           <SectionCard title={t('directPortal.request.sections.yourDetails', { defaultValue: 'Your details' })} eyebrow={t('directPortal.request.eyebrows.customer', { defaultValue: 'Customer' })}>
@@ -719,6 +817,7 @@ function DirectQuoteRequestForm({ draftScope }) {
           </SectionCard>
         </aside>
       </form>
+      )}
     </DirectShell>
   );
 }

@@ -10,6 +10,7 @@ import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import CountrySelect from '../components/CountrySelect';
 import RegionInput from '../components/RegionInput';
+import QuickFranchiseInterest from '../components/quick/QuickFranchiseInterest';
 
 const fieldStyle = {
   width: '100%',
@@ -247,6 +248,25 @@ export default function FranchiseIntakePage() {
           {/* Group 12 Slice A (G12-A2 / S-E4, D-643): franchise intake is
               authenticated-only, so guests see the sign-in gate here instead
               of a form whose submission would 401. */}
+          {user && (
+            <QuickFranchiseInterest
+              initial={form}
+              onSubmit={async (interest) => {
+                try {
+                  await api.post('/franchise/applications', {
+                    ...interest,
+                    phone: form.phone,
+                    first_name: capitalizeWords(interest.first_name),
+                    last_name: capitalizeWords(interest.last_name),
+                  });
+                  toast.success(t('quickFranchise.sent'));
+                  navigate('/franchise/status', { replace: true });
+                } catch (error) {
+                  toast.error(error.response?.data?.error || t('franchiseIntakePage.messages.submitFailed'));
+                }
+              }}
+            />
+          )}
           {user ? (
           <form onSubmit={handleSubmit} style={{ marginTop: '1.5rem', border: '1px solid rgba(148,163,184,0.16)', borderRadius: '32px', background: 'rgba(15,23,42,0.88)', padding: '1.5rem' }} data-track="ui.ecc5611e10.1" data-track-private>
             <div style={{ display: 'grid', gap: '1.5rem' }}>

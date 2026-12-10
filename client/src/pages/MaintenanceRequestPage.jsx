@@ -5,6 +5,8 @@ import { AlertTriangle, Building2, Camera, CheckCircle2, Clock, Home, ShieldChec
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import QuickIntakeForm from '../components/quick/QuickIntakeForm';
+import { QuickModeToggle } from '../components/quick/QuickCompose';
 import { createMaintenanceRequest, getMaintenanceBusiness, getOccupantEntry, listMyMaintenanceRequests, selectEntryWindow } from '../api/maintenanceRequests';
 import '../styles/MaintenanceRequestPage.css';
 
@@ -172,6 +174,7 @@ export default function MaintenanceRequestPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [quickMode, setQuickMode] = useState('quick');
   const { t } = useTranslation();
 
   const issueCategories = useMemo(() => {
@@ -214,28 +217,30 @@ export default function MaintenanceRequestPage() {
     setForm((current) => ({ ...current, [name]: value }));
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (form.title.trim().length < 6) {
+  async function handleSubmit(event, override) {
+    event?.preventDefault();
+    const data = override || form;
+    if (data.title.trim().length < 6) {
       toast.error(t('maintenanceRequestPage.validation.titleMinLength'));
       return;
     }
-    if (form.description.trim().length < 20) {
+    if (data.description.trim().length < 20) {
       toast.error(t('maintenanceRequestPage.validation.descriptionMinLength'));
       return;
     }
     const payload = new FormData();
-    Object.entries(form).forEach(([key, value]) => {
+    Object.entries(data).forEach(([key, value]) => {
       if (key === 'photos') return;
       payload.append(key, value);
     });
-    Array.from(form.photos || []).slice(0, 5).forEach((file) => payload.append('photos', file));
+    Array.from(data.photos || []).slice(0, 5).forEach((file) => payload.append('photos', file));
 
     setSubmitting(true);
     try {
       const request = await createMaintenanceRequest(businessId, payload);
       setSubmitted(request);
       toast.success(t('maintenanceRequestPage.messages.sent'));
+      return true;
     } catch (err) {
       toast.error(err?.response?.data?.error || t('maintenanceRequestPage.messages.sendFailed'));
     } finally {
@@ -304,6 +309,18 @@ export default function MaintenanceRequestPage() {
         </section>
 
         <MyRequestsSection businessId={businessId} />
+        <div className="qc-page-toggle"><QuickModeToggle mode={quickMode} onChange={setQuickMode} /></div>
+        {quickMode === 'quick' ? (
+          <div className="qc-page-quick">
+            <QuickIntakeForm
+              kind="maintenance"
+              form={form} issueOptions={selectedIssueCategories.map((c) => ({ value: c, label: c }))}
+              businessId={businessId}
+              onSubmit={(next) => { setForm(next); return handleSubmit(null, next); }}
+              onSwitchDetailed={(next) => { setForm(next); setQuickMode('detailed'); }}
+            />
+          </div>
+        ) : (
         <form className="mrq-grid" onSubmit={handleSubmit} data-track="ui.bc430134f8.1">
           <section className="mrq-panel">
             <h2><Home size={18} /> {t('maintenanceRequestPage.sections.issueDetails')}</h2>
@@ -526,6 +543,7 @@ export default function MaintenanceRequestPage() {
             </button>
           </section>
         </form>
+        )}
       </main>
     </PageShell>
   );

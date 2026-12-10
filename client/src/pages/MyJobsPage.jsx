@@ -11,6 +11,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
 import CustomerCalendarView from '../components/calendar/CustomerCalendarView';
+import { QuickPostEntry } from '../components/quick/QuickPostFlow';
 
 // 'matched' = has at least one bid but is still open for more bids; displayed as "Open"
 const OPEN_STATUSES = ['open', 'published', 'matched'];
@@ -285,6 +286,10 @@ export default function MyJobsPage() {
           </Link>
         </div>
 
+        {activeTab === 'jobs' && (
+          <QuickPostEntry onStart={(text) => navigate('/post-job?flow=quick', { state: text ? { quickSeed: text } : undefined })} />
+        )}
+
         {/* Tab Navigation */}
         <div className="flex gap-2 mb-6 border-b border-gray-700/40">
           <button
@@ -468,6 +473,14 @@ export default function MyJobsPage() {
                       >
                         {t('common.view', { defaultValue: 'View' })}
                       </Link>
+                      {!isOpen && (
+                        <Link
+                          to={`/post-job?flow=quick&repost=${encodeURIComponent(job.id)}`}
+                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 transition text-center"
+                        >
+                          {t('quickPost.postAgain')}
+                        </Link>
+                      )}
                       {isOpen && hasBids && (
                         <Link
                           to={`/jobs/${job.id}`}

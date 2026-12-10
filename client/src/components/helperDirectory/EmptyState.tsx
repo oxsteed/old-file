@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { Link } from 'react-router-dom';
 import { SearchX, RotateCcw, MapPin, ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { AuthContext } from '../../context/AuthContext';
 
 import { ADJACENT_SKILLS } from '../../types/helperDirectory';
 import type { SkillTile } from '../../types/helperDirectory';
@@ -30,6 +31,9 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   onExpandRadius,
 }) => {
   const { t } = useTranslation();
+  // Tolerates a missing provider (isolated renders/tests): treated as a guest.
+  const auth = useContext(AuthContext) as { user?: { id?: string | number } | null } | null;
+  const signedIn = Boolean(auth?.user?.id);
   const adjacentCategories = selectedCategory ? (ADJACENT_SKILLS[selectedCategory] ?? []) : [];
   const adjacentTiles = adjacentCategories
     .map((cat) => translatedTiles.find((tile) => tile.category === cat))
@@ -83,9 +87,9 @@ const EmptyState: React.FC<EmptyStateProps> = ({
           </button>
         )}
 
-        {/* Post a job CTA */}
+        {/* Post a job CTA (Quick create Q13: signed-in users get Quick post seeded with the search text; guests keep /join) */}
         <Link
-          to="/join"
+          to={signedIn ? `/post-job?flow=quick${query && query.trim() ? `&q=${encodeURIComponent(query.trim().slice(0, 300))}` : ''}` : '/join'}
           className="w-full flex items-center justify-center gap-2 px-5 py-2.5 border border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 text-sm font-medium rounded-xl transition-colors"
         >
           {t('helpersDir.postJobCta')}

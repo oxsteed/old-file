@@ -1,7 +1,8 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, Clock3, Users } from 'lucide-react';
 import { requestRestaurantReservation } from '../../api/food';
 import { apiErrorMessage } from './foodShared';
+import { AuthContext } from '../../context/AuthContext';
 import './PublicReservationRequest.css';
 
 function localInputDate(offsetMinutes) {
@@ -15,11 +16,19 @@ function newKey() {
 
 export default function PublicReservationRequest({ t, restaurantId, locationId, locations = [], accent = '#f97316' }) {
   const id = useId();
+  // Quick create Q19: a signed-in diner whose name and phone or email are
+  // known books on ONE screen (visit + "booking as" line); the contact
+  // fields are one tap away. Guests keep the two-step flow.
+  const user = useContext(AuthContext)?.user || null; // public page: tolerate no provider
+  const knownName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim();
+  const knownContact = Boolean(knownName && (user?.phone || user?.email));
   const initial = useMemo(() => ({
-    locationId: locationId ? String(locationId) : '', guestName: '', guestPhone: '', guestEmail: '', partySize: 2,
+    locationId: locationId ? String(locationId) : '', guestName: knownName, guestPhone: user?.phone || '', guestEmail: user?.email || '', partySize: 2,
     startsAt: localInputDate(60), endsAt: localInputDate(120), notes: '',
-  }), [locationId]);
+  }), [locationId, knownName, user?.phone, user?.email]);
+  const [contactOpen, setContactOpen] = useState(false);
   const [form, setForm] = useState(initial);
+  useEffect(() => { if (knownContact) setForm((current) => (current.guestName ? current : { ...current, guestName: initial.guestName, guestPhone: initial.guestPhone, guestEmail: initial.guestEmail })); }, [knownContact, initial]);
   const [step, setStep] = useState('visit');
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
@@ -41,7 +50,8 @@ export default function PublicReservationRequest({ t, restaurantId, locationId, 
     event.preventDefault();
     if (active.current) return;
     if (new Date(form.endsAt) <= new Date(form.startsAt)) { setError(copy('invalidWindow')); return; }
-    if (step === 'visit') { setError(''); setStep('contact'); return; }
+    if (step === 'visit' && !knownContact) { setError(''); setStep('contact'); return; }
+    if (!form.guestName.trim()) { setContactOpen(true); setError(copy('contactRequired')); return; }
     if (!form.guestPhone.trim() && !form.guestEmail.trim()) { setError(copy('contactRequired')); return; }
     active.current = true; setBusy(true); setError('');
     try {
@@ -81,11 +91,11 @@ export default function PublicReservationRequest({ t, restaurantId, locationId, 
         setConfirmation(null); setForm({ ...initial, startsAt: localInputDate(60), endsAt: localInputDate(120) }); editVisit();
       }} data-track="ui.a612ceb6f0.55">{msg('requestAnother')}</button>
     </div> : <>
-      <ol className="reservation-request__steps" aria-label={copy('steps')}>
+      {!knownContact && <ol className="reservation-request__steps" aria-label={copy('steps')}>
         {['visit', 'contact'].map((part, index) => <li key={part} aria-current={step === part ? 'step' : undefined}>
           <span aria-hidden="true">{part === 'visit' && step === 'contact' ? <Check size={13} /> : index + 1}</span>{copy(part)}
         </li>)}
-      </ol>
+      </ol>}
       <form onSubmit={submit} aria-busy={busy} data-track="ui.a612ceb6f0.54" data-track-private>
         {step === 'visit' ? <fieldset className="reservation-request__fields">
           <legend className="reservation-request__sr-only">{copy('visit')}</legend>
@@ -99,6 +109,20 @@ export default function PublicReservationRequest({ t, restaurantId, locationId, 
           {field('partySize', msg('partySize'), 'number', { min: 1, max: 20, required: true })}
           {field('startsAt', copy('arrival'), 'datetime-local', { required: true })}
           {field('endsAt', copy('departure'), 'datetime-local', { required: true })}
+          {knownContact && !contactOpen && <p className="reservation-request__help">
+            {t('reservationRequest.bookingAs', { name: form.guestName, contact: form.guestPhone || form.guestEmail })}{' '}
+            <button type="button" className="reservation-request__link" onClick={() => setContactOpen(true)} data-track="ui.quick.reservation.change">{copy('changeContact')}</button>
+          </p>}
+          {knownContact && contactOpen && <>
+            {field('guestName', msg('name'), 'text', { autoComplete: 'name', maxLength: 160, required: true })}
+            {field('guestPhone', msg('phone'), 'tel', { autoComplete: 'tel', maxLength: 40 })}
+            {field('guestEmail', msg('email'), 'email', { autoComplete: 'email', maxLength: 320 })}
+          </>}
+          {knownContact && <details className="reservation-request__notes">
+            <summary>{copy('addNote')}</summary>
+            <label htmlFor={`${id}-notes`} className="reservation-request__sr-only">{msg('notes')}</label>
+            <textarea id={`${id}-notes`} placeholder={copy('notePlaceholder')} value={form.notes} onChange={set('notes')} maxLength={500} rows={3} />
+          </details>}
         </fieldset> : <>
           <div className="reservation-request__summary">
             <div><Users size={16} aria-hidden="true" /><span>{msg('partySize')}: <strong>{form.partySize}</strong></span></div>
@@ -124,7 +148,7 @@ export default function PublicReservationRequest({ t, restaurantId, locationId, 
         </>}
         {error && <p className="reservation-request__error" role="alert">{error}</p>}
         <button type="submit" className="reservation-request__button" disabled={busy} data-track="ui.a612ceb6f0.56">
-          {busy ? msg('sending') : step === 'visit' ? copy('continue') : msg('submit')}<ArrowRight size={17} aria-hidden="true" />
+          {busy ? msg('sending') : step === 'visit' && !knownContact ? copy('continue') : msg('submit')}<ArrowRight size={17} aria-hidden="true" />
         </button>
       </form>
       <p className="reservation-request__notice"><Clock3 size={15} aria-hidden="true" /><span>{msg('pendingHint')}</span></p>

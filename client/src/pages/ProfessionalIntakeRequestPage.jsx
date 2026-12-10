@@ -5,6 +5,8 @@ import { Briefcase, CheckCircle2, FileText, Scale, TrendingUp } from 'lucide-rea
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import QuickIntakeForm from '../components/quick/QuickIntakeForm';
+import { QuickModeToggle } from '../components/quick/QuickCompose';
 import { createPublicProfessionalIntake, getPublicProfessionalOperations } from '../api/professionalOperations';
 import '../styles/MaintenanceRequestPage.css';
 
@@ -29,6 +31,7 @@ export default function ProfessionalIntakeRequestPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [quickMode, setQuickMode] = useState('quick');
 
   useEffect(() => {
     let cancelled = false;
@@ -53,17 +56,19 @@ export default function ProfessionalIntakeRequestPage() {
     setForm((current) => ({ ...current, [name]: value }));
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (form.service_need.trim().length < 3) return toast.error(t('professionalIntakePage.errors.missingServiceNeed'));
+  async function handleSubmit(event, override) {
+    event?.preventDefault();
+    const data = override || form;
+    if (data.service_need.trim().length < 3) return toast.error(t('professionalIntakePage.errors.missingServiceNeed'));
     setSubmitting(true);
     try {
       const request = await createPublicProfessionalIntake(businessId, {
-        ...form,
+        ...data,
         template_slug: workspace?.business?.active_template || 'consulting_coaching',
       });
       setSubmitted(request);
       toast.success(t('professionalIntakePage.messages.submitted'));
+      return true;
     } catch (error) {
       toast.error(error?.response?.data?.error || t('professionalIntakePage.errors.submitFailed'));
     } finally {
@@ -126,6 +131,18 @@ export default function ProfessionalIntakeRequestPage() {
           </div>
         </section>
 
+        <div className="qc-page-toggle"><QuickModeToggle mode={quickMode} onChange={setQuickMode} /></div>
+        {quickMode === 'quick' ? (
+          <div className="qc-page-quick">
+            <QuickIntakeForm
+              kind="professional"
+              form={form}
+              businessId={businessId}
+              onSubmit={(next) => { setForm(next); return handleSubmit(null, next); }}
+              onSwitchDetailed={(next) => { setForm(next); setQuickMode('detailed'); }}
+            />
+          </div>
+        ) : (
         <form className="mrq-grid" onSubmit={handleSubmit} data-track="ui.cdaaef1e4c.1">
           <section className="mrq-panel">
             <h2><Icon size={18} /> {t('professionalIntakePage.form.sections.context')}</h2>
@@ -195,6 +212,7 @@ export default function ProfessionalIntakeRequestPage() {
             </button>
           </section>
         </form>
+        )}
       </main>
     </PageShell>
   );

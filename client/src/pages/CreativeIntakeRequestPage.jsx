@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Camera, CheckCircle2, Layers3, Palette, PenTool } from 'lucide-react';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import QuickIntakeForm from '../components/quick/QuickIntakeForm';
+import { QuickModeToggle } from '../components/quick/QuickCompose';
 import { createPublicCreativeIntake, getPublicCreativeOperations } from '../api/creativeOperations';
 import '../styles/MaintenanceRequestPage.css';
 
@@ -33,6 +35,7 @@ export default function CreativeIntakeRequestPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [quickMode, setQuickMode] = useState('quick');
 
   useEffect(() => {
     let cancelled = false;
@@ -57,11 +60,12 @@ export default function CreativeIntakeRequestPage() {
     setForm((current) => ({ ...current, [name]: value }));
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (form.project_type.trim().length < 3) return toast.error(t('creativeIntakePage.errors.missingProjectType'));
+  async function handleSubmit(event, override) {
+    event?.preventDefault();
+    const data = override || form;
+    if (data.project_type.trim().length < 3) return toast.error(t('creativeIntakePage.errors.missingProjectType'));
     const payload = new FormData();
-    Object.entries(form).forEach(([key, value]) => {
+    Object.entries(data).forEach(([key, value]) => {
       if (key === 'photos') return;
       if (key === 'reference_links') {
         String(value || '').split('\n').map((item) => item.trim()).filter(Boolean).forEach((link) => payload.append('reference_links[]', link));
@@ -70,13 +74,14 @@ export default function CreativeIntakeRequestPage() {
       payload.append(key, value);
     });
     payload.append('template_slug', workspace?.business?.active_template || 'creative_studio');
-    Array.from(form.photos || []).slice(0, 5).forEach((file) => payload.append('photos', file));
+    Array.from(data.photos || []).slice(0, 5).forEach((file) => payload.append('photos', file));
 
     setSubmitting(true);
     try {
       const request = await createPublicCreativeIntake(businessId, payload);
       setSubmitted(request);
       toast.success(t('creativeIntakePage.messages.submitted'));
+      return true;
     } catch (error) {
       toast.error(error?.response?.data?.error || t('creativeIntakePage.errors.submitFailed'));
     } finally {
@@ -138,6 +143,18 @@ export default function CreativeIntakeRequestPage() {
           </div>
         </section>
 
+        <div className="qc-page-toggle"><QuickModeToggle mode={quickMode} onChange={setQuickMode} /></div>
+        {quickMode === 'quick' ? (
+          <div className="qc-page-quick">
+            <QuickIntakeForm
+              kind="creative"
+              form={form}
+              businessId={businessId}
+              onSubmit={(next) => { setForm(next); return handleSubmit(null, next); }}
+              onSwitchDetailed={(next) => { setForm(next); setQuickMode('detailed'); }}
+            />
+          </div>
+        ) : (
         <form className="mrq-grid" onSubmit={handleSubmit} data-track="ui.5c37097bed.1">
           <section className="mrq-panel">
             <h2><Palette size={18} /> {t('creativeIntakePage.sections.projectBrief')}</h2>
@@ -225,6 +242,7 @@ export default function CreativeIntakeRequestPage() {
             </button>
           </section>
         </form>
+        )}
       </main>
     </PageShell>
   );
