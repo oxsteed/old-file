@@ -1009,6 +1009,44 @@ describeDb('Group 12 Slice 3f: Monitor locations (626-630)', () => {
       expect(stats.body.data_unavailable).toEqual([]);
     });
 
+    test('G12-D2: two locations in one city do not double-count the same jobs', async () => {
+      const operator = await addUser();
+      const city = `D2City-${randomUUID().slice(0, 8)}`;
+      const applicationId = await makeApplicationInCity(operator, city);
+      await approveApplication(applicationId);
+      const firstLocationId = await locationIdFor(operator, applicationId);
+
+      // A second location in the same city, created after the seeded one.
+      const { rows: [second] } = await db.query(
+        `INSERT INTO franchise_locations (application_id, name, city, region, country, status)
+         VALUES ($1, 'Second store', $2, 'Texas', 'US', 'planned')
+         RETURNING id`,
+        [applicationId, city],
+      );
+      const secondLocationId = second.id;
+
+      await addJob(operator, { city, status: 'completed', daysAgo: 2 });
+      await addJob(operator, { city, status: 'cancelled', daysAgo: 1 });
+      await addJob(operator, { city, status: 'in_progress', daysAgo: 0 });
+
+      const stats = await statsFor(operator, applicationId).expect(200);
+      expect(stats.body.territory_kpis.jobs_posted_30d).toBe(3);
+      expect(stats.body.locations).toHaveLength(2);
+      const byId = new Map(stats.body.locations.map((row) => [row.location_id, row]));
+      // Each job is attributed once, to the earliest-created location.
+      expect(byId.get(firstLocationId).jobs_posted_30d).toBe(3);
+      expect(byId.get(firstLocationId).jobs_completed_30d).toBe(1);
+      expect(byId.get(firstLocationId).jobs_cancelled_30d).toBe(1);
+      expect(byId.get(firstLocationId).jobs_active).toBe(1);
+      expect(byId.get(secondLocationId).jobs_posted_30d).toBe(0);
+      expect(byId.get(secondLocationId).jobs_completed_30d).toBe(0);
+      expect(byId.get(secondLocationId).jobs_active).toBe(0);
+      // The per-location rows sum to the territory total, not above it.
+      const postedSum = stats.body.locations.reduce((sum, row) => sum + row.jobs_posted_30d, 0);
+      expect(postedSum).toBe(stats.body.territory_kpis.jobs_posted_30d);
+      expect(stats.body.data_unavailable).toEqual([]);
+    });
+
     test('royalty and marketing-fee accruals surface read-only, scoped to this territory', async () => {
       const operator = await addUser();
       const applicationId = await makeApplication(operator);

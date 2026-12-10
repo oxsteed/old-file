@@ -21733,6 +21733,8 @@
       "acceptanceConfirmDecline": "Konfime refi a",
       "acceptanceCancel": "Anile",
       "acceptanceFailed": "Nou pa t kapab anrejistre repons ou. Tanpri eseye ankò.",
+      "acceptanceIdentityBlocked": "Konplete verifikasyon idantite anvan ou aksepte afektasyon teritwa sa a.",
+      "acceptanceVerifyIdentity": "Konplete verifikasyon idantite",
       "acceptanceReasonRequired": "Mete yon ti rezon pou biwo santral la konnen poukisa.",
       "acceptanceAwaitingOperator": "Operatè yo te deziyen an poko reponn.",
       "acceptanceDecidedLabel": "Deside",
@@ -27038,7 +27040,9 @@
     },
     "messages": {
       "success": "Aplikasyon frankti resevwa.",
-      "submitFailed": "Nou pa t ka soumèt aplikasyon frankti a."
+      "submitFailed": "Nou pa t ka soumèt aplikasyon frankti a.",
+      "identityBlocked": "Konplete verifikasyon idantite anvan ou depoze yon aplikasyon franchiz.",
+      "verifyIdentity": "Konplete verifikasyon idantite"
     },
     "heroCardsFallback": [
       "Revizyon anvan teritwa",
@@ -39614,6 +39618,10 @@
   "adminFranchiseLaunchChecklist": "Lis verifikasyon lansman",
   "adminFranchiseLaunchProgress": "Pwogrè lansman",
   "adminFranchiseLaunchReadiness": "Preparasyon lansman",
+  "adminFranchiseLaunchRequested": "Lansman yo mande",
+  "adminFranchiseLaunchRequestedBy": "Lansman {{email}} te mande nan {{date}}. Yon dezyèm administratè dwe apwouve li.",
+  "adminFranchiseApproveLaunch": "Apwouve lansman",
+  "adminFranchiseLaunchAwaitingSecond": "Se ou ki te mande lansman sa a. Yon dezyèm administratè dwe apwouve li.",
   "adminFranchiseLaunchedStores": "Magazen ki lanse",
   "adminFranchiseLaunchedStoresHint": "Demann ki deja konvèti an biznis.",
   "adminFranchiseLeadCreated": "Pwospè franchiz kreye",

@@ -21733,6 +21733,8 @@
       "acceptanceConfirmDecline": "Confirm decline",
       "acceptanceCancel": "Cancel",
       "acceptanceFailed": "Could not record your answer. Please try again.",
+      "acceptanceIdentityBlocked": "Complete identity verification before accepting this territory assignment.",
+      "acceptanceVerifyIdentity": "Complete identity verification",
       "acceptanceReasonRequired": "Add a short reason so headquarters knows why.",
       "acceptanceAwaitingOperator": "The assigned operator has not answered yet.",
       "acceptanceDecidedLabel": "Decided",
@@ -27038,7 +27040,9 @@
     },
     "messages": {
       "success": "Franchise application received.",
-      "submitFailed": "Unable to submit franchise application."
+      "submitFailed": "Unable to submit franchise application.",
+      "identityBlocked": "Complete identity verification before filing a franchise application.",
+      "verifyIdentity": "Complete identity verification"
     },
     "heroCardsFallback": [
       "Territory-first review",
@@ -39614,6 +39618,10 @@
   "adminFranchiseLaunchChecklist": "Launch checklist",
   "adminFranchiseLaunchProgress": "Launch progress",
   "adminFranchiseLaunchReadiness": "Launch readiness",
+  "adminFranchiseLaunchRequested": "Launch requested",
+  "adminFranchiseLaunchRequestedBy": "Launch requested by {{email}} on {{date}}. A second admin must approve it.",
+  "adminFranchiseApproveLaunch": "Approve launch",
+  "adminFranchiseLaunchAwaitingSecond": "You requested this launch. A second admin must approve it.",
   "adminFranchiseLaunchedStores": "Launched stores",
   "adminFranchiseLaunchedStoresHint": "Applications already converted into businesses.",
   "adminFranchiseLeadCreated": "Franchise lead created",

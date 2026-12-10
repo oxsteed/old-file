@@ -261,6 +261,50 @@ describeDb('Franchise Tier 1: FRA-01 launch maker-checker + FRA-02 Didit', () =>
       expect(await grantStatus(applicant, applicationId)).toBeNull();
     });
 
+    test('G12-C1: the maker request is visible — activity row, HQ list, and bundle carry the requester', async () => {
+      const applicant = await addUser();
+      const admin = await addUser('super_admin');
+      const applicationId = await makeApplication(applicant);
+      await driveToLaunchReady(applicant, admin, applicationId, { link: true });
+
+      await adminPatch(admin, applicationId, { status: 'launched' }).expect(409);
+
+      // The activity history (applicant side) shows the request.
+      const history = await request(app)
+        .get(`/api/franchise/my-applications/${applicationId}/activity`)
+        .set('x-test-user', applicant)
+        .expect(200);
+      const requestedEvents = history.body.activity.filter((row) => row.event_type === 'launch_requested');
+      expect(requestedEvents).toHaveLength(1);
+      expect(requestedEvents[0].event_summary).toMatch(/second admin/);
+
+      // The admin bundle carries the same row plus the requester email.
+      const bundle = await adminBundle(admin, applicationId).expect(200);
+      expect(bundle.body.activity.some((row) => row.event_type === 'launch_requested')).toBe(true);
+      expect(bundle.body.application.launch_requested_by).toBe(admin);
+      expect(bundle.body.application.launch_requested_by_email).toBe(`fra-${admin}@example.invalid`);
+
+      // The HQ review queue lists the pending request with requester
+      // and timestamp.
+      const list = await request(app)
+        .get('/api/franchise/applications')
+        .set('x-test-user', admin)
+        .expect(200);
+      const listed = list.body.data.find((row) => row.id === applicationId);
+      expect(listed).toBeTruthy();
+      expect(listed.launch_requested_by).toBe(admin);
+      expect(listed.launch_requested_at).toBeTruthy();
+      expect(listed.launch_requested_by_email).toBe(`fra-${admin}@example.invalid`);
+
+      // A repeat ask by the same maker records no second activity row.
+      await adminPatch(admin, applicationId, { status: 'launched' }).expect(409);
+      const historyAgain = await request(app)
+        .get(`/api/franchise/my-applications/${applicationId}/activity`)
+        .set('x-test-user', applicant)
+        .expect(200);
+      expect(historyAgain.body.activity.filter((row) => row.event_type === 'launch_requested')).toHaveLength(1);
+    });
+
     test('the same admin asking again still cannot launch', async () => {
       const applicant = await addUser();
       const admin = await addUser('super_admin');

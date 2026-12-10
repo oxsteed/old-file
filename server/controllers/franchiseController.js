@@ -85,6 +85,12 @@ async function isLaunchReviewer(userId, isSuper) {
  * - { ok: true, completing: false, approvals: 1, ... } — this admin is the
  *   maker: the request is recorded in the caller's transaction and the
  *   caller must COMMIT it, then answer 409 second_approver_required.
+ *   A first-time request is also written to the activity log
+ *   ('launch_requested') in the same transaction, so the pending request
+ *   is visible on the HQ review queue and in the application activity
+ *   history (G12-C1, D-1921); a repeat ask by the same maker logs
+ *   nothing new. Both launch endpoints (PATCH status=launched and
+ *   store activation) share this helper, so both paths are covered.
  * - { ok: true, completing: true, makerId } — a different admin already
  *   requested this launch and this admin completes it.
  */
@@ -120,6 +126,19 @@ async function checkLaunchMakerChecker(client, { application, actorId, isSuper }
       WHERE id = $1`,
     [application.id, actorId]
   );
+  // G12-C1 (D-1921): a first-time request is visible, not just recorded:
+  // the activity row lands in the same transaction, so it commits with
+  // the request. A repeat ask by the same maker adds no second row.
+  if (!makerId) {
+    await logActivity(
+      client,
+      application.id,
+      actorId,
+      'launch_requested',
+      'Launch requested; awaiting approval from a second admin.',
+      { requested_by: actorId }
+    );
+  }
   return { ok: true, completing: false, approvals: 1, makerId: actorId };
 }
 
@@ -443,11 +462,13 @@ async function fetchFranchiseApplicationBundle(applicationId) {
         b.business_name AS linked_business_name,
         owner.email AS owner_email,
         owner.first_name AS owner_first_name,
-        owner.last_name AS owner_last_name
+        owner.last_name AS owner_last_name,
+        launch_requester.email AS launch_requested_by_email
       FROM franchise_applications fa
       JOIN franchise_programs fp ON fp.id = fa.program_id
       LEFT JOIN businesses b ON b.id = fa.linked_business_id
       LEFT JOIN users owner ON owner.id = fa.owner_user_id
+      LEFT JOIN users launch_requester ON launch_requester.id = fa.launch_requested_by
       WHERE fa.id = $1`,
     [applicationId]
   );
@@ -788,13 +809,19 @@ async function fetchTerritoryOpeningTeam(applicationId) {
 }
 
 // Group 12 Slice 3d (616-620): the guide-teams bundle — territory
-// invitations, training assignments, and announcements. The invite token
-// never leaves the server in a list payload: it is only returned on
-// create (the operator/HQ hands it to the invitee) and is stripped here.
+// invitations, training assignments, and announcements. The raw invite
+// token never leaves the server in a list payload: it is only returned
+// on create, and is stripped here. G12-C3 (D-1923) adds the one
+// exception: a pending invite carries its accept link, so the
+// operator/HQ can recover it after navigating away. The link goes out
+// only for outstanding ('invited', unexpired) invites, and only to the
+// operator/HQ viewers of this list; the token is useless to anyone but
+// the invitee, whose account email must match at accept.
 async function fetchTerritoryInvitations(applicationId) {
   const { rows } = await db.query(
     `SELECT i.id, i.application_id, i.email, i.role, i.status,
             i.invited_by, i.expires_at, i.responded_at, i.created_at,
+            i.invite_token,
             u.email AS invited_by_email,
             iu.id AS invitee_user_id
        FROM franchise_territory_invitations i
@@ -804,7 +831,14 @@ async function fetchTerritoryInvitations(applicationId) {
       ORDER BY i.created_at DESC, i.id DESC`,
     [applicationId]
   );
-  return rows;
+  return rows.map((row) => {
+    const { invite_token, ...rest } = row;
+    const outstanding = row.status === 'invited'
+      && (!row.expires_at || new Date(row.expires_at).getTime() > Date.now());
+    return outstanding && invite_token
+      ? { ...rest, invite_link: `/franchise/invitations/${invite_token}` }
+      : rest;
+  });
 }
 
 // Group 12 Slice 3d (618): territory-scoped training assignments with
@@ -1898,13 +1932,17 @@ async function listFranchiseApplications(req, res) {
           fa.linked_business_id,
           fa.submitted_at,
           fa.updated_at,
+          fa.launch_requested_by,
+          fa.launch_requested_at,
           b.business_name AS linked_business_name,
           owner.email AS owner_email,
+          launch_requester.email AS launch_requested_by_email,
           COALESCE(progress.completed_count, 0)::int AS checklist_completed,
           COALESCE(progress.total_count, 0)::int AS checklist_total
         FROM franchise_applications fa
         LEFT JOIN businesses b ON b.id = fa.linked_business_id
         LEFT JOIN users owner ON owner.id = fa.owner_user_id
+        LEFT JOIN users launch_requester ON launch_requester.id = fa.launch_requested_by
         LEFT JOIN (
           SELECT
             application_id,

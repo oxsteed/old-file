@@ -21733,6 +21733,8 @@
       "acceptanceConfirmDecline": "Confirmer le refus",
       "acceptanceCancel": "Annuler",
       "acceptanceFailed": "Impossible d'enregistrer votre réponse. Veuillez réessayer.",
+      "acceptanceIdentityBlocked": "Terminez la vérification d'identité avant d'accepter cette attribution de territoire.",
+      "acceptanceVerifyIdentity": "Terminer la vérification d'identité",
       "acceptanceReasonRequired": "Ajoutez un court motif pour que le siège sache pourquoi.",
       "acceptanceAwaitingOperator": "L'opérateur désigné n'a pas encore répondu.",
       "acceptanceDecidedLabel": "Décidé",
@@ -27038,7 +27040,9 @@
     },
     "messages": {
       "success": "Demande de franchise reçue.",
-      "submitFailed": "Impossible de soumettre la demande de franchise."
+      "submitFailed": "Impossible de soumettre la demande de franchise.",
+      "identityBlocked": "Terminez la vérification d'identité avant de déposer une demande de franchise.",
+      "verifyIdentity": "Terminer la vérification d'identité"
     },
     "heroCardsFallback": [
       "Revue par territoire",
@@ -39614,6 +39618,10 @@
   "adminFranchiseLaunchChecklist": "Liste de vérification de lancement",
   "adminFranchiseLaunchProgress": "Progrès du lancement",
   "adminFranchiseLaunchReadiness": "Préparation au lancement",
+  "adminFranchiseLaunchRequested": "Lancement demandé",
+  "adminFranchiseLaunchRequestedBy": "Lancement demandé par {{email}} le {{date}}. Un deuxième administrateur doit l'approuver.",
+  "adminFranchiseApproveLaunch": "Approuver le lancement",
+  "adminFranchiseLaunchAwaitingSecond": "Vous avez demandé ce lancement. Un deuxième administrateur doit l’approuver.",
   "adminFranchiseLaunchedStores": "Boutiques lancées",
   "adminFranchiseLaunchedStoresHint": "Candidatures déjà converties en business.",
   "adminFranchiseLeadCreated": "Prospect de franchise créé",

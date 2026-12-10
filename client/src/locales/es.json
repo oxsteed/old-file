@@ -21733,6 +21733,8 @@
       "acceptanceConfirmDecline": "Confirmar rechazo",
       "acceptanceCancel": "Cancelar",
       "acceptanceFailed": "No se pudo registrar tu respuesta. Inténtalo de nuevo.",
+      "acceptanceIdentityBlocked": "Completa la verificación de identidad antes de aceptar esta asignación de territorio.",
+      "acceptanceVerifyIdentity": "Completar la verificación de identidad",
       "acceptanceReasonRequired": "Añade un motivo breve para que la sede sepa por qué.",
       "acceptanceAwaitingOperator": "El operador asignado aún no ha respondido.",
       "acceptanceDecidedLabel": "Decidido",
@@ -27038,7 +27040,9 @@
     },
     "messages": {
       "success": "Solicitud de franquicia recibida.",
-      "submitFailed": "No se pudo enviar la solicitud de franquicia."
+      "submitFailed": "No se pudo enviar la solicitud de franquicia.",
+      "identityBlocked": "Completa la verificación de identidad antes de enviar una solicitud de franquicia.",
+      "verifyIdentity": "Completar la verificación de identidad"
     },
     "heroCardsFallback": [
       "Revisión por territorio",
@@ -39614,6 +39618,10 @@
   "adminFranchiseLaunchChecklist": "Lista de verificación de lanzamiento",
   "adminFranchiseLaunchProgress": "Progreso de lanzamiento",
   "adminFranchiseLaunchReadiness": "Preparación de lanzamiento",
+  "adminFranchiseLaunchRequested": "Lanzamiento solicitado",
+  "adminFranchiseLaunchRequestedBy": "Lanzamiento solicitado por {{email}} el {{date}}. Un segundo administrador debe aprobarlo.",
+  "adminFranchiseApproveLaunch": "Aprobar lanzamiento",
+  "adminFranchiseLaunchAwaitingSecond": "Tú solicitaste este lanzamiento. Un segundo administrador debe aprobarlo.",
   "adminFranchiseLaunchedStores": "Tiendas lanzadas",
   "adminFranchiseLaunchedStoresHint": "Solicitudes ya convertidas en negocios.",
   "adminFranchiseLeadCreated": "Prospecto de franquicia creado",

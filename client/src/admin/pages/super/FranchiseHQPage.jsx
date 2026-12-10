@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { SuggestDropdown } from '../../../components/SuggestDropdown';
+import { useAuth } from '../../../hooks/useAuth';
 import FranchiseLocationServices from '../../../pages/FranchiseLocationServices';
 import FranchiseOpeningConfirmation from '../../../pages/FranchiseOpeningConfirmation';
 import FranchiseTerritoryInvitations from '../../../pages/FranchiseTerritoryInvitations';
@@ -186,6 +187,13 @@ function FranchiseRow({ item, isActive, onClick }) {
         <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(250, 204, 21, 0.12)', color: '#fde68a', fontSize: '0.78rem' }}>
           {t('adminFranchiseStores', { count: item.preferred_store_count })}
         </span>
+        {/* G12-C1 (D-1921): a pending maker-checker launch request is
+            visible in the queue, not only on the detail workspace. */}
+        {item.launch_requested_by && item.status !== 'launched' && (
+          <span className="frhq-row-badge-launch">
+            {t('adminFranchiseLaunchRequested')}
+          </span>
+        )}
       </div>
 
       <div style={{ display: 'grid', gap: 6 }}>
@@ -203,6 +211,7 @@ function FranchiseRow({ item, isActive, onClick }) {
 
 export default function FranchiseHQPage() {
   const { t } = useTranslation();
+  const { user: me } = useAuth();
   const [applications, setApplications] = useState([]);
 
   // Typeahead suggestions from the latest loaded franchise-application rows.
@@ -788,6 +797,27 @@ export default function FranchiseHQPage() {
     try {
       setSaving(true);
       const res = await axios.patch(`/franchise/applications/${selectedApplication.id}`, editForm);
+      setSelectedBundle(res.data);
+      toast.success(t('adminFranchiseUpdated'));
+      await loadApplications(selectedApplication.id);
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t('adminFranchiseUpdateFailed'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // G12-C1 (D-1921): approve a pending maker-checker launch request.
+  // This is the existing review-save endpoint with status set to
+  // launched — no new gate, no new endpoint. The server completes the
+  // launch only when the caller differs from the requesting admin; the
+  // button is hidden for the requester, and the server still 409s if
+  // they somehow reach it.
+  async function approveLaunch() {
+    if (!selectedApplication || !editForm) return;
+    try {
+      setSaving(true);
+      const res = await axios.patch(`/franchise/applications/${selectedApplication.id}`, { ...editForm, status: 'launched' });
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseUpdated'));
       await loadApplications(selectedApplication.id);
@@ -1644,6 +1674,33 @@ export default function FranchiseHQPage() {
                     <MetricCard icon={Building2} label={t('adminFranchiseStoreLink')} value={selectedApplication.linked_business_name || t('adminFranchiseNotLaunched')} sublabel={selectedApplication.linked_business_id ? t('adminFranchiseBusinessRef', { id: selectedApplication.linked_business_id }) : t('adminFranchiseNoStore')} accent="rgba(249, 115, 22, 0.18)" />
                   </div>
                 </section>
+
+                {/* G12-C1 (D-1921): a pending maker-checker launch request
+                    is visible here with the requester and timestamp, and a
+                    second admin approves it through the existing review
+                    endpoint. The requester sees a wait note, not the
+                    button — the server would 409 them anyway. */}
+                {selectedApplication.launch_requested_by && selectedApplication.status !== 'launched' && (
+                  <section className="frhq-launch-banner">
+                    <div className="frhq-launch-banner-copy">
+                      <div className="frhq-launch-banner-title">{t('adminFranchiseLaunchRequested')}</div>
+                      <div className="frhq-launch-banner-text">
+                        {t('adminFranchiseLaunchRequestedBy', {
+                          email: selectedApplication.launch_requested_by_email || selectedApplication.launch_requested_by,
+                          date: selectedApplication.launch_requested_at ? new Date(selectedApplication.launch_requested_at).toLocaleString() : t('adminFranchiseNotRecorded'),
+                        })}
+                      </div>
+                      {String(me?.id || '') === String(selectedApplication.launch_requested_by) && (
+                        <div className="frhq-launch-banner-note">{t('adminFranchiseLaunchAwaitingSecond')}</div>
+                      )}
+                    </div>
+                    {String(me?.id || '') !== String(selectedApplication.launch_requested_by) && (
+                      <button type="button" disabled={saving} onClick={approveLaunch} className="frhq-btn-primary">
+                        {t('adminFranchiseApproveLaunch')}
+                      </button>
+                    )}
+                  </section>
+                )}
 
                 <section style={{ display: 'grid', gridTemplateColumns: '1.08fr 0.92fr', gap: 18 }}>
                   <div style={{ ...panel, padding: 22, display: 'grid', gap: 14 }}>

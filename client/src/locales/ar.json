@@ -21744,6 +21744,8 @@
       "acceptanceConfirmDecline": "تأكيد الرفض",
       "acceptanceCancel": "إلغاء",
       "acceptanceFailed": "تعذّر تسجيل ردّك. يُرجى المحاولة مرة أخرى.",
+      "acceptanceIdentityBlocked": "أكمل التحقق من الهوية قبل قبول تعيين هذه المنطقة.",
+      "acceptanceVerifyIdentity": "إكمال التحقق من الهوية",
       "acceptanceReasonRequired": "أضف سببًا موجزًا حتى يعرف المقر الرئيسي السبب.",
       "acceptanceAwaitingOperator": "لم يردّ المشغّل المعيّن بعد.",
       "acceptanceDecidedLabel": "تم القرار",
@@ -27049,7 +27051,9 @@
     },
     "messages": {
       "success": "تم استلام طلب الفرع.",
-      "submitFailed": "تعذر إرسال طلب الفرع."
+      "submitFailed": "تعذر إرسال طلب الفرع.",
+      "identityBlocked": "أكمل التحقق من الهوية قبل تقديم طلب امتياز.",
+      "verifyIdentity": "إكمال التحقق من الهوية"
     },
     "heroCardsFallback": [
       "مراجعة حسب الإقليم",
@@ -39729,6 +39733,10 @@
   "adminFranchiseLaunchChecklist": "قائمة تحقق الإطلاق",
   "adminFranchiseLaunchProgress": "تقدم الإطلاق",
   "adminFranchiseLaunchReadiness": "جاهزية الإطلاق",
+  "adminFranchiseLaunchRequested": "تم طلب الإطلاق",
+  "adminFranchiseLaunchRequestedBy": "طلب {{email}} الإطلاق في {{date}}. يجب أن يوافق عليه مشرف ثانٍ.",
+  "adminFranchiseApproveLaunch": "اعتماد الإطلاق",
+  "adminFranchiseLaunchAwaitingSecond": "أنت من طلب هذا الإطلاق. يجب أن يوافق عليه مشرف ثانٍ.",
   "adminFranchiseLaunchedStores": "المتاجر المُطلَقة",
   "adminFranchiseLaunchedStoresHint": "الطلبات التي تم تحويلها بالفعل إلى شركات.",
   "adminFranchiseLeadCreated": "تم إنشاء عميل الامتياز المحتمل",

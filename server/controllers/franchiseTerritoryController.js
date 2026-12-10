@@ -197,16 +197,19 @@ exports.getTerritoryStats = async (req, res) => {
     // city (case-insensitive), or — only when the location has no city —
     // when its state matches the location's region. The old rollup
     // compared a job's state to the application's desired city, a
-    // disjunct that could never match; it is gone.
-    const locationJobPredicate = `
+    // disjunct that could never match; it is gone. The predicate is a
+    // function of the location/job aliases so the per-location query
+    // can reuse it for the earlier-location guard (G12-D2, D-1922).
+    const locationJobPredicateFor = (loc, job) => `
       (
-        (fl.city IS NOT NULL AND j.location_city IS NOT NULL
-         AND LOWER(j.location_city) = LOWER(fl.city))
+        (${loc}.city IS NOT NULL AND ${job}.location_city IS NOT NULL
+         AND LOWER(${job}.location_city) = LOWER(${loc}.city))
         OR
-        (fl.city IS NULL AND fl.region IS NOT NULL AND j.location_state IS NOT NULL
-         AND LOWER(j.location_state) = LOWER(fl.region))
+        (${loc}.city IS NULL AND ${loc}.region IS NOT NULL AND ${job}.location_state IS NOT NULL
+         AND LOWER(${job}.location_state) = LOWER(${loc}.region))
       )
     `;
+    const locationJobPredicate = locationJobPredicateFor('fl', 'j');
 
     // ── Territory helpers: the roster, not the city ──────────────
     // G12-B4 (D-648): helpers_total used to count every profiled helper
@@ -271,6 +274,13 @@ exports.getTerritoryStats = async (req, res) => {
 
       // Per-location breakdown: one row per location, so the operator
       // sees which location earned what instead of a single city number.
+      // G12-D2 (D-1922): a job belongs to exactly one location. The
+      // city match is shared by every location in that city, so the
+      // lateral join attributes a job to the earliest-created matching
+      // location (created_at, then id as the deterministic tie-break);
+      // a later location in the same city does not recount it. The
+      // territory total still counts each job once via EXISTS, so the
+      // per-location rows now sum to the total instead of above it.
       const perLocation = await trackedQuery('jobs', `
         SELECT fl.id AS location_id,
                COUNT(j.id) FILTER (WHERE j.created_at >= now() - interval '30 days') AS posted_30d,
@@ -278,7 +288,17 @@ exports.getTerritoryStats = async (req, res) => {
                COUNT(j.id) FILTER (WHERE j.status = 'cancelled' AND j.created_at >= now() - interval '30 days') AS cancelled_30d,
                COUNT(j.id) FILTER (WHERE j.status = 'in_progress') AS active
           FROM franchise_locations fl
-          LEFT JOIN jobs j ON ${locationJobPredicate}
+          LEFT JOIN LATERAL (
+            SELECT j2.id, j2.status, j2.created_at
+              FROM jobs j2
+             WHERE ${locationJobPredicateFor('fl', 'j2')}
+               AND NOT EXISTS (
+                 SELECT 1 FROM franchise_locations fl2
+                  WHERE fl2.application_id = $1
+                    AND ${locationJobPredicateFor('fl2', 'j2')}
+                    AND (fl2.created_at, fl2.id) < (fl.created_at, fl.id)
+               )
+          ) j ON true
          WHERE fl.application_id = $1
          GROUP BY fl.id
       `, [appRow.id]);

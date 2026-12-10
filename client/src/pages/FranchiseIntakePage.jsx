@@ -5,6 +5,7 @@ import { Briefcase, Compass, Flag, Rocket, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import './FranchiseIntakePage.css';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import CountrySelect from '../components/CountrySelect';
@@ -61,6 +62,9 @@ export default function FranchiseIntakePage() {
   const { t } = useTranslation();
   const { user, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(false);
+  // G12-C4: the intake Didit refusal is shown inline with a link to
+  // /verify-identity, instead of a bare toast with no path forward.
+  const [identityBlocked, setIdentityBlocked] = useState(false);
   const [form, setForm] = useState({
     first_name: user?.first_name || '',
     last_name: user?.last_name || '',
@@ -162,6 +166,7 @@ export default function FranchiseIntakePage() {
     if (!validate()) return;
 
     setLoading(true);
+    setIdentityBlocked(false);
     try {
       await api.post('/franchise/applications', {
         ...form,
@@ -176,7 +181,15 @@ export default function FranchiseIntakePage() {
         navigate('/franchise/status', { replace: true });
       }
     } catch (error) {
-      toast.error(error.response?.data?.error || t('franchiseIntakePage.messages.submitFailed'));
+      // G12-C4: filing enforces Didit (FRA-02) with 403
+      // identity_not_verified — show the refusal inline with a link to
+      // /verify-identity instead of a bare toast. Other failures keep
+      // the toast.
+      if (error?.response?.data?.code === 'identity_not_verified') {
+        setIdentityBlocked(true);
+      } else {
+        toast.error(error.response?.data?.error || t('franchiseIntakePage.messages.submitFailed'));
+      }
     } finally {
       setLoading(false);
     }
@@ -307,6 +320,17 @@ export default function FranchiseIntakePage() {
                 <div style={{ color: 'var(--muted-text)', maxWidth: '56ch', lineHeight: 1.6 }}>
                   {t('franchiseIntakePage.formFooter')}
                 </div>
+                {/* G12-C4: the Didit refusal names the blocker and links
+                    to the identity check, so the applicant is not left
+                    with a toast and no path forward. */}
+                {identityBlocked && (
+                  <div role="alert" className="fr-intake-identity-banner">
+                    {t('franchiseIntakePage.messages.identityBlocked')}{' '}
+                    <Link to="/verify-identity" className="fr-intake-identity-link">
+                      {t('franchiseIntakePage.messages.verifyIdentity')}
+                    </Link>
+                  </div>
+                )}
                 <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap' }}>
                   <Link to="/franchise/status" style={{ padding: '0.95rem 1.15rem', borderRadius: '999px', border: '1px solid rgba(148,163,184,0.16)', color: 'var(--app-text)', textDecoration: 'none', fontWeight: 700 }}>
                     {t('franchiseIntakePage.footer.viewStatus')}

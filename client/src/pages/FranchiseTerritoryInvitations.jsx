@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mail } from 'lucide-react';
+import './FranchiseApplicationDetail.css';
 
 const STATUS_KEYS = {
   invited: 'territoryInviteStatusInvited',
@@ -49,6 +50,19 @@ export default function FranchiseTerritoryInvitations({
   // Account holders also get the invite by email and in-app.
   const [lastInvite, setLastInvite] = useState(null);
   const [linkCopied, setLinkCopied] = useState(false);
+  // G12-C3: which listed pending invite had its recovered link copied.
+  const [copiedInviteId, setCopiedInviteId] = useState(null);
+
+  async function copyInviteLink(invite) {
+    const link = invite?.invite_link ? `${window.location.origin}${invite.invite_link}` : null;
+    if (!link) return;
+    try {
+      await navigator.clipboard?.writeText(link);
+      setCopiedInviteId(invite.id);
+    } catch {
+      setCopiedInviteId(null);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -163,6 +177,20 @@ export default function FranchiseTerritoryInvitations({
               <span className={`fr-status-badge ${STATUS_BADGE[invite.status] || 'fr-status-pending'}`}>
                 {copy(STATUS_KEYS[invite.status] || 'territoryInviteStatusInvited')}
               </span>
+              {/* G12-C3 (D-1923): a pending invite keeps its accept link
+                  on the row, so the inviter can recover it after
+                  navigating away instead of cancel-and-reinvite. */}
+              {invite.status === 'invited' && invite.invite_link && (
+                <div className="fr-invite-link-row">
+                  <p className="fr-detail-list-label">{copy('territoryInvitesLinkTitle', { email: invite.email })}</p>
+                  <p className="fr-invite-link-url">{`${window.location.origin}${invite.invite_link}`}</p>
+                  <div>
+                    <button type="button" className="fr-btn-primary" onClick={() => copyInviteLink(invite)} data-track="ui.bc1d7a34f9.5">
+                      {copiedInviteId === invite.id ? copy('territoryInvitesLinkCopied') : copy('territoryInvitesCopyLink')}
+                    </button>
+                  </div>
+                </div>
+              )}
               {canInvite && onCancel && invite.status === 'invited' && (
                 <button
                   type="button"
