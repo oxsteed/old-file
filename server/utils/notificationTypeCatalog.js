@@ -274,6 +274,10 @@ const NOTIFICATION_TYPES = [
   { type: 'supplier_return_ship_reminder', group: 'orders' },
   { type: 'delivery:delivery_approaching', group: 'orders' },
   { type: 'driver_document_renewal', group: 'orders' },
+  // Group 9 audit fix 2026-12-10 (G9-N6): document decisions notify the
+  // driver. Separate types from the renewal reminder (see i18n.js).
+  { type: 'driver_document_verified', group: 'orders' },
+  { type: 'driver_document_rejected', group: 'orders' },
   // Group 9 partials Wave 2 Batch L (451, G9-A8): the driver hears when
   // ops approves their profile and when a payout is approved or paid.
   { type: 'driver_approved', group: 'work' },

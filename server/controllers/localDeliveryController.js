@@ -2255,6 +2255,13 @@ exports.verifyDriverDocument = async (req, res, next) => {
       if (!existing) throw new AppError('Document not found', 404, 'delivery_not_found');
       throw new AppError('This document has already been decided', 409, 'delivery_document_already_decided');
     }
+    // G9-N6: the decision is silent without this. Notify the driver
+    // with the decision type (verified/rejected), not the renewal
+    // reminder: that title would mislabel the event. Fire-and-forget
+    // like the approval notice; the decision already landed. The type
+    // is a ternary of two literals (not a template) so the N3 catalog
+    // test can extract both branches.
+    await notifyDriver(rows[0].driver_user_id, decision === 'verified' ? 'driver_document_verified' : 'driver_document_rejected', { document_id: String(rows[0].id), document_type: rows[0].document_type }, '/delivery', `driver-document-${decision}:${rows[0].id}:${new Date(rows[0].verified_at).getTime()}`);
     res.json({ success: true, document: rows[0] });
   } catch (error) {
     next(error);

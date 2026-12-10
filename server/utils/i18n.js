@@ -487,6 +487,42 @@ const T = {
       ar: 'تمت الموافقة على ملف السائق الخاص بك. يمكنك الآن استلام التوصيلات.',
     },
   },
+  // Group 9 audit fix 2026-12-10 (G9-N6): the driver hears when ops
+  // decides a document. New types, not driver_document_renewal: that
+  // title says the document is expiring soon, which would mislabel a
+  // verified or rejected decision.
+  driver_document_verified: {
+    title: {
+      en: 'Driver document verified',
+      fr: 'Document de chauffeur vérifié',
+      es: 'Documento de conductor verificado',
+      ht: 'Dokiman chofè verifye',
+      ar: 'تم التحقق من مستند السائق',
+    },
+    body: {
+      en: 'Your document was verified. Check your documents for the details.',
+      fr: 'Votre document a été vérifié. Consultez vos documents pour les détails.',
+      es: 'Tu documento fue verificado. Revisa tus documentos para ver los detalles.',
+      ht: 'Yo verifye dokiman ou an. Gade dokiman ou yo pou detay yo.',
+      ar: 'تم التحقق من المستند الخاص بك. تحقق من مستنداتك للاطلاع على التفاصيل.',
+    },
+  },
+  driver_document_rejected: {
+    title: {
+      en: 'Driver document rejected',
+      fr: 'Document de chauffeur refusé',
+      es: 'Documento de conductor rechazado',
+      ht: 'Dokiman chofè rejte',
+      ar: 'تم رفض مستند السائق',
+    },
+    body: {
+      en: 'Your document was rejected. Check your documents, then upload a new one.',
+      fr: 'Votre document a été refusé. Consultez vos documents, puis envoyez-en un nouveau.',
+      es: 'Tu documento fue rechazado. Revisa tus documentos y sube uno nuevo.',
+      ht: 'Yo rejte dokiman ou an. Gade dokiman ou yo, epi voye yon nouvo.',
+      ar: 'تم رفض المستند الخاص بك. تحقق من مستنداتك، ثم ارفع مستندًا جديدًا.',
+    },
+  },
   driver_payout_approved: {
     title: {
       en: 'Driver payout approved',
@@ -3492,6 +3528,20 @@ const EMAIL_TEMPLATES = {
       ar: 'عرض المدفوعات',
     },
     driver_approved: {
+      en: 'View Driving',
+      fr: 'Voir la conduite',
+      es: 'Ver conducción',
+      ht: 'Gade kondwi',
+      ar: 'عرض القيادة',
+    },
+    driver_document_verified: {
+      en: 'View Driving',
+      fr: 'Voir la conduite',
+      es: 'Ver conducción',
+      ht: 'Gade kondwi',
+      ar: 'عرض القيادة',
+    },
+    driver_document_rejected: {
       en: 'View Driving',
       fr: 'Voir la conduite',
       es: 'Ver conducción',
