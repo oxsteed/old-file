@@ -14006,6 +14006,7 @@
       "status": {
         "open": "يفتح",
         "underReview": "قيد المراجعة",
+        "appealPending": "الاستئناف قيد الانتظار",
         "resolved": "تم الحل",
         "closed": "مغلق"
       },

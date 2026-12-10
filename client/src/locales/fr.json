@@ -14006,6 +14006,7 @@
       "status": {
         "open": "Ouvert",
         "underReview": "En revue",
+        "appealPending": "Appel en attente",
         "resolved": "Résolu",
         "closed": "Ferm?"
       },

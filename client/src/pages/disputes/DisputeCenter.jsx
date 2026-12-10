@@ -19,6 +19,10 @@ import './DisputeCenter.css';
 const STATUS_META = {
   open: { key: 'open', className: 'is-open' },
   under_review: { key: 'underReview', className: 'is-review' },
+  // G1-D7: an appealed dispute is still live, not closed. It gets its own
+  // label and counts in the in-review bucket; the detail page already
+  // renders appeal_pending correctly.
+  appeal_pending: { key: 'appealPending', className: 'is-appeal' },
   resolved: { key: 'resolved', className: 'is-resolved' },
   closed: { key: 'closed', className: 'is-closed' },
 };
@@ -78,7 +82,7 @@ export default function DisputeCenter() {
 
   const stats = useMemo(() => {
     const open = disputes.filter((d) => d.status === 'open').length;
-    const review = disputes.filter((d) => d.status === 'under_review').length;
+    const review = disputes.filter((d) => ['under_review', 'appeal_pending'].includes(d.status)).length;
     const resolved = disputes.filter((d) => ['resolved', 'closed'].includes(d.status)).length;
     return { open, review, resolved, total: disputes.length };
   }, [disputes]);

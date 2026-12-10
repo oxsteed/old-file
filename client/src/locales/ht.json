@@ -14006,6 +14006,7 @@
       "status": {
         "open": "Louvri",
         "underReview": "An revizyon",
+        "appealPending": "Apèl an atant",
         "resolved": "Rezoud",
         "closed": "Fèmen"
       },
