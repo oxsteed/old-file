@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { paletteAllowedDestinations, isPalettePageVisible, derivePalettePages } from '../src/utils/paletteVisibility.js';
+import { filterVisiblePageLinks, setCachedHiddenPagePatterns, clearCachedHiddenPagePatterns } from '../src/utils/pageVisibilityMatch.js';
 import { deriveAdaptiveNavigation } from '../src/utils/personaNavigation.js';
 
 const projection = (personal = ['customer'], organizations = [], extra = {}) => ({
@@ -134,9 +135,9 @@ test('registry: buildClientItems derives pages from the projection navigation', 
     new URL('../src/components/commandPaletteItems.js', import.meta.url),
     'utf8',
   );
-  assert.match(itemsSource, /return buildPaletteIndex\(t, projection\)/);
+  assert.match(itemsSource, /return buildPaletteIndex\(t, projection, options\)/);
   const source = await paletteIndexSource();
-  assert.match(source, /derivePalettePages\(projection\)/);
+  assert.match(source, /derivePalettePages\(projection, \{ isAdmin \}\)/);
   assert.match(source, /CLIENT_PAGE_EXTRAS/);
 });
 
@@ -164,13 +165,33 @@ test('registry: buildPaletteIndex gates pages by the projection and leaves actio
   // The gating assembly lives in the pure paletteIndex.js (palette item 7,
   // D-727); buildClientItems delegates to it.
   const source = await paletteIndexSource();
-  assert.match(source, /export function buildPaletteIndex\(t, projection\)/);
-  assert.match(source, /paletteAllowedDestinations\(projection\)/);
+  assert.match(source, /export function buildPaletteIndex\(t, projection, \{ isAdmin = false \} = \{\}\)/);
+  assert.match(source, /paletteAllowedDestinations\(projection, \{ isAdmin \}\)/);
   assert.match(source, /isPalettePageVisible\(entry, allowed\)/);
 });
 
 test('palette: the client dialog passes the access projection into the items', async () => {
   const source = await paletteSource();
   assert.match(source, /useAccessProjection\(user\)/);
-  assert.match(source, /buildClientItems\(t, projection\)/);
+  assert.match(source, /buildClientItems\(t, projection, \{ isAdmin: isAdminRole\(user\?\.role\) \}\)/);
+});
+
+test('SWEEP-1: hidden palette pages are dropped for the public but kept for admins', () => {
+  setCachedHiddenPagePatterns([{ pattern: '/restaurants', scope: 'exact' }]);
+  try {
+    // Nav-derived palette pages thread the admin exemption through
+    // derivePalettePages; the filter itself is the same call buildPaletteIndex
+    // makes (paletteIndex.js cannot load under plain node ESM: it imports
+    // ./launchScope extensionless, so the composition is covered by build:ci
+    // and the source-shape test above instead).
+    const guest = derivePalettePages(projection());
+    assert.ok(!guest.some((item) => item.to === '/restaurants'));
+    const admin = derivePalettePages(projection(), { isAdmin: true });
+    assert.ok(admin.some((item) => item.to === '/restaurants'));
+    const links = [{ path: '/restaurants' }, { path: '/jobs' }];
+    assert.deepEqual(filterVisiblePageLinks(links, { isAdmin: true }), links);
+    assert.deepEqual(filterVisiblePageLinks(links), [{ path: '/jobs' }]);
+  } finally {
+    clearCachedHiddenPagePatterns();
+  }
 });

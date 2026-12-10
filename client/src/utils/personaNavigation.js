@@ -257,7 +257,7 @@ function organizationLinks(projection) {
 }
 
 /** Return one shared navigation model for all responsive presentations. */
-export function deriveAdaptiveNavigation(projection, { showSupportWorkspace = false } = {}) {
+export function deriveAdaptiveNavigation(projection, { showSupportWorkspace = false, isAdmin = false } = {}) {
   // G-41: the projection can be slow or failed while the nav renders
   // customer-only. Fail-closed stays, but surface the state so the user
   // knows workspace links are unavailable and retrying instead of gone.
@@ -297,8 +297,9 @@ export function deriveAdaptiveNavigation(projection, { showSupportWorkspace = fa
     account.push(link('settings', '/settings', 'nav.settings', { section: 'account' }), link('help', '/support', 'nav.help', { section: 'account' }), link('wallet', '/wallet', 'nav.wallet', { section: 'money' }), link('statements', '/statements', 'statementCenter.title', { section: 'money' }));
     // Page Visibility (D-1760): drop links to hidden pages. The filter is
     // a no-op until the one-per-session hidden-patterns fetch resolves;
-    // the server still 404s a hidden page in the meantime.
-    return { mode: 'customer', primary: filterVisiblePageLinks(primary), account: filterVisiblePageLinks(account), workspaces: [], personas: ['customer'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'], showBusinessSwitcher: false, projectionNotice };
+    // the server still 404s a hidden page in the meantime. SWEEP-1: signed-in
+    // admins see pages as normal, so the filter is skipped for them.
+    return { mode: 'customer', primary: filterVisiblePageLinks(primary, { isAdmin }), account: filterVisiblePageLinks(account, { isAdmin }), workspaces: [], personas: ['customer'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'], showBusinessSwitcher: false, projectionNotice };
   }
 
   const access = projection.access;
@@ -344,7 +345,8 @@ export function deriveAdaptiveNavigation(projection, { showSupportWorkspace = fa
   if (staffAccess) addUnique(account, link('support', '/support/agent', 'nav.supportWorkspace', { staffShell: true, section: 'account' }));
   account.push(link('settings', '/settings', 'nav.settings', { section: 'account' }), link('help', '/support', 'nav.help', { section: 'account' }), link('wallet', '/wallet', 'nav.wallet', { section: 'money' }), link('statements', '/statements', 'statementCenter.title', { section: 'money' }));
   // Page Visibility (D-1760): drop links to hidden pages (see the
-  // not-ready return above for the same note).
-  return { mode: 'customer', primary: filterVisiblePageLinks(primary), account: filterVisiblePageLinks(account), workspaces: filterVisiblePageLinks(workspaces), personas: personas.length ? personas : ['customer'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'], showBusinessSwitcher: hasBusinessWorkspace, projectionNotice };
+  // not-ready return above for the same note). SWEEP-1: signed-in admins
+  // see pages as normal, so the filter is skipped for them.
+  return { mode: 'customer', primary: filterVisiblePageLinks(primary, { isAdmin }), account: filterVisiblePageLinks(account, { isAdmin }), workspaces: filterVisiblePageLinks(workspaces, { isAdmin }), personas: personas.length ? personas : ['customer'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'], showBusinessSwitcher: hasBusinessWorkspace, projectionNotice };
 }
 

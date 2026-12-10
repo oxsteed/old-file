@@ -21,11 +21,11 @@ import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
  * the paths the nav does not render; an extra carrying `requires` still
  * shows only when the projection offers one of those destinations.
  */
-export function buildPaletteIndex(t, projection) {
-  const allowed = paletteAllowedDestinations(projection);
+export function buildPaletteIndex(t, projection, { isAdmin = false } = {}) {
+  const allowed = paletteAllowedDestinations(projection, { isAdmin });
   const pages = [];
   const seen = new Set();
-  for (const entry of derivePalettePages(projection)) {
+  for (const entry of derivePalettePages(projection, { isAdmin })) {
     if (getLaunchRedirect(entry.to)) continue;
     const label = t(entry.labelKey);
     seen.add(entry.to);
@@ -64,5 +64,7 @@ export function buildPaletteIndex(t, projection) {
   // Page Visibility (D-1760): drop palette pages whose path is hidden.
   // The filter is a no-op until the one-per-session hidden-patterns fetch
   // resolves; actions stay (D-612) because they are entries, not pages.
-  return { pages: filterVisiblePageLinks(pages), actions };
+  // SWEEP-1: signed-in admins see pages as normal, so the filter is
+  // skipped for them.
+  return { pages: filterVisiblePageLinks(pages, { isAdmin }), actions };
 }

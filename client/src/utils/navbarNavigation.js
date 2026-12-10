@@ -2,6 +2,7 @@ import { businessHubLandingPath } from './businessProfileForm.js';
 import { investNavLinks } from './invest.js';
 import { lenderNavLinks } from './lender.js';
 import { deriveAdaptiveNavigation } from './personaNavigation.js';
+import { isAdminRole } from './pageVisibilityMatch.js';
 
 export function navbarWorkspacePath(pathname = '', savedBusinessId) {
   const routeId = pathname.match(/^\/business\/([^/]+)\/workspace(?:\/|$)/)?.[1];
@@ -19,10 +20,10 @@ const link = (id, to, labelKey, primary = false) => ({ id, to, labelKey, primary
 // link sets are deleted.
 //
 // `user` and `workspacePath` are retained in the signature for callers; the
-// link sets no longer read them. `dashboardPath` drives the dashboard
-// account link (callers pass '/dashboard').
+// link sets no longer read them, except for the Page Visibility admin
+// exemption (SWEEP-1): a signed-in admin sees hidden pages as normal.
 export function navbarNavigation(user, { dashboardPath = '/dashboard', workspacePath = '/business-hub', showSupportWorkspace = false, projection = null } = {}) {
-  const navigation = deriveAdaptiveNavigation(projection, { showSupportWorkspace });
+  const navigation = deriveAdaptiveNavigation(projection, { showSupportWorkspace, isAdmin: isAdminRole(user?.role) });
   const primary = navigation.primary;
   const account = navigation.account;
   const dashboard = account.find((item) => item.id === 'dashboard');

@@ -22,8 +22,8 @@ const MAX_LIVE = 5;
  * pulling in the admin layout; this is a thin wrapper for the lazy
  * palette module.
  */
-export function buildClientItems(t, projection) {
-  return buildPaletteIndex(t, projection);
+export function buildClientItems(t, projection, options) {
+  return buildPaletteIndex(t, projection, options);
 }
 
 /**

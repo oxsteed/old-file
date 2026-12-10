@@ -19,7 +19,19 @@ const { isPageHidden } = require('../services/pageVisibility');
 // Page Visibility (D-1756): drop results whose detail URL is a hidden
 // page. Result URLs carry no query string except tool rows
 // ("/tool-rentals?openTool=..."), which is stripped before the check.
-async function filterHiddenPages(results) {
+// SWEEP-1: signed-in admins see every page as normal (D-1756 model line),
+// so the filter is skipped for them; the public and signed-in non-admins
+// still lose hidden pages. Admin status comes from the global
+// parseAuthIdentity middleware (server/index.js), the same source the SPA
+// fallback uses.
+function isAdminRequester(req) {
+  if (req.isAdmin === true || req.isSuperAdmin === true) return true;
+  const role = req.user && req.user.role;
+  return role === 'admin' || role === 'super_admin';
+}
+
+async function filterHiddenPages(results, req) {
+  if (req && isAdminRequester(req)) return results || [];
   const visible = [];
   for (const result of results || []) {
     const url = typeof result.url === 'string' ? result.url.split('?')[0] : null;
@@ -657,7 +669,7 @@ exports.discoverSearch = async (req, res) => {
       locality,
     });
     const ranked = await filterBySectorAccess(unfiltered, req.user, previewAsOf(req));
-    const visible = await filterHiddenPages(ranked);
+    const visible = await filterHiddenPages(ranked, req);
     const page = visible.slice(offset, offset + limit);
     await logDiscoverQuery({
       req,
@@ -881,7 +893,7 @@ exports.discoverPopular = async (req, res) => {
     });
 
     const resultType = ['helper', 'job', 'tool', 'business', 'product'].includes(req.query.type) ? req.query.type : null;
-    const visible = await filterHiddenPages(await filterBySectorAccess(out, req.user, previewAsOf(req)));
+    const visible = await filterHiddenPages(await filterBySectorAccess(out, req.user, previewAsOf(req)), req);
     return res.json({ results: (resultType ? visible.filter(result => result.type === resultType) : visible).slice(0, 16), radiusMiles: radius });
   } catch (err) {
     if (err.status === 400) return res.status(400).json({ error: err.message });
