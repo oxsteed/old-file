@@ -239,6 +239,53 @@ async function runPlannedNeedsScheduler(database) {
       logger.info('Personal-care due-soon reminders sent', { count: toRemind.length });
     }
 
+    // ── Pass 1c: personal-care overdue catch-up (G1-D13, D-1899) ─────
+    // Pass 1b only fires when the activation day is exactly tomorrow:
+    // a missed scheduler day silently dropped that cycle's reminder,
+    // and a past-due unpublished need matched no window at all. This
+    // leg catches those needs up once. The window is activation day
+    // strictly in the past; activation-day needs are excluded on
+    // purpose because Pass 2 publishes them in this same run.
+    // Once-only per need+due date rides a distinct delivery key
+    // (planned-need-reminder-overdue:<id>:<dueDay>, unique per
+    // migration 555): a second run replays instead of duplicating, so
+    // an overdue need is never nagged daily. The key is distinct from
+    // the due-soon key on purpose: a need that was reminded on time
+    // but stayed unpublished past its activation day still gets this
+    // one overdue notice.
+    const { rows: toRemindOverdue } = await dbClient.query(`
+      SELECT pn.id, pn.user_id, pn.title, pn.due_date
+      FROM planned_needs pn
+      WHERE pn.category = 'personal_care'
+        AND pn.status IN ('planned', 'funding', 'activating_soon')
+        AND COALESCE(pn.is_paused, FALSE) = FALSE
+        AND pn.published_job_id IS NULL
+        AND (pn.due_date - pn.lead_time_days) < CURRENT_DATE
+    `);
+    for (const need of toRemindOverdue) {
+      try {
+        const dueDay = need.due_date instanceof Date
+          ? need.due_date.toISOString().slice(0, 10)
+          : String(need.due_date).slice(0, 10);
+        await sendNotification({
+          userId: need.user_id,
+          type: 'planned_need_reminder_overdue',
+          title: 'Personal care reminder',
+          body: `Your personal care need "${need.title}" is past due and has not been posted for helpers yet.`,
+          data: { planned_need_id: need.id, params: { title: need.title } },
+          action_url: '/dashboard', // Same D-1107 routing as the due-soon leg; both move together if that decision is revisited.
+          idempotencyKey: `planned-need-reminder-overdue:${need.id}:${dueDay}`,
+        });
+      } catch (innerErr) {
+        logger.warn('Personal-care overdue reminder failed', {
+          plannedNeedId: need.id, error: innerErr.message,
+        });
+      }
+    }
+    if (toRemindOverdue.length > 0) {
+      logger.info('Personal-care overdue reminders sent', { count: toRemindOverdue.length });
+    }
+
     // ── Pass 2: auto-publish ────────────────────────────────────────
     const { rows: toPublish } = await dbClient.query(`
       SELECT

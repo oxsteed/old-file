@@ -554,6 +554,12 @@ const NOTIFICATION_TYPES = [
   // G1-B3 (D-689): the customer is reminded once, the day before a
   // personal-care need activates, that it posts for helpers tomorrow.
   { type: 'planned_need_reminder', group: 'account' },
+  // G1-D13 (D-1899): the overdue catch-up tick for a personal-care need
+  // whose activation day passed without a reminder (missed scheduler
+  // day, or a need that stayed unpublished past its activation day).
+  // A distinct type from the due-soon reminder so its copy can say
+  // "past due" instead of "coming up tomorrow".
+  { type: 'planned_need_reminder_overdue', group: 'account' },
   // G1-B2 (D-693): the vehicle owner is reminded once per
   // vehicle+kind+status+service-anchor when an oil change or service
   // is due or due soon (weekly sweeper).
