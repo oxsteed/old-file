@@ -45,6 +45,7 @@ const pool = require('../db');
 const AppError = require('../utils/appError');
 const logger = require('../utils/logger');
 const { authenticate } = require('../middleware/auth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { creditMutationLimiter, strictLimiter } = require('../middleware/rateLimiter');
 const { createSignedUrl } = require('../services/statementArtifactService');
 const defaultStorage = require('../utils/statementStorage');
@@ -401,7 +402,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
 
   // ── 716: audit request intake ──────────────────────────────────────
   // POST / — create a request. The request is the entity 717-720 hang off.
-  router.post('/', creditMutationLimiter, async (req, res, next) => {
+  router.post('/', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const rawTitle = req.body?.title;
       if (typeof rawTitle !== 'string' || !rawTitle.trim()) {
@@ -511,7 +512,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
 
   // PATCH /:id/status — open -> in_review -> closed; closed is terminal.
   // Owner or admin only.
-  router.patch('/:id/status', creditMutationLimiter, async (req, res, next) => {
+  router.patch('/:id/status', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
       const status = String(req.body?.status || '');
@@ -600,7 +601,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
 
   // POST /:id/evidence — propose a document (owner/admin). Re-proposing
   // the same document replays the existing row instead of duplicating it.
-  router.post('/:id/evidence', creditMutationLimiter, async (req, res, next) => {
+  router.post('/:id/evidence', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
       await loadProposableDocument(request, req.body?.documentId ?? req.body?.document_id);
@@ -662,15 +663,15 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   }
 
   // POST /:id/evidence/:evidenceId/approve — mark evidence approved-for-audit.
-  router.post('/:id/evidence/:evidenceId/approve', creditMutationLimiter, (req, res, next) => decideEvidence(req, res, next, 'approved'));
+  router.post('/:id/evidence/:evidenceId/approve', rejectImpersonated, creditMutationLimiter, (req, res, next) => decideEvidence(req, res, next, 'approved'));
   // POST /:id/evidence/:evidenceId/reject — mark evidence rejected.
-  router.post('/:id/evidence/:evidenceId/reject', creditMutationLimiter, (req, res, next) => decideEvidence(req, res, next, 'rejected'));
+  router.post('/:id/evidence/:evidenceId/reject', rejectImpersonated, creditMutationLimiter, (req, res, next) => decideEvidence(req, res, next, 'rejected'));
 
   // ── 718: time-limited evidence share ───────────────────────────────
   // POST /:id/shares — grant an auditor time-limited access (owner/admin).
   // The grant IS the D-410 auditor-share grant: who the auditor is, what
   // evidence (the request's approved set), expiry, revocation.
-  router.post('/:id/shares', creditMutationLimiter, async (req, res, next) => {
+  router.post('/:id/shares', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
       const auditorUserId = req.body?.auditorUserId ?? req.body?.auditor_user_id;
@@ -767,7 +768,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
 
   // POST /:id/shares/:shareId/revoke — revocation closes the grant
   // immediately; the auditor's next call re-reads the grant and fails.
-  router.post('/:id/shares/:shareId/revoke', creditMutationLimiter, async (req, res, next) => {
+  router.post('/:id/shares/:shareId/revoke', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
       if (!UUID_RE.test(String(req.params.shareId || ''))) {
@@ -798,7 +799,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   // nothing until the accountant accepts it with a signed-in account,
   // which mints the 718 share grant. A delivery failure revokes the
   // invitation and answers 503, mirroring investor invitations.
-  router.post('/:id/invitations', creditMutationLimiter, async (req, res, next) => {
+  router.post('/:id/invitations', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
       if (request.status === 'closed') {
@@ -868,7 +869,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   // POST /:id/invitations/:invitationId/revoke — owner/admin. Only a
   // pending (unaccepted, unrevoked) invitation can be revoked; an
   // accepted invitation is already a grant, revoke the share instead.
-  router.post('/:id/invitations/:invitationId/revoke', creditMutationLimiter, async (req, res, next) => {
+  router.post('/:id/invitations/:invitationId/revoke', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
       if (!UUID_RE.test(String(req.params.invitationId || ''))) {
@@ -1095,7 +1096,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
     } catch (error) { next(error); }
   });
 
-  router.post('/:id/messages', creditMutationLimiter, async (req, res, next) => {
+  router.post('/:id/messages', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const { request } = await loadRequestForViewer(req.params.id, req.user);
       const rawMessage = req.body?.message;
@@ -1158,7 +1159,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   // the approved-evidence package. Auditor with an active grant ONLY;
   // the package is a snapshot of the approved document ids at receipt
   // time. Append-only: every receipt is a separate acknowledgment event.
-  router.post('/:id/receipts', creditMutationLimiter, async (req, res, next) => {
+  router.post('/:id/receipts', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const { request, access } = await loadRequestForViewer(req.params.id, req.user);
       if (access !== 'auditor') {
@@ -1211,7 +1212,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   // ONLY: the scope review is the reviewer's word, not the owner's.
   // Append-only; the latest row is the current position. A closed
   // request refuses new reviews.
-  router.post('/:id/scope-review', creditMutationLimiter, async (req, res, next) => {
+  router.post('/:id/scope-review', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const { request, access } = await loadRequestForViewer(req.params.id, req.user);
       if (access !== 'auditor') {
@@ -1263,7 +1264,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   // to a record: either an approved evidence document on the request, or
   // a free-text reference when no evidence row applies. Auditor with an
   // active grant ONLY. A closed request refuses new corrections.
-  router.post('/:id/corrections', creditMutationLimiter, async (req, res, next) => {
+  router.post('/:id/corrections', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const { request, access } = await loadRequestForViewer(req.params.id, req.user);
       if (access !== 'auditor') {
@@ -1338,7 +1339,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   // POST /:id/corrections/:correctionId/resolve — the owner/admin marks
   // a requested correction addressed or declined, with an optional
   // resolution note. Only a requested correction can be resolved.
-  router.post('/:id/corrections/:correctionId/resolve', creditMutationLimiter, async (req, res, next) => {
+  router.post('/:id/corrections/:correctionId/resolve', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
       if (!UUID_RE.test(String(req.params.correctionId || ''))) {
@@ -1384,7 +1385,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   // loadRequestForOwnerOrAdmin, so an auditor gets 403 and a stranger
   // gets 404. Append-only; a closed request still takes annotations
   // (post-review notes belong here, not in the shared follow-up).
-  router.post('/:id/annotations', creditMutationLimiter, async (req, res, next) => {
+  router.post('/:id/annotations', rejectImpersonated, creditMutationLimiter, async (req, res, next) => {
     try {
       const request = await loadRequestForOwnerOrAdmin(req.params.id, req.user);
       const rawNote = req.body?.note;

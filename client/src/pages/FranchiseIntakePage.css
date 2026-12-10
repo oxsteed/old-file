@@ -1,0 +1,20 @@
+/* G12-C4: the intake Didit refusal banner — the applicant is told
+   verification is the blocker and linked to /verify-identity, instead
+   of a bare toast. Class-based: the no-new-inline-styles gate counts
+   style={} occurrences. */
+
+.fr-intake-identity-banner {
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  background: rgba(248, 113, 113, 0.1);
+  color: #fca5a5;
+  padding: 0.9rem 1rem;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.fr-intake-identity-link {
+  color: #93c5fd;
+  font-weight: 700;
+}

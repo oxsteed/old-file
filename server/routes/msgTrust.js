@@ -11,6 +11,7 @@
 
 const express = require('express');
 const { authenticate } = require('../middleware/auth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { userChatLimiter, strictLimiter, generalLimiter } = require('../middleware/rateLimiter');
 const ctrl = require('../controllers/msgTrustController');
@@ -27,29 +28,29 @@ router.use(authenticate);
 router.get('/conversations/:conversationId/trust', ctrl.getTrustStatus);
 
 // Block with reason + duration, and unblock (item 51).
-router.post('/conversations/:conversationId/block', strictLimiter, ctrl.blockConversation);
-router.delete('/conversations/:conversationId/block', strictLimiter, ctrl.unblockConversation);
+router.post('/conversations/:conversationId/block', rejectImpersonated, strictLimiter, ctrl.blockConversation);
+router.delete('/conversations/:conversationId/block', rejectImpersonated, strictLimiter, ctrl.unblockConversation);
 
 // Report one specific message (item 52).
 router.post(
   '/conversations/:conversationId/messages/:messageId/report',
-  strictLimiter,
+  rejectImpersonated, strictLimiter,
   ctrl.reportMessage
 );
 
 // Pause for 24 hours / resume early (item 59).
-router.post('/conversations/:conversationId/pause', userChatLimiter, ctrl.pauseConversation);
-router.post('/conversations/:conversationId/resume', userChatLimiter, ctrl.resumeConversation);
+router.post('/conversations/:conversationId/pause', rejectImpersonated, userChatLimiter, ctrl.pauseConversation);
+router.post('/conversations/:conversationId/resume', rejectImpersonated, userChatLimiter, ctrl.resumeConversation);
 
 // Leave a team (business) conversation (item 56).
-router.post('/conversations/:conversationId/leave', userChatLimiter, ctrl.leaveConversation);
+router.post('/conversations/:conversationId/leave', rejectImpersonated, userChatLimiter, ctrl.leaveConversation);
 
 // Mute words + content-filter toggle (item 55).
 router.get('/conversations/:conversationId/mute-words', ctrl.getMuteWords);
-router.put('/conversations/:conversationId/mute-words', userChatLimiter, ctrl.putMuteWords);
+router.put('/conversations/:conversationId/mute-words', rejectImpersonated, userChatLimiter, ctrl.putMuteWords);
 
 // Redacted transcript link for a support ticket (item 60).
-router.post('/conversations/:conversationId/support-transcript', strictLimiter, ctrl.createSupportTranscript);
+router.post('/conversations/:conversationId/support-transcript', rejectImpersonated, strictLimiter, ctrl.createSupportTranscript);
 
 // Admin-visible moderation log (item 58).
 router.get(

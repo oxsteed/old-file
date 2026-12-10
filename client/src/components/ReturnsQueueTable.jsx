@@ -12,6 +12,11 @@ const statusColors = {
   declined: 'bg-red-100 text-red-800',
   refunded: 'bg-gray-100 text-gray-800',
   cancelled: 'bg-gray-100 text-gray-800',
+  // G1-D6: Slice 6h lifecycle statuses, same colors as the supplier queue
+  // (AffiliateDashboardPage): in-transit blues, replacement shipped green.
+  return_shipped: 'bg-blue-100 text-blue-800',
+  received: 'bg-blue-100 text-blue-800',
+  replacement_shipped: 'bg-green-100 text-green-800',
 };
 
 export default function ReturnsQueueTable({ returns, loading, emptyText, renderActions, renderOrderLink }) {

@@ -17,8 +17,8 @@
 import { deriveAdaptiveNavigation } from './personaNavigation.js';
 
 /** The set of destinations the projection-derived navigation offers. */
-export function paletteAllowedDestinations(projection) {
-  const nav = deriveAdaptiveNavigation(projection);
+export function paletteAllowedDestinations(projection, { isAdmin = false } = {}) {
+  const nav = deriveAdaptiveNavigation(projection, { isAdmin });
   return new Set([...nav.primary, ...nav.account].map((item) => item.to));
 }
 
@@ -40,8 +40,8 @@ export function isPalettePageVisible(entry, allowedDestinations) {
  * nonhuman or not-ready projection yields the customer baseline the nav
  * itself renders (fail closed per D-614).
  */
-export function derivePalettePages(projection) {
-  const nav = deriveAdaptiveNavigation(projection);
+export function derivePalettePages(projection, { isAdmin = false } = {}) {
+  const nav = deriveAdaptiveNavigation(projection, { isAdmin });
   const seen = new Set();
   const pages = [];
   for (const item of [...nav.primary, ...nav.account]) {

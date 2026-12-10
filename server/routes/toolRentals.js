@@ -19,6 +19,7 @@ const pool    = require('../db');
 const { uploadFile, getPublicUrl, deleteFile } = require('../utils/storage');
 const { resolvePublicDisplayName } = require('../utils/publicDisplayName');
 const { parseDateOnlyUTC } = require('../utils/dateOnly');
+const { likeContains } = require('../utils/likeEscape');
 const toolFavoritesController = require('../controllers/toolFavoritesController');
 const toolReviewsController = require('../controllers/toolReviewsController');
 const toolBookingsController = require('../controllers/toolBookingsController');
@@ -659,7 +660,7 @@ router.get('/categories', async (req, res) => {
   }
 });
 
-// GET /api/tool-rentals/browse?category=&city=&name=&priceMin=&priceMax=&sort=&limit=30&startDate=&endDate=
+// GET /api/tool-rentals/browse?category=&city=&name=&priceMin=&priceMax=&subTypes=&sort=&limit=30&startDate=&endDate=
 // Group 11 item 562: a browse-level date filter. When startDate+endDate are
 // given, listings with an overlapping live booking (pending / invoice_sent /
 // payment_confirmed, same overlap rule as createBooking) are excluded, so
@@ -669,7 +670,7 @@ router.get('/categories', async (req, res) => {
 // carry distance_miles and, with no explicit sort, come back nearest first.
 async function browseTools(req, res) {
   try {
-    const { category, city, name, priceMin, priceMax, sort = 'newest', limit = 30, offset = 0, startDate, endDate,
+    const { category, city, name, priceMin, priceMax, subTypes, sort = 'newest', limit = 30, offset = 0, startDate, endDate,
       capacityMin, capacityUnit, weightMax, lengthMax, widthMax, heightMax,
       lat, lng, radius, ids } = req.query;
     // 562: both dates together, valid calendar dates, end after start.
@@ -729,8 +730,36 @@ async function browseTools(req, res) {
       params.push(idsFilter);
       where += ` AND t.id = ANY($${idsIdx}::int[])`;
     }
-    if (priceMin) { where += ` AND t.daily_rate >= $${idx++}`; params.push(parseFloat(priceMin)); }
-    if (priceMax) { where += ` AND t.daily_rate <= $${idx++}`; params.push(parseFloat(priceMax)); }
+    // G11-A17: a non-numeric price is a 400, like the invalid date
+    // filter above. parseFloat('abc') is NaN, which matched nothing and
+    // returned an empty list with no error.
+    const priceErrors = {};
+    const hasPrice = (v) => v !== undefined && v !== '';
+    const priceMinN = hasPrice(priceMin) ? Number(priceMin) : undefined;
+    const priceMaxN = hasPrice(priceMax) ? Number(priceMax) : undefined;
+    if (priceMinN !== undefined && (!Number.isFinite(priceMinN) || priceMinN < 0)) priceErrors.priceMin = 'Invalid minimum price';
+    if (priceMaxN !== undefined && (!Number.isFinite(priceMaxN) || priceMaxN < 0)) priceErrors.priceMax = 'Invalid maximum price';
+    if (Object.keys(priceErrors).length) {
+      return res.status(400).json({ error: 'Invalid price filters', code: 'validation_failed', fields: priceErrors });
+    }
+    if (priceMinN !== undefined) { where += ` AND t.daily_rate >= $${idx++}`; params.push(priceMinN); }
+    if (priceMaxN !== undefined) { where += ` AND t.daily_rate <= $${idx++}`; params.push(priceMaxN); }
+    // G11-A18: sub-type matching is server-side so a match below the
+    // loaded page is not hidden. Same haystack the client filter used
+    // to use (name + brand + model + description, substring,
+    // case-insensitive); the client filter is removed.
+    if (subTypes !== undefined && subTypes !== '') {
+      const subTypeList = String(subTypes).split(',').map((s) => s.trim()).filter(Boolean);
+      if (subTypeList.length > 20 || subTypeList.some((s) => s.length > 100)) {
+        return res.status(400).json({ error: 'Invalid subTypes', code: 'validation_failed', fields: { subTypes: 'Provide at most 20 sub-types of at most 100 characters' } });
+      }
+      if (subTypeList.length) {
+        const haystack = `(COALESCE(t.name,'') || ' ' || COALESCE(t.brand,'') || ' ' || COALESCE(t.model,'') || ' ' || COALESCE(t.description,''))`;
+        const clauses = subTypeList.map(() => `${haystack} ILIKE $${idx++} ESCAPE '\\'`);
+        params.push(...subTypeList.map((s) => likeContains(s)));
+        where += ` AND (${clauses.join(' OR ')})`;
+      }
+    }
     // 563: capacity/size filters. A minimum capacity is meaningless without
     // its unit (10 kg is not 10 lb), so capacityMin requires capacityUnit.
     const capacityFilters = { capacityMin, capacityUnit, weightMax, lengthMax, widthMax, heightMax };

@@ -7,6 +7,7 @@ const bookingRecipientController = require('../controllers/bookingRecipientContr
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const { requireHelperCapability } = require('../middleware/requireAccess');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { requireOnboardingStep } = require('../middleware/helperOnboardingMiddleware');
 const pool = require('../db');
 
@@ -41,7 +42,7 @@ const requireBookingProviderActivation = (req, res, next) => {
 
 // Review P2-7-F06/F08: booking requests lead to payment; require verified
 // email and current terms acceptance.
-router.post('/', requireAuth, requireEmailVerified, requireTermsAcceptance, bookingController.createBookingRequest);
+router.post('/', requireAuth, rejectImpersonated, requireEmailVerified, requireTermsAcceptance, bookingController.createBookingRequest);
 router.get('/', requireAuth, bookingController.getMyBookingRequests);
 router.get('/incoming', requireAuth, bookingController.getIncomingBookingRequests);
 
@@ -84,40 +85,40 @@ router.post('/status/:token/sponsor/charges/:chargeId/respond', bookingRecipient
 router.post('/status/:token/sponsor/charges/:chargeId/payment-intent', bookingRecipientController.createChargePaymentIntentByToken);
 router.post('/status/:token/sponsor/charges/:chargeId/confirm-payment', bookingRecipientController.confirmChargePaymentByToken);
 router.get('/recurring', requireAuth, bookingController.listRecurringBookings);
-router.post('/recurring', requireAuth, bookingController.createRecurringBooking);
-router.post('/recurring/:id/cancel', requireAuth, bookingController.updateRecurringBookingStatus);
-router.post('/recurring/:id/pause', requireAuth, bookingController.updateRecurringBookingStatus);
-router.post('/recurring/:id/resume', requireAuth, bookingController.updateRecurringBookingStatus);
+router.post('/recurring', requireAuth, rejectImpersonated, bookingController.createRecurringBooking);
+router.post('/recurring/:id/cancel', requireAuth, rejectImpersonated, bookingController.updateRecurringBookingStatus);
+router.post('/recurring/:id/pause', requireAuth, rejectImpersonated, bookingController.updateRecurringBookingStatus);
+router.post('/recurring/:id/resume', requireAuth, rejectImpersonated, bookingController.updateRecurringBookingStatus);
 router.get('/business/:businessId/available-slots', scopeExempt('public-storefront'), bookingController.getBusinessAvailableSlots);
 router.get('/helper/:helperId/available-slots', bookingController.getHelperAvailableSlots);
 
 router.get('/:bookingId/ical', requireAuth, bookingController.getBookingIcal);
 router.get('/:bookingId', requireAuth, bookingController.getBookingRequest);
 // G-6: account-linked recipient accept/decline; booker revokes the links.
-router.post('/:bookingId/recipient/respond', requireAuth, bookingController.respondAsRecipient);
-router.post('/:bookingId/status-link/revoke', requireAuth, bookingController.revokeStatusLink);
-router.post('/:bookingId/accept', requireAuth, requireBookingProviderCapability, requireBookingProviderActivation, bookingController.acceptBookingRequest);
-router.post('/:bookingId/decline', requireAuth, requireBookingProviderCapability, bookingController.declineBookingRequest);
-router.post('/:bookingId/cancel', requireAuth, bookingController.cancelBookingRequest);
-router.post('/:bookingId/reschedule', requireAuth, bookingController.proposeReschedule);
-router.post('/:bookingId/reschedule/:proposalId/respond', requireAuth, bookingController.respondToReschedule);
+router.post('/:bookingId/recipient/respond', requireAuth, rejectImpersonated, bookingController.respondAsRecipient);
+router.post('/:bookingId/status-link/revoke', requireAuth, rejectImpersonated, bookingController.revokeStatusLink);
+router.post('/:bookingId/accept', requireAuth, rejectImpersonated, requireBookingProviderCapability, requireBookingProviderActivation, bookingController.acceptBookingRequest);
+router.post('/:bookingId/decline', requireAuth, rejectImpersonated, requireBookingProviderCapability, bookingController.declineBookingRequest);
+router.post('/:bookingId/cancel', requireAuth, rejectImpersonated, bookingController.cancelBookingRequest);
+router.post('/:bookingId/reschedule', requireAuth, rejectImpersonated, bookingController.proposeReschedule);
+router.post('/:bookingId/reschedule/:proposalId/respond', requireAuth, rejectImpersonated, bookingController.respondToReschedule);
 router.get('/:bookingId/reschedule', requireAuth, bookingController.listReschedules);
-router.post('/:bookingId/helper-cancel', requireAuth, requireBookingProviderCapability, bookingController.helperCancelAcceptedBooking);
+router.post('/:bookingId/helper-cancel', requireAuth, rejectImpersonated, requireBookingProviderCapability, bookingController.helperCancelAcceptedBooking);
 // G-37: transfer an accepted booking to another eligible provider.
 // No activation gate for the caller: a revoked helper can still hand
 // existing work to someone who can do it, like decline/cancel.
-router.post('/:bookingId/transfer', requireAuth, requireBookingProviderCapability, bookingController.transferBookingRequest);
+router.post('/:bookingId/transfer', requireAuth, rejectImpersonated, requireBookingProviderCapability, bookingController.transferBookingRequest);
 // G5-11 (260): dispatch a pending business booking to a member (manager-gated).
 // No activation gate for the caller: dispatch is a business management action.
-router.post('/:bookingId/dispatch', requireAuth, requireBookingProviderCapability, bookingController.dispatchBookingRequest);
+router.post('/:bookingId/dispatch', requireAuth, rejectImpersonated, requireBookingProviderCapability, bookingController.dispatchBookingRequest);
 // G5-R3 (slice B, D-1837): return a dispatched booking to the queue
 // (manager-gated, same capability as dispatch, no activation gate).
-router.post('/:bookingId/dispatch/return', requireAuth, requireBookingProviderCapability, bookingController.returnDispatch);
+router.post('/:bookingId/dispatch/return', requireAuth, rejectImpersonated, requireBookingProviderCapability, bookingController.returnDispatch);
 // G5-12 (257): dispatch + transfer candidates for one booking (manager-gated).
 router.get('/:bookingId/transfer-candidates', requireAuth, bookingController.listTransferCandidates);
-router.post('/:bookingId/counter-propose', requireAuth, requireBookingProviderCapability, requireBookingProviderActivation, bookingController.counterProposeBooking);
-router.post('/:bookingId/counter-propose/respond', requireAuth, bookingController.respondToCounterPropose);
-router.post('/:bookingId/convert-to-job', requireAuth, bookingController.convertBookingToJob);
+router.post('/:bookingId/counter-propose', requireAuth, rejectImpersonated, requireBookingProviderCapability, requireBookingProviderActivation, bookingController.counterProposeBooking);
+router.post('/:bookingId/counter-propose/respond', requireAuth, rejectImpersonated, bookingController.respondToCounterPropose);
+router.post('/:bookingId/convert-to-job', requireAuth, rejectImpersonated, bookingController.convertBookingToJob);
 // Group 3 (Recipient and sponsor): account participant surfaces.
 // D-601: static before the :bookingId block — a sponsor's own list must
 // never be shadowed by a parametric booking route.
@@ -126,42 +127,42 @@ router.get('/:bookingId/participant-summary', requireAuth, bookingRecipientContr
 router.get('/:bookingId/sharing-preview', requireAuth, bookingRecipientController.getSharingPreview);
 router.get('/:bookingId/checklist', requireAuth, bookingRecipientController.getChecklist);
 router.get('/:bookingId/site-actions', requireAuth, bookingRecipientController.listSiteActions);
-router.post('/:bookingId/site-actions', requireAuth, bookingRecipientController.recordSiteAction);
-router.post('/:bookingId/arrive', requireAuth, bookingRecipientController.markProviderArrived);
-router.post('/:bookingId/care-instructions', requireAuth, bookingRecipientController.setCareInstructions);
-router.post('/:bookingId/receipt/share', requireAuth, bookingRecipientController.shareReceipt);
+router.post('/:bookingId/site-actions', requireAuth, rejectImpersonated, bookingRecipientController.recordSiteAction);
+router.post('/:bookingId/arrive', requireAuth, rejectImpersonated, bookingRecipientController.markProviderArrived);
+router.post('/:bookingId/care-instructions', requireAuth, rejectImpersonated, bookingRecipientController.setCareInstructions);
+router.post('/:bookingId/receipt/share', requireAuth, rejectImpersonated, bookingRecipientController.shareReceipt);
 router.get('/:bookingId/receipt', requireAuth, bookingRecipientController.getReceipt);
-router.post('/:bookingId/contacts/replace', requireAuth, bookingRecipientController.replaceContact);
-router.post('/:bookingId/guest-access/remove', requireAuth, bookingRecipientController.removeGuestAccess);
-router.post('/:bookingId/link-renewal/request', requireAuth, bookingRecipientController.requestLinkRenewal);
-router.post('/:bookingId/status-link/renew', requireAuth, bookingRecipientController.renewStatusLink);
-router.post('/:bookingId/link-delivery', requireAuth, bookingRecipientController.deliverLinkToAlternate);
-router.post('/:bookingId/notifications/opt-out', requireAuth, bookingRecipientController.optOutNotifications);
-router.post('/:bookingId/notifications/opt-in', requireAuth, bookingRecipientController.optInNotifications);
-router.post('/:bookingId/archive-visit', requireAuth, bookingRecipientController.archiveVisit);
-router.post('/:bookingId/archive-visit/remove', requireAuth, bookingRecipientController.unarchiveVisit);
-router.post('/:bookingId/contact-correction', requireAuth, bookingRecipientController.submitContactCorrection);
-router.post('/:bookingId/relay-message', requireAuth, bookingRecipientController.relayMessage);
-router.post('/:bookingId/support', requireAuth, bookingRecipientController.submitSupportIntake);
+router.post('/:bookingId/contacts/replace', requireAuth, rejectImpersonated, bookingRecipientController.replaceContact);
+router.post('/:bookingId/guest-access/remove', requireAuth, rejectImpersonated, bookingRecipientController.removeGuestAccess);
+router.post('/:bookingId/link-renewal/request', requireAuth, rejectImpersonated, bookingRecipientController.requestLinkRenewal);
+router.post('/:bookingId/status-link/renew', requireAuth, rejectImpersonated, bookingRecipientController.renewStatusLink);
+router.post('/:bookingId/link-delivery', requireAuth, rejectImpersonated, bookingRecipientController.deliverLinkToAlternate);
+router.post('/:bookingId/notifications/opt-out', requireAuth, rejectImpersonated, bookingRecipientController.optOutNotifications);
+router.post('/:bookingId/notifications/opt-in', requireAuth, rejectImpersonated, bookingRecipientController.optInNotifications);
+router.post('/:bookingId/archive-visit', requireAuth, rejectImpersonated, bookingRecipientController.archiveVisit);
+router.post('/:bookingId/archive-visit/remove', requireAuth, rejectImpersonated, bookingRecipientController.unarchiveVisit);
+router.post('/:bookingId/contact-correction', requireAuth, rejectImpersonated, bookingRecipientController.submitContactCorrection);
+router.post('/:bookingId/relay-message', requireAuth, rejectImpersonated, bookingRecipientController.relayMessage);
+router.post('/:bookingId/support', requireAuth, rejectImpersonated, bookingRecipientController.submitSupportIntake);
 router.get('/:bookingId/support', requireAuth, bookingRecipientController.listSupportIntake);
 router.get('/:bookingId/callbacks', requireAuth, bookingRecipientController.listCallbacks);
-router.post('/:bookingId/feedback', requireAuth, bookingRecipientController.submitFeedback);
+router.post('/:bookingId/feedback', requireAuth, rejectImpersonated, bookingRecipientController.submitFeedback);
 router.get('/:bookingId/feedback', requireAuth, bookingRecipientController.listFeedback);
-router.post('/:bookingId/photos', requireAuth, upload.single('file'), validateFileUpload, bookingRecipientController.uploadSitePhoto);
+router.post('/:bookingId/photos', requireAuth, rejectImpersonated, upload.single('file'), validateFileUpload, bookingRecipientController.uploadSitePhoto);
 router.get('/:bookingId/photos', requireAuth, bookingRecipientController.listSitePhotos);
 router.get('/:bookingId/payment-breakdown', requireAuth, bookingRecipientController.getPaymentBreakdown);
 // Group 3 sponsorships: invite, respond, pay with the sponsor's own card.
-router.post('/:bookingId/sponsorships', requireAuth, bookingRecipientController.createSponsorship);
+router.post('/:bookingId/sponsorships', requireAuth, rejectImpersonated, bookingRecipientController.createSponsorship);
 router.get('/:bookingId/sponsorships', requireAuth, bookingRecipientController.listSponsorships);
-router.post('/:bookingId/sponsorships/:sponsorshipId/respond', requireAuth, bookingRecipientController.respondToSponsorship);
-router.post('/:bookingId/sponsorships/:sponsorshipId/void', requireAuth, bookingRecipientController.voidSponsorship);
-router.post('/:bookingId/sponsorships/:sponsorshipId/payment-intent', requireAuth, bookingRecipientController.createSponsorPaymentIntent);
-router.post('/:bookingId/sponsorships/:sponsorshipId/confirm-payment', requireAuth, bookingRecipientController.confirmSponsorPayment);
+router.post('/:bookingId/sponsorships/:sponsorshipId/respond', requireAuth, rejectImpersonated, bookingRecipientController.respondToSponsorship);
+router.post('/:bookingId/sponsorships/:sponsorshipId/void', requireAuth, rejectImpersonated, bookingRecipientController.voidSponsorship);
+router.post('/:bookingId/sponsorships/:sponsorshipId/payment-intent', requireAuth, rejectImpersonated, bookingRecipientController.createSponsorPaymentIntent);
+router.post('/:bookingId/sponsorships/:sponsorshipId/confirm-payment', requireAuth, rejectImpersonated, bookingRecipientController.confirmSponsorPayment);
 router.get('/:bookingId/sponsorships/:sponsorshipId/receipt', requireAuth, bookingRecipientController.getSponsorReceipt);
-router.post('/:bookingId/sponsorships/:sponsorshipId/charges', requireAuth, bookingRecipientController.requestAdditionalCharge);
+router.post('/:bookingId/sponsorships/:sponsorshipId/charges', requireAuth, rejectImpersonated, bookingRecipientController.requestAdditionalCharge);
 router.get('/:bookingId/sponsorships/:sponsorshipId/charges', requireAuth, bookingRecipientController.listAdditionalCharges);
-router.post('/:bookingId/sponsorships/:sponsorshipId/charges/:chargeId/respond', requireAuth, bookingRecipientController.respondToCharge);
-router.post('/:bookingId/sponsorships/:sponsorshipId/charges/:chargeId/payment-intent', requireAuth, bookingRecipientController.createChargePaymentIntent);
-router.post('/:bookingId/sponsorships/:sponsorshipId/charges/:chargeId/confirm-payment', requireAuth, bookingRecipientController.confirmChargePayment);
+router.post('/:bookingId/sponsorships/:sponsorshipId/charges/:chargeId/respond', requireAuth, rejectImpersonated, bookingRecipientController.respondToCharge);
+router.post('/:bookingId/sponsorships/:sponsorshipId/charges/:chargeId/payment-intent', requireAuth, rejectImpersonated, bookingRecipientController.createChargePaymentIntent);
+router.post('/:bookingId/sponsorships/:sponsorshipId/charges/:chargeId/confirm-payment', requireAuth, rejectImpersonated, bookingRecipientController.confirmChargePayment);
 
 module.exports = router;

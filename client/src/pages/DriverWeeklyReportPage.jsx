@@ -97,11 +97,21 @@ export default function DriverWeeklyReportPage() {
               <div><dt>{t('delivery.weeklyReport.earningsAccruedLabel')}</dt><dd>{money(selected.earnings_accrued_cents)}</dd></div>
               <div><dt>{t('delivery.weeklyReport.earningsPaidLabel')}</dt><dd>{money(selected.earnings_paid_cents)}</dd></div>
               <div><dt>{t('delivery.weeklyReport.adjustmentsLabel')}</dt><dd>{selected.adjustments_count}</dd></div>
+              <div><dt>{t('delivery.weeklyReport.adjustmentsNetLabel')}</dt><dd>{money(payload.adjustmentsNetCents ?? 0)}</dd></div>
               <div><dt>{t('delivery.weeklyReport.exceptionsLabel')}</dt><dd>{selected.exceptions_count}</dd></div>
               {payload.availability && (payload.availability.availableFrom || payload.availability.availableUntil) && (
                 <div><dt>{t('delivery.weeklyReport.availabilityLabel')}</dt><dd>{payload.availability.availableFrom ? date(payload.availability.availableFrom) : '…'} – {payload.availability.availableUntil ? date(payload.availability.availableUntil) : '…'}</dd></div>
               )}
             </dl>
+            <h3>{t('delivery.weeklyReport.payoutsByStatusTitle')}</h3>
+            {!(payload.payoutsByStatus || []).length && <p>{t('delivery.weeklyReport.payoutsByStatusEmpty')}</p>}
+            {(payload.payoutsByStatus || []).map((row) => (
+              <p key={row.status}>
+                {t(`delivery.weeklyReport.payoutStatuses.${row.status}`)}
+                {' · '}{t('delivery.weeklyReport.payoutStatusCount', { count: row.count })}
+                {' · '}{money(row.cents)}
+              </p>
+            ))}
             <h3>{t('delivery.weeklyReport.jobsTitle')}</h3>
             {!jobs.length && <p>{t('delivery.weeklyReport.jobsEmpty')}</p>}
             {jobs.map((job) => (

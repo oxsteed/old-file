@@ -174,7 +174,9 @@ ddescribe('G1-B2: vehicle service reminders', () => {
   test('first run notifies each due / due-soon vehicle once per kind and nobody else', async () => {
     const result = await runVehicleServiceReminderJob();
 
-    expect(result.checked).toBeGreaterThanOrEqual(Object.keys(vehicles).length);
+    // The sweep skips provably-empty rows (mileage 0, no service date),
+    // so the 'noData' fixture is never scanned: 9 of 10 fixtures.
+    expect(result.checked).toBeGreaterThanOrEqual(Object.keys(vehicles).length - 1);
     expect(await reminderCount(vehicles.oilDueMiles, 'oil_change')).toBe(1);
     expect(await reminderCount(vehicles.oilDueSoonMiles, 'oil_change')).toBe(1);
     expect(await reminderCount(vehicles.oilBoundaryDue, 'oil_change')).toBe(1);
@@ -202,7 +204,7 @@ ddescribe('G1-B2: vehicle service reminders', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].title).toBe('Vehicle service reminder');
     expect(rows[0].body).toContain('G1-B2 oilDueMiles');
-    expect(rows[0].action_url).toBe('/car-care');
+    expect(rows[0].action_url).toBe('/dashboard'); // D-1107: /car-care stays launch-bounced; the reminder links to /dashboard directly (G1-D12 parked).
     expect(rows[0].delivery_key).toBe(
       `vehicle-service-reminder:${vehicles.oilDueMiles}:oil_change:due:500:none`,
     );

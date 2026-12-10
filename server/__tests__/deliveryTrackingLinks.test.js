@@ -269,6 +269,7 @@ describe('public tracking endpoint', () => {
       .mockResolvedValueOnce({ rows: [] }) // geofence observations
       .mockResolvedValueOnce({ rows: [] }) // scans
       .mockResolvedValueOnce({ rows: [{ latitude: '40.712776', longitude: '-74.005974', recorded_at: nowIso() }] }) // latest point
+      .mockResolvedValueOnce({ rows: [] }) // Group 9 audit fix 2026-12-10 (G9-B10): latest open issue
       .mockResolvedValueOnce({ rows: [] }) // Group 9 Slice F (item 489): verified proofs
       .mockResolvedValueOnce({ rows: [] }); // Group 9 Slice F (item 489): item photos
   }
@@ -288,6 +289,7 @@ describe('public tracking endpoint', () => {
       'approximateArea',
       'documents',
       'eta',
+      'exception',
       'maskedDropoff',
       'maskedPickup',
       'milestones',
@@ -296,6 +298,7 @@ describe('public tracking endpoint', () => {
       'supportContact',
     ]);
     expect(body.documents).toEqual([]);
+    expect(body.exception).toBeNull();
     expect(Object.keys(body.eta).sort()).toEqual(['at', 'freshness']);
     expect(body.reference).toBe('DLV-2026-ABC123');
     expect(body.status).toBe('On the way');

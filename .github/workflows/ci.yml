@@ -747,6 +747,54 @@ jobs:
           STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test_pr804_e?sslmode=disable
         run: npx jest --runInBand __tests__/pr804TrackE.db.test.js
 
+      - name: Create isolated audit-fix 2026-12-10 databases
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+        run: |
+          node - <<'NODE'
+          const { Client } = require('pg');
+          const url = new URL(process.env.DATABASE_URL);
+          url.pathname = '/postgres';
+          const db = new Client({ connectionString: url.toString() });
+          (async () => {
+            await db.connect();
+            try {
+              for (const name of ['credit_statement_test_a', 'credit_statement_test_b', 'credit_statement_test_c', 'credit_statement_test_d']) {
+                await db.query(`CREATE DATABASE ${name} TEMPLATE credit_statement_test`);
+              }
+            } finally { await db.end(); }
+          })().catch(error => { console.error(error.message); process.exitCode = 1; });
+          NODE
+
+      - name: Audit-fix 2026-12-10 database regressions (slice A)
+        working-directory: server
+        env:
+          NODE_ENV: test
+          STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test_a?sslmode=disable
+        run: npx jest --runInBand __tests__/g1d5VehicleReminderSweepRotation.db.test.js
+
+      - name: Audit-fix 2026-12-10 database regressions (slice B)
+        working-directory: server
+        env:
+          NODE_ENV: test
+          STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test_b?sslmode=disable
+        run: npx jest --runInBand __tests__/g1b10GrantReason.db.test.js __tests__/g1b13PersonalCareReminderCatchup.db.test.js
+
+      - name: Audit-fix 2026-12-10 database regressions (slice C)
+        working-directory: server
+        env:
+          NODE_ENV: test
+          STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test_c?sslmode=disable
+        run: npx jest --runInBand __tests__/group9AuditFix1210G.db.test.js
+
+      - name: Audit-fix 2026-12-10 database regressions (slice D)
+        working-directory: server
+        env:
+          NODE_ENV: test
+          STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test_d?sslmode=disable
+        run: npx jest --runInBand __tests__/auditFix1210G11.db.test.js
+
       - name: Server entry module smoke
         working-directory: server
         env:

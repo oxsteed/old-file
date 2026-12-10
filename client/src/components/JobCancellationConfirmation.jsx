@@ -5,7 +5,8 @@
  * Shows:
  *   • Helper's real name + avatar
  *   • The calendar block they set aside for this job
- *   • The exact fee (10% of budget, capped at $100) and what it represents
+ *   • The exact fee (timing-tiered, mirroring the server: 0% at 3+ days,
+ *     50% at 24-72h, 100% under 24h, of the 10%-of-bid cap) and what it represents
  *   • Explicit moral-acknowledgement checkbox before confirming
  *
  * Philosophy: Fee is recognition of harm, not punishment.
@@ -17,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { Calendar, Clock, DollarSign, AlertTriangle, User } from 'lucide-react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
+import { cancellationFeePreview } from '../utils/cancellationFeePreview';
 import './JobCancellationConfirmation.css';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -81,14 +83,21 @@ export default function JobCancellationConfirmation({
   }, [job?.id]);
 
   // ─── Fee calculation ───────────────────────────────────────────────────────
-  // 10% of budget_max, capped at $100
-  const budgetCents   = Math.round((job?.budget_max || bid?.amount || 0) * 100);
-  const feeCents      = Math.min(Math.round(budgetCents * 0.10), 10000); // $100 cap
+  // G1-C2: mirror the server's timing tiers (jobCancellationService.js):
+  // 0% at 3+ days (or no scheduled date), 50% at 24-72h, 100% under 24h,
+  // of the 10%-of-bid cap, OxSteed payments only. The old flat preview
+  // (10% of budget_max, "always applies") showed a fee the server does
+  // not charge. Bid amount first (the server charges on the bid); the
+  // job budget is only a fallback when no bid is present.
+  const { feeCents, feePercentage } = cancellationFeePreview({
+    bidAmountDollars: bid?.amount || job?.budget_max || 0,
+    scheduledDate: job?.scheduled_date,
+    paymentMethod: bid?.payment_method,
+  });
   const isOxsteed     = bid?.payment_method === 'oxsteed';
   const feeApplies    = isOxsteed && feeCents > 0;
   const hours         = hoursUntil(job?.scheduled_date);
 
-  // Flat fee: 10% of budget capped at $100. Always applies for OxSteed-payment jobs.
   const activeFee = feeApplies ? feeCents : 0;
 
   const displayHelper = helperName || t('cancellationConfirm.theHelper', 'the helper');
@@ -203,10 +212,7 @@ export default function JobCancellationConfirmation({
               <>
                 <p className="jcc-fee-amount">{formatCurrency(activeFee)}</p>
                 <p className="jcc-fee-explain">
-                  {t('cancellationConfirm.feeExplain',
-                    'This is 10% of the job budget (capped at $100). It goes directly to {{helper}} to recognise the time they blocked and the other work they may have turned down.',
-                    { helper: displayHelper }
-                  )}
+                  {t('cancellationConfirm.feeExplain', { helper: displayHelper, pct: feePercentage })}
                 </p>
                 <p className="jcc-fee-philosophy">
                   {t('cancellationConfirm.feePhilosophy',
@@ -214,11 +220,15 @@ export default function JobCancellationConfirmation({
                   )}
                 </p>
               </>
-            ) : !feeApplies ? (
+            ) : !isOxsteed ? (
               <p className="jcc-fee-zero">
                 ✓ {t('cancellationConfirm.feeZeroOffPlatform',
                   'No OxSteed fee because this job uses an off-platform payment method.'
                 )}
+              </p>
+            ) : hours !== null && hours >= 72 ? (
+              <p className="jcc-fee-zero">
+                ✓ {t('cancellationConfirm.feeZeroAdvance')}
               </p>
             ) : null}
           </div>

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PERSONA_NAVIGATION_CATALOG, deriveAdaptiveNavigation, groupAccountItems, primaryRouteForFamily, familyForMode } from '../src/utils/personaNavigation.js';
+import { setCachedHiddenPagePatterns, clearCachedHiddenPagePatterns } from '../src/utils/pageVisibilityMatch.js';
 
 const projection = (personal = ['customer'], organizations = [], extra = {}) => ({
   flags: { accessProjection: true },
@@ -283,5 +284,17 @@ test('account menu groups into labeled sections with owned businesses under Busi
       assert.equal(typeof legacy.nav[key], 'string', `${language}: nav.${key}`);
       assert.ok(legacy.nav[key].trim(), `${language}: nav.${key} is empty`);
     }
+  }
+});
+
+test('SWEEP-1: hidden nav links are dropped for the public but kept for admins', () => {
+  setCachedHiddenPagePatterns([{ pattern: '/restaurants', scope: 'exact' }]);
+  try {
+    const guest = deriveAdaptiveNavigation(projection());
+    assert.ok(!guest.primary.some((item) => item.to === '/restaurants'));
+    const admin = deriveAdaptiveNavigation(projection(), { isAdmin: true });
+    assert.ok(admin.primary.some((item) => item.to === '/restaurants'));
+  } finally {
+    clearCachedHiddenPagePatterns();
   }
 });

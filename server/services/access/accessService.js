@@ -160,6 +160,14 @@ async function getProjection(userId, db = pool) {
   );
   const version = await projectionVersion(userId, db);
   const projection = resolver.project(facts, { openRequestCount: rows[0].n, version });
+  // Page Visibility (D-1756, SWEEP-1, D-1924): the admin exemption is a
+  // render marker, not a capability. `users.role` stays out of the
+  // resolver's capability inputs; this flag only tells the client whether
+  // hidden pages render as normal for this account, and only while the
+  // account is active. The client reads it from the projection, never
+  // from the user record, so nav rendering stays projection-only.
+  projection.admin = resolver.accountActive(facts.user)
+    && (facts.user.role === 'admin' || facts.user.role === 'super_admin');
   // G-1: emit activation state per held capability so the client can show
   // the missing setup steps (ApplicationsPage) and the nav can hold the
   // protected links (activationReady) instead of the user discovering a

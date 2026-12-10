@@ -9,7 +9,7 @@ import OrderDetailModal from '../components/OrderDetailModal';
 import OrderFilters from '../components/OrderFilters';
 import ReturnsQueueTable from '../../components/ReturnsQueueTable';
 
-const RETURN_STATUSES = ['', 'requested', 'approved', 'declined', 'refunded', 'cancelled'];
+const RETURN_STATUSES = ['', 'requested', 'approved', 'declined', 'return_shipped', 'received', 'replacement_shipped', 'refunded', 'cancelled'];
 
 export default function OrderManagement() {
   const { t } = useTranslation();

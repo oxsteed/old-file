@@ -9,8 +9,12 @@ const { AppError } = require('../middleware/errorHandler');
 exports.requestRefund = async (req, res, next) => {
   try {
     const businessId = Number(req.params.businessId);
-    const jobId = Number(req.params.jobId);
-    if (!Number.isSafeInteger(businessId) || !Number.isSafeInteger(jobId)) {
+    // G1-D3: job ids are UUIDs (jobs.id is uuid): do not Number() them.
+    // Number(uuid) is NaN, so the old parse 400d every real job. Validated
+    // exactly like the customer controller (customerRefundRequestController).
+    const jobId = String(req.params.jobId || '').trim();
+    if (!Number.isSafeInteger(businessId)
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jobId)) {
       throw new AppError('A valid business and job are required.', 400, 'validation_failed');
     }
     // Groups 5-6 item 226: business refund approval threshold (owner only above it).
@@ -42,8 +46,10 @@ exports.requestRefund = async (req, res, next) => {
 exports.listRefundRequests = async (req, res, next) => {
   try {
     const businessId = Number(req.params.businessId);
-    const jobId = Number(req.params.jobId);
-    if (!Number.isSafeInteger(businessId) || !Number.isSafeInteger(jobId)) {
+    // G1-D3: see requestRefund — job ids are UUIDs, never Number() them.
+    const jobId = String(req.params.jobId || '').trim();
+    if (!Number.isSafeInteger(businessId)
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jobId)) {
       throw new AppError('A valid business and job are required.', 400, 'validation_failed');
     }
     const requests = await refundRequests.listBusinessRefundRequests({

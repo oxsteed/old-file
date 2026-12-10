@@ -1,7 +1,7 @@
 import { LAUNCH_VISIBILITY } from './launchScope.js';
 import { canUseQrGenerator } from './modeAccess.js';
 import { deriveAdaptiveNavigation } from './personaNavigation.js';
-import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
+import { filterVisiblePageLinks, isAdminRole } from './pageVisibilityMatch.js';
 
 const link = (to, labelKey) => ({ to, labelKey });
 
@@ -86,7 +86,10 @@ export function footerNavigation(user, { showSupportWorkspace = false, visibilit
     { id: 'support', labelKey: 'footer.support', links: support },
   ];
   if (user && projection?.flags?.accessProjection && projection.access) {
-    const contextual = deriveAdaptiveNavigation(projection, { showSupportWorkspace }).account
+    // SWEEP-1: signed-in admins see pages as normal, so the hidden-page
+    // filter is skipped for them (same exemption as the footer links below).
+    const isAdmin = isAdminRole(user?.role);
+    const contextual = deriveAdaptiveNavigation(projection, { showSupportWorkspace, isAdmin }).account
       .filter((item) => item.persona || item.workspace || item.staffShell || item.protected)
       .map((item) => link(item.to, item.labelKey));
     // The your-access group sits directly under ACCOUNT in the new layout.
@@ -94,6 +97,7 @@ export function footerNavigation(user, { showSupportWorkspace = false, visibilit
   }
   // Page Visibility (D-1760): drop links to hidden pages. The filter is a
   // no-op until the one-per-session hidden-patterns fetch resolves; the
-  // server still 404s a hidden page in the meantime.
-  return groups.map((group) => ({ ...group, links: filterVisiblePageLinks(group.links) }));
+  // server still 404s a hidden page in the meantime. SWEEP-1: signed-in
+  // admins see pages as normal, so the filter is skipped for them.
+  return groups.map((group) => ({ ...group, links: filterVisiblePageLinks(group.links, { isAdmin: isAdminRole(user?.role) }) }));
 }

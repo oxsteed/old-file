@@ -539,7 +539,7 @@ const listCartReturnRequests = async (req, res, next) => {
     const parsedSkip = Number.parseInt(String(req.query.skip ?? 0), 10);
     const limitN = Number.isSafeInteger(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 100) : 20;
     const skipN = Number.isSafeInteger(parsedSkip) && parsedSkip >= 0 ? Math.min(parsedSkip, 1_000_000) : 0;
-    const statusFilter = ['requested', 'approved', 'declined', 'refunded', 'cancelled'].includes(status)
+    const statusFilter = ['requested', 'approved', 'declined', 'return_shipped', 'received', 'replacement_shipped', 'refunded', 'cancelled'].includes(status)
       ? status
       : null;
 

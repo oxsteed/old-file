@@ -79,4 +79,35 @@ describe('PUT /calendar/notification-preferences quiet hours', () => {
     expect(idx).toBe(-1);
     expect(params).toContain(null);
   });
+
+  // G1-D9: quiet hours were enforced in UTC because no client ever sent a
+  // timezone. The server already accepts, validates (real IANA zone) and
+  // persists `timezone`; these pin that contract, which the QuietHoursPanel
+  // now relies on by sending the browser zone with every save.
+  test('persists a valid IANA timezone sent with the quiet-hours save', async () => {
+    const res = mockRes();
+    queuePutResult({ user_id: 'user-1', timezone: 'America/New_York' });
+    await ctrl.updateNotificationPreferences(
+      mockReq({ timezone: 'America/New_York', quiet_hours_enabled: true, quiet_hours_start: '22:00', quiet_hours_end: '07:00' }),
+      res,
+      (e) => { throw e; }
+    );
+    const { params } = updateCall();
+    expect(params).toContain('America/New_York');
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ timezone: 'America/New_York' }));
+  });
+
+  test('rejects an unknown timezone with 400 and writes nothing', async () => {
+    const res = mockRes();
+    const next = jest.fn();
+    await ctrl.updateNotificationPreferences(
+      mockReq({ timezone: 'Mars/Olympus' }),
+      res,
+      next
+    );
+    expect(next).toHaveBeenCalledTimes(1);
+    const err = next.mock.calls[0][0];
+    expect(err.statusCode).toBe(400);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
 });

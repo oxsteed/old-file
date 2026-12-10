@@ -595,6 +595,12 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
     const readyDriverId = await makeUser('helper', { defaultMode: 'helper' });
     const blockedDriverId = await makeUser('helper', { defaultMode: 'helper' });
     const customerId = await makeUser('customer');
+    // G9-N5: readiness now includes the Didit gate, so the ready driver
+    // must be Didit-verified or it reads not_ready with didit_required.
+    await pool.query(
+      "UPDATE users SET didit_status = 'verified', didit_verified_at = NOW() WHERE id = $1",
+      [readyDriverId],
+    );
     await makeDriverProfile(readyDriverId, {
       maxPieces: 5, maxPayloadLbs: 100, serviceArea: { states: ['OH'] },
       availableFrom: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
@@ -619,6 +625,9 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
     expect(ready.service_area).toEqual({ states: ['OH'] });
     expect(blocked.readiness.state).toBe('not_ready');
     expect(blocked.readiness.reasons).toContain('insurance_expired');
+    // G9-N5: the blocked driver was never Didit-verified, so the Didit
+    // gate is a second reason alongside the expired insurance.
+    expect(blocked.readiness.reasons).toContain('didit_required');
   });
 
   test('484: the handoff record lists assignments and handoff scans per job', async () => {

@@ -192,6 +192,30 @@ describeDb('Group 12 Slice 3d: Guide teams (616-620)', () => {
       expect(bundle.body.territory_invitations[0].status).toBe('invited');
     });
 
+    test('G12-C3: a pending invite keeps its accept link on the list row until it is answered', async () => {
+      const operator = await addUser();
+      const admin = await addUser('super_admin');
+      const invitee = await addUser();
+      const applicationId = await makeApplication(operator);
+
+      const { invite, token } = await inviteAsOperator(operator, applicationId, invitee.email, 'manager');
+      expect(invite.invite_token).toBeUndefined();
+      // The row carries the recoverable link (not the raw token).
+      expect(invite.invite_link).toBe(`/franchise/invitations/${token}`);
+
+      const detail = await applicantDetail(operator, applicationId).expect(200);
+      expect(detail.body.territory_invitations[0].invite_link).toBe(`/franchise/invitations/${token}`);
+      const bundle = await adminBundle(admin, applicationId).expect(200);
+      expect(bundle.body.territory_invitations[0].invite_link).toBe(`/franchise/invitations/${token}`);
+
+      // Once accepted, the link is gone: there is nothing left to share.
+      await acceptInvite(invitee, token).expect(200);
+      const after = await applicantDetail(operator, applicationId).expect(200);
+      expect(after.body.territory_invitations[0].status).toBe('accepted');
+      expect(after.body.territory_invitations[0].invite_link).toBeUndefined();
+      expect(after.body.territory_invitations[0].invite_token).toBeUndefined();
+    });
+
     test('duplicate outstanding invite, bad email, and bad role are refused', async () => {
       const operator = await addUser();
       const applicationId = await makeApplication(operator);

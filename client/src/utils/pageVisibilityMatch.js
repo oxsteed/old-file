@@ -86,15 +86,24 @@ export function clearCachedHiddenPagePatterns() {
   cachedHiddenPatterns = null;
 }
 
+/** Admin accounts see hidden pages as normal (Page Visibility model line). */
+export function isAdminRole(role) {
+  return role === 'admin' || role === 'super_admin';
+}
+
 /**
  * Drop links whose destination is hidden per the session cache.
  * Items are { to, ... } nav/footer link objects or { path, ... } palette
  * page objects; the input array is not mutated. Pure render helper: it
  * never fires a fetch. The one-per-session fetch is kicked off by the
  * App-level mount effect, so later derivations filter with warm data.
+ * SWEEP-1: signed-in admins see every page as normal (D-1756 model line),
+ * so the filter is a no-op for them; only the public and signed-in
+ * non-admins lose hidden links.
  */
-export function filterVisiblePageLinks(links) {
+export function filterVisiblePageLinks(links, { isAdmin = false } = {}) {
   if (!Array.isArray(links)) return links;
+  if (isAdmin) return links;
   if (!cachedHiddenPatterns || cachedHiddenPatterns.length === 0) return links;
   return links.filter((item) => {
     if (!item) return false;

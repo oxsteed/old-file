@@ -16,6 +16,32 @@
   font-size: 0.9rem;
 }
 
+/* G12-C2: the verify-identity link inside an acceptance error notice. */
+.fr-detail-link {
+  color: #93c5fd;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.fr-detail-link:hover {
+  color: #bfdbfe;
+}
+
+/* G12-C3 (D-1923): the recovered accept link on a pending invite row —
+   full-width inside the flex row, with a wrappable URL. */
+.fr-invite-link-row {
+  flex-basis: 100%;
+  display: grid;
+  gap: 8px;
+}
+
+.fr-invite-link-url {
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .fr-detail-card {
   border-radius: 28px;
   border: 1px solid var(--color-border);

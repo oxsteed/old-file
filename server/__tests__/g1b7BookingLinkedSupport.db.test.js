@@ -98,6 +98,20 @@ jest.mock('../middleware/rejectImpersonated', () => ({
 }));
 // Routing is pre-existing behaviour, not under test here: every filed
 // conversation queues instead of racing a live agent assignment.
+jest.mock('../middleware/rateLimiter', () => {
+  // The suite files many conversations in under a minute; the 10/min
+  // conversation limiter is not under test here (its bucket is shared
+  // pre-auth, so the extra D14 filings would 429). Pass through.
+  const pass = (req, res, next) => next();
+  return {
+    authenticatedLimiter: pass,
+    conversationMessageLimiter: pass,
+    strictLimiter: pass,
+    creditAdminMutationLimiter: pass,
+    creditExportLimiter: pass,
+    adminPhoneVerificationLimiter: pass,
+  };
+});
 jest.mock('../services/supportRoutingService', () => class {
   static async routeTicket() {
     return { routedTo: 'queue', confidence: 1 };
@@ -143,6 +157,8 @@ describeDb('Group 1 checkpoint 5: booking-linked support + support-agent booking
   let bookingId;
   let bareBookingId;
   let jobId;
+  let toolId;
+  let toolBookingId;
 
   async function addUser(role) {
     const id = randomUUID();
@@ -278,6 +294,21 @@ describeDb('Group 1 checkpoint 5: booking-linked support + support-agent booking
       [customer.id, helper.id],
     );
     bareBookingId = bare.id;
+
+    // G1-D14: a tool-rental booking for the same customer, owned (as the
+    // tool) by the helper. The renter is tool_rentals_bookings.customer_id.
+    const { rows: [tool] } = await db.query(
+      `INSERT INTO tool_rentals (user_id, name, category, daily_rate)
+       VALUES ($1, 'G1 ckpt5 tile saw', 'tools', 25.00) RETURNING id`,
+      [helper.id],
+    );
+    toolId = tool.id;
+    const { rows: [tb] } = await db.query(
+      `INSERT INTO tool_rentals_bookings (tool_id, customer_id, owner_id, start_date, end_date, status, total_price)
+       VALUES ($1, $2, $3, CURRENT_DATE, CURRENT_DATE + 3, 'payment_confirmed', 75.00) RETURNING id`,
+      [toolId, customer.id, helper.id],
+    );
+    toolBookingId = tb.id;
   });
 
   afterAll(async () => {
@@ -318,6 +349,14 @@ describeDb('Group 1 checkpoint 5: booking-linked support + support-agent booking
     );
     await db.query(
       `DELETE FROM support_tickets WHERE user_id IN ${userSub}`,
+      [pattern],
+    );
+    await db.query(
+      `DELETE FROM tool_rentals_bookings WHERE customer_id IN ${userSub}`,
+      [pattern],
+    );
+    await db.query(
+      `DELETE FROM tool_rentals WHERE user_id IN ${userSub}`,
       [pattern],
     );
     await db.query(
@@ -475,6 +514,81 @@ describeDb('Group 1 checkpoint 5: booking-linked support + support-agent booking
   test('unknown booking 404s for the agent', async () => {
     const res = await request(app)
       .get(`/api/support/bookings/${randomUUID()}`)
+      .use(as(platformAgentUser));
+    expect(res.status).toBe(404);
+  });
+
+  // ── G1-D14: tool-rental booking-linked support ──────────────────
+  // Tool-booking ids are BIGSERIAL integers, not UUIDs, so they ride a
+  // separate toolBookingId leg: the renter files, the server verifies
+  // tool_rentals_bookings.customer_id against the caller, and the
+  // linkage is stored as channel_metadata.tool_booking_id. No job or
+  // helper booking is ever derived from a tool booking.
+  test('G1-D14: renter files with toolBookingId: linkage stored, no job/booking invented', async () => {
+    const res = await fileConversation(customer, { toolBookingId: String(toolBookingId) });
+    expect(res.status).toBe(200);
+    expect(res.body.ticketId).toBeTruthy();
+    expect(res.body.toolBookingId).toBe(String(toolBookingId));
+    expect(res.body.bookingId).toBeUndefined();
+    expect(res.body.jobId).toBeUndefined();
+
+    const { rows } = await db.query(
+      `SELECT channel_metadata FROM support_conversations WHERE id = $1`,
+      [res.body.ticketId],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].channel_metadata).toEqual({ tool_booking_id: String(toolBookingId) });
+  });
+
+  test('G1-D14: the tool owner cannot attach a rental they did not rent: 403', async () => {
+    const res = await fileConversation(helper, { toolBookingId: String(toolBookingId) });
+    expect(res.status).toBe(403);
+  });
+
+  test('G1-D14: a stranger cannot attach a tool booking: 403', async () => {
+    const res = await fileConversation(stranger, { toolBookingId: String(toolBookingId) });
+    expect(res.status).toBe(403);
+  });
+
+  test('G1-D14: malformed tool booking ids are 400s', async () => {
+    expect((await fileConversation(customer, { toolBookingId: 'not-a-number' })).status).toBe(400);
+    expect((await fileConversation(customer, { toolBookingId: '12.5' })).status).toBe(400);
+    expect((await fileConversation(customer, { toolBookingId: '99999999999999999999' })).status).toBe(400);
+  });
+
+  test('G1-D14: platform support agent reads the linked tool booking', async () => {
+    const res = await request(app)
+      .get(`/api/support/tool-bookings/${toolBookingId}`)
+      .use(as(platformAgentUser));
+    expect(res.status).toBe(200);
+    expect(res.body.toolBooking.id).toBe(toolBookingId);
+    expect(res.body.toolBooking.status).toBe('payment_confirmed');
+    expect(res.body.toolBooking.toolName).toBe('G1 ckpt5 tile saw');
+    expect(res.body.toolBooking.toolId).toBe(String(toolId)); // BIGINT parses as a string
+    expect(Number(res.body.toolBooking.totalPrice)).toBe(75);
+    expect(res.body.toolBooking.renter.id).toBe(customer.id);
+    expect(res.body.toolBooking.owner.id).toBe(helper.id);
+  });
+
+  test('G1-D14: admin still reads the linked tool booking through the admin route', async () => {
+    const res = await request(app)
+      .get(`/api/admin/support/tool-bookings/${toolBookingId}`)
+      .use(as(plainAdmin, 'admin'));
+    expect(res.status).toBe(200);
+    expect(res.body.toolBooking.id).toBe(toolBookingId);
+    expect(res.body.toolBooking.toolName).toBe('G1 ckpt5 tile saw');
+  });
+
+  test('G1-D14: business agent cannot read a tool booking', async () => {
+    const res = await request(app)
+      .get(`/api/support/tool-bookings/${toolBookingId}`)
+      .use(as(businessAgentUser));
+    expect(res.status).toBe(403);
+  });
+
+  test('G1-D14: unknown tool booking 404s for the agent', async () => {
+    const res = await request(app)
+      .get('/api/support/tool-bookings/987654321')
       .use(as(platformAgentUser));
     expect(res.status).toBe(404);
   });
