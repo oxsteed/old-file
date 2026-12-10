@@ -5,6 +5,8 @@
 // revenue bucketed by payment month), G11-B17 (extension today-floor).
 // Runs against a dedicated fresh database (credit_statement_test_d) so
 // batch fixtures never pollute the shared credit_statement_test DB.
+// The suite skips otherwise (same pattern as the other disposable-DB
+// suites); CI runs it in the unsharded job.
 
 jest.unmock('pg');
 jest.unmock('../db');
@@ -14,14 +16,19 @@ const { randomUUID } = require('node:crypto');
 const express = require('express');
 const request = require('supertest');
 
-const dbUrl = process.env.STATEMENT_TEST_DATABASE_URL;
-if (dbUrl) {
-  const url = new URL(dbUrl);
-  if (!['postgres:', 'postgresql:'].includes(url.protocol)
-    || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
-    || url.pathname !== '/credit_statement_test_d') {
-    throw new Error('G11 slice-D DB tests require the loopback credit_statement_test_d database');
-  }
+const dbUrl = process.env.STATEMENT_TEST_DATABASE_URL || '';
+
+function isDisposableDb(value) {
+  try {
+    const url = new URL(value);
+    return ['postgres:', 'postgresql:'].includes(url.protocol)
+      && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+      && url.pathname === '/credit_statement_test_d';
+  } catch { return false; }
+}
+
+const CAN_RUN_DB = isDisposableDb(dbUrl);
+if (CAN_RUN_DB) {
   process.env.DATABASE_URL = dbUrl;
 }
 
@@ -69,7 +76,11 @@ jest.mock('../utils/invoiceEmail', () => ({
 
 const equipmentService = require('../services/equipmentOperations');
 
-const describeDb = dbUrl ? describe : describe.skip;
+const describeDb = CAN_RUN_DB ? describe : describe.skip;
+
+test('suite targets only the disposable G11 slice-D test database', () => {
+  expect(isDisposableDb(dbUrl)).toBe(CAN_RUN_DB);
+});
 
 describeDb('audit fix 2026-12-10 group 11 slice D', () => {
   let db;

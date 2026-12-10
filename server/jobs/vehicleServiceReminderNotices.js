@@ -154,7 +154,7 @@ async function runVehicleServiceReminderJob(dbClient, now = new Date()) {
             status: reminder.status,
             params: { vehicle: label },
           },
-          action_url: '/car-care', // G1-D12: land on the Car Care page, where the reminder's vehicles live (the old '/dashboard' target plus its "no vehicles surface exists" comment were wrong: /car-care exists).
+          action_url: '/dashboard', // D-1107: /car-care stays launch-bounced (getLaunchRedirect sends it to /dashboard), so the reminder links to /dashboard directly. G1-D12 parked: re-pointing at /car-care needs the launch-bounce lifted first.
           idempotencyKey: deliveryKey(vehicle, reminder),
         });
         if (result && result.success) notified += 1;

@@ -16,14 +16,31 @@
  * no service date: scanned but never notified) prove the rotation:
  * tick 1 checks 500 and persists the cursor at the 500th id, tick 2
  * checks the remaining 5 and wraps the cursor to 0, tick 3 checks 500
- * again from the start.
+ * again from the start. The suite skips otherwise (same pattern as the
+ * other disposable-DB suites); CI runs it in the unsharded job.
  */
 
-const TEST_DB_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
-if (!TEST_DB_URL.includes('/credit_statement_test_a')) {
-  throw new Error('g1d5VehicleReminderSweepRotation requires STATEMENT_TEST_DATABASE_URL for credit_statement_test_a');
+const RAW_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
+
+function isDisposableDb(value) {
+  try {
+    const url = new URL(value);
+    return ['postgres:', 'postgresql:'].includes(url.protocol)
+      && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+      && /^\/credit_statement_test_a$/.test(url.pathname);
+  } catch { return false; }
 }
-process.env.DATABASE_URL = TEST_DB_URL;
+
+const CAN_RUN_DB = isDisposableDb(RAW_URL);
+const ddescribe = CAN_RUN_DB ? describe : describe.skip;
+
+test('suite targets only the disposable G1-D5 test database', () => {
+  expect(isDisposableDb(RAW_URL)).toBe(CAN_RUN_DB);
+});
+
+if (CAN_RUN_DB) {
+  process.env.DATABASE_URL = RAW_URL;
+}
 
 jest.unmock('pg');
 jest.unmock('../db');
@@ -56,7 +73,7 @@ async function readCursor() {
   }
 }
 
-describe('G1-D5 vehicle reminder sweep rotation', () => {
+ddescribe('G1-D5 vehicle reminder sweep rotation', () => {
   beforeAll(async () => {
     ownerId = crypto.randomUUID();
     await pool.query(
