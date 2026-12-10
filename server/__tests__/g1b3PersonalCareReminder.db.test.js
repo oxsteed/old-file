@@ -181,7 +181,7 @@ ddescribe('G1-B3: personal-care due-soon reminders', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].title).toBe('Personal care reminder');
     expect(rows[0].body).toContain('G1-B3 dueSoon');
-    expect(rows[0].action_url).toBe('/planned-needs');
+    expect(rows[0].action_url).toBe('/dashboard'); // D-1107: /planned-needs stays launch-bounced; the reminder links to /dashboard directly.
     expect(rows[0].delivery_key).toMatch(/^planned-need-reminder:\d+:\d{4}-\d{2}-\d{2}$/);
     expect(rows[0].data.planned_need_id).toBe(needs.dueSoon);
   });
