@@ -96,7 +96,13 @@ async function extend(bookingId,userId,body){
  const end=parseDateOnlyUTC(body?.end_date);if(!end||!uuid(body.requestId)||body.no_additional_charge!==true)fail(400,'validation_failed');
  return withTransaction(pool,async db=>{
   const {row,owner}=await booking(db,bookingId,userId,true);if(owner)fail(403,'access_required');if(row.status!=='payment_confirmed')fail(409,'equipment_state_conflict');
-  const old=new Date(row.end_date);if(end<=old||end-old>90*86400000)fail(400,'validation_failed');
+  const old=new Date(row.end_date);
+  // G11-B17 (D-1920): the extension must land on today or later. An
+  // overdue booking is still payment_confirmed, so without this floor
+  // a renter could extend to a date that has already passed. Today is
+  // UTC midnight, the same basis as the D-608 reschedule rule.
+  const today=parseDateOnlyUTC(new Date().toISOString().slice(0,10));if(today&&end<today)fail(400,'validation_failed');
+  if(end<=old||end-old>90*86400000)fail(400,'validation_failed');
   const existing=await db.query('SELECT *,requested_end::text AS requested_end FROM equipment_extensions WHERE request_id=$1',[body.requestId]);
   if(existing.rows[0]){const prior=existing.rows[0];if(String(prior.booking_id)!==String(bookingId)||String(prior.requested_by)!==String(userId)||new Date(prior.requested_end).getTime()!==end.getTime())fail(409,'equipment_changed');return prior;}
   if((await db.query("SELECT 1 FROM equipment_extensions WHERE booking_id=$1 AND status='pending'",[bookingId])).rows.length)fail(409,'equipment_changed');
@@ -110,6 +116,11 @@ async function decideExtension(bookingId,userId,extensionId,body){
   const {rows:[extension]}=await db.query('SELECT *,old_end::text AS old_end FROM equipment_extensions WHERE id=$1 AND booking_id=$2 FOR UPDATE',[extensionId,bookingId]);if(!extension)fail(404,'not_found');if(extension.status!=='pending'||row.status!=='payment_confirmed')fail(409,'equipment_state_conflict');
   if(body.status==='approved'){
    if(body.no_additional_charge!==true||new Date(extension.old_end).getTime()!==new Date(row.end_date).getTime())fail(409,'equipment_changed');
+   // G11-B17 (D-1920): the requested date may have gone past while the
+   // request waited, so re-check at decide time too. A past date is a
+   // 400, like the propose path: the request content itself is invalid,
+   // not a concurrency conflict. Declines and cancels are unaffected.
+   const today=parseDateOnlyUTC(new Date().toISOString().slice(0,10));if(today&&new Date(extension.requested_end)<today)fail(400,'validation_failed');
    await db.query('UPDATE tool_rentals_bookings SET end_date=$2 WHERE id=$1',[bookingId,extension.requested_end]);
   }
   return (await db.query('UPDATE equipment_extensions SET status=$2,decided_at=NOW(),decided_by=$3 WHERE id=$1 RETURNING *',[extensionId,body.status,userId])).rows[0];
