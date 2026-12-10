@@ -104,8 +104,14 @@ async function profile(businessId, propertyId, user, role, query = {}) {
   // G6-R42 (D-1821): actual_cost is finance data. A reader without
   // finance read sees the history with the cost nulled — the panel already
   // renders a null cost as a dash — mirroring the legacy list strip.
-  // Admins and finance readers keep the value.
-  const canReadFinance = admin || (await canReadBusinessFinance(user, businessId));
+  // D-1885 (integration fix): the finance check used to be
+  // `admin || canReadBusinessFinance`, but propertyAccess admin means
+  // owner-or-manager role, so every manager saw costs even with all
+  // three finance-read codes denied. Finance reads are code-gated, not
+  // role-gated: canReadBusinessFinance alone already returns true for
+  // the owner and for members whose effective set holds a finance-read
+  // code, and false for a manager with the codes denied.
+  const canReadFinance = await canReadBusinessFinance(user, businessId);
   const history = canReadFinance ? visibleHistory : visibleHistory.map(r => ({ ...r, actual_cost: null }));
   return { property: p, can_manage: admin, my_roles: roles, units: visibleUnits, common_areas: areas.rows, assignments: admin ? assignments.rows : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user), history, history_total: historyTotal.rows[0].n, history_limit: historyLimit, history_offset: historyOffset };
 }

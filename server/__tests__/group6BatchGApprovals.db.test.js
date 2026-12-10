@@ -43,6 +43,14 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     `INSERT INTO property_maintenance_requests(business_id,owner_id,requester_id,status,urgency,issue_category,title,description,property_id)
      VALUES($1,$2,$3,'reported',$4,'plumbing',$5,$6,$7) RETURNING id`,
     [bizId, owner, tenant, urgency, title, description, pid])).rows[0].id;
+  // G6-R5 (slice E): new vendors default to pending and usableVendor
+  // 409s vendor_not_approved, so a fixture vendor is approved right
+  // after creation before any quote/invoice uses it.
+  const mkVendor = async (name) => {
+    const id = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name, trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    await request(app).patch(`${B()}/vendors/${id}`).set(as(manager)).send({ status: 'approved' }).expect(200);
+    return id;
+  };
 
   test('316: threshold defaults to $0 (fail closed); owner self-approves, manager pends', async () => {
     // No owner_user_id on this property, so the business owner is the
@@ -74,7 +82,7 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
   test('316/320: work order above the $0 default 409s for a manager, self-approves for the owner', async () => {
     const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'WO Court' }).expect(201)).body.id;
     const reqId = await mkReq(pid, 'WO leak', 'urgent');
-    const vendorId = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'G Pipe', trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    const vendorId = await mkVendor('G Pipe');
     const q = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 5000 }).expect(201)).body.id;
     await request(app).post(`${B()}/requests/${reqId}/work-orders`).set(as(manager)).send({ quote_id: q }).expect(409);
     const wo = (await request(app).post(`${B()}/requests/${reqId}/work-orders`).set(as(owner)).send({ quote_id: q }).expect(201)).body;
@@ -284,7 +292,9 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     for (const code of ['invoices.view', 'payments.view', 'payouts.view']) {
       await pool.query(`INSERT INTO membership_permission_overrides(membership_id, permission_id, effect) VALUES($1, (SELECT id FROM team_permissions WHERE code=$2), 'deny')`, [deniedMembership, code]);
     }
-    const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Cost Court', address: '1 Main St', address_city: 'Springfield', address_country: 'US' }).expect(201)).body.id;
+    // The G6-1 test above already owns the 'Cost Court' label in this
+    // business, so this property takes its own label.
+    const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Cost History Court', address: '1 Main St', address_city: 'Springfield', address_country: 'US' }).expect(201)).body.id;
     const reqId = await mkReq(pid, 'Cost history leak', 'normal', longDesc);
     await pool.query('UPDATE property_maintenance_requests SET actual_cost=$2, status=$3 WHERE id=$1', [reqId, 123.45, 'completed']);
     // Assigned staff can read the profile but must not see the cost.
@@ -330,7 +340,7 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     const denied = await mkFinanceDeniedManager();
     const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Quote Court' }).expect(201)).body.id;
     const reqId = await mkReq(pid, 'Quote finance check', 'normal', longDesc);
-    const vendorId = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'G Pipe Q', trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    const vendorId = await mkVendor('G Pipe Q');
     const q = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 5000 }).expect(201)).body.id;
     // The property carries the $0 fail-closed default threshold, so a
     // $50 quote is over it.
@@ -347,7 +357,7 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     const denied = await mkFinanceDeniedManager();
     const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'WO Quote Court' }).expect(201)).body.id;
     const reqId = await mkReq(pid, 'WO rejected quote', 'normal', longDesc);
-    const vendorId = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'G Pipe W', trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    const vendorId = await mkVendor('G Pipe W');
     const qa = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 5000 }).expect(201)).body.id;
     const qb = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 6000 }).expect(201)).body.id;
     await request(app).post(`${B()}/quotes/${qa}/select`).set(as(manager)).expect(200);
@@ -374,7 +384,7 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     await pool.query("INSERT INTO business_members(business_id,owner_id,member_id,invite_email,role,status,accepted_at) VALUES($1,$2,$3,$4,'manager','active',NOW())", [bizId, owner, manager2, `g6g-${manager2}@x.invalid`]);
     const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Invoice Court' }).expect(201)).body.id;
     const reqId = await mkReq(pid, 'Invoice overrun', 'normal', longDesc);
-    const vendorId = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'G Pipe I', trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    const vendorId = await mkVendor('G Pipe I');
     const q = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 5000 }).expect(201)).body.id;
     const wo = (await request(app).post(`${B()}/requests/${reqId}/work-orders`).set(as(owner)).send({ quote_id: q }).expect(201)).body;
     expect(wo.not_to_exceed_cents).toBe(5000);
@@ -406,7 +416,7 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
 
   test('G6-R44: unmatched invoices keep the existing rule', async () => {
     const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Invoice Direct Court' }).expect(201)).body.id;
-    const vendorId = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'G Pipe D', trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    const vendorId = await mkVendor('G Pipe D');
     const inv = (await request(app).post(`${B()}/invoices`).set(as(manager)).send({ vendor_id: vendorId, property_id: pid, invoice_number: 'INV-DIRECT-1', amount_cents: 1000 }).expect(201)).body;
     expect(inv.match_status).toBe('unmatched');
     await request(app).post(`${B()}/invoices/${inv.id}/decision`).set(as(manager)).send({ decision: 'approved' }).expect(200);

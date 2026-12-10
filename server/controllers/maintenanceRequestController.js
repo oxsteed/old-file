@@ -929,10 +929,18 @@ exports.convertToJob = async (req, res, next) => {
       category_name: request.issue_category,
       budget_type: 'open',
       urgency: request.urgency === 'emergency' || request.urgency === 'urgent' ? 'asap' : 'flexible',
-      location_address: request.property_label || request.address_street || null,
-      location_city: request.address_city || null,
-      location_state: request.address_state || null,
-      location_zip: request.address_zip || null,
+      // D-1884 (G6-R1 integration fix): the location used to come from
+      // the business address alone, so a business with no stored address
+      // could never convert — the shared job schema requires
+      // location_city and the convert failed 422 on every such business.
+      // The linked property's address is now the location (G-17: the
+      // property's address is the job location when one is linked),
+      // falling back to the business address, which is also the only
+      // source of country (properties do not store one).
+      location_address: property?.address || request.property_label || request.address_street || null,
+      location_city: property?.address_city || request.address_city || null,
+      location_state: property?.address_state || request.address_state || null,
+      location_zip: property?.address_zip || request.address_zip || null,
       location_country: request.address_country || null,
       scheduled_date: request.scheduled_start_at ? new Date(request.scheduled_start_at).toISOString().slice(0, 10) : null,
       scheduled_time: request.scheduled_start_at || null,
