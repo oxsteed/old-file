@@ -185,6 +185,8 @@ function serializePortfolio(row, items) {
     title: row.title,
     summary: row.summary || null,
     status: row.status,
+    // G16-B11: first-publish time; null for never-published portfolios.
+    publishedAt: row.published_at || null,
     items: items || [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -274,6 +276,22 @@ function filterItemsBySelection(items, selection) {
 // D-973: a share grants one named viewer the selected items of a
 // published portfolio. One open share per (portfolio, viewer);
 // revoking closes the read immediately.
+//
+// G16-A4 / D-1937: the eligible viewers are an approved mentor in the
+// program (the same is_active + approved gate D-1301 puts on the
+// directory) or the learner's assessor on any assessment. The gate
+// lives here so the picker cannot be bypassed with a raw user id.
+async function isEligibleShareViewer(client, learnerId, viewerId) {
+  const { rows } = await client.query(
+    `SELECT 1 FROM learn_mentors
+      WHERE user_id = $1 AND is_active = TRUE AND approval_status = 'approved'
+      UNION
+     SELECT 1 FROM learner_skill_assessments
+      WHERE learner_id = $2 AND assessor_id = $1`,
+    [viewerId, learnerId],
+  );
+  return rows.length > 0;
+}
 
 function serializeShare(row) {
   return {
@@ -400,6 +418,7 @@ module.exports = {
   cleanSelection,
   selectionFromRow,
   filterItemsBySelection,
+  isEligibleShareViewer,
   serializeShare,
   loadShare,
   loadOpenShare,

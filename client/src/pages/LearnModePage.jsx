@@ -5129,6 +5129,10 @@ export default function LearnModePage() {
   const [retransferBusy, setRetransferBusy] = useState(null);
   const [resultLinkBusy, setResultLinkBusy] = useState(null);
   const [copiedResultLink, setCopiedResultLink] = useState('');
+  // G16-B8: the learner's result links per application, loaded with
+  // the handoffs so the list (and each URL as text) renders below.
+  const [resultLinks, setResultLinks] = useState({});
+  const [resultLinkRevokeBusy, setResultLinkRevokeBusy] = useState(null);
   const [assignmentBusy, setAssignmentBusy] = useState(null);
   const [assignmentItemLabel, setAssignmentItemLabel] = useState('');
   const [assignmentItemBusy, setAssignmentItemBusy] = useState(false);
@@ -5146,6 +5150,18 @@ export default function LearnModePage() {
     try {
       const res = await api.get('/learn/learner/applications');
       setHandoffs(res.data?.handoffs || []);
+      // G16-B8: load each handoff's result links alongside it, so the
+      // list renders without a second user action.
+      const linksByApp = {};
+      await Promise.all((res.data?.handoffs || []).map(async (h) => {
+        try {
+          const linksRes = await api.get(`/learn/learner/applications/${h.applicationId}/result-links`);
+          linksByApp[h.applicationId] = linksRes.data?.links || [];
+        } catch {
+          linksByApp[h.applicationId] = [];
+        }
+      }));
+      setResultLinks(linksByApp);
       setTransitionError('');
     } catch {
       setTransitionError(t('learn.transitionToWork.loadError'));
@@ -5153,6 +5169,15 @@ export default function LearnModePage() {
       setTransitionLoading(false);
     }
   }, [user, t]);
+
+  const loadResultLinks = useCallback(async (applicationId) => {
+    try {
+      const res = await api.get(`/learn/learner/applications/${applicationId}/result-links`);
+      setResultLinks((prev) => ({ ...prev, [applicationId]: res.data?.links || [] }));
+    } catch {
+      // Keep the previous list; the error surfaces on the next load.
+    }
+  }, []);
 
   useEffect(() => { loadTransition(); }, [loadTransition]);
 
@@ -5220,13 +5245,35 @@ export default function LearnModePage() {
         await navigator.clipboard?.writeText(url).catch(() => {});
         setCopiedResultLink(url);
       }
+      // G16-B8: the new link renders as text below the handoff too,
+      // so a clipboard failure never hides it.
+      loadResultLinks(applicationId);
       loadTransition();
     } catch (err) {
       setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
     } finally {
       setResultLinkBusy(null);
     }
-  }, [loadTransition, t]);
+  }, [loadTransition, loadResultLinks, t]);
+
+  // G16-B8: copy and revoke for a listed result link.
+  const handleResultLinkCopy = useCallback(async (token) => {
+    const url = `${window.location.origin}/learn/application-result/${token}`;
+    await navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedResultLink(url);
+  }, []);
+
+  const handleResultLinkRevoke = useCallback(async (applicationId, linkId) => {
+    setResultLinkRevokeBusy(linkId);
+    try {
+      await api.post(`/learn/learner/applications/${applicationId}/result-links/${linkId}/revoke`);
+      loadResultLinks(applicationId);
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setResultLinkRevokeBusy(null);
+    }
+  }, [loadResultLinks, t]);
 
   const loadAssignment = useCallback(async (applicationId) => {
     try {
@@ -5625,10 +5672,19 @@ export default function LearnModePage() {
   const handlePortfolioStatus = useCallback(async (status) => {
     setPortfolioBusy(true);
     try {
-      await api.patch('/learn/learner/portfolio', { status });
-      // A status change supersedes the last withdrawal confirmation:
-      // the portfolio is published (or a plain draft) again, not withdrawn.
-      setWithdrawResult(null);
+      const { data } = await api.patch('/learn/learner/portfolio', { status });
+      // G16-B1 / D-1936: unpublishing revokes the open shares and
+      // links in the same transaction, so say how many went with it.
+      // Publishing supersedes the last withdrawal confirmation.
+      if (status === 'draft' && typeof data?.sharesRevoked === 'number') {
+        setWithdrawResult({
+          kind: 'unpublish',
+          sharesRevoked: data.sharesRevoked,
+          linksRevoked: data.linksRevoked || 0,
+        });
+      } else {
+        setWithdrawResult(null);
+      }
       loadRecordExperience();
     } catch {
       setRecordError(t('learn.recordExperience.saveError'));
@@ -5647,6 +5703,7 @@ export default function LearnModePage() {
     try {
       const { data } = await api.post('/learn/learner/portfolio/withdraw');
       setWithdrawResult({
+        kind: 'withdraw',
         sharesRevoked: data?.sharesRevoked || 0,
         linksRevoked: data?.linksRevoked || 0,
       });
@@ -5690,6 +5747,23 @@ export default function LearnModePage() {
       setItemRemoveBusy(null);
     }
   }, [loadRecordExperience, t]);
+
+  // G16-A4 / D-1937: the viewer picker offers the approved-mentor
+  // directory plus the learner's assessors (who may have left the
+  // directory since assessing), de-duplicated. The server enforces
+  // the same set on createShare; the picker only mirrors it.
+  const shareViewerOptions = useMemo(() => {
+    const directory = (mentoring?.directory || []).map((m) => ({
+      id: m.mentorId,
+      name: m.displayName,
+      assessor: false,
+    }));
+    const seen = new Set(directory.map((d) => d.id));
+    const assessors = (assessments?.mine || [])
+      .filter((a) => a.assessorId && !seen.has(a.assessorId))
+      .map((a) => ({ id: a.assessorId, name: a.assessorDisplayName, assessor: true }));
+    return [...directory, ...assessors];
+  }, [mentoring, assessments]);
 
   const handleShareCreate = useCallback(async () => {
     if (!shareViewer) return;
@@ -8812,7 +8886,9 @@ export default function LearnModePage() {
                 )}
                 {withdrawResult && (
                   <p className="lrn-program-intro">
-                    {t('learn.recordExperience.portfolioWithdrawn', {
+                    {t(withdrawResult.kind === 'unpublish'
+                      ? 'learn.recordExperience.portfolioUnpublished'
+                      : 'learn.recordExperience.portfolioWithdrawn', {
                       shares: withdrawResult.sharesRevoked,
                       links: withdrawResult.linksRevoked,
                     })}
@@ -8923,8 +8999,12 @@ export default function LearnModePage() {
                 onChange={(e) => setShareViewer(e.target.value)}
               >
                 <option value="">{t('learn.recordExperience.shareViewerPlaceholder')}</option>
-                {(mentoring?.matches || []).filter((m) => m.status === 'active').map((m) => (
-                  <option key={m.id} value={m.mentorId}>{m.mentorDisplayName}</option>
+                {shareViewerOptions.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.assessor
+                      ? t('learn.recordExperience.shareViewerAssessor', { name: o.name })
+                      : o.name}
+                  </option>
                 ))}
               </select>
               <p className="lrn-learn-subhead">{t('learn.recordExperience.shareItemsLabel')}</p>
@@ -9814,6 +9894,46 @@ export default function LearnModePage() {
                 </button>
                 {copiedResultLink && (
                   <div className="lrn-learn-item-meta">{t('learn.transitionToWork.resultLinkCopied')}</div>
+                )}
+                {/* G16-B8: the handoff's result links, each URL rendered
+                    as text so a clipboard failure never hides the link. */}
+                {(resultLinks[h.applicationId] || []).length > 0 && (
+                  <div>
+                    <p className="lrn-learn-item-meta">{t('learn.transitionToWork.resultLinksTitle')}</p>
+                    <ul className="lrn-learn-list">
+                      {(resultLinks[h.applicationId] || []).map((link) => {
+                        const url = `${window.location.origin}/learn/application-result/${link.token}`;
+                        return (
+                          <li key={link.id} className="lrn-learn-item">
+                            <div className="lrn-learn-item-url">{url}</div>
+                            <span className="lrn-learn-item-meta">
+                              {t('learn.transitionToWork.resultLinkExpires', { date: new Date(link.expiresAt).toLocaleDateString() })}
+                              {link.revokedAt ? ` · ${t('learn.transitionToWork.resultLinkRevoked')}` : ''}
+                            </span>
+                            {!link.revokedAt && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="lrn-complete-btn"
+                                  onClick={() => handleResultLinkCopy(link.token)} data-track="ui.97d473d449.162"
+                                >
+                                  {t('learn.transitionToWork.resultLinkCopy')}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="lrn-complete-btn"
+                                  disabled={resultLinkRevokeBusy === link.id}
+                                  onClick={() => handleResultLinkRevoke(h.applicationId, link.id)} data-track="ui.97d473d449.163"
+                                >
+                                  {t('learn.transitionToWork.resultLinkRevoke')}
+                                </button>
+                              </>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 )}
               </div>
             ))}

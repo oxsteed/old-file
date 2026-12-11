@@ -30555,7 +30555,9 @@
       "linkExpires": "تنتهي صلاحيته {{date}}",
       "publicTitle": "ملف الأعمال",
       "publicNotFound": "هذا الرابط لم يعد متاحًا. ربما انتهت صلاحيته أو تم إلغاؤه.",
-      "publicExpires": "تنتهي صلاحية هذا الرابط {{date}}"
+      "publicExpires": "تنتهي صلاحية هذا الرابط {{date}}",
+      "portfolioUnpublished": "تمت إعادته إلى مسودة. تم إلغاء {{shares}} مشاركة و{{links}} رابط.",
+      "shareViewerAssessor": "{{name}} (مقيّم)"
     },
     "findOpportunities": {
       "title": "ابحث عن الفرص",
@@ -30795,7 +30797,12 @@
       "resultActive": "هذا الطلب ما زال قيد المعالجة.",
       "resultNotFound": "رابط النتيجة هذا غير متاح.",
       "resultLoading": "جارٍ تحميل نتيجة الطلب…",
-      "checkinWaitingMentor": "بانتظار تأكيد مرشدك لهذا الاجتماع."
+      "checkinWaitingMentor": "بانتظار تأكيد مرشدك لهذا الاجتماع.",
+      "resultLinksTitle": "روابط النتيجة",
+      "resultLinkExpires": "تنتهي صلاحيته {{date}}",
+      "resultLinkRevoked": "ملغى",
+      "resultLinkRevoke": "إلغاء الرابط",
+      "resultLinkCopy": "نسخ الرابط"
     },
     "runCohorts": {
       "title": "المجموعات",
@@ -44723,7 +44730,9 @@
     "decideUpheld": "تأييد القرار",
     "decideOverturned": "إلغاء القرار وإعادة الفتح",
     "decidedUpheld": "تم رفض الاستئناف؛ القرار باقٍ.",
-    "decidedOverturned": "تم قبول الاستئناف؛ التقييم مفتوح مرة أخرى."
+    "decidedOverturned": "تم قبول الاستئناف؛ التقييم مفتوح مرة أخرى.",
+    "appealAssessor": "قيّمه {{name}}",
+    "appealAssessorConflict": "لقد قيّمت هذه المهارة، لذا يجب أن يبتّ فيها مسؤول آخر."
   },
   "adminLearnCohorts": {
     "title": "مجموعات التعلّم",

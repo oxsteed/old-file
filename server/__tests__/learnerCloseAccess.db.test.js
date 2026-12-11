@@ -240,7 +240,8 @@ dbDescribe('close access against the real database', () => {
     expect(created.status).toBe(201);
     portfolioId = created.body.portfolio.id;
     // A work sample on the faucet practice submission, published
-    // with the sample in the portfolio, shared with the viewer.
+    // with the sample in the portfolio, shared with the approved
+    // mentor (D-1937: shares go to approved mentors or the assessor).
     const sub = await auth(request(app).post('/api/learn/learner/practice'), learnerUser)
       .send({ guide_id: FAUCET_GUIDE, body: 'Turned the shutoff, swapped the washer, no drip.' });
     expect(sub.status).toBe(201);
@@ -256,7 +257,7 @@ dbDescribe('close access against the real database', () => {
     expect(published.status).toBe(200);
     expect(published.body.portfolio.status).toBe('published');
     const share = await auth(request(app).post('/api/learn/learner/portfolio/shares'), learnerUser)
-      .send({ viewer_id: viewerUser.id, items: { workSampleIds: [sampleId], skillNames: [] } });
+      .send({ viewer_id: mentorUser.id, items: { workSampleIds: [sampleId], skillNames: [] } });
     expect(share.status).toBe(201);
     const link = await auth(request(app).post('/api/learn/learner/portfolio/links'), learnerUser)
       .send({ items: { workSampleIds: [sampleId], skillNames: [] } });
@@ -268,7 +269,7 @@ dbDescribe('close access against the real database', () => {
     expect(withdrawn.body.portfolio.status).toBe('draft');
     expect(withdrawn.body.sharesRevoked).toBe(1);
     expect(withdrawn.body.linksRevoked).toBe(1);
-    const sharedGone = await auth(request(app).get(`/api/learn/learner/portfolio/shared/${portfolioId}`), viewerUser);
+    const sharedGone = await auth(request(app).get(`/api/learn/learner/portfolio/shared/${portfolioId}`), mentorUser);
     expect(sharedGone.status).toBe(404);
     const publicGone = await request(app).get(`/api/learn/portfolio/${token}`);
     expect(publicGone.status).toBe(404);
@@ -277,7 +278,7 @@ dbDescribe('close access against the real database', () => {
     const republished = await auth(request(app).patch('/api/learn/learner/portfolio'), learnerUser)
       .send({ status: 'published' });
     expect(republished.status).toBe(200);
-    const stillGone = await auth(request(app).get(`/api/learn/learner/portfolio/shared/${portfolioId}`), viewerUser);
+    const stillGone = await auth(request(app).get(`/api/learn/learner/portfolio/shared/${portfolioId}`), mentorUser);
     expect(stillGone.status).toBe(404);
     const publicStillGone = await request(app).get(`/api/learn/portfolio/${token}`);
     expect(publicStillGone.status).toBe(404);

@@ -724,6 +724,16 @@ async function decideAppeal(req, res, next) {
         code: 'assessment_not_appealed',
       });
     }
+    // G16-A11: the assessor of this assessment cannot decide its
+    // appeal — they would be ruling on their own decision. Another
+    // admin must decide it.
+    if (String(row.assessor_id) === String(req.user.id)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'The assessor of this assessment cannot decide its appeal; another admin must decide it',
+        code: 'appeal_assessor_conflict',
+      });
+    }
     const { rows } = await client.query(
       `UPDATE learner_assessment_appeals
           SET status = 'resolved', decision = $2, decision_note = $3,
