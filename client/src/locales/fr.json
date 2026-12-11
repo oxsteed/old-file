@@ -41117,6 +41117,7 @@
     "newUserPlaceholder": "Rechercher par nom ou e-mail…",
     "noMessages": "Aucun message. Envoyez le premier ci-dessous.",
     "noUsers": "Aucun utilisateur trouvé",
+    "searchFailed": "La recherche a échoué. Veuillez réessayer.",
     "openConversation": "Ouvrir la conversation avec {{name}}",
     "searchPlaceholder": "Rechercher par nom ou e-mail…",
     "showingCount": "{{count}} sur {{total}} affichées",
