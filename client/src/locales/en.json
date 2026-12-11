@@ -41117,6 +41117,7 @@
     "newUserPlaceholder": "Search user by name or email…",
     "noMessages": "No messages yet. Send the first message below.",
     "noUsers": "No users found",
+    "searchFailed": "Search failed. Please try again.",
     "openConversation": "Open conversation with {{name}}",
     "searchPlaceholder": "Search by name or email…",
     "showingCount": "Showing {{count}} of {{total}}",
