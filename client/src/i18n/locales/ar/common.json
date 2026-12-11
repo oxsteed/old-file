@@ -6858,6 +6858,7 @@
     },
     "reasons": {
       "review_complete": "اكتملت المراجعة.",
+      "superseded_by_grant": "تم منح الوصول بطريقة أخرى، لذا تم إغلاق هذه المسودة.",
       "service_area_required": "أضف المنطقة التي تعمل فيها.",
       "service_categories_required": "أضف الخدمات التي تقدمها.",
       "identity_verification_required": "تحقّق من هويتك للمتابعة.",

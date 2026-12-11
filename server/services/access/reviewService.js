@@ -18,6 +18,7 @@ const templates = require('./questionTemplates');
 const rounds = require('./informationRounds');
 const privateNotes = require('./privateNotes');
 const retention = require('./retention');
+const { withdrawOpenDraftsForGrant } = require('./grantReconciliation');
 const { lookupGrants } = require('../../middleware/adminAuth');
 
 const { tx, idempotent, writeDecision, enqueue, assertVersion, err, subjectKey } = access._internal;
@@ -534,6 +535,16 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
           row.id, decisionId, cap.version, user.id],
       );
       grantId = g[0].id;
+      // D-1934: a grant for this capability supersedes any other open draft
+      // for it (the approved request itself is already 'approved', so this
+      // only ever catches a second draft, e.g. another subject key that the
+      // one-open index did not block).
+      await withdrawOpenDraftsForGrant(client, {
+        userId: row.applicant_id,
+        capability: row.capability,
+        subjectKey: row.subject_key,
+        grantId,
+      });
       if (row.capability === 'investor.reporting') {
         const answers = row.answers || {};
         const datasets = (Array.isArray(answers.requestedReports) ? answers.requestedReports : [])

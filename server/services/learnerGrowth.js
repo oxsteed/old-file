@@ -198,6 +198,21 @@ async function loadGrowthGoals(client, learnerId) {
   return rows.map((row) => serializeGrowthGoal(row, facts));
 }
 
+// G16-B15(iii): the learner data download must include archived
+// growth goals too; the active-only loader above would drop them.
+async function loadArchivedGrowthGoals(client, learnerId) {
+  const { rows } = await client.query(
+    `SELECT g.*, p.slug AS program_slug, p.category AS program_category
+       FROM learner_growth_goals g
+       LEFT JOIN learn_programs p ON p.id = g.program_id
+      WHERE g.learner_id = $1 AND g.status = 'archived'
+      ORDER BY g.created_at ASC`,
+    [learnerId],
+  );
+  const facts = await loadGrowthFacts(client, learnerId);
+  return rows.map((row) => serializeGrowthGoal(row, facts));
+}
+
 // ── 832: Pulse Score explanation ──────────────────────────────────────
 // D-981: the life Pulse Score is round(income / obligations * 100),
 // capped at 100, null when no data (lifePulseController.js), and it
@@ -212,6 +227,27 @@ const XP_BY_DIFFICULTY = Object.freeze({ Easy: 10, Medium: 25, Hard: 50 });
 const PULSE_COMPONENTS = Object.freeze(['coverage', 'buffer', 'reliability', 'obligations']);
 
 async function loadPulseExplanation(client, learnerId) {
+  // G16-B10: the totals are uncapped SUM/COUNT over every XP event,
+  // the same derivation the milestone dashboard uses — the 100-row
+  // list below is display-only, so a learner with more than 100
+  // events can never see two different totals.
+  const { rows: totalRows } = await client.query(
+    `SELECT event_type,
+            COUNT(*) AS type_count,
+            COALESCE(SUM(xp_awarded), 0) AS type_total
+       FROM pulse_score_events
+      WHERE user_id = $1
+      GROUP BY event_type`,
+    [learnerId],
+  );
+  let totalXp = 0;
+  let eventCount = 0;
+  const byType = {};
+  for (const row of totalRows) {
+    totalXp += Number(row.type_total || 0);
+    eventCount += Number(row.type_count || 0);
+    byType[row.event_type] = Number(row.type_count || 0);
+  }
   const { rows } = await client.query(
     `SELECT event_type, source, source_id, xp_awarded, metadata, created_at
        FROM pulse_score_events
@@ -220,12 +256,6 @@ async function loadPulseExplanation(client, learnerId) {
       LIMIT 100`,
     [learnerId],
   );
-  const byType = {};
-  let totalXp = 0;
-  for (const row of rows) {
-    totalXp += Number(row.xp_awarded || 0);
-    byType[row.event_type] = (byType[row.event_type] || 0) + 1;
-  }
   return {
     formula: {
       kind: 'income_over_obligations',
@@ -238,7 +268,7 @@ async function loadPulseExplanation(client, learnerId) {
     xpByDifficulty: { ...XP_BY_DIFFICULTY },
     xp: {
       total: totalXp,
-      eventCount: rows.length,
+      eventCount,
       byType,
       events: rows.map((row) => ({
         eventType: row.event_type,
@@ -331,7 +361,7 @@ async function loadMilestoneFacts(client, learnerId) {
       [learnerId],
     ).then((r) => r.rows),
     client.query(
-      `SELECT status, updated_at FROM learner_portfolios WHERE learner_id = $1`,
+      `SELECT status, published_at, updated_at FROM learner_portfolios WHERE learner_id = $1`,
       [learnerId],
     ).then((r) => r.rows),
     client.query(
@@ -376,8 +406,11 @@ async function loadMilestoneFacts(client, learnerId) {
     sessionTimes: sortedDates(sessionRows, 'completed_at'),
     programTimes: sortedDates(programRows, 'completed_at'),
     sampleTimes: sortedDates(sampleRows, 'created_at'),
+    // G16-B11: the milestone uses the stored first-publish time; the
+    // updated_at fallback covers only rows the backfill could not
+    // reach (there should be none after the migration).
     portfolioPublishedAt: portfolioRow && portfolioRow.status === 'published'
-      ? new Date(portfolioRow.updated_at)
+      ? new Date(portfolioRow.published_at || portfolioRow.updated_at)
       : null,
     shareTimes: sortedDates(shareRows, 'created_at'),
     linkTimes: sortedDates(linkRows, 'created_at'),
@@ -623,6 +656,40 @@ async function loadBusinessPlan(client, learnerId) {
   };
 }
 
+// G16-B15(iii): the learner data download must include archived
+// business plans too, with their steps; the active-only loader
+// above would drop them.
+async function loadArchivedBusinessPlans(client, learnerId) {
+  const { rows: planRows } = await client.query(
+    `SELECT * FROM learner_business_plans WHERE learner_id = $1 AND status = 'archived' ORDER BY created_at DESC`,
+    [learnerId],
+  );
+  const out = [];
+  for (const planRow of planRows) {
+    const { rows: stepRows } = await client.query(
+      `SELECT * FROM learner_business_plan_steps WHERE plan_id = $1 ORDER BY position ASC, created_at ASC`,
+      [planRow.id],
+    );
+    out.push({
+      id: String(planRow.id),
+      businessName: planRow.business_name || null,
+      targetDate: dateOnly(planRow.target_date),
+      status: planRow.status,
+      createdAt: planRow.created_at,
+      updatedAt: planRow.updated_at,
+      steps: stepRows.map((row) => ({
+        id: String(row.id),
+        label: row.label,
+        done: row.done === true,
+        position: Number(row.position),
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      })),
+    });
+  }
+  return out;
+}
+
 module.exports = {
   GROWTH_GOAL_KINDS,
   XP_BY_DIFFICULTY,
@@ -633,6 +700,7 @@ module.exports = {
   cleanGrowthGoal,
   serializeGrowthGoal,
   loadGrowthGoals,
+  loadArchivedGrowthGoals,
   loadPulseExplanation,
   loadMilestoneFacts,
   buildMilestones,
@@ -644,6 +712,7 @@ module.exports = {
   cleanBusinessPlan,
   cleanBusinessPlanStep,
   loadBusinessPlan,
+  loadArchivedBusinessPlans,
   dateOnly,
   pool,
 };

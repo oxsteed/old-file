@@ -14,6 +14,7 @@
 const AppError = require('../utils/appError');
 const logger = require('../utils/logger');
 const cohorts = require('../services/learnerCohorts');
+const { sendNotification } = require('../services/notificationService');
 
 function validationFailed(res, message) {
   return res.status(400).json({ error: message, code: 'validation_failed' });
@@ -323,7 +324,10 @@ async function markAttendance(req, res, next) {
     if (note === false) return validationFailed(res, 'each mark note must be 1-500 characters');
   }
   try {
-    const attendance = await cohorts.markAttendance(
+    // G16-B14: the success path keeps its shape ({ attendance });
+    // per-learner failures ride alongside as { errors }, so a batch
+    // with one bad learner still commits the good marks.
+    const { attendance, errors } = await cohorts.markAttendance(
       req.user.id,
       sessionId,
       marks.map((mark) => ({
@@ -332,7 +336,7 @@ async function markAttendance(req, res, next) {
         note: cleanOptionalText(mark.note, 500),
       })),
     );
-    return res.json({ attendance });
+    return res.json({ attendance, errors });
   } catch (err) {
     return fail(res, next, err, 'Failed to mark attendance', 'cohort_attendance_failed');
   }
@@ -360,6 +364,24 @@ async function createAnnouncement(req, res, next) {
   if (body === false) return validationFailed(res, 'body must be 1-5000 characters');
   try {
     const announcement = await cohorts.createAnnouncement(req.user.id, cohortId, { title, body });
+    // G16-A1: every enrolled member learns about the announcement,
+    // best-effort after the create; a failed send never fails it. The
+    // author is not notified about their own announcement.
+    const memberIds = await cohorts.listEnrolledLearnerIds(cohorts.pool, cohortId);
+    for (const memberId of memberIds) {
+      if (memberId === req.user.id) continue;
+      try {
+        await sendNotification({
+          userId: memberId,
+          type: 'learn_cohort_announcement',
+          data: { cohort_id: cohortId, announcement_id: announcement.id },
+          action_url: '/learn',
+          idempotencyKey: `learn-cohort-announcement:${announcement.id}:${memberId}`,
+        });
+      } catch (notifyErr) {
+        logger.warn('Cohort announcement notice failed (non-fatal)', { error: notifyErr.message });
+      }
+    }
     return res.status(201).json({ announcement });
   } catch (err) {
     return fail(res, next, err, 'Failed to create cohort announcement', 'cohort_announcement_create_failed');

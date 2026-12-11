@@ -541,4 +541,72 @@ dbDescribe('get mentoring against the real database', () => {
       .send({ new_mentor_id: mentorUser.id, reason: 'Not mine.' });
     expect(strangerReassign.status).toBe(404);
   });
+
+  // ── G16-A7 (813/814): booking and session feedback need an active
+  // consent, not just an active match ───────────────────────────────
+  test('G16-A7: booking and session feedback refuse when consent expired or was revoked, and work again after re-grant', async () => {
+    const learner2 = await makeUser('Learner2');
+    const mentor3 = await makeUser('Milo');
+    users.push(learner2.id, mentor3.id);
+    await auth(request(app).put('/api/learn/learner/mentors/profile'), mentor3)
+      .send({
+        bio: 'Plumber for ten years.',
+        skills: [FAUCET_SKILL],
+        categories: ['plumbing'],
+        languages: ['en'],
+      });
+    await approveMentor(mentor3);
+    const granted = await auth(request(app).post(`/api/learn/learner/mentors/${mentor3.id}/consent`), learner2)
+      .send({ scope: ['goals', 'baseline', 'submissions', 'progress', 'receipts'] });
+    expect(granted.status).toBe(201);
+    const created = await auth(request(app).post(`/api/learn/learner/mentors/${mentor3.id}/matches`), learner2);
+    expect(created.status).toBe(201);
+    const matchId = created.body.match.id;
+    const book = (hours) => auth(
+      request(app).post(`/api/learn/learner/mentors/matches/${matchId}/sessions`), learner2,
+    ).send({ scheduled_at: new Date(Date.now() + hours * 3600 * 1000).toISOString(), duration_minutes: 30 });
+    const feedback = (sessionId) => auth(
+      request(app).post('/api/learn/learner/mentors/feedback'), mentor3,
+    ).send({ session_id: sessionId, body: 'Good session.' });
+
+    // Consent active: booking and session feedback both work.
+    const first = await book(2);
+    expect(first.status).toBe(201);
+    const sessionId = first.body.session.id;
+    const firstFeedback = await feedback(sessionId);
+    expect(firstFeedback.status).toBe(201);
+
+    // Expired consent: the match is still active, but booking and
+    // session feedback both refuse with the consent gate.
+    await pool.query(
+      `UPDATE learner_mentor_consents SET expires_at = NOW() - interval '1 hour'
+        WHERE learner_id = $1 AND mentor_id = $2 AND status = 'granted'`,
+      [learner2.id, mentor3.id],
+    );
+    const expiredBook = await book(4);
+    expect(expiredBook.status).toBe(409);
+    expect(expiredBook.body.code).toBe('consent_required');
+    const expiredFeedback = await feedback(sessionId);
+    expect(expiredFeedback.status).toBe(409);
+    expect(expiredFeedback.body.code).toBe('consent_required');
+
+    // Re-granting restores both doors.
+    const regranted = await auth(request(app).post(`/api/learn/learner/mentors/${mentor3.id}/consent`), learner2)
+      .send({ scope: ['goals', 'baseline', 'submissions', 'progress', 'receipts'] });
+    expect(regranted.status).toBe(201);
+    const afterRegrant = await book(6);
+    expect(afterRegrant.status).toBe(201);
+    const feedbackAfterRegrant = await feedback(afterRegrant.body.session.id);
+    expect(feedbackAfterRegrant.status).toBe(201);
+
+    // Revoking refuses both doors the same way.
+    const revoked = await auth(request(app).post(`/api/learn/learner/mentors/${mentor3.id}/consent/revoke`), learner2);
+    expect(revoked.status).toBe(200);
+    const revokedBook = await book(8);
+    expect(revokedBook.status).toBe(409);
+    expect(revokedBook.body.code).toBe('consent_required');
+    const revokedFeedback = await feedback(sessionId);
+    expect(revokedFeedback.status).toBe(409);
+    expect(revokedFeedback.body.code).toBe('consent_required');
+  });
 });

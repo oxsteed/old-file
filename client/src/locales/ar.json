@@ -30338,7 +30338,7 @@
       "receiptPrerequisiteMet": "تم",
       "receiptError": "تعذّر تحميل الإيصال.",
       "remindersTitle": "تذكيرات التعلّم",
-      "remindersSubtitle": "اختر عدد مرات تذكيرك بمواصلة التعلّم. لا يتم إرسال أي شيء بعد: ستسري هذه الإعدادات عند إطلاق التذكيرات.",
+      "remindersSubtitle": "اختر عدد مرات تذكيرك بمواصلة التعلّم. تصلك التذكيرات في Learn وعبر البريد الإلكتروني عندما تسمح بذلك.",
       "remindersEnabled": "تذكيرات التعلّم",
       "remindersCadence": "التكرار",
       "remindersDaily": "يوميًا",
@@ -30438,7 +30438,10 @@
       "profileRejected": "لم تتم الموافقة على ملف المرشد الخاص بك. عدّله واحفظه مجددًا لطلب مراجعة أخرى.",
       "reassignRevokesNote": "إعادة التعيين تنهي العلاقة الحالية وتلغي وصول المرشد السابق إلى عملك.",
       "checkinsTitle": "اجتماعات بانتظار التأكيد",
-      "checkinConfirm": "تأكيد الاجتماع"
+      "checkinConfirm": "تأكيد الاجتماع",
+      "strandedTitle": "تقييمات بانتظار البت",
+      "strandedDesc": "أغلقت إعادة التعيين المطابقة السابقة، لذا لم يعد بالإمكان البت في هذه التقييمات. اطلب من {{mentor}} تقييمها بدلًا من ذلك.",
+      "strandedReRequest": "اسحب واطلب من {{mentor}}"
     },
     "assessSkills": {
       "title": "تقييم المهارات",
@@ -30493,7 +30496,11 @@
         "developing": "قيد التطوير",
         "proficient": "متمكن",
         "exemplary": "مثالي"
-      }
+      },
+      "strandedNote": "لم يعد بالإمكان البت في هذا التقييم لأن مطابقة المرشد أُغلقت. اسحبه واطلبه من أحد مرشديك الحاليين.",
+      "reRequestAssessorLabel": "اطلبه من هذا المرشد بدلًا من ذلك",
+      "reRequestButton": "اسحب وأعد الطلب",
+      "reRequestError": "تعذّرت إعادة طلب التقييم. حاول مرة أخرى."
     },
     "recordExperience": {
       "title": "تسجيل الخبرة",
@@ -30555,7 +30562,9 @@
       "linkExpires": "تنتهي صلاحيته {{date}}",
       "publicTitle": "ملف الأعمال",
       "publicNotFound": "هذا الرابط لم يعد متاحًا. ربما انتهت صلاحيته أو تم إلغاؤه.",
-      "publicExpires": "تنتهي صلاحية هذا الرابط {{date}}"
+      "publicExpires": "تنتهي صلاحية هذا الرابط {{date}}",
+      "portfolioUnpublished": "تمت إعادته إلى مسودة. تم إلغاء {{shares}} مشاركة و{{links}} رابط.",
+      "shareViewerAssessor": "{{name}} (مقيّم)"
     },
     "findOpportunities": {
       "title": "ابحث عن الفرص",
@@ -30580,6 +30589,9 @@
       "filtersSave": "حفظ عوامل التصفية",
       "matchedTitle": "العروض المطابقة",
       "matchedEmpty": "لا توجد عروض مفتوحة تطابق عوامل التصفية الآن. وسّع الموقع أو امسح عوامل التصفية.",
+      "pagePrev": "الصفحة السابقة",
+      "pageNext": "الصفحة التالية",
+      "pageOf": "الصفحة {{page}} من {{pages}}",
       "scoreLabel": "التطابق {{score}}",
       "viewGaps": "عرض الفجوات",
       "hideGaps": "إخفاء الفجوات",
@@ -30795,7 +30807,12 @@
       "resultActive": "هذا الطلب ما زال قيد المعالجة.",
       "resultNotFound": "رابط النتيجة هذا غير متاح.",
       "resultLoading": "جارٍ تحميل نتيجة الطلب…",
-      "checkinWaitingMentor": "بانتظار تأكيد مرشدك لهذا الاجتماع."
+      "checkinWaitingMentor": "بانتظار تأكيد مرشدك لهذا الاجتماع.",
+      "resultLinksTitle": "روابط النتيجة",
+      "resultLinkExpires": "تنتهي صلاحيته {{date}}",
+      "resultLinkRevoked": "ملغى",
+      "resultLinkRevoke": "إلغاء الرابط",
+      "resultLinkCopy": "نسخ الرابط"
     },
     "runCohorts": {
       "title": "المجموعات",
@@ -30805,6 +30822,7 @@
       "cohortsTitle": "المجموعات المفتوحة",
       "noCohorts": "لا توجد مجموعات مفتوحة حاليًا.",
       "noMyCohorts": "لم تسجّل بعد في أي مجموعة.",
+      "pastCohortsTitle": "المجموعات السابقة",
       "programLabel": "البرنامج: {{program}}",
       "datesLabel": "{{starts}} إلى {{ends}}",
       "seatsLabel": "تبقّى {{count}} مقاعد",
@@ -30812,6 +30830,7 @@
       "closedLabel": "مغلقة أمام التسجيلات الجديدة",
       "enroll": "سجّل في المجموعة",
       "withdraw": "انسحب من المجموعة",
+      "reEnroll": "إعادة التسجيل",
       "viewDetails": "عرض الجدول والتقدّم",
       "hideDetails": "إخفاء الجدول والتقدّم",
       "sessionsTitle": "جدول المجموعة",
@@ -30830,6 +30849,7 @@
       "attendanceStatus_late": "متأخر",
       "attendanceStatus_absent": "غائب",
       "attendanceStatus_excused": "معذور",
+      "attendanceStatus_unmarked": "غير محددة",
       "rosterTitle": "تقدّمي",
       "rosterGuides": "أكملت {{done}} من أصل {{total}} من الأدلة",
       "rosterSkills": "{{count}} مهارات موثّقة",
@@ -44723,7 +44743,9 @@
     "decideUpheld": "تأييد القرار",
     "decideOverturned": "إلغاء القرار وإعادة الفتح",
     "decidedUpheld": "تم رفض الاستئناف؛ القرار باقٍ.",
-    "decidedOverturned": "تم قبول الاستئناف؛ التقييم مفتوح مرة أخرى."
+    "decidedOverturned": "تم قبول الاستئناف؛ التقييم مفتوح مرة أخرى.",
+    "appealAssessor": "قيّمه {{name}}",
+    "appealAssessorConflict": "لقد قيّمت هذه المهارة، لذا يجب أن يبتّ فيها مسؤول آخر."
   },
   "adminLearnCohorts": {
     "title": "مجموعات التعلّم",
@@ -44776,6 +44798,8 @@
     "attendanceStatus_late": "متأخر",
     "attendanceStatus_absent": "غائب",
     "attendanceStatus_excused": "معذور",
+    "attendanceError_learner_not_enrolled": "غير مسجل حاليا، لذلك لم يتم تحديد الحضور",
+    "attendanceError_learner_not_enrolled_at_session": "لم يكن مسجلا عند انعقاد هذه الجلسة، لذلك لم يتم تحديد الحضور",
     "announcementsTitle": "الإعلانات",
     "noAnnouncements": "لا توجد إعلانات بعد.",
     "announcementTitleLabel": "عنوان الإعلان",
@@ -53996,7 +54020,17 @@
     "translationStepsPlaceholder": "خطوة في كل سطر",
     "translationSkillsLabel": "المهارات المترجمة (مهارة في كل سطر)",
     "translationSkillsPlaceholder": "مهارة في كل سطر",
-    "translationSave": "حفظ الترجمة"
+    "translationSave": "حفظ الترجمة",
+    "prerequisitesTitle": "متطلبات الدرس",
+    "prerequisitesDesc": "اختر الدروس التي يجب أن يكملها المتعلم أولًا. يظل الدرس الذي لم تُستوفَ متطلباته مقفلًا.",
+    "prerequisitesGuideLabel": "الدليل",
+    "prerequisitesGuidePlaceholder": "اختر دليلًا",
+    "prerequisitesEmpty": "لا توجد متطلبات لهذا الدليل. يمكن بدء أي درس فورًا.",
+    "prerequisitesAddLabel": "إضافة متطلب",
+    "prerequisitesAddPlaceholder": "اختر دليل المتطلب",
+    "prerequisitesAdd": "إضافة المتطلب",
+    "prerequisitesError": "تعذّر تحميل المتطلبات. حاول مرة أخرى.",
+    "prerequisitesHint": "يُرفض أي متطلب قد ينشئ دورة."
   },
   "adminSupportCallbacks": {
     "title": "طلبات معاودة الاتصال",

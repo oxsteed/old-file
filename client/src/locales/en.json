@@ -30327,7 +30327,7 @@
       "receiptPrerequisiteMet": "Done",
       "receiptError": "Could not load the receipt.",
       "remindersTitle": "Learning reminders",
-      "remindersSubtitle": "Choose how often we nudge you to keep learning. Nothing is sent yet — these settings will apply when reminders launch.",
+      "remindersSubtitle": "Choose how often we nudge you to keep learning. Reminders arrive in Learn and by email when you allow it.",
       "remindersEnabled": "Learning reminders",
       "remindersCadence": "How often",
       "remindersDaily": "Daily",
@@ -30427,7 +30427,10 @@
       "profileRejected": "Your mentor profile was not approved. Edit it and save again to request another review.",
       "reassignRevokesNote": "Reassigning ends the current match and revokes the previous mentor's access to your work.",
       "checkinsTitle": "Check-ins to confirm",
-      "checkinConfirm": "Confirm check-in"
+      "checkinConfirm": "Confirm check-in",
+      "strandedTitle": "Assessments left waiting",
+      "strandedDesc": "Reassigning closed the old match, so these assessments can no longer be decided. Ask {{mentor}} to assess them instead.",
+      "strandedReRequest": "Withdraw and ask {{mentor}}"
     },
     "assessSkills": {
       "title": "Assess skills",
@@ -30482,7 +30485,11 @@
         "developing": "Developing",
         "proficient": "Proficient",
         "exemplary": "Exemplary"
-      }
+      },
+      "strandedNote": "This assessment can no longer be decided because the mentor match closed. Withdraw it and ask one of your current mentors instead.",
+      "reRequestAssessorLabel": "Ask this mentor instead",
+      "reRequestButton": "Withdraw and re-request",
+      "reRequestError": "Could not re-request the assessment. Please try again."
     },
     "recordExperience": {
       "title": "Record experience",
@@ -30544,7 +30551,9 @@
       "linkExpires": "Expires {{date}}",
       "publicTitle": "Portfolio",
       "publicNotFound": "This portfolio link is no longer available. It may have expired or been revoked.",
-      "publicExpires": "This link expires {{date}}"
+      "publicExpires": "This link expires {{date}}",
+      "portfolioUnpublished": "Moved back to draft. {{shares}} share(s) and {{links}} link(s) were revoked.",
+      "shareViewerAssessor": "{{name}} (assessor)"
     },
     "findOpportunities": {
       "title": "Find opportunities",
@@ -30569,6 +30578,9 @@
       "filtersSave": "Save filters",
       "matchedTitle": "Matched openings",
       "matchedEmpty": "No open openings match your filters right now. Widen the location or clear the filters.",
+      "pagePrev": "Previous page",
+      "pageNext": "Next page",
+      "pageOf": "Page {{page}} of {{pages}}",
       "scoreLabel": "Match {{score}}",
       "viewGaps": "See gaps",
       "hideGaps": "Hide gaps",
@@ -30784,7 +30796,12 @@
       "resultActive": "This application is still in progress.",
       "resultNotFound": "This result link is not available.",
       "resultLoading": "Loading the application result…",
-      "checkinWaitingMentor": "Waiting for your mentor to confirm this check-in."
+      "checkinWaitingMentor": "Waiting for your mentor to confirm this check-in.",
+      "resultLinksTitle": "Result links",
+      "resultLinkExpires": "Expires {{date}}",
+      "resultLinkRevoked": "Revoked",
+      "resultLinkRevoke": "Revoke link",
+      "resultLinkCopy": "Copy link"
     },
     "runCohorts": {
       "title": "Run cohorts",
@@ -30794,6 +30811,7 @@
       "cohortsTitle": "Open cohorts",
       "noCohorts": "No open cohorts right now.",
       "noMyCohorts": "You are not enrolled in a cohort yet.",
+      "pastCohortsTitle": "Past cohorts",
       "programLabel": "Program: {{program}}",
       "datesLabel": "{{starts}} to {{ends}}",
       "seatsLabel": "{{count}} seats left",
@@ -30801,6 +30819,7 @@
       "closedLabel": "Closed to new enrollments",
       "enroll": "Enroll in cohort",
       "withdraw": "Withdraw from cohort",
+      "reEnroll": "Re-enroll",
       "viewDetails": "View schedule and progress",
       "hideDetails": "Hide schedule and progress",
       "sessionsTitle": "Group schedule",
@@ -30819,6 +30838,7 @@
       "attendanceStatus_late": "Late",
       "attendanceStatus_absent": "Absent",
       "attendanceStatus_excused": "Excused",
+      "attendanceStatus_unmarked": "Not marked",
       "rosterTitle": "My progress",
       "rosterGuides": "{{done}} of {{total}} guides completed",
       "rosterSkills": "{{count}} verified skills",
@@ -44593,7 +44613,9 @@
     "decideUpheld": "Uphold decision",
     "decideOverturned": "Overturn and reopen",
     "decidedUpheld": "Appeal upheld.",
-    "decidedOverturned": "Appeal overturned; the assessment is open again."
+    "decidedOverturned": "Appeal overturned; the assessment is open again.",
+    "appealAssessor": "Assessed by {{name}}",
+    "appealAssessorConflict": "You assessed this skill, so another admin must decide this appeal."
   },
   "adminLearnCohorts": {
     "title": "Learn cohorts",
@@ -44646,6 +44668,8 @@
     "attendanceStatus_late": "Late",
     "attendanceStatus_absent": "Absent",
     "attendanceStatus_excused": "Excused",
+    "attendanceError_learner_not_enrolled": "Not currently enrolled, so attendance was not marked",
+    "attendanceError_learner_not_enrolled_at_session": "Not enrolled when this session took place, so attendance was not marked",
     "announcementsTitle": "Announcements",
     "noAnnouncements": "No announcements yet.",
     "announcementTitleLabel": "Announcement title",
@@ -53866,7 +53890,17 @@
     "translationStepsPlaceholder": "One step per line",
     "translationSkillsLabel": "Translated skills (one per line)",
     "translationSkillsPlaceholder": "One skill per line",
-    "translationSave": "Save translation"
+    "translationSave": "Save translation",
+    "prerequisitesTitle": "Lesson prerequisites",
+    "prerequisitesDesc": "Choose the lessons a learner must complete first. A lesson with unmet prerequisites stays locked.",
+    "prerequisitesGuideLabel": "Guide",
+    "prerequisitesGuidePlaceholder": "Choose a guide",
+    "prerequisitesEmpty": "This guide has no prerequisites. Any lesson can be started right away.",
+    "prerequisitesAddLabel": "Add a prerequisite",
+    "prerequisitesAddPlaceholder": "Choose a prerequisite guide",
+    "prerequisitesAdd": "Add prerequisite",
+    "prerequisitesError": "Could not load the prerequisites. Please try again.",
+    "prerequisitesHint": "A prerequisite that would create a cycle is refused."
   },
   "adminSupportCallbacks": {
     "title": "Callback requests",

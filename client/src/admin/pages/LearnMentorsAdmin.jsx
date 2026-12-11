@@ -13,7 +13,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Users, CheckCircle, XCircle, Clock, RefreshCw, BookOpen, Languages, Map,
+  Users, CheckCircle, XCircle, Clock, RefreshCw, BookOpen, Languages, Map, GitBranch,
 } from 'lucide-react';
 import adminApi from '../../lib/adminApi';
 import { useAbortableFetch } from '../lib/useAbortableFetch';
@@ -205,6 +205,77 @@ export default function LearnMentorsAdmin() {
       setTranslationBusy(false);
     }
   };
+
+  // ── G16-A5: lesson prerequisites (804) ──
+  // The gate (409 prerequisites_unmet) can never fire while the table
+  // stays empty, so the relations are editable here: pick a guide,
+  // see its current prerequisites, add one, remove one. The server
+  // refuses a cycle (409 prerequisite_cycle) and a draft or unknown
+  // guide; the refusal text is shown as-is.
+  const [prereqGuide, setPrereqGuide] = useState('');
+  const [prereqList, setPrereqList] = useState([]);
+  const [prereqLoading, setPrereqLoading] = useState(false);
+  const [prereqError, setPrereqError] = useState('');
+  const [prereqAdd, setPrereqAdd] = useState('');
+  const [prereqBusy, setPrereqBusy] = useState(false);
+
+  const loadPrerequisites = useCallback(async (guideId) => {
+    if (!guideId) {
+      setPrereqList([]);
+      return;
+    }
+    setPrereqLoading(true);
+    setPrereqError('');
+    try {
+      const { data } = await adminApi.get(`/learn/admin/guides/${guideId}/prerequisites`);
+      setPrereqList(data.prerequisites ?? []);
+    } catch {
+      setPrereqError(t('adminLearnMentors.prerequisitesError'));
+    } finally {
+      setPrereqLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    if (prereqGuide) loadPrerequisites(prereqGuide);
+    else setPrereqList([]);
+  }, [prereqGuide, loadPrerequisites]);
+
+  const handlePrereqAdd = async (e) => {
+    e.preventDefault();
+    if (!prereqGuide || !prereqAdd || prereqBusy) return;
+    setPrereqBusy(true);
+    setPrereqError('');
+    try {
+      await adminApi.post(`/learn/admin/guides/${prereqGuide}/prerequisites`, {
+        prerequisite_guide_id: prereqAdd,
+      });
+      setPrereqAdd('');
+      await loadPrerequisites(prereqGuide);
+    } catch (err) {
+      setPrereqError(err?.response?.data?.error || t('adminLearnMentors.prerequisitesError'));
+    } finally {
+      setPrereqBusy(false);
+    }
+  };
+
+  const handlePrereqDelete = async (prerequisiteId) => {
+    if (!prereqGuide || prereqBusy) return;
+    setPrereqBusy(true);
+    setPrereqError('');
+    try {
+      await adminApi.delete(`/learn/admin/guides/${prereqGuide}/prerequisites/${prerequisiteId}`);
+      await loadPrerequisites(prereqGuide);
+    } catch {
+      setPrereqError(t('adminLearnMentors.prerequisitesError'));
+    } finally {
+      setPrereqBusy(false);
+    }
+  };
+
+  const prereqAddOptions = guideOptions.filter(
+    (g) => g.id !== prereqGuide && !prereqList.some((p) => p.id === g.id),
+  );
 
   const statusLabels = {
     pending_approval: t('adminLearnMentors.statusPending'),
@@ -521,6 +592,93 @@ export default function LearnMentorsAdmin() {
               </button>
             </div>
           </form>
+        </div>
+      </section>
+
+      {/* G16-A5: lesson prerequisites */}
+      <section className="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div className="px-5 py-4 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700">
+          <h2 className="text-base font-800 text-gray-900 dark:text-white flex items-center gap-2">
+            <GitBranch size={16} />
+            {t('adminLearnMentors.prerequisitesTitle')}
+          </h2>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+            {t('adminLearnMentors.prerequisitesDesc')}
+          </p>
+        </div>
+        <div className="px-5 py-4 space-y-3">
+          {prereqError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{prereqError}</p>}
+          <div>
+            <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-prereq-guide">
+              {t('adminLearnMentors.prerequisitesGuideLabel')}
+            </label>
+            <select
+              id="lrn-prereq-guide"
+              value={prereqGuide}
+              onChange={(e) => setPrereqGuide(e.target.value)}
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-200"
+            >
+              <option value="">{t('adminLearnMentors.prerequisitesGuidePlaceholder')}</option>
+              {guideOptions.map((g) => (
+                <option key={g.id} value={g.id}>{g.title}</option>
+              ))}
+            </select>
+          </div>
+          {prereqGuide && (prereqLoading ? (
+            <div className="flex items-center justify-center py-8 text-gray-400">
+              <RefreshCw size={16} className="animate-spin mr-2" />
+              {t('adminLearnMentors.loading')}
+            </div>
+          ) : prereqList.length === 0 ? (
+            <p className="text-sm text-gray-400">{t('adminLearnMentors.prerequisitesEmpty')}</p>
+          ) : (
+            <ul className="divide-y divide-gray-200 dark:divide-gray-700">
+              {prereqList.map((p) => (
+                <li key={p.id} className="py-3 flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-700 text-gray-900 dark:text-white">{p.title}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{p.id}</p>
+                  </div>
+                  <button
+                    onClick={() => handlePrereqDelete(p.id)}
+                    disabled={prereqBusy}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-700 disabled:opacity-50"
+                  >
+                    <XCircle size={13} />
+                    {t('adminLearnMentors.delete')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ))}
+          {prereqGuide && (
+            <form onSubmit={handlePrereqAdd} className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4">
+              <div>
+                <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-prereq-add">
+                  {t('adminLearnMentors.prerequisitesAddLabel')}
+                </label>
+                <select
+                  id="lrn-prereq-add"
+                  value={prereqAdd}
+                  onChange={(e) => setPrereqAdd(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-200"
+                >
+                  <option value="">{t('adminLearnMentors.prerequisitesAddPlaceholder')}</option>
+                  {prereqAddOptions.map((g) => (
+                    <option key={g.id} value={g.id}>{g.title}</option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('adminLearnMentors.prerequisitesHint')}</p>
+              </div>
+              <button
+                type="submit"
+                disabled={prereqBusy || !prereqAdd}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-700 disabled:opacity-50"
+              >
+                {t('adminLearnMentors.prerequisitesAdd')}
+              </button>
+            </form>
+          )}
         </div>
       </section>
     </div>
