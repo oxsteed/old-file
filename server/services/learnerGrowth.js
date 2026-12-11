@@ -331,7 +331,7 @@ async function loadMilestoneFacts(client, learnerId) {
       [learnerId],
     ).then((r) => r.rows),
     client.query(
-      `SELECT status, updated_at FROM learner_portfolios WHERE learner_id = $1`,
+      `SELECT status, published_at, updated_at FROM learner_portfolios WHERE learner_id = $1`,
       [learnerId],
     ).then((r) => r.rows),
     client.query(
@@ -376,8 +376,11 @@ async function loadMilestoneFacts(client, learnerId) {
     sessionTimes: sortedDates(sessionRows, 'completed_at'),
     programTimes: sortedDates(programRows, 'completed_at'),
     sampleTimes: sortedDates(sampleRows, 'created_at'),
+    // G16-B11: the milestone uses the stored first-publish time; the
+    // updated_at fallback covers only rows the backfill could not
+    // reach (there should be none after the migration).
     portfolioPublishedAt: portfolioRow && portfolioRow.status === 'published'
-      ? new Date(portfolioRow.updated_at)
+      ? new Date(portfolioRow.published_at || portfolioRow.updated_at)
       : null,
     shareTimes: sortedDates(shareRows, 'created_at'),
     linkTimes: sortedDates(linkRows, 'created_at'),

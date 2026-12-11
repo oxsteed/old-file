@@ -210,12 +210,33 @@ async function updatePortfolio(req, res, next) {
     if (title !== undefined) { values.push(title); sets.push(`title = $${values.length}`); }
     if (summary !== undefined) { values.push(summary); sets.push(`summary = $${values.length}`); }
     if (status !== undefined) { values.push(status); sets.push(`status = $${values.length}`); }
+    // G16-B11: published_at records the FIRST publish only; later
+    // edits (including re-publishing) never move it.
+    if (status === 'published') sets.push('published_at = COALESCE(published_at, NOW())');
     sets.push('updated_at = NOW()');
     await client.query(`UPDATE learner_portfolios SET ${sets.join(', ')} WHERE id = $1`, values);
+    // G16-B1 / D-1936: a published-to-draft flip revokes every open
+    // share and link in the same transaction, exactly like the
+    // withdraw endpoint (D-997). A bare flip would silently resurrect
+    // old shares on re-publish.
+    let sharesRevoked = 0;
+    let linksRevoked = 0;
+    if (status === 'draft' && portfolio.status === 'published') {
+      ({ rowCount: sharesRevoked } = await client.query(
+        `UPDATE learner_portfolio_shares SET revoked_at = NOW()
+          WHERE portfolio_id = $1 AND revoked_at IS NULL`,
+        [portfolio.id],
+      ));
+      ({ rowCount: linksRevoked } = await client.query(
+        `UPDATE learner_portfolio_links SET revoked_at = NOW()
+          WHERE portfolio_id = $1 AND revoked_at IS NULL`,
+        [portfolio.id],
+      ));
+    }
     await client.query('COMMIT');
     const updated = await record.loadPortfolioById(pool, portfolio.id);
     const view = await record.buildPortfolioView(pool, updated);
-    return res.json({ portfolio: view });
+    return res.json({ portfolio: view, sharesRevoked, linksRevoked });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     if (err instanceof AppError) return next(err);
@@ -408,6 +429,18 @@ async function createShare(req, res, next) {
     if (!viewer) {
       await client.query('ROLLBACK');
       return next(notFound('Viewer not found', 'viewer_not_found'));
+    }
+    // G16-A4 / D-1937: the viewer must be an approved mentor in the
+    // program or the learner's assessor. The picker offers that set,
+    // but the gate lives here: before this check any existing user id
+    // could be handed a share.
+    const eligible = await record.isEligibleShareViewer(client, req.user.id, viewerId);
+    if (!eligible) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({
+        error: 'Shares go to approved mentors in the program or to your assessor',
+        code: 'viewer_not_eligible',
+      });
     }
     const view = await record.buildPortfolioView(client, portfolio);
     const selection = record.cleanSelection(req.body?.items, view.items);

@@ -242,6 +242,16 @@ function serializeAppeal(row) {
     assessmentId: String(row.assessment_id),
     learnerId: String(row.learner_id),
     learnerDisplayName: mentoring.displayName({ first_name: row.learner_first_name, last_name: row.learner_last_name }),
+    // G16-A11: the assessor is named on every appeal so the admin
+    // queue can show (and enforce) the conflict of interest, and so
+    // the learner's history can say who assessed the appealed skill.
+    // The skill name was missing here too, so the admin list rendered
+    // an empty label after the learner's name; it now reads it.
+    skillName: row.skill_name || null,
+    assessorId: row.assessor_id ? String(row.assessor_id) : null,
+    assessorDisplayName: row.assessor_first_name !== undefined
+      ? mentoring.displayName({ first_name: row.assessor_first_name, last_name: row.assessor_last_name })
+      : null,
     reason: row.reason,
     status: row.status,
     decision: row.decision || null,
@@ -255,9 +265,13 @@ function serializeAppeal(row) {
 
 function appealSelect() {
   return `SELECT p.*,
-            lu.first_name AS learner_first_name, lu.last_name AS learner_last_name
+            lu.first_name AS learner_first_name, lu.last_name AS learner_last_name,
+            a.skill_name AS skill_name, a.assessor_id AS assessor_id,
+            au.first_name AS assessor_first_name, au.last_name AS assessor_last_name
        FROM learner_assessment_appeals p
-       JOIN users lu ON lu.id = p.learner_id`;
+       JOIN users lu ON lu.id = p.learner_id
+       JOIN learner_skill_assessments a ON a.id = p.assessment_id
+       JOIN users au ON au.id = a.assessor_id`;
 }
 
 async function loadAppeals(client, assessmentId) {
