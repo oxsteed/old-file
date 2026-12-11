@@ -22,7 +22,7 @@ const permitted = (() => {
     const u = new URL(databaseUrl);
     return ['postgres:', 'postgresql:'].includes(u.protocol)
       && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)
-      && u.pathname === '/credit_statement_test';
+      && u.pathname === '/credit_statement_test_g16_s3';
   } catch { return false; }
 })();
 if (permitted) process.env.DATABASE_URL = databaseUrl;
@@ -95,9 +95,9 @@ dbDescribe('find opportunities against the real database', () => {
       `INSERT INTO career_openings (employer_type, slug, title, department, workplace_type,
           country_code, region, city, status, moderation_status, is_internal, published_at,
           experience_level, required_credentials, preferred_credentials, required_languages, languages,
-          compensation_min, compensation_max, compensation_period)
+          compensation_min, compensation_max, compensation_period, promoted_until)
        VALUES ('platform', $1, $2, $3, $4, $5, $6, $7, $8, 'ok', FALSE, NOW(), $9, $10::text[], $11::text[], $12::text[], $13::text[],
-               15, 25, 'hourly')
+               15, 25, 'hourly', $14)
        RETURNING id`,
       [
         slug, fields.title, fields.department, fields.workplace,
@@ -105,6 +105,7 @@ dbDescribe('find opportunities against the real database', () => {
         fields.status || 'open', fields.experience || null,
         fields.required || [], fields.preferred || [], fields.requiredLanguages || [],
         fields.languages || ['en'],
+        fields.promotedUntil || null,
       ],
     );
     return Number(row.id);
@@ -423,5 +424,149 @@ dbDescribe('find opportunities against the real database', () => {
     expect(list.body.reminders).toHaveLength(2);
     const strangerList = await auth(request(app).get('/api/learn/learner/opportunity-reminders'), stranger);
     expect(strangerList.body.reminders).toEqual([]);
+  });
+
+  // ── G16-B2 (826): promoted openings never enter the learner list ──
+  test('G16-B2: a promoted opening is absent from the matched list while an otherwise identical non-promoted one is present', async () => {
+    const suffix = crypto.randomUUID().slice(0, 8);
+    const promotedId = await makeOpening(`g16b2-promoted-${suffix}`, {
+      title: 'Promoted logistics role', department: 'logistics', workplace: 'onsite',
+      region: 'OH', city: 'Columbus', experience: 'entry',
+      promotedUntil: new Date(Date.now() + 86400000).toISOString(),
+    });
+    const organicId = await makeOpening(`g16b2-organic-${suffix}`, {
+      title: 'Promoted logistics role', department: 'logistics', workplace: 'onsite',
+      region: 'OH', city: 'Columbus', experience: 'entry',
+    });
+    try {
+      // No stored filters: the full list must hold the organic twin
+      // and never the promoted one.
+      const list = await auth(request(app).get('/api/learn/learner/opportunities?page_size=50'), learnerUser);
+      expect(list.status).toBe(200);
+      const ids = list.body.openings.map((o) => Number(o.opening.id));
+      expect(ids).toContain(organicId);
+      expect(ids).not.toContain(promotedId);
+    } finally {
+      await pool.query(`DELETE FROM career_openings WHERE id = ANY($1::bigint[])`, [[promotedId, organicId]]);
+    }
+  });
+
+  // ── G16-B13 (827): city/region matching normalizes both sides ─────
+  test('G16-B13: equivalent city and region spellings match, different cities still do not', async () => {
+    const suffix = crypto.randomUUID().slice(0, 8);
+    const springfieldId = await makeOpening(`g16b13-springfield-${suffix}`, {
+      title: 'Springfield logistics role', department: 'logistics', workplace: 'onsite',
+      region: 'OH', city: 'Springfield', experience: 'entry',
+    });
+    const townshipId = await makeOpening(`g16b13-township-${suffix}`, {
+      title: 'Springfield Township logistics role', department: 'logistics', workplace: 'onsite',
+      region: 'OH', city: 'Springfield Township', experience: 'entry',
+    });
+    const daytonId = await makeOpening(`g16b13-dayton-${suffix}`, {
+      title: 'Dayton logistics role', department: 'logistics', workplace: 'onsite',
+      region: 'Ohio', city: 'Dayton', experience: 'entry',
+    });
+    try {
+      const idsOf = (res) => res.body.openings.map((o) => Number(o.opening.id));
+      // A trailing state qualifier and case do not stop the match.
+      await auth(request(app).put('/api/learn/learner/opportunity-filters'), learnerUser)
+        .send({ countryCode: null, region: null, city: 'springfield, oh', workplaceTypes: [] });
+      let list = await auth(request(app).get('/api/learn/learner/opportunities?page_size=50'), learnerUser);
+      expect(list.status).toBe(200);
+      expect(idsOf(list)).toContain(springfieldId);
+      expect(idsOf(list)).not.toContain(townshipId);
+      expect(idsOf(list)).not.toContain(openings.logistics);
+      // Trailing punctuation and extra spaces do not stop the match.
+      await auth(request(app).put('/api/learn/learner/opportunity-filters'), learnerUser)
+        .send({ countryCode: null, region: null, city: '  Springfield. ', workplaceTypes: [] });
+      list = await auth(request(app).get('/api/learn/learner/opportunities?page_size=50'), learnerUser);
+      expect(idsOf(list)).toContain(springfieldId);
+      expect(idsOf(list)).not.toContain(townshipId);
+      // Region normalizes the same way: a qualifier after a comma is
+      // dropped on both sides, and a different region still misses.
+      await auth(request(app).put('/api/learn/learner/opportunity-filters'), learnerUser)
+        .send({ countryCode: null, region: 'ohio, usa', city: null, workplaceTypes: [] });
+      list = await auth(request(app).get('/api/learn/learner/opportunities?page_size=50'), learnerUser);
+      expect(idsOf(list)).toContain(daytonId);
+      await auth(request(app).put('/api/learn/learner/opportunity-filters'), learnerUser)
+        .send({ countryCode: null, region: 'Illinois', city: null, workplaceTypes: [] });
+      list = await auth(request(app).get('/api/learn/learner/opportunities?page_size=50'), learnerUser);
+      expect(idsOf(list)).not.toContain(daytonId);
+      expect(idsOf(list)).not.toContain(springfieldId);
+      // Scoring normalizes too: with the learner's stored city written
+      // as "Springfield, OH", the Springfield opening reads same_city.
+      await auth(request(app).put('/api/learn/learner/opportunity-filters'), learnerUser)
+        .send({ countryCode: null, region: null, city: null, workplaceTypes: [] });
+      await pool.query(`UPDATE users SET city = 'Springfield, OH' WHERE id = $1`, [learnerUser.id]);
+      try {
+        list = await auth(request(app).get('/api/learn/learner/opportunities?page_size=50'), learnerUser);
+        const springfield = list.body.openings.find((o) => Number(o.opening.id) === springfieldId);
+        expect(springfield).toBeTruthy();
+        expect(springfield.match.reasons).toContain('same_city');
+      } finally {
+        await pool.query(`UPDATE users SET city = 'Columbus' WHERE id = $1`, [learnerUser.id]);
+      }
+    } finally {
+      await pool.query(`DELETE FROM career_openings WHERE id = ANY($1::bigint[])`, [[springfieldId, townshipId, daytonId]]);
+      await auth(request(app).put('/api/learn/learner/opportunity-filters'), learnerUser)
+        .send({ countryCode: null, region: null, city: null, workplaceTypes: [] });
+    }
+  });
+
+  // ── G16-B7 (826): score-then-page instead of the 50-newest cap ────
+  test('G16-B7: an older high-match opening beyond the newest 50 appears, and the scored list pages', async () => {
+    const suffix = crypto.randomUUID().slice(0, 8);
+    const made = [];
+    try {
+      // The high-match opening is seeded FIRST, so in newest-first
+      // order it sits past the old 50 cap: same city as the learner,
+      // goal department, no requirements. The 50 fillers are
+      // low-match (different country, non-goal department).
+      const oldHigh = await makeOpening(`g16b7-old-high-${suffix}`, {
+        title: 'Columbus logistics lead', department: 'logistics', workplace: 'onsite',
+        region: 'OH', city: 'Columbus', experience: 'entry',
+      });
+      made.push(oldHigh);
+      for (let i = 0; i < 50; i += 1) {
+        made.push(await makeOpening(`g16b7-filler-${suffix}-${i}`, {
+          title: `Toronto sales role ${i}`, department: 'sales', workplace: 'onsite',
+          country: 'CA', region: 'Ontario', city: 'Toronto', experience: 'entry',
+        }));
+      }
+      // Four pre-existing openings plus 51 new ones: 55 scored.
+      const first = await auth(request(app).get('/api/learn/learner/opportunities'), learnerUser);
+      expect(first.status).toBe(200);
+      expect(first.body.total).toBe(55);
+      expect(first.body.page).toBe(1);
+      expect(first.body.pageSize).toBe(20);
+      expect(first.body.pages).toBe(3);
+      expect(first.body.openings).toHaveLength(20);
+      // The older high-match opening scores first despite its age.
+      expect(Number(first.body.openings[0].opening.id)).toBe(oldHigh);
+      expect(first.body.openings[0].match.score).toBeGreaterThanOrEqual(95);
+      const second = await auth(request(app).get('/api/learn/learner/opportunities?page=2'), learnerUser);
+      expect(second.status).toBe(200);
+      expect(second.body.page).toBe(2);
+      expect(second.body.openings).toHaveLength(20);
+      expect(second.body.openings.map((o) => Number(o.opening.id)))
+        .not.toEqual(first.body.openings.map((o) => Number(o.opening.id)));
+      const third = await auth(request(app).get('/api/learn/learner/opportunities?page=3'), learnerUser);
+      expect(third.status).toBe(200);
+      expect(third.body.openings).toHaveLength(15);
+      // A page past the end clamps to the last page instead of
+      // rendering an empty list for a non-empty result.
+      const pastEnd = await auth(request(app).get('/api/learn/learner/opportunities?page=99'), learnerUser);
+      expect(pastEnd.status).toBe(200);
+      expect(pastEnd.body.page).toBe(3);
+      expect(pastEnd.body.openings).toHaveLength(15);
+      // Explicit page size follows the same 10/20/50 pattern as the
+      // public listing.
+      const sized = await auth(request(app).get('/api/learn/learner/opportunities?page_size=10'), learnerUser);
+      expect(sized.body.pageSize).toBe(10);
+      expect(sized.body.pages).toBe(6);
+      expect(sized.body.openings).toHaveLength(10);
+    } finally {
+      await pool.query(`DELETE FROM career_openings WHERE id = ANY($1::bigint[])`, [made]);
+    }
   });
 });
