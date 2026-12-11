@@ -174,7 +174,7 @@ dbDescribe('run cohorts against the real database', () => {
     expect(mine.myStatus).toBe('enrolled');
   });
 
-  test('841: capacity, closed, and ended cohorts take no new enrollments; withdrawing removes access and re-enrolling opens a new row', async () => {
+  test('841: capacity, closed, and ended cohorts take no new enrollments; withdrawing keeps history read access and re-enrolling opens a new row', async () => {
     const created = await auth(request(app).post('/api/learn/admin/cohorts'), adminUser)
       .send({ program_id: programId, name: 'Tiny cohort', starts_on: futureDate(1), ends_on: futureDate(30), capacity: 1 });
     expect(created.status).toBe(201);
@@ -195,13 +195,16 @@ dbDescribe('run cohorts against the real database', () => {
     const reopened = await auth(request(app).post(`/api/learn/admin/cohorts/${smallCohortId}/reopen`), adminUser).send({});
     expect(reopened.body.cohort.status).toBe('open');
 
-    // Withdrawing removes access immediately: the member surface
-    // reads as a 404, the same as a missing cohort.
+    // Withdrawing ends membership but keeps read access to the
+    // learner's own history (G16-B21): the sessions still read 200,
+    // while a second withdrawal finds no enrollment.
     const withdrawn = await auth(request(app).post(`/api/learn/learner/cohorts/${smallCohortId}/withdraw`), learnerUser).send({});
     expect(withdrawn.status).toBe(200);
     expect(withdrawn.body.enrollment.status).toBe('withdrawn');
-    const gone = await auth(request(app).get(`/api/learn/learner/cohorts/${smallCohortId}/sessions`), learnerUser);
-    expect(gone.status).toBe(404);
+    const kept = await auth(request(app).get(`/api/learn/learner/cohorts/${smallCohortId}/sessions`), learnerUser);
+    expect(kept.status).toBe(200);
+    const again = await auth(request(app).post(`/api/learn/learner/cohorts/${smallCohortId}/withdraw`), learnerUser).send({});
+    expect(again.status).toBe(404);
     // Re-enrolling opens a new row.
     const back = await auth(request(app).post(`/api/learn/learner/cohorts/${smallCohortId}/enroll`), learnerUser).send({});
     expect(back.status).toBe(201);
@@ -242,7 +245,16 @@ dbDescribe('run cohorts against the real database', () => {
     const strangerRead = await auth(request(app).get(`/api/learn/learner/cohorts/${cohortId}/sessions`), stranger);
     expect(strangerRead.status).toBe(404);
 
-    // Completing the session, then completing again, refuses.
+    // Completing before the scheduled time refuses (G16-B16(iii)).
+    const early = await auth(request(app).post(`/api/learn/admin/cohorts/sessions/${sessionId}/complete`), adminUser).send({});
+    expect(early.status).toBe(409);
+    expect(early.body.code).toBe('session_not_yet_due');
+    // Once its time has arrived, completing works; completing again refuses.
+    // The enrollments predate the session (G16-B15(ii)): members
+    // enrolled after a session never count against it, so the fixture
+    // enrollments move back with the session time.
+    await pool.query(`UPDATE learner_cohort_enrollments SET enrolled_at = NOW() - interval '2 hours' WHERE cohort_id = $1`, [cohortId]);
+    await pool.query(`UPDATE learner_cohort_sessions SET scheduled_at = NOW() - interval '1 hour' WHERE id = $1`, [sessionId]);
     const done = await auth(request(app).post(`/api/learn/admin/cohorts/sessions/${sessionId}/complete`), adminUser).send({});
     expect(done.status).toBe(200);
     expect(done.body.session.status).toBe('completed');
@@ -275,11 +287,16 @@ dbDescribe('run cohorts against the real database', () => {
     expect(early.status).toBe(409);
     expect(early.body.code).toBe('session_not_completed');
 
-    // Marking a learner who is not enrolled refuses the whole batch.
+    // Marking a learner who is not enrolled is a per-learner error
+    // (G16-B14): the batch succeeds with no rows and reports the bad
+    // learner instead of failing the whole batch.
     const outsider = await auth(request(app).post(`/api/learn/admin/cohorts/sessions/${sessionId}/attendance`), adminUser)
       .send({ marks: [{ learner_id: stranger.id, status: 'present' }] });
-    expect(outsider.status).toBe(409);
-    expect(outsider.body.code).toBe('learner_not_enrolled');
+    expect(outsider.status).toBe(200);
+    expect(outsider.body.attendance).toHaveLength(0);
+    expect(outsider.body.errors).toHaveLength(1);
+    expect(outsider.body.errors[0].learnerId).toBe(stranger.id);
+    expect(outsider.body.errors[0].code).toBe('learner_not_enrolled');
 
     // Marking works on the completed session; re-marking updates it.
     const marked = await auth(request(app).post(`/api/learn/admin/cohorts/sessions/${sessionId}/attendance`), adminUser)
@@ -340,12 +357,13 @@ dbDescribe('run cohorts against the real database', () => {
     expect(learnerRow.guidesTotal).toBeGreaterThanOrEqual(learnerRow.guidesCompleted);
     expect(learnerRow.verifiedSkills).toBe(0);
     // One session was completed and attendance was taken on it: the
-    // learner was marked late (counts as attended), the second
-    // learner was never marked (counts as absent on a taken session).
+    // learner was marked late (counts as attended). The second
+    // learner enrolled after the session took place, so the session
+    // never counts against them (G16-B15(ii)): zero taken, no rate.
     expect(learnerRow.attendance.sessionsTaken).toBe(1);
     expect(learnerRow.attendance.rate).toBe(100);
-    expect(secondRow.attendance.sessionsTaken).toBe(1);
-    expect(secondRow.attendance.rate).toBe(0);
+    expect(secondRow.attendance.sessionsTaken).toBe(0);
+    expect(secondRow.attendance.rate).toBe(null);
     expect(learnerRow.completed).toBe(false);
 
     // A learner reads only their own row; a stranger reads 404.

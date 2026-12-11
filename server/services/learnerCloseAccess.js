@@ -33,6 +33,7 @@ const portfolio = require('./learnerPortfolio');
 const mentoring = require('./learnerMentoring');
 const cohorts = require('./learnerCohorts');
 const growth = require('./learnerGrowth');
+const opportunities = require('./learnerOpportunities');
 const transition = require('./learnerTransition');
 
 function notFound(message, code) {
@@ -81,6 +82,15 @@ async function buildLearnerDataDownload(learnerId) {
     handoffs,
     exits,
     corrections,
+    // G16-B15(iii): the download omitted the learner's opportunity
+    // filters and everything archived (goals, growth goals,
+    // business plans), so the export was not the learner's whole
+    // record. Archived equipment goals were already included: that
+    // query never filtered by status.
+    opportunityFiltersRow,
+    archivedGoalRows,
+    archivedGrowthGoalRows,
+    archivedBusinessPlanRows,
   ] = await Promise.all([
     learner.loadBaseline(client, learnerId),
     learner.loadGoals(client, learnerId),
@@ -152,6 +162,17 @@ async function buildLearnerDataDownload(learnerId) {
         WHERE learner_id = $1 ORDER BY created_at DESC`,
       [learnerId],
     ).then((r) => r.rows),
+    opportunities.loadFilters(client, learnerId),
+    client.query(
+      `SELECT g.*, p.slug AS program_slug, p.category AS program_category
+         FROM learner_goals g
+         LEFT JOIN learn_programs p ON p.id = g.program_id
+        WHERE g.user_id = $1 AND g.status = 'archived'
+        ORDER BY g.created_at DESC`,
+      [learnerId],
+    ).then((r) => r.rows),
+    growth.loadArchivedGrowthGoals(client, learnerId),
+    growth.loadArchivedBusinessPlans(client, learnerId),
   ]);
 
   // Per-assessment decisions and appeals; per-submission revision
@@ -267,6 +288,10 @@ async function buildLearnerDataDownload(learnerId) {
     },
     baseline: baselineRows.map((r) => ({ skillName: r.skill_name, level: r.level })),
     goals: goalRows.map((r) => learner.serializeGoal(r)),
+    archivedGoals: archivedGoalRows.map((r) => learner.serializeGoal(r)),
+    opportunityFilters: opportunities.serializeFilters(opportunityFiltersRow),
+    archivedGrowthGoals: archivedGrowthGoalRows,
+    archivedBusinessPlans: archivedBusinessPlanRows,
     enrollments: enrollmentRows.map((r) => ({
       programSlug: r.program_slug,
       category: r.program_category,

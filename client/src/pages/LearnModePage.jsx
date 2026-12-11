@@ -5420,6 +5420,7 @@ export default function LearnModePage() {
   // ── 8i: Run cohorts (841-845) ─────────────────────────────────────
   const [cohorts, setCohorts] = useState([]);
   const [myCohorts, setMyCohorts] = useState([]);
+  const [pastCohorts, setPastCohorts] = useState([]);
   const [cohortLoading, setCohortLoading] = useState(false);
   const [cohortError, setCohortError] = useState('');
   const [cohortDetailId, setCohortDetailId] = useState('');
@@ -5436,7 +5437,9 @@ export default function LearnModePage() {
         api.get('/learn/learner/cohorts/mine'),
       ]);
       setCohorts(openRes.data?.cohorts || []);
-      setMyCohorts(mineRes.data?.cohorts || []);
+      const mine = mineRes.data?.cohorts || [];
+      setMyCohorts(mine.filter((c) => c.status === 'enrolled'));
+      setPastCohorts(mine.filter((c) => c.status === 'withdrawn'));
       setCohortError('');
     } catch {
       setCohortError(t('learn.runCohorts.loadError'));
@@ -5511,6 +5514,95 @@ export default function LearnModePage() {
       setCohortBusy(null);
     }
   }, [cohortDetailId, loadCohorts, t]);
+
+  // Shared by the enrolled list and the past-cohorts section:
+  // the detail (sessions, announcements, attendance, my roster
+  // row) is read-only, so a withdrawn member sees the same
+  // panel for a cohort they left (G16-B21).
+  const renderCohortDetailPanel = () => (
+        <div className="lrn-learn-block">
+          {cohortDetailLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {cohortDetail && (
+            <>
+              {/* 843: Group schedule */}
+              <p className="lrn-learn-subhead">{t('learn.runCohorts.sessionsTitle')}</p>
+              {cohortDetail.sessions.length === 0 && (
+                <p className="lrn-program-intro">{t('learn.runCohorts.noSessions')}</p>
+              )}
+              {cohortDetail.sessions.map((session) => (
+                <div key={session.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{session.title}</div>
+                  <div className="lrn-learn-item-meta">
+                    {new Date(session.scheduledAt).toLocaleString()}
+                    {` · ${session.durationMinutes} min · ${t(`learn.runCohorts.sessionMode_${session.mode}`)} · ${t(`learn.runCohorts.sessionStatus_${session.status}`)}`}
+                  </div>
+                  {session.location && (
+                    <div className="lrn-learn-item-meta">{session.location}</div>
+                  )}
+                  {session.facilitatorName && (
+                    <div className="lrn-learn-item-meta">
+                      {t('learn.runCohorts.sessionFacilitator', { name: session.facilitatorName })}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {/* 844: Cohort announcement feed */}
+              <p className="lrn-learn-subhead">{t('learn.runCohorts.announcementsTitle')}</p>
+              {cohortDetail.announcements.length === 0 && (
+                <p className="lrn-program-intro">{t('learn.runCohorts.noAnnouncements')}</p>
+              )}
+              {cohortDetail.announcements.map((announcement) => (
+                <div key={announcement.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{announcement.title}</div>
+                  <div className="lrn-learn-item-meta">{announcement.body}</div>
+                  <div className="lrn-learn-item-meta">
+                    {announcement.authorName || ''} · {new Date(announcement.createdAt).toLocaleDateString()}
+                  </div>
+                </div>
+              ))}
+              {/* 842: Attendance tracker */}
+              <p className="lrn-learn-subhead">{t('learn.runCohorts.attendanceTitle')}</p>
+              {cohortDetail.attendance.length === 0 && (
+                <p className="lrn-program-intro">{t('learn.runCohorts.noAttendance')}</p>
+              )}
+              {cohortDetail.attendance.map((row) => (
+                <div key={row.sessionId || row.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{row.sessionTitle}</div>
+                  <div className="lrn-learn-item-meta">
+                    {t(`learn.runCohorts.attendanceStatus_${row.status}`)}
+                    {row.note ? ` · ${row.note}` : ''}
+                  </div>
+                </div>
+              ))}
+              {/* 845: Completion roster (my row) */}
+              {cohortDetail.rosterRow && (
+                <>
+                  <p className="lrn-learn-subhead">{t('learn.runCohorts.rosterTitle')}</p>
+                  <div className="lrn-learn-item">
+                    <div className="lrn-learn-item-meta">
+                      {t('learn.runCohorts.rosterGuides', { done: cohortDetail.rosterRow.guidesCompleted, total: cohortDetail.rosterRow.guidesTotal })}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {t('learn.runCohorts.rosterSkills', { count: cohortDetail.rosterRow.verifiedSkills })}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {cohortDetail.rosterRow.attendance.rate === null
+                        ? t('learn.runCohorts.rosterAttendanceNone')
+                        : t('learn.runCohorts.rosterAttendance', { rate: cohortDetail.rosterRow.attendance.rate, sessions: cohortDetail.rosterRow.attendance.sessionsTaken })}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {cohortDetail.rosterRow.completed
+                        ? t('learn.runCohorts.rosterCompleted')
+                        : t('learn.runCohorts.rosterInProgress')}
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </div>
+  );
+
 
   // ── 8j: Close access (846-850) ────────────────────────────────────
   // Learner data download (847), training record corrections (849),
@@ -10225,95 +10317,49 @@ export default function LearnModePage() {
                       </button>
                     )}
                   </div>
-                  {enrolled && cohortDetailId === cohort.id && (
-                    <div className="lrn-learn-block">
-                      {cohortDetailLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-                      {cohortDetail && (
-                        <>
-                          {/* 843: Group schedule */}
-                          <p className="lrn-learn-subhead">{t('learn.runCohorts.sessionsTitle')}</p>
-                          {cohortDetail.sessions.length === 0 && (
-                            <p className="lrn-program-intro">{t('learn.runCohorts.noSessions')}</p>
-                          )}
-                          {cohortDetail.sessions.map((session) => (
-                            <div key={session.id} className="lrn-learn-item">
-                              <div className="lrn-learn-item-title">{session.title}</div>
-                              <div className="lrn-learn-item-meta">
-                                {new Date(session.scheduledAt).toLocaleString()}
-                                {` · ${session.durationMinutes} min · ${t(`learn.runCohorts.sessionMode_${session.mode}`)} · ${t(`learn.runCohorts.sessionStatus_${session.status}`)}`}
-                              </div>
-                              {session.location && (
-                                <div className="lrn-learn-item-meta">{session.location}</div>
-                              )}
-                              {session.facilitatorName && (
-                                <div className="lrn-learn-item-meta">
-                                  {t('learn.runCohorts.sessionFacilitator', { name: session.facilitatorName })}
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                          {/* 844: Cohort announcement feed */}
-                          <p className="lrn-learn-subhead">{t('learn.runCohorts.announcementsTitle')}</p>
-                          {cohortDetail.announcements.length === 0 && (
-                            <p className="lrn-program-intro">{t('learn.runCohorts.noAnnouncements')}</p>
-                          )}
-                          {cohortDetail.announcements.map((announcement) => (
-                            <div key={announcement.id} className="lrn-learn-item">
-                              <div className="lrn-learn-item-title">{announcement.title}</div>
-                              <div className="lrn-learn-item-meta">{announcement.body}</div>
-                              <div className="lrn-learn-item-meta">
-                                {announcement.authorName || ''} · {new Date(announcement.createdAt).toLocaleDateString()}
-                              </div>
-                            </div>
-                          ))}
-                          {/* 842: Attendance tracker */}
-                          <p className="lrn-learn-subhead">{t('learn.runCohorts.attendanceTitle')}</p>
-                          {cohortDetail.attendance.length === 0 && (
-                            <p className="lrn-program-intro">{t('learn.runCohorts.noAttendance')}</p>
-                          )}
-                          {cohortDetail.attendance.map((row) => (
-                            <div key={row.id} className="lrn-learn-item">
-                              <div className="lrn-learn-item-title">{row.sessionTitle}</div>
-                              <div className="lrn-learn-item-meta">
-                                {t(`learn.runCohorts.attendanceStatus_${row.status}`)}
-                                {row.note ? ` · ${row.note}` : ''}
-                              </div>
-                            </div>
-                          ))}
-                          {/* 845: Completion roster (my row) */}
-                          {cohortDetail.rosterRow && (
-                            <>
-                              <p className="lrn-learn-subhead">{t('learn.runCohorts.rosterTitle')}</p>
-                              <div className="lrn-learn-item">
-                                <div className="lrn-learn-item-meta">
-                                  {t('learn.runCohorts.rosterGuides', { done: cohortDetail.rosterRow.guidesCompleted, total: cohortDetail.rosterRow.guidesTotal })}
-                                </div>
-                                <div className="lrn-learn-item-meta">
-                                  {t('learn.runCohorts.rosterSkills', { count: cohortDetail.rosterRow.verifiedSkills })}
-                                </div>
-                                <div className="lrn-learn-item-meta">
-                                  {cohortDetail.rosterRow.attendance.rate === null
-                                    ? t('learn.runCohorts.rosterAttendanceNone')
-                                    : t('learn.runCohorts.rosterAttendance', { rate: cohortDetail.rosterRow.attendance.rate, sessions: cohortDetail.rosterRow.attendance.sessionsTaken })}
-                                </div>
-                                <div className="lrn-learn-item-meta">
-                                  {cohortDetail.rosterRow.completed
-                                    ? t('learn.runCohorts.rosterCompleted')
-                                    : t('learn.runCohorts.rosterInProgress')}
-                                </div>
-                              </div>
-                            </>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  )}
+                  {enrolled && cohortDetailId === cohort.id && renderCohortDetailPanel()}
                 </div>
               );
             })}
           </div>
           {myCohorts.length === 0 && !cohortLoading && (
             <p className="lrn-program-intro">{t('learn.runCohorts.noMyCohorts')}</p>
+          )}
+          {pastCohorts.length > 0 && (
+            <div className="lrn-learn-block">
+              <p className="lrn-learn-subhead">{t('learn.runCohorts.pastCohortsTitle')}</p>
+              {pastCohorts.map((past) => {
+                const cohort = past.cohort;
+                const full = (cohort.seatsLeft ?? 1) <= 0;
+                return (
+                  <div key={cohort.id} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">{cohort.name}</div>
+                    <div className="lrn-learn-item-meta">
+                      {t('learn.runCohorts.programLabel', { program: cohort.programSlug || '' })}
+                      {` · ${t('learn.runCohorts.datesLabel', { starts: cohort.startsOn, ends: cohort.endsOn })}`}
+                    </div>
+                    <div className="lrn-learn-actions">
+                      <button
+                        type="button"
+                        className="lrn-learn-cta"
+                        disabled={full || cohortBusy === cohort.id}
+                        onClick={() => handleCohortEnroll(cohort.id)} data-track="ui.97d473d449.141"
+                      >
+                        {t('learn.runCohorts.reEnroll')}
+                      </button>
+                      <button
+                        type="button"
+                        className="lrn-cta-secondary"
+                        onClick={() => handleCohortDetail(cohort.id)} data-track="ui.97d473d449.143"
+                      >
+                        {cohortDetailId === cohort.id ? t('learn.runCohorts.hideDetails') : t('learn.runCohorts.viewDetails')}
+                      </button>
+                    </div>
+                    {cohortDetailId === cohort.id && renderCohortDetailPanel()}
+                  </div>
+                );
+              })}
+            </div>
           )}
         </section>
         )}
