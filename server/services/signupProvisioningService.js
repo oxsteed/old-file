@@ -186,12 +186,6 @@ function err(status, code, message) {
   return error;
 }
 
-/**
- * D-1052 (Group 17 slice 5, 874): every mutation runs in one
- * transaction with its history row, so a decision and its record can
- * never disagree. The history insert rides the same client as the row
- * UPDATE; a rollback drops both.
- */
 // G17-A5: provisioning mutations honor Idempotency-Key through the same
 // wrapper as the access half (access_idempotency_keys, advisory lock,
 // fingerprint, stored response). The wrapper opens the transaction and
@@ -200,6 +194,12 @@ function err(status, code, message) {
 // one without the other.
 const txContext = new AsyncLocalStorage();
 
+/**
+ * D-1052 (Group 17 slice 5, 874): every mutation runs in one
+ * transaction with its history row, so a decision and its record can
+ * never disagree. The history insert rides the same client as the row
+ * UPDATE; a rollback drops both.
+ */
 async function withTx(work) {
   const ambient = txContext.getStore();
   if (ambient) return work(ambient);
