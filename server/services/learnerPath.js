@@ -345,6 +345,25 @@ async function loadCompletionDetails(client, userId) {
   return new Map(rows.map((r) => [String(r.guide_id), r.completed_at]));
 }
 
+// G16-B17 (845): the batched form of loadCompletionDetails. The
+// roster reads one learner per row; loading each learner separately
+// is one query per learner. One query for the whole roster, grouped
+// in memory, keeps the roster's query count flat as members join.
+async function loadCompletionDetailsForUsers(client, userIds) {
+  if (!userIds.length) return new Map();
+  const { rows } = await client.query(
+    `SELECT user_id, guide_id, completed_at FROM user_guide_completions WHERE user_id = ANY($1)`,
+    [userIds],
+  );
+  const out = new Map();
+  for (const row of rows) {
+    const key = String(row.user_id);
+    if (!out.has(key)) out.set(key, new Map());
+    out.get(key).set(String(row.guide_id), row.completed_at);
+  }
+  return out;
+}
+
 // D-888 (806): earliest open per guide for this learner. guide_view_events
 // rows with a NULL user_id are anonymous and never count as a start.
 async function loadLessonViews(client, userId) {
@@ -576,6 +595,7 @@ module.exports = {
   loadBaseline,
   loadCompletions,
   loadCompletionDetails,
+  loadCompletionDetailsForUsers,
   loadLessonViews,
   loadPrerequisites,
   loadActivePrograms,

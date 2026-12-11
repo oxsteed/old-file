@@ -83,6 +83,20 @@ function lower(value) {
   return String(value || '').trim().toLowerCase();
 }
 
+// G16-B13: place names arrive as free text on both sides (stored
+// opening city/region and the learner's filter or stored city), so
+// "Springfield" vs "springfield, oh" must read as the same place
+// while "Springfield" vs "Springfield Township" must not. Normalize
+// by lowercasing, collapsing whitespace, dropping a trailing
+// comma qualifier (", oh", ", usa"), and stripping trailing
+// punctuation. Different names still differ after normalization.
+function normalizePlace(value) {
+  let text = lower(value).replace(/\s+/g, ' ').trim();
+  const comma = text.indexOf(',');
+  if (comma >= 0) text = text.slice(0, comma).trim();
+  return text.replace(/[.,;:]+$/g, '').trim();
+}
+
 function langPrefix(value) {
   return lower(value).split(':')[0].split('-')[0].slice(0, 3);
 }
@@ -183,11 +197,13 @@ function locationPart(opening, readiness) {
   }
   const loc = readiness.location;
   if (!loc.city && !loc.state && !loc.country) return { value: 0.5, reasons };
-  if (loc.city && lower(opening.city) && lower(opening.city) === lower(loc.city)) {
+  // G16-B13: the stored city/region and the learner's stored city
+  // are both free text; compare normalized, not exact.
+  if (loc.city && normalizePlace(opening.city) && normalizePlace(opening.city) === normalizePlace(loc.city)) {
     reasons.push('same_city');
     return { value: 1, reasons };
   }
-  if (loc.state && lower(opening.region) && lower(opening.region) === lower(loc.state)) {
+  if (loc.state && normalizePlace(opening.region) && normalizePlace(opening.region) === normalizePlace(loc.state)) {
     reasons.push('same_region');
     return { value: 0.85, reasons };
   }
@@ -421,11 +437,26 @@ function effectiveFilters(stored, query) {
 
 // ── Matched list (D-975 + D-976) ──────────────────────────────────────
 
+// G16-B7: the list pages the scored results, following the public
+// listing's page_size pattern (10/20/50, default 20). The page is
+// clamped to the last page, so a request past the end renders the
+// last page instead of an empty list for a non-empty result.
+const MATCH_PAGE_SIZES = Object.freeze([10, 20, 50]);
+const MATCH_DEFAULT_PAGE_SIZE = 20;
+
+function parseMatchPage(query) {
+  const pageSize = MATCH_PAGE_SIZES.includes(Number(query.page_size))
+    ? Number(query.page_size)
+    : MATCH_DEFAULT_PAGE_SIZE;
+  const page = Math.min(Math.max(Number.parseInt(query.page, 10) || 1, 1), 500);
+  return { page, pageSize };
+}
+
 async function listMatchedOpenings(learnerId, query = {}) {
   const readiness = await loadReadiness(pool, learnerId);
   const stored = await loadFilters(pool, learnerId);
   const filters = effectiveFilters(stored, query);
-  const listQuery = { limit: 50 };
+  const listQuery = {};
   if (filters.countryCode) listQuery.country = filters.countryCode;
   if (filters.workplaceTypes.length === 1) listQuery.workplace = filters.workplaceTypes[0];
   else if (filters.workplaceTypes.length > 1) listQuery.workplaces = filters.workplaceTypes.join(',');
@@ -433,23 +464,45 @@ async function listMatchedOpenings(learnerId, query = {}) {
   if (query.industry) listQuery.industry = String(query.industry);
   if (query.experience && EXPERIENCE_LEVELS.includes(String(query.experience))) listQuery.experience = query.experience;
   if (query.q) listQuery.q = String(query.q).slice(0, 120);
-  const { openings: rows } = await openings.listPublic(pool, listQuery);
+  // G16-B7: score the full candidate set first, then page. The
+  // public listing pages at 50, so walk every page of it (the
+  // candidate set is the learner-visible public listing, bounded by
+  // the filters above) instead of capping at the newest 50 before
+  // scoring, which hid older high-match openings.
+  const candidates = [];
+  let pageNo = 1;
+  let pages = 1;
+  do {
+    const res = await openings.listPublic(pool, { ...listQuery, page: pageNo, page_size: 50 });
+    candidates.push(...res.openings);
+    pages = res.pages || 1;
+    pageNo += 1;
+  } while (pageNo <= pages);
+  // G16-B2: promoted openings never enter the learner list. The
+  // public listing returns them inside `openings` as well as in its
+  // own labeled `promoted` list, so exclude them here by the
+  // is_promoted flag instead of trusting the listing shape.
+  let matched = candidates.filter((o) => !o.is_promoted);
   // City and region filter in memory: the public listing has no
   // city/region text filter (D-976). A remote opening always passes.
-  let matched = rows;
+  // G16-B13: compare normalized on both sides.
   if (filters.city) {
-    const city = lower(filters.city);
-    matched = matched.filter((o) => lower(o.workplace_type) === 'remote' || lower(o.city) === city);
+    const city = normalizePlace(filters.city);
+    matched = matched.filter((o) => lower(o.workplace_type) === 'remote' || normalizePlace(o.city) === city);
   }
   if (filters.region) {
-    const region = lower(filters.region);
-    matched = matched.filter((o) => lower(o.workplace_type) === 'remote' || lower(o.region) === region);
+    const region = normalizePlace(filters.region);
+    matched = matched.filter((o) => lower(o.workplace_type) === 'remote' || normalizePlace(o.region) === region);
   }
   const items = matched.map((o) => {
     const match = scoreOpening(o, readiness);
     return { opening: publicOpeningSummary({ ...o, status: 'open' }), match };
   });
   items.sort((a, b) => b.match.score - a.match.score || a.opening.title.localeCompare(b.opening.title));
+  const { page: requestedPage, pageSize } = parseMatchPage(query);
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, totalPages);
   return {
     readiness: {
       band: readiness.band,
@@ -459,8 +512,11 @@ async function listMatchedOpenings(learnerId, query = {}) {
       location: readiness.location,
     },
     filters,
-    total: items.length,
-    openings: items,
+    total,
+    page,
+    pageSize,
+    pages: totalPages,
+    openings: items.slice((page - 1) * pageSize, page * pageSize),
   };
 }
 
@@ -480,6 +536,9 @@ module.exports = {
   MATCH_WEIGHTS,
   DEPARTMENT_GUIDE_CATEGORY,
   BAND_ORDER,
+  MATCH_PAGE_SIZES,
+  MATCH_DEFAULT_PAGE_SIZE,
+  normalizePlace,
   loadReadiness,
   scoreOpening,
   buildGaps,

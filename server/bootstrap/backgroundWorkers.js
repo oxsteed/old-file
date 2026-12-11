@@ -106,6 +106,7 @@ const { startReferralRewardRetryJob } = require('../jobs/referralRewardRetry');
 const { runSupportSlaMonitor } = require('../services/supportSlaMonitor');
 const { processSupportEmailOutbox } = require('../services/supportEmailOutbox');
 const { processSupportFollowUpReminders } = require('../services/supportFollowUpReminderWorker');
+const { processLearnerReminders } = require('../services/learnerReminderWorker');
 const { processBusinessInvoicePaymentReminders } = require('../services/businessInvoicePaymentReminderWorker');
 const { recoverStaleSupportChannelDeliveries } = require('../services/supportChannelDeliveryRecovery');
 const { dedicatedWorkerProcess } = require('../utils/workerTopology');
@@ -338,6 +339,14 @@ class BackgroundWorkers {
         processSupportFollowUpReminders().catch((error) => {
           this.log.warn('Support follow-up reminder worker failed', { error: error.message });
         }), { ttlSeconds: 60 });
+
+      // G16-A2 (D-1938): learning reminders — due apply-later
+      // reminders, continue nudges, and milestone reminders (hourly,
+      // at :55; the worker itself gates on each learner's cadence).
+      this.scheduleFencedCron('0 55 * * * *', 'learner-reminders', () =>
+        processLearnerReminders().catch((error) => {
+          this.log.warn('Learner reminder worker failed', { error: error.message });
+        }), { ttlSeconds: 300 });
 
       this.scheduleFencedCron('50 * * * * *', 'restaurant-inventory-reservation-release', () =>
         releaseExpiredInventoryReservations().catch((error) => {

@@ -30327,7 +30327,7 @@
       "receiptPrerequisiteMet": "Fèt",
       "receiptError": "Pa t kapab chaje resi a.",
       "remindersTitle": "Rapèl aprantisaj",
-      "remindersSubtitle": "Chwazi konbyen fwa pou nou raple ou kontinye aprann. Yo poko voye anyen: anviwònman sa yo ap mache lè rapèl yo kòmanse.",
+      "remindersSubtitle": "Chwazi konbyen fwa pou nou raple ou kontinye aprann. Rapèl yo rive nan Learn epi pa imèl lè ou pèmèt yo.",
       "remindersEnabled": "Rapèl aprantisaj",
       "remindersCadence": "Konbyen fwa",
       "remindersDaily": "Chak jou",
@@ -30427,7 +30427,10 @@
       "profileRejected": "Pwofil mantò ou a pa t apwouve. Modifye li epi anrejistre li ankò pou mande yon lòt revizyon.",
       "reassignRevokesNote": "Lè ou chanje mantò, relasyon aktyèl la fini epi ansyen mantò a pèdi aksè a travay ou.",
       "checkinsTitle": "Rankont pou konfime",
-      "checkinConfirm": "Konfime rankont lan"
+      "checkinConfirm": "Konfime rankont lan",
+      "strandedTitle": "Evalyasyon ki rete ap tann",
+      "strandedDesc": "Chanjman mantò a fèmen ansyen koneksyon an, kidonk evalyasyon sa yo pa ka deside ankò. Mande {{mentor}} pou evalye yo.",
+      "strandedReRequest": "Retire epi mande {{mentor}}"
     },
     "assessSkills": {
       "title": "Evalye konpetans",
@@ -30482,7 +30485,11 @@
         "developing": "An devlopman",
         "proficient": "Konpetan",
         "exemplary": "Egzanplè"
-      }
+      },
+      "strandedNote": "Evalyasyon sa a pa ka deside ankò paske koneksyon ak mantò a fèmen. Retire li epi mande youn nan mantò ou gen kounye a.",
+      "reRequestAssessorLabel": "Mande mantò sa a pito",
+      "reRequestButton": "Retire epi mande ankò",
+      "reRequestError": "Nou pa t ka mande evalyasyon an ankò. Tanpri eseye ankò."
     },
     "recordExperience": {
       "title": "Anrejistre eksperyans",
@@ -30544,7 +30551,9 @@
       "linkExpires": "Li ekspire {{date}}",
       "publicTitle": "Pòtfèy",
       "publicNotFound": "Lyen sa a pa disponib ankò. Li te ka ekspire oswa yo te anile li.",
-      "publicExpires": "Lyen sa a ekspire {{date}}"
+      "publicExpires": "Lyen sa a ekspire {{date}}",
+      "portfolioUnpublished": "Li tounen bouyon. {{shares}} pataj ak {{links}} lyen yo te revoke.",
+      "shareViewerAssessor": "{{name}} (evalyatè)"
     },
     "findOpportunities": {
       "title": "Jwenn opòtinite",
@@ -30569,6 +30578,9 @@
       "filtersSave": "Anrejistre filt yo",
       "matchedTitle": "Òf ki koresponn",
       "matchedEmpty": "Okenn òf ouvè pa koresponn ak filt ou yo pou kounye a. Elaji kote a oswa efase filt yo.",
+      "pagePrev": "Paj anvan",
+      "pageNext": "Paj swivan",
+      "pageOf": "Paj {{page}} sou {{pages}}",
       "scoreLabel": "Korespondans {{score}}",
       "viewGaps": "Wè sa ki manke",
       "hideGaps": "Kache sa ki manke",
@@ -30784,7 +30796,12 @@
       "resultActive": "Aplikasyon sa a ap kontinye toujou.",
       "resultNotFound": "Lyen rezilta sa a pa disponib.",
       "resultLoading": "N ap chaje rezilta aplikasyon an…",
-      "checkinWaitingMentor": "Ap tann mantò ou konfime rankont sa a."
+      "checkinWaitingMentor": "Ap tann mantò ou konfime rankont sa a.",
+      "resultLinksTitle": "Lyen rezilta",
+      "resultLinkExpires": "Li ekspire {{date}}",
+      "resultLinkRevoked": "Revoke",
+      "resultLinkRevoke": "Revoke lyen an",
+      "resultLinkCopy": "Kopye lyen an"
     },
     "runCohorts": {
       "title": "Kowòt",
@@ -30794,6 +30811,7 @@
       "cohortsTitle": "Kowòt ki louvri",
       "noCohorts": "Pa gen kowòt ki louvri pou kounye a.",
       "noMyCohorts": "Ou poko enskri nan okenn kowòt.",
+      "pastCohortsTitle": "Kowòt ki pase yo",
       "programLabel": "Pwogram: {{program}}",
       "datesLabel": "{{starts}} rive {{ends}}",
       "seatsLabel": "Gen {{count}} plas ki rete",
@@ -30801,6 +30819,7 @@
       "closedLabel": "Fèmen pou nouvo enskripsyon",
       "enroll": "Enskri nan kowòt la",
       "withdraw": "Retire kò m nan kowòt la",
+      "reEnroll": "Enskri ankò",
       "viewDetails": "Wè orè ak pwogrè",
       "hideDetails": "Kache orè ak pwogrè",
       "sessionsTitle": "Orè gwoup la",
@@ -30819,6 +30838,7 @@
       "attendanceStatus_late": "An reta",
       "attendanceStatus_absent": "Absan",
       "attendanceStatus_excused": "Eskize",
+      "attendanceStatus_unmarked": "Pa make",
       "rosterTitle": "Pwogrè mwen",
       "rosterGuides": "{{done}} gid sou {{total}} ki konplete",
       "rosterSkills": "{{count}} konpetans verifye",
@@ -44593,7 +44613,9 @@
     "decideUpheld": "Kenbe desizyon an",
     "decideOverturned": "Anile epi relouvri",
     "decidedUpheld": "Apèl la rejte; desizyon an rete.",
-    "decidedOverturned": "Apèl la aksepte; evalyasyon an louvri ankò."
+    "decidedOverturned": "Apèl la aksepte; evalyasyon an louvri ankò.",
+    "appealAssessor": "Evalye pa {{name}}",
+    "appealAssessorConflict": "Ou te evalye konpetans sa a, kidonk yon lòt administratè dwe deside apèl sa a."
   },
   "adminLearnCohorts": {
     "title": "Kowòt aprantisaj",
@@ -44646,6 +44668,8 @@
     "attendanceStatus_late": "An reta",
     "attendanceStatus_absent": "Absan",
     "attendanceStatus_excused": "Eskize",
+    "attendanceError_learner_not_enrolled": "Li pa enskri kounye a, kidonk prezans lan pa t make",
+    "attendanceError_learner_not_enrolled_at_session": "Li pa t enskri lè sesyon sa a te fèt, kidonk prezans lan pa t make",
     "announcementsTitle": "Anons",
     "noAnnouncements": "Poko gen anons.",
     "announcementTitleLabel": "Tit anons lan",
@@ -53866,7 +53890,17 @@
     "translationStepsPlaceholder": "Yon etap pa liy",
     "translationSkillsLabel": "Konpetans tradui yo (youn pa liy)",
     "translationSkillsPlaceholder": "Yon konpetans pa liy",
-    "translationSave": "Anrejistre tradiksyon an"
+    "translationSave": "Anrejistre tradiksyon an",
+    "prerequisitesTitle": "Kondisyon pou leson an",
+    "prerequisitesDesc": "Chwazi leson aprenan an dwe fini anvan. Yon leson ki gen kondisyon ki poko ranpli rete bloke.",
+    "prerequisitesGuideLabel": "Gid",
+    "prerequisitesGuidePlaceholder": "Chwazi yon gid",
+    "prerequisitesEmpty": "Gid sa a pa gen okenn kondisyon. Nenpòt leson ka kòmanse touswit.",
+    "prerequisitesAddLabel": "Ajoute yon kondisyon",
+    "prerequisitesAddPlaceholder": "Chwazi yon gid kondisyon",
+    "prerequisitesAdd": "Ajoute kondisyon an",
+    "prerequisitesError": "Nou pa t ka chaje kondisyon yo. Tanpri eseye ankò.",
+    "prerequisitesHint": "Yo refize yon kondisyon ki ta kreye yon sik."
   },
   "adminSupportCallbacks": {
     "title": "Demann rapèl",

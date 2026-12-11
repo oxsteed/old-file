@@ -35,6 +35,7 @@
  */
 
 const { grantAccess } = require('./featureAccessService')._internals;
+const { withdrawOpenDraftsForGrant } = require('./grantReconciliation');
 const accessService = require('./accessService');
 
 const INVESTOR_CAPABILITIES = ['investor.participate', 'investor.reporting'];
@@ -112,6 +113,10 @@ async function mintInvestorGrant(client, { userId, capability, grantedBy }) {
      RETURNING id`,
     [userId, capability, grantedBy],
   );
+  // D-1934: the invite grant supersedes any open draft for the same
+  // capability; without this the draft keeps rendering as an unsubmitted
+  // application (and a badge) for a capability the user already holds.
+  await withdrawOpenDraftsForGrant(client, { userId, capability, subjectKey: 'self', grantId: rows[0].id });
   return rows[0].id;
 }
 

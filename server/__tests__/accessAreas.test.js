@@ -154,6 +154,30 @@ describe('status from existing applications', () => {
     expect(find(await listAccessAreas(USER), 'restaurant_owner')).toMatchObject({ status: 'ready', action: 'open', href: '/food/merchant' });
   });
 
+  // D-1933: canonical ownership is authority for business.own and
+  // restaurant.own, the same rule the gate applies per business. An owner
+  // without a grant row is Ready, not Apply.
+  test('an owner without a grant row is Ready for Business owner', async () => {
+    state({ extra: [[/FROM businesses b/, { rows: [{ id: 11, has_restaurant: false }] }]] });
+    const res = await listAccessAreas(USER);
+    expect(find(res, 'business_owner')).toMatchObject({ status: 'ready', action: 'open', href: '/business-hub' });
+    expect(find(res, 'restaurant_owner')).toMatchObject({ status: 'none', action: 'apply' });
+  });
+
+  test('an owner whose business has a restaurant is Ready for Restaurant owner too', async () => {
+    state({ extra: [[/FROM businesses b/, { rows: [{ id: 11, has_restaurant: true }] }]] });
+    const res = await listAccessAreas(USER);
+    expect(find(res, 'business_owner')).toMatchObject({ status: 'ready', action: 'open', href: '/business-hub' });
+    expect(find(res, 'restaurant_owner')).toMatchObject({ status: 'ready', action: 'open', href: '/food/merchant' });
+  });
+
+  test('a non-owner without a grant still applies for the business areas', async () => {
+    state({ extra: [[/FROM businesses b/, { rows: [] }]] });
+    const res = await listAccessAreas(USER);
+    expect(find(res, 'business_owner')).toMatchObject({ status: 'none', action: 'apply', href: '/settings/applications?apply=business.own' });
+    expect(find(res, 'restaurant_owner')).toMatchObject({ status: 'none', action: 'apply' });
+  });
+
   test('franchise, Credit and partner states map to In review / Ready', async () => {
     // Both stay invite-only by default; people already in the program
     // keep seeing their area.

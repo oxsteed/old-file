@@ -30327,7 +30327,7 @@
       "receiptPrerequisiteMet": "Hecho",
       "receiptError": "No se pudo cargar el comprobante.",
       "remindersTitle": "Recordatorios de aprendizaje",
-      "remindersSubtitle": "Elige con qué frecuencia te recordamos seguir aprendiendo. Aún no se envía nada: estos ajustes se aplicarán cuando se activen los recordatorios.",
+      "remindersSubtitle": "Elige con qué frecuencia te recordamos seguir aprendiendo. Los recordatorios llegan a Learn y por correo cuando lo permites.",
       "remindersEnabled": "Recordatorios de aprendizaje",
       "remindersCadence": "Frecuencia",
       "remindersDaily": "Diaria",
@@ -30427,7 +30427,10 @@
       "profileRejected": "Tu perfil de mentor no fue aprobado. Edítalo y guárdalo de nuevo para pedir otra revisión.",
       "reassignRevokesNote": "Al cambiar de mentor se termina la asignación actual y se revoca el acceso del mentor anterior a tu trabajo.",
       "checkinsTitle": "Revisiones por confirmar",
-      "checkinConfirm": "Confirmar revisión"
+      "checkinConfirm": "Confirmar revisión",
+      "strandedTitle": "Evaluaciones en espera",
+      "strandedDesc": "La reasignación cerró la asignación anterior, así que estas evaluaciones ya no se pueden decidir. Pídele a {{mentor}} que las evalúe.",
+      "strandedReRequest": "Retirar y pedir a {{mentor}}"
     },
     "assessSkills": {
       "title": "Evaluar habilidades",
@@ -30482,7 +30485,11 @@
         "developing": "En desarrollo",
         "proficient": "Competente",
         "exemplary": "Ejemplar"
-      }
+      },
+      "strandedNote": "Esta evaluación ya no se puede decidir porque la asignación con el mentor se cerró. Retírala y pídesela a uno de tus mentores actuales.",
+      "reRequestAssessorLabel": "Pídesela a este mentor",
+      "reRequestButton": "Retirar y volver a pedir",
+      "reRequestError": "No se pudo volver a pedir la evaluación. Inténtalo de nuevo."
     },
     "recordExperience": {
       "title": "Registrar experiencia",
@@ -30544,7 +30551,9 @@
       "linkExpires": "Vence el {{date}}",
       "publicTitle": "Portafolio",
       "publicNotFound": "Este enlace ya no está disponible. Puede haber vencido o haber sido revocado.",
-      "publicExpires": "Este enlace vence el {{date}}"
+      "publicExpires": "Este enlace vence el {{date}}",
+      "portfolioUnpublished": "Vuelto a borrador. Se revocaron {{shares}} recurso(s) compartido(s) y {{links}} enlace(s).",
+      "shareViewerAssessor": "{{name}} (evaluador)"
     },
     "findOpportunities": {
       "title": "Buscar oportunidades",
@@ -30569,6 +30578,9 @@
       "filtersSave": "Guardar filtros",
       "matchedTitle": "Ofertas que coinciden",
       "matchedEmpty": "Ninguna oferta abierta coincide con tus filtros por ahora. Amplía la ubicación o borra los filtros.",
+      "pagePrev": "Página anterior",
+      "pageNext": "Página siguiente",
+      "pageOf": "Página {{page}} de {{pages}}",
       "scoreLabel": "Coincidencia {{score}}",
       "viewGaps": "Ver brechas",
       "hideGaps": "Ocultar brechas",
@@ -30784,7 +30796,12 @@
       "resultActive": "Esta solicitud sigue en curso.",
       "resultNotFound": "Este enlace de resultado no está disponible.",
       "resultLoading": "Cargando el resultado de la solicitud…",
-      "checkinWaitingMentor": "Esperando que tu mentor confirme esta revisión."
+      "checkinWaitingMentor": "Esperando que tu mentor confirme esta revisión.",
+      "resultLinksTitle": "Enlaces de resultado",
+      "resultLinkExpires": "Vence el {{date}}",
+      "resultLinkRevoked": "Revocado",
+      "resultLinkRevoke": "Revocar enlace",
+      "resultLinkCopy": "Copiar enlace"
     },
     "runCohorts": {
       "title": "Cohortes",
@@ -30794,6 +30811,7 @@
       "cohortsTitle": "Cohortes abiertas",
       "noCohorts": "No hay cohortes abiertas en este momento.",
       "noMyCohorts": "Aún no estás inscrito en ninguna cohorte.",
+      "pastCohortsTitle": "Cohortes pasadas",
       "programLabel": "Programa: {{program}}",
       "datesLabel": "{{starts}} a {{ends}}",
       "seatsLabel": "Quedan {{count}} lugares",
@@ -30801,6 +30819,7 @@
       "closedLabel": "Cerrada a nuevas inscripciones",
       "enroll": "Inscribirse en la cohorte",
       "withdraw": "Retirarse de la cohorte",
+      "reEnroll": "Volver a inscribirse",
       "viewDetails": "Ver horario y progreso",
       "hideDetails": "Ocultar horario y progreso",
       "sessionsTitle": "Horario del grupo",
@@ -30819,6 +30838,7 @@
       "attendanceStatus_late": "Tarde",
       "attendanceStatus_absent": "Ausente",
       "attendanceStatus_excused": "Justificado",
+      "attendanceStatus_unmarked": "Sin marcar",
       "rosterTitle": "Mi progreso",
       "rosterGuides": "{{done}} de {{total}} guías completadas",
       "rosterSkills": "{{count}} habilidades verificadas",
@@ -44593,7 +44613,9 @@
     "decideUpheld": "Mantener la decisión",
     "decideOverturned": "Revocar y reabrir",
     "decidedUpheld": "Apelación rechazada; la decisión se mantiene.",
-    "decidedOverturned": "Apelación aceptada; la evaluación está abierta de nuevo."
+    "decidedOverturned": "Apelación aceptada; la evaluación está abierta de nuevo.",
+    "appealAssessor": "Evaluado por {{name}}",
+    "appealAssessorConflict": "Tú evaluaste esta habilidad, así que otro administrador debe decidir esta apelación."
   },
   "adminLearnCohorts": {
     "title": "Cohortes de aprendizaje",
@@ -44646,6 +44668,8 @@
     "attendanceStatus_late": "Tarde",
     "attendanceStatus_absent": "Ausente",
     "attendanceStatus_excused": "Justificado",
+    "attendanceError_learner_not_enrolled": "No está inscrito actualmente, por lo que no se marcó la asistencia",
+    "attendanceError_learner_not_enrolled_at_session": "No estaba inscrito cuando se realizó esta sesión, por lo que no se marcó la asistencia",
     "announcementsTitle": "Anuncios",
     "noAnnouncements": "Aún no hay anuncios.",
     "announcementTitleLabel": "Título del anuncio",
@@ -53866,7 +53890,17 @@
     "translationStepsPlaceholder": "Un paso por línea",
     "translationSkillsLabel": "Habilidades traducidas (una por línea)",
     "translationSkillsPlaceholder": "Una habilidad por línea",
-    "translationSave": "Guardar traducción"
+    "translationSave": "Guardar traducción",
+    "prerequisitesTitle": "Prerrequisitos de la lección",
+    "prerequisitesDesc": "Elige las lecciones que el estudiante debe completar primero. Una lección con prerrequisitos sin cumplir queda bloqueada.",
+    "prerequisitesGuideLabel": "Guía",
+    "prerequisitesGuidePlaceholder": "Elige una guía",
+    "prerequisitesEmpty": "Esta guía no tiene prerrequisitos. Cualquier lección se puede empezar de inmediato.",
+    "prerequisitesAddLabel": "Añadir un prerrequisito",
+    "prerequisitesAddPlaceholder": "Elige una guía de prerrequisito",
+    "prerequisitesAdd": "Añadir prerrequisito",
+    "prerequisitesError": "No se pudieron cargar los prerrequisitos. Inténtalo de nuevo.",
+    "prerequisitesHint": "Un prerrequisito que crearía un ciclo es rechazado."
   },
   "adminSupportCallbacks": {
     "title": "Solicitudes de devolución de llamada",

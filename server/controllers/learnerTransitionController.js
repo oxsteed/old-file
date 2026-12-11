@@ -79,6 +79,19 @@ async function createHandoff(req, res, next) {
       body,
       req,
     });
+    // G16-A1: the learner learns the application went through with
+    // their verified progress attached, best-effort after the handoff.
+    try {
+      await sendNotification({
+        userId: req.user.id,
+        type: 'learn_handoff_created',
+        data: { learner_id: req.user.id, handoff_id: handoff.id, application_id: handoff.applicationId, opening_id: openingId },
+        action_url: '/learn',
+        idempotencyKey: `learn-handoff-created:${handoff.id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Handoff created notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({ handoff });
   } catch (err) {
     if (err instanceof AppError) return next(err);
@@ -159,6 +172,20 @@ async function createResultLink(req, res, next) {
   if (applicationId === null) return next(notFound('Application not found', 'application_not_found'));
   try {
     const link = await transition.createResultLink(req.user.id, applicationId);
+    // G16-A1: the learner gets a durable record that the result link
+    // exists, best-effort; the link itself is never in the notice, it
+    // is copied from Learn. A failed send never fails the create.
+    try {
+      await sendNotification({
+        userId: req.user.id,
+        type: 'learn_result_link_created',
+        data: { learner_id: req.user.id, application_id: String(applicationId), link_id: link.id },
+        action_url: '/learn',
+        idempotencyKey: `learn-result-link-created:${link.id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Result link created notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({ link });
   } catch (err) {
     if (err instanceof AppError) return next(err);

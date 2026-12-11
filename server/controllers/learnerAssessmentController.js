@@ -18,6 +18,7 @@ const logger = require('../utils/logger');
 const learner = require('../services/learnerPath');
 const mentoring = require('../services/learnerMentoring');
 const assessment = require('../services/learnerAssessment');
+const { sendNotification } = require('../services/notificationService');
 
 function validationFailed(res, message) {
   return res.status(400).json({ error: message, code: 'validation_failed' });
@@ -305,6 +306,19 @@ async function requestAssessment(req, res, next) {
       [req.user.id, assessorId, match.id, skillName, rubric.id],
     );
     const created = await assessment.loadAssessment(pool, rows[0].id);
+    // G16-A1: the assessor learns a learner asked for an assessment,
+    // best-effort; a failed send never fails the request.
+    try {
+      await sendNotification({
+        userId: assessorId,
+        type: 'learn_assessment_requested',
+        data: { learner_id: req.user.id, assessor_id: assessorId, assessment_id: rows[0].id, skill_name: skillName },
+        action_url: '/learn',
+        idempotencyKey: `learn-assessment-requested:${rows[0].id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Assessment requested notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({ assessment: assessment.serializeAssessment(created) });
   } catch (err) {
     if (err?.code === '23505') {
@@ -499,6 +513,19 @@ async function recordDecision(req, res, next) {
     );
     await client.query('COMMIT');
     const updated = await assessment.loadAssessment(pool, assessmentId);
+    // G16-A1: the learner learns their assessment was decided,
+    // best-effort after the commit.
+    try {
+      await sendNotification({
+        userId: row.learner_id,
+        type: 'learn_assessment_decided',
+        data: { learner_id: row.learner_id, assessor_id: req.user.id, assessment_id: assessmentId, outcome },
+        action_url: '/learn',
+        idempotencyKey: `learn-assessment-decided:${assessmentId}:${rows[0].id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Assessment decided notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({
       assessment: assessment.serializeAssessment(updated),
       decision: assessment.serializeDecision(rows[0], rubric.criteria),
@@ -539,6 +566,19 @@ async function declineAssessment(req, res, next) {
       [assessmentId, reason],
     );
     const updated = await assessment.loadAssessment(pool, rows[0].id);
+    // G16-A1: the learner learns their assessment was declined,
+    // best-effort; a failed send never fails the decline.
+    try {
+      await sendNotification({
+        userId: row.learner_id,
+        type: 'learn_assessment_declined',
+        data: { learner_id: row.learner_id, assessor_id: req.user.id, assessment_id: assessmentId },
+        action_url: '/learn',
+        idempotencyKey: `learn-assessment-declined:${assessmentId}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Assessment declined notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.json({ assessment: assessment.serializeAssessment(updated) });
   } catch (err) {
     logger.error('Error declining skill assessment', { error: err });
@@ -573,6 +613,121 @@ async function withdrawAssessment(req, res, next) {
   } catch (err) {
     logger.error('Error withdrawing skill assessment', { error: err });
     return next(new AppError('Failed to withdraw a skill assessment', 500, 'skill_assessment_failed'));
+  }
+}
+
+// ── G16-A8: Re-request a stranded assessment ────────────────────────
+// A reassignment strands an in-flight assessment on the old match:
+// the old assessor can never decide it (recordDecision 409s
+// match_not_active). One tap withdraws the stranded row and opens a
+// fresh request against the new match, in a single transaction, under
+// exactly the same gates as a new request (approved mentor, active
+// match, consent with the 'submissions' scope, no open assessment
+// for the same skill with that assessor). The new assessor is the
+// mentor of the new match — the old assessor's match is closed, so
+// a request back to them can never be decided.
+async function reRequestAssessment(req, res, next) {
+  const assessmentId = String(req.params.id || '');
+  if (!UUID_RE.test(assessmentId)) {
+    return next(new AppError('Skill assessment not found', 404, 'skill_assessment_not_found'));
+  }
+  const assessorId = String(req.body?.assessor_id || '');
+  if (!UUID_RE.test(assessorId)) {
+    return validationFailed(res, 'assessor_id must be a user id');
+  }
+  if (assessorId === req.user.id) {
+    return validationFailed(res, 'you cannot assess yourself');
+  }
+  const client = await pool.connect();
+  let skillName = '';
+  try {
+    await client.query('BEGIN');
+    const row = await assessment.loadAssessmentForUser(client, assessmentId, req.user.id);
+    if (!row || row.learner_id !== req.user.id) {
+      await client.query('ROLLBACK');
+      return next(new AppError('Skill assessment not found', 404, 'skill_assessment_not_found'));
+    }
+    skillName = row.skill_name;
+    if (row.status !== 'requested') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Only a requested assessment can be re-requested',
+        code: 'assessment_not_withdrawable',
+      });
+    }
+    const oldMatch = await mentoring.loadMatch(client, row.match_id);
+    if (!oldMatch || oldMatch.status === 'active') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'This assessment is not stranded; its match is still active',
+        code: 'assessment_not_stranded',
+      });
+    }
+    const mentor = await mentoring.loadActiveMentor(client, assessorId);
+    if (!mentor) {
+      await client.query('ROLLBACK');
+      return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
+    }
+    const match = await mentoring.loadActiveMatch(client, req.user.id, assessorId);
+    if (!match) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Match with this mentor before requesting an assessment',
+        code: 'match_required',
+      });
+    }
+    const consent = await mentoring.loadActiveConsent(client, req.user.id, assessorId);
+    if (!consent || !(consent.scope || []).includes('submissions')) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Grant this mentor consent to share your practice work before requesting an assessment',
+        code: 'consent_required',
+      });
+    }
+    const open = await assessment.loadOpenAssessment(client, req.user.id, row.skill_name, assessorId);
+    if (open) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'An assessment for this skill with this mentor is already open',
+        code: 'assessment_open',
+        assessmentId: String(open.id),
+      });
+    }
+    const { rows: withdrawnRows } = await client.query(
+      `UPDATE learner_skill_assessments
+          SET status = 'withdrawn', updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [assessmentId],
+    );
+    const { rows } = await client.query(
+      `INSERT INTO learner_skill_assessments (learner_id, assessor_id, match_id, skill_name, rubric_id)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [req.user.id, assessorId, match.id, row.skill_name, row.rubric_id],
+    );
+    await client.query('COMMIT');
+    const withdrawn = await assessment.loadAssessment(pool, withdrawnRows[0].id);
+    const created = await assessment.loadAssessment(pool, rows[0].id);
+    return res.status(201).json({
+      withdrawnAssessment: assessment.serializeAssessment(withdrawn),
+      assessment: assessment.serializeAssessment(created),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err?.code === '23505') {
+      const open = await assessment.loadOpenAssessment(pool, req.user.id, skillName, assessorId)
+        .catch(() => null);
+      if (open) {
+        return res.status(409).json({
+          error: 'An assessment for this skill with this mentor is already open',
+          code: 'assessment_open',
+          assessmentId: String(open.id),
+        });
+      }
+    }
+    logger.error('Error re-requesting skill assessment', { error: err });
+    return next(new AppError('Failed to re-request a skill assessment', 500, 'skill_assessment_failed'));
+  } finally {
+    client.release();
   }
 }
 
@@ -632,6 +787,19 @@ async function createAppeal(req, res, next) {
     await client.query('COMMIT');
     const created = await assessment.loadAppealById(pool, rows[0].id);
     const updated = await assessment.loadAssessment(pool, assessmentId);
+    // G16-A1: the assessor learns their decision was appealed,
+    // best-effort after the commit.
+    try {
+      await sendNotification({
+        userId: row.assessor_id,
+        type: 'learn_appeal_filed',
+        data: { learner_id: req.user.id, assessor_id: row.assessor_id, assessment_id: assessmentId, appeal_id: rows[0].id },
+        action_url: '/learn',
+        idempotencyKey: `learn-appeal-filed:${rows[0].id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Appeal filed notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({
       assessment: assessment.serializeAssessment(updated),
       appeal: assessment.serializeAppeal(created),
@@ -724,6 +892,16 @@ async function decideAppeal(req, res, next) {
         code: 'assessment_not_appealed',
       });
     }
+    // G16-A11: the assessor of this assessment cannot decide its
+    // appeal — they would be ruling on their own decision. Another
+    // admin must decide it.
+    if (String(row.assessor_id) === String(req.user.id)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'The assessor of this assessment cannot decide its appeal; another admin must decide it',
+        code: 'appeal_assessor_conflict',
+      });
+    }
     const { rows } = await client.query(
       `UPDATE learner_assessment_appeals
           SET status = 'resolved', decision = $2, decision_note = $3,
@@ -749,6 +927,19 @@ async function decideAppeal(req, res, next) {
     await client.query('COMMIT');
     const decided = await assessment.loadAppealById(pool, rows[0].id);
     const updated = await assessment.loadAssessment(pool, row.id);
+    // G16-A1: the learner learns their appeal was decided, best-effort
+    // after the commit.
+    try {
+      await sendNotification({
+        userId: appeal.learner_id,
+        type: 'learn_appeal_decided',
+        data: { learner_id: appeal.learner_id, assessor_id: row.assessor_id, assessment_id: row.id, appeal_id: appealId, decision },
+        action_url: '/learn',
+        idempotencyKey: `learn-appeal-decided:${appealId}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Appeal decided notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.json({
       assessment: assessment.serializeAssessment(updated),
       appeal: assessment.serializeAppeal(decided),
@@ -777,6 +968,7 @@ module.exports = {
   recordDecision,
   declineAssessment,
   withdrawAssessment,
+  reRequestAssessment,
   createAppeal,
   listAppeals,
   decideAppeal,

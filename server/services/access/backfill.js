@@ -17,6 +17,7 @@ const pool = require('../../db');
 const { mapLegacyUser, PROVENANCE } = require('./legacyMapping');
 const { resolveInvestorScope } = require('./accessService');
 const { syncFranchiseGrant } = require('../../controllers/franchiseController');
+const { withdrawOpenDraftsForGrant } = require('./grantReconciliation');
 const registry = require('./policyRegistry');
 
 const FACTS_SQL = `
@@ -132,6 +133,10 @@ async function runBackfill({ mode = 'dry_run', batchSize = 500, resumeRunId = nu
                  ON CONFLICT (user_id) DO UPDATE SET version = access_projection_versions.version + 1, updated_at = NOW()`,
                 [r.id],
               );
+              // D-1934: the backfill grant supersedes any open draft for the
+              // same capability (e.g. a signup draft created before the
+              // legacy evidence was mapped).
+              await withdrawOpenDraftsForGrant(client, { userId: r.id, capability: g.capability, subjectKey: 'self' });
             }
             // R-4 investor: a granted investor.reporting needs its audience
             // row (least-privilege datasets, scope from live positions) or
@@ -162,6 +167,17 @@ async function runBackfill({ mode = 'dry_run', batchSize = 500, resumeRunId = nu
             if (mode === 'apply') {
               const cap = registry.getCapability(d.capability);
               const subjectType = cap.subjectTypes[0];
+              // D-1934: never open a draft for a capability the user already
+              // holds. The grants loop above runs first in this transaction,
+              // so without this guard a just-inserted backfill grant would
+              // immediately gain the stale draft this fix removes elsewhere.
+              const { rows: held } = await client.query(
+                `SELECT 1 FROM access_grants WHERE user_id = $1 AND capability = $2 AND status = 'active' LIMIT 1`,
+                [r.id, d.capability],
+              );
+              if (held.length) {
+                bump(counts, `draft_skipped_held:${d.capability}`);
+              } else {
               const { rows: existing } = await client.query(
                 'SELECT 1 FROM access_requests WHERE applicant_id = $1 AND capability = $2 LIMIT 1', [r.id, d.capability]);
               if (!existing.length) {
@@ -181,6 +197,7 @@ async function runBackfill({ mode = 'dry_run', batchSize = 500, resumeRunId = nu
                   );
                   bump(counts, `draft_created:${d.capability}`);
                 }
+              }
               }
             }
           }

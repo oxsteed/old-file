@@ -30327,7 +30327,7 @@
       "receiptPrerequisiteMet": "Fait",
       "receiptError": "Impossible de charger le reçu.",
       "remindersTitle": "Rappels d’apprentissage",
-      "remindersSubtitle": "Choisissez la fréquence des rappels pour continuer à apprendre. Rien n’est encore envoyé : ces réglages s’appliqueront au lancement des rappels.",
+      "remindersSubtitle": "Choisissez la fréquence des rappels pour continuer à apprendre. Les rappels arrivent dans Learn et par courriel quand vous les autorisez.",
       "remindersEnabled": "Rappels d’apprentissage",
       "remindersCadence": "Fréquence",
       "remindersDaily": "Quotidienne",
@@ -30427,7 +30427,10 @@
       "profileRejected": "Votre profil de mentor n'a pas été approuvé. Modifiez-le et enregistrez-le de nouveau pour demander un autre examen.",
       "reassignRevokesNote": "Changer de mentor met fin à la relation actuelle et retire au mentor précédent l'accès à votre travail.",
       "checkinsTitle": "Points à confirmer",
-      "checkinConfirm": "Confirmer le point"
+      "checkinConfirm": "Confirmer le point",
+      "strandedTitle": "Évaluations en attente",
+      "strandedDesc": "La réaffectation a clos l’ancienne mise en relation, ces évaluations ne peuvent donc plus être tranchées. Demandez à {{mentor}} de les évaluer.",
+      "strandedReRequest": "Retirer et demander à {{mentor}}"
     },
     "assessSkills": {
       "title": "Évaluer les compétences",
@@ -30482,7 +30485,11 @@
         "developing": "En cours",
         "proficient": "Compétent",
         "exemplary": "Exemplaire"
-      }
+      },
+      "strandedNote": "Cette évaluation ne peut plus être tranchée car la mise en relation avec le mentor est close. Retirez-la et demandez-la à l’un de vos mentors actuels.",
+      "reRequestAssessorLabel": "Demandez plutôt à ce mentor",
+      "reRequestButton": "Retirer et redemander",
+      "reRequestError": "Impossible de redemander l’évaluation. Réessayez."
     },
     "recordExperience": {
       "title": "Consigner mon expérience",
@@ -30544,7 +30551,9 @@
       "linkExpires": "Expire le {{date}}",
       "publicTitle": "Portfolio",
       "publicNotFound": "Ce lien n'est plus disponible. Il a peut-être expiré ou été révoqué.",
-      "publicExpires": "Ce lien expire le {{date}}"
+      "publicExpires": "Ce lien expire le {{date}}",
+      "portfolioUnpublished": "Remis en brouillon. {{shares}} partage(s) et {{links}} lien(s) ont été révoqués.",
+      "shareViewerAssessor": "{{name}} (évaluateur)"
     },
     "findOpportunities": {
       "title": "Trouver des opportunités",
@@ -30569,6 +30578,9 @@
       "filtersSave": "Enregistrer les filtres",
       "matchedTitle": "Offres correspondantes",
       "matchedEmpty": "Aucune offre ouverte ne correspond à vos filtres pour le moment. Élargissez le lieu ou effacez les filtres.",
+      "pagePrev": "Page précédente",
+      "pageNext": "Page suivante",
+      "pageOf": "Page {{page}} sur {{pages}}",
       "scoreLabel": "Adéquation {{score}}",
       "viewGaps": "Voir les écarts",
       "hideGaps": "Masquer les écarts",
@@ -30784,7 +30796,12 @@
       "resultActive": "Cette candidature est toujours en cours.",
       "resultNotFound": "Ce lien de résultat n’est pas disponible.",
       "resultLoading": "Chargement du résultat de la candidature…",
-      "checkinWaitingMentor": "En attente de la confirmation de ce point par votre mentor."
+      "checkinWaitingMentor": "En attente de la confirmation de ce point par votre mentor.",
+      "resultLinksTitle": "Liens de résultat",
+      "resultLinkExpires": "Expire le {{date}}",
+      "resultLinkRevoked": "Révoqué",
+      "resultLinkRevoke": "Révoquer le lien",
+      "resultLinkCopy": "Copier le lien"
     },
     "runCohorts": {
       "title": "Cohortes",
@@ -30794,6 +30811,7 @@
       "cohortsTitle": "Cohortes ouvertes",
       "noCohorts": "Aucune cohorte ouverte pour le moment.",
       "noMyCohorts": "Vous n’êtes inscrit à aucune cohorte pour le moment.",
+      "pastCohortsTitle": "Cohortes passées",
       "programLabel": "Programme : {{program}}",
       "datesLabel": "{{starts}} au {{ends}}",
       "seatsLabel": "{{count}} places restantes",
@@ -30801,6 +30819,7 @@
       "closedLabel": "Fermée aux nouvelles inscriptions",
       "enroll": "S’inscrire à la cohorte",
       "withdraw": "Se retirer de la cohorte",
+      "reEnroll": "Se réinscrire",
       "viewDetails": "Voir l’horaire et la progression",
       "hideDetails": "Masquer l’horaire et la progression",
       "sessionsTitle": "Horaire du groupe",
@@ -30819,6 +30838,7 @@
       "attendanceStatus_late": "En retard",
       "attendanceStatus_absent": "Absent",
       "attendanceStatus_excused": "Excusé",
+      "attendanceStatus_unmarked": "Non marquée",
       "rosterTitle": "Ma progression",
       "rosterGuides": "{{done}} guides sur {{total}} terminés",
       "rosterSkills": "{{count}} compétences vérifiées",
@@ -44593,7 +44613,9 @@
     "decideUpheld": "Maintenir la décision",
     "decideOverturned": "Annuler et rouvrir",
     "decidedUpheld": "Appel rejeté ; la décision est maintenue.",
-    "decidedOverturned": "Appel accepté ; l'évaluation est de nouveau ouverte."
+    "decidedOverturned": "Appel accepté ; l'évaluation est de nouveau ouverte.",
+    "appealAssessor": "Évalué par {{name}}",
+    "appealAssessorConflict": "Vous avez évalué cette compétence, un autre administrateur doit donc statuer sur cet appel."
   },
   "adminLearnCohorts": {
     "title": "Cohortes d’apprentissage",
@@ -44646,6 +44668,8 @@
     "attendanceStatus_late": "En retard",
     "attendanceStatus_absent": "Absent",
     "attendanceStatus_excused": "Excusé",
+    "attendanceError_learner_not_enrolled": "Pas inscrit actuellement, la présence n’a pas été marquée",
+    "attendanceError_learner_not_enrolled_at_session": "Pas inscrit au moment de cette session, la présence n’a pas été marquée",
     "announcementsTitle": "Annonces",
     "noAnnouncements": "Aucune annonce pour le moment.",
     "announcementTitleLabel": "Titre de l’annonce",
@@ -53866,7 +53890,17 @@
     "translationStepsPlaceholder": "Une étape par ligne",
     "translationSkillsLabel": "Compétences traduites (une par ligne)",
     "translationSkillsPlaceholder": "Une compétence par ligne",
-    "translationSave": "Enregistrer la traduction"
+    "translationSave": "Enregistrer la traduction",
+    "prerequisitesTitle": "Prérequis de la leçon",
+    "prerequisitesDesc": "Choisissez les leçons que l’apprenant doit d’abord terminer. Une leçon dont les prérequis ne sont pas remplis reste verrouillée.",
+    "prerequisitesGuideLabel": "Guide",
+    "prerequisitesGuidePlaceholder": "Choisissez un guide",
+    "prerequisitesEmpty": "Ce guide n’a aucun prérequis. N’importe quelle leçon peut être commencée tout de suite.",
+    "prerequisitesAddLabel": "Ajouter un prérequis",
+    "prerequisitesAddPlaceholder": "Choisissez un guide prérequis",
+    "prerequisitesAdd": "Ajouter le prérequis",
+    "prerequisitesError": "Impossible de charger les prérequis. Réessayez.",
+    "prerequisitesHint": "Un prérequis qui créerait un cycle est refusé."
   },
   "adminSupportCallbacks": {
     "title": "Demandes de rappel",

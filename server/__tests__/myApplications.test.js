@@ -55,3 +55,78 @@ test('publicGrantReasonCode whitelist', () => {
   assert.equal(apps.publicGrantReasonCode('policy_violation'), null);
   assert.equal(apps.publicGrantReasonCode(42), null);
 });
+
+// D-1935: the menu badge counts real asks only. A draft is not an update:
+// drafts are opened by the system at signup and by the legacy backfill, so
+// counting one presents an unfinished form as something needing attention.
+test('badge counts needs_information and invited only, never drafts', () => {
+  const item = (status, needsAction = true) => ({ status, needsAction, group: apps.groupFor(status) });
+  assert.equal(apps.badgeCountFor([item('draft')]), 0);
+  assert.equal(apps.badgeCountFor([item('draft'), item('draft')]), 0);
+  assert.equal(apps.badgeCountFor([item('needs_information')]), 1);
+  assert.equal(apps.badgeCountFor([item('invited')]), 1);
+  assert.equal(apps.badgeCountFor([item('draft'), item('needs_information'), item('invited')]), 2);
+  assert.equal(apps.badgeCountFor([item('submitted'), item('in_review'), item('approved')]), 0);
+  assert.equal(apps.badgeCountFor([item('needs_information', false)]), 0);
+  assert.equal(apps.badgeCountFor([]), 0);
+  assert.equal(apps.badgeCountFor(null), 0);
+});
+
+// D-1934 + D-1935 together: once the grant withdraws the draft, the inbox
+// shows the grant as approved and the badge clears to 0. The withdrawn
+// request stays visible under Closed as history.
+test('a withdrawn draft plus its grant reads as approved with a clear badge', () => {
+  const empty = { requests: [], invitations: [], provisioning: [], credit: [], franchise: [], resumes: [] };
+  const items = apps.buildItems({
+    ...empty,
+    requests: [{
+      id: 7,
+      capability: 'helper.offer_services',
+      status: 'withdrawn',
+      created_at: new Date('2026-11-17T00:00:00Z'),
+      updated_at: new Date('2026-11-30T00:00:00Z'),
+    }],
+    grants: [{
+      id: 9,
+      capability: 'helper.offer_services',
+      status: 'active',
+      granted_at: new Date('2026-11-30T00:00:00Z'),
+    }],
+  });
+  assert.equal(items.length, 2);
+  const grant = items.find((i) => i.source === 'access_grant');
+  assert.equal(grant.status, 'approved');
+  assert.equal(grant.group, 'approved');
+  assert.equal(grant.needsAction, false);
+  assert.equal(items.find((i) => i.source === 'access_request').group, 'closed');
+  assert.equal(apps.badgeCountFor(items), 0);
+});
+
+// D-1934 dedupe: a live request (submitted, in review, needs information,
+// or approved) still hides the grant row, since the review owns the case;
+// a draft never hides it, because the grant is the live fact.
+test('a live request hides the grant row but a draft does not', () => {
+  const empty = { requests: [], invitations: [], provisioning: [], credit: [], franchise: [], resumes: [] };
+  const grant = {
+    id: 9,
+    capability: 'helper.offer_services',
+    status: 'active',
+    granted_at: new Date('2026-11-30T00:00:00Z'),
+  };
+  const request = (status) => ({
+    id: 7,
+    capability: 'helper.offer_services',
+    status,
+    created_at: new Date('2026-11-17T00:00:00Z'),
+    updated_at: new Date('2026-11-30T00:00:00Z'),
+  });
+  for (const status of ['submitted', 'in_review', 'needs_information', 'approved']) {
+    const items = apps.buildItems({ ...empty, requests: [request(status)], grants: [grant] });
+    assert.equal(items.filter((i) => i.source === 'access_grant').length, 0, status);
+  }
+  for (const status of ['draft', 'withdrawn', 'declined']) {
+    const items = apps.buildItems({ ...empty, requests: [request(status)], grants: [grant] });
+    assert.equal(items.filter((i) => i.source === 'access_grant').length, 1, status);
+    assert.equal(items.find((i) => i.source === 'access_grant').status, 'approved', status);
+  }
+});

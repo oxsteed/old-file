@@ -4341,6 +4341,14 @@ export default function LearnModePage() {
   const [reassignReason, setReassignReason] = useState({});
   const [reassignBusy, setReassignBusy] = useState(null);
   const [reassignError, setReassignError] = useState('');
+  // G16-A8: assessments the last reassignment stranded, with the new
+  // mentor they can be re-requested from. Kept until every one is
+  // re-requested or withdrawn; the assessments tab shows the same
+  // stranded rows durably via matchStatus.
+  const [strandedAfterReassign, setStrandedAfterReassign] = useState(null);
+  const [reRequestBusy, setReRequestBusy] = useState(null);
+  const [reRequestError, setReRequestError] = useState('');
+  const [reRequestAssessor, setReRequestAssessor] = useState({});
   const [sharedLearner, setSharedLearner] = useState({});
   const [sharedLoading, setSharedLoading] = useState(null);
   const [matchSessions, setMatchSessions] = useState({});
@@ -4579,12 +4587,24 @@ export default function LearnModePage() {
     setReassignBusy(matchId);
     setReassignError('');
     try {
-      await api.post(`/learn/learner/mentors/matches/${matchId}/reassign`, {
+      const res = await api.post(`/learn/learner/mentors/matches/${matchId}/reassign`, {
         new_mentor_id: newMentorId,
         reason,
       });
       setReassignTo((prev) => ({ ...prev, [matchId]: '' }));
       setReassignReason((prev) => ({ ...prev, [matchId]: '' }));
+      // G16-A8: surface the assessments this reassignment stranded,
+      // with the new mentor one tap away.
+      const stranded = res.data?.strandedAssessments || [];
+      if (stranded.length > 0) {
+        setStrandedAfterReassign({
+          newMentorId: res.data?.match?.mentorId || newMentorId,
+          newMentorName: res.data?.match?.mentorDisplayName || '',
+          assessments: stranded,
+        });
+      } else {
+        setStrandedAfterReassign(null);
+      }
       loadMentoring();
     } catch (err) {
       setReassignError(err?.response?.data?.error || t('learn.getMentoring.reassignError'));
@@ -4723,6 +4743,32 @@ export default function LearnModePage() {
     }
   }, [loadAssessments, t]);
 
+  // G16-A8: one tap withdraws the stranded assessment and opens a
+  // fresh request against the chosen active match, in one server
+  // transaction. The banner passes the new mentor; the assessments
+  // tab passes the mentor picked in the stranded row.
+  const handleReRequest = useCallback(async (assessmentId, assessorId) => {
+    if (!assessorId) return;
+    setReRequestBusy(assessmentId);
+    setReRequestError('');
+    try {
+      await api.post(`/learn/learner/assessments/${assessmentId}/re-request`, {
+        assessor_id: assessorId,
+      });
+      setStrandedAfterReassign((prev) => {
+        if (!prev) return prev;
+        const remaining = prev.assessments.filter((a) => a.id !== assessmentId);
+        return remaining.length > 0 ? { ...prev, assessments: remaining } : null;
+      });
+      setReRequestAssessor((prev) => ({ ...prev, [assessmentId]: '' }));
+      loadAssessments();
+    } catch (err) {
+      setReRequestError(err?.response?.data?.error || t('learn.assessSkills.reRequestError'));
+    } finally {
+      setReRequestBusy(null);
+    }
+  }, [loadAssessments, t]);
+
   const handleAppeal = useCallback(async (assessmentId) => {
     const reason = (appealReason[assessmentId] || '').trim();
     if (!reason) return;
@@ -4773,6 +4819,13 @@ export default function LearnModePage() {
   const [opps, setOpps] = useState(null);
   const [oppsLoading, setOppsLoading] = useState(false);
   const [oppsError, setOppsError] = useState('');
+  // G16-B7: the matched list is scored server-side and paged (20 per
+  // page, same page size as the public listing). The ref mirrors the
+  // state so loadOpportunities always refetches the current page
+  // even when called from older callbacks.
+  const [oppPage, setOppPage] = useState(1);
+  const oppPageRef = useRef(1);
+  const OPP_PAGE_SIZE = 20;
   const [oppFilters, setOppFilters] = useState({ countryCode: '', region: '', city: '', workplaceTypes: [] });
   const [oppFiltersBusy, setOppFiltersBusy] = useState(false);
   const [oppDetail, setOppDetail] = useState(null);
@@ -4786,12 +4839,12 @@ export default function LearnModePage() {
   const [remindBusy, setRemindBusy] = useState(false);
   const [reminderBusy, setReminderBusy] = useState(null);
 
-  const loadOpportunities = useCallback(async () => {
+  const loadOpportunities = useCallback(async (page = oppPageRef.current) => {
     if (!user) return;
     setOppsLoading(true);
     try {
       const [listRes, filtersRes, shortlistRes, remindersRes] = await Promise.all([
-        api.get('/learn/learner/opportunities'),
+        api.get(`/learn/learner/opportunities?page=${page}&page_size=${OPP_PAGE_SIZE}`),
         api.get('/learn/learner/opportunity-filters'),
         api.get('/learn/learner/opportunity-shortlist'),
         api.get('/learn/learner/opportunity-reminders'),
@@ -4825,13 +4878,27 @@ export default function LearnModePage() {
         city: oppFilters.city.trim() || null,
         workplaceTypes: oppFilters.workplaceTypes,
       });
-      loadOpportunities();
+      // A new filter set re-scores the list: back to page 1.
+      oppPageRef.current = 1;
+      setOppPage(1);
+      loadOpportunities(1);
     } catch (err) {
       setOppsError(err?.response?.data?.error || t('learn.findOpportunities.saveError'));
     } finally {
       setOppFiltersBusy(false);
     }
   }, [oppFilters, loadOpportunities, t]);
+
+  // G16-B7: page through the scored list; the server clamps the page
+  // to the last one, so the buttons only ever offer real pages.
+  const handleOppPage = useCallback((page) => {
+    const totalPages = opps?.pages || 1;
+    const next = Math.min(Math.max(page, 1), totalPages);
+    if (next === oppPageRef.current) return;
+    oppPageRef.current = next;
+    setOppPage(next);
+    loadOpportunities(next);
+  }, [opps?.pages, loadOpportunities]);
 
   const handleOppDetail = useCallback(async (openingId) => {
     if (oppDetail?.opening?.id === String(openingId)) {
@@ -5129,6 +5196,10 @@ export default function LearnModePage() {
   const [retransferBusy, setRetransferBusy] = useState(null);
   const [resultLinkBusy, setResultLinkBusy] = useState(null);
   const [copiedResultLink, setCopiedResultLink] = useState('');
+  // G16-B8: the learner's result links per application, loaded with
+  // the handoffs so the list (and each URL as text) renders below.
+  const [resultLinks, setResultLinks] = useState({});
+  const [resultLinkRevokeBusy, setResultLinkRevokeBusy] = useState(null);
   const [assignmentBusy, setAssignmentBusy] = useState(null);
   const [assignmentItemLabel, setAssignmentItemLabel] = useState('');
   const [assignmentItemBusy, setAssignmentItemBusy] = useState(false);
@@ -5146,6 +5217,18 @@ export default function LearnModePage() {
     try {
       const res = await api.get('/learn/learner/applications');
       setHandoffs(res.data?.handoffs || []);
+      // G16-B8: load each handoff's result links alongside it, so the
+      // list renders without a second user action.
+      const linksByApp = {};
+      await Promise.all((res.data?.handoffs || []).map(async (h) => {
+        try {
+          const linksRes = await api.get(`/learn/learner/applications/${h.applicationId}/result-links`);
+          linksByApp[h.applicationId] = linksRes.data?.links || [];
+        } catch {
+          linksByApp[h.applicationId] = [];
+        }
+      }));
+      setResultLinks(linksByApp);
       setTransitionError('');
     } catch {
       setTransitionError(t('learn.transitionToWork.loadError'));
@@ -5153,6 +5236,15 @@ export default function LearnModePage() {
       setTransitionLoading(false);
     }
   }, [user, t]);
+
+  const loadResultLinks = useCallback(async (applicationId) => {
+    try {
+      const res = await api.get(`/learn/learner/applications/${applicationId}/result-links`);
+      setResultLinks((prev) => ({ ...prev, [applicationId]: res.data?.links || [] }));
+    } catch {
+      // Keep the previous list; the error surfaces on the next load.
+    }
+  }, []);
 
   useEffect(() => { loadTransition(); }, [loadTransition]);
 
@@ -5220,13 +5312,35 @@ export default function LearnModePage() {
         await navigator.clipboard?.writeText(url).catch(() => {});
         setCopiedResultLink(url);
       }
+      // G16-B8: the new link renders as text below the handoff too,
+      // so a clipboard failure never hides it.
+      loadResultLinks(applicationId);
       loadTransition();
     } catch (err) {
       setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
     } finally {
       setResultLinkBusy(null);
     }
-  }, [loadTransition, t]);
+  }, [loadTransition, loadResultLinks, t]);
+
+  // G16-B8: copy and revoke for a listed result link.
+  const handleResultLinkCopy = useCallback(async (token) => {
+    const url = `${window.location.origin}/learn/application-result/${token}`;
+    await navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedResultLink(url);
+  }, []);
+
+  const handleResultLinkRevoke = useCallback(async (applicationId, linkId) => {
+    setResultLinkRevokeBusy(linkId);
+    try {
+      await api.post(`/learn/learner/applications/${applicationId}/result-links/${linkId}/revoke`);
+      loadResultLinks(applicationId);
+    } catch (err) {
+      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+    } finally {
+      setResultLinkRevokeBusy(null);
+    }
+  }, [loadResultLinks, t]);
 
   const loadAssignment = useCallback(async (applicationId) => {
     try {
@@ -5352,6 +5466,7 @@ export default function LearnModePage() {
   // ── 8i: Run cohorts (841-845) ─────────────────────────────────────
   const [cohorts, setCohorts] = useState([]);
   const [myCohorts, setMyCohorts] = useState([]);
+  const [pastCohorts, setPastCohorts] = useState([]);
   const [cohortLoading, setCohortLoading] = useState(false);
   const [cohortError, setCohortError] = useState('');
   const [cohortDetailId, setCohortDetailId] = useState('');
@@ -5368,7 +5483,9 @@ export default function LearnModePage() {
         api.get('/learn/learner/cohorts/mine'),
       ]);
       setCohorts(openRes.data?.cohorts || []);
-      setMyCohorts(mineRes.data?.cohorts || []);
+      const mine = mineRes.data?.cohorts || [];
+      setMyCohorts(mine.filter((c) => c.status === 'enrolled'));
+      setPastCohorts(mine.filter((c) => c.status === 'withdrawn'));
       setCohortError('');
     } catch {
       setCohortError(t('learn.runCohorts.loadError'));
@@ -5443,6 +5560,95 @@ export default function LearnModePage() {
       setCohortBusy(null);
     }
   }, [cohortDetailId, loadCohorts, t]);
+
+  // Shared by the enrolled list and the past-cohorts section:
+  // the detail (sessions, announcements, attendance, my roster
+  // row) is read-only, so a withdrawn member sees the same
+  // panel for a cohort they left (G16-B21).
+  const renderCohortDetailPanel = () => (
+        <div className="lrn-learn-block">
+          {cohortDetailLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
+          {cohortDetail && (
+            <>
+              {/* 843: Group schedule */}
+              <p className="lrn-learn-subhead">{t('learn.runCohorts.sessionsTitle')}</p>
+              {cohortDetail.sessions.length === 0 && (
+                <p className="lrn-program-intro">{t('learn.runCohorts.noSessions')}</p>
+              )}
+              {cohortDetail.sessions.map((session) => (
+                <div key={session.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{session.title}</div>
+                  <div className="lrn-learn-item-meta">
+                    {new Date(session.scheduledAt).toLocaleString()}
+                    {` · ${session.durationMinutes} min · ${t(`learn.runCohorts.sessionMode_${session.mode}`)} · ${t(`learn.runCohorts.sessionStatus_${session.status}`)}`}
+                  </div>
+                  {session.location && (
+                    <div className="lrn-learn-item-meta">{session.location}</div>
+                  )}
+                  {session.facilitatorName && (
+                    <div className="lrn-learn-item-meta">
+                      {t('learn.runCohorts.sessionFacilitator', { name: session.facilitatorName })}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {/* 844: Cohort announcement feed */}
+              <p className="lrn-learn-subhead">{t('learn.runCohorts.announcementsTitle')}</p>
+              {cohortDetail.announcements.length === 0 && (
+                <p className="lrn-program-intro">{t('learn.runCohorts.noAnnouncements')}</p>
+              )}
+              {cohortDetail.announcements.map((announcement) => (
+                <div key={announcement.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{announcement.title}</div>
+                  <div className="lrn-learn-item-meta">{announcement.body}</div>
+                  <div className="lrn-learn-item-meta">
+                    {announcement.authorName || ''} · {new Date(announcement.createdAt).toLocaleDateString()}
+                  </div>
+                </div>
+              ))}
+              {/* 842: Attendance tracker */}
+              <p className="lrn-learn-subhead">{t('learn.runCohorts.attendanceTitle')}</p>
+              {cohortDetail.attendance.length === 0 && (
+                <p className="lrn-program-intro">{t('learn.runCohorts.noAttendance')}</p>
+              )}
+              {cohortDetail.attendance.map((row) => (
+                <div key={row.sessionId || row.id} className="lrn-learn-item">
+                  <div className="lrn-learn-item-title">{row.sessionTitle}</div>
+                  <div className="lrn-learn-item-meta">
+                    {t(`learn.runCohorts.attendanceStatus_${row.status}`)}
+                    {row.note ? ` · ${row.note}` : ''}
+                  </div>
+                </div>
+              ))}
+              {/* 845: Completion roster (my row) */}
+              {cohortDetail.rosterRow && (
+                <>
+                  <p className="lrn-learn-subhead">{t('learn.runCohorts.rosterTitle')}</p>
+                  <div className="lrn-learn-item">
+                    <div className="lrn-learn-item-meta">
+                      {t('learn.runCohorts.rosterGuides', { done: cohortDetail.rosterRow.guidesCompleted, total: cohortDetail.rosterRow.guidesTotal })}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {t('learn.runCohorts.rosterSkills', { count: cohortDetail.rosterRow.verifiedSkills })}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {cohortDetail.rosterRow.attendance.rate === null
+                        ? t('learn.runCohorts.rosterAttendanceNone')
+                        : t('learn.runCohorts.rosterAttendance', { rate: cohortDetail.rosterRow.attendance.rate, sessions: cohortDetail.rosterRow.attendance.sessionsTaken })}
+                    </div>
+                    <div className="lrn-learn-item-meta">
+                      {cohortDetail.rosterRow.completed
+                        ? t('learn.runCohorts.rosterCompleted')
+                        : t('learn.runCohorts.rosterInProgress')}
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </div>
+  );
+
 
   // ── 8j: Close access (846-850) ────────────────────────────────────
   // Learner data download (847), training record corrections (849),
@@ -5625,10 +5831,19 @@ export default function LearnModePage() {
   const handlePortfolioStatus = useCallback(async (status) => {
     setPortfolioBusy(true);
     try {
-      await api.patch('/learn/learner/portfolio', { status });
-      // A status change supersedes the last withdrawal confirmation:
-      // the portfolio is published (or a plain draft) again, not withdrawn.
-      setWithdrawResult(null);
+      const { data } = await api.patch('/learn/learner/portfolio', { status });
+      // G16-B1 / D-1936: unpublishing revokes the open shares and
+      // links in the same transaction, so say how many went with it.
+      // Publishing supersedes the last withdrawal confirmation.
+      if (status === 'draft' && typeof data?.sharesRevoked === 'number') {
+        setWithdrawResult({
+          kind: 'unpublish',
+          sharesRevoked: data.sharesRevoked,
+          linksRevoked: data.linksRevoked || 0,
+        });
+      } else {
+        setWithdrawResult(null);
+      }
       loadRecordExperience();
     } catch {
       setRecordError(t('learn.recordExperience.saveError'));
@@ -5647,6 +5862,7 @@ export default function LearnModePage() {
     try {
       const { data } = await api.post('/learn/learner/portfolio/withdraw');
       setWithdrawResult({
+        kind: 'withdraw',
         sharesRevoked: data?.sharesRevoked || 0,
         linksRevoked: data?.linksRevoked || 0,
       });
@@ -5690,6 +5906,23 @@ export default function LearnModePage() {
       setItemRemoveBusy(null);
     }
   }, [loadRecordExperience, t]);
+
+  // G16-A4 / D-1937: the viewer picker offers the approved-mentor
+  // directory plus the learner's assessors (who may have left the
+  // directory since assessing), de-duplicated. The server enforces
+  // the same set on createShare; the picker only mirrors it.
+  const shareViewerOptions = useMemo(() => {
+    const directory = (mentoring?.directory || []).map((m) => ({
+      id: m.mentorId,
+      name: m.displayName,
+      assessor: false,
+    }));
+    const seen = new Set(directory.map((d) => d.id));
+    const assessors = (assessments?.mine || [])
+      .filter((a) => a.assessorId && !seen.has(a.assessorId))
+      .map((a) => ({ id: a.assessorId, name: a.assessorDisplayName, assessor: true }));
+    return [...directory, ...assessors];
+  }, [mentoring, assessments]);
 
   const handleShareCreate = useCallback(async () => {
     if (!shareViewer) return;
@@ -8216,6 +8449,33 @@ export default function LearnModePage() {
                 </li>
               ))}
             </ul>
+            {/* G16-A8: assessments this reassignment stranded. The old
+                assessor can no longer decide them; one tap withdraws
+                each and re-requests it from the new mentor. */}
+            {strandedAfterReassign && strandedAfterReassign.assessments.length > 0 && (
+              <div className="lrn-train-detail">
+                <p className="lrn-learn-subhead">{t('learn.getMentoring.strandedTitle')}</p>
+                <p className="lrn-program-intro">
+                  {t('learn.getMentoring.strandedDesc', { mentor: strandedAfterReassign.newMentorName })}
+                </p>
+                {reRequestError && <p className="lrn-program-error">{reRequestError}</p>}
+                <ul className="lrn-learn-list">
+                  {strandedAfterReassign.assessments.map((a) => (
+                    <li key={a.id} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">{a.skillName} — {a.assessorDisplayName}</div>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reRequestBusy === a.id}
+                        onClick={() => handleReRequest(a.id, strandedAfterReassign.newMentorId)} data-track="ui.97d473d449.166"
+                      >
+                        {t('learn.getMentoring.strandedReRequest', { mentor: strandedAfterReassign.newMentorName })}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
           {/* 814: Feedback inbox */}
@@ -8429,7 +8689,13 @@ export default function LearnModePage() {
               <p className="lrn-program-intro">{t('learn.assessSkills.myEmpty')}</p>
             )}
             <ul className="lrn-learn-list">
-              {(assessments?.mine || []).map((a) => (
+              {(assessments?.mine || []).map((a) => {
+                // G16-A8: a requested assessment whose match closed is
+                // stranded; the re-request defaults to the first active
+                // match so it stays one tap.
+                const activeMentors = (mentoring?.matches || []).filter((m) => m.status === 'active');
+                const reRequestTarget = reRequestAssessor[a.id] || (activeMentors[0] || {}).mentorId || '';
+                return (
                 <li key={a.id} className="lrn-learn-item">
                   <div className="lrn-learn-item-title">{a.skillName} — {a.assessorDisplayName}</div>
                   <span className="lrn-learn-item-state">
@@ -8485,6 +8751,31 @@ export default function LearnModePage() {
                       {t('learn.assessSkills.withdraw')}
                     </button>
                   )}
+                  {a.status === 'requested' && a.matchStatus === 'closed' && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-program-intro">{t('learn.assessSkills.strandedNote')}</p>
+                      {reRequestError && <p className="lrn-program-error">{reRequestError}</p>}
+                      <label className="lrn-label" htmlFor={`lrn-rerequest-${a.id}`}>{t('learn.assessSkills.reRequestAssessorLabel')}</label>
+                      <select
+                        id={`lrn-rerequest-${a.id}`}
+                        className="lrn-learn-search"
+                        value={reRequestTarget}
+                        onChange={(e) => setReRequestAssessor((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                      >
+                        {activeMentors.map((m) => (
+                          <option key={m.id} value={m.mentorId}>{m.mentorDisplayName}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reRequestBusy === a.id || !reRequestTarget}
+                        onClick={() => handleReRequest(a.id, reRequestTarget)} data-track="ui.97d473d449.167"
+                      >
+                        {t('learn.assessSkills.reRequestButton')}
+                      </button>
+                    </div>
+                  )}
                   {a.status === 'decided' && !a.openAppealId && (
                     <div className="lrn-train-detail">
                       <p className="lrn-learn-subhead">{t('learn.assessSkills.appealTitle')}</p>
@@ -8509,7 +8800,8 @@ export default function LearnModePage() {
                     </div>
                   )}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
 
@@ -8812,7 +9104,9 @@ export default function LearnModePage() {
                 )}
                 {withdrawResult && (
                   <p className="lrn-program-intro">
-                    {t('learn.recordExperience.portfolioWithdrawn', {
+                    {t(withdrawResult.kind === 'unpublish'
+                      ? 'learn.recordExperience.portfolioUnpublished'
+                      : 'learn.recordExperience.portfolioWithdrawn', {
                       shares: withdrawResult.sharesRevoked,
                       links: withdrawResult.linksRevoked,
                     })}
@@ -8923,8 +9217,12 @@ export default function LearnModePage() {
                 onChange={(e) => setShareViewer(e.target.value)}
               >
                 <option value="">{t('learn.recordExperience.shareViewerPlaceholder')}</option>
-                {(mentoring?.matches || []).filter((m) => m.status === 'active').map((m) => (
-                  <option key={m.id} value={m.mentorId}>{m.mentorDisplayName}</option>
+                {shareViewerOptions.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.assessor
+                      ? t('learn.recordExperience.shareViewerAssessor', { name: o.name })
+                      : o.name}
+                  </option>
                 ))}
               </select>
               <p className="lrn-learn-subhead">{t('learn.recordExperience.shareItemsLabel')}</p>
@@ -9128,7 +9426,10 @@ export default function LearnModePage() {
           {/* 826/828: Matched openings with gaps */}
           <div className="lrn-learn-block">
             <p className="lrn-learn-subhead">{t('learn.findOpportunities.matchedTitle')}</p>
-            {(opps?.openings?.length || 0) === 0 && !oppsLoading && (
+            {/* G16-B7: the empty state reads the scored total, not
+                the current page, so a non-empty list never renders
+                empty on a later page. */}
+            {(opps?.total || 0) === 0 && !oppsLoading && (
               <p className="lrn-program-intro">{t('learn.findOpportunities.matchedEmpty')}</p>
             )}
             <ul className="lrn-learn-list">
@@ -9228,6 +9529,31 @@ export default function LearnModePage() {
                 );
               })}
             </ul>
+            {/* G16-B7: page through the scored list. */}
+            {(opps?.pages || 1) > 1 && (
+              <div className="lrn-learn-goal">
+                <p className="lrn-program-intro">
+                  {t('learn.findOpportunities.pageOf', { page: opps.page, pages: opps.pages })}
+                </p>
+                <button
+                  type="button"
+                  className="lrn-complete-btn"
+                  disabled={oppPage <= 1 || oppsLoading}
+                  onClick={() => handleOppPage(oppPage - 1)} data-track="ui.97d473d449.164"
+                >
+                  {t('learn.findOpportunities.pagePrev')}
+                </button>
+                {' '}
+                <button
+                  type="button"
+                  className="lrn-complete-btn"
+                  disabled={oppPage >= (opps?.pages || 1) || oppsLoading}
+                  onClick={() => handleOppPage(oppPage + 1)} data-track="ui.97d473d449.165"
+                >
+                  {t('learn.findOpportunities.pageNext')}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* 829: Shortlist */}
@@ -9815,6 +10141,46 @@ export default function LearnModePage() {
                 {copiedResultLink && (
                   <div className="lrn-learn-item-meta">{t('learn.transitionToWork.resultLinkCopied')}</div>
                 )}
+                {/* G16-B8: the handoff's result links, each URL rendered
+                    as text so a clipboard failure never hides the link. */}
+                {(resultLinks[h.applicationId] || []).length > 0 && (
+                  <div>
+                    <p className="lrn-learn-item-meta">{t('learn.transitionToWork.resultLinksTitle')}</p>
+                    <ul className="lrn-learn-list">
+                      {(resultLinks[h.applicationId] || []).map((link) => {
+                        const url = `${window.location.origin}/learn/application-result/${link.token}`;
+                        return (
+                          <li key={link.id} className="lrn-learn-item">
+                            <div className="lrn-learn-item-url">{url}</div>
+                            <span className="lrn-learn-item-meta">
+                              {t('learn.transitionToWork.resultLinkExpires', { date: new Date(link.expiresAt).toLocaleDateString() })}
+                              {link.revokedAt ? ` · ${t('learn.transitionToWork.resultLinkRevoked')}` : ''}
+                            </span>
+                            {!link.revokedAt && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="lrn-complete-btn"
+                                  onClick={() => handleResultLinkCopy(link.token)} data-track="ui.97d473d449.162"
+                                >
+                                  {t('learn.transitionToWork.resultLinkCopy')}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="lrn-complete-btn"
+                                  disabled={resultLinkRevokeBusy === link.id}
+                                  onClick={() => handleResultLinkRevoke(h.applicationId, link.id)} data-track="ui.97d473d449.163"
+                                >
+                                  {t('learn.transitionToWork.resultLinkRevoke')}
+                                </button>
+                              </>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -10056,95 +10422,49 @@ export default function LearnModePage() {
                       </button>
                     )}
                   </div>
-                  {enrolled && cohortDetailId === cohort.id && (
-                    <div className="lrn-learn-block">
-                      {cohortDetailLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-                      {cohortDetail && (
-                        <>
-                          {/* 843: Group schedule */}
-                          <p className="lrn-learn-subhead">{t('learn.runCohorts.sessionsTitle')}</p>
-                          {cohortDetail.sessions.length === 0 && (
-                            <p className="lrn-program-intro">{t('learn.runCohorts.noSessions')}</p>
-                          )}
-                          {cohortDetail.sessions.map((session) => (
-                            <div key={session.id} className="lrn-learn-item">
-                              <div className="lrn-learn-item-title">{session.title}</div>
-                              <div className="lrn-learn-item-meta">
-                                {new Date(session.scheduledAt).toLocaleString()}
-                                {` · ${session.durationMinutes} min · ${t(`learn.runCohorts.sessionMode_${session.mode}`)} · ${t(`learn.runCohorts.sessionStatus_${session.status}`)}`}
-                              </div>
-                              {session.location && (
-                                <div className="lrn-learn-item-meta">{session.location}</div>
-                              )}
-                              {session.facilitatorName && (
-                                <div className="lrn-learn-item-meta">
-                                  {t('learn.runCohorts.sessionFacilitator', { name: session.facilitatorName })}
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                          {/* 844: Cohort announcement feed */}
-                          <p className="lrn-learn-subhead">{t('learn.runCohorts.announcementsTitle')}</p>
-                          {cohortDetail.announcements.length === 0 && (
-                            <p className="lrn-program-intro">{t('learn.runCohorts.noAnnouncements')}</p>
-                          )}
-                          {cohortDetail.announcements.map((announcement) => (
-                            <div key={announcement.id} className="lrn-learn-item">
-                              <div className="lrn-learn-item-title">{announcement.title}</div>
-                              <div className="lrn-learn-item-meta">{announcement.body}</div>
-                              <div className="lrn-learn-item-meta">
-                                {announcement.authorName || ''} · {new Date(announcement.createdAt).toLocaleDateString()}
-                              </div>
-                            </div>
-                          ))}
-                          {/* 842: Attendance tracker */}
-                          <p className="lrn-learn-subhead">{t('learn.runCohorts.attendanceTitle')}</p>
-                          {cohortDetail.attendance.length === 0 && (
-                            <p className="lrn-program-intro">{t('learn.runCohorts.noAttendance')}</p>
-                          )}
-                          {cohortDetail.attendance.map((row) => (
-                            <div key={row.id} className="lrn-learn-item">
-                              <div className="lrn-learn-item-title">{row.sessionTitle}</div>
-                              <div className="lrn-learn-item-meta">
-                                {t(`learn.runCohorts.attendanceStatus_${row.status}`)}
-                                {row.note ? ` · ${row.note}` : ''}
-                              </div>
-                            </div>
-                          ))}
-                          {/* 845: Completion roster (my row) */}
-                          {cohortDetail.rosterRow && (
-                            <>
-                              <p className="lrn-learn-subhead">{t('learn.runCohorts.rosterTitle')}</p>
-                              <div className="lrn-learn-item">
-                                <div className="lrn-learn-item-meta">
-                                  {t('learn.runCohorts.rosterGuides', { done: cohortDetail.rosterRow.guidesCompleted, total: cohortDetail.rosterRow.guidesTotal })}
-                                </div>
-                                <div className="lrn-learn-item-meta">
-                                  {t('learn.runCohorts.rosterSkills', { count: cohortDetail.rosterRow.verifiedSkills })}
-                                </div>
-                                <div className="lrn-learn-item-meta">
-                                  {cohortDetail.rosterRow.attendance.rate === null
-                                    ? t('learn.runCohorts.rosterAttendanceNone')
-                                    : t('learn.runCohorts.rosterAttendance', { rate: cohortDetail.rosterRow.attendance.rate, sessions: cohortDetail.rosterRow.attendance.sessionsTaken })}
-                                </div>
-                                <div className="lrn-learn-item-meta">
-                                  {cohortDetail.rosterRow.completed
-                                    ? t('learn.runCohorts.rosterCompleted')
-                                    : t('learn.runCohorts.rosterInProgress')}
-                                </div>
-                              </div>
-                            </>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  )}
+                  {enrolled && cohortDetailId === cohort.id && renderCohortDetailPanel()}
                 </div>
               );
             })}
           </div>
           {myCohorts.length === 0 && !cohortLoading && (
             <p className="lrn-program-intro">{t('learn.runCohorts.noMyCohorts')}</p>
+          )}
+          {pastCohorts.length > 0 && (
+            <div className="lrn-learn-block">
+              <p className="lrn-learn-subhead">{t('learn.runCohorts.pastCohortsTitle')}</p>
+              {pastCohorts.map((past) => {
+                const cohort = past.cohort;
+                const full = (cohort.seatsLeft ?? 1) <= 0;
+                return (
+                  <div key={cohort.id} className="lrn-learn-item">
+                    <div className="lrn-learn-item-title">{cohort.name}</div>
+                    <div className="lrn-learn-item-meta">
+                      {t('learn.runCohorts.programLabel', { program: cohort.programSlug || '' })}
+                      {` · ${t('learn.runCohorts.datesLabel', { starts: cohort.startsOn, ends: cohort.endsOn })}`}
+                    </div>
+                    <div className="lrn-learn-actions">
+                      <button
+                        type="button"
+                        className="lrn-learn-cta"
+                        disabled={full || cohortBusy === cohort.id}
+                        onClick={() => handleCohortEnroll(cohort.id)} data-track="ui.97d473d449.141"
+                      >
+                        {t('learn.runCohorts.reEnroll')}
+                      </button>
+                      <button
+                        type="button"
+                        className="lrn-cta-secondary"
+                        onClick={() => handleCohortDetail(cohort.id)} data-track="ui.97d473d449.143"
+                      >
+                        {cohortDetailId === cohort.id ? t('learn.runCohorts.hideDetails') : t('learn.runCohorts.viewDetails')}
+                      </button>
+                    </div>
+                    {cohortDetailId === cohort.id && renderCohortDetailPanel()}
+                  </div>
+                );
+              })}
+            </div>
           )}
         </section>
         )}

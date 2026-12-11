@@ -616,6 +616,21 @@ exports.sendNotification = async ({
       // assessor learns about the change without reopening the app.
       'learn_mentor_reassigned', 'learn_mentor_checkin_requested',
       'learn_program_exit_mentor', 'learn_program_exit_assessor',
+      // G16-A1 (slice 2): the remaining Learn notices email the same
+      // way, so an offline learner, mentor, or assessor learns about
+      // the session, assessment, appeal, reminder, announcement,
+      // handoff, or approval decision without reopening the app.
+      'learn_session_booked', 'learn_session_cancelled',
+      'learn_feedback_received',
+      'learn_assessment_requested', 'learn_assessment_decided',
+      'learn_assessment_declined',
+      'learn_appeal_filed', 'learn_appeal_decided',
+      'learn_reminder_due', 'learn_cohort_announcement',
+      'learn_handoff_created', 'learn_result_link_created',
+      'learn_mentor_approved', 'learn_mentor_rejected',
+      // G16-A8 (slice 5): a reassignment stranded an in-flight
+      // assessment; the assessor learns it can no longer be decided.
+      'learn_assessment_stranded',
       // Logistics campaign review decisions: the organizer learns about
       // Operations approve / request-revisions / reject by email too
       // (non-transactional: respects their email frequency/prefs).
