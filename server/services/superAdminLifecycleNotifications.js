@@ -153,8 +153,8 @@ async function notifySuperAdminsOfBreakGlass({ kind, requestId, sealedBy, unlock
         type: TYPE,
         title: copy.title,
         body: copy.body,
-        linkUrl: ADMIN_ACCOUNTS_URL,
-        metadata: { break_glass: kind, request_id: requestId },
+        action_url: ADMIN_ACCOUNTS_URL,
+        data: { event: `break_glass_${kind}`, break_glass: kind, request_id: requestId },
       });
     }
     return { notified: rows.length };
