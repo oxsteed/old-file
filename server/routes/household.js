@@ -60,6 +60,8 @@ router.post('/tasks/:id/complete', authenticate, ctrl.completeTask);
 router.get('/tasks/triage', authenticate, ctrl.triageTasks);
 router.get('/tasks/history', authenticate, ctrl.taskHistory);
 
+router.get('/members', authenticate, ctrl.listHouseholdMembers);
+router.get('/recipient-documents', authenticate, ctrl.listRecipientDocuments);
 router.get('/documents', authenticate, ctrl.listDocuments);
 router.post('/documents', authenticate, ctrl.createDocument);
 router.post('/documents/:id/forward', authenticate, ctrl.forwardDocument);
