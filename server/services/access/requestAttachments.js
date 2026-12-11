@@ -45,18 +45,29 @@ const EXTENSION_MIME = Object.freeze({
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 });
 
-// What the content sniffer may report for an allowed file. Office files
-// sniff as zip; anything executable, script-like, or a non-office archive
-// is refused even when the extension looks innocent.
-const SNIFFED_ALLOWED = new Set([
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'image/gif',
-  'application/zip',
-]);
-const SNIFFED_ZIP_EXTENSIONS = new Set(['docx', 'xlsx']);
+// What the content sniffer may report for an allowed file, bound to the
+// extension family: a sniffed type that does not match the extension is
+// refused, so a renamed file cannot ride an innocent extension. Modern
+// Office files sniff as zip; legacy .doc/.xls are OLE2 compound files and
+// sniff as application/x-cfb (magic D0 CF 11 E0), allowed only for those
+// two extensions and stored under their Office MIME type, never x-cfb.
+// Plain text and CSV have no magic bytes, so any sniffed type on a
+// .txt/.csv is a mismatch. Anything executable, script-like, or a
+// non-office archive is refused even when the extension looks innocent.
+const SNIFFED_BY_EXTENSION = Object.freeze({
+  pdf: new Set(['application/pdf']),
+  png: new Set(['image/png']),
+  jpg: new Set(['image/jpeg']),
+  jpeg: new Set(['image/jpeg']),
+  webp: new Set(['image/webp']),
+  gif: new Set(['image/gif']),
+  txt: new Set(),
+  csv: new Set(),
+  doc: new Set(['application/x-cfb']),
+  docx: new Set(['application/zip']),
+  xls: new Set(['application/x-cfb']),
+  xlsx: new Set(['application/zip']),
+});
 const SNIFFED_REJECTED = new Set([
   'application/x-msdownload',
   'application/x-executable',
@@ -109,14 +120,15 @@ async function sniffMime(buffer, extension) {
     detected = null;
   }
   if (detected) {
-    if (SNIFFED_REJECTED.has(detected.mime)) {
+    const allowed = SNIFFED_BY_EXTENSION[extension];
+    if (SNIFFED_REJECTED.has(detected.mime) || !allowed || !allowed.has(detected.mime)) {
       throw err(400, 'validation_failed', 'That file type cannot be attached.', { fields: { file: 'type_not_allowed' } });
     }
-    if (detected.mime === 'application/zip' && !SNIFFED_ZIP_EXTENSIONS.has(extension)) {
-      throw err(400, 'validation_failed', 'That file type cannot be attached.', { fields: { file: 'type_not_allowed' } });
-    }
-    if (!SNIFFED_ALLOWED.has(detected.mime)) {
-      throw err(400, 'validation_failed', 'That file type cannot be attached.', { fields: { file: 'type_not_allowed' } });
+    // Zip and CFB are container formats, not the document type: store the
+    // extension's Office MIME type so downloads and previews name the
+    // document, not its container.
+    if (detected.mime === 'application/zip' || detected.mime === 'application/x-cfb') {
+      return EXTENSION_MIME[extension];
     }
     return detected.mime;
   }
@@ -262,4 +274,5 @@ module.exports = {
   listMetadata,
   getRow,
   getSignedDownloadUrl,
+  _internal: { sniffMime },
 };

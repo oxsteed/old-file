@@ -35,7 +35,6 @@ const registry = require('./policyRegistry');
 const resolver = require('./resolver');
 const access = require('./accessService');
 const { loadReviewer } = require('./reviewService');
-const { lookupGrants } = require('../../middleware/adminAuth');
 
 const { err } = access._internal;
 
@@ -258,47 +257,193 @@ async function previewChange(user, { capabilities } = {}) {
   return { previews, totals };
 }
 
-/** D-1070 (892): eligible reviewers for one capability, live from grants. */
-async function eligibleReviewersFor(cap) {
+/**
+ * G17-B14: load every admin and their review-permission grants ONCE, then
+ * evaluate eligibility for all scoped capabilities in memory. The old
+ * audit ran eligibleReviewersFor per capability, and that looped every
+ * admin through loadReviewer (one user query plus one lookupGrants query
+ * per review permission) and lookupGrants again per eligible admin, so
+ * the query count grew with capabilities x admins x permissions.
+ *
+ * Semantics mirror loadReviewer + lookupGrants (adminAuth
+ * GRANT_LOOKUP_SQL) exactly, restricted to the permissions the scoped
+ * capabilities actually need (canReview reads no other permission):
+ *   - direct grant: active, unrevoked, unexpired, permissions contains
+ *     the permission; only a region-free (global) grant puts the
+ *     permission in the reviewer's set.
+ *   - delegated grant: active, unexpired, scopes contains the
+ *     permission, grantor is an active, undeleted admin or super_admin,
+ *     and the grantor holds the permission globally themselves (a
+ *     super_admin grantor needs no grant row). Delegated grants are
+ *     always region-free.
+ *   - grantSource: lookupGrants returned a single row (LIMIT 1, global
+ *     first), so an eligible admin reported one source; when both a
+ *     direct global grant and a delegated grant exist the old pick was
+ *     planner-arbitrary. The batch load prefers 'direct' deterministically.
+ */
+function grantPermissions(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === 'object') return Object.keys(raw);
+  return [];
+}
+
+async function loadEligibilityContext(caps) {
+  const permissions = [...new Set(caps.map((c) => c.reviewPermission))];
   const { rows: users } = await pool.query(
     `SELECT id, first_name, last_name, email, role FROM users
       WHERE role IN ('admin', 'super_admin') AND is_active = TRUE AND deleted_at IS NULL
         AND (is_banned IS NULL OR is_banned = FALSE)
       ORDER BY first_name, last_name, email`,
   );
-  const eligible = [];
-  for (const u of users) {
-    const target = await loadReviewer({ id: u.id });
-    if (!target.role) continue;
-    if (!resolver.canReview(target, { applicant_id: '__none__', capability: cap.key }).allowed) continue;
-    let grantSource = 'super_admin';
-    if (u.role === 'admin') {
-      const grants = await lookupGrants(u.id, cap.reviewPermission);
-      const sources = [...new Set(grants.map((g) => g.grant_source))];
-      grantSource = sources.length ? sources.join('+') : 'none';
+  const adminIds = users.filter((u) => u.role === 'admin').map((u) => u.id);
+  // Per admin: permission -> { directGlobal, delegated }.
+  const byAdmin = new Map(adminIds.map((id) => [String(id), new Map()]));
+  const mark = (adminId, permission, kind) => {
+    const perms = byAdmin.get(String(adminId));
+    if (!perms) return;
+    const entry = perms.get(permission) || { directGlobal: false, delegated: false };
+    entry[kind] = true;
+    perms.set(permission, entry);
+  };
+  if (adminIds.length && permissions.length) {
+    const { rows: direct } = await pool.query(
+      `SELECT grantee_id, permissions, region_id FROM admin_permission_grants
+        WHERE grantee_id = ANY($1::uuid[]) AND permissions ?| $2::text[]
+          AND expires_at > NOW() AND revoked_at IS NULL`,
+      [adminIds, permissions],
+    );
+    for (const g of direct) {
+      if (g.region_id != null) continue; // regional grants never confer review scope
+      for (const perm of grantPermissions(g.permissions)) {
+        if (permissions.includes(perm)) mark(g.grantee_id, perm, 'directGlobal');
+      }
     }
-    eligible.push({ id: String(u.id), displayName: displayName(u), role: u.role, grantSource });
+    const { rows: delegated } = await pool.query(
+      `SELECT d.grantee_admin_id, d.scopes, d.grantor_admin_id, grantor.role AS grantor_role
+         FROM delegation_grants d
+         JOIN users grantor ON grantor.id = d.grantor_admin_id
+        WHERE d.grantee_admin_id = ANY($1::uuid[])
+          AND d.scopes && $2::text[]
+          AND d.status = 'active' AND d.expires_at > NOW()
+          AND grantor.is_active = TRUE AND grantor.deleted_at IS NULL
+          AND grantor.role IN ('admin', 'super_admin')`,
+      [adminIds, permissions],
+    );
+    // Grantor authority: a non-super grantor must hold each delegated
+    // permission globally themselves. One batch read for all grantors.
+    const grantorIds = [...new Set(delegated
+      .filter((d) => d.grantor_role !== 'super_admin')
+      .map((d) => d.grantor_admin_id))];
+    const grantorGlobal = new Map(); // grantor id -> Set of permissions held globally
+    if (grantorIds.length) {
+      const { rows: grantorGrants } = await pool.query(
+        `SELECT grantee_id, permissions FROM admin_permission_grants
+          WHERE grantee_id = ANY($1::uuid[]) AND permissions ?| $2::text[]
+            AND expires_at > NOW() AND revoked_at IS NULL AND region_id IS NULL`,
+        [grantorIds, permissions],
+      );
+      for (const g of grantorGrants) {
+        const held = grantorGlobal.get(String(g.grantee_id)) || new Set();
+        for (const perm of grantPermissions(g.permissions)) {
+          if (permissions.includes(perm)) held.add(perm);
+        }
+        grantorGlobal.set(String(g.grantee_id), held);
+      }
+    }
+    for (const d of delegated) {
+      for (const perm of d.scopes || []) {
+        if (!permissions.includes(perm)) continue;
+        const grantorHolds = d.grantor_role === 'super_admin'
+          || (grantorGlobal.get(String(d.grantor_admin_id)) || new Set()).has(perm);
+        if (grantorHolds) mark(d.grantee_admin_id, perm, 'delegated');
+      }
+    }
   }
-  return eligible;
+  // Build the same reviewer shape loadReviewer returns, per admin.
+  const reviewers = users.map((u) => {
+    const perms = byAdmin.get(String(u.id)) || new Map();
+    const held = new Set([...perms.entries()]
+      .filter(([, e]) => e.directGlobal || e.delegated)
+      .map(([perm]) => perm));
+    return {
+      user: u,
+      reviewer: {
+        id: u.id,
+        role: u.role,
+        isSuper: u.role === 'super_admin',
+        permissions: u.role === 'admin' ? held : new Set(),
+      },
+      grantSourceFor: (permission) => {
+        if (u.role !== 'admin') return 'super_admin';
+        const entry = perms.get(permission);
+        if (!entry) return 'none';
+        if (entry.directGlobal) return 'direct';
+        if (entry.delegated) return 'delegated';
+        return 'none';
+      },
+    };
+  });
+  return { reviewers };
 }
 
 /** D-1070 (892): the eligibility audit. Read-only. */
 async function auditEligibility(user) {
   const scoped = await scopedReviewer(user);
-  const out = [];
-  for (const cap of registry.listCapabilities()) {
-    if (!scoped.caps.has(cap.key)) continue;
-    const eligible = await eligibleReviewersFor(cap);
-    const eligibleIds = new Set(eligible.map((r) => r.id));
-    const { rows: decRows } = await pool.query(
-      `SELECT d.actor_id, COUNT(*)::int AS n, MAX(d.created_at) AS last_at
-         FROM access_request_decisions d JOIN access_requests r ON r.id = d.request_id
-        WHERE r.capability = $1 AND d.actor_type = 'reviewer' AND d.actor_id IS NOT NULL
-        GROUP BY d.actor_id ORDER BY n DESC`,
-      [cap.key],
+  const caps = registry.listCapabilities().filter((c) => scoped.caps.has(c.key));
+  const { reviewers } = await loadEligibilityContext(caps);
+  // One decision-count read for every scoped capability, not one per
+  // capability. Order within a capability matches the old per-capability
+  // query (decision count descending).
+  const { rows: decRows } = caps.length ? await pool.query(
+    `SELECT r.capability, d.actor_id, COUNT(*)::int AS n, MAX(d.created_at) AS last_at
+       FROM access_request_decisions d JOIN access_requests r ON r.id = d.request_id
+      WHERE r.capability = ANY($1::text[]) AND d.actor_type = 'reviewer' AND d.actor_id IS NOT NULL
+      GROUP BY r.capability, d.actor_id ORDER BY r.capability, n DESC`,
+    [caps.map((c) => c.key)],
+  ) : { rows: [] };
+  const decisionsByCap = new Map(caps.map((c) => [c.key, []]));
+  for (const r of decRows) decisionsByCap.get(r.capability)?.push(r);
+
+  // Eligible sets first, so stale deciders (actors no longer eligible)
+  // can be named with one batched user read instead of one query each.
+  const eligibleByCap = new Map();
+  for (const cap of caps) {
+    const eligible = [];
+    for (const entry of reviewers) {
+      if (!entry.reviewer.role) continue;
+      if (!resolver.canReview(entry.reviewer, { applicant_id: '__none__', capability: cap.key }).allowed) continue;
+      eligible.push({
+        id: String(entry.user.id),
+        displayName: displayName(entry.user),
+        role: entry.user.role,
+        grantSource: entry.grantSourceFor(cap.reviewPermission),
+      });
+    }
+    eligibleByCap.set(cap.key, eligible);
+  }
+  const staleActorIds = new Set();
+  for (const cap of caps) {
+    const eligibleIds = new Set(eligibleByCap.get(cap.key).map((r) => r.id));
+    for (const d of decisionsByCap.get(cap.key)) {
+      if (!eligibleIds.has(String(d.actor_id))) staleActorIds.add(d.actor_id);
+    }
+  }
+  const staleUsers = new Map();
+  if (staleActorIds.size) {
+    const { rows: uRows } = await pool.query(
+      'SELECT id, first_name, last_name, email, role FROM users WHERE id = ANY($1::uuid[])',
+      [[...staleActorIds]],
     );
-    const byActor = new Map(decRows.map((r) => [String(r.actor_id), r]));
-    const reviewers = eligible.map((r) => {
+    for (const u of uRows) staleUsers.set(String(u.id), u);
+  }
+
+  const out = [];
+  for (const cap of caps) {
+    const eligible = eligibleByCap.get(cap.key);
+    const eligibleIds = new Set(eligible.map((r) => r.id));
+    const capDecisions = decisionsByCap.get(cap.key);
+    const byActor = new Map(capDecisions.map((r) => [String(r.actor_id), r]));
+    const reviewerRows = eligible.map((r) => {
       const d = byActor.get(r.id);
       return { ...r, decisions: d ? d.n : 0, lastDecisionAt: d ? d.last_at : null };
     });
@@ -307,13 +452,9 @@ async function auditEligibility(user) {
     // role changed, account gone). Their decisions stand; the flag says
     // they cannot decide the next one.
     const stale = [];
-    for (const d of decRows) {
+    for (const d of capDecisions) {
       if (eligibleIds.has(String(d.actor_id))) continue;
-      const { rows: uRows } = await pool.query(
-        'SELECT id, first_name, last_name, email, role FROM users WHERE id = $1',
-        [d.actor_id],
-      );
-      const u = uRows[0];
+      const u = staleUsers.get(String(d.actor_id));
       stale.push({
         id: String(d.actor_id),
         displayName: u ? displayName(u) : null,
@@ -326,7 +467,7 @@ async function auditEligibility(user) {
       capability: cap.key,
       reviewPermission: cap.reviewPermission,
       applicantMayRequest: cap.applicantMayRequest,
-      eligibleReviewers: reviewers,
+      eligibleReviewers: reviewerRows,
       staleDeciders: stale,
       gap: eligible.length === 0,
     });
@@ -360,26 +501,26 @@ async function recordVersion(user, { capability, note = null } = {}) {
   if (note !== undefined && note !== null && (typeof note !== 'string' || note.length > 1000)) {
     throw err(400, 'validation_failed', 'Note is too long.', { fields: { note: 'invalid' } });
   }
-  const { rows: existing } = await pool.query(
-    `SELECT v.*, NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS recorded_by_name
-       FROM access_policy_versions v LEFT JOIN users u ON u.id = v.recorded_by
-      WHERE v.capability = $1 AND v.version = $2`,
-    [cap.key, cap.version],
-  );
-  if (existing[0]) return { recorded: false, version: versionView(existing[0], null) };
-  const { rows } = await pool.query(
+  // G17-B17: insert-first with ON CONFLICT DO NOTHING. The old
+  // check-then-insert raced: two concurrent recorders both saw no row,
+  // and the loser hit the (capability, version) unique constraint as a
+  // 500. Now the loser re-reads the winner's row and reports
+  // recorded:false, the same answer a sequential repeat gets.
+  const { rows: inserted } = await pool.query(
     `INSERT INTO access_policy_versions (capability, version, form, activation_requirements, recorded_by, note)
      VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $6)
-     RETURNING *`,
+     ON CONFLICT (capability, version) DO NOTHING
+     RETURNING id`,
     [cap.key, cap.version, JSON.stringify({ fields: cap.form.fields }), JSON.stringify(cap.activationRequirements), user.id, note],
   );
   const { rows: named } = await pool.query(
     `SELECT v.*, NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS recorded_by_name
        FROM access_policy_versions v LEFT JOIN users u ON u.id = v.recorded_by
-      WHERE v.id = $1`,
-    [rows[0].id],
+      WHERE v.capability = $1 AND v.version = $2`,
+    [cap.key, cap.version],
   );
-  return { recorded: true, version: versionView(named[0], null) };
+  if (!named[0]) throw err(409, 'version_record_conflict', 'That version could not be recorded. Try again.');
+  return { recorded: inserted.length > 0, version: versionView(named[0], null) };
 }
 
 /** D-1071 (893): recorded version history for a capability, newest first. */
@@ -535,7 +676,15 @@ async function computeRollbackPlan(user, capability, targetVersion) {
   return { plan };
 }
 
-/** D-1073 (895): save a computed rollback plan. Idempotent per target. */
+/**
+ * D-1073 (895): save a computed rollback plan. Idempotent per target.
+ * G17-B17: insert-first with ON CONFLICT DO NOTHING, so concurrent
+ * savers cannot race the (capability, target_version) unique constraint
+ * into a 500; the loser re-reads the winner's plan. A plan saved against
+ * an older current version is returned flagged stale (its affected
+ * counts describe that older version, not the live one), never silently
+ * presented as current.
+ */
 async function saveRollbackPlan(user, { capability, targetVersion, note = null } = {}) {
   const scoped = await scopedReviewer(user);
   const cap = requireCapabilityInScope(scoped, capability);
@@ -543,25 +692,34 @@ async function saveRollbackPlan(user, { capability, targetVersion, note = null }
     throw err(400, 'validation_failed', 'Note is too long.', { fields: { note: 'invalid' } });
   }
   const { plan } = await computeRollbackPlan(user, capability, targetVersion);
+  const { rows: inserted } = await pool.query(
+    `INSERT INTO access_policy_rollback_plans (capability, target_version, current_version, plan, planned_by, note)
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6)
+     ON CONFLICT (capability, target_version) DO NOTHING
+     RETURNING *`,
+    [cap.key, targetVersion, cap.version, JSON.stringify(plan), user.id, note],
+  );
+  if (inserted[0]) return { saved: true, stale: false, plan: planView(inserted[0], cap.version) };
   const { rows: existing } = await pool.query(
     'SELECT * FROM access_policy_rollback_plans WHERE capability = $1 AND target_version = $2',
     [cap.key, targetVersion],
   );
-  if (existing[0]) return { saved: false, plan: planView(existing[0]) };
-  const { rows } = await pool.query(
-    `INSERT INTO access_policy_rollback_plans (capability, target_version, current_version, plan, planned_by, note)
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6) RETURNING *`,
-    [cap.key, targetVersion, cap.version, JSON.stringify(plan), user.id, note],
-  );
-  return { saved: true, plan: planView(rows[0]) };
+  if (!existing[0]) throw err(409, 'rollback_plan_conflict', 'That plan could not be saved. Try again.');
+  const view = planView(existing[0], cap.version);
+  return { saved: false, stale: view.stale, plan: view };
 }
 
-function planView(row) {
+function planView(row, liveCurrentVersion = null) {
   return {
     id: String(row.id),
     capability: row.capability,
     targetVersion: row.target_version,
+    // currentVersion is the version the plan was computed against (the
+    // stored row), kept for backward compatibility. liveCurrentVersion
+    // is the registry version now; stale flags a mismatch between them.
     currentVersion: row.current_version,
+    liveCurrentVersion,
+    stale: liveCurrentVersion != null && row.current_version !== liveCurrentVersion,
     plan: row.plan,
     plannedBy: row.planned_by ? String(row.planned_by) : null,
     note: row.note || null,
@@ -577,7 +735,7 @@ async function listRollbackPlans(user, capability) {
     'SELECT * FROM access_policy_rollback_plans WHERE capability = $1 ORDER BY planned_at DESC, id DESC',
     [cap.key],
   );
-  return { capability: cap.key, currentVersion: cap.version, plans: rows.map(planView) };
+  return { capability: cap.key, currentVersion: cap.version, plans: rows.map((r) => planView(r, cap.version)) };
 }
 
 module.exports = {

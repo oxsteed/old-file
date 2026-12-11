@@ -70,6 +70,7 @@ const DELIVERY_ROW = {
 };
 const WEBHOOK_ROW = {
   id: WEBHOOK_ID,
+  business_id: 7,
   webhook_url: 'https://hooks.example.test/deliver',
   custom_headers: { 'X-Custom': 'yes' },
   timeout_seconds: 10,
@@ -302,6 +303,7 @@ describe('runWebhookRetryWorker', () => {
       }
       if (text.includes('FROM webhook_delivery_log d')) return { rows: dueRows };
       if (text.includes('FROM business_webhooks')) return { rows: webhookRow ? [webhookRow] : [] };
+      if (text.includes('COUNT(*)::int')) return { rows: [{ n: 2 }] };
       if (text.includes("retry budget exhausted")) return { rows: [] };
       if (text.includes('UPDATE webhook_delivery_log')) return { rows: [helperUpdatedRow] };
       return { rows: [] };
@@ -344,7 +346,13 @@ describe('runWebhookRetryWorker', () => {
       expect.objectContaining({
         type: 'webhook_delivery_failed',
         severity: 'warning',
-        details: { deliveryId: dueRow.id },
+        dedupeKey: `webhook_delivery_failed:7:${dueRow.webhook_id}`,
+        details: expect.objectContaining({
+          businessId: 7,
+          webhookId: dueRow.webhook_id,
+          deliveryId: dueRow.id,
+          failureCount: 2,
+        }),
       })
     );
   });

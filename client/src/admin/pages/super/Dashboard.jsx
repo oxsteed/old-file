@@ -220,7 +220,12 @@ export default function SuperDashboard() {
       await adminApi.post(`/monitoring/incidents/${resolveTarget}/resolve`, { resolutionNotes: note });
       reloadAux();
     } catch (err) {
-      throw new Error(err?.response?.data?.error || t('superDashboard.incidentUpdateFailed'));
+      const data = err?.response?.data;
+      throw new Error(
+        data?.missing?.length
+          ? `${data.error} (${data.missing.join(', ')})`
+          : (data?.error || t('superDashboard.incidentUpdateFailed'))
+      );
     } finally {
       setIncidentActionId(null);
     }

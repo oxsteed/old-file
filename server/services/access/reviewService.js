@@ -79,7 +79,9 @@ function toReviewerView(row, { includeAnswers = true } = {}) {
     // D-1032/D-1033 (Group 17 slice 1): derived live at read time, never
     // stored. Null priority on a non-actionable row.
     priority: triage.accessPriority(row),
-    ageSeconds: triage.ageSeconds(row.submitted_at),
+    // G17-A7: age from the earlier of created_at/submitted_at, so a
+    // resubmission does not reset the wait (see triage.caseAgeStart).
+    ageSeconds: triage.ageSeconds(triage.caseAgeStart(row)),
     // D-1046/D-1047 (Group 17 slice 4, 868/869): the open information
     // round's due date and reminder state, from the lateral join in
     // REVIEW_SELECT. Null when no round is open.
@@ -372,6 +374,12 @@ async function getForReview(user, id) {
       ...a,
       canDownload: !a.restricted || reviewer.isSuper
         || (row.assigned_reviewer_id && String(row.assigned_reviewer_id) === String(user.id)),
+      // G17-A9: toggling the restriction is the case owner's act (or a
+      // super_admin's; anyone in scope while unclaimed), mirroring the
+      // decide gate. The client disables the toggle when false; the
+      // server re-checks in setAttachmentRestricted.
+      canRestrict: !row.assigned_reviewer_id
+        || String(row.assigned_reviewer_id) === String(user.id) || reviewer.isSuper,
     })),
     // D-1055 (Group 17 slice 6, 877): the reviewer-only private note.
     // Never present in any applicant view.
@@ -453,6 +461,14 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
     const authority = row ? resolver.canReview(reviewer, row) : { allowed: false };
     if (!row || !authority.allowed) {
       if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
+      // G17-A14: the capability was retired from the registry after the
+      // application was filed. Approving it would dereference a missing
+      // capability (and mint a grant for access that no longer exists),
+      // so the approve is refused honestly instead of hiding the case
+      // behind a 404 or crashing on cap.version.
+      if (row && authority.reason === 'unknown_capability' && action === 'approve') {
+        throw err(409, 'unknown_capability', 'This application type is no longer available, so it cannot be approved.');
+      }
       throw err(404, 'access_request_not_found', 'Application not found.');
     }
     assertVersion(row, expectedVersion);
@@ -487,6 +503,10 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
     const cap = registry.getCapability(row.capability);
     let audienceChange = null;
     if (action === 'approve') {
+      // G17-A14: defense in depth behind the authority check above; the
+      // grant insert below reads cap.version, so a retired capability
+      // must never reach it.
+      if (!cap) throw err(409, 'unknown_capability', 'This application type is no longer available, so it cannot be approved.');
       // Re-validate against the CURRENT policy; a changed policy needs new facts.
       if (row.policy_version !== cap.version) throw err(409, 'policy_changed', 'The policy changed; request updated information first.');
       const check = lifecycle.validateAnswers(row.capability, row.answers || {}, { mode: 'submit' });
@@ -892,7 +912,7 @@ async function editPublicReason(user, id, { reasonCode, expectedVersion } = {}, 
  * transition, and a history row would force a version bump on every
  * save. The notes table's updated_by/updated_at is the audit trail.
  */
-async function savePrivateNote(user, id, { note } = {}) {
+async function savePrivateNote(user, id, { note, expectedVersion } = {}) {
   if (!/^\d{1,18}$/.test(String(id))) throw err(404, 'access_request_not_found', 'Application not found.');
   const reviewer = await loadReviewer(user);
   const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [id]);
@@ -901,7 +921,10 @@ async function savePrivateNote(user, id, { note } = {}) {
     if (row && resolver.canReview(reviewer, row).reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
     throw err(404, 'access_request_not_found', 'Application not found.');
   }
-  const saved = await privateNotes.saveNote('access', row.id, user.id, note);
+  // G17-B11: expectedVersion is the note version the reviewer read
+  // (null when there was no note). A mismatch 409s with the current
+  // note instead of silently overwriting another reviewer's save.
+  const saved = await privateNotes.saveNote('access', row.id, user.id, note, pool, { expectedVersion });
   return { status: 200, body: { privateNote: saved } };
 }
 
@@ -923,6 +946,15 @@ async function setAttachmentRestricted(user, requestId, attachmentId, { restrict
     if (!row || !authority.allowed) {
       if (row && authority.reason === 'self_review_forbidden') throw err(403, 'self_review_forbidden', 'You cannot review your own application.');
       throw err(404, 'access_request_not_found', 'Application not found.');
+    }
+    // G17-A9: the restriction toggle bumps the case version and writes
+    // history, so it is the case owner's act like decide/escalate. A
+    // non-owner in scope could otherwise churn another reviewer's case
+    // (and lock the owner out of a restricted file's download by
+    // restricting it, or expose it by lifting the restriction).
+    if (row.assigned_reviewer_id
+      && String(row.assigned_reviewer_id) !== String(user.id) && !reviewer.isSuper) {
+      throw err(403, 'not_case_owner', 'Only the case owner or a super admin can change file restrictions.');
     }
     const attachment = await attachments.getRow(requestId, attachmentId, client);
     if (!attachment) throw err(404, 'attachment_not_found', 'File not found.');
@@ -1045,8 +1077,22 @@ async function linkDuplicate(user, id, { duplicateOfId, expectedVersion, note = 
     if (target.capability !== row.capability || target.subject_key !== row.subject_key) {
       throw err(400, 'validation_failed', 'A duplicate must be the same kind of application on the same subject.', { fields: { duplicateOfId: 'not_a_duplicate' } });
     }
-    if (target.duplicate_of_id && String(target.duplicate_of_id) === String(row.id)) {
-      throw err(409, 'duplicate_cycle', 'Those two cases already link to each other.');
+    // G17-A13: refuse any link that closes a circle, not only a direct
+    // 2-cycle. Walk the target's duplicate chain (A -> B -> C); linking
+    // this case to the target closes a cycle when the walk reaches this
+    // case. UNION (not UNION ALL) deduplicates, so a pre-existing cycle
+    // in stored data terminates instead of recursing forever.
+    const { rows: chain } = await client.query(
+      `WITH RECURSIVE chain AS (
+         SELECT id, duplicate_of_id FROM access_requests WHERE id = $1
+         UNION
+         SELECT r.id, r.duplicate_of_id FROM access_requests r
+           JOIN chain c ON r.id = c.duplicate_of_id
+       ) SELECT id FROM chain`,
+      [duplicateOfId],
+    );
+    if (chain.some((r) => String(r.id) === String(row.id))) {
+      throw err(409, 'duplicate_cycle', 'Those cases already link in a circle.');
     }
     // Linking to the same target twice is a no-op, not a second history row.
     if (row.duplicate_of_id && String(row.duplicate_of_id) === String(duplicateOfId)) {

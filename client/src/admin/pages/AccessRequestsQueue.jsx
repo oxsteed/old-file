@@ -178,6 +178,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
         : code === 'not_case_owner' ? 'admin.errors.notOwner'
         : code === 'decision_not_permitted' ? 'admin.errors.notPermitted'
           : code === 'request_version_conflict' ? 'errors.versionConflict'
+            : code === 'unknown_capability' ? 'admin.errors.unknownCapability'
             : code === 'policy_changed' ? 'admin.policyChanged'
               : code === 'validation_failed' ? 'errors.validation'
                 : 'errors.generic';
@@ -317,6 +318,11 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
   const [editReasonBusy, setEditReasonBusy] = useState(false);
   const [privateNote, setPrivateNote] = useState(data.privateNote?.note || '');
   const [privateNoteBusy, setPrivateNoteBusy] = useState(false);
+  // G17-B11: the note version this reviewer read. Saving names it, so
+  // a note another reviewer saved in the meantime is never silently
+  // overwritten; a 409 carries the current note to review first.
+  const [privateNoteVersion, setPrivateNoteVersion] = useState(data.privateNote?.version ?? null);
+  const [privateNoteConflict, setPrivateNoteConflict] = useState(null);
   const [preview, setPreview] = useState(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [retentionSummary, setRetentionSummary] = useState(null);
@@ -342,11 +348,23 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
     if (privateNoteBusy) return;
     setPrivateNoteBusy(true);
     try {
-      await accessAPI.reviewSavePrivateNote(req.id, { note: privateNote });
+      const saved = await accessAPI.reviewSavePrivateNote(req.id, { note: privateNote, expectedVersion: privateNoteVersion });
+      setPrivateNoteVersion(saved?.privateNote?.version ?? null);
+      setPrivateNoteConflict(null);
       toast.success(t('progressiveAccess.admin.privateNote.saved', { ns: NS }));
       onReload();
-    } catch {
-      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } catch (err) {
+      if (errorCode(err) === 'private_note_conflict') {
+        // Keep the draft, show the newer saved note, and re-base the
+        // expected version on it: saving again is now an informed
+        // overwrite, not a silent one.
+        const current = err?.response?.data?.current || null;
+        setPrivateNoteConflict(current || { note: null });
+        setPrivateNoteVersion(current?.version ?? null);
+        toast.error(t('progressiveAccess.admin.privateNote.conflict', { ns: NS }));
+      } else {
+        toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+      }
     } finally {
       setPrivateNoteBusy(false);
     }
@@ -360,7 +378,8 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
       onReload();
     } catch (err) {
       const code = errorCode(err);
-      toast.error(t(code === 'request_version_conflict' ? 'progressiveAccess.errors.versionConflict' : 'progressiveAccess.errors.generic', { ns: NS }));
+      toast.error(t(code === 'not_case_owner' ? 'progressiveAccess.admin.errors.notOwner'
+        : code === 'request_version_conflict' ? 'progressiveAccess.errors.versionConflict' : 'progressiveAccess.errors.generic', { ns: NS }));
       if (code === 'request_version_conflict') showConflict(err);
     } finally {
       setRestrictBusy(null);
@@ -621,7 +640,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                 <span className="flex gap-2">
                   <button
                     type="button"
-                    disabled={restrictBusy === a.id}
+                    disabled={restrictBusy === a.id || a.canRestrict === false}
                     onClick={() => setAttachmentRestricted(a, !a.restricted)}
                     className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
                     data-track="ui.admin.access_requests.attachment_restrict"
@@ -645,6 +664,9 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               </li>
             ))}
           </ul>
+        )}
+        {(data.attachments || []).some((a) => a.canRestrict === false) && (
+          <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.attachments.restrictOwnerOnly', { ns: NS })}</p>
         )}
       </section>
 
@@ -676,6 +698,17 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
         <h3 id="ar-private-note" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.privateNote.title', { ns: NS })}</h3>
         <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.privateNote.help', { ns: NS })}</p>
         <textarea className={cls} rows={2} maxLength={2000} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder={t('progressiveAccess.admin.privateNote.placeholder', { ns: NS })} />
+        {privateNoteConflict && (
+          <div role="alert" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100">
+            <p>{t('progressiveAccess.admin.privateNote.conflict', { ns: NS })}</p>
+            {privateNoteConflict.note && (
+              <>
+                <p className="mt-1 font-semibold">{t('progressiveAccess.admin.privateNote.currentSaved', { ns: NS })}</p>
+                <p dir="auto">{privateNoteConflict.note}</p>
+              </>
+            )}
+          </div>
+        )}
         <button
           type="button"
           disabled={privateNoteBusy}
@@ -1111,6 +1144,8 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
   // retention summary render on any row.
   const [decisionNoteEdit, setDecisionNoteEdit] = useState('');
   const [provPrivateNote, setProvPrivateNote] = useState('');
+  const [provPrivateNoteVersion, setProvPrivateNoteVersion] = useState(null);
+  const [provPrivateNoteConflict, setProvPrivateNoteConflict] = useState(null);
   const [provPreview, setProvPreview] = useState(null);
   const [provPreviewBusy, setProvPreviewBusy] = useState(false);
   const [provRetention, setProvRetention] = useState(null);
@@ -1119,6 +1154,8 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (provDetail) {
       setDecisionNoteEdit(provDetail.request?.decisionNote || '');
       setProvPrivateNote(provDetail.privateNote?.note || '');
+      setProvPrivateNoteVersion(provDetail.privateNote?.version ?? null);
+      setProvPrivateNoteConflict(null);
       setProvPreview(null);
       setProvRetention(null);
     }
@@ -1143,10 +1180,18 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (busy === 'private-note') return;
     setBusy('private-note');
     try {
-      await adminSaveProvisioningPrivateNote(req.id, provPrivateNote);
+      const saved = await adminSaveProvisioningPrivateNote(req.id, provPrivateNote, provPrivateNoteVersion);
+      setProvPrivateNoteVersion(saved?.privateNote?.version ?? null);
+      setProvPrivateNoteConflict(null);
       toast.success(t('progressiveAccess.admin.privateNote.saved', { ns: NS }));
-      await loadDetail();
-    } catch { toast.error(t('progressiveAccess.errors.generic', { ns: NS })); }
+    } catch (err) {
+      if (errorCode(err) === 'private_note_conflict') {
+        const current = err?.response?.data?.current || null;
+        setProvPrivateNoteConflict(current || { note: null });
+        setProvPrivateNoteVersion(current?.version ?? null);
+        toast.error(t('progressiveAccess.admin.privateNote.conflict', { ns: NS }));
+      } else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    }
     finally { setBusy(null); }
   };
   const loadProvPreview = async () => {
@@ -1181,6 +1226,12 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     const code = errorCode(err);
     if (code === 'request_version_conflict') {
       toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
+      onChanged();
+    } else if (code === 'not_case_owner') {
+      // G17-B6/G19R2-B1: a claimed case routes only through its owner
+      // or a super admin; the controls hide via the can* flags, and a
+      // stale render still gets the named reason, not a generic error.
+      toast.error(t('progressiveAccess.admin.errors.notOwner', { ns: NS }));
       onChanged();
     } else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
   };
@@ -1752,6 +1803,17 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     onChange={(e) => setProvPrivateNote(e.target.value)}
                     placeholder={t('progressiveAccess.admin.privateNote.placeholder', { ns: NS })}
                   />
+                  {provPrivateNoteConflict && (
+                    <div role="alert" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+                      <p>{t('progressiveAccess.admin.privateNote.conflict', { ns: NS })}</p>
+                      {provPrivateNoteConflict.note && (
+                        <>
+                          <p className="mt-1 font-semibold">{t('progressiveAccess.admin.privateNote.currentSaved', { ns: NS })}</p>
+                          <p dir="auto">{provPrivateNoteConflict.note}</p>
+                        </>
+                      )}
+                    </div>
+                  )}
                   <button
                     type="button"
                     disabled={busy === 'private-note'}
@@ -1933,7 +1995,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         </button>
                       </div>
                     )}
-                    {req.status === 'approved' && !req.approvedScope && !req.canHandoff && (
+                    {req.status === 'approved' && !req.approvedScope && !req.canHandoff && req.canSetManifest && (
                       <div className="mt-2 space-y-2">
                         <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</p>
                         <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.help', { ns: NS })}</p>
@@ -2278,6 +2340,7 @@ function GrantChangesSection({ t, locale }) {
                         {t(`progressiveAccess.admin.grantChanges.actions.${item.change.action}`, { ns: NS, defaultValue: item.change.action })}
                         {item.change.reasonCode ? ` · ${item.change.reasonCode}` : ''}
                         {item.change.createdAt ? ` · ${new Date(item.change.createdAt).toLocaleDateString()}` : ''}
+                        {item.change.note ? <span dir="auto">{` · ${item.change.note}`}</span> : ''}
                       </span>
                     )}
                     {item.grant.expiresAt && (
@@ -2323,6 +2386,7 @@ function GrantChangesSection({ t, locale }) {
                         {t(`progressiveAccess.admin.grantChanges.actions.${c.action}`, { ns: NS, defaultValue: c.action })}
                         {` · ${c.fromStatus} → ${c.toStatus}`}
                         {c.reasonCode ? ` · ${c.reasonCode}` : ''}
+                        {c.note ? ` · ${c.note}` : ''}
                         {c.createdAt ? ` · ${new Date(c.createdAt).toLocaleDateString()}` : ''}
                         {c.followup ? ` · ${t(`progressiveAccess.admin.grantChanges.followup.${c.followup.status}`, { ns: NS, defaultValue: c.followup.status })}` : ''}
                       </li>
@@ -2590,7 +2654,18 @@ function PolicySection({ t, i18n }) {
     setRollbackBusy(true);
     try {
       const d = await accessAPI.reviewPolicySaveRollbackPlan({ capability, targetVersion: rollbackTarget, note: rollbackNote.trim() || null });
-      toast.success(t(d.saved ? 'progressiveAccess.admin.policy.rollback.saved' : 'progressiveAccess.admin.policy.rollback.alreadySaved', { ns: NS }));
+      // G17-B17: an existing plan saved against an older current version
+      // comes back flagged stale; warn instead of a plain success toast.
+      if (d.stale && d.plan) {
+        toast.error(t('progressiveAccess.admin.policy.rollback.stalePlan', {
+          ns: NS,
+          date: new Date(d.plan.plannedAt).toLocaleDateString(),
+          plannedVersion: d.plan.currentVersion,
+          currentVersion: d.plan.liveCurrentVersion,
+        }));
+      } else {
+        toast.success(t(d.saved ? 'progressiveAccess.admin.policy.rollback.saved' : 'progressiveAccess.admin.policy.rollback.alreadySaved', { ns: NS }));
+      }
       setRollbackNote('');
       await loadRollbackPlans(capability);
     } catch {
@@ -2965,7 +3040,19 @@ function PolicySection({ t, i18n }) {
               <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.rollback.plans', { ns: NS })}</p>
               <ul className="mt-1 space-y-1 text-sm text-gray-700 dark:text-gray-200">
                 {rollbackPlans.map((p) => (
-                  <li key={p.id}>{`${p.targetVersion} · ${p.currentVersion} · ${new Date(p.plannedAt).toLocaleDateString()}${p.note ? ` · ${p.note}` : ''}`}</li>
+                  <li key={p.id}>
+                    {`${p.targetVersion} · ${p.currentVersion} · ${new Date(p.plannedAt).toLocaleDateString()}${p.note ? ` · ${p.note}` : ''}`}
+                    {p.stale && (
+                      <span className="block text-xs font-medium text-amber-700 dark:text-amber-300">
+                        {t('progressiveAccess.admin.policy.rollback.stalePlan', {
+                          ns: NS,
+                          date: new Date(p.plannedAt).toLocaleDateString(),
+                          plannedVersion: p.currentVersion,
+                          currentVersion: p.liveCurrentVersion,
+                        })}
+                      </span>
+                    )}
+                  </li>
                 ))}
               </ul>
             </div>
@@ -3431,6 +3518,13 @@ export default function AccessRequestsQueue() {
   // the exception tracker for the provisioning half.
   const [provTeam, setProvTeam] = useState('');
   const [provTracker, setProvTracker] = useState(null);
+  // G17-B9: tracker load failure is shown with a retry instead of
+  // silently rendering nothing; the issuance filter narrows the loaded
+  // tracker rows, and a row click opens that case in place.
+  const [provTrackerFailed, setProvTrackerFailed] = useState(false);
+  const [provTrackerIssuance, setProvTrackerIssuance] = useState('');
+  const [provTrackerCase, setProvTrackerCase] = useState(null);
+  const [provTrackerCaseBusy, setProvTrackerCaseBusy] = useState(null);
   // D-1036 (Group 17 slice 2, 858): owner filter for the provisioning half.
   const [provOwner, setProvOwner] = useState('all');
   const [provCursor, setProvCursor] = useState(null);
@@ -3458,9 +3552,33 @@ export default function AccessRequestsQueue() {
   }, []);
 
   const loadProvTracker = useCallback(async () => {
-    try { setProvTracker(await adminListProvisioningExceptions()); }
-    catch { setProvTracker(null); }
+    try {
+      setProvTracker(await adminListProvisioningExceptions());
+      setProvTrackerFailed(false);
+    } catch (err) {
+      setProvTracker(null);
+      // A 403 is the scope answer loadProvisioning already surfaces as
+      // the out-of-scope note, not a tracker failure to retry.
+      setProvTrackerFailed(err?.response?.status !== 403);
+    }
   }, []);
+
+  // G17-B9: open the tracker row's case with the same ProvisioningRow
+  // the queue list renders, fetched by id because the case may sit
+  // outside the queue's current status filter or page.
+  const openProvTrackerCase = useCallback(async (requestId) => {
+    if (!requestId || provTrackerCaseBusy) return;
+    setProvTrackerCaseBusy(requestId);
+    try {
+      const detail = await adminGetProvisioningRequest(requestId);
+      setProvTrackerCase(detail?.request || null);
+      if (!detail?.request) toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setProvTrackerCaseBusy(null);
+    }
+  }, [provTrackerCaseBusy, t]);
 
   const loadProvisioning = useCallback(async (after = null) => {
     setProvFailed(false);
@@ -3507,7 +3625,9 @@ export default function AccessRequestsQueue() {
         toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
         return { ok: false, conflict: err?.response?.data?.current || null };
       }
-      toast.error(t(code === 'not_case_owner' ? 'progressiveAccess.admin.errors.notOwner' : 'progressiveAccess.errors.generic', { ns: NS }));
+      toast.error(t(code === 'not_case_owner' ? 'progressiveAccess.admin.errors.notOwner'
+        : code === 'applicant_inactive' ? 'progressiveAccess.admin.errors.applicantInactive'
+          : 'progressiveAccess.errors.generic', { ns: NS }));
       return { ok: false };
     } finally {
       setProvBusy(null);
@@ -3695,37 +3815,74 @@ export default function AccessRequestsQueue() {
             </select>
           </label>
         </div>
-        {provTracker && (
+        {(provTracker || provTrackerFailed) && (() => {
+          // G17-B9: the issuance filter narrows the tracker rows already
+          // loaded (the server caps each list at 100); it is not a queue
+          // query, so it never hides rows the tracker did not return.
+          const trackerExceptions = (provTracker?.exceptions || [])
+            .filter((ex) => !provTrackerIssuance || ex.issuanceStatus === provTrackerIssuance);
+          const trackerStalled = (provTracker?.stalled || [])
+            .filter((r) => !provTrackerIssuance || r.issuanceStatus === provTrackerIssuance);
+          const trackerEmpty = (provTracker?.exceptions.length || 0) === 0
+            && (provTracker?.stalled.length || 0) === 0;
+          const trackerRowCls = 'block w-full rounded-md px-2 py-1.5 text-start text-xs text-gray-600 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-800';
+          return (
           <div className="mb-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-            <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.tracker.title', { ns: NS })}</p>
-            {provTracker.exceptions.length === 0 && provTracker.stalled.length === 0 ? (
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.tracker.title', { ns: NS })}</p>
+              {provTracker && !trackerEmpty && (
+                <label className="text-xs text-gray-700 dark:text-gray-200">
+                  {t('progressiveAccess.admin.provisioning.tracker.issuanceFilter', { ns: NS })}
+                  <select className={`${selectCls} block`} value={provTrackerIssuance} onChange={(e) => setProvTrackerIssuance(e.target.value)} data-track="ui.admin.access_requests.provisioning_tracker_issuance_filter">
+                    <option value="">{t('progressiveAccess.admin.all', { ns: NS })}</option>
+                    {['not_started', 'pending', 'issued', 'failed'].map((s) => (
+                      <option key={s} value={s}>{t(`progressiveAccess.provisioning.issuance.${s}`, { ns: NS })}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            {provTrackerFailed ? (
+              <div role="alert" className="mt-2 space-y-2 text-sm">
+                <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.loadFailed', { ns: NS })}</p>
+                <button type="button" onClick={() => loadProvTracker()} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-900 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.provisioning_tracker_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
+              </div>
+            ) : trackerEmpty ? (
               <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.empty', { ns: NS })}</p>
+            ) : trackerExceptions.length === 0 && trackerStalled.length === 0 ? (
+              <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.filteredEmpty', { ns: NS })}</p>
             ) : (
               <>
-                {provTracker.exceptions.length > 0 && (
+                {trackerExceptions.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.tracker.open', { ns: NS })}</p>
-                    <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
-                      {provTracker.exceptions.map((ex) => (
-                        <li key={ex.id} dir="auto">
-                          {ex.reason}
-                          {` · ${t(`progressiveAccess.provisioning.kinds.${ex.kind}`, { ns: NS, defaultValue: ex.kind })}`}
-                          {ex.applicantName ? ` · ${ex.applicantName}` : ''}
-                          {ex.reportedAt ? ` · ${new Date(ex.reportedAt).toLocaleDateString()}` : ''}
+                    <ul className="mt-1 space-y-1">
+                      {trackerExceptions.map((ex) => (
+                        <li key={ex.id}>
+                          <button type="button" disabled={provTrackerCaseBusy === ex.requestId} onClick={() => openProvTrackerCase(ex.requestId)} aria-label={t('progressiveAccess.admin.provisioning.tracker.openCase', { ns: NS })} className={trackerRowCls} data-track="ui.admin.access_requests.provisioning_tracker_open">
+                            <span dir="auto">{ex.reason}</span>
+                            {` · ${t(`progressiveAccess.provisioning.kinds.${ex.kind}`, { ns: NS, defaultValue: ex.kind })}`}
+                            {ex.issuanceStatus ? ` · ${t(`progressiveAccess.provisioning.issuance.${ex.issuanceStatus}`, { ns: NS, defaultValue: ex.issuanceStatus })}` : ''}
+                            {ex.applicantName ? ` · ${ex.applicantName}` : ''}
+                            {ex.reportedAt ? ` · ${new Date(ex.reportedAt).toLocaleDateString()}` : ''}
+                          </button>
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
-                {provTracker.stalled.length > 0 && (
+                {trackerStalled.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.tracker.stalled', { ns: NS })}</p>
-                    <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
-                      {provTracker.stalled.map((r) => (
+                    <ul className="mt-1 space-y-1">
+                      {trackerStalled.map((r) => (
                         <li key={r.id}>
-                          {t(`progressiveAccess.provisioning.kinds.${r.kind}`, { ns: NS, defaultValue: r.kind })}
-                          {r.applicantName ? ` · ${r.applicantName}` : ''}
-                          {r.handoffAt ? ` · ${t('progressiveAccess.admin.provisioning.tracker.stalledFor', { ns: NS, days: Math.max(0, Math.floor((Date.now() - new Date(r.handoffAt).getTime()) / 86400000)) })}` : ''}
+                          <button type="button" disabled={provTrackerCaseBusy === r.id} onClick={() => openProvTrackerCase(r.id)} aria-label={t('progressiveAccess.admin.provisioning.tracker.openCase', { ns: NS })} className={trackerRowCls} data-track="ui.admin.access_requests.provisioning_tracker_open">
+                            {t(`progressiveAccess.provisioning.kinds.${r.kind}`, { ns: NS, defaultValue: r.kind })}
+                            {r.issuanceStatus ? ` · ${t(`progressiveAccess.provisioning.issuance.${r.issuanceStatus}`, { ns: NS, defaultValue: r.issuanceStatus })}` : ''}
+                            {r.applicantName ? ` · ${r.applicantName}` : ''}
+                            {r.handoffAt ? ` · ${t('progressiveAccess.admin.provisioning.tracker.stalledFor', { ns: NS, days: Math.max(0, Math.floor((Date.now() - new Date(r.handoffAt).getTime()) / 86400000)) })}` : ''}
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -3733,8 +3890,29 @@ export default function AccessRequestsQueue() {
                 )}
               </>
             )}
+            {provTrackerCase && (
+              <div className="mt-3 border-t border-gray-200 pt-3 dark:border-gray-700">
+                <div className="mb-2 flex justify-end">
+                  <button type="button" onClick={() => setProvTrackerCase(null)} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-900 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.provisioning_tracker_close_case">{t('progressiveAccess.admin.provisioning.tracker.closeCase', { ns: NS })}</button>
+                </div>
+                <ul>
+                  <ProvisioningRow
+                    key={provTrackerCase.id}
+                    t={t}
+                    locale={i18n.language}
+                    req={provTrackerCase}
+                    provBusy={provBusy}
+                    provNotes={provNotes}
+                    setProvNotes={setProvNotes}
+                    decideProvisioning={decideProvisioning}
+                    onChanged={async () => { await loadProvisioning(); openProvTrackerCase(provTrackerCase.id); }}
+                  />
+                </ul>
+              </div>
+            )}
           </div>
-        )}
+          );
+        })()}
         {provOutOfScope && (
           <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.outOfScope', { ns: NS })}</p>
         )}
