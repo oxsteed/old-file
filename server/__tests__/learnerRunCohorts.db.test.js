@@ -31,7 +31,7 @@ const permitted = (() => {
     const u = new URL(databaseUrl);
     return ['postgres:', 'postgresql:'].includes(u.protocol)
       && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)
-      && u.pathname === '/credit_statement_test_g16_s3';
+      && u.pathname === '/credit_statement_test';
   } catch { return false; }
 })();
 if (permitted) process.env.DATABASE_URL = databaseUrl;
