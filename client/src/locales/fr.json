@@ -27707,6 +27707,14 @@
       "create": "Créer le kit",
       "nameRequired": "Un nom de kit est requis.",
       "createFailed": "Impossible de créer le kit. Veuillez réessayer.",
+      "skill": {
+        "title": "Compétence",
+        "searchPlaceholder": "Rechercher une compétence par nom",
+        "none": "Aucune compétence définie pour ce kit.",
+        "save": "Enregistrer la compétence",
+        "clear": "Retirer la compétence",
+        "saveFailed": "Impossible d'enregistrer la compétence. Veuillez réessayer."
+      },
       "duplicateName": "Un kit actif portant ce nom existe déjà pour ce programme.",
       "statusFailed": "Impossible de modifier le statut du kit. Veuillez réessayer.",
       "showDetail": "Voir le détail",
@@ -27874,6 +27882,7 @@
       "periodMonth": "Mois de la période",
       "claimAll": "Réclamer toutes les commissions en attente",
       "note": "Les paiements sont traités via Stripe. Assurez-vous d'avoir configuré votre méthode de paiement dans Paramètres.",
+      "partialFulfillmentWarning": "Seule la part exécutée de chaque commande est payée. Si un fournisseur exécute plus d'unités après votre demande, la part ultérieure n'est pas payée sur ce versement.",
       "calculating": "Calcul en cours…",
       "table": {
         "period": "Période",
