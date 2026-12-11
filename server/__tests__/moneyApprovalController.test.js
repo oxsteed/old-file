@@ -85,7 +85,10 @@ describe('approve', () => {
     const res = mockRes();
     await ctrl.approve(approveReq(), res, (e) => { throw e; });
     expect(stepup.verifyStepupChallenge).toHaveBeenCalledWith(
-      expect.objectContaining({ actionType: 'money_movement_approve', actorUserId: 'checker-admin', expectedAmountCents: 60000 })
+      expect.objectContaining({
+        actionType: 'money_movement_approve', actorUserId: 'checker-admin', expectedAmountCents: 60000,
+        expectedSubjectType: 'money_movement_approval', expectedSubjectId: '5',
+      })
     );
     expect(dualApproval.decideMoneyMovementApproval).toHaveBeenCalledWith(
       expect.objectContaining({ approvalId: '5', approverId: 'checker-admin', decision: 'approve' })
@@ -177,5 +180,48 @@ describe('reject', () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({ approval: expect.objectContaining({ status: 'rejected' }) })
     );
+  });
+});
+
+describe('issueApproveStepupChallenge (ADMIN-B1)', () => {
+  const issueReq = (body) => ({ body, query: {}, user: { id: 'checker-admin', email: 'checker@example.com' } });
+
+  test('binds the challenge to the approval record and its amount', async () => {
+    dualApproval.getMoneyMovementApproval.mockResolvedValue(PENDING);
+    stepup.issueStepupChallenge.mockResolvedValue({
+      challenge: {
+        id: 'ch-9', actionType: 'money_movement_approve', amountCents: 60000,
+        currencyCode: 'USD', expiresAt: '2026-12-11T18:10:00.000Z',
+        subjectType: 'money_movement_approval', subjectId: '5',
+      },
+      delivery: 'totp',
+    });
+    const res = mockRes();
+    await ctrl.issueApproveStepupChallenge(issueReq({ approvalId: 5 }), res, (e) => { throw e; });
+    expect(stepup.issueStepupChallenge).toHaveBeenCalledWith(expect.objectContaining({
+      actionType: 'money_movement_approve', amountCents: 60000, currencyCode: 'USD',
+      subjectType: 'money_movement_approval', subjectId: '5',
+    }));
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(res.json.mock.calls[0][0].challenge).toMatchObject({
+      subjectType: 'money_movement_approval', subjectId: '5',
+    });
+  });
+
+  test('a missing approvalId fails closed; no 1-cent fallback challenge is minted', async () => {
+    const res = mockRes();
+    const next = jest.fn();
+    await ctrl.issueApproveStepupChallenge(issueReq({}), res, next);
+    expect(next.mock.calls[0][0]).toMatchObject({ status: 400, code: 'money_movement_approval_id_required' });
+    expect(stepup.issueStepupChallenge).not.toHaveBeenCalled();
+  });
+
+  test('an unknown approval 404s and mints nothing', async () => {
+    dualApproval.getMoneyMovementApproval.mockResolvedValue(null);
+    const res = mockRes();
+    const next = jest.fn();
+    await ctrl.issueApproveStepupChallenge(issueReq({ approvalId: 999 }), res, next);
+    expect(next.mock.calls[0][0]).toMatchObject({ status: 404, code: 'money_movement_not_found' });
+    expect(stepup.issueStepupChallenge).not.toHaveBeenCalled();
   });
 });

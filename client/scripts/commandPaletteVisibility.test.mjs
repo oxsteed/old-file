@@ -161,13 +161,16 @@ test('locale parity: every palette keywords key exists in all five locales', asy
   }
 });
 
-test('registry: buildPaletteIndex gates pages by the projection and leaves actions un-gated', async () => {
+test('registry: buildPaletteIndex gates pages by the projection; actions are capability-un-gated but hidden-filtered', async () => {
   // The gating assembly lives in the pure paletteIndex.js (palette item 7,
   // D-727); buildClientItems delegates to it.
   const source = await paletteIndexSource();
   assert.match(source, /export function buildPaletteIndex\(t, projection, \{ isAdmin = false \} = \{\}\)/);
   assert.match(source, /paletteAllowedDestinations\(projection, \{ isAdmin \}\)/);
   assert.match(source, /isPalettePageVisible\(entry, allowed\)/);
+  // ADMIN-A8: actions go through the same hidden-destination filter as
+  // pages, with the admin exemption threaded through.
+  assert.match(source, /actions: filterVisiblePageLinks\(actions, \{ isAdmin \}\)/);
 });
 
 test('palette: the client dialog passes the access projection into the items', async () => {
@@ -191,6 +194,41 @@ test('SWEEP-1: hidden palette pages are dropped for the public but kept for admi
     const links = [{ path: '/restaurants' }, { path: '/jobs' }];
     assert.deepEqual(filterVisiblePageLinks(links, { isAdmin: true }), links);
     assert.deepEqual(filterVisiblePageLinks(links), [{ path: '/jobs' }]);
+  } finally {
+    clearCachedHiddenPagePatterns();
+  }
+});
+
+test('ADMIN-A8: hidden palette actions are dropped for the public but kept for admins', () => {
+  // The new-booking action points at /helpers; hiding that page must
+  // drop the action for guests and non-admins (it would land on a 404),
+  // while admins keep it (SWEEP-1). paletteIndex.js cannot load under
+  // plain node ESM (extensionless imports), so this pins the exact
+  // filter call buildPaletteIndex makes on the actions array, the same
+  // composition the SWEEP-1 test above uses for pages.
+  const actions = [
+    { id: 'action:new-booking', path: '/helpers', group: 'actions' },
+    { id: 'action:new-job', path: '/post-job', group: 'actions' },
+    { id: 'action:new-quote', path: '/quote-request', group: 'actions' },
+  ];
+  setCachedHiddenPagePatterns([{ pattern: '/helpers', scope: 'exact' }]);
+  try {
+    assert.deepEqual(
+      filterVisiblePageLinks(actions, { isAdmin: false }).map((a) => a.id),
+      ['action:new-job', 'action:new-quote'],
+    );
+    assert.deepEqual(filterVisiblePageLinks(actions, { isAdmin: true }), actions);
+  } finally {
+    clearCachedHiddenPagePatterns();
+  }
+  // A section rule covering an action destination drops it too.
+  setCachedHiddenPagePatterns([{ pattern: '/quote/*', scope: 'section' }]);
+  try {
+    const withSectionAction = [...actions, { id: 'action:quote-detail', path: '/quote/abc', group: 'actions' }];
+    assert.deepEqual(
+      filterVisiblePageLinks(withSectionAction, { isAdmin: false }).map((a) => a.id),
+      ['action:new-booking', 'action:new-job', 'action:new-quote'],
+    );
   } finally {
     clearCachedHiddenPagePatterns();
   }

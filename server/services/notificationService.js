@@ -597,6 +597,10 @@ exports.sendNotification = async ({
       // Account integrity / admin actions — user should receive email by default
       'account_restored', 'account_suspended', 'account_restricted',
       'account_deletion_scheduled', 'admin_warning',
+      // ADMIN-A3 (D-1969): super-admin lifecycle notices (D-1028) must
+      // reach email, not only the in-app row, so an offline super-admin
+      // learns another was created, promoted, demoted, or disabled.
+      'super_admin_lifecycle',
       // P3-1-F12: payout destination changes are security notices; the user
       // must hear about them even if they turned off marketing emails.
       'payout_destination_changed',
@@ -676,6 +680,8 @@ exports.sendNotification = async ({
       'account_restricted',
       'account_deletion_scheduled',
       'admin_warning',
+      // ADMIN-A3 (D-1969): security notice, no opt-out.
+      'super_admin_lifecycle',
       'payout_destination_changed',
       'oxsteed_credit_transaction', 'oxsteed_credit_card_security',
       'credit_identity_verification_requested', 'credit_identity_verification_approved',

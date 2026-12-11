@@ -233,9 +233,36 @@ function requireRegionAccessForUser(paramName = 'userId') {
   };
 }
 
+/**
+ * Resolve one permission's data scope for an admin from their grants:
+ * a global or delegated grant is { type: 'global' }, regional grants
+ * are { type: 'regions', regions, regionIds }, and no grant at all is
+ * null (the caller refuses). Super-admin handling stays with the
+ * caller. Unlike loadAssignedRegions this works on routes where the
+ * permission middleware never ran (the non-admin support routes), and
+ * it reads every regional grant, not just one.
+ */
+async function resolvePermissionScope(userId, permission) {
+  const { hasGlobalGrant } = require('./adminAuth');
+  if (await hasGlobalGrant(userId, permission)) return { type: 'global' };
+  const { rows } = await db.query(
+    `SELECT r.id, r.name, r.boundary_definition
+       FROM admin_permission_grants g
+       JOIN admin_regions r ON r.id = g.region_id
+      WHERE g.grantee_id = $1
+        AND g.permissions ? $2
+        AND g.revoked_at IS NULL
+        AND g.expires_at > NOW()`,
+    [userId, permission]
+  );
+  if (!rows.length) return null;
+  return { type: 'regions', regions: rows, regionIds: rows.map((r) => r.id) };
+}
+
 module.exports = {
   loadAssignedRegions,
   requireRegionAccessForUser,
   userMatchesAnyRegion,
   isUserInRegion,
+  resolvePermissionScope,
 };

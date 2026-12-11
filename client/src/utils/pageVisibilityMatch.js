@@ -15,6 +15,20 @@
 
 let cachedHiddenPatterns = null; // null = not fetched yet
 
+// Subscribers (the route gate, ADMIN-A8) hear every cache change so a
+// refresh after a hide/restore re-evaluates the current route without a
+// reload. Listeners receive the new patterns, or null on clear.
+const hiddenPatternListeners = new Set();
+
+export function subscribeHiddenPagePatterns(listener) {
+  hiddenPatternListeners.add(listener);
+  return () => hiddenPatternListeners.delete(listener);
+}
+
+function notifyHiddenPatternListeners() {
+  for (const listener of hiddenPatternListeners) listener(cachedHiddenPatterns);
+}
+
 /** Strip query/hash, then a single trailing slash (root "/" stays). */
 export function normalizePagePath(path) {
   if (typeof path !== 'string') return '/';
@@ -79,11 +93,13 @@ export function isPageHiddenCached(path) {
 /** Set by the fetch layer (pageVisibilityClient.js) when patterns load. */
 export function setCachedHiddenPagePatterns(patterns) {
   cachedHiddenPatterns = Array.isArray(patterns) ? patterns : [];
+  notifyHiddenPatternListeners();
 }
 
 /** Clear the cache (before a re-fetch after a restore). */
 export function clearCachedHiddenPagePatterns() {
   cachedHiddenPatterns = null;
+  notifyHiddenPatternListeners();
 }
 
 /** Admin accounts see hidden pages as normal (Page Visibility model line). */

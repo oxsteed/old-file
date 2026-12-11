@@ -37,6 +37,14 @@ function hasContactDetails(text) {
 /** { mask, remind } for a conversation row (customer_id, helper_id, job_id). */
 async function evaluate(client, conv) {
   if (!flags.isEnabled('CONTACT_MASKING') || !conv?.customer_id || !conv?.helper_id) return { mask: false, remind: false };
+  // ADMIN-A1 (D-1971): two admins coordinating in their shared thread
+  // are not an off-platform hire risk; never mask between them.
+  const { rows: partyRows } = await client.query(
+    `SELECT COUNT(*)::int AS admins FROM users
+      WHERE id IN ($1, $2) AND role IN ('admin', 'super_admin')`,
+    [conv.customer_id, conv.helper_id]
+  );
+  if (partyRows[0]?.admins === 2) return { mask: false, remind: false };
   if (conv.job_id) {
     const { rows } = await client.query('SELECT status, assigned_helper_id FROM jobs WHERE id = $1', [conv.job_id]);
     const job = rows[0];

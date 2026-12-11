@@ -153,13 +153,80 @@ async function notifySuperAdminsOfBreakGlass({ kind, requestId, sealedBy, unlock
         type: TYPE,
         title: copy.title,
         body: copy.body,
-        linkUrl: ADMIN_ACCOUNTS_URL,
-        metadata: { break_glass: kind, request_id: requestId },
+        action_url: ADMIN_ACCOUNTS_URL,
+        data: { event: `break_glass_${kind}`, break_glass: kind, request_id: requestId },
       });
     }
     return { notified: rows.length };
   } catch (err) {
     logger.warn('admin_account_break_glass notification failed', { err, kind, requestId });
+    return { notified: 0, reason: 'failed' };
+  }
+}
+
+const PENDING_ACTION_LABELS = {
+  create_admin_account: 'creation of an admin account',
+  enable_admin_account: 'enabling of an admin account',
+  restore_admin_account: 'restoration of an admin account',
+  promote_to_admin: 'promotion to admin',
+  promote_to_super_admin: 'promotion to super admin',
+  disable_super_admin: 'disabling of a super admin',
+  demote_super_admin: 'demotion of a super admin',
+};
+
+// ADMIN-A5 (D-1970): approvers learn a request is pending instead of
+// discovering it only by opening Admin Accounts (requests expire in 7
+// days). Every OTHER active super-admin is notified in-app and by email,
+// including the target when the target is a super-admin: a disable or
+// demote request about you is exactly what you should hear about. The
+// summary is built from the action type and a target label only; the
+// request payload (which for creates carries password_hash) is never
+// passed in or forwarded. Best-effort like every lifecycle notice.
+async function notifySuperAdminsOfPendingRequest({
+  requestId, actionType, requestedBy, targetEmail = null, targetUserId = null, targetRole = null,
+}) {
+  try {
+    const { rows: actorRows } = await db.query('SELECT email FROM users WHERE id = $1', [requestedBy]);
+    const actor = actorRows[0]?.email || 'A super admin';
+    let label = targetEmail;
+    if (!label && targetUserId) {
+      const { rows } = await db.query('SELECT email, role FROM users WHERE id::text = $1', [String(targetUserId)]);
+      label = rows[0]?.email || 'an admin account';
+    }
+    if (!label) label = 'an admin account';
+    const action = PENDING_ACTION_LABELS[actionType] || 'an admin account change';
+    const roleNote = targetRole ? ` (${targetRole})` : '';
+    const { rows: recipients } = await db.query(
+      `SELECT id FROM users
+        WHERE role = 'super_admin' AND is_active = TRUE AND id <> $1`,
+      [requestedBy],
+    );
+    let notified = 0;
+    for (const { id } of recipients) {
+      try {
+        await sendNotification({
+          userId: id,
+          type: TYPE,
+          title: 'Admin account request pending approval',
+          body: `${actor} requested ${action} for ${label}${roleNote}. A second super-admin must approve it before it expires.`,
+          data: {
+            event: 'admin_account_request_pending',
+            requestId,
+            actionType,
+            actorId: requestedBy,
+          },
+          action_url: ADMIN_ACCOUNTS_URL,
+        });
+        notified += 1;
+      } catch (err) {
+        logger.warn('admin_account_request_pending notification failed for one recipient', {
+          err, recipientId: id, requestId,
+        });
+      }
+    }
+    return { notified, recipients: recipients.length };
+  } catch (err) {
+    logger.warn('admin_account_request_pending notification failed', { err, requestId });
     return { notified: 0, reason: 'failed' };
   }
 }
@@ -170,4 +237,5 @@ module.exports = {
   notifyForApprovedRequest,
   eventForApprovedRequest,
   notifySuperAdminsOfBreakGlass,
+  notifySuperAdminsOfPendingRequest,
 };

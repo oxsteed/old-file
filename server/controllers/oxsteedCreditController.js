@@ -1737,20 +1737,50 @@ async function decideAdminComplianceSanction(req, res, next) {
 
 async function transitionAdminComplianceCase(req, res, next) {
   try {
+    const toStatus = req.body?.toStatus || req.body?.to_status;
+    const assignedTo = req.body?.assignedTo || req.body?.assigned_to || null;
+    if (toStatus === 'resolved') {
+      // ADMIN-B7: resolving through this legacy route passes the same
+      // queue closure gates as queue oversight: super-admin (enforced
+      // in the service), second person against the case owner, and
+      // the closure checklist. Reassigning at resolve time would let
+      // the closer manufacture a second person, so assignedTo is
+      // refused here; reassign first, as its own audited action.
+      if (assignedTo) {
+        throw new AppError(
+          'A compliance case cannot be reassigned as part of resolving it. Reassign it first, then resolve.',
+          400, 'credit_case_assigned_to_not_allowed_on_resolve'
+        );
+      }
+      // The step-up challenge is single-use, so it is not pre-verified
+      // here: closeQueueItem verifies it only after the super-admin,
+      // checklist, and second-person gates pass.
+      const { closeQueueItem } = require('../services/queueClosure');
+      const result = await closeQueueItem(null, 'compliance', req.params.id, req.user, {
+        closingNote: req.body?.reason,
+        moneyReference: req.body?.moneyReference || req.body?.money_reference || null,
+        stepup: {
+          challengeId: req.body?.stepupChallengeId || req.body?.stepup_challenge_id,
+          code: req.body?.stepupCode || req.body?.stepup_code,
+        },
+        req,
+      });
+      return res.json(result);
+    }
     // ADM-020: compliance-case transitions move the investigation perimeter;
     // require a fresh step-up challenge.
     await requireAdminStepup(req, 'compliance_case_transition');
     const result = await transitionComplianceCase({
       caseId: req.params.id,
-      toStatus: req.body?.toStatus || req.body?.to_status,
+      toStatus,
       actorUserId: req.user.id,
       reason: req.body?.reason,
-      assignedTo: req.body?.assignedTo || req.body?.assigned_to || null,
+      assignedTo,
       requestIp: req.ip || null,
     });
-    res.json(result);
+    return res.json(result);
   } catch (error) {
-    next(error);
+    return next(error);
   }
 }
 

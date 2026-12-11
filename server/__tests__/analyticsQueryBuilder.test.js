@@ -52,6 +52,7 @@ jest.mock('../middleware/adminAuth', () => ({
   },
   requireSuperAdmin: (req, res, next) => next(),
   requirePermission: () => (req, res, next) => next(),
+  requireRegionalPermission: () => (req, res, next) => next(),
 }));
 jest.mock('../middleware/regionAuth', () => ({
   loadAssignedRegions: (req, res, next) => next(),

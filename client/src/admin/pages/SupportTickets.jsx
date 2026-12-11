@@ -266,6 +266,13 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
   const [requestInformation, setRequestInformation] = useState(false);
   const [sending, setSending] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
+  // ADMIN-B5: resolving or closing collects the closure evidence the
+  // server checklist requires (closing note, root cause, and a money
+  // reference on money tickets) instead of firing the bare status.
+  const [closeStatus, setCloseStatus] = useState(null);
+  const [closingNote, setClosingNote] = useState('');
+  const [rootCause, setRootCause] = useState('');
+  const [moneyReference, setMoneyReference] = useState('');
   const messagesEndRef = useRef(null);
   const pendingReplyRef = useRef(null);
 
@@ -302,6 +309,40 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
   const handleClaim = () => action(() => adminApi.post(`/admin/support/tickets/${ticketId}/claim`));
   const handleUnclaim = () => action(() => adminApi.post(`/admin/support/tickets/${ticketId}/unclaim`));
   const handleStatus = (status) => action(() => adminApi.put(`/admin/support/tickets/${ticketId}/status`, { status }));
+
+  const openCloseDialog = (status) => {
+    setClosingNote('');
+    setRootCause('');
+    setMoneyReference('');
+    setCloseStatus(status);
+  };
+
+  const closeFormValid = closingNote.trim().length >= 10
+    && rootCause.trim().length >= 3
+    && rootCause.trim().toLowerCase() !== 'unknown';
+
+  const submitClose = async () => {
+    if (!closeStatus || !closeFormValid) return;
+    setActionBusy(true);
+    try {
+      await adminApi.put(`/admin/support/tickets/${ticketId}/status`, {
+        status: closeStatus,
+        closingNote: closingNote.trim(),
+        rootCause: rootCause.trim(),
+        moneyReference: moneyReference.trim() || undefined,
+      });
+      setCloseStatus(null);
+      await load();
+      onUpdated();
+    } catch (err) {
+      const data = err?.response?.data;
+      toast.error(data?.missing?.length
+        ? `${data.error} (${data.missing.join(', ')})`
+        : (data?.error || t('adminSupportTickets.detail.actionFailed')));
+    } finally {
+      setActionBusy(false);
+    }
+  };
   const handlePriority = (priority) => action(() => adminApi.put(`/admin/support/tickets/${ticketId}/priority`, { priority }));
 
   const handleSend = async (event) => {
@@ -457,14 +498,14 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
                 {t('adminSupportTickets.status.waitingUser')}
               </button>
               <button
-                onClick={() => handleStatus('resolved')}
+                onClick={() => openCloseDialog('resolved')}
                 disabled={actionBusy}
                 className="flex items-center gap-1 rounded-xl bg-green-500/15 px-3 py-2 text-xs text-green-300 transition hover:bg-green-500/20 disabled:opacity-40"
               >
                 <CheckCircle size={11} /> {t('adminSupportTickets.detail.resolve')}
               </button>
               <button
-                onClick={() => handleStatus('closed')}
+                onClick={() => openCloseDialog('closed')}
                 disabled={actionBusy}
                 className="flex items-center gap-1 rounded-xl bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs text-gray-600 dark:text-gray-400 transition hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-40"
               >
@@ -608,6 +649,90 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
             </button>
           </form>
           <div className="mt-2 text-xs text-gray-600">{t('adminSupportTickets.detail.sendHint')}</div>
+        </div>
+      )}
+      {closeStatus && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center" role="presentation">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t(closeStatus === 'resolved'
+              ? 'adminSupportTickets.closeDialog.titleResolved'
+              : 'adminSupportTickets.closeDialog.titleClosed')}
+            className="w-full max-w-lg rounded-3xl border border-gray-200 bg-white p-6 shadow-xl dark:border-gray-800 dark:bg-gray-900"
+          >
+            <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+              {t(closeStatus === 'resolved'
+                ? 'adminSupportTickets.closeDialog.titleResolved'
+                : 'adminSupportTickets.closeDialog.titleClosed')}
+            </h3>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {t('adminSupportTickets.closeDialog.requirements')}
+            </p>
+            {['billing', 'dispute', 'account', 'verification'].includes(ticket.category) && (
+              <p className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                {t('adminSupportTickets.closeDialog.secondPersonHint')}
+              </p>
+            )}
+            <label className="mt-4 block text-xs font-medium text-gray-700 dark:text-gray-300">
+              {t('adminSupportTickets.closeDialog.noteLabel')}
+              <textarea
+                value={closingNote}
+                onChange={(event) => setClosingNote(event.target.value)}
+                rows={3}
+                maxLength={2000}
+                placeholder={t('adminSupportTickets.closeDialog.notePlaceholder')}
+                className="mt-1 w-full resize-none rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500 focus:border-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+              />
+            </label>
+            <label className="mt-3 block text-xs font-medium text-gray-700 dark:text-gray-300">
+              {t('adminSupportTickets.closeDialog.rootCauseLabel')}
+              <input
+                type="text"
+                value={rootCause}
+                onChange={(event) => setRootCause(event.target.value)}
+                maxLength={2000}
+                placeholder={t('adminSupportTickets.closeDialog.rootCausePlaceholder')}
+                className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500 focus:border-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+              />
+            </label>
+            {['billing', 'dispute'].includes(ticket.category) && (
+              <label className="mt-3 block text-xs font-medium text-gray-700 dark:text-gray-300">
+                {t('adminSupportTickets.closeDialog.moneyReferenceLabel')}
+                <input
+                  type="text"
+                  value={moneyReference}
+                  onChange={(event) => setMoneyReference(event.target.value)}
+                  maxLength={200}
+                  placeholder={t('adminSupportTickets.closeDialog.moneyReferencePlaceholder')}
+                  className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500 focus:border-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+                />
+                <span className="mt-1 block text-xs font-normal text-gray-500 dark:text-gray-400">
+                  {t('adminSupportTickets.closeDialog.moneyReferenceHint')}
+                </span>
+              </label>
+            )}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCloseStatus(null)}
+                disabled={actionBusy}
+                className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+              >
+                {t('adminSupportTickets.closeDialog.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={submitClose}
+                disabled={actionBusy || !closeFormValid}
+                className="rounded-xl bg-orange-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-orange-700 disabled:opacity-50"
+              >
+                {t(closeStatus === 'resolved'
+                  ? 'adminSupportTickets.closeDialog.confirmResolved'
+                  : 'adminSupportTickets.closeDialog.confirmClosed')}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -65,6 +65,9 @@ test('payout writes require the previously locked source status', async () => {
   // concurrent-change failure this test pins.
   const stripe = { transfers: { retrieve: jest.fn().mockResolvedValue({ id: 'tr_1a2b3c', amount: 5000, currency: 'usd', reversed: false }) } };
   const client = { query: jest.fn(async (sql) => {
+    // ADMIN-B4: the reuse pre-check and destination lookup answer empty
+    // (no other payout holds the reference, no recorded destination).
+    if (sql.includes('payment_reference = $1') || sql.includes('FROM connect_accounts')) return { rows: [] };
     if (sql.includes('FROM delivery_driver_payouts')) return { rows: [{ id: 1, status: 'approved', approved_by_user_id: 'approver-1', payout_cents: 5000 }] };
     if (sql.includes('FROM feature_flags')) return { rows: [{ is_enabled: true }] };
     return { rows: [] };

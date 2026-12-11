@@ -552,11 +552,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     let active = true;
     setLinkedToolBooking(null);
     setLinkedToolBookingError(false);
-    api.get(`/support/tool-bookings/${linkedToolBookingId}`)
+    // ADMIN-B6: the tool-booking read is case-scoped for platform
+    // agents, like the booking read above.
+    api.get(`/support/tool-bookings/${linkedToolBookingId}`, { params: { conversation_id: selectedId } })
       .then(({ data }) => { if (active) setLinkedToolBooking(data || null); })
       .catch(() => { if (active) setLinkedToolBookingError(true); });
     return () => { active = false; };
-  }, [linkedToolBookingId]);
+  }, [linkedToolBookingId, selectedId]);
 
   useEffect(() => {
     if (!selectedId || detailLoading) return;
