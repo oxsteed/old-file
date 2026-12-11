@@ -1143,7 +1143,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (busy === 'private-note') return;
     setBusy('private-note');
     try {
-      await adminSaveProvisioningPrivateNote(req.id, provPrivateNote, provKeyFor('private-note'));
+      await adminSaveProvisioningPrivateNote(req.id, provPrivateNote);
       toast.success(t('progressiveAccess.admin.privateNote.saved', { ns: NS }));
       await loadDetail();
     } catch { toast.error(t('progressiveAccess.errors.generic', { ns: NS })); }
@@ -1259,7 +1259,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (busy === 'exception' || !exReason.trim()) return;
     setBusy('exception');
     try {
-      await adminFileProvisioningException(req.id, exReason.trim(), exDetail.trim() || undefined, provKeyFor('exception-file'));
+      await adminFileProvisioningException(req.id, exReason.trim(), exDetail.trim() || undefined);
       toast.success(t('progressiveAccess.admin.provisioning.exceptions.filed', { ns: NS }));
       setExReason('');
       setExDetail('');
@@ -1271,7 +1271,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (busy === 'exception-resolve' || !resolution) return;
     setBusy('exception-resolve');
     try {
-      await adminResolveProvisioningException(exceptionId, resolution, provKeyFor(`exception-resolve-${exceptionId}`));
+      await adminResolveProvisioningException(exceptionId, resolution);
       toast.success(t('progressiveAccess.admin.provisioning.exceptions.resolved', { ns: NS }));
       setExResolutions((current) => ({ ...current, [exceptionId]: '' }));
       await loadDetail();
