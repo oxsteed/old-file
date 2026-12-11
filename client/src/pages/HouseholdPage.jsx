@@ -362,15 +362,49 @@ function PrepPanel({ bookingId, delegates, onError }) {
           {t('household.cancellationPreviewButton')}
         </button>
       </div>
-      {emergency && (
-        <p className="text-sm">{t('household.emergencyContact')}: {emergency.contactName} · {emergency.status}</p>
+      {emergency?.contact && (
+        <div className="text-sm">
+          <p>
+            {t('household.emergencyContact')}: {emergency.contact.name}
+            {emergency.contact.relationship ? ` · ${emergency.contact.relationship}` : ''}
+            {emergency.contact.phone ? (
+              <>
+                {' · '}
+                <a className="underline" href={`tel:${emergency.contact.phone}`}>{emergency.contact.phone}</a>
+              </>
+            ) : null}
+            {emergency.contact.email ? ` · ${emergency.contact.email}` : ''}
+          </p>
+          <p className="text-muted">
+            {emergency.status === 'contacted_confirmed'
+              ? t('household.emergencyConfirmed')
+              : emergency.notifiedAccount
+                ? t('household.emergencyNotified', { name: emergency.notifiedContact?.name || emergency.contact.name })
+                : t('household.emergencyNotNotified')}
+          </p>
+          {emergency.status !== 'contacted_confirmed' && (
+            <button
+              type="button"
+              className="mt-1 rounded-md border border-border px-3 py-1.5 text-sm"
+              onClick={() => post(`/household/visits/${bookingId}/emergency-fallback`, { confirmedContacted: true }, (d) => setEmergency(d))}
+            >
+              {t('household.emergencyConfirmButton')}
+            </button>
+          )}
+        </div>
       )}
       {cancellation && (
         <div className="text-sm text-muted">
           <p>{cancellation.note}</p>
           <p>{t('household.checklistProgress', { done: cancellation.impacts?.checklistDone || 0, total: cancellation.impacts?.checklistItems || 0 })}</p>
-          <p>{t('household.cancellationSameDay', { count: (cancellation.impacts?.sameDayVisits || []).length })}</p>
-          <p>{t('household.cancellationRecurring', { count: cancellation.impacts?.activeRecurringBookings || 0 })}</p>
+          {cancellation.householdSectionsIncluded === false ? (
+            <p>{t('household.cancellationVisitOnly')}</p>
+          ) : (
+            <>
+              <p>{t('household.cancellationSameDay', { count: (cancellation.impacts?.sameDayVisits || []).length })}</p>
+              <p>{t('household.cancellationRecurring', { count: cancellation.impacts?.activeRecurringBookings || 0 })}</p>
+            </>
+          )}
         </div>
       )}
 
@@ -447,7 +481,7 @@ export default function HouseholdPage() {
   const [taskHistory, setTaskHistory] = useState(null);
   const [rowMessage, setRowMessage] = useState({});
   const [invite, setInvite] = useState({ email: '', scopes: ['book', 'schedule'], isCoordinator: false });
-  const [contactForm, setContactForm] = useState({ name: '', phone: '', relationship: '', role: 'alternate', isEmergency: false });
+  const [contactForm, setContactForm] = useState({ name: '', phone: '', email: '', relationship: '', role: 'alternate', isEmergency: false });
   const [templateForm, setTemplateForm] = useState({ name: '', serviceName: '', frequency: 'weekly' });
   const [taskForm, setTaskForm] = useState({ kind: 'household', title: '', dueDate: '', vehicleId: '', recurrenceDays: '', notes: '' });
   const [approvalForm, setApprovalForm] = useState({ amountDollars: '', bookingId: '', reason: '' });
@@ -1063,6 +1097,10 @@ export default function HouseholdPage() {
                     <input className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={contactForm.phone} onChange={(e) => setContactForm((p) => ({ ...p, phone: e.target.value }))} />
                   </label>
                   <label className="block text-sm">
+                    <span className="text-muted">{t('household.contactEmailLabel')}</span>
+                    <input type="email" className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={contactForm.email} onChange={(e) => setContactForm((p) => ({ ...p, email: e.target.value }))} />
+                  </label>
+                  <label className="block text-sm">
                     <span className="text-muted">{t('household.relationshipLabel')}</span>
                     <input className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={contactForm.relationship} onChange={(e) => setContactForm((p) => ({ ...p, relationship: e.target.value }))} />
                   </label>
@@ -1071,7 +1109,7 @@ export default function HouseholdPage() {
                     {t('household.emergencyLabel')}
                   </label>
                 </div>
-                <button type="button" className="mt-4 rounded-md bg-accent px-4 py-2 text-sm text-on-accent" onClick={() => act(api.post('/household/contacts', contactForm), () => setContactForm({ name: '', phone: '', relationship: '', role: 'alternate', isEmergency: false }))}>
+                <button type="button" className="mt-4 rounded-md bg-accent px-4 py-2 text-sm text-on-accent" onClick={() => act(api.post('/household/contacts', contactForm), () => setContactForm({ name: '', phone: '', email: '', relationship: '', role: 'alternate', isEmergency: false }))}>
                   {t('household.addContact')}
                 </button>
               </div>
@@ -1084,6 +1122,7 @@ export default function HouseholdPage() {
                     <p className="text-sm">
                       <span className="font-medium">{c.name}</span>
                       {c.phone ? ` · ${c.phone}` : ''}
+                      {c.email ? ` · ${c.email}` : ''}
                       {c.relationship ? ` · ${c.relationship}` : ''}
                       {c.is_emergency ? ` · ${t('household.emergencyBadge')}` : ''}
                     </p>
