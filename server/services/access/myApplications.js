@@ -11,7 +11,8 @@
  *   draft | submitted | in_review | needs_information | approved |
  *   declined | withdrawn | invited
  *
- * badgeCount counts needs-action items only: draft, needs_information, invited.
+ * badgeCount counts real asks only (D-1935): needs_information and invited.
+ * Drafts stay in the action group but never count toward the badge.
  * A failing source is skipped and reported in failedSources (partial: true).
  *
  * Pending sector invites (status 'sent') are deliberately excluded: they are
@@ -55,7 +56,7 @@ const CAPABILITY_SECTOR = Object.freeze({
 });
 
 // Where an approved capability is used day to day (mirrors the client's
-// USE_NOW_ROUTES on Settings → Applications).
+// USE_NOW_ROUTES on Settings Access).
 const USE_NOW_ROUTES = Object.freeze({
   'helper.offer_services': '/jobs',
   'business.own': '/business-hub',
@@ -251,7 +252,7 @@ async function loadFranchise(userId) {
 }
 
 function requestHref(id) {
-  return `/settings/applications?request=${encodeURIComponent(String(id))}`;
+  return `/settings/access?request=${encodeURIComponent(String(id))}`;
 }
 
 function buildItems({ requests, grants, invitations, provisioning, credit, franchise, resumes }) {
@@ -340,7 +341,7 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       publicReasonCode: publicGrantReasonCode(g.status_reason_code),
       reviewerPrompt: null,
       responseDueAt: null,
-      href: '/settings/applications',
+      href: '/settings/access',
       openHref: status === 'approved' ? (USE_NOW_ROUTES[g.capability] || null) : null,
       timeline: [],
     });
@@ -369,7 +370,7 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       publicReasonCode: null,
       reviewerPrompt: null,
       responseDueAt: null,
-      href: '/settings/applications',
+      href: '/settings/access',
       openHref: null,
       timeline: [],
     });
@@ -401,8 +402,8 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       reviewerPrompt: null,
       responseDueAt: null,
       href: resume.capability
-        ? `/settings/applications?apply=${encodeURIComponent(resume.capability)}`
-        : (resume.statusPath || '/settings/applications'),
+        ? `/settings/access?apply=${encodeURIComponent(resume.capability)}`
+        : (resume.statusPath || '/settings/access'),
       openHref: null,
       timeline: timelineFor({ createdAt: resume.createdAt, status: 'draft' }),
     });
@@ -431,7 +432,7 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       publicReasonCode: null,
       reviewerPrompt: null,
       responseDueAt: null,
-      href: '/settings/applications',
+      href: '/settings/access',
       openHref: status === 'approved' ? '/affiliate' : null,
       timeline: [],
     });

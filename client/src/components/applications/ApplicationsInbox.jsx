@@ -67,6 +67,7 @@ export default function ApplicationsInbox({
   onApplyAgain,
   detailItem = null,
   onCloseDetail,
+  hideHeader = false,
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
@@ -118,10 +119,12 @@ export default function ApplicationsInbox({
 
   return (
     <div className="ox-apps">
-      <header className="ox-apps-head">
-        <h1>{t('nav.myApplications')}</h1>
-        <p>{t('applications.lead')}</p>
-      </header>
+      {!hideHeader && (
+        <header className="ox-apps-head">
+          <h1>{t('nav.myApplications')}</h1>
+          <p>{t('applications.lead')}</p>
+        </header>
+      )}
 
       <div className="ox-apps-filters" role="tablist" aria-label={t('nav.myApplications')}>
         {FILTERS.map((id) => {
