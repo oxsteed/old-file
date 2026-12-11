@@ -2275,9 +2275,15 @@ exports.listRecipientDocuments = async (req, res) => {
         LIMIT 200`,
       [req.user.id],
     );
+    // Minimal recipient shape: no owner, creator, or delegation ids.
     res.json({
       documents: rows.map((row) => ({
-        ...serializeDocument(row),
+        id: row.id,
+        bookingId: row.booking_id,
+        kind: row.kind,
+        title: row.title,
+        body: row.body,
+        createdAt: row.created_at,
         bookingServiceName: row.booking_service_name,
         bookingRequestedDate: row.booking_requested_date,
       })),
@@ -2364,7 +2370,7 @@ exports.createDocument = async (req, res) => {
       // subset (an expired delegation could otherwise become readable
       // again on renewal).
       const wanted = [...new Set(sharedWithDelegationIds.filter(isUuid))];
-      if (wanted.length !== sharedWithDelegationIds.length) {
+      if (wanted.length !== new Set(sharedWithDelegationIds).size) {
         return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
       }
       const { rows } = await pool.query(
@@ -2434,7 +2440,7 @@ exports.forwardDocument = async (req, res) => {
     // forwarding to an expired delegation is refused whole, never
     // silently narrowed to the targets that happen to be live.
     const wanted = [...new Set(toDelegationIds.filter(isUuid))];
-    if (wanted.length !== toDelegationIds.length) {
+    if (wanted.length !== new Set(toDelegationIds).size) {
       return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
     }
     const found = await pool.query(
