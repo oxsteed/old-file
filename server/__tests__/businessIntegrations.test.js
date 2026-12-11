@@ -197,6 +197,88 @@ describe('business integrations controls', () => {
     expect(auditCall[1][3]).toBe('business.integration.api_key_regenerated');
   });
 
+  test('regeneration with an Idempotency-Key stores only its hash and locks the business row (G19R2-B2)', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ user_id: 'user-123' }] })
+      .mockResolvedValueOnce({ rows: [{ config_json: {} }] })
+      .mockResolvedValueOnce({
+        rows: [{
+          integration_type: 'api_access',
+          is_connected: true,
+          is_enabled: true,
+          config_json: {},
+        }],
+      });
+
+    const res = await request(buildApp())
+      .post('/api/businesses/12/integrations/api-key/regenerate')
+      .set('Idempotency-Key', 'regen-intent-0001')
+      .send({});
+
+    expect(res.status).toBe(200);
+    expect(res.body.idempotent_replay).toBe(false);
+    expect(res.body.api_key).toMatch(/^oxs_live_[a-f0-9]{48}$/);
+    // Concurrent regenerations serialize on the business row lock.
+    const lockCall = mockQuery.mock.calls.find(([sql]) => /FROM businesses WHERE id = \$1 FOR UPDATE/.test(sql));
+    expect(lockCall).toBeTruthy();
+    const configLockCall = mockQuery.mock.calls.find(([sql]) => /SELECT config_json FROM business_integrations/.test(sql));
+    expect(configLockCall[0]).toMatch(/FOR UPDATE/);
+    const upsertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO business_integrations/.test(sql));
+    const stored = JSON.parse(upsertCall[1][5]);
+    expect(stored.api_key_regen_idempotency).toHaveLength(1);
+    expect(stored.api_key_regen_idempotency[0].key_hash)
+      .toBe(require('crypto').createHash('sha256').update('regen-intent-0001').digest('hex'));
+    expect(JSON.stringify(stored)).not.toContain('regen-intent-0001');
+  });
+
+  test('replaying the same Idempotency-Key does not rotate again (G19R2-B2)', async () => {
+    const keyHash = require('crypto').createHash('sha256').update('regen-intent-0002').digest('hex');
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ user_id: 'user-123' }] })
+      .mockResolvedValueOnce({
+        rows: [{
+          config_json: {
+            api_key_hash: 'f'.repeat(64),
+            api_key_last4: 'wxyz',
+            api_key_regen_idempotency: [{
+              key_hash: keyHash,
+              api_key_last4: 'wxyz',
+              previous_api_key_last4: 'abcd',
+              grace_until: '2999-01-01T00:00:00.000Z',
+              regenerated_at: '2998-12-31T00:00:00.000Z',
+            }],
+          },
+        }],
+      });
+
+    const res = await request(buildApp())
+      .post('/api/businesses/12/integrations/api-key/regenerate')
+      .set('Idempotency-Key', 'regen-intent-0002')
+      .send({});
+
+    expect(res.status).toBe(200);
+    expect(res.body.idempotent_replay).toBe(true);
+    // The key was shown once and is never stored, so a replay cannot
+    // return it again; it says so instead of rotating a second time.
+    expect(res.body.api_key).toBeNull();
+    expect(res.body.api_key_masked).toBe('••••••••wxyz');
+    expect(res.body.previous_api_key_masked).toBe('••••••••abcd');
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO business_integrations/.test(sql))).toBe(false);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO service_account_credentials/.test(sql))).toBe(false);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO business_audit_log/.test(sql))).toBe(false);
+  });
+
+  test('a malformed Idempotency-Key is refused before any rotation', async () => {
+    const res = await request(buildApp())
+      .post('/api/businesses/12/integrations/api-key/regenerate')
+      .set('Idempotency-Key', 'bad key!')
+      .send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('invalid_idempotency_key');
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
   test('updates lightweight integration flags', async () => {
     mockQuery.mockResolvedValueOnce({
       rows: [{

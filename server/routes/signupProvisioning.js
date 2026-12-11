@@ -153,7 +153,7 @@ adminRouter.post('/:id/decision-note', rejectImpersonated, wrap('admin.provision
 }));
 
 adminRouter.put('/:id/private-note', rejectImpersonated, wrap('admin.provisioning.private-note', async (req, res) => {
-  const { result } = await mutate(req, 'private-note', () => service.savePrivateNote({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note }));
+  const { result } = await mutate(req, 'private-note', () => service.savePrivateNote({ reviewerId: req.user.id, id: req.params.id, note: req.body?.note, expectedVersion: req.body?.expectedVersion }));
   return res.json(result);
 }));
 

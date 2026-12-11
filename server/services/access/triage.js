@@ -36,6 +36,25 @@ const REVIEWER_PROVISIONING_KINDS = Object.freeze([
 // D-1032: an external party waits on a partner application, so it starts high.
 const HIGH_BASE_PROVISIONING_KINDS = new Set(['partner_application']);
 
+/**
+ * G17-A7: the clock a case's age and priority run from. A resubmission
+ * stamps submitted_at = NOW(), so age from submitted_at alone resets
+ * the wait every time the applicant answers an information request and
+ * an old case drops back to standard priority. The case has been open
+ * since it was created, so age runs from the earlier of created_at and
+ * submitted_at. submitted_at itself keeps its meaning everywhere else
+ * (the last submission time); only the age/priority derivation changes.
+ */
+function caseAgeStart(row) {
+  if (!row) return null;
+  const stamps = [row.created_at, row.submitted_at]
+    .filter(Boolean)
+    .map((v) => new Date(v).getTime())
+    .filter(Number.isFinite);
+  if (!stamps.length) return null;
+  return new Date(Math.min(...stamps));
+}
+
 /** Whole seconds since the given timestamp, read at call time. Null when unknown. */
 function ageSeconds(since) {
   if (!since) return null;
@@ -65,7 +84,7 @@ function accessPriority(row) {
   if (row.status === 'needs_information') return { level: 'waiting', reason: 'needs_information' };
   if (!['submitted', 'in_review'].includes(row.status)) return null;
   const base = HIGH_BASE_CAPABILITIES.has(row.capability) ? 'high' : 'standard';
-  const ageDays = (ageSeconds(row.submitted_at) || 0) / 86400;
+  const ageDays = (ageSeconds(caseAgeStart(row)) || 0) / 86400;
   return { level: escalate(base, ageDays), reason: reasonFor(base, ageDays) };
 }
 
@@ -100,6 +119,7 @@ module.exports = {
   ESCALATION_DAYS,
   URGENT_DAYS,
   ageSeconds,
+  caseAgeStart,
   accessPriority,
   provisioningPriority,
   visibleProvisioningKinds,

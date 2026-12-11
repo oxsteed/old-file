@@ -7002,7 +7002,12 @@
           "open": "Eksepsyon ki louvri",
           "stalled": "Bloke nan emisyon an atant",
           "stalledFor": "{{days}} jou depi remiz la",
-          "empty": "Anyen pa bloke: pa gen eksepsyon ki louvri ni dosye ki bloke."
+          "empty": "Anyen pa bloke: pa gen eksepsyon ki louvri ni dosye ki bloke.",
+          "issuanceFilter": "Eta emisyon",
+          "openCase": "Louvri dosye a",
+          "closeCase": "Fèmen dosye a",
+          "filteredEmpty": "Pa gen dosye nan swivi sa a ki koresponn ak eta emisyon sa a.",
+          "loadFailed": "Nou pa t kapab chaje swivi eksepsyon yo."
         },
         "manifest": {
           "title": "Dimansyon yo apwouve",
@@ -7090,7 +7095,8 @@
         "unrestrict": "Retire restriksyon an",
         "restricted": "Fichye a gen restriksyon.",
         "unrestricted": "Restriksyon an retire.",
-        "restrictedDownload": "Rezève pou revizè yo te bay dosye a"
+        "restrictedDownload": "Rezève pou revizè yo te bay dosye a",
+        "restrictOwnerOnly": "Se sèlman mèt ka a oswa yon sipè admin ki ka chanje restriksyon fichye yo."
       },
       "publicReason": {
         "title": "Rezon piblik",
@@ -7104,7 +7110,9 @@
         "help": "Pou revizè yo sèlman. Aplikan an pa janm wè nòt sa a. Kite l vid pou efase nòt la.",
         "placeholder": "Yon nòt pou pwochen revizè a…",
         "save": "Sove nòt",
-        "saved": "Nòt sove."
+        "saved": "Nòt sove.",
+        "conflict": "Yon lòt revizè sove yon nòt ki pi nouvo. Bouyon ou a rete. Revize nòt ki sove a, epi sove ankò sèlman si ou toujou vle ranplase l.",
+        "currentSaved": "Nòt ki sove kounye a:"
       },
       "disclosure": {
         "title": "Sa aplikan an wè",
@@ -7257,6 +7265,7 @@
           "save": "Sove plan an",
           "saved": "Plan retou a sove.",
           "alreadySaved": "Gen yon plan ki deja sove pou vèsyon sa a.",
+          "stalePlan": "Sove {{date}} pou vèsyon {{plannedVersion}}. Vèsyon aktyèl la se {{currentVersion}}, kidonk plan sa a ka pa ajou.",
           "plans": "Plan yo sove"
         }
       },
@@ -7395,7 +7404,9 @@
         "alreadyClaimed": "Yon lòt revizè deja pran ka sa a.",
         "caseUnassigned": "Ka sa a poko gen moun ki an chaj li. Pran li anvan.",
         "duplicateCycle": "De aplikasyon sa yo deja lye youn ak lòt.",
-        "notDuplicate": "Aplikasyon sa a pa yon doub ka sa a."
+        "notDuplicate": "Aplikasyon sa a pa yon doub ka sa a.",
+        "applicantInactive": "Kont aplikan an pa aktif, kidonk demann sa a pa ka apwouve.",
+        "unknownCapability": "Kalite aplikasyon sa a pa disponib ankò, kidonk yo pa ka apwouve l."
       }
     },
     "accessRequired": "Sa a mande yon aksè apwouve anvan.",
@@ -7504,7 +7515,8 @@
       "reinstated": "Odyans retabli",
       "expired": "Odyans ekspire"
     },
-    "historyAudienceScope": "{{datasets}} · {{count}} antite"
+    "historyAudienceScope": "{{datasets}} · {{count}} antite",
+    "grantExpiredOn": "Li ekspire {{date}}"
   },
   "businessLaunchAttachments": {
     "download": "Telechaje",

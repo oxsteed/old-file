@@ -4062,7 +4062,15 @@
       "decided": "Entscheidung gespeichert",
       "errors": {
         "selfReview": "Du kannst deinen eigenen Antrag nicht prüfen.",
-        "notPermitted": "Du bist nicht berechtigt, über diesen Antrag zu entscheiden."
+        "notPermitted": "Du bist nicht berechtigt, über diesen Antrag zu entscheiden.",
+        "unknownCapability": "Diese Antragsart ist nicht mehr verfügbar und kann daher nicht genehmigt werden."
+      },
+      "privateNote": {
+        "conflict": "Ein anderer Prüfer hat eine neuere Notiz gespeichert. Ihr Entwurf bleibt erhalten. Prüfen Sie die gespeicherte Notiz und speichern Sie nur erneut, wenn Sie sie weiterhin ersetzen möchten.",
+        "currentSaved": "Aktuell gespeicherte Notiz:"
+      },
+      "attachments": {
+        "restrictOwnerOnly": "Nur der Fallinhaber oder ein Super-Admin kann Dateibeschränkungen ändern."
       }
     },
     "accessRequired": "Dafür brauchst du zuerst einen genehmigten Zugang.",
@@ -4079,6 +4087,7 @@
     },
     "menu": {
       "storeScoped": "Die gemeinsame Speisekarte verwalten Personen mit Zugriff auf alle Filialen. Nutze die Speisekarte deiner Filiale, um dort Verfügbarkeit oder Preise zu ändern."
-    }
+    },
+    "grantExpiredOn": "Abgelaufen am {{date}}"
   }
 }

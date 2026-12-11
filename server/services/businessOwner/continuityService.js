@@ -152,10 +152,12 @@ async function rotateTransferCredentials(db, t, actorId) {
     `UPDATE business_integrations
         SET config_json = config_json
             - 'api_key_hash' - 'api_key_last4'
-            - 'previous_api_key_hash' - 'previous_api_key_last4' - 'previous_api_key_expires_at',
+            - 'previous_api_key_hash' - 'previous_api_key_last4' - 'previous_api_key_expires_at'
+            - 'api_key_regen_idempotency',
             updated_at = NOW()
       WHERE business_id = $1 AND integration_type = 'api_access'
-        AND (config_json ? 'api_key_hash' OR config_json ? 'previous_api_key_hash')
+        AND (config_json ? 'api_key_hash' OR config_json ? 'previous_api_key_hash'
+             OR config_json ? 'api_key_regen_idempotency')
       RETURNING id, config_json`,
     [businessId],
   );

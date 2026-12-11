@@ -18,10 +18,12 @@
  * same SHA-256 digest business_integrations already stores) plus the
  * last four characters. API responses carry only a fingerprint prefix.
  *
- * Revoke is enforced at the use point, not just on the row: revoking a
- * business_api_key row also clears the live and grace hashes from
- * business_integrations in the same transaction, so the API-key
- * middleware 401s the key immediately. Provisioning-issued credentials
+ * Revoke is enforced at the use point, not just on the row: revoking
+ * the current business_api_key also clears the live and grace hashes
+ * from business_integrations and revokes every grace inventory row in
+ * the same transaction (G19R2-B2), so the API-key middleware 401s
+ * those keys immediately; revoking a grace key alone leaves the
+ * current key working. Provisioning-issued credentials
  * have no auth path that presents them yet (D-1373), so their revoke is
  * recorded and audit-logged now and enforced by the first auth path
  * that consults the inventory.
@@ -328,17 +330,49 @@ async function revoke({ reviewerId, id, reason = null, db = pool }) {
       // Group 19 slice 5 (D-1386/D-1383): the live key lives on the
       // PRODUCTION row only, and stripping it is a config change, so it
       // versions.
-      const { rows: clearedRows } = await client.query(
-        `UPDATE business_integrations
-            SET config_json = config_json
-                - 'api_key_hash' - 'api_key_last4'
-                - 'previous_api_key_hash' - 'previous_api_key_last4' - 'previous_api_key_expires_at',
-                updated_at = NOW()
-          WHERE business_id = $1 AND integration_type = 'api_access' AND environment = 'production'
-            AND (config_json->>'api_key_hash' = $2 OR config_json->>'previous_api_key_hash' = $2)
-          RETURNING id, config_json`,
-        [revoked.business_id, revoked.key_hash],
+      // G19R2-B2: grace keys authenticate through their inventory
+      // rows, so revoking the CURRENT key must also revoke every
+      // grace row (the old single-slot clear killed the grace key
+      // with it; that contract is preserved, and a later regeneration
+      // cannot revive a pre-revoke grace key). Revoking a grace key
+      // alone leaves the current key working: only its own inventory
+      // row (already revoked above) and, when it is the mirrored
+      // previous slot, that slot are cleared.
+      const { rows: configRows } = await client.query(
+        `SELECT config_json FROM business_integrations
+          WHERE business_id = $1 AND integration_type = 'api_access'
+            AND environment = 'production'
+          FOR UPDATE`,
+        [revoked.business_id],
       );
+      const liveConfig = (configRows[0] && configRows[0].config_json) || {};
+      const revokingCurrent = liveConfig.api_key_hash === revoked.key_hash;
+      const revokingPreviousSlot = liveConfig.previous_api_key_hash === revoked.key_hash;
+      let clearedRows = [];
+      if (revokingCurrent || revokingPreviousSlot) {
+        const strip = revokingCurrent
+          ? `- 'api_key_hash' - 'api_key_last4'
+                - 'previous_api_key_hash' - 'previous_api_key_last4' - 'previous_api_key_expires_at'`
+          : `- 'previous_api_key_hash' - 'previous_api_key_last4' - 'previous_api_key_expires_at'`;
+        ({ rows: clearedRows } = await client.query(
+          `UPDATE business_integrations
+              SET config_json = config_json ${strip},
+                  updated_at = NOW()
+            WHERE business_id = $1 AND integration_type = 'api_access' AND environment = 'production'
+            RETURNING id, config_json`,
+          [revoked.business_id],
+        ));
+      }
+      if (revokingCurrent) {
+        await client.query(
+          `UPDATE service_account_credentials
+              SET status = 'revoked', revoked_at = NOW(), revoked_by = $2,
+                  revoke_reason = COALESCE($3, 'current_key_revoked'), updated_at = NOW()
+            WHERE business_id = $1 AND credential_type = 'business_api_key'
+              AND status = 'active' AND expires_at IS NOT NULL AND id <> $4`,
+          [revoked.business_id, reviewerId, cleanReason, revoked.id],
+        );
+      }
       if (clearedRows[0]) {
         const { recordConfigVersion } = require('./businessIntegrationConfigVersions');
         await recordConfigVersion(client, {

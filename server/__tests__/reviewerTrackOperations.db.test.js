@@ -121,8 +121,8 @@ ddescribe('reviewer track operations (real database, mounted routes)', () => {
     return { id: String(rows[0].id), applicantId: applicant };
   }
 
-  async function seedDecision({ requestId, action = 'approve', actorId, createdDaysAgo = 0, version = 1 }) {
-    const createdAt = new Date(Date.now() - createdDaysAgo * 86400 * 1000).toISOString();
+  async function seedDecision({ requestId, action = 'approve', actorId, createdDaysAgo = 0, version = 1, createdAt: exactCreatedAt = null }) {
+    const createdAt = exactCreatedAt || new Date(Date.now() - createdDaysAgo * 86400 * 1000).toISOString();
     const toStatus = action === 'approve' ? 'approved' : 'declined';
     const { rows } = await pool.query(
       `INSERT INTO access_request_decisions (request_id, action, from_status, to_status, request_version, actor_id, actor_type, policy_version, evidence_revision, created_at)
@@ -146,8 +146,8 @@ ddescribe('reviewer track operations (real database, mounted routes)', () => {
     return { id: String(rows[0].id), applicantId: applicant };
   }
 
-  async function seedProvisioningDecision({ requestId, action = 'approve', actorId, createdDaysAgo = 0, version = 1 }) {
-    const createdAt = new Date(Date.now() - createdDaysAgo * 86400 * 1000).toISOString();
+  async function seedProvisioningDecision({ requestId, action = 'approve', actorId, createdDaysAgo = 0, version = 1, createdAt: exactCreatedAt = null }) {
+    const createdAt = exactCreatedAt || new Date(Date.now() - createdDaysAgo * 86400 * 1000).toISOString();
     const toStatus = action === 'approve' ? 'approved' : 'declined';
     const { rows } = await pool.query(
       `INSERT INTO signup_provisioning_decisions (request_id, action, from_status, to_status, request_version, actor_id, actor_type, created_at)
@@ -477,5 +477,84 @@ ddescribe('reviewer track operations (real database, mounted routes)', () => {
     expect(delay.body.totals.stalled).toBeGreaterThanOrEqual(3);
     expect(delay.body.totals.failed).toBeGreaterThanOrEqual(1);
     expect(delay.body.casesTruncated).toBe(true);
+  });
+
+  test('G17-B16: decision volume window, UTC day buckets, and series all cover the same days', async () => {
+    // The window is the last 7 UTC calendar days including today. Seed
+    // one decision exactly at the window start (in), one a second
+    // before it (out; the old rolling now-minus-7-days query counted
+    // it), and one tomorrow (out; the old totals counted it while the
+    // series never showed it). A unique actor isolates the counts.
+    const actor = await newUser('volume-actor', { role: 'admin' });
+    const now = new Date();
+    const todayStartUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const windowStart = new Date(todayStartUtc - 6 * 86400 * 1000);
+    const stamps = [
+      windowStart.toISOString(),
+      new Date(windowStart.getTime() - 1000).toISOString(),
+      new Date(todayStartUtc + 86400 * 1000 + 3600 * 1000).toISOString(),
+    ];
+    for (const createdAt of stamps) {
+      // eslint-disable-next-line no-await-in-loop
+      const req = await seedAccessRequest({ capability: 'helper.offer_services', status: 'approved' });
+      // eslint-disable-next-line no-await-in-loop
+      await seedDecision({ requestId: req.id, action: 'approve', actorId: actor, createdAt });
+    }
+
+    const res = await as(superAdmin).get('/api/admin/access-requests/reports/decision-volume?days=7');
+    expect(res.status).toBe(200);
+    expect(res.body.periodDays).toBe(7);
+    expect(res.body.byDay).toHaveLength(7);
+    expect(res.body.periodStart).toBe(windowStart.toISOString().slice(0, 10));
+    expect(res.body.periodEnd).toBe(new Date(todayStartUtc).toISOString().slice(0, 10));
+    // Consecutive UTC days, and every breakdown reconciles with totals.
+    res.body.byDay.forEach((d, i) => {
+      expect(d.day).toBe(new Date(windowStart.getTime() + i * 86400 * 1000).toISOString().slice(0, 10));
+      expect(d.total).toBe(d.approved + d.declined);
+    });
+    const sum = (rows) => rows.reduce((a, r) => a + r.total, 0);
+    expect(sum(res.body.byDay)).toBe(res.body.totals.total);
+    expect(sum(res.body.byCapability)).toBe(res.body.totals.total);
+    expect(sum(res.body.byReviewer)).toBe(res.body.totals.total);
+    // Only the in-window decision counts for the seeded actor.
+    const actorRow = res.body.byReviewer.find((r) => r.reviewerId === actor);
+    expect(actorRow).toBeTruthy();
+    expect(actorRow.total).toBe(1);
+    expect(actorRow.approved).toBe(1);
+    expect(res.body.byDay[0].approved).toBeGreaterThanOrEqual(1);
+  });
+
+  test('G17-B18: quality samples carry decidedAt and action for provisioning decisions too', async () => {
+    const decidedAt = new Date(Date.now() - 26 * 3600 * 1000).toISOString();
+    const provReq = await seedProvisioning({ kind: 'device', status: 'approved', decidedDaysAgo: 2 });
+    const provDec = await seedProvisioningDecision({
+      requestId: provReq.id, action: 'decline', actorId: reviewer, createdAt: decidedAt,
+    });
+    const accessReq = await seedAccessRequest({ capability: 'helper.offer_services', status: 'approved' });
+    const accessDec = await seedDecision({
+      requestId: accessReq.id, action: 'approve', actorId: reviewer, createdAt: decidedAt,
+    });
+    // Insert the sample rows directly so the draw cannot miss them in a
+    // shared database with more decisions than the per-capability cap.
+    const runId = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO access_decision_quality_samples
+         (run_id, source, decision_id, request_id, capability, period_start, period_end, sampled_by)
+       VALUES ($1, 'provisioning', $2, $3, 'device', CURRENT_DATE - 30, CURRENT_DATE, $4),
+              ($1, 'access', $5, $6, 'helper.offer_services', CURRENT_DATE - 30, CURRENT_DATE, $4)`,
+      [runId, provDec, provReq.id, superAdmin, accessDec, accessReq.id],
+    );
+
+    const res = await as(superAdmin).get(`/api/admin/access-requests/reports/quality-samples?runId=${runId}`);
+    expect(res.status).toBe(200);
+    expect(res.body.samples).toHaveLength(2);
+    const provSample = res.body.samples.find((sm) => sm.source === 'provisioning');
+    expect(provSample.decisionAction).toBe('decline');
+    expect(provSample.decidedAt).toBeTruthy();
+    expect(new Date(provSample.decidedAt).getTime()).toBe(new Date(decidedAt).getTime());
+    expect(provSample.decidedByName).toBeTruthy();
+    const accessSample = res.body.samples.find((sm) => sm.source === 'access');
+    expect(accessSample.decisionAction).toBe('approve');
+    expect(new Date(accessSample.decidedAt).getTime()).toBe(new Date(decidedAt).getTime());
   });
 });

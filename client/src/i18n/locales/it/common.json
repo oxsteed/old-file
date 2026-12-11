@@ -4062,7 +4062,15 @@
       "decided": "Decisione salvata",
       "errors": {
         "selfReview": "Non puoi esaminare la tua richiesta.",
-        "notPermitted": "Non hai l’autorizzazione per decidere questa richiesta."
+        "notPermitted": "Non hai l’autorizzazione per decidere questa richiesta.",
+        "unknownCapability": "Questo tipo di richiesta non è più disponibile, quindi non può essere approvato."
+      },
+      "privateNote": {
+        "conflict": "Un altro revisore ha salvato una nota più recente. La bozza è conservata. Rivedi la nota salvata, poi salva di nuovo solo se vuoi ancora sostituirla.",
+        "currentSaved": "Nota attualmente salvata:"
+      },
+      "attachments": {
+        "restrictOwnerOnly": "Solo il responsabile del caso o un super amministratore può modificare le restrizioni sui file."
       }
     },
     "accessRequired": "Prima serve un accesso approvato.",
@@ -4079,6 +4087,7 @@
     },
     "menu": {
       "storeScoped": "Il menu condiviso è gestito da chi ha accesso a tutti i punti vendita. Usa il menu del tuo punto vendita per cambiarne disponibilità o prezzi."
-    }
+    },
+    "grantExpiredOn": "Scaduto il {{date}}"
   }
 }

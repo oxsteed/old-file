@@ -699,11 +699,30 @@ async function listOwnGrants(userId, db = pool) {
   const { rows } = await db.query(
     `SELECT id, capability, subject_type, subject_id, subject_key, status,
             provenance, provenance_reason, granted_at, status_changed_at,
-            status_reason_code, version
+            status_reason_code, version, expires_at
        FROM access_grants WHERE user_id = $1 ORDER BY status_changed_at DESC NULLS LAST, id DESC`,
     [userId],
   );
-  return rows.map((g) => ({ ...g, id: String(g.id) }));
+  // G17-B5: a grant past expires_at is denied by the resolver whether
+  // or not the stored status was ever flipped to 'expired', so the
+  // stored status alone lies: a past-expiry stored-active grant is not
+  // held (the projection excludes it) and was not past either (the
+  // client filtered status !== 'active'), so it vanished. Expose the
+  // effective status and an expired flag; fail closed, never report a
+  // past-expiry grant as active access. The stored status stays in
+  // `status` for existing readers.
+  const now = Date.now();
+  return rows.map((g) => {
+    const pastExpiry = !!(g.expires_at && new Date(g.expires_at).getTime() <= now);
+    const effectiveStatus = pastExpiry && ['active', 'suspended'].includes(g.status)
+      ? 'expired' : g.status;
+    return {
+      ...g,
+      id: String(g.id),
+      effective_status: effectiveStatus,
+      expired: effectiveStatus === 'expired',
+    };
+  });
 }
 
 // G1-B11: one chronological access history for the applicant. Request

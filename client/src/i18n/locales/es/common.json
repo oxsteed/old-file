@@ -7002,7 +7002,12 @@
           "open": "Excepciones abiertas",
           "stalled": "Atascados en emisión pendiente",
           "stalledFor": "{{days}} días desde la entrega",
-          "empty": "Nada atascado: no hay excepciones abiertas ni casos atascados."
+          "empty": "Nada atascado: no hay excepciones abiertas ni casos atascados.",
+          "issuanceFilter": "Estado de emisión",
+          "openCase": "Abrir caso",
+          "closeCase": "Cerrar caso",
+          "filteredEmpty": "Ningún caso de este registro coincide con ese estado de emisión.",
+          "loadFailed": "No se pudo cargar el registro de excepciones."
         },
         "manifest": {
           "title": "Alcance aprobado",
@@ -7090,7 +7095,8 @@
         "unrestrict": "Quitar restricción",
         "restricted": "Archivo restringido.",
         "unrestricted": "Restricción retirada.",
-        "restrictedDownload": "Restringido al revisor asignado"
+        "restrictedDownload": "Restringido al revisor asignado",
+        "restrictOwnerOnly": "Solo el propietario del caso o un superadministrador puede cambiar las restricciones de archivos."
       },
       "publicReason": {
         "title": "Motivo público",
@@ -7104,7 +7110,9 @@
         "help": "Solo para revisores. El solicitante nunca ve esta nota. Déjela en blanco para borrarla.",
         "placeholder": "Una nota para el próximo revisor…",
         "save": "Guardar nota",
-        "saved": "Nota guardada."
+        "saved": "Nota guardada.",
+        "conflict": "Otro revisor guardó una nota más reciente. Su borrador se conserva. Revise la nota guardada y vuelva a guardar solo si aún desea reemplazarla.",
+        "currentSaved": "Nota guardada actualmente:"
       },
       "disclosure": {
         "title": "Lo que ve el solicitante",
@@ -7257,6 +7265,7 @@
           "save": "Guardar plan",
           "saved": "Plan de reversión guardado.",
           "alreadySaved": "Ya hay un plan guardado para esta versión.",
+          "stalePlan": "Guardado el {{date}} para la versión {{plannedVersion}}. La versión actual es {{currentVersion}}, así que este plan puede estar desactualizado.",
           "plans": "Planes guardados"
         }
       },
@@ -7395,7 +7404,9 @@
         "alreadyClaimed": "Este caso ya lo reclamó otro revisor.",
         "caseUnassigned": "Este caso aún no tiene responsable. Reclámalo primero.",
         "duplicateCycle": "Esas dos solicitudes ya están vinculadas entre sí.",
-        "notDuplicate": "Esa solicitud no es un duplicado de este caso."
+        "notDuplicate": "Esa solicitud no es un duplicado de este caso.",
+        "applicantInactive": "La cuenta del solicitante no está activa, por lo que esta solicitud no se puede aprobar.",
+        "unknownCapability": "Este tipo de solicitud ya no está disponible, por lo que no puede aprobarse."
       }
     },
     "accessRequired": "Primero necesitas un acceso aprobado.",
@@ -7504,7 +7515,8 @@
       "reinstated": "Audiencia restablecida",
       "expired": "Audiencia vencida"
     },
-    "historyAudienceScope": "{{datasets}} · {{count}} entidades"
+    "historyAudienceScope": "{{datasets}} · {{count}} entidades",
+    "grantExpiredOn": "Venció el {{date}}"
   },
   "businessLaunchAttachments": {
     "download": "Descargar",

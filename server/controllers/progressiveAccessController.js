@@ -215,7 +215,7 @@ const reviewEditPublicReason = wrap('admin.access.edit-public-reason', async (re
 // nature and bumps no version.
 const reviewSavePrivateNote = wrap('admin.access.save-private-note', async (req, res) => {
   const b = req.body || {};
-  return send(res, await review.savePrivateNote(req.user, req.params.id, { note: b.note ?? null }));
+  return send(res, await review.savePrivateNote(req.user, req.params.id, { note: b.note ?? null, expectedVersion: b.expectedVersion }));
 });
 
 // D-1056 (Group 17 slice 6, 878): restrict or unrestrict one supporting
