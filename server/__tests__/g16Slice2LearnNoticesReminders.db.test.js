@@ -416,4 +416,105 @@ dbDescribe('G16 slice 2 (Learn notices + reminder worker) against the real datab
     const rejectedNotices = await noticesFor(mentor4.id, 'learn_mentor_rejected');
     expect(rejectedNotices.length).toBe(1);
   });
+
+  // ── G16-A2: worker ──────────────────────────────────────────────────
+  const { processLearnerReminders } = require('../services/learnerReminderWorker');
+
+  test('A2: a due apply-later reminder is sent once and never re-sent', async () => {
+    const created = await auth(request(app).post('/api/learn/learner/opportunity-reminders'), reminderLearner)
+      .send({
+        opening_id: openings.remind,
+        remind_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+        note: 'Apply after the course ends.',
+      });
+    expect(created.status).toBe(201);
+    // Move the reminder into the past: it is due, and nothing has
+    // delivered it yet. created_at moves with it so the future check
+    // (remind_at > created_at) still holds.
+    await pool.query(
+      `UPDATE learner_opportunity_reminders
+          SET remind_at = NOW() - INTERVAL '1 hour', created_at = NOW() - INTERVAL '2 hours'
+        WHERE id = $1`,
+      [created.body.reminder.id],
+    );
+
+    const first = await processLearnerReminders();
+    expect(first.locked).toBe(true);
+    expect(first.applyLater).toBeGreaterThanOrEqual(1);
+    const sent = await noticesFor(reminderLearner.id, 'learn_reminder_due', 'apply_later');
+    expect(sent.length).toBe(1);
+    expect(sent[0].data.reminder_id).toBe(created.body.reminder.id);
+
+    const second = await processLearnerReminders();
+    expect(second.locked).toBe(true);
+    const still = await noticesFor(reminderLearner.id, 'learn_reminder_due', 'apply_later');
+    expect(still.length).toBe(1);
+    const marked = await pool.query(
+      `SELECT notified_at FROM learner_opportunity_reminders WHERE id = $1`,
+      [created.body.reminder.id],
+    );
+    expect(marked.rows[0].notified_at).toBeTruthy();
+  });
+
+  test('A2: a learner with reminders off gets no reminder delivery', async () => {
+    const off = await auth(request(app).put('/api/learn/learner/reminders'), reminderOffLearner)
+      .send({ enabled: false });
+    expect(off.status).toBe(200);
+    const created = await auth(request(app).post('/api/learn/learner/opportunity-reminders'), reminderOffLearner)
+      .send({
+        opening_id: openings.remindOff,
+        remind_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+      });
+    expect(created.status).toBe(201);
+    await pool.query(
+      `UPDATE learner_opportunity_reminders
+          SET remind_at = NOW() - INTERVAL '1 hour', created_at = NOW() - INTERVAL '2 hours'
+        WHERE id = $1`,
+      [created.body.reminder.id],
+    );
+
+    await processLearnerReminders();
+    const sent = await noticesFor(reminderOffLearner.id, 'learn_reminder_due', 'apply_later');
+    expect(sent.length).toBe(0);
+    const marked = await pool.query(
+      `SELECT notified_at FROM learner_opportunity_reminders WHERE id = $1`,
+      [created.body.reminder.id],
+    );
+    expect(marked.rows[0].notified_at).toBeNull();
+  });
+
+  test('A2: a stalled learner gets one continue nudge per cadence period', async () => {
+    // No lesson completion in 8 days and an active goal: due.
+    await pool.query(
+      `UPDATE users SET created_at = NOW() - INTERVAL '8 days' WHERE id = $1`,
+      [learnerUser.id],
+    );
+    const before = await noticesFor(learnerUser.id, 'learn_reminder_due', 'continue');
+    const first = await processLearnerReminders();
+    expect(first.locked).toBe(true);
+    const afterFirst = await noticesFor(learnerUser.id, 'learn_reminder_due', 'continue');
+    expect(afterFirst.length).toBe(before.length + 1);
+
+    const second = await processLearnerReminders();
+    expect(second.locked).toBe(true);
+    const afterSecond = await noticesFor(learnerUser.id, 'learn_reminder_due', 'continue');
+    expect(afterSecond.length).toBe(afterFirst.length);
+  });
+
+  test('A2: a freshly achieved milestone is reminded once', async () => {
+    const before = await noticesFor(milestoneLearner.id, 'learn_reminder_due', 'milestone');
+    const done = await auth(request(app).post('/api/learn/completions'), milestoneLearner)
+      .send({ guide_id: FAUCET_GUIDE });
+    expect(done.status).toBe(200);
+
+    const first = await processLearnerReminders();
+    expect(first.locked).toBe(true);
+    const afterFirst = await noticesFor(milestoneLearner.id, 'learn_reminder_due', 'milestone');
+    expect(afterFirst.length).toBeGreaterThan(before.length);
+
+    const second = await processLearnerReminders();
+    expect(second.locked).toBe(true);
+    const afterSecond = await noticesFor(milestoneLearner.id, 'learn_reminder_due', 'milestone');
+    expect(afterSecond.length).toBe(afterFirst.length);
+  });
 });

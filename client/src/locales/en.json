@@ -30327,7 +30327,7 @@
       "receiptPrerequisiteMet": "Done",
       "receiptError": "Could not load the receipt.",
       "remindersTitle": "Learning reminders",
-      "remindersSubtitle": "Choose how often we nudge you to keep learning. Nothing is sent yet — these settings will apply when reminders launch.",
+      "remindersSubtitle": "Choose how often we nudge you to keep learning. Reminders arrive in Learn and by email when you allow it.",
       "remindersEnabled": "Learning reminders",
       "remindersCadence": "How often",
       "remindersDaily": "Daily",
