@@ -30427,7 +30427,10 @@
       "profileRejected": "Pwofil mantò ou a pa t apwouve. Modifye li epi anrejistre li ankò pou mande yon lòt revizyon.",
       "reassignRevokesNote": "Lè ou chanje mantò, relasyon aktyèl la fini epi ansyen mantò a pèdi aksè a travay ou.",
       "checkinsTitle": "Rankont pou konfime",
-      "checkinConfirm": "Konfime rankont lan"
+      "checkinConfirm": "Konfime rankont lan",
+      "strandedTitle": "Evalyasyon ki rete ap tann",
+      "strandedDesc": "Chanjman mantò a fèmen ansyen koneksyon an, kidonk evalyasyon sa yo pa ka deside ankò. Mande {{mentor}} pou evalye yo.",
+      "strandedReRequest": "Retire epi mande {{mentor}}"
     },
     "assessSkills": {
       "title": "Evalye konpetans",
@@ -30482,7 +30485,11 @@
         "developing": "An devlopman",
         "proficient": "Konpetan",
         "exemplary": "Egzanplè"
-      }
+      },
+      "strandedNote": "Evalyasyon sa a pa ka deside ankò paske koneksyon ak mantò a fèmen. Retire li epi mande youn nan mantò ou gen kounye a.",
+      "reRequestAssessorLabel": "Mande mantò sa a pito",
+      "reRequestButton": "Retire epi mande ankò",
+      "reRequestError": "Nou pa t ka mande evalyasyon an ankò. Tanpri eseye ankò."
     },
     "recordExperience": {
       "title": "Anrejistre eksperyans",
@@ -53866,7 +53873,17 @@
     "translationStepsPlaceholder": "Yon etap pa liy",
     "translationSkillsLabel": "Konpetans tradui yo (youn pa liy)",
     "translationSkillsPlaceholder": "Yon konpetans pa liy",
-    "translationSave": "Anrejistre tradiksyon an"
+    "translationSave": "Anrejistre tradiksyon an",
+    "prerequisitesTitle": "Kondisyon pou leson an",
+    "prerequisitesDesc": "Chwazi leson aprenan an dwe fini anvan. Yon leson ki gen kondisyon ki poko ranpli rete bloke.",
+    "prerequisitesGuideLabel": "Gid",
+    "prerequisitesGuidePlaceholder": "Chwazi yon gid",
+    "prerequisitesEmpty": "Gid sa a pa gen okenn kondisyon. Nenpòt leson ka kòmanse touswit.",
+    "prerequisitesAddLabel": "Ajoute yon kondisyon",
+    "prerequisitesAddPlaceholder": "Chwazi yon gid kondisyon",
+    "prerequisitesAdd": "Ajoute kondisyon an",
+    "prerequisitesError": "Nou pa t ka chaje kondisyon yo. Tanpri eseye ankò.",
+    "prerequisitesHint": "Yo refize yon kondisyon ki ta kreye yon sik."
   },
   "adminSupportCallbacks": {
     "title": "Demann rapèl",

@@ -616,6 +616,7 @@ exports.sendNotification = async ({
       // assessor learns about the change without reopening the app.
       'learn_mentor_reassigned', 'learn_mentor_checkin_requested',
       'learn_program_exit_mentor', 'learn_program_exit_assessor',
+      'learn_assessment_stranded',
       // Logistics campaign review decisions: the organizer learns about
       // Operations approve / request-revisions / reject by email too
       // (non-transactional: respects their email frequency/prefs).

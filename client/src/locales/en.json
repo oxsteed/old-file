@@ -30427,7 +30427,10 @@
       "profileRejected": "Your mentor profile was not approved. Edit it and save again to request another review.",
       "reassignRevokesNote": "Reassigning ends the current match and revokes the previous mentor's access to your work.",
       "checkinsTitle": "Check-ins to confirm",
-      "checkinConfirm": "Confirm check-in"
+      "checkinConfirm": "Confirm check-in",
+      "strandedTitle": "Assessments left waiting",
+      "strandedDesc": "Reassigning closed the old match, so these assessments can no longer be decided. Ask {{mentor}} to assess them instead.",
+      "strandedReRequest": "Withdraw and ask {{mentor}}"
     },
     "assessSkills": {
       "title": "Assess skills",
@@ -30482,7 +30485,11 @@
         "developing": "Developing",
         "proficient": "Proficient",
         "exemplary": "Exemplary"
-      }
+      },
+      "strandedNote": "This assessment can no longer be decided because the mentor match closed. Withdraw it and ask one of your current mentors instead.",
+      "reRequestAssessorLabel": "Ask this mentor instead",
+      "reRequestButton": "Withdraw and re-request",
+      "reRequestError": "Could not re-request the assessment. Please try again."
     },
     "recordExperience": {
       "title": "Record experience",
@@ -53866,7 +53873,17 @@
     "translationStepsPlaceholder": "One step per line",
     "translationSkillsLabel": "Translated skills (one per line)",
     "translationSkillsPlaceholder": "One skill per line",
-    "translationSave": "Save translation"
+    "translationSave": "Save translation",
+    "prerequisitesTitle": "Lesson prerequisites",
+    "prerequisitesDesc": "Choose the lessons a learner must complete first. A lesson with unmet prerequisites stays locked.",
+    "prerequisitesGuideLabel": "Guide",
+    "prerequisitesGuidePlaceholder": "Choose a guide",
+    "prerequisitesEmpty": "This guide has no prerequisites. Any lesson can be started right away.",
+    "prerequisitesAddLabel": "Add a prerequisite",
+    "prerequisitesAddPlaceholder": "Choose a prerequisite guide",
+    "prerequisitesAdd": "Add prerequisite",
+    "prerequisitesError": "Could not load the prerequisites. Please try again.",
+    "prerequisitesHint": "A prerequisite that would create a cycle is refused."
   },
   "adminSupportCallbacks": {
     "title": "Callback requests",

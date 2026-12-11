@@ -576,6 +576,121 @@ async function withdrawAssessment(req, res, next) {
   }
 }
 
+// ── G16-A8: Re-request a stranded assessment ────────────────────────
+// A reassignment strands an in-flight assessment on the old match:
+// the old assessor can never decide it (recordDecision 409s
+// match_not_active). One tap withdraws the stranded row and opens a
+// fresh request against the new match, in a single transaction, under
+// exactly the same gates as a new request (approved mentor, active
+// match, consent with the 'submissions' scope, no open assessment
+// for the same skill with that assessor). The new assessor is the
+// mentor of the new match — the old assessor's match is closed, so
+// a request back to them can never be decided.
+async function reRequestAssessment(req, res, next) {
+  const assessmentId = String(req.params.id || '');
+  if (!UUID_RE.test(assessmentId)) {
+    return next(new AppError('Skill assessment not found', 404, 'skill_assessment_not_found'));
+  }
+  const assessorId = String(req.body?.assessor_id || '');
+  if (!UUID_RE.test(assessorId)) {
+    return validationFailed(res, 'assessor_id must be a user id');
+  }
+  if (assessorId === req.user.id) {
+    return validationFailed(res, 'you cannot assess yourself');
+  }
+  const client = await pool.connect();
+  let skillName = '';
+  try {
+    await client.query('BEGIN');
+    const row = await assessment.loadAssessmentForUser(client, assessmentId, req.user.id);
+    if (!row || row.learner_id !== req.user.id) {
+      await client.query('ROLLBACK');
+      return next(new AppError('Skill assessment not found', 404, 'skill_assessment_not_found'));
+    }
+    skillName = row.skill_name;
+    if (row.status !== 'requested') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Only a requested assessment can be re-requested',
+        code: 'assessment_not_withdrawable',
+      });
+    }
+    const oldMatch = await mentoring.loadMatch(client, row.match_id);
+    if (!oldMatch || oldMatch.status === 'active') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'This assessment is not stranded; its match is still active',
+        code: 'assessment_not_stranded',
+      });
+    }
+    const mentor = await mentoring.loadActiveMentor(client, assessorId);
+    if (!mentor) {
+      await client.query('ROLLBACK');
+      return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
+    }
+    const match = await mentoring.loadActiveMatch(client, req.user.id, assessorId);
+    if (!match) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Match with this mentor before requesting an assessment',
+        code: 'match_required',
+      });
+    }
+    const consent = await mentoring.loadActiveConsent(client, req.user.id, assessorId);
+    if (!consent || !(consent.scope || []).includes('submissions')) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Grant this mentor consent to share your practice work before requesting an assessment',
+        code: 'consent_required',
+      });
+    }
+    const open = await assessment.loadOpenAssessment(client, req.user.id, row.skill_name, assessorId);
+    if (open) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'An assessment for this skill with this mentor is already open',
+        code: 'assessment_open',
+        assessmentId: String(open.id),
+      });
+    }
+    const { rows: withdrawnRows } = await client.query(
+      `UPDATE learner_skill_assessments
+          SET status = 'withdrawn', updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [assessmentId],
+    );
+    const { rows } = await client.query(
+      `INSERT INTO learner_skill_assessments (learner_id, assessor_id, match_id, skill_name, rubric_id)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [req.user.id, assessorId, match.id, row.skill_name, row.rubric_id],
+    );
+    await client.query('COMMIT');
+    const withdrawn = await assessment.loadAssessment(pool, withdrawnRows[0].id);
+    const created = await assessment.loadAssessment(pool, rows[0].id);
+    return res.status(201).json({
+      withdrawnAssessment: assessment.serializeAssessment(withdrawn),
+      assessment: assessment.serializeAssessment(created),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err?.code === '23505') {
+      const open = await assessment.loadOpenAssessment(pool, req.user.id, skillName, assessorId)
+        .catch(() => null);
+      if (open) {
+        return res.status(409).json({
+          error: 'An assessment for this skill with this mentor is already open',
+          code: 'assessment_open',
+          assessmentId: String(open.id),
+        });
+      }
+    }
+    logger.error('Error re-requesting skill assessment', { error: err });
+    return next(new AppError('Failed to re-request a skill assessment', 500, 'skill_assessment_failed'));
+  } finally {
+    client.release();
+  }
+}
+
 // ── 819: Feedback appeal ──────────────────────────────────────────────
 // D-958: an appeal is a stored record decided by an admin
 // (moderate_content); upheld keeps the decision, overturned returns
@@ -777,6 +892,7 @@ module.exports = {
   recordDecision,
   declineAssessment,
   withdrawAssessment,
+  reRequestAssessment,
   createAppeal,
   listAppeals,
   decideAppeal,

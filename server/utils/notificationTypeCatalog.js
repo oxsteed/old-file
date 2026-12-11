@@ -370,6 +370,7 @@ const NOTIFICATION_TYPES = [
   { type: 'learn_mentor_checkin_requested', group: 'media' },
   { type: 'learn_program_exit_mentor', group: 'media' },
   { type: 'learn_program_exit_assessor', group: 'media' },
+  { type: 'learn_assessment_stranded', group: 'media' },
   { type: 'media_creator_update', group: 'media' },
   { type: 'media_follow', group: 'media' },
   { type: 'media_like', group: 'media' },

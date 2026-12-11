@@ -131,6 +131,10 @@ function serializeAssessment(row) {
     learnerDisplayName: mentoring.displayName({ first_name: row.learner_first_name, last_name: row.learner_last_name }),
     assessorDisplayName: mentoring.displayName({ first_name: row.assessor_first_name, last_name: row.assessor_last_name }),
     matchId: String(row.match_id),
+    // G16-A8: the match state rides along so a learner can tell a
+    // stranded assessment (requested, match closed) from a live one
+    // without a second call.
+    matchStatus: row.match_status || null,
     skillName: row.skill_name,
     rubricId: String(row.rubric_id),
     status: row.status,
@@ -146,10 +150,12 @@ function serializeAssessment(row) {
 function assessmentSelect() {
   return `SELECT a.*,
             lu.first_name AS learner_first_name, lu.last_name AS learner_last_name,
-            au.first_name AS assessor_first_name, au.last_name AS assessor_last_name
+            au.first_name AS assessor_first_name, au.last_name AS assessor_last_name,
+            m.status AS match_status
        FROM learner_skill_assessments a
        JOIN users lu ON lu.id = a.learner_id
-       JOIN users au ON au.id = a.assessor_id`;
+       JOIN users au ON au.id = a.assessor_id
+       LEFT JOIN learner_mentor_matches m ON m.id = a.match_id`;
 }
 
 async function loadAssessment(client, assessmentId) {
@@ -190,6 +196,18 @@ async function listAssessmentsForAssessor(client, assessorId) {
   const { rows } = await client.query(
     `${assessmentSelect()} WHERE a.assessor_id = $1 ORDER BY a.created_at DESC`,
     [assessorId],
+  );
+  return rows;
+}
+
+// G16-A8: the in-flight assessments a reassignment strands — still
+// 'requested' on a match that is about to close (or already closed).
+// A decided, declined, or withdrawn assessment is never stranded:
+// its outcome already stands.
+async function listStrandedAssessments(client, matchId) {
+  const { rows } = await client.query(
+    `${assessmentSelect()} WHERE a.match_id = $1 AND a.status = 'requested' ORDER BY a.created_at ASC`,
+    [matchId],
   );
   return rows;
 }
@@ -377,6 +395,7 @@ module.exports = {
   loadOpenAssessment,
   listAssessmentsForLearner,
   listAssessmentsForAssessor,
+  listStrandedAssessments,
   serializeDecision,
   loadDecisions,
   loadLatestDecision,

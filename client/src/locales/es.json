@@ -30427,7 +30427,10 @@
       "profileRejected": "Tu perfil de mentor no fue aprobado. Edítalo y guárdalo de nuevo para pedir otra revisión.",
       "reassignRevokesNote": "Al cambiar de mentor se termina la asignación actual y se revoca el acceso del mentor anterior a tu trabajo.",
       "checkinsTitle": "Revisiones por confirmar",
-      "checkinConfirm": "Confirmar revisión"
+      "checkinConfirm": "Confirmar revisión",
+      "strandedTitle": "Evaluaciones en espera",
+      "strandedDesc": "La reasignación cerró la asignación anterior, así que estas evaluaciones ya no se pueden decidir. Pídele a {{mentor}} que las evalúe.",
+      "strandedReRequest": "Retirar y pedir a {{mentor}}"
     },
     "assessSkills": {
       "title": "Evaluar habilidades",
@@ -30482,7 +30485,11 @@
         "developing": "En desarrollo",
         "proficient": "Competente",
         "exemplary": "Ejemplar"
-      }
+      },
+      "strandedNote": "Esta evaluación ya no se puede decidir porque la asignación con el mentor se cerró. Retírala y pídesela a uno de tus mentores actuales.",
+      "reRequestAssessorLabel": "Pídesela a este mentor",
+      "reRequestButton": "Retirar y volver a pedir",
+      "reRequestError": "No se pudo volver a pedir la evaluación. Inténtalo de nuevo."
     },
     "recordExperience": {
       "title": "Registrar experiencia",
@@ -53866,7 +53873,17 @@
     "translationStepsPlaceholder": "Un paso por línea",
     "translationSkillsLabel": "Habilidades traducidas (una por línea)",
     "translationSkillsPlaceholder": "Una habilidad por línea",
-    "translationSave": "Guardar traducción"
+    "translationSave": "Guardar traducción",
+    "prerequisitesTitle": "Prerrequisitos de la lección",
+    "prerequisitesDesc": "Elige las lecciones que el estudiante debe completar primero. Una lección con prerrequisitos sin cumplir queda bloqueada.",
+    "prerequisitesGuideLabel": "Guía",
+    "prerequisitesGuidePlaceholder": "Elige una guía",
+    "prerequisitesEmpty": "Esta guía no tiene prerrequisitos. Cualquier lección se puede empezar de inmediato.",
+    "prerequisitesAddLabel": "Añadir un prerrequisito",
+    "prerequisitesAddPlaceholder": "Elige una guía de prerrequisito",
+    "prerequisitesAdd": "Añadir prerrequisito",
+    "prerequisitesError": "No se pudieron cargar los prerrequisitos. Inténtalo de nuevo.",
+    "prerequisitesHint": "Un prerrequisito que crearía un ciclo es rechazado."
   },
   "adminSupportCallbacks": {
     "title": "Solicitudes de devolución de llamada",
