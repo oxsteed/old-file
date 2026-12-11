@@ -9,6 +9,13 @@
  * includes claimed work, G17-A15/A11 the applicant provisioning view
  * withholds internal notes and reviewer identity.
  *
+ * Second batch (2026-12-11, slice S1): G17-A8 provisioning approve
+ * refuses an inactive applicant, G17-A12 the provisioning queue 400s
+ * an unknown status/kind, G17-A13 provisioning duplicate links walk
+ * the whole chain, G17-B6/G19R2-B1 a claimed approved case routes
+ * (handoff, manifest, issuance report, acknowledge) only through its
+ * owner or a super admin.
+ *
  * Skips unless ACCESS_TEST_DATABASE_URL is a loopback disposable database
  * (credit_statement_test or pa_tN) that has been migrated.
  */
@@ -409,5 +416,160 @@ ddescribe('Group 17 A-findings (real database, mounted routes)', () => {
 
     const submittedMine = await as(reviewer).get('/api/admin/access-requests?status=submitted&assigned=mine&limit=100');
     expect(submittedMine.body.requests.map((r) => r.id)).not.toContain(seeded.id);
+  });
+
+  // Seed an approved provisioning row directly: the decide step is
+  // covered elsewhere, and routing tests need a claimed approved case.
+  async function seedApprovedProv({ assignedReviewerId = null, issuanceStatus = 'not_started', approvedScope = null, ownerAcked = false, activationVerified = false } = {}) {
+    const applicant = await newUser(`s1-prov-${crypto.randomUUID()}`);
+    const id = crypto.randomUUID();
+    const { rows } = await pool.query(
+      `INSERT INTO signup_provisioning_requests
+         (id, user_id, kind, intent, status, decided_by, decided_at, version,
+          assigned_reviewer_id, assigned_at, issuance_status, approved_scope,
+          owner_acknowledged_at, activation_verified_at)
+       VALUES ($1, $2, 'partner_application', 'join_partner', 'approved', $3, NOW(), 1,
+          $4, CASE WHEN $4::uuid IS NULL THEN NULL ELSE NOW() END, $5, $6::jsonb,
+          CASE WHEN $7 THEN NOW() ELSE NULL END, CASE WHEN $8 THEN NOW() ELSE NULL END)
+       RETURNING id, version`,
+      [id, applicant, superAdmin, assignedReviewerId, issuanceStatus,
+        approvedScope ? JSON.stringify(approvedScope) : null, ownerAcked, activationVerified],
+    );
+    return { id: String(rows[0].id), version: rows[0].version, applicantId: applicant };
+  }
+
+  test('G17-A8: provisioning approve refuses an inactive applicant; decline still closes the case', async () => {
+    const applicant = await newUser('a8-applicant');
+    const req = await createProvisioning(applicant);
+    await pool.query('UPDATE users SET is_active = FALSE WHERE id = $1', [applicant]);
+
+    const approved = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${req.id}/approve`,
+      { expectedVersion: req.version });
+    expect(approved.status).toBe(409);
+    expect(approved.body.code).toBe('applicant_inactive');
+
+    const { rows } = await pool.query('SELECT status, version FROM signup_provisioning_requests WHERE id = $1', [req.id]);
+    expect(rows[0].status).toBe('pending');
+    expect(rows[0].version).toBe(req.version);
+
+    const declined = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${req.id}/decline`,
+      { expectedVersion: req.version, note: 'Account is not active.' });
+    expect(declined.status).toBe(200);
+    expect(declined.body.request.status).toBe('declined');
+  });
+
+  test('G17-A12: the provisioning queue 400s an unknown status or kind instead of silently defaulting', async () => {
+    const badStatus = await as(reviewer).get('/api/admin/signup-provisioning-requests?status=bogus');
+    expect(badStatus.status).toBe(400);
+    expect(badStatus.body.code).toBe('validation_failed');
+    expect(badStatus.body.fields.status).toBe('invalid');
+
+    const badKind = await as(reviewer).get('/api/admin/signup-provisioning-requests?kind=bogus');
+    expect(badKind.status).toBe(400);
+    expect(badKind.body.code).toBe('validation_failed');
+    expect(badKind.body.fields.kind).toBe('invalid');
+
+    const ok = await as(reviewer).get('/api/admin/signup-provisioning-requests?status=approved&kind=partner_application&limit=5');
+    expect(ok.status).toBe(200);
+  });
+
+  test('G17-A13: provisioning duplicate links walk the whole chain, not just the direct 2-cycle', async () => {
+    const applicant = await newUser('a13-applicant');
+    // One open request per user+kind (signup_provisioning_requests_open_idx),
+    // so the chain mixes decided rows, as real duplicate chains do.
+    const seedRow = async (status) => {
+      const id = crypto.randomUUID();
+      await pool.query(
+        `INSERT INTO signup_provisioning_requests (id, user_id, kind, intent, status, version)
+         VALUES ($1, $2, 'partner_application', 'join_partner', $3, 1)`,
+        [id, applicant, status],
+      );
+      return id;
+    };
+    const a = await seedRow('pending');
+    const b = await seedRow('declined');
+    const c = await seedRow('declined');
+
+    const linkAB = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${a}/link-duplicate`, { duplicateOfId: b });
+    expect(linkAB.status).toBe(200);
+    const linkBC = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${b}/link-duplicate`, { duplicateOfId: c });
+    expect(linkBC.status).toBe(200);
+
+    // C -> A would close A -> B -> C -> A: no original remains.
+    const linkCA = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${c}/link-duplicate`, { duplicateOfId: a });
+    expect(linkCA.status).toBe(409);
+    expect(linkCA.body.code).toBe('duplicate_cycle');
+
+    // Re-linking the same pair stays idempotent.
+    const relink = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${a}/link-duplicate`, { duplicateOfId: b });
+    expect(relink.status).toBe(200);
+    expect(relink.body.request.duplicateOfId).toBe(b);
+  });
+
+  test('G17-B6/G19R2-B1: a claimed approved case routes only through its owner or a super admin', async () => {
+    const manifest = { environment: 'production', capabilities: ['Read orders'], note: 'Read-only scope.' };
+    const claimed = await seedApprovedProv({ assignedReviewerId: reviewer });
+
+    // The render hints agree with the gate: non-owner sees no controls.
+    const queueAsOther = await as(reviewer2).get('/api/admin/signup-provisioning-requests?status=approved&limit=100');
+    const rowAsOther = queueAsOther.body.requests.find((r) => r.id === claimed.id);
+    expect(rowAsOther.canHandoff).toBe(false);
+    expect(rowAsOther.canSetManifest).toBe(false);
+    const queueAsOwner = await as(reviewer).get('/api/admin/signup-provisioning-requests?status=approved&limit=100');
+    const rowAsOwner = queueAsOwner.body.requests.find((r) => r.id === claimed.id);
+    expect(rowAsOwner.canHandoff).toBe(true);
+    expect(rowAsOwner.canSetManifest).toBe(true);
+
+    // Manifest and handoff refuse the non-owner, before any state moves.
+    const manifestByOther = await as(reviewer2).post(`/api/admin/signup-provisioning-requests/${claimed.id}/manifest`,
+      { manifest, expectedVersion: claimed.version });
+    expect(manifestByOther.status).toBe(403);
+    expect(manifestByOther.body.code).toBe('not_case_owner');
+
+    const handoffByOther = await as(reviewer2).post(`/api/admin/signup-provisioning-requests/${claimed.id}/handoff`,
+      { expectedVersion: claimed.version, manifest });
+    expect(handoffByOther.status).toBe(403);
+    expect(handoffByOther.body.code).toBe('not_case_owner');
+
+    // The owner hands off; issuance reporting is then owner-only too.
+    const handoff = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${claimed.id}/handoff`,
+      { expectedVersion: claimed.version, manifest });
+    expect(handoff.status).toBe(200);
+    const afterHandoff = handoff.body.request.version;
+
+    const reportByOther = await as(reviewer2).post(`/api/admin/signup-provisioning-requests/${claimed.id}/issuance`,
+      { outcome: 'issued', reference: 'cred-1', expectedVersion: afterHandoff });
+    expect(reportByOther.status).toBe(403);
+    expect(reportByOther.body.code).toBe('not_case_owner');
+
+    const report = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${claimed.id}/issuance`,
+      { outcome: 'issued', reference: 'cred-1', expectedVersion: afterHandoff });
+    expect(report.status).toBe(200);
+
+    // Acknowledge: seed the applicant-side steps, then the non-owner
+    // still cannot close the case; a super admin can.
+    await pool.query(
+      `UPDATE signup_provisioning_requests
+          SET owner_acknowledged_at = NOW(), activation_verified_at = NOW()
+        WHERE id = $1`,
+      [claimed.id],
+    );
+    const ackByOther = await as(reviewer2).post(`/api/admin/signup-provisioning-requests/${claimed.id}/acknowledge`,
+      { expectedVersion: report.body.request.version });
+    expect(ackByOther.status).toBe(403);
+    expect(ackByOther.body.code).toBe('not_case_owner');
+
+    const ackBySuper = await as(superAdmin).post(`/api/admin/signup-provisioning-requests/${claimed.id}/acknowledge`,
+      { expectedVersion: report.body.request.version });
+    expect(ackBySuper.status).toBe(200);
+    expect(ackBySuper.body.request.acknowledgedAt).toBeTruthy();
+  });
+
+  test('G17-B6: an unclaimed approved case stays routable by any in-scope reviewer', async () => {
+    const unclaimed = await seedApprovedProv({});
+    const handoff = await as(reviewer2).post(`/api/admin/signup-provisioning-requests/${unclaimed.id}/handoff`,
+      { expectedVersion: unclaimed.version, manifest: { environment: 'test', capabilities: ['Read orders'] } });
+    expect(handoff.status).toBe(200);
+    expect(handoff.body.request.issuanceStatus).toBe('pending');
   });
 });

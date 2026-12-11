@@ -7401,7 +7401,8 @@
         "alreadyClaimed": "Ce dossier est déjà pris en charge par un autre examinateur.",
         "caseUnassigned": "Ce dossier n'a pas encore de responsable. Prenez-le d'abord en charge.",
         "duplicateCycle": "Ces deux demandes sont déjà liées entre elles.",
-        "notDuplicate": "Cette demande n'est pas un double de ce dossier."
+        "notDuplicate": "Cette demande n'est pas un double de ce dossier.",
+        "applicantInactive": "Le compte du demandeur n'est pas actif, cette demande ne peut donc pas être approuvée."
       }
     },
     "accessRequired": "Cela nécessite d'abord un accès approuvé.",

@@ -7401,7 +7401,8 @@
         "alreadyClaimed": "Este caso ya lo reclamó otro revisor.",
         "caseUnassigned": "Este caso aún no tiene responsable. Reclámalo primero.",
         "duplicateCycle": "Esas dos solicitudes ya están vinculadas entre sí.",
-        "notDuplicate": "Esa solicitud no es un duplicado de este caso."
+        "notDuplicate": "Esa solicitud no es un duplicado de este caso.",
+        "applicantInactive": "La cuenta del solicitante no está activa, por lo que esta solicitud no se puede aprobar."
       }
     },
     "accessRequired": "Primero necesitas un acceso aprobado.",

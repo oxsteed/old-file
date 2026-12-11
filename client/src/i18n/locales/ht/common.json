@@ -7401,7 +7401,8 @@
         "alreadyClaimed": "Yon lòt revizè deja pran ka sa a.",
         "caseUnassigned": "Ka sa a poko gen moun ki an chaj li. Pran li anvan.",
         "duplicateCycle": "De aplikasyon sa yo deja lye youn ak lòt.",
-        "notDuplicate": "Aplikasyon sa a pa yon doub ka sa a."
+        "notDuplicate": "Aplikasyon sa a pa yon doub ka sa a.",
+        "applicantInactive": "Kont aplikan an pa aktif, kidonk demann sa a pa ka apwouve."
       }
     },
     "accessRequired": "Sa a mande yon aksè apwouve anvan.",

@@ -1182,6 +1182,12 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (code === 'request_version_conflict') {
       toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
       onChanged();
+    } else if (code === 'not_case_owner') {
+      // G17-B6/G19R2-B1: a claimed case routes only through its owner
+      // or a super admin; the controls hide via the can* flags, and a
+      // stale render still gets the named reason, not a generic error.
+      toast.error(t('progressiveAccess.admin.errors.notOwner', { ns: NS }));
+      onChanged();
     } else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
   };
   const doHandoff = async () => {
@@ -1933,7 +1939,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         </button>
                       </div>
                     )}
-                    {req.status === 'approved' && !req.approvedScope && !req.canHandoff && (
+                    {req.status === 'approved' && !req.approvedScope && !req.canHandoff && req.canSetManifest && (
                       <div className="mt-2 space-y-2">
                         <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</p>
                         <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.help', { ns: NS })}</p>
@@ -3561,7 +3567,9 @@ export default function AccessRequestsQueue() {
         toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
         return { ok: false, conflict: err?.response?.data?.current || null };
       }
-      toast.error(t(code === 'not_case_owner' ? 'progressiveAccess.admin.errors.notOwner' : 'progressiveAccess.errors.generic', { ns: NS }));
+      toast.error(t(code === 'not_case_owner' ? 'progressiveAccess.admin.errors.notOwner'
+        : code === 'applicant_inactive' ? 'progressiveAccess.admin.errors.applicantInactive'
+          : 'progressiveAccess.errors.generic', { ns: NS }));
       return { ok: false };
     } finally {
       setProvBusy(null);
