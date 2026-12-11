@@ -201,6 +201,10 @@ router.put('/profile-visibility',        requireAdmin, rejectImpersonated, requi
 // ── Page visibility (admin override) ────────────────────────────────────────
 // Hide/restore public routes (exact) or whole sections (/x/*). Single admin
 // with a required reason (D-1757); grant manage_page_visibility (D-1758).
+// Banner resolution is read-only for any admin (no grant, D-1973): the
+// banner shows on hidden pages for every admin, and can_restore in the
+// payload gates the Restore control. Hide/restore/search stay grant-gated.
+router.get('/page-visibility/banner', requireAdmin, pageVisCtrl.getBannerRule);
 router.get('/page-visibility/search', requireAdmin, requirePermission('manage_page_visibility'), pageVisCtrl.searchRoutes);
 router.get('/page-visibility/counts', requireAdmin, requirePermission('manage_page_visibility'), pageVisCtrl.getCounts);
 router.get('/page-visibility/audit', requireAdmin, requirePermission('manage_page_visibility'), pageVisCtrl.listAudit);

@@ -21,11 +21,20 @@ const SEARCH_RESULTS = {
   total: 4, page: 1, limit: 25, hasMore: false,
 };
 
-function apiMock({ failRestore = false } = {}) {
+function apiMock({ failRestore = false, bannerCanRestore = true, failBanner = false } = {}) {
   return `export default {
     get: async (url) => {
       window.requests.push(url);
       await new Promise(resolve => setTimeout(resolve, 30));
+      // ADMIN-A6/A7: the banner resolves its covering rule from the
+      // read-only banner endpoint, never the grant-gated search. The
+      // section rule covers /careers/salaries; after a restore the
+      // endpoint re-resolves to not hidden.
+      if (url.endsWith('/banner')) {
+        if (${failBanner}) throw new Error('banner lookup failed');
+        if (window.__bannerRestored) return { data: { hidden: false, pattern: null, scope: null, hidden_by_name: null, hidden_at: null, can_restore: ${bannerCanRestore} } };
+        return { data: { hidden: true, pattern: '/careers/*', scope: 'section', hidden_by_name: 'Emile', hidden_at: '2026-12-08T11:05:00.000Z', can_restore: ${bannerCanRestore} } };
+      }
       if (url.endsWith('/search')) return { data: ${JSON.stringify(SEARCH_RESULTS)} };
       if (url.endsWith('/counts')) return { data: { total_routes: 343, hidden_now: 2, sections_hidden: 1, actions_this_month: 14 } };
       if (url.endsWith('/audit')) return { data: { entries: [
@@ -38,6 +47,7 @@ function apiMock({ failRestore = false } = {}) {
       window.writes.push({ url, body });
       await new Promise(resolve => setTimeout(resolve, 30));
       if (${failRestore} && url.endsWith('/restore')) throw new Error('restore failed');
+      if (url.endsWith('/restore')) window.__bannerRestored = true;
       return { data: { rule: { ...body, is_hidden: url.endsWith('/hide') } } };
     },
     put: async () => { window.writes.push({ url: 'PUT', body: null }); throw new Error('Unexpected write'); }
@@ -150,12 +160,14 @@ test('page visibility table renders, hide dialog requires a reason, restore post
   }
 });
 
-test('admin banner shows on a hidden page with a restore button', async () => {
+// Shared banner fixture: bundle HiddenPageBanner alone at a hidden path,
+// with the public hidden-patterns fetch stubbed to a section rule.
+async function renderBanner({ role = 'super_admin', apiOptions = {} } = {}) {
   const root = path.resolve(__dirname, '..');
   const catalog = JSON.parse(fs.readFileSync(path.join(root, 'src/locales/en.json'), 'utf8'));
   const mocks = {
-    '../api/axios': apiMock(),
-    '../hooks/useAuth': `const value = { user: { id: 'operator', role: 'super_admin' } }; export const useAuth = () => value;`,
+    '../api/axios': apiMock(apiOptions),
+    '../hooks/useAuth': `const value = { user: { id: 'operator', role: '${role}' } }; export const useAuth = () => value;`,
     '../utils/logger': `export default { error() {}, warn() {} };`,
     'react-i18next': i18nMock,
   };
@@ -197,96 +209,51 @@ test('admin banner shows on a hidden page with a restore button', async () => {
       </script><script type="module" src="/app.js"></script>`);
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  let browser;
-  try {
-    browser = await chromium.launch({ headless: true, channel: 'chrome' });
-    const page = await browser.newPage();
-    const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    // The public hidden-patterns endpoint is plain window.fetch in the
-    // shared client util; stub it before the bundle loads.
-    await page.addInitScript(() => {
-      window.fetch = async (url) => ({
-        ok: true,
-        json: async () => ({ hidden: [{ pattern: '/careers/*', scope: 'section' }] }),
-      });
+  const browser = await chromium.launch({ headless: true, channel: 'chrome' });
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // The public hidden-patterns endpoint is plain window.fetch in the
+  // shared client util; stub it before the bundle loads.
+  await page.addInitScript(() => {
+    window.fetch = async (url) => ({
+      ok: true,
+      json: async () => ({ hidden: [{ pattern: '/careers/*', scope: 'section' }] }),
     });
-    await page.goto(`http://127.0.0.1:${server.address().port}`);
+  });
+  await page.goto(`http://127.0.0.1:${server.address().port}`);
+  const close = async () => {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  };
+  return { page, errors, close };
+}
+
+test('admin banner shows who/when and Restore targets the covering section rule', async () => {
+  const { page, errors, close } = await renderBanner();
+  try {
     const banner = page.getByTestId('hidden-page-banner');
     await banner.waitFor();
     await page.getByText('Hidden from the public by Emile, Dec 8, 2026', { exact: true }).waitFor();
+    // The banner resolved via the banner endpoint, not the search.
+    assert.ok(await page.evaluate(() => window.requests.some((url) => url.endsWith('/banner'))));
+    assert.ok(await page.evaluate(() => !window.requests.some((url) => url.endsWith('/search'))));
     await page.getByTestId('hidden-page-banner-restore').click();
     await page.waitForFunction(() => window.writes.some((w) => w.url.endsWith('/restore')));
     const restoreWrite = await page.evaluate(() => window.writes.find((w) => w.url.endsWith('/restore')));
-    assert.deepEqual(restoreWrite.body, { pattern: '/careers/salaries', scope: 'exact' });
+    // ADMIN-A7: the concrete /careers/salaries path restores the section
+    // rule that covers it, then the endpoint re-resolves to not hidden.
+    assert.deepEqual(restoreWrite.body, { pattern: '/careers/*', scope: 'section' });
     await banner.waitFor({ state: 'detached' });
     assert.deepEqual(errors, []);
   } finally {
-    if (browser) await browser.close();
-    await new Promise((resolve) => server.close(resolve));
+    await close();
   }
 });
 
 test('SWEEP-2: admin banner shows an error when restore fails, and stays visible', async () => {
-  const root = path.resolve(__dirname, '..');
-  const catalog = JSON.parse(fs.readFileSync(path.join(root, 'src/locales/en.json'), 'utf8'));
-  const mocks = {
-    '../api/axios': apiMock({ failRestore: true }),
-    '../hooks/useAuth': `const value = { user: { id: 'operator', role: 'super_admin' } }; export const useAuth = () => value;`,
-    '../utils/logger': `export default { error() {}, warn() {} };`,
-    'react-i18next': i18nMock,
-  };
-  const bundle = await build({
-    stdin: {
-      resolveDir: root, loader: 'jsx', contents: `
-      import React from 'react';
-      import { createRoot } from 'react-dom/client';
-      import { MemoryRouter } from 'react-router-dom';
-      import Banner from './src/components/HiddenPageBanner.jsx';
-      createRoot(document.getElementById('root')).render(
-        <MemoryRouter initialEntries={['/careers/salaries']}><Banner /></MemoryRouter>
-      );
-    `,
-    },
-    bundle: true, write: false, jsx: 'automatic', loader: { '.css': 'empty' },
-    define: { 'import.meta.env': '{}' },
-    plugins: [{
-      name: 'page-visibility-banner-fixtures',
-      setup(plugin) {
-        plugin.onResolve({ filter: /.*/ }, (args) => (mocks[args.path]
-          ? { path: args.path, namespace: 'fixture' } : undefined));
-        plugin.onLoad({ filter: /.*/, namespace: 'fixture' }, (args) => ({
-          contents: mocks[args.path], loader: 'js', resolveDir: root,
-        }));
-      },
-    }],
-  });
-  const server = http.createServer((request, response) => {
-    if (request.url === '/app.js') {
-      response.setHeader('Content-Type', 'text/javascript');
-      response.end(bundle.outputFiles[0].contents);
-      return;
-    }
-    response.setHeader('Content-Type', 'text/html; charset=utf-8');
-    response.end(`<div id="root"></div><script>
-      window.catalog=${JSON.stringify(catalog).replace(/</g, '\\u003c')};
-      window.requests=[]; window.writes=[];
-      </script><script type="module" src="/app.js"></script>`);
-  });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  let browser;
+  const { page, errors, close } = await renderBanner({ apiOptions: { failRestore: true } });
   try {
-    browser = await chromium.launch({ headless: true, channel: 'chrome' });
-    const page = await browser.newPage();
-    const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    await page.addInitScript(() => {
-      window.fetch = async (url) => ({
-        ok: true,
-        json: async () => ({ hidden: [{ pattern: '/careers/*', scope: 'section' }] }),
-      });
-    });
-    await page.goto(`http://127.0.0.1:${server.address().port}`);
     const banner = page.getByTestId('hidden-page-banner');
     await banner.waitFor();
     const restoreButton = page.getByTestId('hidden-page-banner-restore');
@@ -300,7 +267,146 @@ test('SWEEP-2: admin banner shows an error when restore fails, and stays visible
     await banner.waitFor({ state: 'attached' });
     assert.deepEqual(errors, []);
   } finally {
-    if (browser) await browser.close();
+    await close();
+  }
+});
+
+test('ADMIN-A6: a non-grant admin sees who/when but no Restore control', async () => {
+  const { page, errors, close } = await renderBanner({
+    role: 'admin',
+    apiOptions: { bannerCanRestore: false },
+  });
+  try {
+    await page.getByTestId('hidden-page-banner').waitFor();
+    await page.getByText('Hidden from the public by Emile, Dec 8, 2026', { exact: true }).waitFor();
+    assert.equal(await page.getByTestId('hidden-page-banner-restore').count(), 0);
+    assert.deepEqual(await page.evaluate(() => window.writes), []);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test('ADMIN-A6: a failed banner lookup fails closed to generic text, no Restore', async () => {
+  const { page, errors, close } = await renderBanner({ apiOptions: { failBanner: true } });
+  try {
+    await page.getByTestId('hidden-page-banner').waitFor();
+    await page.getByText('Hidden from the public', { exact: true }).waitFor();
+    assert.equal(await page.getByTestId('hidden-page-banner-restore').count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+// Shared route-gate fixture (ADMIN-A8): bundle HiddenPageRouteGate alone
+// at a path, with auth mocked and the public hidden-patterns fetch
+// stubbed to a section rule covering /careers/salaries.
+async function renderGate({ user = null, loading = false, entry = '/careers/salaries' } = {}) {
+  const root = path.resolve(__dirname, '..');
+  const mocks = {
+    '../hooks/useAuth': `const value = { user: ${JSON.stringify(user)}, loading: ${loading} }; export const useAuth = () => value;`,
+  };
+  const bundle = await build({
+    stdin: {
+      resolveDir: root, loader: 'jsx', contents: `
+      import React from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { MemoryRouter } from 'react-router-dom';
+      import Gate from './src/components/HiddenPageRouteGate.jsx';
+      createRoot(document.getElementById('root')).render(
+        <MemoryRouter initialEntries={['${entry}']}>
+          <Gate notFound={<div>NOTFOUND</div>} loading={<div>LOADING</div>}>
+            <div>PAGE</div>
+          </Gate>
+        </MemoryRouter>
+      );
+    `,
+    },
+    bundle: true, write: false, jsx: 'automatic', loader: { '.css': 'empty' },
+    define: { 'import.meta.env': '{}' },
+    plugins: [{
+      name: 'page-visibility-gate-fixtures',
+      setup(plugin) {
+        plugin.onResolve({ filter: /.*/ }, (args) => (mocks[args.path]
+          ? { path: args.path, namespace: 'fixture' } : undefined));
+        plugin.onLoad({ filter: /.*/, namespace: 'fixture' }, (args) => ({
+          contents: mocks[args.path], loader: 'js', resolveDir: root,
+        }));
+      },
+    }],
+  });
+  const server = http.createServer((request, response) => {
+    if (request.url === '/app.js') {
+      response.setHeader('Content-Type', 'text/javascript');
+      response.end(bundle.outputFiles[0].contents);
+      return;
+    }
+    response.setHeader('Content-Type', 'text/html; charset=utf-8');
+    response.end('<div id="root"></div><script type="module" src="/app.js"></script>');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const browser = await chromium.launch({ headless: true, channel: 'chrome' });
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.fetch = async () => ({
+      ok: true,
+      json: async () => ({ hidden: [{ pattern: '/careers/*', scope: 'section' }] }),
+    });
+  });
+  await page.goto(`http://127.0.0.1:${server.address().port}`);
+  const close = async () => {
+    await browser.close();
     await new Promise((resolve) => server.close(resolve));
+  };
+  return { page, errors, close };
+}
+
+test('ADMIN-A8: gate swaps a hidden page to NotFound for guests and non-admins', async () => {
+  for (const user of [null, { id: 'u1', role: 'customer' }]) {
+    const { page, errors, close } = await renderGate({ user });
+    try {
+      await page.getByText('NOTFOUND', { exact: true }).waitFor();
+      assert.equal(await page.getByText('PAGE', { exact: true }).count(), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await close();
+    }
+  }
+});
+
+test('ADMIN-A8: gate renders children for admins and on visible paths', async () => {
+  const admin = await renderGate({ user: { id: 'a1', role: 'admin' } });
+  try {
+    await admin.page.getByText('PAGE', { exact: true }).waitFor();
+    // Give the patterns fetch time to resolve; the page must stay.
+    await admin.page.waitForTimeout(300);
+    assert.equal(await admin.page.getByText('NOTFOUND', { exact: true }).count(), 0);
+    assert.deepEqual(admin.errors, []);
+  } finally {
+    await admin.close();
+  }
+  const guest = await renderGate({ user: null, entry: '/careers' });
+  try {
+    await guest.page.getByText('PAGE', { exact: true }).waitFor();
+    await guest.page.waitForTimeout(300);
+    assert.equal(await guest.page.getByText('NOTFOUND', { exact: true }).count(), 0);
+    assert.deepEqual(guest.errors, []);
+  } finally {
+    await guest.close();
+  }
+});
+
+test('ADMIN-A8: gate shows the loading shell on a hidden path while auth loads', async () => {
+  const { page, errors, close } = await renderGate({ user: null, loading: true });
+  try {
+    await page.getByText('LOADING', { exact: true }).waitFor();
+    assert.equal(await page.getByText('PAGE', { exact: true }).count(), 0);
+    assert.equal(await page.getByText('NOTFOUND', { exact: true }).count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
   }
 });
