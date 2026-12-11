@@ -185,6 +185,26 @@ async function createRequest({ actionType, payload, requestedBy, req }) {
     });
     return rows[0];
   }, 'admin_account_request_create');
+  // ADMIN-A5 (D-1970): notify the other active super-admins that a
+  // request awaits their approval. Runs only after the create commits,
+  // so a duplicate (409) never notifies, and is best-effort contained so
+  // a delivery failure never fails the filed request. Only a safe
+  // summary crosses over: never the payload, which for creates carries
+  // password_hash.
+  try {
+    const { notifySuperAdminsOfPendingRequest } = require('./superAdminLifecycleNotifications');
+    await notifySuperAdminsOfPendingRequest({
+      requestId: row.id,
+      actionType,
+      requestedBy,
+      targetEmail: actionType === 'create_admin_account' ? targetKey : null,
+      targetUserId: actionType === 'create_admin_account' ? null : targetKey,
+      targetRole: normalizedPayload.role || null,
+    });
+  } catch (err) {
+    const logger = require('../utils/logger');
+    logger.warn('admin_account_request pending notification failed', { err: err.message, requestId: row.id });
+  }
   return serialize(row);
 }
 
