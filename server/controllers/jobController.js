@@ -612,6 +612,22 @@ exports.getJob = async (req, res, next) => {
         j.created_at, j.updated_at, j.expires_at,
         j.started_at, j.completed_at, j.cancelled_at, j.cancellation_reason,
         j.escrow_status, j.accepted_at, j.completion_requested_at,
+        j.no_show_at,
+        -- G1R2-B2: timeline events the job row alone cannot date. First
+        -- change order proposed / first approved, first refund requested
+        -- / latest refund executed. Party-only in the serializer.
+        (SELECT MIN(co.created_at) FROM work_agreement_change_orders co
+           JOIN work_agreements wa ON wa.id = co.agreement_id
+          WHERE wa.job_id = j.id) AS change_order_proposed_at,
+        (SELECT MIN(co.decided_at) FROM work_agreement_change_orders co
+           JOIN work_agreements wa ON wa.id = co.agreement_id
+          WHERE wa.job_id = j.id AND co.status = 'approved') AS change_order_approved_at,
+        (SELECT MIN(mma.created_at) FROM money_movement_approvals mma
+          WHERE mma.movement_type = 'job_refund'
+            AND mma.payload ->> 'jobId' = j.id::text) AS refund_requested_at,
+        (SELECT MAX(mma.decided_at) FROM money_movement_approvals mma
+          WHERE mma.movement_type = 'job_refund' AND mma.status = 'executed'
+            AND mma.payload ->> 'jobId' = j.id::text) AS refund_issued_at,
         j.attendance_confirmed_at,
         j.completion_requested_at + make_interval(hours => ${HELPER_COMPLETION_CONFIRM_HOURS_SQL}) AS completion_auto_confirm_at,
         j.payment_rail, j.settlement_currency, j.location_country_code, j.timezone,

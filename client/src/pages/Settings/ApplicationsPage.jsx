@@ -389,9 +389,6 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
   // receipt acknowledgment and activation attestation, once-only after
   // issuance. One busy id covers both buttons on a row.
   const [provisioningStepBusy, setProvisioningStepBusy] = useState(null);
-  // G-33: the account's own grants, every status, so a revocation is
-  // explained in-app instead of silently vanishing from the held list.
-  const [grants, setGrants] = useState([]);
   // G1-B11: one chronological access history (request decisions + grant
   // changes), loaded best-effort like grants.
   const [history, setHistory] = useState([]);
@@ -420,15 +417,13 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
     if (!silent) setLoading(true);
     setLoadError(false);
     try {
-      const [a, r, p, inv, prov, parts, g, h] = await Promise.all([
+      const [a, r, p, inv, prov, parts, h] = await Promise.all([
         accessAPI.getAccess(accountId),
         accessAPI.listRequests({ limit: 50 }),
         accessAPI.listPolicies(),
         listMyInvitations().catch(() => []),
         listMyProvisioningRequests().then((d) => d.requests || []).catch(() => []),
         api.get('/oxsteed-credit/participants/me').then((res) => res.data?.participants || []).catch(() => []),
-        // Grants are best-effort here: a failure must not blank the page.
-        accessAPI.listMyGrants().catch(() => []),
         accessAPI.getAccessHistory().catch(() => []),
       ]);
       if (!isCurrentAuthEpoch(epoch)) return;
@@ -451,7 +446,6 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
       setInvitations(inv || []);
       setProvisioningRequests(prov || []);
       setCreditParticipants(parts || []);
-      setGrants(Array.isArray(g) ? g : []);
       setHistory(Array.isArray(h) ? h : []);
       setUnavailable(false);
       // AC-021: refresh the open request during silent reloads so a reviewer
@@ -513,25 +507,11 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
   const activationIncomplete = [...held].filter((c) => activation[c] && activation[c].ready === false);
   const activationReadyFor = (capability) => !activation[capability] || activation[capability].ready !== false;
   const openCaps = new Set(requests.filter((r) => OPEN.includes(r.status)).map((r) => r.capability));
-  // G-33: grants that are no longer active, with the reason they changed.
-  // The held list above only ever shows active capabilities, so without
-  // this a revocation vanished with no explanation.
-  // G17-B5: effective_status folds in expires_at. A grant past its
-  // expiry is expired access even when the stored status still says
-  // active; it belongs here, never in the held list.
-  const grantEffectiveStatus = (grant) => grant.effective_status || grant.status;
-  const pastGrants = grants.filter((g) => grantEffectiveStatus(g) && grantEffectiveStatus(g) !== 'active');
-  const grantReason = (grant) => {
-    // The stored reason on a past-expiry stored-active grant is the
-    // approval reason, not why the access ended. The expired line
-    // below says it honestly instead.
-    if (grant.expired && grant.status === 'active') return null;
-    const code = grant.status_reason_code;
-    if (!code) return null;
-    const key = `progressiveAccess.grantReasons.${code}`;
-    const text = t(key, { ns: NS });
-    return text === key ? code : text;
-  };
+  // G1R2-B3: the hidden past-grants section is gone. It rendered inside
+  // the hidden legacy wrapper, so nobody ever saw it, and the live
+  // inbox already surfaces revoked/expired grants with their reason
+  // (ApplicationsInbox grantReasonText). The grants fetch went with it;
+  // the grants endpoint itself stays for other surfaces.
   const applyable = policies.filter((p) => p.applicantMayRequest && !held.has(p.capability) && !openCaps.has(p.capability));
   const policyFor = (capability) => policies.find((p) => p.capability === capability);
   const signupResume = access?.signupResume;
@@ -927,33 +907,6 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                               );
                             })}
                           </ul>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-
-                {pastGrants.length > 0 && (
-                  <section aria-labelledby="access-past-title">
-                    <h2 id="access-past-title" className="mb-2 text-lg font-semibold text-content">{t('progressiveAccess.pastGrantsTitle', { ns: NS })}</h2>
-                    <p className="mb-3 text-sm text-muted">{t('progressiveAccess.pastGrantsDescription', { ns: NS })}</p>
-                    <ul className="space-y-3">
-                      {pastGrants.map((grant) => (
-                        <li key={grant.id} className="rounded-xl border border-border p-4">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-content">{capabilityLabel(t, grant.capability)}</span>
-                            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${grantEffectiveStatus(grant) === 'revoked' ? 'bg-red-500/15 text-red-600' : 'bg-amber-500/15 text-amber-700'}`}>
-                              {t(`progressiveAccess.grantStatus.${grantEffectiveStatus(grant)}`, { ns: NS })}
-                            </span>
-                            {grant.expired && grant.expires_at ? (
-                              <time dateTime={grant.expires_at} className="text-xs text-muted">{t('progressiveAccess.grantExpiredOn', { ns: NS, date: formatDate(grant.expires_at, language) })}</time>
-                            ) : grant.status_changed_at && (
-                              <time dateTime={grant.status_changed_at} className="text-xs text-muted">{formatDate(grant.status_changed_at, language)}</time>
-                            )}
-                          </div>
-                          {grantReason(grant) && (
-                            <p className="mt-1 text-sm text-muted">{grantReason(grant)}</p>
-                          )}
                         </li>
                       ))}
                     </ul>

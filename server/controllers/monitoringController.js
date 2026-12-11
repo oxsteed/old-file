@@ -338,14 +338,21 @@ exports.getIncidentSummary = async (req, res, next) => {
     );
 
     let recentIncidents = [];
+    let incidentTotals = null;
     try {
       // G18-B1 (D-1956): unresolved incidents are always included, even
       // when last seen before the window; the window only bounds how far
       // back resolved history reaches.
-      recentIncidents = await incidentStore.listIncidents({ hours, limit: 200, includeUnresolved: true });
+      // G19R2-B5: the 200-row cap must not be silent. Exact totals ride
+      // alongside so the UI can show X of N when the list truncates.
+      [recentIncidents, incidentTotals] = await Promise.all([
+        incidentStore.listIncidents({ hours, limit: 200, includeUnresolved: true }),
+        incidentStore.countIncidents({ hours, includeUnresolved: true }),
+      ]);
     } catch (error) {
       logger.warn('Durable incident summary unavailable', { error: error.message });
     }
+    const unresolvedShown = recentIncidents.filter((incident) => !incident.resolved_at).length;
 
     const incidents = {
       activeAlerts: alerts,
@@ -353,7 +360,11 @@ exports.getIncidentSummary = async (req, res, next) => {
       durableIncidentCount: recentIncidents.length,
       windowHours: hours,
       unresolvedIncluded: true,
-      unresolvedIncidentCount: recentIncidents.filter((incident) => !incident.resolved_at).length,
+      unresolvedIncidentCount: unresolvedShown,
+      totalIncidentCount: incidentTotals ? incidentTotals.total : null,
+      unresolvedTotalCount: incidentTotals ? incidentTotals.unresolvedTotal : null,
+      truncated: incidentTotals ? incidentTotals.total > recentIncidents.length : null,
+      unresolvedTruncated: incidentTotals ? incidentTotals.unresolvedTotal > unresolvedShown : null,
       recentIncidents,
       topSecurityTypes: _countEventTypes(securityEvents),
       failedLoginCount: metricsService.getCounter('auth.failed_login'),

@@ -237,6 +237,15 @@ async function requestWithdrawal({ customerId, amountCents, currencyCode, idempo
       [normalizedKey]
     );
     const existing = existingRows[0] || null;
+    // Sweep #9 item 12 (D-1988): the idempotency key is bound to its
+    // customer. A replay by a different customer is refused before any
+    // reservation is touched, so it can never reserve funds in the
+    // replayer's wallet against another customer's withdrawal. (The
+    // product is currently removed above with a 410; this fence keeps
+    // the path safe if it is ever re-enabled.)
+    if (existing && String(existing.customer_id) !== String(customerId)) {
+      fail('Credit withdrawal idempotency key was already used with different parameters', 'credit_withdrawal_idempotency_conflict', 409);
+    }
     if (existing && existing.status === 'requested') {
       // Idempotent replay: the reservation was created with the original
       // request; replay it so the caller gets a consistent receipt. Later

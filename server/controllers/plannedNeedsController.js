@@ -354,6 +354,50 @@ exports.cancelPlannedNeed = async (req, res, next) => {
     const userId = req.user.id;
     const { id } = req.params;
 
+    // G1R2-B1 (D-1984): cancelling a published need must also end its
+    // published job while the job is still pre-acceptance, otherwise the
+    // job stays live (and hireable) after the customer cancelled the
+    // need behind it. The job cancellation runs through the shared
+    // cancelJobTransaction core, which releases the need's Credit hold
+    // and returns the need to a paused funding state in its own
+    // transaction; the need cancellation below then releases again
+    // (a no-op) and marks the need cancelled. If the second step fails,
+    // the job is already cancelled and the hold already released, so a
+    // retry of this endpoint finishes the need cancellation safely.
+    // A job that already has a helper (accepted or later) cannot be
+    // cancelled through the need: the customer cancels the job itself,
+    // where the fee and refund rules live.
+    const { rows: peek } = await db.query(
+      'SELECT status, published_job_id FROM planned_needs WHERE id = $1 AND user_id = $2',
+      [id, userId]
+    );
+    if (!peek.length) throw new AppError('Planned need not found.', 404, 'not_found');
+    if (peek[0].status === 'published' && peek[0].published_job_id) {
+      const { rows: jobRows } = await db.query(
+        'SELECT status FROM jobs WHERE id = $1',
+        [peek[0].published_job_id]
+      );
+      const jobStatus = jobRows[0]?.status;
+      if (['draft', 'published', 'matched', 'negotiating'].includes(jobStatus)) {
+        const { cancelJobTransaction, finalizeJobCancellation } = require('../services/jobCancellationService');
+        const result = await cancelJobTransaction({
+          jobId: peek[0].published_job_id,
+          actorId: userId,
+          actorKind: 'customer',
+          reason: 'planned_need_cancelled',
+          req,
+        });
+        // finalizeJobCancellation never throws (post-commit side effects).
+        await finalizeJobCancellation(result);
+      } else if (jobStatus && !['cancelled', 'closed'].includes(jobStatus)) {
+        throw new AppError(
+          'This need already has a helper on its job. Cancel the job itself instead.',
+          409,
+          'invalid_state'
+        );
+      }
+    }
+
     // G1-B1 (D-719): cancelling a need releases its Credit holds in the same
     // transaction as the status change, so a cancelled need can never keep
     // money held. A release failure rolls the cancel back (fail closed).
@@ -367,13 +411,27 @@ exports.cancelPlannedNeed = async (req, res, next) => {
       if (existing[0].status === 'cancelled') {
         throw new AppError('Already cancelled.', 400, 'invalid_state');
       }
-      if (existing[0].status === 'completed') {
+      if (['completed', 'regenerated'].includes(existing[0].status)) {
         throw new AppError('Cannot cancel a completed need.', 400, 'invalid_state');
+      }
+      // A published need whose job is still live here means the job
+      // state changed under us; refuse rather than cancel the need
+      // behind a live job. The customer retries and the pre-step above
+      // ends the job first.
+      if (existing[0].status === 'published' && existing[0].published_job_id) {
+        const { rows: liveJob } = await client.query(
+          `SELECT id FROM jobs WHERE id = $1
+             AND status IN ('draft', 'published', 'matched', 'negotiating', 'accepted', 'in_progress')`,
+          [existing[0].published_job_id]
+        );
+        if (liveJob.length) {
+          throw new AppError('This need still has a live job. Please retry.', 409, 'state_conflict');
+        }
       }
 
       const { rows } = await client.query(`
         UPDATE planned_needs
-        SET status = 'cancelled', cancelled_at = NOW(), updated_at = NOW()
+        SET status = 'cancelled', cancelled_at = NOW(), reserved_amount = 0, updated_at = NOW()
         WHERE id = $1 AND user_id = $2
         RETURNING *
       `, [id, userId]);
@@ -395,8 +453,6 @@ exports.cancelPlannedNeed = async (req, res, next) => {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
-// COMPLETE
-// ═══════════════════════════════════════════════════════════════════════════
 
 exports.completePlannedNeed = async (req, res, next) => {
   try {
@@ -404,66 +460,86 @@ exports.completePlannedNeed = async (req, res, next) => {
     const { id } = req.params;
     const { actual_cost } = req.body;
 
-    const { rows: existing } = await db.query(
-      'SELECT * FROM planned_needs WHERE id = $1 AND user_id = $2',
-      [id, userId]
-    );
-    if (!existing.length) throw new AppError('Planned need not found.', 404, 'not_found');
+    // G1-D2 (D-1984): completing a need releases its Credit hold in the
+    // same transaction as the status change. Before this, completion ran
+    // outside any transaction and never released, so a funded need that
+    // was completed (or regenerated) stranded its hold forever and the
+    // regenerated need inherited a funding picture that was not real.
+    // The regenerated need starts honestly unfunded (reserved_amount 0,
+    // status derived from cost and due date); the released money returns
+    // to the spendable balance and the customer funds the next cycle
+    // explicitly. A release failure rolls the completion back.
+    const { releasePlannedNeedCreditHolds } = require('../services/plannedNeedCreditHoldService');
+    const { completed, next_need: nextNeed } = await withTransaction(db, async (client) => {
+      const { rows: existing } = await client.query(
+        'SELECT * FROM planned_needs WHERE id = $1 AND user_id = $2 FOR UPDATE',
+        [id, userId]
+      );
+      if (!existing.length) throw new AppError('Planned need not found.', 404, 'not_found');
 
-    const need = existing[0];
-    if (['cancelled', 'completed'].includes(need.status)) {
-      throw new AppError(`Cannot complete a ${need.status} need.`, 400, 'invalid_state');
-    }
-
-    // Determine final status (regenerated if recurring, else completed)
-    let finalStatus = 'completed';
-    let nextNeed = null;
-
-    // Auto-regenerate if recurring
-    if (need.recurrence_type !== 'none' && need.recurrence_interval_days) {
-      const completedAt = new Date();
-      let nextDueDate;
-
-      if (need.recurrence_type === 'floating') {
-        // Next due = completion date + interval
-        nextDueDate = new Date(completedAt);
-        nextDueDate.setDate(nextDueDate.getDate() + need.recurrence_interval_days);
-      } else {
-        // fixed: next due = original due_date + interval
-        nextDueDate = new Date(need.due_date);
-        nextDueDate.setDate(nextDueDate.getDate() + need.recurrence_interval_days);
+      const need = existing[0];
+      if (['cancelled', 'completed', 'regenerated'].includes(need.status)) {
+        throw new AppError(`Cannot complete a ${need.status} need.`, 400, 'invalid_state');
       }
 
-      const nextDueDateStr = nextDueDate.toISOString().split('T')[0];
-      const nextStatus = deriveInitialStatus(need.estimated_cost, nextDueDateStr, need.lead_time_days);
+      // Determine final status (regenerated if recurring, else completed)
+      let finalStatus = 'completed';
+      let regenerated = null;
 
-      const { rows: nextRows } = await db.query(`
-        INSERT INTO planned_needs
-          (user_id, title, description, category, status, due_date, estimated_cost,
-           lead_time_days, recurrence_type, recurrence_interval_days, notes, parent_need_id)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+      // Auto-regenerate if recurring
+      if (need.recurrence_type !== 'none' && need.recurrence_interval_days) {
+        const completedAt = new Date();
+        let nextDueDate;
+
+        if (need.recurrence_type === 'floating') {
+          // Next due = completion date + interval
+          nextDueDate = new Date(completedAt);
+          nextDueDate.setDate(nextDueDate.getDate() + need.recurrence_interval_days);
+        } else {
+          // fixed: next due = original due_date + interval
+          nextDueDate = new Date(need.due_date);
+          nextDueDate.setDate(nextDueDate.getDate() + need.recurrence_interval_days);
+        }
+
+        const nextDueDateStr = nextDueDate.toISOString().split('T')[0];
+        const nextStatus = deriveInitialStatus(need.estimated_cost, nextDueDateStr, need.lead_time_days);
+
+        const { rows: nextRows } = await client.query(`
+          INSERT INTO planned_needs
+            (user_id, title, description, category, status, due_date, estimated_cost,
+             reserved_amount, lead_time_days, recurrence_type, recurrence_interval_days, notes, parent_need_id)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10,$11,$12)
+          RETURNING *
+        `, [
+          userId, need.title, need.description, need.category, nextStatus,
+          nextDueDateStr, need.estimated_cost, need.lead_time_days,
+          need.recurrence_type, need.recurrence_interval_days, need.notes, need.id,
+        ]);
+        regenerated = nextRows[0];
+        finalStatus = 'regenerated';
+      }
+
+      // Mark complete with final status; reserved_amount resets because
+      // the hold behind it is released below in this transaction.
+      const { rows } = await client.query(`
+        UPDATE planned_needs
+        SET status = $3,
+            actual_cost = COALESCE($4, actual_cost),
+            reserved_amount = 0,
+            completed_at = NOW(),
+            updated_at = NOW()
+        WHERE id = $1 AND user_id = $2
         RETURNING *
-      `, [
-        userId, need.title, need.description, need.category, nextStatus,
-        nextDueDateStr, need.estimated_cost, need.lead_time_days,
-        need.recurrence_type, need.recurrence_interval_days, need.notes, need.id,
-      ]);
-      nextNeed = nextRows[0];
-      finalStatus = 'regenerated';
-    }
+      `, [id, userId, finalStatus, actual_cost || null]);
 
-    // Mark complete with final status
-    const { rows } = await db.query(`
-      UPDATE planned_needs
-      SET status = $3,
-          actual_cost = COALESCE($4, actual_cost),
-          completed_at = NOW(),
-          updated_at = NOW()
-      WHERE id = $1 AND user_id = $2
-      RETURNING *
-    `, [id, userId, finalStatus, actual_cost || null]);
+      await releasePlannedNeedCreditHolds(client, {
+        needId: id,
+        reason: 'need_completed',
+        actorUserId: userId,
+      });
 
-    const completed = rows[0];
+      return { completed: rows[0], next_need: regenerated };
+    }, 'complete_planned_need');
 
     res.json({ completed, next_need: nextNeed });
   } catch (err) {
@@ -473,8 +549,6 @@ exports.completePlannedNeed = async (req, res, next) => {
   }
 };
 
-// ═══════════════════════════════════════════════════════════════════════════
-// DELETE (hard delete - only allowed for planned/funding)
 // ═══════════════════════════════════════════════════════════════════════════
 
 exports.deletePlannedNeed = async (req, res, next) => {

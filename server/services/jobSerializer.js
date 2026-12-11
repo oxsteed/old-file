@@ -24,6 +24,10 @@ const PARTY_ONLY = Object.freeze([
   // PARTY_ONLY did not list them, so the public view kept them.
   'recipient_name', 'recipient_phone', 'site_contact_name', 'site_contact_phone',
   'site_access', 'notes',
+  // G1R2-B2: timeline event timestamps for parties only. A refund or a
+  // change order on someone else's job is not public information.
+  'no_show_at', 'change_order_proposed_at', 'change_order_approved_at',
+  'refund_requested_at', 'refund_issued_at',
 ]);
 
 const OWNER_ONLY = Object.freeze(['private_notes', 'material_edit_count', 'last_material_edit_at']);

@@ -225,10 +225,56 @@ async function releasePlannedNeedCreditHoldsForJob(client, { jobId, reason, acto
   return { released };
 }
 
+/**
+ * G1R2-B1 (D-1984): a published job that ends before a hire (cancelled
+ * pre-acceptance) must not strand the need's Credit hold. Release every
+ * active hold on each still-published need for the job and return the
+ * need to its pre-publish funding state in the caller's transaction:
+ * paused (so the scheduler cannot immediately republish an unfunded
+ * need), published_job_id cleared, reserved_amount reset to zero so the
+ * funding meter never claims money that was just released. The customer
+ * unpauses and re-funds to publish again. Idempotent: only needs still
+ * in 'published' are touched and releasePlannedNeedCreditHolds only
+ * touches active reservations, so a duplicate terminal event releases
+ * nothing twice. Release-only: no new money movement, no ledger writes
+ * beyond the existing reservation release.
+ */
+async function releasePlannedNeedHoldsForTerminalJob(client, { jobId, reason, actorUserId = null }) {
+  const { rows } = await client.query(
+    `SELECT id, estimated_cost FROM planned_needs
+      WHERE published_job_id = $1 AND status = 'published'
+      FOR UPDATE`,
+    [jobId]
+  );
+  const released = [];
+  const needIds = [];
+  for (const row of rows) {
+    const result = await releasePlannedNeedCreditHolds(client, {
+      needId: row.id,
+      reason: reason || 'published_job_ended',
+      actorUserId,
+    });
+    released.push(...result.released);
+    await client.query(
+      `UPDATE planned_needs
+          SET status = $2,
+              is_paused = TRUE,
+              published_job_id = NULL,
+              reserved_amount = 0,
+              updated_at = NOW()
+        WHERE id = $1 AND status = 'published'`,
+      [row.id, Number(row.estimated_cost) > 0 ? 'funding' : 'planned']
+    );
+    needIds.push(row.id);
+  }
+  return { released, needIds };
+}
+
 module.exports = {
   placePlannedNeedCreditHold,
   releasePlannedNeedCreditHolds,
   releasePlannedNeedCreditHoldsForJob,
+  releasePlannedNeedHoldsForTerminalJob,
   RESERVATION_TYPE,
   REFERENCE_TYPE,
   referenceIdFor,
