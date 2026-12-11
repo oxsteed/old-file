@@ -111,7 +111,7 @@ function WalletPayoutsSection({ restaurantId, t, f, isOwner = false }) {
         <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" aria-expanded={expandedId === p.id} onClick={() => toggleDetail(p)} data-track="ui.374063ed56.11">{expandedId === p.id ? f('payoutDetailHide') : f('payoutDetail')}</button>
         {expandedId === p.id && (detailLoadingId === p.id ? <p role="status">{t('food.common.loading', 'Loading')}</p> : detailErrorId === p.id ? <p className="fd-finance-notice fd-finance-error" role="alert">{f('payoutDetailUnavailable')}</p> : details[p.id] ? <dl className="fd-payout-detail">
           <div><dt>{f('payoutRequested')}</dt><dd>{details[p.id].created_at ? new Date(details[p.id].created_at).toLocaleString() : '—'}</dd></div>
-          {details[p.id].reviewed_by && <div><dt>{f('payoutReviewedBy')}</dt><dd>{details[p.id].reviewed_by}</dd></div>}
+          {details[p.id].reviewed_by && <div><dt>{f('payoutReviewedBy')}</dt><dd>{details[p.id].reviewed_by_name || details[p.id].reviewed_by}</dd></div>}
           {details[p.id].reviewed_at && <div><dt>{f('payoutReviewedAt')}</dt><dd>{new Date(details[p.id].reviewed_at).toLocaleString()}</dd></div>}
           {details[p.id].review_note && <div><dt>{f('payoutReviewNote')}</dt><dd>{details[p.id].review_note}</dd></div>}
           {details[p.id].stripe_transfer_id && <div><dt>{f('payoutTransfer')}</dt><dd>{details[p.id].stripe_transfer_id}</dd></div>}

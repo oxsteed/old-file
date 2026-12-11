@@ -768,3 +768,52 @@ test('Slice 5h (740): the reviewer can retain scope from the prior audience', as
     }
   }
 });
+
+// ── Group 14 fix loop (2026-12-10): B13 client leg, 721/722 ─────────────
+
+test('G14-B13 (client leg): the entity list pages like the documents list', async () => {
+  const src = await read('src/components/investor/EntityReportingSection.jsx');
+  // The fetch passes the limit; Show more raises it and refetches.
+  assert.match(src, /api\.get\('\/investor\/reporting\/entities', \{ params: \{ limit: entitiesLimit \}/);
+  assert.match(src, /const \[entitiesLimit, setEntitiesLimit\] = useState\(50\)/);
+  assert.match(src, /setEntitiesLimit\(\(current\) => current \+ 50\)/);
+  assert.match(src, /\[entitiesLimit\]\)/);
+  // The total renders as "Showing X of N" only while more remain.
+  assert.match(src, /investorDashboard\.entityReporting\.showing/);
+  assert.match(src, /investorDashboard\.entityReporting\.showMore/);
+  assert.match(src, /\(data\?\.total \?\? 0\) > entities\.length/);
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(await read(`src/locales/${lang}.json`));
+    const reporting = catalog.investorDashboard.entityReporting;
+    assert.equal(typeof reporting.showing, 'string', `${lang} entityReporting.showing`);
+    assert.equal(typeof reporting.showMore, 'string', `${lang} entityReporting.showMore`);
+    assert.doesNotMatch(reporting.showing, /—/, `${lang} em dash`);
+  }
+});
+
+test('G14 (721/722): the investor KPI surface carries a freshness stamp and a missing-data warning', async () => {
+  const src = await read('src/pages/InvestorDashboardPage.jsx');
+  // The stamp rides the KPI load and drives both renders.
+  assert.match(src, /kpiFreshness/);
+  assert.match(src, /setKpiFreshness\(k\.freshness \?\? null\)/);
+  assert.match(src, /investorDashboard\.freshness\.current/);
+  assert.match(src, /investorDashboard\.freshness\.partialTitle/);
+  assert.match(src, /investorDashboard\.freshness\.partialCopy/);
+  assert.match(src, /kpiFreshness\?\.state === 'partial'/);
+  // The partial copy names the unavailable sources by localized label.
+  assert.match(src, /investorDashboard\.freshness\.sources\.\$\{source\}/);
+  // A current read names when the figures were computed.
+  assert.match(src, /kpiFreshness\.computedAt/);
+  const sources = ['users', 'helper_profiles', 'jobs', 'platform_ledger', 'subscriptions', 'payouts'];
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(await read(`src/locales/${lang}.json`));
+    const freshness = catalog.investorDashboard.freshness;
+    for (const key of ['current', 'partialTitle', 'partialCopy']) {
+      assert.equal(typeof freshness[key], 'string', `${lang} freshness.${key}`);
+    }
+    for (const source of sources) {
+      assert.equal(typeof freshness.sources[source], 'string', `${lang} freshness.sources.${source}`);
+    }
+    assert.doesNotMatch(JSON.stringify(freshness), /—/, `${lang} em dash`);
+  }
+});

@@ -9,11 +9,12 @@
 // settlement, currency, and rail-suspension logic already lives in
 // oxsteedCreditService.js and is reused unchanged here.
 //
-// Two credential-backed flows sit on top of that shared ledger:
+// One credential-backed flow sits on top of that shared ledger:
 //   - redeemCardAtPartner: card -> existing purchaseWithCreditInTransaction.
-//   - cashOutWithCard: card -> a new 'cash_out' ledger movement (mirror of a
-//     'load'), gated by its own PIN, velocity, and single-transaction caps
-//     because physical cash cannot be clawed back the way a refund can.
+// G13-C3: the second flow, cashOutWithCard (card -> 'cash_out' ledger
+// movement), was removed with the closed-loop change (G13-B3): its entry
+// point 410s and its helpers are deleted. Do not re-add a cash-out path
+// without a product decision; Credit is closed-loop.
 //
 // Raw credentials and PINs are never persisted. Card credentials are stored as
 // a SHA-256 hash (a high-entropy random token, so a fast hash is acceptable).
@@ -41,9 +42,6 @@ const creditService = require('./oxsteedCreditService');
 
 const {
   CREDIT_CURRENCY,
-  MAX_CARD_CASH_OUT_TRANSACTION_CENTS,
-  MAX_DAILY_CUSTOMER_CASH_OUT_CENTS,
-  MAX_DAILY_CUSTOMER_CASH_OUT_COUNT,
   MAX_CARD_PIN_ATTEMPTS,
   CARD_PIN_LOCKOUT_MINUTES,
   assertSupportedCreditCurrency,
@@ -991,41 +989,6 @@ async function assertCardOwnerIsActive(client, customerId) {
   }
 }
 
-function assertCashOutReplayMatches(existing, { cardId, customerId, amountCents, currencyCode }) {
-  const mismatches = {};
-  if (existing.transaction_type !== 'cash_out') {
-    mismatches.transaction_type = { existing: existing.transaction_type, requested: 'cash_out' };
-  }
-  if (String(existing.debit_customer_id) !== String(customerId)) {
-    mismatches.customer_id = { existing: existing.debit_customer_id, requested: customerId };
-  }
-  if (Number(existing.amount_cents) !== Number(amountCents)) {
-    mismatches.amount_cents = { existing: Number(existing.amount_cents), requested: Number(amountCents) };
-  }
-  if (String(existing.currency_code).toUpperCase() !== String(currencyCode).toUpperCase()) {
-    mismatches.currency_code = { existing: existing.currency_code, requested: currencyCode };
-  }
-  const metadataCardId = normalizeMetadata(existing.metadata).cardId;
-  if (String(metadataCardId) !== String(cardId)) {
-    mismatches.card_id = { existing: metadataCardId, requested: cardId };
-  }
-  if (Object.keys(mismatches).length) {
-    throw new AppError('Credit idempotency key was already used for a different cash-out', 409, 'credit_idempotency_conflict', { mismatches });
-  }
-}
-
-async function getExistingCashOutTransaction(client, idempotencyKey) {
-  const { rows } = await client.query(
-    `SELECT t.*, debit_account.customer_id AS debit_customer_id
-       FROM oxsteed_credit_transactions t
-       JOIN oxsteed_credit_accounts debit_account ON debit_account.id = t.debit_account_id
-      WHERE t.idempotency_key = $1
-      FOR UPDATE`,
-    [idempotencyKey]
-  );
-  return rows[0] || null;
-}
-
 async function listCustomerCards(customerId) {
   const { rows } = await pool.query(
     `SELECT c.*, r.status AS replacement_status, r.last_error_code AS replacement_error_code
@@ -1115,73 +1078,10 @@ async function redeemCardAtPartner({ credential, pin, partnerId, amountCents, cu
 }
 
 // ---------------------------------------------------------------------------
-// Kiosk cash-out -- the private, closed-loop "ATM" flow. Debits the
-// customer's wallet and credits platform_treasury, the exact mirror of a
-// 'load'. Requires an active card, a correct PIN, and passes its own
-// deliberately tighter velocity caps before postJournalTransaction runs the
-// same account-locking, currency, and balance-limit checks as every other
-// ledger movement.
+// Kiosk cash-out -- removed (G13-B3/G13-C3). The entry point below 410s;
+// the capacity/replay helpers that gated it are deleted, not kept as
+// documentation. Credit is closed-loop: no cash leaves the wallet.
 // ---------------------------------------------------------------------------
-
-async function assertCustomerCashOutCapacity(client, { customerId, amountCents, currencyCode }) {
-  const currency = assertSupportedCreditCurrency(currencyCode);
-  if (amountCents > MAX_CARD_CASH_OUT_TRANSACTION_CENTS) {
-    throw new AppError('Cash-out transaction limit exceeded', 409, 'credit_cash_out_transaction_limit', {
-      requestedCents: String(amountCents),
-      maxTransactionCents: String(MAX_CARD_CASH_OUT_TRANSACTION_CENTS),
-    });
-  }
-  const { rows } = await client.query(
-    `WITH lock AS (
-       SELECT pg_advisory_xact_lock(hashtext($3)) AS acquired
-     )
-     SELECT COUNT(*)::int AS cash_out_count, COALESCE(SUM(t.amount_cents), 0) AS cash_out_cents
-       FROM oxsteed_credit_transactions t
-       JOIN oxsteed_credit_accounts debit_account ON debit_account.id = t.debit_account_id
-       CROSS JOIN lock
-      WHERE t.status = 'posted'
-        AND t.transaction_type = 'cash_out'
-        AND t.created_at >= CURRENT_DATE
-        AND t.currency_code = $1
-        AND debit_account.account_type = 'customer_wallet'
-        AND debit_account.customer_id = $2`,
-    [currency, customerId, `oxsteed-credit-cash-out-limit:${customerId}:${currency}`]
-  );
-  // BO-10: Credit a business funded for a member is spendable, never cashable.
-  // There are no per-source buckets in the wallet, so the lifetime total of
-  // completed business-funded top-ups is held back from cash-out. That errs
-  // toward the closed-loop rule: spent-down balances can under-state what is
-  // cashable, but a business-funded balance can never leave as cash.
-  const { rows: [walletRow] } = await client.query(
-    `SELECT a.balance_cents, COALESCE(a.reserved_cents, 0) AS reserved_cents,
-            COALESCE((SELECT SUM(tp.amount_cents) FROM oxsteed_credit_topups tp
-                       WHERE tp.customer_id = a.customer_id AND tp.currency_code = a.currency_code
-                         AND tp.status = 'completed' AND tp.funded_by_business_id IS NOT NULL), 0) AS business_funded_cents
-       FROM oxsteed_credit_accounts a
-      WHERE a.customer_id = $1 AND a.account_type = 'customer_wallet' AND a.currency_code = $2`,
-    [customerId, currency]
-  );
-  if (walletRow) {
-    const cashableCents = Number(walletRow.balance_cents) - Number(walletRow.reserved_cents) - Number(walletRow.business_funded_cents);
-    if (Number(walletRow.business_funded_cents) > 0 && amountCents > Math.max(0, cashableCents)) {
-      throw new AppError('Credit funded by a business can be spent but not cashed out', 409, 'credit_business_funded_not_cashable', {
-        requestedCents: String(amountCents),
-        cashableCents: String(Math.max(0, cashableCents)),
-      });
-    }
-  }
-  const cashOutCount = Number(rows[0]?.cash_out_count || 0);
-  const cashOutCents = Number(rows[0]?.cash_out_cents || 0);
-  if (cashOutCount >= MAX_DAILY_CUSTOMER_CASH_OUT_COUNT || cashOutCents + amountCents > MAX_DAILY_CUSTOMER_CASH_OUT_CENTS) {
-    throw new AppError('Daily OxSteed Credit cash-out limit reached for this customer', 409, 'credit_daily_cash_out_limit', {
-      cashOutsToday: String(cashOutCount),
-      cashedOutTodayCents: String(cashOutCents),
-      requestedCents: String(amountCents),
-      maxDailyCashOutCount: String(MAX_DAILY_CUSTOMER_CASH_OUT_COUNT),
-      maxDailyCashOutCents: String(MAX_DAILY_CUSTOMER_CASH_OUT_CENTS),
-    });
-  }
-}
 
 async function cashOutWithCardInTransaction(_client, _args) {
   throw new AppError('Kiosk cash-out is no longer available; Credit is closed-loop', 410, 'credit_kiosk_cash_out_removed');
@@ -1196,9 +1096,6 @@ async function cashOutWithCard(args) {
 }
 
 module.exports = {
-  MAX_CARD_CASH_OUT_TRANSACTION_CENTS,
-  MAX_DAILY_CUSTOMER_CASH_OUT_CENTS,
-  MAX_DAILY_CUSTOMER_CASH_OUT_COUNT,
   formatCard,
   issueVirtualCard,
   requestPhysicalCard,

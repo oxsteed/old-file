@@ -275,6 +275,16 @@ export default function CreditApplyPage() {
                 {t(PARTICIPANT_TYPE_KEY[participant.participantType] || 'adminParticipantTypeBusiness')}
                 {' · '}
                 {t(STATUS_KEY[participant.status] || 'creditApplyStatusPending')}
+                {/* G13-C1: a directly-suspended/revoked participant sees
+                    its own reason + date, from the latest participant
+                    transition audit event — mirroring the D-576 partner
+                    block below. */}
+                {(participant.status === 'suspended' || participant.status === 'revoked') && (
+                  <>
+                    {participant.statusReason && ` · ${t('creditApplyParticipantStatusReason', { reason: participant.statusReason })}`}
+                    {participant.statusChangedAt && ` · ${t('creditApplyParticipantStatusChangedAt', { date: new Date(participant.statusChangedAt).toLocaleDateString(i18n.language) })}`}
+                  </>
+                )}
                 {(participant.partnerStatus === 'suspended' || participant.partnerStatus === 'terminated') && (
                   <>
                     {' · '}

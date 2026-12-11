@@ -1243,7 +1243,7 @@ async function transitionPartner({ partnerId, targetStatus, expectedStatus, reas
   if (result && !result.replayed && changedParticipants.length > 0) {
     const { notifyParticipantStatusChange } = require('./oxsteedCreditParticipantService');
     for (const changed of changedParticipants) {
-      await notifyParticipantStatusChange(changed.participant, { previousStatus: changed.previousStatus });
+      await notifyParticipantStatusChange(changed.participant, { previousStatus: changed.previousStatus, reason: changed.reason });
     }
   }
   return {

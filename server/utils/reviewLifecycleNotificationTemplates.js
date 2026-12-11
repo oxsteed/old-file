@@ -81,5 +81,24 @@ exports.reviewLifecycleNotifications = {
       "ht": "Peman kat ou pa t kapab fèt. Louvri kòmann nan oswa travay la pou gade opsyon peman yo.",
       "ar": "تعذّر إكمال الدفع ببطاقتك. افتح الطلب أو المهمة لمراجعة خيارات الدفع."
     }
+  },
+  // G13-N1: a Stripe-paid top-up parked as requires_attention notifies
+  // its customer. The template title is the only title the notice gets
+  // (the send site passes none), and the body names the held payment.
+  "credit_topup_requires_attention": {
+    "title": {
+      "en": "Top-up needs attention",
+      "es": "La recarga necesita atención",
+      "fr": "La recharge nécessite votre attention",
+      "ht": "Rechaj la bezwen atansyon",
+      "ar": "الشحن يحتاج إلى انتباه"
+    },
+    "body": {
+      "en": "We received your payment but could not add it to your balance yet. Our team has been alerted and is looking into it. Open your Credit page for details.",
+      "es": "Recibimos tu pago, pero aún no pudimos sumarlo a tu saldo. Nuestro equipo ya fue avisado y lo está revisando. Abre tu página de Credit para ver los detalles.",
+      "fr": "Nous avons reçu votre paiement, mais nous n'avons pas encore pu l'ajouter à votre solde. Notre équipe a été alertée et examine la situation. Ouvrez votre page Credit pour voir les détails.",
+      "ht": "Nou te resevwa peman ou, men nou poko ka ajoute l sou balans ou. Ekip nou an deja avèti epi l ap gade sa. Louvri paj Credit ou pou w wè detay yo.",
+      "ar": "تلقينا دفعتك لكننا لم نتمكن من إضافتها إلى رصيدك بعد. تم تنبيه فريقنا وهو يبحث في الأمر. افتح صفحة Credit الخاصة بك لعرض التفاصيل."
+    }
   }
 };

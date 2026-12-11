@@ -96,6 +96,55 @@ describeDb('investor KPIs controller: GMV', () => {
   });
 });
 
+// G14 (D-1928/D-1929): the KPI freshness stamp (721) and the
+// missing-data signal (722). Every source present means the numbers are
+// live as of computedAt; a missing source table means the read is partial
+// and the affected zeros are flagged, never presented as real values.
+// This describe sits before the G-45 describe, whose afterAll drops the
+// shared schema and closes the pool as the last describe in the file.
+describeDb('investor KPIs controller: freshness stamp and missing-data warning', () => {
+  beforeEach(async () => {
+    await db.query(`TRUNCATE ${schema}.users, ${schema}.helper_profiles, ${schema}.jobs,
+      ${schema}.platform_ledger, ${schema}.subscriptions, ${schema}.payouts, ${schema}.businesses`);
+  });
+
+  test('a missing source table is reported: freshness is partial and names the source', async () => {
+    // No migration creates a bare `payouts` table (see the G-45 note
+    // above), so in this test database the payouts source is always
+    // missing: the read is partial and says so, instead of serving the
+    // fail-open zero silently. computedAt is still a valid recent stamp.
+    await db.query(`INSERT INTO ${schema}.users (role) VALUES ('customer')`);
+    const before = Date.now();
+    const body = await callKpis('30d');
+    expect(body.freshness.state).toBe('partial');
+    expect(body.freshness.unavailableSources).toContain('payouts');
+    expect(body.kpis.pending_payouts_cents).toBe(0);
+    const computedAt = Date.parse(body.freshness.computedAt);
+    expect(Number.isFinite(computedAt)).toBe(true);
+    expect(computedAt).toBeGreaterThanOrEqual(before - 1000);
+    expect(computedAt).toBeLessThanOrEqual(Date.now() + 1000);
+  });
+
+  test('a skipped KPI query is reported: the jobs source joins the unavailable list', async () => {
+    await db.query(`INSERT INTO ${schema}.users (role) VALUES ('customer')`);
+    await db.query(`INSERT INTO ${schema}.jobs (status, currency_code, final_price_cents) VALUES ('completed', 'USD', 5000)`);
+    // Drop a column the jobs KPI query needs, so the query is skipped
+    // (fail-open) instead of running; the jobs zero is then flagged.
+    try {
+      await db.query(`ALTER TABLE ${schema}.jobs DROP COLUMN bid_count`);
+      const body = await callKpis('30d');
+      expect(body.freshness.state).toBe('partial');
+      expect(body.freshness.unavailableSources).toContain('jobs');
+      expect(body.kpis.completed_jobs).toBe(0);
+    } finally {
+      await db.query(`ALTER TABLE ${schema}.jobs ADD COLUMN bid_count INT DEFAULT 0`);
+    }
+    // The restored column takes jobs back out of the unavailable list.
+    const after = await callKpis('30d');
+    expect(after.freshness.unavailableSources).not.toContain('jobs');
+  });
+});
+
 // G-45 (D-1320): a position-scoped caller sees their positions' numbers
 // where attribution exists (jobs by client, ledger rows tied to the owner
 // or their jobs, subscriptions and payouts of the owner) and keeps the

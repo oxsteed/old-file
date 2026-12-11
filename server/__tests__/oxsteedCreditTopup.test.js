@@ -520,6 +520,39 @@ describe('completeCreditTopupFromWebhook', () => {
     expect(incident[1][4]).toBe(`credit-topup-uncredited:${TOPUP_ID}`);
   });
 
+  test('a parked top-up notifies the customer that the payment arrived but the credit is held', async () => {
+    stubQueries([
+      ...completionHandlers({ txInsert: { match: 'INSERT INTO oxsteed_credit_transactions', fail: new Error('journal boom') } })
+        .filter((h) => !h.match.includes("SET status = 'completed'")),
+      { match: "SET status = 'requires_attention'", rows: [] },
+      {
+        match: 'INSERT INTO incident_log',
+        rows: [{ id: 9, type: 'oxsteed_credit_topup_uncredited' }],
+      },
+    ]);
+    await expect(topupService.applyCreditTopupWebhookEvent({
+      type: 'payment_intent.succeeded',
+      object: {
+        id: 'pi_topup_1', amount: 5000, currency: 'usd',
+        metadata: { oxsteed_credit_topup_id: TOPUP_ID },
+      },
+    })).rejects.toThrow('journal boom');
+    expect(sendNotification).toHaveBeenCalledWith({
+      userId: CUSTOMER_ID,
+      type: 'credit_topup_requires_attention',
+      data: {
+        credit_topup_id: TOPUP_ID,
+        payment_intent_id: 'pi_topup_1',
+        amount: '50.00',
+        currency: 'USD',
+      },
+      action_url: '/oxsteed-credit',
+      idempotencyKey: `credit-topup-requires-attention:${TOPUP_ID}`,
+    });
+    // No receipt: the credit never landed.
+    expect(sendNotification).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'payment_receipt' }));
+  });
+
   test('unconfigured service admin refuses loudly instead of posting as the system actor', async () => {
     delete process.env.OXSTEED_CREDIT_SERVICE_ADMIN_ID;
     stubQueries([

@@ -952,7 +952,13 @@ async function completeCreditTopupFromWebhook({ paymentIntentId, providerEvidenc
         [topup.id]
       );
       journalError = err;
-      return { outcome: 'requires_attention', topupId };
+      return {
+        outcome: 'requires_attention',
+        topupId,
+        customerId: topup.customer_id,
+        amountCents: amount,
+        currencyCode: currency,
+      };
     }
   }, 'credit_topup_complete');
 
@@ -969,6 +975,35 @@ async function completeCreditTopupFromWebhook({ paymentIntentId, providerEvidenc
       logger.error('[oxsteed-credit] Failed to record top-up uncredited incident', {
         error: incidentErr.message,
       });
+    }
+    // G13-N1: the customer paid at Stripe and the credit never landed.
+    // Tell them before rethrowing: the payment arrived, the credit is
+    // held for review, and the record is on their Credit page. The
+    // notice is best-effort (a failed send never blocks the park) and
+    // idempotent on the top-up, so a webhook redelivery that parks
+    // again does not double-notify. No retry is offered here: a retry
+    // could double-charge while the journal post is failing, and the
+    // retry/review flow is a separate call for Emile.
+    if (result.customerId) {
+      try {
+        await sendNotification({
+          userId: result.customerId,
+          type: 'credit_topup_requires_attention',
+          data: {
+            credit_topup_id: String(result.topupId),
+            payment_intent_id: paymentIntentId,
+            amount: (result.amountCents / 100).toFixed(2),
+            currency: result.currencyCode,
+          },
+          action_url: '/oxsteed-credit',
+          idempotencyKey: `credit-topup-requires-attention:${result.topupId}`,
+        });
+      } catch (err) {
+        logger.warn('[oxsteed-credit] Failed to send top-up attention notification', {
+          topupId: String(result.topupId),
+          error: err.message,
+        });
+      }
     }
     throw journalError;
   }
