@@ -67,15 +67,18 @@ describe('dispute evidence and detail contracts', () => {
       submission_part: 'text',
     };
 
+    const openDispute = { id: DISPUTE_ID, opened_by: USER_ID, status: 'open', opened_at: new Date().toISOString(), created_at: new Date().toISOString(), reopened_at: null };
     mockQuery
-      // First submission: authorization, preflight replay check, lock, replay check, insert.
-      .mockResolvedValueOnce({ rows: [{ id: DISPUTE_ID, opened_by: USER_ID, status: 'open' }] })
+      // First submission: authorization, preflight replay check, lock, replay check, insert,
+      // then the G18-A3 admin-queue notification lookup (no admins in this fixture).
+      .mockResolvedValueOnce({ rows: [openDispute] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: DISPUTE_ID }] })
+      .mockResolvedValueOnce({ rows: [openDispute] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [evidence] })
+      .mockResolvedValueOnce({ rows: [] })
       // Retry: authorization and preflight recovery.
-      .mockResolvedValueOnce({ rows: [{ id: DISPUTE_ID, opened_by: USER_ID, status: 'open' }] })
+      .mockResolvedValueOnce({ rows: [openDispute] })
       .mockResolvedValueOnce({ rows: [evidence] });
 
     const app = buildApp();
