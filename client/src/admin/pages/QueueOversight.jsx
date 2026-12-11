@@ -104,6 +104,8 @@ export default function QueueOversight() {
         await adminApi.post(`/admin/queues/${queue}/${item.id}/close`, {
           closingNote,
           moneyReference: moneyReference || undefined,
+          // ADMIN-B5: support closes record a root cause.
+          ...(queue === 'support' ? { rootCause: rootCause || undefined } : {}),
           ...(queue === 'compliance'
             ? { stepup: { challengeId: stepupChallengeId, code: stepupCode } }
             : {}),
@@ -296,6 +298,16 @@ export default function QueueOversight() {
                         placeholder={t('adminQueueOversight.moneyReferencePh')}
                         className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
                       />
+                      {queue === 'support' && (
+                        <input
+                          type="text"
+                          value={rootCause}
+                          onChange={e => setRootCause(e.target.value)}
+                          maxLength={2000}
+                          placeholder={t('adminQueueOversight.rootCausePh')}
+                          className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+                        />
+                      )}
                       {queue === 'compliance' && (
                         <div className="flex gap-2">
                           <input

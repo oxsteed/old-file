@@ -9,9 +9,13 @@
  *
  *   resolveScope(req)
  *     - super-admin                      -> { type: 'global' }
+ *     - loader ran, global/delegated grant -> { type: 'global' }
+ *       (loadAssignedRegions sets assigned_regions = null, its
+ *       unrestricted sentinel; only the loader sets null)
  *     - regional admin with regions       -> { type: 'regions', regions, regionIds }
  *     - regional admin with no regions    -> { type: 'empty', regionIds: [] }
  *     - scope lookup failed / never ran   -> throws ScopeUnavailableError (503)
+ *       (never ran leaves assigned_regions undefined, distinct from null)
  *
  * There is deliberately no silent "unscoped" outcome: when scope is missing
  * the request fails closed instead of leaking rows.
@@ -53,11 +57,15 @@ function resolveScope(req) {
     throw new ScopeUnavailableError('scope_lookup_failed');
   }
   const regions = req.assigned_regions;
-  if (regions === undefined || regions === null) {
-    // The route did not load the admin's scope (or the loader is in an
-    // unexpected state). Serving data now would be unscoped: refuse.
-    throw new ScopeUnavailableError(regions === undefined ? 'scope_not_loaded' : 'scope_invalid');
+  if (regions === undefined) {
+    // The route did not load the admin's scope. Serving data now would
+    // be unscoped: refuse. (ADMIN-B9 region seam: this used to also
+    // throw on null, but null is loadAssignedRegions' unrestricted
+    // sentinel for global and delegated grants, so every global
+    // non-super admin 503'd on region-scoped routes.)
+    throw new ScopeUnavailableError('scope_not_loaded');
   }
+  if (regions === null) return { type: 'global' };
   if (!Array.isArray(regions)) throw new ScopeUnavailableError('scope_invalid');
   if (regions.length === 0) return { type: 'empty', regionIds: [] };
   const regionIds = [...new Set(

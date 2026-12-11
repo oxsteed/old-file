@@ -1,5 +1,5 @@
 const router          = require('express').Router();
-const { requireAdmin, requireSuperAdmin, requirePermission } = require('../middleware/adminAuth');
+const { requireAdmin, requireSuperAdmin, requirePermission, requireRegionalPermission } = require('../middleware/adminAuth');
 const { loadAssignedRegions, requireRegionAccessForUser } = require('../middleware/regionAuth');
 const superCtrl       = require('../controllers/superAdminController');
 const adminJobEditCtrl = require('../controllers/adminJobEditController');
@@ -706,10 +706,16 @@ router.get('/support/tickets',                        requireAdmin, requirePermi
 router.get('/support/tickets/:ticketId',              requireAdmin, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.getTicketAdmin);
 // G-36: read-only booking detail for support. GET /api/bookings/:id stays
 // customer/provider only; this is the support path, payment internals
-// redacted in the controller.
-router.get('/support/bookings/:bookingId',             requireAdmin, requirePermission('manage_support'), supportCtrl.getSupportBooking);
+// redacted in the controller. ADMIN-B6: these two reads are the safe,
+// tested place to admit regional manage_support grants: the controller
+// region-checks the booking customer and audits fail-closed, so the
+// gate is requireRegionalPermission plus loadAssignedRegions. The
+// ticket routes above keep the global gate for now (their controllers
+// are region-scoped, but admitting regional grants there is a wider
+// change than this batch tests).
+router.get('/support/bookings/:bookingId',             requireAdmin, requireRegionalPermission('manage_support'), loadAssignedRegions, supportCtrl.getSupportBooking);
 // G1-D14 / D-1900: read-only tool-rental booking detail for support.
-router.get('/support/tool-bookings/:toolBookingId',     requireAdmin, requirePermission('manage_support'), supportCtrl.getSupportToolBooking);
+router.get('/support/tool-bookings/:toolBookingId',     requireAdmin, requireRegionalPermission('manage_support'), loadAssignedRegions, supportCtrl.getSupportToolBooking);
 // ADM-094: ticket mutation endpoints are region-scoped server-side (fail
 // closed), same as the list/detail endpoints above.
 router.post('/support/tickets/:ticketId/claim',       requireAdmin, rejectImpersonated, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.claimTicket);
