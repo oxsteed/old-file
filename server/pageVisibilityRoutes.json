@@ -1505,6 +1505,11 @@
     "title": "Support Agent Workspace"
   },
   {
+    "path": "/support/callbacks",
+    "section": "support",
+    "title": "Support Callbacks"
+  },
+  {
     "path": "/support/escalation",
     "section": "support",
     "title": "Support Escalation"
