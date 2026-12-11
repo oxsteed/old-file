@@ -11028,6 +11028,7 @@
       "calendarSetupFailed": "فشل حفظ طلب إعداد التقويم",
       "regenerateConfirm": "هل تريد إعادة إنشاء مفتاح API؟ يظل المفتاح السابق صالحاً لمدة 24 ساعة ثم يتوقف عن العمل.",
       "apiKeyRegenerated": "تمت إعادة إنشاء مفتاح API",
+      "apiKeyRegenerateReplayed": "اكتملت إعادة الإنشاء هذه بالفعل. ظهر المفتاح الجديد مرة واحدة فقط؛ أعد إنشاءه إذا لم تحفظه.",
       "apiKeyRegenerateFailed": "فشل إعادة إنشاء مفتاح API",
       "cardNames": {
         "webhooks": "Webhooks",
@@ -11066,7 +11067,7 @@
       "apiKeyHint": "استخدم مفتاحاً منشأً للوصول المباشر إلى API.",
       "noApiKey": "لم يتم إنشاء مفتاح API بعد",
       "regenerateApiKey": "إعادة إنشاء مفتاح API",
-      "regenerateApiKeyHint": "أنشئ مفتاح API جديداً. يظل المفتاح السابق صالحاً لمدة 24 ساعة.",
+      "regenerateApiKeyHint": "أنشئ مفتاح API جديداً. تظل المفاتيح السابقة صالحة حتى موعدها النهائي الخاص بعد 24 ساعة.",
       "regenerating": "جارٍ إعادة الإنشاء…",
       "regenerate": "إعادة الإنشاء",
       "events": {

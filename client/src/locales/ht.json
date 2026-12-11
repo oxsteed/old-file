@@ -10648,6 +10648,7 @@
       "calendarSetupFailed": "Echwe pou sove demann konfigirasyon kalandriye a",
       "regenerateConfirm": "Jenere kle API sa a ankò? Ansyen kle a ap rete valab pandan 24 èdtan, apre sa li sispann travay.",
       "apiKeyRegenerated": "Kle API a jenere ankò",
+      "apiKeyRegenerateReplayed": "Regenerasyon sa a deja fini. Nouvo kle a te parèt yon sèl fwa; jenere l ankò si ou pa t sove l.",
       "apiKeyRegenerateFailed": "Echwe pou jenere kle API a ankò",
       "cardNames": {
         "webhooks": "Webhooks",
@@ -10686,7 +10687,7 @@
       "apiKeyHint": "Sèvi ak yon kle jenere pou aksè API dirèk.",
       "noApiKey": "Poko gen kle API ki jenere",
       "regenerateApiKey": "Jenere kle API ankò",
-      "regenerateApiKeyHint": "Kreye yon nouvo kle API. Ansyen kle a ap rete valab pandan 24 èdtan.",
+      "regenerateApiKeyHint": "Kreye yon nouvo kle API. Ansyen kle yo ap rete valab jouk pwòp delè 24 èdtan yo.",
       "regenerating": "Ap jenere ankò…",
       "regenerate": "Jenere ankò",
       "events": {

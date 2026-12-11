@@ -11028,6 +11028,7 @@
       "calendarSetupFailed": "Failed to save calendar setup request",
       "regenerateConfirm": "Regenerate this API key? The previous key stays valid for 24 hours, then stops working.",
       "apiKeyRegenerated": "API key regenerated",
+      "apiKeyRegenerateReplayed": "That regeneration already completed. The new key was shown only once; regenerate again if you did not save it.",
       "apiKeyRegenerateFailed": "Failed to regenerate API key",
       "cardNames": {
         "webhooks": "Webhooks",
@@ -11066,7 +11067,7 @@
       "apiKeyHint": "Use a generated key for direct API access.",
       "noApiKey": "No API key generated yet",
       "regenerateApiKey": "Regenerate API Key",
-      "regenerateApiKeyHint": "Create a new API key. The previous key stays valid for 24 hours.",
+      "regenerateApiKeyHint": "Create a new API key. Earlier keys stay valid until their own 24 hour deadline.",
       "regenerating": "Regenerating…",
       "regenerate": "Regenerate",
       "events": {

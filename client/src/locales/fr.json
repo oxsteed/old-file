@@ -11028,6 +11028,7 @@
       "calendarSetupFailed": "Impossible d'enregistrer la demande de configuration du calendrier",
       "regenerateConfirm": "Régénérer cette clé API ? L’ancienne clé reste valable 24 heures, puis cesse de fonctionner.",
       "apiKeyRegenerated": "Clé API régénérée",
+      "apiKeyRegenerateReplayed": "Cette régénération est déjà terminée. La nouvelle clé n’a été affichée qu’une fois ; régénérez-la si vous ne l’avez pas enregistrée.",
       "apiKeyRegenerateFailed": "Impossible de régénérer la clé API",
       "cardNames": {
         "webhooks": "Webhooks",
@@ -11066,7 +11067,7 @@
       "apiKeyHint": "Utilisez une clé générée pour accéder directement à l'API.",
       "noApiKey": "Aucune clé API générée",
       "regenerateApiKey": "Régénérer la clé API",
-      "regenerateApiKeyHint": "Créez une nouvelle clé API. L’ancienne clé reste valable 24 heures.",
+      "regenerateApiKeyHint": "Créez une nouvelle clé API. Les anciennes clés restent valables jusqu’à leur propre échéance de 24 heures.",
       "regenerating": "Régénération…",
       "regenerate": "Régénérer",
       "events": {

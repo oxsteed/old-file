@@ -413,7 +413,9 @@ ddescribe('Group 19 slice 4: service-account inventory + API-key auth', () => {
     expect(auditRows[0].after_state.grace_until).toBeTruthy();
     expect(auditRows[0].after_state.previous_api_key_last4).toBe(firstKey.slice(-4));
 
-    // Past the grace deadline the old key 401s; the new key still works.
+    // Past the grace deadline the old key 401s; the new key still
+    // works. G19R2-B2: the inventory row carries the authoritative
+    // deadline, so expire it with the config mirror.
     await pool.query(
       `UPDATE business_integrations
           SET config_json = config_json || jsonb_build_object(
@@ -421,10 +423,109 @@ ddescribe('Group 19 slice 4: service-account inventory + API-key auth', () => {
         WHERE business_id = $1 AND integration_type = 'api_access'`,
       [businessId],
     );
+    await pool.query(
+      `UPDATE service_account_credentials
+          SET expires_at = NOW() - INTERVAL '1 hour'
+        WHERE key_hash = $1`,
+      [crypto.createHash('sha256').update(firstKey).digest('hex')],
+    );
     const expired = await v1(firstKey, businessId);
     expect(expired.status).toBe(401);
     const currentStillWorks = await v1(secondKey, businessId);
     expect(currentStillWorks.status).toBe(200);
+  });
+
+  test('second regeneration keeps the first grace key valid until its own deadline (G19R2-B2)', async () => {
+    const firstKey = await regenerateKey(ownerId, businessId);
+    const secondKey = await regenerateKey(ownerId, businessId);
+    const thirdKey = await regenerateKey(ownerId, businessId);
+
+    // The config slot now mirrors only secondKey; firstKey survives
+    // through its inventory grace row.
+    expect((await v1(firstKey, businessId)).status).toBe(200);
+    expect((await v1(secondKey, businessId)).status).toBe(200);
+    expect((await v1(thirdKey, businessId)).status).toBe(200);
+
+    const integrations = await as(ownerId).get(`/api/businesses/${businessId}/integrations`);
+    expect(integrations.status).toBe(200);
+    const graceMasked = (integrations.body.grace_api_keys || []).map((row) => row.api_key_masked);
+    expect(graceMasked).toContain(`••••••••${firstKey.slice(-4)}`);
+    expect(graceMasked).toContain(`••••••••${secondKey.slice(-4)}`);
+  });
+
+  test('double-submit with one Idempotency-Key rotates once and replays (G19R2-B2)', async () => {
+    const beforeKey = await regenerateKey(ownerId, businessId);
+    const idempotencyKey = `regen-${crypto.randomUUID()}`;
+    const first = await request(app)
+      .post(`/api/businesses/${businessId}/integrations/api-key/regenerate`)
+      .set('x-test-user', ownerId)
+      .set('Idempotency-Key', idempotencyKey)
+      .send({});
+    expect(first.status).toBe(200);
+    expect(first.body.idempotent_replay).toBe(false);
+    expect(first.body.api_key).toMatch(/^oxs_live_[0-9a-f]{48}$/);
+
+    const replay = await request(app)
+      .post(`/api/businesses/${businessId}/integrations/api-key/regenerate`)
+      .set('x-test-user', ownerId)
+      .set('Idempotency-Key', idempotencyKey)
+      .send({});
+    expect(replay.status).toBe(200);
+    expect(replay.body.idempotent_replay).toBe(true);
+    expect(replay.body.api_key).toBeNull();
+    expect(replay.body.api_key_masked).toBe(`••••••••${first.body.api_key.slice(-4)}`);
+
+    // No second rotation: the first key is still current and the
+    // key it superseded is still inside its grace window.
+    expect((await v1(first.body.api_key, businessId)).status).toBe(200);
+    expect((await v1(beforeKey, businessId)).status).toBe(200);
+  });
+
+  test('config-matched key with no inventory row 401s, regeneration restores access (G19R2-B6)', async () => {
+    const key = await regenerateKey(ownerId, businessId);
+    expect((await v1(key, businessId)).status).toBe(200);
+
+    // Simulate a pre-inventory / lost-row key: config still matches,
+    // the inventory row is gone.
+    await pool.query(
+      'DELETE FROM service_account_credentials WHERE key_hash = $1',
+      [crypto.createHash('sha256').update(key).digest('hex')],
+    );
+    const refused = await v1(key, businessId);
+    expect(refused.status).toBe(401);
+    expect(refused.body.code).toBe('invalid_api_key');
+    expect(JSON.stringify(refused.body)).not.toContain(String(businessId));
+
+    const freshKey = await regenerateKey(ownerId, businessId);
+    expect((await v1(freshKey, businessId)).status).toBe(200);
+  });
+
+  test('revoking a grace key leaves the current key working; revoking current ends grace too', async () => {
+    const firstKey = await regenerateKey(ownerId, businessId);
+    const secondKey = await regenerateKey(ownerId, businessId);
+    const thirdKey = await regenerateKey(ownerId, businessId);
+
+    const { rows: graceRows } = await pool.query(
+      'SELECT id FROM service_account_credentials WHERE key_hash = $1',
+      [crypto.createHash('sha256').update(firstKey).digest('hex')],
+    );
+    const graceRevoke = await as(superAdminId)
+      .post(`/api/admin/service-account-credentials/${graceRows[0].id}/revoke`, { reason: 'Grace key leaked.' });
+    expect(graceRevoke.status).toBe(200);
+    expect((await v1(firstKey, businessId)).status).toBe(401);
+    expect((await v1(secondKey, businessId)).status).toBe(200);
+    expect((await v1(thirdKey, businessId)).status).toBe(200);
+
+    const { rows: currentRows } = await pool.query(
+      'SELECT id FROM service_account_credentials WHERE key_hash = $1',
+      [crypto.createHash('sha256').update(thirdKey).digest('hex')],
+    );
+    const currentRevoke = await as(superAdminId)
+      .post(`/api/admin/service-account-credentials/${currentRows[0].id}/revoke`, { reason: 'Current key leaked.' });
+    expect(currentRevoke.status).toBe(200);
+    expect((await v1(thirdKey, businessId)).status).toBe(401);
+    // The remaining grace key dies with the current key, as before.
+    expect((await v1(secondKey, businessId)).status).toBe(401);
   });
 
   test('revoking the API key inventory row 401s the key at once', async () => {

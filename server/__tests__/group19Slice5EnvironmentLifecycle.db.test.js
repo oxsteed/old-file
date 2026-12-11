@@ -210,6 +210,15 @@ ddescribe('Group 19 slice 5: environment + lifecycle', () => {
        RETURNING id`,
       [bizId, JSON.stringify({ api_key_hash: key.hash, api_key_last4: key.last4 }), ownerId, environment],
     );
+    // G19R2-B6: a key without a credential inventory row no longer
+    // authenticates, so the fixture seeds one like regeneration does.
+    await pool.query(
+      `INSERT INTO service_account_credentials
+         (business_id, owner_user_id, credential_type, scope,
+          reference_fingerprint, key_hash, key_last4, issued_by)
+       VALUES ($1, $2, 'business_api_key', 'read-only', $3, $3, $4, $2)`,
+      [bizId, ownerId, key.hash, key.last4],
+    );
     return rows[0].id;
   }
 
