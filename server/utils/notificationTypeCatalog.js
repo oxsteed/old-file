@@ -556,6 +556,9 @@ const NOTIFICATION_TYPES = [
   // Email-audit batch (D-1028): super-admin lifecycle notices (created,
   // promoted, demoted, disabled/enabled) to the other super-admins.
   { type: 'super_admin_lifecycle', group: 'account' },
+  // G18-B8 (D-1957): ordinary permission grant create/revoke to the grantee.
+  { type: 'admin_permission_grant_created', group: 'account' },
+  { type: 'admin_permission_grant_revoked', group: 'account' },
   // Control-state slice 3 (D-1247): access-grant decisions (granted,
   // denied, identity-blocked) to the requesting user.
   { type: 'access_control_grant', group: 'account' },

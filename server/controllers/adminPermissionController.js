@@ -306,6 +306,17 @@ exports.createGrant = async (req, res) => {
       req,
     });
 
+    // G18-B8 (D-1957): tell the grantee, best-effort after the grant and
+    // its audit row land; a notice failure never fails the grant.
+    await require('../services/adminGrantNotifications').notifyGrantChange({
+      event: 'created',
+      granteeId: grantee_id,
+      grantId: rows[0].id,
+      permissions,
+      expiresAt,
+      actorId: req.user.id,
+    });
+
     res.status(201).json({ grant: rows[0] });
   } catch (err) {
     logger.error('createGrant error:', { err: err });
@@ -344,6 +355,17 @@ exports.revokeGrant = async (req, res) => {
       description: `Revoked grant #${id} from ${existing[0].grantee_email}`,
       before: { permissions: existing[0].permissions, expires_at: existing[0].expires_at },
       req,
+    });
+
+    // G18-B8 (D-1957): tell the grantee, best-effort after the revoke and
+    // its audit row land; a notice failure never fails the revoke.
+    await require('../services/adminGrantNotifications').notifyGrantChange({
+      event: 'revoked',
+      granteeId: existing[0].grantee_id,
+      grantId: existing[0].id,
+      permissions: existing[0].permissions,
+      expiresAt: existing[0].expires_at,
+      actorId: req.user.id,
     });
 
     res.json({ message: 'Grant revoked.' });
