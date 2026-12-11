@@ -695,7 +695,7 @@ exports.setSubstituteCoordinator = async (req, res) => {
     if (!until || Number.isNaN(until.getTime()) || until <= new Date()) {
       return sendValidationError(res, { until: 'A future end date is required.' });
     }
-    const note = req.body && req.body.note ? String(req.body.note).trim().slice(0, 1000) : null;
+    const note = req.body && req.body.note ? String(req.body.note).trim().slice(0, 1000) || null : null;
     // D-1989: record who the role came from (when a standing
     // coordinator held it) and clear any earlier acknowledgment, so
     // the substitute can acknowledge even when the optional note is
