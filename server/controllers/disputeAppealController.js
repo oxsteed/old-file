@@ -260,7 +260,7 @@ async function decideAppeal(req, res) {
       // with the dispute; a denied appeal leaves the original window.
       await client.query(
         `UPDATE disputes
-            SET status = $1, updated_at = NOW(),
+            SET status = $1::varchar, updated_at = NOW(),
                 reopened_at = CASE WHEN $1 = 'under_review' THEN NOW() ELSE reopened_at END
           WHERE id = $2`,
         [nextStatus, appeal.dispute_id]
