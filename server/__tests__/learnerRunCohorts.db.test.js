@@ -19,6 +19,12 @@
 // load .env. The real learn router is mounted (supertest + real auth
 // tokens), the same pattern as learnerTransitionToWork.db.test.js.
 jest.unmock('pg');
+// G16-B6: the shared setup mocks ../utils/transaction so
+// withTransaction runs without BEGIN/COMMIT, which releases a FOR
+// UPDATE lock at the end of each statement instead of holding it
+// across the capacity count and the insert. This real-database
+// suite needs real transactions, so unmock it here too.
+jest.unmock('../utils/transaction');
 const databaseUrl = process.env.STATEMENT_TEST_DATABASE_URL;
 const permitted = (() => {
   try {
@@ -348,5 +354,31 @@ dbDescribe('run cohorts against the real database', () => {
     expect(mine.body.row.learnerId).toBe(learnerUser.id);
     const strangerRead = await auth(request(app).get(`/api/learn/learner/cohorts/${cohortId}/roster/mine`), stranger);
     expect(strangerRead.status).toBe(404);
+  });
+
+  // ── G16-B6 (841): cohort capacity holds under concurrent enrolls ──
+  test('G16-B6: two concurrent enrolls against one remaining seat yield exactly one enrollment', async () => {
+    // Three rounds, three fresh one-seat cohorts: a single pair can
+    // serialize by luck, but three independent races must all hold.
+    for (let round = 0; round < 3; round += 1) {
+      const created = await auth(request(app).post('/api/learn/admin/cohorts'), adminUser)
+        .send({ program_id: programId, name: `Race cohort ${round}`, starts_on: futureDate(1), ends_on: futureDate(30), capacity: 1 });
+      expect(created.status).toBe(201);
+      const raceCohortId = created.body.cohort.id;
+      const [first, second] = await Promise.all([
+        auth(request(app).post(`/api/learn/learner/cohorts/${raceCohortId}/enroll`), learnerUser).send({}),
+        auth(request(app).post(`/api/learn/learner/cohorts/${raceCohortId}/enroll`), learner2User).send({}),
+      ]);
+      const statuses = [first.status, second.status].sort();
+      expect(statuses).toEqual([201, 409]);
+      const refused = first.status === 409 ? first : second;
+      expect(refused.body.code).toBe('cohort_full');
+      const { rows } = await pool.query(
+        `SELECT COUNT(*)::int AS n FROM learner_cohort_enrollments
+          WHERE cohort_id = $1 AND status = 'enrolled'`,
+        [raceCohortId],
+      );
+      expect(rows[0].n).toBe(1);
+    }
   });
 });

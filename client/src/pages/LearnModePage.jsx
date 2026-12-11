@@ -4773,6 +4773,13 @@ export default function LearnModePage() {
   const [opps, setOpps] = useState(null);
   const [oppsLoading, setOppsLoading] = useState(false);
   const [oppsError, setOppsError] = useState('');
+  // G16-B7: the matched list is scored server-side and paged (20 per
+  // page, same page size as the public listing). The ref mirrors the
+  // state so loadOpportunities always refetches the current page
+  // even when called from older callbacks.
+  const [oppPage, setOppPage] = useState(1);
+  const oppPageRef = useRef(1);
+  const OPP_PAGE_SIZE = 20;
   const [oppFilters, setOppFilters] = useState({ countryCode: '', region: '', city: '', workplaceTypes: [] });
   const [oppFiltersBusy, setOppFiltersBusy] = useState(false);
   const [oppDetail, setOppDetail] = useState(null);
@@ -4786,12 +4793,12 @@ export default function LearnModePage() {
   const [remindBusy, setRemindBusy] = useState(false);
   const [reminderBusy, setReminderBusy] = useState(null);
 
-  const loadOpportunities = useCallback(async () => {
+  const loadOpportunities = useCallback(async (page = oppPageRef.current) => {
     if (!user) return;
     setOppsLoading(true);
     try {
       const [listRes, filtersRes, shortlistRes, remindersRes] = await Promise.all([
-        api.get('/learn/learner/opportunities'),
+        api.get(`/learn/learner/opportunities?page=${page}&page_size=${OPP_PAGE_SIZE}`),
         api.get('/learn/learner/opportunity-filters'),
         api.get('/learn/learner/opportunity-shortlist'),
         api.get('/learn/learner/opportunity-reminders'),
@@ -4825,13 +4832,27 @@ export default function LearnModePage() {
         city: oppFilters.city.trim() || null,
         workplaceTypes: oppFilters.workplaceTypes,
       });
-      loadOpportunities();
+      // A new filter set re-scores the list: back to page 1.
+      oppPageRef.current = 1;
+      setOppPage(1);
+      loadOpportunities(1);
     } catch (err) {
       setOppsError(err?.response?.data?.error || t('learn.findOpportunities.saveError'));
     } finally {
       setOppFiltersBusy(false);
     }
   }, [oppFilters, loadOpportunities, t]);
+
+  // G16-B7: page through the scored list; the server clamps the page
+  // to the last one, so the buttons only ever offer real pages.
+  const handleOppPage = useCallback((page) => {
+    const totalPages = opps?.pages || 1;
+    const next = Math.min(Math.max(page, 1), totalPages);
+    if (next === oppPageRef.current) return;
+    oppPageRef.current = next;
+    setOppPage(next);
+    loadOpportunities(next);
+  }, [opps?.pages, loadOpportunities]);
 
   const handleOppDetail = useCallback(async (openingId) => {
     if (oppDetail?.opening?.id === String(openingId)) {
@@ -9208,7 +9229,10 @@ export default function LearnModePage() {
           {/* 826/828: Matched openings with gaps */}
           <div className="lrn-learn-block">
             <p className="lrn-learn-subhead">{t('learn.findOpportunities.matchedTitle')}</p>
-            {(opps?.openings?.length || 0) === 0 && !oppsLoading && (
+            {/* G16-B7: the empty state reads the scored total, not
+                the current page, so a non-empty list never renders
+                empty on a later page. */}
+            {(opps?.total || 0) === 0 && !oppsLoading && (
               <p className="lrn-program-intro">{t('learn.findOpportunities.matchedEmpty')}</p>
             )}
             <ul className="lrn-learn-list">
@@ -9308,6 +9332,31 @@ export default function LearnModePage() {
                 );
               })}
             </ul>
+            {/* G16-B7: page through the scored list. */}
+            {(opps?.pages || 1) > 1 && (
+              <div className="lrn-learn-goal">
+                <p className="lrn-program-intro">
+                  {t('learn.findOpportunities.pageOf', { page: opps.page, pages: opps.pages })}
+                </p>
+                <button
+                  type="button"
+                  className="lrn-complete-btn"
+                  disabled={oppPage <= 1 || oppsLoading}
+                  onClick={() => handleOppPage(oppPage - 1)} data-track="ui.97d473d449.162"
+                >
+                  {t('learn.findOpportunities.pagePrev')}
+                </button>
+                {' '}
+                <button
+                  type="button"
+                  className="lrn-complete-btn"
+                  disabled={oppPage >= (opps?.pages || 1) || oppsLoading}
+                  onClick={() => handleOppPage(oppPage + 1)} data-track="ui.97d473d449.163"
+                >
+                  {t('learn.findOpportunities.pageNext')}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* 829: Shortlist */}
