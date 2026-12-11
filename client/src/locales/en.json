@@ -14078,6 +14078,7 @@
       "appealFailed": "Could not submit the appeal.",
       "submitAppeal": "Submit appeal",
       "appealSubmitted": "Your appeal was submitted. A different admin will review it.",
+      "appealAlreadyDecided": "Your appeal of this decision was already reviewed and denied. You can appeal again only if this dispute is resolved again.",
       "appealPending": "Your appeal is pending review by a different admin. The dispute stays in appeal until it is decided.",
       "evidenceShared": "Shared",
       "evidenceAdminOnly": "Admin only",
@@ -53925,6 +53926,26 @@
     "prerequisitesAdd": "Add prerequisite",
     "prerequisitesError": "Could not load the prerequisites. Please try again.",
     "prerequisitesHint": "A prerequisite that would create a cycle is refused."
+  },
+  "myCallbacks": {
+    "title": "My callback requests",
+    "subtitle": "Callback requests you have made and where each one stands.",
+    "emptyTitle": "No callback requests yet",
+    "emptyBody": "When you ask support to call you back, your request will show up here.",
+    "loadFailed": "Could not load your callback requests. Please try again.",
+    "window": "Window",
+    "timezone": "Timezone",
+    "requestedOn": "Requested",
+    "contactedOn": "Contacted",
+    "completedOn": "Completed",
+    "channelPhone": "Phone call",
+    "channelInApp": "In-app",
+    "status": {
+      "pending": "Pending",
+      "contacted": "Contacted",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    }
   },
   "adminSupportCallbacks": {
     "title": "Callback requests",

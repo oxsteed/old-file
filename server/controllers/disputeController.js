@@ -462,6 +462,21 @@ exports.getDispute = async (req, res, next) => {
       ),
     ]);
 
+    // G18R-A3 / D-1949: tell the viewer whether their one appeal of the
+    // current resolution was already denied, so the appeal form is
+    // replaced with an explanation instead of dead-ending on submit.
+    if (dispute.status === 'resolved' && !isAdmin) {
+      const { rows: decidedRows } = await db.query(
+        `SELECT EXISTS (
+           SELECT 1 FROM dispute_appeals
+            WHERE dispute_id = $1 AND appellant_id = $2 AND status = 'denied'
+              AND ($3::timestamptz IS NULL OR created_at >= $3::timestamptz)
+         ) AS appeal_already_decided`,
+        [disputeId, userId, dispute.resolved_at || null]
+      );
+      dispute.appeal_already_decided = decidedRows[0]?.appeal_already_decided === true;
+    }
+
     res.json({
       dispute,
       evidence: await presentEvidenceRows(evidenceResult.rows),

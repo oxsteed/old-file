@@ -311,6 +311,10 @@ export default function DisputeDetail() {
                 <p className="text-sm font-semibold text-amber-800">
                   {t('disputes.detail.appealSubmitted')}
                 </p>
+              ) : dispute.appeal_already_decided ? (
+                <p className="text-sm font-semibold text-amber-800">
+                  {t('disputes.detail.appealAlreadyDecided')}
+                </p>
               ) : (
                 <form onSubmit={handleSubmitAppeal}>
                   <textarea

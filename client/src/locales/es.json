@@ -14078,6 +14078,7 @@
       "appealFailed": "No se pudo enviar la apelación.",
       "submitAppeal": "Enviar apelación",
       "appealSubmitted": "Tu apelación fue enviada. Otro administrador la revisará.",
+      "appealAlreadyDecided": "Tu apelación de esta decisión ya fue revisada y denegada. Solo podrás apelar de nuevo si esta disputa se resuelve otra vez.",
       "appealPending": "Tu apelación está pendiente de revisión por otro administrador. La disputa permanece en apelación hasta que se decida.",
       "evidenceShared": "Compartida",
       "evidenceAdminOnly": "Solo administradores",
@@ -53925,6 +53926,26 @@
     "prerequisitesAdd": "Añadir prerrequisito",
     "prerequisitesError": "No se pudieron cargar los prerrequisitos. Inténtalo de nuevo.",
     "prerequisitesHint": "Un prerrequisito que crearía un ciclo es rechazado."
+  },
+  "myCallbacks": {
+    "title": "Mis solicitudes de devolución de llamada",
+    "subtitle": "Las solicitudes de devolución de llamada que has hecho y el estado de cada una.",
+    "emptyTitle": "Aún no hay solicitudes de devolución de llamada",
+    "emptyBody": "Cuando pidas a soporte que te devuelva la llamada, tu solicitud aparecerá aquí.",
+    "loadFailed": "No se pudieron cargar tus solicitudes. Inténtalo de nuevo.",
+    "window": "Ventana",
+    "timezone": "Zona horaria",
+    "requestedOn": "Solicitada",
+    "contactedOn": "Contactado",
+    "completedOn": "Completada",
+    "channelPhone": "Llamada",
+    "channelInApp": "En la app",
+    "status": {
+      "pending": "Pendiente",
+      "contacted": "Contactado",
+      "completed": "Completada",
+      "cancelled": "Cancelada"
+    }
   },
   "adminSupportCallbacks": {
     "title": "Solicitudes de devolución de llamada",

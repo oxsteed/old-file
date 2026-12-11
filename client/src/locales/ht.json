@@ -14078,6 +14078,7 @@
       "appealFailed": "Yo pa t kapab voye apèl la.",
       "submitAppeal": "Voye apèl la",
       "appealSubmitted": "Yo voye apèl ou a. Yon lòt administratè ap revize l.",
+      "appealAlreadyDecided": "Apèl ou kont desizyon sa a te deja revize epi yo te refize l. Ou ka fè apèl ankò sèlman si yo rezoud diskisyon sa a ankò.",
       "appealPending": "Apèl ou a ap tann revizyon pa yon lòt administratè. Diskisyon an rete nan apèl jiskaske yo deside.",
       "evidenceShared": "Pataje",
       "evidenceAdminOnly": "Admin sèlman",
@@ -53925,6 +53926,26 @@
     "prerequisitesAdd": "Ajoute kondisyon an",
     "prerequisitesError": "Nou pa t ka chaje kondisyon yo. Tanpri eseye ankò.",
     "prerequisitesHint": "Yo refize yon kondisyon ki ta kreye yon sik."
+  },
+  "myCallbacks": {
+    "title": "Demann rapèl mwen yo",
+    "subtitle": "Demann rapèl ou te fè yo ak estati chak youn.",
+    "emptyTitle": "Pa gen demann rapèl ankò",
+    "emptyBody": "Lè ou mande sipò pou yo rele ou, demann ou a ap parèt isit la.",
+    "loadFailed": "Nou pa t ka chaje demann rapèl ou yo. Tanpri eseye ankò.",
+    "window": "Fenèt",
+    "timezone": "Zòn lè",
+    "requestedOn": "Dat demann",
+    "contactedOn": "Dat kontak",
+    "completedOn": "Dat fini",
+    "channelPhone": "Apèl",
+    "channelInApp": "Nan aplikasyon an",
+    "status": {
+      "pending": "An atant",
+      "contacted": "Kontakte",
+      "completed": "Konplete",
+      "cancelled": "Anile"
+    }
   },
   "adminSupportCallbacks": {
     "title": "Demann rapèl",
