@@ -719,10 +719,12 @@ describeDb('item 33: Q11 closure model', () => {
     // still disagrees: the block names the missing condition.
     const blocked = await queueClosure.getClosureChecklist(pool, 'support', tBlocked, {
       closingNote: 'Looked into it and resolved the request.',
+      rootCause: 'Dispute still open on the same job',
     });
     expect(blocked.missing).toEqual(['linked_records_agree']);
     await expect(queueClosure.closeQueueItem(pool, 'support', tBlocked, { id: admin1.id, role: 'super_admin' }, {
       closingNote: 'Looked into it and resolved the request.',
+      rootCause: 'Dispute still open on the same job',
       req: null,
     })).rejects.toMatchObject({ code: 'queue_closure_blocked' });
   });
@@ -730,6 +732,7 @@ describeDb('item 33: Q11 closure model', () => {
   test('a money-involved ticket cannot be closed by its owner; another admin closes it', async () => {
     const byOwner = queueClosure.closeQueueItem(pool, 'support', tMoney, { id: admin2.id, role: 'super_admin' }, {
       closingNote: 'Refund confirmed with the payment record, reference re_slicec_test.',
+      rootCause: 'Helper did not show up for the job',
       moneyReference: 're_slicec_test',
       req: null,
     });
@@ -737,6 +740,7 @@ describeDb('item 33: Q11 closure model', () => {
 
     const closed = await queueClosure.closeQueueItem(pool, 'support', tMoney, { id: admin1.id, role: 'super_admin' }, {
       closingNote: 'Refund confirmed with the payment record, reference re_slicec_test.',
+      rootCause: 'Helper did not show up for the job',
       moneyReference: 're_slicec_test',
       req: null,
     });

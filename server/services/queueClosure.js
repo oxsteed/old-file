@@ -33,7 +33,7 @@ const { transitionTicket } = require('./supportTicketLifecycleService');
 const incidentStore = require('./incidentStore');
 const { transitionComplianceCase } = require('./complianceCaseService');
 const { sendNotification } = require('./notificationService');
-const { hasGlobalGrant, lookupGrants } = require('../middleware/adminAuth');
+const { hasGlobalGrant } = require('../middleware/adminAuth');
 const { userMatchesAnyRegion } = require('../middleware/regionAuth');
 
 const QUEUES = Object.freeze(['support', 'incident', 'compliance']);
@@ -623,9 +623,17 @@ async function reassignQueueItem(dbClient, queue, itemId, actor, { toOwnerId, re
   let ownerEligible = newOwner.is_active === true
     && ['admin', 'super_admin'].includes(newOwner.role);
   if (ownerEligible && newOwner.role !== 'super_admin') {
-    ownerEligible = queue === 'support'
-      ? (await lookupGrants(toOwnerId, ownerGrant)).length > 0
-      : await hasGlobalGrant(toOwnerId, ownerGrant);
+    ownerEligible = await hasGlobalGrant(toOwnerId, ownerGrant);
+    if (!ownerEligible && queue === 'support') {
+      const { rows: regionalGrants } = await client.query(
+        `SELECT 1 FROM admin_permission_grants
+          WHERE grantee_id = $1 AND permissions ? $2 AND region_id IS NOT NULL
+            AND revoked_at IS NULL AND expires_at > NOW()
+          LIMIT 1`,
+        [toOwnerId, ownerGrant]
+      );
+      ownerEligible = regionalGrants.length > 0;
+    }
   }
   if (!ownerEligible) {
     throw new AppError(
