@@ -93,6 +93,95 @@ function delegateMayDoVisitAction(access) {
   return hasScope(access.delegation, 'prepare') || hasScope(access.delegation, 'schedule');
 }
 
+// D-1992 (G2-B4): disruption records append to a history inside the
+// existing disruption JSONB instead of overwriting each other. The
+// latest record keeps the top-level fields every reader already uses;
+// prior records move, oldest first, into disruption.history. The merge
+// is one atomic UPDATE so concurrent disruption actions cannot lose a
+// record between a read and a write.
+async function appendDisruption(prepId, entry) {
+  const { rows } = await pool.query(
+    `UPDATE household_visit_preps
+        SET disruption = $2::jsonb || jsonb_build_object(
+              'history',
+              COALESCE(disruption -> 'history', '[]'::jsonb)
+                || CASE WHEN disruption IS NULL THEN '[]'::jsonb
+                        ELSE jsonb_build_array(disruption - 'history') END),
+            updated_at = NOW()
+      WHERE id = $1 RETURNING *`,
+    [prepId, JSON.stringify(entry)],
+  );
+  return rows[0];
+}
+
+// D-1992 (G2-B4): a disruption action on a finished or past visit only
+// notifies people about something that can no longer change. Terminal
+// statuses refuse every disruption action; a past requested_date also
+// refuses replacement, unavailability, and emergency fallback. A missed
+// visit follow-up is the exception: the visit being past is its whole
+// point, so it refuses terminal bookings only.
+const TERMINAL_BOOKING_STATUSES = ['cancelled', 'completed', 'declined', 'expired'];
+
+function disruptionRefusal(booking, { allowPast = false } = {}) {
+  if (TERMINAL_BOOKING_STATUSES.includes(String(booking.status || ''))) {
+    return 'This visit is already finished, so this action no longer applies.';
+  }
+  if (!allowPast && dateOnly(booking.requested_date) < todayString()) {
+    return 'This visit is in the past, so this action no longer applies.';
+  }
+  return null;
+}
+
+// Notify each distinct visit party once. Entries are
+// { userId, actionUrl, idempotencyKey }; a person holding two roles on
+// the same visit (for example helper and recipient) gets one notice.
+async function notifyVisitParties(booking, body, parties) {
+  const seen = new Set();
+  for (const party of parties) {
+    if (!party.userId || seen.has(String(party.userId))) continue;
+    seen.add(String(party.userId));
+    await notifyHousehold({
+      userId: party.userId,
+      type: 'household_visit_update',
+      body,
+      data: { bookingId: booking.id },
+      actionUrl: party.actionUrl || '/household',
+      idempotencyKey: party.idempotencyKey,
+    });
+  }
+}
+
+// Item 86 leg, shared by requestReplacement and by a missed-visit
+// follow-up choosing replacement (G2-B3): record the request and tell
+// the owner, the helper, and the recipient. It requests; it never
+// reassigns by itself.
+async function recordReplacementRequest(booking, prep, actorId, reason) {
+  const updated = await appendDisruption(prep.id, {
+    type: 'replacement_request',
+    reason,
+    status: 'requested',
+    requestedBy: actorId,
+    requestedAt: new Date().toISOString(),
+  });
+  await notifyVisitParties(
+    booking,
+    `A replacement provider was requested for ${booking.service_name}: ${reason}`,
+    [
+      { userId: booking.customer_id, idempotencyKey: `household-replacement:${booking.id}:${dayKey()}` },
+      booking.helper_id && {
+        userId: booking.helper_id,
+        actionUrl: '/my-bookings',
+        idempotencyKey: `household-replacement-helper:${booking.id}:${dayKey()}`,
+      },
+      booking.recipient_user_id && {
+        userId: booking.recipient_user_id,
+        idempotencyKey: `household-replacement-recipient:${booking.id}:${dayKey()}`,
+      },
+    ].filter(Boolean),
+  );
+  return updated;
+}
+
 async function loadBooking(id) {
   if (!isUuid(id)) return null;
   const { rows } = await pool.query('SELECT * FROM booking_requests WHERE id = $1', [id]);
@@ -1293,9 +1382,9 @@ exports.shareVisitSummary = async (req, res) => {
   }
 };
 
-// Item 86: replacement provider request — recorded on the visit with the
-// reason; the owner and the helper are notified. It requests, it never
-// reassigns by itself.
+// Item 86: replacement provider request, recorded on the visit with the
+// reason; the owner, the helper, and the recipient are notified
+// (G2-B3). It requests, it never reassigns by itself.
 exports.requestReplacement = async (req, res) => {
   try {
     const booking = await loadBooking(req.params.bookingId);
@@ -1310,49 +1399,21 @@ exports.requestReplacement = async (req, res) => {
     }
     const reason = req.body && req.body.reason ? String(req.body.reason).trim().slice(0, 1000) : '';
     if (!reason) return sendValidationError(res, { reason: 'A reason is required.' });
+    const refusal = disruptionRefusal(booking);
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
     const prep = await ensurePrep(booking);
-    const disruption = {
-      type: 'replacement_request',
-      reason,
-      status: 'requested',
-      requestedBy: req.user.id,
-      requestedAt: new Date().toISOString(),
-    };
-    const updated = await pool.query(
-      `UPDATE household_visit_preps SET disruption = $2, updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
-      [prep.id, JSON.stringify(disruption)],
-    );
-    await notifyHousehold({
-      userId: booking.customer_id,
-      type: 'household_visit_update',
-      body: `A replacement provider was requested for ${booking.service_name}: ${reason}`,
-      data: { bookingId: booking.id },
-      actionUrl: '/household',
-      idempotencyKey: `household-replacement:${booking.id}:${dayKey()}`,
-    });
-    // Item 86 (R34/F11): the assigned helper is notified too, as the
-    // comment on this endpoint always promised.
-    if (booking.helper_id) {
-      await notifyHousehold({
-        userId: booking.helper_id,
-        type: 'household_visit_update',
-        body: `A replacement provider was requested for ${booking.service_name}: ${reason}`,
-        data: { bookingId: booking.id },
-        actionUrl: '/my-bookings',
-        idempotencyKey: `household-replacement-helper:${booking.id}:${dayKey()}`,
-      });
-    }
-    res.json({ prep: serializePrepRow(updated.rows[0]) });
+    const updated = await recordReplacementRequest(booking, prep, req.user.id, reason);
+    res.json({ prep: serializePrepRow(updated) });
   } catch (err) {
     logger.error('requestReplacement error', { message: err.message });
     res.status(500).json({ error: 'Failed to request a replacement provider.' });
   }
 };
 
-// Item 87: missed visit follow-up — what happens next, recorded on the
-// visit (reschedule, replacement, or a note) so a missed visit is never
-// silently dropped.
+// Item 87: missed visit follow-up, what happens next (reschedule,
+// replacement, or a note), recorded on the visit and acted on: a
+// replacement is actually requested and the people affected are told
+// (G2-B3), so a missed visit is never silently dropped.
 exports.missedFollowup = async (req, res) => {
   try {
     const booking = await loadBooking(req.params.bookingId);
@@ -1370,6 +1431,10 @@ exports.missedFollowup = async (req, res) => {
       return sendValidationError(res, { action: 'Action must be reschedule, replacement, or note.' });
     }
     const note = req.body && req.body.note ? String(req.body.note).trim().slice(0, 2000) : '';
+    // A missed visit is in the past by definition; only a terminal
+    // booking refuses the follow-up (G2-B4).
+    const refusal = disruptionRefusal(booking, { allowPast: true });
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
     const prep = await ensurePrep(booking);
     const followUp = {
       action,
@@ -1378,12 +1443,44 @@ exports.missedFollowup = async (req, res) => {
       at: new Date().toISOString(),
       bookingStatusAtFollowup: booking.status,
     };
-    const updated = await pool.query(
+    let updated = (await pool.query(
       `UPDATE household_visit_preps SET follow_up = $2, updated_at = NOW()
         WHERE id = $1 RETURNING *`,
       [prep.id, JSON.stringify(followUp)],
-    );
-    res.json({ prep: serializePrepRow(updated.rows[0]) });
+    )).rows[0];
+    // G2-B3 / D-1992: the chosen action executes or notifies; it is
+    // never only a record. Replacement reuses the item 86 leg.
+    // Reschedule invents no new booking: it tells the owner, helper,
+    // and recipient the visit needs rebooking. A note tells the owner.
+    if (action === 'replacement') {
+      updated = await recordReplacementRequest(
+        booking, prep, req.user.id, note || 'The visit was missed and a replacement was requested.',
+      );
+    } else if (action === 'reschedule') {
+      await notifyVisitParties(
+        booking,
+        `The missed visit for ${booking.service_name} needs to be rebooked.${note ? ` ${note}` : ''}`,
+        [
+          { userId: booking.customer_id, idempotencyKey: `household-missed-reschedule:${booking.id}:${dayKey()}` },
+          booking.helper_id && {
+            userId: booking.helper_id,
+            actionUrl: '/my-bookings',
+            idempotencyKey: `household-missed-reschedule-helper:${booking.id}:${dayKey()}`,
+          },
+          booking.recipient_user_id && {
+            userId: booking.recipient_user_id,
+            idempotencyKey: `household-missed-reschedule-recipient:${booking.id}:${dayKey()}`,
+          },
+        ].filter(Boolean),
+      );
+    } else {
+      await notifyVisitParties(
+        booking,
+        `A follow-up note was recorded for the missed ${booking.service_name} visit.${note ? ` ${note}` : ''}`,
+        [{ userId: booking.customer_id, idempotencyKey: `household-missed-note:${booking.id}:${dayKey()}` }],
+      );
+    }
+    res.json({ prep: serializePrepRow(updated) });
   } catch (err) {
     logger.error('missedFollowup error', { message: err.message });
     res.status(500).json({ error: 'Failed to record follow-up.' });
@@ -1403,40 +1500,45 @@ exports.markUnavailable = async (req, res) => {
     }
     const reason = req.body && req.body.reason ? String(req.body.reason).trim().slice(0, 1000) : '';
     if (!reason) return sendValidationError(res, { reason: 'A reason is required.' });
+    const refusal = disruptionRefusal(booking);
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
     const prep = await ensurePrep(booking);
-    const disruption = {
+    const updated = await appendDisruption(prep.id, {
       type: 'recipient_unavailable',
       reason,
       status: 'noted',
       notedBy: req.user.id,
       notedAt: new Date().toISOString(),
-    };
-    const updated = await pool.query(
-      `UPDATE household_visit_preps SET disruption = $2, updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
-      [prep.id, JSON.stringify(disruption)],
-    );
+    });
     if (booking.helper_id) {
       await notifyHousehold({
         userId: booking.helper_id,
         type: 'household_visit_update',
-        body: `The recipient is unavailable for ${booking.service_name} on ${booking.requested_date}: ${reason}`,
+        body: `The recipient is unavailable for ${booking.service_name} on ${dateOnly(booking.requested_date)}: ${reason}`,
         data: { bookingId: booking.id },
         actionUrl: '/household',
-        idempotencyKey: `household-unavailable:${booking.id}:${Date.now()}`,
+        // G2-A4: stable day key, like the reminders, so a repeat the
+        // same day does not notify the helper again.
+        idempotencyKey: `household-unavailable:${booking.id}:${dayKey()}`,
       });
     }
-    res.json({ prep: serializePrepRow(updated.rows[0]) });
+    res.json({ prep: serializePrepRow(updated) });
   } catch (err) {
     logger.error('markUnavailable error', { message: err.message });
     res.status(500).json({ error: 'Failed to record unavailability.' });
   }
 };
 
-// Item 89: emergency contact fallback — when the recipient cannot be
-// reached, the household's emergency contact is the next step. The
-// contact is returned (so the delegate can call) and notified when they
-// hold an account; the attempt is logged on the visit.
+// Item 89: emergency contact fallback, when the recipient cannot be
+// reached, the household emergency contact is the next step. The first
+// emergency contact is returned so the delegate can call them. The
+// first emergency contact whose email resolves to an account is
+// notified in the app, which may be a later contact when the first has
+// no reachable account (G2-B2). D-1991: the record never claims
+// "contacted" on its own. Status is "notified" when an account was
+// notified, "fallback_recorded" when nobody was reached by the system,
+// and "contacted_confirmed" only when the caller explicitly confirms
+// they reached the contact themselves.
 exports.emergencyFallback = async (req, res) => {
   try {
     const booking = await loadBooking(req.params.bookingId);
@@ -1449,44 +1551,53 @@ exports.emergencyFallback = async (req, res) => {
     if (!delegateMayDoVisitAction(access)) {
       return sendError(res, 403, 'This delegation cannot trigger emergency fallback', 'SCOPE_DENIED');
     }
-    const { rows } = await pool.query(
+    const refusal = disruptionRefusal(booking);
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
+    const { rows: contacts } = await pool.query(
       `SELECT * FROM household_contacts
         WHERE owner_id = $1 AND is_emergency = TRUE AND is_archived = FALSE
-        ORDER BY created_at ASC LIMIT 1`,
+        ORDER BY created_at ASC`,
       [booking.customer_id],
     );
-    if (!rows.length) {
+    if (!contacts.length) {
       return sendError(res, 409, 'No emergency contact is set for this household', 'NO_EMERGENCY_CONTACT');
     }
-    const contact = rows[0];
+    const contact = contacts[0];
+    const confirmedContacted = Boolean(req.body && req.body.confirmedContacted === true);
+    let notifiedAccount = false;
+    let notifiedContact = null;
+    for (const candidate of contacts) {
+      if (!candidate.email) continue;
+      const account = await resolveUserByEmail(pool, candidate.email);
+      if (!account) continue;
+      notifiedAccount = true;
+      notifiedContact = candidate;
+      await notifyHousehold({
+        userId: account.id,
+        type: 'household_visit_update',
+        body: `Emergency contact for ${booking.service_name} on ${dateOnly(booking.requested_date)}: the recipient could not be reached.`,
+        data: { bookingId: booking.id },
+        actionUrl: '/household',
+        // G2-A4: stable day key per notified contact, like reminders.
+        idempotencyKey: `household-emergency:${booking.id}:${candidate.id}:${dayKey()}`,
+      });
+      break;
+    }
+    const status = confirmedContacted
+      ? 'contacted_confirmed'
+      : (notifiedAccount ? 'notified' : 'fallback_recorded');
     const prep = await ensurePrep(booking);
-    const disruption = {
+    await appendDisruption(prep.id, {
       type: 'emergency_fallback',
       contactId: contact.id,
       contactName: contact.name,
+      notifiedContactId: notifiedContact ? notifiedContact.id : null,
+      notifiedContactName: notifiedContact ? notifiedContact.name : null,
       usedBy: req.user.id,
       usedAt: new Date().toISOString(),
-      status: 'contacted',
-    };
-    await pool.query(
-      `UPDATE household_visit_preps SET disruption = $2, updated_at = NOW() WHERE id = $1`,
-      [prep.id, JSON.stringify(disruption)],
-    );
-    let notifiedAccount = false;
-    if (contact.email) {
-      const account = await resolveUserByEmail(pool, contact.email);
-      if (account) {
-        notifiedAccount = true;
-        await notifyHousehold({
-          userId: account.id,
-          type: 'household_visit_update',
-          body: `Emergency contact for ${booking.service_name} on ${booking.requested_date}: the recipient could not be reached.`,
-          data: { bookingId: booking.id },
-          actionUrl: '/household',
-          idempotencyKey: `household-emergency:${booking.id}:${Date.now()}`,
-        });
-      }
-    }
+      status,
+      ...(confirmedContacted ? { confirmedBy: req.user.id } : {}),
+    });
     res.json({
       contact: {
         id: contact.id,
@@ -1496,6 +1607,10 @@ exports.emergencyFallback = async (req, res) => {
         relationship: contact.relationship,
       },
       notifiedAccount,
+      notifiedContact: notifiedContact
+        ? { id: notifiedContact.id, name: notifiedContact.name }
+        : null,
+      status,
     });
   } catch (err) {
     logger.error('emergencyFallback error', { message: err.message });
@@ -1503,46 +1618,60 @@ exports.emergencyFallback = async (req, res) => {
   }
 };
 
-// Item 90: cancellation impact preview — what cancelling this visit
+// Item 90: cancellation impact preview, what cancelling this visit
 // touches, before anyone cancels. Money is deliberately absent: the
 // preview lists linked work (prep state, template, same-day visits,
-// recurring booking), never amounts or deposit state.
+// recurring booking), never amounts or deposit state. G2-B6 / D-1992:
+// the household-wide sections (same-day visits, templates, recurring)
+// go only to the owner and to prepare/schedule delegates. A recipient,
+// site contact, or book-only delegate admitted to this one visit gets
+// this visit prep-level information only, with empty household
+// sections. The read never creates a prep row: loadPrep, and a missing
+// prep reads as empty.
 exports.cancellationPreview = async (req, res) => {
   try {
     const booking = await loadBooking(req.params.bookingId);
     if (!booking) return sendError(res, 404, 'Booking not found', 'BOOKING_NOT_FOUND');
     const access = await householdBookingAccess(pool, booking, req.user.id);
     if (!access) return sendError(res, 403, 'Not authorized for this visit', 'NOT_HOUSEHOLD');
-    const prep = await ensurePrep(booking);
-    const checklist = Array.isArray(prep.checklist) ? prep.checklist : [];
-    const { rows: sameDay } = await pool.query(
-      `SELECT id, service_name, requested_start_time, status FROM booking_requests
-        WHERE customer_id = $1 AND requested_date = $2 AND id <> $3
-          AND status IN ('pending', 'accepted', 'confirmed')
-        ORDER BY requested_start_time ASC`,
-      [booking.customer_id, booking.requested_date, booking.id],
-    );
-    const { rows: templates } = await pool.query(
-      `SELECT id, name, frequency FROM household_templates
-        WHERE owner_id = $1 AND is_active = TRUE
-          AND service_name = $2 LIMIT 5`,
-      [booking.customer_id, booking.service_name],
-    );
-    const { rows: recurring } = await pool.query(
-      `SELECT id, frequency, status FROM recurring_bookings
-        WHERE customer_id = $1 AND status = 'active' LIMIT 5`,
-      [booking.customer_id],
-    ).catch(() => ({ rows: [] }));
+    const householdSections = access.role === 'owner'
+      || (access.role === 'delegate' && delegateMayDoVisitAction(access));
+    const prep = await loadPrep(booking);
+    const checklist = prep && Array.isArray(prep.checklist) ? prep.checklist : [];
+    let sameDay = [];
+    let templates = [];
+    let recurring = [];
+    if (householdSections) {
+      ({ rows: sameDay } = await pool.query(
+        `SELECT id, service_name, requested_start_time, status FROM booking_requests
+          WHERE customer_id = $1 AND requested_date = $2 AND id <> $3
+            AND status IN ('pending', 'accepted', 'confirmed')
+          ORDER BY requested_start_time ASC`,
+        [booking.customer_id, booking.requested_date, booking.id],
+      ));
+      ({ rows: templates } = await pool.query(
+        `SELECT id, name, frequency FROM household_templates
+          WHERE owner_id = $1 AND is_active = TRUE
+            AND service_name = $2 LIMIT 5`,
+        [booking.customer_id, booking.service_name],
+      ));
+      ({ rows: recurring } = await pool.query(
+        `SELECT id, frequency, status FROM recurring_bookings
+          WHERE customer_id = $1 AND status = 'active' LIMIT 5`,
+        [booking.customer_id],
+      ).catch(() => ({ rows: [] })));
+    }
     res.json({
       bookingId: booking.id,
       serviceName: booking.service_name,
       status: booking.status,
       requestedDate: booking.requested_date,
+      householdSectionsIncluded: householdSections,
       impacts: {
         checklistItems: checklist.length,
         checklistDone: checklist.filter((c) => c.done).length,
-        readinessConfirmed: Boolean(prep.readiness_confirmed_at),
-        hasSummary: Boolean(prep.summary),
+        readinessConfirmed: Boolean(prep && prep.readiness_confirmed_at),
+        hasSummary: Boolean(prep && prep.summary),
         sameDayVisits: sameDay.map((v) => ({
           bookingId: v.id, serviceName: v.service_name,
           requestedStartTime: v.requested_start_time, status: v.status,
