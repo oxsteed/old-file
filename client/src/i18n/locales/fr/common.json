@@ -6816,6 +6816,7 @@
       }
     },
     "status": {
+      "open": "Ouvertes",
       "draft": "Brouillon",
       "submitted": "Envoyée",
       "in_review": "En cours d’examen",

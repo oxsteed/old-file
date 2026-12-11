@@ -3952,6 +3952,7 @@
       }
     },
     "status": {
+      "open": "Terbuka",
       "draft": "Draf",
       "submitted": "Dikirim",
       "in_review": "Sedang ditinjau",
