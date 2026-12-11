@@ -23,6 +23,7 @@ const { logAdminAction } = require('../services/auditService');
 const { getActiveWork } = require('../services/profileVisibilityActiveWork');
 const { withTransaction } = require('../utils/transaction');
 const { csvCell } = require('../utils/csv');
+const { listAdminsWithGlobalGrant } = require('../services/adminGrantFanout');
 
 const PROFILE_TYPES = ['helper', 'business', 'restaurant'];
 const REASONS = ['incomplete_profile', 'non_compliance', 'admin_decision', 'other'];
@@ -1387,23 +1388,265 @@ exports.getRestoreChecklist = async (req, res) => {
 };
 
 // ─── Appeals ─────────────────────────────────────────────────────────────────
+// G18-B4 (D-1954): the filing leg. profile_visibility_appeals existed with
+// only an admin list/resolve; no INSERT anywhere meant an owner could never
+// appeal a hide. Owners file here, admins resolve below, and an approved
+// appeal lifts the admin hold in the same transaction.
+
+const OWNER_PROFILE_QUERIES = {
+  helper: {
+    sql: `SELECT hp.user_id::text AS profile_id, hp.user_id AS owner_id,
+                 COALESCE(hp.is_hidden_by_admin, FALSE) AS is_hidden_by_admin,
+                 hp.hidden_reason, hp.hidden_at, hp.hidden_by,
+                 COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS display_name
+            FROM helper_profiles hp
+            JOIN users u ON u.id = hp.user_id
+           WHERE hp.user_id::text = $1`,
+  },
+  business: {
+    sql: `SELECT b.id::text AS profile_id, b.user_id AS owner_id,
+                 COALESCE(b.is_hidden_by_admin, FALSE) AS is_hidden_by_admin,
+                 b.hidden_reason, b.hidden_at, b.hidden_by,
+                 b.business_name AS display_name
+            FROM businesses b
+           WHERE b.id::text = $1 AND b.deleted_at IS NULL`,
+  },
+  restaurant: {
+    sql: `SELECT fr.id::text AS profile_id,
+                 fr.owner_user_id AS owner_id, b.user_id AS business_owner_id,
+                 COALESCE(fr.is_hidden_by_admin, FALSE) AS is_hidden_by_admin,
+                 fr.hidden_reason, fr.hidden_at, fr.hidden_by,
+                 COALESCE(fr.display_name, b.business_name) AS display_name
+            FROM food_restaurants fr
+            JOIN businesses b ON b.id = fr.business_id
+           WHERE fr.id::text = $1 AND b.deleted_at IS NULL`,
+  },
+};
+
+function isProfileOwner(profileType, row, userId) {
+  if (!row) return false;
+  if (String(row.owner_id) === String(userId)) return true;
+  // A restaurant's business owner is a party to the hide even when the
+  // restaurant row names a different operator account.
+  return profileType === 'restaurant'
+    && row.business_owner_id != null
+    && String(row.business_owner_id) === String(userId);
+}
+
+async function loadOwnedProfile(runner, profileType, profileId, { forUpdate = false } = {}) {
+  const spec = OWNER_PROFILE_QUERIES[profileType];
+  const { rows } = await runner.query(
+    `${spec.sql}${forUpdate ? ' FOR UPDATE' : ''}`,
+    [String(profileId)]
+  );
+  return rows[0] || null;
+}
+
+// GET /api/profile-visibility/my-profiles
+// Owner-facing: profiles of mine that are under an admin hold, plus any
+// with appeal history so a decision stays visible after a restore.
+exports.listMyProfiles = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { rows: profiles } = await db.query(
+      `SELECT * FROM (
+         SELECT 'helper'::text AS profile_type, hp.user_id::text AS profile_id,
+                COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS display_name,
+                COALESCE(hp.is_hidden_by_admin, FALSE) AS is_hidden_by_admin,
+                hp.hidden_reason, hp.hidden_at
+           FROM helper_profiles hp JOIN users u ON u.id = hp.user_id
+          WHERE hp.user_id = $1
+         UNION ALL
+         SELECT 'business', b.id::text, b.business_name,
+                COALESCE(b.is_hidden_by_admin, FALSE), b.hidden_reason, b.hidden_at
+           FROM businesses b
+          WHERE b.user_id = $1 AND b.deleted_at IS NULL
+         UNION ALL
+         SELECT 'restaurant', fr.id::text, COALESCE(fr.display_name, b.business_name),
+                COALESCE(fr.is_hidden_by_admin, FALSE), fr.hidden_reason, fr.hidden_at
+           FROM food_restaurants fr JOIN businesses b ON b.id = fr.business_id
+          WHERE (fr.owner_user_id = $1 OR b.user_id = $1) AND b.deleted_at IS NULL
+       ) mine
+       WHERE mine.is_hidden_by_admin
+          OR EXISTS (
+               SELECT 1 FROM profile_visibility_appeals a
+                WHERE a.appellant_id = $1
+                  AND a.profile_type = mine.profile_type
+                  AND a.profile_id = mine.profile_id
+             )
+       ORDER BY mine.is_hidden_by_admin DESC, mine.display_name ASC
+       LIMIT 100`,
+      [userId]
+    );
+    const { rows: appeals } = await db.query(
+      `SELECT id, profile_type, profile_id, message, status, created_at,
+              reviewed_at, review_note
+         FROM profile_visibility_appeals
+        WHERE appellant_id = $1
+        ORDER BY created_at DESC
+        LIMIT 100`,
+      [userId]
+    );
+    const latestByProfile = new Map();
+    for (const appeal of appeals) {
+      const key = `${appeal.profile_type}:${appeal.profile_id}`;
+      if (!latestByProfile.has(key)) latestByProfile.set(key, appeal);
+    }
+    return res.json({
+      profiles: profiles.map((profile) => ({
+        ...profile,
+        latest_appeal: latestByProfile.get(`${profile.profile_type}:${profile.profile_id}`) || null,
+      })),
+    });
+  } catch (err) {
+    logger.error('profileVisibility my-profiles error', { err, userId: req.user?.id });
+    return res.status(500).json({ error: 'Could not load your profile visibility status.' });
+  }
+};
+
+// POST /api/profile-visibility/appeals
+// Body: { profile_type, profile_id, message }
+exports.submitAppeal = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const profileType = String(req.body?.profile_type || '').toLowerCase();
+    const profileId = String(req.body?.profile_id ?? '').trim();
+    const message = String(req.body?.message || '').trim();
+    if (!PROFILE_TYPES.includes(profileType) || !profileId || profileId.length > 64) {
+      return res.status(400).json({ error: 'A valid profile reference is required.', code: 'validation_failed' });
+    }
+    if (message.length < 10 || message.length > 5000) {
+      return res.status(400).json({
+        error: 'Appeal message must be 10 to 5000 characters.',
+        code: 'validation_failed',
+      });
+    }
+
+    let appeal;
+    try {
+      appeal = await withTransaction(db, async (client) => {
+        const profile = await loadOwnedProfile(client, profileType, profileId, { forUpdate: true });
+        // Missing and not-yours are the same answer: a stranger cannot probe
+        // which profiles exist or who owns them.
+        if (!profile || !isProfileOwner(profileType, profile, userId)) {
+          const err = new Error('Profile not found.');
+          err.statusCode = 404;
+          err.code = 'profile_not_found';
+          throw err;
+        }
+        if (!profile.is_hidden_by_admin) {
+          const err = new Error('This profile is not under an admin visibility hold, so there is nothing to appeal.');
+          err.statusCode = 409;
+          err.code = 'profile_not_hidden';
+          throw err;
+        }
+        const { rows: pending } = await client.query(
+          `SELECT id FROM profile_visibility_appeals
+            WHERE profile_type = $1 AND profile_id = $2 AND status = 'pending'
+            LIMIT 1`,
+          [profileType, profileId]
+        );
+        if (pending.length) {
+          const err = new Error('An appeal for this profile is already pending review.');
+          err.statusCode = 409;
+          err.code = 'appeal_already_pending';
+          throw err;
+        }
+        // Attach the hide's audit row for reviewer context when it exists.
+        const { rows: hideAudit } = await client.query(
+          `SELECT id FROM admin_audit_log
+            WHERE target_type = $1
+              AND (target_id::text = $2 OR target_key = $2)
+              AND action = 'profile_visibility_hidden'
+            ORDER BY created_at DESC
+            LIMIT 1`,
+          [TABLE_BY_TYPE[profileType].targetType, profileId]
+        );
+        const { rows } = await client.query(
+          `INSERT INTO profile_visibility_appeals
+             (profile_type, profile_id, hide_audit_id, appellant_id, message, status)
+           VALUES ($1, $2, $3, $4, $5, 'pending')
+           RETURNING id, profile_type, profile_id, message, status, created_at`,
+          [profileType, profileId, hideAudit[0]?.id ?? null, userId, message]
+        );
+        return { ...rows[0], display_name: profile.display_name };
+      }, 'submit_profile_visibility_appeal');
+    } catch (err) {
+      // The partial unique index on pending appeals is the race backstop
+      // behind the check above.
+      if (err && err.code === '23505') {
+        return res.status(409).json({
+          error: 'An appeal for this profile is already pending review.',
+          code: 'appeal_already_pending',
+        });
+      }
+      if (err && err.statusCode) {
+        return res.status(err.statusCode).json({ error: err.message, code: err.code });
+      }
+      throw err;
+    }
+
+    // Notify every admin who can resolve it (grant predicate in SQL,
+    // D-1952). Best effort: the appeal is filed either way.
+    try {
+      const admins = await listAdminsWithGlobalGrant('manage_profile_visibility');
+      const { sendNotification } = require('../services/notificationService');
+      await Promise.allSettled(admins.map((admin) => sendNotification({
+        userId: admin.id,
+        type: 'profile_visibility_appeal_submitted',
+        title: 'New profile visibility appeal',
+        body: `The owner of ${appeal.display_name || 'a hidden profile'} appealed its admin visibility hold.`,
+        params: { profileLabel: appeal.display_name || '' },
+        data: { appeal_id: String(appeal.id), profile_type: profileType, profile_id: profileId },
+        action_url: '/admin/super/profile-visibility',
+        idempotencyKey: `pv-appeal:${appeal.id}:admin:${admin.id}`,
+      })));
+    } catch (notifyErr) {
+      logger.warn('profileVisibility appeal admin notification failed', {
+        appealId: appeal.id, error: notifyErr.message,
+      });
+    }
+
+    const { display_name: _displayName, ...publicAppeal } = appeal;
+    return res.status(201).json({ appeal: publicAppeal });
+  } catch (err) {
+    logger.error('profileVisibility appeal submit error', { err, userId: req.user?.id });
+    return res.status(500).json({ error: 'Could not submit your appeal.' });
+  }
+};
+
 exports.listAppeals = async (req, res) => {
   try {
     const status = String(req.query.status || 'pending').toLowerCase();
     if (!['pending', 'approved', 'denied', 'all'].includes(status)) {
       return res.status(400).json({ error: 'Invalid status filter.' });
     }
+    // G18-B2 (D-1952): can_decide hides decide controls for the admin who
+    // hid the profile, without exposing the hider identity in the payload.
     const { rows } = await db.query(
       `SELECT a.id, a.profile_type, a.profile_id, a.message, a.status,
               a.created_at, a.reviewed_at, a.review_note,
+              (a.status = 'pending' AND COALESCE(
+                 CASE a.profile_type
+                   WHEN 'helper' THEN hp.hidden_by
+                   WHEN 'business' THEN b.hidden_by
+                   WHEN 'restaurant' THEN fr.hidden_by
+                 END, '00000000-0000-0000-0000-000000000000'::uuid) <> $2::uuid
+              ) AS can_decide,
               COALESCE(NULLIF(TRIM(COALESCE(app.first_name, '') || ' ' || COALESCE(app.last_name, '')), ''), app.email) AS appellant_name,
               COALESCE(NULLIF(TRIM(COALESCE(rev.first_name, '') || ' ' || COALESCE(rev.last_name, '')), ''), rev.email) AS reviewer_name
          FROM profile_visibility_appeals a
          JOIN users app ON app.id = a.appellant_id
          LEFT JOIN users rev ON rev.id = a.reviewed_by
+         LEFT JOIN helper_profiles hp
+           ON a.profile_type = 'helper' AND hp.user_id::text = a.profile_id
+         LEFT JOIN businesses b
+           ON a.profile_type = 'business' AND b.id::text = a.profile_id
+         LEFT JOIN food_restaurants fr
+           ON a.profile_type = 'restaurant' AND fr.id::text = a.profile_id
         WHERE ($1 = 'all' OR a.status = $1)
         ORDER BY a.created_at DESC LIMIT 200`,
-      [status]
+      [status, req.user.id]
     );
     return res.json({ appeals: rows });
   } catch (err) {
@@ -1420,22 +1663,143 @@ exports.resolveAppeal = async (req, res) => {
     if (!['approved', 'denied'].includes(decision)) {
       return res.status(400).json({ error: 'Decision must be approved or denied.' });
     }
-    const { rows } = await db.query(
-      `UPDATE profile_visibility_appeals
-          SET status = $2, reviewed_by = $3, reviewed_at = now(), review_note = NULLIF($4, '')
-        WHERE id = $1::uuid AND status = 'pending'
-        RETURNING id, profile_type, profile_id`,
-      [appealId, decision, req.user.id, note]
-    );
-    if (!rows.length) return res.status(404).json({ error: 'Appeal not found or already resolved.' });
-    await db.query(
-      `INSERT INTO admin_audit_log (admin_id, action, target_type, target_id, description, impersonated_by)
-       VALUES ($1, 'profile_visibility_appeal_' || $2, 'profile_visibility_appeal', $3,
-               'Appeal ' || $2 || COALESCE(': ' || NULLIF($4, ''), ''), $5)`,
-      [req.user.id, decision, appealId, note, req.impersonatedBy || null]
-    );
-    return res.json({ ok: true, appeal: rows[0] });
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(appealId)) {
+      return res.status(404).json({ error: 'Appeal not found or already resolved.', code: 'appeal_not_found' });
+    }
+
+    const result = await withTransaction(db, async (client) => {
+      const { rows: appealRows } = await client.query(
+        `SELECT * FROM profile_visibility_appeals WHERE id = $1::uuid FOR UPDATE`,
+        [appealId]
+      );
+      if (!appealRows.length) {
+        const err = new Error('Appeal not found or already resolved.');
+        err.statusCode = 404;
+        err.code = 'appeal_not_found';
+        throw err;
+      }
+      const appeal = appealRows[0];
+      // Pending-only: a decided appeal is final (kept from the original
+      // guarded UPDATE, now with a specific conflict answer).
+      if (appeal.status !== 'pending') {
+        const err = new Error(`Appeal has already been decided (${appeal.status}).`);
+        err.statusCode = 409;
+        err.code = 'appeal_already_decided';
+        throw err;
+      }
+      // G18-B2 (D-1952): independent reviewer. hidden_by is stored on all
+      // three profile tables (migration 614), so the hider cannot decide
+      // the appeal of their own hide.
+      const profile = await loadOwnedProfile(client, appeal.profile_type, appeal.profile_id, { forUpdate: true });
+      if (profile?.hidden_by && String(profile.hidden_by) === String(req.user.id)) {
+        const err = new Error('The admin who hid this profile cannot decide its appeal. Another admin must decide it.');
+        err.statusCode = 409;
+        err.code = 'appeal_self_decision_forbidden';
+        throw err;
+      }
+
+      const { rows } = await client.query(
+        `UPDATE profile_visibility_appeals
+            SET status = $2, reviewed_by = $3, reviewed_at = now(), review_note = NULLIF($4, '')
+          WHERE id = $1::uuid AND status = 'pending'
+          RETURNING id, profile_type, profile_id, appellant_id, status, reviewed_at, review_note`,
+        [appealId, decision, req.user.id, note]
+      );
+      if (!rows.length) {
+        const err = new Error('Appeal has already been decided.');
+        err.statusCode = 409;
+        err.code = 'appeal_already_decided';
+        throw err;
+      }
+      const resolved = rows[0];
+
+      // G18-B4 (D-1954): an approved appeal lifts the admin hold in the
+      // same transaction. Approving without restoring left the owner
+      // hidden with a successful appeal.
+      let restored = false;
+      if (decision === 'approved' && profile?.is_hidden_by_admin) {
+        await applyVisibilityChange({
+          adminId: req.user.id,
+          profileType: appeal.profile_type,
+          profileId: appeal.profile_id,
+          isVisible: true,
+          reason: null,
+          note: note || 'Visibility appeal approved',
+          req,
+          client,
+        });
+        restored = true;
+      }
+
+      await logAdminAction({
+        adminId: req.user.id,
+        action: `profile_visibility_appeal_${decision}`,
+        targetType: 'profile_visibility_appeal',
+        targetId: appealId,
+        description: `Appeal ${decision}${note ? `: ${note}` : ''}`,
+        before: { appeal_status: 'pending' },
+        after: { appeal_status: decision, hold_restored: restored },
+        req,
+        client,
+        throwOnError: true,
+      });
+
+      return { appeal: resolved, restored, displayName: profile?.display_name || null };
+    }, 'resolve_profile_visibility_appeal');
+
+    // Outcome notice to the appellant (G18-B4): previously JSON only, so
+    // the owner was never told. Best effort after commit; the decision
+    // stands even if delivery fails.
+    try {
+      const { sendNotification } = require('../services/notificationService');
+      const notice = {
+        userId: result.appeal.appellant_id,
+        params: { note: note || '' },
+        data: {
+          appeal_id: String(result.appeal.id),
+          profile_type: result.appeal.profile_type,
+          profile_id: String(result.appeal.profile_id),
+        },
+        action_url: '/enforcement-policy',
+        idempotencyKey: `pv-appeal-decided:${result.appeal.id}`,
+      };
+      // Literal type at each send site, per the catalog sync test.
+      if (decision === 'approved') {
+        await sendNotification({
+          ...notice,
+          type: 'profile_visibility_appeal_approved',
+          title: 'Your visibility appeal was approved',
+          body: 'The admin visibility hold on your profile was removed. It will appear publicly when your listing is enabled.',
+        });
+      } else {
+        await sendNotification({
+          ...notice,
+          type: 'profile_visibility_appeal_denied',
+          title: 'Your visibility appeal was denied',
+          body: `The admin visibility hold on your profile remains in effect.${note ? ` Reviewer note: ${note}` : ''}`,
+        });
+      }
+      if (result.restored) {
+        await notifyOwnerQuietly({
+          profileType: result.appeal.profile_type,
+          profileId: result.appeal.profile_id,
+          isVisible: true,
+          actorId: req.user.id,
+          idempotencyKey: `pv-appeal-restore:${result.appeal.id}`,
+        });
+      }
+    } catch (notifyErr) {
+      logger.warn('profileVisibility appeal decision notification failed', {
+        appealId, error: notifyErr.message,
+      });
+    }
+
+    const { appellant_id: _appellantId, ...publicAppeal } = result.appeal;
+    return res.json({ ok: true, appeal: publicAppeal, restored: result.restored });
   } catch (err) {
+    if (err && err.statusCode) {
+      return res.status(err.statusCode).json({ error: err.message, code: err.code });
+    }
     logger.error('profileVisibility appeal resolve error', { err, adminId: req.user?.id });
     return res.status(500).json({ error: 'Could not resolve appeal.' });
   }

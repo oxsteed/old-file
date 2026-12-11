@@ -8,7 +8,7 @@ const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('../services/auditService');
-const { hasGlobalGrant } = require('../middleware/adminAuth');
+const { listAdminsWithGlobalGrant } = require('../services/adminGrantFanout');
 
 /**
  * Public endpoint: Get enforcement policy thresholds
@@ -233,6 +233,27 @@ exports.submitAppeal = async (req, res, next) => {
       throw new AppError('You already have a pending appeal for this restriction', 409, 'appeal_exists');
     }
 
+    // G18-B3 (D-1953): the 30-day resubmit rule the decision notice and
+    // getMyAppeals.canResubmit have always promised is enforced here, not
+    // just displayed. A denied appeal blocks a fresh appeal on the same
+    // enforcement action until 30 days after it was reviewed.
+    const { rows: recentDenied } = await pool.query(`
+      SELECT reviewed_at FROM enforcement_appeals
+      WHERE enforcement_id = $1 AND status = 'denied'
+        AND reviewed_at >= NOW() - INTERVAL '30 days'
+      ORDER BY reviewed_at DESC
+      LIMIT 1
+    `, [enforcementId]);
+    if (recentDenied.length > 0) {
+      const resubmitAfter = new Date(new Date(recentDenied[0].reviewed_at).getTime() + 30 * 24 * 60 * 60 * 1000);
+      throw new AppError(
+        'Your last appeal for this restriction was denied. You can resubmit 30 days after that decision.',
+        409,
+        'appeal_resubmit_too_soon',
+        { resubmitAfter: resubmitAfter.toISOString() }
+      );
+    }
+
     // Create appeal
     const { rows: appealRows } = await pool.query(`
       INSERT INTO enforcement_appeals (
@@ -245,20 +266,9 @@ exports.submitAppeal = async (req, res, next) => {
 
     // Notify admins
     try {
-      const { rows: adminRows } = await pool.query(`
-        SELECT id, role FROM users
-        WHERE role IN ('admin', 'super_admin')
-          AND is_active = true
-          AND deleted_at IS NULL
-        LIMIT 5
-      `);
-      const eligibleAdminRows = (await Promise.all(
-        adminRows.map(async (admin) => (
-          admin.role === 'super_admin' || await hasGlobalGrant(admin.id, 'manage_disputes')
-            ? admin
-            : null
-        ))
-      )).filter(Boolean);
+      // G18R-B2 (D-1952): grant predicate inside the SQL; every eligible
+      // admin is notified (bounded), not an arbitrary pre-filter sample.
+      const eligibleAdminRows = await listAdminsWithGlobalGrant('manage_disputes');
 
       const { sendNotification } = require('../services/notificationService');
 
@@ -342,9 +352,12 @@ exports.listAppeals = async (req, res, next) => {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
     const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
     const where = status === 'all' ? '' : 'WHERE a.status = $1';
-    const params = status === 'all' ? [limit, offset] : [status, limit, offset];
+    // G18-B2 (D-1952): can_decide lets the UI hide decide controls for the
+    // admin who issued the action without exposing the issuer identity.
+    const params = status === 'all' ? [limit, offset, req.user.id] : [status, limit, offset, req.user.id];
     const { rows } = await pool.query(`
       SELECT a.*, e.action_type, e.reason AS enforcement_reason,
+             (e.issued_by IS NULL OR e.issued_by <> $${params.length}::uuid) AS can_decide,
              u.first_name || ' ' || u.last_name AS user_name, u.email AS user_email,
              r.first_name || ' ' || r.last_name AS reviewed_by_name
         FROM enforcement_appeals a
@@ -353,7 +366,7 @@ exports.listAppeals = async (req, res, next) => {
         LEFT JOIN users r ON a.reviewed_by = r.id
         ${where}
         ORDER BY a.submitted_at DESC
-        LIMIT $${params.length - 1} OFFSET $${params.length}
+        LIMIT $${params.length - 2} OFFSET $${params.length - 1}
     `, params);
     res.json({ success: true, data: rows });
   } catch (err) {
@@ -385,7 +398,11 @@ exports.reviewAppeal = async (req, res, next) => {
     const result = await withTransaction(pool, async (client) => {
       // Fetch and lock appeal
       const { rows: appealRows } = await client.query(`
-        SELECT * FROM enforcement_appeals WHERE id = $1 FOR UPDATE
+        SELECT a.*, e.issued_by AS enforcement_issued_by
+          FROM enforcement_appeals a
+          JOIN enforcement_actions e ON e.id = a.enforcement_id
+         WHERE a.id = $1
+         FOR UPDATE OF a
       `, [appealId]);
 
       if (!appealRows.length) {
@@ -393,6 +410,29 @@ exports.reviewAppeal = async (req, res, next) => {
       }
 
       const appeal = appealRows[0];
+
+      // G18R-B1 (D-1952): a decided appeal is final. Without this check a
+      // second review silently flipped approved to denied (or the reverse)
+      // and re-ran the lift path.
+      if (!['pending', 'under_review'].includes(appeal.status)) {
+        throw new AppError(
+          `Appeal has already been decided (${appeal.status}).`,
+          409,
+          'appeal_already_decided'
+        );
+      }
+
+      // G18-B2 (D-1952): independent reviewer, copying the dispute appeal
+      // pattern. The admin who issued the enforcement action cannot decide
+      // the appeal of their own action.
+      if (appeal.enforcement_issued_by
+        && String(appeal.enforcement_issued_by) === String(req.user.id)) {
+        throw new AppError(
+          'The admin who issued this enforcement action cannot decide its appeal. Another admin must decide it.',
+          409,
+          'appeal_self_decision_forbidden'
+        );
+      }
 
       // Update appeal
       const { rows: updatedAppealRows } = await client.query(`
@@ -450,25 +490,29 @@ exports.reviewAppeal = async (req, res, next) => {
           }
         }
 
-        await logAdminAction({
-          adminId: req.user.id,
-          action: 'enforcement_appeal_approved',
-          targetType: 'enforcement_appeal',
-          targetKey: String(appealId),
-          description: `Approved appeal for enforcement action ${appeal.enforcement_id} (user ${appeal.user_id}); restrictions lifted`,
-          before: { appeal_status: appeal.status, enforcement_active: true },
-          after: { appeal_status: 'approved', enforcement_active: false },
-          client,
-          throwOnError: true,
-          req,
-        });
-
         logger.info('Enforcement restriction lifted via appeal', {
           appealId,
           enforcementId: appeal.enforcement_id,
           userId: appeal.user_id
         });
       }
+
+      // G18R-B1 (D-1952): both outcomes write an audit row in the same
+      // transaction; a denial previously left no trace.
+      await logAdminAction({
+        adminId: req.user.id,
+        action: decision === 'approved' ? 'enforcement_appeal_approved' : 'enforcement_appeal_denied',
+        targetType: 'enforcement_appeal',
+        targetKey: String(appealId),
+        description: decision === 'approved'
+          ? `Approved appeal for enforcement action ${appeal.enforcement_id} (user ${appeal.user_id}); restrictions lifted`
+          : `Denied appeal for enforcement action ${appeal.enforcement_id} (user ${appeal.user_id}); restriction remains in effect`,
+        before: { appeal_status: appeal.status },
+        after: { appeal_status: decision, enforcement_active: decision !== 'approved' },
+        client,
+        throwOnError: true,
+        req,
+      });
 
       return updatedAppeal;
     }, 'review_appeal');
