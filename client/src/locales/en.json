@@ -27707,6 +27707,14 @@
       "create": "Create kit",
       "nameRequired": "A kit name is required.",
       "createFailed": "Could not create the kit. Please try again.",
+      "skill": {
+        "title": "Skill",
+        "searchPlaceholder": "Search skills by name",
+        "none": "No skill set for this kit.",
+        "save": "Save skill",
+        "clear": "Clear skill",
+        "saveFailed": "Could not save the skill. Please try again."
+      },
       "duplicateName": "An active kit with this name already exists for this program.",
       "statusFailed": "Could not change the kit status. Please try again.",
       "showDetail": "View detail",
@@ -27874,6 +27882,7 @@
       "periodMonth": "Period month",
       "claimAll": "Claim all unclaimed commissions",
       "note": "Payouts are processed via Stripe. Ensure your payout method is configured in Settings.",
+      "partialFulfillmentWarning": "Only the fulfilled share of each order is paid. If a supplier fulfills more units after you claim, the later share is not paid on this payout.",
       "calculating": "Calculating…",
       "table": {
         "period": "Period",

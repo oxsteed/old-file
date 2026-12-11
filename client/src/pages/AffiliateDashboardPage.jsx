@@ -362,6 +362,17 @@ export default function AffiliateDashboardPage() {
   const [kitFallbackDraft, setKitFallbackDraft] = useState({});
   const [savingKitFallback, setSavingKitFallback] = useState(false);
   const [kitFallbackError, setKitFallbackError] = useState('');
+  // G15-781 (D-1931): the kit skill picker. The create form holds one
+  // picked skill; the detail holds one per kit id, mirroring the kit
+  // item picker. Skills come from the public GET /helpers/skills search.
+  const [newKitSkillSearch, setNewKitSkillSearch] = useState('');
+  const [newKitSkillResults, setNewKitSkillResults] = useState([]);
+  const [newKitSkillPicked, setNewKitSkillPicked] = useState(null);
+  const [kitSkillSearch, setKitSkillSearch] = useState({});
+  const [kitSkillResults, setKitSkillResults] = useState({});
+  const [kitSkillPicked, setKitSkillPicked] = useState({});
+  const [kitSkillError, setKitSkillError] = useState('');
+  const [savingKitSkill, setSavingKitSkill] = useState(false);
   // Slice 6g (D-863): per-kit inventory, derived live from the
   // catalog by GET .../kits/:kitId/inventory. Stock is never stored,
   // so the view re-reads whenever the kit changes.
@@ -1037,6 +1048,9 @@ export default function AffiliateDashboardPage() {
       await api.post(`/affiliate/${programId}/kits`, {
         name: newKitName.trim(),
         description: newKitDescription.trim() || undefined,
+        // G15-781 (D-1931): the picked skill rides the create; the
+        // server validates it against skills_lookup.
+        skillId: newKitSkillPicked?.id || undefined,
         // Slice 6g (D-862): the fallback pair is optional; a label
         // without a program is allowed, a program without a label is
         // refused by the server.
@@ -1045,6 +1059,9 @@ export default function AffiliateDashboardPage() {
       });
       setNewKitName('');
       setNewKitDescription('');
+      setNewKitSkillSearch('');
+      setNewKitSkillResults([]);
+      setNewKitSkillPicked(null);
       setNewKitFallbackLabel('');
       setNewKitFallbackProgramId('');
       await loadSupplierKits(programId);
@@ -1055,7 +1072,7 @@ export default function AffiliateDashboardPage() {
     } finally {
       setCreatingKit(false);
     }
-  }, [newKitName, newKitDescription, newKitFallbackLabel, newKitFallbackProgramId, loadSupplierKits, t]);
+  }, [newKitName, newKitDescription, newKitSkillPicked, newKitFallbackLabel, newKitFallbackProgramId, loadSupplierKits, t]);
 
   const searchKitProducts = useCallback(async (kitId, query) => {
     if (!(query || '').trim()) {
@@ -1068,6 +1085,34 @@ export default function AffiliateDashboardPage() {
       setKitItemResults((prev) => ({ ...prev, [kitId]: products }));
     } catch {
       setKitItemResults((prev) => ({ ...prev, [kitId]: [] }));
+    }
+  }, []);
+
+  // G15-781 (D-1931): skill search for the kit pickers, over the same
+  // public GET /helpers/skills the home skill autocomplete uses.
+  const searchKitSkills = useCallback(async (query) => {
+    if (!(query || '').trim()) {
+      setNewKitSkillResults([]);
+      return;
+    }
+    try {
+      const r = await api.get('/helpers/skills', { params: { q: query.trim(), limit: 8 } });
+      setNewKitSkillResults(r.data?.skills || []);
+    } catch {
+      setNewKitSkillResults([]);
+    }
+  }, []);
+
+  const searchKitSkillsForKit = useCallback(async (kitId, query) => {
+    if (!(query || '').trim()) {
+      setKitSkillResults((r) => ({ ...r, [kitId]: [] }));
+      return;
+    }
+    try {
+      const r = await api.get('/helpers/skills', { params: { q: query.trim(), limit: 8 } });
+      setKitSkillResults((prev) => ({ ...prev, [kitId]: r.data?.skills || [] }));
+    } catch {
+      setKitSkillResults((prev) => ({ ...prev, [kitId]: [] }));
     }
   }, []);
 
@@ -1325,6 +1370,45 @@ export default function AffiliateDashboardPage() {
       setKitFallbackError(t('affiliateDashboard.kits.fallback.saveFailed'));
     } finally {
       setSavingKitFallback(false);
+    }
+  }, [loadSupplierKitDetail, loadSupplierKits, t]);
+
+  // G15-781 (D-1931): the kit skill edit, mirroring saveKitFallback.
+  // The skill is an organizer label, not a gate, so saving it only
+  // PATCHes skillId and re-reads the detail and the list.
+  const saveKitSkill = useCallback(async (programId, kitId) => {
+    const picked = kitSkillPicked[kitId];
+    if (!picked?.id) return;
+    setSavingKitSkill(true);
+    setKitSkillError('');
+    try {
+      await api.patch(`/affiliate/${programId}/kits/${kitId}`, { skillId: picked.id });
+      setKitSkillPicked((p) => ({ ...p, [kitId]: null }));
+      setKitSkillSearch((s) => ({ ...s, [kitId]: '' }));
+      setKitSkillResults((r) => ({ ...r, [kitId]: [] }));
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch {
+      setKitSkillError(t('affiliateDashboard.kits.skill.saveFailed'));
+    } finally {
+      setSavingKitSkill(false);
+    }
+  }, [kitSkillPicked, loadSupplierKitDetail, loadSupplierKits, t]);
+
+  const clearKitSkill = useCallback(async (programId, kitId) => {
+    setSavingKitSkill(true);
+    setKitSkillError('');
+    try {
+      await api.patch(`/affiliate/${programId}/kits/${kitId}`, { skillId: null });
+      setKitSkillPicked((p) => ({ ...p, [kitId]: null }));
+      setKitSkillSearch((s) => ({ ...s, [kitId]: '' }));
+      setKitSkillResults((r) => ({ ...r, [kitId]: [] }));
+      await loadSupplierKitDetail(programId, kitId);
+      await loadSupplierKits(programId);
+    } catch {
+      setKitSkillError(t('affiliateDashboard.kits.skill.saveFailed'));
+    } finally {
+      setSavingKitSkill(false);
     }
   }, [loadSupplierKitDetail, loadSupplierKits, t]);
 
@@ -3389,6 +3473,25 @@ export default function AffiliateDashboardPage() {
                     ))}
                   </select>
                 </div>
+                {/* G15-781 (D-1931): the skill picker. Typing clears a
+                stale pick, so a typed query never posts the wrong skill. */}
+                <div className="flex flex-col gap-2 mb-3">
+                  <input
+                    value={newKitSkillPicked ? newKitSkillPicked.name : newKitSkillSearch}
+                    onChange={(e) => { setNewKitSkillPicked(null); setNewKitSkillSearch(e.target.value); searchKitSkills(e.target.value); }}
+                    placeholder={t('affiliateDashboard.kits.skill.searchPlaceholder')}
+                    className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                  />
+                  {newKitSkillResults.length > 0 && !newKitSkillPicked && (
+                    <div className="space-y-1">
+                      {newKitSkillResults.map((s) => (
+                        <button key={s.id} onClick={() => { setNewKitSkillPicked(s); setNewKitSkillSearch(s.name); setNewKitSkillResults([]); }} className="block w-full text-left text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.75">
+                          {s.name}{s.category ? ` (${s.category})` : ''}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 {supplierKitsLoading ? (
                   <p className="text-gray-600 text-xs py-4">{t('affiliateDashboard.loading')}</p>
                 ) : supplierKits.length === 0 ? (
@@ -3412,6 +3515,9 @@ export default function AffiliateDashboardPage() {
                               <td className="py-2.5 pr-4 font-semibold text-white">
                                 {k.name}
                                 {k.paused && (<> <Badge text={t('affiliateDashboard.catalog.paused')} color="yellow" /></>)}
+                                {k.skillName && (
+                                  <span className="block text-[11px] font-normal text-gray-500 mt-0.5">{k.skillName}</span>
+                                )}
                               </td>
                               <td className="py-2.5 pr-4 text-gray-300">{k.availability.totalCount}</td>
                               <td className="py-2.5 pr-4 text-gray-300">
@@ -3441,6 +3547,41 @@ export default function AffiliateDashboardPage() {
                                       {kitDetail.description && (
                                         <p className="text-xs text-gray-300">{kitDetail.description}</p>
                                       )}
+                                      {/* ── Skill (G15-781, D-1931) ── */}
+                                      <div className="space-y-2">
+                                        <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.skill.title')}</p>
+                                        {kitSkillError && (
+                                          <p className="text-xs text-red-400">{kitSkillError}</p>
+                                        )}
+                                        <p className="text-xs text-gray-300">
+                                          {kitDetail.skillName || t('affiliateDashboard.kits.skill.none')}
+                                        </p>
+                                        <div className="flex flex-col sm:flex-row gap-2">
+                                          <input
+                                            value={kitSkillPicked[kitDetail.id]?.name || kitSkillSearch[kitDetail.id] || ''}
+                                            onChange={(e) => { setKitSkillPicked((p) => ({ ...p, [kitDetail.id]: null })); setKitSkillSearch((s) => ({ ...s, [kitDetail.id]: e.target.value })); searchKitSkillsForKit(kitDetail.id, e.target.value); }}
+                                            placeholder={t('affiliateDashboard.kits.skill.searchPlaceholder')}
+                                            className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                                          />
+                                          <button onClick={() => saveKitSkill(selectedProgram.id, kitDetail.id)} disabled={savingKitSkill || !kitSkillPicked[kitDetail.id]} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.77">
+                                            {t('affiliateDashboard.kits.skill.save')}
+                                          </button>
+                                          {kitDetail.skillId != null && (
+                                            <button onClick={() => clearKitSkill(selectedProgram.id, kitDetail.id)} disabled={savingKitSkill} className="text-xs text-gray-500 hover:text-gray-300 disabled:text-gray-600" data-track="ui.911eb77e84.78">
+                                              {t('affiliateDashboard.kits.skill.clear')}
+                                            </button>
+                                          )}
+                                        </div>
+                                        {(kitSkillResults[kitDetail.id] || []).length > 0 && !kitSkillPicked[kitDetail.id] && (
+                                          <div className="space-y-1">
+                                            {(kitSkillResults[kitDetail.id] || []).map((s) => (
+                                              <button key={s.id} onClick={() => { setKitSkillPicked((prev) => ({ ...prev, [kitDetail.id]: s })); setKitSkillSearch((s2) => ({ ...s2, [kitDetail.id]: s.name })); setKitSkillResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className="block w-full text-left text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.76">
+                                                {s.name}{s.category ? ` (${s.category})` : ''}
+                                              </button>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
                                       {/* ── Fallback label + program (Slice 6g, D-862) ── */}
                                       <div className="space-y-2">
                                         <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.fallback.title')}</p>
@@ -4148,6 +4289,10 @@ export default function AffiliateDashboardPage() {
             />
             {t('affiliateDashboard.payout.claimAll')}
           </label>
+          {/* G15-B13 (D-1930): claiming now forfeits the share of any
+          fulfillment recorded after the claim, so the modal says so
+          before the owner claims instead of after. */}
+          <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">{t('affiliateDashboard.payout.partialFulfillmentWarning')}</p>
           <p className="text-xs text-gray-600">{t('affiliateDashboard.payout.note')}</p>
           <div className="flex gap-3 pt-2">
             <Btn variant="secondary" onClick={() => setPayout(false)} className="flex-1">{t('affiliateDashboard.actions.cancel')}</Btn>
