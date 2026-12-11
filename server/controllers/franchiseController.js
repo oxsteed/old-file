@@ -5,6 +5,7 @@ const countriesUtil = require('../utils/countries');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 const access = require('../services/access/accessService');
+const { withdrawOpenDraftsForGrant } = require('../services/access/grantReconciliation');
 // Group 12 Slice 3a (603): applicant documents reuse the staff-document
 // vault storage pattern — private prefix, signed-URL downloads only.
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
@@ -259,7 +260,16 @@ async function syncFranchiseGrant(client, {
          RETURNING user_id, status, version`,
         [ownerUserId, String(applicationId), `franchise_application:${applicationId}`, FRANCHISE_POLICY_VERSION, actorId],
       );
-      if (rows.length) await access.bumpProjection(client, ownerUserId);
+      if (rows.length) {
+        await access.bumpProjection(client, ownerUserId);
+        // D-1934: the territory grant supersedes any open draft for the
+        // same capability and subject key.
+        await withdrawOpenDraftsForGrant(client, {
+          userId: ownerUserId,
+          capability: 'franchise.operate',
+          subjectKey: `franchise_application:${applicationId}`,
+        });
+      }
     } else {
       const { rows } = await client.query(
         `UPDATE access_grants

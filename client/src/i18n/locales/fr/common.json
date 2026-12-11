@@ -6858,6 +6858,7 @@
     },
     "reasons": {
       "review_complete": "Examen terminé.",
+      "superseded_by_grant": "L'accès a été accordé autrement, ce brouillon a donc été fermé.",
       "service_area_required": "Ajoutez la zone où vous travaillez.",
       "service_categories_required": "Ajoutez les services que vous proposez.",
       "identity_verification_required": "Vérifiez votre identité pour continuer.",

@@ -6858,6 +6858,7 @@
     },
     "reasons": {
       "review_complete": "Review complete.",
+      "superseded_by_grant": "Access was granted another way, so this draft was closed.",
       "service_area_required": "Add the area where you work.",
       "service_categories_required": "Add the services you offer.",
       "identity_verification_required": "Verify your identity to continue.",

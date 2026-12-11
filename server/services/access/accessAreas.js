@@ -139,7 +139,7 @@ async function claimInvites(userId) {
 }
 
 async function loadStatuses(userId) {
-  const [requests, grants, franchise, credit, partner] = await Promise.all([
+  const [requests, grants, franchise, credit, partner, owned] = await Promise.all([
     safeRows(
       `SELECT DISTINCT ON (capability) id, capability, status
          FROM access_requests
@@ -173,6 +173,26 @@ async function loadStatuses(userId) {
       [userId],
       'signup_provisioning_requests',
     ),
+    // D-1933: canonical business ownership is authority for business.own
+    // and restaurant.own (resolver.evaluate, subject type 'business'), but
+    // the projection carries ownership under organizations, never under
+    // personal capabilities. The Access page only read grant rows, so an
+    // owner of a business was told to apply for access they already hold.
+    // Ownership here mirrors loadFacts: the business creator, or an active
+    // member with the owner role. A restaurant is an owned business with a
+    // food_restaurants row.
+    safeRows(
+      `SELECT b.id,
+              EXISTS (SELECT 1 FROM food_restaurants fr WHERE fr.business_id = b.id) AS has_restaurant
+         FROM businesses b
+         LEFT JOIN business_members bm
+                ON bm.business_id = b.id AND bm.member_id = $1 AND bm.status = 'active'
+               AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+        WHERE b.deleted_at IS NULL
+          AND (b.user_id = $1 OR (bm.id IS NOT NULL AND bm.role = 'owner'))`,
+      [userId],
+      'owned_businesses',
+    ),
   ]);
   return {
     requests: new Map(requests.map((r) => [r.capability, r])),
@@ -180,6 +200,8 @@ async function loadStatuses(userId) {
     franchise: franchise.map((r) => r.status),
     credit: credit.map((r) => r.status),
     partner: partner[0]?.status || null,
+    ownedBusiness: owned.length > 0,
+    ownedRestaurant: owned.some((b) => b.has_restaurant),
   };
 }
 
@@ -193,6 +215,11 @@ function areaStatus(area, statuses) {
   if (!statuses) return { status: 'none' };
   if (area.capability) {
     if (statuses.grants.has(area.capability)) return { status: 'ready', href: area.readyRoute };
+    // D-1933: canonical ownership is authority for these capabilities, the
+    // same rule the gate applies per business. A grant row is not the only
+    // way to hold them.
+    if (area.capability === 'business.own' && statuses.ownedBusiness) return { status: 'ready', href: area.readyRoute };
+    if (area.capability === 'restaurant.own' && statuses.ownedRestaurant) return { status: 'ready', href: area.readyRoute };
     const request = statuses.requests.get(area.capability);
     if (request && IN_REVIEW_REQUEST.has(request.status)) {
       return { status: 'in_review', href: `/settings/applications?request=${encodeURIComponent(request.id)}` };
