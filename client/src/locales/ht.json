@@ -29185,6 +29185,19 @@
       "position_one": "Limite ak pozisyon ou yo ({{count}} antite).",
       "position_other": "Limite ak pozisyon ou yo ({{count}} antite)."
     },
+    "freshness": {
+      "current": "Chif yo apati {{date}}.",
+      "partialTitle": "Gen kèk chif ki ka pa konplè",
+      "partialCopy": "Nou pa t kapab chaje {{sources}}, kidonk chif yo montre zewo yo ka pa valè reyèl.",
+      "sources": {
+        "users": "Total itilizatè yo",
+        "helper_profiles": "Pwofil edè yo",
+        "jobs": "Travay yo",
+        "platform_ledger": "Revni",
+        "subscriptions": "Abònman yo",
+        "payouts": "Peman yo"
+      }
+    },
     "entityReporting": {
       "title": "Rapò antite yo",
       "help": "Antite odyans rapò ou kouvri yo, ak patisipasyon ou ki aktif nan chak.",
@@ -29281,7 +29294,9 @@
         "adminRole": "Aksè rapò — kesyon sou odyans ou ak dataset ou yo",
         "noAdminOnRecord": "Pa gen administratè rapò ki anrejistre",
         "openMessages": "Louvri mesaj yo"
-      }
+      },
+      "showing": "Y ap montre {{shown}} sou {{total}} antite",
+      "showMore": "Montre plis"
     }
   },
   "healthAlertsDashboard": {

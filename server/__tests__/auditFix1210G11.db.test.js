@@ -368,8 +368,9 @@ describeDb('audit fix 2026-12-10 group 11 slice D', () => {
 
     test('today is not in the past: proposing and approving today still works', async () => {
       const booking = await overdueBooking();
+      const today = new Date().toISOString().slice(0, 10);
       const extension = await equipmentService.extend(booking.id, renter, {
-        end_date: '2026-12-10',
+        end_date: today,
         requestId: randomUUID(),
         no_additional_charge: true,
       });
@@ -380,7 +381,7 @@ describeDb('audit fix 2026-12-10 group 11 slice D', () => {
       });
       expect(decided.status).toBe('approved');
       const { rows } = await db.query('SELECT end_date::text AS end_date FROM tool_rentals_bookings WHERE id = $1', [booking.id]);
-      expect(rows[0].end_date).toBe('2026-12-10');
+      expect(rows[0].end_date).toBe(today);
     });
   });
 });
