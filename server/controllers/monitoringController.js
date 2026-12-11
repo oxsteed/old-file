@@ -402,19 +402,36 @@ exports.resolveIncident = async (req, res) => {
   if (notes.length > 2000) return sendValidationError(res, { resolutionNotes: 'Must be 2000 characters or fewer' });
 
   try {
-    const incident = await incidentStore.resolveIncident(incidentId, req.user.id, notes);
-    if (!incident) return sendError(res, 404, 'Open incident not found');
+    // G19R-B15: the live resolve path goes through the same closure
+    // gate as queue oversight. A closing note of at least 10
+    // characters, a root cause, money accounting when money is
+    // involved, and second-person verification (verified_by distinct
+    // from the incident commander, and the commander cannot close
+    // their own incident) are all required; missing conditions are
+    // named in the 409 response.
+    const { closeQueueItem } = require('../services/queueClosure');
+    const { incident } = await closeQueueItem(null, 'incident', incidentId, req.user, {
+      closingNote: notes,
+      req,
+    });
     await logAdminAction({
       adminId: req.user.id,
       action: 'monitoring_incident_resolved',
       targetType: 'incident_log',
       targetId: incidentId,
       description: 'Security incident resolved',
-      after: { notesProvided: Boolean(notes) },
+      after: { notesProvided: Boolean(notes), verifiedBy: incident.verified_by || null },
       req,
     });
     return res.json({ success: true, incident });
   } catch (error) {
+    if (error && Number.isInteger(error.status) && error.status < 500) {
+      return res.status(error.status).json({
+        error: error.message,
+        code: error.code || null,
+        ...(error.fields || error.details || {}),
+      });
+    }
     logger.error('Resolve incident error', { incidentId, error: error.message });
     return sendError(res, 500, 'Failed to resolve incident');
   }

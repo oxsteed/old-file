@@ -4062,7 +4062,15 @@
       "decided": "Karar kaydedildi",
       "errors": {
         "selfReview": "Kendi başvurunuzu inceleyemezsiniz.",
-        "notPermitted": "Bu başvuru hakkında karar verme izniniz yok."
+        "notPermitted": "Bu başvuru hakkında karar verme izniniz yok.",
+        "unknownCapability": "Bu başvuru türü artık kullanılamıyor, bu nedenle onaylanamaz."
+      },
+      "privateNote": {
+        "conflict": "Başka bir inceleyen daha yeni bir not kaydetti. Taslağınız korundu. Kaydedilen notu inceleyin ve yalnızca hâlâ değiştirmek istiyorsanız tekrar kaydedin.",
+        "currentSaved": "Şu anda kaydedilen not:"
+      },
+      "attachments": {
+        "restrictOwnerOnly": "Dosya kısıtlamalarını yalnızca vaka sahibi veya süper yönetici değiştirebilir."
       }
     },
     "accessRequired": "Bunun için önce onaylı erişim gerekir.",
@@ -4079,6 +4087,7 @@
     },
     "menu": {
       "storeScoped": "Ortak menüyü tüm şubelere erişimi olan kişiler yönetir. Şubenizdeki stok durumunu veya fiyatları değiştirmek için şubenizin menüsünü kullanın."
-    }
+    },
+    "grantExpiredOn": "{{date}} tarihinde süresi doldu"
   }
 }

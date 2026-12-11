@@ -4062,7 +4062,15 @@
       "decided": "결정을 저장했습니다",
       "errors": {
         "selfReview": "본인의 신청은 검토할 수 없습니다.",
-        "notPermitted": "이 신청을 결정할 권한이 없습니다."
+        "notPermitted": "이 신청을 결정할 권한이 없습니다.",
+        "unknownCapability": "이 신청 유형은 더 이상 사용할 수 없어 승인할 수 없습니다."
+      },
+      "privateNote": {
+        "conflict": "다른 검토자가 더 새로운 메모를 저장했습니다. 초안은 유지됩니다. 저장된 메모를 검토한 후, 여전히 교체하려는 경우에만 다시 저장하세요.",
+        "currentSaved": "현재 저장된 메모:"
+      },
+      "attachments": {
+        "restrictOwnerOnly": "사례 담당자 또는 슈퍼 관리자만 파일 제한을 변경할 수 있습니다."
       }
     },
     "accessRequired": "먼저 승인된 권한이 필요합니다.",
@@ -4079,6 +4087,7 @@
     },
     "menu": {
       "storeScoped": "공유 메뉴는 모든 매장에 접근할 수 있는 사람이 관리합니다. 내 매장의 판매 여부나 가격을 바꾸려면 매장 메뉴를 사용하세요."
-    }
+    },
+    "grantExpiredOn": "{{date}}에 만료됨"
   }
 }

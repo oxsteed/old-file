@@ -416,4 +416,141 @@ ddescribe('reviewer manage policy (real database, mounted routes)', () => {
       "UPDATE access_policy_rollback_plans SET note = 'edited' WHERE capability = 'business.own'",
     )).rejects.toThrow(/append-only/);
   });
+
+  test('G17-B14: eligibility audit loads reviewers and grants once, same eligibility semantics', async () => {
+    // Delegated-only admin: authority flows from the reviewer, who holds
+    // review_access_requests globally.
+    const delegatedAdmin = await newUser('delegated-reviewer', { role: 'admin' });
+    await pool.query(
+      `INSERT INTO delegation_grants (grantor_admin_id, grantee_admin_id, scopes, status, expires_at, created_by)
+       VALUES ($1, $2, ARRAY['review_access_requests']::text[], 'active', NOW() + INTERVAL '1 day', $1)`,
+      [reviewer, delegatedAdmin],
+    );
+    // Delegation from a grantor who no longer holds the permission
+    // (scopedOut's direct grant is expired) confers nothing.
+    const orphanDelegated = await newUser('orphan-delegated', { role: 'admin' });
+    await pool.query(
+      `INSERT INTO delegation_grants (grantor_admin_id, grantee_admin_id, scopes, status, expires_at, created_by)
+       VALUES ($1, $2, ARRAY['review_access_requests']::text[], 'active', NOW() + INTERVAL '1 day', $1)`,
+      [scopedOut, orphanDelegated],
+    );
+    // Regional-only direct grant: loadReviewer requires a global grant,
+    // so this admin is not eligible.
+    const regionalAdmin = await newUser('regional-reviewer', { role: 'admin' });
+    const { rows: regionRows } = await pool.query(
+      `INSERT INTO admin_regions (name, boundary_definition, created_by)
+       VALUES ($1, '{}'::jsonb, $2) RETURNING id`,
+      [`g17-b14-${crypto.randomUUID()}`, superAdmin],
+    );
+    await pool.query(
+      `INSERT INTO admin_permission_grants (grantor_id, grantee_id, permissions, expires_at, region_id)
+       VALUES ($1, $2, '["review_access_requests"]'::jsonb, NOW() + INTERVAL '1 day', $3)`,
+      [superAdmin, regionalAdmin, regionRows[0].id],
+    );
+    // Both a direct global grant and a delegation: eligible, reported
+    // with the deterministic 'direct' source.
+    const bothAdmin = await newUser('both-reviewer', { role: 'admin' });
+    await grantAdminPerm(bothAdmin, 'review_access_requests', superAdmin);
+    await pool.query(
+      `INSERT INTO delegation_grants (grantor_admin_id, grantee_admin_id, scopes, status, expires_at, created_by)
+       VALUES ($1, $2, ARRAY['review_access_requests']::text[], 'active', NOW() + INTERVAL '1 day', $1)`,
+      [reviewer, bothAdmin],
+    );
+    // A banned super_admin is not eligible for anything.
+    const bannedSuper = await newUser('banned-super', { role: 'super_admin' });
+    await pool.query('UPDATE users SET is_banned = TRUE WHERE id = $1', [bannedSuper]);
+
+    // Count the queries the audit itself runs. The old implementation
+    // scaled with capabilities x admins x permissions (hundreds here);
+    // the batch load is a constant handful regardless of scope size.
+    const policyManagement = require('../services/access/policyManagement');
+    const originalQuery = pool.query.bind(pool);
+    let queryCount = 0;
+    pool.query = (...args) => { queryCount += 1; return originalQuery(...args); };
+    let audit;
+    try {
+      audit = await policyManagement.auditEligibility({ id: superAdmin });
+    } finally {
+      pool.query = originalQuery;
+    }
+    expect(audit.capabilities).toHaveLength(10);
+    expect(queryCount).toBeLessThanOrEqual(8);
+
+    const helper = audit.capabilities.find((c) => c.capability === 'helper.offer_services');
+    const eligibleById = new Map(helper.eligibleReviewers.map((r) => [r.id, r]));
+    expect(eligibleById.get(delegatedAdmin)?.grantSource).toBe('delegated');
+    expect(eligibleById.get(bothAdmin)?.grantSource).toBe('direct');
+    expect(eligibleById.get(reviewer)?.grantSource).toBe('direct');
+    expect(eligibleById.get(superAdmin)?.grantSource).toBe('super_admin');
+    expect(eligibleById.has(orphanDelegated)).toBe(false);
+    expect(eligibleById.has(regionalAdmin)).toBe(false);
+    expect(eligibleById.has(bannedSuper)).toBe(false);
+    expect(eligibleById.has(scopedOut)).toBe(false);
+    // The delegation is scoped to one permission: no investor eligibility.
+    const investor = audit.capabilities.find((c) => c.capability === 'investor.reporting');
+    expect(investor.eligibleReviewers.some((r) => r.id === delegatedAdmin)).toBe(false);
+    expect(investor.eligibleReviewers.some((r) => r.id === investorReviewer)).toBe(true);
+  });
+
+  test('G17-B17: concurrent record and save never 500, and a stale saved plan is flagged', async () => {
+    // Concurrent recorders of the same version: exactly the sequential
+    // idempotent answer, no unique-violation 500 for the losers.
+    const records = await Promise.all(Array.from({ length: 5 }, () => as(superAdmin)
+      .post('/api/admin/access-requests/policy/versions', { capability: 'franchise.operate' })));
+    for (const res of records) expect(res.status).toBe(200);
+    expect(new Set(records.map((r) => r.body.version.id)).size).toBe(1);
+    expect(records.filter((r) => r.body.recorded).length).toBeLessThanOrEqual(1);
+
+    await pool.query(
+      `INSERT INTO access_policy_versions (capability, version, form, activation_requirements, recorded_by, note, recorded_at)
+       VALUES ('franchise.operate', 'franchise-policy-0', '{"fields":[]}'::jsonb, '[]'::jsonb, $1, 'Pre-slice snapshot.', NOW() - INTERVAL '1 day')
+       ON CONFLICT (capability, version) DO NOTHING`,
+      [superAdmin],
+    );
+    const saves = await Promise.all(Array.from({ length: 5 }, () => as(superAdmin)
+      .post('/api/admin/access-requests/policy/rollback-plans', {
+        capability: 'franchise.operate', targetVersion: 'franchise-policy-0',
+      })));
+    for (const res of saves) expect(res.status).toBe(200);
+    expect(new Set(saves.map((r) => r.body.plan.id)).size).toBe(1);
+    expect(saves.filter((r) => r.body.saved).length).toBeLessThanOrEqual(1);
+    for (const res of saves) {
+      expect(res.body.stale).toBe(false);
+      expect(res.body.plan.stale).toBe(false);
+      expect(res.body.plan.liveCurrentVersion).toBe('franchise-policy-1');
+    }
+
+    // A plan saved against an older current version: re-saving returns
+    // it flagged stale with the planned-at and version mismatch, never
+    // as if it described the live version.
+    await pool.query(
+      `INSERT INTO access_policy_versions (capability, version, form, activation_requirements, recorded_by, note, recorded_at)
+       VALUES ('franchise.operate', 'franchise-policy-0-stale-target', '{"fields":[]}'::jsonb, '[]'::jsonb, $1, 'Older snapshot.', NOW() - INTERVAL '3 days')
+       ON CONFLICT (capability, version) DO NOTHING`,
+      [superAdmin],
+    );
+    await pool.query(
+      `INSERT INTO access_policy_rollback_plans (capability, target_version, current_version, plan, planned_by, note, planned_at)
+       VALUES ('franchise.operate', 'franchise-policy-0-stale-target', 'franchise-policy-0', '{}'::jsonb, $1, 'Planned under the old version.', NOW() - INTERVAL '2 days')
+       ON CONFLICT (capability, target_version) DO NOTHING`,
+      [superAdmin],
+    );
+    const staleSave = await as(superAdmin).post('/api/admin/access-requests/policy/rollback-plans', {
+      capability: 'franchise.operate', targetVersion: 'franchise-policy-0-stale-target',
+    });
+    expect(staleSave.status).toBe(200);
+    expect(staleSave.body.saved).toBe(false);
+    expect(staleSave.body.stale).toBe(true);
+    expect(staleSave.body.plan.stale).toBe(true);
+    expect(staleSave.body.plan.currentVersion).toBe('franchise-policy-0');
+    expect(staleSave.body.plan.liveCurrentVersion).toBe('franchise-policy-1');
+    expect(staleSave.body.plan.plannedAt).toBeTruthy();
+
+    const listed = await as(superAdmin).get('/api/admin/access-requests/policy/franchise.operate/rollback-plans');
+    expect(listed.status).toBe(200);
+    const staleListed = listed.body.plans.find((pl) => pl.targetVersion === 'franchise-policy-0-stale-target');
+    expect(staleListed.stale).toBe(true);
+    const freshListed = listed.body.plans.find((pl) => pl.targetVersion === 'franchise-policy-0');
+    expect(freshListed.stale).toBe(false);
+  });
 });

@@ -4062,7 +4062,15 @@
       "decided": "决定已保存",
       "errors": {
         "selfReview": "您不能审核自己的申请。",
-        "notPermitted": "您无权对此申请作出决定。"
+        "notPermitted": "您无权对此申请作出决定。",
+        "unknownCapability": "此申请类型已不再提供，因此无法批准。"
+      },
+      "privateNote": {
+        "conflict": "另一位审核员保存了更新的备注。您的草稿已保留。请查看已保存的备注，仅在仍想替换时再次保存。",
+        "currentSaved": "当前保存的备注："
+      },
+      "attachments": {
+        "restrictOwnerOnly": "只有案件负责人或超级管理员才能更改文件限制。"
       }
     },
     "accessRequired": "此操作需要先获得批准的权限。",
@@ -4079,6 +4087,7 @@
     },
     "menu": {
       "storeScoped": "共享菜单由可访问所有门店的人员管理。请使用你所在门店的菜单来更改该门店的供应状态或价格。"
-    }
+    },
+    "grantExpiredOn": "已于 {{date}} 到期"
   }
 }

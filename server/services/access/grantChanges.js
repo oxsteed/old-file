@@ -120,7 +120,7 @@ async function listChangeQueue(user, { kind = 'suspended', limit = 25, after = n
       `SELECT f.id AS followup_id, f.status AS followup_status, f.note AS followup_note,
               f.created_at AS followup_created,
               c.id AS change_id, c.action AS change_action, c.from_status AS change_from, c.to_status AS change_to,
-              c.actor_id AS change_actor, c.reason_code AS change_reason, c.created_at AS change_created,
+              c.actor_id AS change_actor, c.reason_code AS change_reason, c.note AS change_note, c.created_at AS change_created,
               g.*, NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS holder_name
          FROM access_grant_change_followups f
          JOIN access_grant_changes c ON c.id = f.change_id
@@ -144,7 +144,7 @@ async function listChangeQueue(user, { kind = 'suspended', limit = 25, after = n
         change: changeView({
           id: r.change_id, grant_id: r.grant_id, user_id: r.user_id, capability: r.capability,
           action: r.change_action, from_status: r.change_from, to_status: r.change_to,
-          actor_id: r.change_actor, reason_code: r.change_reason, note: null, created_at: r.change_created,
+          actor_id: r.change_actor, reason_code: r.change_reason, note: r.change_note, created_at: r.change_created,
         }, {
           id: r.followup_id, status: r.followup_status, note: r.followup_note,
           completed_by: null, completed_at: null,
@@ -228,7 +228,7 @@ async function listChangeQueue(user, { kind = 'suspended', limit = 25, after = n
   // Each grant row carries its latest change, so the queue shows who did
   // what without a second query per row.
   const latest = page.length ? (await pool.query(
-    `SELECT DISTINCT ON (grant_id) grant_id, id, action, from_status, to_status, actor_id, reason_code, created_at
+    `SELECT DISTINCT ON (grant_id) grant_id, id, action, from_status, to_status, actor_id, reason_code, note, created_at
        FROM access_grant_changes WHERE grant_id = ANY($1::bigint[]) ORDER BY grant_id, id DESC`,
     [page.map((r) => r.id)],
   )).rows : [];
@@ -242,7 +242,7 @@ async function listChangeQueue(user, { kind = 'suspended', limit = 25, after = n
         change: c ? changeView({
           id: c.id, grant_id: c.grant_id, user_id: r.user_id, capability: r.capability,
           action: c.action, from_status: c.from_status, to_status: c.to_status,
-          actor_id: c.actor_id, reason_code: c.reason_code, note: null, created_at: c.created_at,
+          actor_id: c.actor_id, reason_code: c.reason_code, note: c.note, created_at: c.created_at,
         }, null) : null,
         followup: null,
       };

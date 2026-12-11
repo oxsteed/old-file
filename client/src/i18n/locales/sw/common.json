@@ -4060,7 +4060,15 @@
       "decided": "Uamuzi umehifadhiwa",
       "errors": {
         "selfReview": "Huwezi kukagua ombi lako mwenyewe.",
-        "notPermitted": "Huna ruhusa ya kuamua ombi hili."
+        "notPermitted": "Huna ruhusa ya kuamua ombi hili.",
+        "unknownCapability": "Aina hii ya maombi haipatikani tena, kwa hiyo haiwezi kuidhinishwa."
+      },
+      "privateNote": {
+        "conflict": "Mkaguzi mwingine amehifadhi dokezo jipya zaidi. Rasimu yako imehifadhiwa. Kagua dokezo lililohifadhiwa, kisha hifadhi tena ikiwa bado unataka kulibadilisha.",
+        "currentSaved": "Dokezo lililohifadhiwa sasa:"
+      },
+      "attachments": {
+        "restrictOwnerOnly": "Mmiliki wa kesi au msimamizi mkuu pekee ndiye anayeweza kubadilisha vizuizi vya faili."
       }
     },
     "accessRequired": "Hili linahitaji ufikiaji ulioidhinishwa kwanza.",
@@ -4077,6 +4085,7 @@
     },
     "menu": {
       "storeScoped": "Menyu ya pamoja inasimamiwa na watu wenye ufikiaji wa maduka yote. Tumia menyu ya duka lako kubadilisha upatikanaji au bei hapo."
-    }
+    },
+    "grantExpiredOn": "Iliisha {{date}}"
   }
 }

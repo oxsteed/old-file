@@ -80,6 +80,19 @@ function SummaryCard({ icon: Icon, label, value, tone = 'text-white' }) {
   );
 }
 
+function moneyInvolved(incident) {
+  const details = incident?.details || {};
+  return details.money_at_risk === true || Number(details.money_owed_cents || 0) > 0;
+}
+
+function verificationComplete(incident) {
+  if (!incident?.verified_by) return false;
+  const details = incident?.details || {};
+  if (String(details.root_cause || '').trim().length < 3) return false;
+  if (moneyInvolved(incident) && details.money_accounted_for !== true) return false;
+  return true;
+}
+
 export default function IncidentManagement() {
   const { t } = useTranslation();
   // G18-B1 (D-1956): the window bounds resolved history only; the server
@@ -90,7 +103,10 @@ export default function IncidentManagement() {
   const [severityFilter, setSeverityFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [resolvingId, setResolvingId] = useState(null);
+  const [panelAction, setPanelAction] = useState('resolve'); // 'resolve' | 'verify'
   const [notes, setNotes] = useState('');
+  const [rootCause, setRootCause] = useState('');
+  const [moneyAccountedFor, setMoneyAccountedFor] = useState(false);
   const [busy, setBusy] = useState(null); // { id, action } while a mutation is in flight
   const [lastUpdated, setLastUpdated] = useState(null);
   const { allowed: canManage, loading: grantLoading } = useHasGrant(INCIDENT_GRANT);
@@ -185,17 +201,57 @@ export default function IncidentManagement() {
     }
   };
 
+  const closePanel = () => {
+    setResolvingId(null);
+    setNotes('');
+    setRootCause('');
+    setMoneyAccountedFor(false);
+  };
+
+  const openPanel = (incident, action) => {
+    setResolvingId(incident.id);
+    setPanelAction(action);
+    setNotes('');
+    setRootCause(String(incident.details?.root_cause || ''));
+    setMoneyAccountedFor(incident.details?.money_accounted_for === true);
+  };
+
+  // G19R-B15: verification is a second-person step. The verifier must
+  // differ from the incident commander and records the root cause and,
+  // when money is involved, the money accounting before anyone closes.
+  const verifyIncident = async (incident) => {
+    if (busy || !canManage) return;
+    setBusy({ id: incident.id, action: 'verify' });
+    try {
+      await adminApi.post(`/admin/queues/incident/${incident.id}/verify`, {
+        rootCause: rootCause.trim(),
+        moneyAccountedFor: moneyAccountedFor || undefined,
+      });
+      toast.success(t('adminIncidents.verified'));
+      closePanel();
+      reload();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t('adminIncidents.verifyFailed'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const resolveIncident = async (incident) => {
     if (busy || !canManage) return;
     setBusy({ id: incident.id, action: 'resolve' });
     try {
       await adminApi.post(`/monitoring/incidents/${incident.id}/resolve`, { resolutionNotes: notes });
       toast.success(t('adminIncidents.resolved'));
-      setResolvingId(null);
-      setNotes('');
+      closePanel();
       reload();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('adminIncidents.resolveFailed'));
+      const data = err?.response?.data;
+      toast.error(
+        data?.missing?.length
+          ? `${data.error} (${data.missing.join(', ')})`
+          : (data?.error || t('adminIncidents.resolveFailed'))
+      );
     } finally {
       setBusy(null);
     }
@@ -376,6 +432,11 @@ export default function IncidentManagement() {
                           ) : (
                             <span className="text-gray-500">{t('adminIncidents.notAcknowledged')}</span>
                           )}
+                          {incident.verified_by && (
+                            <div className="mt-0.5 text-emerald-400">
+                              {t('adminIncidents.verifiedBy', { id: incident.verified_by })}
+                            </div>
+                          )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusTone(status)}`}>
@@ -395,10 +456,20 @@ export default function IncidentManagement() {
                                   {isBusy && busy.action === 'acknowledge' ? t('adminIncidents.acknowledging') : t('adminIncidents.acknowledge')}
                                 </button>
                               )}
+                              {status !== 'resolved' && !verificationComplete(incident) && (
+                                <button
+                                  type="button"
+                                  onClick={() => openPanel(incident, 'verify')}
+                                  disabled={Boolean(busy)}
+                                  className="rounded-lg border border-sky-600/60 bg-sky-950/30 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-900/40 focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:cursor-wait disabled:opacity-60"
+                                >
+                                  {t('adminIncidents.verify')}
+                                </button>
+                              )}
                               {status !== 'resolved' && (
                                 <button
                                   type="button"
-                                  onClick={() => { setResolvingId(incident.id); setNotes(''); }}
+                                  onClick={() => openPanel(incident, 'resolve')}
                                   disabled={Boolean(busy)}
                                   className="rounded-lg border border-emerald-600/60 bg-emerald-950/30 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-900/40 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:cursor-wait disabled:opacity-60"
                                 >
@@ -409,9 +480,60 @@ export default function IncidentManagement() {
                           )}
                         </td>
                       </tr>
-                      {resolvingId === incident.id && (
+                      {resolvingId === incident.id && panelAction === 'verify' && (
                         <tr className="bg-white/50 dark:bg-gray-900/50">
                           <td colSpan={columnCount} className="px-4 py-4">
+                            <p className="mb-3 max-w-3xl text-xs text-gray-600 dark:text-gray-400">
+                              {t('adminIncidents.verifyHint')}
+                            </p>
+                            <label htmlFor={`verify-root-cause-${incident.id}`} className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                              {t('adminIncidents.rootCauseLabel')}
+                            </label>
+                            <textarea
+                              id={`verify-root-cause-${incident.id}`}
+                              value={rootCause}
+                              onChange={(e) => setRootCause(e.target.value)}
+                              rows={2}
+                              maxLength={2000}
+                              placeholder={t('adminIncidents.rootCausePlaceholder')}
+                              className="mt-2 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                            />
+                            <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                              <input
+                                type="checkbox"
+                                checked={moneyAccountedFor}
+                                onChange={(e) => setMoneyAccountedFor(e.target.checked)}
+                                className="accent-emerald-500"
+                              />
+                              {t('adminIncidents.moneyAccountedFor')}
+                            </label>
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => verifyIncident(incident)}
+                                disabled={Boolean(busy) || rootCause.trim().length < 3 || (moneyInvolved(incident) && !moneyAccountedFor)}
+                                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {isBusy && busy.action === 'verify' ? t('adminIncidents.verifying') : t('adminIncidents.confirmVerify')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={closePanel}
+                                disabled={Boolean(busy)}
+                                className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-400 disabled:opacity-60"
+                              >
+                                {t('adminIncidents.cancel')}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      {resolvingId === incident.id && panelAction === 'resolve' && (
+                        <tr className="bg-white/50 dark:bg-gray-900/50">
+                          <td colSpan={columnCount} className="px-4 py-4">
+                            <p className="mb-3 max-w-3xl text-xs text-gray-600 dark:text-gray-400">
+                              {t('adminIncidents.resolveHint')}
+                            </p>
                             <label htmlFor={`resolve-notes-${incident.id}`} className="text-xs font-medium uppercase tracking-wide text-gray-500">
                               {t('adminIncidents.resolveNotesLabel')}
                             </label>
@@ -424,18 +546,18 @@ export default function IncidentManagement() {
                               placeholder={t('adminIncidents.resolveNotesPlaceholder')}
                               className="mt-2 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
                             />
-                            <div className="mt-3 flex items-center gap-2">
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => resolveIncident(incident)}
-                                disabled={Boolean(busy)}
-                                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:cursor-wait disabled:opacity-60"
+                                disabled={Boolean(busy) || notes.trim().length < 10}
+                                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
                               >
                                 {isBusy && busy.action === 'resolve' ? t('adminIncidents.resolving') : t('adminIncidents.confirmResolve')}
                               </button>
                               <button
                                 type="button"
-                                onClick={() => { setResolvingId(null); setNotes(''); }}
+                                onClick={closePanel}
                                 disabled={Boolean(busy)}
                                 className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-400 disabled:opacity-60"
                               >

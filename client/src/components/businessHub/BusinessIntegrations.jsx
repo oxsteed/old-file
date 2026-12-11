@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
@@ -68,6 +68,12 @@ export function BusinessIntegrations({ businessId }) {
   });
   const [savingIntegration, setSavingIntegration] = useState(null);
   const [newApiKey, setNewApiKey] = useState('');
+  // G19R2-B2: one Idempotency-Key per regeneration intent. It is kept
+  // across a failed attempt (a lost response may still have rotated
+  // server-side, and the retry then replays instead of rotating a
+  // second time and killing a grace window early) and cleared on
+  // success, so the next intentional regeneration is a fresh intent.
+  const apiKeyRegenIdempotencyRef = useRef(null);
   const [newWebhookSecret, setNewWebhookSecret] = useState('');
   const [testingWebhookId, setTestingWebhookId] = useState(null);
   const [rotatingWebhookId, setRotatingWebhookId] = useState(null);
@@ -318,9 +324,17 @@ export function BusinessIntegrations({ businessId }) {
 
     try {
       setSavingIntegration('api-key');
+      if (!apiKeyRegenIdempotencyRef.current) {
+        apiKeyRegenIdempotencyRef.current = (window.crypto && window.crypto.randomUUID)
+          ? window.crypto.randomUUID()
+          : `api-key-regen-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+      }
       const response = await api.post(
-        `/businesses/${businessId}/integrations/api-key/regenerate`
+        `/businesses/${businessId}/integrations/api-key/regenerate`,
+        {},
+        { headers: { 'Idempotency-Key': apiKeyRegenIdempotencyRef.current } }
       );
+      apiKeyRegenIdempotencyRef.current = null;
       const apiKey = response.data?.api_key || '';
       setNewApiKey(apiKey);
       // The full key is shown once (newApiKey). The persistent record only
@@ -329,7 +343,13 @@ export function BusinessIntegrations({ businessId }) {
       // carries the previous key's masked form and grace deadline
       // (G19-A15), so the owner sees the overlap window.
       setIntegrations((current) => ({ ...current, api_key: undefined, api_key_masked: undefined }));
-      toast.success(t('businessHub.integrations.apiKeyRegenerated'));
+      if (response.data?.idempotent_replay) {
+        // The first attempt already rotated; its key was shown only
+        // once and cannot be shown again.
+        toast.success(t('businessHub.integrations.apiKeyRegenerateReplayed'));
+      } else {
+        toast.success(t('businessHub.integrations.apiKeyRegenerated'));
+      }
       loadIntegrations();
     } catch (error) {
       toast.error(error.response?.data?.error || t('businessHub.integrations.apiKeyRegenerateFailed'));
@@ -1247,12 +1267,21 @@ export function BusinessIntegrations({ businessId }) {
           <div className="bi-setting-info">
             <h5>{t('businessHub.integrations.regenerateApiKey')}</h5>
             <p>{t('businessHub.integrations.regenerateApiKeyHint')}</p>
-            {integrations.previous_api_key_masked && integrations.previous_api_key_expires_at && (
-              <p>{t('businessHub.integrations.previousKeyValidUntil', {
-                key: integrations.previous_api_key_masked,
-                until: new Date(integrations.previous_api_key_expires_at).toLocaleString(),
-              })}</p>
-            )}
+            {Array.isArray(integrations.grace_api_keys) && integrations.grace_api_keys.length > 0
+              ? integrations.grace_api_keys.map((graceKey) => (
+                <p key={`${graceKey.api_key_masked}-${graceKey.expires_at}`}>
+                  {t('businessHub.integrations.previousKeyValidUntil', {
+                    key: graceKey.api_key_masked,
+                    until: new Date(graceKey.expires_at).toLocaleString(),
+                  })}
+                </p>
+              ))
+              : integrations.previous_api_key_masked && integrations.previous_api_key_expires_at && (
+                <p>{t('businessHub.integrations.previousKeyValidUntil', {
+                  key: integrations.previous_api_key_masked,
+                  until: new Date(integrations.previous_api_key_expires_at).toLocaleString(),
+                })}</p>
+              )}
           </div>
           <button
             onClick={handleRegenerateApiKey}

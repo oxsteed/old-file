@@ -130,7 +130,7 @@ async function fetchQueueRows(client, queue, { itemId = null, limit = 100 } = {}
     const { rows } = await client.query(
       `SELECT i.id, i.type, i.severity, i.message, i.details, i.created_at,
               i.acknowledged_at, i.acknowledged_by, i.commander_id,
-              i.verified_by, i.verified_at, i.resolved_at,
+              i.verified_by, i.verified_at, i.resolved_at, i.resolution_notes,
               COALESCE(cu.first_name || ' ' || cu.last_name,
                        au.first_name || ' ' || au.last_name) AS owner_name,
               (SELECT MAX(n.created_at) FROM incident_notes n WHERE n.incident_id = i.id) AS last_note_at
@@ -303,8 +303,13 @@ async function getClosureChecklist(dbClient, queue, itemId, { row = null, closin
       && (rootCause.toLowerCase() !== 'unknown'
         || (details.follow_up_item_id && details.follow_up_owner));
     secondPersonRequired = true; // verification is always second-person (draft section 4)
+    // G19R2-B4: the closing note supplied at close time is the
+    // containment evidence. Requiring a pre-existing resolution_notes
+    // made the gate unreachable, because the only writers of that
+    // column set resolved_at in the same update.
+    const containmentNote = String(closingNote || item.resolution_notes || '').trim();
     conditions.push(
-      { key: 'failure_contained', met: String(item.resolution_notes || '').trim().length > 0,
+      { key: 'failure_contained', met: containmentNote.length > 0,
         detail: 'The failure is contained and the affected service is verified working, not merely restarted (resolution note required).' },
       { key: 'money_accounted', met: !moneyInvolved || details.money_accounted_for === true,
         detail: moneyInvolved ? 'Affected customers and money are accounted for: who was affected, what is owed, remediation complete or tracked.' : 'No customer money is at risk on this incident.' },
@@ -371,6 +376,16 @@ async function closeQueueItem(dbClient, queue, itemId, actor, { closingNote, mon
       409, 'queue_closure_blocked', { missing: checklist.missing }
     );
     throw err;
+  }
+  // An incident with no commander has no second person in the loop:
+  // the same admin could verify and close it alone. Require a named
+  // commander first (acknowledge), then a different person verifies
+  // and closes.
+  if (queue === 'incident' && !checklist.ownerId) {
+    throw new AppError(
+      'Acknowledge this incident first so a commander is named; a second person must then verify and close it.',
+      409, 'queue_closure_second_person_required'
+    );
   }
   if (checklist.secondPersonRequired && checklist.ownerId
     && String(checklist.ownerId) === String(actor.id)) {

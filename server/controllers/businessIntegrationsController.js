@@ -367,10 +367,10 @@ async function getIntegrations(req, res, next) {
     // tell the owner the old key still works and until when. An expired
     // grace reports null: the old key is already unusable.
     const previousExpiresAt = apiConfig.previous_api_key_expires_at || null;
-    const previousInGrace = previousExpiresAt
+    let previousInGrace = previousExpiresAt
       && Number.isFinite(new Date(previousExpiresAt).getTime())
       && new Date(previousExpiresAt).getTime() > Date.now();
-    const previousApiKeyMasked = previousInGrace && apiConfig.previous_api_key_last4
+    let previousApiKeyMasked = previousInGrace && apiConfig.previous_api_key_last4
       ? `••••••••${apiConfig.previous_api_key_last4}` : null;
     const businessStripe = getStripeBusinessStatus(businessRows[0] || {});
     const integrationStripeAccountId = (stripe.config_json && stripe.config_json.account_id) || null;
@@ -408,6 +408,38 @@ async function getIntegrations(req, res, next) {
     const webhookHealthRow = await webhookHealthFor('production');
     const testWebhookHealthRow = await webhookHealthFor('test');
 
+    // G19R2-B2: every superseded key inside its own 24-hour grace
+    // window, from the credential inventory (the grace source of
+    // truth), not only the single previous_api_key_* config slot. A
+    // previous slot with no live inventory row is not shown as valid:
+    // since G19R2-B6 such a key no longer authenticates. A missing
+    // inventory table (unmigrated DB) keeps the legacy display.
+    let graceApiKeys = [];
+    try {
+      const { rows: graceRows } = await pool.query(
+        `SELECT key_last4, expires_at
+           FROM service_account_credentials
+          WHERE business_id = $1 AND credential_type = 'business_api_key'
+            AND status = 'active' AND expires_at > NOW()
+          ORDER BY expires_at ASC
+          LIMIT 50`,
+        [businessId]
+      );
+      graceApiKeys = graceRows
+        .filter((row) => row.key_last4)
+        .map((row) => ({
+          api_key_masked: `••••••••${row.key_last4}`,
+          expires_at: row.expires_at,
+        }));
+      if (previousInGrace
+        && !graceRows.some((row) => row.key_last4 === apiConfig.previous_api_key_last4)) {
+        previousInGrace = false;
+        previousApiKeyMasked = null;
+      }
+    } catch (graceErr) {
+      if (graceErr.code !== '42P01') throw graceErr;
+    }
+
     res.json({
       business_owner_id: businessRows[0]?.user_id || null,
       stripe_connected:       stripeConnected,
@@ -424,6 +456,7 @@ async function getIntegrations(req, res, next) {
       api_key_masked:        apiKeyMasked,
       previous_api_key_masked: previousApiKeyMasked,
       previous_api_key_expires_at: previousInGrace ? previousExpiresAt : null,
+      grace_api_keys: graceApiKeys,
       integrations_health: rows.map((row) => ({
         id: row.id,
         integration_type: row.integration_type,
@@ -466,17 +499,57 @@ async function getIntegrations(req, res, next) {
  * vice versa). The owner notification and the audit row are
  * best-effort-after-commit and after-the-fact respectively, never on
  * the transaction: a notification failure must not undo a rotation.
+ *
+ * G19R2-B2: a second regeneration must not silently kill a grace key
+ * promised 24 hours. Three legs hold that promise:
+ *   1. the business row is locked (SELECT ... FOR UPDATE) for the
+ *      whole rotation, so concurrent regenerations serialize instead
+ *      of racing on a stale config read;
+ *   2. each superseded key's grace deadline lives on its inventory
+ *      row, and the auth middleware honors every inventory grace row,
+ *      so overwriting the single previous_api_key_* config slot (kept
+ *      as a display mirror of the latest superseded key) no longer
+ *      ends an older key's window early;
+ *   3. an optional Idempotency-Key header (stable per regeneration
+ *      intent, sent by the hub) makes a double-submit or retry replay
+ *      the first result without rotating again. Only the SHA-256 of
+ *      the idempotency key is stored, with the masked result; the new
+ *      API key itself is shown once and never stored, so a replay
+ *      returns api_key: null and says so plainly. The client keeps
+ *      the same key across a failed attempt and clears it on success,
+ *      so a lost response replays instead of rotating a second time.
  */
+const API_KEY_REGEN_IDEMPOTENCY_RE = /^[A-Za-z0-9._:-]{8,128}$/;
+const API_KEY_REGEN_IDEMPOTENCY_KEEP = 20;
+
 async function regenerateApiKey(req, res, next) {
   const { businessId } = req.params;
 
   try {
+    const rawIdempotencyKey = typeof req.get === 'function'
+      ? req.get('Idempotency-Key')
+      : (req.headers && req.headers['idempotency-key']);
+    let idempotencyKeyHash = null;
+    if (rawIdempotencyKey != null && String(rawIdempotencyKey).trim() !== '') {
+      const idempotencyKey = String(rawIdempotencyKey).trim();
+      if (!API_KEY_REGEN_IDEMPOTENCY_RE.test(idempotencyKey)) {
+        return res.status(400).json({
+          error: 'Idempotency-Key must be 8 to 128 characters of letters, digits, dot, underscore, colon or hyphen.',
+          code: 'invalid_idempotency_key',
+        });
+      }
+      idempotencyKeyHash = hashApiKey(idempotencyKey);
+    }
+
     const apiKey = createApiKey();
     const regeneratedAt = new Date();
     const graceUntil = new Date(regeneratedAt.getTime() + API_KEY_GRACE_MS);
-    const { previousKeyHash, previousKeyLast4 } = await withTransaction(pool, async (client) => {
+    const outcome = await withTransaction(pool, async (client) => {
+      // G19R2-B2 leg 1: lock the business row first (it always exists
+      // when the integration row does, and also serializes the very
+      // first regeneration, when no integration row exists yet).
       const { rows: businessRows } = await client.query(
-        'SELECT user_id FROM businesses WHERE id = $1',
+        'SELECT user_id FROM businesses WHERE id = $1 FOR UPDATE',
         [businessId],
       );
       if (!businessRows.length) {
@@ -485,16 +558,45 @@ async function regenerateApiKey(req, res, next) {
       const { rows: existingRows } = await client.query(
         `SELECT config_json FROM business_integrations
           WHERE business_id = $1 AND integration_type = 'api_access'
-            AND environment = 'production'`,
+            AND environment = 'production'
+          FOR UPDATE`,
         [businessId],
       );
       const previousConfig = (existingRows[0] && existingRows[0].config_json) || {};
+
+      // G19R2-B2 leg 3: replay of the same regeneration intent.
+      const idempotencyRecords = Array.isArray(previousConfig.api_key_regen_idempotency)
+        ? previousConfig.api_key_regen_idempotency : [];
+      if (idempotencyKeyHash) {
+        const replay = idempotencyRecords.find(
+          (record) => record && record.key_hash === idempotencyKeyHash,
+        );
+        if (replay) {
+          return {
+            replay,
+            currentLast4: previousConfig.api_key_last4 || replay.api_key_last4 || null,
+          };
+        }
+      }
+
       const previousHash = previousConfig.api_key_hash || null;
       const previousLast4 = previousConfig.api_key_last4 || null;
       const graceConfig = previousHash ? {
         previous_api_key_hash: previousHash,
         previous_api_key_last4: previousLast4,
         previous_api_key_expires_at: graceUntil.toISOString(),
+      } : {};
+      const idempotencyConfig = idempotencyKeyHash ? {
+        api_key_regen_idempotency: [
+          ...idempotencyRecords.slice(-(API_KEY_REGEN_IDEMPOTENCY_KEEP - 1)),
+          {
+            key_hash: idempotencyKeyHash,
+            api_key_last4: apiKey.slice(-4),
+            previous_api_key_last4: previousLast4,
+            grace_until: previousHash ? graceUntil.toISOString() : null,
+            regenerated_at: regeneratedAt.toISOString(),
+          },
+        ],
       } : {};
       await upsertIntegrationConfig({
         businessId,
@@ -508,11 +610,15 @@ async function regenerateApiKey(req, res, next) {
           api_key_hash: hashApiKey(apiKey),
           api_key_last4: apiKey.slice(-4),
           ...graceConfig,
+          ...idempotencyConfig,
           regenerated_at: regeneratedAt.toISOString(),
           regenerated_by: req.user.id,
         },
         db: client,
       });
+      // G19R2-B2 leg 2: recordBusinessApiKey stamps the superseded
+      // key's inventory row with its grace deadline and leaves older
+      // grace rows untouched, so every promised window survives.
       await serviceAccountCredentials.recordBusinessApiKey(client, {
         businessId: Number(businessId),
         ownerUserId: businessRows[0].user_id,
@@ -524,6 +630,24 @@ async function regenerateApiKey(req, res, next) {
       });
       return { previousKeyHash: previousHash, previousKeyLast4: previousLast4 };
     }, 'regenerate_api_key');
+
+    if (outcome.replay) {
+      const { replay } = outcome;
+      return res.json({
+        success: true,
+        idempotent_replay: true,
+        api_key: null,
+        api_key_masked: outcome.currentLast4 ? `••••••••${outcome.currentLast4}` : null,
+        grace_until: replay.grace_until || null,
+        previous_api_key_masked: replay.previous_api_key_last4
+          ? `••••••••${replay.previous_api_key_last4}` : null,
+        previous_api_key_expires_at: replay.grace_until || null,
+        message: 'This regeneration already completed. The new key was shown only once; '
+          + 'regenerate again if you did not save it. Earlier keys stay valid until their own 24-hour deadline.',
+      });
+    }
+
+    const { previousKeyHash, previousKeyLast4 } = outcome;
     await logBusinessAction(req, {
       business_id: businessId,
       action: 'business.integration.api_key_regenerated',
@@ -537,19 +661,21 @@ async function regenerateApiKey(req, res, next) {
     });
     await notifyBusinessApiKeyRegenerated({ businessId: Number(businessId), regeneratedAt });
 
-    res.json({
+    return res.json({
       success: true,
+      idempotent_replay: false,
       api_key: apiKey,
+      api_key_masked: `••••••••${apiKey.slice(-4)}`,
       grace_until: previousKeyHash ? graceUntil.toISOString() : null,
       previous_api_key_masked: previousKeyHash && previousKeyLast4
         ? `••••••••${previousKeyLast4}` : null,
       previous_api_key_expires_at: previousKeyHash ? graceUntil.toISOString() : null,
       message: previousKeyHash
-        ? 'API key regenerated. Store it securely; the previous key remains valid for 24 hours.'
+        ? 'API key regenerated. Store it securely; earlier keys remain valid until their own 24-hour deadline.'
         : 'API key regenerated. Store it securely.',
     });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 }
 

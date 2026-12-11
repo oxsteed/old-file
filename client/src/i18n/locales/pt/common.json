@@ -4062,7 +4062,15 @@
       "decided": "Decisão salva",
       "errors": {
         "selfReview": "Você não pode analisar sua própria solicitação.",
-        "notPermitted": "Você não tem permissão para decidir esta solicitação."
+        "notPermitted": "Você não tem permissão para decidir esta solicitação.",
+        "unknownCapability": "Este tipo de solicitação não está mais disponível, portanto não pode ser aprovado."
+      },
+      "privateNote": {
+        "conflict": "Outro revisor salvou uma nota mais recente. Seu rascunho foi mantido. Revise a nota salva e salve novamente apenas se ainda quiser substituí-la.",
+        "currentSaved": "Nota salva atualmente:"
+      },
+      "attachments": {
+        "restrictOwnerOnly": "Somente o responsável pelo caso ou um superadministrador pode alterar restrições de arquivos."
       }
     },
     "accessRequired": "Isso exige um acesso aprovado primeiro.",
@@ -4079,6 +4087,7 @@
     },
     "menu": {
       "storeScoped": "O cardápio compartilhado é gerenciado por quem tem acesso a todas as lojas. Use o cardápio da sua loja para alterar a disponibilidade ou os preços nela."
-    }
+    },
+    "grantExpiredOn": "Expirou em {{date}}"
   }
 }

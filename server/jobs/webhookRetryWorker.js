@@ -21,6 +21,28 @@ const CRON_TIMEZONE = 'UTC';
 const JOB_NAME = 'webhook-retry';
 const BATCH_SIZE = 50;
 
+// G19R2-B3: scope the incident to one business webhook. Without an
+// explicit dedupeKey the store falls back to a hash of type:severity,
+// so every exhausted delivery platform-wide collapsed into one open
+// incident whose message and details each new failure overwrote.
+function webhookFailureIncident({ delivery, webhook, failureCount }) {
+  const businessId = webhook?.business_id ?? null;
+  const webhookId = delivery.webhook_id;
+  return {
+    type: 'webhook_delivery_failed',
+    severity: 'warning',
+    message: `Webhook delivery ${delivery.id} for business ${businessId} webhook ${webhookId} exhausted its retry budget after ${MAX_WEBHOOK_ATTEMPTS} attempts`,
+    dedupeKey: `webhook_delivery_failed:${businessId}:${webhookId}`,
+    details: {
+      businessId,
+      webhookId,
+      deliveryId: delivery.id,
+      failureCount: Number(failureCount) || 1,
+      maxAttempts: MAX_WEBHOOK_ATTEMPTS,
+    },
+  };
+}
+
 async function runWebhookRetryWorker({ limit = BATCH_SIZE } = {}) {
   const boundedLimit = Math.min(BATCH_SIZE, Math.max(1, Number(limit) || BATCH_SIZE));
   const result = { locked: false, inspected: 0, delivered: 0, failed: 0, exhausted: 0, skipped: 0 };
@@ -42,7 +64,7 @@ async function runWebhookRetryWorker({ limit = BATCH_SIZE } = {}) {
 
     for (const delivery of due.rows) {
       const webhookResult = await fence.db.query(
-        `SELECT id, webhook_url, custom_headers, timeout_seconds, is_active, pinned_ip,
+        `SELECT id, business_id, webhook_url, custom_headers, timeout_seconds, is_active, pinned_ip,
                 webhook_secret, webhook_secret_encrypted, webhook_secret_hash, webhook_secret_last4
            FROM business_webhooks
           WHERE id = $1`,
@@ -97,12 +119,21 @@ async function runWebhookRetryWorker({ limit = BATCH_SIZE } = {}) {
           [delivery.id]
         );
         result.exhausted += 1;
-        await require('../services/incidentStore').recordIncident({
-          type: 'webhook_delivery_failed',
-          severity: 'warning',
-          message: `Webhook delivery ${delivery.id} exhausted its retry budget after ${MAX_WEBHOOK_ATTEMPTS} attempts`,
-          details: { deliveryId: delivery.id },
-        });
+        const failureCountResult = await fence.db.query(
+          `SELECT COUNT(*)::int AS n
+             FROM webhook_delivery_log
+            WHERE webhook_id = $1
+              AND completed_at IS NULL
+              AND error_message IS NOT NULL`,
+          [delivery.webhook_id]
+        );
+        await require('../services/incidentStore').recordIncident(
+          webhookFailureIncident({
+            delivery,
+            webhook,
+            failureCount: failureCountResult.rows[0]?.n,
+          })
+        );
         logger.warn('Webhook delivery retry budget exhausted', { deliveryId: delivery.id });
       }
     }
@@ -130,5 +161,6 @@ module.exports = {
   JOB_NAME,
   BATCH_SIZE,
   runWebhookRetryWorker,
+  webhookFailureIncident,
   startWebhookRetryJob,
 };

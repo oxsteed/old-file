@@ -22,6 +22,8 @@ const reviewService = require('./access/reviewService');
 const privateNotes = require('./access/privateNotes');
 const retention = require('./access/retention');
 const provisioningTeams = require('./access/provisioningTeams');
+const resolver = require('./access/resolver');
+const duplicateChain = require('./access/duplicateChain');
 const serviceAccountCredentials = require('./serviceAccountCredentials');
 
 // D-1029/D-1032: the kind list lives in triage.js (one definition shared
@@ -45,9 +47,16 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
   const isOwner = !!(reviewer && assignedId && String(reviewer.id) === assignedId);
   const isSuper = !!(scope && scope.isSuper);
   const canAct = row.status === 'pending' && !!reviewer;
+  // G17-B6/G19R2-B1: a claim reserves the case past the decision too.
+  // Routing an approved case (handoff, manifest, issuance report,
+  // acknowledge) belongs to the case owner or a super_admin; an
+  // unclaimed case stays routable by any in-scope reviewer, mirroring
+  // the decide gate (G17-A1). Render hint only; every routing mutation
+  // re-checks with assertCaseOwner under the row lock.
+  const ownsCase = !assignedId || isOwner || isSuper;
   // D-1059..D-1062: routing acts on approved cases, where canAct (which
   // gates the pending-case actions) is false by definition.
-  const canRoute = row.status === 'approved' && !!reviewer;
+  const canRoute = row.status === 'approved' && !!reviewer && ownsCase;
   return {
     id: String(row.id),
     userId: String(row.user_id),
@@ -88,9 +97,9 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     // may decide a claimed case; an unclaimed case stays decidable by any
     // in-scope reviewer, mirroring the escalate gate (D-1038). Render hint
     // only; decide() re-checks under the row lock.
-    canDecide: canAct && (!assignedId || isOwner || isSuper),
+    canDecide: canAct && ownsCase,
     canTransfer: canAct && !!assignedId && (isOwner || isSuper),
-    canEscalate: canAct && (!assignedId || isOwner || isSuper),
+    canEscalate: canAct && ownsCase,
     // D-1032/D-1033 (Group 17 slice 1): derived live at read time, never
     // stored. Null priority on a decided row.
     priority: triage.provisioningPriority(row),
@@ -135,7 +144,7 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     // request is pending (in the approve step) or while approved when
     // none is recorded yet (at handoff, for legacy rows).
     approvedScope: row.approved_scope || null,
-    canSetManifest: !!reviewer && (row.status === 'pending' || (row.status === 'approved' && !row.approved_scope)),
+    canSetManifest: !!reviewer && ownsCase && (row.status === 'pending' || (row.status === 'approved' && !row.approved_scope)),
     canHandoff: canRoute && ['not_started', 'failed'].includes(row.issuance_status || 'not_started'),
     canReportIssuance: canRoute && row.issuance_status === 'pending',
     // Group 19 second half, items 959/960 (D-1395): the reviewer ack is
@@ -184,6 +193,22 @@ function err(status, code, message) {
   error.statusCode = status;
   error.code = code;
   return error;
+}
+
+/**
+ * G17-B6/G19R2-B1: the one claim-owner gate. A claimed case may only be
+ * decided or routed (handoff, manifest, issuance report, acknowledge)
+ * by its owner or a super_admin; an unclaimed case may be worked by any
+ * in-scope reviewer, mirroring the escalate gate (D-1038) so the pool
+ * flow keeps working. Callers run this after the scope and self-review
+ * checks and before body validation, so a forbidden caller gets the
+ * 403, never a validation 400.
+ */
+function assertCaseOwner(row, reviewerId, scope, verb) {
+  if (row.assigned_reviewer_id
+    && String(row.assigned_reviewer_id) !== String(reviewerId) && !(scope && scope.isSuper)) {
+    throw err(403, 'not_case_owner', `Only the case owner or a super admin can ${verb} it.`);
+  }
 }
 
 // G17-A5: provisioning mutations honor Idempotency-Key through the same
@@ -493,10 +518,23 @@ async function listQueue({ status = 'pending', kind = null, assigned = null, tea
   if (assigned != null && !['mine', 'unassigned', 'all'].includes(assigned)) {
     throw err(400, 'validation_failed', 'Invalid owner filter.', { fields: { assigned: 'invalid' } });
   }
+  // G17-A12: an unknown status or kind is a client bug, never a silent
+  // default to pending / all kinds; the access half 400s the same way.
+  // A known kind outside the reviewer's scope stays a 403.
+  if (!STATUSES.includes(status)) {
+    const error = err(400, 'validation_failed', 'Invalid status filter.');
+    error.fields = { status: 'invalid' };
+    throw error;
+  }
+  if (kind != null && kind !== '' && !isKind(kind)) {
+    const error = err(400, 'validation_failed', 'Invalid provisioning kind.');
+    error.fields = { kind: 'invalid' };
+    throw error;
+  }
   const lim = Math.max(1, Math.min(100, Number(limit) || 50));
   const params = [];
   const where = ['r.status = $1'];
-  params.push(STATUSES.includes(status) ? status : 'pending');
+  params.push(status);
   let kinds = visible;
   if (kind && isKind(kind)) {
     if (!visible.includes(kind)) throw err(403, 'decision_not_permitted', 'You cannot review that provisioning kind.');
@@ -586,14 +624,8 @@ async function decide({ reviewerId, id, decision, note = null, expectedVersion =
     if (String(existingRow.user_id) === String(reviewerId)) {
       throw err(403, 'self_review_forbidden', 'You cannot decide your own provisioning request.');
     }
-    // G17-A1: a claim reserves the decision. Only the owner (or a
-    // super_admin) may decide a claimed case; an unclaimed case may be
-    // decided by any in-scope reviewer, mirroring the escalate gate
-    // (D-1038) so the pool flow keeps working.
-    if (existingRow.assigned_reviewer_id
-      && String(existingRow.assigned_reviewer_id) !== String(reviewerId) && !scope.isSuper) {
-      throw err(403, 'not_case_owner', 'Only the case owner or a super admin can decide it.');
-    }
+    // G17-A1: a claim reserves the decision (see assertCaseOwner).
+    assertCaseOwner(existingRow, reviewerId, scope, 'decide');
     // D-1050/D-1051: the body checks run after the authority checks, so
     // a forbidden caller gets the 403, never a validation 400.
     if (decision === 'declined' && (typeof note !== 'string' || !note.trim())) {
@@ -617,6 +649,24 @@ async function decide({ reviewerId, id, decision, note = null, expectedVersion =
       const error = err(400, 'validation_failed', 'A scope manifest can only be recorded on approval.');
       error.fields = { manifest: 'invalid' };
       throw error;
+    }
+    // G17-A8: approving a provisioning request for an inactive applicant
+    // (deleted, deactivated, banned, or suspended) records a grant-shaped
+    // decision nobody can use; the access half 409s applicant_inactive
+    // on approve (reviewService), and this half mirrors it. A decline
+    // stays allowed: it is how the case closes. Checked inside the
+    // transaction, after the version check, so the account state read
+    // is the state the decision commits against.
+    if (decision === 'approved') {
+      const { rows: applicants } = await client.query(
+        `SELECT id, is_active, deleted_at, COALESCE(is_suspended, FALSE) AS is_suspended,
+                suspended_until, COALESCE(is_banned, FALSE) AS is_banned
+           FROM users WHERE id = $1`,
+        [existingRow.user_id],
+      );
+      if (!resolver.accountActive(applicants[0] || null)) {
+        throw err(409, 'applicant_inactive', 'The applicant account is not active.');
+      }
     }
     const cleanManifest = decision === 'approved' ? normalizeManifest(manifest) : null;
     const cleanNote = note ? String(note).slice(0, 2000) : null;
@@ -1189,6 +1239,9 @@ async function handoff({ reviewerId, id, team = null, note = null, expectedVersi
     const row = await loadJoinedClient(client, id);
     if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
     const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    // G17-B6/G19R2-B1: a claimed case is handed off by its owner (or a
+    // super_admin) only; see assertCaseOwner.
+    assertCaseOwner(row, reviewerId, scope, 'hand off');
     // D-1060: an omitted team falls back to the kind's default team; an
     // unknown code is a 400, never a stored typo.
     const cleanTeam = team == null || team === '' ? provisioningTeams.defaultTeamForKind(row.kind) : String(team);
@@ -1265,6 +1318,9 @@ async function setManifest({ reviewerId, id, manifest, expectedVersion }) {
     const row = await loadJoinedClient(client, id);
     if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
     const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    // G19R2-B1: a claimed case's manifest is set by its owner (or a
+    // super_admin) only; see assertCaseOwner.
+    assertCaseOwner(row, reviewerId, scope, 'record a scope manifest for');
     if (!Number.isInteger(expectedVersion)) {
       const error = err(400, 'validation_failed', 'expectedVersion is required.');
       error.fields = { expectedVersion: 'required' };
@@ -1328,6 +1384,9 @@ async function reportIssuance({ reviewerId, id, outcome, reference = null, note 
     const row = await loadJoinedClient(client, id);
     if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
     const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    // G17-B6/G19R2-B1: a claimed case's issuance is reported by its
+    // owner (or a super_admin) only; see assertCaseOwner.
+    assertCaseOwner(row, reviewerId, scope, 'report issuance for');
     if (!Number.isInteger(expectedVersion)) {
       const error = err(400, 'validation_failed', 'expectedVersion is required.');
       error.fields = { expectedVersion: 'required' };
@@ -1581,6 +1640,9 @@ async function acknowledge({ reviewerId, id, note = null, expectedVersion }) {
     const row = await loadJoinedClient(client, id);
     if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
     const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    // G17-B6: a claimed case is acknowledged complete by its owner (or
+    // a super_admin) only; see assertCaseOwner.
+    assertCaseOwner(row, reviewerId, scope, 'acknowledge');
     if (!Number.isInteger(expectedVersion)) {
       const error = err(400, 'validation_failed', 'expectedVersion is required.');
       error.fields = { expectedVersion: 'required' };
@@ -1765,12 +1827,12 @@ async function listExceptions({ reviewer = null } = {}) {
  * D-1055 (Group 17 slice 6, 877): save the reviewer-only private note.
  * No version bump, no history row — see the access half's savePrivateNote.
  */
-async function savePrivateNote({ reviewerId, id, note }) {
+async function savePrivateNote({ reviewerId, id, note, expectedVersion }) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
   const row = await loadJoined(id);
   if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
   await loadProvisioningScope(reviewerId, row);
-  const saved = await privateNotes.saveNote('provisioning', row.id, reviewerId, note);
+  const saved = await privateNotes.saveNote('provisioning', row.id, reviewerId, note, undefined, { expectedVersion });
   return { privateNote: saved };
 }
 
@@ -1838,8 +1900,22 @@ async function linkDuplicate({ reviewerId, id, duplicateOfId }) {
     if (String(target.user_id) !== String(row.user_id) || target.kind !== row.kind) {
       throw err(400, 'validation_failed', 'A duplicate must be the same kind of request from the same user.', { fields: { duplicateOfId: 'not_a_duplicate' } });
     }
-    if (target.duplicate_of_id && String(target.duplicate_of_id) === String(row.id)) {
-      throw err(409, 'duplicate_cycle', 'Those two requests already link to each other.');
+    // G17-A13: walk the target's whole duplicate chain, not just the
+    // direct 2-cycle. A -> B, B -> C, then C -> A would otherwise close
+    // a loop with no original. The idempotent re-link below is checked
+    // first by construction: re-linking row -> target where the chain
+    // already reaches row only happens when a cycle already exists.
+    if (!(row.duplicate_of_id && String(row.duplicate_of_id) === String(duplicateOfId))) {
+      const reaches = await duplicateChain.chainReaches(async (currentId) => {
+        if (String(currentId) === String(target.id)) return target.duplicate_of_id;
+        const next = (await client.query(
+          'SELECT duplicate_of_id FROM signup_provisioning_requests WHERE id = $1', [currentId],
+        )).rows[0];
+        return next ? next.duplicate_of_id : null;
+      }, target.id, row.id);
+      if (reaches) {
+        throw err(409, 'duplicate_cycle', 'Those requests already link to each other through a chain of duplicates.');
+      }
     }
     if (row.duplicate_of_id && String(row.duplicate_of_id) === String(duplicateOfId)) {
       return { request: formatRow(row, { reviewer: { id: reviewerId }, scope }) };
