@@ -18818,6 +18818,7 @@
     "handoffPrepNote": "ملاحظة التسليم",
     "handoffPrepButton": "تسليم الزيارة",
     "acknowledgeHandoff": "تأكيد استلام التسليم",
+    "handoffPendingNotice": "تم تسليمك تنسيق شؤون المنزل. يرجى تأكيد الاستلام.",
     "handoffAcknowledged": "تم تأكيد التسليم.",
     "handoffDone": "تم إرسال التسليم.",
     "viewHistory": "عرض السجل",

@@ -19570,6 +19570,7 @@
     "handoffPrepNote": "Note de transfert",
     "handoffPrepButton": "Transférer la visite",
     "acknowledgeHandoff": "Accuser réception du transfert",
+    "handoffPendingNotice": "La coordination du foyer vous a été transmise. Veuillez en accuser réception.",
     "handoffAcknowledged": "Transfert confirmé.",
     "handoffDone": "Transfert envoyé.",
     "viewHistory": "Voir l'historique",

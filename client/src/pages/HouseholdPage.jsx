@@ -767,13 +767,19 @@ export default function HouseholdPage() {
                     </li>
                   ))}
                 </ul>
+                {(selectedHeld.handoffPending || selectedHeld.handoffNote) && !selectedHeld.handoffAcknowledgedAt && (
+                  <div className="mt-2 rounded-md border border-border p-3">
+                    <p className="text-sm">{t('household.handoffPendingNotice')}</p>
+                    {selectedHeld.handoffNote && <p className="mt-1 text-sm text-muted">{selectedHeld.handoffNote}</p>}
+                  </div>
+                )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   {selectedHeld.status === 'accepted' && (
                     <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => remindDelegationRow(selectedHeld.id)}>
                       {t('household.remindDelegation')}
                     </button>
                   )}
-                  {selectedHeld.handoffNote && !selectedHeld.handoffAcknowledgedAt && (
+                  {(selectedHeld.handoffPending || selectedHeld.handoffNote) && !selectedHeld.handoffAcknowledgedAt && (
                     <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/delegations/${selectedHeld.id}/handoff-acknowledge`))}>
                       {t('household.acknowledgeHandoff')}
                     </button>
