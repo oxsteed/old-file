@@ -3675,6 +3675,9 @@ async function issueProcessStepupChallenge(req, res, next) {
       actionType: 'affiliate_payout_process',
       amountCents: affiliatePayableCents(payout),
       currencyCode: 'USD',
+      // ADMIN-B1: bound to this payout record, not any same-amount payout.
+      subjectType: 'affiliate_payout',
+      subjectId: String(payout.id),
     });
     res.status(201).json({
       challenge: {

@@ -38,13 +38,25 @@ async function issueApproveStepupChallenge(req, res, next) {
   try {
     const adminId = req.user?.id;
     if (!adminId) return res.status(401).json({ error: 'Unauthorized.' });
-    const approval = await getMoneyMovementApproval(req.body?.approvalId || req.query?.approvalId);
+    // ADMIN-B1: the challenge binds to this approval record, not just its
+    // amount. Issuing without an approval (the old 1-cent fallback) minted
+    // a proof that named nothing; it now fails closed instead.
+    const approvalId = req.body?.approvalId || req.query?.approvalId;
+    if (!approvalId) {
+      throw new AppError('Approval id is required.', 400, 'money_movement_approval_id_required');
+    }
+    const approval = await getMoneyMovementApproval(approvalId);
+    if (!approval) {
+      throw new AppError('Approval request not found', 404, 'money_movement_not_found');
+    }
     const { challenge, delivery } = await issueStepupChallenge({
       actorUserId: adminId,
       actorEmail: req.user?.email,
       actionType: 'money_movement_approve',
-      amountCents: approval ? Number(approval.amount_cents) : 1,
-      currencyCode: approval ? approval.currency_code : 'USD',
+      amountCents: Number(approval.amount_cents),
+      currencyCode: approval.currency_code,
+      subjectType: 'money_movement_approval',
+      subjectId: String(approval.id),
     });
     res.status(201).json({
       challenge: {
@@ -53,6 +65,8 @@ async function issueApproveStepupChallenge(req, res, next) {
         amountCents: challenge.amountCents,
         currencyCode: challenge.currencyCode,
         expiresAt: challenge.expiresAt,
+        subjectType: challenge.subjectType,
+        subjectId: challenge.subjectId,
       },
       delivery,
     });
@@ -108,6 +122,8 @@ async function approve(req, res, next) {
       actionType: 'money_movement_approve',
       code: req.body?.stepupCode || req.body?.stepup_code,
       expectedAmountCents: moneyApprovalExpectedAmount,
+      expectedSubjectType: 'money_movement_approval',
+      expectedSubjectId: String(approvalRow.id),
     });
 
     const { approval, result } = await decideMoneyMovementApproval({

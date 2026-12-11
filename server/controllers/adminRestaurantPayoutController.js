@@ -39,7 +39,7 @@ exports.approve = async (req, res, next) => {
     // BEFORE the single-use step-up challenge is verified, so an
     // already-decided payout or a changed destination never burns a code.
     const { rows: amountRows } = await db.query(
-      `SELECT p.amount_cents, p.currency_code, p.status, p.stripe_account_id,
+      `SELECT p.id, p.amount_cents, p.currency_code, p.status, p.stripe_account_id,
               rca.stripe_account_id AS current_stripe_account_id
          FROM restaurant_payouts p
          LEFT JOIN restaurant_connect_accounts rca ON rca.restaurant_id = p.restaurant_id
@@ -66,6 +66,9 @@ exports.approve = async (req, res, next) => {
       ...(Number.isSafeInteger(Number(amountRows[0].amount_cents)) && Number(amountRows[0].amount_cents) > 0
         ? { expectedAmountCents: Number(amountRows[0].amount_cents) }
         : {}),
+      // ADMIN-B1: bound to this payout record, not any same-amount payout.
+      expectedSubjectType: 'restaurant_payout',
+      expectedSubjectId: String(amountRows[0].id),
     });
     const { requestMoneyMovementApproval } = require('../services/dualApprovalService');
     const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
@@ -114,7 +117,7 @@ exports.issueApproveStepupChallenge = async (req, res, next) => {
     const payoutId = req.body?.payoutId || req.body?.payout_id;
     if (!payoutId) throw new AppError('Payout id is required.', 400, 'payout_id_required');
     const { rows: payoutRows } = await db.query(
-      'SELECT amount_cents, currency_code FROM restaurant_payouts WHERE id = $1',
+      'SELECT id, amount_cents, currency_code FROM restaurant_payouts WHERE id = $1',
       [payoutId]
     );
     if (!payoutRows.length) throw new AppError('Payout not found', 404, 'payout_not_found');
@@ -128,6 +131,8 @@ exports.issueApproveStepupChallenge = async (req, res, next) => {
       actionType: 'restaurant_payout_approve',
       amountCents: issueAmount,
       currencyCode: payoutRows[0].currency_code || 'USD',
+      subjectType: 'restaurant_payout',
+      subjectId: String(payoutRows[0].id),
     });
     res.status(201).json({
       challenge: {
