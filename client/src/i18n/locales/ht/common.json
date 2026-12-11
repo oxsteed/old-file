@@ -6941,7 +6941,8 @@
       "generic": "Gen yon bagay ki pa mache. Tanpri eseye ankò.",
       "alreadyOpen": "Ou deja gen yon aplikasyon ouvè pou sa.",
       "alreadyGranted": "Ou deja gen aksè sa a.",
-      "grantNotExpired": "Se sèlman yon aksè ki depase dat ekspirasyon li ki ka make kòm ekspire. Revoke yon aksè ki aktif pito."
+      "grantNotExpired": "Se sèlman yon aksè ki depase dat ekspirasyon li ki ka make kòm ekspire. Revoke yon aksè ki aktif pito.",
+      "grantInvalidTransition": "Aksè sa a pa ka fè sa kounye a. Rechaje epi tcheke eta li ye kounye a."
     },
     "openApplications": "Louvri aplikasyon yo",
     "admin": {
@@ -7148,7 +7149,7 @@
           "done": "Swivi fini"
         },
         "followupTitle": "Swivi retablisman",
-        "followupHint": "Retablisman an pa retabli tout bagay: anons zouti yo rete pa pibliye jiskaske pwopriyetè a repibliye yo. Konfime detantè a ap travay ankò, epi fèmen swivi sa a ak yon nòt.",
+        "followupHint": "Retablisman an retabli aksè a touswit, enkli vizibilite anons zouti yo. Konfime detantè a konnen li retounen epi li ap travay ankò, epi fèmen swivi sa a ak yon nòt.",
         "followupNotePlaceholder": "Kisa ou konfime?",
         "followupComplete": "Fèmen swivi a",
         "followupDone": "Swivi a fèmen.",
@@ -7267,6 +7268,7 @@
           "totals": "An reta {{delayed}} · bloke {{stalled}} · echwe {{failed}}"
         },
         "empty": "Anyen isit la pou kounye a.",
+        "listCapped": "N ap montre {{shown}} pi ansyen yo sou {{total}}. Total ki anwo yo kouvri tout ke a.",
         "pending": {
           "byTemplate": "Pa kesyon modèl",
           "cases": "Ka",
@@ -7498,7 +7500,8 @@
       "changed": "Odyans chanje",
       "removed": "Odyans retire",
       "suspended": "Odyans sispann",
-      "reinstated": "Odyans retabli"
+      "reinstated": "Odyans retabli",
+      "expired": "Odyans ekspire"
     },
     "historyAudienceScope": "{{datasets}} · {{count}} antite"
   },

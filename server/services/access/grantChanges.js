@@ -402,8 +402,10 @@ async function completeFollowup(user, changeId, { note } = {}) {
 /**
  * Called by reviewService.changeGrant() inside its transaction, after the
  * grant row is updated. A reinstatement also opens a pending follow-up
- * (D-1067): the listings do not come back by themselves, so someone has
- * to confirm the holder is working again.
+ * (D-1067). G17-B2: reinstatement restores access immediately, including
+ * tool listing visibility (suspension hides listings via the grant
+ * checks; it never unpublishes them), so the follow-up confirms the
+ * holder knows they are back and is working again, not a re-publish.
  */
 async function recordGrantChange(client, { grantId, userId, capability, action, fromStatus, toStatus, actorId, reasonCode, note = null }) {
   const { rows } = await client.query(

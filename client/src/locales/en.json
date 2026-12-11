@@ -29291,7 +29291,8 @@
           "changed": "Reporting access changed",
           "removed": "Reporting access removed",
           "suspended": "Reporting access suspended",
-          "reinstated": "Reporting access reinstated"
+          "reinstated": "Reporting access reinstated",
+          "expired": "Reporting access expired"
         }
       },
       "contact": {

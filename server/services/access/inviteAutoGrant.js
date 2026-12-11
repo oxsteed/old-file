@@ -107,6 +107,9 @@ async function mintInvestorGrant(client, { userId, capability, grantedBy }) {
        SET status = 'active', provenance = 'admin',
            provenance_reason = 'investor_invite',
            granted_by = EXCLUDED.granted_by, granted_at = NOW(),
+           -- G17-B19: a fresh invite mint clears any past expires_at, or
+           -- the resolver keeps denying the invited holder.
+           expires_at = NULL,
            status_changed_at = NOW(), status_changed_by = EXCLUDED.granted_by,
            status_reason_code = 'investor_invite',
            version = access_grants.version + 1, updated_at = NOW()
