@@ -349,11 +349,11 @@ dbDescribe('run cohorts G16 fixes against the real database', () => {
   });
 
   test('B15: the learner data download includes opportunity filters and archived goals and plans', async () => {
-    const filters = await auth(request(app).put('/learn/learner/opportunity-filters'), learnerA)
+    const filters = await auth(request(app).put('/api/learn/learner/opportunity-filters'), learnerA)
       .send({ countryCode: 'US', region: 'Ohio', city: 'Springfield', workplaceTypes: ['remote'] });
     expect(filters.status).toBe(200);
 
-    const goal = await auth(request(app).post('/learn/learner/goals'), learnerA)
+    const goal = await auth(request(app).post('/api/learn/learner/goals'), learnerA)
       .send({ kind: 'category', category: 'plumbing' });
     expect([200, 201]).toContain(goal.status);
     const goalRows = await pool.query(
@@ -361,22 +361,22 @@ dbDescribe('run cohorts G16 fixes against the real database', () => {
       [learnerA.id],
     );
     expect(goalRows.rows).toHaveLength(1);
-    const archivedGoal = await auth(request(app).post(`/learn/learner/goals/${goalRows.rows[0].id}/archive`), learnerA).send({});
+    const archivedGoal = await auth(request(app).post(`/api/learn/learner/goals/${goalRows.rows[0].id}/archive`), learnerA).send({});
     expect(archivedGoal.status).toBe(200);
 
-    const growthGoal = await auth(request(app).post('/learn/learner/growth/goals'), learnerA)
+    const growthGoal = await auth(request(app).post('/api/learn/learner/growth/goals'), learnerA)
       .send({ kind: 'complete_guides', category: 'plumbing', target_count: 2 });
     expect(growthGoal.status).toBe(201);
-    const archivedGrowth = await auth(request(app).post(`/learn/learner/growth/goals/${growthGoal.body.goal.id}/archive`), learnerA).send({});
+    const archivedGrowth = await auth(request(app).post(`/api/learn/learner/growth/goals/${growthGoal.body.goal.id}/archive`), learnerA).send({});
     expect(archivedGrowth.status).toBe(200);
 
-    const plan = await auth(request(app).post('/learn/learner/growth/business-plan'), learnerA)
+    const plan = await auth(request(app).post('/api/learn/learner/growth/business-plan'), learnerA)
       .send({ business_name: 'A Plumbing Co', target_date: '2027-06-01' });
     expect(plan.status).toBe(201);
-    const archivedPlan = await auth(request(app).post('/learn/learner/growth/business-plan/archive'), learnerA).send({});
+    const archivedPlan = await auth(request(app).post('/api/learn/learner/growth/business-plan/archive'), learnerA).send({});
     expect(archivedPlan.status).toBe(200);
 
-    const download = await auth(request(app).get('/learn/learner/data/download'), learnerA);
+    const download = await auth(request(app).get('/api/learn/learner/data/download'), learnerA);
     expect(download.status).toBe(200);
     expect(download.body.opportunityFilters).toBeDefined();
     expect(download.body.opportunityFilters.countryCode).toBe('US');
