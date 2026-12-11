@@ -240,6 +240,19 @@ async function adminReviewMentorProfile(req, res, next) {
     if (!row) {
       return next(new AppError('Mentor profile not found', 404, 'mentor_not_found'));
     }
+    // G16-A1: the mentor learns the admin's decision, best-effort; a
+    // failed send never fails the review.
+    try {
+      await sendNotification({
+        userId: mentorId,
+        type: decision === 'approve' ? 'learn_mentor_approved' : 'learn_mentor_rejected',
+        data: { mentor_id: mentorId, decision },
+        action_url: '/learn',
+        idempotencyKey: `learn-mentor-${decision}:${mentorId}:${row.reviewed_at ? new Date(row.reviewed_at).getTime() : Date.now()}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Mentor approval notice failed (non-fatal)', { error: notifyErr.message });
+    }
     const { rows: named } = await pool.query(
       `SELECT m.*, u.first_name, u.last_name FROM learn_mentors m
         JOIN users u ON u.id = m.user_id WHERE m.user_id = $1`,
@@ -581,6 +594,19 @@ async function bookSession(req, res, next) {
       [matchId, match.learner_id, match.mentor_id, scheduledAt.toISOString(), duration],
     );
     await client.query('COMMIT');
+    // G16-A1: the mentor learns a session was booked, best-effort after
+    // the commit; a failed send never rolls back a completed booking.
+    try {
+      await sendNotification({
+        userId: match.mentor_id,
+        type: 'learn_session_booked',
+        data: { learner_id: match.learner_id, match_id: matchId, session_id: rows[0].id },
+        action_url: '/learn',
+        idempotencyKey: `learn-session-booked:${rows[0].id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Session booked notice to mentor failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({ session: mentoring.serializeSession(rows[0]) });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -683,6 +709,20 @@ async function cancelSession(req, res, next) {
         WHERE id = $1 RETURNING *`,
       [sessionId, reason],
     );
+    // G16-A1: the other party learns the session was cancelled,
+    // best-effort; a failed send never fails the cancellation.
+    const otherPartyId = session.learner_id === req.user.id ? session.mentor_id : session.learner_id;
+    try {
+      await sendNotification({
+        userId: otherPartyId,
+        type: 'learn_session_cancelled',
+        data: { learner_id: session.learner_id, match_id: session.match_id, session_id: sessionId },
+        action_url: '/learn',
+        idempotencyKey: `learn-session-cancelled:${sessionId}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Session cancelled notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.json({ session: mentoring.serializeSession(rows[0]) });
   } catch (err) {
     logger.error('Error cancelling mentor session', { error: err });
@@ -796,6 +836,19 @@ async function createFeedback(req, res, next) {
     }
     await client.query('COMMIT');
     const full = await mentoring.loadFeedbackById(pool, rows[0].id);
+    // G16-A1: the learner learns their mentor left feedback,
+    // best-effort after the commit.
+    try {
+      await sendNotification({
+        userId: learnerId,
+        type: 'learn_feedback_received',
+        data: { learner_id: learnerId, feedback_id: rows[0].id, session_id: sessionId, submission_id: submissionId },
+        action_url: '/learn',
+        idempotencyKey: `learn-feedback-received:${rows[0].id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Feedback received notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({
       feedback: mentoring.serializeFeedback(full),
       revisionRequest,

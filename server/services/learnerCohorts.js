@@ -674,6 +674,18 @@ async function createAnnouncement(adminId, cohortId, input) {
   });
 }
 
+// G16-A1: the enrolled members of a cohort, for announcement
+// delivery. Withdrawn members are not notified: they left the cohort.
+async function listEnrolledLearnerIds(client, cohortId) {
+  const { rows } = await client.query(
+    `SELECT learner_id FROM learner_cohort_enrollments
+      WHERE cohort_id = $1 AND status = 'enrolled'
+      ORDER BY enrolled_at ASC`,
+    [cohortId],
+  );
+  return rows.map((r) => String(r.learner_id));
+}
+
 async function listAnnouncementsForLearner(learnerId, cohortId) {
   const { cohort } = await requireMember(pool, learnerId, cohortId);
   const { rows } = await pool.query(
@@ -837,6 +849,7 @@ module.exports = {
   listSessionAttendanceAdmin,
   listMyAttendance,
   createAnnouncement,
+  listEnrolledLearnerIds,
   listAnnouncementsForLearner,
   listAnnouncementsAdmin,
   deleteAnnouncement,

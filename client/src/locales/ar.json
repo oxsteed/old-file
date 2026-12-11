@@ -30338,7 +30338,7 @@
       "receiptPrerequisiteMet": "تم",
       "receiptError": "تعذّر تحميل الإيصال.",
       "remindersTitle": "تذكيرات التعلّم",
-      "remindersSubtitle": "اختر عدد مرات تذكيرك بمواصلة التعلّم. لا يتم إرسال أي شيء بعد: ستسري هذه الإعدادات عند إطلاق التذكيرات.",
+      "remindersSubtitle": "اختر عدد مرات تذكيرك بمواصلة التعلّم. تصلك التذكيرات في Learn وعبر البريد الإلكتروني عندما تسمح بذلك.",
       "remindersEnabled": "تذكيرات التعلّم",
       "remindersCadence": "التكرار",
       "remindersDaily": "يوميًا",

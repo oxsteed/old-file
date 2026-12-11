@@ -30327,7 +30327,7 @@
       "receiptPrerequisiteMet": "Hecho",
       "receiptError": "No se pudo cargar el comprobante.",
       "remindersTitle": "Recordatorios de aprendizaje",
-      "remindersSubtitle": "Elige con qué frecuencia te recordamos seguir aprendiendo. Aún no se envía nada: estos ajustes se aplicarán cuando se activen los recordatorios.",
+      "remindersSubtitle": "Elige con qué frecuencia te recordamos seguir aprendiendo. Los recordatorios llegan a Learn y por correo cuando lo permites.",
       "remindersEnabled": "Recordatorios de aprendizaje",
       "remindersCadence": "Frecuencia",
       "remindersDaily": "Diaria",

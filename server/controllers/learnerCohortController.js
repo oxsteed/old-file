@@ -14,6 +14,7 @@
 const AppError = require('../utils/appError');
 const logger = require('../utils/logger');
 const cohorts = require('../services/learnerCohorts');
+const { sendNotification } = require('../services/notificationService');
 
 function validationFailed(res, message) {
   return res.status(400).json({ error: message, code: 'validation_failed' });
@@ -360,6 +361,24 @@ async function createAnnouncement(req, res, next) {
   if (body === false) return validationFailed(res, 'body must be 1-5000 characters');
   try {
     const announcement = await cohorts.createAnnouncement(req.user.id, cohortId, { title, body });
+    // G16-A1: every enrolled member learns about the announcement,
+    // best-effort after the create; a failed send never fails it. The
+    // author is not notified about their own announcement.
+    const memberIds = await cohorts.listEnrolledLearnerIds(cohorts.pool, cohortId);
+    for (const memberId of memberIds) {
+      if (memberId === req.user.id) continue;
+      try {
+        await sendNotification({
+          userId: memberId,
+          type: 'learn_cohort_announcement',
+          data: { cohort_id: cohortId, announcement_id: announcement.id },
+          action_url: '/learn',
+          idempotencyKey: `learn-cohort-announcement:${announcement.id}:${memberId}`,
+        });
+      } catch (notifyErr) {
+        logger.warn('Cohort announcement notice failed (non-fatal)', { error: notifyErr.message });
+      }
+    }
     return res.status(201).json({ announcement });
   } catch (err) {
     return fail(res, next, err, 'Failed to create cohort announcement', 'cohort_announcement_create_failed');

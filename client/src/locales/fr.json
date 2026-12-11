@@ -30327,7 +30327,7 @@
       "receiptPrerequisiteMet": "Fait",
       "receiptError": "Impossible de charger le reçu.",
       "remindersTitle": "Rappels d’apprentissage",
-      "remindersSubtitle": "Choisissez la fréquence des rappels pour continuer à apprendre. Rien n’est encore envoyé : ces réglages s’appliqueront au lancement des rappels.",
+      "remindersSubtitle": "Choisissez la fréquence des rappels pour continuer à apprendre. Les rappels arrivent dans Learn et par courriel quand vous les autorisez.",
       "remindersEnabled": "Rappels d’apprentissage",
       "remindersCadence": "Fréquence",
       "remindersDaily": "Quotidienne",
