@@ -88,6 +88,38 @@ async function ownerReadyRecipient({ requestId, actorId = null, db = pool }) {
   }
 }
 
+// G17-A2: the decide notice D-1396 explicitly deferred to the Group 17
+// decide surface. The applicant is told the outcome after the decision
+// commits; a decline carries the reviewer's reason (required by D-1050)
+// and the next step, an approval says the case moves to its owning team
+// next. Key binds request + resulting version, so a retried decide
+// (G17-A5 replay) never notifies twice.
+async function notifyProvisioningDecided({ requestId, applicantId, kind, decision, note = null, version }) {
+  const approved = decision === 'approved';
+  const params = { caseId: String(requestId), caseLabel: kind, reason: note || '' };
+  // Literal type: at each send site, per the catalog sync test.
+  const result = approved
+    ? await send({
+      userId: applicantId,
+      type: 'provisioning_approved',
+      title: 'Your provisioning request was approved',
+      body: `Your ${kind} provisioning request was approved. It will be handed off to the owning team next, and you will be told when your credential is issued.`,
+      params,
+      actionUrl: APPLICANT_URL,
+      idempotencyKey: `provisioning-decided:${requestId}:v${version}`,
+    })
+    : await send({
+      userId: applicantId,
+      type: 'provisioning_declined',
+      title: 'Your provisioning request was declined',
+      body: `Your ${kind} provisioning request was declined. Reason: ${note || ''} You can review the decision on your applications page and contact support if you believe it was made in error.`,
+      params,
+      actionUrl: APPLICANT_URL,
+      idempotencyKey: `provisioning-decided:${requestId}:v${version}`,
+    });
+  return { notified: result.sent ? 1 : 0 };
+}
+
 async function notifyProvisioningHandedOff({ requestId, applicantId, kind, team, actorId, version }) {
   const params = { caseId: String(requestId), caseLabel: kind, team: team || '' };
   const results = [];
@@ -177,6 +209,7 @@ module.exports = {
   QUEUE_URL,
   APPLICANT_URL,
   listKindReviewers,
+  notifyProvisioningDecided,
   notifyProvisioningHandedOff,
   notifyProvisioningIssued,
   notifyProvisioningIssuanceFailed,

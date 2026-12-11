@@ -567,6 +567,9 @@ const NOTIFICATION_TYPES = [
   { type: 'business_api_key_regenerated', group: 'account' },
   // Group 19 second half, G19-A9 (D-1396): provisioning lifecycle
   // notices (handoff, issuance, owner-ready, complete).
+  // G17-A2: the provisioning decide notice (approve/decline to applicant).
+  { type: 'provisioning_approved', group: 'account' },
+  { type: 'provisioning_declined', group: 'account' },
   { type: 'provisioning_handed_off', group: 'account' },
   { type: 'provisioning_team_handoff', group: 'account' },
   { type: 'provisioning_issued', group: 'account' },
