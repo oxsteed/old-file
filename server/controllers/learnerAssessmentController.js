@@ -18,6 +18,7 @@ const logger = require('../utils/logger');
 const learner = require('../services/learnerPath');
 const mentoring = require('../services/learnerMentoring');
 const assessment = require('../services/learnerAssessment');
+const { sendNotification } = require('../services/notificationService');
 
 function validationFailed(res, message) {
   return res.status(400).json({ error: message, code: 'validation_failed' });
@@ -305,6 +306,19 @@ async function requestAssessment(req, res, next) {
       [req.user.id, assessorId, match.id, skillName, rubric.id],
     );
     const created = await assessment.loadAssessment(pool, rows[0].id);
+    // G16-A1: the assessor learns a learner asked for an assessment,
+    // best-effort; a failed send never fails the request.
+    try {
+      await sendNotification({
+        userId: assessorId,
+        type: 'learn_assessment_requested',
+        data: { learner_id: req.user.id, assessor_id: assessorId, assessment_id: rows[0].id, skill_name: skillName },
+        action_url: '/learn',
+        idempotencyKey: `learn-assessment-requested:${rows[0].id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Assessment requested notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({ assessment: assessment.serializeAssessment(created) });
   } catch (err) {
     if (err?.code === '23505') {
@@ -499,6 +513,19 @@ async function recordDecision(req, res, next) {
     );
     await client.query('COMMIT');
     const updated = await assessment.loadAssessment(pool, assessmentId);
+    // G16-A1: the learner learns their assessment was decided,
+    // best-effort after the commit.
+    try {
+      await sendNotification({
+        userId: row.learner_id,
+        type: 'learn_assessment_decided',
+        data: { learner_id: row.learner_id, assessor_id: req.user.id, assessment_id: assessmentId, outcome },
+        action_url: '/learn',
+        idempotencyKey: `learn-assessment-decided:${assessmentId}:${rows[0].id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Assessment decided notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({
       assessment: assessment.serializeAssessment(updated),
       decision: assessment.serializeDecision(rows[0], rubric.criteria),
@@ -539,6 +566,19 @@ async function declineAssessment(req, res, next) {
       [assessmentId, reason],
     );
     const updated = await assessment.loadAssessment(pool, rows[0].id);
+    // G16-A1: the learner learns their assessment was declined,
+    // best-effort; a failed send never fails the decline.
+    try {
+      await sendNotification({
+        userId: row.learner_id,
+        type: 'learn_assessment_declined',
+        data: { learner_id: row.learner_id, assessor_id: req.user.id, assessment_id: assessmentId },
+        action_url: '/learn',
+        idempotencyKey: `learn-assessment-declined:${assessmentId}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Assessment declined notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.json({ assessment: assessment.serializeAssessment(updated) });
   } catch (err) {
     logger.error('Error declining skill assessment', { error: err });
@@ -632,6 +672,19 @@ async function createAppeal(req, res, next) {
     await client.query('COMMIT');
     const created = await assessment.loadAppealById(pool, rows[0].id);
     const updated = await assessment.loadAssessment(pool, assessmentId);
+    // G16-A1: the assessor learns their decision was appealed,
+    // best-effort after the commit.
+    try {
+      await sendNotification({
+        userId: row.assessor_id,
+        type: 'learn_appeal_filed',
+        data: { learner_id: req.user.id, assessor_id: row.assessor_id, assessment_id: assessmentId, appeal_id: rows[0].id },
+        action_url: '/learn',
+        idempotencyKey: `learn-appeal-filed:${rows[0].id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Appeal filed notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({
       assessment: assessment.serializeAssessment(updated),
       appeal: assessment.serializeAppeal(created),
@@ -749,6 +802,19 @@ async function decideAppeal(req, res, next) {
     await client.query('COMMIT');
     const decided = await assessment.loadAppealById(pool, rows[0].id);
     const updated = await assessment.loadAssessment(pool, row.id);
+    // G16-A1: the learner learns their appeal was decided, best-effort
+    // after the commit.
+    try {
+      await sendNotification({
+        userId: appeal.learner_id,
+        type: 'learn_appeal_decided',
+        data: { learner_id: appeal.learner_id, assessor_id: row.assessor_id, assessment_id: row.id, appeal_id: appealId, decision },
+        action_url: '/learn',
+        idempotencyKey: `learn-appeal-decided:${appealId}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Appeal decided notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.json({
       assessment: assessment.serializeAssessment(updated),
       appeal: assessment.serializeAppeal(decided),
