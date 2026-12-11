@@ -484,11 +484,17 @@ function sessionWindow(scheduledAt, durationMinutes) {
 
 async function assertNoOverlap(client, cohortId, scheduledAt, durationMinutes, facilitatorId, excludeSessionId) {
   const { start, end } = sessionWindow(scheduledAt, durationMinutes);
+  // G16-B12: the facilitator check spans every cohort, not just this
+  // one. A facilitator booked in cohort A at 14:00 cannot take a
+  // 14:30 session in cohort B. The same-cohort check stays scoped
+  // to this cohort: two cohorts may run at the same time.
   const { rows } = await client.query(
-    `SELECT id, facilitator_id, scheduled_at, duration_minutes
+    `SELECT id, cohort_id, facilitator_id, scheduled_at, duration_minutes
        FROM learner_cohort_sessions
-      WHERE cohort_id = $1 AND status = 'scheduled' AND ($2::uuid IS NULL OR id <> $2)`,
-    [cohortId, excludeSessionId || null],
+      WHERE status = 'scheduled'
+        AND (cohort_id = $1 OR ($3::uuid IS NOT NULL AND facilitator_id = $3))
+        AND ($2::uuid IS NULL OR id <> $2)`,
+    [cohortId, excludeSessionId || null, facilitatorId || null],
   );
   for (const row of rows) {
     const other = sessionWindow(row.scheduled_at, row.duration_minutes);
@@ -497,7 +503,9 @@ async function assertNoOverlap(client, cohortId, scheduledAt, durationMinutes, f
     if (facilitatorId && row.facilitator_id && String(row.facilitator_id) === String(facilitatorId)) {
       throw conflict('The facilitator already has a session at that time', 'session_facilitator_overlap');
     }
-    throw conflict('The cohort already has a session at that time', 'session_overlap');
+    if (String(row.cohort_id) === String(cohortId)) {
+      throw conflict('The cohort already has a session at that time', 'session_overlap');
+    }
   }
 }
 
