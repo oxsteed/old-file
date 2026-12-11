@@ -2233,6 +2233,41 @@ exports.decideSpendingApproval = async (req, res) => {
 // own records; these plans are the household-shared layer on top.
 const TASK_KINDS = ['vehicle', 'household', 'personal_care'];
 
+// D-1995 (G2-A5): the task form's vehicle picker reads the context
+// owner's vehicles. Owner, or a delegate holding manage_tasks (the same
+// gate as creating the task the picker feeds); id and label fields only,
+// never notes, mileage, or service history.
+exports.listHouseholdVehicles = async (req, res) => {
+  try {
+    const ownerId = req.query.ownerId ? String(req.query.ownerId) : req.user.id;
+    const access = await resolveHouseholdAccess(pool, ownerId, req.user.id, null);
+    if (!access) return sendError(res, 403, 'Not part of this household', 'NOT_HOUSEHOLD');
+    if (access.role === 'delegate' && !hasScope(access.delegation, 'manage_tasks')) {
+      return sendError(res, 403, 'This delegation cannot view household vehicles', 'SCOPE_DENIED');
+    }
+    const { rows } = await pool.query(
+      `SELECT id, nickname, year, make_name, model_name
+         FROM user_vehicles
+        WHERE user_id = $1
+        ORDER BY created_at DESC
+        LIMIT 100`,
+      [ownerId],
+    );
+    res.json({
+      vehicles: rows.map((row) => ({
+        id: row.id,
+        nickname: row.nickname || null,
+        year: row.year || null,
+        makeName: row.make_name || null,
+        modelName: row.model_name || null,
+      })),
+    });
+  } catch (err) {
+    logger.error('listHouseholdVehicles error', { message: err.message });
+    res.status(500).json({ error: 'Failed to list household vehicles.' });
+  }
+};
+
 exports.listTasks = async (req, res) => {
   try {
     const ownerId = req.query.ownerId ? String(req.query.ownerId) : req.user.id;
@@ -2288,6 +2323,26 @@ exports.createTask = async (req, res) => {
     if (recurrence !== null && (!Number.isFinite(recurrence) || recurrence <= 0)) {
       return sendValidationError(res, { recurrenceDays: 'Recurrence must be a positive number of days.' });
     }
+    // D-1995 (G2-A5): a named vehicle must belong to the context owner.
+    // The picker only offers that owner's vehicles; anything else (a
+    // stranger's id, a malformed id) fails closed instead of silently
+    // linking or dropping the reference. Vehicle ids are the garage's
+    // BIGINT ids, not UUIDs (see the household task vehicle migration).
+    let cleanVehicleId = null;
+    if (vehicleId !== undefined && vehicleId !== null && vehicleId !== '') {
+      const parsed = Number(vehicleId);
+      if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+        return sendValidationError(res, { vehicleId: 'Choose a vehicle from this household.' });
+      }
+      const vehicle = await pool.query(
+        'SELECT id FROM user_vehicles WHERE id = $1 AND user_id = $2',
+        [parsed, ownerId],
+      );
+      if (!vehicle.rows.length) {
+        return sendValidationError(res, { vehicleId: 'Choose a vehicle from this household.' });
+      }
+      cleanVehicleId = parsed;
+    }
     const { rows } = await pool.query(
       `INSERT INTO household_tasks
          (owner_id, created_by, kind, title, vehicle_id, due_date, recurrence_days, notes)
@@ -2295,7 +2350,7 @@ exports.createTask = async (req, res) => {
       [
         ownerId, req.user.id, kind,
         String(title).trim().slice(0, 200),
-        vehicleId && isUuid(vehicleId) ? vehicleId : null,
+        cleanVehicleId,
         dueDate || null, recurrence,
         notes ? String(notes).trim().slice(0, 2000) : null,
       ],

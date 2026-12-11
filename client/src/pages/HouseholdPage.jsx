@@ -36,7 +36,7 @@ function scopeGrants(scope, t) {
  * One visit's preparation workspace (items 63, 66-69, 86-91, 96-97).
  * Loads the prep row on demand; getPrep creates nothing (R63).
  */
-function PrepPanel({ bookingId, delegates, ownerId, onError }) {
+function PrepPanel({ bookingId, delegates, ownerId, onError, canEditPrep, isOwnerView }) {
   const { t } = useTranslation();
   const [prep, setPrep] = useState(null);
   const [availability, setAvailability] = useState([]);
@@ -82,6 +82,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
 
   useEffect(load, [load]);
 
+
   async function savePrep(patch) {
     setMessage('');
     try {
@@ -125,6 +126,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
   return (
     <div className="mt-3 space-y-4 rounded-md border border-border p-3">
       <h3 className="text-sm font-medium">{t('household.prepTitle')}</h3>
+      {!canEditPrep && <p className="text-sm text-muted">{t('household.scopeReadOnly')}</p>}
 
       <div>
         <p className="text-sm text-muted">{t('household.checklistLabel')}</p>
@@ -133,6 +135,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
             <li key={item.id} className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
+                disabled={!canEditPrep}
                 checked={!!item.done}
                 onChange={() => savePrep({ checklist: checklist.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c)) })}
               />
@@ -140,6 +143,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
             </li>
           ))}
         </ul>
+        {canEditPrep && (
         <div className="mt-2 flex gap-2">
           <input
             className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
@@ -159,6 +163,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
             {t('household.addChecklistButton')}
           </button>
         </div>
+        )}
       </div>
 
       <div>
@@ -168,6 +173,8 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
             <li key={`${s.item}-${i}`}>{s.item}{s.quantity ? ` × ${s.quantity}` : ''}{s.note ? ` · ${s.note}` : ''}</li>
           ))}
         </ul>
+        {canEditPrep && (
+        <>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
           <input
             className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
@@ -199,6 +206,8 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
         >
           {t('household.addSupplyButton')}
         </button>
+        </>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -206,6 +215,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
           <span className="text-muted">{t('household.accessibilityLabel')}</span>
           <textarea
             rows={2}
+            disabled={!canEditPrep}
             className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
             value={accessibilityNeeds}
             onChange={(e) => setAccessibilityNeeds(e.target.value)}
@@ -215,12 +225,14 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
           <span className="text-muted">{t('household.arrivalInstructionsLabel')}</span>
           <textarea
             rows={2}
+            disabled={!canEditPrep}
             className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
             value={arrivalInstructions}
             onChange={(e) => setArrivalInstructions(e.target.value)}
           />
         </label>
       </div>
+      {canEditPrep && (
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -243,6 +255,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
           </select>
         </label>
       </div>
+      )}
 
       <div>
         <p className="text-sm text-muted">{t('household.availabilityTitle')}</p>
@@ -271,6 +284,8 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
         </button>
       </div>
 
+      {canEditPrep && (
+      <>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">
           <span className="text-muted">{t('household.shareSummaryLabel')}</span>
@@ -319,8 +334,11 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
           {t('household.remindSupplies')}
         </button>
       </div>
+      </>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2">
+        {canEditPrep && (
         <div>
           <p className="text-sm text-muted">{t('household.missedFollowupLabel')}</p>
           <div className="mt-1 flex gap-2">
@@ -335,6 +353,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
             </button>
           </div>
         </div>
+        )}
         <div>
           <p className="text-sm text-muted">{t('household.unavailableLabel')}</p>
           <div className="mt-1 flex gap-2">
@@ -347,9 +366,11 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
       </div>
 
       <div className="flex flex-wrap gap-2">
+        {canEditPrep && (
         <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => post(`/household/visits/${bookingId}/emergency-fallback`, {}, (d) => setEmergency(d))}>
           {t('household.emergencyButton')}
         </button>
+        )}
         <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={async () => {
           setMessage('');
           try {
@@ -430,6 +451,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
           )}
           {prep?.handoffAcknowledgedAt && <p className="mt-1 text-sm text-muted">{t('household.handoffAcknowledged')}</p>}
         </div>
+        {canEditPrep && (
         <div>
           <p className="text-sm text-muted">{t('household.reassignLabel')}</p>
           <div className="mt-1 flex gap-2">
@@ -444,6 +466,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError }) {
             </button>
           </div>
         </div>
+        )}
       </div>
 
       {message && <p className="text-sm text-muted">{message}</p>}
@@ -493,6 +516,7 @@ export default function HouseholdPage() {
   const [forwardTargets, setForwardTargets] = useState({});
   const [calHandoff, setCalHandoff] = useState({ fromDelegationId: '', toDelegationId: '', note: '' });
   const [openPrep, setOpenPrep] = useState(null);
+  const [vehicles, setVehicles] = useState([]);
 
   const isOwnerView = context === '';
   const acceptedDelegations = delegations.filter((d) => d.status === 'accepted');
@@ -509,6 +533,17 @@ export default function HouseholdPage() {
   // view_records delegates; other delegates get an explanation, not a
   // form the server would refuse.
   const canUseDocuments = isOwnerView || (selectedHeld?.scopes || []).includes('view_records');
+  // D-1995 (G2-A2): render only the controls the server would accept for
+  // this context. The owner holds every scope in their own household; a
+  // delegate holds exactly selectedHeld.scopes. While the held list is
+  // still loading the delegate view fails closed (read-only) rather than
+  // flashing controls that would 403.
+  const heldScopes = !isOwnerView && Array.isArray(selectedHeld?.scopes) ? selectedHeld.scopes : [];
+  const canScope = (...scopes) => isOwnerView || scopes.some((scope) => heldScopes.includes(scope));
+  const canVisitAction = canScope('prepare', 'schedule');
+  const canManageTasks = canScope('manage_tasks');
+  const canWriteTemplates = canScope('schedule', 'book');
+  const canRequestApproval = !isOwnerView && heldScopes.includes('book');
 
   const load = useCallback(() => {
     setLoading(true);
@@ -558,13 +593,27 @@ export default function HouseholdPage() {
 
   useEffect(load, [load]);
 
+// D-1995 (G2-A5): the picker lists the context owner's vehicles. Only
+  // fetched when the task form can render (owner or manage_tasks), so a
+  // delegate without that scope never triggers a doomed request.
+  useEffect(() => {
+    if (!canManageTasks) { setVehicles([]); return undefined; }
+    let cancelled = false;
+    const params = context ? { ownerId: context } : {};
+    api.get('/household/vehicles', { params })
+      .then((r) => { if (!cancelled) setVehicles(Array.isArray(r.data?.vehicles) ? r.data.vehicles : []); })
+      .catch(() => { if (!cancelled) setVehicles([]); });
+    return () => { cancelled = true; };
+  }, [context, canManageTasks]);
+
   function switchContext(next) {
     setContext(next);
     // Drop the previous household's rows so they never flash as the new one.
     setVisits([]); setAddresses([]); setContacts([]); setTemplates([]);
-    setTriage(null); setApprovals([]); setDocuments([]); setMembers([]); setOpenPrep(null);
+    setTriage(null); setApprovals([]); setDocuments([]); setMembers([]); setOpenPrep(null); setVehicles([]);
     setDocumentForm({ kind: 'document', title: '', body: '', bookingId: '', sharedWithDelegationIds: [] });
     setForwardTargets({});
+    setTaskForm((p) => ({ ...p, vehicleId: '' }));
   }
 
   async function act(promise, onDone) {
@@ -1051,6 +1100,7 @@ export default function HouseholdPage() {
         {tab === 'calendar' && (
           <section className="mt-6 rounded-lg border border-border bg-surface p-4">
             <h2 className="text-lg font-medium">{t('household.calendarTitle')}</h2>
+            {!canScope('view_calendar', 'book', 'schedule', 'prepare') && <p className="mt-1 text-sm text-muted">{t('household.scopeSectionUnavailable')}</p>}
             {visits.length === 0 && <p className="mt-2 text-sm text-muted">{t('household.noVisits')}</p>}
             <ul className="mt-3 space-y-3">
               {visits.map((v) => (
@@ -1068,17 +1118,19 @@ export default function HouseholdPage() {
                     <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => setOpenPrep((cur) => (cur === v.bookingId ? null : v.bookingId))}>
                       {t('household.prepareButton')}
                     </button>
-                    {!v.readinessConfirmedAt && (
+                    {canVisitAction && !v.readinessConfirmedAt && (
                       <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/visits/${v.bookingId}/prep/confirm-readiness`))}>
                         {t('household.confirmReadiness')}
                       </button>
                     )}
+                    {canVisitAction && (
                     <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/visits/${v.bookingId}/remind`))}>
                       {t('household.remind')}
                     </button>
+                    )}
                   </div>
                   {openPrep === v.bookingId && (
-                    <PrepPanel bookingId={v.bookingId} delegates={prepDelegates} ownerId={context || undefined} onError={setError} />
+                    <PrepPanel bookingId={v.bookingId} delegates={prepDelegates} ownerId={context || undefined} onError={setError} canEditPrep={canVisitAction} isOwnerView={isOwnerView} />
                   )}
                 </li>
               ))}
@@ -1089,9 +1141,12 @@ export default function HouseholdPage() {
         {tab === 'addresses' && (
           <section className="mt-6 rounded-lg border border-border bg-surface p-4">
             <h2 className="text-lg font-medium">{t('household.addressesTitle')}</h2>
+            {!canScope('manage_addresses', 'book', 'schedule', 'prepare') && <p className="mt-1 text-sm text-muted">{t('household.scopeSectionUnavailable')}</p>}
+            {isOwnerView && (
             <p className="mt-1 text-sm text-muted">
               <Link className="underline" to="/settings/locations">{t('household.manageInSettings')}</Link>
             </p>
+            )}
             {addresses.length === 0 && <p className="mt-2 text-sm text-muted">{t('household.noAddresses')}</p>}
             <ul className="mt-3 space-y-3">
               {addresses.map((a) => (
@@ -1140,7 +1195,9 @@ export default function HouseholdPage() {
               </div>
             )}
             <div className="rounded-lg border border-border bg-surface p-4">
-              {contacts.length === 0 && <p className="text-sm text-muted">{t('household.noContacts')}</p>}
+              {!canScope('coordinate', 'prepare')
+                ? <p className="text-sm text-muted">{t('household.scopeSectionUnavailable')}</p>
+                : contacts.length === 0 && <p className="text-sm text-muted">{t('household.noContacts')}</p>}
               <ul className="space-y-3">
                 {contacts.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
@@ -1165,7 +1222,7 @@ export default function HouseholdPage() {
 
         {tab === 'templates' && (
           <section className="mt-6 space-y-6">
-            {isOwnerView && (
+            {canWriteTemplates && (
               <div className="rounded-lg border border-border bg-surface p-4">
                 <h2 className="text-lg font-medium">{t('household.templatesTitle')}</h2>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -1192,7 +1249,9 @@ export default function HouseholdPage() {
               </div>
             )}
             <div className="rounded-lg border border-border bg-surface p-4">
-              {templates.length === 0 && <p className="text-sm text-muted">{t('household.noTemplates')}</p>}
+              {!canScope('schedule', 'book', 'coordinate')
+                ? <p className="text-sm text-muted">{t('household.scopeSectionUnavailable')}</p>
+                : templates.length === 0 && <p className="text-sm text-muted">{t('household.noTemplates')}</p>}
               <ul className="space-y-3">
                 {templates.map((tpl) => (
                   <li key={tpl.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
@@ -1201,7 +1260,7 @@ export default function HouseholdPage() {
                       <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => useTemplate(tpl)}>
                         {t('household.useTemplate')}
                       </button>
-                      {isOwnerView && (
+                      {canWriteTemplates && (
                         <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.delete(`/household/templates/${tpl.id}`))}>
                           {t('household.delete')}
                         </button>
@@ -1216,6 +1275,13 @@ export default function HouseholdPage() {
 
         {tab === 'tasks' && (
           <section className="mt-6 space-y-6">
+            {!canManageTasks && (
+              <div className="rounded-lg border border-border bg-surface p-4">
+                <h2 className="text-lg font-medium">{t('household.tasksTitle')}</h2>
+                <p className="mt-1 text-sm text-muted">{t('household.scopeNeeded', { scope: t('household.scopes.manage_tasks') })}</p>
+              </div>
+            )}
+            {canManageTasks && (
             <div className="rounded-lg border border-border bg-surface p-4">
               <h2 className="text-lg font-medium">{t('household.tasksTitle')}</h2>
               {triage && (
@@ -1242,7 +1308,15 @@ export default function HouseholdPage() {
                 </label>
                 <label className="block text-sm">
                   <span className="text-muted">{t('household.vehicleLabel')}</span>
-                  <input className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={taskForm.vehicleId} placeholder="UUID" onChange={(e) => setTaskForm((p) => ({ ...p, vehicleId: e.target.value }))} />
+                  <select className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={taskForm.vehicleId} onChange={(e) => setTaskForm((p) => ({ ...p, vehicleId: e.target.value }))}>
+                    <option value="">{t('household.vehicleChoose')}</option>
+                    {vehicles.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.nickname || [v.year, v.makeName, v.modelName].filter(Boolean).join(' ') || t('household.vehicleLabel')}
+                      </option>
+                    ))}
+                  </select>
+                  {vehicles.length === 0 && <span className="mt-1 block text-xs text-muted">{t('household.vehicleNone')}</span>}
                 </label>
                 <label className="block text-sm">
                   <span className="text-muted">{t('household.recurrenceLabel')}</span>
@@ -1265,6 +1339,7 @@ export default function HouseholdPage() {
                 {t('household.addTask')}
               </button>
             </div>
+            )}
             <div className="rounded-lg border border-border bg-surface p-4">
               {(!triage || (triage.overdue.length + triage.dueSoon.length + triage.upcoming.length) === 0) && (
                 <p className="text-sm text-muted">{t('household.noTasks')}</p>
@@ -1279,12 +1354,15 @@ export default function HouseholdPage() {
                       {task.dueSoon ? ` · ${t('household.dueSoon')}` : ''}
                       {task.recurrenceDays ? ` · ${t('household.recurrenceLabel')}: ${task.recurrenceDays}` : ''}
                     </p>
+                    {canManageTasks && (
                     <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/tasks/${task.id}/complete`))}>
                       {t('household.complete')}
                     </button>
+                    )}
                   </li>
                 ))}
               </ul>
+              {canManageTasks && (
               <div className="mt-4">
                 <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => {
                   const params = context ? { ownerId: context } : {};
@@ -1304,12 +1382,24 @@ export default function HouseholdPage() {
                   </ul>
                 )}
               </div>
+              )}
             </div>
           </section>
         )}
 
         {tab === 'approvals' && (
           <section className="mt-6 space-y-6">
+            {!canRequestApproval && (
+              <div className="rounded-lg border border-border bg-surface p-4">
+                <h2 className="text-lg font-medium">{t('household.approvalsTitle')}</h2>
+                <p className="mt-1 text-sm text-muted">
+                  {isOwnerView
+                    ? t('household.approvalsOwnerNote')
+                    : t('household.scopeNeeded', { scope: t('household.scopes.book') })}
+                </p>
+              </div>
+            )}
+            {canRequestApproval && (
             <div className="rounded-lg border border-border bg-surface p-4">
               <h2 className="text-lg font-medium">{t('household.approvalsTitle')}</h2>
               <p className="mt-1 text-sm text-muted">{t('household.approvalsNote')}</p>
@@ -1345,6 +1435,7 @@ export default function HouseholdPage() {
                 {t('household.requestApproval')}
               </button>
             </div>
+            )}
             <div className="rounded-lg border border-border bg-surface p-4">
               {approvals.length === 0 && <p className="text-sm text-muted">{t('household.noApprovals')}</p>}
               <ul className="space-y-3">
