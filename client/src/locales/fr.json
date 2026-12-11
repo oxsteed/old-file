@@ -53312,8 +53312,31 @@
   "access": {
     "title": "Accès",
     "kicker": "OxSteed",
-    "lead": "Vous êtes connecté en tant que client. Ouvrez un espace prêt, ou faites une demande pour un espace qui demande quelques détails de plus.",
+    "lead": "Ouvrez un espace déjà prêt, terminez ce que vous avez commencé ou demandez un espace qui demande quelques détails de plus.",
     "leadGuest": "Connectez-vous pour voir les espaces que vous pouvez utiliser et les invitations liées à votre e-mail.",
+      "settings": {
+        "identityNotVerified": "Votre identité n'est pas encore vérifiée.",
+        "verifyIdentity": "Vérifiez votre identité",
+        "badgeNote_one": "Le {{count}} ici est le même {{count}} que sur le badge du menu de votre compte. Les brouillons et les demandes en cours d'examen sont listés ci-dessous, mais seule une demande d'un examinateur ou une invitation compte dans ce nombre.",
+        "badgeNote_other": "Le {{count}} ici est le même {{count}} que sur le badge du menu de votre compte. Les brouillons et les demandes en cours d'examen sont listés ci-dessous, mais seule une demande d'un examinateur ou une invitation compte dans ce nombre.",
+        "attentionEmpty": "Rien ne demande votre attention pour le moment.",
+        "almostReadyTitle": "Presque prêt",
+        "almostReadyLead": "Approuvé, mais une étape de configuration vous sépare de son utilisation.",
+        "almostReadyBadge": "Presque prêt",
+        "whatNeeded": "Ce qu'il faut : {{step}}.",
+        "ownershipHolds_one": "Vous possédez {{count}} entreprise. La propriété maintient cet accès, aucune demande n'est nécessaire.",
+        "ownershipHolds_other": "Vous possédez {{count}} entreprises. La propriété maintient cet accès, aucune demande n'est nécessaire.",
+        "approvedOn": "Approuvé le {{date}}. Configuration terminée, rien en attente.",
+        "viewInvitation": "Voir l'invitation",
+        "nextStepOn": "{{step}} Commencé le {{date}}.",
+        "nextStepDue": "{{step}} Échéance le {{date}}.",
+        "nextStep": {
+          "draft": "Continuez votre demande.",
+          "needsInfo": "Envoyez ce que l'examinateur a demandé.",
+          "invited": "Acceptez ou refusez cette invitation.",
+          "inReview": "En cours d'examen. Nous vous enverrons un e-mail dès qu'il y aura une décision."
+        }
+      },
     "signIn": "Se connecter",
     "createAccount": "Créer un compte",
     "invitedKicker": "Vous êtes invité",

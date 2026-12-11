@@ -12,7 +12,7 @@ import PageMeta from '../components/PageMeta';
 import { useAuth } from '../hooks/useAuth';
 import { useFeatureAccess } from '../components/featureAccess/FeatureAccessContext';
 import { fetchAccessAreas } from '../api/accessControl';
-import { accessActionKey, accessBadge, isSectorKey, safeAccessHref } from '../utils/accessAreas';
+import { accessActionKey, accessBadge, identityModel, isSectorKey, safeAccessHref } from '../utils/accessAreas';
 import './AccessPage.css';
 
 const ICONS = {
@@ -135,6 +135,13 @@ export default function AccessPage() {
       <div className="access-page" data-testid="access-page">
         <p className="access-page-kicker">{t('access.kicker')}</p>
         <h1>{t('access.title')}</h1>
+        {signedIn && identityModel(user) ? (
+          <p className="access-lead">
+            {identityModel(user).email ? <b dir="ltr">{identityModel(user).email}</b> : null}
+            {' '}
+            {identityModel(user).verified ? t('nav.identityVerified') : t('access.settings.identityNotVerified')}
+          </p>
+        ) : null}
         <p className="access-lead">{signedIn ? t('access.lead') : t('access.leadGuest')}</p>
         {!signedIn ? (
           <div className="access-guest-actions">

@@ -365,13 +365,15 @@ function StatusBadge({ t, status }) {
   );
 }
 
-export default function ApplicationsPage() {
+// Embedded on Settings Access, which owns the page chrome (navbar, footer,
+// back link, heading). Standalone rendering is unchanged.
+export default function ApplicationsPage({ embedded = false } = {}) {
   const { user } = useAuth();
   const epoch = currentAuthEpoch();
-  return user?.id == null ? null : <AccountApplications key={`${user.id}:${epoch}`} accountId={user.id} epoch={epoch} />;
+  return user?.id == null ? null : <AccountApplications key={`${user.id}:${epoch}`} accountId={user.id} epoch={epoch} embedded={embedded} />;
 }
 
-function AccountApplications({ accountId, epoch }) {
+function AccountApplications({ accountId, epoch, embedded = false }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
   const [params, setParams] = useSearchParams();
@@ -687,14 +689,16 @@ function AccountApplications({ accountId, epoch }) {
   const onChanged = async () => { setInboxRefresh((n) => n + 1); await load(true); notifyAccessChanged(); if (openId) setDetail(await accessAPI.getRequest(openId).catch(() => null)); };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--color-bg)] text-content">
-      <Navbar />
-      <main className="flex-1 px-4 py-10">
+    <div className={embedded ? 'text-content' : 'flex min-h-screen flex-col bg-[var(--color-bg)] text-content'}>
+      {!embedded && <Navbar />}
+      <main className={embedded ? '' : 'flex-1 px-4 py-10'}>
         <p className="sr-only" role="status" aria-live="polite">{announce}</p>
         <div className="mx-auto max-w-4xl">
-          <Link to="/settings" className="mb-8 inline-flex items-center gap-2 text-sm text-muted transition hover:text-content" data-track="ui.access.applications.back">
-            <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden="true" /> {t('progressiveAccess.backToSettings', { ns: NS })}
-          </Link>
+          {!embedded && (
+            <Link to="/settings" className="mb-8 inline-flex items-center gap-2 text-sm text-muted transition hover:text-content" data-track="ui.access.applications.back">
+              <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden="true" /> {t('progressiveAccess.backToSettings', { ns: NS })}
+            </Link>
+          )}
 
           <div className="rounded-2xl border border-border bg-surface p-5 sm:p-8">
 
@@ -712,6 +716,7 @@ function AccountApplications({ accountId, epoch }) {
             ) : (
               <div className="space-y-8">
                 <ApplicationsInbox
+                  hideHeader={embedded}
                   refreshKey={inboxRefresh}
                   accountId={accountId}
                   onContinue={(item, event) => {
@@ -1138,7 +1143,7 @@ function AccountApplications({ accountId, epoch }) {
           </div>
         </div>
       </main>
-      <Footer />
+      {!embedded && <Footer />}
 
       {withdrawTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation" onClick={() => !busy && setWithdrawTarget(null)}>
