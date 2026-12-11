@@ -129,7 +129,7 @@ export default function ProfileVisibilityAppealSection() {
             )}
             {profile.is_hidden_by_admin && !pending && openKey !== key && (
               <div>
-                <button type="button" style={btn} onClick={() => setOpenKey(key)}>
+                <button type="button" style={btn} onClick={() => setOpenKey(key)} data-track="ui.fe89e087fa.1">
                   {t('profileVisibilityAppeal.appealButton')}
                 </button>
               </div>
@@ -157,13 +157,13 @@ export default function ProfileVisibilityAppealSection() {
                     type="button"
                     style={{ ...btn, opacity: submittingKey === key ? 0.6 : 1 }}
                     disabled={submittingKey === key}
-                    onClick={() => submit(profile)}
+                    onClick={() => submit(profile)} data-track="ui.fe89e087fa.2"
                   >
                     {submittingKey === key
                       ? t('profileVisibilityAppeal.submitting')
                       : t('profileVisibilityAppeal.submitButton')}
                   </button>
-                  <button type="button" style={btn} onClick={() => setOpenKey(null)}>
+                  <button type="button" style={btn} onClick={() => setOpenKey(null)} data-track="ui.fe89e087fa.3">
                     {t('profileVisibilityAppeal.cancelButton')}
                   </button>
                 </div>
