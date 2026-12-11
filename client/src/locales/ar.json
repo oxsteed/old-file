@@ -45060,6 +45060,14 @@
     "noSentimentData": "لا توجد بيانات مشاعر لهذه الفترة."
   },
   "adminSupportQA": {
+    "viewConversation": "عرض المحادثة",
+    "hideConversation": "إخفاء المحادثة",
+    "conversationLoading": "جارٍ تحميل المحادثة...",
+    "conversationEmpty": "لا توجد رسائل في هذه المحادثة.",
+    "conversationLoadFailed": "تعذر تحميل المحادثة",
+    "senderAgent": "الوكيل",
+    "senderCustomer": "العميل",
+    "internalNoteLabel": "ملاحظة داخلية",
     "eyebrow": "جودة الدعم",
     "title": "قائمة مراجعة الجودة",
     "description": "راجع المحادثات المكتملة باستمرار، وسجل سياق التدريب، وحافظ على قابلية تدقيق قرارات الجودة.",

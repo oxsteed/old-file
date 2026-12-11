@@ -44930,6 +44930,14 @@
     "noSentimentData": "No hay datos de sentimiento para este período."
   },
   "adminSupportQA": {
+    "viewConversation": "Ver conversación",
+    "hideConversation": "Ocultar conversación",
+    "conversationLoading": "Cargando conversación...",
+    "conversationEmpty": "No hay mensajes en esta conversación.",
+    "conversationLoadFailed": "No se pudo cargar la conversación",
+    "senderAgent": "Agente",
+    "senderCustomer": "Cliente",
+    "internalNoteLabel": "Nota interna",
     "eyebrow": "Calidad de soporte",
     "title": "Cola de revisión de QA",
     "description": "Revisa conversaciones completadas de forma consistente, registra el contexto de capacitación y mantén las decisiones de calidad auditables.",

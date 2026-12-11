@@ -44930,6 +44930,14 @@
     "noSentimentData": "No sentiment data for this period."
   },
   "adminSupportQA": {
+    "viewConversation": "View conversation",
+    "hideConversation": "Hide conversation",
+    "conversationLoading": "Loading conversation...",
+    "conversationEmpty": "No messages in this conversation.",
+    "conversationLoadFailed": "Could not load the conversation",
+    "senderAgent": "Agent",
+    "senderCustomer": "Customer",
+    "internalNoteLabel": "Internal note",
     "eyebrow": "Support quality",
     "title": "QA review queue",
     "description": "Review completed conversations consistently, record coaching context, and keep quality decisions auditable.",

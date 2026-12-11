@@ -415,6 +415,7 @@ router.get('/conversations', async (req, res, next) => {
 // QA review queue for completed conversations. Results are scoped to the
 // caller's platform or business support access and never expose to customers.
 router.get('/qa/reviews', supportQualityController.listReviews);
+router.get('/qa/reviews/:conversationId/conversation', supportQualityController.getReviewConversation);
 router.post('/qa/reviews/:conversationId', conversationMessageLimiter, supportQualityController.saveReview);
 
 router.get('/follow-up-reminders', supportFollowUpReminderController.listReminders);

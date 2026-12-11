@@ -44930,6 +44930,14 @@
     "noSentimentData": "Okenn done santiman pou peryòd sa a."
   },
   "adminSupportQA": {
+    "viewConversation": "Gade konvèsasyon an",
+    "hideConversation": "Kache konvèsasyon an",
+    "conversationLoading": "N ap chaje konvèsasyon an...",
+    "conversationEmpty": "Pa gen mesaj nan konvèsasyon sa a.",
+    "conversationLoadFailed": "Pa te kapab chaje konvèsasyon an",
+    "senderAgent": "Ajan",
+    "senderCustomer": "Kliyan",
+    "internalNoteLabel": "Nòt entèn",
     "eyebrow": "Kalite sipò",
     "title": "Kiy revizyon QA",
     "description": "Revize konvèsasyon ki fini yo byen, anrejistre kontèks fòmasyon epi kenbe desizyon kalite yo oditab.",

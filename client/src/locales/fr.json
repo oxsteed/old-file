@@ -44930,6 +44930,14 @@
     "noSentimentData": "Aucune donnée de sentiment pour cette période."
   },
   "adminSupportQA": {
+    "viewConversation": "Voir la conversation",
+    "hideConversation": "Masquer la conversation",
+    "conversationLoading": "Chargement de la conversation...",
+    "conversationEmpty": "Aucun message dans cette conversation.",
+    "conversationLoadFailed": "Impossible de charger la conversation",
+    "senderAgent": "Agent",
+    "senderCustomer": "Client",
+    "internalNoteLabel": "Note interne",
     "eyebrow": "Qualité du support",
     "title": "File de révision QA",
     "description": "Examinez les conversations terminées de manière cohérente, enregistrez le contexte de coaching et gardez les décisions qualité auditables.",
