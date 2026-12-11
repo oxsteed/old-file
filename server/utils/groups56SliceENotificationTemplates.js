@@ -146,6 +146,15 @@ exports.groups56SliceENotifications = {
     title: t('New super admin created', 'Nuevo superadministrador creado', 'Nouveau super-administrateur créé', 'Nouvo sipè administratè kreye', 'تم إنشاء مشرف أعلى جديد'),
     body: empty,
   },
+  // G18-B8 (D-1957): ordinary grant create/revoke notices to the grantee.
+  admin_permission_grant_created: {
+    title: t('Admin permission grant added', 'Permiso de administrador añadido', 'Autorisation d’administrateur ajoutée', 'Pèmisyon administratè ajoute', 'تمت إضافة إذن مشرف'),
+    body: empty,
+  },
+  admin_permission_grant_revoked: {
+    title: t('Admin permission grant revoked', 'Permiso de administrador revocado', 'Autorisation d’administrateur révoquée', 'Pèmisyon administratè revoke', 'تم إلغاء إذن مشرف'),
+    body: empty,
+  },
   business_invite_expired: {
     title: t('Invitation expired', 'Invitación vencida', 'Invitation expirée', 'Envitasyon an ekspire', 'انتهت صلاحية الدعوة'),
     body: empty,
