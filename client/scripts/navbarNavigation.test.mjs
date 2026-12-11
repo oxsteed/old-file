@@ -280,3 +280,21 @@ test('real access snapshots drive the navbar (N-17)', () => {
     assert.equal(typeof snap.flags.accessProjection, 'boolean');
   }
 });
+
+// D-1996 (R58): Household is in the signed-in account menu for established
+// users, and the appended link passes the same page-visibility filter as
+// the projection-derived links (hidden stays hidden, admin marker keeps).
+test('household account link respects page visibility', () => {
+  const plain = navbarNavigation({ role: 'customer' });
+  assert.ok(plain.account.some((item) => item.id === 'household' && item.to === '/household' && item.labelKey === 'nav.household'));
+  assert.equal(navbarNavigation(null).account.some((item) => item.id === 'household'), false);
+  setCachedHiddenPagePatterns([{ pattern: '/household', scope: 'exact' }]);
+  try {
+    const adminProjection = { flags: { accessProjection: true }, access: { personal: ['customer'], organizations: [], admin: true } };
+    const plainProjection = { flags: { accessProjection: true }, access: { personal: ['customer'], organizations: [] } };
+    assert.equal(navbarNavigation({ role: 'customer' }, { projection: plainProjection }).account.some((item) => item.id === 'household'), false);
+    assert.ok(navbarNavigation({ role: 'customer' }, { projection: adminProjection }).account.some((item) => item.id === 'household'));
+  } finally {
+    clearCachedHiddenPagePatterns();
+  }
+});
