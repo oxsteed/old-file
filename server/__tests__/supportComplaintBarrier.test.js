@@ -67,6 +67,7 @@ test('new-ticket email orders on-call admins first before the cap (N4)', async (
   // N4: the 25-admin cap used to apply to an unordered set, so a busy
   // night could spend every slot on off-duty admins while the on-call
   // admin got no email. The ORDER BY must come before the LIMIT.
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: JOB_ID }] }); // G18-A17 job-link party check
   mockTicketInsert();
 
   const res = await request(buildApp()).post('/api/support/request').send(baseBody({ category: 'billing' }));
@@ -81,7 +82,8 @@ test('new-ticket email orders on-call admins first before the cap (N4)', async (
 
 test('dispute ticket is refused when a signed agreement has no warranty claim', async () => {
   mockQuery
-    .mockResolvedValueOnce({ rows: [{ id: JOB_ID }] }) // job party check
+    .mockResolvedValueOnce({ rows: [{ id: JOB_ID }] }) // G18-A17 job-link party check
+    .mockResolvedValueOnce({ rows: [{ id: JOB_ID }] }) // barrier party check
     .mockResolvedValueOnce({ rows: [{ id: AGREEMENT_ID }] }) // signed agreement
     .mockResolvedValueOnce({ rows: [] }); // no warranty claim
 
@@ -95,7 +97,8 @@ test('dispute ticket is refused when a signed agreement has no warranty claim', 
 
 test('dispute ticket is accepted once a warranty claim exists', async () => {
   mockQuery
-    .mockResolvedValueOnce({ rows: [{ id: JOB_ID }] })
+    .mockResolvedValueOnce({ rows: [{ id: JOB_ID }] }) // G18-A17 job-link party check
+    .mockResolvedValueOnce({ rows: [{ id: JOB_ID }] }) // barrier party check
     .mockResolvedValueOnce({ rows: [{ id: AGREEMENT_ID }] })
     .mockResolvedValueOnce({ rows: [{ id: 'claim-1' }] });
   mockTicketInsert();
@@ -110,8 +113,11 @@ test('dispute ticket is accepted once a warranty claim exists', async () => {
 });
 
 test('non-dispute categories pass through and still record the job link', async () => {
-  // The gate only runs for the 'dispute' category; billing questions about
-  // the job are legitimate support traffic.
+  // The complaint gate only runs for the 'dispute' category; billing
+  // questions about the job are legitimate support traffic. G18-A17: the
+  // job link itself is party-checked in every category, and this caller
+  // is a party, so the link is recorded.
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: JOB_ID }] }); // job-link party check
   mockTicketInsert();
 
   const res = await request(buildApp())
@@ -119,18 +125,24 @@ test('non-dispute categories pass through and still record the job link', async 
     .send(baseBody({ category: 'billing' }));
 
   expect(res.status).toBe(201);
+  expect(res.body.job_linked).toBe(true);
   const insertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_tickets/.test(sql));
   expect(JSON.parse(insertCall[1][7]).job_id).toBe(JOB_ID);
 });
 
-test('tickets from non-parties are not gated', async () => {
-  mockQuery.mockResolvedValueOnce({ rows: [] }); // not a party to the job
+test('tickets from non-parties are not gated and carry no job link', async () => {
+  mockQuery
+    .mockResolvedValueOnce({ rows: [] }) // G18-A17: not a party, link dropped
+    .mockResolvedValueOnce({ rows: [] }); // barrier party check
   mockTicketInsert();
 
   const res = await request(buildApp()).post('/api/support/request').send(baseBody());
 
   expect(res.status).toBe(201);
+  expect(res.body.job_linked).toBe(false);
   expect(mockQuery.mock.calls.some(([sql]) => /FROM work_agreements/.test(sql))).toBe(false);
+  const insertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_tickets/.test(sql));
+  expect(JSON.parse(insertCall[1][7])).toEqual({});
 });
 
 test('tickets without a job link are unaffected', async () => {

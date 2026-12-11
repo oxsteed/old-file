@@ -82,6 +82,10 @@ function SummaryCard({ icon: Icon, label, value, tone = 'text-white' }) {
 
 export default function IncidentManagement() {
   const { t } = useTranslation();
+  // G18-B1 (D-1956): the window bounds resolved history only; the server
+  // always includes unresolved incidents. Default to the widest window
+  // the endpoint allows (168h) instead of the old hard-coded 24h.
+  const [windowHours, setWindowHours] = useState(168);
   const [statusFilter, setStatusFilter] = useState('all');
   const [severityFilter, setSeverityFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -94,7 +98,7 @@ export default function IncidentManagement() {
   const { data, loading, error, reload } = useAbortableFetch(async (signal) => {
     try {
       const response = await adminApi.get('/monitoring/incident-summary', {
-        params: { hours: 24 },
+        params: { hours: windowHours },
         signal,
       });
       return response.data;
@@ -104,7 +108,7 @@ export default function IncidentManagement() {
       wrapped.cause = err;
       throw wrapped;
     }
-  }, [t]);
+  }, [t, windowHours]);
 
   useEffect(() => {
     if (data?.timestamp) setLastUpdated(new Date(data.timestamp));
@@ -232,10 +236,25 @@ export default function IncidentManagement() {
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <SummaryCard icon={Bell} label={t('adminIncidents.summaryActiveAlerts')} value={activeAlertCount} tone="text-amber-300" />
           <SummaryCard icon={ShieldAlert} label={t('adminIncidents.summaryOpenIncidents')} value={openCount} tone="text-red-300" />
-          <SummaryCard icon={AlertTriangle} label={t('adminIncidents.summaryLast24h')} value={data?.durableIncidentCount ?? 0} />
+          <SummaryCard icon={AlertTriangle} label={t('adminIncidents.summaryWindow', { hours: windowHours })} value={data?.durableIncidentCount ?? 0} />
         </div>
 
         <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-4 sm:flex-row sm:items-end">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="incident-window-filter" className="text-xs font-medium uppercase tracking-wide text-gray-500">
+              {t('adminIncidents.filterWindow')}
+            </label>
+            <select
+              id="incident-window-filter"
+              value={windowHours}
+              onChange={(e) => setWindowHours(Number(e.target.value))}
+              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-orange-400"
+            >
+              <option value={24}>{t('adminIncidents.window24h')}</option>
+              <option value={72}>{t('adminIncidents.window72h')}</option>
+              <option value={168}>{t('adminIncidents.window168h')}</option>
+            </select>
+          </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="incident-status-filter" className="text-xs font-medium uppercase tracking-wide text-gray-500">
               {t('adminIncidents.filterStatus')}
@@ -285,6 +304,8 @@ export default function IncidentManagement() {
             />
           </div>
         </div>
+
+        <p className="mt-3 text-xs text-gray-500">{t('adminIncidents.unresolvedNote')}</p>
 
         {error ? (
           <div className="mt-6">

@@ -85,7 +85,7 @@ exports.getAllDisputes = async (req, res) => {
     // global list and filtering in the browser.
     const partyParams = user_id ? [user_id] : [];
     const { rows } = await db.query(
-      `SELECT ${disputeViewSelect()} ${DISPUTE_VIEW_FROM}
+      `SELECT ${disputeViewSelect({ admin: true })} ${DISPUTE_VIEW_FROM}
         WHERE d.status = ANY($1::text[])
         ${user_id ? `AND (${partyPredicate('$4')})` : ''}
         ${regionClause(user_id ? 5 : 4)}
@@ -119,7 +119,7 @@ exports.getDisputeDetail = async (req, res) => {
     const { disputeId } = req.params;
 
     const { rows } = await db.query(
-      `SELECT ${disputeViewSelect()} ${DISPUTE_VIEW_FROM} WHERE d.id = $1`,
+      `SELECT ${disputeViewSelect({ admin: true })} ${DISPUTE_VIEW_FROM} WHERE d.id = $1`,
       [disputeId]
     );
 
@@ -166,10 +166,21 @@ async function executeDisputeResolution({ disputeId, resolution, refundCents, no
 
     const dispute = disputeRows[0];
 
-    // Verify not already resolved (after lock)
-    if (dispute.status === DISPUTE_STATUSES.RESOLVED) {
-      const err = new Error('Dispute has already been resolved.');
+    // G18R-A2: only a pre-resolution dispute may be resolved (after
+    // lock). Blocking only 'resolved' let an appeal_pending dispute be
+    // re-resolved directly, including by the original resolver, which
+    // bypassed appeal independence, stranded the pending appeal, and
+    // could move refund money a second time. 'closed' is terminal too.
+    if (![DISPUTE_STATUSES.OPEN, DISPUTE_STATUSES.UNDER_REVIEW].includes(dispute.status)) {
+      const err = new Error(
+        dispute.status === DISPUTE_STATUSES.RESOLVED
+          ? 'Dispute has already been resolved.'
+          : dispute.status === DISPUTE_STATUSES.APPEAL_PENDING
+            ? 'This dispute has a pending appeal. The appeal must be decided before the dispute can be resolved again.'
+            : `Dispute is in '${dispute.status}' status and cannot be resolved.`
+      );
       err.status = 409;
+      err.code = 'dispute_not_resolvable';
       throw err;
     }
 
@@ -225,7 +236,7 @@ async function executeDisputeResolution({ disputeId, resolution, refundCents, no
           resolution_type = $2,
           refund_amount = COALESCE($6, refund_amount),
           resolved_at = NOW()
-      WHERE id = $5 AND status != $1
+      WHERE id = $5 AND status IN ('open', 'under_review')
       RETURNING *
     `, [DISPUTE_STATUSES.RESOLVED, resolution, notes, adminId, disputeId, processorRefundAmount]);
 
@@ -383,7 +394,18 @@ exports.resolveDispute = async (req, res) => {
       `, [disputeId]);
       const payment = paymentRows[0];
       if (!payment) return res.status(409).json({ error: 'No disputed payment is attached to this dispute.' });
-      if (payment.status === DISPUTE_STATUSES.RESOLVED) return res.status(409).json({ error: 'Dispute has already been resolved.' });
+      // G18R-A2: mirror the locked guard early so a refund resolution
+      // on an appeal_pending/closed dispute 409s before any money path.
+      if (![DISPUTE_STATUSES.OPEN, DISPUTE_STATUSES.UNDER_REVIEW].includes(payment.status)) {
+        return res.status(409).json({
+          error: payment.status === DISPUTE_STATUSES.RESOLVED
+            ? 'Dispute has already been resolved.'
+            : payment.status === DISPUTE_STATUSES.APPEAL_PENDING
+              ? 'This dispute has a pending appeal. The appeal must be decided before the dispute can be resolved again.'
+              : `Dispute is in '${payment.status}' status and cannot be resolved.`,
+          code: 'dispute_not_resolvable',
+        });
+      }
       const fullRefund = resolution !== DISPUTE_RESOLUTIONS.SPLIT_RESOLUTION;
       // Authorized (uncaptured) escrow is released in full by voiding the
       // intent; a partial outcome needs a captured payment.
@@ -463,7 +485,7 @@ exports.resolveDispute = async (req, res) => {
       return res.status(404).json({ error: err.message });
     }
     if (err.status === 409) {
-      return res.status(409).json({ error: err.message });
+      return res.status(409).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
     }
     logger.error('Resolve dispute error', { err });
     res.status(500).json({ error: 'Failed to resolve dispute' });

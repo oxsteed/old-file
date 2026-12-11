@@ -267,6 +267,7 @@ const LifeHomesPage = lazyWithRetry(() => import('./pages/LifeHomesPage'));
 const OrderHistoryPage = lazyWithRetry(() => import('./pages/OrderHistoryPage'));
 const OrderDetailsPage = lazyWithRetry(() => import('./pages/OrderDetailsPage'));
 const SupportTicketDetailPage = lazyWithRetry(() => import('./pages/SupportTicketDetailPage'));
+const MyCallbacksPage = lazyWithRetry(() => import('./pages/MyCallbacksPage'));
 const RestaurantSupportCasePage = lazyWithRetry(() => import('./pages/RestaurantSupportCasePage'));
 const RestaurantSupportCasesPage = lazyWithRetry(() => import('./pages/RestaurantSupportCases'));
 const RestaurantMerchantSupportPage = lazyWithRetry(() => import('./pages/RestaurantMerchantSupport'));
@@ -793,6 +794,8 @@ export default function App() {
                     <Route path="/support"                element={<Navigate to="/support/escalation" replace />} />
                     <Route path="/support/escalation"     element={<Guarded><SupportEscalationPage /></Guarded>} />
                     <Route path="/support/my-tickets/:ticketId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportTicketDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    {/* G18R-A6: my callback requests; the contacted notice links here. */}
+                    <Route path="/support/callbacks" element={<Guarded><ProtectedRoute><RouteErrorBoundary><MyCallbacksPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/support/agent" element={<Guarded><ProtectedRoute><SupportAgentPortalPage /></ProtectedRoute></Guarded>} />
                     <Route path="/support/agent/workspace" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportAgentWorkspacePage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/restaurants/support/cases" element={<Guarded><ProtectedRoute><RouteErrorBoundary><RestaurantSupportCasesPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />

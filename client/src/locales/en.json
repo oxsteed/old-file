@@ -9190,6 +9190,8 @@
     "status": "Status",
     "reply": "Reply",
     "closedReplyNotice": "This ticket is closed. Reopen it from the support center if you need to add more details.",
+    "informationRequestedTitle": "Support is waiting for your reply",
+    "informationRequestedBody": "The support team asked for more information. Reply below and they will pick this ticket back up.",
     "replyPlaceholder": "Write your reply…",
     "sendReply": "Send reply",
     "escalation": {
@@ -14065,6 +14067,7 @@
       "attachFiles": "Attach files (images, videos, documents - max 5)",
       "submitting": "Submitting...",
       "evidenceClosed": "Evidence window closed. Awaiting admin review.",
+      "evidenceDeadlinePassed": "The evidence deadline for this dispute has passed, so this evidence was not submitted.",
       "messagesTitle": "Messages",
       "noMessages": "No messages yet. Send a message to communicate with the other party.",
       "typeMessage": "Type a message...",
@@ -14078,6 +14081,7 @@
       "appealFailed": "Could not submit the appeal.",
       "submitAppeal": "Submit appeal",
       "appealSubmitted": "Your appeal was submitted. A different admin will review it.",
+      "appealAlreadyDecided": "Your appeal of this decision was already reviewed and denied. You can appeal again only if this dispute is resolved again.",
       "appealPending": "Your appeal is pending review by a different admin. The dispute stays in appeal until it is decided.",
       "evidenceShared": "Shared",
       "evidenceAdminOnly": "Admin only",
@@ -15073,6 +15077,10 @@
     "moderationFlagsReportedBy": "Reported by",
     "moderationFlagsResolve": "Resolve",
     "moderationFlagsDismiss": "Dismiss",
+    "moderationFlagsDismissTitle": "Dismiss this flag?",
+    "moderationFlagsDismissMessage": "Dismissing closes the flag with no action taken. A reason is required and stays on the record.",
+    "moderationFlagsDismissReasonLabel": "Reason for dismissing",
+    "moderationFlagsDismissReasonPlaceholder": "Why is no action needed?",
     "moderationFlagsResolutionLabel": "Resolution note",
     "moderationFlagsResolutionPlaceholder": "What was decided, for the record",
     "moderationFlagsAlreadyDecided": "This flag was already decided by another admin.",
@@ -19494,6 +19502,7 @@
     "appealText": "Appeal",
     "appealAdminNotes": "Admin notes",
     "appealApprove": "Approve",
+    "appealSelfDecision": "You issued this enforcement action, so another admin must decide its appeal.",
     "appealDeny": "Deny",
     "appealApproveTitle": "Approve appeal",
     "appealDenyTitle": "Deny appeal",
@@ -19624,7 +19633,9 @@
     "addEvidence": "Add",
     "validationError": "Please provide at least 50 characters in your appeal",
     "submit": "Submit Appeal",
-    "submitting": "Submitting..."
+    "submitting": "Submitting...",
+    "resubmitTooSoon": "Your last appeal for this restriction was denied. You can resubmit on {{date}}, 30 days after that decision.",
+    "resubmitTooSoonNoDate": "Your last appeal for this restriction was denied. You can resubmit 30 days after that decision."
   },
   "reviewReport": {
     "title": "Report This Review",
@@ -40867,6 +40878,7 @@
     "appealNotePlaceholder": "Decision note for the audit log",
     "appealNote": "Decision note (optional)",
     "appealApprove": "Approve",
+    "appealSelfDecision": "You hid this profile, so another admin must decide its appeal.",
     "appealDeny": "Deny",
     "tempHideLabel": "Or hide temporarily (auto-restores)",
     "tempHide24h": "24 hours",
@@ -42353,6 +42365,9 @@
     "detail.replyFailed": "Failed to send reply.",
     "detail.replyPlaceholder": "Write a reply to the customer…",
     "detail.replyToUser": "Reply to user",
+    "detail.requestInformation": "Request information from the customer (moves ticket to waiting on customer)",
+    "detail.informationRequested": "Waiting on information requested from the customer",
+    "detail.closedNotice": "This ticket is closed. Reopen it before replying.",
     "detail.resolve": "Resolve",
     "detail.sendHint": "Cmd/Ctrl + Enter to send",
     "detail.takeOver": "Take over",
@@ -43831,6 +43846,12 @@
     },
     "summaryActiveAlerts": "Active alerts",
     "summaryLast24h": "Incidents in last 24h",
+    "filterWindow": "Time window",
+    "summaryWindow": "Incidents in window ({{hours}}h) plus all unresolved",
+    "unresolvedNote": "Unresolved incidents are always shown, even when they were last seen before the selected window.",
+    "window24h": "Last 24 hours",
+    "window72h": "Last 3 days",
+    "window168h": "Last 7 days",
     "summaryOpenIncidents": "Open incidents",
     "table": {
       "acknowledged": "Acknowledged",
@@ -44920,6 +44941,14 @@
     "noSentimentData": "No sentiment data for this period."
   },
   "adminSupportQA": {
+    "viewConversation": "View conversation",
+    "hideConversation": "Hide conversation",
+    "conversationLoading": "Loading conversation...",
+    "conversationEmpty": "No messages in this conversation.",
+    "conversationLoadFailed": "Could not load the conversation",
+    "senderAgent": "Agent",
+    "senderCustomer": "Customer",
+    "internalNoteLabel": "Internal note",
     "eyebrow": "Support quality",
     "title": "QA review queue",
     "description": "Review completed conversations consistently, record coaching context, and keep quality decisions auditable.",
@@ -53926,6 +53955,26 @@
     "prerequisitesError": "Could not load the prerequisites. Please try again.",
     "prerequisitesHint": "A prerequisite that would create a cycle is refused."
   },
+  "myCallbacks": {
+    "title": "My callback requests",
+    "subtitle": "Callback requests you have made and where each one stands.",
+    "emptyTitle": "No callback requests yet",
+    "emptyBody": "When you ask support to call you back, your request will show up here.",
+    "loadFailed": "Could not load your callback requests. Please try again.",
+    "window": "Window",
+    "timezone": "Timezone",
+    "requestedOn": "Requested",
+    "contactedOn": "Contacted",
+    "completedOn": "Completed",
+    "channelPhone": "Phone call",
+    "channelInApp": "In-app",
+    "status": {
+      "pending": "Pending",
+      "contacted": "Contacted",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    }
+  },
   "adminSupportCallbacks": {
     "title": "Callback requests",
     "subtitle": "Users ask for a callback with a window, timezone, and channel. In-app first; phone only when asked.",
@@ -54806,6 +54855,7 @@
     "jobId": "Related job (optional)",
     "jobIdPlaceholder": "Job ID, if this is about a specific job",
     "jobIdHint": "If this is about a specific job, paste its ID so support can find it faster.",
+    "jobNotLinked": "Your ticket was created, but the job was not linked because we could not confirm you are a party to it. Mention the job in your message if support needs it.",
     "submit": "Send report",
     "submitting": "Sending…",
     "successTitle": "Report received",
@@ -54915,5 +54965,39 @@
     "backgroundChecked": "Background checked",
     "viewProfile": "View profile",
     "pages": "Pages"
+  },
+  "profileVisibilityAppeal": {
+    "title": "Profile visibility",
+    "hiddenNotice": "OxSteed has hidden this profile from public listings. You can appeal the hold below.",
+    "hiddenReason": "Reason given: {{reason}}.",
+    "notHiddenNotice": "This profile is no longer under an admin visibility hold.",
+    "appealButton": "Appeal this hold",
+    "messageLabel": "Why should the hold be removed?",
+    "messagePlaceholder": "Explain what changed or why the hold should not apply. Be specific and honest.",
+    "submitButton": "Submit appeal",
+    "submitting": "Submitting...",
+    "cancelButton": "Cancel",
+    "submitted": "Your appeal was submitted. An admin who did not hide your profile will review it.",
+    "messageTooShort": "Please write at least 10 characters so the reviewer understands your appeal.",
+    "alreadyPending": "An appeal for this profile is already pending review.",
+    "notHidden": "This profile is not under an admin visibility hold, so there is nothing to appeal.",
+    "submitFailed": "Could not submit your appeal. Please try again.",
+    "reviewNote": "Reviewer note: {{note}}",
+    "type": {
+      "helper": "Helper profile",
+      "business": "Business profile",
+      "restaurant": "Restaurant profile"
+    },
+    "reason": {
+      "incomplete_profile": "Incomplete profile",
+      "non_compliance": "Non-compliance",
+      "admin_decision": "Admin decision",
+      "other": "Other"
+    },
+    "status": {
+      "pending": "Appeal pending review.",
+      "approved": "Appeal approved. The hold was removed.",
+      "denied": "Appeal denied. The hold remains in effect."
+    }
   }
 }

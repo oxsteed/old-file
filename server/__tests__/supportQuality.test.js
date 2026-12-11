@@ -43,6 +43,12 @@ describe('support QA review routes', () => {
     expect(res.status).toBe(200);
     expect(res.body.reviews).toHaveLength(1);
     expect(mockQuery.mock.calls.find(([sql]) => String(sql).includes('qa.id IS NULL'))).toBeTruthy();
+    // G18-B7: the list query must not select the customer's email at all.
+    const listSql = mockQuery.mock.calls.map(([sql]) => String(sql))
+      .find((sql) => sql.includes('qa.id IS NULL'));
+    expect(listSql).not.toContain('customer_email');
+    expect(listSql).not.toContain('cu.email');
+    expect(listSql).not.toContain('guest_email');
   });
 
   test('rejects invalid QA scores before loading a conversation', async () => {
@@ -76,5 +82,51 @@ describe('support QA review routes', () => {
       targetId: 'conversation-1',
       after: { score: 92, notesProvided: true },
     }));
+  });
+
+  test('G18-B7: an agent cannot QA score their own conversation', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, email: 'admin@example.com', role: 'super_admin', is_active: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', business_id: null, status: 'closed', subject: 'Refund', agent_user_id: ADMIN_ID }] });
+
+    const res = await request(buildApp())
+      .post('/api/support/qa/reviews/conversation-1')
+      .set('Authorization', adminAuthHeader())
+      .send({ score: 100 });
+
+    expect(res.status).toBe(409);
+    expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO support_conversation_qa_reviews'))).toBe(false);
+  });
+
+  test('G18-B7: reviewer can open the completed conversation transcript', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, email: 'admin@example.com', role: 'super_admin', is_active: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', business_id: null, status: 'closed', subject: 'Refund question' }] })
+      .mockResolvedValueOnce({ rows: [
+        { id: 'm1', message_type: 'message', content: 'Where is my refund?', is_agent: false, sender_name: 'Casey' },
+        { id: 'm2', message_type: 'message', content: 'It lands Friday.', is_agent: true, sender_name: 'Alex' },
+      ] });
+
+    const res = await request(buildApp())
+      .get('/api/support/qa/reviews/conversation-1/conversation')
+      .set('Authorization', adminAuthHeader());
+
+    expect(res.status).toBe(200);
+    expect(res.body.conversation).toMatchObject({ id: 'conversation-1', status: 'closed' });
+    expect(res.body.messages).toHaveLength(2);
+    expect(JSON.stringify(res.body)).not.toContain('@example.com');
+  });
+
+  test('G18-B7: transcript leg refuses a conversation that is not completed', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, email: 'admin@example.com', role: 'super_admin', is_active: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'conversation-2', business_id: null, status: 'open', subject: 'Live chat' }] });
+
+    const res = await request(buildApp())
+      .get('/api/support/qa/reviews/conversation-2/conversation')
+      .set('Authorization', adminAuthHeader());
+
+    expect(res.status).toBe(409);
+    expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('support_conversation_messages'))).toBe(false);
   });
 });

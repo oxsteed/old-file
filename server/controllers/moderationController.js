@@ -112,12 +112,19 @@ exports.listContentFlags = async (req, res) => {
  * Body: { decision: 'resolved' | 'dismissed', resolution?: string }
  * Marks a pending queue entry reviewed. Only pending rows can be decided,
  * so two admins cannot silently overwrite each other's decisions.
+ * G18-B6: dismissing closes a flag with no action taken, so it requires a
+ * non-empty resolution reason on the record; resolving keeps the note
+ * optional because the action taken is itself the record.
  */
 exports.reviewContentFlag = async (req, res) => {
   try {
     const { decision, resolution } = req.body || {};
     if (!FLAG_DECISIONS.has(decision)) {
       return res.status(400).json({ error: "decision must be 'resolved' or 'dismissed'." });
+    }
+    const resolutionText = String(resolution || '').trim().slice(0, 2000);
+    if (decision === 'dismissed' && !resolutionText) {
+      return res.status(400).json({ error: 'A resolution reason is required to dismiss a flag.' });
     }
     const { rows } = await pool.query(
       `UPDATE moderation_queue
@@ -128,7 +135,7 @@ exports.reviewContentFlag = async (req, res) => {
               updated_at = NOW()
         WHERE id = $4 AND status = 'pending'
         RETURNING id, type, target_id, target_type, status`,
-      [decision, String(resolution || '').slice(0, 2000) || null, req.user?.id || null, req.params.id]
+      [decision, resolutionText || null, req.user?.id || null, req.params.id]
     );
     if (!rows.length) {
       const { rows: existing } = await pool.query(
@@ -146,7 +153,7 @@ exports.reviewContentFlag = async (req, res) => {
         action: `moderation_flag_${decision}`,
         targetType: 'moderation_flag',
         targetId: req.params.id,
-        description: String(resolution || '').slice(0, 500),
+        description: resolutionText.slice(0, 500),
         before: { status: 'pending' },
         after: { status: decision },
         req,

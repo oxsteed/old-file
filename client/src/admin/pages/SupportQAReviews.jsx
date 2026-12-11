@@ -22,7 +22,31 @@ function ReviewCard({ review, onSaved }) {
   const [score, setScore] = useState(review.qa_score == null ? '' : String(review.qa_score));
   const [notes, setNotes] = useState(review.qa_notes || '');
   const [saving, setSaving] = useState(false);
+  // G18-B7: the transcript being scored, loaded on demand through the
+  // QA-gated conversation leg.
+  const [transcript, setTranscript] = useState(null);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [transcriptLoading, setTranscriptLoading] = useState(false);
   const completed = review.qa_review_id != null;
+
+  const toggleTranscript = async () => {
+    if (transcriptOpen) {
+      setTranscriptOpen(false);
+      return;
+    }
+    setTranscriptOpen(true);
+    if (transcript !== null || transcriptLoading) return;
+    setTranscriptLoading(true);
+    try {
+      const response = await adminApi.get(`/support/qa/reviews/${review.conversation_id}/conversation`);
+      setTranscript(response.data.messages || []);
+    } catch (error) {
+      toast.error(error?.response?.data?.error || t('adminSupportQA.conversationLoadFailed'));
+      setTranscript([]);
+    } finally {
+      setTranscriptLoading(false);
+    }
+  };
 
   const save = async (event) => {
     event.preventDefault();
@@ -58,6 +82,42 @@ function ReviewCard({ review, onSaved }) {
           </p>
         </div>
         {completed && <SupportTag tone="green"><CheckCircle2 size={12} /> {t('adminSupportQA.reviewedScore', { score: review.qa_score })}</SupportTag>}
+      </div>
+
+      <div className="mt-3">
+        <button
+          type="button"
+          onClick={toggleTranscript}
+          aria-expanded={transcriptOpen}
+          className="text-sm font-medium text-orange-400 underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-orange-400"
+        >
+          {transcriptOpen ? t('adminSupportQA.hideConversation') : t('adminSupportQA.viewConversation')}
+        </button>
+        {transcriptOpen && (
+          <div className="mt-3 max-h-80 space-y-3 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-4">
+            {transcriptLoading ? (
+              <p className="text-sm text-gray-500">{t('adminSupportQA.conversationLoading')}</p>
+            ) : !transcript || transcript.length === 0 ? (
+              <p className="text-sm text-gray-500">{t('adminSupportQA.conversationEmpty')}</p>
+            ) : transcript.map((message) => (
+              <div key={message.id} >
+                <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                  <span className="font-semibold text-gray-700 dark:text-gray-300">
+                    {message.sender_name || (message.is_agent ? t('adminSupportQA.senderAgent') : t('adminSupportQA.senderCustomer'))}
+                  </span>
+                  {message.message_type === 'internal_note' && (
+                    <SupportTag tone="orange">{t('adminSupportQA.internalNoteLabel')}</SupportTag>
+                  )}
+                  <span>{formatDate(message.created_at, t('adminSupportQA.notAvailable'))}</span>
+                </div>
+                <p className="mt-0.5 whitespace-pre-wrap text-sm text-gray-800 dark:text-gray-200">{message.content}</p>
+                {message.attachment_name && (
+                  <p className="mt-0.5 text-xs text-gray-500">{message.attachment_name}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <form onSubmit={save} className="mt-4 grid gap-4 md:grid-cols-[140px_1fr_auto] md:items-end">
@@ -112,7 +172,7 @@ export default function SupportQAReviews() {
       if (id == null || seen.has(id)) continue;
       seen.add(id);
       const title = review.subject || review.customer_name || String(id);
-      items.push({ id, title, meta: review.customer_email || review.agent_name || undefined });
+      items.push({ id, title, meta: review.agent_name || undefined });
     }
     return items;
   }, [reviews]);
@@ -125,7 +185,7 @@ export default function SupportQAReviews() {
       const query = search.trim().toLowerCase();
       setReviews((response.data.reviews || []).filter((review) => {
         if (!query) return true;
-        return [review.subject, review.customer_name, review.customer_email, review.agent_name]
+        return [review.subject, review.customer_name, review.agent_name]
           .filter(Boolean)
           .join(' ')
           .toLowerCase()

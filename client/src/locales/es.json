@@ -9190,6 +9190,8 @@
     "status": "Estado",
     "reply": "Responder",
     "closedReplyNotice": "Este ticket está cerrado. Vuelve a abrirlo desde el centro de soporte si necesitas agregar más detalles.",
+    "informationRequestedTitle": "Soporte espera tu respuesta",
+    "informationRequestedBody": "El equipo de soporte pidió más información. Responde abajo y retomarán este ticket.",
     "replyPlaceholder": "Escribe tu respuesta…",
     "sendReply": "Enviar respuesta",
     "escalation": {
@@ -14065,6 +14067,7 @@
       "evidencePh": "Describe qué pasó, proporciona contexto, enlaces o cualquier información relevante...",
       "attachFiles": "Adjunta archivos (imágenes, videos, documentos - máx 5)",
       "evidenceClosed": "Ventana de evidencia cerrada. Esperando revisión del administrador.",
+      "evidenceDeadlinePassed": "El plazo para enviar evidencia en esta disputa ya venció, así que esta evidencia no se envió.",
       "messagesTitle": "Mensajes",
       "noMessages": "Sin mensajes aún. Envía un mensaje para comunicarte con la otra parte.",
       "typeMessage": "Escribe un mensaje...",
@@ -14078,6 +14081,7 @@
       "appealFailed": "No se pudo enviar la apelación.",
       "submitAppeal": "Enviar apelación",
       "appealSubmitted": "Tu apelación fue enviada. Otro administrador la revisará.",
+      "appealAlreadyDecided": "Tu apelación de esta decisión ya fue revisada y denegada. Solo podrás apelar de nuevo si esta disputa se resuelve otra vez.",
       "appealPending": "Tu apelación está pendiente de revisión por otro administrador. La disputa permanece en apelación hasta que se decida.",
       "evidenceShared": "Compartida",
       "evidenceAdminOnly": "Solo administradores",
@@ -15073,6 +15077,10 @@
     "moderationFlagsReportedBy": "Reportado por",
     "moderationFlagsResolve": "Resolver",
     "moderationFlagsDismiss": "Descartar",
+    "moderationFlagsDismissTitle": "¿Descartar este reporte?",
+    "moderationFlagsDismissMessage": "Descartar cierra el reporte sin tomar ninguna medida. Se requiere un motivo y queda registrado.",
+    "moderationFlagsDismissReasonLabel": "Motivo del descarte",
+    "moderationFlagsDismissReasonPlaceholder": "¿Por qué no se necesita ninguna medida?",
     "moderationFlagsResolutionLabel": "Nota de resolución",
     "moderationFlagsResolutionPlaceholder": "Qué se decidió, para constancia",
     "moderationFlagsAlreadyDecided": "Esta señal ya fue decidida por otro administrador.",
@@ -18528,6 +18536,7 @@
     "appealText": "Apelación",
     "appealAdminNotes": "Notas del administrador",
     "appealApprove": "Aprobar",
+    "appealSelfDecision": "Tú emitiste esta acción de cumplimiento, por lo que otro administrador debe decidir su apelación.",
     "appealDeny": "Rechazar",
     "appealApproveTitle": "Aprobar apelación",
     "appealDenyTitle": "Rechazar apelación",
@@ -18658,7 +18667,9 @@
     "addEvidence": "Añadir",
     "validationError": "Por favor proporciona al menos 50 caracteres en tu apelación",
     "submit": "Enviar Apelación",
-    "submitting": "Enviando..."
+    "submitting": "Enviando...",
+    "resubmitTooSoon": "Tu última apelación para esta restricción fue denegada. Puedes volver a presentarla el {{date}}, 30 días después de esa decisión.",
+    "resubmitTooSoonNoDate": "Tu última apelación para esta restricción fue denegada. Puedes volver a presentarla 30 días después de esa decisión."
   },
   "reviewReport": {
     "title": "Reportar Esta Reseña",
@@ -40867,6 +40878,7 @@
     "appealNotePlaceholder": "Nota de decisión para el registro",
     "appealNote": "Nota de decisión (opcional)",
     "appealApprove": "Aprobar",
+    "appealSelfDecision": "Tú ocultaste este perfil, por lo que otro administrador debe decidir su apelación.",
     "appealDeny": "Denegar",
     "tempHideLabel": "U ocultar temporalmente (se restaura solo)",
     "tempHide24h": "24 horas",
@@ -42353,6 +42365,9 @@
     "detail.replyFailed": "No se pudo enviar la respuesta.",
     "detail.replyPlaceholder": "Escribe una respuesta al cliente…",
     "detail.replyToUser": "Responder al usuario",
+    "detail.requestInformation": "Solicitar información al cliente (mueve el ticket a espera del cliente)",
+    "detail.informationRequested": "Esperando la información solicitada al cliente",
+    "detail.closedNotice": "Este ticket está cerrado. Vuelve a abrirlo antes de responder.",
     "detail.resolve": "Resolver",
     "detail.sendHint": "Cmd/Ctrl + Enter para enviar",
     "detail.takeOver": "Tomar el control",
@@ -43831,6 +43846,12 @@
     },
     "summaryActiveAlerts": "Alertas activas",
     "summaryLast24h": "Incidentes en las últimas 24 h",
+    "filterWindow": "Periodo",
+    "summaryWindow": "Incidentes en el periodo ({{hours}} h) y todos los no resueltos",
+    "unresolvedNote": "Los incidentes no resueltos siempre se muestran, aunque se hayan visto por última vez antes del periodo elegido.",
+    "window24h": "Últimas 24 horas",
+    "window72h": "Últimos 3 días",
+    "window168h": "Últimos 7 días",
     "summaryOpenIncidents": "Incidentes abiertos",
     "table": {
       "acknowledged": "Confirmado",
@@ -44920,6 +44941,14 @@
     "noSentimentData": "No hay datos de sentimiento para este período."
   },
   "adminSupportQA": {
+    "viewConversation": "Ver conversación",
+    "hideConversation": "Ocultar conversación",
+    "conversationLoading": "Cargando conversación...",
+    "conversationEmpty": "No hay mensajes en esta conversación.",
+    "conversationLoadFailed": "No se pudo cargar la conversación",
+    "senderAgent": "Agente",
+    "senderCustomer": "Cliente",
+    "internalNoteLabel": "Nota interna",
     "eyebrow": "Calidad de soporte",
     "title": "Cola de revisión de QA",
     "description": "Revisa conversaciones completadas de forma consistente, registra el contexto de capacitación y mantén las decisiones de calidad auditables.",
@@ -53926,6 +53955,26 @@
     "prerequisitesError": "No se pudieron cargar los prerrequisitos. Inténtalo de nuevo.",
     "prerequisitesHint": "Un prerrequisito que crearía un ciclo es rechazado."
   },
+  "myCallbacks": {
+    "title": "Mis solicitudes de devolución de llamada",
+    "subtitle": "Las solicitudes de devolución de llamada que has hecho y el estado de cada una.",
+    "emptyTitle": "Aún no hay solicitudes de devolución de llamada",
+    "emptyBody": "Cuando pidas a soporte que te devuelva la llamada, tu solicitud aparecerá aquí.",
+    "loadFailed": "No se pudieron cargar tus solicitudes. Inténtalo de nuevo.",
+    "window": "Ventana",
+    "timezone": "Zona horaria",
+    "requestedOn": "Solicitada",
+    "contactedOn": "Contactado",
+    "completedOn": "Completada",
+    "channelPhone": "Llamada",
+    "channelInApp": "En la app",
+    "status": {
+      "pending": "Pendiente",
+      "contacted": "Contactado",
+      "completed": "Completada",
+      "cancelled": "Cancelada"
+    }
+  },
   "adminSupportCallbacks": {
     "title": "Solicitudes de devolución de llamada",
     "subtitle": "Los usuarios piden una devolución de llamada con ventana, zona horaria y canal. Primero en la app; por teléfono solo si lo piden.",
@@ -54806,6 +54855,7 @@
     "jobId": "Trabajo relacionado (opcional)",
     "jobIdPlaceholder": "ID del trabajo, si se trata de un trabajo específico",
     "jobIdHint": "Si se trata de un trabajo específico, pega su ID para que soporte lo encuentre más rápido.",
+    "jobNotLinked": "Tu ticket se creó, pero el trabajo no se vinculó porque no pudimos confirmar que eres parte de él. Menciona el trabajo en tu mensaje si soporte lo necesita.",
     "submit": "Enviar reporte",
     "submitting": "Enviando…",
     "successTitle": "Reporte recibido",
@@ -54915,5 +54965,39 @@
     "backgroundChecked": "Antecedentes verificados",
     "viewProfile": "Ver perfil",
     "pages": "Páginas"
+  },
+  "profileVisibilityAppeal": {
+    "title": "Visibilidad del perfil",
+    "hiddenNotice": "OxSteed ha ocultado este perfil de los listados públicos. Puedes apelar la restricción a continuación.",
+    "hiddenReason": "Motivo indicado: {{reason}}.",
+    "notHiddenNotice": "Este perfil ya no tiene una restricción administrativa de visibilidad.",
+    "appealButton": "Apelar esta restricción",
+    "messageLabel": "¿Por qué debería eliminarse la restricción?",
+    "messagePlaceholder": "Explica qué cambió o por qué la restricción no debería aplicarse. Sé específico y honesto.",
+    "submitButton": "Enviar apelación",
+    "submitting": "Enviando...",
+    "cancelButton": "Cancelar",
+    "submitted": "Tu apelación fue enviada. La revisará un administrador que no ocultó tu perfil.",
+    "messageTooShort": "Escribe al menos 10 caracteres para que el revisor entienda tu apelación.",
+    "alreadyPending": "Ya hay una apelación para este perfil pendiente de revisión.",
+    "notHidden": "Este perfil no tiene una restricción administrativa de visibilidad, así que no hay nada que apelar.",
+    "submitFailed": "No se pudo enviar tu apelación. Inténtalo de nuevo.",
+    "reviewNote": "Nota del revisor: {{note}}",
+    "type": {
+      "helper": "Perfil de ayudante",
+      "business": "Perfil de negocio",
+      "restaurant": "Perfil de restaurante"
+    },
+    "reason": {
+      "incomplete_profile": "Perfil incompleto",
+      "non_compliance": "Incumplimiento",
+      "admin_decision": "Decisión administrativa",
+      "other": "Otro"
+    },
+    "status": {
+      "pending": "Apelación pendiente de revisión.",
+      "approved": "Apelación aprobada. Se eliminó la restricción.",
+      "denied": "Apelación denegada. La restricción sigue vigente."
+    }
   }
 }

@@ -465,8 +465,18 @@ describeDb('Group 1 checkpoint 5: booking-linked support + support-agent booking
   });
 
   test('platform support agent reads the linked booking, redacted like the admin read', async () => {
-    const res = await request(app)
+    // G18-A2 (D-1959): the agent read is case-scoped. File the linked
+    // conversation and pass it as the case context; without it the same
+    // agent is refused, and the successful read leaves an audit row.
+    const noCase = await request(app)
       .get(`/api/support/bookings/${bookingId}`)
+      .use(as(platformAgentUser));
+    expect(noCase.status).toBe(403);
+    expect(noCase.body.code).toBe('booking_case_required');
+    const filed = await fileConversation(customer, { bookingId });
+    expect(filed.status).toBe(200);
+    const res = await request(app)
+      .get(`/api/support/bookings/${bookingId}?conversation_id=${filed.body.ticketId}`)
       .use(as(platformAgentUser));
     expect(res.status).toBe(200);
     expect(res.body.booking.id).toBe(bookingId);
@@ -483,6 +493,12 @@ describeDb('Group 1 checkpoint 5: booking-linked support + support-agent booking
     expect(serialized).not.toContain('SENTINEL_REFUND');
     expect(serialized).not.toContain('stripe_payment_intent_id');
     expect(serialized).not.toContain('stripe_refund_id');
+    const { rows: auditRows } = await db.query(
+      `SELECT action, admin_id FROM admin_audit_log
+        WHERE action = 'support_booking_viewed' AND target_id = $1`,
+      [bookingId],
+    );
+    expect(auditRows.some((r) => String(r.admin_id) === String(platformAgentUser.id))).toBe(true);
   });
 
   test('admin still reads the linked booking through the admin route', async () => {
@@ -511,11 +527,14 @@ describeDb('Group 1 checkpoint 5: booking-linked support + support-agent booking
     expect(res.status).toBe(403);
   });
 
-  test('unknown booking 404s for the agent', async () => {
+  test('unknown booking without a case is refused for the agent (no existence oracle)', async () => {
+    // G18-A2: case context is checked before existence, so an agent
+    // cannot probe which booking ids exist.
     const res = await request(app)
       .get(`/api/support/bookings/${randomUUID()}`)
       .use(as(platformAgentUser));
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('booking_case_required');
   });
 
   // ── G1-D14: tool-rental booking-linked support ──────────────────

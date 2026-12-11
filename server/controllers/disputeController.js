@@ -1,4 +1,4 @@
-const { DISPUTE_VIEW_FROM, disputeViewSelect, partyPredicate, businessPartyPredicate, isDisputeParty } = require('../utils/disputeView');
+const { DISPUTE_VIEW_FROM, disputeViewSelect, partyPredicate, businessPartyPredicate, isDisputeParty, presentDisputeRow, evidenceDeadlineFor } = require('../utils/disputeView');
 const { isBusinessDisputeParty } = require('../services/businessDisputeAccess');
 const db                    = require('../db');
 const { sendNotification }  = require('../services/notificationService');
@@ -394,7 +394,8 @@ exports.openDispute = async (req, res, next) => {
     }
 
     res.status(result.replayed ? 200 : 201).json({
-      dispute,
+      // G18-A1: the opener is a party; internal notes never ride along.
+      dispute: presentDisputeRow(dispute),
       ticket: dispute.support_ticket_id
         ? {
             id: dispute.support_ticket_id,
@@ -418,7 +419,7 @@ exports.getDispute = async (req, res, next) => {
     const isAdmin = ['admin','super_admin'].includes(req.user.role);
 
     const { rows } = await db.query(
-      `SELECT ${disputeViewSelect()} ${DISPUTE_VIEW_FROM} WHERE d.id = $1`,
+      `SELECT ${disputeViewSelect({ admin: isAdmin })} ${DISPUTE_VIEW_FROM} WHERE d.id = $1`,
       [disputeId]
     );
 
@@ -462,8 +463,23 @@ exports.getDispute = async (req, res, next) => {
       ),
     ]);
 
+    // G18R-A3 / D-1949: tell the viewer whether their one appeal of the
+    // current resolution was already denied, so the appeal form is
+    // replaced with an explanation instead of dead-ending on submit.
+    if (dispute.status === 'resolved' && !isAdmin) {
+      const { rows: decidedRows } = await db.query(
+        `SELECT EXISTS (
+           SELECT 1 FROM dispute_appeals
+            WHERE dispute_id = $1 AND appellant_id = $2 AND status = 'denied'
+              AND ($3::timestamptz IS NULL OR created_at >= $3::timestamptz)
+         ) AS appeal_already_decided`,
+        [disputeId, userId, dispute.resolved_at || null]
+      );
+      dispute.appeal_already_decided = decidedRows[0]?.appeal_already_decided === true;
+    }
+
     res.json({
-      dispute,
+      dispute: presentDisputeRow(dispute, { admin: isAdmin }),
       evidence: await presentEvidenceRows(evidenceResult.rows),
       messages: messagesResult.rows,
     });
@@ -484,13 +500,88 @@ exports.getMyDisputes = async (req, res, next) => {
         ORDER BY d.created_at DESC`,
       [userId]
     );
-    for (const row of rows) row.is_opener = String(row.opened_by) === String(userId);
+    const disputes = rows.map((row) => ({
+      ...presentDisputeRow(row),
+      is_opener: String(row.opened_by) === String(userId),
+    }));
 
-    res.json({ disputes: rows });
+    res.json({ disputes });
   } catch (err) {
     next(err);
   }
 };
+
+// G18-A4 (D-1960): the evidence window the UI already advertised is
+// enforced on the server. Parties and business readers are refused after
+// the deadline (409 evidence_deadline_passed); an admin may still file
+// late evidence the review asked for. A reopen starts a fresh window
+// (evidenceDeadlineFor). An idempotent replay of evidence filed inside
+// the window still succeeds after it closes: the retry is not new filing.
+function assertEvidenceWindowOpen(dispute, isAdmin) {
+  if (isAdmin) return;
+  const deadline = evidenceDeadlineFor(dispute);
+  if (deadline && Date.now() > deadline.getTime()) {
+    throw new AppError(
+      'The evidence window for this dispute has closed. Evidence can no longer be submitted.',
+      409,
+      'evidence_deadline_passed',
+      { evidence_deadline: deadline.toISOString() }
+    );
+  }
+}
+
+// G18-A3 (D-1960): evidence no longer lands silently. The admin queue
+// (manage_disputes holders and super admins, as on dispute open) is told
+// about every filing; the other parties are told only when the filing is
+// shared with them, so an admin-only filing leaks neither content nor
+// existence to the counterparty. Best-effort after commit, idempotent
+// per evidence row and recipient, so a retry never double-notifies.
+async function notifyEvidenceSubmitted({ dispute, disputeId, submitterId, visibility, evidenceId }) {
+  try {
+    const { rows: adminRows } = await db.query(
+      `SELECT id, role FROM users
+         WHERE role IN ('admin', 'super_admin')
+           AND is_active = true
+           AND deleted_at IS NULL`
+    );
+    const eligibleAdmins = (await Promise.all(
+      adminRows.map(async (admin) => (
+        String(admin.id) !== String(submitterId)
+          && (admin.role === 'super_admin' || await hasGlobalGrant(admin.id, 'manage_disputes'))
+          ? admin
+          : null
+      ))
+    )).filter(Boolean);
+    const sends = eligibleAdmins.map((admin) => sendNotification({
+      userId: admin.id,
+      type: 'dispute_evidence_submitted',
+      data: { dispute_id: String(disputeId), evidence_id: String(evidenceId) },
+      action_url: `/admin/disputes/${disputeId}`,
+      idempotencyKey: `dispute:${disputeId}:evidence:${evidenceId}:admin:${admin.id}`,
+    }));
+    if (visibility === 'shared') {
+      const partyIds = [...new Set([
+        dispute.opened_by, dispute.against_user,
+        dispute.client_id, dispute.assigned_helper_id,
+      ].filter(Boolean).map(String))].filter((id) => id !== String(submitterId));
+      sends.push(...partyIds.map((recipientId) => sendNotification({
+        userId: recipientId,
+        type: 'dispute_evidence_submitted',
+        data: { dispute_id: String(disputeId), evidence_id: String(evidenceId) },
+        action_url: `/disputes/${disputeId}`,
+        idempotencyKey: `dispute:${disputeId}:evidence:${evidenceId}:${recipientId}`,
+      })));
+    }
+    const results = await Promise.allSettled(sends);
+    for (const r of results) {
+      if (r.status === 'rejected') {
+        logger.warn('Dispute evidence notification failed', { disputeId, error: r.reason?.message });
+      }
+    }
+  } catch (err) {
+    logger.warn('Dispute evidence notification failed', { disputeId, error: err.message });
+  }
+}
 
 // ─── SUBMIT EVIDENCE ──────────────────────────────────────────
 exports.submitEvidence = async (req, res, next) => {
@@ -567,6 +658,8 @@ exports.submitEvidence = async (req, res, next) => {
       }
     }
 
+    assertEvidenceWindowOpen(dispute, isAdmin);
+
     const parts = [];
     if (evidenceText) {
       parts.push({
@@ -605,7 +698,13 @@ exports.submitEvidence = async (req, res, next) => {
     const result = await withTransaction(db, async (client) => {
       // Serialize keyed submissions so a simultaneous retry observes all
       // parts after the first request commits.
-      await client.query('SELECT id FROM disputes WHERE id = $1 FOR UPDATE', [disputeId]);
+      const { rows: lockedRows } = await client.query(
+        'SELECT id, status, opened_at, created_at, reopened_at FROM disputes WHERE id = $1 FOR UPDATE',
+        [disputeId]
+      );
+      if (!lockedRows.length || ![DISPUTE_STATUSES.OPEN, DISPUTE_STATUSES.UNDER_REVIEW].includes(lockedRows[0].status)) {
+        throw new AppError('Dispute not found or not accepting evidence', 404, 'not_found');
+      }
 
       if (clientRequestId) {
         const { rows: replayRows } = await client.query(
@@ -616,6 +715,7 @@ exports.submitEvidence = async (req, res, next) => {
         );
         if (replayRows.length) return { rows: replayRows, replayed: true };
       }
+      assertEvidenceWindowOpen(lockedRows[0], isAdmin);
 
       const insertedRows = [];
       for (const part of parts) {
@@ -647,6 +747,13 @@ exports.submitEvidence = async (req, res, next) => {
           ORDER BY created_at ASC, id ASC`,
         [disputeId, userId, clientRequestId]
       )).rows;
+
+    if (!result.replayed && evidenceRows.length) {
+      await notifyEvidenceSubmitted({
+        dispute, disputeId, submitterId: userId, visibility,
+        evidenceId: evidenceRows[0].id,
+      });
+    }
 
     res.status(result.replayed ? 200 : 201).json({
       message: 'Evidence submitted successfully.',

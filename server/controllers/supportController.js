@@ -21,6 +21,7 @@ const { scheduleSupportMessageNotifications, SUPPORT_STAFF_ALERT_LIMIT } = requi
 const { MAX_IMAGE_BASE64_CHARS } = require('../constants/supportChatLimits');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const supportEmployerService = require('../services/supportEmployerService');
+const { logAdminAction } = require('../services/auditService');
 
 const HANDOFF_IMAGE_RE = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=]+)$/;
 
@@ -316,12 +317,20 @@ exports.submitSupportRequest = async (req, res, next) => {
     // A signed work agreement is the first stop for work-quality complaints:
     // a 'dispute'-category ticket about a job with a signed agreement and no
     // warranty claim is refused (409 warranty_claim_required) so the parties
-    // use the agreement first. Mirrors disputeController.openDispute. Other
-    // categories (billing questions, technical issues) pass through; the job
-    // link is still recorded on the ticket for support context.
+    // use the agreement first. Mirrors disputeController.openDispute.
+    //
+    // G18-A17 (D-1962): the job link itself is party-checked for EVERY
+    // category, not only dispute. The link is recorded only when the
+    // authenticated caller is a party to the job. A guest cannot prove
+    // party status (a claimed email is not proof, ADM-033), and an
+    // authenticated non-party may not attach someone else's job, so in
+    // both cases the ticket is still created but carries no job link;
+    // the response says job_linked: false so the UI can be honest about
+    // it. The complaint barrier below still consults the email-matched
+    // account for guests, so dropping the link never bypasses it.
     let linkedJobId = null;
     if (jobId && isUuid(String(jobId))) {
-      linkedJobId = String(jobId);
+      const requestedJobId = String(jobId);
       let gateUserId = req.user?.id || null;
       if (!gateUserId) {
         const { rows: linkRows } = await db.query(
@@ -330,17 +339,24 @@ exports.submitSupportRequest = async (req, res, next) => {
         );
         if (linkRows.length) gateUserId = linkRows[0].id;
       }
+      if (req.user?.id) {
+        const { rows: partyRows } = await db.query(
+          'SELECT id FROM jobs WHERE id = $1 AND (client_id = $2 OR assigned_helper_id = $2)',
+          [requestedJobId, req.user.id]
+        );
+        if (partyRows.length) linkedJobId = requestedJobId;
+      }
       if (gateUserId && safeCategory === 'dispute') {
         const { rows: jobRows } = await db.query(
           'SELECT id FROM jobs WHERE id = $1 AND (client_id = $2 OR assigned_helper_id = $2)',
-          [linkedJobId, gateUserId]
+          [requestedJobId, gateUserId]
         );
         if (jobRows.length) {
           const { rows: agreementRows } = await db.query(
             `SELECT a.id FROM work_agreements a
                WHERE a.job_id = $1 AND a.status IN ('active', 'completed')
                ORDER BY a.created_at DESC LIMIT 1`,
-            [linkedJobId]
+            [requestedJobId]
           );
           if (agreementRows[0]) {
             const { rows: claimRows } = await db.query(
@@ -411,6 +427,7 @@ exports.submitSupportRequest = async (req, res, next) => {
       return res.status(200).json({
         ticket_id: ticket.id,
         ticket_number: ticket.ticket_number,
+        job_linked: Boolean(ticket.metadata?.job_id),
         message: 'Your support request has already been received.',
       });
     }
@@ -439,6 +456,7 @@ exports.submitSupportRequest = async (req, res, next) => {
       return res.status(201).json({
         ticket_id:     ticket.id,
         ticket_number: ticket.ticket_number,
+        job_linked:    Boolean(linkedJobId),
         message: 'Your support request has been received. Check your email for confirmation.',
       });
     } catch (err) {
@@ -657,7 +675,10 @@ exports.getMyTickets = async (req, res) => {
 exports.getMyTicket = async (req, res, next) => {
   try {
     const { rows } = await db.query(
-      `SELECT id, ticket_number, subject, category, priority, status, created_at, updated_at
+      `SELECT id, ticket_number, subject, category, priority, status, created_at, updated_at,
+              (metadata->'information_request'->>'requested_at' IS NOT NULL
+               AND metadata->'information_request'->>'cleared_at' IS NULL) AS information_requested,
+              metadata->'information_request'->>'requested_at' AS information_requested_at
          FROM support_tickets
         WHERE id = $1 AND user_id = $2`,
       [req.params.ticketId, req.user.id]
@@ -712,7 +733,7 @@ exports.replyToMyTicket = async (req, res, next) => {
     const safeLanguage = allowedLanguages.includes(sender_language?.toLowerCase?.()) ? sender_language.toLowerCase() : 'en';
 
     const { rows: tRows } = await db.query(
-      `SELECT id, status, assigned_to, ticket_number, subject, name, email
+      `SELECT id, status, assigned_to, ticket_number, subject, name, email, metadata
          FROM support_tickets
         WHERE id = $1 AND user_id = $2`,
       [req.params.ticketId, req.user.id]
@@ -748,11 +769,22 @@ exports.replyToMyTicket = async (req, res, next) => {
       return res.status(200).json({ message: messageRow });
     }
 
-    // Move back to in_progress if waiting on user response
-    if (ticket.status === 'waiting_user') {
+    // Move back to in_progress if waiting on user response, and clear the
+    // structured information request (G18-A15): the customer answered it.
+    const openInfoRequest = ticket.metadata?.information_request;
+    const clearedInfoRequest = openInfoRequest?.requested_at && !openInfoRequest?.cleared_at
+      ? { ...openInfoRequest, cleared_at: new Date().toISOString(), cleared_by: req.user.id, cleared_via: 'customer_reply' }
+      : null;
+    if (ticket.status === 'waiting_user' || clearedInfoRequest) {
       await db.query(
-        `UPDATE support_tickets SET status = 'in_progress', updated_at = NOW() WHERE id = $1`,
-        [ticket.id]
+        `UPDATE support_tickets
+            SET status = CASE WHEN status = 'waiting_user' THEN 'in_progress' ELSE status END,
+                metadata = CASE WHEN $2::jsonb IS NULL THEN metadata
+                                ELSE COALESCE(metadata, '{}'::jsonb)
+                                     || jsonb_build_object('information_request', $2::jsonb) END,
+                updated_at = NOW()
+          WHERE id = $1`,
+        [ticket.id, clearedInfoRequest ? JSON.stringify(clearedInfoRequest) : null]
       );
     } else {
       await db.query(`UPDATE support_tickets SET updated_at = NOW() WHERE id = $1`, [ticket.id]);
@@ -1169,18 +1201,27 @@ exports.updatePriority = async (req, res) => {
 
 /**
  * POST /api/admin/support/tickets/:ticketId/reply
- * Body: { content, is_internal }
+ * Body: { content, is_internal, request_information }
  * is_internal = true  → private note (admins only)
  * is_internal = false → public reply, emails user
+ * request_information = true (public replies only) → the reply explicitly
+ *   asks the customer for information: the ticket moves to waiting_user
+ *   and a structured information_request is stamped on the ticket
+ *   (G18-A15, D-1961). Without it a public reply never flips the ticket
+ *   to waiting_user; replying from waiting_user without it withdraws the
+ *   request and returns the ticket to in_progress.
  */
 exports.adminReply = async (req, res) => {
   if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admin access required.' });
-  const { content, is_internal = false, sender_language = 'en' } = req.body;
+  const { content, is_internal = false, request_information = false, sender_language = 'en' } = req.body;
   const clientMessageId = req.get('Idempotency-Key')
     || req.body.clientMessageId
     || req.body.client_message_id
     || null;
   if (!content?.trim()) return res.status(400).json({ error: 'Content is required.' });
+  if (typeof request_information !== 'boolean') {
+    return res.status(400).json({ error: 'request_information must be a boolean.' });
+  }
   if (clientMessageId && !isUuid(clientMessageId)) {
     return res.status(400).json({ error: 'clientMessageId must be a valid UUID' });
   }
@@ -1204,8 +1245,23 @@ exports.adminReply = async (req, res) => {
     const scopeCheck = await checkTicketMutationScope(req, ticket);
     if (!scopeCheck.ok) return res.status(scopeCheck.status).json(scopeCheck.body);
 
-    if (['resolved', 'closed'].includes(ticket.status) && !req.isSuper) {
-      return res.status(409).json({ error: 'Cannot reply to a closed ticket.' });
+    // G18-A16 (D-1961): a resolved/closed ticket takes no reply from
+    // anyone, super admins included. Reopening is the explicit path
+    // (status endpoint); a reply must never silently resurrect or
+    // annotate a closed ticket. An idempotent replay of a reply filed
+    // before closure still returns that reply below.
+    if (['resolved', 'closed'].includes(ticket.status)) {
+      if (clientMessageId) {
+        const { rows: replayRows } = await db.query(
+          `SELECT * FROM support_messages WHERE ticket_id = $1 AND client_message_id = $2`,
+          [ticket.id, clientMessageId]
+        );
+        if (replayRows[0]) return res.status(200).json({ message: replayRows[0], idempotent: true });
+      }
+      return res.status(409).json({
+        error: 'This ticket is closed. Reopen it before replying.',
+        code: 'ticket_closed',
+      });
     }
 
     // Regular admins can only reply on their own (or unassigned) ticket
@@ -1250,20 +1306,56 @@ exports.adminReply = async (req, res) => {
     if (!ticket.first_response_at && !is_internal) {
       sets.push('first_response_at = NOW()');
     }
-    if (!is_internal && ticket.status === 'assigned') {
-      sets.push(`status = 'in_progress'`);
-    }
-    if (!is_internal && ticket.status === 'in_progress') {
-      sets.push(`status = 'waiting_user'`);
+    // G18-A15 (D-1961): waiting_user is entered only through an explicit
+    // information request, never as a side effect of replying. The
+    // request is structured state on the ticket (who, when, which
+    // message), visible to the customer, cleared by their reply, and
+    // reversible here: a public reply without the flag from
+    // waiting_user withdraws it and returns to in_progress.
+    const requestInformation = !is_internal && request_information === true;
+    const priorInfoRequest = ticket.metadata?.information_request || null;
+    let nextStatus = ticket.status;
+    let nextInfoRequest = priorInfoRequest;
+    if (requestInformation) {
+      nextStatus = 'waiting_user';
+      nextInfoRequest = {
+        requested_at: new Date().toISOString(),
+        requested_by: req.user.id,
+        message_id: message.id,
+        cleared_at: null,
+        cleared_by: null,
+        cleared_via: null,
+      };
+    } else if (!is_internal && ticket.status === 'waiting_user') {
+      nextStatus = 'in_progress';
+      if (priorInfoRequest?.requested_at && !priorInfoRequest?.cleared_at) {
+        nextInfoRequest = {
+          ...priorInfoRequest,
+          cleared_at: new Date().toISOString(),
+          cleared_by: req.user.id,
+          cleared_via: 'admin_reply_without_request',
+        };
+      }
+    } else if (!is_internal && ticket.status === 'assigned') {
+      nextStatus = 'in_progress';
     }
     if (!ticket.assigned_to) {
       sets.push(`assigned_to = $${paramIdx++}`);
       updateParams.push(req.user.id);
       sets.push(`assigned_at = NOW()`);
-      if (!is_internal && ticket.status === 'open') {
-        sets.push(`status = 'in_progress'`);
+      if (!is_internal && !requestInformation && ticket.status === 'open') {
+        nextStatus = 'in_progress';
       }
     }
+    if (nextStatus !== ticket.status) {
+      sets.push(`status = $${paramIdx++}`);
+      updateParams.push(nextStatus);
+    }
+    if (nextInfoRequest !== priorInfoRequest) {
+      sets.push(`metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('information_request', $${paramIdx++}::jsonb)`);
+      updateParams.push(JSON.stringify(nextInfoRequest));
+    }
+    const informationRequested = Boolean(nextInfoRequest?.requested_at && !nextInfoRequest?.cleared_at);
 
     updateParams.push(ticket.id);
     await db.query(
@@ -1276,6 +1368,8 @@ exports.adminReply = async (req, res) => {
         ticket_id: ticket.id,
         ticket_number: ticket.ticket_number,
         subject: ticket.subject,
+        status: nextStatus,
+        information_requested: informationRequested,
       });
 
       scheduleSupportMessageNotifications({
@@ -1300,9 +1394,15 @@ exports.adminReply = async (req, res) => {
       ticketId: ticket.id,
       adminId: req.user.id,
       isInternal: is_internal,
+      informationRequested,
+      status: nextStatus,
     });
 
-    return res.status(201).json({ message });
+    return res.status(201).json({
+      message,
+      ticket_status: nextStatus,
+      information_requested: informationRequested,
+    });
   } catch (err) {
     logger.error('adminReply error', { err });
     return res.status(500).json({ error: 'Failed to send reply.' });
@@ -1471,23 +1571,64 @@ exports.setMyAvailability = async (req, res) => {
  * selected, so they cannot leak through a shape change. Amounts and
  * payment status ARE shown: support needs them to answer "was I
  * charged?" without opening the payments ledger.
+ *
+ * G18-A2 (D-1959): the payload carries recipient/site-contact phones, so
+ * a platform agent may read it only inside a case: the caller passes
+ * ?conversation_id= for a support conversation whose channel_metadata
+ * links this booking, and the conversation must be unassigned, assigned
+ * to that agent, or actively assigned to them in conversation_assignments.
+ * Any other agent read fails closed (403 booking_case_required). Admins
+ * (manage_support on the admin route) keep the direct read. Every
+ * successful read, admin or agent, writes an audit row first and fails
+ * closed if the audit write fails: phones are never served unaudited.
  */
 exports.getSupportBooking = async (req, res) => {
   const isAdmin = ['admin', 'super_admin'].includes(req.user?.role);
+  const bookingId = String(req.params.bookingId || '');
+  if (!/^[0-9a-f-]{36}$/i.test(bookingId)) {
+    return res.status(404).json({ error: 'Booking not found.' });
+  }
+  const conversationId = typeof req.query?.conversation_id === 'string'
+    && isUuid(req.query.conversation_id)
+    ? req.query.conversation_id
+    : null;
   if (!isAdmin) {
     try {
       const platformAgent = await supportEmployerService.findPlatformAgent(req.user?.id);
       if (!platformAgent) {
         return res.status(403).json({ error: 'Admin access required.' });
       }
+      if (!conversationId) {
+        return res.status(403).json({
+          error: 'Open this booking from its support conversation.',
+          code: 'booking_case_required',
+        });
+      }
+      const { rows: caseRows } = await db.query(
+        `SELECT sc.id
+           FROM support_conversations sc
+          WHERE sc.id = $1
+            AND sc.channel_metadata->>'booking_id' = $2
+            AND (sc.agent_id IS NULL
+                 OR sc.agent_id = $3
+                 OR EXISTS (
+                      SELECT 1 FROM conversation_assignments ca
+                       WHERE ca.conversation_id = sc.id
+                         AND ca.agent_id = $3
+                         AND ca.status = 'active'
+                    ))`,
+        [conversationId, bookingId, platformAgent.id]
+      );
+      if (!caseRows.length) {
+        return res.status(403).json({
+          error: 'This booking is not linked to a support case you are handling.',
+          code: 'booking_case_required',
+        });
+      }
     } catch (err) {
       logger.error('getSupportBooking agent check error', { err: err.message });
       return res.status(500).json({ error: 'Failed to load booking.' });
     }
-  }
-  const bookingId = String(req.params.bookingId || '');
-  if (!/^[0-9a-f-]{36}$/i.test(bookingId)) {
-    return res.status(404).json({ error: 'Booking not found.' });
   }
   try {
     const { rows: [booking] } = await db.query(
@@ -1515,6 +1656,18 @@ exports.getSupportBooking = async (req, res) => {
       [bookingId]
     );
     if (!booking) return res.status(404).json({ error: 'Booking not found.' });
+
+    // G18-A2: audit before serving contact details; fail closed.
+    await logAdminAction({
+      adminId: req.user.id,
+      action: 'support_booking_viewed',
+      targetType: 'booking_request',
+      targetId: bookingId,
+      description: 'Support booking detail viewed (includes recipient/site contact phones).',
+      after: { conversation_id: conversationId, via: isAdmin ? 'admin' : 'platform_agent_case' },
+      req,
+      throwOnError: true,
+    });
 
     let appointment = null;
     if (booking.appointment_id) {

@@ -571,8 +571,8 @@ describe('BO-B1 quote update cannot bypass the send gate', () => {
 });
 
 describe('S-C2 every catalog type has a real title', () => {
-  test('all 60 slice-E template types resolve to a non-empty English title', () => {
-    expect(Object.keys(groups56SliceENotifications)).toHaveLength(60);
+  test('all 62 slice-E template types resolve to a non-empty English title', () => {
+    expect(Object.keys(groups56SliceENotifications)).toHaveLength(62);
     for (const type of Object.keys(groups56SliceENotifications)) {
       const title = tNotif(type, 'en').title;
       expect(typeof title).toBe('string');

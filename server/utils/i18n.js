@@ -679,6 +679,56 @@ const T = {
       ar: 'تم إسناد قضية {caseKind} {caseId} ({caseLabel}) إليك من قبل {actor}.',
     },
   },
+  // G18-B4 (D-1954): profile-visibility appeal notices. {profileLabel} is
+  // the hidden profile's display name; {note} the reviewer's decision note.
+  profile_visibility_appeal_submitted: {
+    title: {
+      en: 'New profile visibility appeal',
+      fr: 'Nouvel appel de visibilité de profil',
+      es: 'Nueva apelación de visibilidad de perfil',
+      ht: 'Nouvo apèl vizibilite pwofil',
+      ar: 'طعن جديد في ظهور الملف الشخصي',
+    },
+    body: {
+      en: 'The owner of {profileLabel} appealed its admin visibility hold. Open profile visibility to review it.',
+      fr: "Le propriétaire de {profileLabel} a contesté sa restriction administrative de visibilité. Ouvrez la visibilité des profils pour l'examiner.",
+      es: 'El propietario de {profileLabel} apeló su restricción administrativa de visibilidad. Abre la visibilidad de perfiles para revisarla.',
+      ht: 'Pwopriyetè {profileLabel} te fè apèl kont restriksyon administratè sou vizibilite li. Louvri vizibilite pwofil pou revize li.',
+      ar: 'طعن مالك {profileLabel} في قيد الظهور الإداري المفروض عليه. افتح ظهور الملفات الشخصية لمراجعته.',
+    },
+  },
+  profile_visibility_appeal_approved: {
+    title: {
+      en: 'Your visibility appeal was approved',
+      fr: 'Votre appel de visibilité a été approuvé',
+      es: 'Tu apelación de visibilidad fue aprobada',
+      ht: 'Apèl vizibilite ou a te apwouve',
+      ar: 'تمت الموافقة على طعن الظهور الخاص بك',
+    },
+    body: {
+      en: 'The admin visibility hold on your profile was removed. It will appear publicly when your listing is enabled.',
+      fr: 'La restriction administrative de visibilité de votre profil a été supprimée. Il apparaîtra publiquement lorsque votre annonce sera activée.',
+      es: 'Se eliminó la restricción administrativa de visibilidad de tu perfil. Aparecerá públicamente cuando actives tu anuncio.',
+      ht: 'Yo retire restriksyon administratè sou vizibilite pwofil ou a. Li ap parèt piblikman lè lis ou a aktive.',
+      ar: 'تمت إزالة قيد الظهور الإداري عن ملفك الشخصي. سيظهر للعامة عند تفعيل إدراجك.',
+    },
+  },
+  profile_visibility_appeal_denied: {
+    title: {
+      en: 'Your visibility appeal was denied',
+      fr: 'Votre appel de visibilité a été refusé',
+      es: 'Tu apelación de visibilidad fue denegada',
+      ht: 'Apèl vizibilite ou a te refize',
+      ar: 'تم رفض طعن الظهور الخاص بك',
+    },
+    body: {
+      en: 'The admin visibility hold on your profile remains in effect. Reviewer note: {note} Contact support if you believe this was made in error.',
+      fr: "La restriction administrative de visibilité de votre profil reste en vigueur. Note de l'examinateur : {note} Contactez l'assistance si vous pensez qu'il s'agit d'une erreur.",
+      es: 'La restricción administrativa de visibilidad de tu perfil sigue vigente. Nota del revisor: {note} Contacta con soporte si crees que fue un error.',
+      ht: 'Restriksyon administratè sou vizibilite pwofil ou a rete an vigè. Nòt revizè a: {note} Kontakte sipò si ou panse se te yon erè.',
+      ar: 'يبقى قيد الظهور الإداري على ملفك الشخصي ساريًا. ملاحظة المراجع: {note} اتصل بالدعم إذا كنت تعتقد أن هذا حدث عن طريق الخطأ.',
+    },
+  },
   // Group 19 second half, G19-A9 (D-1396): provisioning lifecycle
   // notices. {caseId} is the request id, {caseLabel} the provisioning
   // kind, {team} the owning team.

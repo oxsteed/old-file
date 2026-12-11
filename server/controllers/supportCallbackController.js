@@ -12,6 +12,7 @@ const db = require('../db');
 const logger = require('../utils/logger');
 const { sendNotification } = require('../services/notificationService');
 const { notifySupportStaff } = require('../services/supportNotificationService');
+const { withTransaction } = require('../utils/transaction');
 
 const CALLBACK_STATUSES = Object.freeze(['pending', 'contacted', 'completed', 'cancelled']);
 const CALLBACK_CHANNELS = Object.freeze(['in_app', 'phone']);
@@ -145,48 +146,63 @@ async function updateCallback(req, res) {
       return res.status(400).json({ error: `Unsupported callback status. Use: ${CALLBACK_STATUSES.join(', ')}.` });
     }
 
-    const { rows: currentRows } = await db.query(
-      'SELECT * FROM support_callback_requests WHERE id = $1 FOR UPDATE',
-      [id]
-    );
-    if (!currentRows.length) {
-      return res.status(404).json({ error: 'Callback request not found.' });
-    }
-    const current = currentRows[0];
-    const allowed = {
-      pending: ['contacted', 'cancelled'],
-      contacted: ['completed', 'cancelled'],
-      completed: [],
-      cancelled: [],
-    };
-    if (!allowed[current.status].includes(status)) {
-      return res.status(409).json({ error: `A ${current.status} callback request cannot move to ${status}.` });
-    }
-
-    // An agent who picks the request up owns it: resolve the agent row
-    // for the acting admin when none is supplied. Fails closed: if the
-    // admin has no agent row, the request stays unassigned.
-    let resolvedAgentId = agentId;
-    if (!resolvedAgentId) {
-      const { rows: agentRows } = await db.query(
-        'SELECT id FROM support_agents WHERE user_id = $1 LIMIT 1',
-        [req.user.id]
+    // G18R-A4: the SELECT ... FOR UPDATE must run inside a transaction
+    // or the lock is released the instant the statement finishes and two
+    // agents can both pass the transition check. The UPDATE also
+    // re-checks the status it transitioned from.
+    const callback = await withTransaction(db, async (client) => {
+      const { rows: currentRows } = await client.query(
+        'SELECT * FROM support_callback_requests WHERE id = $1 FOR UPDATE',
+        [id]
       );
-      resolvedAgentId = agentRows[0]?.id || null;
-    }
+      if (!currentRows.length) {
+        const err = new Error('Callback request not found.');
+        err.status = 404;
+        throw err;
+      }
+      const current = currentRows[0];
+      const allowed = {
+        pending: ['contacted', 'cancelled'],
+        contacted: ['completed', 'cancelled'],
+        completed: [],
+        cancelled: [],
+      };
+      if (!allowed[current.status].includes(status)) {
+        const err = new Error(`A ${current.status} callback request cannot move to ${status}.`);
+        err.status = 409;
+        throw err;
+      }
 
-    const { rows } = await db.query(
-      `UPDATE support_callback_requests
-          SET status = $1::varchar,
-              notes = COALESCE($2, notes),
-              agent_id = COALESCE($3, agent_id),
-              contacted_at = CASE WHEN $1::varchar = 'contacted' THEN NOW() ELSE contacted_at END,
-              completed_at = CASE WHEN $1::varchar = 'completed' THEN NOW() ELSE completed_at END,
-              updated_at = NOW()
-        WHERE id = $4 RETURNING *`,
-      [status, notes ?? null, resolvedAgentId, id]
-    );
-    const callback = rows[0];
+      // An agent who picks the request up owns it: resolve the agent row
+      // for the acting admin when none is supplied. Fails closed: if the
+      // admin has no agent row, the request stays unassigned.
+      let resolvedAgentId = agentId;
+      if (!resolvedAgentId) {
+        const { rows: agentRows } = await client.query(
+          'SELECT id FROM support_agents WHERE user_id = $1 LIMIT 1',
+          [req.user.id]
+        );
+        resolvedAgentId = agentRows[0]?.id || null;
+      }
+
+      const { rows } = await client.query(
+        `UPDATE support_callback_requests
+            SET status = $1::varchar,
+                notes = COALESCE($2, notes),
+                agent_id = COALESCE($3, agent_id),
+                contacted_at = CASE WHEN $1::varchar = 'contacted' THEN NOW() ELSE contacted_at END,
+                completed_at = CASE WHEN $1::varchar = 'completed' THEN NOW() ELSE completed_at END,
+                updated_at = NOW()
+          WHERE id = $4 AND status = $5 RETURNING *`,
+        [status, notes ?? null, resolvedAgentId, id, current.status]
+      );
+      if (!rows.length) {
+        const err = new Error('Callback request state changed during update.');
+        err.status = 409;
+        throw err;
+      }
+      return rows[0];
+    }, 'update_support_callback');
 
     if (status === 'contacted' && callback.user_id) {
       await sendNotification({
@@ -200,6 +216,9 @@ async function updateCallback(req, res) {
 
     return res.json({ callback: presentCallback(callback) });
   } catch (err) {
+    if (err.status === 404 || err.status === 409) {
+      return res.status(err.status).json({ error: err.message });
+    }
     logger.error('Update callback error', { err });
     return res.status(500).json({ error: 'Failed to update callback request.' });
   }

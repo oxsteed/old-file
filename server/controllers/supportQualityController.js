@@ -56,16 +56,17 @@ async function listReviews(req, res) {
          sc.updated_at,
          sc.resolved_at,
          sc.closed_at,
-         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), cu.email, sc.guest_name, 'Customer') AS customer_name,
-         COALESCE(cu.email, sc.guest_email) AS customer_email,
-         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), au.email, 'Unassigned') AS agent_name,
+         -- G18-B7: no customer email in the QA list, and names never fall
+         -- back to an email address either; QA needs who, not how to reach them.
+         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), sc.guest_name, 'Customer') AS customer_name,
+         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), 'Unassigned') AS agent_name,
          qa.id AS qa_review_id,
          qa.score AS qa_score,
          qa.notes AS qa_notes,
          qa.reviewer_id AS qa_reviewer_id,
          qa.created_at AS qa_created_at,
          qa.updated_at AS qa_updated_at,
-         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', ru.first_name, ru.last_name)), ''), ru.email) AS qa_reviewer_name
+         NULLIF(BTRIM(CONCAT_WS(' ', ru.first_name, ru.last_name)), '') AS qa_reviewer_name
        FROM support_conversations sc
        LEFT JOIN users cu ON cu.id = sc.customer_id
        LEFT JOIN support_agents sa ON sa.id = sc.agent_id
@@ -104,9 +105,10 @@ async function saveReview(req, res) {
 
   try {
     const conversationResult = await db.query(
-      `SELECT id, business_id, subject, status
-       FROM support_conversations
-       WHERE id = $1`,
+      `SELECT sc.id, sc.business_id, sc.subject, sc.status, sa.user_id AS agent_user_id
+       FROM support_conversations sc
+       LEFT JOIN support_agents sa ON sa.id = sc.agent_id
+       WHERE sc.id = $1`,
       [conversationId]
     );
     if (!conversationResult.rows.length) return sendError(res, 404, 'Conversation not found');
@@ -115,6 +117,10 @@ async function saveReview(req, res) {
       return sendError(res, 409, 'Only completed conversations can receive a QA review');
     }
     if (!(await canAccessBusiness(req, conversation.business_id))) return sendError(res, 403, 'Access denied');
+    // G18-B7: an agent never scores their own conversation.
+    if (conversation.agent_user_id && String(conversation.agent_user_id) === String(req.user.id)) {
+      return sendError(res, 409, 'You cannot QA review your own conversation');
+    }
 
     const result = await db.query(
       `INSERT INTO support_conversation_qa_reviews
@@ -145,4 +151,50 @@ async function saveReview(req, res) {
   }
 }
 
-module.exports = { listReviews, saveReview };
+// G18-B7: the conversation content a reviewer is scoring, through the
+// same gate as the QA queue itself (platform admin, or business support
+// access for that conversation's business) and only for completed
+// conversations, matching what listReviews can surface. Sender names
+// never fall back to email addresses.
+async function getReviewConversation(req, res) {
+  const { conversationId } = req.params;
+  try {
+    const conversationResult = await db.query(
+      `SELECT id, business_id, subject, status
+       FROM support_conversations
+       WHERE id = $1`,
+      [conversationId]
+    );
+    if (!conversationResult.rows.length) return sendError(res, 404, 'Conversation not found');
+    const conversation = conversationResult.rows[0];
+    if (!(await canAccessBusiness(req, conversation.business_id))) return sendError(res, 403, 'Access denied');
+    if (!['resolved', 'closed'].includes(conversation.status)) {
+      return sendError(res, 409, 'Only completed conversations can be opened for QA review');
+    }
+    const messagesResult = await db.query(
+      `SELECT scm.id, scm.message_type, scm.content, scm.is_agent, scm.is_ai,
+              scm.attachment_name, scm.created_at,
+              NULLIF(BTRIM(CONCAT_WS(' ', sender.first_name, sender.last_name)), '') AS sender_name
+       FROM support_conversation_messages scm
+       LEFT JOIN users sender ON sender.id = scm.sender_id
+       WHERE scm.conversation_id = $1
+       ORDER BY scm.created_at ASC, scm.id ASC
+       LIMIT 500`,
+      [conversationId]
+    );
+    return res.json({
+      success: true,
+      conversation: {
+        id: conversation.id,
+        subject: conversation.subject,
+        status: conversation.status,
+      },
+      messages: messagesResult.rows,
+    });
+  } catch (err) {
+    logger.error('getSupportQualityReviewConversation error', { conversationId, error: err.message });
+    return sendError(res, 500, 'Failed to load conversation for QA review');
+  }
+}
+
+module.exports = { listReviews, saveReview, getReviewConversation };

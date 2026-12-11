@@ -492,6 +492,7 @@ const NOTIFICATION_TYPES = [
   { type: 'dispute_resolved', group: 'support' },
   { type: 'dispute_under_review', group: 'support' },
   // Slice C item 27 (G18-A5/G18-B9): dispute appeals.
+  { type: 'dispute_evidence_submitted', group: 'support' },
   { type: 'dispute_appeal_filed', group: 'support' },
   { type: 'dispute_appeal_decided', group: 'support' },
   // Slice C item 30 (G18-A7): escalation owner notices.
@@ -556,6 +557,9 @@ const NOTIFICATION_TYPES = [
   // Email-audit batch (D-1028): super-admin lifecycle notices (created,
   // promoted, demoted, disabled/enabled) to the other super-admins.
   { type: 'super_admin_lifecycle', group: 'account' },
+  // G18-B8 (D-1957): ordinary permission grant create/revoke to the grantee.
+  { type: 'admin_permission_grant_created', group: 'account' },
+  { type: 'admin_permission_grant_revoked', group: 'account' },
   // Control-state slice 3 (D-1247): access-grant decisions (granted,
   // denied, identity-blocked) to the requesting user.
   { type: 'access_control_grant', group: 'account' },
@@ -595,6 +599,9 @@ const NOTIFICATION_TYPES = [
   { type: 'preferred_helper_accepted', group: 'account' },
   { type: 'preferred_helper_declined', group: 'account' },
   { type: 'profile_visibility_changed', group: 'account' },
+  { type: 'profile_visibility_appeal_submitted', group: 'account' },
+  { type: 'profile_visibility_appeal_approved', group: 'account' },
+  { type: 'profile_visibility_appeal_denied', group: 'account' },
   { type: 'vortex_approval_requested', group: 'account' },
   { type: 'vortex_member_joined', group: 'account' },
   { type: 'vortex_membership_approved', group: 'account' },
