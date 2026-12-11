@@ -7095,7 +7095,8 @@
         "unrestrict": "Retire restriksyon an",
         "restricted": "Fichye a gen restriksyon.",
         "unrestricted": "Restriksyon an retire.",
-        "restrictedDownload": "Rezève pou revizè yo te bay dosye a"
+        "restrictedDownload": "Rezève pou revizè yo te bay dosye a",
+        "restrictOwnerOnly": "Se sèlman mèt ka a oswa yon sipè admin ki ka chanje restriksyon fichye yo."
       },
       "publicReason": {
         "title": "Rezon piblik",
@@ -7109,7 +7110,9 @@
         "help": "Pou revizè yo sèlman. Aplikan an pa janm wè nòt sa a. Kite l vid pou efase nòt la.",
         "placeholder": "Yon nòt pou pwochen revizè a…",
         "save": "Sove nòt",
-        "saved": "Nòt sove."
+        "saved": "Nòt sove.",
+        "conflict": "Yon lòt revizè sove yon nòt ki pi nouvo. Bouyon ou a rete. Revize nòt ki sove a, epi sove ankò sèlman si ou toujou vle ranplase l.",
+        "currentSaved": "Nòt ki sove kounye a:"
       },
       "disclosure": {
         "title": "Sa aplikan an wè",
@@ -7402,7 +7405,8 @@
         "caseUnassigned": "Ka sa a poko gen moun ki an chaj li. Pran li anvan.",
         "duplicateCycle": "De aplikasyon sa yo deja lye youn ak lòt.",
         "notDuplicate": "Aplikasyon sa a pa yon doub ka sa a.",
-        "applicantInactive": "Kont aplikan an pa aktif, kidonk demann sa a pa ka apwouve."
+        "applicantInactive": "Kont aplikan an pa aktif, kidonk demann sa a pa ka apwouve.",
+        "unknownCapability": "Kalite aplikasyon sa a pa disponib ankò, kidonk yo pa ka apwouve l."
       }
     },
     "accessRequired": "Sa a mande yon aksè apwouve anvan.",
@@ -7511,7 +7515,8 @@
       "reinstated": "Odyans retabli",
       "expired": "Odyans ekspire"
     },
-    "historyAudienceScope": "{{datasets}} · {{count}} antite"
+    "historyAudienceScope": "{{datasets}} · {{count}} antite",
+    "grantExpiredOn": "Li ekspire {{date}}"
   },
   "businessLaunchAttachments": {
     "download": "Telechaje",

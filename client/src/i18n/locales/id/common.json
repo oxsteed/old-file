@@ -4062,7 +4062,15 @@
       "decided": "Keputusan disimpan",
       "errors": {
         "selfReview": "Anda tidak dapat meninjau pengajuan Anda sendiri.",
-        "notPermitted": "Anda tidak memiliki izin untuk memutuskan pengajuan ini."
+        "notPermitted": "Anda tidak memiliki izin untuk memutuskan pengajuan ini.",
+        "unknownCapability": "Jenis aplikasi ini tidak lagi tersedia, jadi tidak dapat disetujui."
+      },
+      "privateNote": {
+        "conflict": "Peninjau lain menyimpan catatan yang lebih baru. Draf Anda tetap disimpan. Tinjau catatan yang tersimpan, lalu simpan lagi hanya jika Anda masih ingin menggantinya.",
+        "currentSaved": "Catatan yang tersimpan saat ini:"
+      },
+      "attachments": {
+        "restrictOwnerOnly": "Hanya pemilik kasus atau super admin yang dapat mengubah pembatasan berkas."
       }
     },
     "accessRequired": "Ini memerlukan akses yang disetujui terlebih dahulu.",
@@ -4079,6 +4087,7 @@
     },
     "menu": {
       "storeScoped": "Menu bersama dikelola oleh orang yang memiliki akses ke semua toko. Gunakan menu toko Anda untuk mengubah ketersediaan atau harga di sana."
-    }
+    },
+    "grantExpiredOn": "Berakhir pada {{date}}"
   }
 }

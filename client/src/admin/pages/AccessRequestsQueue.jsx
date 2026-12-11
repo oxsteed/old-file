@@ -178,6 +178,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
         : code === 'not_case_owner' ? 'admin.errors.notOwner'
         : code === 'decision_not_permitted' ? 'admin.errors.notPermitted'
           : code === 'request_version_conflict' ? 'errors.versionConflict'
+            : code === 'unknown_capability' ? 'admin.errors.unknownCapability'
             : code === 'policy_changed' ? 'admin.policyChanged'
               : code === 'validation_failed' ? 'errors.validation'
                 : 'errors.generic';
@@ -317,6 +318,11 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
   const [editReasonBusy, setEditReasonBusy] = useState(false);
   const [privateNote, setPrivateNote] = useState(data.privateNote?.note || '');
   const [privateNoteBusy, setPrivateNoteBusy] = useState(false);
+  // G17-B11: the note version this reviewer read. Saving names it, so
+  // a note another reviewer saved in the meantime is never silently
+  // overwritten; a 409 carries the current note to review first.
+  const [privateNoteVersion, setPrivateNoteVersion] = useState(data.privateNote?.version ?? null);
+  const [privateNoteConflict, setPrivateNoteConflict] = useState(null);
   const [preview, setPreview] = useState(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [retentionSummary, setRetentionSummary] = useState(null);
@@ -342,11 +348,23 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
     if (privateNoteBusy) return;
     setPrivateNoteBusy(true);
     try {
-      await accessAPI.reviewSavePrivateNote(req.id, { note: privateNote });
+      const saved = await accessAPI.reviewSavePrivateNote(req.id, { note: privateNote, expectedVersion: privateNoteVersion });
+      setPrivateNoteVersion(saved?.privateNote?.version ?? null);
+      setPrivateNoteConflict(null);
       toast.success(t('progressiveAccess.admin.privateNote.saved', { ns: NS }));
       onReload();
-    } catch {
-      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } catch (err) {
+      if (errorCode(err) === 'private_note_conflict') {
+        // Keep the draft, show the newer saved note, and re-base the
+        // expected version on it: saving again is now an informed
+        // overwrite, not a silent one.
+        const current = err?.response?.data?.current || null;
+        setPrivateNoteConflict(current || { note: null });
+        setPrivateNoteVersion(current?.version ?? null);
+        toast.error(t('progressiveAccess.admin.privateNote.conflict', { ns: NS }));
+      } else {
+        toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+      }
     } finally {
       setPrivateNoteBusy(false);
     }
@@ -360,7 +378,8 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
       onReload();
     } catch (err) {
       const code = errorCode(err);
-      toast.error(t(code === 'request_version_conflict' ? 'progressiveAccess.errors.versionConflict' : 'progressiveAccess.errors.generic', { ns: NS }));
+      toast.error(t(code === 'not_case_owner' ? 'progressiveAccess.admin.errors.notOwner'
+        : code === 'request_version_conflict' ? 'progressiveAccess.errors.versionConflict' : 'progressiveAccess.errors.generic', { ns: NS }));
       if (code === 'request_version_conflict') showConflict(err);
     } finally {
       setRestrictBusy(null);
@@ -621,7 +640,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                 <span className="flex gap-2">
                   <button
                     type="button"
-                    disabled={restrictBusy === a.id}
+                    disabled={restrictBusy === a.id || a.canRestrict === false}
                     onClick={() => setAttachmentRestricted(a, !a.restricted)}
                     className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
                     data-track="ui.admin.access_requests.attachment_restrict"
@@ -645,6 +664,9 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               </li>
             ))}
           </ul>
+        )}
+        {(data.attachments || []).some((a) => a.canRestrict === false) && (
+          <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.attachments.restrictOwnerOnly', { ns: NS })}</p>
         )}
       </section>
 
@@ -676,6 +698,17 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
         <h3 id="ar-private-note" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.privateNote.title', { ns: NS })}</h3>
         <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.privateNote.help', { ns: NS })}</p>
         <textarea className={cls} rows={2} maxLength={2000} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder={t('progressiveAccess.admin.privateNote.placeholder', { ns: NS })} />
+        {privateNoteConflict && (
+          <div role="alert" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100">
+            <p>{t('progressiveAccess.admin.privateNote.conflict', { ns: NS })}</p>
+            {privateNoteConflict.note && (
+              <>
+                <p className="mt-1 font-semibold">{t('progressiveAccess.admin.privateNote.currentSaved', { ns: NS })}</p>
+                <p dir="auto">{privateNoteConflict.note}</p>
+              </>
+            )}
+          </div>
+        )}
         <button
           type="button"
           disabled={privateNoteBusy}
@@ -2284,6 +2317,7 @@ function GrantChangesSection({ t, locale }) {
                         {t(`progressiveAccess.admin.grantChanges.actions.${item.change.action}`, { ns: NS, defaultValue: item.change.action })}
                         {item.change.reasonCode ? ` · ${item.change.reasonCode}` : ''}
                         {item.change.createdAt ? ` · ${new Date(item.change.createdAt).toLocaleDateString()}` : ''}
+                        {item.change.note ? <span dir="auto">{` · ${item.change.note}`}</span> : ''}
                       </span>
                     )}
                     {item.grant.expiresAt && (
@@ -2329,6 +2363,7 @@ function GrantChangesSection({ t, locale }) {
                         {t(`progressiveAccess.admin.grantChanges.actions.${c.action}`, { ns: NS, defaultValue: c.action })}
                         {` · ${c.fromStatus} → ${c.toStatus}`}
                         {c.reasonCode ? ` · ${c.reasonCode}` : ''}
+                        {c.note ? ` · ${c.note}` : ''}
                         {c.createdAt ? ` · ${new Date(c.createdAt).toLocaleDateString()}` : ''}
                         {c.followup ? ` · ${t(`progressiveAccess.admin.grantChanges.followup.${c.followup.status}`, { ns: NS, defaultValue: c.followup.status })}` : ''}
                       </li>

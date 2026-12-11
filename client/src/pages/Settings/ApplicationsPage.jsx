@@ -516,8 +516,16 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
   // G-33: grants that are no longer active, with the reason they changed.
   // The held list above only ever shows active capabilities, so without
   // this a revocation vanished with no explanation.
-  const pastGrants = grants.filter((g) => g.status && g.status !== 'active');
+  // G17-B5: effective_status folds in expires_at. A grant past its
+  // expiry is expired access even when the stored status still says
+  // active; it belongs here, never in the held list.
+  const grantEffectiveStatus = (grant) => grant.effective_status || grant.status;
+  const pastGrants = grants.filter((g) => grantEffectiveStatus(g) && grantEffectiveStatus(g) !== 'active');
   const grantReason = (grant) => {
+    // The stored reason on a past-expiry stored-active grant is the
+    // approval reason, not why the access ended. The expired line
+    // below says it honestly instead.
+    if (grant.expired && grant.status === 'active') return null;
     const code = grant.status_reason_code;
     if (!code) return null;
     const key = `progressiveAccess.grantReasons.${code}`;
@@ -934,10 +942,12 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                         <li key={grant.id} className="rounded-xl border border-border p-4">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-medium text-content">{capabilityLabel(t, grant.capability)}</span>
-                            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${grant.status === 'revoked' ? 'bg-red-500/15 text-red-600' : 'bg-amber-500/15 text-amber-700'}`}>
-                              {t(`progressiveAccess.grantStatus.${grant.status}`, { ns: NS })}
+                            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${grantEffectiveStatus(grant) === 'revoked' ? 'bg-red-500/15 text-red-600' : 'bg-amber-500/15 text-amber-700'}`}>
+                              {t(`progressiveAccess.grantStatus.${grantEffectiveStatus(grant)}`, { ns: NS })}
                             </span>
-                            {grant.status_changed_at && (
+                            {grant.expired && grant.expires_at ? (
+                              <time dateTime={grant.expires_at} className="text-xs text-muted">{t('progressiveAccess.grantExpiredOn', { ns: NS, date: formatDate(grant.expires_at, language) })}</time>
+                            ) : grant.status_changed_at && (
                               <time dateTime={grant.status_changed_at} className="text-xs text-muted">{formatDate(grant.status_changed_at, language)}</time>
                             )}
                           </div>

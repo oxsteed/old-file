@@ -7095,7 +7095,8 @@
         "unrestrict": "Lift restriction",
         "restricted": "File restricted.",
         "unrestricted": "Restriction lifted.",
-        "restrictedDownload": "Restricted to the assigned reviewer"
+        "restrictedDownload": "Restricted to the assigned reviewer",
+        "restrictOwnerOnly": "Only the case owner or a super admin can change file restrictions."
       },
       "publicReason": {
         "title": "Public reason",
@@ -7109,7 +7110,9 @@
         "help": "Reviewers only. The applicant never sees this note. Leave it blank to clear the note.",
         "placeholder": "A note for the next reviewer…",
         "save": "Save note",
-        "saved": "Note saved."
+        "saved": "Note saved.",
+        "conflict": "Another reviewer saved a newer note. Your draft is kept. Review the saved note, then save again only if you still want to replace it.",
+        "currentSaved": "Currently saved note:"
       },
       "disclosure": {
         "title": "What the applicant sees",
@@ -7402,7 +7405,8 @@
         "caseUnassigned": "This case has no owner yet. Claim it first.",
         "duplicateCycle": "Those two requests already link to each other.",
         "notDuplicate": "That request is not a duplicate of this case.",
-        "applicantInactive": "The applicant account is not active, so this request cannot be approved."
+        "applicantInactive": "The applicant account is not active, so this request cannot be approved.",
+        "unknownCapability": "This application type is no longer available, so it cannot be approved."
       }
     },
     "accessRequired": "This needs approved access first.",
@@ -7511,7 +7515,8 @@
       "reinstated": "Audience reinstated",
       "expired": "Audience expired"
     },
-    "historyAudienceScope": "{{datasets}} · {{count}} entities"
+    "historyAudienceScope": "{{datasets}} · {{count}} entities",
+    "grantExpiredOn": "Expired on {{date}}"
   },
   "businessLaunchAttachments": {
     "download": "Download",

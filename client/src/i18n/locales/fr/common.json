@@ -7095,7 +7095,8 @@
         "unrestrict": "Lever la restriction",
         "restricted": "Fichier restreint.",
         "unrestricted": "Restriction levée.",
-        "restrictedDownload": "Réservé au réviseur assigné"
+        "restrictedDownload": "Réservé au réviseur assigné",
+        "restrictOwnerOnly": "Seul le responsable du dossier ou un super administrateur peut modifier les restrictions de fichiers."
       },
       "publicReason": {
         "title": "Motif public",
@@ -7109,7 +7110,9 @@
         "help": "Réservé aux réviseurs. Le demandeur ne voit jamais cette note. Laissez-la vide pour l'effacer.",
         "placeholder": "Une note pour le prochain réviseur…",
         "save": "Enregistrer la note",
-        "saved": "Note enregistrée."
+        "saved": "Note enregistrée.",
+        "conflict": "Un autre réviseur a enregistré une note plus récente. Votre brouillon est conservé. Relisez la note enregistrée, puis enregistrez à nouveau seulement si vous voulez toujours la remplacer.",
+        "currentSaved": "Note actuellement enregistrée :"
       },
       "disclosure": {
         "title": "Ce que voit le demandeur",
@@ -7402,7 +7405,8 @@
         "caseUnassigned": "Ce dossier n'a pas encore de responsable. Prenez-le d'abord en charge.",
         "duplicateCycle": "Ces deux demandes sont déjà liées entre elles.",
         "notDuplicate": "Cette demande n'est pas un double de ce dossier.",
-        "applicantInactive": "Le compte du demandeur n'est pas actif, cette demande ne peut donc pas être approuvée."
+        "applicantInactive": "Le compte du demandeur n'est pas actif, cette demande ne peut donc pas être approuvée.",
+        "unknownCapability": "Ce type de demande n'est plus disponible, il ne peut donc pas être approuvé."
       }
     },
     "accessRequired": "Cela nécessite d'abord un accès approuvé.",
@@ -7511,7 +7515,8 @@
       "reinstated": "Audience rétablie",
       "expired": "Audience expirée"
     },
-    "historyAudienceScope": "{{datasets}} · {{count}} entités"
+    "historyAudienceScope": "{{datasets}} · {{count}} entités",
+    "grantExpiredOn": "Expiré le {{date}}"
   },
   "businessLaunchAttachments": {
     "download": "Télécharger",
