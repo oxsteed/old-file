@@ -18528,6 +18528,7 @@
     "appealText": "Apelación",
     "appealAdminNotes": "Notas del administrador",
     "appealApprove": "Aprobar",
+    "appealSelfDecision": "Tú emitiste esta acción de cumplimiento, por lo que otro administrador debe decidir su apelación.",
     "appealDeny": "Rechazar",
     "appealApproveTitle": "Aprobar apelación",
     "appealDenyTitle": "Rechazar apelación",
@@ -18658,7 +18659,9 @@
     "addEvidence": "Añadir",
     "validationError": "Por favor proporciona al menos 50 caracteres en tu apelación",
     "submit": "Enviar Apelación",
-    "submitting": "Enviando..."
+    "submitting": "Enviando...",
+    "resubmitTooSoon": "Tu última apelación para esta restricción fue denegada. Puedes volver a presentarla el {{date}}, 30 días después de esa decisión.",
+    "resubmitTooSoonNoDate": "Tu última apelación para esta restricción fue denegada. Puedes volver a presentarla 30 días después de esa decisión."
   },
   "reviewReport": {
     "title": "Reportar Esta Reseña",
@@ -40867,6 +40870,7 @@
     "appealNotePlaceholder": "Nota de decisión para el registro",
     "appealNote": "Nota de decisión (opcional)",
     "appealApprove": "Aprobar",
+    "appealSelfDecision": "Tú ocultaste este perfil, por lo que otro administrador debe decidir su apelación.",
     "appealDeny": "Denegar",
     "tempHideLabel": "U ocultar temporalmente (se restaura solo)",
     "tempHide24h": "24 horas",
@@ -54915,5 +54919,39 @@
     "backgroundChecked": "Antecedentes verificados",
     "viewProfile": "Ver perfil",
     "pages": "Páginas"
+  },
+  "profileVisibilityAppeal": {
+    "title": "Visibilidad del perfil",
+    "hiddenNotice": "OxSteed ha ocultado este perfil de los listados públicos. Puedes apelar la restricción a continuación.",
+    "hiddenReason": "Motivo indicado: {{reason}}.",
+    "notHiddenNotice": "Este perfil ya no tiene una restricción administrativa de visibilidad.",
+    "appealButton": "Apelar esta restricción",
+    "messageLabel": "¿Por qué debería eliminarse la restricción?",
+    "messagePlaceholder": "Explica qué cambió o por qué la restricción no debería aplicarse. Sé específico y honesto.",
+    "submitButton": "Enviar apelación",
+    "submitting": "Enviando...",
+    "cancelButton": "Cancelar",
+    "submitted": "Tu apelación fue enviada. La revisará un administrador que no ocultó tu perfil.",
+    "messageTooShort": "Escribe al menos 10 caracteres para que el revisor entienda tu apelación.",
+    "alreadyPending": "Ya hay una apelación para este perfil pendiente de revisión.",
+    "notHidden": "Este perfil no tiene una restricción administrativa de visibilidad, así que no hay nada que apelar.",
+    "submitFailed": "No se pudo enviar tu apelación. Inténtalo de nuevo.",
+    "reviewNote": "Nota del revisor: {{note}}",
+    "type": {
+      "helper": "Perfil de ayudante",
+      "business": "Perfil de negocio",
+      "restaurant": "Perfil de restaurante"
+    },
+    "reason": {
+      "incomplete_profile": "Perfil incompleto",
+      "non_compliance": "Incumplimiento",
+      "admin_decision": "Decisión administrativa",
+      "other": "Otro"
+    },
+    "status": {
+      "pending": "Apelación pendiente de revisión.",
+      "approved": "Apelación aprobada. Se eliminó la restricción.",
+      "denied": "Apelación denegada. La restricción sigue vigente."
+    }
   }
 }

@@ -19501,6 +19501,7 @@
     "appealText": "الطعن",
     "appealAdminNotes": "ملاحظات المسؤول",
     "appealApprove": "قبول",
+    "appealSelfDecision": "لقد أصدرت إجراء التنفيذ هذا، لذا يجب أن يبت مشرف آخر في الطعن عليه.",
     "appealDeny": "رفض",
     "appealApproveTitle": "قبول الطعن",
     "appealDenyTitle": "رفض الطعن",
@@ -19635,7 +19636,9 @@
     "addEvidence": "يضيف",
     "validationError": "يرجى تقديم 50 حرفًا على الأقل في الاستئناف الخاص بك",
     "submit": "إرسال الاستئناف",
-    "submitting": "تقديم..."
+    "submitting": "تقديم...",
+    "resubmitTooSoon": "تم رفض آخر طعن لك على هذا القيد. يمكنك إعادة تقديمه في {{date}}، بعد 30 يومًا من ذلك القرار.",
+    "resubmitTooSoonNoDate": "تم رفض آخر طعن لك على هذا القيد. يمكنك إعادة تقديمه بعد 30 يومًا من ذلك القرار."
   },
   "reviewReport": {
     "title": "الإبلاغ عن هذه المراجعة",
@@ -40994,6 +40997,7 @@
     "appealNotePlaceholder": "ملاحظة القرار لسجل التدقيق",
     "appealNote": "ملاحظة القرار (اختياري)",
     "appealApprove": "قبول",
+    "appealSelfDecision": "لقد أخفيت هذا الملف الشخصي، لذا يجب أن يبت مشرف آخر في الطعن عليه.",
     "appealDeny": "رفض",
     "tempHideLabel": "أو إخفاء مؤقت (يُستعاد تلقائياً)",
     "tempHide24h": "24 ساعة",
@@ -55045,5 +55049,39 @@
     "backgroundChecked": "تم فحص الخلفية",
     "viewProfile": "عرض الملف",
     "pages": "الصفحات"
+  },
+  "profileVisibilityAppeal": {
+    "title": "ظهور الملف الشخصي",
+    "hiddenNotice": "أخفى OxSteed هذا الملف الشخصي من القوائم العامة. يمكنك الطعن في القيد أدناه.",
+    "hiddenReason": "السبب المذكور: {{reason}}.",
+    "notHiddenNotice": "لم يعد هذا الملف الشخصي خاضعًا لقيد ظهور إداري.",
+    "appealButton": "الطعن في هذا القيد",
+    "messageLabel": "لماذا يجب إزالة القيد؟",
+    "messagePlaceholder": "اشرح ما تغير أو لماذا لا ينبغي تطبيق القيد. كن محددًا وصادقًا.",
+    "submitButton": "تقديم الطعن",
+    "submitting": "جارٍ التقديم...",
+    "cancelButton": "إلغاء",
+    "submitted": "تم تقديم طعنك. سيراجعه مشرف لم يخفِ ملفك الشخصي.",
+    "messageTooShort": "يرجى كتابة 10 أحرف على الأقل ليفهم المراجع طعنك.",
+    "alreadyPending": "يوجد طعن على هذا الملف الشخصي قيد المراجعة بالفعل.",
+    "notHidden": "هذا الملف الشخصي غير خاضع لقيد ظهور إداري، فلا يوجد ما يمكن الطعن فيه.",
+    "submitFailed": "تعذر تقديم طعنك. يرجى المحاولة مرة أخرى.",
+    "reviewNote": "ملاحظة المراجع: {{note}}",
+    "type": {
+      "helper": "ملف مساعد",
+      "business": "ملف نشاط تجاري",
+      "restaurant": "ملف مطعم"
+    },
+    "reason": {
+      "incomplete_profile": "ملف غير مكتمل",
+      "non_compliance": "عدم الامتثال",
+      "admin_decision": "قرار إداري",
+      "other": "أخرى"
+    },
+    "status": {
+      "pending": "الطعن قيد المراجعة.",
+      "approved": "تمت الموافقة على الطعن. تمت إزالة القيد.",
+      "denied": "تم رفض الطعن. يبقى القيد ساريًا."
+    }
   }
 }
