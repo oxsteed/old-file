@@ -7002,7 +7002,12 @@
           "open": "Excepciones abiertas",
           "stalled": "Atascados en emisión pendiente",
           "stalledFor": "{{days}} días desde la entrega",
-          "empty": "Nada atascado: no hay excepciones abiertas ni casos atascados."
+          "empty": "Nada atascado: no hay excepciones abiertas ni casos atascados.",
+          "issuanceFilter": "Estado de emisión",
+          "openCase": "Abrir caso",
+          "closeCase": "Cerrar caso",
+          "filteredEmpty": "Ningún caso de este registro coincide con ese estado de emisión.",
+          "loadFailed": "No se pudo cargar el registro de excepciones."
         },
         "manifest": {
           "title": "Alcance aprobado",

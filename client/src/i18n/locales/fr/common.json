@@ -7002,7 +7002,12 @@
           "open": "Exceptions ouvertes",
           "stalled": "Bloqués en émission en attente",
           "stalledFor": "{{days}} jours depuis la transmission",
-          "empty": "Rien de bloqué : aucune exception ouverte ni aucun dossier bloqué."
+          "empty": "Rien de bloqué : aucune exception ouverte ni aucun dossier bloqué.",
+          "issuanceFilter": "État d'émission",
+          "openCase": "Ouvrir le dossier",
+          "closeCase": "Fermer le dossier",
+          "filteredEmpty": "Aucun dossier de ce suivi ne correspond à cet état d'émission.",
+          "loadFailed": "Le suivi des exceptions n'a pas pu être chargé."
         },
         "manifest": {
           "title": "Portée approuvée",

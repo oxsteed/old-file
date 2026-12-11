@@ -3454,6 +3454,13 @@ export default function AccessRequestsQueue() {
   // the exception tracker for the provisioning half.
   const [provTeam, setProvTeam] = useState('');
   const [provTracker, setProvTracker] = useState(null);
+  // G17-B9: tracker load failure is shown with a retry instead of
+  // silently rendering nothing; the issuance filter narrows the loaded
+  // tracker rows, and a row click opens that case in place.
+  const [provTrackerFailed, setProvTrackerFailed] = useState(false);
+  const [provTrackerIssuance, setProvTrackerIssuance] = useState('');
+  const [provTrackerCase, setProvTrackerCase] = useState(null);
+  const [provTrackerCaseBusy, setProvTrackerCaseBusy] = useState(null);
   // D-1036 (Group 17 slice 2, 858): owner filter for the provisioning half.
   const [provOwner, setProvOwner] = useState('all');
   const [provCursor, setProvCursor] = useState(null);
@@ -3481,9 +3488,33 @@ export default function AccessRequestsQueue() {
   }, []);
 
   const loadProvTracker = useCallback(async () => {
-    try { setProvTracker(await adminListProvisioningExceptions()); }
-    catch { setProvTracker(null); }
+    try {
+      setProvTracker(await adminListProvisioningExceptions());
+      setProvTrackerFailed(false);
+    } catch (err) {
+      setProvTracker(null);
+      // A 403 is the scope answer loadProvisioning already surfaces as
+      // the out-of-scope note, not a tracker failure to retry.
+      setProvTrackerFailed(err?.response?.status !== 403);
+    }
   }, []);
+
+  // G17-B9: open the tracker row's case with the same ProvisioningRow
+  // the queue list renders, fetched by id because the case may sit
+  // outside the queue's current status filter or page.
+  const openProvTrackerCase = useCallback(async (requestId) => {
+    if (!requestId || provTrackerCaseBusy) return;
+    setProvTrackerCaseBusy(requestId);
+    try {
+      const detail = await adminGetProvisioningRequest(requestId);
+      setProvTrackerCase(detail?.request || null);
+      if (!detail?.request) toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } catch {
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    } finally {
+      setProvTrackerCaseBusy(null);
+    }
+  }, [provTrackerCaseBusy, t]);
 
   const loadProvisioning = useCallback(async (after = null) => {
     setProvFailed(false);
@@ -3718,37 +3749,74 @@ export default function AccessRequestsQueue() {
             </select>
           </label>
         </div>
-        {provTracker && (
+        {(provTracker || provTrackerFailed) && (() => {
+          // G17-B9: the issuance filter narrows the tracker rows already
+          // loaded (the server caps each list at 100); it is not a queue
+          // query, so it never hides rows the tracker did not return.
+          const trackerExceptions = (provTracker?.exceptions || [])
+            .filter((ex) => !provTrackerIssuance || ex.issuanceStatus === provTrackerIssuance);
+          const trackerStalled = (provTracker?.stalled || [])
+            .filter((r) => !provTrackerIssuance || r.issuanceStatus === provTrackerIssuance);
+          const trackerEmpty = (provTracker?.exceptions.length || 0) === 0
+            && (provTracker?.stalled.length || 0) === 0;
+          const trackerRowCls = 'block w-full rounded-md px-2 py-1.5 text-start text-xs text-gray-600 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-800';
+          return (
           <div className="mb-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-            <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.tracker.title', { ns: NS })}</p>
-            {provTracker.exceptions.length === 0 && provTracker.stalled.length === 0 ? (
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.tracker.title', { ns: NS })}</p>
+              {provTracker && !trackerEmpty && (
+                <label className="text-xs text-gray-700 dark:text-gray-200">
+                  {t('progressiveAccess.admin.provisioning.tracker.issuanceFilter', { ns: NS })}
+                  <select className={`${selectCls} block`} value={provTrackerIssuance} onChange={(e) => setProvTrackerIssuance(e.target.value)} data-track="ui.admin.access_requests.provisioning_tracker_issuance_filter">
+                    <option value="">{t('progressiveAccess.admin.all', { ns: NS })}</option>
+                    {['not_started', 'pending', 'issued', 'failed'].map((s) => (
+                      <option key={s} value={s}>{t(`progressiveAccess.provisioning.issuance.${s}`, { ns: NS })}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            {provTrackerFailed ? (
+              <div role="alert" className="mt-2 space-y-2 text-sm">
+                <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.loadFailed', { ns: NS })}</p>
+                <button type="button" onClick={() => loadProvTracker()} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-900 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.provisioning_tracker_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
+              </div>
+            ) : trackerEmpty ? (
               <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.empty', { ns: NS })}</p>
+            ) : trackerExceptions.length === 0 && trackerStalled.length === 0 ? (
+              <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.filteredEmpty', { ns: NS })}</p>
             ) : (
               <>
-                {provTracker.exceptions.length > 0 && (
+                {trackerExceptions.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.tracker.open', { ns: NS })}</p>
-                    <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
-                      {provTracker.exceptions.map((ex) => (
-                        <li key={ex.id} dir="auto">
-                          {ex.reason}
-                          {` · ${t(`progressiveAccess.provisioning.kinds.${ex.kind}`, { ns: NS, defaultValue: ex.kind })}`}
-                          {ex.applicantName ? ` · ${ex.applicantName}` : ''}
-                          {ex.reportedAt ? ` · ${new Date(ex.reportedAt).toLocaleDateString()}` : ''}
+                    <ul className="mt-1 space-y-1">
+                      {trackerExceptions.map((ex) => (
+                        <li key={ex.id}>
+                          <button type="button" disabled={provTrackerCaseBusy === ex.requestId} onClick={() => openProvTrackerCase(ex.requestId)} aria-label={t('progressiveAccess.admin.provisioning.tracker.openCase', { ns: NS })} className={trackerRowCls} data-track="ui.admin.access_requests.provisioning_tracker_open">
+                            <span dir="auto">{ex.reason}</span>
+                            {` · ${t(`progressiveAccess.provisioning.kinds.${ex.kind}`, { ns: NS, defaultValue: ex.kind })}`}
+                            {ex.issuanceStatus ? ` · ${t(`progressiveAccess.provisioning.issuance.${ex.issuanceStatus}`, { ns: NS, defaultValue: ex.issuanceStatus })}` : ''}
+                            {ex.applicantName ? ` · ${ex.applicantName}` : ''}
+                            {ex.reportedAt ? ` · ${new Date(ex.reportedAt).toLocaleDateString()}` : ''}
+                          </button>
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
-                {provTracker.stalled.length > 0 && (
+                {trackerStalled.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.tracker.stalled', { ns: NS })}</p>
-                    <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
-                      {provTracker.stalled.map((r) => (
+                    <ul className="mt-1 space-y-1">
+                      {trackerStalled.map((r) => (
                         <li key={r.id}>
-                          {t(`progressiveAccess.provisioning.kinds.${r.kind}`, { ns: NS, defaultValue: r.kind })}
-                          {r.applicantName ? ` · ${r.applicantName}` : ''}
-                          {r.handoffAt ? ` · ${t('progressiveAccess.admin.provisioning.tracker.stalledFor', { ns: NS, days: Math.max(0, Math.floor((Date.now() - new Date(r.handoffAt).getTime()) / 86400000)) })}` : ''}
+                          <button type="button" disabled={provTrackerCaseBusy === r.id} onClick={() => openProvTrackerCase(r.id)} aria-label={t('progressiveAccess.admin.provisioning.tracker.openCase', { ns: NS })} className={trackerRowCls} data-track="ui.admin.access_requests.provisioning_tracker_open">
+                            {t(`progressiveAccess.provisioning.kinds.${r.kind}`, { ns: NS, defaultValue: r.kind })}
+                            {r.issuanceStatus ? ` · ${t(`progressiveAccess.provisioning.issuance.${r.issuanceStatus}`, { ns: NS, defaultValue: r.issuanceStatus })}` : ''}
+                            {r.applicantName ? ` · ${r.applicantName}` : ''}
+                            {r.handoffAt ? ` · ${t('progressiveAccess.admin.provisioning.tracker.stalledFor', { ns: NS, days: Math.max(0, Math.floor((Date.now() - new Date(r.handoffAt).getTime()) / 86400000)) })}` : ''}
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -3756,8 +3824,29 @@ export default function AccessRequestsQueue() {
                 )}
               </>
             )}
+            {provTrackerCase && (
+              <div className="mt-3 border-t border-gray-200 pt-3 dark:border-gray-700">
+                <div className="mb-2 flex justify-end">
+                  <button type="button" onClick={() => setProvTrackerCase(null)} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-900 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.provisioning_tracker_close_case">{t('progressiveAccess.admin.provisioning.tracker.closeCase', { ns: NS })}</button>
+                </div>
+                <ul>
+                  <ProvisioningRow
+                    key={provTrackerCase.id}
+                    t={t}
+                    locale={i18n.language}
+                    req={provTrackerCase}
+                    provBusy={provBusy}
+                    provNotes={provNotes}
+                    setProvNotes={setProvNotes}
+                    decideProvisioning={decideProvisioning}
+                    onChanged={async () => { await loadProvisioning(); openProvTrackerCase(provTrackerCase.id); }}
+                  />
+                </ul>
+              </div>
+            )}
           </div>
-        )}
+          );
+        })()}
         {provOutOfScope && (
           <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.outOfScope', { ns: NS })}</p>
         )}

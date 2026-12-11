@@ -7002,7 +7002,12 @@
           "open": "Eksepsyon ki louvri",
           "stalled": "Bloke nan emisyon an atant",
           "stalledFor": "{{days}} jou depi remiz la",
-          "empty": "Anyen pa bloke: pa gen eksepsyon ki louvri ni dosye ki bloke."
+          "empty": "Anyen pa bloke: pa gen eksepsyon ki louvri ni dosye ki bloke.",
+          "issuanceFilter": "Eta emisyon",
+          "openCase": "Louvri dosye a",
+          "closeCase": "Fèmen dosye a",
+          "filteredEmpty": "Pa gen dosye nan swivi sa a ki koresponn ak eta emisyon sa a.",
+          "loadFailed": "Nou pa t kapab chaje swivi eksepsyon yo."
         },
         "manifest": {
           "title": "Dimansyon yo apwouve",

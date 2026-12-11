@@ -7002,7 +7002,12 @@
           "open": "Open exceptions",
           "stalled": "Stalled in pending issuance",
           "stalledFor": "{{days}} days since handoff",
-          "empty": "Nothing stuck: no open exceptions and no stalled cases."
+          "empty": "Nothing stuck: no open exceptions and no stalled cases.",
+          "issuanceFilter": "Issuance status",
+          "openCase": "Open case",
+          "closeCase": "Close case",
+          "filteredEmpty": "No cases in this tracker match that issuance status.",
+          "loadFailed": "The exception tracker could not be loaded."
         },
         "manifest": {
           "title": "Approved scope",
