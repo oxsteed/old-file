@@ -512,6 +512,12 @@ async function assertNoOverlap(client, cohortId, scheduledAt, durationMinutes, f
 async function createSession(adminId, cohortId, input) {
   const cohort = await loadCohort(pool, cohortId);
   if (!cohort) throw notFound('Cohort not found', 'cohort_not_found');
+  // G16-B16(ii): a closed cohort takes no new sessions. Reopening
+  // the cohort is the way back; sessions are never added to a
+  // cohort that already closed.
+  if (cohort.status !== 'open') {
+    throw conflict('This cohort is closed to new sessions', 'cohort_closed');
+  }
   if (input.facilitatorId) {
     const { rows } = await pool.query('SELECT id FROM users WHERE id = $1', [input.facilitatorId]);
     if (!rows.length) throw notFound('Facilitator not found', 'facilitator_not_found');
@@ -582,6 +588,17 @@ async function listSessionsAdmin(cohortId) {
 }
 
 async function completeSession(sessionId) {
+  const session = await loadSession(pool, sessionId);
+  if (!session) throw notFound('Session not found', 'session_not_found');
+  if (session.status !== 'scheduled') {
+    throw conflict('Only a scheduled session can be completed', 'session_not_scheduled');
+  }
+  // G16-B16(iii): a session cannot complete before its scheduled
+  // time. The time is the server's clock; a session that has not
+  // happened yet has no attendance to record.
+  if (new Date(session.scheduled_at).getTime() > Date.now()) {
+    throw conflict('This session cannot be completed before its scheduled time', 'session_not_yet_due');
+  }
   const { rows } = await pool.query(
     `UPDATE learner_cohort_sessions
         SET status = 'completed', completed_at = NOW(), updated_at = NOW()
@@ -590,12 +607,10 @@ async function completeSession(sessionId) {
     [sessionId],
   );
   if (!rows.length) {
-    const existing = await loadSession(pool, sessionId);
-    if (!existing) throw notFound('Session not found', 'session_not_found');
     throw conflict('Only a scheduled session can be completed', 'session_not_scheduled');
   }
-  const session = await loadSession(pool, rows[0].id);
-  return serializeSession(session);
+  const completed = await loadSession(pool, rows[0].id);
+  return serializeSession(completed);
 }
 
 async function cancelSession(sessionId, reason) {
