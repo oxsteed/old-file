@@ -624,11 +624,51 @@ async function markAttendance(adminId, sessionId, marks) {
     if (session.status !== 'completed') {
       throw conflict('Attendance can only be marked on a completed session', 'session_not_completed');
     }
+    // One enrollment read for the whole batch: active status and the
+    // membership windows for every marked learner, joined in memory.
+    const learnerIds = [...new Set(marks.map((m) => String(m.learnerId)))];
+    const { rows: enrollmentRows } = await client.query(
+      `SELECT learner_id, status, enrolled_at, withdrawn_at
+         FROM learner_cohort_enrollments
+        WHERE cohort_id = $1 AND learner_id = ANY($2)`,
+      [session.cohort_id, learnerIds],
+    );
+    const enrollmentsByLearner = new Map();
+    for (const row of enrollmentRows) {
+      const key = String(row.learner_id);
+      if (!enrollmentsByLearner.has(key)) enrollmentsByLearner.set(key, []);
+      enrollmentsByLearner.get(key).push(row);
+    }
     const out = [];
+    // G16-B14: a bad learner no longer fails the whole batch. Valid
+    // marks commit; each invalid learner gets its own error entry.
+    const errors = [];
     for (const mark of marks) {
-      const enrollment = await activeEnrollment(client, mark.learnerId, session.cohort_id);
-      if (!enrollment) {
-        throw conflict('Only a currently enrolled learner can be marked present', 'learner_not_enrolled');
+      const key = String(mark.learnerId);
+      const rowsForLearner = enrollmentsByLearner.get(key) || [];
+      const active = rowsForLearner.some((r) => r.status === 'enrolled');
+      if (!active) {
+        errors.push({
+          learnerId: key,
+          code: 'learner_not_enrolled',
+          message: 'Only a currently enrolled learner can be marked present',
+        });
+        continue;
+      }
+      // G16-B15(ii): a learner counts against a session only when
+      // they were a member when it took place. Marking a learner who
+      // joined after the session is a per-learner error, not a row.
+      const windows = rowsForLearner.map((r) => ({
+        enrolledAt: new Date(r.enrolled_at),
+        withdrawnAt: r.withdrawn_at ? new Date(r.withdrawn_at) : null,
+      }));
+      if (!enrolledAtSession(windows, session.scheduled_at)) {
+        errors.push({
+          learnerId: key,
+          code: 'learner_not_enrolled_at_session',
+          message: 'This learner was not enrolled when the session took place',
+        });
+        continue;
       }
       const { rows } = await client.query(
         `INSERT INTO learner_cohort_attendance (session_id, learner_id, status, note, marked_by, marked_at)
@@ -641,13 +681,18 @@ async function markAttendance(adminId, sessionId, marks) {
       );
       out.push(rows[0]);
     }
-    const learnerIds = out.map((r) => r.learner_id);
-    const { rows: named } = await client.query(
-      'SELECT id, first_name, last_name FROM users WHERE id = ANY($1)',
-      [learnerIds],
-    );
+    const learnerIdsOut = out.map((r) => r.learner_id);
+    const { rows: named } = learnerIdsOut.length
+      ? await client.query(
+          'SELECT id, first_name, last_name FROM users WHERE id = ANY($1)',
+          [learnerIdsOut],
+        )
+      : { rows: [] };
     const names = new Map(named.map((r) => [String(r.id), displayName(r)]));
-    return out.map((row) => serializeAttendance({ ...row, learner_name: names.get(String(row.learner_id)) || null }));
+    return {
+      attendance: out.map((row) => serializeAttendance({ ...row, learner_name: names.get(String(row.learner_id)) || null })),
+      errors,
+    };
   }, 'cohort_attendance_mark');
 }
 

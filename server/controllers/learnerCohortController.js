@@ -323,7 +323,10 @@ async function markAttendance(req, res, next) {
     if (note === false) return validationFailed(res, 'each mark note must be 1-500 characters');
   }
   try {
-    const attendance = await cohorts.markAttendance(
+    // G16-B14: the success path keeps its shape ({ attendance });
+    // per-learner failures ride alongside as { errors }, so a batch
+    // with one bad learner still commits the good marks.
+    const { attendance, errors } = await cohorts.markAttendance(
       req.user.id,
       sessionId,
       marks.map((mark) => ({
@@ -332,7 +335,7 @@ async function markAttendance(req, res, next) {
         note: cleanOptionalText(mark.note, 500),
       })),
     );
-    return res.json({ attendance });
+    return res.json({ attendance, errors });
   } catch (err) {
     return fail(res, next, err, 'Failed to mark attendance', 'cohort_attendance_failed');
   }
