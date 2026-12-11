@@ -65,6 +65,7 @@ export default function AdminMessages() {
   }, [conversations]);
   const [newUserSearch, setNewUserSearch] = useState('');
   const [newUserResults,setNewUserResults]= useState([]);
+  const [newUserSearchError, setNewUserSearchError] = useState(false);
   const [showNewModal,  setShowNewModal]  = useState(false);
   const bottomRef = useRef(null);
   const inputRef  = useRef(null);
@@ -250,6 +251,7 @@ export default function AdminMessages() {
 
   const searchNewUser = (q) => {
     setNewUserSearch(q);
+    setNewUserSearchError(false);
     if (q.length < 2) {
       userSearchRequestRef.current.controller?.abort();
       setNewUserResults([]);
@@ -264,11 +266,18 @@ export default function AdminMessages() {
     setTimeout(async () => {
       if (userSearchRequestRef.current.seq !== seq) return;
       try {
-        const { data } = await adminApi(`/users?q=${encodeURIComponent(query)}&limit=10`, { signal: controller.signal });
+        // ADMIN-A2 (D-1972): dedicated recipient search under the
+        // message_users grant; it honors q and includes admins.
+        const { data } = await adminApi(`/messages/recipients?q=${encodeURIComponent(query)}&limit=10`, { signal: controller.signal });
         if (userSearchRequestRef.current.seq !== seq) return;
         setNewUserResults(data.users || []);
       } catch {
-        if (!controller.signal.aborted && userSearchRequestRef.current.seq === seq) setNewUserResults([]);
+        // A failed search is not an empty result: say so instead of
+        // showing "no users" for a permission or network failure.
+        if (!controller.signal.aborted && userSearchRequestRef.current.seq === seq) {
+          setNewUserResults([]);
+          setNewUserSearchError(true);
+        }
       }
     }, 300);
   };
@@ -277,6 +286,7 @@ export default function AdminMessages() {
     setShowNewModal(false);
     setNewUserSearch('');
     setNewUserResults([]);
+    setNewUserSearchError(false);
     // Open thread for this user (may have no messages yet)
     const fakeConv = {
       id: null,
@@ -431,14 +441,17 @@ export default function AdminMessages() {
               )}
               {thread.map(msg => {
                 const isAdmin = ['admin', 'super_admin'].includes(msg.sender_role);
+                // ADMIN-A1 (D-1971): align by who sent it, not by role;
+                // in an admin-to-admin thread both sides are admins.
+                const isMine = String(msg.sender_id) === String(user.id);
                 return (
-                  <div key={msg.id} className={`flex ${isAdmin ? 'justify-end' : 'justify-start'}`}>
+                  <div key={msg.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
                     <div className={`max-w-[75%] px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed ${
-                      isAdmin
+                      isMine
                         ? 'bg-orange-600 text-white rounded-br-sm'
                         : 'bg-gray-200/80 dark:bg-gray-700/80 text-gray-100 rounded-bl-sm'
                     }`}>
-                      {!isAdmin && (
+                      {!isMine && (
                         <p className="text-[10px] font-medium text-gray-600 dark:text-gray-400 mb-1">
                           {msg.sender_first_name} {msg.sender_last_name}
                         </p>
@@ -449,7 +462,7 @@ export default function AdminMessages() {
                           {t('adminMessages.sendFailed', { defaultValue: 'Message failed to send. Please try again.' })}
                         </p>
                       )}
-                      <p className={`text-[10px] mt-1 ${isAdmin ? 'text-orange-200/70' : 'text-gray-500'}`}>
+                      <p className={`text-[10px] mt-1 ${isMine ? 'text-orange-200/70' : 'text-gray-500'}`}>
                         {formatTime(msg.created_at, i18n.resolvedLanguage || i18n.language, t)}
                         {isAdmin && (
                           <span className="ml-1.5">
@@ -521,12 +534,14 @@ export default function AdminMessages() {
                   </div>
                 </button>
               ))}
-              {newUserSearch.length >= 2 && newUserResults.length === 0 && (
+              {newUserSearchError ? (
+                <p className="text-xs text-red-500 text-center py-2" role="alert">{t('adminMessages.searchFailed')}</p>
+              ) : newUserSearch.length >= 2 && newUserResults.length === 0 && (
                 <p className="text-xs text-gray-500 text-center py-2">{t('adminMessages.noUsers')}</p>
               )}
             </div>
             <button
-              onClick={() => { setShowNewModal(false); setNewUserSearch(''); setNewUserResults([]); }}
+              onClick={() => { setShowNewModal(false); setNewUserSearch(''); setNewUserResults([]); setNewUserSearchError(false); }}
               className="mt-4 w-full py-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-sm text-gray-700 dark:text-gray-300 transition"
             >
               {t('adminMessages.cancel')}

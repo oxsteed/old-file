@@ -143,7 +143,12 @@ exports.groups56SliceENotifications = {
     body: empty,
   },
   super_admin_lifecycle: {
-    title: t('New super admin created', 'Nuevo superadministrador creado', 'Nouveau super-administrateur créé', 'Nouvo sipè administratè kreye', 'تم إنشاء مشرف أعلى جديد'),
+    // ADMIN-A3 (D-1969): one type covers create, promote, demote,
+    // disable, enable, restore, break-glass, and pending-request
+    // notices, so the template title stays generic and the caller body
+    // carries the specifics. The old title claimed a creation for every
+    // event, including a disable.
+    title: t('Admin account change', 'Cambio en una cuenta de administrador', "Changement de compte d'administrateur", 'Chanjman kont administratè', 'تغيير في حساب مشرف'),
     body: empty,
   },
   // G18-B8 (D-1957): ordinary grant create/revoke notices to the grantee.

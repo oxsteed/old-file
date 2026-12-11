@@ -282,6 +282,100 @@ describe('listAudit', () => {
   });
 });
 
+describe('getBannerRule (ADMIN-A6/A7, D-1973)', () => {
+  const HIDDEN_AT = '2026-12-08T00:00:00.000Z';
+  // Rows as findCoveringRule selects them (plus fields the endpoint must
+  // never pass through, to prove the payload stays narrow).
+  function bannerRows(rows) {
+    return { rows: rows.map((row) => ({
+      hidden_at: HIDDEN_AT,
+      hidden_by_name: 'Admin One',
+      hidden_reason: 'admin_decision',
+      hidden_note: 'internal note',
+      hidden_by: ADMIN_ID,
+      ...row,
+    })) };
+  }
+  const superReq = (path) => reqDouble({ query: { path }, user: { id: ADMIN_ID, role: 'super_admin' }, isSuper: true });
+  const adminReq = (path) => reqDouble({ query: { path }, user: { id: ADMIN_ID, role: 'admin' }, isSuper: false });
+
+  test('a dynamic concrete path resolves to its :param rule, who/when included, reason/note/id excluded', async () => {
+    mockQuery.mockResolvedValueOnce(bannerRows([{ pattern: '/helpers/:id', scope: 'exact' }]));
+    const res = resDouble();
+    await pageVisibilityCtrl.getBannerRule(superReq('/helpers/abc123'), res);
+    expect(res.payload).toEqual({
+      hidden: true,
+      pattern: '/helpers/:id',
+      scope: 'exact',
+      hidden_by_name: 'Admin One',
+      hidden_at: HIDDEN_AT,
+      can_restore: true,
+    });
+    expect(JSON.stringify(res.payload)).not.toMatch(/reason|note|hidden_by\"/);
+    // Super-admins skip the grant lookup entirely.
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+  });
+
+  test('a section rule covers paths under it, and a non-grant admin cannot restore', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // no manage_page_visibility grant
+      .mockResolvedValueOnce(bannerRows([{ pattern: '/careers/*', scope: 'section' }]));
+    const res = resDouble();
+    await pageVisibilityCtrl.getBannerRule(adminReq('/careers/salaries'), res);
+    expect(res.payload).toMatchObject({
+      hidden: true, pattern: '/careers/*', scope: 'section',
+      hidden_by_name: 'Admin One', hidden_at: HIDDEN_AT, can_restore: false,
+    });
+    expect(mockQuery.mock.calls[0][1]).toEqual([ADMIN_ID, 'manage_page_visibility']);
+  });
+
+  test('exact beats section, literal exact beats :param exact, global grant can restore', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: 'g1', region_id: null, grant_source: 'direct' }] })
+      .mockResolvedValueOnce(bannerRows([
+        { pattern: '/careers/*', scope: 'section' },
+        { pattern: '/careers/:id', scope: 'exact' },
+        { pattern: '/careers/salaries', scope: 'exact' },
+      ]));
+    const res = resDouble();
+    await pageVisibilityCtrl.getBannerRule(adminReq('/careers/salaries'), res);
+    expect(res.payload).toMatchObject({ hidden: true, pattern: '/careers/salaries', scope: 'exact', can_restore: true });
+  });
+
+  test('a region-scoped grant alone cannot restore (mirrors the restore route)', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: 'g1', region_id: 'region-1', grant_source: 'direct' }] })
+      .mockResolvedValueOnce(bannerRows([{ pattern: '/jobs', scope: 'exact' }]));
+    const res = resDouble();
+    await pageVisibilityCtrl.getBannerRule(adminReq('/jobs'), res);
+    expect(res.payload).toMatchObject({ hidden: true, pattern: '/jobs', can_restore: false });
+  });
+
+  test('a visible path and a section index itself report not hidden', async () => {
+    mockQuery.mockResolvedValueOnce(bannerRows([{ pattern: '/careers/*', scope: 'section' }]));
+    const sectionIndex = resDouble();
+    await pageVisibilityCtrl.getBannerRule(superReq('/careers'), sectionIndex);
+    expect(sectionIndex.payload).toEqual({
+      hidden: false, pattern: null, scope: null,
+      hidden_by_name: null, hidden_at: null, can_restore: true,
+    });
+
+    mockQuery.mockResolvedValueOnce(bannerRows([]));
+    const visible = resDouble();
+    await pageVisibilityCtrl.getBannerRule(superReq('/jobs'), visible);
+    expect(visible.payload.hidden).toBe(false);
+  });
+
+  test('a missing or non-absolute path is a 400 before any query', async () => {
+    for (const query of [{}, { path: '' }, { path: 'careers/salaries' }, { path: 42 }]) {
+      const res = resDouble();
+      await pageVisibilityCtrl.getBannerRule(reqDouble({ query, isSuper: true }), res);
+      expect(res.statusCode).toBe(400);
+    }
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+});
+
 describe('getHiddenPatterns (public, D-1762)', () => {
   test('returns hidden patterns only, never reasons, notes, or actor names', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [

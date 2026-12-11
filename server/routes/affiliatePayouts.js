@@ -159,6 +159,9 @@ router.post(
         actionType: 'affiliate_payout_process',
         code: req.body?.stepupCode || req.body?.stepup_code,
         expectedAmountCents: affiliatePayableCents(payout),
+        // ADMIN-B1: the challenge must name this payout record.
+        expectedSubjectType: 'affiliate_payout',
+        expectedSubjectId: String(payout.id),
       });
       return affiliatePayoutsController.processPayout(req, res, next);
     } catch (err) {

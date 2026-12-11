@@ -102,3 +102,21 @@ test.each([
   expect(result.success).toBe(true);
   expect(sendEmail).toHaveBeenCalledTimes(1);
 });
+
+// ADMIN-A3 (D-1969): super_admin_lifecycle is transactional email, so it
+// reaches an offline super-admin even with email toggles off and a global
+// unsubscribe (D-1028 in-app + email rule).
+test('super_admin_lifecycle reaches email despite opt-outs (ADMIN-A3)', async () => {
+  mockPrefs({ email_notifications: false, unsubscribe_all: true, email_frequency: 'off' });
+  const result = await sendNotification({
+    userId: 'super-admin-2',
+    type: 'super_admin_lifecycle',
+    title: 'Admin account change',
+    body: 'target@example.com was created as a super admin by maker@example.com.',
+    data: { event: 'super_admin_created' },
+    action_url: '/admin/super/admin-accounts',
+    pushChannel: false,
+  });
+  expect(result.success).toBe(true);
+  expect(sendEmail).toHaveBeenCalledTimes(1);
+});

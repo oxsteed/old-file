@@ -19,7 +19,19 @@ jest.mock('../services/auditService', () => ({
   ...jest.requireActual('../services/auditService'),
   logAdminAction: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('../services/restaurantCreditRevocationService', () => ({
+  assertNewRestaurantCreditAllowed: jest.fn().mockResolvedValue({ status: 'approved' }),
+}));
+jest.mock('../services/creditDirectionFreezeService', () => ({
+  assertDirectionOpen: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock('../services/restaurantCreditReserveService', () => ({
+  debitCreditReserveForIssuance: jest.fn().mockResolvedValue({ enforced: true }),
+}));
 const controller = require('../controllers/restaurantCreditAdminController');
+const { assertNewRestaurantCreditAllowed } = require('../services/restaurantCreditRevocationService');
+const { assertDirectionOpen } = require('../services/creditDirectionFreezeService');
+const { debitCreditReserveForIssuance } = require('../services/restaurantCreditReserveService');
 const { evaluateFundingCompliance } = require('../services/fiatComplianceService');
 const { creditFoodWallet } = require('../services/foodWalletService');
 
@@ -175,5 +187,104 @@ test('screens a pending wallet load before writing the customer wallet ledger', 
     fundingMethod: 'restaurant_wallet_load',
   }));
   expect(creditFoodWallet).toHaveBeenCalled();
+  // ADMIN-B2: the super-admin path runs the operator path's gates and
+  // draws the opt-in reserve down in the same transaction.
+  expect(assertNewRestaurantCreditAllowed).toHaveBeenCalledWith(expect.anything(), RESTAURANT_ID);
+  expect(assertDirectionOpen).toHaveBeenCalledWith(expect.anything(), 'money_in');
+  expect(debitCreditReserveForIssuance).toHaveBeenCalledWith(expect.anything(), {
+    restaurantId: RESTAURANT_ID,
+    amountCents: 2500,
+    referenceType: 'issuance',
+    referenceId: '7',
+  });
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ approved: true }));
+});
+
+describe('ADMIN-B2: super-admin load approval mirrors operator issuance gates', () => {
+  const requestRow = {
+    id: 7,
+    restaurant_id: RESTAURANT_ID,
+    business_id: 81,
+    restaurant_name: 'Test Restaurant',
+    customer_id: CUSTOMER_ID,
+    currency_code: 'USD',
+    amount_cents: 2500,
+    status: 'pending',
+    requested_by_user_id: '33333333-3333-4333-8333-333333333333',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    note: 'Customer support credit',
+    correlation_id: 'wallet-request-7',
+    metadata: {},
+  };
+
+  async function approve() {
+    mockQuery.mockImplementation(async (sql) => {
+      const text = String(sql);
+      if (text.includes('SELECT r.*, fr.business_id')) return { rows: [requestRow] };
+      if (text.includes('UPDATE food_customer_wallet_load_requests')) return { rows: [{ ...requestRow, status: 'approved' }] };
+      return { rows: [] };
+    });
+    const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+    const next = jest.fn();
+    await controller.approveLoadRequest({
+      params: { requestId: '7' },
+      body: {},
+      user: { id: '44444444-4444-4444-8444-444444444444' },
+      ip: '127.0.0.1',
+    }, res, next);
+    return { res, next };
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    assertNewRestaurantCreditAllowed.mockResolvedValue({ status: 'approved' });
+    assertDirectionOpen.mockResolvedValue(undefined);
+    debitCreditReserveForIssuance.mockResolvedValue({ enforced: true });
+    creditFoodWallet.mockResolvedValue({ entry: { id: 'ledger-1' }, account: { id: 9001 }, replayed: false });
+    evaluateFundingCompliance.mockResolvedValue({ allowed: true });
+  });
+
+  test('a revoked restaurant is refused before compliance, credit, or reserve drawdown', async () => {
+    const err = Object.assign(new Error('not approved'), { status: 403, code: 'restaurant_credit_not_approved' });
+    assertNewRestaurantCreditAllowed.mockRejectedValue(err);
+    const { res, next } = await approve();
+    expect(next).toHaveBeenCalledWith(err);
+    expect(evaluateFundingCompliance).not.toHaveBeenCalled();
+    expect(creditFoodWallet).not.toHaveBeenCalled();
+    expect(debitCreditReserveForIssuance).not.toHaveBeenCalled();
+    expect(res.json).not.toHaveBeenCalled();
+  });
+
+  test('a money-in freeze refuses the approval before any credit', async () => {
+    const err = Object.assign(new Error('frozen'), { status: 503, code: 'credit_money_in_paused' });
+    assertDirectionOpen.mockRejectedValue(err);
+    const { next } = await approve();
+    expect(next).toHaveBeenCalledWith(err);
+    expect(assertDirectionOpen).toHaveBeenCalledWith(expect.anything(), 'money_in');
+    expect(evaluateFundingCompliance).not.toHaveBeenCalled();
+    expect(creditFoodWallet).not.toHaveBeenCalled();
+    expect(debitCreditReserveForIssuance).not.toHaveBeenCalled();
+  });
+
+  test('a reserve shortfall fails the approval (the credit rolls back with the transaction)', async () => {
+    const err = Object.assign(new Error('insufficient'), { status: 409, code: 'insufficient_credit_reserve' });
+    debitCreditReserveForIssuance.mockRejectedValue(err);
+    const { res, next } = await approve();
+    expect(next).toHaveBeenCalledWith(err);
+    expect(debitCreditReserveForIssuance).toHaveBeenCalledWith(expect.anything(), {
+      restaurantId: RESTAURANT_ID, amountCents: 2500, referenceType: 'issuance', referenceId: '7',
+    });
+    // No approval response and no status flip was issued after the throw.
+    expect(res.json).not.toHaveBeenCalled();
+    const updates = mockQuery.mock.calls.filter(([sql]) => String(sql).includes("SET status = 'approved'"));
+    expect(updates).toEqual([]);
+  });
+
+  test('a replayed wallet credit skips the reserve drawdown', async () => {
+    creditFoodWallet.mockResolvedValue({ entry: { id: 'ledger-1' }, account: { id: 9001 }, replayed: true });
+    const { res, next } = await approve();
+    expect(next).not.toHaveBeenCalled();
+    expect(debitCreditReserveForIssuance).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ approved: true, replayed: true }));
+  });
 });

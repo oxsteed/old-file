@@ -15,6 +15,11 @@ const {
   formatLedgerRow,
 } = require('../services/foodWalletOperationsService');
 const { evaluateFundingCompliance } = require('../services/fiatComplianceService');
+// ADMIN-B2: the super-admin load approval mirrors the restaurant-operator
+// path's issuance gates (revocation, money-in freeze, reserve drawdown).
+const { assertNewRestaurantCreditAllowed } = require('../services/restaurantCreditRevocationService');
+const { assertDirectionOpen } = require('../services/creditDirectionFreezeService');
+const { debitCreditReserveForIssuance } = require('../services/restaurantCreditReserveService');
 
 const MAX_PAGE_SIZE = 100;
 const MAX_DETAIL_ROWS = 100;
@@ -737,6 +742,14 @@ exports.approveLoadRequest = async (req, res, next) => {
         throw new AppError('A second wallet operator must approve this load', 409, 'wallet_load_requires_second_operator');
       }
 
+      // ADMIN-B2: mirror the operator path inside this transaction, before
+      // compliance and the credit. A revoked/suspended restaurant (or one
+      // whose reserve funding is still pending) cannot issue new credit
+      // through the super-admin console either, and a money-in freeze
+      // pauses super-admin approvals the same way it pauses operator ones.
+      await assertNewRestaurantCreditAllowed(client, requestRow.restaurant_id);
+      await assertDirectionOpen(client, 'money_in');
+
       // A restaurant wallet load increases customer stored value. Apply the
       // shared identity, sanctions, rail, and issuance-capacity gate before
       // the ledger write so an operator cannot bypass KYC/AML at approval.
@@ -770,6 +783,19 @@ exports.approveLoadRequest = async (req, res, next) => {
           approvalNote: approvalNote || null,
         },
       });
+      // ADMIN-B2: opt-in reserve drawdown in the same transaction as the
+      // wallet credit, exactly as the operator path does. A shortfall
+      // (409 insufficient_credit_reserve) rolls the credit back with it,
+      // so stored value can never exceed the funded reserve through this
+      // console. Replays skip it: the original issuance already drew down.
+      if (!walletResult.replayed) {
+        await debitCreditReserveForIssuance(client, {
+          restaurantId: requestRow.restaurant_id,
+          amountCents: Number(requestRow.amount_cents || 0),
+          referenceType: 'issuance',
+          referenceId: String(requestId),
+        });
+      }
       const { rows: [updated] } = await client.query(
         `UPDATE food_customer_wallet_load_requests
             SET status = 'approved', approved_by_user_id = $1, approved_at = NOW(),

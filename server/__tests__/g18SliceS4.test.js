@@ -278,7 +278,7 @@ describe('G18-A2 support booking read is case-scoped and audited', () => {
     expect(audit[1][0]).toBe(AGENT_USER_ID);
   });
 
-  test('admin keeps the direct read, still audited', async () => {
+  test('admin with manage_support keeps the direct read, still audited', async () => {
     mockBookingDb();
     const res = resDouble();
     await supportController.getSupportBooking(bookingReq({ role: 'admin' }), res);

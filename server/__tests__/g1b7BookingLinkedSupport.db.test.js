@@ -576,8 +576,16 @@ describeDb('Group 1 checkpoint 5: booking-linked support + support-agent booking
   });
 
   test('G1-D14: platform support agent reads the linked tool booking', async () => {
-    const res = await request(app)
+    // ADMIN-B6: the agent leg is case-scoped for tool bookings too.
+    const noCase = await request(app)
       .get(`/api/support/tool-bookings/${toolBookingId}`)
+      .use(as(platformAgentUser));
+    expect(noCase.status).toBe(403);
+    expect(noCase.body.code).toBe('tool_booking_case_required');
+    const filed = await fileConversation(customer, { toolBookingId: String(toolBookingId) });
+    expect(filed.status).toBe(200);
+    const res = await request(app)
+      .get(`/api/support/tool-bookings/${toolBookingId}?conversation_id=${filed.body.ticketId}`)
       .use(as(platformAgentUser));
     expect(res.status).toBe(200);
     expect(res.body.toolBooking.id).toBe(toolBookingId);
@@ -605,11 +613,12 @@ describeDb('Group 1 checkpoint 5: booking-linked support + support-agent booking
     expect(res.status).toBe(403);
   });
 
-  test('G1-D14: unknown tool booking 404s for the agent', async () => {
+  test('G1-D14: unknown tool booking without a case is refused for the agent (no existence oracle)', async () => {
     const res = await request(app)
       .get('/api/support/tool-bookings/987654321')
       .use(as(platformAgentUser));
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('tool_booking_case_required');
   });
 
   test('helper-only support entry is unchanged: assigned helper files, stranger cannot', async () => {

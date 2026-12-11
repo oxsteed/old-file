@@ -259,6 +259,34 @@ async function listRules() {
   return rows;
 }
 
+// The hidden rule covering one concrete path, for the admin banner
+// (ADMIN-A7/D-1973): pattern matching, not substring search, so a dynamic
+// path (/helpers/abc123) resolves to its /helpers/:id rule and a path
+// under a section rule resolves to that section rule. An exact rule takes
+// precedence over a section rule (restoring the exact rule is the narrower
+// action; if the section still covers the page the banner re-resolves and
+// offers the section restore next), and a literal exact rule takes
+// precedence over a :param exact rule. Returns pattern/scope/who/when
+// only: never the reason, note, or hider id.
+async function findCoveringRule(rawPath) {
+  const { rows } = await db.query(
+    `SELECT r.pattern, r.scope, r.hidden_at,
+            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS hidden_by_name
+       FROM page_visibility_rules r
+       LEFT JOIN users u ON u.id = r.hidden_by
+      WHERE r.is_hidden = TRUE`,
+  );
+  const matching = rows.filter((rule) => ruleMatches(rule, rawPath));
+  const exact = matching
+    .filter((rule) => rule.scope !== 'section')
+    .sort((a, b) => paramCount(a.pattern) - paramCount(b.pattern));
+  return exact[0] || matching.find((rule) => rule.scope === 'section') || null;
+}
+
+function paramCount(pattern) {
+  return segmentsOf(pattern).filter((seg) => seg.startsWith(':')).length;
+}
+
 async function listAudit(limit) {
   const { rows } = await db.query(
     `SELECT a.id, a.action, a.pattern, a.scope, a.reason, a.note, a.created_at,
@@ -289,5 +317,6 @@ module.exports = {
   hideRule,
   restoreRule,
   listRules,
+  findCoveringRule,
   listAudit,
 };

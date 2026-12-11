@@ -18,6 +18,7 @@ const db = require('../db');
 const logger = require('../utils/logger');
 const { logAdminAction } = require('../services/auditService');
 const pageVisibility = require('../services/pageVisibility');
+const { hasGlobalGrant } = require('../middleware/adminAuth');
 
 const { REASONS } = pageVisibility;
 
@@ -212,6 +213,52 @@ exports.listAudit = async (req, res) => {
   } catch (err) {
     logger.error('pageVisibility audit error', { err, adminId: req.user?.id });
     return res.status(500).json({ error: 'Could not load audit entries.' });
+  }
+};
+
+// ─── GET /api/admin/page-visibility/banner?path= ─────────────────────────────
+// Read-only banner resolution for ANY admin (requireAdmin only, no grant:
+// ADMIN-A6/A7, D-1973). The banner renders for every admin on a hidden
+// page, so who/when and whether Restore can complete must not sit behind
+// manage_page_visibility, and the covering rule for a concrete path is
+// resolved by pattern match server-side (dynamic and section rules
+// included), never by substring search. The payload is deliberately
+// narrow: hidden, pattern, scope, hidden_by_name, hidden_at, can_restore.
+// Never the reason, note, or hider id; those stay behind the grant on the
+// search endpoint. can_restore mirrors the restore route exactly
+// (super-admin, or a global manage_page_visibility grant), so the banner
+// never renders a Restore control that cannot complete.
+
+exports.getBannerRule = async (req, res) => {
+  try {
+    const rawPath = typeof req.query.path === 'string' ? req.query.path.trim() : '';
+    if (!rawPath.startsWith('/') || rawPath.length > 2048) {
+      return res.status(400).json({ error: 'path must be an absolute path.' });
+    }
+    const canRestore = Boolean(req.isSuper || req.user?.role === 'super_admin')
+      || await hasGlobalGrant(req.user.id, 'manage_page_visibility');
+    const rule = await pageVisibility.findCoveringRule(rawPath);
+    if (!rule) {
+      return res.json({
+        hidden: false,
+        pattern: null,
+        scope: null,
+        hidden_by_name: null,
+        hidden_at: null,
+        can_restore: canRestore,
+      });
+    }
+    return res.json({
+      hidden: true,
+      pattern: rule.pattern,
+      scope: rule.scope,
+      hidden_by_name: rule.hidden_by_name || null,
+      hidden_at: rule.hidden_at || null,
+      can_restore: canRestore,
+    });
+  } catch (err) {
+    logger.error('pageVisibility banner error', { err, adminId: req.user?.id });
+    return res.status(500).json({ error: 'Could not load the hidden-page banner.' });
   }
 };
 
