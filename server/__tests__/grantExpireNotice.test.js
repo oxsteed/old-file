@@ -116,3 +116,56 @@ describe('changeGrant expire (D-1434, G17-B1)', () => {
     expect(mockClientCalls.some(({ sql }) => /UPDATE tool_rentals SET is_available/.test(sql))).toBe(true);
   });
 });
+
+describe('changeGrant audience kind and suspension listings (G17-B4, G17-B2)', () => {
+  const audienceKind = () => {
+    const call = mockClientCalls.find(({ sql }) => /INSERT INTO investor_reporting_audience_events/.test(sql));
+    return call ? call.params[2] : null;
+  };
+
+  test('expire of an investor.reporting grant records audience kind expired, never reinstated', async () => {
+    mockGrantRow = toolGrant({ capability: 'investor.reporting' });
+    const result = await changeGrant(REVIEWER, '1', {
+      action: 'expire', expectedVersion: 3, reasonCode: 'review_complete',
+    });
+    expect(result.status).toBe(200);
+    expect(audienceKind()).toBe('expired');
+  });
+
+  test('revoke, suspend and reinstate keep their truthful audience kinds', async () => {
+    for (const [action, status, kind] of [
+      ['revoke', 'active', 'removed'],
+      ['suspend', 'active', 'suspended'],
+      ['reinstate', 'suspended', 'reinstated'],
+    ]) {
+      mockClientCalls.length = 0;
+      mockGrantRow = toolGrant({ capability: 'investor.reporting', status, expires_at: null });
+      // eslint-disable-next-line no-await-in-loop
+      const result = await changeGrant(REVIEWER, '1', {
+        action, expectedVersion: 3, reasonCode: 'review_complete',
+      });
+      expect(result.status).toBe(200);
+      expect(audienceKind()).toBe(kind);
+    }
+  });
+
+  test('suspension does not unpublish tool listings and reinstatement does not re-publish them', async () => {
+    // G17-B2: suspension hides listings through the browse/booking grant
+    // checks (ownerGrantFilterSql requires an active grant) and
+    // reinstatement restores visibility. Neither transition flips
+    // is_available, so the follow-up hint must not claim a re-publish.
+    mockGrantRow = toolGrant({ expires_at: null });
+    await changeGrant(REVIEWER, '1', {
+      action: 'suspend', expectedVersion: 3, reasonCode: 'policy_not_met',
+    });
+    expect(mockClientCalls.some(({ sql }) => /UPDATE tool_rentals/.test(sql))).toBe(false);
+    mockClientCalls.length = 0;
+    mockGrantRow = toolGrant({ status: 'suspended', expires_at: null });
+    await changeGrant(REVIEWER, '1', {
+      action: 'reinstate', expectedVersion: 3, reasonCode: 'review_complete',
+    });
+    expect(mockClientCalls.some(({ sql }) => /UPDATE tool_rentals/.test(sql))).toBe(false);
+    // The reinstatement still opens its follow-up.
+    expect(mockClientCalls.some(({ sql }) => /INSERT INTO access_grant_change_followups/.test(sql))).toBe(true);
+  });
+});

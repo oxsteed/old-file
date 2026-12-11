@@ -297,6 +297,9 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
       `INSERT INTO access_grants (user_id, capability, subject_type, subject_key, status, provenance, policy_version, granted_by)
        VALUES ($1, 'lender.participate', 'self', 'self', 'active', 'invite', $2, $3)
        ON CONFLICT (user_id, capability, subject_key) DO UPDATE SET status = 'active', provenance = 'invite',
+         -- G17-B19: a fresh invite acceptance clears any past expires_at,
+         -- or the resolver keeps denying the invited lender.
+         expires_at = NULL,
          policy_version = EXCLUDED.policy_version, granted_by = EXCLUDED.granted_by, granted_at = NOW(),
          status_changed_at = NOW(), version = access_grants.version + 1, updated_at = NOW()`,
       [user.id, cap.version, row.send_approved_by || row.created_by],

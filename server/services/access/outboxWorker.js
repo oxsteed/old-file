@@ -16,7 +16,7 @@ const logger = require('../../utils/logger');
 
 const MAX_ATTEMPTS = 6;
 const BATCH = 100;
-const STATUS_URL = '/settings/applications';
+const STATUS_URL = '/settings/access';
 
 const CAPABILITY_LABELS = {
   en: { 'helper.offer_services': 'offering services', 'business.own': 'running a business', 'restaurant.own': 'running a restaurant', 'consultant.accept_paying_clients': 'consulting for paying clients', 'tool_owner.list_equipment': 'listing equipment', 'logistics.ship': 'shipping with OxSteed Logistics', 'investor.reporting': 'investor reporting', 'franchise.operate': 'franchise operations' },

@@ -11,7 +11,8 @@
  *   draft | submitted | in_review | needs_information | approved |
  *   declined | withdrawn | invited
  *
- * badgeCount counts needs-action items only: draft, needs_information, invited.
+ * badgeCount counts real asks only (D-1935): needs_information and invited.
+ * Drafts stay in the action group but never count toward the badge.
  * A failing source is skipped and reported in failedSources (partial: true).
  *
  * Pending sector invites (status 'sent') are deliberately excluded: they are
@@ -55,7 +56,7 @@ const CAPABILITY_SECTOR = Object.freeze({
 });
 
 // Where an approved capability is used day to day (mirrors the client's
-// USE_NOW_ROUTES on Settings → Applications).
+// USE_NOW_ROUTES on Settings Access).
 const USE_NOW_ROUTES = Object.freeze({
   'helper.offer_services': '/jobs',
   'business.own': '/business-hub',
@@ -171,7 +172,10 @@ async function loadAccessRequests(userId) {
               ORDER BY ir.round DESC LIMIT 1) AS response_due_at,
             (SELECT ir.question FROM access_information_requests ir
               WHERE ir.request_id = ar.id AND ir.status = 'open'
-              ORDER BY ir.round DESC LIMIT 1) AS reviewer_question
+              ORDER BY ir.round DESC LIMIT 1) AS reviewer_question,
+            (SELECT ir.template_key FROM access_information_requests ir
+              WHERE ir.request_id = ar.id AND ir.status = 'open'
+              ORDER BY ir.round DESC LIMIT 1) AS reviewer_question_template_key
        FROM access_requests ar
        LEFT JOIN LATERAL (
          SELECT cr.status FROM consulting_requests cr
@@ -251,7 +255,7 @@ async function loadFranchise(userId) {
 }
 
 function requestHref(id) {
-  return `/settings/applications?request=${encodeURIComponent(String(id))}`;
+  return `/settings/access?request=${encodeURIComponent(String(id))}`;
 }
 
 function buildItems({ requests, grants, invitations, provisioning, credit, franchise, resumes }) {
@@ -293,8 +297,13 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       decidedAt: iso(r.decided_at),
       reapplyAfter,
       canReapply,
-      publicReasonCode: r.public_reason_code || null,
+      // G17-A3 defensive read: a needs_information case has no decision
+      // reason, whatever a pre-fix row stored.
+      publicReasonCode: r.status === 'needs_information' ? null : (r.public_reason_code || null),
       reviewerPrompt: r.reviewer_question || r.information_request || null,
+      // G17-A4: the template key lets the client render the question in
+      // the applicant's language; reviewerPrompt stays the fallback.
+      reviewerPromptTemplateKey: r.reviewer_question_template_key || null,
       responseDueAt: iso(r.response_due_at),
       href: requestHref(r.id),
       openHref: status === 'approved' ? (USE_NOW_ROUTES[r.capability] || null) : null,
@@ -340,7 +349,7 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       publicReasonCode: publicGrantReasonCode(g.status_reason_code),
       reviewerPrompt: null,
       responseDueAt: null,
-      href: '/settings/applications',
+      href: '/settings/access',
       openHref: status === 'approved' ? (USE_NOW_ROUTES[g.capability] || null) : null,
       timeline: [],
     });
@@ -369,7 +378,7 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       publicReasonCode: null,
       reviewerPrompt: null,
       responseDueAt: null,
-      href: '/settings/applications',
+      href: '/settings/access',
       openHref: null,
       timeline: [],
     });
@@ -401,8 +410,8 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       reviewerPrompt: null,
       responseDueAt: null,
       href: resume.capability
-        ? `/settings/applications?apply=${encodeURIComponent(resume.capability)}`
-        : (resume.statusPath || '/settings/applications'),
+        ? `/settings/access?apply=${encodeURIComponent(resume.capability)}`
+        : (resume.statusPath || '/settings/access'),
       openHref: null,
       timeline: timelineFor({ createdAt: resume.createdAt, status: 'draft' }),
     });
@@ -431,7 +440,7 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       publicReasonCode: null,
       reviewerPrompt: null,
       responseDueAt: null,
-      href: '/settings/applications',
+      href: '/settings/access',
       openHref: status === 'approved' ? '/affiliate' : null,
       timeline: [],
     });

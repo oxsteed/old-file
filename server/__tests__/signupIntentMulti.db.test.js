@@ -126,10 +126,10 @@ ddescribe('signup intents are keyed by (user_id, intent) (real database)', () =>
       ['join_credit', '/credit/apply', 'domain_enrollment', null],
       ['join_partner', '/affiliate', 'domain_enrollment', null],
       ['join_workforce', '/learn', 'domain_enrollment', null],
-      ['request_reviewer', '/settings/applications', 'staff_provisioning', 'staff_reviewer'],
-      ['request_support', '/settings/applications', 'staff_provisioning', 'staff_support'],
-      ['request_operations', '/settings/applications', 'staff_provisioning', 'staff_operations'],
-      ['request_device', '/settings/applications', 'nonhuman_provisioning', 'service_account'],
+      ['request_reviewer', '/settings/access', 'staff_provisioning', 'staff_reviewer'],
+      ['request_support', '/settings/access', 'staff_provisioning', 'staff_support'],
+      ['request_operations', '/settings/access', 'staff_provisioning', 'staff_operations'],
+      ['request_device', '/settings/access', 'nonhuman_provisioning', 'service_account'],
     ];
     for (const [intent, statusPath, kind, provisioningKind] of handoffs) {
       const finalized = await signupIntent.finalize(user.id, { signup_intent: intent, signup_return_to: null });

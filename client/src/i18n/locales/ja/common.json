@@ -3952,6 +3952,7 @@
       }
     },
     "status": {
+      "open": "未対応",
       "draft": "下書き",
       "submitted": "提出済み",
       "in_review": "審査中",

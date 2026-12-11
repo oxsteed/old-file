@@ -29291,7 +29291,8 @@
           "changed": "Reporting access changed",
           "removed": "Reporting access removed",
           "suspended": "Reporting access suspended",
-          "reinstated": "Reporting access reinstated"
+          "reinstated": "Reporting access reinstated",
+          "expired": "Reporting access expired"
         }
       },
       "contact": {
@@ -53312,8 +53313,31 @@
   "access": {
     "title": "Access",
     "kicker": "OxSteed",
-    "lead": "You're signed in as a customer. Open an area that's ready, or apply for one that needs a few more details.",
+    "lead": "Open an area that is ready, finish what you started, or apply for an area that needs a few more details.",
     "leadGuest": "Sign in to see the areas you can use and any invites tied to your email.",
+      "settings": {
+        "identityNotVerified": "Identity not verified yet.",
+        "verifyIdentity": "Verify your identity",
+        "badgeNote_one": "The {{count}} here is the same {{count}} on the badge in your account menu. Drafts and applications in review are listed below, but only a reviewer request or an invitation counts toward that number.",
+        "badgeNote_other": "The {{count}} here is the same {{count}} on the badge in your account menu. Drafts and applications in review are listed below, but only a reviewer request or an invitation counts toward that number.",
+        "attentionEmpty": "Nothing needs your attention right now.",
+        "almostReadyTitle": "Almost ready",
+        "almostReadyLead": "Approved, but a setup step stands between you and using it.",
+        "almostReadyBadge": "Almost ready",
+        "whatNeeded": "What is needed: {{step}}.",
+        "ownershipHolds_one": "You own {{count}} business. Ownership holds this access, no application needed.",
+        "ownershipHolds_other": "You own {{count}} businesses. Ownership holds this access, no application needed.",
+        "approvedOn": "Approved {{date}}. Setup complete, nothing outstanding.",
+        "viewInvitation": "View invitation",
+        "nextStepOn": "{{step}} Started {{date}}.",
+        "nextStepDue": "{{step}} Due {{date}}.",
+        "nextStep": {
+          "draft": "Continue your application.",
+          "needsInfo": "Send what the reviewer asked for.",
+          "invited": "Accept or decline this invitation.",
+          "inReview": "In review. We will email you when there is a decision."
+        }
+      },
     "signIn": "Sign in",
     "createAccount": "Create an account",
     "invitedKicker": "You're invited",

@@ -170,7 +170,13 @@ export default function RequestEditor({ t, request, policy, defaultAnswers, onCh
       </h3>
       {request.informationRequest && (
         <p className="rounded-lg bg-amber-500/10 p-3 text-sm text-content" role="note">
-          <span className="font-medium">{t('progressiveAccess.reviewerAsked', { ns: NS })}</span> {request.informationRequest}
+          {/* G17-A4: a templated question renders from its key in the
+              applicant's language; the stored text (the reviewer's
+              wording, or a custom question) is the fallback. */}
+          <span className="font-medium">{t('progressiveAccess.reviewerAsked', { ns: NS })}</span>{' '}
+          {request.informationTemplateKey
+            ? t(`progressiveAccess.questionTemplates.${request.informationTemplateKey}.body`, { ns: NS, defaultValue: request.informationRequest })
+            : request.informationRequest}
           {request.informationDueAt && (
             <span className="block text-xs">
               {t('progressiveAccess.infoDue', { ns: NS, date: new Date(request.informationDueAt).toLocaleDateString() })}

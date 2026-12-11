@@ -407,4 +407,75 @@ ddescribe('reviewer track operations (real database, mounted routes)', () => {
     const denied = await as(plainCustomer).post('/api/admin/access-requests/reports/quality-samples', { periodDays: 30 });
     expect(denied.status).toBe(403);
   });
+
+  test('G17-B15: report totals and buckets cover the full scoped set, not the LIMITed list', async () => {
+    // Seed more rows than the page limit (2) in every report. Totals must
+    // exceed the list length and the bucket/group sums must reconcile
+    // with the totals, which the old page-derived math could not do.
+    for (let i = 0; i < 5; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await seedAccessRequest({ capability: 'helper.offer_services', submittedDaysAgo: 40 + i });
+    }
+    for (let i = 0; i < 3; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const waiting = await seedAccessRequest({ capability: 'helper.offer_services', status: 'needs_information', submittedDaysAgo: 9 + i });
+      // eslint-disable-next-line no-await-in-loop
+      await pool.query(
+        `INSERT INTO access_information_requests (request_id, round, template_key, question, asked_by, asked_at, due_at, status)
+         VALUES ($1, 1, 'service_area', 'Which service area will you cover?', $2, NOW() - INTERVAL '8 days', NOW() - INTERVAL '1 day', 'open')`,
+        [waiting.id, reviewer],
+      );
+    }
+    for (let i = 0; i < 4; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await seedProvisioning({ kind: 'device', status: 'pending', decidedDaysAgo: 0 });
+    }
+    for (let i = 0; i < 3; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await seedProvisioning({ kind: 'device', status: 'approved', decidedDaysAgo: 20 + i, issuanceStatus: 'pending', handoffDaysAgo: 9 + i });
+    }
+    // eslint-disable-next-line no-await-in-loop
+    await seedProvisioning({ kind: 'device', status: 'approved', decidedDaysAgo: 25, issuanceStatus: 'failed', handoffDaysAgo: 9 });
+
+    const age = await as(superAdmin).get('/api/admin/access-requests/reports/queue-age?limit=2');
+    expect(age.status).toBe(200);
+    expect(age.body.access.listLimit).toBe(2);
+    expect(age.body.access.oldest).toHaveLength(2);
+    expect(age.body.access.totals.actionable).toBeGreaterThan(2);
+    expect(age.body.access.oldestTruncated).toBe(true);
+    expect(age.body.access.waitingOnApplicant).toHaveLength(2);
+    expect(age.body.access.totals.waitingOnApplicant).toBeGreaterThan(2);
+    expect(age.body.access.waitingTruncated).toBe(true);
+    expect(age.body.access.totals.open)
+      .toBe(age.body.access.totals.actionable + age.body.access.totals.waitingOnApplicant);
+    const bucketSum = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
+    expect(bucketSum(age.body.access.countsByBucket)).toBe(age.body.access.totals.actionable);
+    expect(bucketSum(age.body.access.waitingOnApplicantCountsByBucket)).toBe(age.body.access.totals.waitingOnApplicant);
+    expect(age.body.access.byCapability.reduce((a, c) => a + c.total, 0)).toBe(age.body.access.totals.open);
+    const helper = age.body.access.byCapability.find((c) => c.capability === 'helper.offer_services');
+    expect(helper.total).toBeGreaterThan(2);
+    expect(helper.counts.over_30_days).toBeGreaterThanOrEqual(5);
+    expect(age.body.provisioning.oldest).toHaveLength(2);
+    expect(age.body.provisioning.totals.pending).toBeGreaterThan(2);
+    expect(age.body.provisioning.oldestTruncated).toBe(true);
+    expect(bucketSum(age.body.provisioning.countsByBucket)).toBe(age.body.provisioning.totals.pending);
+    expect(age.body.provisioning.byKind.reduce((a, k) => a + k.total, 0)).toBe(age.body.provisioning.totals.pending);
+
+    const pending = await as(superAdmin).get('/api/admin/access-requests/reports/pending-information?limit=2');
+    expect(pending.status).toBe(200);
+    expect(pending.body.cases).toHaveLength(2);
+    expect(pending.body.totals.cases).toBeGreaterThan(2);
+    expect(pending.body.totals.overdue).toBeGreaterThanOrEqual(3);
+    expect(pending.body.casesTruncated).toBe(true);
+    expect(pending.body.byTemplateQuestion.reduce((a, g) => a + g.cases, 0)).toBe(pending.body.totals.cases);
+    expect(pending.body.byTemplateQuestion.reduce((a, g) => a + g.overdue, 0)).toBe(pending.body.totals.overdue);
+
+    const delay = await as(superAdmin).get('/api/admin/access-requests/reports/provisioning-delay?limit=2');
+    expect(delay.status).toBe(200);
+    expect(delay.body.cases).toHaveLength(2);
+    expect(delay.body.totals.delayed).toBeGreaterThan(2);
+    expect(delay.body.totals.stalled).toBeGreaterThanOrEqual(3);
+    expect(delay.body.totals.failed).toBeGreaterThanOrEqual(1);
+    expect(delay.body.casesTruncated).toBe(true);
+  });
 });

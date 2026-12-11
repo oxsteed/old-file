@@ -6816,6 +6816,7 @@
       }
     },
     "status": {
+      "open": "Open",
       "draft": "Draft",
       "submitted": "Submitted",
       "in_review": "In review",
@@ -6941,7 +6942,8 @@
       "generic": "Something went wrong. Please try again.",
       "alreadyOpen": "You already have an open application for this.",
       "alreadyGranted": "You already have this access.",
-      "grantNotExpired": "Only a grant past its expiry can be marked expired. Revoke a live grant instead."
+      "grantNotExpired": "Only a grant past its expiry can be marked expired. Revoke a live grant instead.",
+      "grantInvalidTransition": "This access cannot do that right now. Reload and check its current status."
     },
     "openApplications": "Open applications",
     "admin": {
@@ -7148,7 +7150,7 @@
           "done": "Follow-up done"
         },
         "followupTitle": "Reinstatement follow-up",
-        "followupHint": "Reinstatement does not restore everything: tool listings stay unpublished until the owner re-publishes them. Confirm the holder is working again, then close this follow-up with a note.",
+        "followupHint": "Reinstatement restores access right away, including tool listing visibility. Confirm the holder knows they are back and is working again, then close this follow-up with a note.",
         "followupNotePlaceholder": "What did you confirm?",
         "followupComplete": "Close follow-up",
         "followupDone": "Follow-up closed.",
@@ -7267,6 +7269,7 @@
           "totals": "Delayed {{delayed}} · stalled {{stalled}} · failed {{failed}}"
         },
         "empty": "Nothing here yet.",
+        "listCapped": "Showing the oldest {{shown}} of {{total}}. Totals above cover the full queue.",
         "pending": {
           "byTemplate": "By template question",
           "cases": "Cases",
@@ -7498,7 +7501,8 @@
       "changed": "Audience changed",
       "removed": "Audience removed",
       "suspended": "Audience suspended",
-      "reinstated": "Audience reinstated"
+      "reinstated": "Audience reinstated",
+      "expired": "Audience expired"
     },
     "historyAudienceScope": "{{datasets}} · {{count}} entities"
   },

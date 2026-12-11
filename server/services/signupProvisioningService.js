@@ -14,6 +14,7 @@
  * is minted only by an explicit admin step, never by this row alone.
  */
 
+const { AsyncLocalStorage } = require('async_hooks');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const triage = require('./access/triage');
@@ -83,6 +84,11 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     escalationReason: row.escalation_reason || null,
     escalatedBy: row.escalated_by ? String(row.escalated_by) : null,
     canClaim: canAct && (!assignedId || isOwner),
+    // G17-A1: a claim reserves the decision. The owner (or a super_admin)
+    // may decide a claimed case; an unclaimed case stays decidable by any
+    // in-scope reviewer, mirroring the escalate gate (D-1038). Render hint
+    // only; decide() re-checks under the row lock.
+    canDecide: canAct && (!assignedId || isOwner || isSuper),
     canTransfer: canAct && !!assignedId && (isOwner || isSuper),
     canEscalate: canAct && (!assignedId || isOwner || isSuper),
     // D-1032/D-1033 (Group 17 slice 1): derived live at read time, never
@@ -142,6 +148,36 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
   };
 }
 
+/**
+ * G17-A15/A11: the applicant-shaped view. The escalation reason is an
+ * internal reviewer-to-reviewer explanation (D-1038), the handoff,
+ * acknowledgement and activation-verification notes are internal
+ * routing records, and reviewer identities (ids and the assigned
+ * reviewer's name) are never disclosed to the applicant, matching the
+ * access half and the receipt (D-1053). The decision note stays: it is
+ * the reason the applicant reads (D-1050). approvedScope stays: it is
+ * the manifest of what was granted to the applicant, the receipt's
+ * proof of the grant (D-1394), not an internal note. Routing state the
+ * applicant is notified about (owning team, issuance status, handoff
+ * and acknowledgment times) stays so they can watch the case move.
+ * Same keys as formatRow, withheld values nulled, so existing clients
+ * keep rendering.
+ */
+const APPLICANT_WITHHELD = Object.freeze([
+  'decidedBy', 'assignedReviewerId', 'assignedReviewerName', 'assignedAt',
+  'escalatedAt', 'escalationReason', 'escalatedBy',
+  'handoffBy', 'handoffNote', 'issuedBy',
+  'acknowledgedBy', 'acknowledgementNote',
+  'activationVerifiedBy', 'activationVerifiedNote',
+]);
+
+function formatApplicantRow(row) {
+  const view = formatRow(row);
+  if (!view) return view;
+  for (const key of APPLICANT_WITHHELD) view[key] = null;
+  return view;
+}
+
 function err(status, code, message) {
   const error = new Error(message);
   error.status = status;
@@ -150,6 +186,14 @@ function err(status, code, message) {
   return error;
 }
 
+// G17-A5: provisioning mutations honor Idempotency-Key through the same
+// wrapper as the access half (access_idempotency_keys, advisory lock,
+// fingerprint, stored response). The wrapper opens the transaction and
+// stores the response in it; withTx is reentrant through this context
+// so the mutation and its idempotency record commit atomically, never
+// one without the other.
+const txContext = new AsyncLocalStorage();
+
 /**
  * D-1052 (Group 17 slice 5, 874): every mutation runs in one
  * transaction with its history row, so a decision and its record can
@@ -157,6 +201,8 @@ function err(status, code, message) {
  * UPDATE; a rollback drops both.
  */
 async function withTx(work) {
+  const ambient = txContext.getStore();
+  if (ambient) return work(ambient);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -169,6 +215,21 @@ async function withTx(work) {
   } finally {
     client.release();
   }
+}
+
+/**
+ * G17-A5: run one provisioning mutation once per (actor, Idempotency-Key).
+ * Same key + same payload replays the stored response; same key +
+ * different payload is a 422. Without a key the mutation still runs in
+ * one transaction, exactly as before. Returns { replay, body }.
+ */
+async function idempotentMutation(actorId, idemKey, action, target, payload, work) {
+  const access = require('./access/accessService');
+  const result = await access._internal.idempotent(
+    actorId, idemKey, action, target, payload,
+    async (client) => ({ status: 200, body: await txContext.run(client, work) }),
+  );
+  return { replay: result.replay, body: result.body };
 }
 
 /**
@@ -189,7 +250,9 @@ async function writeHistory(client, row, { action, fromStatus = null, toStatus, 
 
 function conflictError(row, { reviewerId = null, scope = null } = {}) {
   const error = err(409, 'request_version_conflict', 'This request changed since you opened it.');
-  error.current = formatRow(row, { reviewer: reviewerId ? { id: reviewerId } : null, scope });
+  error.current = reviewerId
+    ? formatRow(row, { reviewer: { id: reviewerId }, scope })
+    : formatApplicantRow(row);
   return error;
 }
 
@@ -317,7 +380,7 @@ async function createRequest(userId, { kind, intent, note = null, intake = null 
     );
     if (rows.length) {
       await writeHistory(client, rows[0], { action: 'create', fromStatus: null, toStatus: 'pending', actorId: userId, actorType: 'applicant', note: cleanNote });
-      return { request: formatRow(rows[0]), created: true };
+      return { request: formatApplicantRow(rows[0]), created: true };
     }
     const existing = await client.query(
       `SELECT * FROM signup_provisioning_requests
@@ -325,7 +388,7 @@ async function createRequest(userId, { kind, intent, note = null, intake = null 
         ORDER BY created_at DESC LIMIT 1`,
       [userId, kind],
     );
-    return { request: formatRow(existing.rows[0]), created: false };
+    return { request: formatApplicantRow(existing.rows[0]), created: false };
   });
 }
 
@@ -350,7 +413,7 @@ async function completeIntake({ userId, id, intake }) {
     if (!row || String(row.user_id) !== String(userId)) throw err(404, 'not_found', 'Provisioning request not found.');
     if (row.status !== 'pending') {
       const error = err(409, 'invalid_transition', 'Only a pending request can update its intake.');
-      error.current = formatRow(row);
+      error.current = formatApplicantRow(row);
       throw error;
     }
     const sets = [];
@@ -364,7 +427,7 @@ async function completeIntake({ userId, id, intake }) {
       params.push(cleanIntake.environment);
       sets.push(`environment = $${params.length}`);
     }
-    if (!sets.length) return { request: formatRow(row) };
+    if (!sets.length) return { request: formatApplicantRow(row) };
     sets.push('version = version + 1', 'updated_at = NOW()');
     const { rows } = await client.query(
       `UPDATE signup_provisioning_requests SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
@@ -374,7 +437,7 @@ async function completeIntake({ userId, id, intake }) {
       action: 'intake_completed', fromStatus: 'pending', toStatus: 'pending',
       actorId: userId, actorType: 'applicant',
     });
-    return { request: formatRow(rows[0]) };
+    return { request: formatApplicantRow(rows[0]) };
   });
 }
 
@@ -383,7 +446,7 @@ async function listMine(userId) {
     `SELECT * FROM signup_provisioning_requests WHERE user_id = $1 ORDER BY created_at DESC`,
     [userId],
   );
-  return rows.map(formatRow);
+  return rows.map(formatApplicantRow);
 }
 
 /**
@@ -522,6 +585,14 @@ async function decide({ reviewerId, id, decision, note = null, expectedVersion =
     // as for the new claim/transfer/escalate actions below.
     if (String(existingRow.user_id) === String(reviewerId)) {
       throw err(403, 'self_review_forbidden', 'You cannot decide your own provisioning request.');
+    }
+    // G17-A1: a claim reserves the decision. Only the owner (or a
+    // super_admin) may decide a claimed case; an unclaimed case may be
+    // decided by any in-scope reviewer, mirroring the escalate gate
+    // (D-1038) so the pool flow keeps working.
+    if (existingRow.assigned_reviewer_id
+      && String(existingRow.assigned_reviewer_id) !== String(reviewerId) && !scope.isSuper) {
+      throw err(403, 'not_case_owner', 'Only the case owner or a super admin can decide it.');
     }
     // D-1050/D-1051: the body checks run after the authority checks, so
     // a forbidden caller gets the 403, never a validation 400.
@@ -1058,9 +1129,9 @@ async function getReceipt({ userId, id }) {
  * D-1054 (Group 17 slice 6, 876): correct the decision note on a decided
  * provisioning row. The note is the reason the applicant sees, so the
  * correction writes an `edit_decision_note` history row, updates the
- * row, and bumps the version. No re-notification: provisioning decisions
- * send no notice to re-send; the receipt is the disclosure surface and
- * it reads the corrected note. Only approved/declined rows have a note
+ * row, and bumps the version. No re-notification on a correction: the
+ * decide notice (G17-A2) already fired, and the receipt is the
+ * disclosure surface that reads the corrected note. Only approved/declined rows have a note
  * to correct.
  */
 async function editDecisionNote({ reviewerId, id, note, expectedVersion }) {
@@ -1369,12 +1440,12 @@ async function acknowledgeOwner({ userId, id, note = null, expectedVersion }) {
     if (row.version !== expectedVersion) throw conflictError(row);
     if (row.issuance_status !== 'issued') {
       const error = err(409, 'invalid_transition', 'Only a request whose issuance was reported can be acknowledged.');
-      error.current = formatRow(row);
+      error.current = formatApplicantRow(row);
       throw error;
     }
     if (row.owner_acknowledged_at) {
       const error = err(409, 'invalid_transition', 'Receipt has already been acknowledged.');
-      error.current = formatRow(row);
+      error.current = formatApplicantRow(row);
       throw error;
     }
     const cleanNote = note ? String(note).slice(0, 2000) : null;
@@ -1391,7 +1462,7 @@ async function acknowledgeOwner({ userId, id, note = null, expectedVersion }) {
       action: 'owner_acknowledged', fromStatus: row.status, toStatus: row.status,
       actorId: userId, actorType: 'applicant', note: cleanNote,
     });
-    return { request: formatRow(rows[0]) };
+    return { request: formatApplicantRow(rows[0]) };
   });
 }
 
@@ -1426,12 +1497,12 @@ async function verifyActivation({ userId, id, note = null, expectedVersion }) {
     if (row.version !== expectedVersion) throw conflictError(row);
     if (row.issuance_status !== 'issued') {
       const error = err(409, 'invalid_transition', 'Only a request whose issuance was reported can be verified.');
-      error.current = formatRow(row);
+      error.current = formatApplicantRow(row);
       throw error;
     }
     if (row.activation_verified_at) {
       const error = err(409, 'invalid_transition', 'Activation has already been verified.');
-      error.current = formatRow(row);
+      error.current = formatApplicantRow(row);
       throw error;
     }
     const cleanNote = note ? String(note).slice(0, 2000) : null;
@@ -1449,7 +1520,7 @@ async function verifyActivation({ userId, id, note = null, expectedVersion }) {
       action: 'activation_verified', fromStatus: row.status, toStatus: row.status,
       actorId: userId, actorType: 'applicant', note: cleanNote,
     });
-    return { request: formatRow(rows[0]) };
+    return { request: formatApplicantRow(rows[0]) };
   });
 }
 
@@ -1722,7 +1793,7 @@ async function getDisclosurePreview({ reviewerId, id }) {
   );
   const note = await privateNotes.getNote('provisioning', row.id);
   return {
-    applicantView: formatRow(row, { reviewer: { id: reviewerId }, scope }),
+    applicantView: formatApplicantRow(row),
     receipt,
     withheld: {
       privateNotePresent: note != null,
@@ -1814,4 +1885,4 @@ async function unlinkDuplicate({ reviewerId, id }) {
   });
 }
 
-module.exports = { KINDS, STATUSES, isKind, createRequest, completeIntake, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt, editDecisionNote, savePrivateNote, getDisclosurePreview, getRetention, handoff, setManifest, reportIssuance, acknowledgeOwner, verifyActivation, verifyActivationByTeam, acknowledge, fileException, resolveException, listExceptions, STALLED_DAYS };
+module.exports = { KINDS, STATUSES, isKind, idempotentMutation, createRequest, completeIntake, listMine, listQueue, decide, claim, transfer, escalate, listEligibleReviewers, getForReview, linkDuplicate, unlinkDuplicate, getReceipt, editDecisionNote, savePrivateNote, getDisclosurePreview, getRetention, handoff, setManifest, reportIssuance, acknowledgeOwner, verifyActivation, verifyActivationByTeam, acknowledge, fileException, resolveException, listExceptions, STALLED_DAYS };

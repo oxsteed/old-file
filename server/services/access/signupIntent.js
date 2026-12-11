@@ -28,22 +28,22 @@ const access = require('./accessService');
 // generic platform application form.
 const SIGNUP_ADMISSIONS = Object.freeze({
   find_help: Object.freeze({ kind: 'baseline', statusPath: '/dashboard' }),
-  offer_services: Object.freeze({ kind: 'platform_review', statusPath: '/settings/applications' }),
-  run_business: Object.freeze({ kind: 'platform_review', statusPath: '/settings/applications' }),
-  run_restaurant: Object.freeze({ kind: 'platform_review', statusPath: '/settings/applications' }),
+  offer_services: Object.freeze({ kind: 'platform_review', statusPath: '/settings/access' }),
+  run_business: Object.freeze({ kind: 'platform_review', statusPath: '/settings/access' }),
+  run_restaurant: Object.freeze({ kind: 'platform_review', statusPath: '/settings/access' }),
   join_business_team: Object.freeze({ kind: 'organization_invitation', statusPath: '/vortex' }),
   join_restaurant_team: Object.freeze({ kind: 'organization_invitation', statusPath: '/vortex' }),
-  ship_goods: Object.freeze({ kind: 'platform_review', statusPath: '/settings/applications' }),
-  consult: Object.freeze({ kind: 'platform_review', statusPath: '/settings/applications' }),
-  list_equipment: Object.freeze({ kind: 'platform_review', statusPath: '/settings/applications' }),
+  ship_goods: Object.freeze({ kind: 'platform_review', statusPath: '/settings/access' }),
+  consult: Object.freeze({ kind: 'platform_review', statusPath: '/settings/access' }),
+  list_equipment: Object.freeze({ kind: 'platform_review', statusPath: '/settings/access' }),
   franchise: Object.freeze({ kind: 'domain_enrollment', statusPath: '/franchise/apply' }),
   join_credit: Object.freeze({ kind: 'domain_enrollment', statusPath: '/credit/apply' }),
   join_partner: Object.freeze({ kind: 'domain_enrollment', statusPath: '/affiliate' }),
   join_workforce: Object.freeze({ kind: 'domain_enrollment', statusPath: '/learn' }),
-  request_reviewer: Object.freeze({ kind: 'staff_provisioning', statusPath: '/settings/applications' }),
-  request_support: Object.freeze({ kind: 'staff_provisioning', statusPath: '/settings/applications' }),
-  request_operations: Object.freeze({ kind: 'staff_provisioning', statusPath: '/settings/applications' }),
-  request_device: Object.freeze({ kind: 'nonhuman_provisioning', statusPath: '/settings/applications' }),
+  request_reviewer: Object.freeze({ kind: 'staff_provisioning', statusPath: '/settings/access' }),
+  request_support: Object.freeze({ kind: 'staff_provisioning', statusPath: '/settings/access' }),
+  request_operations: Object.freeze({ kind: 'staff_provisioning', statusPath: '/settings/access' }),
+  request_device: Object.freeze({ kind: 'nonhuman_provisioning', statusPath: '/settings/access' }),
 });
 
 // Intents whose handoff is a visible provisioning request on Applications

@@ -6,18 +6,18 @@ import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
 
 export const PERSONA_NAVIGATION_CATALOG = Object.freeze([
   { id: 'customer', variants: ['customer', 'restaurant_customer'], scope: 'personal', primary: 'home', setup: [], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
-  { id: 'helper', variants: ['helper', 'helper_pro', 'broker'], capability: 'helper.offer_services', scope: 'personal', primary: 'helper-dashboard', setup: ['/settings/applications'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
+  { id: 'helper', variants: ['helper', 'helper_pro', 'broker'], capability: 'helper.offer_services', scope: 'personal', primary: 'helper-dashboard', setup: ['/settings/access'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
   { id: 'business-owner', variants: ['business_owner'], capability: 'business.own', scope: 'business', primary: 'business-workspace', setup: ['/business-launch-status'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
-  { id: 'business-team', variants: ['business_manager', 'business_representative', 'business_employee', 'business_support_agent'], scope: 'business-membership', primary: 'business-workspace', setup: ['/settings/applications'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
+  { id: 'business-team', variants: ['business_manager', 'business_representative', 'business_employee', 'business_support_agent'], scope: 'business-membership', primary: 'business-workspace', setup: ['/settings/access'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
   { id: 'restaurant-owner', variants: ['restaurant_owner'], capability: 'restaurant.own', scope: 'restaurant', primary: 'restaurant-workspace', setup: ['/business-launch-status'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
-  { id: 'restaurant-team', variants: ['restaurant_manager', 'restaurant_staff', 'restaurant_runner'], scope: 'restaurant-location', primary: 'restaurant-workspace', setup: ['/settings/applications'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
-  { id: 'logistics', variants: ['logistics', 'delivery', 'dispatcher', 'driver'], capability: 'logistics.ship', scope: 'personal-or-assignment', primary: 'logistics', setup: ['/settings/applications'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
-  { id: 'consultant', variants: ['consultant'], capability: 'consultant.accept_paying_clients', scope: 'personal', primary: 'consulting', setup: ['/settings/applications'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
-  { id: 'equipment-owner', variants: ['tool_owner', 'equipment_owner'], capability: 'tool_owner.list_equipment', scope: 'personal', primary: 'equipment', setup: ['/settings/applications'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
-  { id: 'franchise', variants: ['franchise_operator', 'franchise_applicant'], capability: 'franchise.operate', scope: 'territory', primary: 'franchise', setup: ['/settings/applications'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
-  { id: 'investor-reporting', variants: ['investor'], capability: 'investor.reporting', scope: 'reporting-audience', primary: 'investor-reporting', setup: ['/settings/applications'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
-  { id: 'credit-participant', variants: ['credit_participant', 'credit_member'], scope: 'credit-account', primary: 'credit', setup: ['/settings/applications'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
-  { id: 'partner-affiliate', variants: ['partner', 'affiliate'], scope: 'personal-or-partner', primary: 'partner', setup: ['/settings/applications'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
+  { id: 'restaurant-team', variants: ['restaurant_manager', 'restaurant_staff', 'restaurant_runner'], scope: 'restaurant-location', primary: 'restaurant-workspace', setup: ['/settings/access'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
+  { id: 'logistics', variants: ['logistics', 'delivery', 'dispatcher', 'driver'], capability: 'logistics.ship', scope: 'personal-or-assignment', primary: 'logistics', setup: ['/settings/access'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
+  { id: 'consultant', variants: ['consultant'], capability: 'consultant.accept_paying_clients', scope: 'personal', primary: 'consulting', setup: ['/settings/access'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
+  { id: 'equipment-owner', variants: ['tool_owner', 'equipment_owner'], capability: 'tool_owner.list_equipment', scope: 'personal', primary: 'equipment', setup: ['/settings/access'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
+  { id: 'franchise', variants: ['franchise_operator', 'franchise_applicant'], capability: 'franchise.operate', scope: 'territory', primary: 'franchise', setup: ['/settings/access'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
+  { id: 'investor-reporting', variants: ['investor'], capability: 'investor.reporting', scope: 'reporting-audience', primary: 'investor-reporting', setup: ['/settings/access'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
+  { id: 'credit-participant', variants: ['credit_participant', 'credit_member'], scope: 'credit-account', primary: 'credit', setup: ['/settings/access'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
+  { id: 'partner-affiliate', variants: ['partner', 'affiliate'], scope: 'personal-or-partner', primary: 'partner', setup: ['/settings/access'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
   { id: 'workforce-learning', variants: ['workforce', 'learner', 'instructor'], scope: 'personal-or-program', primary: 'learn', setup: ['/learn'], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
   { id: 'reviewer', variants: ['reviewer'], scope: 'staff', primary: 'staff-shell', setup: [], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
   { id: 'support-agent', variants: ['support_agent'], scope: 'staff', primary: 'staff-shell', setup: [], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
@@ -280,8 +280,9 @@ export function deriveAdaptiveNavigation(projection, { showSupportWorkspace = fa
     // Account menu: Profile opens the dashboard profile editor tab.
     link('profile', '/dashboard?tab=editprofile', 'nav.profile', { section: 'lead' }),
     link('foodOrders', '/orders', 'nav.foodOrders', { section: 'ordersWork' }),
-    link('applications', '/settings/applications', 'nav.myApplications'),
-    link('access', '/access', 'nav.access', { section: 'lead' }),
+    // One Access row: the authenticated Settings Access surface absorbs
+    // applications. /access stays the public guest front door (footer).
+    link('access', '/settings/access', 'nav.access', { section: 'lead' }),
     // G-9: these pages have no grant behind them, so they live in the
     // customer baseline, not behind a persona capability. They are reachable
     // for every signed-in account and promise no access.
@@ -311,7 +312,7 @@ export function deriveAdaptiveNavigation(projection, { showSupportWorkspace = fa
     addUnique(account, link('browseJobs', '/jobs', 'nav.browseJobs', { protected: true, section: 'ordersWork' }));
     addUnique(account, link('myWork', '/helper-dashboard', 'nav.myWork', { protected: true, section: 'ordersWork' }));
   } else if (hasCapability(projection, 'helper.offer_services')) {
-    addUnique(account, link('helperSetup', '/settings/applications', 'nav.myApplications'));
+    addUnique(account, link('helperSetup', '/settings/access', 'nav.access'));
   }
   if (approved('consultant.accept_paying_clients')) addUnique(account, link('consultantReferrals', '/consulting/contractor-dashboard', 'consultantContractorDashboard.page.title', { protected: true, section: 'ordersWork' }));
   if (approved('logistics.ship')) {

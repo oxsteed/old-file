@@ -75,12 +75,15 @@ function displayName(u) {
   return name || u.email || null;
 }
 
-function bucketKey(ageSeconds) {
-  const days = (ageSeconds || 0) / 86400;
-  if (days < 1) return 'under_1_day';
-  if (days < 7) return '1_to_7_days';
-  if (days < 30) return '7_to_30_days';
-  return 'over_30_days';
+// G17-B15: the AGE_BUCKETS boundaries (D-1074) in SQL, so report
+// totals and buckets aggregate over the full scoped set. The LIMIT
+// applies only to the oldest/cases sample lists, which the payload
+// labels as capped (listLimit plus a truncated flag per list).
+function bucketSql(tsExpr) {
+  return `CASE WHEN ${tsExpr} > NOW() - INTERVAL '1 day' THEN 'under_1_day'
+               WHEN ${tsExpr} > NOW() - INTERVAL '7 days' THEN '1_to_7_days'
+               WHEN ${tsExpr} > NOW() - INTERVAL '30 days' THEN '7_to_30_days'
+               ELSE 'over_30_days' END`;
 }
 
 function emptyBuckets() {
@@ -109,7 +112,29 @@ async function queueAgeReport(user, { limit = 50 } = {}) {
   const caps = [...scoped.caps];
   const kinds = [...scoped.kinds];
 
-  const accessRows = caps.length ? (await pool.query(
+  // G17-B15: totals, buckets and byCapability/byKind come from SQL
+  // aggregates over the full scoped set (same capability/kind and
+  // status predicates as the lists below). Only the oldest and
+  // waiting lists are LIMITed samples, labelled capped in the payload.
+  const accessAgg = caps.length ? (await pool.query(
+    `SELECT capability, status, ${bucketSql('COALESCE(submitted_at, created_at)')} AS bucket,
+            COUNT(*)::int AS n
+       FROM access_requests
+      WHERE capability = ANY($1::text[])
+        AND status IN ('submitted', 'in_review', 'needs_information')
+      GROUP BY capability, status, bucket`,
+    [caps],
+  )).rows : [];
+  const accessOldestPerCap = caps.length ? (await pool.query(
+    `SELECT DISTINCT ON (capability) capability, id, submitted_at,
+            EXTRACT(EPOCH FROM (NOW() - COALESCE(submitted_at, created_at)))::int AS age_seconds
+       FROM access_requests
+      WHERE capability = ANY($1::text[])
+        AND status IN ('submitted', 'in_review', 'needs_information')
+      ORDER BY capability, COALESCE(submitted_at, created_at) ASC, id ASC`,
+    [caps],
+  )).rows : [];
+  const accessList = async (statuses) => (caps.length ? (await pool.query(
     `SELECT r.id, r.capability, r.status, r.submitted_at, r.created_at,
             EXTRACT(EPOCH FROM (NOW() - COALESCE(r.submitted_at, r.created_at)))::int AS age_seconds,
             NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS applicant_name,
@@ -118,12 +143,32 @@ async function queueAgeReport(user, { limit = 50 } = {}) {
        JOIN users u ON u.id = r.applicant_id
        LEFT JOIN users a ON a.id = r.assigned_reviewer_id
       WHERE r.capability = ANY($1::text[])
-        AND r.status IN ('submitted', 'in_review', 'needs_information')
+        AND r.status = ANY($2::text[])
       ORDER BY COALESCE(r.submitted_at, r.created_at) ASC, r.id ASC
-      LIMIT $2`,
-    [caps, lim],
-  )).rows : [];
+      LIMIT $3`,
+    [caps, statuses, lim],
+  )).rows : []);
+  // D-1074: needs-information cases wait on the applicant, not the
+  // reviewer. They are listed separately so the stale queue is reviewer
+  // work waiting, and their age is still shown.
+  const actionableRows = await accessList(['submitted', 'in_review']);
+  const waitingRows = await accessList(['needs_information']);
 
+  const provAgg = kinds.length ? (await pool.query(
+    `SELECT kind, ${bucketSql('created_at')} AS bucket, COUNT(*)::int AS n
+       FROM signup_provisioning_requests
+      WHERE kind = ANY($1::text[]) AND status = 'pending'
+      GROUP BY kind, bucket`,
+    [kinds],
+  )).rows : [];
+  const provOldestPerKind = kinds.length ? (await pool.query(
+    `SELECT DISTINCT ON (kind) kind, id, created_at,
+            EXTRACT(EPOCH FROM (NOW() - created_at))::int AS age_seconds
+       FROM signup_provisioning_requests
+      WHERE kind = ANY($1::text[]) AND status = 'pending'
+      ORDER BY kind, created_at ASC, id ASC`,
+    [kinds],
+  )).rows : [];
   const provRows = kinds.length ? (await pool.query(
     `SELECT r.id, r.kind, r.status, r.created_at,
             EXTRACT(EPOCH FROM (NOW() - r.created_at))::int AS age_seconds,
@@ -136,63 +181,70 @@ async function queueAgeReport(user, { limit = 50 } = {}) {
     [kinds, lim],
   )).rows : [];
 
-  const bucketAccess = (rows) => {
-    const counts = emptyBuckets();
-    for (const r of rows) counts[bucketKey(r.age_seconds)] += 1;
-    return counts;
-  };
-
   const byCapability = {};
   for (const cap of caps) byCapability[cap] = { capability: cap, counts: emptyBuckets(), total: 0, oldest: null };
-  for (const r of accessRows) {
+  const actionableCounts = emptyBuckets();
+  const waitingCounts = emptyBuckets();
+  let openTotal = 0;
+  let actionableTotal = 0;
+  let waitingTotal = 0;
+  for (const r of accessAgg) {
     const b = byCapability[r.capability];
-    b.counts[bucketKey(r.age_seconds)] += 1;
-    b.total += 1;
-    if (!b.oldest) b.oldest = { id: String(r.id), ageSeconds: r.age_seconds, submittedAt: r.submitted_at };
+    if (b) { b.counts[r.bucket] += r.n; b.total += r.n; }
+    openTotal += r.n;
+    if (r.status === 'needs_information') { waitingCounts[r.bucket] += r.n; waitingTotal += r.n; }
+    else { actionableCounts[r.bucket] += r.n; actionableTotal += r.n; }
+  }
+  for (const r of accessOldestPerCap) {
+    const b = byCapability[r.capability];
+    if (b) b.oldest = { id: String(r.id), ageSeconds: r.age_seconds, submittedAt: r.submitted_at };
   }
   const byKind = {};
   for (const kind of kinds) byKind[kind] = { kind, counts: emptyBuckets(), total: 0, oldest: null };
-  for (const r of provRows) {
+  const provCounts = emptyBuckets();
+  let provTotal = 0;
+  for (const r of provAgg) {
     const b = byKind[r.kind];
-    b.counts[bucketKey(r.age_seconds)] += 1;
-    b.total += 1;
-    if (!b.oldest) b.oldest = { id: String(r.id), ageSeconds: r.age_seconds, createdAt: r.created_at };
+    if (b) { b.counts[r.bucket] += r.n; b.total += r.n; }
+    provCounts[r.bucket] += r.n;
+    provTotal += r.n;
+  }
+  for (const r of provOldestPerKind) {
+    const b = byKind[r.kind];
+    if (b) b.oldest = { id: String(r.id), ageSeconds: r.age_seconds, createdAt: r.created_at };
   }
 
-  // D-1074: needs-information cases wait on the applicant, not the
-  // reviewer. They are listed separately so the stale queue is reviewer
-  // work waiting, and their age is still shown.
-  const waiting = accessRows.filter((r) => r.status === 'needs_information');
-  const actionable = accessRows.filter((r) => r.status !== 'needs_information');
+  const accessView = (r) => ({
+    id: String(r.id), capability: r.capability, status: r.status,
+    ageSeconds: r.age_seconds, submittedAt: r.submitted_at,
+    applicantName: r.applicant_name || null, assignedReviewerName: r.assigned_reviewer_name || null,
+  });
 
   return {
     generatedAt: new Date().toISOString(),
     buckets: AGE_BUCKETS.map((b) => b.key),
     access: {
-      totals: { open: accessRows.length, actionable: actionable.length, waitingOnApplicant: waiting.length },
-      countsByBucket: bucketAccess(actionable),
-      waitingOnApplicantCountsByBucket: bucketAccess(waiting),
+      totals: { open: openTotal, actionable: actionableTotal, waitingOnApplicant: waitingTotal },
+      countsByBucket: actionableCounts,
+      waitingOnApplicantCountsByBucket: waitingCounts,
       byCapability: Object.values(byCapability),
-      oldest: actionable.map((r) => ({
-        id: String(r.id), capability: r.capability, status: r.status,
-        ageSeconds: r.age_seconds, submittedAt: r.submitted_at,
-        applicantName: r.applicant_name || null, assignedReviewerName: r.assigned_reviewer_name || null,
-      })),
-      waitingOnApplicant: waiting.map((r) => ({
-        id: String(r.id), capability: r.capability, status: r.status,
-        ageSeconds: r.age_seconds, submittedAt: r.submitted_at,
-        applicantName: r.applicant_name || null, assignedReviewerName: r.assigned_reviewer_name || null,
-      })),
+      oldest: actionableRows.map(accessView),
+      waitingOnApplicant: waitingRows.map(accessView),
+      listLimit: lim,
+      oldestTruncated: actionableTotal > actionableRows.length,
+      waitingTruncated: waitingTotal > waitingRows.length,
     },
     provisioning: {
-      totals: { pending: provRows.length },
-      countsByBucket: bucketAccess(provRows),
+      totals: { pending: provTotal },
+      countsByBucket: provCounts,
       byKind: Object.values(byKind),
       oldest: provRows.map((r) => ({
         id: String(r.id), kind: r.kind, status: r.status,
         ageSeconds: r.age_seconds, createdAt: r.created_at,
         applicantName: r.applicant_name || null,
       })),
+      listLimit: lim,
+      oldestTruncated: provTotal > provRows.length,
     },
   };
 }
@@ -297,9 +349,37 @@ async function pendingInformationSummary(user, { limit = 50 } = {}) {
   if (!caps.length) {
     return {
       generatedAt: new Date().toISOString(), totals: { cases: 0, overdue: 0 },
-      byTemplateQuestion: [], cases: [],
+      byTemplateQuestion: [], cases: [], listLimit: lim, casesTruncated: false,
     };
   }
+  // G17-B15: totals and the by-template groups aggregate over the full
+  // scoped set; only the cases list is a LIMITed sample, labelled capped.
+  // D-1076/D-1046: overdue is derived live, never stored. D-1076: a case
+  // with no round row (asked before rounds existed) groups under a null
+  // templateKey, never dropped.
+  const { rows: aggRows } = await pool.query(
+    `SELECT info.template_key AS template_key,
+            (ARRAY_AGG(info.question ORDER BY info.due_at ASC NULLS LAST, r.id ASC))[1] AS question,
+            COUNT(*)::int AS cases,
+            COUNT(*) FILTER (WHERE info.due_at IS NOT NULL AND info.due_at < NOW())::int AS overdue
+       FROM access_requests r
+       LEFT JOIN LATERAL (
+         SELECT template_key, question, due_at
+           FROM access_information_requests
+          WHERE request_id = r.id AND status = 'open'
+          ORDER BY round DESC LIMIT 1
+       ) info ON TRUE
+      WHERE r.capability = ANY($1::text[]) AND r.status = 'needs_information'
+      GROUP BY info.template_key`,
+    [caps],
+  );
+  const byTemplateQuestion = aggRows
+    .map((r) => ({ templateKey: r.template_key || null, question: r.question || null, cases: r.cases, overdue: r.overdue }))
+    .sort((a, b) => b.cases - a.cases);
+  const totals = {
+    cases: byTemplateQuestion.reduce((sum, g) => sum + g.cases, 0),
+    overdue: byTemplateQuestion.reduce((sum, g) => sum + g.overdue, 0),
+  };
   const { rows } = await pool.query(
     `SELECT r.id, r.capability, r.status, r.submitted_at,
             info.round AS round, info.template_key AS template_key,
@@ -322,37 +402,26 @@ async function pendingInformationSummary(user, { limit = 50 } = {}) {
     [caps, lim],
   );
   const now = Date.now();
-  const cases = rows.map((r) => {
-    // D-1076/D-1046: overdue is derived live, never stored.
-    const overdue = Boolean(r.due_at && new Date(r.due_at).getTime() < now);
-    return {
-      id: String(r.id), capability: r.capability, status: r.status,
-      applicantName: r.applicant_name || null,
-      assignedReviewerName: r.assigned_reviewer_name || null,
-      submittedAt: r.submitted_at,
-      round: r.round || null,
-      templateKey: r.template_key || null,
-      question: r.question || null,
-      askedAt: r.asked_at || null,
-      dueAt: r.due_at || null,
-      overdue,
-      reminderCount: r.reminder_count || 0,
-    };
-  });
-  const byTemplate = {};
-  for (const c of cases) {
-    // D-1076: a case with no round row (asked before rounds existed)
-    // is listed under an untemplated group, never dropped.
-    const key = c.templateKey || 'untemplated';
-    const g = (byTemplate[key] ||= { templateKey: c.templateKey, question: c.question, cases: 0, overdue: 0 });
-    g.cases += 1;
-    if (c.overdue) g.overdue += 1;
-  }
+  const cases = rows.map((r) => ({
+    id: String(r.id), capability: r.capability, status: r.status,
+    applicantName: r.applicant_name || null,
+    assignedReviewerName: r.assigned_reviewer_name || null,
+    submittedAt: r.submitted_at,
+    round: r.round || null,
+    templateKey: r.template_key || null,
+    question: r.question || null,
+    askedAt: r.asked_at || null,
+    dueAt: r.due_at || null,
+    overdue: Boolean(r.due_at && new Date(r.due_at).getTime() < now),
+    reminderCount: r.reminder_count || 0,
+  }));
   return {
     generatedAt: new Date().toISOString(),
-    totals: { cases: cases.length, overdue: cases.filter((c) => c.overdue).length },
-    byTemplateQuestion: Object.values(byTemplate).sort((a, b) => b.cases - a.cases),
+    totals,
+    byTemplateQuestion,
     cases,
+    listLimit: lim,
+    casesTruncated: totals.cases > cases.length,
   };
 }
 
@@ -366,9 +435,28 @@ async function provisioningDelayReport(user, { limit = 50 } = {}) {
     return {
       generatedAt: new Date().toISOString(),
       totals: { delayed: 0, stalled: 0, failed: 0 },
-      cases: [],
+      cases: [], listLimit: lim, casesTruncated: false,
     };
   }
+  // G17-B15: totals aggregate over the full scoped set; only the cases
+  // list is a LIMITed sample, labelled capped. D-1077/D-1063: stalled is
+  // pending issuance more than 7 days since handoff; failed is a failed
+  // issuance still on the list until the team reports issued.
+  const { rows: aggRows } = await pool.query(
+    `SELECT COUNT(*)::int AS delayed,
+            COUNT(*) FILTER (WHERE issuance_status = 'pending'
+                               AND handoff_at IS NOT NULL
+                               AND handoff_at < NOW() - INTERVAL '7 days')::int AS stalled,
+            COUNT(*) FILTER (WHERE issuance_status = 'failed')::int AS failed
+       FROM signup_provisioning_requests
+      WHERE kind = ANY($1::text[])
+        AND status = 'approved'
+        AND issuance_status <> 'issued'`,
+    [kinds],
+  );
+  const totals = {
+    delayed: aggRows[0].delayed, stalled: aggRows[0].stalled, failed: aggRows[0].failed,
+  };
   const { rows } = await pool.query(
     `SELECT r.id, r.kind, r.status, r.issuance_status, r.owning_team,
             r.decided_at, r.handoff_at, r.issued_at,
@@ -388,29 +476,22 @@ async function provisioningDelayReport(user, { limit = 50 } = {}) {
     [kinds, lim],
   );
   const now = Date.now();
-  const cases = rows.map((r) => {
-    // D-1077/D-1063: stalled is pending issuance more than 7 days since
-    // handoff. A failed issuance is on the list until the team reports
-    // issued; its open exception is what marks it failed, not merely slow.
-    const stalled = r.issuance_status === 'pending' && r.handoff_at
+  const cases = rows.map((r) => ({
+    id: String(r.id), kind: r.kind, status: r.status,
+    issuanceStatus: r.issuance_status, owningTeam: r.owning_team || null,
+    decidedAt: r.decided_at, handoffAt: r.handoff_at || null,
+    delaySeconds: r.delay_seconds,
+    openExceptions: r.open_exceptions,
+    stalled: r.issuance_status === 'pending' && r.handoff_at
       ? (now - new Date(r.handoff_at).getTime()) > 7 * 86400 * 1000
-      : false;
-    return {
-      id: String(r.id), kind: r.kind, status: r.status,
-      issuanceStatus: r.issuance_status, owningTeam: r.owning_team || null,
-      decidedAt: r.decided_at, handoffAt: r.handoff_at || null,
-      delaySeconds: r.delay_seconds,
-      openExceptions: r.open_exceptions, stalled,
-    };
-  });
+      : false,
+  }));
   return {
     generatedAt: new Date().toISOString(),
-    totals: {
-      delayed: cases.length,
-      stalled: cases.filter((c) => c.stalled).length,
-      failed: cases.filter((c) => c.issuanceStatus === 'failed').length,
-    },
+    totals,
     cases,
+    listLimit: lim,
+    casesTruncated: totals.delayed > cases.length,
   };
 }
 

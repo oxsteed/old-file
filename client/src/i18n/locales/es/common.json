@@ -6816,6 +6816,7 @@
       }
     },
     "status": {
+      "open": "Abiertas",
       "draft": "Borrador",
       "submitted": "Enviada",
       "in_review": "En revisión",
@@ -6941,7 +6942,8 @@
       "generic": "Algo salió mal. Inténtalo de nuevo.",
       "alreadyOpen": "Ya tienes una solicitud abierta para esto.",
       "alreadyGranted": "Ya tienes este acceso.",
-      "grantNotExpired": "Solo un permiso que ya venció puede marcarse como vencido. Revoca un permiso activo en su lugar."
+      "grantNotExpired": "Solo un permiso que ya venció puede marcarse como vencido. Revoca un permiso activo en su lugar.",
+      "grantInvalidTransition": "Este acceso no puede hacer eso ahora. Recarga y comprueba su estado actual."
     },
     "openApplications": "Abrir solicitudes",
     "admin": {
@@ -7148,7 +7150,7 @@
           "done": "Seguimiento completado"
         },
         "followupTitle": "Seguimiento de restablecimiento",
-        "followupHint": "El restablecimiento no restaura todo: los anuncios de herramientas siguen sin publicarse hasta que el propietario los vuelva a publicar. Confirma que el titular vuelve a trabajar y cierra este seguimiento con una nota.",
+        "followupHint": "El restablecimiento restaura el acceso de inmediato, incluida la visibilidad de los anuncios de herramientas. Confirma que el titular sabe que ha vuelto y que trabaja de nuevo, y cierra este seguimiento con una nota.",
         "followupNotePlaceholder": "¿Qué confirmaste?",
         "followupComplete": "Cerrar seguimiento",
         "followupDone": "Seguimiento cerrado.",
@@ -7267,6 +7269,7 @@
           "totals": "Retrasadas {{delayed}} · estancadas {{stalled}} · fallidas {{failed}}"
         },
         "empty": "Nada por aquí todavía.",
+        "listCapped": "Se muestran los {{shown}} más antiguos de {{total}}. Los totales anteriores cubren toda la cola.",
         "pending": {
           "byTemplate": "Por pregunta de plantilla",
           "cases": "Casos",
@@ -7498,7 +7501,8 @@
       "changed": "Audiencia cambiada",
       "removed": "Audiencia retirada",
       "suspended": "Audiencia suspendida",
-      "reinstated": "Audiencia restablecida"
+      "reinstated": "Audiencia restablecida",
+      "expired": "Audiencia vencida"
     },
     "historyAudienceScope": "{{datasets}} · {{count}} entidades"
   },

@@ -29291,7 +29291,8 @@
           "changed": "Acceso a informes cambiado",
           "removed": "Acceso a informes retirado",
           "suspended": "Acceso a informes suspendido",
-          "reinstated": "Acceso a informes restablecido"
+          "reinstated": "Acceso a informes restablecido",
+          "expired": "Acceso a informes vencido"
         }
       },
       "contact": {
@@ -53312,8 +53313,31 @@
   "access": {
     "title": "Acceso",
     "kicker": "OxSteed",
-    "lead": "Iniciaste sesión como cliente. Abre un área que ya está lista, o solicita una que necesita algunos datos más.",
+    "lead": "Abre un área que ya está lista, termina lo que empezaste o solicita un área que necesita algunos detalles más.",
     "leadGuest": "Inicia sesión para ver las áreas que puedes usar y las invitaciones vinculadas a tu correo.",
+      "settings": {
+        "identityNotVerified": "Tu identidad aún no está verificada.",
+        "verifyIdentity": "Verifica tu identidad",
+        "badgeNote_one": "El {{count}} de aquí es el mismo {{count}} de la insignia en el menú de tu cuenta. Los borradores y las solicitudes en revisión aparecen abajo, pero solo una solicitud de un revisor o una invitación cuenta para ese número.",
+        "badgeNote_other": "El {{count}} de aquí es el mismo {{count}} de la insignia en el menú de tu cuenta. Los borradores y las solicitudes en revisión aparecen abajo, pero solo una solicitud de un revisor o una invitación cuenta para ese número.",
+        "attentionEmpty": "Nada necesita tu atención ahora mismo.",
+        "almostReadyTitle": "Casi listo",
+        "almostReadyLead": "Aprobado, pero un paso de configuración te separa de poder usarlo.",
+        "almostReadyBadge": "Casi listo",
+        "whatNeeded": "Lo que se necesita: {{step}}.",
+        "ownershipHolds_one": "Eres propietario de {{count}} negocio. La propiedad mantiene este acceso, no necesitas una solicitud.",
+        "ownershipHolds_other": "Eres propietario de {{count}} negocios. La propiedad mantiene este acceso, no necesitas una solicitud.",
+        "approvedOn": "Aprobado el {{date}}. Configuración completa, nada pendiente.",
+        "viewInvitation": "Ver invitación",
+        "nextStepOn": "{{step}} Iniciado el {{date}}.",
+        "nextStepDue": "{{step}} Vence el {{date}}.",
+        "nextStep": {
+          "draft": "Continúa tu solicitud.",
+          "needsInfo": "Envía lo que pidió el revisor.",
+          "invited": "Acepta o rechaza esta invitación.",
+          "inReview": "En revisión. Te enviaremos un correo cuando haya una decisión."
+        }
+      },
     "signIn": "Iniciar sesión",
     "createAccount": "Crear una cuenta",
     "invitedKicker": "Tienes una invitación",

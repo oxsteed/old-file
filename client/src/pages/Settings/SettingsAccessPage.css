@@ -1,0 +1,61 @@
+/* Settings Access additions. Tokens come from AccessPage.css (.access-page),
+   imported by SettingsAccessPage itself so direct loads are styled. */
+.settings-access-page {
+  width: 100%;
+  padding-top: 0;
+}
+.settings-access-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.settings-access-email { font-weight: 700; color: var(--access-text); overflow-wrap: anywhere; }
+.settings-access-verified {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--access-ok); font-weight: 600; font-size: 14px;
+}
+.settings-access-unverified { color: var(--access-muted); font-size: 14px; }
+.settings-access-unverified a { color: var(--access-action); font-weight: 600; }
+.settings-access-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 26px; height: 26px; padding: 0 8px; margin-inline-start: 10px;
+  border-radius: 999px; background: var(--access-soft); color: var(--access-action);
+  font-size: 14px; font-weight: 800; vertical-align: middle;
+}
+.settings-access-note { color: var(--access-muted); font-size: 14px; margin: -6px 0 16px; max-width: 820px; }
+.settings-access-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.settings-access-row {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  border: 1px solid var(--access-line); border-radius: 16px; padding: 16px 18px;
+  background: var(--access-card);
+}
+.settings-access-row-main { display: flex; flex-direction: column; gap: 6px; min-width: min(320px, 100%); flex: 1; }
+.settings-access-row-main strong { font-size: 16px; color: var(--access-text); }
+.settings-access-row-main .access-badge { align-self: flex-start; }
+.settings-access-next { margin: 0; font-size: 14px; color: var(--access-muted); }
+.settings-access-prompt { margin: 0; font-size: 14px; color: var(--access-text); overflow-wrap: anywhere; }
+.settings-access-businesses { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.settings-access-businesses li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  border-top: 1px solid var(--access-line); padding-top: 8px;
+}
+.settings-access-missing { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.settings-access-missing li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  font-size: 14px; color: var(--access-muted);
+}
+.settings-access-toggle {
+  display: flex; align-items: center; gap: 4px; width: 100%;
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: start;
+  font: inherit; color: inherit;
+}
+.settings-access-chevron { margin-inline-start: auto; transition: transform 0.15s ease; }
+.settings-access-chevron.open { transform: rotate(180deg); }
+[dir="rtl"] .settings-access-chevron { margin-inline-start: auto; }
+@media (max-width: 640px) {
+  .settings-access-row { flex-direction: column; }
+  .settings-access-row .access-cta { align-self: flex-start; }
+}

@@ -90,7 +90,7 @@ export default function EntityReportingSection() {
   // at the first 50 entities. Show more raises the limit and refetches.
   const [entitiesLimit, setEntitiesLimit] = useState(50);
   // 739 (D-782): the holder's reporting access history — the audience
-  // events (granted/changed/removed/suspended/reinstated) with the
+  // events (granted/changed/removed/suspended/reinstated/expired) with the
   // snapshot each change carried. The full application history lives in
   // Settings; this section shows only the reporting-audience changes.
   const [historyState, setHistoryState] = useState({ status: 'loading', data: null });
