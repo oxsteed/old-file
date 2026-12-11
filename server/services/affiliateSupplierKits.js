@@ -51,9 +51,10 @@ async function skillExists(skillId) {
 
 async function loadKitRow(kitId, programId) {
   const { rows } = await pool.query(
-    `SELECT k.*, ap.program_type AS program_type
+    `SELECT k.*, ap.program_type AS program_type, sl.name AS skill_name
        FROM affiliate_supplier_kits k
        JOIN affiliate_programs ap ON ap.id = k.affiliate_program_id
+       LEFT JOIN skills_lookup sl ON sl.id = k.skill_id
       WHERE k.id = $1 AND k.affiliate_program_id = $2`,
     [kitId, programId]
   );
@@ -302,6 +303,10 @@ function serializeKit(row, lines, fallbackProgram) {
     name: row.name,
     description: row.description || null,
     skillId: row.skill_id == null ? null : Number(row.skill_id),
+    // G15-781 (D-1931): the kit read carries the skill name so the
+    // dashboard can show it without a second lookup; the name comes
+    // from the skills_lookup join on the row query, never invented.
+    skillName: row.skill_name || null,
     status: row.status,
     // Slice 7a (D-876): kit-level pause rides the kit read so the
     // owner sees it next to the status, never confused with archive.
@@ -403,14 +408,18 @@ async function createKit({ programId, ownerId, name, description, skillId, fallb
     ]
   );
   logger.info('Supplier kit created', { kitId: rows[0].id, programId });
-  return serializeKit(rows[0], [], fallback);
+  // G15-781: re-read through loadKitRow so the created kit carries
+  // skillName; the INSERT ... RETURNING row has no skills_lookup join.
+  const created = await loadKitRow(rows[0].id, programId);
+  return serializeKit(created, [], fallback);
 }
 
 async function listKits(programId, { includeArchived = false } = {}) {
   const { rows } = await pool.query(
-    `SELECT k.*, ap.program_type AS program_type
+    `SELECT k.*, ap.program_type AS program_type, sl.name AS skill_name
        FROM affiliate_supplier_kits k
        JOIN affiliate_programs ap ON ap.id = k.affiliate_program_id
+       LEFT JOIN skills_lookup sl ON sl.id = k.skill_id
       WHERE k.affiliate_program_id = $1
         AND ($2 OR k.status = 'active')
       ORDER BY k.created_at DESC`,
@@ -518,17 +527,20 @@ async function updateKit(kitId, programId, { name, description, skillId, fallbac
     sets.push(`${key} = $${values.length}`);
   }
   values.push(kitId);
-  const { rows } = await pool.query(
+  await pool.query(
     `UPDATE affiliate_supplier_kits
         SET ${sets.join(', ')}, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $${values.length} RETURNING *`,
+      WHERE id = $${values.length}`,
     values
   );
+  // G15-781: re-read through loadKitRow so the updated kit carries
+  // skillName; the UPDATE ... RETURNING row has no skills_lookup join.
+  const fresh = await loadKitRow(kitId, programId);
   const lines = await resolveKitItems(kitId);
-  const fallback = rows[0].fallback_program_id
-    ? await loadFallbackProgram(rows[0].fallback_program_id, programId)
+  const fallback = fresh.fallback_program_id
+    ? await loadFallbackProgram(fresh.fallback_program_id, programId)
     : null;
-  return serializeKit(rows[0], lines, fallback);
+  return serializeKit(fresh, lines, fallback);
 }
 
 async function setKitStatus(kitId, programId, status) {
@@ -552,17 +564,20 @@ async function setKitStatus(kitId, programId, status) {
       throw new AppError('An active kit with this name already exists for this program', 409, 'duplicate_kit_name');
     }
   }
-  const { rows } = await pool.query(
+  await pool.query(
     `UPDATE affiliate_supplier_kits
         SET status = $1, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $2 RETURNING *`,
+      WHERE id = $2`,
     [status, kitId]
   );
+  // G15-781: re-read through loadKitRow so the kit carries skillName;
+  // the UPDATE ... RETURNING row has no skills_lookup join.
+  const fresh = await loadKitRow(kitId, programId);
   const lines = await resolveKitItems(kitId);
-  const fallback = rows[0].fallback_program_id
-    ? await loadFallbackProgram(rows[0].fallback_program_id, programId)
+  const fallback = fresh.fallback_program_id
+    ? await loadFallbackProgram(fresh.fallback_program_id, programId)
     : null;
-  return serializeKit(rows[0], lines, fallback);
+  return serializeKit(fresh, lines, fallback);
 }
 
 // Slice 7a (D-876): pause or resume a whole kit. Pause is a flag
@@ -590,19 +605,22 @@ async function setKitPaused(kitId, programId, { paused, reason, actorId }) {
       : null;
     return serializeKit(row, lines, fallback);
   }
-  const { rows } = await pool.query(
+  await pool.query(
     `UPDATE affiliate_supplier_kits
         SET is_paused = $1, pause_reason = $2, paused_at = $3, paused_by = $4,
             updated_at = CURRENT_TIMESTAMP
-      WHERE id = $5 RETURNING *`,
+      WHERE id = $5`,
     [wantPaused, trimmedReason, wantPaused ? new Date() : null, wantPaused ? actorId : null, kitId]
   );
+  // G15-781: re-read through loadKitRow so the kit carries skillName;
+  // the UPDATE ... RETURNING row has no skills_lookup join.
+  const fresh = await loadKitRow(kitId, programId);
   const lines = await resolveKitItems(kitId);
-  const fallback = rows[0].fallback_program_id
-    ? await loadFallbackProgram(rows[0].fallback_program_id, programId)
+  const fallback = fresh.fallback_program_id
+    ? await loadFallbackProgram(fresh.fallback_program_id, programId)
     : null;
   logger.info('Supplier kit pause changed', { kitId, programId, paused: wantPaused });
-  return serializeKit(rows[0], lines, fallback);
+  return serializeKit(fresh, lines, fallback);
 }
 
 async function addKitItem(kitId, programId, { productId, quantity, notes, sortOrder }) {

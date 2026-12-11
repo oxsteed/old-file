@@ -139,6 +139,32 @@ dbDescribe('statement dispute intake against the real database', () => {
     expect(second.statusCode).toBe(409);
   });
 
+  test('G15-A10: two concurrent disputes race the one-open index; the loser is 409, never 500', async () => {
+    // A fresh payout per race: the suite payout already carries the
+    // open dispute from the 769 test above.
+    const { rows: [fresh] } = await pool.query(
+      `INSERT INTO affiliate_payouts
+           (affiliate_program_id, period_start, period_end, total_commission_cents,
+            commission_count, status)
+         VALUES ($1, '2026-10-01', '2026-11-01', 500, 1, 'completed')
+         RETURNING id`,
+      [program.id]
+    );
+    const race = (description) => openDispute(
+      owner.id,
+      { reason: 'wrong_total', description },
+      fresh.id
+    );
+    const [first, second] = await Promise.all([race('First racer'), race('Second racer')]);
+    // Whichever interleaving wins, exactly one dispute lands and the
+    // other answers the 409 the pre-check returns: the partial unique
+    // index on open disputes is the backstop, and the catch must map
+    // its 23505 to that 409 instead of 500ing.
+    expect([first.statusCode, second.statusCode].sort()).toEqual([201, 409]);
+    const loser = first.statusCode === 409 ? first : second;
+    expect(JSON.stringify(loser.body)).toMatch(/already open/);
+  });
+
   test('769: validation — bad reason, empty description, over-long description, unknown payout, stranger', async () => {
     const badReason = await openDispute(owner.id, { reason: 'nope', description: 'x' });
     expect(badReason.statusCode).toBe(400);

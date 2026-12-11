@@ -180,6 +180,45 @@ dbDescribe('supplier kit builder against the real database', () => {
     });
   });
 
+  test('G15-781: kit reads carry skillName; update changes it and clearing it nulls it', async () => {
+    const { rows: skills } = await pool.query(
+      `SELECT id, name FROM skills_lookup WHERE is_active ORDER BY id LIMIT 2`
+    );
+    expect(skills.length).toBeGreaterThanOrEqual(2);
+    const [first, second] = skills;
+    const kit = await makeKit({ name: `Skill name kit ${crypto.randomBytes(3).toString('hex')}`, skillId: first.id });
+    expect(kit.skillId).toBe(first.id);
+    expect(kit.skillName).toBe(first.name);
+    const listed = await call(listSupplierKits, {
+      user: { id: owner.id },
+      params: { programId: String(program.id) },
+    });
+    expect(listed.statusCode).toBe(200);
+    expect(listed.body.data.find((k) => k.id === kit.id).skillName).toBe(first.name);
+    const updated = await call(updateSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { skillId: second.id },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.body.data.skillId).toBe(second.id);
+    expect(updated.body.data.skillName).toBe(second.name);
+    const cleared = await call(updateSupplierKit, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+      body: { skillId: null },
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.body.data.skillId).toBeNull();
+    expect(cleared.body.data.skillName).toBeNull();
+    const detail = await call(getSupplierKitDetail, {
+      user: { id: owner.id },
+      params: { programId: String(program.id), kitId: String(kit.id) },
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.body.data.skillName).toBeNull();
+  });
+
   test('duplicate active name per program is 409; other programs may reuse it', async () => {
     const kit = await makeKit({ name: 'Shared name kit' });
     expect(kit.name).toBe('Shared name kit');

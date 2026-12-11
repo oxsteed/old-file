@@ -326,6 +326,30 @@ dbDescribe('referral correction requests and reversal against the real database'
     expect((await attributionRow(attributionId)).status).toBe('pending');
   });
 
+  test('G15-A10: two concurrent creates race the one-pending index; the loser is 409, never 500', async () => {
+    const attributionId = await makeAttribution(referredC.id, linkB.id);
+    const race = (reason) => (async () => {
+      const res = makeRes();
+      await createCorrectionRequest(
+        {
+          user: { id: owner.id },
+          params: { programId: program.id, attributionId },
+          body: { requestedAction: 'reverse', reason },
+        },
+        res
+      );
+      return res;
+    })();
+    const [first, second] = await Promise.all([race('First racer'), race('Second racer')]);
+    // Whichever interleaving wins, exactly one create lands and the
+    // other answers the 409 the pre-check returns: the partial unique
+    // index on open requests is the backstop, and the catch must map
+    // its 23505 to that 409 instead of 500ing.
+    expect([first.statusCode, second.statusCode].sort()).toEqual([201, 409]);
+    const loser = first.statusCode === 409 ? first : second;
+    expect(JSON.stringify(loser.body)).toMatch(/already open/);
+  });
+
   test('763: reassign needs a different link in the same program; the owner list shows the open request', async () => {
     const attributionId = await makeAttribution(referredA.id, linkB.id);
     const sameLink = makeRes();
