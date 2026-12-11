@@ -27707,6 +27707,14 @@
       "create": "Crear kit",
       "nameRequired": "Se requiere un nombre para el kit.",
       "createFailed": "No se pudo crear el kit. Inténtalo de nuevo.",
+      "skill": {
+        "title": "Habilidad",
+        "searchPlaceholder": "Buscar habilidades por nombre",
+        "none": "Sin habilidad asignada a este kit.",
+        "save": "Guardar habilidad",
+        "clear": "Quitar habilidad",
+        "saveFailed": "No se pudo guardar la habilidad. Inténtalo de nuevo."
+      },
       "duplicateName": "Ya existe un kit activo con este nombre para este programa.",
       "statusFailed": "No se pudo cambiar el estado del kit. Inténtalo de nuevo.",
       "showDetail": "Ver detalle",
@@ -27874,6 +27882,7 @@
       "periodMonth": "Mes del período",
       "claimAll": "Reclamar todas las comisiones pendientes",
       "note": "Los pagos se procesan a través de Stripe. Asegúrate de configurar tu método de pago en Configuración.",
+      "partialFulfillmentWarning": "Solo se paga la parte cumplida de cada pedido. Si un proveedor cumple más unidades después de reclamar, la parte posterior no se paga en este pago.",
       "calculating": "Calculando…",
       "table": {
         "period": "Período",
