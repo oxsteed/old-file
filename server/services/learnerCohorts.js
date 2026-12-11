@@ -169,12 +169,12 @@ function serializeAnnouncement(row) {
 
 // ── Cohort reads ────────────────────────────────────────────────────
 
-async function loadCohort(client, cohortId) {
+async function loadCohort(client, cohortId, { forUpdate = false } = {}) {
   const { rows } = await client.query(
     `SELECT c.*, p.slug AS program_slug, p.category AS program_category
        FROM learner_cohorts c
        JOIN learn_programs p ON p.id = c.program_id
-      WHERE c.id = $1`,
+      WHERE c.id = $1${forUpdate ? ' FOR UPDATE' : ''}`,
     [cohortId],
   );
   return rows[0] || null;
@@ -323,7 +323,13 @@ async function setCohortStatus(cohortId, status) {
 
 async function enrollInCohort(learnerId, cohortId) {
   return withTransaction(pool, async (client) => {
-    const cohort = await loadCohort(client, cohortId);
+    // G16-B6: lock the cohort row for the whole transaction, so the
+    // count below and the insert that follows are serialized with
+    // every other enroll on this cohort. A plain count-then-INSERT
+    // lets two concurrent enrolls both read one free seat and both
+    // insert, overshooting capacity. The lock is released at COMMIT
+    // or ROLLBACK with the transaction.
+    const cohort = await loadCohort(client, cohortId, { forUpdate: true });
     if (!cohort) throw notFound('Cohort not found', 'cohort_not_found');
     const existing = await activeEnrollment(client, learnerId, cohortId);
     if (existing) {
