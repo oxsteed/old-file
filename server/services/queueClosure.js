@@ -33,7 +33,8 @@ const { transitionTicket } = require('./supportTicketLifecycleService');
 const incidentStore = require('./incidentStore');
 const { transitionComplianceCase } = require('./complianceCaseService');
 const { sendNotification } = require('./notificationService');
-const { hasGlobalGrant } = require('../middleware/adminAuth');
+const { hasGlobalGrant, lookupGrants } = require('../middleware/adminAuth');
+const { userMatchesAnyRegion } = require('../middleware/regionAuth');
 
 const QUEUES = Object.freeze(['support', 'incident', 'compliance']);
 
@@ -45,6 +46,61 @@ const BAND_MS = Object.freeze({
 });
 
 const REFUND_RESOLUTIONS = new Set(['refund_customer', 'customer_wins', 'split_resolution']);
+
+// ADMIN-B5: the metadata flags that used to drive the support
+// second-person rule (money_promised, involves_access,
+// involves_sanctions) have no writers, so the rule never fired from
+// them. The ticket category is the recorded signal: billing and
+// dispute tickets involve money, account and verification tickets
+// involve access. Metadata flags still count when present.
+const SUPPORT_MONEY_CATEGORIES = new Set(['billing', 'dispute']);
+const SUPPORT_ACCESS_CATEGORIES = new Set(['account', 'verification']);
+
+// ADMIN-B9: the grant an item's owner must hold, per queue.
+const QUEUE_OWNER_GRANTS = Object.freeze({
+  support: 'manage_support',
+  compliance: 'manage_financials',
+  incident: 'manage_operations',
+});
+
+function rootCauseOk(value) {
+  const rootCause = String(value || '').trim();
+  return rootCause.length >= 3 && rootCause.toLowerCase() !== 'unknown';
+}
+
+// ADMIN-B9: regional scope applies to the support queue only;
+// compliance and incident are global-only queues (the controller
+// refuses regional actors before they reach the service). A scope of
+// { type: 'regions', regions } or { type: 'empty' } restricts support
+// items to tickets whose owner sits inside the regions; guest tickets
+// fail closed, matching the support list. No scope (internal callers)
+// and global scope are unrestricted here because the route/controller
+// gate already ran.
+function supportRowInScope(row, scope) {
+  if (!scope || scope.type === 'global') return true;
+  if (scope.type !== 'regions' || !row?.user_id) return false;
+  return userMatchesAnyRegion({
+    city: row.owner_city, state: row.owner_state, zip_code: row.owner_zip_code,
+    country: row.owner_country, latitude: row.owner_latitude, longitude: row.owner_longitude,
+  }, scope.regions || []);
+}
+
+async function assertSupportItemInScope(client, itemId, scope) {
+  if (!scope || scope.type === 'global') return;
+  const { rows } = await client.query(
+    `SELECT t.user_id, u.city AS owner_city, u.state AS owner_state,
+            u.zip_code AS owner_zip_code, u.country AS owner_country,
+            u.latitude AS owner_latitude, u.longitude AS owner_longitude
+       FROM support_tickets t
+       LEFT JOIN users u ON u.id = t.user_id
+      WHERE t.id = $1`,
+    [itemId]
+  );
+  if (!rows.length) throw new AppError('Support ticket not found', 404, 'queue_item_not_found');
+  if (!supportRowInScope(rows[0], scope)) {
+    throw new AppError('Access denied: ticket is outside your assigned region.', 403, 'queue_item_out_of_scope');
+  }
+}
 
 function msSince(value) {
   if (!value) return null;
@@ -106,10 +162,13 @@ async function lastReopenedAt(client, queue, itemId) {
 async function fetchQueueRows(client, queue, { itemId = null, limit = 100 } = {}) {
   if (queue === 'support') {
     const { rows } = await client.query(
-      `SELECT t.id, t.ticket_number, t.subject, t.status, t.priority,
-              t.created_at, t.assigned_to, t.assigned_at, t.first_response_at,
+      `SELECT t.id, t.ticket_number, t.subject, t.status, t.priority, t.category,
+              t.user_id, t.created_at, t.assigned_to, t.assigned_at, t.first_response_at,
               t.metadata,
               u.first_name || ' ' || u.last_name AS owner_name,
+              ou.city AS owner_city, ou.state AS owner_state,
+              ou.zip_code AS owner_zip_code, ou.country AS owner_country,
+              ou.latitude AS owner_latitude, ou.longitude AS owner_longitude,
               (SELECT MAX(e.created_at) FROM support_ticket_events e
                 WHERE e.ticket_id = t.id
                   AND (t.assigned_to IS NULL OR e.actor_id = t.assigned_to)) AS last_owner_event_at,
@@ -117,6 +176,7 @@ async function fetchQueueRows(client, queue, { itemId = null, limit = 100 } = {}
               d.resolution AS linked_dispute_resolution, d.refund_amount AS linked_dispute_refund
          FROM support_tickets t
          LEFT JOIN users u ON u.id = t.assigned_to
+         LEFT JOIN users ou ON ou.id = t.user_id
          LEFT JOIN disputes d ON d.support_ticket_id = t.id
         WHERE t.status NOT IN ('resolved', 'closed')
           AND ($2::uuid IS NULL OR t.id = $2)
@@ -214,27 +274,33 @@ async function presentOverviewRow(client, queue, row) {
 // escalation band, closure checklist state. Closed items are excluded
 // (the queue is the work, not the archive); overdueOnly keeps the
 // daily-review view the queue lead works from.
-async function getQueueOverview(dbClient, queue, { overdueOnly = false, limit = 100 } = {}) {
+async function getQueueOverview(dbClient, queue, { overdueOnly = false, limit = 100, scope = null } = {}) {
   if (!QUEUES.includes(queue)) throw new AppError(`Unknown queue '${queue}'`, 400, 'queue_unknown');
   const client = dbClient || db;
-  const rows = await fetchQueueRows(client, queue, { limit });
+  const scoped = queue === 'support' && scope && scope.type !== 'global';
+  // Region filtering happens after the fetch, so a scoped read fetches
+  // wider and then slices; otherwise out-of-region rows would crowd
+  // in-region rows out of the page.
+  const rows = await fetchQueueRows(client, queue, { limit: scoped ? Math.max(limit, 500) : limit });
+  const visible = scoped ? rows.filter((row) => supportRowInScope(row, scope)).slice(0, limit) : rows;
   const out = [];
-  for (const row of rows) out.push(await presentOverviewRow(client, queue, row));
+  for (const row of visible) out.push(await presentOverviewRow(client, queue, row));
   return overdueOnly ? out.filter((item) => item.overdue) : out;
 }
 
-async function getQueueItemOverview(dbClient, queue, itemId) {
+async function getQueueItemOverview(dbClient, queue, itemId, { scope = null } = {}) {
   if (!QUEUES.includes(queue)) throw new AppError(`Unknown queue '${queue}'`, 400, 'queue_unknown');
   const client = dbClient || db;
   const rows = await fetchQueueRows(client, queue, { itemId, limit: 1 });
   if (!rows.length) return null;
+  if (queue === 'support' && !supportRowInScope(rows[0], scope)) return null;
   return presentOverviewRow(client, queue, rows[0]);
 }
 
 // ─── CLOSURE CHECKLIST ──────────────────────────────────────────────
 // Each condition names what is missing. `row` is an internal fast path
 // so the overview does not re-read the item per row.
-async function getClosureChecklist(dbClient, queue, itemId, { row = null, closingNote = null, moneyReference = null } = {}) {
+async function getClosureChecklist(dbClient, queue, itemId, { row = null, closingNote = null, moneyReference = null, rootCause = null, scope = null } = {}) {
   if (!QUEUES.includes(queue)) throw new AppError(`Unknown queue '${queue}'`, 400, 'queue_unknown');
   const client = dbClient || db;
   const conditions = [];
@@ -246,13 +312,20 @@ async function getClosureChecklist(dbClient, queue, itemId, { row = null, closin
   if (queue === 'support') {
     const item = row || (await client.query(
       `SELECT t.*, d.id AS linked_dispute_id, d.status AS linked_dispute_status,
-              d.resolution AS linked_dispute_resolution, d.refund_amount AS linked_dispute_refund
+              d.resolution AS linked_dispute_resolution, d.refund_amount AS linked_dispute_refund,
+              ou.city AS owner_city, ou.state AS owner_state,
+              ou.zip_code AS owner_zip_code, ou.country AS owner_country,
+              ou.latitude AS owner_latitude, ou.longitude AS owner_longitude
          FROM support_tickets t
          LEFT JOIN disputes d ON d.support_ticket_id = t.id
+         LEFT JOIN users ou ON ou.id = t.user_id
         WHERE t.id = $1`,
       [itemId]
     )).rows[0];
     if (!item) throw new AppError('Support ticket not found', 404, 'queue_item_not_found');
+    if (!supportRowInScope(item, scope)) {
+      throw new AppError('Access denied: ticket is outside your assigned region.', 403, 'queue_item_out_of_scope');
+    }
     ownerId = item.assigned_to;
     openerId = item.user_id;
     const note = (closingNote ?? item.metadata?.resolution_summary ?? '').trim();
@@ -276,7 +349,10 @@ async function getClosureChecklist(dbClient, queue, itemId, { row = null, closin
       );
       paymentRefunded = rows[0]?.status === 'refunded' || Boolean(rows[0]?.stripe_refund_id);
     }
+    const category = String(item.category || '').trim().toLowerCase();
     secondPersonRequired = moneyInvolved
+      || SUPPORT_MONEY_CATEGORIES.has(category)
+      || SUPPORT_ACCESS_CATEGORIES.has(category)
       || Boolean(item.metadata?.involves_access) || Boolean(item.metadata?.involves_sanctions);
     conditions.push(
       { key: 'request_resolved', met: ['resolved', 'closed'].includes(item.status) || note.length > 0,
@@ -287,6 +363,10 @@ async function getClosureChecklist(dbClient, queue, itemId, { row = null, closin
         detail: dispute ? `Linked dispute is ${dispute.status}; it must show the same outcome as the ticket.` : 'No linked dispute.' },
       { key: 'closing_note', met: note.length > 0 && (!moneyInvolved || moneyRef.length > 0),
         detail: moneyInvolved ? 'Closing note states what was done, what money moved, and the reference for it.' : 'Closing note states what was done.' },
+      // ADMIN-B5: every support close records why it happened, not
+      // only what was done. "unknown" alone is not a root cause.
+      { key: 'root_cause_noted', met: rootCauseOk(rootCause ?? item.metadata?.root_cause),
+        detail: 'A root cause is recorded for this ticket (at least 3 characters, not a bare "unknown").' },
     );
   } else if (queue === 'incident') {
     const item = row || (await client.query(
@@ -339,8 +419,13 @@ async function getClosureChecklist(dbClient, queue, itemId, { row = null, closin
     conditions.push(
       { key: 'decision_recorded', met: note.length > 0,
         detail: 'The decision is recorded with decision maker, reason, evidence relied on, and timestamp (closing note is the reason).' },
-      { key: 'audit_record_exists', met: true,
-        detail: 'The close transition writes the audit record retrievable by item id.' },
+      // ADMIN-B10: no audit_record_exists condition. It was hardcoded
+      // met:true, a claimed check that checked nothing. The close
+      // transition writes its audit row in the same transaction as
+      // the status change (complianceCaseService), and the closure
+      // event is recorded after; making the closure event atomic
+      // with the transition is a noted follow-up, not a checklist
+      // claim made before either write happens.
       { key: 'customer_notified', met: notified,
         detail: notifyRequired ? 'The affected customer or partner was notified and the notification is linked to the item (evidence.notification_reference).' : 'No notification is required for this case type.' },
       { key: 'money_block_resolved', met: blockOk,
@@ -360,16 +445,23 @@ async function getClosureChecklist(dbClient, queue, itemId, { row = null, closin
 // Enforces the checklist and the second-person rule, then closes
 // through the queue's own transition (the money workflow still owns
 // money movement; this only records the closure).
-async function closeQueueItem(dbClient, queue, itemId, actor, { closingNote, moneyReference, stepup = null, req = null } = {}) {
+async function closeQueueItem(dbClient, queue, itemId, actor, { closingNote, moneyReference, rootCause = null, targetStatus = null, stepup = null, req = null, scope = null } = {}) {
   if (!QUEUES.includes(queue)) throw new AppError(`Unknown queue '${queue}'`, 400, 'queue_unknown');
   if (!actor?.id) throw new AppError('Authentication required', 401, 'authentication_required');
+  // ADMIN-B7: only a super-admin closes compliance cases, enforced in
+  // the service so every entry point (queue oversight, the legacy
+  // compliance transition route) passes the same gate. Checked first,
+  // before any step-up challenge is consumed.
+  if (queue === 'compliance' && actor.role !== 'super_admin') {
+    throw new AppError('Only a super-admin closes compliance cases.', 403, 'queue_closure_super_admin_required');
+  }
   const note = String(closingNote || '').trim();
   if (note.length < 10) {
     throw new AppError('A closing note (at least 10 characters) is required.', 400, 'validation_failed', {
       closingNote: 'A closing note (at least 10 characters) is required.',
     });
   }
-  const checklist = await getClosureChecklist(dbClient, queue, itemId, { closingNote: note, moneyReference });
+  const checklist = await getClosureChecklist(dbClient, queue, itemId, { closingNote: note, moneyReference, rootCause, scope });
   if (!checklist.canClose) {
     const err = new AppError(
       `This item cannot be closed yet: ${checklist.missing.join(', ')}.`,
@@ -377,13 +469,16 @@ async function closeQueueItem(dbClient, queue, itemId, actor, { closingNote, mon
     );
     throw err;
   }
-  // An incident with no commander has no second person in the loop:
-  // the same admin could verify and close it alone. Require a named
-  // commander first (acknowledge), then a different person verifies
-  // and closes.
-  if (queue === 'incident' && !checklist.ownerId) {
+  // ADMIN-B8: an item with no named owner has no second person in the
+  // loop, in every queue. The same admin could otherwise close an
+  // unassigned money, access, or sanctions item alone; the
+  // second-person comparison below only fires when an owner exists.
+  // Require a named owner first, then a different person closes.
+  if (checklist.secondPersonRequired && !checklist.ownerId) {
     throw new AppError(
-      'Acknowledge this incident first so a commander is named; a second person must then verify and close it.',
+      queue === 'incident'
+        ? 'Acknowledge this incident first so a commander is named; a second person must then verify and close it.'
+        : 'Assign this item to a named owner first; a second person must then close it because money, access, or a sanctions decision is involved.',
       409, 'queue_closure_second_person_required'
     );
   }
@@ -404,19 +499,38 @@ async function closeQueueItem(dbClient, queue, itemId, actor, { closingNote, mon
 
   const client = dbClient || db;
   if (queue === 'support') {
-    const { ticket } = await transitionTicket({ ticketId: itemId, actor, status: 'resolved', req });
+    // ADMIN-B5: the caller may ask for 'closed' instead of the default
+    // 'resolved'; a closed ticket stays closed rather than landing in
+    // resolved. The lifecycle only allows closed from in_progress,
+    // waiting_user, or resolved, so an open or assigned ticket passes
+    // through resolved first (both transitions audited) once the
+    // checklist and second-person gates above have passed.
+    const target = targetStatus === 'closed' ? 'closed' : 'resolved';
+    let result = await transitionTicket({ ticketId: itemId, actor, status: target, req })
+      .catch(async (err) => {
+        if (target !== 'closed' || err?.code !== 'invalid_status_transition') throw err;
+        const resolvedFirst = await transitionTicket({ ticketId: itemId, actor, status: 'resolved', req });
+        const closed = await transitionTicket({ ticketId: itemId, actor, status: 'closed', req });
+        return { ...closed, eventId: resolvedFirst.eventId || closed.eventId };
+      });
+    const { ticket } = result;
     await client.query(
       `UPDATE support_tickets
           SET metadata = COALESCE(metadata, '{}'::jsonb)
-            || jsonb_build_object('resolution_summary', $2, 'money_reference', $3)
+            || jsonb_build_object(
+                 'resolution_summary', $2,
+                 'money_reference', COALESCE($3, metadata->>'money_reference'),
+                 'root_cause', COALESCE($4, metadata->>'root_cause'))
         WHERE id = $1`,
-      [itemId, note, moneyReference ? String(moneyReference) : null]
+      [itemId, note, moneyReference ? String(moneyReference) : null,
+       rootCause ? String(rootCause).trim() : null]
     ).catch((err) => logger.warn('Queue close metadata stamp failed', { queue, itemId, error: err.message }));
     await recordClosureEvent(client, {
       queue, itemId, eventType: 'closed', actorId: actor.id,
       closingNote: note, moneyReference: moneyReference || null,
     });
-    return { ticket, checklist };
+    // eventId keys the resolved email idempotency in the caller.
+    return { ticket, checklist, eventId: result.eventId || null, replayed: Boolean(result.replayed) };
   }
   if (queue === 'incident') {
     const resolved = await incidentStore.resolveIncident(itemId, actor.id, note);
@@ -454,7 +568,7 @@ async function closeQueueItem(dbClient, queue, itemId, actor, { closingNote, mon
 // Any party may reopen with a reason. The closure record stays intact;
 // the age clock resets for response purposes and the item escalates
 // one band higher on first review (bandFor reopenedUntouched).
-async function reopenQueueItem(dbClient, queue, itemId, actor, { reason, req = null } = {}) {
+async function reopenQueueItem(dbClient, queue, itemId, actor, { reason, req = null, scope = null } = {}) {
   if (!QUEUES.includes(queue)) throw new AppError(`Unknown queue '${queue}'`, 400, 'queue_unknown');
   const why = String(reason || '').trim();
   if (why.length < 10 || why.length > 2000) {
@@ -469,6 +583,7 @@ async function reopenQueueItem(dbClient, queue, itemId, actor, { reason, req = n
     throw new AppError('A resolved compliance case cannot be reopened; open a new case instead.', 409, 'queue_item_terminal');
   }
   if (queue === 'support') {
+    await assertSupportItemInScope(client, itemId, scope);
     await transitionTicket({ ticketId: itemId, actor, status: 'open', req });
   } else {
     const reopened = await incidentStore.reopenIncident(itemId, actor.id);
@@ -483,7 +598,7 @@ async function reopenQueueItem(dbClient, queue, itemId, actor, { reason, req = n
 // ─── REASSIGN ───────────────────────────────────────────────────────
 // Ownership transfers explicitly: old owner, new owner, reason. There
 // is no moment when the item has no owner.
-async function reassignQueueItem(dbClient, queue, itemId, actor, { toOwnerId, reason } = {}) {
+async function reassignQueueItem(dbClient, queue, itemId, actor, { toOwnerId, reason, scope = null } = {}) {
   if (!QUEUES.includes(queue)) throw new AppError(`Unknown queue '${queue}'`, 400, 'queue_unknown');
   const why = String(reason || '').trim();
   if (!toOwnerId) throw new AppError('A new owner is required.', 400, 'validation_failed', { toOwnerId: 'A new owner is required.' });
@@ -493,10 +608,31 @@ async function reassignQueueItem(dbClient, queue, itemId, actor, { toOwnerId, re
     });
   }
   const client = dbClient || db;
+  if (queue === 'support') await assertSupportItemInScope(client, itemId, scope);
   const { rows: userRows } = await client.query(
-    'SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL', [toOwnerId]
+    'SELECT id, role, is_active FROM users WHERE id = $1 AND deleted_at IS NULL', [toOwnerId]
   );
   if (!userRows.length) throw new AppError('New owner not found.', 404, 'queue_owner_not_found');
+  // ADMIN-B9: ownership (and the second-person comparison against it)
+  // must land on an active admin who actually holds the queue grant.
+  // Super-admins are exempt from the grant check. Support owners may
+  // hold a regional manage_support grant; compliance and incident are
+  // global queues, so their owners need the global grant.
+  const newOwner = userRows[0];
+  const ownerGrant = QUEUE_OWNER_GRANTS[queue];
+  let ownerEligible = newOwner.is_active === true
+    && ['admin', 'super_admin'].includes(newOwner.role);
+  if (ownerEligible && newOwner.role !== 'super_admin') {
+    ownerEligible = queue === 'support'
+      ? (await lookupGrants(toOwnerId, ownerGrant)).length > 0
+      : await hasGlobalGrant(toOwnerId, ownerGrant);
+  }
+  if (!ownerEligible) {
+    throw new AppError(
+      `The new owner must be an active admin holding the ${ownerGrant} grant.`,
+      400, 'queue_owner_ineligible', { toOwnerId: `The new owner must be an active admin holding the ${ownerGrant} grant.` }
+    );
+  }
 
   let fromOwnerId = null;
   if (queue === 'support') {
@@ -536,7 +672,7 @@ async function reassignQueueItem(dbClient, queue, itemId, actor, { toOwnerId, re
 // Escalation adds oversight; it does not remove accountability from
 // the owner and it never reassigns. The band is recorded and the next
 // band's owner is notified.
-async function escalateQueueItem(dbClient, queue, itemId, actor, { reason } = {}) {
+async function escalateQueueItem(dbClient, queue, itemId, actor, { reason, scope = null } = {}) {
   if (!QUEUES.includes(queue)) throw new AppError(`Unknown queue '${queue}'`, 400, 'queue_unknown');
   const why = String(reason || '').trim();
   if (why.length < 3 || why.length > 2000) {
@@ -545,7 +681,8 @@ async function escalateQueueItem(dbClient, queue, itemId, actor, { reason } = {}
     });
   }
   const client = dbClient || db;
-  const item = await getQueueItemOverview(client, queue, itemId);
+  if (queue === 'support') await assertSupportItemInScope(client, itemId, scope);
+  const item = await getQueueItemOverview(client, queue, itemId, { scope });
   if (!item) throw new AppError('Queue item not found or already closed', 404, 'queue_item_not_found');
   const nextBand = Math.min(4, item.band + 1);
   await recordClosureEvent(client, {
@@ -584,6 +721,8 @@ async function escalateQueueItem(dbClient, queue, itemId, actor, { reason } = {}
 module.exports = {
   QUEUES,
   BAND_MS,
+  QUEUE_OWNER_GRANTS,
+  supportRowInScope,
   bandFor,
   getQueueOverview,
   getQueueItemOverview,
