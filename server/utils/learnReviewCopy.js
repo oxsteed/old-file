@@ -198,4 +198,16 @@ exports.learnReviewNotifications = {
       'Yon administratè revize pwofil mantò ou epi li mande chanjman. Louvri Learn pou mete li ajou.',
       'راجع مسؤول ملفك كمرشد وطلب تعديلات. افتح Learn لتحديثه.'),
   },
+  // G16-A8 (slice 5): the assessor learns a reassignment stranded their
+  // in-flight assessment. The old match is closed, so the request
+  // can no longer be decided; the learner was offered a one-tap
+  // re-request against the new match.
+  learn_assessment_stranded: {
+    title: t('A learner reassigned and left an assessment undecided', 'Un estudiante se reasignó y dejó una evaluación sin decidir', 'Un apprenant a changé de mentor et laissé une évaluation sans décision', 'Yon aprenan chanje mantò epi kite yon evalyasyon san desizyon', 'أعاد متعلم تعيين نفسه وترك تقييمًا دون قرار'),
+    body: t('A learner you assess reassigned to another mentor. Their open assessment with you can no longer be decided because the match closed.',
+      'Un estudiante al que evalúas se reasignó a otro mentor. Su evaluación abierta contigo ya no se puede decidir porque la asignación se cerró.',
+      'Un apprenant que vous évaluez a changé de mentor. Son évaluation ouverte avec vous ne peut plus être tranchée car la mise en relation est close.',
+      'Yon aprenan ou ap evalye chanje mantò. Evalyasyon louvri li avè ou a pa ka deside ankò paske koneksyon an fèmen.',
+      'أعاد متعلم تقيّمه تعيين نفسه إلى مرشد آخر. لم يعد بالإمكان البت في تقييمه المفتوح معك لأن المطابقة أُغلقت.'),
+  },
 };

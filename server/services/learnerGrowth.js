@@ -227,6 +227,27 @@ const XP_BY_DIFFICULTY = Object.freeze({ Easy: 10, Medium: 25, Hard: 50 });
 const PULSE_COMPONENTS = Object.freeze(['coverage', 'buffer', 'reliability', 'obligations']);
 
 async function loadPulseExplanation(client, learnerId) {
+  // G16-B10: the totals are uncapped SUM/COUNT over every XP event,
+  // the same derivation the milestone dashboard uses — the 100-row
+  // list below is display-only, so a learner with more than 100
+  // events can never see two different totals.
+  const { rows: totalRows } = await client.query(
+    `SELECT event_type,
+            COUNT(*) AS type_count,
+            COALESCE(SUM(xp_awarded), 0) AS type_total
+       FROM pulse_score_events
+      WHERE user_id = $1
+      GROUP BY event_type`,
+    [learnerId],
+  );
+  let totalXp = 0;
+  let eventCount = 0;
+  const byType = {};
+  for (const row of totalRows) {
+    totalXp += Number(row.type_total || 0);
+    eventCount += Number(row.type_count || 0);
+    byType[row.event_type] = Number(row.type_count || 0);
+  }
   const { rows } = await client.query(
     `SELECT event_type, source, source_id, xp_awarded, metadata, created_at
        FROM pulse_score_events
@@ -235,12 +256,6 @@ async function loadPulseExplanation(client, learnerId) {
       LIMIT 100`,
     [learnerId],
   );
-  const byType = {};
-  let totalXp = 0;
-  for (const row of rows) {
-    totalXp += Number(row.xp_awarded || 0);
-    byType[row.event_type] = (byType[row.event_type] || 0) + 1;
-  }
   return {
     formula: {
       kind: 'income_over_obligations',
@@ -253,7 +268,7 @@ async function loadPulseExplanation(client, learnerId) {
     xpByDifficulty: { ...XP_BY_DIFFICULTY },
     xp: {
       total: totalXp,
-      eventCount: rows.length,
+      eventCount,
       byType,
       events: rows.map((row) => ({
         eventType: row.event_type,

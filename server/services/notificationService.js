@@ -628,6 +628,9 @@ exports.sendNotification = async ({
       'learn_reminder_due', 'learn_cohort_announcement',
       'learn_handoff_created', 'learn_result_link_created',
       'learn_mentor_approved', 'learn_mentor_rejected',
+      // G16-A8 (slice 5): a reassignment stranded an in-flight
+      // assessment; the assessor learns it can no longer be decided.
+      'learn_assessment_stranded',
       // Logistics campaign review decisions: the organizer learns about
       // Operations approve / request-revisions / reject by email too
       // (non-transactional: respects their email frequency/prefs).

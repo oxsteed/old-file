@@ -385,6 +385,8 @@ const NOTIFICATION_TYPES = [
   { type: 'learn_result_link_created', group: 'media' },
   { type: 'learn_mentor_approved', group: 'media' },
   { type: 'learn_mentor_rejected', group: 'media' },
+  // G16-A8 (slice 5): reassignment stranded an in-flight assessment.
+  { type: 'learn_assessment_stranded', group: 'media' },
   { type: 'media_creator_update', group: 'media' },
   { type: 'media_follow', group: 'media' },
   { type: 'media_like', group: 'media' },

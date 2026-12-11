@@ -4341,6 +4341,14 @@ export default function LearnModePage() {
   const [reassignReason, setReassignReason] = useState({});
   const [reassignBusy, setReassignBusy] = useState(null);
   const [reassignError, setReassignError] = useState('');
+  // G16-A8: assessments the last reassignment stranded, with the new
+  // mentor they can be re-requested from. Kept until every one is
+  // re-requested or withdrawn; the assessments tab shows the same
+  // stranded rows durably via matchStatus.
+  const [strandedAfterReassign, setStrandedAfterReassign] = useState(null);
+  const [reRequestBusy, setReRequestBusy] = useState(null);
+  const [reRequestError, setReRequestError] = useState('');
+  const [reRequestAssessor, setReRequestAssessor] = useState({});
   const [sharedLearner, setSharedLearner] = useState({});
   const [sharedLoading, setSharedLoading] = useState(null);
   const [matchSessions, setMatchSessions] = useState({});
@@ -4579,12 +4587,24 @@ export default function LearnModePage() {
     setReassignBusy(matchId);
     setReassignError('');
     try {
-      await api.post(`/learn/learner/mentors/matches/${matchId}/reassign`, {
+      const res = await api.post(`/learn/learner/mentors/matches/${matchId}/reassign`, {
         new_mentor_id: newMentorId,
         reason,
       });
       setReassignTo((prev) => ({ ...prev, [matchId]: '' }));
       setReassignReason((prev) => ({ ...prev, [matchId]: '' }));
+      // G16-A8: surface the assessments this reassignment stranded,
+      // with the new mentor one tap away.
+      const stranded = res.data?.strandedAssessments || [];
+      if (stranded.length > 0) {
+        setStrandedAfterReassign({
+          newMentorId: res.data?.match?.mentorId || newMentorId,
+          newMentorName: res.data?.match?.mentorDisplayName || '',
+          assessments: stranded,
+        });
+      } else {
+        setStrandedAfterReassign(null);
+      }
       loadMentoring();
     } catch (err) {
       setReassignError(err?.response?.data?.error || t('learn.getMentoring.reassignError'));
@@ -4720,6 +4740,32 @@ export default function LearnModePage() {
       setAssessmentsError(t('learn.assessSkills.loadError'));
     } finally {
       setAssessActionBusy(null);
+    }
+  }, [loadAssessments, t]);
+
+  // G16-A8: one tap withdraws the stranded assessment and opens a
+  // fresh request against the chosen active match, in one server
+  // transaction. The banner passes the new mentor; the assessments
+  // tab passes the mentor picked in the stranded row.
+  const handleReRequest = useCallback(async (assessmentId, assessorId) => {
+    if (!assessorId) return;
+    setReRequestBusy(assessmentId);
+    setReRequestError('');
+    try {
+      await api.post(`/learn/learner/assessments/${assessmentId}/re-request`, {
+        assessor_id: assessorId,
+      });
+      setStrandedAfterReassign((prev) => {
+        if (!prev) return prev;
+        const remaining = prev.assessments.filter((a) => a.id !== assessmentId);
+        return remaining.length > 0 ? { ...prev, assessments: remaining } : null;
+      });
+      setReRequestAssessor((prev) => ({ ...prev, [assessmentId]: '' }));
+      loadAssessments();
+    } catch (err) {
+      setReRequestError(err?.response?.data?.error || t('learn.assessSkills.reRequestError'));
+    } finally {
+      setReRequestBusy(null);
     }
   }, [loadAssessments, t]);
 
@@ -8403,6 +8449,33 @@ export default function LearnModePage() {
                 </li>
               ))}
             </ul>
+            {/* G16-A8: assessments this reassignment stranded. The old
+                assessor can no longer decide them; one tap withdraws
+                each and re-requests it from the new mentor. */}
+            {strandedAfterReassign && strandedAfterReassign.assessments.length > 0 && (
+              <div className="lrn-train-detail">
+                <p className="lrn-learn-subhead">{t('learn.getMentoring.strandedTitle')}</p>
+                <p className="lrn-program-intro">
+                  {t('learn.getMentoring.strandedDesc', { mentor: strandedAfterReassign.newMentorName })}
+                </p>
+                {reRequestError && <p className="lrn-program-error">{reRequestError}</p>}
+                <ul className="lrn-learn-list">
+                  {strandedAfterReassign.assessments.map((a) => (
+                    <li key={a.id} className="lrn-learn-item">
+                      <div className="lrn-learn-item-title">{a.skillName} — {a.assessorDisplayName}</div>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reRequestBusy === a.id}
+                        onClick={() => handleReRequest(a.id, strandedAfterReassign.newMentorId)} data-track="ui.97d473d449.162"
+                      >
+                        {t('learn.getMentoring.strandedReRequest', { mentor: strandedAfterReassign.newMentorName })}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
           {/* 814: Feedback inbox */}
@@ -8616,7 +8689,13 @@ export default function LearnModePage() {
               <p className="lrn-program-intro">{t('learn.assessSkills.myEmpty')}</p>
             )}
             <ul className="lrn-learn-list">
-              {(assessments?.mine || []).map((a) => (
+              {(assessments?.mine || []).map((a) => {
+                // G16-A8: a requested assessment whose match closed is
+                // stranded; the re-request defaults to the first active
+                // match so it stays one tap.
+                const activeMentors = (mentoring?.matches || []).filter((m) => m.status === 'active');
+                const reRequestTarget = reRequestAssessor[a.id] || (activeMentors[0] || {}).mentorId || '';
+                return (
                 <li key={a.id} className="lrn-learn-item">
                   <div className="lrn-learn-item-title">{a.skillName} — {a.assessorDisplayName}</div>
                   <span className="lrn-learn-item-state">
@@ -8672,6 +8751,31 @@ export default function LearnModePage() {
                       {t('learn.assessSkills.withdraw')}
                     </button>
                   )}
+                  {a.status === 'requested' && a.matchStatus === 'closed' && (
+                    <div className="lrn-train-detail">
+                      <p className="lrn-program-intro">{t('learn.assessSkills.strandedNote')}</p>
+                      {reRequestError && <p className="lrn-program-error">{reRequestError}</p>}
+                      <label className="lrn-label" htmlFor={`lrn-rerequest-${a.id}`}>{t('learn.assessSkills.reRequestAssessorLabel')}</label>
+                      <select
+                        id={`lrn-rerequest-${a.id}`}
+                        className="lrn-learn-search"
+                        value={reRequestTarget}
+                        onChange={(e) => setReRequestAssessor((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                      >
+                        {activeMentors.map((m) => (
+                          <option key={m.id} value={m.mentorId}>{m.mentorDisplayName}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="lrn-complete-btn"
+                        disabled={reRequestBusy === a.id || !reRequestTarget}
+                        onClick={() => handleReRequest(a.id, reRequestTarget)} data-track="ui.97d473d449.163"
+                      >
+                        {t('learn.assessSkills.reRequestButton')}
+                      </button>
+                    </div>
+                  )}
                   {a.status === 'decided' && !a.openAppealId && (
                     <div className="lrn-train-detail">
                       <p className="lrn-learn-subhead">{t('learn.assessSkills.appealTitle')}</p>
@@ -8696,7 +8800,8 @@ export default function LearnModePage() {
                     </div>
                   )}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
 

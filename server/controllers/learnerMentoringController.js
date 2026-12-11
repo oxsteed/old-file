@@ -17,6 +17,7 @@ const logger = require('../utils/logger');
 const learner = require('../services/learnerPath');
 const training = require('../services/learnerTraining');
 const mentoring = require('../services/learnerMentoring');
+const assessment = require('../services/learnerAssessment');
 const { sendNotification } = require('../services/notificationService');
 
 function validationFailed(res, message) {
@@ -996,8 +997,14 @@ async function reassignMatch(req, res, next) {
       );
       newMatch = await mentoring.loadMatch(client, rows[0].id);
     }
+    // G16-A8: an in-flight assessment on the old match is stranded by
+    // the close — the old assessor can never decide it (recordDecision
+    // 409s match_not_active). It is listed on the reassignment result
+    // so the learner sees it, and the assessor is notified below.
+    const strandedRows = await assessment.listStrandedAssessments(client, matchId);
+    const strandedAssessments = strandedRows.map((r) => assessment.serializeAssessment(r));
     await client.query('COMMIT');
-    // The notice is best-effort and fires after the commit: a failed
+    // The notices are best-effort and fire after the commit: a failed
     // send must never roll back a completed reassignment.
     if (revokedConsent) {
       try {
@@ -1012,10 +1019,24 @@ async function reassignMatch(req, res, next) {
         logger.warn('Reassignment notice to old mentor failed (non-fatal)', { error: notifyErr.message });
       }
     }
+    for (const stranded of strandedAssessments) {
+      try {
+        await sendNotification({
+          userId: stranded.assessorId,
+          type: 'learn_assessment_stranded',
+          data: { learner_id: req.user.id, match_id: matchId, assessment_id: stranded.id, skill_name: stranded.skillName },
+          action_url: '/learn',
+          idempotencyKey: `learn-assessment-stranded:${stranded.id}`,
+        });
+      } catch (notifyErr) {
+        logger.warn('Stranded assessment notice to assessor failed (non-fatal)', { error: notifyErr.message });
+      }
+    }
     const closed = await mentoring.loadMatch(pool, closedRows[0].id);
     return res.status(status).json({
       closedMatch: mentoring.serializeMatch(closed),
       match: mentoring.serializeMatch(newMatch),
+      strandedAssessments,
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -1025,9 +1046,12 @@ async function reassignMatch(req, res, next) {
       if (existing) {
         const closed = await mentoring.loadMatch(pool, matchId).catch(() => null);
         if (closed && closed.status === 'closed') {
+          const strandedRows = await assessment.listStrandedAssessments(pool, matchId)
+            .catch(() => []);
           return res.status(200).json({
             closedMatch: mentoring.serializeMatch(closed),
             match: mentoring.serializeMatch(existing),
+            strandedAssessments: strandedRows.map((r) => assessment.serializeAssessment(r)),
           });
         }
       }

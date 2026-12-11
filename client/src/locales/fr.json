@@ -30427,7 +30427,10 @@
       "profileRejected": "Votre profil de mentor n'a pas été approuvé. Modifiez-le et enregistrez-le de nouveau pour demander un autre examen.",
       "reassignRevokesNote": "Changer de mentor met fin à la relation actuelle et retire au mentor précédent l'accès à votre travail.",
       "checkinsTitle": "Points à confirmer",
-      "checkinConfirm": "Confirmer le point"
+      "checkinConfirm": "Confirmer le point",
+      "strandedTitle": "Évaluations en attente",
+      "strandedDesc": "La réaffectation a clos l’ancienne mise en relation, ces évaluations ne peuvent donc plus être tranchées. Demandez à {{mentor}} de les évaluer.",
+      "strandedReRequest": "Retirer et demander à {{mentor}}"
     },
     "assessSkills": {
       "title": "Évaluer les compétences",
@@ -30482,7 +30485,11 @@
         "developing": "En cours",
         "proficient": "Compétent",
         "exemplary": "Exemplaire"
-      }
+      },
+      "strandedNote": "Cette évaluation ne peut plus être tranchée car la mise en relation avec le mentor est close. Retirez-la et demandez-la à l’un de vos mentors actuels.",
+      "reRequestAssessorLabel": "Demandez plutôt à ce mentor",
+      "reRequestButton": "Retirer et redemander",
+      "reRequestError": "Impossible de redemander l’évaluation. Réessayez."
     },
     "recordExperience": {
       "title": "Consigner mon expérience",
@@ -53883,7 +53890,17 @@
     "translationStepsPlaceholder": "Une étape par ligne",
     "translationSkillsLabel": "Compétences traduites (une par ligne)",
     "translationSkillsPlaceholder": "Une compétence par ligne",
-    "translationSave": "Enregistrer la traduction"
+    "translationSave": "Enregistrer la traduction",
+    "prerequisitesTitle": "Prérequis de la leçon",
+    "prerequisitesDesc": "Choisissez les leçons que l’apprenant doit d’abord terminer. Une leçon dont les prérequis ne sont pas remplis reste verrouillée.",
+    "prerequisitesGuideLabel": "Guide",
+    "prerequisitesGuidePlaceholder": "Choisissez un guide",
+    "prerequisitesEmpty": "Ce guide n’a aucun prérequis. N’importe quelle leçon peut être commencée tout de suite.",
+    "prerequisitesAddLabel": "Ajouter un prérequis",
+    "prerequisitesAddPlaceholder": "Choisissez un guide prérequis",
+    "prerequisitesAdd": "Ajouter le prérequis",
+    "prerequisitesError": "Impossible de charger les prérequis. Réessayez.",
+    "prerequisitesHint": "Un prérequis qui créerait un cycle est refusé."
   },
   "adminSupportCallbacks": {
     "title": "Demandes de rappel",

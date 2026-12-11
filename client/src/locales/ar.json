@@ -30438,7 +30438,10 @@
       "profileRejected": "لم تتم الموافقة على ملف المرشد الخاص بك. عدّله واحفظه مجددًا لطلب مراجعة أخرى.",
       "reassignRevokesNote": "إعادة التعيين تنهي العلاقة الحالية وتلغي وصول المرشد السابق إلى عملك.",
       "checkinsTitle": "اجتماعات بانتظار التأكيد",
-      "checkinConfirm": "تأكيد الاجتماع"
+      "checkinConfirm": "تأكيد الاجتماع",
+      "strandedTitle": "تقييمات بانتظار البت",
+      "strandedDesc": "أغلقت إعادة التعيين المطابقة السابقة، لذا لم يعد بالإمكان البت في هذه التقييمات. اطلب من {{mentor}} تقييمها بدلًا من ذلك.",
+      "strandedReRequest": "اسحب واطلب من {{mentor}}"
     },
     "assessSkills": {
       "title": "تقييم المهارات",
@@ -30493,7 +30496,11 @@
         "developing": "قيد التطوير",
         "proficient": "متمكن",
         "exemplary": "مثالي"
-      }
+      },
+      "strandedNote": "لم يعد بالإمكان البت في هذا التقييم لأن مطابقة المرشد أُغلقت. اسحبه واطلبه من أحد مرشديك الحاليين.",
+      "reRequestAssessorLabel": "اطلبه من هذا المرشد بدلًا من ذلك",
+      "reRequestButton": "اسحب وأعد الطلب",
+      "reRequestError": "تعذّرت إعادة طلب التقييم. حاول مرة أخرى."
     },
     "recordExperience": {
       "title": "تسجيل الخبرة",
@@ -54013,7 +54020,17 @@
     "translationStepsPlaceholder": "خطوة في كل سطر",
     "translationSkillsLabel": "المهارات المترجمة (مهارة في كل سطر)",
     "translationSkillsPlaceholder": "مهارة في كل سطر",
-    "translationSave": "حفظ الترجمة"
+    "translationSave": "حفظ الترجمة",
+    "prerequisitesTitle": "متطلبات الدرس",
+    "prerequisitesDesc": "اختر الدروس التي يجب أن يكملها المتعلم أولًا. يظل الدرس الذي لم تُستوفَ متطلباته مقفلًا.",
+    "prerequisitesGuideLabel": "الدليل",
+    "prerequisitesGuidePlaceholder": "اختر دليلًا",
+    "prerequisitesEmpty": "لا توجد متطلبات لهذا الدليل. يمكن بدء أي درس فورًا.",
+    "prerequisitesAddLabel": "إضافة متطلب",
+    "prerequisitesAddPlaceholder": "اختر دليل المتطلب",
+    "prerequisitesAdd": "إضافة المتطلب",
+    "prerequisitesError": "تعذّر تحميل المتطلبات. حاول مرة أخرى.",
+    "prerequisitesHint": "يُرفض أي متطلب قد ينشئ دورة."
   },
   "adminSupportCallbacks": {
     "title": "طلبات معاودة الاتصال",

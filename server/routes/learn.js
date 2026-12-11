@@ -197,6 +197,7 @@ const {
   recordDecision,
   declineAssessment,
   withdrawAssessment,
+  reRequestAssessment,
   createAppeal,
   listAppeals,
   decideAppeal,
@@ -452,6 +453,7 @@ router.get('/learner/assessments/:id/evidence',       authenticate, getAssessmen
 router.post('/learner/assessments/:id/decisions',     authenticate, recordDecision);
 router.post('/learner/assessments/:id/decline',       authenticate, declineAssessment);
 router.post('/learner/assessments/:id/withdraw',      authenticate, withdrawAssessment);
+router.post('/learner/assessments/:id/re-request',   authenticate, reRequestAssessment);
 router.post('/learner/assessments/:id/appeals',       authenticate, createAppeal);
 
 // ── Record experience (Group 16 Slice 8e, 821-825) ────────────────────
