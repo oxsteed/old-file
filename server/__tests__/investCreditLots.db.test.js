@@ -99,6 +99,18 @@ describeDatabase('invest credit lots', () => {
        ON CONFLICT (key) DO UPDATE SET is_enabled = true`,
     );
     investorId = await createUser('investor');
+    // D-1986 compliance re-check at top-up completion: tier 1 covers
+    // the 4000 fixture amount; the sanctions row must be fresh (24h TTL).
+    await pool.query(
+      `INSERT INTO oxsteed_credit_identity_verifications (customer_id, requested_tier, tier, status, expires_at)
+       VALUES ($1, 1, 1, 'verified', NOW() + INTERVAL '1 year')`,
+      [investorId],
+    );
+    await pool.query(
+      `INSERT INTO oxsteed_credit_sanctions_screenings (subject_type, subject_id, provider, result, payload_hash)
+       VALUES ('customer', $1, 'manual_review', 'clear', $2) ON CONFLICT DO NOTHING`,
+      [investorId, `invest-lot-sanctions-${investorId}`],
+    );
     adminId = await createUser('admin', 'admin');
     await withTransaction(pool, async (client) => {
       const wallet = await ensureAccount(client, { accountType: 'customer_wallet', customerId: investorId, currencyCode: 'USD' });
@@ -220,6 +232,12 @@ describeDatabase('invest credit lots', () => {
     expect(audit[0].evidence_ref).toBe('receipt-test-1');
   });
 
+  // Sweep #9 item 6 (D-1986): completion re-runs the fiat compliance
+  // choke point before the settlement actor is resolved, so the fixture
+  // investor is seeded compliant in beforeAll (verified identity tier +
+  // fresh clear sanctions screening, the group13Slice4f verifyCustomer
+  // pattern); otherwise this case parks on the compliance denial
+  // instead of the 487 actor refusal it names.
   // G13-B2 (D-753): the real top-up webhook completion posts a `load` as
   // actor `system` with no actor user, and migration 487 rejects exactly
   // that — the top-up cannot complete while the service-admin actor is
