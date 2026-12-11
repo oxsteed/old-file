@@ -7,8 +7,9 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   almostReadyModel, approvedDateBySector, attentionNextStep, businessOpenRows,
-  identityModel, needsAttentionModel, settingsAccessRedirectTarget,
+  identityModel, needsAttentionModel,
 } from '../src/utils/accessAreas.js';
+import { settingsAccessRedirectTarget } from '../src/utils/settingsAccessRedirect.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -20,6 +21,9 @@ test('the applications redirect preserves apply/request params and hash', () => 
   assert.equal(settingsAccessRedirectTarget('', ''), '/settings/access');
   assert.equal(settingsAccessRedirectTarget('evil', 'evil'), '/settings/access');
   const app = read('src/App.jsx');
+  // The redirect helper is imported statically by App, so it must not pull
+  // the access-area models into the PWA startup bundle (PR #947 budget).
+  assert.doesNotMatch(app, /from '\.\/utils\/accessAreas'/);
   assert.match(app, /path="\/settings\/access" element=\{<Guarded><ProtectedRoute><SettingsAccessPage \/>/);
   assert.match(app, /path="\/settings\/applications" element=\{<Guarded><ProtectedRoute><LegacyApplicationsRedirect \/>/);
 });

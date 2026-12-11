@@ -63,14 +63,9 @@ export function isSectorKey(value) {
 }
 
 // ── Settings Access consolidation ──────────────────────────────────────
-// /settings/access absorbs /settings/applications. The old path stays as a
-// redirect that preserves the deep-link query (?apply= / ?request=) and hash
-// byte for byte, so emailed and bookmarked links land in the same state.
-export function settingsAccessRedirectTarget(search, hash) {
-  const query = typeof search === 'string' && search.startsWith('?') ? search : '';
-  const fragment = typeof hash === 'string' && hash.startsWith('#') ? hash : '';
-  return `/settings/access${query}${fragment}`;
-}
+// The /settings/applications redirect helper lives in
+// settingsAccessRedirect.js: App.jsx imports it statically, and this
+// module's models must stay in lazy chunks, out of the PWA startup bundle.
 
 // D-1935: the account-menu badge counts real asks only (needs_information
 // and invited). The Needs your attention group shows every in-progress item
