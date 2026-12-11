@@ -167,6 +167,26 @@ describeDb('G1-B1: planned-needs funding places a real Credit hold', () => {
       .send({});
   }
 
+  function complete(needId, user, body = {}) {
+    return request(app)
+      .post(`/api/planned-needs/${needId}/complete`)
+      .set('x-test-user', user.id)
+      .send(body);
+  }
+
+  async function publishNeed(needId, user) {
+    const { rows: [job] } = await db.query(
+      `INSERT INTO jobs (client_id, title, description, status, planned_need_id)
+       VALUES ($1, 'Boiler service', 'Boiler service', 'published', $2) RETURNING id`,
+      [user.id, needId],
+    );
+    await db.query(
+      "UPDATE planned_needs SET status = 'published', published_job_id = $2 WHERE id = $1",
+      [needId, job.id],
+    );
+    return job.id;
+  }
+
   function remove(needId, user) {
     return request(app)
       .delete(`/api/planned-needs/${needId}`)
@@ -190,6 +210,7 @@ describeDb('G1-B1: planned-needs funding places a real Credit hold', () => {
         'UPDATE oxsteed_credit_accounts SET reserved_cents = 0 WHERE customer_id = $1',
         [user.id],
       );
+      await client.query('DELETE FROM jobs WHERE client_id = $1', [user.id]);
       await client.query('DELETE FROM planned_needs WHERE user_id = $1', [user.id]);
       await client.query('DELETE FROM oxsteed_credit_accounts WHERE customer_id = $1', [user.id]);
       await client.query('COMMIT');
@@ -409,6 +430,117 @@ describeDb('G1-B1: planned-needs funding places a real Credit hold', () => {
       const { rows: needRows } = await db.query('SELECT id FROM planned_needs WHERE id = $1', [needId]);
       expect(needRows).toHaveLength(0);
       expect(await holds(needId)).toHaveLength(0);
+      expect((await wallet(user)).reservedCents).toBe(0);
+    } finally {
+      await cleanup(user);
+    }
+  });
+
+  test('G1-D2: completing a funded need releases the hold exactly once', async () => {
+    const user = await addUser();
+    await seedCredit(user);
+    const needId = await makeNeed(user);
+    try {
+      await fund(needId, user, { amount: 25, key: randomUUID() }).expect(200);
+      expect((await wallet(user)).reservedCents).toBe(2500);
+
+      const done = await complete(needId, user, { actual_cost: 90 }).expect(200);
+      expect(done.body.completed.status).toBe('completed');
+      expect(Number(done.body.completed.reserved_amount)).toBe(0);
+      expect(done.body.next_need).toBeNull();
+
+      const rows = await holds(needId);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].status).toBe('released');
+      expect(rows[0].released_reason).toBe('need_completed');
+      expect((await wallet(user)).reservedCents).toBe(0);
+      expect(await auditEvents('credit.planned_need_hold.released', rows[0].id)).toHaveLength(1);
+
+      // Duplicate completion is refused and releases nothing twice.
+      await complete(needId, user).expect(400);
+      expect(await auditEvents('credit.planned_need_hold.released', rows[0].id)).toHaveLength(1);
+      expect((await wallet(user)).reservedCents).toBe(0);
+    } finally {
+      await cleanup(user);
+    }
+  });
+
+  test('G1-D2: a regenerated need starts honestly unfunded after the release', async () => {
+    const user = await addUser();
+    await seedCredit(user);
+    const needId = await makeNeed(user);
+    try {
+      await db.query(
+        "UPDATE planned_needs SET recurrence_type = 'floating', recurrence_interval_days = 90 WHERE id = $1",
+        [needId],
+      );
+      await fund(needId, user, { amount: 25, key: randomUUID() }).expect(200);
+
+      const done = await complete(needId, user).expect(200);
+      expect(done.body.completed.status).toBe('regenerated');
+      expect(done.body.next_need).not.toBeNull();
+      expect(Number(done.body.next_need.reserved_amount)).toBe(0);
+      expect(['planned', 'funding', 'activating_soon']).toContain(done.body.next_need.status);
+      expect(await holds(done.body.next_need.id)).toHaveLength(0);
+      expect((await wallet(user)).reservedCents).toBe(0);
+    } finally {
+      await cleanup(user);
+    }
+  });
+
+  test('G1R2-B1: cancelling a published need cancels its job and releases the hold once', async () => {
+    const user = await addUser();
+    await seedCredit(user);
+    const needId = await makeNeed(user);
+    try {
+      await fund(needId, user, { amount: 25, key: randomUUID() }).expect(200);
+      const jobId = await publishNeed(needId, user);
+      expect((await wallet(user)).reservedCents).toBe(2500);
+
+      const cancelled = await cancel(needId, user).expect(200);
+      expect(cancelled.body.status).toBe('cancelled');
+      expect(Number(cancelled.body.reserved_amount)).toBe(0);
+
+      const { rows: [job] } = await db.query('SELECT status FROM jobs WHERE id = $1', [jobId]);
+      expect(job.status).toBe('cancelled');
+      const rows = await holds(needId);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].status).toBe('released');
+      expect((await wallet(user)).reservedCents).toBe(0);
+      expect(await auditEvents('credit.planned_need_hold.released', rows[0].id)).toHaveLength(1);
+
+      await cancel(needId, user).expect(400);
+      expect(await auditEvents('credit.planned_need_hold.released', rows[0].id)).toHaveLength(1);
+    } finally {
+      await cleanup(user);
+    }
+  });
+
+  test('G1R2-B1: cancelling the published job returns the need paused and unfunded, hold released', async () => {
+    const user = await addUser();
+    await seedCredit(user);
+    const needId = await makeNeed(user);
+    try {
+      await fund(needId, user, { amount: 25, key: randomUUID() }).expect(200);
+      const jobId = await publishNeed(needId, user);
+
+      const { cancelJobTransaction } = require('../services/jobCancellationService');
+      const result = await cancelJobTransaction({
+        jobId, actorId: user.id, actorKind: 'customer', reason: 'changed_mind',
+      });
+      expect(result.type).toBe('pre_acceptance');
+
+      const { rows: [need] } = await db.query(
+        'SELECT status, is_paused, published_job_id, reserved_amount FROM planned_needs WHERE id = $1',
+        [needId],
+      );
+      expect(need.status).toBe('funding');
+      expect(need.is_paused).toBe(true);
+      expect(need.published_job_id).toBeNull();
+      expect(Number(need.reserved_amount)).toBe(0);
+      const rows = await holds(needId);
+      expect(rows[0].status).toBe('released');
+      expect(rows[0].released_reason).toBe('published_job_cancelled');
       expect((await wallet(user)).reservedCents).toBe(0);
     } finally {
       await cleanup(user);

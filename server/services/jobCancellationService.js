@@ -149,6 +149,18 @@ async function cancelJobTransaction({ jobId, actorId, actorKind = 'auto', reason
            WHERE job_id = $1 AND status NOT IN ('completed','cancelled')
         `, [jobId, kind]);
 
+        // G1R2-B1 (D-1984): a planned need that published this job holds
+        // real Credit against it. Cancelling the job before a hire
+        // releases that hold and returns the need to a paused funding
+        // state in this same transaction; a release failure rolls the
+        // cancellation back rather than stranding the money.
+        const { releasePlannedNeedHoldsForTerminalJob } = require('./plannedNeedCreditHoldService');
+        await releasePlannedNeedHoldsForTerminalJob(client, {
+          jobId,
+          reason: 'published_job_cancelled',
+          actorUserId: actorId || null,
+        });
+
         logger.info('Job cancelled (pre-acceptance)', {
           jobId, actorId, actorKind: kind, status: beforeStatus, rejectedBids: rejectedBids.length
         });

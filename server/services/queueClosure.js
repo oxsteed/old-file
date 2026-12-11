@@ -130,13 +130,14 @@ function ownerDisplay(ownerId, ownerName) {
   return { id: null, name: 'Queue lead (unassigned)', unassigned: true };
 }
 
-async function recordClosureEvent(client, { queue, itemId, eventType, actorId, fromOwnerId, toOwnerId, reason, closingNote, moneyReference, band }) {
+async function recordClosureEvent(client, { queue, itemId, eventType, actorId, fromOwnerId, toOwnerId, reason, closingNote, moneyReference, band, rootCause = null }) {
   await client.query(
     `INSERT INTO queue_closure_events
-       (queue, item_id, event_type, actor_id, from_owner_id, to_owner_id, reason, closing_note, money_reference, band)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       (queue, item_id, event_type, actor_id, from_owner_id, to_owner_id, reason, closing_note, money_reference, band, root_cause)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [queue, String(itemId), eventType, actorId || null, fromOwnerId || null, toOwnerId || null,
-     reason || null, closingNote || null, moneyReference || null, band || null]
+     reason || null, closingNote || null, moneyReference || null, band || null,
+     rootCause ? String(rootCause).trim() : null]
   );
 }
 
@@ -506,28 +507,27 @@ async function closeQueueItem(dbClient, queue, itemId, actor, { closingNote, mon
     // through resolved first (both transitions audited) once the
     // checklist and second-person gates above have passed.
     const target = targetStatus === 'closed' ? 'closed' : 'resolved';
-    let result = await transitionTicket({ ticketId: itemId, actor, status: target, req })
+    // SWEEP2-1: the evidence stamp rides inside the transition
+    // transaction (both legs of the resolved-then-closed path), so it
+    // commits or rolls back with the status change. The old post-hoc
+    // stamp swallowed its failure with a warn and lost root_cause.
+    const closureEvidence = {
+      resolutionSummary: note,
+      moneyReference: moneyReference || null,
+      rootCause: rootCause || null,
+    };
+    let result = await transitionTicket({ ticketId: itemId, actor, status: target, req, closureEvidence })
       .catch(async (err) => {
         if (target !== 'closed' || err?.code !== 'invalid_status_transition') throw err;
-        const resolvedFirst = await transitionTicket({ ticketId: itemId, actor, status: 'resolved', req });
-        const closed = await transitionTicket({ ticketId: itemId, actor, status: 'closed', req });
+        const resolvedFirst = await transitionTicket({ ticketId: itemId, actor, status: 'resolved', req, closureEvidence });
+        const closed = await transitionTicket({ ticketId: itemId, actor, status: 'closed', req, closureEvidence });
         return { ...closed, eventId: resolvedFirst.eventId || closed.eventId };
       });
     const { ticket } = result;
-    await client.query(
-      `UPDATE support_tickets
-          SET metadata = COALESCE(metadata, '{}'::jsonb)
-            || jsonb_build_object(
-                 'resolution_summary', $2,
-                 'money_reference', COALESCE($3, metadata->>'money_reference'),
-                 'root_cause', COALESCE($4, metadata->>'root_cause'))
-        WHERE id = $1`,
-      [itemId, note, moneyReference ? String(moneyReference) : null,
-       rootCause ? String(rootCause).trim() : null]
-    ).catch((err) => logger.warn('Queue close metadata stamp failed', { queue, itemId, error: err.message }));
     await recordClosureEvent(client, {
       queue, itemId, eventType: 'closed', actorId: actor.id,
       closingNote: note, moneyReference: moneyReference || null,
+      rootCause: rootCause || null,
     });
     // eventId keys the resolved email idempotency in the caller.
     return { ticket, checklist, eventId: result.eventId || null, replayed: Boolean(result.replayed) };

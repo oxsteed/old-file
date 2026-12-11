@@ -1230,7 +1230,7 @@ export default function PlannedNeedsPage() {
                       need={need}
                       currency={currency}
                       onEdit={null}
-                      onCancel={null}
+                      onCancel={need.status === 'published' ? () => openCancel(need) : null}
                       onComplete={null}
                       onPause={null}
                       onDelete={null}
@@ -1744,6 +1744,14 @@ function NeedCard({ need, currency = 'USD', onEdit, onCancel, onComplete, onUpda
           </label>
         )}
       </div>
+
+      {need.status === 'published' && onCancel && (
+        <div className="pn-card-actions pn-card-actions-v2">
+          <button type="button" className="pn-card-action-btn danger" onClick={onCancel} data-track="ui.9f3c395c29.35">
+            {t('plannedNeeds.cancelBtn')}
+          </button>
+        </div>
+      )}
 
       {isActive && (onEdit || onComplete || onCancel || onDelete || onFund || onPause || (readyForJob && onPostJob)) && (
         <div className="pn-card-actions pn-card-actions-v2">

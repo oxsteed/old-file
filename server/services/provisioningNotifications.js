@@ -22,7 +22,10 @@ const { hasGlobalGrant } = require('../middleware/adminAuth');
 const triage = require('./access/triage');
 
 const QUEUE_URL = '/admin/access-requests';
-const APPLICANT_URL = '/settings/applications';
+// G19R2-A1: /settings/applications is retired (it only redirects);
+// notices deep-link the live Access surface directly. No query params
+// were carried before, so none are invented here.
+const APPLICANT_URL = '/settings/access';
 
 async function send({ userId, type, title, body, params, actionUrl, idempotencyKey }) {
   try {
@@ -127,7 +130,7 @@ async function notifyProvisioningDecided({ requestId, applicantId, kind, decisio
       userId: applicantId,
       type: 'provisioning_declined',
       title: 'Your provisioning request was declined',
-      body: `Your ${kind} provisioning request was declined. Reason: ${note || ''} You can review the decision on your applications page and contact support if you believe it was made in error.`,
+      body: `Your ${kind} provisioning request was declined. Reason: ${note || ''} You can review the decision on your access page and contact support if you believe it was made in error.`,
       params,
       actionUrl: APPLICANT_URL,
       idempotencyKey: `provisioning-decided:${requestId}:v${version}`,
