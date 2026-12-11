@@ -26,9 +26,10 @@
 // enrolled member, or an admin on the /admin routes). A cohort,
 // session, attendance row, announcement, or roster id that belongs
 // to another cohort — or a cohort the caller is not enrolled in —
-// is the same 404 as a missing one. Withdrawing removes access
-// immediately: a withdrawn learner reads the cohort's sessions,
-// announcements, attendance, and roster as a 404.
+// is the same 404 as a missing one. Withdrawing ends membership but
+// keeps read access to the learner's own history (G16-B21): a
+// withdrawn learner reads the cohort's sessions, announcements,
+// attendance, and roster row, but cannot write to the cohort.
 
 // D-990 (841): a cohort is an admin-created group bound to one
 // learn_programs row. One active enrollment per (learner, cohort);
@@ -57,10 +58,12 @@
 // enrollment status, guides completed in the program category over
 // published guides in that category, the verified-skill count
 // (D-970 derivation), and the attendance rate over completed
-// sessions where attendance was taken (present + late over sessions
-// taken; unmarked learners count as absent on a taken session).
-// An admin reads the full roster; a learner reads only their own
-// row.
+// sessions (G16-B19: every completed session is taken, whether or
+// not anyone was marked; an unmarked enrolled learner counts as
+// absent on a taken session, per D-991). A learner counts against a
+// session only when they were a member when it took place
+// (G16-B15(ii)). An admin reads the full roster; a learner reads
+// only their own row.
 
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
@@ -263,6 +266,29 @@ async function requireMember(client, learnerId, cohortId) {
   const cohort = await loadCohort(client, cohortId);
   if (!cohort) throw notFound('Cohort not found', 'cohort_not_found');
   const enrollment = await activeEnrollment(client, learnerId, cohortId);
+  if (!enrollment) throw notFound('Cohort not found', 'cohort_not_found');
+  return { cohort, enrollment };
+}
+
+// G16-B21: withdrawing ends membership but not history. A withdrawn
+// member keeps READ access to their own sessions, announcements,
+// attendance, and roster row for cohorts they were enrolled in; a
+// stranger still reads the same 404 as a missing cohort. Writes
+// stay on requireMember: only a currently enrolled member may write.
+async function anyEnrollment(client, learnerId, cohortId) {
+  const { rows } = await client.query(
+    `SELECT * FROM learner_cohort_enrollments
+      WHERE learner_id = $1 AND cohort_id = $2
+      ORDER BY enrolled_at DESC`,
+    [learnerId, cohortId],
+  );
+  return rows[0] || null;
+}
+
+async function requireMemberRead(client, learnerId, cohortId) {
+  const cohort = await loadCohort(client, cohortId);
+  if (!cohort) throw notFound('Cohort not found', 'cohort_not_found');
+  const enrollment = await anyEnrollment(client, learnerId, cohortId);
   if (!enrollment) throw notFound('Cohort not found', 'cohort_not_found');
   return { cohort, enrollment };
 }
@@ -715,8 +741,41 @@ async function deleteAnnouncement(cohortId, announcementId) {
 
 // ── 845: Completion roster (derived live, never stored) ─────────────
 
-async function buildRosterRows(client, cohort) {
-  const { rows: enrolledRows } = await client.query(
+// G16-B15(ii): a learner counts against a session only when they
+// were a member when the session took place. Every enrollment row
+// for the learner in this cohort is a membership window
+// [enrolled_at, withdrawn_at]; a session counts when its scheduled
+// time falls inside any window. A learner who joined after the
+// session, or had already withdrawn, is never counted absent for it.
+async function loadEnrollmentWindows(client, cohortId, learnerIds) {
+  if (!learnerIds.length) return new Map();
+  const { rows } = await client.query(
+    `SELECT learner_id, enrolled_at, withdrawn_at
+       FROM learner_cohort_enrollments
+      WHERE cohort_id = $1 AND learner_id = ANY($2)`,
+    [cohortId, learnerIds],
+  );
+  const out = new Map();
+  for (const row of rows) {
+    const key = String(row.learner_id);
+    if (!out.has(key)) out.set(key, []);
+    out.get(key).push({
+      enrolledAt: new Date(row.enrolled_at),
+      withdrawnAt: row.withdrawn_at ? new Date(row.withdrawn_at) : null,
+    });
+  }
+  return out;
+}
+
+function enrolledAtSession(windows, scheduledAt) {
+  const when = new Date(scheduledAt);
+  return (windows || []).some(
+    (w) => w.enrolledAt <= when && (!w.withdrawnAt || when <= w.withdrawnAt),
+  );
+}
+
+async function loadRosterMembers(client, cohort) {
+  const { rows } = await client.query(
     `SELECT e.learner_id, u.first_name, u.last_name, le.status AS program_status
        FROM learner_cohort_enrollments e
        JOIN users u ON u.id = e.learner_id
@@ -726,25 +785,42 @@ async function buildRosterRows(client, cohort) {
       ORDER BY u.first_name ASC, u.last_name ASC`,
     [cohort.id, cohort.program_id],
   );
+  return rows;
+}
+
+// A withdrawn learner's own row: the member record survives
+// withdrawal (G16-B21), so their progress still derives from the
+// same stored facts, scoped to the sessions they were a member for.
+async function loadRosterMemberForLearner(client, cohort, learnerId) {
+  const { rows } = await client.query(
+    `SELECT e.learner_id, u.first_name, u.last_name, le.status AS program_status
+       FROM learner_cohort_enrollments e
+       JOIN users u ON u.id = e.learner_id
+       LEFT JOIN learn_enrollments le
+         ON le.user_id = e.learner_id AND le.program_id = $2
+      WHERE e.cohort_id = $1 AND e.learner_id = $3
+      ORDER BY e.enrolled_at DESC LIMIT 1`,
+    [cohort.id, cohort.program_id, learnerId],
+  );
+  return rows[0] || null;
+}
+
+async function buildRosterRows(client, cohort, members) {
+  const learnerIds = members.map((m) => m.learner_id);
   const guides = await path.loadPublishedGuides(client);
   const categoryGuides = guides.filter((g) => g.category === cohort.program_category);
   const totalGuides = categoryGuides.length;
   const categoryGuideIds = new Set(categoryGuides.map((g) => String(g.id)));
+  // G16-B19: a taken session is a completed session, whether or not
+  // anyone was marked. A completed session nobody was marked for
+  // used to vanish from the denominator entirely.
   const { rows: completedSessions } = await client.query(
-    `SELECT id FROM learner_cohort_sessions
-      WHERE cohort_id = $1 AND status = 'completed'`,
+    `SELECT id, scheduled_at FROM learner_cohort_sessions
+      WHERE cohort_id = $1 AND status = 'completed'
+      ORDER BY scheduled_at ASC`,
     [cohort.id],
   );
   const completedSessionIds = completedSessions.map((r) => String(r.id));
-  const { rows: takenRows } = completedSessionIds.length
-    ? await client.query(
-        `SELECT DISTINCT session_id FROM learner_cohort_attendance
-          WHERE session_id = ANY($1)`,
-        [completedSessionIds],
-      )
-    : { rows: [] };
-  const takenSessionIds = new Set(takenRows.map((r) => String(r.session_id)));
-  const sessionsTaken = takenSessionIds.size;
   const { rows: attendanceRows } = completedSessionIds.length
     ? await client.query(
         `SELECT session_id, learner_id, status FROM learner_cohort_attendance
@@ -752,27 +828,48 @@ async function buildRosterRows(client, cohort) {
         [completedSessionIds],
       )
     : { rows: [] };
+  const windows = await loadEnrollmentWindows(client, cohort.id, learnerIds);
+  // G16-B17: completions and verified skills load once for the whole
+  // roster, then join in memory, instead of once per learner.
+  const completionsByLearner = await path.loadCompletionDetailsForUsers(client, learnerIds);
+  const verifiedByLearner = await portfolio.buildVerifiedSkillsForLearners(client, learnerIds);
+  const sessionById = new Map(completedSessions.map((s) => [String(s.id), s]));
   const attendanceByLearner = new Map();
+  const markedSessionsByLearner = new Map();
   for (const row of attendanceRows) {
-    if (!takenSessionIds.has(String(row.session_id))) continue;
+    const session = sessionById.get(String(row.session_id));
+    if (!session) continue;
     const key = String(row.learner_id);
+    // G16-B15(ii): a mark on a session from before the learner
+    // enrolled (or after they withdrew) is not their record.
+    if (!enrolledAtSession(windows.get(key), session.scheduled_at)) continue;
     const agg = attendanceByLearner.get(key) || { present: 0, late: 0, absent: 0, excused: 0 };
     if (row.status === 'present') agg.present += 1;
     else if (row.status === 'late') agg.late += 1;
     else if (row.status === 'absent') agg.absent += 1;
     else if (row.status === 'excused') agg.excused += 1;
     attendanceByLearner.set(key, agg);
+    if (!markedSessionsByLearner.has(key)) markedSessionsByLearner.set(key, new Set());
+    markedSessionsByLearner.get(key).add(String(row.session_id));
   }
   const out = [];
-  for (const row of enrolledRows) {
+  for (const row of members) {
     const learnerId = String(row.learner_id);
-    const completions = await path.loadCompletionDetails(client, learnerId);
+    const memberWindows = windows.get(learnerId) || [];
+    const eligibleSessions = completedSessions.filter((s) => enrolledAtSession(memberWindows, s.scheduled_at));
+    const sessionsTaken = eligibleSessions.length;
+    const marked = markedSessionsByLearner.get(learnerId) || new Set();
+    // G16-B19: an enrolled learner with no mark for a taken session
+    // counts as absent on it (D-991: unmarked = absent).
+    const unmarkedAbsent = eligibleSessions.filter((s) => !marked.has(String(s.id))).length;
+    const completions = completionsByLearner.get(learnerId) || new Map();
     let guidesCompleted = 0;
     for (const guideId of categoryGuideIds) {
       if (completions.has(guideId)) guidesCompleted += 1;
     }
-    const verified = await portfolio.buildVerifiedSkills(client, learnerId);
+    const verified = verifiedByLearner.get(learnerId) || [];
     const att = attendanceByLearner.get(learnerId) || { present: 0, late: 0, absent: 0, excused: 0 };
+    att.absent += unmarkedAbsent;
     const attended = att.present + att.late;
     out.push({
       learnerId,
@@ -798,14 +895,26 @@ async function buildRosterRows(client, cohort) {
 async function buildRosterAdmin(cohortId) {
   const cohort = await loadCohort(pool, cohortId);
   if (!cohort) throw notFound('Cohort not found', 'cohort_not_found');
-  const rows = await buildRosterRows(pool, cohort);
+  const members = await loadRosterMembers(pool, cohort);
+  const rows = await buildRosterRows(pool, cohort, members);
   return { cohort: serializeCohort(cohort), roster: rows };
 }
 
 async function buildMyRosterRow(learnerId, cohortId) {
-  const { cohort } = await requireMember(pool, learnerId, cohortId);
-  const rows = await buildRosterRows(pool, cohort);
-  const mine = rows.find((r) => r.learnerId === String(learnerId));
+  const { cohort } = await requireMemberRead(pool, learnerId, cohortId);
+  const members = await loadRosterMembers(pool, cohort);
+  let mine = members.find((m) => String(m.learner_id) === String(learnerId));
+  if (mine) {
+    const rows = await buildRosterRows(pool, cohort, members);
+    mine = rows.find((r) => r.learnerId === String(learnerId));
+  } else {
+    // Withdrawn members read their own row from their enrollment
+    // history (G16-B21); the admin roster never lists them.
+    const single = await loadRosterMemberForLearner(pool, cohort, learnerId);
+    if (!single) throw notFound('Cohort enrollment not found', 'cohort_enrollment_not_found');
+    const rows = await buildRosterRows(pool, cohort, [single]);
+    mine = rows[0];
+  }
   if (!mine) throw notFound('Cohort enrollment not found', 'cohort_enrollment_not_found');
   return { cohort: serializeCohort(cohort), row: mine };
 }

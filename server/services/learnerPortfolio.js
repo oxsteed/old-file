@@ -69,6 +69,34 @@ async function buildVerifiedSkills(client, learnerId) {
   return rows.map(serializeVerifiedSkill);
 }
 
+// G16-B17 (845): the batched form of buildVerifiedSkills. The roster
+// reads one learner per row; loading each learner separately is one
+// query per learner. One query for the whole roster, grouped in
+// memory, keeps the roster's query count flat as members join.
+async function buildVerifiedSkillsForLearners(client, learnerIds) {
+  if (!learnerIds.length) return new Map();
+  const { rows } = await client.query(
+    `SELECT DISTINCT ON (a.learner_id, a.skill_name)
+            a.learner_id, a.skill_name, a.id AS assessment_id, a.assessor_id,
+            au.first_name AS assessor_first_name,
+            au.last_name AS assessor_last_name,
+            d.outcome, d.created_at AS decided_at
+       FROM learner_skill_assessments a
+       JOIN learner_assessment_decisions d ON d.assessment_id = a.id
+       JOIN users au ON au.id = a.assessor_id
+      WHERE a.learner_id = ANY($1) AND a.status = 'decided'
+      ORDER BY a.learner_id, a.skill_name, d.created_at DESC`,
+    [learnerIds],
+  );
+  const out = new Map();
+  for (const row of rows) {
+    const key = String(row.learner_id);
+    if (!out.has(key)) out.set(key, []);
+    out.get(key).push(serializeVerifiedSkill(row));
+  }
+  return out;
+}
+
 async function loadVerifiedSkill(client, learnerId, skillName) {
   const skills = await buildVerifiedSkills(client, learnerId);
   return skills.find((s) => s.skillName === skillName) || null;
@@ -387,6 +415,7 @@ module.exports = {
   LINK_TTL_DAYS,
   VERIFIED_OUTCOMES,
   buildVerifiedSkills,
+  buildVerifiedSkillsForLearners,
   loadVerifiedSkill,
   serializeWorkSample,
   loadOwnedWorkSample,
