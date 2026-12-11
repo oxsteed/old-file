@@ -218,6 +218,37 @@ function normalizeString(value, max = 255) {
   return text.length > max ? text.slice(0, max) : text.slice(0, max);
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * ADMIN-B1 subject binding: a challenge may be issued for one specific
+ * record (subjectType + subjectId, e.g. money_movement_approval / 5).
+ * The pair is both-or-neither: half a subject binds nothing and would
+ * silently degrade to the old amount-only proof, so it fails closed.
+ * Returns null when neither is supplied (legacy unbound issuance).
+ */
+function normalizeSubject(subjectType, subjectId) {
+  const hasType = subjectType !== undefined && subjectType !== null && String(subjectType).trim() !== '';
+  const hasId = subjectId !== undefined && subjectId !== null && String(subjectId).trim() !== '';
+  if (!hasType && !hasId) return null;
+  if (!hasType || !hasId) {
+    throw new AppError('Step-up subject type and id must be supplied together', 400, 'credit_stepup_subject_invalid');
+  }
+  const type = String(subjectType).trim();
+  const id = String(subjectId).trim();
+  if (type.length > 64 || id.length > 128 || /[\u0000-\u001f\u007f]/.test(type) || /[\u0000-\u001f\u007f]/.test(id)) {
+    throw new AppError('Step-up subject is invalid', 400, 'credit_stepup_subject_invalid');
+  }
+  return { subjectType: type, subjectId: id };
+}
+
 function formatChallenge(row) {
   if (!row) return null;
   return {
@@ -232,6 +263,8 @@ function formatChallenge(row) {
     consumedAt: row.consumed_at,
     createdAt: row.created_at,
     method: row.method || 'email',
+    subjectType: row.subject_type || null,
+    subjectId: row.subject_id || null,
   };
 }
 
@@ -265,7 +298,7 @@ function resolveStepupMethod(actionType, requestedMethod) {
  * time. Returns the challenge id and expiry only; secrets never travel in
  * the API response.
  */
-async function issueStepupChallenge({ actorUserId, actorEmail, actionType, amountCents, currencyCode = 'USD', method }) {
+async function issueStepupChallenge({ actorUserId, actorEmail, actionType, amountCents, currencyCode = 'USD', method, subjectType, subjectId }) {
   if (!actorUserId) throw new AppError('Actor is required', 400, 'credit_stepup_actor_required');
   if (!STEPUP_ACTION_TYPES.includes(actionType)) {
     throw new AppError(`Unknown step-up action '${actionType}'`, 400, 'credit_stepup_action_invalid');
@@ -274,6 +307,7 @@ async function issueStepupChallenge({ actorUserId, actorEmail, actionType, amoun
   const amount = Number(amountCents);
   if (!Number.isInteger(amount) || amount <= 0) throw new AppError('Amount must be a positive integer number of cents', 400, 'credit_stepup_amount_invalid');
   const currency = String(currencyCode || 'USD').toUpperCase();
+  const subject = normalizeSubject(subjectType, subjectId);
 
   if (stepupMethod === 'totp') {
     // Fail closed: a TOTP challenge is useless when the admin has no
@@ -285,10 +319,10 @@ async function issueStepupChallenge({ actorUserId, actorEmail, actionType, amoun
     const challenge = await withTransaction(pool, async (client) => {
       const { rows } = await client.query(
         `INSERT INTO oxsteed_credit_stepup_challenges
-           (actor_user_id, action_type, amount_cents, currency_code, code_hash, method, max_attempts, expires_at)
-         VALUES ($1, $2, $3, $4, NULL, 'totp', $5, $6)
+           (actor_user_id, action_type, amount_cents, currency_code, code_hash, method, max_attempts, expires_at, subject_type, subject_id)
+         VALUES ($1, $2, $3, $4, NULL, 'totp', $5, $6, $7, $8)
          RETURNING *`,
-        [actorUserId, actionType, amount, currency, STEPUP_MAX_ATTEMPTS, expiresAt]
+        [actorUserId, actionType, amount, currency, STEPUP_MAX_ATTEMPTS, expiresAt, subject?.subjectType || null, subject?.subjectId || null]
       );
       return rows[0];
     }, 'credit_stepup_issue_totp');
@@ -305,10 +339,10 @@ async function issueStepupChallenge({ actorUserId, actorEmail, actionType, amoun
   const challenge = await withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       `INSERT INTO oxsteed_credit_stepup_challenges
-         (actor_user_id, action_type, amount_cents, currency_code, code_hash, method, max_attempts, expires_at)
-       VALUES ($1, $2, $3, $4, $5, 'email', $6, $7)
+         (actor_user_id, action_type, amount_cents, currency_code, code_hash, method, max_attempts, expires_at, subject_type, subject_id)
+       VALUES ($1, $2, $3, $4, $5, 'email', $6, $7, $8, $9)
        RETURNING *`,
-      [actorUserId, actionType, amount, currency, codeHash, STEPUP_MAX_ATTEMPTS, expiresAt]
+      [actorUserId, actionType, amount, currency, codeHash, STEPUP_MAX_ATTEMPTS, expiresAt, subject?.subjectType || null, subject?.subjectId || null]
     );
     return rows[0];
   }, 'credit_stepup_issue');
@@ -319,7 +353,13 @@ async function issueStepupChallenge({ actorUserId, actorEmail, actionType, amoun
     const sent = await emailService.send({
       to: email,
       subject: 'Your OxSteed verification code',
-      html: `<p>Your OxSteed verification code is: <strong>${code}</strong></p><p>It expires in ${STEPUP_CODE_TTL_MINUTES} minutes. If you did not request this, ignore this email.</p>`,
+      // ADMIN-B1: name what the code authorizes (action, amount, and the
+      // subject record when bound) so the approver can tell which payout
+      // or approval they are proving, not just that a code exists.
+      html: `<p>Your OxSteed verification code is: <strong>${code}</strong></p>`
+        + `<p>This code authorizes: <strong>${escapeHtml(actionType)}</strong> for <strong>${amount} cents (${escapeHtml(currency)})</strong>`
+        + (subject ? ` on <strong>${escapeHtml(subject.subjectType)} ${escapeHtml(subject.subjectId)}</strong>` : '')
+        + `.</p><p>It expires in ${STEPUP_CODE_TTL_MINUTES} minutes. If you did not request this, ignore this email.</p>`,
     });
     delivered = Boolean(sent);
   } catch (error) {
@@ -439,8 +479,23 @@ async function verifyTotpPresentation(client, { challenge, actorUserId, code }) 
  * resolves the same record at issue and verify time (or re-validates
  * the client-supplied amount exactly), so tolerance stays 0 unless a
  * future flow documents a fee/quote that legitimately moves the amount.
+ *
+ * Subject binding (ADMIN-B1): when the caller passes
+ * expectedSubjectType + expectedSubjectId, the challenge must have been
+ * issued for exactly that record. A mismatch, including a legacy
+ * challenge with NULL subject columns, fails closed with 403
+ * credit_stepup_subject_mismatch WITHOUT consuming the challenge or
+ * counting an attempt, mirroring the amount rule. Subject-bound flows
+ * are the dedicated issuers that hold the record id on both sides:
+ * money-movement approvals, restaurant payout approve, affiliate payout
+ * process, agent credit adjustment approve, and manual job refunds.
+ * Carve-out: flows that issue through a generic challenge endpoint
+ * (no record id in hand at issue time) stay amount-bound only, and
+ * callers that omit the expected subject keep legacy behavior; that
+ * list must shrink by wiring a dedicated issuer, never by expecting a
+ * subject the issue side never bound.
  */
-async function verifyStepupChallenge({ challengeId, actorUserId, actionType, code, expectedAmountCents, amountToleranceCents }) {
+async function verifyStepupChallenge({ challengeId, actorUserId, actionType, code, expectedAmountCents, amountToleranceCents, expectedSubjectType, expectedSubjectId }) {
   const normalizedId = normalizeString(challengeId, 64);
   const normalizedCode = normalizeString(code, 32);
   if (!normalizedId || !normalizedCode) {
@@ -460,6 +515,7 @@ async function verifyStepupChallenge({ challengeId, actorUserId, actionType, cod
       throw new AppError('Step-up amount tolerance must be a non-negative integer number of cents', 400, 'credit_stepup_amount_invalid');
     }
   }
+  const expectedSubject = normalizeSubject(expectedSubjectType, expectedSubjectId);
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       `SELECT * FROM oxsteed_credit_stepup_challenges WHERE id = $1 FOR UPDATE`,
@@ -474,6 +530,11 @@ async function verifyStepupChallenge({ challengeId, actorUserId, actionType, cod
     }
     if (expectedAmount !== null && Math.abs(Number(challenge.amount_cents) - expectedAmount) > tolerance) {
       throw new AppError('Verification challenge was not issued for this amount', 403, 'credit_stepup_amount_mismatch');
+    }
+    if (expectedSubject !== null
+      && (challenge.subject_type !== expectedSubject.subjectType
+        || String(challenge.subject_id ?? '') !== expectedSubject.subjectId)) {
+      throw new AppError('Verification challenge was not issued for this record', 403, 'credit_stepup_subject_mismatch');
     }
     if (challenge.consumed_at) {
       throw new AppError('Verification challenge was already used', 403, 'credit_stepup_challenge_invalid');

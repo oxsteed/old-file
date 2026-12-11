@@ -8,6 +8,12 @@
  * and payment status. GET /api/bookings/:id stays customer/provider only
  * and is NOT widened.
  *
+ * ADMIN-B6: the handler itself enforces the grant (the non-admin support
+ * routes share it), so role alone no longer opens the read. The fixture
+ * admin therefore holds a real global manage_support grant, exactly as
+ * the route requires; an admin without the grant is refused before any
+ * booking lookup, so unknown ids leak nothing to them.
+ *
  * Payment internals are redacted by construction: the controller selects
  * columns explicitly and never selects stripe_payment_intent_id or
  * stripe_refund_id. This suite plants sentinel values in both columns
@@ -68,6 +74,8 @@ async function call(handler, req) {
 
 ddescribe('G-36 support booking detail', () => {
   let adminId;
+  let noGrantAdminId;
+  let grantId;
   let customerId;
   let helperId;
   let bookingId;
@@ -84,6 +92,18 @@ ddescribe('G-36 support booking detail', () => {
       return id;
     }
     adminId = await makeUser(`g36-admin-${Date.now()}@example.com`, 'admin');
+    noGrantAdminId = await makeUser(`g36-nogrant-${Date.now()}@example.com`, 'admin');
+    // ADMIN-B6: the authorized support admin holds a global
+    // (region-free) manage_support grant from a super-admin, the same
+    // grant shape requireRegionalPermission admits on the admin route.
+    const grantorId = await makeUser(`g36-grantor-${Date.now()}@example.com`, 'super_admin');
+    const { rows: [grant] } = await pool.query(
+      `INSERT INTO admin_permission_grants (grantor_id, grantee_id, permissions, expires_at)
+       VALUES ($1, $2, '["manage_support"]'::jsonb, NOW() + INTERVAL '30 days')
+       RETURNING id`,
+      [grantorId, adminId]
+    );
+    grantId = grant.id;
     customerId = await makeUser(`g36-customer-${Date.now()}@example.com`, 'customer');
     helperId = await makeUser(`g36-helper-${Date.now()}@example.com`, 'helper');
 
@@ -112,6 +132,7 @@ ddescribe('G-36 support booking detail', () => {
   });
 
   afterAll(async () => {
+    await pool.query('DELETE FROM admin_permission_grants WHERE id = $1', [grantId]);
     await pool.query('DELETE FROM booking_requests WHERE id = $1', [bookingId]);
     await pool.query('DELETE FROM appointments WHERE id = $1', [appointmentId]);
     // NOTE: users are left in place (see G-17 test note: DELETE FROM users
@@ -150,6 +171,17 @@ ddescribe('G-36 support booking detail', () => {
       params: { bookingId },
     });
     expect(res.statusCode).toBe(403);
+  });
+
+  test('admin without manage_support is refused, known or unknown booking alike', async () => {
+    for (const targetId of [bookingId, crypto.randomUUID()]) {
+      const { res } = await call(supportController.getSupportBooking, {
+        user: { id: noGrantAdminId, role: 'admin' },
+        params: { bookingId: targetId },
+      });
+      expect(res.statusCode).toBe(403);
+      expect(res.payload.code).toBe('support_grant_required');
+    }
   });
 
   test('unknown booking 404s', async () => {

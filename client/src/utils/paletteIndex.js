@@ -52,8 +52,12 @@ export function buildPaletteIndex(t, projection, { isAdmin = false } = {}) {
     });
   }
   // D-612: actions are application entries (post a job, order food, get
-  // support). They stay visible to every account, un-gated, so a user can
-  // always find the way in to something they cannot do yet.
+  // support). They stay visible to every account, un-gated by capability,
+  // so a user can always find the way in to something they cannot do yet.
+  // Page Visibility is the one exception (ADMIN-A8/D-1974): an action
+  // whose destination page is hidden is dropped for non-admins below,
+  // because offering an entry that lands on a 404 is a dead end, not a
+  // way in.
   const actions = CLIENT_ACTIONS.map((entry) => ({
     id: entry.id,
     path: entry.path,
@@ -61,10 +65,12 @@ export function buildPaletteIndex(t, projection, { isAdmin = false } = {}) {
     keywords: t(entry.keywordsKey),
     group: 'actions',
   }));
-  // Page Visibility (D-1760): drop palette pages whose path is hidden.
-  // The filter is a no-op until the one-per-session hidden-patterns fetch
-  // resolves; actions stay (D-612) because they are entries, not pages.
-  // SWEEP-1: signed-in admins see pages as normal, so the filter is
-  // skipped for them.
-  return { pages: filterVisiblePageLinks(pages, { isAdmin }), actions };
+  // Page Visibility (D-1760, ADMIN-A8): drop palette pages and actions
+  // whose destination path is hidden. The filter is a no-op until the
+  // one-per-session hidden-patterns fetch resolves. SWEEP-1: signed-in
+  // admins see pages as normal, so the filter is skipped for them.
+  return {
+    pages: filterVisiblePageLinks(pages, { isAdmin }),
+    actions: filterVisiblePageLinks(actions, { isAdmin }),
+  };
 }

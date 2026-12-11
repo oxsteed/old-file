@@ -6,6 +6,7 @@
  * clearly scoped and audited.
  *
  * Routes (all require requireAdmin):
+ *   GET  /api/admin/messages/recipients
  *   GET  /api/admin/messages/conversations
  *   GET  /api/admin/messages/conversations/:userId
  *   POST /api/admin/messages/conversations/:userId/send
@@ -44,19 +45,25 @@ exports.listConversations = async (req, res) => {
     const offsetN = Math.min(1_000_000, Math.max(0, parseInt(offset, 10) || 0));
     const q = String(req.query.q || '').trim().slice(0, 120);
 
+    // ADMIN-A1 (D-1971): the helper side may be another admin. The
+    // customer side is always the admin who opened the thread, so the
+    // counterpart is the helper unless the current admin IS the helper,
+    // in which case the counterpart is the customer-side admin. Plain
+    // admins see threads they opened plus admin-to-admin threads where
+    // they are the helper side; super-admins see all.
     const rows = await db.query(
       `SELECT
          c.id,
          c.status,
          c.last_message_at,
          c.created_at,
-         -- The non-admin participant
-         u.id          AS user_id,
-         u.first_name  AS user_first_name,
-         u.last_name   AS user_last_name,
-         u.email       AS user_email,
-         u.role        AS user_role,
-         -- Admin participant
+         -- Counterpart participant (relative to the current admin)
+         CASE WHEN c.helper_id = $1 THEN a.id ELSE u.id END           AS user_id,
+         CASE WHEN c.helper_id = $1 THEN a.first_name ELSE u.first_name END AS user_first_name,
+         CASE WHEN c.helper_id = $1 THEN a.last_name ELSE u.last_name END   AS user_last_name,
+         CASE WHEN c.helper_id = $1 THEN a.email ELSE u.email END     AS user_email,
+         CASE WHEN c.helper_id = $1 THEN a.role ELSE u.role END       AS user_role,
+         -- Admin participant (customer side)
          a.id          AS admin_id,
          a.first_name  AS admin_first_name,
          a.last_name   AS admin_last_name,
@@ -72,11 +79,15 @@ exports.listConversations = async (req, res) => {
        FROM conversations c
        -- admin is always stored as customer_id
        JOIN users a ON a.id = c.customer_id AND a.role IN ('admin','super_admin')
-       -- non-admin user is helper_id
-       JOIN users u ON u.id = c.helper_id  AND u.role NOT IN ('admin','super_admin')
+       -- counterpart is helper_id (a user, or another admin: ADMIN-A1)
+       JOIN users u ON u.id = c.helper_id
        WHERE c.job_id IS NULL
-         AND ($2 OR c.customer_id = $1)
-         AND ($3 = '' OR u.first_name ILIKE $4 ESCAPE '\\' OR u.last_name ILIKE $4 ESCAPE '\\' OR u.email ILIKE $4 ESCAPE '\\')
+         AND c.business_id IS NULL
+         AND ($2 OR c.customer_id = $1 OR (c.helper_id = $1 AND a.role IN ('admin','super_admin')))
+         AND ($3 = ''
+           OR (CASE WHEN c.helper_id = $1 THEN a.first_name ELSE u.first_name END) ILIKE $4 ESCAPE '\\'
+           OR (CASE WHEN c.helper_id = $1 THEN a.last_name ELSE u.last_name END) ILIKE $4 ESCAPE '\\'
+           OR (CASE WHEN c.helper_id = $1 THEN a.email ELSE u.email END) ILIKE $4 ESCAPE '\\')
        ORDER BY c.last_message_at DESC NULLS LAST
        LIMIT $5 OFFSET $6`,
       [adminId, isSuper, q, likeContains(q), limitN, offsetN]
@@ -85,10 +96,14 @@ exports.listConversations = async (req, res) => {
     const total = await db.query(
       `SELECT COUNT(*) FROM conversations c
        JOIN users a ON a.id = c.customer_id AND a.role IN ('admin','super_admin')
-       JOIN users u ON u.id = c.helper_id  AND u.role NOT IN ('admin','super_admin')
+       JOIN users u ON u.id = c.helper_id
        WHERE c.job_id IS NULL
-         AND ($1 OR c.customer_id = $2)
-         AND ($3 = '' OR u.first_name ILIKE $4 ESCAPE '\\' OR u.last_name ILIKE $4 ESCAPE '\\' OR u.email ILIKE $4 ESCAPE '\\')`,
+         AND c.business_id IS NULL
+         AND ($1 OR c.customer_id = $2 OR (c.helper_id = $2 AND a.role IN ('admin','super_admin')))
+         AND ($3 = ''
+           OR (CASE WHEN c.helper_id = $2 THEN a.first_name ELSE u.first_name END) ILIKE $4 ESCAPE '\\'
+           OR (CASE WHEN c.helper_id = $2 THEN a.last_name ELSE u.last_name END) ILIKE $4 ESCAPE '\\'
+           OR (CASE WHEN c.helper_id = $2 THEN a.email ELSE u.email END) ILIKE $4 ESCAPE '\\')`,
       [isSuper, adminId, q, likeContains(q)]
     );
 
@@ -130,25 +145,40 @@ exports.getThread = async (req, res) => {
       // Resolve the selected row by conversation identity. A super-admin may
       // inspect another admin's thread; regular admins remain owner-scoped.
       const { rows } = await db.query(
-        `SELECT c.id AS conversation_id, u.id AS user_id, u.first_name, u.last_name, u.email, u.role
+        `SELECT c.id AS conversation_id, c.customer_id, c.helper_id,
+                u.id AS user_id, u.first_name, u.last_name, u.email, u.role,
+                a.id AS admin_user_id, a.first_name AS admin_first_name,
+                a.last_name AS admin_last_name, a.email AS admin_email, a.role AS admin_role
            FROM conversations c
            JOIN users a ON a.id = c.customer_id AND a.role IN ('admin','super_admin')
            JOIN users u ON u.id = c.helper_id AND u.deleted_at IS NULL
           WHERE c.id = $1
             AND c.job_id IS NULL
-            AND ($2 OR c.customer_id = $3)
+            AND c.business_id IS NULL
+            AND ($2 OR c.customer_id = $3 OR (c.helper_id = $3 AND a.role IN ('admin','super_admin')))
           LIMIT 1`,
         [requestedConversationId, isSuper, adminId]
       );
       if (!rows.length) return res.status(404).json({ error: 'Conversation not found.' });
       conversationId = rows[0].conversation_id;
-      targetRows = [{
-        id: rows[0].user_id,
-        first_name: rows[0].first_name,
-        last_name: rows[0].last_name,
-        email: rows[0].email,
-        role: rows[0].role,
-      }];
+      // ADMIN-A1 (D-1971): counterpart-relative user. When the current
+      // admin is the helper side of an admin-to-admin thread, the
+      // counterpart is the customer-side admin, not themselves.
+      targetRows = [String(rows[0].helper_id) === String(adminId)
+        ? {
+          id: rows[0].admin_user_id,
+          first_name: rows[0].admin_first_name,
+          last_name: rows[0].admin_last_name,
+          email: rows[0].admin_email,
+          role: rows[0].admin_role,
+        }
+        : {
+          id: rows[0].user_id,
+          first_name: rows[0].first_name,
+          last_name: rows[0].last_name,
+          email: rows[0].email,
+          role: rows[0].role,
+        }];
     } else {
       // Verify target user (must not be soft-deleted — reinstate first if scheduled for deletion)
       const result = await db.query(
@@ -159,13 +189,26 @@ exports.getThread = async (req, res) => {
       targetRows = result.rows;
       if (!targetRows.length) return res.status(404).json({ error: 'User not found.' });
 
-      // Find conversation (admin is customer_id, user is helper_id, job_id IS NULL)
-      const { rows: convRows } = await db.query(
-        `SELECT id FROM conversations
-         WHERE job_id IS NULL AND customer_id = $1 AND helper_id = $2
-         LIMIT 1`,
-        [adminId, userId]
-      );
+      // Find conversation (admin is customer_id, user is helper_id,
+      // job_id IS NULL). ADMIN-A1 (D-1971): for an admin target the
+      // thread may have been opened by the other admin, so look in
+      // both directions; whoever opened it stays customer_id.
+      const targetIsAdmin = ['admin', 'super_admin'].includes(targetRows[0].role);
+      const { rows: convRows } = targetIsAdmin
+        ? await db.query(
+          `SELECT id FROM conversations
+           WHERE job_id IS NULL AND business_id IS NULL
+             AND ((customer_id = $1 AND helper_id = $2)
+               OR (customer_id = $2 AND helper_id = $1))
+           LIMIT 1`,
+          [adminId, userId]
+        )
+        : await db.query(
+          `SELECT id FROM conversations
+           WHERE job_id IS NULL AND customer_id = $1 AND helper_id = $2
+           LIMIT 1`,
+          [adminId, userId]
+        );
 
       if (!convRows.length) {
         // No conversation yet - return empty thread with user info
@@ -246,6 +289,12 @@ exports.send = async (req, res) => {
 
     const content = sanitizeMessage(rawContent);
 
+    // ADMIN-A1 (D-1971): admin targets are allowed; messaging yourself
+    // is not a conversation.
+    if (String(userId) === String(adminId)) {
+      return res.status(400).json({ error: 'You cannot send a message to yourself.' });
+    }
+
     // Verify target user (must not be soft-deleted)
     const { rows: targetRows } = await db.query(
       `SELECT id, first_name, last_name, email, role FROM users
@@ -253,22 +302,43 @@ exports.send = async (req, res) => {
       [String(userId)]
     );
     if (!targetRows.length) return res.status(404).json({ error: 'User not found.' });
-    if (['admin', 'super_admin'].includes(targetRows[0].role)) {
-      return res.status(400).json({ error: 'Cannot send messages to admin accounts.' });
-    }
+    const targetIsAdmin = ['admin', 'super_admin'].includes(targetRows[0].role);
 
     const client = await db.connect();
     let conversationId, msgRow, replayed = false;
     try {
       await client.query('BEGIN');
 
+      // ADMIN-A1 (D-1971): an admin-to-admin pair shares ONE thread
+      // whichever side opened it (customer_id is the opener). The
+      // advisory lock on the sorted pair serializes two admins opening
+      // the thread at the same moment in opposite directions, which
+      // the (customer_id, helper_id) unique index alone cannot stop.
+      if (targetIsAdmin) {
+        const [pairLo, pairHi] = [String(adminId), String(userId)].sort();
+        await client.query(
+          `SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))`,
+          [`admin-message:${pairLo}`, pairHi]
+        );
+      }
+      const findConversation = () => (targetIsAdmin
+        ? client.query(
+          `SELECT id FROM conversations
+           WHERE job_id IS NULL AND business_id IS NULL
+             AND ((customer_id = $1 AND helper_id = $2)
+               OR (customer_id = $2 AND helper_id = $1))
+           LIMIT 1 FOR UPDATE`,
+          [adminId, userId]
+        )
+        : client.query(
+          `SELECT id FROM conversations
+           WHERE job_id IS NULL AND customer_id = $1 AND helper_id = $2
+           LIMIT 1 FOR UPDATE`,
+          [adminId, userId]
+        ));
+
       // Find-or-create admin conversation (SELECT FOR UPDATE to prevent duplicates)
-      const { rows: existing } = await client.query(
-        `SELECT id FROM conversations
-         WHERE job_id IS NULL AND customer_id = $1 AND helper_id = $2
-         LIMIT 1 FOR UPDATE`,
-        [adminId, userId]
-      );
+      const { rows: existing } = await findConversation();
 
       if (existing.length) {
         conversationId = existing[0].id;
@@ -282,12 +352,7 @@ exports.send = async (req, res) => {
         );
         conversationId = newConv[0]?.id;
         if (!conversationId) {
-          const { rows: raced } = await client.query(
-            `SELECT id FROM conversations
-             WHERE job_id IS NULL AND customer_id = $1 AND helper_id = $2
-             LIMIT 1 FOR UPDATE`,
-            [adminId, userId]
-          );
+          const { rows: raced } = await findConversation();
           conversationId = raced[0]?.id;
         }
       }
@@ -319,14 +384,22 @@ exports.send = async (req, res) => {
           `UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1`,
           [conversationId]
         );
+        // ADMIN-A1 (D-1971): an admin recipient sees who actually wrote
+        // to them and lands in the admin inbox; a regular user still
+        // sees the generic OxSteed Admin sender.
+        const senderName = targetIsAdmin
+          ? (`${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'OxSteed Admin')
+          : 'OxSteed Admin';
         await enqueueMessageNotification({
           dbClient: client,
           messageId: msgRow.id,
           conversationId,
           recipientId: userId,
-          senderName: 'OxSteed Admin',
+          senderName,
           body: content,
-          actionUrl: `/messages/${conversationId}`,
+          actionUrl: targetIsAdmin
+            ? `/admin/messages?conversation=${conversationId}`
+            : `/messages/${conversationId}`,
         });
       }
 
@@ -355,7 +428,12 @@ exports.send = async (req, res) => {
       // Standard inbox event (user's MessagesPage picks this up)
       socketService.broadcastToUser(userId, 'message:new', {
         conversationId,
-        message: { ...messagePayload, sender_name: 'OxSteed Admin' },
+        message: {
+          ...messagePayload,
+          sender_name: targetIsAdmin
+            ? (`${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'OxSteed Admin')
+            : 'OxSteed Admin',
+        },
       });
 
       // Dedicated admin:message event so user can show a distinct notification
@@ -394,5 +472,43 @@ exports.send = async (req, res) => {
   } catch (err) {
     logger.error('adminMessages.send error', { err: err.message });
     res.status(500).json({ error: 'Failed to send message.' });
+  }
+};
+
+/**
+ * GET /api/admin/messages/recipients?q=&limit=
+ * ADMIN-A2 (D-1972): recipient search for the new-conversation modal,
+ * under the page's own message_users grant instead of manage_users.
+ * Honors q (the old /admin/users call ignored it), includes admins
+ * (ADMIN-A1), and returns a minimal projection only: this grant must
+ * not become a user-directory read. Self, soft-deleted, the AI booking
+ * placeholder, and internal system accounts never appear. Admins sort
+ * first so the other admin is easy to reach.
+ */
+const AI_BOOKING_PLACEHOLDER_USER_ID = '00000000-0000-4000-8000-000000000001';
+
+exports.searchRecipients = async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim().slice(0, 120);
+    if (q.length < 2) return res.json({ users: [] });
+    const limitN = Math.min(Math.max(1, parseInt(req.query.limit, 10) || 10), 25);
+    const { rows } = await db.query(
+      `SELECT id, first_name, last_name, email, role
+         FROM users
+        WHERE deleted_at IS NULL
+          AND id::text <> $1
+          AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}'
+          AND LOWER(email) NOT LIKE '%@oxsteed.internal'
+          AND (first_name ILIKE $2 ESCAPE '\\'
+            OR last_name ILIKE $2 ESCAPE '\\'
+            OR email ILIKE $2 ESCAPE '\\')
+        ORDER BY (role IN ('admin', 'super_admin')) DESC, first_name ASC, last_name ASC
+        LIMIT $3`,
+      [String(req.user.id), likeContains(q), limitN]
+    );
+    res.json({ users: rows });
+  } catch (err) {
+    logger.error('adminMessages.searchRecipients error', { err: err.message });
+    res.status(500).json({ error: 'Failed to search recipients.' });
   }
 };

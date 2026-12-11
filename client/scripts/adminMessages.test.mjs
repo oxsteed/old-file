@@ -45,3 +45,17 @@ test('admin message sends keep a stable retry identity and failed draft', () => 
   assert.match(source, /send_error/);
   assert.doesNotMatch(source, /setThread\(prev => prev\.filter\(m => m\.id === optimisticId\)\)/);
 });
+
+test('new-conversation search uses the recipients endpoint with a distinct error state', () => {
+  assert.match(source, /\/messages\/recipients\?q=\$\{encodeURIComponent\(query\)\}/);
+  assert.doesNotMatch(source, /adminApi\(`\/users\?q=/);
+  assert.match(source, /newUserSearchError/);
+  assert.match(source, /t\('adminMessages\.searchFailed'\)/);
+  assert.doesNotMatch(source, /adminMessages\.searchFailed', \{ defaultValue/);
+});
+
+test('thread bubbles align by sender identity, not admin role', () => {
+  assert.match(source, /const isMine = String\(msg\.sender_id\) === String\(user\.id\)/);
+  assert.match(source, /isMine \? 'justify-end' : 'justify-start'/);
+  assert.doesNotMatch(source, /isAdmin \? 'justify-end'/);
+});

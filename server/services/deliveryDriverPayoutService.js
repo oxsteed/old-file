@@ -10,18 +10,23 @@
 
 const pool = require('../db');
 const AppError = require('../utils/appError');
+const logger = require('../utils/logger');
 const { assertCreditRailEnabled } = require('./oxsteedCreditService');
 
 // G9-B8 (D-745): a Stripe transfer id is the only reference that counts
 // as proof a driver was paid. The transfer is retrieved from Stripe and
 // matched (amount, currency, not reversed) before the row flips to paid.
 // A bank/Venmo confirmation number or any other free text is attestation,
-// not verification, and is refused. Limit, stated plainly: no driver
-// payout destination is recorded anywhere, so the transfer's destination
-// cannot be matched — amount + currency + not-reversed is the binding
-// check, and a same-amount transfer to the wrong account would pass it.
-// Recording the driver's Stripe destination at onboarding would close
-// that hole; it is a sibling gap, not built here.
+// not verification, and is refused. ADMIN-B4 narrows the old limit: one
+// transfer reference can now pay exactly one payout (application
+// pre-check plus a unique partial index, migration 20261211181000), and
+// when the driver has a recorded Stripe destination (connect_accounts),
+// the transfer's destination must match it and is snapshotted on the
+// payout row. Remaining limit, stated plainly: a driver with no recorded
+// connect account cannot be destination-matched, so for that driver a
+// same-amount transfer to the wrong account would still pass; mark-paid
+// is not blocked on missing onboarding data (never invented here), the
+// gap is logged, and recording the destination at onboarding closes it.
 const TRANSFER_ID_RE = /^tr_[A-Za-z0-9]+$/;
 
 function defaultStripeClient() {
@@ -29,7 +34,14 @@ function defaultStripeClient() {
   return require('stripe')(process.env.STRIPE_SECRET_KEY);
 }
 
-async function verifyDriverPayoutTransfer({ stripeClient, reference, payout }) {
+function transferDestinationId(transfer) {
+  const destination = transfer?.destination;
+  if (!destination) return null;
+  if (typeof destination === 'string') return destination;
+  return destination.id ? String(destination.id) : null;
+}
+
+async function verifyDriverPayoutTransfer({ stripeClient, reference, payout, expectedDestinationAccountId }) {
   if (!TRANSFER_ID_RE.test(reference)) {
     fail('Payment reference must be the Stripe transfer id (tr_...) that paid this driver', 'driver_payout_reference_invalid', 400);
   }
@@ -57,6 +69,12 @@ async function verifyDriverPayoutTransfer({ stripeClient, reference, payout }) {
   // Payout rows carry no currency column; delivery pricing is USD.
   if (String(transfer.currency || '').toUpperCase() !== 'USD') {
     fail('The Stripe transfer currency does not match this payout', 'driver_payout_reference_currency_mismatch', 409);
+  }
+  // ADMIN-B4 match-if-known: only enforced when a destination is recorded
+  // for this driver; a missing transfer destination then also mismatches.
+  if (expectedDestinationAccountId
+    && transferDestinationId(transfer) !== String(expectedDestinationAccountId)) {
+    fail('The Stripe transfer destination does not match this driver payout account', 'driver_payout_destination_mismatch', 409);
   }
   return transfer;
 }
@@ -194,20 +212,70 @@ async function markPayoutPaid(client, payoutId, payerUserId, paymentReference, n
   // transfer check run after the separation checks (so those keep their
   // existing codes) and before the UPDATE, inside the same transaction
   // that holds the payout row lock — verify-then-flip is atomic.
-  await assertCreditRailEnabled(client);
-  await verifyDriverPayoutTransfer({ stripeClient: deps.stripe, reference, payout });
-  const { rows: [updated] } = await client.query(
-    `UPDATE delivery_driver_payouts
-        SET status = 'paid',
-            paid_at = NOW(),
-            paid_by_user_id = $2,
-            payment_reference = $3,
-            note = COALESCE($4, note),
-            updated_at = NOW()
-      WHERE id = $1 AND status = 'approved'
-      RETURNING *`,
-    [payoutId, payerUserId, reference, note ? String(note).slice(0, 1000) : null]
+  // ADMIN-B4: one transfer pays one payout. The idempotent replay above
+  // already returned for this row's own reference; a reference recorded
+  // on any other payout is reuse, refused before Stripe is consulted.
+  // The unique partial index (migration 20261211181000) is the backstop
+  // for two concurrent mark-paids racing past this pre-check.
+  const { rows: [reused] } = await client.query(
+    `SELECT id FROM delivery_driver_payouts
+      WHERE payment_reference = $1 AND id <> $2
+      LIMIT 1`,
+    [reference, payoutId]
   );
+  if (reused) {
+    fail('This payment reference already paid another driver payout', 'driver_payout_reference_reused', 409);
+  }
+  await assertCreditRailEnabled(client);
+  // ADMIN-B4 destination match-if-known: resolve the driver's recorded
+  // Stripe destination; never invent one. No recorded account means the
+  // destination leg cannot run (logged below), not a blocked mark-paid.
+  const { rows: [connectAccount] } = await client.query(
+    `SELECT stripe_account_id FROM connect_accounts WHERE user_id = $1 LIMIT 1`,
+    [payout.driver_user_id]
+  );
+  const recordedDestination = connectAccount?.stripe_account_id
+    ? String(connectAccount.stripe_account_id)
+    : null;
+  const transfer = await verifyDriverPayoutTransfer({
+    stripeClient: deps.stripe,
+    reference,
+    payout,
+    expectedDestinationAccountId: recordedDestination,
+  });
+  if (!recordedDestination) {
+    logger.warn('driver payout mark-paid without a recorded Stripe destination; destination match skipped', {
+      payoutId: String(payoutId),
+      driverUserId: payout.driver_user_id ? String(payout.driver_user_id) : null,
+    });
+  }
+  // Snapshot where the money actually went: the matched recorded account,
+  // or the transfer's own destination when none was recorded.
+  const destinationSnapshot = recordedDestination || transferDestinationId(transfer);
+  let updated;
+  try {
+    ({ rows: [updated] } = await client.query(
+      `UPDATE delivery_driver_payouts
+          SET status = 'paid',
+              paid_at = NOW(),
+              paid_by_user_id = $2,
+              payment_reference = $3,
+              note = COALESCE($4, note),
+              stripe_destination_account_id = COALESCE($5, stripe_destination_account_id),
+              updated_at = NOW()
+        WHERE id = $1 AND status = 'approved'
+        RETURNING *`,
+      [payoutId, payerUserId, reference, note ? String(note).slice(0, 1000) : null, destinationSnapshot]
+    ));
+  } catch (error) {
+    // Concurrent reuse raced past the pre-check; the unique index caught
+    // it. Same operator-facing code as the pre-check.
+    if (error && error.code === '23505'
+      && (!error.constraint || String(error.constraint).includes('payment_reference'))) {
+      fail('This payment reference already paid another driver payout', 'driver_payout_reference_reused', 409);
+    }
+    throw error;
+  }
   if (!updated) fail('Payout status changed concurrently');
   return updated;
 }

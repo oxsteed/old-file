@@ -43,6 +43,7 @@ jest.mock('../middleware/adminAuth', () => ({
     next();
   },
   requirePermission: () => (req, res, next) => next(),
+  requireRegionalPermission: () => (req, res, next) => next(),
   hasGlobalGrant: (...args) => mockHasGlobalGrant(...args),
 }));
 jest.mock('../services/notificationService', () => ({

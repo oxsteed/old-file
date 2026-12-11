@@ -12,7 +12,7 @@ const { sendEmail } = require('../utils/email');
 const { maskEmail } = require('../utils/directQuote');
 const { AppError } = require('../middleware/errorHandler');
 const { resolveScope, userLocationScopeClause } = require('../utils/scopeFilter');
-const { userMatchesAnyRegion } = require('../middleware/regionAuth');
+const { userMatchesAnyRegion, resolvePermissionScope } = require('../middleware/regionAuth');
 const escapeHtml = require('../utils/escapeHtml');
 const { absoluteUrl } = require('../utils/publicSiteUrl');
 const { transitionTicket } = require('../services/supportTicketLifecycleService');
@@ -1141,9 +1141,29 @@ exports.updateStatus = async (req, res, next) => {
     const scopeCheck = await checkTicketMutationScope(req, scopeRows[0]);
     if (!scopeCheck.ok) return res.status(scopeCheck.status).json(scopeCheck.body);
 
-    const { ticket, replayed, eventId } = await transitionTicket({
-      ticketId: req.params.ticketId, actor: req.user, status, req,
-    });
+    // ADMIN-B5: resolving or closing goes through the queue closure
+    // checklist (closing note, root cause, money reference, second
+    // person) instead of the bare lifecycle transition. The region
+    // check above runs first, so an out-of-region ticket is refused
+    // before the checklist reads it. Lazy require: queueClosure
+    // imports the ticket lifecycle, and this controller is loaded by
+    // routes that queue oversight also touches.
+    let ticket; let replayed; let eventId;
+    if (status === 'resolved' || status === 'closed') {
+      const { closeQueueItem } = require('../services/queueClosure');
+      const result = await closeQueueItem(null, 'support', req.params.ticketId, req.user, {
+        closingNote: req.body?.closingNote || req.body?.closing_note,
+        rootCause: req.body?.rootCause || req.body?.root_cause || null,
+        moneyReference: req.body?.moneyReference || req.body?.money_reference || null,
+        targetStatus: status,
+        req,
+      });
+      ({ ticket, replayed, eventId } = result);
+    } else {
+      ({ ticket, replayed, eventId } = await transitionTicket({
+        ticketId: req.params.ticketId, actor: req.user, status, req,
+      }));
+    }
     if (replayed) return res.json({ ticket });
     notifyUser(ticket.user_id, 'support:ticket_updated', {
       ticket_id: ticket.id, ticket_number: ticket.ticket_number, status,
@@ -1551,6 +1571,114 @@ exports.setMyAvailability = async (req, res) => {
 };
 
 /**
+ * ADMIN-B6: who may read scoped booking context (booking and
+ * tool-booking detail), on both the admin routes and the non-admin
+ * support routes that share these handlers.
+ *
+ * Admin leg: role alone is not enough. A super-admin reads globally;
+ * any other admin needs a manage_support grant, and a regional grant
+ * scopes the read to bookings whose customer sits in the region (the
+ * anchor check runs in the handler once the row is loaded). On the
+ * admin routes loadAssignedRegions has already resolved the scope; on
+ * the non-admin support routes it has not run, so the scope is
+ * resolved from the grants here. An admin without manage_support no
+ * longer shortcuts through the agent route.
+ *
+ * Agent leg: a platform support agent reads only inside a case, for
+ * tool bookings exactly as for bookings (G18-A2): ?conversation_id=
+ * naming a conversation whose channel_metadata links this booking,
+ * unassigned, assigned to that agent, or actively assigned to them.
+ *
+ * Returns { via, scope, conversationId }, or null after sending the
+ * refusal. Throws on lookup failure; the caller fails closed.
+ */
+async function authorizeSupportContextRead(req, res, { metadataKey, contextId, caseRequiredCode, label }) {
+  const conversationId = typeof req.query?.conversation_id === 'string'
+    && isUuid(req.query.conversation_id)
+    ? req.query.conversation_id
+    : null;
+  const isAdmin = ['admin', 'super_admin'].includes(req.user?.role);
+  if (isAdmin) {
+    let scope;
+    if (req.user.role === 'super_admin' || req.isSuper) {
+      scope = { type: 'global' };
+    } else if (req.assigned_regions !== undefined) {
+      try {
+        scope = resolveScope(req);
+      } catch (err) {
+        if (err && err.code === 'SCOPE_UNAVAILABLE') {
+          res.status(503).json({
+            error: 'Request scope is temporarily unavailable. Please retry.',
+            code: err.code,
+          });
+          return null;
+        }
+        throw err;
+      }
+    } else {
+      scope = await resolvePermissionScope(req.user.id, 'manage_support');
+      if (!scope) {
+        res.status(403).json({
+          error: "Permission 'manage_support' required. Contact a super-admin to request access.",
+          code: 'support_grant_required',
+        });
+        return null;
+      }
+    }
+    return { via: 'admin', scope, conversationId };
+  }
+  const platformAgent = await supportEmployerService.findPlatformAgent(req.user?.id);
+  if (!platformAgent) {
+    res.status(403).json({ error: 'Admin access required.' });
+    return null;
+  }
+  if (!conversationId) {
+    res.status(403).json({
+      error: `Open this ${label} from its support conversation.`,
+      code: caseRequiredCode,
+    });
+    return null;
+  }
+  // metadataKey is an internal constant ('booking_id' or
+  // 'tool_booking_id'), never caller input.
+  const { rows: caseRows } = await db.query(
+    `SELECT sc.id
+       FROM support_conversations sc
+      WHERE sc.id = $1
+        AND sc.channel_metadata->>'${metadataKey}' = $2
+        AND (sc.agent_id IS NULL
+             OR sc.agent_id = $3
+             OR EXISTS (
+                  SELECT 1 FROM conversation_assignments ca
+                   WHERE ca.conversation_id = sc.id
+                     AND ca.agent_id = $3
+                     AND ca.status = 'active'
+                ))`,
+    [conversationId, String(contextId), platformAgent.id]
+  );
+  if (!caseRows.length) {
+    res.status(403).json({
+      error: `This ${label} is not linked to a support case you are handling.`,
+      code: caseRequiredCode,
+    });
+    return null;
+  }
+  return { via: 'platform_agent_case', scope: { type: 'global' }, conversationId };
+}
+
+/** ADMIN-B6: regional scope check on the booking's anchor user. */
+async function anchorUserInScope(scope, anchorUserId) {
+  if (!scope || scope.type === 'global') return true;
+  if (scope.type !== 'regions' || !anchorUserId) return false;
+  const { rows } = await db.query(
+    `SELECT id, city, state, zip_code, country, latitude, longitude
+       FROM users WHERE id = $1`,
+    [anchorUserId]
+  );
+  return rows.length > 0 && userMatchesAnyRegion(rows[0], scope.regions || []);
+}
+
+/**
  * G-36: read-only booking detail for support staff.
  *
  * Support could not open a booking to help: GET /api/bookings/:id is
@@ -1583,53 +1711,21 @@ exports.setMyAvailability = async (req, res) => {
  * closed if the audit write fails: phones are never served unaudited.
  */
 exports.getSupportBooking = async (req, res) => {
-  const isAdmin = ['admin', 'super_admin'].includes(req.user?.role);
   const bookingId = String(req.params.bookingId || '');
   if (!/^[0-9a-f-]{36}$/i.test(bookingId)) {
     return res.status(404).json({ error: 'Booking not found.' });
   }
-  const conversationId = typeof req.query?.conversation_id === 'string'
-    && isUuid(req.query.conversation_id)
-    ? req.query.conversation_id
-    : null;
-  if (!isAdmin) {
-    try {
-      const platformAgent = await supportEmployerService.findPlatformAgent(req.user?.id);
-      if (!platformAgent) {
-        return res.status(403).json({ error: 'Admin access required.' });
-      }
-      if (!conversationId) {
-        return res.status(403).json({
-          error: 'Open this booking from its support conversation.',
-          code: 'booking_case_required',
-        });
-      }
-      const { rows: caseRows } = await db.query(
-        `SELECT sc.id
-           FROM support_conversations sc
-          WHERE sc.id = $1
-            AND sc.channel_metadata->>'booking_id' = $2
-            AND (sc.agent_id IS NULL
-                 OR sc.agent_id = $3
-                 OR EXISTS (
-                      SELECT 1 FROM conversation_assignments ca
-                       WHERE ca.conversation_id = sc.id
-                         AND ca.agent_id = $3
-                         AND ca.status = 'active'
-                    ))`,
-        [conversationId, bookingId, platformAgent.id]
-      );
-      if (!caseRows.length) {
-        return res.status(403).json({
-          error: 'This booking is not linked to a support case you are handling.',
-          code: 'booking_case_required',
-        });
-      }
-    } catch (err) {
-      logger.error('getSupportBooking agent check error', { err: err.message });
-      return res.status(500).json({ error: 'Failed to load booking.' });
-    }
+  let auth;
+  try {
+    auth = await authorizeSupportContextRead(req, res, {
+      metadataKey: 'booking_id', contextId: bookingId,
+      caseRequiredCode: 'booking_case_required', label: 'booking',
+    });
+  } catch (err) {
+    logger.error('getSupportBooking authorization error', { err: err.message });
+    return res.status(500).json({ error: 'Failed to load booking.' });
   }
+  if (!auth) return undefined;
   try {
     const { rows: [booking] } = await db.query(
       `SELECT b.id, b.status, b.service_name, b.description,
@@ -1657,6 +1753,15 @@ exports.getSupportBooking = async (req, res) => {
     );
     if (!booking) return res.status(404).json({ error: 'Booking not found.' });
 
+    // ADMIN-B6: a regional manage_support admin reads only bookings
+    // whose customer sits in their region.
+    if (!(await anchorUserInScope(auth.scope, booking.customer_id))) {
+      return res.status(403).json({
+        error: 'Access denied: booking is outside your assigned region.',
+        code: 'region_access_denied',
+      });
+    }
+
     // G18-A2: audit before serving contact details; fail closed.
     await logAdminAction({
       adminId: req.user.id,
@@ -1664,7 +1769,7 @@ exports.getSupportBooking = async (req, res) => {
       targetType: 'booking_request',
       targetId: bookingId,
       description: 'Support booking detail viewed (includes recipient/site contact phones).',
-      after: { conversation_id: conversationId, via: isAdmin ? 'admin' : 'platform_agent_case' },
+      after: { conversation_id: auth.conversationId, via: auth.via },
       req,
       throwOnError: true,
     });
@@ -1756,27 +1861,29 @@ exports.getSupportBooking = async (req, res) => {
 };
 
 // G1-D14 (D-1900): the tool-rental booking linked to a conversation
-// (channel_metadata.tool_booking_id), for the support workspace. Same
-// gate as getSupportBooking: admin/super_admin, or an active platform
-// support agent. Business agents stay out; the read is the booking's
-// own parties and price only (no payment internals exist on the row).
+// (channel_metadata.tool_booking_id), for the support workspace.
+// ADMIN-B6: the gate is now the same as getSupportBooking in full:
+// admin with manage_support (region-scoped when the grant is
+// regional), or a platform support agent inside a linked case; the
+// read is audit-logged fail-closed on both legs. Business agents stay
+// out; the read is the booking's own parties and price only (no
+// payment internals exist on the row).
 exports.getSupportToolBooking = async (req, res) => {
-  const isAdmin = ['admin', 'super_admin'].includes(req.user?.role);
-  if (!isAdmin) {
-    try {
-      const platformAgent = await supportEmployerService.findPlatformAgent(req.user?.id);
-      if (!platformAgent) {
-        return res.status(403).json({ error: 'Admin access required.' });
-      }
-    } catch (err) {
-      logger.error('getSupportToolBooking agent check error', { err: err.message });
-      return res.status(500).json({ error: 'Failed to load tool booking.' });
-    }
-  }
   const toolBookingId = String(req.params.toolBookingId || '');
   if (!/^\d{1,18}$/.test(toolBookingId)) {
     return res.status(404).json({ error: 'Tool booking not found.' });
   }
+  let auth;
+  try {
+    auth = await authorizeSupportContextRead(req, res, {
+      metadataKey: 'tool_booking_id', contextId: toolBookingId,
+      caseRequiredCode: 'tool_booking_case_required', label: 'tool booking',
+    });
+  } catch (err) {
+    logger.error('getSupportToolBooking authorization error', { err: err.message });
+    return res.status(500).json({ error: 'Failed to load tool booking.' });
+  }
+  if (!auth) return undefined;
   try {
     const { rows: [tb] } = await db.query(
       `SELECT b.id, b.tool_id, b.status, b.start_date, b.end_date,
@@ -1795,6 +1902,25 @@ exports.getSupportToolBooking = async (req, res) => {
       [toolBookingId]
     );
     if (!tb) return res.status(404).json({ error: 'Tool booking not found.' });
+
+    // ADMIN-B6: regional scope on the renter, then fail-closed audit
+    // before party emails are served, on both legs.
+    if (!(await anchorUserInScope(auth.scope, tb.customer_id))) {
+      return res.status(403).json({
+        error: 'Access denied: tool booking is outside your assigned region.',
+        code: 'region_access_denied',
+      });
+    }
+    await logAdminAction({
+      adminId: req.user.id,
+      action: 'support_tool_booking_viewed',
+      targetType: 'tool_rental_booking',
+      targetId: toolBookingId,
+      description: 'Support tool booking detail viewed (includes renter/owner emails).',
+      after: { conversation_id: auth.conversationId, via: auth.via },
+      req,
+      throwOnError: true,
+    });
 
     return res.json({
       toolBooking: {

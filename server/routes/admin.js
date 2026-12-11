@@ -1,5 +1,5 @@
 const router          = require('express').Router();
-const { requireAdmin, requireSuperAdmin, requirePermission } = require('../middleware/adminAuth');
+const { requireAdmin, requireSuperAdmin, requirePermission, requireRegionalPermission } = require('../middleware/adminAuth');
 const { loadAssignedRegions, requireRegionAccessForUser } = require('../middleware/regionAuth');
 const superCtrl       = require('../controllers/superAdminController');
 const adminJobEditCtrl = require('../controllers/adminJobEditController');
@@ -201,6 +201,10 @@ router.put('/profile-visibility',        requireAdmin, rejectImpersonated, requi
 // ── Page visibility (admin override) ────────────────────────────────────────
 // Hide/restore public routes (exact) or whole sections (/x/*). Single admin
 // with a required reason (D-1757); grant manage_page_visibility (D-1758).
+// Banner resolution is read-only for any admin (no grant, D-1973): the
+// banner shows on hidden pages for every admin, and can_restore in the
+// payload gates the Restore control. Hide/restore/search stay grant-gated.
+router.get('/page-visibility/banner', requireAdmin, pageVisCtrl.getBannerRule);
 router.get('/page-visibility/search', requireAdmin, requirePermission('manage_page_visibility'), pageVisCtrl.searchRoutes);
 router.get('/page-visibility/counts', requireAdmin, requirePermission('manage_page_visibility'), pageVisCtrl.getCounts);
 router.get('/page-visibility/audit', requireAdmin, requirePermission('manage_page_visibility'), pageVisCtrl.listAudit);
@@ -702,10 +706,16 @@ router.get('/support/tickets',                        requireAdmin, requirePermi
 router.get('/support/tickets/:ticketId',              requireAdmin, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.getTicketAdmin);
 // G-36: read-only booking detail for support. GET /api/bookings/:id stays
 // customer/provider only; this is the support path, payment internals
-// redacted in the controller.
-router.get('/support/bookings/:bookingId',             requireAdmin, requirePermission('manage_support'), supportCtrl.getSupportBooking);
+// redacted in the controller. ADMIN-B6: these two reads are the safe,
+// tested place to admit regional manage_support grants: the controller
+// region-checks the booking customer and audits fail-closed, so the
+// gate is requireRegionalPermission plus loadAssignedRegions. The
+// ticket routes above keep the global gate for now (their controllers
+// are region-scoped, but admitting regional grants there is a wider
+// change than this batch tests).
+router.get('/support/bookings/:bookingId',             requireAdmin, requireRegionalPermission('manage_support'), loadAssignedRegions, supportCtrl.getSupportBooking);
 // G1-D14 / D-1900: read-only tool-rental booking detail for support.
-router.get('/support/tool-bookings/:toolBookingId',     requireAdmin, requirePermission('manage_support'), supportCtrl.getSupportToolBooking);
+router.get('/support/tool-bookings/:toolBookingId',     requireAdmin, requireRegionalPermission('manage_support'), loadAssignedRegions, supportCtrl.getSupportToolBooking);
 // ADM-094: ticket mutation endpoints are region-scoped server-side (fail
 // closed), same as the list/detail endpoints above.
 router.post('/support/tickets/:ticketId/claim',       requireAdmin, rejectImpersonated, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.claimTicket);
@@ -1251,6 +1261,7 @@ router.get(
 router.post('/super/users/:userId/message', requireAdmin, rejectImpersonated, requirePermission('message_users'), superCtrl.sendAdminMessage);
 
 // Full messaging inbox (all admins with message_users permission, super bypasses)
+router.get('/messages/recipients',                requireAdmin, requirePermission('message_users'), adminMsgCtrl.searchRecipients);
 router.get('/messages/conversations',             requireAdmin, requirePermission('message_users'), adminMsgCtrl.listConversations);
 router.get('/messages/conversations/:userId',     requireAdmin, requirePermission('message_users'), adminMsgCtrl.getThread);
 router.post('/messages/conversations/:userId/send', requireAdmin, rejectImpersonated, requirePermission('message_users'), adminMsgCtrl.send);

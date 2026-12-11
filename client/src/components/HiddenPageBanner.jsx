@@ -7,24 +7,35 @@ import logger from '../utils/logger';
 import {
   ensureHiddenPagePatterns,
   isPageHiddenCached,
-  pagePatternMatches,
   refreshHiddenPagePatterns,
 } from '../utils/pageVisibilityClient';
 import './HiddenPageBanner.css';
 
-// D-1763: client-side admin banner. An App-level wrapper checks the
-// current path against the hidden patterns (public endpoint, patterns
-// only) and the signed-in user's admin role, and renders the orange
-// banner with a Restore button. Only for admins on hidden pages; the page
-// otherwise works as normal. The banner text needs the hiding admin's
-// name and date, which the public endpoint never returns (D-1762), so
-// those come from the admin search endpoint; when that lookup fails
-// (for example an admin without the manage_page_visibility grant) the
-// banner falls back to the generic text instead of failing.
+// D-1763, revised ADMIN-A6/A7 (D-1973): client-side admin banner. An
+// App-level wrapper checks the current path against the hidden patterns
+// (public endpoint, patterns only) and the signed-in user's admin role,
+// and renders the orange banner on hidden pages. Who/when, the covering
+// rule, and whether Restore can complete come from the read-only banner
+// endpoint (GET /admin/page-visibility/banner), which any admin may read
+// and which resolves dynamic and section rules by pattern match
+// server-side. Restore renders only when the endpoint says can_restore
+// (super-admin or global manage_page_visibility grant), so no admin is
+// offered a control that would 403. When the banner lookup fails the
+// banner fails closed: generic text, no Restore. After a restore the
+// endpoint is re-resolved, because another covering rule (for example a
+// section rule behind a restored exact rule) may still hide the page.
 
 function isAdminRole(role) {
   return role === 'admin' || role === 'super_admin';
 }
+
+const GENERIC_RULE = {
+  pattern: null,
+  scope: null,
+  hidden_by_name: null,
+  hidden_at: null,
+  can_restore: false,
+};
 
 export default function HiddenPageBanner() {
   const { pathname } = useLocation();
@@ -32,9 +43,27 @@ export default function HiddenPageBanner() {
   const { t } = useTranslation();
   const copy = useCallback((key, options) => t(`adminPageVisibility.${key}`, options), [t]);
 
-  const [rule, setRule] = useState(null); // { pattern, scope, hidden_by_name, hidden_at } or null
+  // { pattern, scope, hidden_by_name, hidden_at, can_restore } or null.
+  const [rule, setRule] = useState(null);
   const [restoring, setRestoring] = useState(false);
   const [restoreError, setRestoreError] = useState(false);
+
+  // Resolve the banner state for the current path from the endpoint.
+  // Returns the next rule (or null when the page is not hidden); throws
+  // on lookup failure so callers can fail closed.
+  const resolveBanner = useCallback(async () => {
+    const { data } = await api.get('/admin/page-visibility/banner', {
+      params: { path: pathname },
+    });
+    if (!data?.hidden) return null;
+    return {
+      pattern: data.pattern || null,
+      scope: data.scope || null,
+      hidden_by_name: data.hidden_by_name || null,
+      hidden_at: data.hidden_at || null,
+      can_restore: data.can_restore === true && Boolean(data.pattern),
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (!isAdminRole(user?.role)) {
@@ -42,43 +71,51 @@ export default function HiddenPageBanner() {
       return undefined;
     }
     let cancelled = false;
+    setRestoreError(false);
     ensureHiddenPagePatterns().then(() => {
-      if (cancelled) return;
+      if (cancelled) return undefined;
       if (!isPageHiddenCached(pathname)) {
         setRule(null);
-        return;
+        return undefined;
       }
-      api.get('/admin/page-visibility/search', {
-        params: { q: pathname, visibility: 'hidden', limit: 25 },
-      }).then(({ data }) => {
-        if (cancelled) return;
-        const match = (data.results || []).find((row) => pagePatternMatches(row?.pattern, row?.scope, pathname));
-        setRule(match ? {
-          pattern: match.pattern,
-          scope: match.scope,
-          hidden_by_name: match.hidden_by_name || null,
-          hidden_at: match.hidden_at || null,
-        } : { pattern: pathname, scope: 'exact', hidden_by_name: null, hidden_at: null });
-      }).catch((err) => {
-        logger.error('hidden page banner details failed', { message: err.message });
-        if (!cancelled) {
-          setRule({ pattern: pathname, scope: 'exact', hidden_by_name: null, hidden_at: null });
-        }
-      });
+      return resolveBanner()
+        .then((next) => {
+          if (cancelled) return;
+          if (!next) {
+            // The pattern cache said hidden but the endpoint says the
+            // page is visible (restored elsewhere): trust the endpoint
+            // and refresh the cache so nav and palette agree.
+            refreshHiddenPagePatterns();
+          }
+          setRule(next);
+        })
+        .catch((err) => {
+          logger.error('hidden page banner details failed', { message: err.message });
+          if (!cancelled) setRule(GENERIC_RULE);
+        });
     }).catch(() => {
       if (!cancelled) setRule(null);
     });
     return () => { cancelled = true; };
-  }, [pathname, user?.role]);
+  }, [pathname, user?.role, resolveBanner]);
 
   const restore = async () => {
-    if (!rule || restoring) return;
+    if (!rule?.can_restore || !rule.pattern || restoring) return;
     setRestoring(true);
     setRestoreError(false);
     try {
       await api.post('/admin/page-visibility/restore', { pattern: rule.pattern, scope: rule.scope });
       await refreshHiddenPagePatterns();
-      setRule(null);
+      // Re-resolve: another covering rule may still hide this page, in
+      // which case the banner stays and Restore targets that rule. A
+      // failed re-resolve fails closed to the generic banner instead of
+      // offering Restore for a rule that may already be restored.
+      try {
+        setRule(await resolveBanner());
+      } catch (err) {
+        logger.error('hidden page banner re-resolve failed', { message: err.message });
+        setRule(GENERIC_RULE);
+      }
     } catch (err) {
       logger.error('hidden page banner restore failed', { message: err.message });
       setRestoreError(true);
@@ -104,15 +141,17 @@ export default function HiddenPageBanner() {
           {copy('bannerRestoreFailed')}
         </span>
       ) : null}
-      <button
-        type="button"
-        className="hidden-page-banner-restore"
-        onClick={restore}
-        disabled={restoring}
-        data-testid="hidden-page-banner-restore"
-      >
-        {restoring ? copy('bannerRestoring') : copy('bannerRestore')}
-      </button>
+      {rule.can_restore ? (
+        <button
+          type="button"
+          className="hidden-page-banner-restore"
+          onClick={restore}
+          disabled={restoring}
+          data-testid="hidden-page-banner-restore"
+        >
+          {restoring ? copy('bannerRestoring') : copy('bannerRestore')}
+        </button>
+      ) : null}
     </div>
   );
 }
