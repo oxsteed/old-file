@@ -43831,6 +43831,12 @@
     },
     "summaryActiveAlerts": "Active alerts",
     "summaryLast24h": "Incidents in last 24h",
+    "filterWindow": "Time window",
+    "summaryWindow": "Incidents in window ({{hours}}h) plus all unresolved",
+    "unresolvedNote": "Unresolved incidents are always shown, even when they were last seen before the selected window.",
+    "window24h": "Last 24 hours",
+    "window72h": "Last 3 days",
+    "window168h": "Last 7 days",
     "summaryOpenIncidents": "Open incidents",
     "table": {
       "acknowledged": "Acknowledged",

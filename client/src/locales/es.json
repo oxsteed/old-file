@@ -43831,6 +43831,12 @@
     },
     "summaryActiveAlerts": "Alertas activas",
     "summaryLast24h": "Incidentes en las últimas 24 h",
+    "filterWindow": "Periodo",
+    "summaryWindow": "Incidentes en el periodo ({{hours}} h) y todos los no resueltos",
+    "unresolvedNote": "Los incidentes no resueltos siempre se muestran, aunque se hayan visto por última vez antes del periodo elegido.",
+    "window24h": "Últimas 24 horas",
+    "window72h": "Últimos 3 días",
+    "window168h": "Últimos 7 días",
     "summaryOpenIncidents": "Incidentes abiertos",
     "table": {
       "acknowledged": "Confirmado",

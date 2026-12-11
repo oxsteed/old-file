@@ -43831,6 +43831,12 @@
     },
     "summaryActiveAlerts": "Alèt aktif",
     "summaryLast24h": "Ensidan nan dènye 24 èdtan yo",
+    "filterWindow": "Peryòd",
+    "summaryWindow": "Ensidan nan peryòd la ({{hours}} è) ak tout sa ki pa rezoud",
+    "unresolvedNote": "Ensidan ki pa rezoud yo toujou parèt, menm si dènye fwa yo te parèt anvan peryòd ou chwazi a.",
+    "window24h": "Dènye 24 èdtan",
+    "window72h": "Dènye 3 jou",
+    "window168h": "Dènye 7 jou",
     "summaryOpenIncidents": "Ensidan ki ouvè",
     "table": {
       "acknowledged": "Konfime",

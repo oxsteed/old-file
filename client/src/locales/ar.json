@@ -43961,6 +43961,12 @@
     },
     "summaryActiveAlerts": "تنبيهات نشطة",
     "summaryLast24h": "حوادث آخر 24 ساعة",
+    "filterWindow": "الفترة الزمنية",
+    "summaryWindow": "حوادث الفترة ({{hours}} ساعة) وكل الحوادث غير المحلولة",
+    "unresolvedNote": "تظهر الحوادث غير المحلولة دائمًا، حتى لو شوهدت آخر مرة قبل الفترة المحددة.",
+    "window24h": "آخر 24 ساعة",
+    "window72h": "آخر 3 أيام",
+    "window168h": "آخر 7 أيام",
     "summaryOpenIncidents": "حوادث مفتوحة",
     "table": {
       "acknowledged": "التأكيد",
