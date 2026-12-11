@@ -18,7 +18,7 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const notificationService = require('./notificationService');
-const reviewService = require('./access/reviewService');
+const { hasGlobalGrant } = require('../middleware/adminAuth');
 const triage = require('./access/triage');
 
 const QUEUE_URL = '/admin/access-requests';
@@ -50,19 +50,34 @@ async function send({ userId, type, title, body, params, actionUrl, idempotencyK
 async function listKindReviewers({ kind, excludeId = null, db = pool }) {
   try {
     const { rows: users } = await db.query(
-      `SELECT id FROM users
+      `SELECT id, role FROM users
         WHERE role IN ('admin', 'super_admin') AND is_active = TRUE AND deleted_at IS NULL
           AND (is_banned IS NULL OR is_banned = FALSE)`,
     );
-    const out = [];
-    for (const u of users) {
-      if (excludeId && String(u.id) === String(excludeId)) continue;
-      const target = await reviewService.loadReviewer({ id: u.id });
-      if (!target.role) continue;
-      if (!triage.visibleProvisioningKinds(target).includes(kind)) continue;
-      out.push(String(u.id));
+    // visibleProvisioningKinds turns on exactly two facts: super_admin
+    // sees every kind; an admin sees the reviewer kinds only with a
+    // global review_access_requests grant. Resolve only that grant
+    // (hasGlobalGrant mirrors loadReviewer's semantics) with bounded
+    // concurrency: resolving every review permission for every admin
+    // sequentially made the handoff route wait 33s against a
+    // fixture-heavy database.
+    const candidates = users.filter((u) => !(excludeId && String(u.id) === String(excludeId)));
+    const visible = new Array(candidates.length).fill(false);
+    let next = 0;
+    async function worker() {
+      while (next < candidates.length) {
+        const index = next;
+        next += 1;
+        const u = candidates[index];
+        if (u.role === 'super_admin') {
+          visible[index] = triage.PROVISIONING_KINDS.includes(kind);
+        } else if (triage.REVIEWER_PROVISIONING_KINDS.includes(kind)) {
+          visible[index] = await hasGlobalGrant(u.id, 'review_access_requests');
+        }
+      }
     }
-    return out;
+    await Promise.all(Array.from({ length: Math.min(20, candidates.length) }, worker));
+    return candidates.filter((u, index) => visible[index]).map((u) => String(u.id));
   } catch (error) {
     logger.warn('provisioning kind reviewers lookup failed', { kind, error: error.message });
     return [];
