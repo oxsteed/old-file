@@ -550,6 +550,10 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
            SET status = 'active', provenance = 'request', source_request_id = EXCLUDED.source_request_id,
                source_decision_id = EXCLUDED.source_decision_id, policy_version = EXCLUDED.policy_version,
                granted_by = EXCLUDED.granted_by, granted_at = NOW(), status_changed_at = NOW(),
+               -- G17-B19: a fresh approval clears any past expires_at, or the
+               -- resolver keeps denying an approved holder (B12 expiry source
+               -- is still Emile's call; no expiry is invented here).
+               expires_at = NULL,
                status_changed_by = EXCLUDED.granted_by, status_reason_code = 'review_complete',
                version = access_grants.version + 1, updated_at = NOW()
          RETURNING id`,
@@ -1167,10 +1171,13 @@ async function changeGrant(user, grantId, { action, expectedVersion, reasonCode 
     // so a later re-grant put them live again without the
     // return-to-availability checklist a revoked owner must pass.
     // Suspension does not flip: it is temporary, the listings stay hidden
-    // by the browse/booking grant checks meanwhile, and reinstatement
-    // restores them without a re-publish. Reinstatement does not
-    // re-publish either: the owner re-publishes explicitly via PUT, which
-    // re-runs the return-to-availability checklist.
+    // by the browse/booking grant checks meanwhile (ownerGrantFilterSql
+    // requires an active grant), and reinstatement restores their
+    // visibility without a re-publish (G17-B2: the follow-up hint says
+    // exactly this). Listings unpublished by a revoke/expire stay
+    // unpublished after a later re-grant: the owner re-publishes
+    // explicitly via PUT, which re-runs the return-to-availability
+    // checklist.
     if ((t.to === 'revoked' || t.to === 'expired') && g.capability === 'tool_owner.list_equipment') {
       await client.query(
         `UPDATE tool_rentals SET is_available = FALSE, updated_at = NOW()
@@ -1178,10 +1185,13 @@ async function changeGrant(user, grantId, { action, expectedVersion, reasonCode 
         [g.user_id],
       );
     }
-    // 739 (D-782): a suspend / reinstate / revoke of an investor.reporting
-    // grant is an audience change too, so it is recorded in the same
-    // transaction with the audience snapshot as it stands — the grant
-    // table alone keeps only the latest status, never the change.
+    // 739 (D-782): a suspend / reinstate / revoke / expire of an
+    // investor.reporting grant is an audience change too, so it is
+    // recorded in the same transaction with the audience snapshot as it
+    // stands. The grant table alone keeps only the latest status, never
+    // the change. G17-B4: expire records kind 'expired' (migration
+    // 20261211081500 widens the CHECK); it used to fall through to
+    // 'reinstated', so holder history claimed a reinstatement on expiry.
     if (g.capability === 'investor.reporting') {
       const { rows: audienceRows } = await client.query(
         `SELECT datasets, entity_ids FROM investor_reporting_audiences WHERE grant_id = $1`,
@@ -1191,7 +1201,7 @@ async function changeGrant(user, grantId, { action, expectedVersion, reasonCode 
       await client.query(
         `INSERT INTO investor_reporting_audience_events (user_id, grant_id, kind, datasets, entity_ids, reason_code)
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        [g.user_id, g.id, action === 'revoke' ? 'removed' : action === 'suspend' ? 'suspended' : 'reinstated',
+        [g.user_id, g.id, { revoke: 'removed', suspend: 'suspended', reinstate: 'reinstated', expire: 'expired' }[action],
          JSON.stringify(audience ? audience.datasets : []),
          audience ? audience.entity_ids : [], reasonCode],
       );

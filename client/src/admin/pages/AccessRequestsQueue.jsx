@@ -2191,6 +2191,7 @@ function GrantChangesSection({ t, locale }) {
     } catch (err) {
       if (errorCode(err) === 'grant_version_conflict') toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
       else if (errorCode(err) === 'grant_not_expired') toast.error(t('progressiveAccess.errors.grantNotExpired', { ns: NS }));
+      else if (errorCode(err) === 'invalid_transition') toast.error(t('progressiveAccess.errors.grantInvalidTransition', { ns: NS }));
       else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
     } finally {
       setBusy(null);
@@ -2401,6 +2402,15 @@ function GrantChangesSection({ t, locale }) {
                   )}
                   {(grant.status === 'active' || grant.status === 'suspended') && (
                     <>
+                      {/* G17-B3: suspend mirrors the server guard (active only,
+                          reviewService GRANT_TRANSITIONS) and shares the reason
+                          select above, like revoke. Suspension is temporary:
+                          listings stay published but hidden until reinstatement. */}
+                      {grant.status === 'active' && (
+                        <button type="button" disabled={!!busy} onClick={() => doGrantAction('suspend')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_suspend">
+                          {t('progressiveAccess.admin.grantChanges.actions.suspend', { ns: NS })}
+                        </button>
+                      )}
                       <button type="button" disabled={!!busy} onClick={() => doGrantAction('revoke')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_revoke">
                         {t('progressiveAccess.admin.grantChanges.actions.revoke', { ns: NS })}
                       </button>
@@ -3131,6 +3141,11 @@ function ReportsSection({ t, i18n }) {
                   </ul>
                 </div>
               )}
+
+              {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
+              {queueAge.access.oldestTruncated && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.access.oldest.length, total: queueAge.access.totals.actionable })}</p>
+              )}
               {queueAge.access.waitingOnApplicant.length > 0 && (
                 <div>
                   <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.queueAge.waitingTitle', { ns: NS })}</p>
@@ -3140,6 +3155,11 @@ function ReportsSection({ t, i18n }) {
                     ))}
                   </ul>
                 </div>
+              )}
+
+              {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
+              {queueAge.access.waitingTruncated && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.access.waitingOnApplicant.length, total: queueAge.access.totals.waitingOnApplicant })}</p>
               )}
               <div>
                 <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.queueAge.provisioningTitle', { ns: NS })}</p>
@@ -3169,6 +3189,10 @@ function ReportsSection({ t, i18n }) {
                       <li key={r.id}>{`${r.kind} · ${formatWait(r.ageSeconds, locale)} · ${r.applicantName || ''}`}</li>
                     ))}
                   </ul>
+                )}
+                {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
+                {queueAge.provisioning.oldestTruncated && (
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.provisioning.oldest.length, total: queueAge.provisioning.totals.pending })}</p>
                 )}
               </div>
             </div>
@@ -3262,6 +3286,10 @@ function ReportsSection({ t, i18n }) {
                       </li>
                     ))}
                   </ul>
+                  {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
+                  {pendingInfo.casesTruncated && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: pendingInfo.cases.length, total: pendingInfo.totals.cases })}</p>
+                  )}
                 </div>
               )}
             </div>
@@ -3296,6 +3324,10 @@ function ReportsSection({ t, i18n }) {
                     </li>
                   ))}
                 </ul>
+              )}
+              {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
+              {delay.casesTruncated && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: delay.cases.length, total: delay.totals.delayed })}</p>
               )}
             </div>
           )}

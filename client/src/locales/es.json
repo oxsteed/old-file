@@ -29291,7 +29291,8 @@
           "changed": "Acceso a informes cambiado",
           "removed": "Acceso a informes retirado",
           "suspended": "Acceso a informes suspendido",
-          "reinstated": "Acceso a informes restablecido"
+          "reinstated": "Acceso a informes restablecido",
+          "expired": "Acceso a informes vencido"
         }
       },
       "contact": {

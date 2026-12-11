@@ -6942,7 +6942,8 @@
       "generic": "Une erreur s'est produite. Veuillez réessayer.",
       "alreadyOpen": "Vous avez déjà une demande ouverte pour cela.",
       "alreadyGranted": "Vous avez déjà cet accès.",
-      "grantNotExpired": "Seul un accès dont la date d’expiration est passée peut être marqué expiré. Révoquez plutôt un accès actif."
+      "grantNotExpired": "Seul un accès dont la date d’expiration est passée peut être marqué expiré. Révoquez plutôt un accès actif.",
+      "grantInvalidTransition": "Cet accès ne peut pas faire cela pour le moment. Rechargez et vérifiez son état actuel."
     },
     "openApplications": "Ouvrir les demandes",
     "admin": {
@@ -7149,7 +7150,7 @@
           "done": "Suivi terminé"
         },
         "followupTitle": "Suivi de rétablissement",
-        "followupHint": "Le rétablissement ne restaure pas tout : les annonces d'outils restent non publiées jusqu'à ce que le propriétaire les republie. Confirmez que le titulaire travaille de nouveau, puis clôturez ce suivi avec une note.",
+        "followupHint": "Le rétablissement restaure l'accès immédiatement, y compris la visibilité des annonces d'outils. Confirmez que le titulaire sait qu'il est de retour et qu'il travaille de nouveau, puis clôturez ce suivi avec une note.",
         "followupNotePlaceholder": "Qu'avez-vous confirmé ?",
         "followupComplete": "Clôturer le suivi",
         "followupDone": "Suivi clôturé.",
@@ -7268,6 +7269,7 @@
           "totals": "En retard {{delayed}} · bloquées {{stalled}} · échouées {{failed}}"
         },
         "empty": "Rien ici pour le moment.",
+        "listCapped": "Affichage des {{shown}} plus anciens sur {{total}}. Les totaux ci-dessus couvrent toute la file.",
         "pending": {
           "byTemplate": "Par question modèle",
           "cases": "Cas",
@@ -7499,7 +7501,8 @@
       "changed": "Audience modifiée",
       "removed": "Audience retirée",
       "suspended": "Audience suspendue",
-      "reinstated": "Audience rétablie"
+      "reinstated": "Audience rétablie",
+      "expired": "Audience expirée"
     },
     "historyAudienceScope": "{{datasets}} · {{count}} entités"
   },

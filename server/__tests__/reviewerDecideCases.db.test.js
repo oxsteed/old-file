@@ -442,4 +442,35 @@ ddescribe('reviewer decide cases (real database, mounted routes)', () => {
     const strangerProv = await as(await newUser('prov-receipt-stranger')).get(`/api/me/signup-provisioning-requests/${provId}/receipt`);
     expect(strangerProv.status).toBe(404);
   });
+
+  test('G17-B19: re-approving a holder whose grant carries a past expires_at clears it and the resolver allows again', async () => {
+    const applicant = await newUser(`reapprove-${crypto.randomUUID()}`);
+    const { rows: seededGrant } = await pool.query(
+      `INSERT INTO access_grants
+         (user_id, capability, subject_type, subject_key, status, provenance, granted_by,
+          granted_at, expires_at, status_changed_at, status_changed_by, status_reason_code, version)
+       VALUES ($1, 'helper.offer_services', 'self', 'self', 'expired', 'request', $2,
+               NOW() - INTERVAL '90 days', NOW() - INTERVAL '1 day', NOW(), $2, 'review_complete', 4)
+       RETURNING id`,
+      [applicant, superAdmin],
+    );
+    const grantId = String(seededGrant[0].id);
+    const resolver = require('../services/access/resolver');
+    expect(resolver.grantIsEffective({ status: 'active', expires_at: new Date(Date.now() - 86400000) }, Date.now())).toBe(false);
+
+    const seeded = await seedAccessRequest({ applicantId: applicant, capability: 'helper.offer_services', answers: helperAnswers });
+    const claimed = await claimAccess(reviewer, seeded.id);
+    expect(claimed.status).toBe(200);
+    const approved = await decideAccess(reviewer, seeded.id, {
+      decision: 'approve', expectedVersion: claimed.body.request.version, reasonCode: 'review_complete',
+    });
+    expect(approved.status).toBe(200);
+    expect(approved.body.grantId).toBe(grantId);
+    const { rows } = await pool.query(
+      'SELECT status, expires_at FROM access_grants WHERE id = $1', [grantId],
+    );
+    expect(rows[0].status).toBe('active');
+    expect(rows[0].expires_at).toBeNull();
+    expect(resolver.grantIsEffective(rows[0], Date.now())).toBe(true);
+  });
 });
