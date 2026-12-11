@@ -5,12 +5,12 @@ import { signupEntryForParams } from '../src/utils/signupPersonas.js';
 
 const source = async (file) => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
-test('progressive access deletes the navbar mode switcher; Applications stays reachable from Settings', async () => {
+test('progressive access deletes the navbar mode switcher; Access stays reachable from Settings', async () => {
   await assert.rejects(source('components/ModeSwitcher.jsx'), /ENOENT/);
   const navbar = await source('components/Navbar.jsx');
   assert.doesNotMatch(navbar, /ModeSwitcher/);
   const settings = await source('pages/SettingsPage.jsx');
-  assert.match(settings, /to="\/settings\/applications"/);
+  assert.match(settings, /to="\/settings\/access"/);
 });
 
 test('mode switcher keys and constants are deleted', async () => {
@@ -27,7 +27,7 @@ test('mode switcher keys and constants are deleted', async () => {
   }
 });
 
-test('settings account only switches to modes it already holds; unheld modes route to Applications', async () => {
+test('settings account only switches to modes it already holds; unheld modes route to Access', async () => {
   const code = await source('pages/SettingsPage.jsx');
   assert.doesNotMatch(code, /handleSwitchMode/);
   assert.doesNotMatch(code, /LAUNCH_SELF_SELECTABLE_MODES/);
@@ -38,13 +38,13 @@ test('settings account only switches to modes it already holds; unheld modes rou
   assert.match(code, /modeBackedByAccess\(mode, projection\.access\)/);
   assert.match(code, /heldIntentOptions = INTENT_OPTIONS\.filter/);
   assert.match(code, /applyIntentOptions = INTENT_OPTIONS\.filter/);
-  assert.match(code, /const openApplications = \(\) => navigate\('\/settings\/applications'\)/);
-  // The unheld-mode buttons navigate to Applications and never switch.
+  assert.match(code, /const openApplications = \(\) => navigate\('\/settings\/access'\)/);
+  // The unheld-mode buttons navigate to Access and never switch.
   const applyBlock = code.slice(code.indexOf('applyIntentOptions.map'));
   assert.doesNotMatch(applyBlock.slice(0, 600), /changeIntent/);
   assert.doesNotMatch(applyBlock.slice(0, 600), /switchRole/);
   assert.match(code, /progressiveAccess\.heldTitle/);
-  assert.match(code, /to="\/settings\/applications"/);
+  assert.match(code, /to="\/settings\/access"/);
 });
 
 test('approved customer-role helpers receive capability-aware client actions', async () => {
