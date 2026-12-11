@@ -10,7 +10,10 @@ import { accessAPI } from '../../api/access';
 import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers, adminGetProvisioningRequest, adminLinkProvisioningDuplicate, adminUnlinkProvisioningDuplicate, adminEditProvisioningDecisionNote, adminSaveProvisioningPrivateNote, adminGetProvisioningDisclosurePreview, adminGetProvisioningRetention, adminHandoffProvisioningRequest, adminSetProvisioningManifest, adminReportProvisioningIssuance, adminVerifyProvisioningActivation, adminAcknowledgeProvisioningRequest, adminFileProvisioningException, adminResolveProvisioningException, adminListProvisioningExceptions } from '../../api/signupProvisioning';
 
 const NS = 'common';
-const STATUSES = ['submitted', 'in_review', 'needs_information', 'approved', 'declined', 'withdrawn'];
+// G17-A6: 'open' (submitted + in_review + needs_information) leads and is
+// the default, so claimed work (in_review) never vanishes from the queue
+// and Owner: Mine shows the reviewer's claimed cases.
+const STATUSES = ['open', 'submitted', 'in_review', 'needs_information', 'approved', 'declined', 'withdrawn'];
 // D-1030: provisioning program filter. Kinds are the provisioning half's
 // program dimension, localized via progressiveAccess.provisioning.kinds.*.
 const PROV_KINDS = ['staff_reviewer', 'staff_support', 'staff_operations', 'device', 'service_account', 'partner_application'];
@@ -129,8 +132,8 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
   };
 
   // D-1050 (Group 17 slice 5, 872): a decline defaults to
-  // policy_not_met, never review_complete; approve and information
-  // requests keep review_complete.
+  // policy_not_met, never review_complete. G17-A3: an information
+  // request sends no reason code at all; it is not a decision.
   const startConfirm = (decision) => {
     if (decision === 'decline' && reasonCode === 'review_complete') setReasonCode('policy_not_met');
     setConfirmDecision(decision);
@@ -150,7 +153,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
         decision,
         expectedVersion: req.version,
         evidenceRevision: req.evidenceRevision,
-        reasonCode: decision === 'approve' || decision === 'decline' || decision === 'request_information' ? reasonCode : undefined,
+        reasonCode: decision === 'approve' || decision === 'decline' ? reasonCode : undefined,
         note: note.trim() || undefined,
         informationRequest: decision === 'request_information' ? infoRequest.trim() : undefined,
         // D-1044/D-1046 (Group 17 slice 4, 866/868): the template key
@@ -172,6 +175,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
     } catch (err) {
       const code = errorCode(err);
       const key = code === 'self_review_forbidden' ? 'admin.errors.selfReview'
+        : code === 'not_case_owner' ? 'admin.errors.notOwner'
         : code === 'decision_not_permitted' ? 'admin.errors.notPermitted'
           : code === 'request_version_conflict' ? 'errors.versionConflict'
             : code === 'policy_changed' ? 'admin.policyChanged'
@@ -233,7 +237,13 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
   // D-1038: the Claim button shows only when the case can be claimed
   // (submitted, or an escalated case sitting in_review with no owner);
   // an in_review case someone else owns never offers it.
-  const actions = (req.reviewerActions || []).filter((a) => a !== 'claim' || data.canClaim !== false);
+  // G17-A1: a claim reserves the decision. When another reviewer owns
+  // the case (and this reviewer is not a super admin) the decide
+  // controls are hidden and the owner hint shows instead; the server
+  // 403s not_case_owner either way.
+  const decideBlocked = data.canDecide === false;
+  const actions = (req.reviewerActions || []).filter((a) => (a !== 'claim' || data.canClaim !== false)
+    && (!decideBlocked || !['approve', 'decline', 'request_information'].includes(a)));
   const needsInvestorConfirmation = req.capability === 'investor.reporting' && actions.includes('approve');
   // D-1041 (Group 17 slice 3, 863): approval is blocked while the
   // submitted policy version differs from the current one. The server
@@ -816,6 +826,12 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
         )}
       </section>
 
+      {decideBlocked && (
+        <p className="rounded-lg border border-gray-300 p-3 text-sm text-gray-700 dark:border-gray-600 dark:text-gray-200" role="note">
+          {t('progressiveAccess.admin.errors.notOwner', { ns: NS })}
+          {req.assignedReviewerName ? ` ${t('progressiveAccess.admin.assignedTo', { ns: NS, name: req.assignedReviewerName })}` : ''}
+        </p>
+      )}
       {actions.length > 0 && (
         <section aria-labelledby="ar-decide" className="space-y-3">
           <h3 id="ar-decide" className="sr-only">{t('progressiveAccess.admin.title', { ns: NS })}</h3>
@@ -839,7 +855,17 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               </label>
               <label className="block text-sm text-gray-700 dark:text-gray-200">
                 {t('progressiveAccess.admin.informationRequest', { ns: NS })}
-                <textarea className={cls} rows={2} maxLength={1000} value={infoRequest} onChange={(e) => setInfoRequest(e.target.value)} />
+                <textarea className={cls} rows={2} maxLength={1000} value={infoRequest} onChange={(e) => {
+                  setInfoRequest(e.target.value);
+                  // G17-A4: the applicant renders a templated question from
+                  // its key in their own language. Once the reviewer edits
+                  // the text it is their words, not the template, so the
+                  // key drops to custom and the stored text is shown.
+                  if (templateKey && templateKey !== 'custom'
+                    && e.target.value !== t(`progressiveAccess.questionTemplates.${templateKey}.body`, { ns: NS })) {
+                    setTemplateKey('custom');
+                  }
+                }} />
               </label>
               <label className="block text-sm text-gray-700 dark:text-gray-200">
                 {t('progressiveAccess.admin.infoRequest.dueDate', { ns: NS })}
@@ -1031,6 +1057,14 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
 // (canClaim/canTransfer/canEscalate) drive which controls render; the
 // approve/decline note still lives in the parent.
 function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, decideProvisioning, onChanged }) {
+  // G17-A5: one idempotency key per action + version, reused on retry,
+  // same pattern as the access DecisionPanel keyFor.
+  const provKeys = useRef({});
+  const provKeyFor = (action) => {
+    const k = `${action}:${req.version}`;
+    if (!provKeys.current[k]) provKeys.current[k] = crypto.randomUUID();
+    return provKeys.current[k];
+  };
   const [reviewers, setReviewers] = useState([]);
   const [reviewersLoaded, setReviewersLoaded] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
@@ -1093,7 +1127,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (busy === 'decision-note' || !decisionNoteEdit.trim()) return;
     setBusy('decision-note');
     try {
-      await adminEditProvisioningDecisionNote(req.id, decisionNoteEdit.trim(), req.version);
+      await adminEditProvisioningDecisionNote(req.id, decisionNoteEdit.trim(), req.version, provKeyFor('decision-note'));
       toast.success(t('progressiveAccess.admin.publicReason.saved', { ns: NS }));
       await loadDetail();
       onChanged();
@@ -1154,7 +1188,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (busy === 'handoff') return;
     setBusy('handoff');
     try {
-      await adminHandoffProvisioningRequest(req.id, handoffTeam || undefined, handoffNote.trim() || undefined, req.version, req.approvedScope ? undefined : buildManifest());
+      await adminHandoffProvisioningRequest(req.id, handoffTeam || undefined, handoffNote.trim() || undefined, req.version, req.approvedScope ? undefined : buildManifest(), provKeyFor('handoff'));
       toast.success(t('progressiveAccess.admin.provisioning.routing.handedOff', { ns: NS }));
       setHandoffNote('');
       await loadDetail();
@@ -1172,7 +1206,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (!manifest) return;
     setBusy('manifest');
     try {
-      await adminSetProvisioningManifest(req.id, manifest, req.version);
+      await adminSetProvisioningManifest(req.id, manifest, req.version, provKeyFor('manifest'));
       setManifestCapabilities('');
       setManifestNote('');
       await loadDetail();
@@ -1190,7 +1224,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     }
     setBusy('issuance');
     try {
-      await adminReportProvisioningIssuance(req.id, issuanceOutcome, issuanceReference.trim() || undefined, issuanceNote.trim() || undefined, req.version);
+      await adminReportProvisioningIssuance(req.id, issuanceOutcome, issuanceReference.trim() || undefined, issuanceNote.trim() || undefined, req.version, provKeyFor('issuance'));
       toast.success(t('progressiveAccess.admin.provisioning.routing.reported', { ns: NS }));
       setIssuanceReference('');
       setIssuanceNote('');
@@ -1202,7 +1236,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (busy === 'acknowledge') return;
     setBusy('acknowledge');
     try {
-      await adminAcknowledgeProvisioningRequest(req.id, ackNote.trim() || undefined, req.version);
+      await adminAcknowledgeProvisioningRequest(req.id, ackNote.trim() || undefined, req.version, provKeyFor('acknowledge'));
       toast.success(t('progressiveAccess.admin.provisioning.routing.acknowledged', { ns: NS }));
       setAckNote('');
       await loadDetail();
@@ -1216,7 +1250,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (busy === 'verify-activation') return;
     setBusy('verify-activation');
     try {
-      await adminVerifyProvisioningActivation(req.id, ackNote.trim() || undefined, req.version);
+      await adminVerifyProvisioningActivation(req.id, ackNote.trim() || undefined, req.version, provKeyFor('verify-activation'));
       await loadDetail();
       onChanged();
     } catch (err) { routeFail(err); } finally { setBusy(null); }
@@ -1262,7 +1296,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (linkBusy) return;
     setLinkBusy(true);
     try {
-      await adminLinkProvisioningDuplicate(req.id, duplicateOfId);
+      await adminLinkProvisioningDuplicate(req.id, duplicateOfId, provKeyFor(`link-${duplicateOfId}`));
       toast.success(t('progressiveAccess.admin.duplicates.linked', { ns: NS }));
       await loadDetail();
       onChanged();
@@ -1278,7 +1312,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (linkBusy) return;
     setLinkBusy(true);
     try {
-      await adminUnlinkProvisioningDuplicate(req.id);
+      await adminUnlinkProvisioningDuplicate(req.id, provKeyFor('unlink'));
       toast.success(t('progressiveAccess.admin.duplicates.unlinked', { ns: NS }));
       await loadDetail();
       onChanged();
@@ -1300,7 +1334,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
   const claim = async () => {
     setBusy('claim');
     try {
-      await adminClaimProvisioningRequest(req.id);
+      await adminClaimProvisioningRequest(req.id, provKeyFor('claim'));
       toast.success(t('progressiveAccess.admin.claimed', { ns: NS }));
       onChanged();
     } catch (err) { fail(err); } finally { setBusy(null); }
@@ -1314,7 +1348,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (!transferTo) return;
     setBusy('transfer');
     try {
-      await adminTransferProvisioningRequest(req.id, transferTo, transferNote.trim() || undefined);
+      await adminTransferProvisioningRequest(req.id, transferTo, transferNote.trim() || undefined, provKeyFor('transfer'));
       toast.success(t('progressiveAccess.admin.transfer.transferred', { ns: NS }));
       onChanged();
     } catch (err) { fail(err); } finally { setBusy(null); }
@@ -1323,7 +1357,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (!escReason.trim()) return;
     setBusy('escalate');
     try {
-      await adminEscalateProvisioningRequest(req.id, escReason.trim());
+      await adminEscalateProvisioningRequest(req.id, escReason.trim(), provKeyFor('escalate'));
       toast.success(t('progressiveAccess.admin.escalatedToast', { ns: NS }));
       onChanged();
     } catch (err) { fail(err); } finally { setBusy(null); }
@@ -1356,6 +1390,13 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
       {req.note && <p className="mt-1 text-xs text-gray-600 dark:text-gray-300" dir="auto">{req.note}</p>}
       {req.status === 'pending' ? (
         <div className="mt-3 space-y-2">
+          {req.canDecide === false && (
+            <p className="text-sm text-gray-700 dark:text-gray-200" role="note">
+              {t('progressiveAccess.admin.errors.notOwner', { ns: NS })}
+            </p>
+          )}
+          {req.canDecide !== false && (
+          <>
           <label className="block text-sm text-gray-700 dark:text-gray-200">
             {t('progressiveAccess.admin.note', { ns: NS })}
             <input
@@ -1387,6 +1428,10 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
             >
               {t('progressiveAccess.admin.actions.decline', { ns: NS })}
             </button>
+          </div>
+          </>
+          )}
+          <div className="flex flex-wrap gap-2">
             {req.canClaim && (
               <button
                 type="button"
@@ -2146,6 +2191,7 @@ function GrantChangesSection({ t, locale }) {
     } catch (err) {
       if (errorCode(err) === 'grant_version_conflict') toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
       else if (errorCode(err) === 'grant_not_expired') toast.error(t('progressiveAccess.errors.grantNotExpired', { ns: NS }));
+      else if (errorCode(err) === 'invalid_transition') toast.error(t('progressiveAccess.errors.grantInvalidTransition', { ns: NS }));
       else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
     } finally {
       setBusy(null);
@@ -2356,6 +2402,15 @@ function GrantChangesSection({ t, locale }) {
                   )}
                   {(grant.status === 'active' || grant.status === 'suspended') && (
                     <>
+                      {/* G17-B3: suspend mirrors the server guard (active only,
+                          reviewService GRANT_TRANSITIONS) and shares the reason
+                          select above, like revoke. Suspension is temporary:
+                          listings stay published but hidden until reinstatement. */}
+                      {grant.status === 'active' && (
+                        <button type="button" disabled={!!busy} onClick={() => doGrantAction('suspend')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_suspend">
+                          {t('progressiveAccess.admin.grantChanges.actions.suspend', { ns: NS })}
+                        </button>
+                      )}
                       <button type="button" disabled={!!busy} onClick={() => doGrantAction('revoke')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_revoke">
                         {t('progressiveAccess.admin.grantChanges.actions.revoke', { ns: NS })}
                       </button>
@@ -3086,6 +3141,11 @@ function ReportsSection({ t, i18n }) {
                   </ul>
                 </div>
               )}
+
+              {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
+              {queueAge.access.oldestTruncated && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.access.oldest.length, total: queueAge.access.totals.actionable })}</p>
+              )}
               {queueAge.access.waitingOnApplicant.length > 0 && (
                 <div>
                   <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.queueAge.waitingTitle', { ns: NS })}</p>
@@ -3095,6 +3155,11 @@ function ReportsSection({ t, i18n }) {
                     ))}
                   </ul>
                 </div>
+              )}
+
+              {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
+              {queueAge.access.waitingTruncated && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.access.waitingOnApplicant.length, total: queueAge.access.totals.waitingOnApplicant })}</p>
               )}
               <div>
                 <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.queueAge.provisioningTitle', { ns: NS })}</p>
@@ -3124,6 +3189,10 @@ function ReportsSection({ t, i18n }) {
                       <li key={r.id}>{`${r.kind} · ${formatWait(r.ageSeconds, locale)} · ${r.applicantName || ''}`}</li>
                     ))}
                   </ul>
+                )}
+                {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
+                {queueAge.provisioning.oldestTruncated && (
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.provisioning.oldest.length, total: queueAge.provisioning.totals.pending })}</p>
                 )}
               </div>
             </div>
@@ -3217,6 +3286,10 @@ function ReportsSection({ t, i18n }) {
                       </li>
                     ))}
                   </ul>
+                  {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
+                  {pendingInfo.casesTruncated && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: pendingInfo.cases.length, total: pendingInfo.totals.cases })}</p>
+                  )}
                 </div>
               )}
             </div>
@@ -3251,6 +3324,10 @@ function ReportsSection({ t, i18n }) {
                     </li>
                   ))}
                 </ul>
+              )}
+              {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
+              {delay.casesTruncated && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: delay.cases.length, total: delay.totals.delayed })}</p>
               )}
             </div>
           )}
@@ -3333,7 +3410,7 @@ function ReportsSection({ t, i18n }) {
 
 export default function AccessRequestsQueue() {
   const { t, i18n } = useTranslation();
-  const [status, setStatus] = useState('submitted');
+  const [status, setStatus] = useState('open');
   // D-1030: the queue filter is named Program; a case's program is its
   // capability (see persona-roadmap-decisions.md D-1030).
   const [program, setProgram] = useState('');
@@ -3410,13 +3487,16 @@ export default function AccessRequestsQueue() {
 
   useEffect(() => { loadProvisioning(); }, [loadProvisioning]);
 
+  const provDecideKeys = useRef({});
   const decideProvisioning = async (request, decision, manifest) => {
     setProvBusy(request.id);
     try {
       // D-1051 (Group 17 slice 5, 873): the decide is optimistic-locked
       // on the version the row rendered; a stale read 409s with the
       // current row, which the caller shows in a conflict banner.
-      await adminDecideProvisioningRequest(request.id, decision === 'approved' ? 'approve' : 'decline', (provNotes[request.id] || '').trim() || undefined, request.version, manifest);
+      const decideKeyName = `${request.id}:${decision}:${request.version}`;
+      if (!provDecideKeys.current[decideKeyName]) provDecideKeys.current[decideKeyName] = crypto.randomUUID();
+      await adminDecideProvisioningRequest(request.id, decision === 'approved' ? 'approve' : 'decline', (provNotes[request.id] || '').trim() || undefined, request.version, manifest, provDecideKeys.current[decideKeyName]);
       toast.success(t('progressiveAccess.admin.decided', { ns: NS }));
       setProvNotes((current) => ({ ...current, [request.id]: '' }));
       await loadProvisioning();
@@ -3427,7 +3507,7 @@ export default function AccessRequestsQueue() {
         toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
         return { ok: false, conflict: err?.response?.data?.current || null };
       }
-      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+      toast.error(t(code === 'not_case_owner' ? 'progressiveAccess.admin.errors.notOwner' : 'progressiveAccess.errors.generic', { ns: NS }));
       return { ok: false };
     } finally {
       setProvBusy(null);

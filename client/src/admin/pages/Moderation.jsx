@@ -54,6 +54,9 @@ function ContentFlagsSection() {
   const [resolutions, setResolutions] = useState({});
   const [acting, setActing] = useState(null);
   const [flagError, setFlagError] = useState(null);
+  // G18-B6: the flag awaiting dismiss confirmation, or null. Dismiss is
+  // no longer one-click; the dialog requires a reason (server-enforced).
+  const [dismissing, setDismissing] = useState(null);
 
   const { data, loading, error, reload } = useAbortableFetch(async (signal) => {
     const { data: res } = await adminApi.get('/admin/moderation-flags', { params: { status, page, limit: 25 }, signal });
@@ -63,13 +66,13 @@ function ContentFlagsSection() {
   const total = data?.total || 0;
   const totalPages = Math.max(1, Math.ceil(total / (data?.limit || 25)));
 
-  const review = async (flag, decision) => {
+  const review = async (flag, decision, resolutionOverride) => {
     setActing(flag.id);
     setFlagError(null);
     try {
       await adminApi.post(`/admin/moderation-flags/${flag.id}/review`, {
         decision,
-        resolution: resolutions[flag.id] || undefined,
+        resolution: resolutionOverride ?? (resolutions[flag.id] || undefined),
       });
       reload();
     } catch (err) {
@@ -80,6 +83,8 @@ function ContentFlagsSection() {
         ? t('admin.moderationFlagsAlreadyDecided')
         : (err?.response?.data?.error || t('admin.moderationFlagsReviewFailed')));
       if (httpStatus === 409) reload();
+      // Rethrow so the dismiss ConfirmDialog stays open on failure.
+      throw err;
     } finally {
       setActing(null);
     }
@@ -166,7 +171,7 @@ function ContentFlagsSection() {
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => review(flag, 'resolved')}
+                        onClick={() => review(flag, 'resolved').catch(() => {})}
                         disabled={!!acting}
                         className="flex items-center gap-1 px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 text-xs font-medium disabled:opacity-50 transition-colors"
                       >
@@ -174,7 +179,7 @@ function ContentFlagsSection() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => review(flag, 'dismissed')}
+                        onClick={() => setDismissing(flag)}
                         disabled={!!acting}
                         className="flex items-center gap-1 px-3 py-1.5 bg-slate-500/20 text-gray-300 rounded-lg hover:bg-slate-500/30 text-xs font-medium disabled:opacity-50 transition-colors"
                       >
@@ -209,6 +214,21 @@ function ContentFlagsSection() {
             {t('admin.moderationFlagsNext')}
           </button>
         </div>
+      )}
+
+      {dismissing && (
+        <ConfirmDialog
+          open
+          title={t('admin.moderationFlagsDismissTitle')}
+          message={t('admin.moderationFlagsDismissMessage')}
+          confirmLabel={t('admin.moderationFlagsDismiss')}
+          danger
+          requireReason
+          reasonLabel={t('admin.moderationFlagsDismissReasonLabel')}
+          reasonPlaceholder={t('admin.moderationFlagsDismissReasonPlaceholder')}
+          onConfirm={async (reason) => { await review(dismissing, 'dismissed', reason); }}
+          onClose={() => setDismissing(null)}
+        />
       )}
     </div>
   );

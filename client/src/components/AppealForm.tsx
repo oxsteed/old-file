@@ -65,7 +65,16 @@ const AppealForm: React.FC<AppealFormProps> = ({
       onSuccess?.();
       onClose();
     } catch (err: any) {
-      setError(err.response?.data?.error?.message || err.response?.data?.error || err.message || 'Unknown error');
+      // G18-B3 (D-1953): the 30-day resubmit rule is enforced server-side;
+      // surface the date it lifts instead of a raw error string.
+      if (err.response?.data?.code === 'appeal_resubmit_too_soon') {
+        const resubmitAfter = err.response?.data?.fields?.resubmitAfter;
+        setError(resubmitAfter
+          ? t('appeal.resubmitTooSoon', { date: new Date(resubmitAfter).toLocaleDateString() })
+          : t('appeal.resubmitTooSoonNoDate'));
+      } else {
+        setError(err.response?.data?.error?.message || err.response?.data?.error || err.message || 'Unknown error');
+      }
     } finally {
       setIsSubmitting(false);
     }

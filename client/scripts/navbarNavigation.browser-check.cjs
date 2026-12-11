@@ -175,10 +175,10 @@ test('projection navbar renders responsive priorities, accessible disclosures an
       access: { personal: ['customer'], organizations: [] },
     });
     await account.click(); await page.locator('.ox-nav-account-panel').waitFor();
-    assert.equal(await page.locator('.ox-nav-account-panel a[href="/settings/applications"]').count(), 1);
+    assert.equal(await page.locator('.ox-nav-account-panel a[href="/settings/access"]').count(), 1);
     // Spec 7.3: the needs-action badge comes from the /me/applications
     // aggregator (badgeCount), not from the projection's openRequestCount.
-    assert.equal(await page.locator('.ox-nav-account-panel a[href="/settings/applications"] .ox-acct-badge').textContent(), '2');
+    assert.equal(await page.locator('.ox-nav-account-panel a[href="/settings/access"] .ox-acct-badge').textContent(), '2');
     await page.keyboard.press('Escape'); await waitExpanded(account, 'false');
     await account.click(); await page.locator('#outside').click(); await waitExpanded(account, 'false'); assert.equal(await account.getAttribute('aria-expanded'), 'false');
     await account.click(); await page.locator('.ox-nav-account-panel a[href="/settings"]').click();

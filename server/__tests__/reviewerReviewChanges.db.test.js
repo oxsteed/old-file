@@ -333,4 +333,39 @@ ddescribe('reviewer review changes (real database, mounted routes)', () => {
     expect(detail.body.changes[0].action).toBe('reinstate');
     expect(detail.body.changes[0].followup.status).toBe('pending');
   });
+
+  test('G17-B3: suspend from the change queue flips an active grant and refuses a non-active one', async () => {
+    const g = await seedGrant({ status: 'active' });
+    const suspended = await grantChange(reviewer, g.id, { action: 'suspend', expectedVersion: g.version, reasonCode: 'policy_not_met' });
+    expect(suspended.status).toBe(200);
+    expect(suspended.body.grant.status).toBe('suspended');
+    const { rows: changes } = await pool.query(
+      'SELECT action, from_status, to_status FROM access_grant_changes WHERE grant_id = $1', [g.id],
+    );
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ action: 'suspend', from_status: 'active', to_status: 'suspended' });
+    // The UI shows Suspend only for active grants, mirroring this guard.
+    const again = await grantChange(reviewer, g.id, { action: 'suspend', expectedVersion: g.version + 1, reasonCode: 'policy_not_met' });
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe('invalid_transition');
+  });
+
+  test('G17-B4: expiring an investor.reporting grant records audience kind expired in holder history', async () => {
+    const holder = await newUser(`inv-expire-${crypto.randomUUID()}`);
+    const g = await seedGrant({
+      holderId: holder, capability: 'investor.reporting',
+      expiresAt: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
+    });
+    await pool.query(
+      `INSERT INTO investor_reporting_audiences (user_id, grant_id, audience_key, datasets)
+       VALUES ($1, $2, 'audience', ARRAY['overview']::text[])`,
+      [holder, g.id],
+    );
+    const expired = await grantChange(reviewer, g.id, { action: 'expire', expectedVersion: g.version, reasonCode: 'review_complete' });
+    expect(expired.status).toBe(200);
+    const { rows: events } = await pool.query(
+      'SELECT kind FROM investor_reporting_audience_events WHERE grant_id = $1 ORDER BY id', [g.id],
+    );
+    expect(events.map((e) => e.kind)).toEqual(['expired']);
+  });
 });

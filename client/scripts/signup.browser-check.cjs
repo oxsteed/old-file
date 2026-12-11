@@ -44,7 +44,7 @@ async function fixture() {
         const start=window.calls.find(c=>c.url.endsWith('/start'))?.payload;
         const capability={offer_services:'helper.offer_services',run_business:'business.own',run_restaurant:'restaurant.own',ship_goods:'logistics.ship',consult:'consultant.accept_paying_clients',list_equipment:'tool_owner.list_equipment',request_reporting:'investor.reporting'}[start?.signupIntent];
         const admission={join_business_team:'organization_invitation',join_restaurant_team:'organization_invitation',franchise:'domain_enrollment',join_credit:'domain_enrollment',join_partner:'domain_enrollment',join_workforce:'domain_enrollment',request_reviewer:'staff_provisioning',request_support:'staff_provisioning',request_operations:'staff_provisioning',request_device:'nonhuman_provisioning'}[start?.signupIntent];
-        const statusPath={join_business_team:'/vortex',join_restaurant_team:'/vortex',join_credit:'/credit/apply'}[start?.signupIntent] || '/settings/applications';
+        const statusPath={join_business_team:'/vortex',join_restaurant_team:'/vortex',join_credit:'/credit/apply'}[start?.signupIntent] || '/settings/access';
         const access=start?.signupIntent&&start.signupIntent!=='find_help'?{nextStep:capability?{type:'application',intent:start.signupIntent,capability,requestId:window.missingApplication?null:'application-1'}:{type:'none',intent:start.signupIntent,kind:admission,statusPath}}:undefined;
         return {data:{user:{id:'synthetic',email_verified:true,role:'customer',default_mode:'customer'},access}};
       }
@@ -364,7 +364,7 @@ test('invitation entry goes straight to verified acceptance without choosing a g
     const missing=await browser.newPage();await missing.goto(app.url+'/join?invite=invite-123&signedIn&missingInvite');
     await missing.locator('#signup-invite-title').waitFor();
     assert.equal(await missing.getByRole('button',{name:'Accept invitation',exact:true}).count(),0);
-    assert.equal(await missing.locator('.signup-intent-confirmation a').getAttribute('href'),'/settings/applications');
+    assert.equal(await missing.locator('.signup-intent-confirmation a').getAttribute('href'),'/settings/access');
     await missing.close();
   }finally{await browser.close();await app.close();}
 });

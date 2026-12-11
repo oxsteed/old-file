@@ -9190,6 +9190,8 @@
     "status": "الحالة",
     "reply": "الرد",
     "closedReplyNotice": "هذه التذكرة مغلقة. أعد فتحها من مركز الدعم إذا كنت بحاجة إلى إضافة مزيد من التفاصيل.",
+    "informationRequestedTitle": "الدعم في انتظار ردك",
+    "informationRequestedBody": "طلب فريق الدعم مزيدًا من المعلومات. رد أدناه وسيتابعون هذه التذكرة.",
     "replyPlaceholder": "اكتب ردك…",
     "sendReply": "إرسال الرد",
     "escalation": {
@@ -14065,6 +14067,7 @@
       "attachFiles": "إرفاق الملفات (الصور ومقاطع الفيديو والمستندات - بحد أقصى 5)",
       "submitting": "تقديم...",
       "evidenceClosed": "نافذة الأدلة مغلقة. في انتظار مراجعة المشرف.",
+      "evidenceDeadlinePassed": "انتهت مهلة تقديم الأدلة في هذا النزاع، لذلك لم يتم تقديم هذه الأدلة.",
       "messagesTitle": "رسائل",
       "noMessages": "لا توجد رسائل حتى الآن. إرسال رسالة للتواصل مع الطرف الآخر.",
       "typeMessage": "اكتب رسالة...",
@@ -14078,6 +14081,7 @@
       "appealFailed": "تعذّر إرسال الاستئناف.",
       "submitAppeal": "إرسال الاستئناف",
       "appealSubmitted": "تم إرسال استئنافك. سيراجعه مسؤول آخر.",
+      "appealAlreadyDecided": "تمت مراجعة طعنك في هذا القرار ورفضه بالفعل. يمكنك الطعن مرة أخرى فقط إذا تم حل هذا النزاع من جديد.",
       "appealPending": "استئنافك قيد المراجعة من قبل مسؤول آخر. يبقى النزاع في حالة الاستئناف حتى يتم البت فيه.",
       "evidenceShared": "مشتركة",
       "evidenceAdminOnly": "للمسؤولين فقط",
@@ -15073,6 +15077,10 @@
     "moderationFlagsReportedBy": "أبلغ عنه",
     "moderationFlagsResolve": "حلّ",
     "moderationFlagsDismiss": "تجاهل",
+    "moderationFlagsDismissTitle": "تجاهل هذا البلاغ؟",
+    "moderationFlagsDismissMessage": "التجاهل يغلق البلاغ دون اتخاذ أي إجراء. السبب مطلوب ويبقى في السجل.",
+    "moderationFlagsDismissReasonLabel": "سبب التجاهل",
+    "moderationFlagsDismissReasonPlaceholder": "لماذا لا يلزم اتخاذ أي إجراء؟",
     "moderationFlagsResolutionLabel": "ملاحظة القرار",
     "moderationFlagsResolutionPlaceholder": "ما تم اتخاذه من قرار، للسجل",
     "moderationFlagsAlreadyDecided": "تم البت في هذا الإبلاغ بالفعل من قبل مسؤول آخر.",
@@ -19501,6 +19509,7 @@
     "appealText": "الطعن",
     "appealAdminNotes": "ملاحظات المسؤول",
     "appealApprove": "قبول",
+    "appealSelfDecision": "لقد أصدرت إجراء التنفيذ هذا، لذا يجب أن يبت مشرف آخر في الطعن عليه.",
     "appealDeny": "رفض",
     "appealApproveTitle": "قبول الطعن",
     "appealDenyTitle": "رفض الطعن",
@@ -19635,7 +19644,9 @@
     "addEvidence": "يضيف",
     "validationError": "يرجى تقديم 50 حرفًا على الأقل في الاستئناف الخاص بك",
     "submit": "إرسال الاستئناف",
-    "submitting": "تقديم..."
+    "submitting": "تقديم...",
+    "resubmitTooSoon": "تم رفض آخر طعن لك على هذا القيد. يمكنك إعادة تقديمه في {{date}}، بعد 30 يومًا من ذلك القرار.",
+    "resubmitTooSoonNoDate": "تم رفض آخر طعن لك على هذا القيد. يمكنك إعادة تقديمه بعد 30 يومًا من ذلك القرار."
   },
   "reviewReport": {
     "title": "الإبلاغ عن هذه المراجعة",
@@ -29302,7 +29313,8 @@
           "changed": "تم تغيير الوصول إلى التقارير",
           "removed": "تمت إزالة الوصول إلى التقارير",
           "suspended": "تم تعليق الوصول إلى التقارير",
-          "reinstated": "تمت إعادة الوصول إلى التقارير"
+          "reinstated": "تمت إعادة الوصول إلى التقارير",
+          "expired": "انتهى الوصول إلى التقارير"
         }
       },
       "contact": {
@@ -40993,6 +41005,7 @@
     "appealNotePlaceholder": "ملاحظة القرار لسجل التدقيق",
     "appealNote": "ملاحظة القرار (اختياري)",
     "appealApprove": "قبول",
+    "appealSelfDecision": "لقد أخفيت هذا الملف الشخصي، لذا يجب أن يبت مشرف آخر في الطعن عليه.",
     "appealDeny": "رفض",
     "tempHideLabel": "أو إخفاء مؤقت (يُستعاد تلقائياً)",
     "tempHide24h": "24 ساعة",
@@ -42479,6 +42492,9 @@
     "detail.replyFailed": "تعذَّر إرسال الرد.",
     "detail.replyPlaceholder": "اكتب ردًا للعميل…",
     "detail.replyToUser": "الرد على المستخدم",
+    "detail.requestInformation": "طلب معلومات من العميل (ينقل التذكرة إلى انتظار العميل)",
+    "detail.informationRequested": "في انتظار المعلومات المطلوبة من العميل",
+    "detail.closedNotice": "هذه التذكرة مغلقة. أعد فتحها قبل الرد.",
     "detail.resolve": "حلّ",
     "detail.sendHint": "Cmd/Ctrl + Enter للإرسال",
     "detail.takeOver": "الاستلام",
@@ -43960,6 +43976,12 @@
     },
     "summaryActiveAlerts": "تنبيهات نشطة",
     "summaryLast24h": "حوادث آخر 24 ساعة",
+    "filterWindow": "الفترة الزمنية",
+    "summaryWindow": "حوادث الفترة ({{hours}} ساعة) وكل الحوادث غير المحلولة",
+    "unresolvedNote": "تظهر الحوادث غير المحلولة دائمًا، حتى لو شوهدت آخر مرة قبل الفترة المحددة.",
+    "window24h": "آخر 24 ساعة",
+    "window72h": "آخر 3 أيام",
+    "window168h": "آخر 7 أيام",
     "summaryOpenIncidents": "حوادث مفتوحة",
     "table": {
       "acknowledged": "التأكيد",
@@ -45049,6 +45071,14 @@
     "noSentimentData": "لا توجد بيانات مشاعر لهذه الفترة."
   },
   "adminSupportQA": {
+    "viewConversation": "عرض المحادثة",
+    "hideConversation": "إخفاء المحادثة",
+    "conversationLoading": "جارٍ تحميل المحادثة...",
+    "conversationEmpty": "لا توجد رسائل في هذه المحادثة.",
+    "conversationLoadFailed": "تعذر تحميل المحادثة",
+    "senderAgent": "الوكيل",
+    "senderCustomer": "العميل",
+    "internalNoteLabel": "ملاحظة داخلية",
     "eyebrow": "جودة الدعم",
     "title": "قائمة مراجعة الجودة",
     "description": "راجع المحادثات المكتملة باستمرار، وسجل سياق التدريب، وحافظ على قابلية تدقيق قرارات الجودة.",
@@ -53442,8 +53472,31 @@
   "access": {
     "title": "الوصول",
     "kicker": "OxSteed",
-    "lead": "أنت مسجّل كعميل. افتح قسمًا جاهزًا، أو اطلب الوصول إلى قسم يحتاج إلى بعض التفاصيل.",
+    "lead": "افتح قسمًا جاهزًا، أو أكمل ما بدأته، أو قدّم طلبًا لقسم يحتاج إلى بعض التفاصيل الإضافية.",
     "leadGuest": "سجّل الدخول لترى الأقسام التي يمكنك استخدامها وأي دعوات مرتبطة ببريدك الإلكتروني.",
+      "settings": {
+        "identityNotVerified": "لم يتم التحقق من هويتك بعد.",
+        "verifyIdentity": "تحقق من هويتك",
+        "badgeNote_one": "الرقم {{count}} هنا هو نفسه {{count}} على الشارة في قائمة حسابك. المسودات والطلبات قيد المراجعة مدرجة أدناه، لكن طلب المراجع أو الدعوة فقط يُحتسب في هذا الرقم.",
+        "badgeNote_other": "الرقم {{count}} هنا هو نفسه {{count}} على الشارة في قائمة حسابك. المسودات والطلبات قيد المراجعة مدرجة أدناه، لكن طلب المراجع أو الدعوة فقط يُحتسب في هذا الرقم.",
+        "attentionEmpty": "لا شيء يحتاج إلى انتباهك الآن.",
+        "almostReadyTitle": "جاهز تقريبًا",
+        "almostReadyLead": "تمت الموافقة، لكن خطوة إعداد تفصلك عن استخدامه.",
+        "almostReadyBadge": "جاهز تقريبًا",
+        "whatNeeded": "المطلوب: {{step}}.",
+        "ownershipHolds_one": "أنت تملك {{count}} نشاطًا تجاريًا. الملكية تحفظ هذا الوصول، ولا حاجة إلى طلب.",
+        "ownershipHolds_other": "أنت تملك {{count}} أنشطة تجارية. الملكية تحفظ هذا الوصول، ولا حاجة إلى طلب.",
+        "approvedOn": "تمت الموافقة في {{date}}. الإعداد مكتمل، ولا شيء متبقٍ.",
+        "viewInvitation": "عرض الدعوة",
+        "nextStepOn": "{{step}} بدأ في {{date}}.",
+        "nextStepDue": "{{step}} الموعد النهائي {{date}}.",
+        "nextStep": {
+          "draft": "أكمل طلبك.",
+          "needsInfo": "أرسل ما طلبه المراجع.",
+          "invited": "اقبل هذه الدعوة أو ارفضها.",
+          "inReview": "قيد المراجعة. سنرسل لك بريدًا إلكترونيًا عند صدور القرار."
+        }
+      },
     "signIn": "تسجيل الدخول",
     "createAccount": "إنشاء حساب",
     "invitedKicker": "لقد دُعيت",
@@ -54031,6 +54084,26 @@
     "prerequisitesAdd": "إضافة المتطلب",
     "prerequisitesError": "تعذّر تحميل المتطلبات. حاول مرة أخرى.",
     "prerequisitesHint": "يُرفض أي متطلب قد ينشئ دورة."
+  },
+  "myCallbacks": {
+    "title": "طلبات معاودة الاتصال الخاصة بي",
+    "subtitle": "طلبات معاودة الاتصال التي قدمتها وحالة كل طلب.",
+    "emptyTitle": "لا توجد طلبات معاودة اتصال بعد",
+    "emptyBody": "عندما تطلب من الدعم معاودة الاتصال بك، سيظهر طلبك هنا.",
+    "loadFailed": "تعذر تحميل طلبات معاودة الاتصال الخاصة بك. يرجى المحاولة مرة أخرى.",
+    "window": "النافذة",
+    "timezone": "المنطقة الزمنية",
+    "requestedOn": "تاريخ الطلب",
+    "contactedOn": "تاريخ التواصل",
+    "completedOn": "تاريخ الإكمال",
+    "channelPhone": "مكالمة هاتفية",
+    "channelInApp": "داخل التطبيق",
+    "status": {
+      "pending": "معلق",
+      "contacted": "تم التواصل",
+      "completed": "مكتمل",
+      "cancelled": "ملغى"
+    }
   },
   "adminSupportCallbacks": {
     "title": "طلبات معاودة الاتصال",
@@ -54912,6 +54985,7 @@
     "jobId": "العمل المرتبط (اختياري)",
     "jobIdPlaceholder": "معرّف العمل، إذا كان الأمر يتعلق بعمل محدد",
     "jobIdHint": "إذا كان الأمر يتعلق بعمل محدد، الصق معرّفه ليتمكن الدعم من العثور عليه بسرعة أكبر.",
+    "jobNotLinked": "تم إنشاء تذكرتك، لكن لم يتم ربط المهمة لأننا لم نتمكن من تأكيد أنك طرف فيها. اذكر المهمة في رسالتك إذا احتاجها الدعم.",
     "submit": "إرسال البلاغ",
     "submitting": "جارٍ الإرسال…",
     "successTitle": "تم استلام البلاغ",
@@ -55021,5 +55095,39 @@
     "backgroundChecked": "تم فحص الخلفية",
     "viewProfile": "عرض الملف",
     "pages": "الصفحات"
+  },
+  "profileVisibilityAppeal": {
+    "title": "ظهور الملف الشخصي",
+    "hiddenNotice": "أخفى OxSteed هذا الملف الشخصي من القوائم العامة. يمكنك الطعن في القيد أدناه.",
+    "hiddenReason": "السبب المذكور: {{reason}}.",
+    "notHiddenNotice": "لم يعد هذا الملف الشخصي خاضعًا لقيد ظهور إداري.",
+    "appealButton": "الطعن في هذا القيد",
+    "messageLabel": "لماذا يجب إزالة القيد؟",
+    "messagePlaceholder": "اشرح ما تغير أو لماذا لا ينبغي تطبيق القيد. كن محددًا وصادقًا.",
+    "submitButton": "تقديم الطعن",
+    "submitting": "جارٍ التقديم...",
+    "cancelButton": "إلغاء",
+    "submitted": "تم تقديم طعنك. سيراجعه مشرف لم يخفِ ملفك الشخصي.",
+    "messageTooShort": "يرجى كتابة 10 أحرف على الأقل ليفهم المراجع طعنك.",
+    "alreadyPending": "يوجد طعن على هذا الملف الشخصي قيد المراجعة بالفعل.",
+    "notHidden": "هذا الملف الشخصي غير خاضع لقيد ظهور إداري، فلا يوجد ما يمكن الطعن فيه.",
+    "submitFailed": "تعذر تقديم طعنك. يرجى المحاولة مرة أخرى.",
+    "reviewNote": "ملاحظة المراجع: {{note}}",
+    "type": {
+      "helper": "ملف مساعد",
+      "business": "ملف نشاط تجاري",
+      "restaurant": "ملف مطعم"
+    },
+    "reason": {
+      "incomplete_profile": "ملف غير مكتمل",
+      "non_compliance": "عدم الامتثال",
+      "admin_decision": "قرار إداري",
+      "other": "أخرى"
+    },
+    "status": {
+      "pending": "الطعن قيد المراجعة.",
+      "approved": "تمت الموافقة على الطعن. تمت إزالة القيد.",
+      "denied": "تم رفض الطعن. يبقى القيد ساريًا."
+    }
   }
 }

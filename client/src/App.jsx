@@ -36,6 +36,7 @@ const GrowthPrivacy = lazyWithRetry(() => import('./growth/PrivacyControls'));
 const GrowthOffer = lazyWithRetry(() => import('./growth/OfferPage'));
 import ImpersonationBanner from './components/ImpersonationBanner';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import { settingsAccessRedirectTarget } from './utils/settingsAccessRedirect';
 import { subscribeSocketReconnect } from './hooks/useSocket';
 import { routeLoaders } from './utils/routePrefetch';
 const ImpersonatePage = lazyWithRetry(() => import('./pages/ImpersonatePage'));
@@ -108,7 +109,7 @@ const PrivacyDataDownloadPage = lazyWithRetry(() => import('./pages/PrivacyDataD
 const TwoFactorSetup = lazyWithRetry(() => import('./pages/Settings/TwoFactorSetup'));
 const PasskeysSetup = lazyWithRetry(() => import('./pages/Settings/PasskeysSetup'));
 const SessionsSetup = lazyWithRetry(() => import('./pages/Settings/SessionsSetup'));
-const ApplicationsPage = lazyWithRetry(() => import('./pages/Settings/ApplicationsPage'));
+const SettingsAccessPage = lazyWithRetry(() => import('./pages/Settings/SettingsAccessPage'));
 const AccessPage = lazyWithRetry(() => import('./pages/AccessPage'));
 const AccessWelcomePage = lazyWithRetry(() => import('./pages/AccessPage').then((m) => ({ default: m.AccessWelcomePage })));
 const YourData = lazyWithRetry(() => import('./pages/Settings/YourData'));
@@ -266,6 +267,7 @@ const LifeHomesPage = lazyWithRetry(() => import('./pages/LifeHomesPage'));
 const OrderHistoryPage = lazyWithRetry(() => import('./pages/OrderHistoryPage'));
 const OrderDetailsPage = lazyWithRetry(() => import('./pages/OrderDetailsPage'));
 const SupportTicketDetailPage = lazyWithRetry(() => import('./pages/SupportTicketDetailPage'));
+const MyCallbacksPage = lazyWithRetry(() => import('./pages/MyCallbacksPage'));
 const RestaurantSupportCasePage = lazyWithRetry(() => import('./pages/RestaurantSupportCasePage'));
 const RestaurantSupportCasesPage = lazyWithRetry(() => import('./pages/RestaurantSupportCases'));
 const RestaurantMerchantSupportPage = lazyWithRetry(() => import('./pages/RestaurantMerchantSupport'));
@@ -410,6 +412,14 @@ function LegacyHelperProfileRedirect() {
   const { helperId } = useParams();
   const location = useLocation();
   return <Navigate to={{ pathname: `/helpers/${helperId}`, search: location.search }} replace />;
+}
+
+// Settings Access absorbs Settings Applications. The old path redirects
+// preserving ?apply= / ?request= and the hash, so emailed and bookmarked
+// deep links land in the same state on /settings/access.
+function LegacyApplicationsRedirect() {
+  const location = useLocation();
+  return <Navigate to={settingsAccessRedirectTarget(location.search, location.hash)} replace />;
 }
 
 // Former /register/<mode> entry points land on the join flow with the
@@ -784,6 +794,8 @@ export default function App() {
                     <Route path="/support"                element={<Navigate to="/support/escalation" replace />} />
                     <Route path="/support/escalation"     element={<Guarded><SupportEscalationPage /></Guarded>} />
                     <Route path="/support/my-tickets/:ticketId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportTicketDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    {/* G18R-A6: my callback requests; the contacted notice links here. */}
+                    <Route path="/support/callbacks" element={<Guarded><ProtectedRoute><RouteErrorBoundary><MyCallbacksPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/support/agent" element={<Guarded><ProtectedRoute><SupportAgentPortalPage /></ProtectedRoute></Guarded>} />
                     <Route path="/support/agent/workspace" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportAgentWorkspacePage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/restaurants/support/cases" element={<Guarded><ProtectedRoute><RouteErrorBoundary><RestaurantSupportCasesPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
@@ -864,7 +876,8 @@ export default function App() {
                     <Route path="/settings/2fa"   element={<Guarded><ProtectedRoute><TwoFactorSetup /></ProtectedRoute></Guarded>} />
                     <Route path="/settings/passkeys" element={<Guarded><ProtectedRoute><PasskeysSetup /></ProtectedRoute></Guarded>} />
                     <Route path="/settings/sessions" element={<Guarded><ProtectedRoute><SessionsSetup /></ProtectedRoute></Guarded>} />
-                    <Route path="/settings/applications" element={<Guarded><ProtectedRoute><ApplicationsPage /></ProtectedRoute></Guarded>} />
+                    <Route path="/settings/access" element={<Guarded><ProtectedRoute><SettingsAccessPage /></ProtectedRoute></Guarded>} />
+                    <Route path="/settings/applications" element={<Guarded><ProtectedRoute><LegacyApplicationsRedirect /></ProtectedRoute></Guarded>} />
                     <Route path="/settings/your-data" element={<Guarded><ProtectedRoute><YourData /></ProtectedRoute></Guarded>} />
                     <Route path="/settings/notifications" element={<Guarded><ProtectedRoute><NotificationSettings /></ProtectedRoute></Guarded>} />
                     <Route path="/settings/locations" element={<Guarded><ProtectedRoute><SavedLocations /></ProtectedRoute></Guarded>} />

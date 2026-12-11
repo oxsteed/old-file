@@ -4,7 +4,7 @@
  * Route: /enforcement-policy
  */
 
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CheckCircle2, Shield, FileText } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -12,7 +12,14 @@ import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
 import useAuth from '../hooks/useAuth';
 import AppealForm from '../components/AppealForm';
+
 import api from '../api/axios';
+
+// G18-B4 (D-1954): profile visibility hold + appeal filing, lazy so it
+// stays out of the startup bundle.
+const ProfileVisibilityAppealSection = lazy(
+  () => import('../components/ProfileVisibilityAppealSection')
+);
 
 const EnforcementPolicyPage: React.FC = () => {
   const { t } = useTranslation();
@@ -141,6 +148,12 @@ const EnforcementPolicyPage: React.FC = () => {
               </div>
             )}
           </section>
+        )}
+
+        {user && (
+          <Suspense fallback={null}>
+            <ProfileVisibilityAppealSection />
+          </Suspense>
         )}
 
         {/* Policy sections */}

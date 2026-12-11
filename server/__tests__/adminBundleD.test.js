@@ -269,7 +269,7 @@ describe('ADM-046: approved appeals lift restrictions', () => {
   function mockAppealFlow({ actionType, otherActiveSuspensions = [] }) {
     const appeal = { id: '9', user_id: 'user-9', enforcement_id: 42, status: 'pending' };
     mockQuery.mockImplementation(async (sql, params) => {
-      if (/FROM enforcement_appeals WHERE id/.test(sql)) return { rows: [appeal], rowCount: 1 };
+      if (/FROM enforcement_appeals a/.test(sql)) return { rows: [appeal], rowCount: 1 };
       if (/UPDATE enforcement_appeals/.test(sql)) return { rows: [{ ...appeal, status: 'approved' }], rowCount: 1 };
       if (/UPDATE enforcement_actions/.test(sql)) return { rows: [], rowCount: 1 };
       if (/SELECT action_type, user_id FROM enforcement_actions/.test(sql)) {
@@ -333,13 +333,15 @@ describe('ADM-046: approved appeals lift restrictions', () => {
 
 describe('dispute grant connectivity: enforcement appeal notifications', () => {
   test('notifies only admins authorized to manage disputes', async () => {
-    mockHasGlobalGrant.mockImplementation(async (id, permission) => id === ADMIN_2 && permission === 'manage_disputes');
+    // G18R-B2 (D-1952): the grant predicate lives in the fanout SQL now,
+    // so the query returns exactly the eligible admins (grant holders and
+    // super-admins) instead of an arbitrary sample filtered afterwards.
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 42, action_type: 'restriction', reason: 'Too many cancellations' }] })
       .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 9, enforcement_id: 42, user_id: 'user-1', status: 'pending' }] })
       .mockResolvedValueOnce({ rows: [
-        { id: ADMIN_1, role: 'admin' },
         { id: ADMIN_2, role: 'admin' },
         { id: 'super-admin', role: 'super_admin' },
       ] });
@@ -354,8 +356,10 @@ describe('dispute grant connectivity: enforcement appeal notifications', () => {
       ADMIN_2,
       'super-admin',
     ]);
-    expect(mockHasGlobalGrant).toHaveBeenCalledWith(ADMIN_1, 'manage_disputes');
-    expect(mockHasGlobalGrant).toHaveBeenCalledWith(ADMIN_2, 'manage_disputes');
+    const fanout = mockQuery.mock.calls.find(([sql]) => /admin_permission_grants/.test(sql));
+    expect(fanout).toBeDefined();
+    expect(fanout[0]).not.toMatch(/LIMIT 5/);
+    expect(fanout[1][0]).toBe('manage_disputes');
   });
 });
 

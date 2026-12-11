@@ -20,6 +20,12 @@ exports.disputeNotifications = {
     title: t('Dispute reopened', 'Disputa reabierta', 'Litige rouvert', 'Diskisyon an relouvri', 'أُعيد فتح النزاع'),
     body: t('This dispute was sent back to open status. You can add more information while it awaits review.', 'Esta disputa volvió al estado abierta. Puedes agregar más información mientras espera revisión.', 'Ce litige a été renvoyé au statut ouvert. Vous pouvez ajouter des informations en attendant sa révision.', 'Diskisyon sa a tounen nan estati louvri. Ou ka ajoute plis enfòmasyon pandan l ap tann revizyon.', 'أُعيد هذا النزاع إلى الحالة المفتوحة. يمكنك إضافة مزيد من المعلومات أثناء انتظار المراجعة.'),
   },
+  // G18-A3 (D-1960): new evidence was filed. Admins get it for every
+  // filing; parties only for evidence shared with them.
+  dispute_evidence_submitted: {
+    title: t('New dispute evidence submitted', 'Se envió nueva evidencia en la disputa', 'Nouvelles preuves déposées dans le litige', 'Yo soumèt nouvo prèv nan diskisyon an', 'تم تقديم أدلة جديدة في النزاع'),
+    body: t('New evidence was submitted on this dispute. Open it to review the filing.', 'Se envió nueva evidencia en esta disputa. Ábrela para revisar el envío.', 'De nouvelles preuves ont été déposées dans ce litige. Ouvrez-le pour consulter le dépôt.', 'Yo soumèt nouvo prèv nan diskisyon sa a. Louvri l pou w revize soumisyon an.', 'تم تقديم أدلة جديدة في هذا النزاع. افتحه لمراجعة التقديم.'),
+  },
   dispute_appeal_filed: {
     title: t('Dispute appeal filed', 'Apelación de disputa presentada', 'Appel de litige déposé', 'Yo depoze yon apèl kont diskisyon an', 'تم تقديم استئناف على النزاع'),
     body: t('A party appealed a resolved dispute. Open the appeals queue to review it. The admin who decided the dispute cannot decide its appeal.', 'Una parte apeló una disputa resuelta. Abre la cola de apelaciones para revisarla. El administrador que decidió la disputa no puede decidir su apelación.', 'Une partie a fait appel d’un litige résolu. Ouvrez la file des appels pour l’examiner. L’administrateur qui a tranché le litige ne peut pas trancher son appel.', 'Yon pati fè apèl kont yon diskisyon ki te rezoud. Louvri ke apèl yo pou w revize l. Administratè ki te deside diskisyon an pa ka deside apèl li.', 'طعن طرف في نزاع تم حله. افتح قائمة الاستئنافات لمراجعته. لا يمكن للمسؤول الذي بتّ في النزاع أن يبتّ في الاستئناف.'),

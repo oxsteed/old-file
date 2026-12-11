@@ -50,6 +50,16 @@ function itemTitle(t, item) {
 // request-decision codes under progressiveAccess.reasons; an unknown
 // code renders nothing (the server already filters internal codes to
 // null, this is the second fail-closed layer).
+// G17-A4: a templated reviewer question renders from its key in the
+// applicant's language; the stored text is the fallback.
+function reviewerPromptText(t, item) {
+  if (!item.reviewerPrompt) return '';
+  if (item.reviewerPromptTemplateKey) {
+    return t(`progressiveAccess.questionTemplates.${item.reviewerPromptTemplateKey}.body`, { ns: 'common', defaultValue: item.reviewerPrompt });
+  }
+  return item.reviewerPrompt;
+}
+
 function grantReasonText(t, item) {
   if (item.source !== 'access_grant' || !item.publicReasonCode) return '';
   const grantText = t(`progressiveAccess.grantReasons.${item.publicReasonCode}`, { ns: 'common', defaultValue: '' });
@@ -67,6 +77,7 @@ export default function ApplicationsInbox({
   onApplyAgain,
   detailItem = null,
   onCloseDetail,
+  hideHeader = false,
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
@@ -118,10 +129,12 @@ export default function ApplicationsInbox({
 
   return (
     <div className="ox-apps">
-      <header className="ox-apps-head">
-        <h1>{t('nav.myApplications')}</h1>
-        <p>{t('applications.lead')}</p>
-      </header>
+      {!hideHeader && (
+        <header className="ox-apps-head">
+          <h1>{t('nav.myApplications')}</h1>
+          <p>{t('applications.lead')}</p>
+        </header>
+      )}
 
       <div className="ox-apps-filters" role="tablist" aria-label={t('nav.myApplications')}>
         {FILTERS.map((id) => {
@@ -215,7 +228,7 @@ function ApplicationRow({ item, t, language, accountId, onContinue, onDetails, o
         {showNeeded && (
           <p className="ox-apps-needed">
             <span>{t('applications.whatNeeded')}</span>{' '}
-            {item.reviewerPrompt || (item.status === 'invited' ? t('applications.status.invited') : t('progressiveAccess.actions.continue', { ns: 'common' }))}
+            {reviewerPromptText(t, item) || (item.status === 'invited' ? t('applications.status.invited') : t('progressiveAccess.actions.continue', { ns: 'common' }))}
           </p>
         )}
         <p className="ox-apps-meta">{formatWhen(item.updatedAt || item.createdAt, language)}</p>
@@ -302,7 +315,7 @@ function DetailDrawer({ item, t, language, onClose, onContinue }) {
         </ol>
         {item.status === 'needs_information' && (
           <div className="ox-apps-prompt">
-            <strong>{item.reviewerPrompt || t('applications.proofTitle')}</strong>
+            <strong>{reviewerPromptText(t, item) || t('applications.proofTitle')}</strong>
             <p>{item.reviewerPrompt ? '' : t('applications.proofBody')}</p>
             {item.responseDueAt && <p>{t('applications.responseDue', { date: formatWhen(item.responseDueAt, language) })}</p>}
             <p className="ox-apps-drop">{t('applications.noFiles')}</p>

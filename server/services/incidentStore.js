@@ -105,7 +105,13 @@ function invalidStatusError() {
   return err;
 }
 
-async function listIncidents({ hours = 24, limit = 100, status } = {}) {
+// G18-B1 (D-1956): includeUnresolved keeps every unresolved incident in
+// the list no matter how old its last_seen_at is. Without it an incident
+// nobody resolved silently vanished from the admin page once it aged out
+// of the lookback window, which is exactly when it most needs attention.
+// Unresolved rows also sort first so the LIMIT cannot crowd them out
+// behind a burst of recent resolved rows.
+async function listIncidents({ hours = 24, limit = 100, status, includeUnresolved = false } = {}) {
   const safeHours = Math.min(720, Math.max(1, Number.parseInt(hours, 10) || 24));
   const safeLimit = Math.min(MAX_LIST_LIMIT, Math.max(1, Number.parseInt(limit, 10) || 100));
   if (status !== undefined && !INCIDENT_STATUSES.includes(status)) {
@@ -124,9 +130,10 @@ async function listIncidents({ hours = 24, limit = 100, status } = {}) {
             acknowledged_at, acknowledged_by, resolved_at, resolution_notes,
             last_notified_at, notification_count
      FROM incident_log
-     WHERE last_seen_at >= NOW() - ($1::integer * INTERVAL '1 hour')
+     WHERE (last_seen_at >= NOW() - ($1::integer * INTERVAL '1 hour')
+            ${includeUnresolved ? 'OR resolved_at IS NULL' : ''})
      ${statusClause}
-     ORDER BY last_seen_at DESC, id DESC
+     ORDER BY ${includeUnresolved ? '(resolved_at IS NULL) DESC, ' : ''}last_seen_at DESC, id DESC
      LIMIT $2`,
     [safeHours, safeLimit]
   );

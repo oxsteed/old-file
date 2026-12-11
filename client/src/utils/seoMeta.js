@@ -241,6 +241,7 @@ const NOINDEX_PREFIXES = [
   '/post-job',
   '/book',
   '/saved-searches',
+  '/support/callbacks',
   '/activity',
   '/invoices',
   '/invoice',

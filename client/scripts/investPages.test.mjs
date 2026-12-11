@@ -548,7 +548,7 @@ test('investor reporting has one canonical destination: /investments', async () 
   assert.equal(reports.to, '/investments');
   assert.equal(reports.available, true);
   const noReporting = investorWorkspaceSections({ access: { personal: ['customer'] } });
-  assert.equal(noReporting.find((section) => section.id === 'reports').to, '/settings/applications');
+  assert.equal(noReporting.find((section) => section.id === 'reports').to, '/settings/access');
   const applications = await read('src/pages/Settings/ApplicationsPage.jsx');
   assert.match(applications, /'investor\.reporting': '\/investments'/);
   assert.doesNotMatch(applications, /'investor\.reporting': '\/investor\/dashboard'/);

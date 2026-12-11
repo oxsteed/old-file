@@ -531,11 +531,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     let active = true;
     setLinkedBooking(null);
     setLinkedBookingError(false);
-    api.get(`/support/bookings/${linkedBookingId}`)
+    // G18-A2: the booking read is case-scoped for platform agents; pass
+    // the open conversation as the case context.
+    api.get(`/support/bookings/${linkedBookingId}`, { params: { conversation_id: selectedId } })
       .then(({ data }) => { if (active) setLinkedBooking(data || null); })
       .catch(() => { if (active) setLinkedBookingError(true); });
     return () => { active = false; };
-  }, [linkedBookingId]);
+  }, [linkedBookingId, selectedId]);
 
   // G1-D14: load the tool-rental booking linked to the open conversation,
   // when the customer filed it from a tool-rental booking card. Same

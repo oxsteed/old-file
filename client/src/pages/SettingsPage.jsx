@@ -600,7 +600,7 @@ export default function SettingsPage() {
     || (projectionReady && modeBackedByAccess(mode, projection.access));
   const heldIntentOptions = INTENT_OPTIONS.filter((opt) => intentHeld(opt.mode));
   const applyIntentOptions = INTENT_OPTIONS.filter((opt) => !intentHeld(opt.mode));
-  const openApplications = () => navigate('/settings/applications');
+  const openApplications = () => navigate('/settings/access');
 
   const changeIntent = async (mode) => {
     if (intentBusy || mode === currentMode) return;
@@ -612,7 +612,7 @@ export default function SettingsPage() {
       const code = err?.response?.data?.code || err?.response?.data?.error;
       if (code === 'access_required') {
         toast(t('settings.intent.goalNeedsApplication'));
-        navigate('/settings/applications');
+        navigate('/settings/access');
       } else {
         toast.error(t('settings.intent.goalChangeFailed'));
       }
@@ -654,7 +654,7 @@ export default function SettingsPage() {
       </div>
       <p className="text-xs mt-3 sp-muted-text">
         {t('settings.intent.otherRolesHint')}{' '}
-        <Link to="/settings/applications" className="underline">{t('progressiveAccess.openApplications', { ns: 'common' })}</Link>
+        <Link to="/settings/access" className="underline">{t('progressiveAccess.openApplications', { ns: 'common' })}</Link>
       </p>
     </div>
   );
@@ -943,9 +943,9 @@ export default function SettingsPage() {
 
       {accessRequestsOn && (
         <div className="sp-card">
-          <h2 className="sp-card-title">{t('progressiveAccess.pageTitle', { ns: 'common' })}</h2>
+          <h2 className="sp-card-title">{t('nav.access')}</h2>
           <p className="sp-card-subtitle">{t('progressiveAccess.pageSubtitle', { ns: 'common' })}</p>
-          <Link to="/settings/applications" className="sp-btn sp-btn-ghost">{t('progressiveAccess.openApplications', { ns: 'common' })}</Link>
+          <Link to="/settings/access" className="sp-btn sp-btn-ghost">{t('nav.access')}</Link>
         </div>
       )}
 
@@ -1344,8 +1344,8 @@ export default function SettingsPage() {
         <span>{t('progressiveAccess.heldTitle', { defaultValue: 'Approved access is added to your account without changing your customer foundation.' })}</span>
       </div>
       {accessRequestsOn && (
-        <Link to="/settings/applications" className="sp-btn sp-btn-primary">
-          {t('progressiveAccess.pageTitle', { defaultValue: 'Manage applications' })}
+        <Link to="/settings/access" className="sp-btn sp-btn-primary">
+          {t('nav.access')}
         </Link>
       )}
     </div>

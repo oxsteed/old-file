@@ -212,7 +212,9 @@ ddescribe('progressive access (real database, mounted routes)', () => {
     const info = await as(reviewer).post(`/api/admin/access-requests/${r.id}/decision`, { decision: 'request_information', expectedVersion: 2, reasonCode: 'service_area_required', informationRequest: 'Add your ZIP code', note: 'internal only' });
     expect(info.status).toBe(200);
     const mine = await as(u).get(`/api/me/access-requests/${r.id}`);
-    expect(mine.body.request).toMatchObject({ status: 'needs_information', publicReasonCode: 'service_area_required', informationRequest: 'Add your ZIP code' });
+    // D-1945/G17-A3: an information request is not a decision, so the
+    // reasonCode sent above is dropped and no public reason is stored.
+    expect(mine.body.request).toMatchObject({ status: 'needs_information', publicReasonCode: null, informationRequest: 'Add your ZIP code' });
     expect(JSON.stringify(mine.body)).not.toContain('internal only');
 
     const resub = await as(u).post(`/api/me/access-requests/${r.id}/resubmit`, { expectedVersion: 3, answers: { serviceArea: { ...HELPER_ANSWERS.serviceArea, postalCode: '45501' } } });
@@ -388,7 +390,7 @@ ddescribe('progressive access (real database, mounted routes)', () => {
     expect(second.sent).toBeGreaterThanOrEqual(2);
     const mine = calls.filter((c) => c.data.request_id === r.id);
     expect(mine.map((c) => c.data.event).sort()).toEqual(['access_request.approved', 'access_request.submitted']);
-    expect(mine.every((c) => c.idempotencyKey.startsWith('access-outbox:') && c.action_url.startsWith('/settings/applications'))).toBe(true);
+    expect(mine.every((c) => c.idempotencyKey.startsWith('access-outbox:') && c.action_url.startsWith('/settings/access'))).toBe(true);
     expect(mine.find((c) => c.data.event === 'access_request.approved').title).toBe(buildMessage('access_request.approved', 'helper.offer_services', 'ar').title);
     calls = [];
     await processAccessOutbox({ notify: flaky });
@@ -467,7 +469,7 @@ ddescribe('progressive access (real database, mounted routes)', () => {
     const { rows } = await pool.query(
       "SELECT title, body, action_url FROM notifications WHERE user_id = $1 AND type = 'access_request_update'", [u]);
     expect(rows).toHaveLength(1);
-    expect(rows[0].action_url).toBe(`/settings/applications?request=${r.id}`);
+    expect(rows[0].action_url).toBe(`/settings/access?request=${r.id}`);
     expect(JSON.stringify(rows[0])).not.toMatch(/plumbing|internal|note/i);
     expect(await count("SELECT COUNT(*)::int AS n FROM access_outbox WHERE request_id = $1 AND status = 'sent'", [r.id])).toBe(1);
     // Following the link: owner sees it, another user gets a 404, no user is refused.

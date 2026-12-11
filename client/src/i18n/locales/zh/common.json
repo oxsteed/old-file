@@ -3952,6 +3952,7 @@
       }
     },
     "status": {
+      "open": "待处理",
       "draft": "草稿",
       "submitted": "已提交",
       "in_review": "审核中",

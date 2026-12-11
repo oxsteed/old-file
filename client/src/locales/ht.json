@@ -9491,6 +9491,8 @@
     "status": "Estati",
     "reply": "Reponn",
     "closedReplyNotice": "Tikè sa a fèmen. Relouvri li nan sant sipò a si ou bezwen ajoute plis detay.",
+    "informationRequestedTitle": "Sipò ap tann repons ou",
+    "informationRequestedBody": "Ekip sipò a mande plis enfòmasyon. Reponn anba a epi y ap reprann tikè sa a.",
     "replyPlaceholder": "Ekri repons ou…",
     "sendReply": "Voye repons",
     "escalation": {
@@ -14065,6 +14067,7 @@
       "evidencePh": "Dekri sa k ap pase, bay kontèks, lyen, oswa nenpòt enfòmasyon ki enpòtan...",
       "attachFiles": "Atache fichye (imaj, vide, dokiman - mak 5)",
       "evidenceClosed": "Fenèt prèv fèmen. Espere revizyon admin.",
+      "evidenceDeadlinePassed": "Dat limit pou soumèt prèv nan diskisyon sa a pase, kidonk prèv sa a pa t soumèt.",
       "messagesTitle": "Mesaj",
       "noMessages": "Poko gen mesaj. Voye mesaj pou pale avèk lot pati a.",
       "typeMessage": "Tape yon mesaj...",
@@ -14078,6 +14081,7 @@
       "appealFailed": "Yo pa t kapab voye apèl la.",
       "submitAppeal": "Voye apèl la",
       "appealSubmitted": "Yo voye apèl ou a. Yon lòt administratè ap revize l.",
+      "appealAlreadyDecided": "Apèl ou kont desizyon sa a te deja revize epi yo te refize l. Ou ka fè apèl ankò sèlman si yo rezoud diskisyon sa a ankò.",
       "appealPending": "Apèl ou a ap tann revizyon pa yon lòt administratè. Diskisyon an rete nan apèl jiskaske yo deside.",
       "evidenceShared": "Pataje",
       "evidenceAdminOnly": "Admin sèlman",
@@ -15073,6 +15077,10 @@
     "moderationFlagsReportedBy": "Siynale pa",
     "moderationFlagsResolve": "Rezoud",
     "moderationFlagsDismiss": "Voye jete",
+    "moderationFlagsDismissTitle": "Voye rapò sa a jete?",
+    "moderationFlagsDismissMessage": "Voye jete fèmen rapò a san okenn aksyon. Ou dwe bay yon rezon epi li rete nan dosye a.",
+    "moderationFlagsDismissReasonLabel": "Rezon pou voye jete",
+    "moderationFlagsDismissReasonPlaceholder": "Poukisa pa gen aksyon ki nesesè?",
     "moderationFlagsResolutionLabel": "Nòt rezolisyon",
     "moderationFlagsResolutionPlaceholder": "Sa ki te deside, pou dosye a",
     "moderationFlagsAlreadyDecided": "Siynal sa a te deja deside pa yon lòt administratè.",
@@ -18528,6 +18536,7 @@
     "appealText": "Apèl",
     "appealAdminNotes": "Nòt administratè",
     "appealApprove": "Apwouve",
+    "appealSelfDecision": "Se ou ki te bay aksyon aplikasyon sa a, kidonk yon lòt administratè dwe deside apèl li.",
     "appealDeny": "Refize",
     "appealApproveTitle": "Apwouve apèl la",
     "appealDenyTitle": "Refize apèl la",
@@ -18658,7 +18667,9 @@
     "addEvidence": "Ajoute",
     "validationError": "Tanpri bay omwen 50 karaktè nan apèl ou",
     "submit": "Soumèt Apèl",
-    "submitting": "Soumèt..."
+    "submitting": "Soumèt...",
+    "resubmitTooSoon": "Dènye apèl ou pou restriksyon sa a te refize. Ou ka soumèt li ankò le {{date}}, 30 jou apre desizyon sa a.",
+    "resubmitTooSoonNoDate": "Dènye apèl ou pou restriksyon sa a te refize. Ou ka soumèt li ankò 30 jou apre desizyon sa a."
   },
   "reviewReport": {
     "title": "Rapoté Review Sa a",
@@ -29291,7 +29302,8 @@
           "changed": "Aksè rapò chanje",
           "removed": "Aksè rapò retire",
           "suspended": "Aksè rapò sispann",
-          "reinstated": "Aksè rapò retabli"
+          "reinstated": "Aksè rapò retabli",
+          "expired": "Aksè rapò ekspire"
         }
       },
       "contact": {
@@ -40866,6 +40878,7 @@
     "appealNotePlaceholder": "Nòt desizyon pou jounal la",
     "appealNote": "Nòt desizyon (opsyonèl)",
     "appealApprove": "Apwouve",
+    "appealSelfDecision": "Se ou ki te kache pwofil sa a, kidonk yon lòt administratè dwe deside apèl li.",
     "appealDeny": "Refize",
     "tempHideLabel": "Oswa kache pou yon ti tan (ap retabli pou kont li)",
     "tempHide24h": "24 èdtan",
@@ -42352,6 +42365,9 @@
     "detail.replyFailed": "Repons lan pa t voye.",
     "detail.replyPlaceholder": "Ekri yon repons pou kliyan an…",
     "detail.replyToUser": "Reponn itilizatè a",
+    "detail.requestInformation": "Mande kliyan an enfòmasyon (mete tikè a an atant kliyan)",
+    "detail.informationRequested": "N ap tann enfòmasyon nou te mande kliyan an",
+    "detail.closedNotice": "Tikè sa a fèmen. Relouvri li anvan ou reponn.",
     "detail.resolve": "Rezoud",
     "detail.sendHint": "Cmd/Ctrl + Enter pou voye",
     "detail.takeOver": "Pran kontwòl",
@@ -43830,6 +43846,12 @@
     },
     "summaryActiveAlerts": "Alèt aktif",
     "summaryLast24h": "Ensidan nan dènye 24 èdtan yo",
+    "filterWindow": "Peryòd",
+    "summaryWindow": "Ensidan nan peryòd la ({{hours}} è) ak tout sa ki pa rezoud",
+    "unresolvedNote": "Ensidan ki pa rezoud yo toujou parèt, menm si dènye fwa yo te parèt anvan peryòd ou chwazi a.",
+    "window24h": "Dènye 24 èdtan",
+    "window72h": "Dènye 3 jou",
+    "window168h": "Dènye 7 jou",
     "summaryOpenIncidents": "Ensidan ki ouvè",
     "table": {
       "acknowledged": "Konfime",
@@ -44919,6 +44941,14 @@
     "noSentimentData": "Okenn done santiman pou peryòd sa a."
   },
   "adminSupportQA": {
+    "viewConversation": "Gade konvèsasyon an",
+    "hideConversation": "Kache konvèsasyon an",
+    "conversationLoading": "N ap chaje konvèsasyon an...",
+    "conversationEmpty": "Pa gen mesaj nan konvèsasyon sa a.",
+    "conversationLoadFailed": "Pa te kapab chaje konvèsasyon an",
+    "senderAgent": "Ajan",
+    "senderCustomer": "Kliyan",
+    "internalNoteLabel": "Nòt entèn",
     "eyebrow": "Kalite sipò",
     "title": "Kiy revizyon QA",
     "description": "Revize konvèsasyon ki fini yo byen, anrejistre kontèks fòmasyon epi kenbe desizyon kalite yo oditab.",
@@ -53312,8 +53342,31 @@
   "access": {
     "title": "Aksè",
     "kicker": "OxSteed",
-    "lead": "Ou konekte kòm kliyan. Louvri yon espas ki pare, oswa fè yon demann pou yon espas ki bezwen kèk lòt detay.",
+    "lead": "Louvri yon espas ki deja pare, fini sa w te kòmanse, oswa aplike pou yon espas ki bezwen kèk detay anplis.",
     "leadGuest": "Konekte pou w wè espas ou ka itilize ak envitasyon ki mache ak imel ou.",
+      "settings": {
+        "identityNotVerified": "Idantite w poko verifye.",
+        "verifyIdentity": "Verifye idantite w",
+        "badgeNote_one": "{{count}} ki la a se menm {{count}} ki sou badj nan meni kont ou a. Bouyon ak aplikasyon k ap revize yo anba a, men se sèlman yon demann revizè oswa yon envitasyon ki konte nan chif sa a.",
+        "badgeNote_other": "{{count}} ki la a se menm {{count}} ki sou badj nan meni kont ou a. Bouyon ak aplikasyon k ap revize yo anba a, men se sèlman yon demann revizè oswa yon envitasyon ki konte nan chif sa a.",
+        "attentionEmpty": "Anyen pa bezwen atansyon w kounye a.",
+        "almostReadyTitle": "Prèske pare",
+        "almostReadyLead": "Li apwouve, men yon etap konfigirasyon kanpe ant ou ak itilizasyon li.",
+        "almostReadyBadge": "Prèske pare",
+        "whatNeeded": "Sa ki bezwen: {{step}}.",
+        "ownershipHolds_one": "Ou posede {{count}} biznis. Pwopriyete a kenbe aksè sa a, ou pa bezwen aplikasyon.",
+        "ownershipHolds_other": "Ou posede {{count}} biznis. Pwopriyete a kenbe aksè sa a, ou pa bezwen aplikasyon.",
+        "approvedOn": "Apwouve {{date}}. Konfigirasyon fini, anyen pa rete.",
+        "viewInvitation": "Wè envitasyon an",
+        "nextStepOn": "{{step}} Kòmanse {{date}}.",
+        "nextStepDue": "{{step}} Dat limit {{date}}.",
+        "nextStep": {
+          "draft": "Kontinye aplikasyon w lan.",
+          "needsInfo": "Voye sa revizè a te mande a.",
+          "invited": "Aksepte oswa refize envitasyon sa a.",
+          "inReview": "L ap revize. N ap voye w yon imel lè gen yon desizyon."
+        }
+      },
     "signIn": "Konekte",
     "createAccount": "Kreye yon kont",
     "invitedKicker": "Ou resevwa yon envitasyon",
@@ -53901,6 +53954,26 @@
     "prerequisitesAdd": "Ajoute kondisyon an",
     "prerequisitesError": "Nou pa t ka chaje kondisyon yo. Tanpri eseye ankò.",
     "prerequisitesHint": "Yo refize yon kondisyon ki ta kreye yon sik."
+  },
+  "myCallbacks": {
+    "title": "Demann rapèl mwen yo",
+    "subtitle": "Demann rapèl ou te fè yo ak estati chak youn.",
+    "emptyTitle": "Pa gen demann rapèl ankò",
+    "emptyBody": "Lè ou mande sipò pou yo rele ou, demann ou a ap parèt isit la.",
+    "loadFailed": "Nou pa t ka chaje demann rapèl ou yo. Tanpri eseye ankò.",
+    "window": "Fenèt",
+    "timezone": "Zòn lè",
+    "requestedOn": "Dat demann",
+    "contactedOn": "Dat kontak",
+    "completedOn": "Dat fini",
+    "channelPhone": "Apèl",
+    "channelInApp": "Nan aplikasyon an",
+    "status": {
+      "pending": "An atant",
+      "contacted": "Kontakte",
+      "completed": "Konplete",
+      "cancelled": "Anile"
+    }
   },
   "adminSupportCallbacks": {
     "title": "Demann rapèl",
@@ -54782,6 +54855,7 @@
     "jobId": "Travay ki gen rapò (si ou vle)",
     "jobIdPlaceholder": "ID travay la, si se sou yon travay espesifik",
     "jobIdHint": "Si se sou yon travay espesifik, kole ID li pou sipò ka jwenn li pi vit.",
+    "jobNotLinked": "Tikè ou a kreye, men travay la pa t lye paske nou pa t ka konfime ou se yon pati ladan l. Mansyone travay la nan mesaj ou si sipò bezwen l.",
     "submit": "Voye rapò a",
     "submitting": "N ap voye…",
     "successTitle": "Rapò a resevwa",
@@ -54891,5 +54965,39 @@
     "backgroundChecked": "Dosye verifye",
     "viewProfile": "Gade pwofil",
     "pages": "Paj"
+  },
+  "profileVisibilityAppeal": {
+    "title": "Vizibilite pwofil",
+    "hiddenNotice": "OxSteed kache pwofil sa a nan lis piblik yo. Ou ka fè apèl kont restriksyon an anba a.",
+    "hiddenReason": "Rezon yo bay: {{reason}}.",
+    "notHiddenNotice": "Pwofil sa a pa anba restriksyon administratè sou vizibilite ankò.",
+    "appealButton": "Fè apèl kont restriksyon sa a",
+    "messageLabel": "Poukisa yo ta dwe retire restriksyon an?",
+    "messagePlaceholder": "Eksplike sa ki chanje oswa poukisa restriksyon an pa ta dwe aplike. Bay detay epi rete onèt.",
+    "submitButton": "Soumèt apèl la",
+    "submitting": "N ap soumèt...",
+    "cancelButton": "Anile",
+    "submitted": "Apèl ou a te soumèt. Yon administratè ki pa t kache pwofil ou a ap revize li.",
+    "messageTooShort": "Tanpri ekri omwen 10 karaktè pou revizè a konprann apèl ou a.",
+    "alreadyPending": "Yon apèl pou pwofil sa a deja an atant revizyon.",
+    "notHidden": "Pwofil sa a pa anba restriksyon administratè sou vizibilite, kidonk pa gen anyen pou fè apèl.",
+    "submitFailed": "Nou pa t ka soumèt apèl ou a. Tanpri eseye ankò.",
+    "reviewNote": "Nòt revizè a: {{note}}",
+    "type": {
+      "helper": "Pwofil edè",
+      "business": "Pwofil biznis",
+      "restaurant": "Pwofil restoran"
+    },
+    "reason": {
+      "incomplete_profile": "Pwofil enkonplè",
+      "non_compliance": "Non-konfòmite",
+      "admin_decision": "Desizyon administratè",
+      "other": "Lòt"
+    },
+    "status": {
+      "pending": "Apèl la an atant revizyon.",
+      "approved": "Apèl la apwouve. Yo retire restriksyon an.",
+      "denied": "Apèl la refize. Restriksyon an rete an vigè."
+    }
   }
 }
