@@ -511,6 +511,9 @@ async function issueApprovalStepupChallenge(req, res, next) {
       actionType: 'agent_credit_adjustment_approve',
       amountCents: Math.abs(Number(adjustment.amount_cents)) || 1,
       currencyCode: adjustment.currency_code || 'USD',
+      // ADMIN-B1: bound to this adjustment record, not any same-amount one.
+      subjectType: 'credit_adjustment',
+      subjectId: String(adjustment.id),
     });
     return res.status(201).json({
       challenge: {
@@ -569,6 +572,8 @@ async function approveAdjustment(req, res, next) {
         actionType: 'agent_credit_adjustment_approve',
         code: req.body?.stepupCode ?? req.body?.stepup_code,
         ...(Number.isSafeInteger(adjustmentAmount) && adjustmentAmount > 0 ? { expectedAmountCents: adjustmentAmount } : {}),
+        expectedSubjectType: 'credit_adjustment',
+        expectedSubjectId: String(adjustment.id),
       });
       // ADM-019/ADM-114: the compliance choke point ran at propose time.
       // Re-run it now, at the moment money moves, so a sanctions hit or

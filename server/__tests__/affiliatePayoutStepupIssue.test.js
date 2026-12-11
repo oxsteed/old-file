@@ -50,6 +50,9 @@ test('issues with the payable amount: net wins when present', async () => {
     actionType: 'affiliate_payout_process',
     amountCents: 1200,
     currencyCode: 'USD',
+    // ADMIN-B1: bound to this payout record.
+    subjectType: 'affiliate_payout',
+    subjectId: '9',
   });
   expect(r.status).toHaveBeenCalledWith(201);
   expect(r.json).toHaveBeenCalledWith({

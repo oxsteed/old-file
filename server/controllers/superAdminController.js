@@ -1816,6 +1816,9 @@ exports.issueRefundStepupChallenge = async (req, res, next) => {
       actionType: 'manual_refund',
       amountCents,
       currencyCode: 'USD',
+      // ADMIN-B1: bound to this job, not any same-amount refund.
+      subjectType: 'job',
+      subjectId: String(jobId),
     });
     res.status(201).json({
       challenge: {
@@ -1883,6 +1886,8 @@ exports.issueManualRefund = async (req, res) => {
       actionType: 'manual_refund',
       code: req.body?.stepupCode || req.body?.stepup_code,
       expectedAmountCents: refundAmountCents != null ? refundAmountCents : capturedCents,
+      expectedSubjectType: 'job',
+      expectedSubjectId: String(jobId),
     });
 
     const requestId = `admin-job-refund-${jobId}-${payment.id}-${refundAmountCents || 'full'}`;
