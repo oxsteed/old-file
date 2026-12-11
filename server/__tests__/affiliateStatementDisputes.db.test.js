@@ -150,19 +150,26 @@ dbDescribe('statement dispute intake against the real database', () => {
          RETURNING id`,
       [program.id]
     );
-    const race = (description) => openDispute(
-      owner.id,
-      { reason: 'wrong_total', description },
-      fresh.id
-    );
-    const [first, second] = await Promise.all([race('First racer'), race('Second racer')]);
-    // Whichever interleaving wins, exactly one dispute lands and the
-    // other answers the 409 the pre-check returns: the partial unique
-    // index on open disputes is the backstop, and the catch must map
-    // its 23505 to that 409 instead of 500ing.
-    expect([first.statusCode, second.statusCode].sort()).toEqual([201, 409]);
-    const loser = first.statusCode === 409 ? first : second;
-    expect(JSON.stringify(loser.body)).toMatch(/already open/);
+    try {
+      const race = (description) => openDispute(
+        owner.id,
+        { reason: 'wrong_total', description },
+        fresh.id
+      );
+      const [first, second] = await Promise.all([race('First racer'), race('Second racer')]);
+      // Whichever interleaving wins, exactly one dispute lands and the
+      // other answers the 409 the pre-check returns: the partial unique
+      // index on open disputes is the backstop, and the catch must map
+      // its 23505 to that 409 instead of 500ing.
+      expect([first.statusCode, second.statusCode].sort()).toEqual([201, 409]);
+      const loser = first.statusCode === 409 ? first : second;
+      expect(JSON.stringify(loser.body)).toMatch(/already open/);
+    } finally {
+      // The suite's later tests list this program's disputes and count
+      // exactly one: leave no trace behind.
+      await pool.query(`DELETE FROM affiliate_statement_disputes WHERE payout_id = $1`, [fresh.id]);
+      await pool.query(`DELETE FROM affiliate_payouts WHERE id = $1`, [fresh.id]);
+    }
   });
 
   test('769: validation — bad reason, empty description, over-long description, unknown payout, stranger', async () => {
