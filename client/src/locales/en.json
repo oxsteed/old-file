@@ -18815,6 +18815,7 @@
     "handoffPrepNote": "Handoff note",
     "handoffPrepButton": "Hand off visit",
     "acknowledgeHandoff": "Acknowledge handoff",
+    "handoffPendingNotice": "You were handed household coordination. Please acknowledge it.",
     "handoffAcknowledged": "Handoff acknowledged.",
     "handoffDone": "Handoff sent.",
     "viewHistory": "View history",

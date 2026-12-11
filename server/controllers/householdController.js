@@ -17,6 +17,7 @@ const {
   SCOPE_DESCRIPTIONS,
   cleanScopes,
   serializeDelegation,
+  handoffPending,
   logActivity,
   findActiveDelegation,
   hasScope,
@@ -71,6 +72,26 @@ function reminderTooSoon(lastSentAt) {
 
 function dayKey() {
   return new Date().toISOString().slice(0, 10);
+}
+
+// D-1989: coordinator, substitute, and handoff assignments tell the
+// assignee, like invite/revoke/renew already do. The idempotency key
+// carries the write's updated_at so a repeated assignment on a later
+// day (or a handoff back) notifies again, while one write never
+// double-sends. notifyHousehold already swallows send failures.
+async function notifyAssignment(updatedRow, kind, body) {
+  if (!updatedRow || !updatedRow.delegate_user_id) return;
+  const stamp = updatedRow.updated_at instanceof Date
+    ? updatedRow.updated_at.toISOString()
+    : String(updatedRow.updated_at || '');
+  await notifyHousehold({
+    userId: updatedRow.delegate_user_id,
+    type: 'household_delegation_update',
+    body,
+    data: { delegationId: updatedRow.id },
+    actionUrl: '/household',
+    idempotencyKey: `household-${kind}:${updatedRow.id}:${stamp}`,
+  });
 }
 
 // Read the visit-prep row without creating one (R63): a read by a site
@@ -234,7 +255,7 @@ exports.inviteDelegation = async (req, res) => {
       await sendEmail({
         to: email,
         subject: 'You were invited to help manage a household on OxSteed',
-        text: `You were invited to help manage a household on OxSteed. Sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`,
+        text: `You were invited to help manage a household on OxSteed. If you do not have an OxSteed account yet, create one with this email first. Then sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`,
       });
     } catch (err) {
       logger.warn('Failed to email household invite', { delegationId: row.id, error: err.message });
@@ -351,6 +372,19 @@ async function acceptDelegationRow(row, userId) {
     [row.id, userId],
   );
   if (!updated.rows.length) return null;
+  // D-1990: one coordinator per household. An invite flagged
+  // isCoordinator takes the role on accept, clearing every other
+  // delegation's flag (standing or still invited) in the same flow,
+  // so accepting can never leave two coordinators. The invite itself
+  // does not clear the standing coordinator: a declined invite must
+  // not de-coordinate the household.
+  if (updated.rows[0].is_coordinator) {
+    await pool.query(
+      `UPDATE household_delegations SET is_coordinator = FALSE, coordinator_until = NULL, updated_at = NOW()
+        WHERE owner_id = $1 AND id <> $2 AND is_coordinator = TRUE`,
+      [row.owner_id, row.id],
+    );
+  }
   await logActivity(pool, row.id, userId, 'accepted', { scopes: updated.rows[0].scopes });
   await notifyHousehold({
     userId: row.owner_id,
@@ -592,6 +626,7 @@ exports.remindDelegation = async (req, res) => {
 // the flag from the owner's other delegations in the same write.
 exports.setCoordinator = async (req, res) => {
   try {
+    await markExpiredDelegations(pool);
     const row = await loadDelegation(req.params.id);
     if (!row || String(row.owner_id) !== String(req.user.id)) {
       return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
@@ -604,11 +639,22 @@ exports.setCoordinator = async (req, res) => {
     if (until && Number.isNaN(until.getTime())) {
       return sendValidationError(res, { until: 'Invalid date.' });
     }
-    await pool.query(
-      `UPDATE household_delegations SET is_coordinator = FALSE, coordinator_until = NULL, updated_at = NOW()
-        WHERE owner_id = $1 AND id <> $2`,
-      [row.owner_id, row.id],
-    );
+    // D-1990: a past end date is refused up front, like the substitute
+    // write, instead of lapsing on the next sweep with a confusing
+    // owner notice.
+    if (isCoordinator && until && until <= new Date()) {
+      return sendValidationError(res, { until: 'A future end date is required.' });
+    }
+    // D-1990: only setting a coordinator clears the others. Removing
+    // the flag from one row must not silently de-coordinate whoever
+    // actually holds the role.
+    if (isCoordinator) {
+      await pool.query(
+        `UPDATE household_delegations SET is_coordinator = FALSE, coordinator_until = NULL, updated_at = NOW()
+          WHERE owner_id = $1 AND id <> $2`,
+        [row.owner_id, row.id],
+      );
+    }
     const updated = await pool.query(
       `UPDATE household_delegations
           SET is_coordinator = $2, coordinator_until = $3, updated_at = NOW()
@@ -618,6 +664,13 @@ exports.setCoordinator = async (req, res) => {
     await logActivity(pool, row.id, req.user.id, isCoordinator ? 'coordinator_assigned' : 'coordinator_removed', {
       until: until ? until.toISOString() : null,
     });
+    await notifyAssignment(
+      updated.rows[0],
+      isCoordinator ? 'coordinator-assigned' : 'coordinator-removed',
+      isCoordinator
+        ? 'You are now the coordinator for a household.'
+        : 'You are no longer the coordinator for a household.',
+    );
     res.json({ delegation: serializeDelegation(updated.rows[0], { forOwner: true }) });
   } catch (err) {
     logger.error('setCoordinator error', { message: err.message });
@@ -630,6 +683,7 @@ exports.setCoordinator = async (req, res) => {
 // the owner re-assigns (the handoff is explicit, never silent).
 exports.setSubstituteCoordinator = async (req, res) => {
   try {
+    await markExpiredDelegations(pool);
     const row = await loadDelegation(req.params.id);
     if (!row || String(row.owner_id) !== String(req.user.id)) {
       return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
@@ -641,7 +695,18 @@ exports.setSubstituteCoordinator = async (req, res) => {
     if (!until || Number.isNaN(until.getTime()) || until <= new Date()) {
       return sendValidationError(res, { until: 'A future end date is required.' });
     }
-    const note = req.body && req.body.note ? String(req.body.note).trim().slice(0, 1000) : null;
+    const note = req.body && req.body.note ? String(req.body.note).trim().slice(0, 1000) || null : null;
+    // D-1989: record who the role came from (when a standing
+    // coordinator held it) and clear any earlier acknowledgment, so
+    // the substitute can acknowledge even when the optional note is
+    // blank. handoffPending also treats the live substitute term
+    // itself as pending, covering a household with no prior holder.
+    const prior = await pool.query(
+      `SELECT id FROM household_delegations
+        WHERE owner_id = $1 AND id <> $2 AND is_coordinator = TRUE AND status = 'accepted'
+        ORDER BY updated_at DESC LIMIT 1`,
+      [row.owner_id, row.id],
+    );
     await pool.query(
       `UPDATE household_delegations SET is_coordinator = FALSE, coordinator_until = NULL, updated_at = NOW()
         WHERE owner_id = $1 AND id <> $2`,
@@ -649,13 +714,20 @@ exports.setSubstituteCoordinator = async (req, res) => {
     );
     const updated = await pool.query(
       `UPDATE household_delegations
-          SET is_coordinator = TRUE, coordinator_until = $2, handoff_note = $3, updated_at = NOW()
+          SET is_coordinator = TRUE, coordinator_until = $2, handoff_note = $3,
+              handoff_from_delegation_id = $4, handoff_acknowledged_at = NULL,
+              updated_at = NOW()
         WHERE id = $1 RETURNING *`,
-      [row.id, until, note],
+      [row.id, until, note, prior.rows[0] ? prior.rows[0].id : null],
     );
     await logActivity(pool, row.id, req.user.id, 'substitute_coordinator_assigned', {
       until: until.toISOString(),
     });
+    await notifyAssignment(
+      updated.rows[0],
+      'substitute-coordinator-assigned',
+      'You are now the temporary substitute coordinator for a household. Please acknowledge the handoff.',
+    );
     res.json({ delegation: serializeDelegation(updated.rows[0], { forOwner: true }) });
   } catch (err) {
     logger.error('setSubstituteCoordinator error', { message: err.message });
@@ -668,6 +740,7 @@ exports.setSubstituteCoordinator = async (req, res) => {
 // until the receiving delegate acknowledges it.
 exports.handoffDelegation = async (req, res) => {
   try {
+    await markExpiredDelegations(pool);
     const row = await loadDelegation(req.params.id);
     if (!row || String(row.owner_id) !== String(req.user.id)) {
       return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
@@ -697,6 +770,11 @@ exports.handoffDelegation = async (req, res) => {
     );
     await logActivity(pool, target.id, req.user.id, 'handoff_received', { fromDelegationId: row.id, note: cleanNote });
     await logActivity(pool, row.id, req.user.id, 'handoff_given', { toDelegationId: target.id, note: cleanNote });
+    await notifyAssignment(
+      updated.rows[0],
+      'handoff-received',
+      'Household coordination was handed to you. Please acknowledge the handoff.',
+    );
     res.json({ delegation: serializeDelegation(updated.rows[0], { forOwner: true }) });
   } catch (err) {
     logger.error('handoffDelegation error', { message: err.message });
@@ -711,7 +789,9 @@ exports.acknowledgeHandoff = async (req, res) => {
     if (!row || !row.delegate_user_id || String(row.delegate_user_id) !== String(req.user.id)) {
       return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
     }
-    if (!row.handoff_note && !row.handoff_from_delegation_id) {
+    // D-1989: pending never depends on the optional note alone; a
+    // blank-note substitute assignment is acknowledgeable too.
+    if (!handoffPending(row) && !row.handoff_acknowledged_at) {
       return sendError(res, 409, 'There is no handoff to acknowledge', 'NO_HANDOFF');
     }
     // R62/F21: an acknowledgment is recorded once; a repeat call returns
@@ -867,7 +947,7 @@ exports.reinviteDelegation = async (req, res) => {
       await sendEmail({
         to: created.rows[0].delegate_email,
         subject: 'You were invited again to help manage a household on OxSteed',
-        text: `You were invited again to help manage a household on OxSteed. Sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`, // Dec 2 B6: no bearer token in the mail; accept from the invitations list on /household
+        text: `You were invited again to help manage a household on OxSteed. If you do not have an OxSteed account yet, create one with this email first. Then sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`, // Dec 2 B6: no bearer token in the mail; accept from the invitations list on /household
       });
     } catch (err) {
       logger.warn('Failed to email household re-invite', { delegationId: created.rows[0].id, error: err.message });
@@ -1058,6 +1138,7 @@ exports.getAvailability = async (req, res) => {
 // moves with it, with a note. The new coordinator acknowledges (75).
 exports.handoffCalendar = async (req, res) => {
   try {
+    await markExpiredDelegations(pool);
     const ownerId = req.user.id;
     const { fromDelegationId, toDelegationId, note } = req.body || {};
     const from = await loadDelegation(fromDelegationId);
@@ -1065,6 +1146,9 @@ exports.handoffCalendar = async (req, res) => {
     if (!from || String(from.owner_id) !== String(ownerId)
       || !to || String(to.owner_id) !== String(ownerId) || to.status !== 'accepted') {
       return sendValidationError(res, { toDelegationId: 'Choose two delegations in this household, with an accepted recipient.' });
+    }
+    if (String(from.id) === String(to.id)) {
+      return sendValidationError(res, { toDelegationId: 'Choose a different delegate.' });
     }
     const cleanNote = note ? String(note).trim().slice(0, 1000) : '';
     await pool.query(
@@ -1093,6 +1177,11 @@ exports.handoffCalendar = async (req, res) => {
     }
     await logActivity(pool, to.id, ownerId, 'calendar_handoff_received', { fromDelegationId: from.id, reassigned });
     await logActivity(pool, from.id, ownerId, 'calendar_handoff_given', { toDelegationId: to.id, reassigned });
+    await notifyAssignment(
+      updated.rows[0],
+      'calendar-handoff-received',
+      'The household calendar was handed to you. Please acknowledge the handoff.',
+    );
     res.json({
       delegation: serializeDelegation(updated.rows[0], { forOwner: true }),
       reassignedVisits: reassigned,
@@ -1848,6 +1937,14 @@ exports.prefillTemplate = async (req, res) => {
     if (!template || !template.is_active) return sendError(res, 404, 'Template not found', 'TEMPLATE_NOT_FOUND');
     const access = await resolveHouseholdAccess(pool, template.owner_id, req.user.id, null);
     if (!access) return sendError(res, 403, 'Not part of this household', 'NOT_HOUSEHOLD');
+    // Same scope gate as listTemplates: the prefill carries the
+    // recipient name, phone, service location, and description, so a
+    // view_calendar-only or view_records-only delegate who learns a
+    // template id must not read them. Fail closed.
+    if (access.role === 'delegate'
+      && !['schedule', 'book', 'coordinate'].some((s) => hasScope(access.delegation, s))) {
+      return sendError(res, 403, 'This delegation cannot use templates', 'SCOPE_DENIED');
+    }
     res.json({
       prefill: {
         serviceName: template.service_name,

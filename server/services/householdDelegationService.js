@@ -174,6 +174,18 @@ async function sendDelegationExpiryReminders(pool) {
   }
 }
 
+// D-1989: a handoff acknowledgment is pending when the receiving
+// delegate was handed coordination and has not acknowledged yet. The
+// note is optional, so pending never depends on note text alone: a
+// recorded sender, or a live substitute term (coordinator with an end
+// date, which only the substitute and timed-coordinator writes set),
+// also marks it. The UI renders the acknowledge control from this.
+function handoffPending(row) {
+  if (!row || row.handoff_acknowledged_at) return false;
+  return Boolean(row.handoff_note || row.handoff_from_delegation_id
+    || (row.is_coordinator && row.coordinator_until));
+}
+
 function daysToExpiry(row) {
   if (!row || !row.expires_at) return null;
   return Math.ceil((new Date(row.expires_at).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
@@ -203,6 +215,8 @@ function serializeDelegation(row, { forOwner = false } = {}) {
     isCoordinator: Boolean(row.is_coordinator),
     coordinatorUntil: row.coordinator_until,
     handoffNote: row.handoff_note,
+    handoffFromDelegationId: row.handoff_from_delegation_id || null,
+    handoffPending: handoffPending(row),
     handoffAcknowledgedAt: row.handoff_acknowledged_at,
     lastReminderSentAt: row.last_reminder_sent_at,
     // Only the owner ever sees the invite token (to share it); the
@@ -312,6 +326,7 @@ module.exports = {
   markExpiredDelegations,
   daysToExpiry,
   serializeDelegation,
+  handoffPending,
   logActivity,
   findActiveDelegation,
   hasScope,
