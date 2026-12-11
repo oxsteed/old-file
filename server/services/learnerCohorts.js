@@ -403,16 +403,25 @@ async function withdrawFromCohort(learnerId, cohortId) {
 }
 
 async function listMyCohorts(learnerId) {
+  // G16-B21: withdrawn cohorts stay listed, so the learner can
+  // still reach their own history. The client splits enrolled from
+  // withdrawn into current and past sections. One row per cohort:
+  // the latest enrollment wins, so a learner who withdrew and
+  // re-enrolled sees the cohort once, as current.
   const { rows } = await pool.query(
-    `SELECT e.*, c.program_id, c.name, c.description, c.starts_on, c.ends_on,
-            c.capacity, c.status AS cohort_status, c.created_at AS cohort_created_at,
-            c.updated_at AS cohort_updated_at,
-            p.slug AS program_slug, p.category AS program_category
-       FROM learner_cohort_enrollments e
-       JOIN learner_cohorts c ON c.id = e.cohort_id
-       JOIN learn_programs p ON p.id = c.program_id
-      WHERE e.learner_id = $1 AND e.status = 'enrolled'
-      ORDER BY c.starts_on ASC, e.enrolled_at ASC`,
+    `SELECT * FROM (
+       SELECT DISTINCT ON (e.cohort_id)
+              e.*, c.program_id, c.name, c.description, c.starts_on, c.ends_on,
+              c.capacity, c.status AS cohort_status, c.created_at AS cohort_created_at,
+              c.updated_at AS cohort_updated_at,
+              p.slug AS program_slug, p.category AS program_category
+         FROM learner_cohort_enrollments e
+         JOIN learner_cohorts c ON c.id = e.cohort_id
+         JOIN learn_programs p ON p.id = c.program_id
+        WHERE e.learner_id = $1 AND e.status IN ('enrolled', 'withdrawn')
+        ORDER BY e.cohort_id, e.enrolled_at DESC
+     ) latest
+     ORDER BY starts_on ASC, enrolled_at ASC`,
     [learnerId],
   );
   const counts = await enrolledCounts(pool, rows.map((r) => r.cohort_id));
@@ -546,7 +555,7 @@ async function createSession(adminId, cohortId, input) {
 }
 
 async function listSessionsForLearner(learnerId, cohortId) {
-  const { cohort } = await requireMember(pool, learnerId, cohortId);
+  const { cohort } = await requireMemberRead(pool, learnerId, cohortId);
   const { rows } = await pool.query(
     `SELECT s.*, u.first_name AS facilitator_first_name, u.last_name AS facilitator_last_name
        FROM learner_cohort_sessions s
@@ -729,22 +738,56 @@ async function listSessionAttendanceAdmin(sessionId) {
 }
 
 async function listMyAttendance(learnerId, cohortId) {
-  const { cohort } = await requireMember(pool, learnerId, cohortId);
+  const { cohort } = await requireMemberRead(pool, learnerId, cohortId);
   const { rows } = await pool.query(
-    `SELECT a.*, s.title AS session_title, s.scheduled_at AS session_scheduled_at
+    `SELECT a.*, s.id AS session_id, s.title AS session_title, s.scheduled_at AS session_scheduled_at
        FROM learner_cohort_attendance a
        JOIN learner_cohort_sessions s ON s.id = a.session_id
       WHERE a.learner_id = $1 AND s.cohort_id = $2
       ORDER BY s.scheduled_at ASC`,
     [learnerId, cohortId],
   );
+  const windows = await loadEnrollmentWindows(pool, cohortId, [learnerId]);
+  const memberWindows = windows.get(String(learnerId)) || [];
+  const { rows: completedSessions } = await pool.query(
+    `SELECT id, title, scheduled_at FROM learner_cohort_sessions
+      WHERE cohort_id = $1 AND status = 'completed'
+      ORDER BY scheduled_at ASC`,
+    [cohortId],
+  );
+  const markedSessionIds = new Set(rows.map((r) => String(r.session_id)));
+  const attendance = rows.map((row) => ({
+    ...serializeAttendance(row),
+    sessionId: String(row.session_id),
+    sessionTitle: row.session_title,
+    sessionScheduledAt: row.session_scheduled_at,
+  }));
+  // G16-B15(i): a completed session with no attendance row for the
+  // learner surfaces as unmarked (D-991: unmarked = absent), so the
+  // learner can see what was missed. Sessions from before the
+  // learner enrolled never appear (G16-B15(ii)).
+  for (const session of completedSessions) {
+    if (markedSessionIds.has(String(session.id))) continue;
+    if (!enrolledAtSession(memberWindows, session.scheduled_at)) continue;
+    attendance.push({
+      id: null,
+      sessionId: String(session.id),
+      learnerId: String(learnerId),
+      learnerName: null,
+      status: 'unmarked',
+      note: null,
+      markedBy: null,
+      markedAt: null,
+      createdAt: null,
+      updatedAt: null,
+      sessionTitle: session.title,
+      sessionScheduledAt: session.scheduled_at,
+    });
+  }
+  attendance.sort((a, b) => new Date(a.sessionScheduledAt) - new Date(b.sessionScheduledAt));
   return {
     cohort: serializeCohort(cohort),
-    attendance: rows.map((row) => ({
-      ...serializeAttendance(row),
-      sessionTitle: row.session_title,
-      sessionScheduledAt: row.session_scheduled_at,
-    })),
+    attendance,
   };
 }
 
@@ -769,7 +812,7 @@ async function createAnnouncement(adminId, cohortId, input) {
 }
 
 async function listAnnouncementsForLearner(learnerId, cohortId) {
-  const { cohort } = await requireMember(pool, learnerId, cohortId);
+  const { cohort } = await requireMemberRead(pool, learnerId, cohortId);
   const { rows } = await pool.query(
     `SELECT a.*, u.first_name, u.last_name
        FROM learner_cohort_announcements a
