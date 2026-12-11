@@ -6816,6 +6816,7 @@
       }
     },
     "status": {
+      "open": "Abiertas",
       "draft": "Borrador",
       "submitted": "Enviada",
       "in_review": "En revisión",

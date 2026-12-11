@@ -172,7 +172,10 @@ async function loadAccessRequests(userId) {
               ORDER BY ir.round DESC LIMIT 1) AS response_due_at,
             (SELECT ir.question FROM access_information_requests ir
               WHERE ir.request_id = ar.id AND ir.status = 'open'
-              ORDER BY ir.round DESC LIMIT 1) AS reviewer_question
+              ORDER BY ir.round DESC LIMIT 1) AS reviewer_question,
+            (SELECT ir.template_key FROM access_information_requests ir
+              WHERE ir.request_id = ar.id AND ir.status = 'open'
+              ORDER BY ir.round DESC LIMIT 1) AS reviewer_question_template_key
        FROM access_requests ar
        LEFT JOIN LATERAL (
          SELECT cr.status FROM consulting_requests cr
@@ -294,8 +297,13 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
       decidedAt: iso(r.decided_at),
       reapplyAfter,
       canReapply,
-      publicReasonCode: r.public_reason_code || null,
+      // G17-A3 defensive read: a needs_information case has no decision
+      // reason, whatever a pre-fix row stored.
+      publicReasonCode: r.status === 'needs_information' ? null : (r.public_reason_code || null),
       reviewerPrompt: r.reviewer_question || r.information_request || null,
+      // G17-A4: the template key lets the client render the question in
+      // the applicant's language; reviewerPrompt stays the fallback.
+      reviewerPromptTemplateKey: r.reviewer_question_template_key || null,
       responseDueAt: iso(r.response_due_at),
       href: requestHref(r.id),
       openHref: status === 'approved' ? (USE_NOW_ROUTES[r.capability] || null) : null,

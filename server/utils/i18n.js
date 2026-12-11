@@ -682,6 +682,40 @@ const T = {
   // Group 19 second half, G19-A9 (D-1396): provisioning lifecycle
   // notices. {caseId} is the request id, {caseLabel} the provisioning
   // kind, {team} the owning team.
+  // G17-A2: the provisioning decide notice. {caseLabel} is the kind;
+  // {reason} on a decline is the reviewer's decision note (D-1050).
+  provisioning_approved: {
+    title: {
+      en: 'Your provisioning request was approved',
+      fr: 'Votre demande d’approvisionnement a été approuvée',
+      es: 'Tu solicitud de aprovisionamiento fue aprobada',
+      ht: 'Demann apwovizyònman ou an te apwouve',
+      ar: 'تمت الموافقة على طلب التوفير الخاص بك',
+    },
+    body: {
+      en: 'Your {caseLabel} provisioning request was approved. It will be handed off to the owning team next, and you will be told when your credential is issued.',
+      fr: 'Votre demande d’approvisionnement {caseLabel} a été approuvée. Elle sera ensuite transmise à l’équipe responsable, et vous serez informé lorsque votre justificatif sera émis.',
+      es: 'Tu solicitud de aprovisionamiento {caseLabel} fue aprobada. A continuación se entregará al equipo responsable y se te avisará cuando se emita tu credencial.',
+      ht: 'Demann apwovizyònman {caseLabel} ou an te apwouve. Apre sa y ap remèt li bay ekip ki responsab la, epi y ap di w lè kalifikasyon ou an emèt.',
+      ar: 'تمت الموافقة على طلب التوفير {caseLabel} الخاص بك. وسيتم تسليمه بعد ذلك إلى الفريق المسؤول، وسيتم إعلامك عند إصدار بيانات الاعتماد الخاصة بك.',
+    },
+  },
+  provisioning_declined: {
+    title: {
+      en: 'Your provisioning request was declined',
+      fr: 'Votre demande d’approvisionnement a été refusée',
+      es: 'Tu solicitud de aprovisionamiento fue rechazada',
+      ht: 'Demann apwovizyònman ou an te refize',
+      ar: 'تم رفض طلب التوفير الخاص بك',
+    },
+    body: {
+      en: 'Your {caseLabel} provisioning request was declined. Reason: {reason} You can review the decision on your applications page and contact support if you believe it was made in error.',
+      fr: 'Votre demande d’approvisionnement {caseLabel} a été refusée. Motif : {reason} Vous pouvez consulter la décision sur votre page de demandes et contacter l’assistance si vous pensez qu’il s’agit d’une erreur.',
+      es: 'Tu solicitud de aprovisionamiento {caseLabel} fue rechazada. Motivo: {reason} Puedes revisar la decisión en tu página de solicitudes y contactar con soporte si crees que fue un error.',
+      ht: 'Demann apwovizyònman {caseLabel} ou an te refize. Rezon: {reason} Ou ka revize desizyon an sou paj aplikasyon ou an epi kontakte sipò si w panse se te yon erè.',
+      ar: 'تم رفض طلب التوفير {caseLabel} الخاص بك. السبب: {reason} يمكنك مراجعة القرار في صفحة طلباتك والاتصال بالدعم إذا كنت تعتقد أنه صدر عن طريق الخطأ.',
+    },
+  },
   provisioning_handed_off: {
     title: {
       en: 'Your provisioning request was handed off',

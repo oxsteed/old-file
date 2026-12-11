@@ -599,9 +599,9 @@ ddescribe('Track C preference toggles (DB)', () => {
         // applicant resubmits on their case.
         { file: 'services/reviewCaseResponseNotifications.js', name: 'TYPE', expansions: ['review_case_response'] },
         // Group 19 second half, G19-A9 (D-1396): the provisioning
-        // lifecycle notifier's send() fan-out; the six types are the
-        // only ones its callers pass.
-        { file: 'services/provisioningNotifications.js', name: 'type', expansions: ['provisioning_handed_off', 'provisioning_team_handoff', 'provisioning_issued', 'provisioning_issuance_failed', 'provisioning_owner_ready', 'provisioning_complete'] },
+        // lifecycle notifier's send() fan-out; G17-A2 added the decide
+        // notice types. The eight types are the only ones its callers pass.
+        { file: 'services/provisioningNotifications.js', name: 'type', expansions: ['provisioning_approved', 'provisioning_declined', 'provisioning_handed_off', 'provisioning_team_handoff', 'provisioning_issued', 'provisioning_issuance_failed', 'provisioning_owner_ready', 'provisioning_complete'] },
         { file: 'jobs/acceptedJobExpiryJob.js', name: 'type', expansions: ['job_auto_cancel_warning', 'job_auto_cancelled'] },
         // Outbox replay: the stored rows were enqueued by the literal
         // call sites, so their types are already covered above.

@@ -342,6 +342,10 @@ async function getForReview(user, id) {
       && (String(row.assigned_reviewer_id) === String(user.id) || reviewer.isSuper),
     canEscalate: !row.assigned_reviewer_id
       || String(row.assigned_reviewer_id) === String(user.id) || reviewer.isSuper,
+    // G17-A1: the claim reserves the decision (see decide). The client
+    // hides the decide controls and shows the owner hint when false.
+    canDecide: !row.assigned_reviewer_id
+      || String(row.assigned_reviewer_id) === String(user.id) || reviewer.isSuper,
     history,
     related: related.map((r) => ({ ...r, id: String(r.id) })),
     currentAccess: resolver.project(facts).personal,
@@ -407,7 +411,11 @@ const DECISION_ACTIONS = Object.freeze(['claim', 'escalate', 'request_informatio
 async function decide(user, id, { action, expectedVersion, reasonCode = null, note = null, informationRequest = null, evidenceRevision = null, retainedScope = null, templateKey = null, dueDate = null } = {}, { idemKey = null } = {}) {
   if (!DECISION_ACTIONS.includes(action)) throw err(400, 'validation_failed', 'Unknown decision.', { fields: { decision: 'invalid' } });
   if (reasonCode != null && !lifecycle.isPublicReasonCode(reasonCode)) throw err(400, 'validation_failed', 'Unknown reason.', { fields: { reasonCode: 'invalid' } });
-  if ((action === 'decline' || action === 'request_information') && !reasonCode) throw err(400, 'validation_failed', 'A reason is required.', { fields: { reasonCode: 'required' } });
+  // G17-A3: only a decline requires a public reason code. An information
+  // request is not a decision, so it must not store one: the client used
+  // to default it to review_complete and the applicant read "Review
+  // complete." while their case was still open.
+  if (action === 'decline' && !reasonCode) throw err(400, 'validation_failed', 'A reason is required.', { fields: { reasonCode: 'required' } });
   if (action === 'request_information' && (typeof informationRequest !== 'string' || !informationRequest.trim() || informationRequest.length > 1000)) {
     throw err(400, 'validation_failed', 'Tell the applicant what to add.', { fields: { informationRequest: 'required' } });
   }
@@ -464,6 +472,15 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
       && String(row.assigned_reviewer_id) !== String(user.id) && !reviewer.isSuper) {
       throw err(403, 'not_case_owner', 'Only the case owner or a super admin can escalate it.');
     }
+    // G17-A1: a claim reserves the decision. Only the owner (or a
+    // super_admin) may approve, decline or request information on a
+    // claimed case; an unclaimed case may be decided by any in-scope
+    // reviewer, mirroring the escalate gate above so the pool flow
+    // keeps working. Self-review is already forbidden by canReview.
+    if (['approve', 'decline', 'request_information'].includes(action) && row.assigned_reviewer_id
+      && String(row.assigned_reviewer_id) !== String(user.id) && !reviewer.isSuper) {
+      throw err(403, 'not_case_owner', 'Only the case owner or a super admin can decide it.');
+    }
     if (evidenceRevision != null && evidenceRevision !== row.evidence_revision) {
       throw err(409, 'request_version_conflict', 'The applicant changed their answers.', { current: access._internal.toApplicantSummary(row) });
     }
@@ -478,9 +495,14 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
       if (!resolver.accountActive(facts.user)) throw err(409, 'applicant_inactive', 'The applicant account is not active.');
     }
 
+    // G17-A3: the stored public reason belongs to terminal decisions
+    // only. An information request (and claim/escalate) stores none,
+    // whatever the client sent.
+    const publicReasonCode = action === 'approve' ? (reasonCode || 'review_complete')
+      : action === 'decline' ? reasonCode : null;
     const decisionId = await writeDecision(client, row, {
       action, toStatus, actorId: user.id, actorType: 'reviewer', authority: authority.reason,
-      reasonCode: action === 'approve' ? (reasonCode || 'review_complete') : reasonCode, note,
+      reasonCode: publicReasonCode, note,
     });
     // D-1044/D-1046 (Group 17 slice 4, 866/868): asking for information
     // opens a round in the same transaction as the decision, so the
@@ -512,7 +534,7 @@ async function decide(user, id, { action, expectedVersion, reasonCode = null, no
               escalated_by = CASE WHEN $5::varchar = 'escalate' THEN $6::uuid WHEN $5::varchar = 'claim' THEN NULL ELSE escalated_by END,
               decided_at = CASE WHEN $2::varchar IN ('approved','declined') THEN NOW() ELSE decided_at END
         WHERE id = $1 RETURNING *`,
-      [row.id, toStatus, action === 'approve' ? (reasonCode || 'review_complete') : reasonCode,
+      [row.id, toStatus, publicReasonCode,
         informationRequest ? informationRequest.trim() : null, action, user.id,
         action === 'escalate' && note ? note.trim() : null],
     );

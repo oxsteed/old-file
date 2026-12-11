@@ -73,7 +73,7 @@ function RequestHistory({ t, language, history }) {
             <span className="font-medium text-content">
               {t(`progressiveAccess.historyAction.${h.action}`, { ns: NS, defaultValue: h.action })}
             </span>
-            {h.publicReasonCode && (
+            {h.publicReasonCode && h.action !== 'request_information' && (
               <span className="text-muted">{t(`progressiveAccess.reasons.${h.publicReasonCode}`, { ns: NS, defaultValue: '' })}</span>
             )}
           </li>
@@ -961,7 +961,8 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="min-w-0">
                               <p className="truncate text-sm font-medium text-content">{capabilityLabel(t, r.capability)}</p>
-                              {r.publicReasonCode && ['approved', 'declined', 'needs_information'].includes(r.status) && (
+                              {/* G17-A3: an information request is not a decision, so no reason line. */}
+                              {r.publicReasonCode && ['approved', 'declined'].includes(r.status) && (
                                 <p className="text-xs text-muted">{t(`progressiveAccess.reasons.${r.publicReasonCode}`, { ns: NS, defaultValue: '' })}</p>
                               )}
                               {r.submittedAt && (

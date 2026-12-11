@@ -3952,6 +3952,7 @@
       }
     },
     "status": {
+      "open": "Abertas",
       "draft": "Rascunho",
       "submitted": "Enviada",
       "in_review": "Em análise",
