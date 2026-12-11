@@ -18529,6 +18529,7 @@
     "appealText": "Appel",
     "appealAdminNotes": "Notes de l'administrateur",
     "appealApprove": "Approuver",
+    "appealSelfDecision": "Vous avez émis cette mesure d'application, un autre administrateur doit donc décider de son appel.",
     "appealDeny": "Refuser",
     "appealApproveTitle": "Approuver l'appel",
     "appealDenyTitle": "Refuser l'appel",
@@ -18659,7 +18660,9 @@
     "addEvidence": "Ajouter",
     "validationError": "Veuillez fournir au moins 50 caractères dans votre appel",
     "submit": "Soumettre l'Appel",
-    "submitting": "Envoi..."
+    "submitting": "Envoi...",
+    "resubmitTooSoon": "Votre dernier appel pour cette restriction a été refusé. Vous pourrez le représenter le {{date}}, 30 jours après cette décision.",
+    "resubmitTooSoonNoDate": "Votre dernier appel pour cette restriction a été refusé. Vous pourrez le représenter 30 jours après cette décision."
   },
   "reviewReport": {
     "title": "Signaler Cet Avis",
@@ -40868,6 +40871,7 @@
     "appealNotePlaceholder": "Note de décision pour le journal",
     "appealNote": "Note de décision (facultatif)",
     "appealApprove": "Approuver",
+    "appealSelfDecision": "Vous avez masqué ce profil, un autre administrateur doit donc décider de son appel.",
     "appealDeny": "Refuser",
     "tempHideLabel": "Ou masquer temporairement (restauration auto)",
     "tempHide24h": "24 heures",
@@ -54936,5 +54940,39 @@
     "backgroundChecked": "Antécédents vérifiés",
     "viewProfile": "Voir le profil",
     "pages": "Pages"
+  },
+  "profileVisibilityAppeal": {
+    "title": "Visibilité du profil",
+    "hiddenNotice": "OxSteed a masqué ce profil des annonces publiques. Vous pouvez contester la restriction ci-dessous.",
+    "hiddenReason": "Motif indiqué : {{reason}}.",
+    "notHiddenNotice": "Ce profil n'est plus soumis à une restriction administrative de visibilité.",
+    "appealButton": "Contester cette restriction",
+    "messageLabel": "Pourquoi la restriction devrait-elle être supprimée ?",
+    "messagePlaceholder": "Expliquez ce qui a changé ou pourquoi la restriction ne devrait pas s'appliquer. Soyez précis et honnête.",
+    "submitButton": "Envoyer l'appel",
+    "submitting": "Envoi en cours...",
+    "cancelButton": "Annuler",
+    "submitted": "Votre appel a été envoyé. Un administrateur qui n'a pas masqué votre profil l'examinera.",
+    "messageTooShort": "Écrivez au moins 10 caractères pour que l'examinateur comprenne votre appel.",
+    "alreadyPending": "Un appel pour ce profil est déjà en attente d'examen.",
+    "notHidden": "Ce profil n'est pas soumis à une restriction administrative de visibilité, il n'y a donc rien à contester.",
+    "submitFailed": "Impossible d'envoyer votre appel. Veuillez réessayer.",
+    "reviewNote": "Note de l'examinateur : {{note}}",
+    "type": {
+      "helper": "Profil d'aide",
+      "business": "Profil d'entreprise",
+      "restaurant": "Profil de restaurant"
+    },
+    "reason": {
+      "incomplete_profile": "Profil incomplet",
+      "non_compliance": "Non-conformité",
+      "admin_decision": "Décision administrative",
+      "other": "Autre"
+    },
+    "status": {
+      "pending": "Appel en attente d'examen.",
+      "approved": "Appel approuvé. La restriction a été supprimée.",
+      "denied": "Appel refusé. La restriction reste en vigueur."
+    }
   }
 }

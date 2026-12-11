@@ -19495,6 +19495,7 @@
     "appealText": "Appeal",
     "appealAdminNotes": "Admin notes",
     "appealApprove": "Approve",
+    "appealSelfDecision": "You issued this enforcement action, so another admin must decide its appeal.",
     "appealDeny": "Deny",
     "appealApproveTitle": "Approve appeal",
     "appealDenyTitle": "Deny appeal",
@@ -19625,7 +19626,9 @@
     "addEvidence": "Add",
     "validationError": "Please provide at least 50 characters in your appeal",
     "submit": "Submit Appeal",
-    "submitting": "Submitting..."
+    "submitting": "Submitting...",
+    "resubmitTooSoon": "Your last appeal for this restriction was denied. You can resubmit on {{date}}, 30 days after that decision.",
+    "resubmitTooSoonNoDate": "Your last appeal for this restriction was denied. You can resubmit 30 days after that decision."
   },
   "reviewReport": {
     "title": "Report This Review",
@@ -40868,6 +40871,7 @@
     "appealNotePlaceholder": "Decision note for the audit log",
     "appealNote": "Decision note (optional)",
     "appealApprove": "Approve",
+    "appealSelfDecision": "You hid this profile, so another admin must decide its appeal.",
     "appealDeny": "Deny",
     "tempHideLabel": "Or hide temporarily (auto-restores)",
     "tempHide24h": "24 hours",
@@ -54936,5 +54940,39 @@
     "backgroundChecked": "Background checked",
     "viewProfile": "View profile",
     "pages": "Pages"
+  },
+  "profileVisibilityAppeal": {
+    "title": "Profile visibility",
+    "hiddenNotice": "OxSteed has hidden this profile from public listings. You can appeal the hold below.",
+    "hiddenReason": "Reason given: {{reason}}.",
+    "notHiddenNotice": "This profile is no longer under an admin visibility hold.",
+    "appealButton": "Appeal this hold",
+    "messageLabel": "Why should the hold be removed?",
+    "messagePlaceholder": "Explain what changed or why the hold should not apply. Be specific and honest.",
+    "submitButton": "Submit appeal",
+    "submitting": "Submitting...",
+    "cancelButton": "Cancel",
+    "submitted": "Your appeal was submitted. An admin who did not hide your profile will review it.",
+    "messageTooShort": "Please write at least 10 characters so the reviewer understands your appeal.",
+    "alreadyPending": "An appeal for this profile is already pending review.",
+    "notHidden": "This profile is not under an admin visibility hold, so there is nothing to appeal.",
+    "submitFailed": "Could not submit your appeal. Please try again.",
+    "reviewNote": "Reviewer note: {{note}}",
+    "type": {
+      "helper": "Helper profile",
+      "business": "Business profile",
+      "restaurant": "Restaurant profile"
+    },
+    "reason": {
+      "incomplete_profile": "Incomplete profile",
+      "non_compliance": "Non-compliance",
+      "admin_decision": "Admin decision",
+      "other": "Other"
+    },
+    "status": {
+      "pending": "Appeal pending review.",
+      "approved": "Appeal approved. The hold was removed.",
+      "denied": "Appeal denied. The hold remains in effect."
+    }
   }
 }

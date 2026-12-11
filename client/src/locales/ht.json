@@ -18529,6 +18529,7 @@
     "appealText": "Apèl",
     "appealAdminNotes": "Nòt administratè",
     "appealApprove": "Apwouve",
+    "appealSelfDecision": "Se ou ki te bay aksyon aplikasyon sa a, kidonk yon lòt administratè dwe deside apèl li.",
     "appealDeny": "Refize",
     "appealApproveTitle": "Apwouve apèl la",
     "appealDenyTitle": "Refize apèl la",
@@ -18659,7 +18660,9 @@
     "addEvidence": "Ajoute",
     "validationError": "Tanpri bay omwen 50 karaktè nan apèl ou",
     "submit": "Soumèt Apèl",
-    "submitting": "Soumèt..."
+    "submitting": "Soumèt...",
+    "resubmitTooSoon": "Dènye apèl ou pou restriksyon sa a te refize. Ou ka soumèt li ankò le {{date}}, 30 jou apre desizyon sa a.",
+    "resubmitTooSoonNoDate": "Dènye apèl ou pou restriksyon sa a te refize. Ou ka soumèt li ankò 30 jou apre desizyon sa a."
   },
   "reviewReport": {
     "title": "Rapoté Review Sa a",
@@ -40868,6 +40871,7 @@
     "appealNotePlaceholder": "Nòt desizyon pou jounal la",
     "appealNote": "Nòt desizyon (opsyonèl)",
     "appealApprove": "Apwouve",
+    "appealSelfDecision": "Se ou ki te kache pwofil sa a, kidonk yon lòt administratè dwe deside apèl li.",
     "appealDeny": "Refize",
     "tempHideLabel": "Oswa kache pou yon ti tan (ap retabli pou kont li)",
     "tempHide24h": "24 èdtan",
@@ -54936,5 +54940,39 @@
     "backgroundChecked": "Dosye verifye",
     "viewProfile": "Gade pwofil",
     "pages": "Paj"
+  },
+  "profileVisibilityAppeal": {
+    "title": "Vizibilite pwofil",
+    "hiddenNotice": "OxSteed kache pwofil sa a nan lis piblik yo. Ou ka fè apèl kont restriksyon an anba a.",
+    "hiddenReason": "Rezon yo bay: {{reason}}.",
+    "notHiddenNotice": "Pwofil sa a pa anba restriksyon administratè sou vizibilite ankò.",
+    "appealButton": "Fè apèl kont restriksyon sa a",
+    "messageLabel": "Poukisa yo ta dwe retire restriksyon an?",
+    "messagePlaceholder": "Eksplike sa ki chanje oswa poukisa restriksyon an pa ta dwe aplike. Bay detay epi rete onèt.",
+    "submitButton": "Soumèt apèl la",
+    "submitting": "N ap soumèt...",
+    "cancelButton": "Anile",
+    "submitted": "Apèl ou a te soumèt. Yon administratè ki pa t kache pwofil ou a ap revize li.",
+    "messageTooShort": "Tanpri ekri omwen 10 karaktè pou revizè a konprann apèl ou a.",
+    "alreadyPending": "Yon apèl pou pwofil sa a deja an atant revizyon.",
+    "notHidden": "Pwofil sa a pa anba restriksyon administratè sou vizibilite, kidonk pa gen anyen pou fè apèl.",
+    "submitFailed": "Nou pa t ka soumèt apèl ou a. Tanpri eseye ankò.",
+    "reviewNote": "Nòt revizè a: {{note}}",
+    "type": {
+      "helper": "Pwofil edè",
+      "business": "Pwofil biznis",
+      "restaurant": "Pwofil restoran"
+    },
+    "reason": {
+      "incomplete_profile": "Pwofil enkonplè",
+      "non_compliance": "Non-konfòmite",
+      "admin_decision": "Desizyon administratè",
+      "other": "Lòt"
+    },
+    "status": {
+      "pending": "Apèl la an atant revizyon.",
+      "approved": "Apèl la apwouve. Yo retire restriksyon an.",
+      "denied": "Apèl la refize. Restriksyon an rete an vigè."
+    }
   }
 }
