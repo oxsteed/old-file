@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EyeOff } from 'lucide-react';
 import api from '../api/axios';
+import './ProfileVisibilityAppealSection.css';
 
 // G18-B4 (D-1954): owner-facing profile visibility hold + appeal filing.
 // Lazy-loaded from EnforcementPolicyPage so it stays out of the startup
@@ -66,32 +67,15 @@ export default function ProfileVisibilityAppealSection() {
     }
   };
 
-  const card = {
-    background: 'var(--color-bg-secondary, var(--color-bg))',
-    border: '1px solid var(--color-border)',
-    borderRadius: '12px',
-    padding: '1.25rem',
-    display: 'grid',
-    gap: '1rem',
-  };
-  const btn = {
-    border: '1px solid var(--color-border)',
-    background: 'var(--color-bg)',
-    color: 'var(--color-text)',
-    borderRadius: '8px',
-    padding: '0.5rem 0.9rem',
-    cursor: 'pointer',
-    fontWeight: 600,
-  };
 
   return (
-    <section style={card} aria-label={t('profileVisibilityAppeal.title')}>
-      <h2 style={{ margin: 0, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.15rem' }}>
+    <section className="pv-appeal-card" aria-label={t('profileVisibilityAppeal.title')}>
+      <h2 className="pv-appeal-title">
         <EyeOff size={19} aria-hidden />
         {t('profileVisibilityAppeal.title')}
       </h2>
-      {notice && <p role="status" style={{ margin: 0, color: 'var(--color-text)' }}>{notice}</p>}
-      {error && <p role="alert" style={{ margin: 0, color: 'var(--color-error, #dc2626)' }}>{error}</p>}
+      {notice && <p role="status" className="pv-appeal-notice">{notice}</p>}
+      {error && <p role="alert" className="pv-appeal-error">{error}</p>}
       {profiles.map((profile) => {
         const key = `${profile.profile_type}:${profile.profile_id}`;
         const appeal = profile.latest_appeal;
@@ -99,28 +83,28 @@ export default function ProfileVisibilityAppealSection() {
         return (
           <div
             key={key}
-            style={{ border: '1px solid var(--color-border)', borderRadius: '10px', padding: '1rem', display: 'grid', gap: '0.6rem' }}
+            className="pv-appeal-profile"
           >
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center', justifyContent: 'space-between' }}>
-              <strong style={{ color: 'var(--color-text)' }}>{profile.display_name}</strong>
-              <span style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>
+            <div className="pv-appeal-head">
+              <strong className="pv-appeal-name">{profile.display_name}</strong>
+              <span className="pv-appeal-type">
                 {t(`profileVisibilityAppeal.type.${profile.profile_type}`)}
               </span>
             </div>
             {profile.is_hidden_by_admin ? (
-              <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.92rem' }}>
+              <p className="pv-appeal-muted">
                 {t('profileVisibilityAppeal.hiddenNotice')}
                 {profile.hidden_reason && (
                   <> {t('profileVisibilityAppeal.hiddenReason', { reason: t(`profileVisibilityAppeal.reason.${profile.hidden_reason}`) })}</>
                 )}
               </p>
             ) : (
-              <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.92rem' }}>
+              <p className="pv-appeal-muted">
                 {t('profileVisibilityAppeal.notHiddenNotice')}
               </p>
             )}
             {appeal && (
-              <p style={{ margin: 0, color: 'var(--color-text)', fontSize: '0.92rem' }}>
+              <p className="pv-appeal-status">
                 {t(`profileVisibilityAppeal.status.${appeal.status}`)}
                 {appeal.review_note && (
                   <> {t('profileVisibilityAppeal.reviewNote', { note: appeal.review_note })}</>
@@ -129,14 +113,14 @@ export default function ProfileVisibilityAppealSection() {
             )}
             {profile.is_hidden_by_admin && !pending && openKey !== key && (
               <div>
-                <button type="button" style={btn} onClick={() => setOpenKey(key)} data-track="ui.fe89e087fa.1">
+                <button type="button" className="pv-appeal-btn" onClick={() => setOpenKey(key)} data-track="ui.fe89e087fa.1">
                   {t('profileVisibilityAppeal.appealButton')}
                 </button>
               </div>
             )}
             {profile.is_hidden_by_admin && !pending && openKey === key && (
-              <div style={{ display: 'grid', gap: '0.6rem' }}>
-                <label htmlFor={`pv-appeal-${key}`} style={{ color: 'var(--color-text)', fontWeight: 600, fontSize: '0.92rem' }}>
+              <div className="pv-appeal-form">
+                <label htmlFor={`pv-appeal-${key}`} className="pv-appeal-label">
                   {t('profileVisibilityAppeal.messageLabel')}
                 </label>
                 <textarea
@@ -146,16 +130,12 @@ export default function ProfileVisibilityAppealSection() {
                   placeholder={t('profileVisibilityAppeal.messagePlaceholder')}
                   rows={5}
                   maxLength={5000}
-                  style={{
-                    width: '100%', boxSizing: 'border-box', borderRadius: '8px',
-                    border: '1px solid var(--color-border)', padding: '0.7rem',
-                    background: 'var(--color-bg)', color: 'var(--color-text)', resize: 'vertical',
-                  }}
+                  className="pv-appeal-textarea"
                 />
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+                <div className="pv-appeal-actions">
                   <button
                     type="button"
-                    style={{ ...btn, opacity: submittingKey === key ? 0.6 : 1 }}
+                    className="pv-appeal-btn"
                     disabled={submittingKey === key}
                     onClick={() => submit(profile)} data-track="ui.fe89e087fa.2"
                   >
@@ -163,7 +143,7 @@ export default function ProfileVisibilityAppealSection() {
                       ? t('profileVisibilityAppeal.submitting')
                       : t('profileVisibilityAppeal.submitButton')}
                   </button>
-                  <button type="button" style={btn} onClick={() => setOpenKey(null)} data-track="ui.fe89e087fa.3">
+                  <button type="button" className="pv-appeal-btn" onClick={() => setOpenKey(null)} data-track="ui.fe89e087fa.3">
                     {t('profileVisibilityAppeal.cancelButton')}
                   </button>
                 </div>
