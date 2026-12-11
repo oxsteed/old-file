@@ -1445,9 +1445,14 @@ exports.shareVisitSummary = async (req, res) => {
       'UPDATE household_visit_preps SET summary = $2, updated_at = NOW() WHERE id = $1',
       [prep.id, summary],
     );
+    // D-1994 (G2R-B7): the summary audience is the delegations holding
+    // view_records right now. Sharing to every accepted delegation was
+    // latent widening: a later view_records grant would silently make
+    // every past summary readable. Existing shared rows are unchanged.
     const { rows: delegations } = await pool.query(
       `SELECT id FROM household_delegations
-        WHERE owner_id = $1 AND status = 'accepted' AND expires_at > NOW()`,
+        WHERE owner_id = $1 AND status = 'accepted' AND expires_at > NOW()
+          AND scopes @> '["view_records"]'::jsonb`,
       [booking.customer_id],
     );
     const sharedIds = delegations.map((d) => d.id);
@@ -1780,7 +1785,20 @@ exports.cancellationPreview = async (req, res) => {
 // checklist, supplies, and readiness state) to another delegate.
 exports.reassignVisits = async (req, res) => {
   try {
-    const ownerId = req.user.id;
+    // D-1993 (G2-A1): a prepare/schedule delegate may reassign upcoming
+    // visits inside the household they serve, the same validation the
+    // owner path always had (target is a live delegate of that owner,
+    // bookings belong to that owner, upcoming only). The household is
+    // named by ownerId and re-resolved against the live delegation row;
+    // no other scope is admitted.
+    const ownerId = req.body && req.body.ownerId ? String(req.body.ownerId) : req.user.id;
+    const access = await resolveHouseholdAccess(pool, ownerId, req.user.id, null);
+    if (!access) return sendError(res, 403, 'Not part of this household', 'NOT_HOUSEHOLD');
+    if (access.role === 'delegate'
+      && !hasScope(access.delegation, 'prepare')
+      && !hasScope(access.delegation, 'schedule')) {
+      return sendError(res, 403, 'This delegation cannot reassign visits', 'SCOPE_DENIED');
+    }
     const { bookingIds, toDelegateUserId } = req.body || {};
     if (!Array.isArray(bookingIds) || !bookingIds.length || !isUuid(toDelegateUserId)) {
       return sendValidationError(res, { bookingIds: 'Choose visits and a delegate.' });
@@ -1805,7 +1823,7 @@ exports.reassignVisits = async (req, res) => {
       );
       moved.push(bookingId);
     }
-    await logActivity(pool, delegation.id, ownerId, 'visits_reassigned', { bookingIds: moved });
+    await logActivity(pool, delegation.id, req.user.id, 'visits_reassigned', { bookingIds: moved });
     res.json({ reassigned: moved });
   } catch (err) {
     logger.error('reassignVisits error', { message: err.message });
@@ -2423,6 +2441,85 @@ exports.taskHistory = async (req, res) => {
   }
 };
 
+// D-1993 (G2-A1): the household members read. Pickers in delegate view
+// (prep assignee, handoff, reassign, document forward/share) need the
+// context household's delegates, but listDelegations only ever returns
+// the viewer's own household. The caller must be the owner or a live
+// accepted delegate of the named household; the answer carries only
+// what a picker needs (delegation id, delegate user id, display name,
+// coordinator flag). No emails, scopes, phones, or expiry leave here:
+// fellow delegates learn names, nothing else.
+exports.listHouseholdMembers = async (req, res) => {
+  try {
+    const ownerId = req.query.ownerId ? String(req.query.ownerId) : req.user.id;
+    const access = await resolveHouseholdAccess(pool, ownerId, req.user.id, null);
+    if (!access) return sendError(res, 403, 'Not part of this household', 'NOT_HOUSEHOLD');
+    const { rows } = await pool.query(
+      `SELECT d.id, d.delegate_user_id, d.delegate_name, d.is_coordinator,
+              u.first_name, u.last_name
+         FROM household_delegations d
+         LEFT JOIN users u ON u.id = d.delegate_user_id
+        WHERE d.owner_id = $1 AND d.status = 'accepted' AND d.expires_at > NOW()
+        ORDER BY d.is_coordinator DESC, d.created_at ASC`,
+      [ownerId],
+    );
+    res.json({
+      members: rows.map((row) => ({
+        id: row.id,
+        delegateUserId: row.delegate_user_id,
+        name: row.delegate_name
+          || [row.first_name, row.last_name].filter(Boolean).join(' ')
+          || null,
+        isCoordinator: Boolean(row.is_coordinator),
+      })),
+    });
+  } catch (err) {
+    logger.error('listHouseholdMembers error', { message: err.message });
+    res.status(500).json({ error: 'Failed to list household members.' });
+  }
+};
+
+// D-1994 (G2-A3): the recipient document vault without an ownerId. The
+// household is resolved from the bookings where the caller is the
+// recipient or site contact, never from a caller-supplied owner, so a
+// recipient needs nothing they were never shown. Booking-linked
+// documents of every kind are readable (a document the owner linked to
+// the visit is for the visit); unlinked household documents never are.
+// A caller with no such booking gets an empty list, not an error that
+// confirms anything about other households.
+exports.listRecipientDocuments = async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT d.*, b.service_name AS booking_service_name,
+              b.requested_date AS booking_requested_date
+         FROM household_documents d
+         JOIN booking_requests b ON b.id = d.booking_id
+        WHERE (b.recipient_user_id = $1 OR b.site_contact_user_id = $1)
+          AND d.owner_id = b.customer_id
+          AND d.kind IN ('visit_summary', 'receipt', 'document')
+        ORDER BY d.created_at DESC
+        LIMIT 200`,
+      [req.user.id],
+    );
+    // Minimal recipient shape: no owner, creator, or delegation ids.
+    res.json({
+      documents: rows.map((row) => ({
+        id: row.id,
+        bookingId: row.booking_id,
+        kind: row.kind,
+        title: row.title,
+        body: row.body,
+        createdAt: row.created_at,
+        bookingServiceName: row.booking_service_name,
+        bookingRequestedDate: row.booking_requested_date,
+      })),
+    });
+  } catch (err) {
+    logger.error('listRecipientDocuments error', { message: err.message });
+    res.status(500).json({ error: 'Failed to list your visit documents.' });
+  }
+};
+
 // Item 92: the recipient-owned document vault — documents the owner
 // creates and shares with named delegations. A delegate reads only the
 // documents shared with their delegation (or that they created).
@@ -2492,12 +2589,25 @@ exports.createDocument = async (req, res) => {
       return sendValidationError(res, { title: 'A title is required.' });
     }
     let sharedIds = [];
-    if (Array.isArray(sharedWithDelegationIds)) {
+    if (Array.isArray(sharedWithDelegationIds) && sharedWithDelegationIds.length) {
+      // D-1994 (G2R-B7): share targets must be live delegations of this
+      // household, expiry included. Any named target that does not
+      // resolve refuses the create instead of silently sharing with a
+      // subset (an expired delegation could otherwise become readable
+      // again on renewal).
+      const wanted = [...new Set(sharedWithDelegationIds.filter(isUuid))];
+      if (wanted.length !== new Set(sharedWithDelegationIds).size) {
+        return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
+      }
       const { rows } = await pool.query(
         `SELECT id FROM household_delegations
-          WHERE owner_id = $1 AND id = ANY($2::uuid[]) AND status = 'accepted'`,
-        [ownerId, sharedWithDelegationIds.filter(isUuid)],
+          WHERE owner_id = $1 AND id = ANY($2::uuid[]) AND status = 'accepted'
+            AND expires_at > NOW()`,
+        [ownerId, wanted],
       );
+      if (rows.length !== wanted.length) {
+        return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
+      }
       sharedIds = rows.map((r) => r.id);
     }
     if (bookingId) {
@@ -2551,12 +2661,21 @@ exports.forwardDocument = async (req, res) => {
     if (!Array.isArray(toDelegationIds) || !toDelegationIds.length) {
       return sendValidationError(res, { toDelegationIds: 'Choose at least one delegation.' });
     }
+    // D-1994 (G2R-B7): forward targets must be live delegations of this
+    // household, expiry included, and every named target must resolve;
+    // forwarding to an expired delegation is refused whole, never
+    // silently narrowed to the targets that happen to be live.
+    const wanted = [...new Set(toDelegationIds.filter(isUuid))];
+    if (wanted.length !== new Set(toDelegationIds).size) {
+      return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
+    }
     const found = await pool.query(
       `SELECT id, delegate_user_id FROM household_delegations
-        WHERE owner_id = $1 AND id = ANY($2::uuid[]) AND status = 'accepted'`,
-      [doc.owner_id, toDelegationIds.filter(isUuid)],
+        WHERE owner_id = $1 AND id = ANY($2::uuid[]) AND status = 'accepted'
+          AND expires_at > NOW()`,
+      [doc.owner_id, wanted],
     );
-    if (!found.rows.length) {
+    if (found.rows.length !== wanted.length) {
       return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
     }
     // D-590: forwarding creates a forwarded copy (forwarded_from = the
