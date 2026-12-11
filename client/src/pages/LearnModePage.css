@@ -2747,6 +2747,12 @@ html.dark .lrn-coming-soon-card {
   font-size: .8rem;
 }
 
+.lrn-learn-item-url {
+  overflow-wrap: anywhere;
+  font-size: .8rem;
+  color: var(--app-text-muted, #475569);
+}
+
 .lrn-learn-item-state {
   font-size: .75rem;
   font-weight: 700;

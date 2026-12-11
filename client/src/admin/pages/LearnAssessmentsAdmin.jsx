@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, Trash2, Pencil, Plus } from 'lucide-react';
 import adminApi from '../../lib/adminApi';
+import { useAuth } from '../../hooks/useAuth';
 import { useAbortableFetch } from '../lib/useAbortableFetch';
 import AdminErrorState from '../lib/AdminErrorState';
 
@@ -34,6 +35,7 @@ function formToCriteria(form) {
 
 export default function LearnAssessmentsAdmin() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [rubrics, setRubrics] = useState([]);
   const [appeals, setAppeals] = useState([]);
   const [skill, setSkill] = useState('');
@@ -347,7 +349,22 @@ export default function LearnAssessmentsAdmin() {
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     {t('adminLearnAssessments.appealReason')}: {appeal.reason}
                   </p>
+                  {appeal.assessorDisplayName && (
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      {t('adminLearnAssessments.appealAssessor', { name: appeal.assessorDisplayName })}
+                    </p>
+                  )}
                 </div>
+                {/* G16-A11: the assessor of this assessment cannot
+                    decide its appeal. The server refuses with 409 too;
+                    the buttons are disabled here with the reason so
+                    the admin is not offered an action that fails. */}
+                {appeal.assessorId && user?.id && appeal.assessorId === user.id ? (
+                  <p className="text-sm text-amber-600 dark:text-amber-400">
+                    {t('adminLearnAssessments.appealAssessorConflict')}
+                  </p>
+                ) : (
+                <>
                 <div>
                   <label htmlFor={`ala-appeal-${appeal.id}`} className="block text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
                     {t('adminLearnAssessments.decisionNote')}
@@ -380,6 +397,8 @@ export default function LearnAssessmentsAdmin() {
                     {t('adminLearnAssessments.decideOverturned')}
                   </button>
                 </div>
+                </>
+                )}
               </li>
             ))}
           </ul>

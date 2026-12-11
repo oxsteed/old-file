@@ -30544,7 +30544,9 @@
       "linkExpires": "Expires {{date}}",
       "publicTitle": "Portfolio",
       "publicNotFound": "This portfolio link is no longer available. It may have expired or been revoked.",
-      "publicExpires": "This link expires {{date}}"
+      "publicExpires": "This link expires {{date}}",
+      "portfolioUnpublished": "Moved back to draft. {{shares}} share(s) and {{links}} link(s) were revoked.",
+      "shareViewerAssessor": "{{name}} (assessor)"
     },
     "findOpportunities": {
       "title": "Find opportunities",
@@ -30784,7 +30786,12 @@
       "resultActive": "This application is still in progress.",
       "resultNotFound": "This result link is not available.",
       "resultLoading": "Loading the application result…",
-      "checkinWaitingMentor": "Waiting for your mentor to confirm this check-in."
+      "checkinWaitingMentor": "Waiting for your mentor to confirm this check-in.",
+      "resultLinksTitle": "Result links",
+      "resultLinkExpires": "Expires {{date}}",
+      "resultLinkRevoked": "Revoked",
+      "resultLinkRevoke": "Revoke link",
+      "resultLinkCopy": "Copy link"
     },
     "runCohorts": {
       "title": "Run cohorts",
@@ -44593,7 +44600,9 @@
     "decideUpheld": "Uphold decision",
     "decideOverturned": "Overturn and reopen",
     "decidedUpheld": "Appeal upheld.",
-    "decidedOverturned": "Appeal overturned; the assessment is open again."
+    "decidedOverturned": "Appeal overturned; the assessment is open again.",
+    "appealAssessor": "Assessed by {{name}}",
+    "appealAssessorConflict": "You assessed this skill, so another admin must decide this appeal."
   },
   "adminLearnCohorts": {
     "title": "Learn cohorts",

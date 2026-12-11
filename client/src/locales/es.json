@@ -30544,7 +30544,9 @@
       "linkExpires": "Vence el {{date}}",
       "publicTitle": "Portafolio",
       "publicNotFound": "Este enlace ya no está disponible. Puede haber vencido o haber sido revocado.",
-      "publicExpires": "Este enlace vence el {{date}}"
+      "publicExpires": "Este enlace vence el {{date}}",
+      "portfolioUnpublished": "Vuelto a borrador. Se revocaron {{shares}} recurso(s) compartido(s) y {{links}} enlace(s).",
+      "shareViewerAssessor": "{{name}} (evaluador)"
     },
     "findOpportunities": {
       "title": "Buscar oportunidades",
@@ -30784,7 +30786,12 @@
       "resultActive": "Esta solicitud sigue en curso.",
       "resultNotFound": "Este enlace de resultado no está disponible.",
       "resultLoading": "Cargando el resultado de la solicitud…",
-      "checkinWaitingMentor": "Esperando que tu mentor confirme esta revisión."
+      "checkinWaitingMentor": "Esperando que tu mentor confirme esta revisión.",
+      "resultLinksTitle": "Enlaces de resultado",
+      "resultLinkExpires": "Vence el {{date}}",
+      "resultLinkRevoked": "Revocado",
+      "resultLinkRevoke": "Revocar enlace",
+      "resultLinkCopy": "Copiar enlace"
     },
     "runCohorts": {
       "title": "Cohortes",
@@ -44593,7 +44600,9 @@
     "decideUpheld": "Mantener la decisión",
     "decideOverturned": "Revocar y reabrir",
     "decidedUpheld": "Apelación rechazada; la decisión se mantiene.",
-    "decidedOverturned": "Apelación aceptada; la evaluación está abierta de nuevo."
+    "decidedOverturned": "Apelación aceptada; la evaluación está abierta de nuevo.",
+    "appealAssessor": "Evaluado por {{name}}",
+    "appealAssessorConflict": "Tú evaluaste esta habilidad, así que otro administrador debe decidir esta apelación."
   },
   "adminLearnCohorts": {
     "title": "Cohortes de aprendizaje",

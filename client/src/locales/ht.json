@@ -30544,7 +30544,9 @@
       "linkExpires": "Li ekspire {{date}}",
       "publicTitle": "Pòtfèy",
       "publicNotFound": "Lyen sa a pa disponib ankò. Li te ka ekspire oswa yo te anile li.",
-      "publicExpires": "Lyen sa a ekspire {{date}}"
+      "publicExpires": "Lyen sa a ekspire {{date}}",
+      "portfolioUnpublished": "Li tounen bouyon. {{shares}} pataj ak {{links}} lyen yo te revoke.",
+      "shareViewerAssessor": "{{name}} (evalyatè)"
     },
     "findOpportunities": {
       "title": "Jwenn opòtinite",
@@ -30784,7 +30786,12 @@
       "resultActive": "Aplikasyon sa a ap kontinye toujou.",
       "resultNotFound": "Lyen rezilta sa a pa disponib.",
       "resultLoading": "N ap chaje rezilta aplikasyon an…",
-      "checkinWaitingMentor": "Ap tann mantò ou konfime rankont sa a."
+      "checkinWaitingMentor": "Ap tann mantò ou konfime rankont sa a.",
+      "resultLinksTitle": "Lyen rezilta",
+      "resultLinkExpires": "Li ekspire {{date}}",
+      "resultLinkRevoked": "Revoke",
+      "resultLinkRevoke": "Revoke lyen an",
+      "resultLinkCopy": "Kopye lyen an"
     },
     "runCohorts": {
       "title": "Kowòt",
@@ -44593,7 +44600,9 @@
     "decideUpheld": "Kenbe desizyon an",
     "decideOverturned": "Anile epi relouvri",
     "decidedUpheld": "Apèl la rejte; desizyon an rete.",
-    "decidedOverturned": "Apèl la aksepte; evalyasyon an louvri ankò."
+    "decidedOverturned": "Apèl la aksepte; evalyasyon an louvri ankò.",
+    "appealAssessor": "Evalye pa {{name}}",
+    "appealAssessorConflict": "Ou te evalye konpetans sa a, kidonk yon lòt administratè dwe deside apèl sa a."
   },
   "adminLearnCohorts": {
     "title": "Kowòt aprantisaj",
