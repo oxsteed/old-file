@@ -328,7 +328,10 @@ function toApplicantView(row) {
     subjectDisplay: subjectDisplay(row),
     answers: row.answers || {},
     evidenceRevision: row.evidence_revision,
-    publicReasonCode: row.public_reason_code || null,
+    // G17-A3 defensive read: rows stored before the fix carry a public
+    // reason (review_complete) on a needs_information case. That is not
+    // a decision, so the applicant never sees it.
+    publicReasonCode: row.status === 'needs_information' ? null : (row.public_reason_code || null),
     informationRequest: row.status === 'needs_information' ? row.information_request || null : null,
     availableActions: lifecycle.availableApplicantActions(row.status),
     returnTo: row.return_to || null,
@@ -624,7 +627,12 @@ async function getMine(applicantId, id) {
       informationDueAt: openRound ? openRound.dueAt : null,
       informationTemplateKey: openRound ? openRound.templateKey : null,
     },
-    history: history.map((h) => ({ action: h.action, fromStatus: h.from_status, toStatus: h.to_status, publicReasonCode: h.public_reason_code, at: h.created_at })),
+    history: history.map((h) => ({
+      action: h.action, fromStatus: h.from_status, toStatus: h.to_status,
+      // G17-A3 defensive read, as in toApplicantView.
+      publicReasonCode: h.action === 'request_information' ? null : h.public_reason_code,
+      at: h.created_at,
+    })),
   };
 }
 
