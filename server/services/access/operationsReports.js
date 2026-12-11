@@ -117,7 +117,7 @@ async function queueAgeReport(user, { limit = 50 } = {}) {
   // status predicates as the lists below). Only the oldest and
   // waiting lists are LIMITed samples, labelled capped in the payload.
   const accessAgg = caps.length ? (await pool.query(
-    `SELECT capability, status, ${bucketSql('COALESCE(submitted_at, created_at)')} AS bucket,
+    `SELECT capability, status, ${bucketSql('LEAST(submitted_at, created_at)')} AS bucket,
             COUNT(*)::int AS n
        FROM access_requests
       WHERE capability = ANY($1::text[])
@@ -127,16 +127,16 @@ async function queueAgeReport(user, { limit = 50 } = {}) {
   )).rows : [];
   const accessOldestPerCap = caps.length ? (await pool.query(
     `SELECT DISTINCT ON (capability) capability, id, submitted_at,
-            EXTRACT(EPOCH FROM (NOW() - COALESCE(submitted_at, created_at)))::int AS age_seconds
+            EXTRACT(EPOCH FROM (NOW() - LEAST(submitted_at, created_at)))::int AS age_seconds
        FROM access_requests
       WHERE capability = ANY($1::text[])
         AND status IN ('submitted', 'in_review', 'needs_information')
-      ORDER BY capability, COALESCE(submitted_at, created_at) ASC, id ASC`,
+      ORDER BY capability, LEAST(submitted_at, created_at) ASC, id ASC`,
     [caps],
   )).rows : [];
   const accessList = async (statuses) => (caps.length ? (await pool.query(
     `SELECT r.id, r.capability, r.status, r.submitted_at, r.created_at,
-            EXTRACT(EPOCH FROM (NOW() - COALESCE(r.submitted_at, r.created_at)))::int AS age_seconds,
+            EXTRACT(EPOCH FROM (NOW() - LEAST(r.submitted_at, r.created_at)))::int AS age_seconds,
             NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS applicant_name,
             NULLIF(TRIM(COALESCE(a.first_name,'') || ' ' || COALESCE(a.last_name,'')), '') AS assigned_reviewer_name
        FROM access_requests r
@@ -144,7 +144,7 @@ async function queueAgeReport(user, { limit = 50 } = {}) {
        LEFT JOIN users a ON a.id = r.assigned_reviewer_id
       WHERE r.capability = ANY($1::text[])
         AND r.status = ANY($2::text[])
-      ORDER BY COALESCE(r.submitted_at, r.created_at) ASC, r.id ASC
+      ORDER BY LEAST(r.submitted_at, r.created_at) ASC, r.id ASC
       LIMIT $3`,
     [caps, statuses, lim],
   )).rows : []);

@@ -96,8 +96,11 @@ export const adminEditProvisioningDecisionNote = (id, note, expectedVersion, key
     ...(Number.isInteger(expectedVersion) ? { expectedVersion } : {}),
   }, withKey(key)).then((r) => r.data);
 
-export const adminSaveProvisioningPrivateNote = (id, note, key) =>
-  api.put(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/private-note`, { note }, withKey(key)).then((r) => r.data);
+export const adminSaveProvisioningPrivateNote = (id, note, expectedVersion, key) =>
+  api.put(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/private-note`, {
+    note,
+    ...(expectedVersion !== undefined ? { expectedVersion } : {}),
+  }, withKey(key)).then((r) => r.data);
 
 export const adminGetProvisioningDisclosurePreview = (id) =>
   api.get(`/admin/signup-provisioning-requests/${encodeURIComponent(id)}/disclosure-preview`).then((r) => r.data);

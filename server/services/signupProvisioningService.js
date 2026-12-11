@@ -1827,12 +1827,12 @@ async function listExceptions({ reviewer = null } = {}) {
  * D-1055 (Group 17 slice 6, 877): save the reviewer-only private note.
  * No version bump, no history row — see the access half's savePrivateNote.
  */
-async function savePrivateNote({ reviewerId, id, note }) {
+async function savePrivateNote({ reviewerId, id, note, expectedVersion }) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id))) throw err(404, 'not_found', 'Provisioning request not found.');
   const row = await loadJoined(id);
   if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
   await loadProvisioningScope(reviewerId, row);
-  const saved = await privateNotes.saveNote('provisioning', row.id, reviewerId, note);
+  const saved = await privateNotes.saveNote('provisioning', row.id, reviewerId, note, undefined, { expectedVersion });
   return { privateNote: saved };
 }
 

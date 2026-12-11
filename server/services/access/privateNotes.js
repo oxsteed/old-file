@@ -18,8 +18,8 @@
  * when another reviewer saved first, instead of silently overwriting
  * their text. The compare-and-swap is a single conditional statement,
  * so two concurrent saves cannot both win. A caller that omits
- * expectedVersion keeps the legacy unconditional save; that path
- * exists for the provisioning half, which does not send one yet.
+ * expectedVersion keeps the legacy unconditional save for API
+ * compatibility; both reviewer UIs now send one (G17-B11).
  */
 
 const pool = require('../../db');

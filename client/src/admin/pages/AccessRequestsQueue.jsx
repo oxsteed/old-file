@@ -1144,6 +1144,8 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
   // retention summary render on any row.
   const [decisionNoteEdit, setDecisionNoteEdit] = useState('');
   const [provPrivateNote, setProvPrivateNote] = useState('');
+  const [provPrivateNoteVersion, setProvPrivateNoteVersion] = useState(null);
+  const [provPrivateNoteConflict, setProvPrivateNoteConflict] = useState(null);
   const [provPreview, setProvPreview] = useState(null);
   const [provPreviewBusy, setProvPreviewBusy] = useState(false);
   const [provRetention, setProvRetention] = useState(null);
@@ -1152,6 +1154,8 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (provDetail) {
       setDecisionNoteEdit(provDetail.request?.decisionNote || '');
       setProvPrivateNote(provDetail.privateNote?.note || '');
+      setProvPrivateNoteVersion(provDetail.privateNote?.version ?? null);
+      setProvPrivateNoteConflict(null);
       setProvPreview(null);
       setProvRetention(null);
     }
@@ -1176,10 +1180,18 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
     if (busy === 'private-note') return;
     setBusy('private-note');
     try {
-      await adminSaveProvisioningPrivateNote(req.id, provPrivateNote);
+      const saved = await adminSaveProvisioningPrivateNote(req.id, provPrivateNote, provPrivateNoteVersion);
+      setProvPrivateNoteVersion(saved?.privateNote?.version ?? null);
+      setProvPrivateNoteConflict(null);
       toast.success(t('progressiveAccess.admin.privateNote.saved', { ns: NS }));
-      await loadDetail();
-    } catch { toast.error(t('progressiveAccess.errors.generic', { ns: NS })); }
+    } catch (err) {
+      if (errorCode(err) === 'private_note_conflict') {
+        const current = err?.response?.data?.current || null;
+        setProvPrivateNoteConflict(current || { note: null });
+        setProvPrivateNoteVersion(current?.version ?? null);
+        toast.error(t('progressiveAccess.admin.privateNote.conflict', { ns: NS }));
+      } else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    }
     finally { setBusy(null); }
   };
   const loadProvPreview = async () => {
@@ -1791,6 +1803,17 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     onChange={(e) => setProvPrivateNote(e.target.value)}
                     placeholder={t('progressiveAccess.admin.privateNote.placeholder', { ns: NS })}
                   />
+                  {provPrivateNoteConflict && (
+                    <div role="alert" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+                      <p>{t('progressiveAccess.admin.privateNote.conflict', { ns: NS })}</p>
+                      {provPrivateNoteConflict.note && (
+                        <>
+                          <p className="mt-1 font-semibold">{t('progressiveAccess.admin.privateNote.currentSaved', { ns: NS })}</p>
+                          <p dir="auto">{provPrivateNoteConflict.note}</p>
+                        </>
+                      )}
+                    </div>
+                  )}
                   <button
                     type="button"
                     disabled={busy === 'private-note'}
