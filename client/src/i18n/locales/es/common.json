@@ -7257,6 +7257,7 @@
           "save": "Guardar plan",
           "saved": "Plan de reversión guardado.",
           "alreadySaved": "Ya hay un plan guardado para esta versión.",
+          "stalePlan": "Guardado el {{date}} para la versión {{plannedVersion}}. La versión actual es {{currentVersion}}, así que este plan puede estar desactualizado.",
           "plans": "Planes guardados"
         }
       },

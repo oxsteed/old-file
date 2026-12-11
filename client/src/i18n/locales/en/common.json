@@ -7257,6 +7257,7 @@
           "save": "Save plan",
           "saved": "Rollback plan saved.",
           "alreadySaved": "A plan for this version is already saved.",
+          "stalePlan": "Saved {{date}} against version {{plannedVersion}}. The current version is {{currentVersion}}, so this plan may be out of date.",
           "plans": "Saved plans"
         }
       },

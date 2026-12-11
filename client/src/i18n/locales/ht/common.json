@@ -7257,6 +7257,7 @@
           "save": "Sove plan an",
           "saved": "Plan retou a sove.",
           "alreadySaved": "Gen yon plan ki deja sove pou vèsyon sa a.",
+          "stalePlan": "Sove {{date}} pou vèsyon {{plannedVersion}}. Vèsyon aktyèl la se {{currentVersion}}, kidonk plan sa a ka pa ajou.",
           "plans": "Plan yo sove"
         }
       },

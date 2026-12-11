@@ -2590,7 +2590,18 @@ function PolicySection({ t, i18n }) {
     setRollbackBusy(true);
     try {
       const d = await accessAPI.reviewPolicySaveRollbackPlan({ capability, targetVersion: rollbackTarget, note: rollbackNote.trim() || null });
-      toast.success(t(d.saved ? 'progressiveAccess.admin.policy.rollback.saved' : 'progressiveAccess.admin.policy.rollback.alreadySaved', { ns: NS }));
+      // G17-B17: an existing plan saved against an older current version
+      // comes back flagged stale; warn instead of a plain success toast.
+      if (d.stale && d.plan) {
+        toast.error(t('progressiveAccess.admin.policy.rollback.stalePlan', {
+          ns: NS,
+          date: new Date(d.plan.plannedAt).toLocaleDateString(),
+          plannedVersion: d.plan.currentVersion,
+          currentVersion: d.plan.liveCurrentVersion,
+        }));
+      } else {
+        toast.success(t(d.saved ? 'progressiveAccess.admin.policy.rollback.saved' : 'progressiveAccess.admin.policy.rollback.alreadySaved', { ns: NS }));
+      }
       setRollbackNote('');
       await loadRollbackPlans(capability);
     } catch {
@@ -2965,7 +2976,19 @@ function PolicySection({ t, i18n }) {
               <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.rollback.plans', { ns: NS })}</p>
               <ul className="mt-1 space-y-1 text-sm text-gray-700 dark:text-gray-200">
                 {rollbackPlans.map((p) => (
-                  <li key={p.id}>{`${p.targetVersion} · ${p.currentVersion} · ${new Date(p.plannedAt).toLocaleDateString()}${p.note ? ` · ${p.note}` : ''}`}</li>
+                  <li key={p.id}>
+                    {`${p.targetVersion} · ${p.currentVersion} · ${new Date(p.plannedAt).toLocaleDateString()}${p.note ? ` · ${p.note}` : ''}`}
+                    {p.stale && (
+                      <span className="block text-xs font-medium text-amber-700 dark:text-amber-300">
+                        {t('progressiveAccess.admin.policy.rollback.stalePlan', {
+                          ns: NS,
+                          date: new Date(p.plannedAt).toLocaleDateString(),
+                          plannedVersion: p.currentVersion,
+                          currentVersion: p.liveCurrentVersion,
+                        })}
+                      </span>
+                    )}
+                  </li>
                 ))}
               </ul>
             </div>

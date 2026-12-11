@@ -7257,6 +7257,7 @@
           "save": "Enregistrer le plan",
           "saved": "Plan de retour enregistré.",
           "alreadySaved": "Un plan est déjà enregistré pour cette version.",
+          "stalePlan": "Enregistré le {{date}} pour la version {{plannedVersion}}. La version actuelle est {{currentVersion}} ; ce plan peut donc être périmé.",
           "plans": "Plans enregistrés"
         }
       },

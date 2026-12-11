@@ -256,13 +256,23 @@ async function decisionVolumeReport(user, { days = 30 } = {}) {
   const windowDays = parseDays(days);
   const caps = [...scoped.caps];
   const kinds = [...scoped.kinds];
-  const periodStart = new Date(Date.now() - windowDays * 86400 * 1000);
+  // G17-B16: one window for query, buckets, and series. The window is
+  // the last windowDays UTC calendar days including today: it starts at
+  // UTC midnight windowDays-1 days ago and ends at tomorrow's UTC
+  // midnight (exclusive). The old query used a rolling now-minus-days
+  // instant while the series showed calendar days, and the day bucket
+  // used the database session timezone, so totals, byDay, and the
+  // series could each count a different set of decisions.
+  const now = new Date();
+  const todayStartUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const periodStart = new Date(todayStartUtc - (windowDays - 1) * 86400 * 1000);
+  const periodEndExclusive = new Date(todayStartUtc + 86400 * 1000);
 
   // D-1075: counts come only from the immutable history tables, actions
   // approve/decline. A later reason correction is a separate action and
   // never moves the count.
   const accessRows = caps.length ? (await pool.query(
-    `SELECT DATE_TRUNC('day', d.created_at)::date AS day,
+    `SELECT TO_CHAR(DATE_TRUNC('day', d.created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
             r.capability AS capability, d.action AS action,
             d.actor_id AS actor_id,
             NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS actor_name,
@@ -272,14 +282,14 @@ async function decisionVolumeReport(user, { days = 30 } = {}) {
        LEFT JOIN users u ON u.id = d.actor_id
       WHERE r.capability = ANY($1::text[])
         AND d.action IN ('approve', 'decline')
-        AND d.created_at >= $2
+        AND d.created_at >= $2 AND d.created_at < $3
       GROUP BY day, r.capability, d.action, d.actor_id, actor_name
       ORDER BY day ASC, r.capability, d.action`,
-    [caps, periodStart.toISOString()],
+    [caps, periodStart.toISOString(), periodEndExclusive.toISOString()],
   )).rows : [];
 
   const provRows = kinds.length ? (await pool.query(
-    `SELECT DATE_TRUNC('day', d.created_at)::date AS day,
+    `SELECT TO_CHAR(DATE_TRUNC('day', d.created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
             r.kind AS capability, d.action AS action,
             d.actor_id AS actor_id,
             NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS actor_name,
@@ -289,10 +299,10 @@ async function decisionVolumeReport(user, { days = 30 } = {}) {
        LEFT JOIN users u ON u.id = d.actor_id
       WHERE r.kind = ANY($1::text[])
         AND d.action IN ('approve', 'decline')
-        AND d.created_at >= $2
+        AND d.created_at >= $2 AND d.created_at < $3
       GROUP BY day, r.kind, d.action, d.actor_id, actor_name
       ORDER BY day ASC, r.kind, d.action`,
-    [kinds, periodStart.toISOString()],
+    [kinds, periodStart.toISOString(), periodEndExclusive.toISOString()],
   )).rows : [];
 
   const byDay = {};
@@ -321,10 +331,12 @@ async function decisionVolumeReport(user, { days = 30 } = {}) {
   for (const r of accessRows) add(r);
   for (const r of provRows) add(r);
 
-  // Fill days with no decisions so the series is continuous.
+  // Fill days with no decisions so the series is continuous. The series
+  // walks the same UTC calendar days the query window covers, from
+  // periodStart through today, so the series sum equals the totals.
   const series = [];
-  for (let i = windowDays - 1; i >= 0; i -= 1) {
-    const day = new Date(Date.now() - i * 86400 * 1000).toISOString().slice(0, 10);
+  for (let i = 0; i < windowDays; i += 1) {
+    const day = new Date(periodStart.getTime() + i * 86400 * 1000).toISOString().slice(0, 10);
     series.push(byDay[day] || { day, approved: 0, declined: 0, total: 0 });
   }
 
@@ -581,7 +593,8 @@ async function listQualitySamples(user, { runId = null, limit = 50 } = {}) {
     `SELECT s.id, s.run_id, s.source, s.decision_id, s.request_id, s.capability,
             s.period_start, s.period_end, s.sampled_by, s.sampled_at,
             s.review_outcome, s.review_note, s.reviewed_by, s.reviewed_at,
-            d.action AS decision_action, d.created_at AS decided_at,
+            COALESCE(d.action, pd.action) AS decision_action,
+            COALESCE(d.created_at, pd.created_at) AS decided_at,
             NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS decided_by_name
        FROM access_decision_quality_samples s
        LEFT JOIN access_request_decisions d ON s.source = 'access' AND d.id = s.decision_id
@@ -592,21 +605,16 @@ async function listQualitySamples(user, { runId = null, limit = 50 } = {}) {
       LIMIT $2`,
     params,
   );
-  // A provisioning decision's action lives on pd, not d; surface it.
-  const { rows: provActions } = rows.length ? await pool.query(
-    `SELECT s.id AS sample_id, pd.action AS action
-       FROM access_decision_quality_samples s
-       JOIN signup_provisioning_decisions pd ON pd.id = s.decision_id
-      WHERE s.source = 'provisioning' AND s.id = ANY($1::bigint[])`,
-    [rows.map((r) => r.id)],
-  ) : { rows: [] };
-  const provById = new Map(provActions.map((r) => [String(r.sample_id), r.action]));
+  // G17-B18: a provisioning decision's action and date live on pd, not
+  // d. Both are COALESCEed in the query above; the old patch-up query
+  // backfilled only the action, so provisioning samples always showed
+  // decidedAt null.
   return {
     samples: rows.map((r) => ({
       id: String(r.id), runId: String(r.run_id), source: r.source,
       decisionId: String(r.decision_id), requestId: String(r.request_id),
       capability: r.capability,
-      decisionAction: r.decision_action || provById.get(String(r.id)) || null,
+      decisionAction: r.decision_action || null,
       decidedAt: r.decided_at || null, decidedByName: r.decided_by_name || null,
       periodStart: r.period_start, periodEnd: r.period_end,
       sampledBy: String(r.sampled_by), sampledAt: r.sampled_at,
