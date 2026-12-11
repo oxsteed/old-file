@@ -27707,6 +27707,14 @@
       "create": "Kreye twous",
       "nameRequired": "Yo bezwen yon non pou twous la.",
       "createFailed": "Pa t kapab kreye twous la. Eseye ankò.",
+      "skill": {
+        "title": "Konpetans",
+        "searchPlaceholder": "Chèche konpetans pa non",
+        "none": "Pa gen konpetans pou kit sa a.",
+        "save": "Sove konpetans",
+        "clear": "Retire konpetans",
+        "saveFailed": "Konpetans lan pa t ka sove. Tanpri eseye ankò."
+      },
       "duplicateName": "Gen yon twous aktif ak non sa a deja pou pwogram sa a.",
       "statusFailed": "Pa t kapab chanje estati twous la. Eseye ankò.",
       "showDetail": "Wè detay",
@@ -27874,6 +27882,7 @@
       "periodMonth": "Mwa peryòd la",
       "claimAll": "Reklame tout komisyon ki poko peye yo",
       "note": "Peman yo pase atravè Stripe. Asire fason peman ou an byen mete nan Anviwònman.",
+      "partialFulfillmentWarning": "Se sèlman pati ki akonpli nan chak lòd ki peye. Si yon founisè akonpli plis inite apre ou reklame, pati apre a pa peye nan peman sa a.",
       "calculating": "Ap kalkile…",
       "table": {
         "period": "Peryòd",

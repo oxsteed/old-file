@@ -1101,6 +1101,12 @@ async function createCorrectionRequest(req, res) {
     );
     res.status(201).json({ success: true, data: serializeCorrectionRequest(inserted) });
   } catch (error) {
+    // G15-A10 (D-911): a concurrent first create lost the race to the
+    // partial unique index on open requests. The open row exists, so
+    // answer the 409 the pre-check returns instead of 500ing.
+    if (error?.code === '23505') {
+      return sendError(res, 409, 'A correction request is already open for this attribution');
+    }
     logger.error('Error creating affiliate referral correction request', { error });
     sendError(res, 500, 'Failed to create correction request');
   }
@@ -2660,6 +2666,12 @@ async function createStatementDispute(req, res) {
     );
     res.status(201).json({ success: true, data: serializeStatementDispute(inserted) });
   } catch (error) {
+    // G15-A10 (D-911): a concurrent first create lost the race to the
+    // partial unique index on open disputes. The open row exists, so
+    // answer the 409 the pre-check returns instead of 500ing.
+    if (error?.code === '23505') {
+      return sendError(res, 409, 'A dispute is already open for this statement');
+    }
     logger.error('Error creating affiliate statement dispute', { error });
     sendError(res, 500, 'Failed to create statement dispute');
   }
