@@ -559,6 +559,18 @@ async function bookSession(req, res, next) {
         code: 'match_not_active',
       });
     }
+    // G16-A7: booking needs an active consent, not just an active
+    // match. A consent that expired or was revoked since the match
+    // was created refuses with the same consent gate createMatch
+    // uses, so an expired grant cannot book new sessions.
+    const consent = await mentoring.loadActiveConsent(client, match.learner_id, match.mentor_id);
+    if (!consent) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Grant this mentor consent to share your learning data before booking a session',
+        code: 'consent_required',
+      });
+    }
     // Advisory locks serialize concurrent bookings for both parties.
     await client.query(
       `SELECT pg_advisory_xact_lock(hashtext('learner-mentor-session:' || $1)),
@@ -759,6 +771,20 @@ async function createFeedback(req, res, next) {
       if (!match || match.status !== 'active') {
         await client.query('ROLLBACK');
         return next(new AppError('Mentor session not found', 404, 'mentor_session_not_found'));
+      }
+      // G16-A7: session feedback needs an active consent, not just
+      // an active match. The submission branch already gates on
+      // consent through mentorMayReviewSubmission; the session branch
+      // did not, so an expired or revoked grant could still write
+      // feedback about a session. Same helper and 409 shape as the
+      // createMatch gate.
+      const consent = await mentoring.loadActiveConsent(client, session.learner_id, session.mentor_id);
+      if (!consent) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'The learner has not granted an active consent to share learning data',
+          code: 'consent_required',
+        });
       }
       if (learnerId && learnerId !== session.learner_id) {
         await client.query('ROLLBACK');
