@@ -232,8 +232,13 @@ async function decideAppeal(req, res) {
       // Approved: back to under_review for a fresh decision. Denied:
       // back to resolved. Either way no money moves in this step.
       const nextStatus = decision === 'approved' ? 'under_review' : 'resolved';
+      // G18-A4 (D-1960): an approved appeal reopens the evidence window
+      // with the dispute; a denied appeal leaves the original window.
       await client.query(
-        `UPDATE disputes SET status = $1, updated_at = NOW() WHERE id = $2`,
+        `UPDATE disputes
+            SET status = $1, updated_at = NOW(),
+                reopened_at = CASE WHEN $1 = 'under_review' THEN NOW() ELSE reopened_at END
+          WHERE id = $2`,
         [nextStatus, appeal.dispute_id]
       );
       return { appeal: updated[0], disputeId: appeal.dispute_id, nextStatus };

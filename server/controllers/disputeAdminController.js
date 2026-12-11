@@ -85,7 +85,7 @@ exports.getAllDisputes = async (req, res) => {
     // global list and filtering in the browser.
     const partyParams = user_id ? [user_id] : [];
     const { rows } = await db.query(
-      `SELECT ${disputeViewSelect()} ${DISPUTE_VIEW_FROM}
+      `SELECT ${disputeViewSelect({ admin: true })} ${DISPUTE_VIEW_FROM}
         WHERE d.status = ANY($1::text[])
         ${user_id ? `AND (${partyPredicate('$4')})` : ''}
         ${regionClause(user_id ? 5 : 4)}
@@ -119,7 +119,7 @@ exports.getDisputeDetail = async (req, res) => {
     const { disputeId } = req.params;
 
     const { rows } = await db.query(
-      `SELECT ${disputeViewSelect()} ${DISPUTE_VIEW_FROM} WHERE d.id = $1`,
+      `SELECT ${disputeViewSelect({ admin: true })} ${DISPUTE_VIEW_FROM} WHERE d.id = $1`,
       [disputeId]
     );
 

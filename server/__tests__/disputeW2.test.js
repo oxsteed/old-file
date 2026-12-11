@@ -73,9 +73,13 @@ describe('P3-817 counterparty access', () => {
 describe('P3-820 read model', () => {
   test('returns the fields the pages render', () => {
     const sql = disputeViewSelect();
-    for (const f of ['job_title', 'job_amount', 'against_user_name', 'resolution_notes', 'evidence_deadline', 'evidence_count', 'message_count']) {
+    for (const f of ['job_title', 'job_amount', 'against_user_name', 'evidence_deadline', 'evidence_count', 'message_count']) {
       expect(sql).toContain(`AS ${f}`);
     }
+    // G18-A1: resolution_notes (admin notes) is staff-only; the party
+    // select nulls it and only the admin view carries the real value.
+    expect(sql).toContain('NULL AS resolution_notes');
+    expect(disputeViewSelect({ admin: true })).toContain('d.admin_notes AS resolution_notes');
     expect(partyPredicate('$1')).toMatch(/against_user/);
   });
 });

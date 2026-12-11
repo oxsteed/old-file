@@ -492,6 +492,7 @@ const NOTIFICATION_TYPES = [
   { type: 'dispute_resolved', group: 'support' },
   { type: 'dispute_under_review', group: 'support' },
   // Slice C item 27 (G18-A5/G18-B9): dispute appeals.
+  { type: 'dispute_evidence_submitted', group: 'support' },
   { type: 'dispute_appeal_filed', group: 'support' },
   { type: 'dispute_appeal_decided', group: 'support' },
   // Slice C item 30 (G18-A7): escalation owner notices.

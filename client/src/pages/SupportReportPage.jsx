@@ -46,7 +46,7 @@ export default function SupportReportPage() {
         sender_language: i18n.resolvedLanguage || i18n.language || 'en',
         ...(jobId.trim() ? { job_id: jobId.trim() } : {}),
       });
-      setTicket({ id: data?.ticket_id, number: data?.ticket_number });
+      setTicket({ id: data?.ticket_id, number: data?.ticket_number, jobNotLinked: Boolean(jobId.trim()) && data?.job_linked === false });
     } catch (err) {
       const fields = err?.response?.data?.fields;
       const fieldError = fields ? Object.values(fields).join(' ') : '';
@@ -72,6 +72,7 @@ export default function SupportReportPage() {
                 <strong>{t('supportReport.successTitle')}</strong>
                 {t('supportReport.successBody', { number: ticket.number || '' })}
               </div>
+              {ticket.jobNotLinked ? <p className="fm-small" role="status">{t('supportReport.jobNotLinked')}</p> : null}
               <div className="fm-actions">
                 {user && ticket.id ? (
                   <Link className="ox-btn ox-btn-primary" to={`/support/my-tickets/${ticket.id}`}>{t('supportReport.viewTicket')}</Link>

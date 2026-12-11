@@ -130,7 +130,14 @@ export default function DisputeDetail() {
       pendingEvidenceRequestRef.current = null;
       fetchDispute();
     } catch (err) {
-      setError(err.response?.data?.error || t('disputes.detail.failedEvidence'));
+      // G18-A4: the server enforces the evidence deadline; surface that
+      // refusal in the reader's language and refresh into the closed state.
+      if (err.response?.data?.code === 'evidence_deadline_passed') {
+        setError(t('disputes.detail.evidenceDeadlinePassed'));
+        fetchDispute();
+      } else {
+        setError(err.response?.data?.error || t('disputes.detail.failedEvidence'));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -282,11 +289,6 @@ export default function DisputeDetail() {
               <p className="text-sm font-semibold text-green-800 capitalize">
                 {dispute.resolution.replace(/_/g, ' ')}
               </p>
-              {dispute.resolution_notes && (
-                <p className="text-sm text-green-700 mt-1 leading-relaxed">
-                  {dispute.resolution_notes}
-                </p>
-              )}
               {dispute.refund_amount && (
                 <p className="text-sm font-bold text-green-800 mt-1">
                   {t('disputes.detail.refund', { amount: parseFloat(dispute.refund_amount).toFixed(2) })}

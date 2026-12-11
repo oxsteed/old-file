@@ -263,6 +263,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
   const [loading, setLoading] = useState(true);
   const [reply, setReply] = useState('');
   const [isInternal, setIsInternal] = useState(false);
+  const [requestInformation, setRequestInformation] = useState(false);
   const [sending, setSending] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const messagesEndRef = useRef(null);
@@ -312,16 +313,21 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
     const clientMessageId = pending
       && pending.content === content
       && pending.isInternal === isInternal
+      && pending.requestInformation === requestInformation
       ? pending.clientMessageId
       : crypto.randomUUID();
-    pendingReplyRef.current = { content, isInternal, clientMessageId };
+    pendingReplyRef.current = { content, isInternal, requestInformation, clientMessageId };
     try {
       await adminApi.post(`/admin/support/tickets/${ticketId}/reply`, {
         content,
         is_internal: isInternal,
+        // G18-A15: waiting on the customer is an explicit choice, never a
+        // side effect of replying.
+        request_information: !isInternal && requestInformation,
         client_message_id: clientMessageId,
       });
       setReply('');
+      setRequestInformation(false);
       pendingReplyRef.current = null;
       await load();
       onUpdated();
@@ -373,6 +379,11 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
               {detailHref ? <Link to={detailHref} className="text-orange-400 hover:text-orange-300">#{ticket.ticket_number}</Link> : <>#{ticket.ticket_number}</>} · {ticket.name} &lt;{ticket.email}&gt;
               {ticket.user_first && <> · {t('adminSupportTickets.detail.registeredAs', { first: ticket.user_first, last: ticket.user_last })}</>}
             </p>
+            {ticket.metadata?.information_request?.requested_at && !ticket.metadata.information_request.cleared_at && (
+              <p className="mt-3 inline-block rounded-full border border-purple-500/30 bg-purple-500/10 px-2.5 py-1 text-xs text-purple-300" role="status">
+                {t('adminSupportTickets.detail.informationRequested')}
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap gap-4 text-xs text-gray-500">
               <span>{t('adminSupportTickets.detail.opened', { time: timeAgo(ticket.created_at, t) })}</span>
               {ticket.first_response_at && <span>{t('adminSupportTickets.detail.firstResponse', { time: timeAgo(ticket.first_response_at, t) })}</span>}
@@ -462,7 +473,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
             </>
           )}
 
-          {isClosed && isSuper && (
+          {isClosed && (
             <button
               onClick={() => handleStatus('open')}
               disabled={actionBusy}
@@ -531,7 +542,12 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
         </div>
       </div>
 
-      {(!isClosed || isSuper) && (
+      {isClosed && (
+        <div className="border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 px-6 py-5 text-sm text-gray-600 dark:text-gray-400" role="status">
+          {t('adminSupportTickets.detail.closedNotice')}
+        </div>
+      )}
+      {!isClosed && (
         <div className="border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 px-6 py-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <button
@@ -552,6 +568,17 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
               <FileText size={11} className="mr-1 inline" />
               {t('adminSupportTickets.detail.internalNote')}
             </button>
+            {!isInternal && (
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-xs text-gray-700 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={requestInformation}
+                  onChange={(event) => setRequestInformation(event.target.checked)}
+                  className="accent-purple-600"
+                />
+                {t('adminSupportTickets.detail.requestInformation')}
+              </label>
+            )}
           </div>
 
           <form onSubmit={handleSend} className="flex gap-3">
