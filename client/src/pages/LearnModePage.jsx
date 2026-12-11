@@ -8467,7 +8467,7 @@ export default function LearnModePage() {
                         type="button"
                         className="lrn-complete-btn"
                         disabled={reRequestBusy === a.id}
-                        onClick={() => handleReRequest(a.id, strandedAfterReassign.newMentorId)} data-track="ui.97d473d449.162"
+                        onClick={() => handleReRequest(a.id, strandedAfterReassign.newMentorId)} data-track="ui.97d473d449.166"
                       >
                         {t('learn.getMentoring.strandedReRequest', { mentor: strandedAfterReassign.newMentorName })}
                       </button>
@@ -8770,7 +8770,7 @@ export default function LearnModePage() {
                         type="button"
                         className="lrn-complete-btn"
                         disabled={reRequestBusy === a.id || !reRequestTarget}
-                        onClick={() => handleReRequest(a.id, reRequestTarget)} data-track="ui.97d473d449.163"
+                        onClick={() => handleReRequest(a.id, reRequestTarget)} data-track="ui.97d473d449.167"
                       >
                         {t('learn.assessSkills.reRequestButton')}
                       </button>
@@ -9539,7 +9539,7 @@ export default function LearnModePage() {
                   type="button"
                   className="lrn-complete-btn"
                   disabled={oppPage <= 1 || oppsLoading}
-                  onClick={() => handleOppPage(oppPage - 1)} data-track="ui.97d473d449.162"
+                  onClick={() => handleOppPage(oppPage - 1)} data-track="ui.97d473d449.164"
                 >
                   {t('learn.findOpportunities.pagePrev')}
                 </button>
@@ -9548,7 +9548,7 @@ export default function LearnModePage() {
                   type="button"
                   className="lrn-complete-btn"
                   disabled={oppPage >= (opps?.pages || 1) || oppsLoading}
-                  onClick={() => handleOppPage(oppPage + 1)} data-track="ui.97d473d449.163"
+                  onClick={() => handleOppPage(oppPage + 1)} data-track="ui.97d473d449.165"
                 >
                   {t('learn.findOpportunities.pageNext')}
                 </button>
