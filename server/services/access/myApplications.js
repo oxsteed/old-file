@@ -116,6 +116,19 @@ function needsAction(status) {
   return groupFor(status) === 'action';
 }
 
+// D-1935: the menu badge counts real asks only. A draft is not an update:
+// drafts are opened by the system at signup and by the legacy backfill, so
+// counting them presents an unfinished form the user never asked for as
+// something needing attention. needs_information (a reviewer asked) and
+// invited (a team invitation is waiting) are the only statuses where
+// someone is actually waiting on this user. Drafts stay in the inbox under
+// the action group; they just stop presenting as an alert.
+function badgeCountFor(items) {
+  return (items || []).filter(
+    (item) => item && item.needsAction && (item.status === 'needs_information' || item.status === 'invited'),
+  ).length;
+}
+
 function iso(value) {
   if (!value) return null;
   const d = value instanceof Date ? value : new Date(value);
@@ -244,11 +257,20 @@ function requestHref(id) {
 function buildItems({ requests, grants, invitations, provisioning, credit, franchise, resumes }) {
   const items = [];
   const requestCapabilities = new Set();
+  // D-1934: a grant is the live fact for a capability, so it is only hidden
+  // behind a request that is itself live: submitted, in review, waiting on
+  // information, or already approved (which renders as approved anyway). A
+  // draft is unsubmitted intent, and withdrawn/declined are terminal, so
+  // neither hides the grant row: without this, a grant that superseded a
+  // draft kept rendering as the draft application instead of approved.
+  const liveRequestCapabilities = new Set();
+  const LIVE_REQUEST_STATUSES = new Set(['submitted', 'in_review', 'needs_information', 'approved']);
 
   for (const r of requests) {
     const status = mapAccessRequest(r.status);
     if (!status) continue;
     requestCapabilities.add(r.capability);
+    if (LIVE_REQUEST_STATUSES.has(status)) liveRequestCapabilities.add(r.capability);
     const sector = CAPABILITY_SECTOR[r.capability] || null;
     const reapplyAfter = iso(r.reapply_after);
     const canReapply = status === 'declined' || status === 'withdrawn'
@@ -291,7 +313,7 @@ function buildItems({ requests, grants, invitations, provisioning, credit, franc
   }
 
   for (const g of grants) {
-    if (requestCapabilities.has(g.capability)) continue;
+    if (liveRequestCapabilities.has(g.capability)) continue;
     const status = mapGrant(g.status);
     if (!status) continue;
     requestCapabilities.add(g.capability);
@@ -500,7 +522,7 @@ async function listMyApplications(user, { filter = 'all' } = {}) {
   const all = buildItems({ requests, grants, invitations, provisioning, credit, franchise, resumes });
   const counts = { all: all.length, action: 0, in_review: 0, approved: 0, closed: 0 };
   for (const item of all) counts[item.group] += 1;
-  const badgeCount = all.filter((item) => item.needsAction).length;
+  const badgeCount = badgeCountFor(all);
   const normalizedFilter = FILTERS.has(filter) ? filter : 'all';
   const items = normalizedFilter === 'all' ? all : all.filter((item) => item.group === normalizedFilter);
 
@@ -517,6 +539,7 @@ module.exports = {
   listMyApplications,
   buildItems,
   publicGrantReasonCode,
+  badgeCountFor,
   CANONICAL,
   mapAccessRequest,
   mapFranchise,

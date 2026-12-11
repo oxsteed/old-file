@@ -8,6 +8,7 @@ const { sendEmail, sendOTPEmail } = require('../../utils/email');
 const AppError = require('../../utils/appError');
 const { assertDistinctAdmins } = require('./dualApproval');
 const { recordLenderAudit } = require('./audit');
+const { withdrawOpenDraftsForGrant } = require('../access/grantReconciliation');
 
 const SECRET = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET
   || (process.env.NODE_ENV === 'production' ? null : 'development-only-lender-invitation-secret');
@@ -300,6 +301,9 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
          status_changed_at = NOW(), version = access_grants.version + 1, updated_at = NOW()`,
       [user.id, cap.version, row.send_approved_by || row.created_by],
     );
+    // D-1934: the invite grant supersedes any open draft for the same
+    // capability.
+    await withdrawOpenDraftsForGrant(client, { userId: user.id, capability: 'lender.participate', subjectKey: 'self' });
     await recordLenderAudit(client, {
       eventType: 'lender_invite_accepted',
       entityType: 'lender_invitation',

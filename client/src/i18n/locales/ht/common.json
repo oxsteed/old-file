@@ -6858,6 +6858,7 @@
     },
     "reasons": {
       "review_complete": "Revizyon an fini.",
+      "superseded_by_grant": "Yo te bay aksè a yon lòt fason, kidonk bouyon sa a te fèmen.",
       "service_area_required": "Ajoute zòn kote ou travay la.",
       "service_categories_required": "Ajoute sèvis ou ofri yo.",
       "identity_verification_required": "Verifye idantite ou pou kontinye.",
