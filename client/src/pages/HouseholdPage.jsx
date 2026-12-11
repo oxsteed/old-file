@@ -36,7 +36,7 @@ function scopeGrants(scope, t) {
  * One visit's preparation workspace (items 63, 66-69, 86-91, 96-97).
  * Loads the prep row on demand; getPrep creates nothing (R63).
  */
-function PrepPanel({ bookingId, delegates, onError }) {
+function PrepPanel({ bookingId, delegates, ownerId, onError }) {
   const { t } = useTranslation();
   const [prep, setPrep] = useState(null);
   const [availability, setAvailability] = useState([]);
@@ -238,7 +238,7 @@ function PrepPanel({ bookingId, delegates, onError }) {
           >
             <option value="">{t('household.noAssignee')}</option>
             {delegates.map((d) => (
-              <option key={d.id} value={d.delegateUserId || ''}>{d.delegateName || d.delegateEmail}</option>
+              <option key={d.id} value={d.delegateUserId || ''}>{d.delegateName || d.delegateEmail || t('household.memberFallback')}</option>
             ))}
           </select>
         </label>
@@ -381,7 +381,7 @@ function PrepPanel({ bookingId, delegates, onError }) {
             <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={handoffTo} onChange={(e) => setHandoffTo(e.target.value)} aria-label={t('household.handoffPrepTo')}>
               <option value="">{t('household.handoffPrepTo')}</option>
               {delegates.map((d) => (
-                <option key={d.id} value={d.delegateUserId || ''}>{d.delegateName || d.delegateEmail}</option>
+                <option key={d.id} value={d.delegateUserId || ''}>{d.delegateName || d.delegateEmail || t('household.memberFallback')}</option>
               ))}
             </select>
             <input className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={handoffNote} placeholder={t('household.handoffPrepNote')} onChange={(e) => setHandoffNote(e.target.value)} />
@@ -402,10 +402,10 @@ function PrepPanel({ bookingId, delegates, onError }) {
             <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={reassignTo} onChange={(e) => setReassignTo(e.target.value)} aria-label={t('household.reassignLabel')}>
               <option value="">{t('household.reassignLabel')}</option>
               {delegates.map((d) => (
-                <option key={d.id} value={d.delegateUserId || ''}>{d.delegateName || d.delegateEmail}</option>
+                <option key={d.id} value={d.delegateUserId || ''}>{d.delegateName || d.delegateEmail || t('household.memberFallback')}</option>
               ))}
             </select>
-            <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" disabled={!reassignTo} onClick={() => post('/household/visits/reassign', { bookingIds: [bookingId], toDelegateUserId: reassignTo }, () => setReassignTo(''))}>
+            <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" disabled={!reassignTo} onClick={() => post('/household/visits/reassign', { bookingIds: [bookingId], toDelegateUserId: reassignTo, ownerId: ownerId || undefined }, () => setReassignTo(''))}>
               {t('household.reassignButton')}
             </button>
           </div>
@@ -422,7 +422,7 @@ export default function HouseholdPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const inviteToken = searchParams.get('invite');
-  const [tab, setTab] = useState('delegations');
+  const [tab, setTab] = useState(() => (TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'delegations'));
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [loadErrors, setLoadErrors] = useState([]);
@@ -441,6 +441,8 @@ export default function HouseholdPage() {
   const [triage, setTriage] = useState(null);
   const [approvals, setApprovals] = useState([]);
   const [documents, setDocuments] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [recipientDocuments, setRecipientDocuments] = useState([]);
   const [activity, setActivity] = useState({});
   const [preview, setPreview] = useState({});
   const [receipts, setReceipts] = useState({});
@@ -451,7 +453,7 @@ export default function HouseholdPage() {
   const [templateForm, setTemplateForm] = useState({ name: '', serviceName: '', frequency: 'weekly' });
   const [taskForm, setTaskForm] = useState({ kind: 'household', title: '', dueDate: '', vehicleId: '', recurrenceDays: '', notes: '' });
   const [approvalForm, setApprovalForm] = useState({ amountDollars: '', bookingId: '', reason: '' });
-  const [documentForm, setDocumentForm] = useState({ kind: 'document', title: '', body: '' });
+  const [documentForm, setDocumentForm] = useState({ kind: 'document', title: '', body: '', bookingId: '', sharedWithDelegationIds: [] });
   const [subForm, setSubForm] = useState({});
   const [handoffForm, setHandoffForm] = useState({});
   const [forwardTargets, setForwardTargets] = useState({});
@@ -462,6 +464,17 @@ export default function HouseholdPage() {
   const acceptedDelegations = delegations.filter((d) => d.status === 'accepted');
   const heldAccepted = heldDelegations.filter((d) => d.status === 'accepted');
   const selectedHeld = heldDelegations.find((d) => d.ownerId === context);
+  // D-1993 (G2-A1): in delegate view every picker lists the context
+  // household's members (names only, from /household/members), never the
+  // viewer's own delegates; the owner view keeps its own delegations.
+  const pickerDelegates = isOwnerView
+    ? acceptedDelegations
+    : members.map((m) => ({ id: m.id, delegateUserId: m.delegateUserId, delegateName: m.name, delegateEmail: null, isCoordinator: m.isCoordinator }));
+  const prepDelegates = pickerDelegates.filter((d) => d.delegateUserId);
+  // D-1994 (G2R-B5): document create/forward belong to the owner and to
+  // view_records delegates; other delegates get an explanation, not a
+  // form the server would refuse.
+  const canUseDocuments = isOwnerView || (selectedHeld?.scopes || []).includes('view_records');
 
   const load = useCallback(() => {
     setLoading(true);
@@ -478,6 +491,8 @@ export default function HouseholdPage() {
       ['approvals', api.get('/household/spending-approvals', { params })],
       ['documents', api.get('/household/documents', { params })],
       ['held', api.get('/household/delegations', { params: { role: 'delegate' } })],
+      ['members', api.get('/household/members', { params })],
+      ['recipientDocuments', api.get('/household/recipient-documents')],
     ];
     // R64: one failing section no longer blanks the page; each result
     // lands on its own, and failures are reported with a retry.
@@ -498,6 +513,8 @@ export default function HouseholdPage() {
           if (key === 'approvals') setApprovals(Array.isArray(data.approvals) ? data.approvals : []);
           if (key === 'documents') setDocuments(Array.isArray(data.documents) ? data.documents : []);
           if (key === 'held') setHeldDelegations(Array.isArray(data.delegations) ? data.delegations : []);
+          if (key === 'members') setMembers(Array.isArray(data.members) ? data.members : []);
+          if (key === 'recipientDocuments') setRecipientDocuments(Array.isArray(data.documents) ? data.documents : []);
         });
         setLoadErrors(failedKeys);
         setFailed(failedKeys.length > 0);
@@ -511,7 +528,9 @@ export default function HouseholdPage() {
     setContext(next);
     // Drop the previous household's rows so they never flash as the new one.
     setVisits([]); setAddresses([]); setContacts([]); setTemplates([]);
-    setTriage(null); setApprovals([]); setDocuments([]); setOpenPrep(null);
+    setTriage(null); setApprovals([]); setDocuments([]); setMembers([]); setOpenPrep(null);
+    setDocumentForm({ kind: 'document', title: '', body: '', bookingId: '', sharedWithDelegationIds: [] });
+    setForwardTargets({});
   }
 
   async function act(promise, onDone) {
@@ -1019,7 +1038,7 @@ export default function HouseholdPage() {
                     </button>
                   </div>
                   {openPrep === v.bookingId && (
-                    <PrepPanel bookingId={v.bookingId} delegates={acceptedDelegations} onError={setError} />
+                    <PrepPanel bookingId={v.bookingId} delegates={prepDelegates} ownerId={context || undefined} onError={setError} />
                   )}
                 </li>
               ))}
@@ -1306,6 +1325,13 @@ export default function HouseholdPage() {
 
         {tab === 'documents' && (
           <section className="mt-6 space-y-6">
+            {!canUseDocuments && (
+              <div className="rounded-lg border border-border bg-surface p-4">
+                <h2 className="text-lg font-medium">{t('household.documentsTitle')}</h2>
+                <p className="mt-2 text-sm text-muted">{t('household.documentsScopeDenied')}</p>
+              </div>
+            )}
+            {canUseDocuments && (
             <div className="rounded-lg border border-border bg-surface p-4">
               <h2 className="text-lg font-medium">{t('household.documentsTitle')}</h2>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -1326,10 +1352,43 @@ export default function HouseholdPage() {
                 <span className="text-muted">{t('household.bodyLabel')}</span>
                 <textarea className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" rows={3} value={documentForm.body} onChange={(e) => setDocumentForm((p) => ({ ...p, body: e.target.value }))} />
               </label>
-              <button type="button" className="mt-4 rounded-md bg-accent px-4 py-2 text-sm text-on-accent" onClick={() => act(api.post('/household/documents', { ...documentForm, ownerId: context || undefined }), () => setDocumentForm({ kind: 'document', title: '', body: '' }))}>
+              <label className="mt-3 block text-sm">
+                <span className="text-muted">{t('household.bookingLinkLabel')}</span>
+                <select className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={documentForm.bookingId} onChange={(e) => setDocumentForm((p) => ({ ...p, bookingId: e.target.value }))}>
+                  <option value="">{t('household.noBookingLink')}</option>
+                  {visits.map((v) => (
+                    <option key={v.bookingId} value={v.bookingId}>{v.serviceName} · {String(v.requestedDate || '').slice(0, 10)}</option>
+                  ))}
+                </select>
+              </label>
+              {pickerDelegates.length > 0 && (
+                <div className="mt-3">
+                  <p className="text-sm text-muted">{t('household.shareWithLabel')}</p>
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {pickerDelegates.map((d) => (
+                      <label key={d.id} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={documentForm.sharedWithDelegationIds.includes(d.id)}
+                          onChange={() => setDocumentForm((p) => ({
+                            ...p,
+                            sharedWithDelegationIds: p.sharedWithDelegationIds.includes(d.id)
+                              ? p.sharedWithDelegationIds.filter((id) => id !== d.id)
+                              : [...p.sharedWithDelegationIds, d.id],
+                          }))}
+                        />
+                        {d.delegateName || d.delegateEmail || t('household.memberFallback')}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <button type="button" className="mt-4 rounded-md bg-accent px-4 py-2 text-sm text-on-accent" onClick={() => act(api.post('/household/documents', { kind: documentForm.kind, title: documentForm.title, body: documentForm.body, bookingId: documentForm.bookingId || undefined, sharedWithDelegationIds: documentForm.sharedWithDelegationIds, ownerId: context || undefined }), () => setDocumentForm({ kind: 'document', title: '', body: '', bookingId: '', sharedWithDelegationIds: [] }))}>
                 {t('household.addDocument')}
               </button>
             </div>
+            )}
+            {canUseDocuments && (
             <div className="rounded-lg border border-border bg-surface p-4">
               {documents.length === 0 && <p className="text-sm text-muted">{t('household.noDocuments')}</p>}
               <ul className="space-y-3">
@@ -1342,18 +1401,18 @@ export default function HouseholdPage() {
                     {(doc.sharedWithDelegationIds || []).length > 0 && (
                       <p className="mt-1 text-sm text-muted">{t('household.sharedWith', { count: doc.sharedWithDelegationIds.length })}</p>
                     )}
-                    {isOwnerView && acceptedDelegations.length > 0 && (
+                    {canUseDocuments && pickerDelegates.length > 0 && (
                       <div className="mt-2">
                         <p className="text-sm text-muted">{t('household.forwardTitle')}</p>
                         <div className="mt-1 flex flex-wrap gap-2">
-                          {acceptedDelegations.map((d) => (
+                          {pickerDelegates.map((d) => (
                             <label key={d.id} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm">
                               <input
                                 type="checkbox"
                                 checked={(forwardTargets[doc.id] || []).includes(d.id)}
                                 onChange={() => toggleForwardTarget(doc.id, d.id)}
                               />
-                              {d.delegateName || d.delegateEmail}
+                              {d.delegateName || d.delegateEmail || t('household.memberFallback')}
                             </label>
                           ))}
                           <button
@@ -1370,6 +1429,23 @@ export default function HouseholdPage() {
                         </div>
                       </div>
                     )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            )}
+            <div className="rounded-lg border border-border bg-surface p-4">
+              <h2 className="text-lg font-medium">{t('household.recipientDocumentsTitle')}</h2>
+              <p className="mt-1 text-sm text-muted">{t('household.recipientDocumentsHint')}</p>
+              {recipientDocuments.length === 0 && <p className="mt-2 text-sm text-muted">{t('household.recipientDocumentsEmpty')}</p>}
+              <ul className="mt-3 space-y-3">
+                {recipientDocuments.map((doc) => (
+                  <li key={doc.id} className="rounded-md border border-border p-3">
+                    <p className="text-sm font-medium">{doc.title}</p>
+                    <p className="mt-1 text-sm text-muted">
+                      {doc.bookingServiceName || ''}{doc.bookingRequestedDate ? ` · ${String(doc.bookingRequestedDate).slice(0, 10)}` : ''}
+                    </p>
+                    {doc.body && <p className="mt-1 text-sm">{doc.body}</p>}
                   </li>
                 ))}
               </ul>
