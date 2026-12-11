@@ -6,6 +6,10 @@ import { useAbortableFetch } from '../lib/useAbortableFetch';
 import AdminErrorState from '../lib/AdminErrorState';
 import { adminDate } from '../lib/formatters';
 
+// G18R-A1: adminApi is the shared client with baseURL /api and NO
+// /admin prefix, so admin calls must carry the full /admin/... path
+// (server/routes/admin.js mounts GET/PATCH /support/callbacks under
+// /api/admin). Calling /support/callbacks here hit the user route.
 // Slice C item 29 (G18-A6): callback-request agent queue. The flow is
 // the request, this queue, and the record. There is no phone-call
 // integration: in-app contact is the default channel and a phone call
@@ -18,7 +22,7 @@ export default function SupportCallbacks() {
   const [acting, setActing] = useState(null);
 
   const { data, error, loading, reload } = useAbortableFetch(async (signal) => {
-    const { data: payload } = await adminApi.get('/support/callbacks', {
+    const { data: payload } = await adminApi.get('/admin/support/callbacks', {
       params: { status: tab }, signal,
     });
     return { callbacks: payload.callbacks || [] };
@@ -29,7 +33,7 @@ export default function SupportCallbacks() {
   const handleUpdate = async (callbackId, status) => {
     setActing(callbackId);
     try {
-      await adminApi.patch(`/support/callbacks/${callbackId}`, { status });
+      await adminApi.patch(`/admin/support/callbacks/${callbackId}`, { status });
       await reload();
     } catch (err) {
       console.error(err);

@@ -3952,6 +3952,7 @@
       }
     },
     "status": {
+      "open": "Đang mở",
       "draft": "Bản nháp",
       "submitted": "Đã gửi",
       "in_review": "Đang xét duyệt",

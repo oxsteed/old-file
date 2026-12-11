@@ -87,6 +87,30 @@ async function submitAppeal(req, res, next) {
           'dispute_not_appealable'
         );
       }
+      // G18R-A3 / D-1949: one appeal per appellant per resolution. A
+      // denied appeal returns the dispute to 'resolved' with resolved_at
+      // unchanged, so a denied appeal filed at or after resolved_at was
+      // decided against this exact resolution and cannot be re-filed
+      // against it. An approved appeal returns the dispute to
+      // under_review and a fresh resolution stamps a new resolved_at,
+      // which reopens one appeal for each party. A legacy resolved row
+      // with no resolved_at treats any prior denied appeal by this
+      // appellant as decided against the current resolution (fail
+      // closed) until a fresh resolution stamps resolved_at.
+      const { rows: decidedRows } = await client.query(
+        `SELECT id FROM dispute_appeals
+          WHERE dispute_id = $1 AND appellant_id = $2 AND status = 'denied'
+            AND ($3::timestamptz IS NULL OR created_at >= $3::timestamptz)
+          LIMIT 1`,
+        [disputeId, userId, dispute.resolved_at || null]
+      );
+      if (decidedRows.length) {
+        throw new AppError(
+          'Your appeal of this resolution was already decided. A new appeal is possible only if the dispute is resolved again.',
+          409,
+          'appeal_already_decided_for_resolution'
+        );
+      }
       const { rows } = await client.query(
         `INSERT INTO dispute_appeals (dispute_id, appellant_id, reason)
          VALUES ($1, $2, $3) RETURNING *`,
@@ -232,8 +256,13 @@ async function decideAppeal(req, res) {
       // Approved: back to under_review for a fresh decision. Denied:
       // back to resolved. Either way no money moves in this step.
       const nextStatus = decision === 'approved' ? 'under_review' : 'resolved';
+      // G18-A4 (D-1960): an approved appeal reopens the evidence window
+      // with the dispute; a denied appeal leaves the original window.
       await client.query(
-        `UPDATE disputes SET status = $1, updated_at = NOW() WHERE id = $2`,
+        `UPDATE disputes
+            SET status = $1::varchar, updated_at = NOW(),
+                reopened_at = CASE WHEN $1 = 'under_review' THEN NOW() ELSE reopened_at END
+          WHERE id = $2`,
         [nextStatus, appeal.dispute_id]
       );
       return { appeal: updated[0], disputeId: appeal.dispute_id, nextStatus };

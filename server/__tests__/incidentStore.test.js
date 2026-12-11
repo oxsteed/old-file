@@ -101,6 +101,27 @@ describe('incidentStore', () => {
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining('FROM incident_log'), [720, 500]);
   });
 
+  test('G18-B1: includeUnresolved keeps old unresolved incidents past the window', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: 3, resolved_at: null }] });
+
+    const rows = await incidentStore.listIncidents({ hours: 24, limit: 200, includeUnresolved: true });
+
+    expect(rows).toHaveLength(1);
+    const sql = mockQuery.mock.calls[0][0];
+    expect(sql).toContain('OR resolved_at IS NULL');
+    // Unresolved first so the LIMIT cannot crowd them out.
+    expect(sql).toContain('ORDER BY (resolved_at IS NULL) DESC');
+    expect(mockQuery.mock.calls[0][1]).toEqual([24, 200]);
+  });
+
+  test('G18-B1: default list stays window-only (other callers unchanged)', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+
+    await incidentStore.listIncidents({ hours: 24, limit: 200 });
+
+    expect(mockQuery.mock.calls[0][0]).not.toContain('OR resolved_at IS NULL');
+  });
+
   test('auto-resolves only open incidents for the supplied health keys', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [{ id: 7, dedupe_key: 'credit-worker:failed', resolved_at: '2026-09-13T12:00:00.000Z' }] });
 

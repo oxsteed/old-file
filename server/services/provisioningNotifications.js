@@ -18,7 +18,7 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const notificationService = require('./notificationService');
-const reviewService = require('./access/reviewService');
+const { hasGlobalGrant } = require('../middleware/adminAuth');
 const triage = require('./access/triage');
 
 const QUEUE_URL = '/admin/access-requests';
@@ -50,19 +50,34 @@ async function send({ userId, type, title, body, params, actionUrl, idempotencyK
 async function listKindReviewers({ kind, excludeId = null, db = pool }) {
   try {
     const { rows: users } = await db.query(
-      `SELECT id FROM users
+      `SELECT id, role FROM users
         WHERE role IN ('admin', 'super_admin') AND is_active = TRUE AND deleted_at IS NULL
           AND (is_banned IS NULL OR is_banned = FALSE)`,
     );
-    const out = [];
-    for (const u of users) {
-      if (excludeId && String(u.id) === String(excludeId)) continue;
-      const target = await reviewService.loadReviewer({ id: u.id });
-      if (!target.role) continue;
-      if (!triage.visibleProvisioningKinds(target).includes(kind)) continue;
-      out.push(String(u.id));
+    // visibleProvisioningKinds turns on exactly two facts: super_admin
+    // sees every kind; an admin sees the reviewer kinds only with a
+    // global review_access_requests grant. Resolve only that grant
+    // (hasGlobalGrant mirrors loadReviewer's semantics) with bounded
+    // concurrency: resolving every review permission for every admin
+    // sequentially made the handoff route wait 33s against a
+    // fixture-heavy database.
+    const candidates = users.filter((u) => !(excludeId && String(u.id) === String(excludeId)));
+    const visible = new Array(candidates.length).fill(false);
+    let next = 0;
+    async function worker() {
+      while (next < candidates.length) {
+        const index = next;
+        next += 1;
+        const u = candidates[index];
+        if (u.role === 'super_admin') {
+          visible[index] = triage.PROVISIONING_KINDS.includes(kind);
+        } else if (triage.REVIEWER_PROVISIONING_KINDS.includes(kind)) {
+          visible[index] = await hasGlobalGrant(u.id, 'review_access_requests');
+        }
+      }
     }
-    return out;
+    await Promise.all(Array.from({ length: Math.min(20, candidates.length) }, worker));
+    return candidates.filter((u, index) => visible[index]).map((u) => String(u.id));
   } catch (error) {
     logger.warn('provisioning kind reviewers lookup failed', { kind, error: error.message });
     return [];
@@ -86,6 +101,38 @@ async function ownerReadyRecipient({ requestId, actorId = null, db = pool }) {
     logger.warn('provisioning owner-ready recipient lookup failed', { requestId, error: error.message });
     return null;
   }
+}
+
+// G17-A2: the decide notice D-1396 explicitly deferred to the Group 17
+// decide surface. The applicant is told the outcome after the decision
+// commits; a decline carries the reviewer's reason (required by D-1050)
+// and the next step, an approval says the case moves to its owning team
+// next. Key binds request + resulting version, so a retried decide
+// (G17-A5 replay) never notifies twice.
+async function notifyProvisioningDecided({ requestId, applicantId, kind, decision, note = null, version }) {
+  const approved = decision === 'approved';
+  const params = { caseId: String(requestId), caseLabel: kind, reason: note || '' };
+  // Literal type: at each send site, per the catalog sync test.
+  const result = approved
+    ? await send({
+      userId: applicantId,
+      type: 'provisioning_approved',
+      title: 'Your provisioning request was approved',
+      body: `Your ${kind} provisioning request was approved. It will be handed off to the owning team next, and you will be told when your credential is issued.`,
+      params,
+      actionUrl: APPLICANT_URL,
+      idempotencyKey: `provisioning-decided:${requestId}:v${version}`,
+    })
+    : await send({
+      userId: applicantId,
+      type: 'provisioning_declined',
+      title: 'Your provisioning request was declined',
+      body: `Your ${kind} provisioning request was declined. Reason: ${note || ''} You can review the decision on your applications page and contact support if you believe it was made in error.`,
+      params,
+      actionUrl: APPLICANT_URL,
+      idempotencyKey: `provisioning-decided:${requestId}:v${version}`,
+    });
+  return { notified: result.sent ? 1 : 0 };
 }
 
 async function notifyProvisioningHandedOff({ requestId, applicantId, kind, team, actorId, version }) {
@@ -177,6 +224,7 @@ module.exports = {
   QUEUE_URL,
   APPLICANT_URL,
   listKindReviewers,
+  notifyProvisioningDecided,
   notifyProvisioningHandedOff,
   notifyProvisioningIssued,
   notifyProvisioningIssuanceFailed,

@@ -330,7 +330,7 @@ exports.getLatencyPercentiles = async (req, res, next) => {
  */
 exports.getIncidentSummary = async (req, res, next) => {
   try {
-    const hours = Math.min(parseInt(req.query.hours) || 24, 168); // Max 7 days
+    const hours = Math.min(Math.max(parseInt(req.query.hours) || 24, 1), 168); // Max 7 days
 
     const alerts = metricsService.checkAlerts();
     const securityEvents = metricsService.getSecurityEvents(
@@ -339,7 +339,10 @@ exports.getIncidentSummary = async (req, res, next) => {
 
     let recentIncidents = [];
     try {
-      recentIncidents = await incidentStore.listIncidents({ hours, limit: 200 });
+      // G18-B1 (D-1956): unresolved incidents are always included, even
+      // when last seen before the window; the window only bounds how far
+      // back resolved history reaches.
+      recentIncidents = await incidentStore.listIncidents({ hours, limit: 200, includeUnresolved: true });
     } catch (error) {
       logger.warn('Durable incident summary unavailable', { error: error.message });
     }
@@ -348,6 +351,9 @@ exports.getIncidentSummary = async (req, res, next) => {
       activeAlerts: alerts,
       securityEventsCount: securityEvents.length,
       durableIncidentCount: recentIncidents.length,
+      windowHours: hours,
+      unresolvedIncluded: true,
+      unresolvedIncidentCount: recentIncidents.filter((incident) => !incident.resolved_at).length,
       recentIncidents,
       topSecurityTypes: _countEventTypes(securityEvents),
       failedLoginCount: metricsService.getCounter('auth.failed_login'),

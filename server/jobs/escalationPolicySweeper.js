@@ -33,18 +33,41 @@ const CRON_EXPRESSION = '*/15 * * * *'; // every 15 minutes
 const BATCH_SIZE = 200;
 
 async function sweepEscalationPolicies(db) {
+  // G18R-A5: DISTINCT ON forces ORDER BY conversation_id first, so a
+  // plain LIMIT always examined the same low-id head and starved the
+  // tail once escalated conversations exceeded the batch. Pick each
+  // conversation's latest history row in the subquery, then order the
+  // batch by last execution (oldest first) so every sweep makes
+  // progress on the stalest conversations and executed rows rotate to
+  // the back. Conversations that exhausted their policy (or have no
+  // next step) are excluded so they cannot pin the batch head forever;
+  // due-ness stays in JS because escalation_history.created_at is a
+  // naive TIMESTAMP with mixed wall-clock conventions.
   const { rows: candidates } = await db.query(
-    `SELECT DISTINCT ON (eh.conversation_id)
-            eh.conversation_id, eh.business_id, eh.escalation_policy_id,
-            eh.escalation_step_number AS last_step,
-            eh.created_at AS last_executed_at,
-            c.agent_id AS current_agent_id
-       FROM escalation_history eh
-       JOIN support_conversations c ON c.id = eh.conversation_id
-       JOIN escalation_policies ep ON ep.id = eh.escalation_policy_id
-      WHERE c.status = 'escalated'
-        AND ep.is_active = true
-      ORDER BY eh.conversation_id, eh.created_at DESC, eh.id DESC
+    `SELECT latest.conversation_id, latest.business_id,
+            latest.escalation_policy_id, latest.last_step,
+            latest.last_executed_at, latest.current_agent_id
+       FROM (
+         SELECT DISTINCT ON (eh.conversation_id)
+                eh.conversation_id, eh.business_id, eh.escalation_policy_id,
+                eh.escalation_step_number AS last_step,
+                eh.created_at AS last_executed_at,
+                c.agent_id AS current_agent_id
+           FROM escalation_history eh
+           JOIN support_conversations c ON c.id = eh.conversation_id
+           JOIN escalation_policies ep ON ep.id = eh.escalation_policy_id
+          WHERE c.status = 'escalated'
+            AND ep.is_active = true
+          ORDER BY eh.conversation_id, eh.created_at DESC, eh.id DESC
+       ) latest
+       JOIN escalation_policies ep ON ep.id = latest.escalation_policy_id
+      WHERE COALESCE(latest.last_step, 0) < COALESCE(ep.max_escalation_steps, 0)
+        AND EXISTS (
+          SELECT 1 FROM escalation_steps ns
+           WHERE ns.policy_id = latest.escalation_policy_id
+             AND ns.step_number = COALESCE(latest.last_step, 0) + 1
+        )
+      ORDER BY latest.last_executed_at ASC NULLS FIRST, latest.conversation_id ASC
       LIMIT $1`,
     [BATCH_SIZE]
   );

@@ -204,6 +204,13 @@ export default function SupportTicketDetailPage() {
               </div>
             </Section>
 
+            {ticket.information_requested && !isClosed && (
+              <div className="rounded-3xl border border-yellow-500/30 bg-yellow-500/10 p-5" role="status">
+                <h2 className="text-lg font-semibold text-yellow-200">{t('support.informationRequestedTitle')}</h2>
+                <p className="mt-2 leading-7 text-yellow-100/90">{t('support.informationRequestedBody')}</p>
+              </div>
+            )}
+
             <Section title={t('support.messages', { defaultValue: 'Messages' })} icon={MessageSquare}>
               <div className="space-y-3">
                 {messages.map((message) => (

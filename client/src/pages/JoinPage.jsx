@@ -67,7 +67,7 @@ function InvitationAcceptPanel({ inviteId }) {
       <section className="signup-intent-confirmation" aria-labelledby="signup-invite-title">
         <h3 id="signup-invite-title">{msg('inviteTitle')}</h3>
         <p>{msg('inviteMissing')}</p>
-        <Link className="signup-primary signup-primary-link" to="/settings/applications">{msg('viewNextStep')}</Link>
+        <Link className="signup-primary signup-primary-link" to="/settings/access">{msg('viewNextStep')}</Link>
       </section>
     );
   }

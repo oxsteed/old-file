@@ -73,10 +73,10 @@ describe('groups', () => {
   test('signed in with no applications: ready areas open, others route into the existing application flow', async () => {
     state();
     const res = await listAccessAreas(USER);
-    expect(find(res, 'helper')).toMatchObject({ group: 'ready', status: 'none', action: 'open', href: '/settings/applications?apply=helper.offer_services' });
+    expect(find(res, 'helper')).toMatchObject({ group: 'ready', status: 'none', action: 'open', href: '/settings/access?apply=helper.offer_services' });
     expect(find(res, 'product_marketplace')).toMatchObject({ group: 'ready', action: 'open', href: '/products' });
-    expect(find(res, 'business_owner')).toMatchObject({ group: 'apply', action: 'apply', href: '/settings/applications?apply=business.own' });
-    expect(find(res, 'restaurant_owner')).toMatchObject({ group: 'apply', action: 'apply', href: '/settings/applications?apply=restaurant.own' });
+    expect(find(res, 'business_owner')).toMatchObject({ group: 'apply', action: 'apply', href: '/settings/access?apply=business.own' });
+    expect(find(res, 'restaurant_owner')).toMatchObject({ group: 'apply', action: 'apply', href: '/settings/access?apply=restaurant.own' });
   });
 
   test('Off sectors are hidden', async () => {
@@ -144,8 +144,8 @@ describe('status from existing applications', () => {
       ] }]],
     });
     const res = await listAccessAreas(USER);
-    expect(find(res, 'helper')).toMatchObject({ status: 'in_review', action: 'view', href: '/settings/applications?request=7' });
-    expect(find(res, 'business_owner')).toMatchObject({ status: 'draft', action: 'continue', href: '/settings/applications?request=8' });
+    expect(find(res, 'helper')).toMatchObject({ status: 'in_review', action: 'view', href: '/settings/access?request=7' });
+    expect(find(res, 'business_owner')).toMatchObject({ status: 'draft', action: 'continue', href: '/settings/access?request=8' });
     expect(find(res, 'consultant')).toMatchObject({ status: 'needs_info', action: 'continue' });
   });
 
@@ -165,16 +165,22 @@ describe('status from existing applications', () => {
   });
 
   test('an owner whose business has a restaurant is Ready for Restaurant owner too', async () => {
-    state({ extra: [[/FROM businesses b/, { rows: [{ id: 11, has_restaurant: true }] }]] });
+    state({ extra: [[/FROM businesses b/, { rows: [{ id: 11, business_name: 'to pare food', has_restaurant: true }, { id: 12, business_name: 'all car', has_restaurant: false }] }]] });
     const res = await listAccessAreas(USER);
     expect(find(res, 'business_owner')).toMatchObject({ status: 'ready', action: 'open', href: '/business-hub' });
+    // One Open row per owned business; Restaurant owner lists only the
+    // owned businesses that have a restaurant.
+    expect(find(res, 'business_owner').businesses).toEqual([
+      { id: 11, name: 'to pare food' }, { id: 12, name: 'all car' },
+    ]);
     expect(find(res, 'restaurant_owner')).toMatchObject({ status: 'ready', action: 'open', href: '/food/merchant' });
+    expect(find(res, 'restaurant_owner').businesses).toEqual([{ id: 11, name: 'to pare food' }]);
   });
 
   test('a non-owner without a grant still applies for the business areas', async () => {
     state({ extra: [[/FROM businesses b/, { rows: [] }]] });
     const res = await listAccessAreas(USER);
-    expect(find(res, 'business_owner')).toMatchObject({ status: 'none', action: 'apply', href: '/settings/applications?apply=business.own' });
+    expect(find(res, 'business_owner')).toMatchObject({ status: 'none', action: 'apply', href: '/settings/access?apply=business.own' });
     expect(find(res, 'restaurant_owner')).toMatchObject({ status: 'none', action: 'apply' });
   });
 

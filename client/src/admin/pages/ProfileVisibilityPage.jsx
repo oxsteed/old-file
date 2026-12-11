@@ -1615,12 +1615,17 @@ export default function ProfileVisibilityPage() {
                         maxLength={2000}
                         style={{ ...input, flex: '1 1 12rem' }}
                       />
-                      <button type="button" style={btnPrimary} disabled={resolvingAppealId === appeal.id} onClick={() => resolveAppeal(appeal, 'approved')} data-testid={`pv-appeal-approve-${appeal.id}`}>
+                      <button type="button" style={btnPrimary} disabled={resolvingAppealId === appeal.id || appeal.can_decide === false} onClick={() => resolveAppeal(appeal, 'approved')} data-testid={`pv-appeal-approve-${appeal.id}`}>
                         {copy('appealApprove', { defaultValue: 'Approve' })}
                       </button>
-                      <button type="button" style={btnDanger} disabled={resolvingAppealId === appeal.id} onClick={() => resolveAppeal(appeal, 'denied')} data-testid={`pv-appeal-deny-${appeal.id}`}>
+                      <button type="button" style={btnDanger} disabled={resolvingAppealId === appeal.id || appeal.can_decide === false} onClick={() => resolveAppeal(appeal, 'denied')} data-testid={`pv-appeal-deny-${appeal.id}`}>
                         {copy('appealDeny', { defaultValue: 'Deny' })}
                       </button>
+                      {appeal.can_decide === false && (
+                        <span style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>
+                          {copy('appealSelfDecision')}
+                        </span>
+                      )}
                     </div>
                   </div>
                 ))}

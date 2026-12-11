@@ -9190,6 +9190,8 @@
     "status": "Statut",
     "reply": "Répondre",
     "closedReplyNotice": "Ce ticket est fermé. Rouvrez-le depuis le centre d'assistance si vous devez ajouter des détails.",
+    "informationRequestedTitle": "Le support attend votre réponse",
+    "informationRequestedBody": "L'équipe d'assistance a demandé plus d'informations. Répondez ci-dessous et elle reprendra ce ticket.",
     "replyPlaceholder": "Écrivez votre réponse…",
     "sendReply": "Envoyer la réponse",
     "escalation": {
@@ -14065,6 +14067,7 @@
       "evidencePh": "Décrivez ce qui s'est passé, fournissez du contexte, des liens ou toute information pertinente...",
       "attachFiles": "Joindre des fichiers (images, vidéos, documents - max 5)",
       "evidenceClosed": "Fenêtre de preuve fermée. En attente de révision par l'administrateur.",
+      "evidenceDeadlinePassed": "Le délai de dépôt des preuves pour ce litige est passé, ces preuves n'ont donc pas été envoyées.",
       "messagesTitle": "Messages",
       "noMessages": "Aucun message pour l'instant. Envoyez un message pour communiquer avec l'autre partie.",
       "typeMessage": "Tapez un message...",
@@ -14078,6 +14081,7 @@
       "appealFailed": "Impossible d’envoyer l’appel.",
       "submitAppeal": "Envoyer l’appel",
       "appealSubmitted": "Votre appel a été envoyé. Un autre administrateur l’examinera.",
+      "appealAlreadyDecided": "Votre appel de cette décision a déjà été examiné et rejeté. Vous ne pourrez faire appel à nouveau que si ce litige est tranché à nouveau.",
       "appealPending": "Votre appel est en attente d’examen par un autre administrateur. Le litige reste en appel jusqu’à la décision.",
       "evidenceShared": "Partagée",
       "evidenceAdminOnly": "Admin seulement",
@@ -15073,6 +15077,10 @@
     "moderationFlagsReportedBy": "Signalé par",
     "moderationFlagsResolve": "Résoudre",
     "moderationFlagsDismiss": "Rejeter",
+    "moderationFlagsDismissTitle": "Rejeter ce signalement ?",
+    "moderationFlagsDismissMessage": "Rejeter ferme le signalement sans aucune mesure. Un motif est requis et reste au dossier.",
+    "moderationFlagsDismissReasonLabel": "Motif du rejet",
+    "moderationFlagsDismissReasonPlaceholder": "Pourquoi aucune mesure n'est-elle nécessaire ?",
     "moderationFlagsResolutionLabel": "Note de résolution",
     "moderationFlagsResolutionPlaceholder": "Ce qui a été décidé, pour mémoire",
     "moderationFlagsAlreadyDecided": "Ce signalement a déjà été traité par un autre administrateur.",
@@ -18528,6 +18536,7 @@
     "appealText": "Appel",
     "appealAdminNotes": "Notes de l'administrateur",
     "appealApprove": "Approuver",
+    "appealSelfDecision": "Vous avez émis cette mesure d'application, un autre administrateur doit donc décider de son appel.",
     "appealDeny": "Refuser",
     "appealApproveTitle": "Approuver l'appel",
     "appealDenyTitle": "Refuser l'appel",
@@ -18658,7 +18667,9 @@
     "addEvidence": "Ajouter",
     "validationError": "Veuillez fournir au moins 50 caractères dans votre appel",
     "submit": "Soumettre l'Appel",
-    "submitting": "Envoi..."
+    "submitting": "Envoi...",
+    "resubmitTooSoon": "Votre dernier appel pour cette restriction a été refusé. Vous pourrez le représenter le {{date}}, 30 jours après cette décision.",
+    "resubmitTooSoonNoDate": "Votre dernier appel pour cette restriction a été refusé. Vous pourrez le représenter 30 jours après cette décision."
   },
   "reviewReport": {
     "title": "Signaler Cet Avis",
@@ -29291,7 +29302,8 @@
           "changed": "Accès aux rapports modifié",
           "removed": "Accès aux rapports retiré",
           "suspended": "Accès aux rapports suspendu",
-          "reinstated": "Accès aux rapports rétabli"
+          "reinstated": "Accès aux rapports rétabli",
+          "expired": "Accès aux rapports expiré"
         }
       },
       "contact": {
@@ -40866,6 +40878,7 @@
     "appealNotePlaceholder": "Note de décision pour le journal",
     "appealNote": "Note de décision (facultatif)",
     "appealApprove": "Approuver",
+    "appealSelfDecision": "Vous avez masqué ce profil, un autre administrateur doit donc décider de son appel.",
     "appealDeny": "Refuser",
     "tempHideLabel": "Ou masquer temporairement (restauration auto)",
     "tempHide24h": "24 heures",
@@ -42352,6 +42365,9 @@
     "detail.replyFailed": "Échec de l'envoi de la réponse.",
     "detail.replyPlaceholder": "Écrire une réponse au client…",
     "detail.replyToUser": "Répondre à l'utilisateur",
+    "detail.requestInformation": "Demander des informations au client (passe le ticket en attente du client)",
+    "detail.informationRequested": "En attente des informations demandées au client",
+    "detail.closedNotice": "Ce ticket est fermé. Rouvrez-le avant de répondre.",
     "detail.resolve": "Résoudre",
     "detail.sendHint": "Cmd/Ctrl + Entrée pour envoyer",
     "detail.takeOver": "Reprendre",
@@ -43830,6 +43846,12 @@
     },
     "summaryActiveAlerts": "Alertes actives",
     "summaryLast24h": "Incidents des dernières 24 h",
+    "filterWindow": "Période",
+    "summaryWindow": "Incidents de la période ({{hours}} h) et tous les non résolus",
+    "unresolvedNote": "Les incidents non résolus sont toujours affichés, même s'ils ont été vus pour la dernière fois avant la période choisie.",
+    "window24h": "Dernières 24 heures",
+    "window72h": "3 derniers jours",
+    "window168h": "7 derniers jours",
     "summaryOpenIncidents": "Incidents ouverts",
     "table": {
       "acknowledged": "Confirmé",
@@ -44919,6 +44941,14 @@
     "noSentimentData": "Aucune donnée de sentiment pour cette période."
   },
   "adminSupportQA": {
+    "viewConversation": "Voir la conversation",
+    "hideConversation": "Masquer la conversation",
+    "conversationLoading": "Chargement de la conversation...",
+    "conversationEmpty": "Aucun message dans cette conversation.",
+    "conversationLoadFailed": "Impossible de charger la conversation",
+    "senderAgent": "Agent",
+    "senderCustomer": "Client",
+    "internalNoteLabel": "Note interne",
     "eyebrow": "Qualité du support",
     "title": "File de révision QA",
     "description": "Examinez les conversations terminées de manière cohérente, enregistrez le contexte de coaching et gardez les décisions qualité auditables.",
@@ -53312,8 +53342,31 @@
   "access": {
     "title": "Accès",
     "kicker": "OxSteed",
-    "lead": "Vous êtes connecté en tant que client. Ouvrez un espace prêt, ou faites une demande pour un espace qui demande quelques détails de plus.",
+    "lead": "Ouvrez un espace déjà prêt, terminez ce que vous avez commencé ou demandez un espace qui demande quelques détails de plus.",
     "leadGuest": "Connectez-vous pour voir les espaces que vous pouvez utiliser et les invitations liées à votre e-mail.",
+      "settings": {
+        "identityNotVerified": "Votre identité n'est pas encore vérifiée.",
+        "verifyIdentity": "Vérifiez votre identité",
+        "badgeNote_one": "Le {{count}} ici est le même {{count}} que sur le badge du menu de votre compte. Les brouillons et les demandes en cours d'examen sont listés ci-dessous, mais seule une demande d'un examinateur ou une invitation compte dans ce nombre.",
+        "badgeNote_other": "Le {{count}} ici est le même {{count}} que sur le badge du menu de votre compte. Les brouillons et les demandes en cours d'examen sont listés ci-dessous, mais seule une demande d'un examinateur ou une invitation compte dans ce nombre.",
+        "attentionEmpty": "Rien ne demande votre attention pour le moment.",
+        "almostReadyTitle": "Presque prêt",
+        "almostReadyLead": "Approuvé, mais une étape de configuration vous sépare de son utilisation.",
+        "almostReadyBadge": "Presque prêt",
+        "whatNeeded": "Ce qu'il faut : {{step}}.",
+        "ownershipHolds_one": "Vous possédez {{count}} entreprise. La propriété maintient cet accès, aucune demande n'est nécessaire.",
+        "ownershipHolds_other": "Vous possédez {{count}} entreprises. La propriété maintient cet accès, aucune demande n'est nécessaire.",
+        "approvedOn": "Approuvé le {{date}}. Configuration terminée, rien en attente.",
+        "viewInvitation": "Voir l'invitation",
+        "nextStepOn": "{{step}} Commencé le {{date}}.",
+        "nextStepDue": "{{step}} Échéance le {{date}}.",
+        "nextStep": {
+          "draft": "Continuez votre demande.",
+          "needsInfo": "Envoyez ce que l'examinateur a demandé.",
+          "invited": "Acceptez ou refusez cette invitation.",
+          "inReview": "En cours d'examen. Nous vous enverrons un e-mail dès qu'il y aura une décision."
+        }
+      },
     "signIn": "Se connecter",
     "createAccount": "Créer un compte",
     "invitedKicker": "Vous êtes invité",
@@ -53901,6 +53954,26 @@
     "prerequisitesAdd": "Ajouter le prérequis",
     "prerequisitesError": "Impossible de charger les prérequis. Réessayez.",
     "prerequisitesHint": "Un prérequis qui créerait un cycle est refusé."
+  },
+  "myCallbacks": {
+    "title": "Mes demandes de rappel",
+    "subtitle": "Les demandes de rappel que vous avez faites et l’état de chacune.",
+    "emptyTitle": "Aucune demande de rappel pour le moment",
+    "emptyBody": "Lorsque vous demanderez à l’assistance de vous rappeler, votre demande apparaîtra ici.",
+    "loadFailed": "Impossible de charger vos demandes de rappel. Veuillez réessayer.",
+    "window": "Fenêtre",
+    "timezone": "Fuseau horaire",
+    "requestedOn": "Demandée le",
+    "contactedOn": "Contacté le",
+    "completedOn": "Terminée le",
+    "channelPhone": "Appel",
+    "channelInApp": "Dans l’application",
+    "status": {
+      "pending": "En attente",
+      "contacted": "Contacté",
+      "completed": "Terminé",
+      "cancelled": "Annulé"
+    }
   },
   "adminSupportCallbacks": {
     "title": "Demandes de rappel",
@@ -54782,6 +54855,7 @@
     "jobId": "Travail concerné (facultatif)",
     "jobIdPlaceholder": "ID du travail, s’il s’agit d’un travail précis",
     "jobIdHint": "S’il s’agit d’un travail précis, collez son ID pour que le support le retrouve plus vite.",
+    "jobNotLinked": "Votre ticket a été créé, mais la mission n'a pas été liée car nous n'avons pas pu confirmer que vous en êtes partie. Mentionnez la mission dans votre message si le support en a besoin.",
     "submit": "Envoyer le signalement",
     "submitting": "Envoi…",
     "successTitle": "Signalement reçu",
@@ -54891,5 +54965,39 @@
     "backgroundChecked": "Antécédents vérifiés",
     "viewProfile": "Voir le profil",
     "pages": "Pages"
+  },
+  "profileVisibilityAppeal": {
+    "title": "Visibilité du profil",
+    "hiddenNotice": "OxSteed a masqué ce profil des annonces publiques. Vous pouvez contester la restriction ci-dessous.",
+    "hiddenReason": "Motif indiqué : {{reason}}.",
+    "notHiddenNotice": "Ce profil n'est plus soumis à une restriction administrative de visibilité.",
+    "appealButton": "Contester cette restriction",
+    "messageLabel": "Pourquoi la restriction devrait-elle être supprimée ?",
+    "messagePlaceholder": "Expliquez ce qui a changé ou pourquoi la restriction ne devrait pas s'appliquer. Soyez précis et honnête.",
+    "submitButton": "Envoyer l'appel",
+    "submitting": "Envoi en cours...",
+    "cancelButton": "Annuler",
+    "submitted": "Votre appel a été envoyé. Un administrateur qui n'a pas masqué votre profil l'examinera.",
+    "messageTooShort": "Écrivez au moins 10 caractères pour que l'examinateur comprenne votre appel.",
+    "alreadyPending": "Un appel pour ce profil est déjà en attente d'examen.",
+    "notHidden": "Ce profil n'est pas soumis à une restriction administrative de visibilité, il n'y a donc rien à contester.",
+    "submitFailed": "Impossible d'envoyer votre appel. Veuillez réessayer.",
+    "reviewNote": "Note de l'examinateur : {{note}}",
+    "type": {
+      "helper": "Profil d'aide",
+      "business": "Profil d'entreprise",
+      "restaurant": "Profil de restaurant"
+    },
+    "reason": {
+      "incomplete_profile": "Profil incomplet",
+      "non_compliance": "Non-conformité",
+      "admin_decision": "Décision administrative",
+      "other": "Autre"
+    },
+    "status": {
+      "pending": "Appel en attente d'examen.",
+      "approved": "Appel approuvé. La restriction a été supprimée.",
+      "denied": "Appel refusé. La restriction reste en vigueur."
+    }
   }
 }

@@ -520,7 +520,6 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
 
   const byId = (id) => (items || []).find((item) => item.id === id);
   const profile = byId('profile');
-  const applications = byId('applications');
   const access = byId('access');
   const messagesItem = { id: 'messages', to: '/messages', labelKey: 'nav.messages' };
 
@@ -646,11 +645,10 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
                 already a primary button in the top nav. */}
             {row({ id: 'improveProfile', to: '/dashboard?tab=editprofile', labelKey: 'messages.improveProfile' })}
             {row({ id: 'findHelpers', to: '/helpers', labelKey: 'messages.findHelpers' })}
-            {applications && row(applications, {
+            {access && row(access, {
               badgeCount: badge,
-              hint: badge > 0 ? `${badge} ${t('nav.appsHint')}` : null,
+              hint: badge > 0 ? `${badge} ${t('nav.appsHint')}` : t('nav.accessHint'),
             })}
-            {access && row(access, { hint: t('nav.accessHint') })}
             {row(messagesItem, { badgeCount: unreadMessages })}
 
             {grid(money, 'nav.sectionMoney', '2')}

@@ -139,7 +139,12 @@ const EnforcementAppealsTab = ({ highlightAppealId }) => {
                     <strong>{t('adminEnforcement.appealAdminNotes')}:</strong> {appeal.admin_notes}
                   </p>
                 )}
-                {['pending', 'under_review'].includes(appeal.status) && (
+                {['pending', 'under_review'].includes(appeal.status) && appeal.can_decide === false && (
+                  <p className="admin-enforcement-help-text">
+                    {t('adminEnforcement.appealSelfDecision')}
+                  </p>
+                )}
+                {['pending', 'under_review'].includes(appeal.status) && appeal.can_decide !== false && (
                   <div className="admin-enforcement-appeal-actions">
                     <button
                       type="button"

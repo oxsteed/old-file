@@ -28,7 +28,7 @@ const logger = require('../../utils/logger');
 const registry = require('./featureRegistry');
 const { getSectorDefinition, stricterLevel } = require('./sectorCatalog');
 
-const APPLY = (capability) => `/settings/applications?apply=${encodeURIComponent(capability)}`;
+const APPLY = (capability) => `/settings/access?apply=${encodeURIComponent(capability)}`;
 
 /**
  * The areas the Access page can show, in display order. `group` is where a
@@ -50,7 +50,7 @@ const AREAS = Object.freeze([
   { sector: 'logistics', group: 'apply', capability: 'logistics.ship', readyRoute: '/logistics' },
   { sector: 'franchise', group: 'apply', feature: 'franchise', source: 'franchise', openRoute: '/franchise/apply', reviewRoute: '/franchise/status', readyRoute: '/franchise/territory' },
   { sector: 'oxsteed_credit', group: 'apply', feature: 'creditWallet', source: 'credit', openRoute: '/credit/apply', reviewRoute: '/credit/apply', readyRoute: '/credit/apply' },
-  { sector: 'partner_affiliate', group: 'apply', feature: 'affiliateRewards', source: 'partner', openRoute: '/affiliate', reviewRoute: '/settings/applications', readyRoute: '/affiliate' },
+  { sector: 'partner_affiliate', group: 'apply', feature: 'affiliateRewards', source: 'partner', openRoute: '/affiliate', reviewRoute: '/settings/access', readyRoute: '/affiliate' },
 ]);
 
 // Invite-only areas that only ever appear in the invited group.
@@ -182,7 +182,7 @@ async function loadStatuses(userId) {
     // member with the owner role. A restaurant is an owned business with a
     // food_restaurants row.
     safeRows(
-      `SELECT b.id,
+      `SELECT b.id, b.business_name,
               EXISTS (SELECT 1 FROM food_restaurants fr WHERE fr.business_id = b.id) AS has_restaurant
          FROM businesses b
          LEFT JOIN business_members bm
@@ -202,6 +202,9 @@ async function loadStatuses(userId) {
     partner: partner[0]?.status || null,
     ownedBusiness: owned.length > 0,
     ownedRestaurant: owned.some((b) => b.has_restaurant),
+    // One Open row per owned business on the Ready card. Restaurant owner
+    // lists only the owned businesses that actually have a restaurant.
+    ownedBusinesses: owned.map((b) => ({ id: b.id, name: b.business_name || null, hasRestaurant: Boolean(b.has_restaurant) })),
   };
 }
 
@@ -222,12 +225,12 @@ function areaStatus(area, statuses) {
     if (area.capability === 'restaurant.own' && statuses.ownedRestaurant) return { status: 'ready', href: area.readyRoute };
     const request = statuses.requests.get(area.capability);
     if (request && IN_REVIEW_REQUEST.has(request.status)) {
-      return { status: 'in_review', href: `/settings/applications?request=${encodeURIComponent(request.id)}` };
+      return { status: 'in_review', href: `/settings/access?request=${encodeURIComponent(request.id)}` };
     }
     if (request && CONTINUE_REQUEST.has(request.status)) {
       return {
         status: request.status === 'needs_information' ? 'needs_info' : 'draft',
-        href: `/settings/applications?request=${encodeURIComponent(request.id)}`,
+        href: `/settings/access?request=${encodeURIComponent(request.id)}`,
       };
     }
     return { status: 'none' };
@@ -333,6 +336,13 @@ async function listAccessAreas(user) {
       target = startHref(area);
     }
     const entry = { sector: area.sector, group: area.group, status, action, href: target };
+    if (status === 'ready' && area.capability === 'business.own' && statuses?.ownedBusinesses?.length) {
+      entry.businesses = statuses.ownedBusinesses.map(({ id, name }) => ({ id, name }));
+    }
+    if (status === 'ready' && area.capability === 'restaurant.own' && statuses?.ownedBusinesses?.length) {
+      const restaurants = statuses.ownedBusinesses.filter((b) => b.hasRestaurant);
+      if (restaurants.length) entry.businesses = restaurants.map(({ id, name }) => ({ id, name }));
+    }
     (area.group === 'ready' ? ready : apply).push(entry);
   }
 

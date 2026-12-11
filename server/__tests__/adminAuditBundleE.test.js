@@ -517,6 +517,35 @@ describe('ADM-023 moderation_queue reader', () => {
     expect(res.status).toHaveBeenCalledWith(409);
   });
 
+  test('G18-B6: dismissing without a reason is 400 and writes nothing', async () => {
+    for (const body of [{ decision: 'dismissed' }, { decision: 'dismissed', resolution: '   ' }]) {
+      mockQuery.mockClear();
+      const res = mockRes();
+      await moderationController.reviewContentFlag(
+        { params: { id: '5' }, body, user: { id: 'admin-1' } }, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(mockQuery).not.toHaveBeenCalled();
+    }
+  });
+
+  test('G18-B6: dismissing with a reason stores it trimmed', async () => {
+    mockQuery.mockImplementation(async (sql) => {
+      const q = String(sql);
+      if (q.includes('UPDATE moderation_queue')) {
+        return { rows: [{ id: 5, type: 'content_flag', status: 'dismissed' }] };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    const res = mockRes();
+    await moderationController.reviewContentFlag(
+      { params: { id: '5' }, body: { decision: 'dismissed', resolution: '  Not a violation  ' }, user: { id: 'admin-1' } },
+      res);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ flag: expect.objectContaining({ status: 'dismissed' }) }));
+    const update = mockQuery.mock.calls.find(([sql]) => String(sql).includes('UPDATE moderation_queue'));
+    expect(update[1][1]).toBe('Not a violation');
+  });
+
   test('reviewContentFlag rejects an invalid decision', async () => {
     const res = mockRes();
     await moderationController.reviewContentFlag(

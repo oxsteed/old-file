@@ -532,7 +532,7 @@ exports.sendNotification = async ({
       // notices, so offline parties and admins learn the outcome.
       // dispute_reopened was missing from this list (G18-A8): an
       // offline party never learned a dispute reopened.
-      'dispute_reopened', 'dispute_appeal_filed', 'dispute_appeal_decided',
+      'dispute_reopened', 'dispute_appeal_filed', 'dispute_appeal_decided', 'dispute_evidence_submitted',
       // Slice C items 29/30/33: callback, escalation, and queue notices
       // email like the support alerts, so an offline agent or requester
       // learns without reopening the app.

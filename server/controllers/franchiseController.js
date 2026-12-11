@@ -253,6 +253,9 @@ async function syncFranchiseGrant(client, {
          ON CONFLICT (user_id, capability, subject_key) DO UPDATE SET
            status = 'active', provenance = 'admin',
            provenance_reason = 'territory_assignment', policy_version = EXCLUDED.policy_version,
+           -- G17-B19: a territory re-grant clears any past expires_at, or
+           -- the resolver keeps denying the operator.
+           expires_at = NULL,
            granted_by = EXCLUDED.granted_by, granted_at = NOW(),
            status_changed_at = NOW(), status_changed_by = EXCLUDED.status_changed_by,
            status_reason_code = 'territory_assigned', version = access_grants.version + 1,

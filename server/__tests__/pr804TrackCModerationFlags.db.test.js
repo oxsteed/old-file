@@ -131,7 +131,7 @@ describe('R-6 moderation-flags queue contract', () => {
   test('review refuses a second decision on the same flag', async () => {
     const res = fakeRes();
     await reviewContentFlag(
-      { params: { id: String(pendingPlainId) }, body: { decision: 'dismissed' }, user: { id: adminId } },
+      { params: { id: String(pendingPlainId) }, body: { decision: 'dismissed', resolution: 'Duplicate of an earlier flag' }, user: { id: adminId } },
       res
     );
     expect(res.statusCode).toBe(409);

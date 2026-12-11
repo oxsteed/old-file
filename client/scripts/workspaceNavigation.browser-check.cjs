@@ -41,7 +41,7 @@ test('workspace navigation defers inactive editors and remains usable during del
             createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-05T15:30:00.000Z',
             submittedAt: '2026-11-01T10:00:00.000Z', decidedAt: '2026-11-05T15:30:00.000Z',
             reapplyAfter: null, canReapply: false, reviewerPrompt: null, responseDueAt: null,
-            href: '/settings/applications?request=owner-approval', openHref: '/business-hub', timeline: [],
+            href: '/settings/access?request=owner-approval', openHref: '/business-hub', timeline: [],
           }],
           counts: { all: 1, action: 0, in_review: 0, approved: 1, closed: 0 },
           badgeCount: 0,
@@ -63,10 +63,13 @@ test('workspace navigation defers inactive editors and remains usable during del
       const tabs = page.locator('.bh-tabs');
       try {
         let start = Date.now();
-        await page.goto(fixture.origin + (startFromApproval ? '/settings/applications' : '/business/4/workspace'));
+        await page.goto(fixture.origin + (startFromApproval ? '/settings/access' : '/business/4/workspace'));
         if (startFromApproval) {
           // The approved row's Open sector link is the use-now route the
-          // old held section rendered for an approved application.
+          // old held section rendered for an approved application. On the
+          // consolidated Settings Access page (D-1941) My applications is
+          // a collapsed section, so expand it first.
+          await page.getByRole('button', { name: 'My applications', exact: true }).click();
           await page.getByRole('link', { name: 'Open sector', exact: true }).click();
           await page.waitForURL('**/business-hub');
         }

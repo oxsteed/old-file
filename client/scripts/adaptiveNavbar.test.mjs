@@ -39,7 +39,7 @@ test('active helper sees Opportunities and My Bids without a persona switch', ()
 
 test('approved but incomplete activation exposes setup, not a protected helper workspace', () => {
   const nav = deriveAdaptiveNavigation(projection(['customer', 'helper.offer_services'], [], { activation: { 'helper.offer_services': 'needs_setup' } }));
-  assert.ok(destinations(nav).includes('/settings/applications'));
+  assert.ok(destinations(nav).includes('/settings/access'));
   assert.ok(!destinations(nav).includes('/helper-dashboard'));
 });
 
@@ -50,7 +50,7 @@ test('G-1 server activation shape holds protected links until requirements are m
   const held = deriveAdaptiveNavigation(projection(['customer', 'helper.offer_services'], [], {
     activation: { 'helper.offer_services': { ready: false, missing: ['identity_verified', 'helper_terms', 'payout_setup'] } },
   }));
-  assert.ok(destinations(held).includes('/settings/applications'));
+  assert.ok(destinations(held).includes('/settings/access'));
   assert.ok(!destinations(held).includes('/helper-dashboard'));
   assert.ok(!destinations(held).includes('/jobs'));
   const ready = deriveAdaptiveNavigation(projection(['customer', 'helper.offer_services'], [], {
@@ -255,8 +255,9 @@ test('account menu groups into labeled sections with owned businesses under Busi
     organizations,
     { investorAudience: { audienceKey: 'entity', datasets: ['overview'] } },
   ));
-  // Mirror the Navbar: applications live in their own disclosure, not here.
-  const accountItems = nav.account.filter((item) => item.id !== 'applications');
+  // One Access row absorbs applications; no separate applications item.
+  assert.equal(nav.account.some((item) => item.id === 'applications'), false);
+  const accountItems = nav.account;
   const groups = groupAccountItems(accountItems);
   assert.deepEqual(groups.map((group) => group.id), ['lead', 'money', 'ordersWork', 'business', 'learn', 'account']);
   assert.deepEqual(groups[0].items.map((item) => item.id), ['dashboard', 'profile', 'access']);

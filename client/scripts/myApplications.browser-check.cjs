@@ -267,7 +267,7 @@ test('My applications inbox: filters, invite accept, upload to In review, detail
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no overflow: 390');
     await page.locator('.ox-nav-mobile-controls .ox-nav-avatar-btn').click();
     await page.locator('.ox-acct-panel--drawer').waitFor();
-    assert.equal(await page.locator('.ox-acct-panel--drawer a[href="/settings/applications"]').count(), 1);
+    assert.equal(await page.locator('.ox-acct-panel--drawer a[href="/settings/access"]').count(), 1);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('.ox-acct-panel--drawer'));
 
