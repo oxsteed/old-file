@@ -46,7 +46,7 @@ export default function QueueOversight() {
   const [actionError, setActionError] = useState(null);
 
   const { data, error, loading, reload } = useAbortableFetch(async (signal) => {
-    const { data: payload } = await adminApi.get(`/queues/${queue}`, {
+    const { data: payload } = await adminApi.get(`/admin/queues/${queue}`, {
       params: { overdue: overdueOnly ? '1' : '0' }, signal,
     });
     return { items: payload.items || [] };
@@ -57,7 +57,7 @@ export default function QueueOversight() {
   const loadChecklist = useCallback(async (itemId) => {
     setChecklistLoading(true);
     try {
-      const { data: payload } = await adminApi.get(`/queues/${queue}/${itemId}/checklist`);
+      const { data: payload } = await adminApi.get(`/admin/queues/${queue}/${itemId}/checklist`);
       setChecklist(payload.checklist);
     } catch (err) {
       setChecklist(null);
@@ -101,7 +101,7 @@ export default function QueueOversight() {
     setActionError(null);
     try {
       if (action === 'close') {
-        await adminApi.post(`/queues/${queue}/${item.id}/close`, {
+        await adminApi.post(`/admin/queues/${queue}/${item.id}/close`, {
           closingNote,
           moneyReference: moneyReference || undefined,
           ...(queue === 'compliance'
@@ -109,13 +109,13 @@ export default function QueueOversight() {
             : {}),
         });
       } else if (action === 'reopen') {
-        await adminApi.post(`/queues/${queue}/${item.id}/reopen`, { reason });
+        await adminApi.post(`/admin/queues/${queue}/${item.id}/reopen`, { reason });
       } else if (action === 'reassign') {
-        await adminApi.post(`/queues/${queue}/${item.id}/reassign`, { toOwnerId, reason });
+        await adminApi.post(`/admin/queues/${queue}/${item.id}/reassign`, { toOwnerId, reason });
       } else if (action === 'escalate') {
-        await adminApi.post(`/queues/${queue}/${item.id}/escalate`, { reason });
+        await adminApi.post(`/admin/queues/${queue}/${item.id}/escalate`, { reason });
       } else if (action === 'verify') {
-        await adminApi.post(`/queues/${queue}/${item.id}/verify`, {
+        await adminApi.post(`/admin/queues/${queue}/${item.id}/verify`, {
           rootCause: rootCause || undefined,
           moneyAccountedFor: moneyAccountedFor || undefined,
         });

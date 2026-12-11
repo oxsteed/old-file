@@ -128,6 +128,7 @@ async function listIncidents({ hours = 24, limit = 100, status, includeUnresolve
     `SELECT id, type, severity, message, details, dedupe_key,
             occurrence_count, created_at, last_seen_at,
             acknowledged_at, acknowledged_by, resolved_at, resolution_notes,
+            commander_id, verified_by, verified_at,
             last_notified_at, notification_count
      FROM incident_log
      WHERE (last_seen_at >= NOW() - ($1::integer * INTERVAL '1 hour')
@@ -160,7 +161,8 @@ async function acknowledgeIncident(id, adminId) {
 
 // Slice C item 33 (Q11): second-person verification before incident
 // closure. The verifier must differ from the incident commander; a
-// second verify attempt is a no-op (returns the row unchanged).
+// The same verifier may re-verify to complete missing evidence (root
+// cause, money accounting); a different verifier cannot replace them.
 // Optionally records the root cause and the money-accounted flag in
 // details, so verification and the closure evidence land together.
 async function verifyIncident(id, adminId, { rootCause = null, moneyAccountedFor = null } = {}) {
@@ -173,7 +175,7 @@ async function verifyIncident(id, adminId, { rootCause = null, moneyAccountedFor
               || CASE WHEN $4::boolean IS NOT NULL THEN jsonb_build_object('money_accounted_for', $4) ELSE '{}'::jsonb END
       WHERE id = $1
         AND resolved_at IS NULL
-        AND verified_by IS NULL
+        AND (verified_by IS NULL OR verified_by = $2)
         AND COALESCE(commander_id, acknowledged_by) IS DISTINCT FROM $2
       RETURNING id, type, severity, message, details, dedupe_key,
                 occurrence_count, created_at, last_seen_at,
@@ -219,6 +221,7 @@ async function resolveIncident(id, adminId, resolutionNotes = null) {
      RETURNING id, type, severity, message, details, dedupe_key,
                occurrence_count, created_at, last_seen_at,
                acknowledged_at, acknowledged_by, resolved_at, resolution_notes,
+               commander_id, verified_by, verified_at,
                last_notified_at, notification_count`,
     [id, resolutionNotes == null ? '' : String(resolutionNotes), adminId]
   );
@@ -230,6 +233,14 @@ async function resolveOpenIncidentsByDedupeKeys(dedupeKeys, resolutionNotes = nu
     .map((key) => String(key || '').trim().slice(0, 128))
     .filter(Boolean)));
   if (!keys.length) return [];
+  // G19R-B15: auto-resolve is a closure, so it needs the same evidence
+  // a human close records: a system note stating the recovery proof.
+  // A noteless auto-resolve fails closed and leaves the incident open.
+  const evidenceNote = String(resolutionNotes || '').trim();
+  if (!evidenceNote) {
+    logger.warn('Refused noteless auto-resolve of recovered incidents', { keyCount: keys.length });
+    return [];
+  }
 
   try {
     const result = await db.query(
@@ -242,7 +253,7 @@ async function resolveOpenIncidentsByDedupeKeys(dedupeKeys, resolutionNotes = nu
                 occurrence_count, created_at, last_seen_at,
                 acknowledged_at, acknowledged_by, resolved_at, resolution_notes,
                 last_notified_at, notification_count`,
-      [keys, resolutionNotes == null ? '' : String(resolutionNotes).slice(0, 2000)]
+      [keys, evidenceNote.slice(0, 2000)]
     );
     return result.rows || [];
   } catch (error) {

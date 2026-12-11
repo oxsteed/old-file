@@ -15,7 +15,7 @@ const { AppError } = require('../middleware/errorHandler');
 function sendAppError(res, err) {
   if (err instanceof AppError) {
     return res.status(err.status || 400).json({
-      error: err.message, code: err.code || null, ...(err.details || {}),
+      error: err.message, code: err.code || null, ...(err.fields || err.details || {}),
     });
   }
   logger.error('Queue closure error', { err });
@@ -105,8 +105,21 @@ async function verifyIncident(req, res) {
     if (req.params.queue !== 'incident') {
       throw new AppError('Verification applies to incidents only.', 400, 'queue_verify_incident_only');
     }
+    const rootCause = String(req.body?.rootCause || req.body?.root_cause || '').trim();
+    if (rootCause.length < 3) {
+      throw new AppError(
+        'A root cause note (at least 3 characters) is required to verify an incident.',
+        400, 'queue_verify_root_cause_required'
+      );
+    }
+    if (rootCause.toLowerCase() === 'unknown') {
+      throw new AppError(
+        'A root cause of "unknown" needs a named follow-up investigation item and owner before closure; record what is known instead.',
+        400, 'queue_verify_root_cause_required'
+      );
+    }
     const verified = await incidentStore.verifyIncident(req.params.id, req.user.id, {
-      rootCause: req.body?.rootCause || req.body?.root_cause || null,
+      rootCause,
       moneyAccountedFor: req.body?.moneyAccountedFor ?? req.body?.money_accounted_for ?? null,
     });
     if (!verified) {
