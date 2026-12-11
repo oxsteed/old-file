@@ -1067,7 +1067,7 @@ function JobDetailContent() {
           <JobQuoteWorkspace jobId={id} isOwner={isOwner} />
           {!isOwner && <JobSuitabilityPreview jobId={id} />}
           {(isOwner || isAssignedHelper) && job.assigned_helper_id && ['completed', 'closed'].includes(job.status) && <JobPortfolioConsent jobId={id} />}
-          {isOwner && ['accepted', 'in_progress', 'completed', 'closed'].includes(job.status) && <JobRefundRequestSection job={job} fieldId={fieldId} />}
+          {isOwner && ['accepted', 'in_progress', 'completed', 'closed', 'no_show', 'cancelled'].includes(job.status) && <JobRefundRequestSection job={job} fieldId={fieldId} />}
           {timeline.length > 0 && <section className="jdp-card" aria-labelledby={`${fieldId}-timeline`}>
             <h2 id={`${fieldId}-timeline`} className="jdp-section-title">{t('jobDetail.timelineHeading')}</h2>
             <ol className="jdp-timeline">

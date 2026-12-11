@@ -1088,6 +1088,11 @@
     "siteContact": "جهة الاتصال في الموقع",
     "bookedBy": "حجز بواسطة",
     "convertedJob": "المهمة المحوّلة",
+    "tool": "الأداة",
+    "renter": "المستأجر",
+    "owner": "المالك",
+    "rentalDates": "تواريخ الإيجار",
+    "totalPrice": "السعر الإجمالي",
     "scheduled": "مجدول",
     "cancellationReason": "سبب الإلغاء",
     "noAppointment": "لا يوجد موعد بعد.",
@@ -4336,6 +4341,8 @@
     "backToProfile": "العودة إلى الملف الشخصي",
     "pendingTitle": "جارٍ التحقق...",
     "pendingSubtitle": "ننتظر من Didit تأكيد هويتك. يستغرق ذلك عادةً بضع ثوانٍ.",
+    "waitingSubtitle": "ما زلنا بانتظار تأكيد Didit. قد يستغرق الأمر بضع دقائق إذا كان التحقق ما زال جاريًا.",
+    "checkAgain": "تحقق مرة أخرى",
     "verifiedTitle": "تم التحقق من الهوية",
     "verifiedSubtitle": "جارٍ تحويلك إلى لوحة التحكم...",
     "verifiedToast": "تم التحقق من الهوية!",
@@ -9006,6 +9013,7 @@
       "downloadCaseRecord": "تنزيل سجل الحالة الكامل، بما في ذلك الملاحظات الداخلية",
       "caseRecord": "سجل الحالة",
       "linkedBookingTitle": "الحجز المرتبط",
+      "linkedToolBookingTitle": "تأجير أداة مرتبط",
       "retryFailedNotifications": "وضع إشعارات العملاء الفاشلة في قائمة الانتظار لإعادة المحاولة فوراً",
       "retrying": "جارٍ إعادة المحاولة…",
       "retryEmail": "إعادة محاولة البريد الإلكتروني",
@@ -13230,7 +13238,7 @@
     "topUpTitle": "سجّل مبلغًا مخططًا له",
     "topUpAmount": "كمية",
     "topUpSubmit": "سجّل مبلغًا",
-    "topUpNote": "هذا يحدّث خطتك فقط. لا يتحرك أي مال ولا يتم تخصيص أي شيء.",
+    "topUpNote": "يُحتجز هذا المبلغ كرصيد OxSteed حتى يتم التعاقد على العمل أو إلغاء الخطة. ولم يُنفق بعد.",
     "suggestionsTitle": "الاحتياجات المخططة المقترحة",
     "suggestionRepeat": "التخطيط مرة أخرى: {{title}} ({{days}} يوم منذ آخر مرة)",
     "findHelper": "ابحث عن مساعد",
@@ -14008,6 +14016,7 @@
       "status": {
         "open": "يفتح",
         "underReview": "قيد المراجعة",
+        "appealPending": "الاستئناف قيد الانتظار",
         "resolved": "تم الحل",
         "closed": "مغلق"
       },
@@ -19506,7 +19515,7 @@
     "blockedTimeTitle": "الوقت الذي خصصوه لعملك",
     "noSlotFound": "لم يتم تحديد التاريخ المجدول، لقد كانت متاحة عندما كنت في حاجة إليها.",
     "feeTitle": "رسوم الاعتراف بالإلغاء",
-    "feeExplain": "هذا يمثل 10٪ من ميزانية الوظيفة (بحد أقصى 100 دولار). يتم الانتقال مباشرة إلى {{helper}} للتعرف على الوقت الذي قاموا بحظره والأعمال الأخرى التي ربما رفضوها.",
+    "feeExplain": "هذا يمثل {{pct}}٪ من حد الإلغاء البالغ 10٪ (بحد أقصى 100 دولار). يتم الانتقال مباشرة إلى {{helper}} للتعرف على الوقت الذي قاموا بحظره والأعمال الأخرى التي ربما رفضوها.",
     "feePhilosophy": "يعد هذا اعترافًا بالتأثير على معيشتهم – وليس بمثابة غرامة مالية.",
     "feeZeroAdvance": "بدون رسوم - أنت تقوم بالإلغاء قبل أكثر من 3 أيام مقدمًا، مما يمنحهم الوقت لإعادة الحجز.",
     "feeZeroOffPlatform": "لا توجد رسوم OxSteed لأن هذه الوظيفة تستخدم طريقة دفع خارج النظام الأساسي.",
@@ -21739,6 +21748,8 @@
       "acceptanceConfirmDecline": "تأكيد الرفض",
       "acceptanceCancel": "إلغاء",
       "acceptanceFailed": "تعذّر تسجيل ردّك. يُرجى المحاولة مرة أخرى.",
+      "acceptanceIdentityBlocked": "أكمل التحقق من الهوية قبل قبول تعيين هذه المنطقة.",
+      "acceptanceVerifyIdentity": "إكمال التحقق من الهوية",
       "acceptanceReasonRequired": "أضف سببًا موجزًا حتى يعرف المقر الرئيسي السبب.",
       "acceptanceAwaitingOperator": "لم يردّ المشغّل المعيّن بعد.",
       "acceptanceDecidedLabel": "تم القرار",
@@ -25000,6 +25011,16 @@
       "earningsAccruedLabel": "الأرباح المستحقة",
       "earningsPaidLabel": "الأرباح المدفوعة",
       "adjustmentsLabel": "التعديلات",
+      "adjustmentsNetLabel": "التسويات (الصافية)",
+      "payoutsByStatusTitle": "الدفعات حسب الحالة",
+      "payoutsByStatusEmpty": "لا دفعات هذا الأسبوع.",
+      "payoutStatuses": {
+        "accrued": "مستحق",
+        "approved": "معتمد",
+        "paid": "مدفوع",
+        "voided": "ملغى"
+      },
+      "payoutStatusCount": "{{count}} دفعة",
       "exceptionsLabel": "الاستثناءات",
       "availabilityLabel": "التوفر",
       "jobsTitle": "المهام",
@@ -25249,6 +25270,7 @@
       "audit": "سجل التدقيق",
       "availableFrom": "متاح اعتبارًا من",
       "availableUntil": "متاح حتى",
+      "availabilityWindowInvalid": "يجب أن يبدأ التوفر قبل أن ينتهي. صحّح التواريخ واحفظ مجددًا.",
       "basePayment": "الدفعة الأساسية",
       "cancelDelivery": "إلغاء التوصيل",
       "cancelHint": "يؤدي الإلغاء إلى تحرير المهمة وإشعار الطرف الآخر. لا يمكن التراجع عن هذا الإجراء.",
@@ -25262,6 +25284,7 @@
       "cargoLengthIn": "طول الحمولة (بوصة)",
       "cargoWidthIn": "عرض الحمولة (بوصة)",
       "checkPayment": "التحقق من الدفع",
+      "conflict": "تغيّر شيء أثناء عملك. حدّث الصفحة وحاول مجددًا.",
       "confirmCancel": "تأكيد الإلغاء",
       "editDriver": "تعديل السائق",
       "eta": "الوقت المتوقع للوصول",
@@ -25273,6 +25296,7 @@
       "fragileSupported": "يقبل العناصر القابلة للكسر",
       "insuranceAcknowledged": "تم تأكيد التأمين",
       "insuranceExpiresAt": "انتهاء التأمين",
+      "insuranceExpired": "يجب أن يكون تاريخ انتهاء التأمين في المستقبل. أدخل تاريخًا لاحقًا واحفظ مجددًا.",
       "intakeWindows": "يجب أن تكون نوافذ الاستلام والتسليم مستقبلية ومرتبة.",
       "issueType": "نوع المشكلة",
       "localTime": "الأوقات بتوقيتك المحلي ({{zone}}).",
@@ -25401,7 +25425,8 @@
         "insurance_expired": "التأمين منتهي",
         "availability_not_started": "التوفر لم يبدأ بعد",
         "availability_ended": "انتهى التوفر",
-        "documents_expired": "المستند منتهي"
+        "documents_expired": "المستند منتهي",
+        "didit_required": "التحقق من الهوية (Didit) غير مكتمل"
       },
       "unavailableReasons": {
         "no_answer": "لا إجابة",
@@ -25712,6 +25737,7 @@
       "capacityPieces": "القطع: {{committed}} من {{max}}",
       "capacityPayload": "الحمولة: {{committed}} رطل من {{max}} رطل",
       "capacityAvailability": "التوفر",
+      "capacityDidit": "التحقق من الهوية",
       "capacityServiceArea": "منطقة الخدمة",
       "capacityReady": "جاهز",
       "capacityNotReady": "غير جاهز",
@@ -25757,6 +25783,7 @@
       "deviceStrandsSubtitle": "إجراءات دون اتصال في الانتظار ونقاط لم تُرسل بقيت على جهاز غادره السائق أو أبلغ عن فقده. قم بتسوية كل مهمة حتى لا يضيع شيء بصمت.",
       "deviceStrandsEmpty": "لا يوجد عمل عالق على الأجهزة لتسويته.",
       "deviceStrandsSummary": "{{actions}} إجراءً في الانتظار · {{points}} نقطة لم تُرسل",
+      "deviceStrandsUnaccounted": "القائمة غير محسوبة: فقد هذا الجهاز أثناء مهمة نشطة، وإجراءاته المنتظرة غير معروفة. تحقق من المهمة قبل التسوية.",
       "deviceStrandsNote": "ما تم فعله",
       "deviceStrandsNoteHint": "أُعيد إدخاله أم تمت مزامنته بالفعل أم تأكد فقده — ماذا حدث للإجراءات العالقة؟",
       "deviceStrandsReconcile": "وضع علامة تمت التسوية",
@@ -26126,7 +26153,10 @@
         "supportHint": "تواصل مع دعم التوصيل بخصوص هذه الشحنة.",
         "backHome": "العودة إلى صفحة OxSteed الرئيسية",
         "documentsTitle": "مستندات التسليم",
-        "documentsEmpty": "لا توجد مستندات مشاركة لهذا التسليم."
+        "documentsEmpty": "لا توجد مستندات مشاركة لهذا التسليم.",
+      "exceptionTitle": "مشكلة في التوصيل",
+      "exceptionBody": "توجد مشكلة مفتوحة مع هذا التوصيل: {{issue}}. نحن نعمل على حلها.",
+      "exceptionReturned": "الطرد في طريقه عائدًا إلى المُرسِل."
       },
       "milestones": {
         "placed": "تم طلب التوصيل",
@@ -26152,6 +26182,17 @@
       "verified": "سائق معتمد",
       "pendingTitle": "الموافقة معلقة",
       "pendingBody": "تم إرسال ملف السائق الخاص بك. ستراجعه العمليات قريباً، ويمكنك قبول عمليات التوصيل بعد الموافقة عليه.",
+      "diditStatus": "التحقق من الهوية: {{status}}",
+      "diditStatuses": {
+        "verified": "تم التحقق",
+        "pending": "قيد الانتظار",
+        "skipped": "تم تخطيه",
+        "failed": "فشل",
+        "duplicate": "مكرر",
+        "expired": "منتهي"
+      },
+      "diditRequiredBody": "الموافقة تحتاج أيضًا إلى التحقق من الهوية. أكمل التحقق من الهوية، وستتمكن العمليات من الموافقة على ملفك.",
+      "diditStart": "التحقق من هويتي",
       "workTitle": "عمليات التوصيل التي تقبلها",
       "offerExpiresHours": "ينتهي هذا العرض خلال {{hours}} س {{minutes}} د",
       "offerExpiresMinutes": "ينتهي هذا العرض خلال {{minutes}} د",
@@ -26181,6 +26222,9 @@
       },
       "stopComplete": "وضع علامة مكتمل",
       "stopCompleted": "مكتمل",
+      "stopSkip": "تخطي المحطة",
+      "stopSkipped": "تم تخطيها",
+      "stopSkipReason": "لماذا تتخطى هذه المحطة؟ (اختياري)",
       "stopMoveUp": "نقل المحطة لأعلى",
       "stopMoveDown": "نقل المحطة لأسفل",
       "stopAdd": "إضافة محطة",
@@ -26249,7 +26293,7 @@
       "activeVehicle": "المركبة النشطة: {{vehicle}}",
       "noActiveVehicle": "لا توجد مركبة نشطة بعد. أضف مركبة أدناه وعيّنها نشطة.",
       "readinessTitle": "جاهزية المهام",
-      "readinessBody": "ما تحتاجه قبل أن تتمكن من استلام توصيلة. الصف الفاشل يمنع الاستلام عادةً، باستثناء المستند المنتهي، الذي لا يمنع أبدًا. بعض الصفوف تحتاج إلى توصيلة للتحقق منها، لذا تحقق من الجاهزية على العرض نفسه.",
+      "readinessBody": "ما تحتاجه قبل أن تتمكن من استلام توصيلة. الصف الفاشل يمنع الاستلام عادةً، بما في ذلك المستند المنتهي، الذي يمنع الاستلام حتى يتم تجديده والتحقق منه. بعض الصفوف تحتاج إلى توصيلة للتحقق منها، لذا تحقق من الجاهزية على العرض نفسه.",
       "profileTitle": "سعة السائق",
       "profileBody": "سعة مركبتك وتاريخ انتهاء التأمين ونافذة التوفر الخاصة بك. تسري التغييرات على التوصيلة التالية التي تستلمها، ولا تغيّر الموافقة أبدًا.",
       "profileSave": "حفظ السعة",
@@ -27011,7 +27055,9 @@
     },
     "messages": {
       "success": "تم استلام طلب الفرع.",
-      "submitFailed": "تعذر إرسال طلب الفرع."
+      "submitFailed": "تعذر إرسال طلب الفرع.",
+      "identityBlocked": "أكمل التحقق من الهوية قبل تقديم طلب امتياز.",
+      "verifyIdentity": "إكمال التحقق من الهوية"
     },
     "heroCardsFallback": [
       "مراجعة حسب الإقليم",
@@ -29150,6 +29196,19 @@
       "position_one": "مقتصر على مراكزك ({{count}} كيان).",
       "position_other": "مقتصر على مراكزك ({{count}} كيانات)."
     },
+    "freshness": {
+      "current": "الأرقام اعتبارًا من {{date}}.",
+      "partialTitle": "قد تكون بعض الأرقام غير مكتملة",
+      "partialCopy": "تعذّر تحميل {{sources}}، لذا قد لا تكون الأرقام المعروضة صفرًا قيمًا حقيقية.",
+      "sources": {
+        "users": "إجماليات المستخدمين",
+        "helper_profiles": "ملفات المساعدين",
+        "jobs": "المهام",
+        "platform_ledger": "الإيرادات",
+        "subscriptions": "الاشتراكات",
+        "payouts": "المدفوعات"
+      }
+    },
     "entityReporting": {
       "title": "تقارير الكيانات",
       "help": "الكيانات التي يغطيها جمهور تقاريرك، ومراكزك النشطة في كل منها.",
@@ -29246,7 +29305,9 @@
         "adminRole": "الوصول إلى التقارير — أسئلة حول جمهورك ومجموعات البيانات",
         "noAdminOnRecord": "لا يوجد مسؤول تقارير مسجّل",
         "openMessages": "فتح الرسائل"
-      }
+      },
+      "showing": "عرض {{shown}} من أصل {{total}} جهة",
+      "showMore": "عرض المزيد"
     }
   },
   "healthAlertsDashboard": {
@@ -39747,6 +39808,10 @@
   "adminFranchiseLaunchChecklist": "قائمة تحقق الإطلاق",
   "adminFranchiseLaunchProgress": "تقدم الإطلاق",
   "adminFranchiseLaunchReadiness": "جاهزية الإطلاق",
+  "adminFranchiseLaunchRequested": "تم طلب الإطلاق",
+  "adminFranchiseLaunchRequestedBy": "طلب {{email}} الإطلاق في {{date}}. يجب أن يوافق عليه مشرف ثانٍ.",
+  "adminFranchiseApproveLaunch": "اعتماد الإطلاق",
+  "adminFranchiseLaunchAwaitingSecond": "أنت من طلب هذا الإطلاق. يجب أن يوافق عليه مشرف ثانٍ.",
   "adminFranchiseLaunchedStores": "المتاجر المُطلَقة",
   "adminFranchiseLaunchedStoresHint": "الطلبات التي تم تحويلها بالفعل إلى شركات.",
   "adminFranchiseLeadCreated": "تم إنشاء عميل الامتياز المحتمل",
@@ -40980,7 +41045,8 @@
     "bannerText": "مخفية عن الجمهور بواسطة {{name}}، {{date}}",
     "bannerTextUnknown": "مخفية عن الجمهور",
     "bannerRestore": "استعادة",
-    "bannerRestoring": "جارٍ الاستعادة..."
+    "bannerRestoring": "جارٍ الاستعادة...",
+    "bannerRestoreFailed": "تعذّرت استعادة هذه الصفحة. يُرجى المحاولة مرة أخرى."
   },
   "siteLinks": {
     "pageTitle": "روابط الموقع",
@@ -45170,6 +45236,9 @@
     "statusDeclined": "مرفوض",
     "statusRefunded": "مُسترد",
     "statusCancelled": "ملغى",
+    "statusReturn_shipped": "أُعيد شحنه",
+    "statusReceived": "مستلم",
+    "statusReplacement_shipped": "تم شحن البديل",
     "approve": "قبول",
     "decline": "رفض",
     "notePlaceholder": "ملاحظة للسجل (اختياري)",

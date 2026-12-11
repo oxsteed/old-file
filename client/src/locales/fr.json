@@ -1088,6 +1088,11 @@
     "siteContact": "Contact sur place",
     "bookedBy": "Réservé par",
     "convertedJob": "Travail converti",
+    "tool": "Outil",
+    "renter": "Locataire",
+    "owner": "Propriétaire",
+    "rentalDates": "Dates de location",
+    "totalPrice": "Prix total",
     "scheduled": "Planifié",
     "cancellationReason": "Raison d’annulation",
     "noAppointment": "Aucun rendez-vous pour l’instant.",
@@ -4336,6 +4341,8 @@
     "backToProfile": "Retour au profil",
     "pendingTitle": "Vérification en cours...",
     "pendingSubtitle": "En attente de confirmation de votre identité par Didit. Cela prend généralement quelques secondes.",
+    "waitingSubtitle": "Nous attendons toujours la confirmation de Didit. Cela peut prendre quelques minutes si la vérification est toujours en cours.",
+    "checkAgain": "Vérifier à nouveau",
     "verifiedTitle": "Identité vérifiée",
     "verifiedSubtitle": "Redirection vers votre tableau de bord...",
     "verifiedToast": "Identité vérifiée !",
@@ -9006,6 +9013,7 @@
       "downloadCaseRecord": "Télécharger le dossier complet, avec les notes internes",
       "caseRecord": "Dossier du cas",
       "linkedBookingTitle": "Réservation liée",
+      "linkedToolBookingTitle": "Location d'outil liée",
       "retryFailedNotifications": "Mettre en file les notifications échouées pour une nouvelle tentative immédiate",
       "retrying": "Nouvelle tentative…",
       "retryEmail": "Réessayer l’e-mail",
@@ -13230,7 +13238,7 @@
     "topUpTitle": "Noter un montant prévu",
     "topUpAmount": "Montant",
     "topUpSubmit": "Noter un montant",
-    "topUpNote": "Cela met seulement votre plan à jour. Aucun argent ne bouge et rien n'est mis de côté.",
+    "topUpNote": "Ce montant est retenu en Crédit OxSteed jusqu'à l'embauche pour le travail ou l'annulation du plan. Il n'est pas encore dépensé.",
     "suggestionsTitle": "Besoins suggérés",
     "suggestionRepeat": "Planifier à nouveau : {{title}} (il y a {{days}} jours)",
     "findHelper": "Trouver un aide",
@@ -14008,6 +14016,7 @@
       "status": {
         "open": "Ouvert",
         "underReview": "En revue",
+        "appealPending": "Appel en attente",
         "resolved": "Résolu",
         "closed": "Ferm?"
       },
@@ -18533,7 +18542,7 @@
     "blockedTimeTitle": "Temps réservé pour votre travail",
     "noSlotFound": "Date non définie, ils étaient disponibles quand vous en aviez besoin.",
     "feeTitle": "Frais de reconnaissance pour annulation",
-    "feeExplain": "C'est 10 % du budget du travail (plafonné à 100 $). Cela va directement à {{helper}} pour reconnaître le temps bloqué et le travail qu'ils ont peut-être refusé.",
+    "feeExplain": "Cela représente {{pct}} % du plafond d'annulation de 10 % (plafonné à 100 $). Cela va directement à {{helper}} pour reconnaître le temps bloqué et le travail qu'ils ont peut-être refusé.",
     "feePhilosophy": "C'est la reconnaissance de l'impact sur leur subsistance, pas une amende de la plateforme.",
     "feeZeroAdvance": "Aucun frais. Vous annulez plus de 3 jours à l'avance, leur laissant le temps de se réorganiser.",
     "feeZeroOffPlatform": "Aucun frais OxSteed car ce travail utilise un mode de paiement hors plateforme.",
@@ -21728,6 +21737,8 @@
       "acceptanceConfirmDecline": "Confirmer le refus",
       "acceptanceCancel": "Annuler",
       "acceptanceFailed": "Impossible d'enregistrer votre réponse. Veuillez réessayer.",
+      "acceptanceIdentityBlocked": "Terminez la vérification d'identité avant d'accepter cette attribution de territoire.",
+      "acceptanceVerifyIdentity": "Terminer la vérification d'identité",
       "acceptanceReasonRequired": "Ajoutez un court motif pour que le siège sache pourquoi.",
       "acceptanceAwaitingOperator": "L'opérateur désigné n'a pas encore répondu.",
       "acceptanceDecidedLabel": "Décidé",
@@ -24989,6 +25000,16 @@
       "earningsAccruedLabel": "Gains accumulés",
       "earningsPaidLabel": "Gains payés",
       "adjustmentsLabel": "Ajustements",
+      "adjustmentsNetLabel": "Ajustements (nets)",
+      "payoutsByStatusTitle": "Paiements par statut",
+      "payoutsByStatusEmpty": "Aucun paiement cette semaine.",
+      "payoutStatuses": {
+        "accrued": "Accumulé",
+        "approved": "Approuvé",
+        "paid": "Payé",
+        "voided": "Annulé"
+      },
+      "payoutStatusCount": "{{count}} paiements",
       "exceptionsLabel": "Exceptions",
       "availabilityLabel": "Disponibilité",
       "jobsTitle": "Missions",
@@ -25238,6 +25259,7 @@
       "audit": "Journal d'audit",
       "availableFrom": "Disponible à partir du",
       "availableUntil": "Disponible jusqu'au",
+      "availabilityWindowInvalid": "La disponibilité doit commencer avant de se terminer. Corrigez les dates puis enregistrez à nouveau.",
       "basePayment": "Paiement de base",
       "cancelDelivery": "Annuler la livraison",
       "cancelHint": "L'annulation libère la mission et notifie l'autre partie. Cette action est irréversible.",
@@ -25251,6 +25273,7 @@
       "cargoLengthIn": "Longueur de chargement (po)",
       "cargoWidthIn": "Largeur de chargement (po)",
       "checkPayment": "Vérifier le paiement",
+      "conflict": "Quelque chose a changé pendant que vous travailliez. Actualisez et réessayez.",
       "confirmCancel": "Confirmer l'annulation",
       "editDriver": "Modifier le chauffeur",
       "eta": "Heure d'arrivée estimée",
@@ -25262,6 +25285,7 @@
       "fragileSupported": "Accepte les articles fragiles",
       "insuranceAcknowledged": "Assurance confirmée",
       "insuranceExpiresAt": "Expiration de l'assurance",
+      "insuranceExpired": "L'expiration de l'assurance doit être dans le futur. Saisissez une date ultérieure puis enregistrez à nouveau.",
       "intakeWindows": "Les créneaux d'enlèvement et de livraison doivent être futurs et dans l'ordre.",
       "issueType": "Type de problème",
       "localTime": "Les heures sont dans votre fuseau horaire local ({{zone}}).",
@@ -25390,7 +25414,8 @@
         "insurance_expired": "Assurance expirée",
         "availability_not_started": "Disponibilité pas encore commencée",
         "availability_ended": "Disponibilité terminée",
-        "documents_expired": "Document expiré"
+        "documents_expired": "Document expiré",
+        "didit_required": "Vérification d'identité (Didit) non terminée"
       },
       "unavailableReasons": {
         "no_answer": "Sans réponse",
@@ -25701,6 +25726,7 @@
       "capacityPieces": "Colis : {{committed}} sur {{max}}",
       "capacityPayload": "Charge : {{committed}} lb sur {{max}} lb",
       "capacityAvailability": "Disponibilité",
+      "capacityDidit": "Vérification d'identité",
       "capacityServiceArea": "Zone de service",
       "capacityReady": "Prêt",
       "capacityNotReady": "Pas prêt",
@@ -25746,6 +25772,7 @@
       "deviceStrandsSubtitle": "Actions hors ligne en attente et points non envoyés restés sur un appareil que le conducteur a quitté ou déclaré perdu. Rapprochez chaque mission pour que rien ne se perde en silence.",
       "deviceStrandsEmpty": "Aucun travail bloqué à rapprocher.",
       "deviceStrandsSummary": "{{actions}} action(s) en attente · {{points}} point(s) non envoyé(s)",
+      "deviceStrandsUnaccounted": "File non comptabilisée : cet appareil a été perdu avec une mission en cours, et ses actions en attente sont inconnues. Vérifiez la mission avant de rapprocher.",
       "deviceStrandsNote": "Mesure prise",
       "deviceStrandsNoteHint": "Resaisi, déjà synchronisé ou confirmé perdu — qu’est-il advenu des actions bloquées ?",
       "deviceStrandsReconcile": "Marquer comme rapproché",
@@ -26115,7 +26142,10 @@
         "supportHint": "Contactez le support livraison au sujet de cet envoi.",
         "backHome": "Retour à l'accueil OxSteed",
         "documentsTitle": "Documents de livraison",
-        "documentsEmpty": "Aucun document partagé pour cette livraison."
+        "documentsEmpty": "Aucun document partagé pour cette livraison.",
+      "exceptionTitle": "Problème de livraison",
+      "exceptionBody": "Il y a un problème en cours avec cette livraison : {{issue}}. Nous y travaillons.",
+      "exceptionReturned": "Le colis est en cours de retour vers l'expéditeur."
       },
       "milestones": {
         "placed": "Livraison demandée",
@@ -26141,6 +26171,17 @@
       "verified": "Conducteur vérifié",
       "pendingTitle": "Approbation en attente",
       "pendingBody": "Votre profil de conducteur a été envoyé. Les opérations l'examineront bientôt et vous pourrez accepter des livraisons une fois approuvé.",
+      "diditStatus": "Vérification d'identité : {{status}}",
+      "diditStatuses": {
+        "verified": "Vérifiée",
+        "pending": "En attente",
+        "skipped": "Ignorée",
+        "failed": "Échouée",
+        "duplicate": "Doublon",
+        "expired": "Expirée"
+      },
+      "diditRequiredBody": "L'approbation nécessite aussi une vérification d'identité. Terminez la vérification d'identité, puis les opérations pourront approuver votre profil.",
+      "diditStart": "Vérifier mon identité",
       "workTitle": "Livraisons que vous prenez",
       "offerExpiresHours": "L’offre expire dans {{hours}} h {{minutes}} min",
       "offerExpiresMinutes": "L’offre expire dans {{minutes}} min",
@@ -26170,6 +26211,9 @@
       },
       "stopComplete": "Marquer comme terminée",
       "stopCompleted": "Terminée",
+      "stopSkip": "Ignorer cet arrêt",
+      "stopSkipped": "Ignoré",
+      "stopSkipReason": "Pourquoi ignorer cet arrêt ? (facultatif)",
       "stopMoveUp": "Déplacer l'arrêt vers le haut",
       "stopMoveDown": "Déplacer l'arrêt vers le bas",
       "stopAdd": "Ajouter un arrêt",
@@ -26238,7 +26282,7 @@
       "activeVehicle": "Véhicule actif : {{vehicle}}",
       "noActiveVehicle": "Aucun véhicule actif pour le moment. Ajoutez un véhicule ci-dessous et activez-le.",
       "readinessTitle": "Préparation aux missions",
-      "readinessBody": "Ce qu’il faut avant de pouvoir prendre une livraison. Une ligne en échec bloque généralement l’acceptation, sauf un document expiré, qui ne bloque jamais. Certaines lignes nécessitent une livraison pour être vérifiées, alors vérifiez votre préparation sur l’offre elle-même.",
+      "readinessBody": "Ce qu’il faut avant de pouvoir prendre une livraison. Une ligne en échec bloque généralement l’acceptation, y compris un document expiré, qui bloque l’acceptation jusqu’à son renouvellement et sa vérification. Certaines lignes nécessitent une livraison pour être vérifiées, alors vérifiez votre préparation sur l’offre elle-même.",
       "profileTitle": "Capacité du chauffeur",
       "profileBody": "La capacité de votre véhicule, l’expiration de votre assurance et votre fenêtre de disponibilité. Les modifications s’appliquent à la prochaine livraison acceptée et ne changent jamais votre approbation.",
       "profileSave": "Enregistrer la capacité",
@@ -27000,7 +27044,9 @@
     },
     "messages": {
       "success": "Demande de franchise reçue.",
-      "submitFailed": "Impossible de soumettre la demande de franchise."
+      "submitFailed": "Impossible de soumettre la demande de franchise.",
+      "identityBlocked": "Terminez la vérification d'identité avant de déposer une demande de franchise.",
+      "verifyIdentity": "Terminer la vérification d'identité"
     },
     "heroCardsFallback": [
       "Revue par territoire",
@@ -29139,6 +29185,19 @@
       "position_one": "Limité à vos positions ({{count}} entité).",
       "position_other": "Limité à vos positions ({{count}} entités)."
     },
+    "freshness": {
+      "current": "Chiffres au {{date}}.",
+      "partialTitle": "Certains chiffres peuvent être incomplets",
+      "partialCopy": "{{sources}} n’ont pas pu être chargés, donc les chiffres affichés à zéro peuvent ne pas être des valeurs réelles.",
+      "sources": {
+        "users": "Totaux des utilisateurs",
+        "helper_profiles": "Profils des aides",
+        "jobs": "Missions",
+        "platform_ledger": "Revenus",
+        "subscriptions": "Abonnements",
+        "payouts": "Paiements"
+      }
+    },
     "entityReporting": {
       "title": "Rapports des entités",
       "help": "Les entités couvertes par votre audience de rapports et vos participations actives dans chacune.",
@@ -29235,7 +29294,9 @@
         "adminRole": "Accès aux rapports — questions sur votre audience et vos jeux de données",
         "noAdminOnRecord": "Aucun administrateur de rapports enregistré",
         "openMessages": "Ouvrir les messages"
-      }
+      },
+      "showing": "Affichage de {{shown}} entités sur {{total}}",
+      "showMore": "Afficher plus"
     }
   },
   "healthAlertsDashboard": {
@@ -39620,6 +39681,10 @@
   "adminFranchiseLaunchChecklist": "Liste de vérification de lancement",
   "adminFranchiseLaunchProgress": "Progrès du lancement",
   "adminFranchiseLaunchReadiness": "Préparation au lancement",
+  "adminFranchiseLaunchRequested": "Lancement demandé",
+  "adminFranchiseLaunchRequestedBy": "Lancement demandé par {{email}} le {{date}}. Un deuxième administrateur doit l'approuver.",
+  "adminFranchiseApproveLaunch": "Approuver le lancement",
+  "adminFranchiseLaunchAwaitingSecond": "Vous avez demandé ce lancement. Un deuxième administrateur doit l’approuver.",
   "adminFranchiseLaunchedStores": "Boutiques lancées",
   "adminFranchiseLaunchedStoresHint": "Candidatures déjà converties en business.",
   "adminFranchiseLeadCreated": "Prospect de franchise créé",
@@ -40853,7 +40918,8 @@
     "bannerText": "Masquée au public par {{name}}, {{date}}",
     "bannerTextUnknown": "Masquée au public",
     "bannerRestore": "Restaurer",
-    "bannerRestoring": "Restauration..."
+    "bannerRestoring": "Restauration...",
+    "bannerRestoreFailed": "Impossible de restaurer cette page. Veuillez réessayer."
   },
   "siteLinks": {
     "pageTitle": "Liens du site",
@@ -45040,6 +45106,9 @@
     "statusDeclined": "Refusée",
     "statusRefunded": "Remboursée",
     "statusCancelled": "Annulée",
+    "statusReturn_shipped": "Renvoyé",
+    "statusReceived": "Reçu",
+    "statusReplacement_shipped": "Remplacement expédié",
     "approve": "Approuver",
     "decline": "Refuser",
     "notePlaceholder": "Note pour le dossier (facultatif)",

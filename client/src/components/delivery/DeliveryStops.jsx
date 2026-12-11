@@ -78,7 +78,7 @@ function stopLabel(stop, t) {
   return `${stop.stop_order}. ${t(`delivery.driver.stopTypes.${stop.stop_type}`)}`;
 }
 
-export default function DeliveryStops({ job, stops, warnings, isAssigned, isOwner, t, date, busy, onComplete, onMove, onAdd, onNote }) {
+export default function DeliveryStops({ job, stops, warnings, isAssigned, isOwner, t, date, busy, onComplete, onSkip, onMove, onAdd, onNote }) {
   const [form, setForm] = useState({ stopType: 'dropoff', address: '', city: '', state: '', country: '', contactName: '', contactPhone: '', instructions: '', windowStart: '', windowEnd: '' });
   const [noteDrafts, setNoteDrafts] = useState({});
   const [formOpen, setFormOpen] = useState(false);
@@ -155,7 +155,7 @@ export default function DeliveryStops({ job, stops, warnings, isAssigned, isOwne
                       : t('delivery.driver.windowExpiredShort', { minutes: warning.minutesOverdue })}
                   </p>
                 )}
-                {done && <p>{t('delivery.driver.stopCompleted')}</p>}
+                {done && <p>{stop.status === 'skipped' ? t('delivery.driver.stopSkipped') : t('delivery.driver.stopCompleted')}</p>}
                 <NavigationLinks stop={stop} t={t} />
               </div>
               {isAssigned && !done && (
@@ -163,6 +163,11 @@ export default function DeliveryStops({ job, stops, warnings, isAssigned, isOwne
                   <button type="button" className="delivery-button delivery-button--primary" disabled={busy} onClick={() => onComplete(stop.id)} data-track="ui.68852bb3d7.2">
                     {t('delivery.driver.stopComplete')}
                   </button>
+                  {onSkip && (
+                    <button type="button" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => onSkip(stop.id)} data-track="ui.68852bb3d7.12">
+                      {t('delivery.driver.stopSkip')}
+                    </button>
+                  )}
                   <button type="button" className="delivery-button delivery-button--secondary" disabled={busy || stop.stop_order <= 1} onClick={() => move(stop, -1)} aria-label={t('delivery.driver.stopMoveUp')} data-track="ui.68852bb3d7.3">
                     ↑
                   </button>

@@ -518,7 +518,7 @@ async function getOrderStats(req, res) {
   }
 }
 
-const RETURN_STATUSES = ['requested', 'approved', 'declined', 'refunded', 'cancelled'];
+const RETURN_STATUSES = ['requested', 'approved', 'declined', 'return_shipped', 'received', 'replacement_shipped', 'refunded', 'cancelled'];
 
 function parseReturnListPaging(req) {
   const parsedLimit = Number.parseInt(String(req.query.limit ?? 20), 10);
@@ -531,7 +531,7 @@ function parseReturnListPaging(req) {
 
 // G1-B6 (D-674): the admin return queue. Every return request in the
 // system, newest first, with an optional ?status= filter (one of the
-// five statuses on order_return_requests; anything else is ignored and
+// eight statuses on order_return_requests; anything else is ignored and
 // lists all). Visibility only plus the decide endpoint below; deciding
 // a return never refunds — refunds stay in the money-approvals flow.
 async function listReturnRequests(req, res) {

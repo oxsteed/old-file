@@ -25,14 +25,21 @@ const { jobCompletionRate, jobCompletionRateAllTime } = require('../analytics/op
 const PERIODS = metricsRegistry.PERIOD_INTERVAL;
 
 // ── Fail-open helpers ────────────────────────────────────────────────────
+// G14 (D-1928/D-1929): safeQuery still fails open to [] so the dashboard
+// never hard-errors on a fresh or partial deployment — but a skipped query
+// used to be indistinguishable from a real zero. Callers that feed a KPI
+// pass an onError so the failure is recorded against its source instead;
+// getKpis reports those sources in the freshness stamp, and the client
+// warns instead of presenting the zeros as real values.
 const safeInt   = (v) => parseInt(v  ?? 0, 10)  || 0;
 const safeFlt   = (v) => parseFloat(v ?? 0)     || 0;
-const safeQuery = async (sql, params = []) => {
+const safeQuery = async (sql, params = [], onError) => {
   try {
     const { rows } = await pool.query(sql, params);
     return rows;
   } catch (e) {
     logger.warn('[investor] query skipped', { msg: e.message });
+    if (typeof onError === 'function') onError(e);
     return [];
   }
 };
@@ -89,11 +96,12 @@ const PLATFORM_WIDE_KPI_KEYS = Object.freeze([
 // marketplace activity is the activity of its owner account — jobs the
 // owner posts as a customer, ledger rows tied to that user or those
 // jobs, subscriptions and payouts of that user.
-async function positionOwnerIds(entityIds) {
+async function positionOwnerIds(entityIds, onError) {
   if (!entityIds.length) return [];
   const rows = await safeQuery(
     `SELECT user_id FROM businesses WHERE id = ANY($1::int[]) AND user_id IS NOT NULL`,
     [entityIds],
+    onError,
   );
   return rows.map((r) => String(r.user_id)).filter(Boolean);
 }
@@ -122,12 +130,13 @@ async function scopedCompletionRate(ownerIds, interval) {
 // G-45 (D-1320): the scoped GMV, mirroring the investor_gmv_cents
 // definition (financialMetrics): completed, non-deleted jobs' recorded
 // final prices, USD slice, restricted to the position owners' jobs.
-async function scopedGmvCents(ownerIds) {
+async function scopedGmvCents(ownerIds, onError) {
   const [row] = await safeQuery(
     `SELECT COALESCE(SUM(final_price_cents),0)::BIGINT AS gmv_cents
        FROM jobs WHERE status='completed' AND deleted_at IS NULL
          AND UPPER(currency_code) = 'USD' AND client_id = ANY($1::uuid[])`,
     [ownerIds],
+    onError,
   );
   return safeInt(row?.gmv_cents);
 }
@@ -165,7 +174,22 @@ exports.getKpis = async (req, res) => {
     // legacy investor roles with no audience) keep the platform totals.
     const scope = reportingScope(req);
     const scoped = scope.type === 'position';
-    const ownerIds = scoped ? await positionOwnerIds(scope.entityIds) : null;
+    // G14 (D-1928/D-1929): the freshness stamp for this KPI read. A
+    // source is unavailable when its table is missing or its query was
+    // skipped; the stamp says when the numbers were computed and which
+    // sources are behind them, so the client can warn instead of showing
+    // fail-open zeros as real values. The users query has no tableExists
+    // guard (the table is assumed present), so its failure is tracked
+    // through safeQuery instead.
+    const computedAt = new Date().toISOString();
+    const unavailableSources = new Set();
+    const noteUnavailable = (source) => () => { unavailableSources.add(source); };
+    // Every scoped number is computed from the position owners; if owner
+    // resolution itself fails, all of them read as scoped zeros.
+    const noteOwnersUnavailable = () => {
+      for (const source of ['jobs', 'platform_ledger', 'subscriptions', 'payouts']) unavailableSources.add(source);
+    };
+    const ownerIds = scoped ? await positionOwnerIds(scope.entityIds, noteOwnersUnavailable) : null;
 
     const [hasLedger, hasSubs, hasJobs, hasHP, hasPayouts] = await Promise.all([
       tableExists('platform_ledger'),
@@ -174,6 +198,11 @@ exports.getKpis = async (req, res) => {
       tableExists('helper_profiles'),
       tableExists('payouts'),
     ]);
+    if (!hasLedger) unavailableSources.add('platform_ledger');
+    if (!hasSubs) unavailableSources.add('subscriptions');
+    if (!hasJobs) unavailableSources.add('jobs');
+    if (!hasHP) unavailableSources.add('helper_profiles');
+    if (!hasPayouts) unavailableSources.add('payouts');
 
     // ── Users ──────────────────────────────────────────────────────────
     const [userRows] = await safeQuery(`
@@ -186,7 +215,7 @@ exports.getKpis = async (req, res) => {
                            AND created_at <  now() - $1::interval)                                                 AS new_users_prev,
         COUNT(*) FILTER (WHERE role NOT IN ('admin','super_admin') AND email_verified = TRUE)                      AS verified_users
       FROM users
-    `, [cur, prevInterval]);
+    `, [cur, prevInterval], noteUnavailable('users'));
 
     // ── Helper quality ─────────────────────────────────────────────────
     let verified_helpers = 0, avg_helper_rating = null;
@@ -196,7 +225,7 @@ exports.getKpis = async (req, res) => {
           COUNT(*) FILTER (WHERE is_identity_verified = TRUE OR is_background_checked = TRUE) AS verified,
           ROUND(AVG(avg_rating) FILTER (WHERE total_reviews >= 3), 2)                         AS avg_rating
         FROM helper_profiles
-      `);
+      `, undefined, noteUnavailable('helper_profiles'));
       verified_helpers  = safeInt(hpRow?.verified);
       avg_helper_rating = hpRow?.avg_rating ? safeFlt(hpRow.avg_rating) : null;
     }
@@ -223,7 +252,7 @@ exports.getKpis = async (req, res) => {
         -- Soft-deleted jobs are excluded, matching the super-admin dashboard
         -- and the metrics registry.
         WHERE deleted_at IS NULL ${jobFilter}
-      `, jobParams);
+      `, jobParams, noteUnavailable('jobs'));
       open_jobs       = safeInt(jr?.open_jobs);
       active_jobs     = safeInt(jr?.active_jobs);
       completed_jobs  = safeInt(jr?.completed_jobs);
@@ -273,7 +302,7 @@ exports.getKpis = async (req, res) => {
     if (hasSubs) {
       const subParams = scoped ? [ownerIds] : [];
       const subFilter = scoped ? `AND user_id = ANY($1::uuid[])` : '';
-      const [sr] = await safeQuery(`SELECT COUNT(*) AS cnt FROM subscriptions WHERE status = 'active' ${subFilter}`, subParams);
+      const [sr] = await safeQuery(`SELECT COUNT(*) AS cnt FROM subscriptions WHERE status = 'active' ${subFilter}`, subParams, noteUnavailable('subscriptions'));
       active_subs = safeInt(sr?.cnt);
     }
 
@@ -283,7 +312,7 @@ exports.getKpis = async (req, res) => {
     if (hasJobs) {
       // G-45 (D-1320): the position owners' completed jobs only.
       gmv_cents = scoped
-        ? await scopedGmvCents(ownerIds)
+        ? await scopedGmvCents(ownerIds, noteUnavailable('jobs'))
         : await metricsRegistry.investorGmvCents(pool, 'USD');
     }
 
@@ -311,7 +340,7 @@ exports.getKpis = async (req, res) => {
         SELECT COALESCE(SUM(CASE WHEN amount_cents IS NOT NULL THEN amount_cents
                                  ELSE CAST(amount * 100 AS BIGINT) END), 0) AS total
         FROM payouts WHERE status = 'pending' ${payoutFilter}
-      `, payoutParams);
+      `, payoutParams, noteUnavailable('payouts'));
       pending_payouts_cents = safeInt(pr?.total);
     }
 
@@ -367,6 +396,17 @@ exports.getKpis = async (req, res) => {
             platformWide: [...PLATFORM_WIDE_KPI_KEYS],
           }
         : PLATFORM_WIDE_SCOPE,
+      // G14 (D-1928/D-1929): the freshness stamp for this read. `current`
+      // means every source table was present and every KPI query ran, so
+      // the numbers are live as of computedAt. `partial` means at least
+      // one source was missing or skipped, so a zero in the payload may
+      // be a missing source, not a real value; the client warns instead
+      // of presenting the figures as complete.
+      freshness: {
+        computedAt,
+        state: unavailableSources.size === 0 ? 'current' : 'partial',
+        unavailableSources: [...unavailableSources],
+      },
     });
   } catch (err) {
     logger.error('[investor] getKpis error', { err: err.message });

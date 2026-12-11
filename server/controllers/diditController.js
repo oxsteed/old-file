@@ -31,6 +31,13 @@ const DIDIT_DAILY_MINT_CAP = () => {
   return Number.isFinite(raw) && raw >= 1 ? raw : 10;
 };
 const DIDIT_TERMINAL_STATUSES = ['failed', 'declined', 'expired', 'abandoned', 'canceled', 'cancelled', 'duplicate', 'skipped'];
+// G13-A3-R1 (D-1926): the provider session lifetime. Didit documents 7
+// days as the default; the workflow's own expiration setting lives in
+// the console and cannot be read from the API, so a session minted
+// without a provider-returned expiry is treated as dead 7 days after
+// mint. The create response returns `expires_at`; that value is exact
+// and wins whenever present.
+const DIDIT_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 function diditAlreadyVerified(existing) {
   return Boolean(existing && (existing.identity_verified || existing.id_verified || isDiditIdentitySatisfied({
     didit_status: existing.didit_status,
@@ -46,16 +53,62 @@ function requireDiditPayload(data) {
   if (!sessionId || !sessionToken || !/^https:\/\//i.test(verificationUrl)) {
     throw new AppError('Identity verification is temporarily unavailable', 503, 'didit_session_unavailable');
   }
-  return { sessionId, sessionToken, verificationUrl };
+  // G13-A3-R1 (D-1926): the provider returns `expires_at` for the
+  // session; keep it when it parses, so the mint can store the exact
+  // expiry instead of assuming the default TTL. Absent or unparseable
+  // means "no provider expiry" — the mint falls back to the TTL.
+  const rawExpiry = typeof data?.expires_at === 'string' ? data.expires_at.trim() : '';
+  const expiresAt = rawExpiry && Number.isFinite(Date.parse(rawExpiry))
+    ? new Date(rawExpiry).toISOString()
+    : null;
+  return { sessionId, sessionToken, verificationUrl, ...(expiresAt ? { expiresAt } : {}) };
+}
+// G13-A3-R1 (D-1926): true when the stored payload carries an expiry
+// that has passed. The provider session is dead even though no expiry
+// webhook arrived; the caller must mint fresh instead of reusing it.
+function diditStoredExpiryPassed(existing) {
+  if (!existing?.didit_session_payload_ciphertext) return false;
+  try {
+    const saved = JSON.parse(decrypt(existing.didit_session_payload_ciphertext));
+    const expiry = saved?.expiresAt || saved?.expires_at;
+    return Boolean(expiry) && Number.isFinite(Date.parse(expiry)) && Date.parse(expiry) <= Date.now();
+  } catch {
+    return false;
+  }
+}
+// G13-A3-R1 (D-1926): payloads minted before the expiry was stored carry
+// no expiry to check. Their age comes from the mints ledger instead: a
+// session older than the provider TTL is dead even without a webhook.
+// No mint row means the age cannot be proven here (the backfill
+// migration terminalizes those rows); reuse stands.
+async function diditLegacySessionExpired(client, userId, sessionId) {
+  const { rows } = await client.query(
+    `SELECT minted_at FROM didit_session_mints WHERE user_id = $1 AND session_id = $2 ORDER BY minted_at DESC LIMIT 1`,
+    [userId, sessionId]
+  );
+  const mintedAt = rows[0]?.minted_at;
+  if (!mintedAt) return false;
+  return Date.now() - new Date(mintedAt).getTime() > DIDIT_SESSION_TTL_MS;
+}
+async function diditReusableSession(client, existing, userId) {
+  const saved = diditReusablePayload(existing);
+  if (!saved) return null;
+  const expiry = saved.expiresAt || saved.expires_at;
+  if (!expiry && existing?.didit_session_id
+    && await diditLegacySessionExpired(client, userId, existing.didit_session_id)) return null;
+  return saved;
 }
 // Reuse an open session only when its saved payload (URL/token) is
 // present. Sessions created before migration 99988, or whose payload
 // was cleared (e.g. a skipped status), have no URL to hand back; reusing
 // them returned an empty session the client could never open, so a
 // fresh session is created instead.
+// G13-A3-R1: a stored expiry in the past also refuses reuse — the
+// provider session is dead even though no expiry webhook arrived.
 function diditReusablePayload(existing) {
   if (!existing?.didit_session_id || !existing.didit_session_payload_ciphertext
     || DIDIT_TERMINAL_STATUSES.includes(String(existing.didit_status).toLowerCase())) return null;
+  if (diditStoredExpiryPassed(existing)) return null;
   try {
     const saved = JSON.parse(decrypt(existing.didit_session_payload_ciphertext));
     return (saved && (saved.verificationUrl || saved.verification_url)) ? saved : null;
@@ -91,7 +144,7 @@ async function createSession(req, res) {
           status: 'verified',
         } };
       }
-      const saved = diditReusablePayload(existing);
+      const saved = await diditReusableSession(client, existing, userId);
       if (saved) return { statusCode: 200, body: diditReuseBody(existing, saved) };
       if ((await diditMintsToday(client, userId)) >= DIDIT_DAILY_MINT_CAP()) {
         return { statusCode: 429, body: {
@@ -134,7 +187,7 @@ async function createSession(req, res) {
       return res.status(502).json({ error: 'Failed to create Didit session' });
     }
     const diditData = await diditResponse.json();
-    const { sessionId, sessionToken, verificationUrl } = requireDiditPayload(diditData);
+    const { sessionId, sessionToken, verificationUrl, expiresAt } = requireDiditPayload(diditData);
 
     // Phase 2: store under the row lock, re-checking everything a
     // concurrent mint may have changed while the provider call ran.
@@ -151,7 +204,7 @@ async function createSession(req, res) {
           status: 'verified',
         } };
       }
-      const saved = diditReusablePayload(existing);
+      const saved = await diditReusableSession(client, existing, userId);
       if (saved) return { statusCode: 200, body: diditReuseBody(existing, saved) };
       if ((await diditMintsToday(client, userId)) >= DIDIT_DAILY_MINT_CAP()) {
         return { statusCode: 429, body: {
@@ -159,9 +212,14 @@ async function createSession(req, res) {
           message: 'Too many new verification sessions created today. Reuse the pending session or try again tomorrow.',
         } };
       }
+      // G13-A3-R1 (D-1926): store the session expiry with the payload so
+      // reuse can refuse a dead session even when the expiry webhook
+      // never arrives. The provider value is exact when present; the
+      // 7-day default TTL is the fallback.
+      const storedExpiresAt = expiresAt || new Date(Date.now() + DIDIT_SESSION_TTL_MS).toISOString();
       await client.query(
         `UPDATE users SET didit_session_id = $1, didit_status = 'pending', didit_session_payload_ciphertext=$3 WHERE id = $2`,
-        [sessionId, userId, encrypt(JSON.stringify({ verificationUrl, verification_url: verificationUrl, sessionToken, session_token: sessionToken }))]
+        [sessionId, userId, encrypt(JSON.stringify({ verificationUrl, verification_url: verificationUrl, sessionToken, session_token: sessionToken, expiresAt: storedExpiresAt, expires_at: storedExpiresAt }))]
       );
       await client.query(`INSERT INTO didit_session_mints(user_id, session_id) VALUES ($1, $2)`, [userId, sessionId]);
       return { statusCode: 200, body: {
@@ -193,7 +251,7 @@ async function getStatus(req, res) {
   try {
     const userId = req.user.id;
     const { rows: [user] } = await pool.query(
-      `SELECT didit_status, didit_verified_at, didit_session_id FROM users WHERE id = $1`,
+      `SELECT didit_status, didit_verified_at, didit_session_id, didit_session_payload_ciphertext FROM users WHERE id = $1`,
       [userId]
     );
 
@@ -201,8 +259,15 @@ async function getStatus(req, res) {
       return res.status(404).json({ error: 'User not found' });
     }
 
+    // G13-A3-R1 (D-1926): a pending session past its stored expiry reads
+    // as expired even when the webhook never arrived, so the panel offers
+    // a fresh start instead of polling a dead session. The row itself is
+    // left for the next create (which mints fresh) or the backfill.
+    const status = user.didit_status === 'pending' && diditStoredExpiryPassed(user)
+      ? 'expired'
+      : user.didit_status;
     return res.json({
-            status: user.didit_status,
+            status,
             hasSession: !!user.didit_session_id,
       verifiedAt: user.didit_verified_at,
     });

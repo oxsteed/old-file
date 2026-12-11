@@ -1007,9 +1007,19 @@ function formatPaymentMethod(type, identifier, language = 'en') {
 async function sendInvoiceEmail(invoice, recipientEmail, maxRetries = 3, language = 'en') {
   const { lang, copy } = getInvoiceCopy(language);
   const CLIENT_URL = process.env.CLIENT_URL || 'https://oxsteed.com';
-  const paymentLink = invoice.id
-    ? `${CLIENT_URL}/tool-rentals?rentalInvoiceId=${encodeURIComponent(invoice.id)}`
-    : `${CLIENT_URL}/invoices`;
+  // G11-A16 (D-1919): the CTA must land the renter on the booking's
+  // payment section, not on the browse page. My Bookings honors
+  // ?bookingId=<id>&openPayment=1 by switching to the renter's rentals
+  // tab, scrolling to that booking, and focusing its payment form. The
+  // invoice carries booking_id at the email site (invoiceController
+  // spreads the invoice row, which includes booking_id). Without a
+  // booking, keep the invoice deep link; without an invoice id either,
+  // fall back to the invoices list.
+  const paymentLink = invoice.booking_id
+    ? `${CLIENT_URL}/my-bookings?bookingId=${encodeURIComponent(invoice.booking_id)}&openPayment=1`
+    : invoice.id
+      ? `${CLIENT_URL}/tool-rentals?rentalInvoiceId=${encodeURIComponent(invoice.id)}`
+      : `${CLIENT_URL}/invoices`;
 
   let lastError = null;
   let attempt = 0;

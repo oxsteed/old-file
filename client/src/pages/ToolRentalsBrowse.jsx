@@ -359,13 +359,11 @@ function getInitialState() {
 }
 
 // ── Apply client-side filters that the backend doesn't support ──────────────
+// G11-A18: sub-types are NOT filtered here anymore — the server matches
+// them (?subTypes=) against every listing, so a match below the loaded
+// page is not hidden. The remaining filters are still client-side only.
 function applyClientFilters(tools, f) {
   return tools.filter((tool) => {
-    if (f.subTypes.length > 0) {
-      const haystack = `${tool.name || ''} ${tool.brand || ''} ${tool.model || ''} ${tool.description || ''}`.toLowerCase();
-      const matches = f.subTypes.some((st) => haystack.includes(st.toLowerCase()));
-      if (!matches) return false;
-    }
     if (f.conditions.length > 0) {
       const c = String(tool.condition || '').toLowerCase();
       const normalized = (c === 'new' || c === 'like new') ? 'excellent' : c;
@@ -534,6 +532,10 @@ const ToolRentalsBrowse = () => {
         category: f.categories[0] || undefined,
         priceMin: f.priceRange ? f.priceRange[0] : undefined,
         priceMax: f.priceRange && f.priceRange[1] < 9999 ? f.priceRange[1] : undefined,
+        // G11-A18: sub-types are matched server-side (browse ?subTypes=)
+        // so a match below the loaded page is not hidden. The client
+        // filter no longer re-checks them.
+        subTypes: f.subTypes.length ? f.subTypes.join(',') : undefined,
         // 562: only send a complete, valid range; a half-filled or
         // inverted range is ignored client-side (the server 400s it too).
         startDate: f.startDate && f.endDate && f.endDate > f.startDate ? f.startDate : undefined,

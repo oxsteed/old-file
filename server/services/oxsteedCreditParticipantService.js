@@ -196,9 +196,11 @@ function buildActivationChecklist(participant, { approvalRequested = false } = {
  * The idempotency key binds the participant, the new status, and the
  * row's updated_at, so a retry of the same transition replays silently
  * while a genuinely new transition (a new row, or a new updated_at)
- * notifies again. The localized template body is generic; the caller
- * appends the new state and what it means in English after it, the
- * same shape as the card-frozen reason append (D-362).
+ * notifies again. The localized template body is generic; a suspension
+ * or revocation notice appends the reason after it (`Reason: ...`, in
+ * the body and in `data.status_reason`), the same shape as the
+ * card-frozen reason append (D-362). G13-C1: the reason the admin stored
+ * on the transition is what the participant is told.
  */
 const PARTICIPANT_STATUS_NOTICE_COPY = {
   pending: 'Your application is now pending review. We will notify you when a decision is made.',
@@ -227,7 +229,7 @@ async function resolveParticipantUserIds(client, participant) {
   return [...new Set(ids)];
 }
 
-async function notifyParticipantStatusChange(participant, { previousStatus = null } = {}) {
+async function notifyParticipantStatusChange(participant, { previousStatus = null, reason = null } = {}) {
   try {
     const status = participant?.status;
     const copy = PARTICIPANT_STATUS_NOTICE_COPY[status];
@@ -236,12 +238,24 @@ async function notifyParticipantStatusChange(participant, { previousStatus = nul
     if (!userIds.length) return;
     const { sendNotification } = require('./notificationService');
     const updatedAt = participant.updatedAt ? new Date(participant.updatedAt).getTime() : 0;
+    // G13-C1: a suspension/revocation notice carries the reason, in the
+    // body and in the data (same shape as the card-frozen reason append,
+    // D-362). Other statuses have no reason to carry.
+    const trimmedReason = (status === 'suspended' || status === 'revoked')
+      ? normalizeString(reason, 500)
+      : '';
+    const body = trimmedReason ? `${copy}\nReason: ${trimmedReason}` : copy;
     for (const userId of userIds) {
       await sendNotification({
         userId,
         type: 'credit_participant_status_changed',
-        body: copy,
-        data: { participant_id: String(participant.participantId), status, previous_status: previousStatus || null },
+        body,
+        data: {
+          participant_id: String(participant.participantId),
+          status,
+          previous_status: previousStatus || null,
+          ...(trimmedReason ? { status_reason: trimmedReason } : {}),
+        },
         action_url: '/credit/apply',
         idempotencyKey: `credit-participant:${participant.participantId}:${status}:${updatedAt}`,
       });
@@ -639,6 +653,12 @@ async function decorateParticipants(rows) {
   // for all closed partners). The participant row itself is untouched.
   const closed = participants.filter((p) => p.partnerStatus === 'suspended' || p.partnerStatus === 'terminated');
   const changes = await getPartnerStatusChanges(closed.map((p) => p.partnerId));
+  // G13-C1: a directly-suspended/revoked participant's own reason + date,
+  // derived read-only from the latest suspension/revocation audit event
+  // (one query for all closed participants), mirroring the D-576 partner
+  // derivation above. The participant row itself is untouched.
+  const directlyClosed = participants.filter((p) => p.status === 'suspended' || p.status === 'revoked');
+  const ownChanges = await getParticipantStatusChanges(directlyClosed.map((p) => p.participantId));
   return participants.map((participant) => {
     const base = {
       ...participant,
@@ -646,12 +666,22 @@ async function decorateParticipants(rows) {
         approvalRequested: awaitingChecker.has(participant.participantId),
       }),
     };
+    const ownChange = ownChanges.get(participant.participantId);
+    const withOwn = {
+      ...base,
+      statusReason: participant.status === 'suspended' || participant.status === 'revoked'
+        ? (ownChange?.reason || null)
+        : null,
+      statusChangedAt: participant.status === 'suspended' || participant.status === 'revoked'
+        ? (ownChange?.created_at || null)
+        : null,
+    };
     if (participant.partnerStatus !== 'suspended' && participant.partnerStatus !== 'terminated') {
-      return { ...base, partnerStatusChangedAt: null, partnerStatusReason: null };
+      return { ...withOwn, partnerStatusChangedAt: null, partnerStatusReason: null };
     }
     const change = changes.get(participant.partnerId);
     return {
-      ...base,
+      ...withOwn,
       partnerStatusChangedAt: change?.created_at || null,
       partnerStatusReason: change?.reason || null,
     };
@@ -729,15 +759,59 @@ async function getParticipant(participantId) {
   if (!rows.length) throw new AppError('Credit participant not found', 404, 'credit_participant_not_found');
   const participant = { ...formatParticipant(rows[0]), partnerStatus: rows[0].partner_status };
   // 700 (D-576): same read-only derivation as listMyParticipants.
+  // G13-C1: the participant's own suspension/revocation reason + date,
+  // from the latest participant transition audit event.
+  const ownChange = (participant.status === 'suspended' || participant.status === 'revoked')
+    ? await getParticipantStatusChange({ participantId: participant.participantId })
+    : null;
+  const withOwn = {
+    ...participant,
+    statusReason: ownChange?.reason || null,
+    statusChangedAt: ownChange?.created_at || null,
+  };
   if (participant.partnerStatus !== 'suspended' && participant.partnerStatus !== 'terminated') {
-    return { ...participant, partnerStatusChangedAt: null, partnerStatusReason: null };
+    return { ...withOwn, partnerStatusChangedAt: null, partnerStatusReason: null };
   }
   const change = await getPartnerStatusChange({ partnerId: participant.partnerId });
   return {
-    ...participant,
+    ...withOwn,
     partnerStatusChangedAt: change?.created_at || null,
     partnerStatusReason: change?.reason || null,
   };
+}
+
+// G13-C1: the latest direct suspension/revocation for a participant.
+// The audit event is the only place the reason is stored (the
+// participant row carries status + updated_at only). Read-only; the
+// caller scope is the participant's own id, so another participant's
+// reason cannot leak. Mirrors getPartnerStatusChange (D-576).
+async function getParticipantStatusChange({ participantId }) {
+  const { rows } = await pool.query(
+    `SELECT reason, created_at FROM oxsteed_credit_audit_events
+      WHERE action_type IN ('credit.participant.suspended', 'credit.participant.revoked')
+        AND resource_type = 'credit_participant'
+        AND resource_id = $1
+      ORDER BY created_at DESC, id DESC
+      LIMIT 1`,
+    [String(participantId)],
+  );
+  return rows[0] || null;
+}
+
+// Batch form of getParticipantStatusChange: the latest suspension or
+// revocation per participant id, in one query.
+async function getParticipantStatusChanges(participantIds) {
+  if (!participantIds.length) return new Map();
+  const { rows } = await pool.query(
+    `SELECT DISTINCT ON (resource_id) resource_id, reason, created_at
+       FROM oxsteed_credit_audit_events
+      WHERE action_type IN ('credit.participant.suspended', 'credit.participant.revoked')
+        AND resource_type = 'credit_participant'
+        AND resource_id = ANY($1::text[])
+      ORDER BY resource_id, created_at DESC, id DESC`,
+    [participantIds.map(String)],
+  );
+  return new Map(rows.map((row) => [String(row.resource_id), row]));
 }
 
 // Group 13 Slice 4j (700, display-only, D-576): the latest partner
@@ -993,7 +1067,7 @@ async function suspendParticipantInTransaction(client, { participantId, actorUse
     `SELECT * FROM credit_participants WHERE id = $1`,
     [participant.id]
   );
-  return { participant: formatParticipant(updated[0]), replayed: false, previousStatus: participant.status };
+  return { participant: formatParticipant(updated[0]), replayed: false, previousStatus: participant.status, reason: normalizedReason };
 }
 
 async function revokeParticipantInTransaction(client, { participantId, actorUserId, reason, requestIp, correlationId }) {
@@ -1027,7 +1101,7 @@ async function revokeParticipantInTransaction(client, { participantId, actorUser
     `SELECT * FROM credit_participants WHERE id = $1`,
     [participant.id]
   );
-  return { participant: formatParticipant(updated[0]), replayed: false, previousStatus: participant.status };
+  return { participant: formatParticipant(updated[0]), replayed: false, previousStatus: participant.status, reason: normalizedReason };
 }
 
 async function suspendParticipant({ participantId, actorUserId, reason, requestIp, correlationId }) {
@@ -1037,7 +1111,7 @@ async function suspendParticipant({ participantId, actorUserId, reason, requestI
   // Group 13 (694): the suspended subject hears about the new status.
   // A replay (already suspended) sends nothing.
   if (result && !result.replayed) {
-    await notifyParticipantStatusChange(result.participant, { previousStatus: result.previousStatus });
+    await notifyParticipantStatusChange(result.participant, { previousStatus: result.previousStatus, reason: result.reason });
   }
   return result;
 }
@@ -1049,7 +1123,7 @@ async function revokeParticipant({ participantId, actorUserId, reason, requestIp
   // Group 13 (694): the revoked subject hears about the new status.
   // A replay (already revoked) sends nothing.
   if (result && !result.replayed) {
-    await notifyParticipantStatusChange(result.participant, { previousStatus: result.previousStatus });
+    await notifyParticipantStatusChange(result.participant, { previousStatus: result.previousStatus, reason: result.reason });
   }
   return result;
 }

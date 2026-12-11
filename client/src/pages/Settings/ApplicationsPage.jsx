@@ -1070,6 +1070,12 @@ function AccountApplications({ accountId, epoch }) {
                   )}
                 </section>
 
+                {/* G1-D11: the history section used to sit inside the
+                    <div hidden> wrapper below and never rendered. It now
+                    closes that wrapper first, so the history shows while
+                    the legacy resume/apply sections stay hidden. */}
+                </div>
+
                 {/* G1-B11: one chronological access history merging the
                     per-request decision timelines and the grant changes,
                     so the applicant sees what happened to their access
@@ -1105,6 +1111,9 @@ function AccountApplications({ accountId, epoch }) {
                   )}
                 </section>
 
+                {/* G1-D11: re-open the hidden wrapper for the legacy apply
+                    section below; only the history section moved out. */}
+                <div hidden>
                 {applyable.length > 0 && (
                   <section aria-labelledby="access-apply-title">
                     <h2 id="access-apply-title" className="mb-2 text-lg font-semibold text-content">{t('progressiveAccess.applyTitle', { ns: NS })}</h2>

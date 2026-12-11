@@ -282,7 +282,7 @@ function normalizeEta(eta) {
  * access. latestPoint is the newest valid location point (or null); it is
  * rounded to 2 decimals (~1.1km grid) and paired with a 500m accuracy radius.
  */
-function buildCustomerTrackingState({ job, eta, observations, scans, latestPoint }) {
+function buildCustomerTrackingState({ job, eta, observations, scans, latestPoint, issue = null }) {
   if (!job) {
     throw new AppError('Delivery job not found', 404, 'delivery_job_not_found');
   }
@@ -310,6 +310,15 @@ function buildCustomerTrackingState({ job, eta, observations, scans, latestPoint
     approximateArea,
     maskedPickup: maskAddress(job.origin_address, job.origin_city, job.origin_state),
     maskedDropoff: maskAddress(job.destination_address, job.destination_city, job.destination_state),
+    // Group 9 audit fix 2026-12-10 (G9-B10): the customer-safe exception
+    // line. Latest open issue code only, plus whether the shipment is on
+    // its way back: no description, notes, contacts, or totals. Null
+    // when nothing is open, so the page renders no exception section.
+    exception: issue ? {
+      code: issue.code,
+      reportedAt: issue.created_at,
+      returned: job.status === 'returned' || Boolean(job.returned_at),
+    } : null,
   };
 }
 
@@ -344,9 +353,22 @@ async function loadCustomerJob(deliveryJobId) {
     `SELECT id, reference, status, customer_user_id,
             origin_address, origin_city, origin_state,
             destination_address, destination_city, destination_state,
-            created_at, assigned_at, picked_up_at, delivered_at, cancelled_at
+            created_at, assigned_at, picked_up_at, delivered_at, cancelled_at, returned_at
        FROM delivery_jobs
       WHERE id = $1`,
+    [deliveryJobId]
+  );
+  return rows[0] || null;
+}
+
+// G9-B10: the latest open issue, code only. The description and any
+// internal notes stay server-side; the public line names the problem,
+// never its detail.
+async function loadLatestOpenIssue(deliveryJobId) {
+  const { rows } = await pool.query(
+    `SELECT code, created_at FROM delivery_issues
+      WHERE delivery_job_id = $1 AND status = 'open'
+      ORDER BY created_at DESC, id DESC LIMIT 1`,
     [deliveryJobId]
   );
   return rows[0] || null;
@@ -364,7 +386,8 @@ async function getCustomerTrackingState(deliveryJobId) {
   const observations = await getObservations(deliveryJobId);
   const scans = await loadScans(deliveryJobId);
   const latestPoint = await loadLatestValidPoint(deliveryJobId);
-  return buildCustomerTrackingState({ job, eta, observations, scans, latestPoint });
+  const issue = await loadLatestOpenIssue(deliveryJobId);
+  return buildCustomerTrackingState({ job, eta, observations, scans, latestPoint, issue });
 }
 
 module.exports = {

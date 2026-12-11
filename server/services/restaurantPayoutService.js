@@ -29,6 +29,7 @@ const {
 const { ensureRestaurantSubBankAccount } = require('./oxsteedCreditSubBankService');
 const { sendNotification } = require('./notificationService');
 const { logAdminAction } = require('./auditService');
+const { displayNamesForUserIds } = require('./statementSnapshotService');
 
 const stripe = process.env.STRIPE_SECRET_KEY
   ? require('stripe')(process.env.STRIPE_SECRET_KEY)
@@ -341,7 +342,18 @@ async function getPayout(client, { restaurantId, userId, payoutId }) {
     [String(payoutId).toLowerCase(), restaurantId],
   );
   if (!rows[0]) throw new AppError('Payout not found', 404, 'payout_not_found');
-  return rows[0];
+  const payout = rows[0];
+  // G14-N1: the detail panel showed the reviewer as a raw UUID. Resolve
+  // reviewed_by to a display name the same way snapshot deciders are
+  // resolved (G14-B5); reviewed_by stays the authority, and a reviewer
+  // whose user row is gone reads as null so the client falls back to the
+  // id instead of a name it cannot verify.
+  let reviewedByName = null;
+  if (payout.reviewed_by) {
+    const namesById = await displayNamesForUserIds(client, [payout.reviewed_by]);
+    reviewedByName = namesById.get(String(payout.reviewed_by)) || null;
+  }
+  return { ...payout, reviewed_by_name: reviewedByName };
 }
 
 async function approvePayout({ payoutId, adminUserId, reviewNote }) {

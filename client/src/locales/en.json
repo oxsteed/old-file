@@ -1088,6 +1088,11 @@
     "siteContact": "Site contact",
     "bookedBy": "Booked by",
     "convertedJob": "Converted job",
+    "tool": "Tool",
+    "renter": "Renter",
+    "owner": "Owner",
+    "rentalDates": "Rental dates",
+    "totalPrice": "Total price",
     "scheduled": "Scheduled",
     "cancellationReason": "Cancellation reason",
     "noAppointment": "No appointment yet.",
@@ -4336,6 +4341,8 @@
     "backToProfile": "Back to profile",
     "pendingTitle": "Verifying...",
     "pendingSubtitle": "Waiting for Didit to confirm your identity. This usually takes a few seconds.",
+    "waitingSubtitle": "Still waiting for Didit to confirm. This can take a few minutes if verification is still in progress.",
+    "checkAgain": "Check again",
     "verifiedTitle": "Identity Verified",
     "verifiedSubtitle": "Redirecting to your dashboard...",
     "verifiedToast": "Identity verified!",
@@ -9006,6 +9013,7 @@
       "downloadCaseRecord": "Download full case record including internal notes",
       "caseRecord": "Case record",
       "linkedBookingTitle": "Linked booking",
+      "linkedToolBookingTitle": "Linked tool rental",
       "retryFailedNotifications": "Queue failed customer notifications for immediate retry",
       "retrying": "Retrying…",
       "retryEmail": "Retry email",
@@ -13230,7 +13238,7 @@
     "topUpTitle": "Log a planned amount",
     "topUpAmount": "Amount",
     "topUpSubmit": "Log amount",
-    "topUpNote": "This only updates your plan. No money moves and nothing is set aside.",
+    "topUpNote": "This amount is held as OxSteed Credit until the job is hired or the plan is cancelled. It is not spent yet.",
     "suggestionsTitle": "Suggested planned needs",
     "suggestionRepeat": "Plan again: {{title}} ({{days}} days since last)",
     "findHelper": "Find a helper",
@@ -14008,6 +14016,7 @@
       "status": {
         "open": "Open",
         "underReview": "Under review",
+        "appealPending": "Appeal pending",
         "resolved": "Resolved",
         "closed": "Closed"
       },
@@ -19499,7 +19508,7 @@
     "blockedTimeTitle": "Time they set aside for your job",
     "noSlotFound": "Scheduled date not set. They were available when you needed them.",
     "feeTitle": "Cancellation recognition fee",
-    "feeExplain": "This is 10% of the job budget (capped at $100). It goes directly to {{helper}} to recognise the time they blocked and the other work they may have turned down.",
+    "feeExplain": "This is {{pct}}% of the 10% cancellation cap (capped at $100). It goes directly to {{helper}} to recognise the time they blocked and the other work they may have turned down.",
     "feePhilosophy": "This is recognition of the impact on their livelihood, not a platform fine.",
     "feeZeroAdvance": "No fee. You're cancelling more than 3 days in advance, giving them time to rebook.",
     "feeZeroOffPlatform": "No OxSteed fee because this job uses an off-platform payment method.",
@@ -21728,6 +21737,8 @@
       "acceptanceConfirmDecline": "Confirm decline",
       "acceptanceCancel": "Cancel",
       "acceptanceFailed": "Could not record your answer. Please try again.",
+      "acceptanceIdentityBlocked": "Complete identity verification before accepting this territory assignment.",
+      "acceptanceVerifyIdentity": "Complete identity verification",
       "acceptanceReasonRequired": "Add a short reason so headquarters knows why.",
       "acceptanceAwaitingOperator": "The assigned operator has not answered yet.",
       "acceptanceDecidedLabel": "Decided",
@@ -24989,6 +25000,16 @@
       "earningsAccruedLabel": "Earnings accrued",
       "earningsPaidLabel": "Earnings paid",
       "adjustmentsLabel": "Adjustments",
+      "adjustmentsNetLabel": "Adjustments (net)",
+      "payoutsByStatusTitle": "Payouts by status",
+      "payoutsByStatusEmpty": "No payouts this week.",
+      "payoutStatuses": {
+        "accrued": "Accrued",
+        "approved": "Approved",
+        "paid": "Paid",
+        "voided": "Voided"
+      },
+      "payoutStatusCount": "{{count}} payouts",
       "exceptionsLabel": "Exceptions",
       "availabilityLabel": "Availability",
       "jobsTitle": "Jobs",
@@ -25238,6 +25259,7 @@
       "audit": "Audit trail",
       "availableFrom": "Available from",
       "availableUntil": "Available until",
+      "availabilityWindowInvalid": "Availability must start before it ends. Fix the dates and save again.",
       "basePayment": "Base payment",
       "cancelDelivery": "Cancel delivery",
       "cancelHint": "Cancelling releases the job and notifies the other party. This cannot be undone.",
@@ -25251,6 +25273,7 @@
       "cargoLengthIn": "Cargo length (in)",
       "cargoWidthIn": "Cargo width (in)",
       "checkPayment": "Check payment",
+      "conflict": "Something changed while you were working. Refresh and try again.",
       "confirmCancel": "Confirm cancellation",
       "editDriver": "Edit driver",
       "eta": "Estimated arrival",
@@ -25262,6 +25285,7 @@
       "fragileSupported": "Handles fragile items",
       "insuranceAcknowledged": "Insurance acknowledged",
       "insuranceExpiresAt": "Insurance expires",
+      "insuranceExpired": "Insurance expiry must be in the future. Enter a later date and save again.",
       "intakeWindows": "Pickup and delivery windows must be in the future and in order.",
       "issueType": "Issue type",
       "localTime": "Times are in your local timezone ({{zone}}).",
@@ -25390,7 +25414,8 @@
         "insurance_expired": "Insurance expired",
         "availability_not_started": "Availability has not started",
         "availability_ended": "Availability ended",
-        "documents_expired": "Document expired"
+        "documents_expired": "Document expired",
+        "didit_required": "Identity verification (Didit) not complete"
       },
       "unavailableReasons": {
         "no_answer": "No answer",
@@ -25701,6 +25726,7 @@
       "capacityPieces": "Pieces: {{committed}} of {{max}}",
       "capacityPayload": "Payload: {{committed}} lb of {{max}} lb",
       "capacityAvailability": "Availability",
+      "capacityDidit": "Identity verification",
       "capacityServiceArea": "Service area",
       "capacityReady": "Ready",
       "capacityNotReady": "Not ready",
@@ -25746,6 +25772,7 @@
       "deviceStrandsSubtitle": "Queued offline actions and unsent points left on a device the driver switched away from or marked lost. Reconcile each job so nothing is silently dropped.",
       "deviceStrandsEmpty": "No stranded device work to reconcile.",
       "deviceStrandsSummary": "{{actions}} queued action(s) · {{points}} unsent point(s)",
+      "deviceStrandsUnaccounted": "Queue unaccounted: this device was lost with a live job, and its queued actions are unknown. Check the job before reconciling.",
       "deviceStrandsNote": "What was done",
       "deviceStrandsNoteHint": "Re-keyed, already synced, or confirmed lost — what happened to the stranded actions?",
       "deviceStrandsReconcile": "Mark reconciled",
@@ -26115,7 +26142,10 @@
         "supportHint": "Contact delivery support about this shipment.",
         "backHome": "Back to OxSteed home",
         "documentsTitle": "Delivery documents",
-        "documentsEmpty": "No documents shared for this delivery."
+        "documentsEmpty": "No documents shared for this delivery.",
+      "exceptionTitle": "Delivery issue",
+      "exceptionBody": "There is an open issue with this delivery: {{issue}}. We are working on it.",
+      "exceptionReturned": "The package is on its way back to the sender."
       },
       "milestones": {
         "placed": "Delivery requested",
@@ -26141,6 +26171,17 @@
       "verified": "Driver verified",
       "pendingTitle": "Approval pending",
       "pendingBody": "Your driver profile was submitted. Operations will review it shortly, and you can claim deliveries once it is approved.",
+      "diditStatus": "Identity verification: {{status}}",
+      "diditStatuses": {
+        "verified": "Verified",
+        "pending": "Pending",
+        "skipped": "Skipped",
+        "failed": "Failed",
+        "duplicate": "Duplicate",
+        "expired": "Expired"
+      },
+      "diditRequiredBody": "Approval also needs identity verification. Complete the identity check, then operations can approve your profile.",
+      "diditStart": "Verify my identity",
       "workTitle": "Deliveries you claim",
       "offerExpiresHours": "Offer expires in {{hours}}h {{minutes}}m",
       "offerExpiresMinutes": "Offer expires in {{minutes}} min",
@@ -26170,6 +26211,9 @@
       },
       "stopComplete": "Mark complete",
       "stopCompleted": "Completed",
+      "stopSkip": "Skip stop",
+      "stopSkipped": "Skipped",
+      "stopSkipReason": "Why skip this stop? (optional)",
       "stopMoveUp": "Move stop up",
       "stopMoveDown": "Move stop down",
       "stopAdd": "Add a stop",
@@ -26238,7 +26282,7 @@
       "activeVehicle": "Active vehicle: {{vehicle}}",
       "noActiveVehicle": "No active vehicle yet. Add a vehicle below and set it active.",
       "readinessTitle": "Assignment readiness",
-      "readinessBody": "What you need before you can take a delivery. A failed row usually blocks claiming, except an expired document, which never does. Some rows need a delivery to check, so check readiness on the offer itself.",
+      "readinessBody": "What you need before you can take a delivery. A failed row usually blocks claiming, including an expired document, which blocks claiming until it is renewed and verified. Some rows need a delivery to check, so check readiness on the offer itself.",
       "profileTitle": "Driver capacity",
       "profileBody": "Your vehicle capacity, insurance expiry, and availability window. Changes apply to your next claim and never change your approval.",
       "profileSave": "Save capacity",
@@ -27000,7 +27044,9 @@
     },
     "messages": {
       "success": "Franchise application received.",
-      "submitFailed": "Unable to submit franchise application."
+      "submitFailed": "Unable to submit franchise application.",
+      "identityBlocked": "Complete identity verification before filing a franchise application.",
+      "verifyIdentity": "Complete identity verification"
     },
     "heroCardsFallback": [
       "Territory-first review",
@@ -29139,6 +29185,19 @@
       "position_one": "Scoped to your positions ({{count}} entity).",
       "position_other": "Scoped to your positions ({{count}} entities)."
     },
+    "freshness": {
+      "current": "Figures as of {{date}}.",
+      "partialTitle": "Some figures may be incomplete",
+      "partialCopy": "{{sources}} could not be loaded, so figures shown as zero may not be real values.",
+      "sources": {
+        "users": "User totals",
+        "helper_profiles": "Helper profiles",
+        "jobs": "Jobs",
+        "platform_ledger": "Revenue",
+        "subscriptions": "Subscriptions",
+        "payouts": "Payouts"
+      }
+    },
     "entityReporting": {
       "title": "Entity reporting",
       "help": "The entities your reporting audience covers, and your live stakes in each.",
@@ -29235,7 +29294,9 @@
         "adminRole": "Reporting access — questions about your audience and datasets",
         "noAdminOnRecord": "No reporting admin on record",
         "openMessages": "Open messages"
-      }
+      },
+      "showing": "Showing {{shown}} of {{total}} entities",
+      "showMore": "Show more"
     }
   },
   "healthAlertsDashboard": {
@@ -39620,6 +39681,10 @@
   "adminFranchiseLaunchChecklist": "Launch checklist",
   "adminFranchiseLaunchProgress": "Launch progress",
   "adminFranchiseLaunchReadiness": "Launch readiness",
+  "adminFranchiseLaunchRequested": "Launch requested",
+  "adminFranchiseLaunchRequestedBy": "Launch requested by {{email}} on {{date}}. A second admin must approve it.",
+  "adminFranchiseApproveLaunch": "Approve launch",
+  "adminFranchiseLaunchAwaitingSecond": "You requested this launch. A second admin must approve it.",
   "adminFranchiseLaunchedStores": "Launched stores",
   "adminFranchiseLaunchedStoresHint": "Applications already converted into businesses.",
   "adminFranchiseLeadCreated": "Franchise lead created",
@@ -40853,7 +40918,8 @@
     "bannerText": "Hidden from the public by {{name}}, {{date}}",
     "bannerTextUnknown": "Hidden from the public",
     "bannerRestore": "Restore",
-    "bannerRestoring": "Restoring..."
+    "bannerRestoring": "Restoring...",
+    "bannerRestoreFailed": "Could not restore this page. Please try again."
   },
   "siteLinks": {
     "pageTitle": "Site Links",
@@ -45040,6 +45106,9 @@
     "statusDeclined": "Declined",
     "statusRefunded": "Refunded",
     "statusCancelled": "Cancelled",
+    "statusReturn_shipped": "Shipped back",
+    "statusReceived": "Received",
+    "statusReplacement_shipped": "Replacement shipped",
     "approve": "Approve",
     "decline": "Decline",
     "notePlaceholder": "Note for the record (optional)",

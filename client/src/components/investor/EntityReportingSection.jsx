@@ -84,6 +84,11 @@ export default function EntityReportingSection() {
   // G14-B9 (D-850): the library pages by limit; Show more raises the
   // limit and refetches, and the total renders as "showing X of N".
   const [documentsLimit, setDocumentsLimit] = useState(50);
+  // G14-B13 (D-858 server leg, client leg here): the entity list pages
+  // the same way — the server already returns limit/offset/total, and
+  // the client used to fetch with no params, silently capping an admin
+  // at the first 50 entities. Show more raises the limit and refetches.
+  const [entitiesLimit, setEntitiesLimit] = useState(50);
   // 739 (D-782): the holder's reporting access history — the audience
   // events (granted/changed/removed/suspended/reinstated) with the
   // snapshot each change carried. The full application history lives in
@@ -92,14 +97,14 @@ export default function EntityReportingSection() {
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get('/investor/reporting/entities', { signal: controller.signal })
+    api.get('/investor/reporting/entities', { params: { limit: entitiesLimit }, signal: controller.signal })
       .then(({ data }) => setState({ status: 'ready', data }))
       .catch((err) => {
         if (controller.signal.aborted || err?.name === 'CanceledError') return;
         setState({ status: 'error', data: null });
       });
     return () => controller.abort();
-  }, []);
+  }, [entitiesLimit]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -167,6 +172,7 @@ export default function EntityReportingSection() {
         <p className="text-xs text-gray-500">{t('investorDashboard.entityReporting.empty')}</p>
       )}
       {state.status === 'ready' && entities.length > 0 && (
+        <>
         <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {entities.map((entity) => (
             <li key={entity.entityId} className="rounded-xl bg-gray-800/50 border border-gray-800 p-3">
@@ -198,6 +204,17 @@ export default function EntityReportingSection() {
             </li>
           ))}
         </ul>
+        {/* G14-B13: the total and the page window, with more on demand —
+            the same shape as the documents list below. */}
+        {(data?.total ?? 0) > entities.length && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <p className="text-xs text-gray-500">{t('investorDashboard.entityReporting.showing', { shown: entities.length, total: data?.total ?? 0 })}</p>
+            <button type="button" onClick={() => setEntitiesLimit((current) => current + 50)} className="text-xs text-emerald-300 hover:text-emerald-200" data-track="ui.064018e3ca.3">
+              {t('investorDashboard.entityReporting.showMore')}
+            </button>
+          </div>
+        )}
+        </>
       )}
 
       {/* ── 727: authorized datasets ─────────────────────────────── */}

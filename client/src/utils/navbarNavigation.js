@@ -19,10 +19,12 @@ const link = (id, to, labelKey, primary = false) => ({ id, to, labelKey, primary
 // link sets are deleted.
 //
 // `user` and `workspacePath` are retained in the signature for callers; the
-// link sets no longer read them. `dashboardPath` drives the dashboard
-// account link (callers pass '/dashboard').
+// link sets no longer read them. The Page Visibility admin exemption
+// (SWEEP-1, D-1924) comes from the projection itself: the server marks an
+// active admin account with access.admin, so a signed-in admin sees hidden
+// pages as normal without any role read here.
 export function navbarNavigation(user, { dashboardPath = '/dashboard', workspacePath = '/business-hub', showSupportWorkspace = false, projection = null } = {}) {
-  const navigation = deriveAdaptiveNavigation(projection, { showSupportWorkspace });
+  const navigation = deriveAdaptiveNavigation(projection, { showSupportWorkspace, isAdmin: projection?.access?.admin === true });
   const primary = navigation.primary;
   const account = navigation.account;
   const dashboard = account.find((item) => item.id === 'dashboard');

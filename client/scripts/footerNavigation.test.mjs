@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { footerNavigation } from '../src/utils/footerNavigation.js';
+import { setCachedHiddenPagePatterns, clearCachedHiddenPagePatterns } from '../src/utils/pageVisibilityMatch.js';
 import { LAUNCH_VISIBILITY } from '../src/utils/launchScope.js';
 
 const paths = groups => groups.map(group => group.links.map(item => item.to));
@@ -82,5 +83,18 @@ test('new footer labels have matching legacy and namespaced translations in all 
       assert.ok(legacy.footer[key]?.trim(), `${language} ${key}`);
       assert.equal(legacy.footer[key], common.footer[key]);
     }
+  }
+});
+
+test('SWEEP-1: hidden footer links are dropped for guests and non-admins but kept for admins', () => {
+  setCachedHiddenPagePatterns([{ pattern: '/careers/salaries', scope: 'exact' }]);
+  try {
+    const flat = (groups) => groups.flatMap((group) => group.links.map((item) => item.to));
+    assert.ok(flat(footerNavigation({ id: 1, role: 'admin' })).includes('/careers/salaries'));
+    assert.ok(flat(footerNavigation({ id: 1, role: 'super_admin' })).includes('/careers/salaries'));
+    assert.ok(!flat(footerNavigation(null)).includes('/careers/salaries'));
+    assert.ok(!flat(footerNavigation({ id: 2, role: 'customer' })).includes('/careers/salaries'));
+  } finally {
+    clearCachedHiddenPagePatterns();
   }
 });

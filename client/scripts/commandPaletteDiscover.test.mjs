@@ -38,7 +38,7 @@ test('Discover never imports the admin-layout-bound palette module', async () =>
 
 test('the shared index derives pages from the projection navigation', async () => {
   const source = await paletteIndexSource();
-  assert.match(source, /derivePalettePages\(projection\)/);
+  assert.match(source, /derivePalettePages\(projection, \{ isAdmin \}\)/);
   assert.match(source, /CLIENT_PAGE_EXTRAS/);
   assert.match(source, /getLaunchRedirect\(entry\.to\)/);
 });

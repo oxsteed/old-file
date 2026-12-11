@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { currentAuthEpoch } from '../api/authSessionEpoch';
 import { EquipmentBookingPanel } from '../components/EquipmentOperations';
 import RentalDisputesPanel from '../components/RentalDisputesPanel';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import { useAuth } from '../hooks/useAuth';
@@ -157,6 +157,10 @@ const MyBookingsPageContent = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'my-rentals' | 'my-tools' | 'helper-bookings' | 'my-sponsorships'>('helper-bookings');
+  const [searchParams, setSearchParams] = useSearchParams();
+  // G11-A16 (D-1919): invoice-email deep link (?bookingId=<id>&openPayment=1).
+  const [deepLinkedBookingId, setDeepLinkedBookingId] = useState<number | null>(null);
+  const deepLinkHandledRef = useRef(false);
   const [myBookings, setMyBookings] = useState<Booking[]>([]);
   const [ownerBookings, setOwnerBookings] = useState<Booking[]>([]);
   const [helperBookings, setHelperBookings] = useState<HelperBooking[]>([]);
@@ -234,6 +238,47 @@ const MyBookingsPageContent = () => {
   useEffect(() => {
     loadBookings();
   }, []);
+
+  // G11-A16 (D-1919): honor the invoice-email deep link. The renter
+  // lands on the Tools I Rented tab, the page keeps loading pages until
+  // the booking appears (it may sit past page 1), then scrolls to the
+  // card and focuses the payment reference input. Params are cleared
+  // once handled so a refresh does not re-scroll.
+  useEffect(() => {
+    const raw = searchParams.get('bookingId');
+    if (!raw || deepLinkHandledRef.current) return;
+    const id = parseInt(raw, 10);
+    if (!Number.isInteger(id) || id < 1) return;
+    setActiveTab('my-rentals');
+    const clearParams = () => {
+      const next = new URLSearchParams(searchParams);
+      next.delete('bookingId');
+      next.delete('openPayment');
+      setSearchParams(next, { replace: true });
+    };
+    const found = myBookings.find((b) => b.id === id);
+    if (found) {
+      deepLinkHandledRef.current = true;
+      setDeepLinkedBookingId(id);
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`booking-${id}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (searchParams.get('openPayment') === '1') {
+          el?.querySelector<HTMLInputElement>('[data-payment-reference]')?.focus({ preventScroll: true });
+        }
+      });
+      clearParams();
+      return;
+    }
+    if (loading) return;
+    if (myHasMore) {
+      loadMoreMyBookings();
+      return;
+    }
+    // No more pages and the booking never appeared: stop trying.
+    deepLinkHandledRef.current = true;
+    clearParams();
+  }, [searchParams, myBookings, myHasMore, loading, loadMoreMyBookings, setSearchParams]);
 
   const loadBookings = useCallback(async () => {
     try {
@@ -1088,7 +1133,7 @@ const MyBookingsPageContent = () => {
             <label>
               {t('toolRentals.paymentReference') || 'Payment reference'}
               <input
-                type="text" maxLength={200} value={draft.reference}
+                type="text" maxLength={200} value={draft.reference} data-payment-reference
                 placeholder={t('toolRentals.paymentReferencePlaceholder') || 'e.g. Venmo transaction ID'}
                 onChange={(e) => setPaymentDraft((prev) => ({ ...prev, [booking.id]: { ...draft, reference: e.target.value } }))}
               />
@@ -1136,7 +1181,7 @@ const MyBookingsPageContent = () => {
   };
 
   const renderBookingCard = (booking: Booking, isOwner: boolean = false) => (
-    <div key={booking.id} className="booking-card">
+    <div key={booking.id} id={`booking-${booking.id}`} className={`booking-card${deepLinkedBookingId === booking.id ? ' booking-card--deep-linked' : ''}`}>
       <EquipmentBookingPanel bookingId={booking.id}/>
       <div className="booking-card-header">
         <div className="booking-card-info">
@@ -1377,6 +1422,21 @@ const MyBookingsPageContent = () => {
         </button>
       </div>
       {renderReceipt(booking)}
+
+      {/* G1-D14: booking-linked support for tool rentals. Renter only:
+          the server attaches a tool booking only for its renter
+          (tool_rentals_bookings.customer_id), so the owner gets no link
+          that would 403. */}
+      {!isOwner && (
+        <div className="booking-card-actions">
+          <Link
+            to={buildBookingSupportHandoff({ toolBookingId: booking.id, bookingLabel: booking.name, returnTo: '/my-bookings' })}
+            className="booking-action-btn booking-action-invoice"
+          >
+            {t('booking.getHelp')}
+          </Link>
+        </div>
+      )}
 
       {!isOwner && booking.status !== 'cancelled' && booking.status !== 'completed' && (
         <div className="booking-card-actions">

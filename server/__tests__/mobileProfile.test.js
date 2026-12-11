@@ -197,6 +197,40 @@ describe('mobile authenticated profile API', () => {
     expect(res.body.data.profile.mode.intent).toBe('offer_services');
   });
 
+  // D-1924 (SWEEP-1): the access projection marks an active admin account
+  // with access.admin so the client can render the Page Visibility admin
+  // exemption from the projection only. A non-admin account gets false.
+  test('projection marks an active admin account and only an admin account', async () => {
+    process.env.ACCESS_PROJECTION_ENABLED = 'true';
+    const projectionMocks = (role) => {
+      mockQuery
+        // authenticate
+        .mockResolvedValueOnce({ rows: [userRow({ default_mode: 'helper', role })] })
+        // access projection facts, open requests, and version
+        .mockResolvedValueOnce({ rows: [{ id: USER_ID, role, is_active: true, deleted_at: null, is_suspended: false, suspended_until: null, is_banned: false }] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ n: 0 }] })
+        .mockResolvedValueOnce({ rows: [{ version: 7 }] });
+    };
+
+    projectionMocks('admin');
+    const adminRes = await request(buildApp())
+      .get('/api/mobile/profile')
+      .set('Authorization', authHeader({ role: 'admin' }));
+    expect(adminRes.status).toBe(200);
+    expect(adminRes.body.data.access.admin).toBe(true);
+
+    resetMocks();
+    projectionMocks('customer');
+    const customerRes = await request(buildApp())
+      .get('/api/mobile/profile')
+      .set('Authorization', authHeader());
+    expect(customerRes.status).toBe(200);
+    expect(customerRes.body.data.access.admin).toBe(false);
+  });
+
   // WP-104: mobile profile writes take an intent. A customer asking for the
   // helper intent is gated (no grant, no business ownership), so the switch
   // is ignored rather than granted; the same request with the legacy

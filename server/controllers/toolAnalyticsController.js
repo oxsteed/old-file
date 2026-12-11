@@ -213,16 +213,24 @@ const getOwnerDashboard = async (req, res) => {
 
     const bookingStats = bookingsResult.rows[0] || {};
 
-    // Get monthly revenue
+    // Get monthly revenue. G11-B16: bucket by the month the money
+    // arrived, not the month the booking was created.
+    // payment_confirmed_at is stamped when the owner confirms receipt;
+    // a payment_confirmed/completed booking without the stamp falls
+    // back to created_at so it stays in the series instead of
+    // vanishing. invoice_sent rows have no stamp and keep their
+    // creation month, which is where the invoiced amount belongs.
+    // What counts as revenue is unchanged (D-574): only
+    // payment_confirmed/completed; this is bucketing only.
     const monthlyResult = await db.query(
       `SELECT
-         DATE_TRUNC('month', created_at)::date as month,
+         DATE_TRUNC('month', COALESCE(payment_confirmed_at, created_at))::date as month,
          SUM(CASE WHEN status IN ('payment_confirmed', 'completed') THEN total_price ELSE 0 END) as revenue,
          SUM(CASE WHEN status = 'invoice_sent' THEN total_price ELSE 0 END) as invoiced,
          COUNT(*) as bookings
        FROM tool_rentals_bookings
        WHERE tool_id = ANY($1) AND status IN ('invoice_sent', 'payment_confirmed', 'completed')
-       GROUP BY DATE_TRUNC('month', created_at)
+       GROUP BY DATE_TRUNC('month', COALESCE(payment_confirmed_at, created_at))
        ORDER BY month DESC
        LIMIT 12`,
       [toolIds]

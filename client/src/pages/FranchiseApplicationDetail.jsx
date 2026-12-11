@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   CalendarClock,
@@ -107,6 +108,10 @@ export default function FranchiseApplicationDetail({ applicationId }) {
   // Group 12 Slice 3b (606): decline-reason compose state.
   const [showDecline, setShowDecline] = useState(false);
   const [declineReason, setDeclineReason] = useState('');
+  // G12-C2: accepting without a fresh Didit check is refused with
+  // identity_not_verified — surfaced inline with a link to verify,
+  // instead of the generic failure copy.
+  const [acceptanceIdentityBlocked, setAcceptanceIdentityBlocked] = useState(false);
 
   // Group 12 Slice 3f (629): the territory ticket queue for the
   // operator dashboard — the territory's open support requests.
@@ -343,6 +348,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     }
     setBusy(true);
     setError('');
+    setAcceptanceIdentityBlocked(false);
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/acceptance`, {
         decision,
@@ -351,8 +357,15 @@ export default function FranchiseApplicationDetail({ applicationId }) {
       setDetail(response.data);
       setShowDecline(false);
       setDeclineReason('');
-    } catch {
-      setError(copy('acceptanceFailed'));
+    } catch (err) {
+      // G12-C2: the server refuses an unverified operator with 403
+      // identity_not_verified — point at the identity check instead of
+      // the generic failure copy. Every other failure keeps it.
+      if (err?.response?.data?.code === 'identity_not_verified') {
+        setAcceptanceIdentityBlocked(true);
+      } else {
+        setError(copy('acceptanceFailed'));
+      }
     } finally {
       setBusy(false);
     }
@@ -920,6 +933,14 @@ export default function FranchiseApplicationDetail({ applicationId }) {
         {acceptanceStatus === 'offered' && isOperator && (
           <div>
             <p className="fr-detail-empty">{copy('acceptanceOffered')}</p>
+            {/* G12-C2: the Didit refusal names the blocker and links to
+                the identity check, instead of a generic failure. */}
+            {acceptanceIdentityBlocked && (
+              <div className="fr-detail-error" role="alert">
+                {copy('acceptanceIdentityBlocked')}{' '}
+                <Link to="/verify-identity" className="fr-detail-link">{copy('acceptanceVerifyIdentity')}</Link>
+              </div>
+            )}
             {!showDecline ? (
               <div className="fr-accept-actions">
                 <button type="button" className="fr-btn-primary" disabled={busy} onClick={() => answerAcceptance('accepted')} data-track="ui.38155fa446.5">

@@ -205,7 +205,9 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
   const canPickup = job?.status === 'assigned';
   const canTransit = job?.status === 'picked_up';
   const canProof = job?.status === 'in_transit';
-  const pendingStops = (stops || []).filter((stop) => stop.status !== 'completed' && !stop.completed_at);
+  // G9-N10 (D-1910): only pending stops are active work. A skipped stop
+  // stays on the record but leaves the sequence, like a completed one.
+  const pendingStops = (stops || []).filter((stop) => stop.status === 'pending');
 
   return (
     <section className="delivery-panel" aria-label={t('delivery.offline.title')}>
