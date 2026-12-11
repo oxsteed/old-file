@@ -28,6 +28,7 @@ import {
   normalizePagePath,
   pagePatternMatches,
   setCachedHiddenPagePatterns,
+  subscribeHiddenPagePatterns,
 } from './pageVisibilityMatch.js';
 
 export {
@@ -36,6 +37,7 @@ export {
   isPathHidden,
   normalizePagePath,
   pagePatternMatches,
+  subscribeHiddenPagePatterns,
 };
 
 const HIDDEN_ENDPOINT = '/api/page-visibility/hidden';

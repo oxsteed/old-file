@@ -44,6 +44,10 @@ const ImpersonatePage = lazyWithRetry(() => import('./pages/ImpersonatePage'));
 // of the PWA startup bundle; it renders null for everyone except admins
 // on a hidden page.
 const HiddenPageBanner = lazyWithRetry(() => import('./components/HiddenPageBanner'));
+// Page Visibility route guard (ADMIN-A8/D-1974): lazy like the banner so
+// it stays out of the PWA startup bundle; it renders NotFound for guests
+// and non-admins who reach a hidden route inside the loaded SPA.
+const HiddenPageRouteGate = lazyWithRetry(() => import('./components/HiddenPageRouteGate'));
 const HomePage = lazyWithRetry(() => import('./pages/HomePage'));
 const StarterHome = lazyWithRetry(() => import('./components/featureAccess/StarterHome'));
 const Login = lazyWithRetry(() => import('./pages/Login'));
@@ -591,6 +595,8 @@ export default function App() {
                 <TermsGate>
                   <SessionRecoveryBoundary>
                   <FeatureAccessProvider>
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                  <HiddenPageRouteGate notFound={<NotFoundPage />} loading={<RouteLoadingFallback />}>
                   <FeatureAccessRouteGate>
                   <LaunchScopeRouteGate>
                   <Suspense fallback={<RouteLoadingFallback />}>
@@ -1065,6 +1071,8 @@ export default function App() {
                   </Suspense>
                   </LaunchScopeRouteGate>
                   </FeatureAccessRouteGate>
+                  </HiddenPageRouteGate>
+                  </Suspense>
                   </FeatureAccessProvider>
                   </SessionRecoveryBoundary>
                 </TermsGate>
