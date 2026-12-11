@@ -1410,6 +1410,11 @@
     "title": "Settings"
   },
   {
+    "path": "/settings/access",
+    "section": "settings",
+    "title": "Settings Access"
+  },
+  {
     "path": "/settings/applications",
     "section": "settings",
     "title": "Settings Applications"
