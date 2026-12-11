@@ -47,6 +47,7 @@ export default function LearnCohortsAdmin() {
   const [attendanceRows, setAttendanceRows] = useState([]);
   const [attendanceMarks, setAttendanceMarks] = useState({});
   const [attendanceBusy, setAttendanceBusy] = useState(false);
+  const [attendanceErrors, setAttendanceErrors] = useState([]);
   const [announcementTitle, setAnnouncementTitle] = useState('');
   const [announcementBody, setAnnouncementBody] = useState('');
   const [announcementBusy, setAnnouncementBusy] = useState(false);
@@ -87,6 +88,7 @@ export default function LearnCohortsAdmin() {
       setAttendanceSessionId('');
       setAttendanceRows([]);
       setAttendanceMarks({});
+      setAttendanceErrors([]);
     } catch {
       setDetailError(t('adminLearnCohorts.loadError'));
     } finally {
@@ -184,6 +186,7 @@ export default function LearnCohortsAdmin() {
   const loadAttendance = async (sessionId) => {
     setAttendanceSessionId(sessionId);
     setAttendanceBusy(true);
+    setAttendanceErrors([]);
     try {
       const { data } = await adminApi.get(`/learn/admin/cohorts/sessions/${sessionId}/attendance`);
       setAttendanceRows(data?.attendance ?? []);
@@ -211,6 +214,9 @@ export default function LearnCohortsAdmin() {
       }));
       const { data } = await adminApi.post(`/learn/admin/cohorts/sessions/${attendanceSessionId}/attendance`, { marks });
       setAttendanceRows(data?.attendance ?? []);
+      // G16-B14: the batch commits the good marks and reports the bad
+      // learners; surface each one inline instead of failing the save.
+      setAttendanceErrors(data?.errors ?? []);
       setFormOk(t('adminLearnCohorts.attendanceSaved'));
     } catch (err) {
       setDetailError(err?.response?.data?.error || t('adminLearnCohorts.saveError'));
@@ -427,6 +433,18 @@ export default function LearnCohortsAdmin() {
               <button type="button" disabled={attendanceBusy} onClick={handleSaveAttendance}>
                 {t('adminLearnCohorts.markAttendance')}
               </button>
+              {attendanceErrors.length > 0 && (
+                <ul className="admin-list">
+                  {attendanceErrors.map((err) => {
+                    const enrollment = enrollments.find((e) => e.learnerId === err.learnerId);
+                    return (
+                      <li key={err.learnerId}>
+                        {enrollment?.learnerName || err.learnerId} — {t(`adminLearnCohorts.attendanceError_${err.code}`)}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           )}
 

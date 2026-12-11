@@ -17,6 +17,7 @@ const logger = require('../utils/logger');
 const learner = require('../services/learnerPath');
 const training = require('../services/learnerTraining');
 const mentoring = require('../services/learnerMentoring');
+const assessment = require('../services/learnerAssessment');
 const { sendNotification } = require('../services/notificationService');
 
 function validationFailed(res, message) {
@@ -239,6 +240,19 @@ async function adminReviewMentorProfile(req, res, next) {
     const row = await mentoring.reviewMentorProfile(pool, mentorId, req.user.id, decision, note || null);
     if (!row) {
       return next(new AppError('Mentor profile not found', 404, 'mentor_not_found'));
+    }
+    // G16-A1: the mentor learns the admin's decision, best-effort; a
+    // failed send never fails the review.
+    try {
+      await sendNotification({
+        userId: mentorId,
+        type: decision === 'approve' ? 'learn_mentor_approved' : 'learn_mentor_rejected',
+        data: { mentor_id: mentorId, decision },
+        action_url: '/learn',
+        idempotencyKey: `learn-mentor-${decision}:${mentorId}:${row.reviewed_at ? new Date(row.reviewed_at).getTime() : Date.now()}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Mentor approval notice failed (non-fatal)', { error: notifyErr.message });
     }
     const { rows: named } = await pool.query(
       `SELECT m.*, u.first_name, u.last_name FROM learn_mentors m
@@ -559,6 +573,18 @@ async function bookSession(req, res, next) {
         code: 'match_not_active',
       });
     }
+    // G16-A7: booking needs an active consent, not just an active
+    // match. A consent that expired or was revoked since the match
+    // was created refuses with the same consent gate createMatch
+    // uses, so an expired grant cannot book new sessions.
+    const consent = await mentoring.loadActiveConsent(client, match.learner_id, match.mentor_id);
+    if (!consent) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Grant this mentor consent to share your learning data before booking a session',
+        code: 'consent_required',
+      });
+    }
     // Advisory locks serialize concurrent bookings for both parties.
     await client.query(
       `SELECT pg_advisory_xact_lock(hashtext('learner-mentor-session:' || $1)),
@@ -581,6 +607,19 @@ async function bookSession(req, res, next) {
       [matchId, match.learner_id, match.mentor_id, scheduledAt.toISOString(), duration],
     );
     await client.query('COMMIT');
+    // G16-A1: the mentor learns a session was booked, best-effort after
+    // the commit; a failed send never rolls back a completed booking.
+    try {
+      await sendNotification({
+        userId: match.mentor_id,
+        type: 'learn_session_booked',
+        data: { learner_id: match.learner_id, match_id: matchId, session_id: rows[0].id },
+        action_url: '/learn',
+        idempotencyKey: `learn-session-booked:${rows[0].id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Session booked notice to mentor failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({ session: mentoring.serializeSession(rows[0]) });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -683,6 +722,20 @@ async function cancelSession(req, res, next) {
         WHERE id = $1 RETURNING *`,
       [sessionId, reason],
     );
+    // G16-A1: the other party learns the session was cancelled,
+    // best-effort; a failed send never fails the cancellation.
+    const otherPartyId = session.learner_id === req.user.id ? session.mentor_id : session.learner_id;
+    try {
+      await sendNotification({
+        userId: otherPartyId,
+        type: 'learn_session_cancelled',
+        data: { learner_id: session.learner_id, match_id: session.match_id, session_id: sessionId },
+        action_url: '/learn',
+        idempotencyKey: `learn-session-cancelled:${sessionId}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Session cancelled notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.json({ session: mentoring.serializeSession(rows[0]) });
   } catch (err) {
     logger.error('Error cancelling mentor session', { error: err });
@@ -760,6 +813,20 @@ async function createFeedback(req, res, next) {
         await client.query('ROLLBACK');
         return next(new AppError('Mentor session not found', 404, 'mentor_session_not_found'));
       }
+      // G16-A7: session feedback needs an active consent, not just
+      // an active match. The submission branch already gates on
+      // consent through mentorMayReviewSubmission; the session branch
+      // did not, so an expired or revoked grant could still write
+      // feedback about a session. Same helper and 409 shape as the
+      // createMatch gate.
+      const consent = await mentoring.loadActiveConsent(client, session.learner_id, session.mentor_id);
+      if (!consent) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'The learner has not granted an active consent to share learning data',
+          code: 'consent_required',
+        });
+      }
       if (learnerId && learnerId !== session.learner_id) {
         await client.query('ROLLBACK');
         return validationFailed(res, 'submission and session belong to different learners');
@@ -796,6 +863,19 @@ async function createFeedback(req, res, next) {
     }
     await client.query('COMMIT');
     const full = await mentoring.loadFeedbackById(pool, rows[0].id);
+    // G16-A1: the learner learns their mentor left feedback,
+    // best-effort after the commit.
+    try {
+      await sendNotification({
+        userId: learnerId,
+        type: 'learn_feedback_received',
+        data: { learner_id: learnerId, feedback_id: rows[0].id, session_id: sessionId, submission_id: submissionId },
+        action_url: '/learn',
+        idempotencyKey: `learn-feedback-received:${rows[0].id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Feedback received notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({
       feedback: mentoring.serializeFeedback(full),
       revisionRequest,
@@ -917,8 +997,14 @@ async function reassignMatch(req, res, next) {
       );
       newMatch = await mentoring.loadMatch(client, rows[0].id);
     }
+    // G16-A8: an in-flight assessment on the old match is stranded by
+    // the close — the old assessor can never decide it (recordDecision
+    // 409s match_not_active). It is listed on the reassignment result
+    // so the learner sees it, and the assessor is notified below.
+    const strandedRows = await assessment.listStrandedAssessments(client, matchId);
+    const strandedAssessments = strandedRows.map((r) => assessment.serializeAssessment(r));
     await client.query('COMMIT');
-    // The notice is best-effort and fires after the commit: a failed
+    // The notices are best-effort and fire after the commit: a failed
     // send must never roll back a completed reassignment.
     if (revokedConsent) {
       try {
@@ -933,10 +1019,24 @@ async function reassignMatch(req, res, next) {
         logger.warn('Reassignment notice to old mentor failed (non-fatal)', { error: notifyErr.message });
       }
     }
+    for (const stranded of strandedAssessments) {
+      try {
+        await sendNotification({
+          userId: stranded.assessorId,
+          type: 'learn_assessment_stranded',
+          data: { learner_id: req.user.id, match_id: matchId, assessment_id: stranded.id, skill_name: stranded.skillName },
+          action_url: '/learn',
+          idempotencyKey: `learn-assessment-stranded:${stranded.id}`,
+        });
+      } catch (notifyErr) {
+        logger.warn('Stranded assessment notice to assessor failed (non-fatal)', { error: notifyErr.message });
+      }
+    }
     const closed = await mentoring.loadMatch(pool, closedRows[0].id);
     return res.status(status).json({
       closedMatch: mentoring.serializeMatch(closed),
       match: mentoring.serializeMatch(newMatch),
+      strandedAssessments,
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -946,9 +1046,12 @@ async function reassignMatch(req, res, next) {
       if (existing) {
         const closed = await mentoring.loadMatch(pool, matchId).catch(() => null);
         if (closed && closed.status === 'closed') {
+          const strandedRows = await assessment.listStrandedAssessments(pool, matchId)
+            .catch(() => []);
           return res.status(200).json({
             closedMatch: mentoring.serializeMatch(closed),
             match: mentoring.serializeMatch(existing),
+            strandedAssessments: strandedRows.map((r) => assessment.serializeAssessment(r)),
           });
         }
       }
