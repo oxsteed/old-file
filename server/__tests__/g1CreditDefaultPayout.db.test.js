@@ -104,7 +104,7 @@ describeDb('G-1 Credit-default payout (real Postgres)', () => {
                           id_verified, identity_verified, didit_status, didit_verified_at,
                           terms_accepted, terms_accepted_at, terms_version, w9_completed)
        VALUES ($1, $2, 'x', 'G1', 'Default', $3, TRUE, TRUE, 'verified', NOW(),
-               TRUE, NOW(), 'g1-test', FALSE)`,
+               TRUE, NOW(), '2026-10-13', FALSE)`,
       [id, `${id}@g1-credit-default.test`, role]
     );
     await acceptCurrentConsents(pool, id);

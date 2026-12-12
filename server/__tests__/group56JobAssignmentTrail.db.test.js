@@ -43,7 +43,7 @@ function invoke(body, userId) {
 describeDb('Groups 5-6: assignment audit trail on bid acceptance (283)', () => {
   beforeAll(async () => {
     for (const [id, email] of [[clientId, 'g56t-client'], [helperId, 'g56t-helper']]) {
-      await pool.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,id_verified,didit_status,terms_accepted,terms_accepted_at,terms_version,phone) VALUES($1,$2,'x','Work','User','customer',TRUE,TRUE,TRUE,'verified',TRUE,NOW(),'g56t-test','555-0100')", [id, `${email}-${id}@example.invalid`]);
+      await pool.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified,id_verified,didit_status,terms_accepted,terms_accepted_at,terms_version,phone) VALUES($1,$2,'x','Work','User','customer',TRUE,TRUE,TRUE,'verified',TRUE,NOW(),'2026-10-13','555-0100')", [id, `${email}-${id}@example.invalid`]);
     }
     await pool.query(`INSERT INTO access_grants(user_id,capability,subject_type,subject_key,status,provenance,policy_version)
       VALUES($1,'helper.offer_services','self','self','active','legacy_backfill','helper-policy-1')`, [helperId]);

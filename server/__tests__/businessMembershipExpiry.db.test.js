@@ -10,7 +10,7 @@ function app(){const express=require('express'),instance=express();instance.use(
 const token=userId=>jwt.sign({id:userId,typ:'access',sid:String(sessionId||'expiry-fixture')},process.env.JWT_SECRET,{expiresIn:'1h'});
 describeDb('time-bound membership authority and isolated cleanup',()=>{
  beforeAll(async()=>{
-  for(const id of [owner,member,other])await db.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,id_verified,identity_verified,didit_enforcement_required,didit_status,terms_accepted,terms_accepted_at,terms_version) VALUES($1,$2,'x','Expiry','Fixture','customer',TRUE,TRUE,TRUE,TRUE,FALSE,'verified',TRUE,NOW(),'expiry-test')",[id,`expiry-${id}@example.invalid`]);
+  for(const id of [owner,member,other])await db.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,id_verified,identity_verified,didit_enforcement_required,didit_status,terms_accepted,terms_accepted_at,terms_version) VALUES($1,$2,'x','Expiry','Fixture','customer',TRUE,TRUE,TRUE,TRUE,FALSE,'verified',TRUE,NOW(),'2026-10-13')",[id,`expiry-${id}@example.invalid`]);
   await db.query("INSERT INTO access_grants(user_id,capability,subject_type,subject_key,status,provenance,policy_version) VALUES($1,'helper.offer_services','self','self','active','legacy_backfill','helper-policy-1')",[member]);
   sessionId=(await db.query("INSERT INTO sessions(user_id,refresh_token,expires_at,is_valid) VALUES($1,$2,NOW()+INTERVAL '1 day',TRUE) RETURNING id",[member,crypto.randomUUID()])).rows[0].id;
  });
