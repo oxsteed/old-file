@@ -95,10 +95,10 @@ describe('portfolio finance flag wiring for the service strip', () => {
     expect(portfolio.profile.mock.calls[1][4]).toMatchObject({ hasFinanceRead: true });
   });
 
-  test('export and handover receive hasFinanceRead', async () => {
+  test('export and handover receive canReadFinance and userId', async () => {
     await request(app).get(`${B}/export`).set(mgrFin).expect(200);
-    expect(portfolio.portfolioExport.mock.calls[0][1]).toMatchObject({ hasFinanceRead: true });
+    expect(portfolio.portfolioExport.mock.calls[0][1]).toMatchObject({ canReadFinance: true, userId: 'u1' });
     await request(app).get(`${B}/p/p1/handover`).set(mgrFin).expect(200);
-    expect(portfolio.handoverExport.mock.calls[0][2]).toMatchObject({ hasFinanceRead: true });
+    expect(portfolio.handoverExport.mock.calls[0][2]).toMatchObject({ canReadFinance: true, userId: 'u1' });
   });
 });

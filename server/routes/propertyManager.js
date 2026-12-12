@@ -36,9 +36,9 @@ const P = '/:businessId/properties';
 // 301-305 portfolio
 router.get(`${P}`, ...member, ...perm('business.view'), h(req => portfolio.portfolio(B(req), U(req), R(req), { archived: req.query.archived === '1', hasFinanceRead: hasFinanceRead(req) })));
 router.get(`${P}/mine`, ...member, ...perm('business.view'), h(req => portfolio.mine(B(req), U(req))));
-router.post(`${P}`, ...adminW, ...perm('business.edit_profile'), h(made(req => portfolio.createProperty(B(req), U(req), req.body))));
+router.post(`${P}`, ...adminW, ...perm('business.edit_profile'), h(made(req => portfolio.createProperty(B(req), U(req), req.body, R(req)))));
 router.get(`${P}/p/:propertyId`, ...member, ...perm('business.view'), h(req => portfolio.profile(B(req), req.params.propertyId, U(req), R(req), { ...req.query, hasFinanceRead: hasFinanceRead(req) })));
-router.patch(`${P}/p/:propertyId`, ...adminW, ...perm('business.edit_profile'), h(req => portfolio.updateProperty(B(req), req.params.propertyId, req.body)));
+router.patch(`${P}/p/:propertyId`, ...adminW, ...perm('business.edit_profile'), h(req => portfolio.updateProperty(B(req), req.params.propertyId, req.body, U(req), R(req))));
 router.post(`${P}/p/:propertyId/archive`, ...adminW, ...perm('business.edit_profile'), h(req => portfolio.archive(B(req), req.params.propertyId, U(req), req.body)));
 router.post(`${P}/p/:propertyId/restore`, ...adminW, ...perm('business.edit_profile'), h(req => portfolio.restore(B(req), req.params.propertyId)));
 router.post(`${P}/p/:propertyId/reinstate-assignments`, ...adminW, ...perm('business.edit_profile'), h(req => portfolio.reinstateAssignments(B(req), req.params.propertyId, U(req))));
@@ -117,13 +117,13 @@ router.post(`${P}/incidents/:incidentId/share`, ...adminW, ...perm('business.edi
 router.get(`${P}/export`, ...admin, requireFinanceRead(), ...perm('business.view'), async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   try {
-    const out = await portfolio.portfolioExport(B(req), { ...req.query, hasFinanceRead: hasFinanceRead(req) });
+    const out = await portfolio.portfolioExport(B(req), { ...req.query, userId: U(req), canReadFinance: hasFinanceRead(req) });
     if (out.contentType === 'text/csv') {
       res.set('Content-Disposition', `attachment; filename="${out.filename}"`).type('text/csv').send(out.body);
     } else res.status(200).json(out.body);
   } catch (e) { next(e); }
 });
-router.get(`${P}/p/:propertyId/handover`, ...admin, requireFinanceRead(), ...perm('business.view'), h(req => portfolio.handoverExport(B(req), req.params.propertyId, { hasFinanceRead: hasFinanceRead(req) })));
+router.get(`${P}/p/:propertyId/handover`, ...admin, requireFinanceRead(), ...perm('business.view'), h(req => portfolio.handoverExport(B(req), req.params.propertyId, { userId: U(req), canReadFinance: hasFinanceRead(req) })));
 router.post(`${P}/p/:propertyId/transfer`, ...adminW, ...perm('business.edit_profile'), h(req => portfolio.transferProperty(B(req), req.params.propertyId, U(req), req.body)));
 router.post(`${P}/p/:propertyId/reassign`, ...adminW, ...perm('jobs.assign'), h(req => portfolio.reassign(B(req), req.params.propertyId, U(req), req.body)));
 router.post(`${P}/p/:propertyId/notify-occupants`, ...adminW, ...perm('messages.reply'), h(req => portfolio.notifyOccupants(B(req), req.params.propertyId, U(req))));

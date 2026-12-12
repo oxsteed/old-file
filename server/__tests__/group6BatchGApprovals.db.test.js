@@ -95,9 +95,11 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
   test('G6-1: cost writes need finance read; non-cost updates stay open', async () => {
     const pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Cost Court' }).expect(201)).body.id;
     const reqId = await mkReq(pid, 'Cost write check');
-    await request(app).patch(`/api/maintenance-requests/${reqId}`).set(as(staff)).send({ actual_cost: 99 }).expect(403);
-    await request(app).patch(`/api/maintenance-requests/${reqId}`).set(as(staff)).send({ estimated_cost: 50 }).expect(403);
-    const ok = (await request(app).patch(`/api/maintenance-requests/${reqId}`).set(as(staff)).send({ status: 'accepted' }).expect(200)).body;
+    // F-A2: unassigned staff have no legacy access to the request at all.
+    await request(app).patch(`/api/maintenance-requests/${reqId}`).set(as(staff)).send({ actual_cost: 99 }).expect(404);
+    await request(app).patch(`/api/maintenance-requests/${reqId}`).set(as(staff)).send({ estimated_cost: 50 }).expect(404);
+    await request(app).patch(`/api/maintenance-requests/${reqId}`).set(as(staff)).send({ status: 'accepted' }).expect(404);
+    const ok = (await request(app).patch(`/api/maintenance-requests/${reqId}`).set(as(manager)).send({ status: 'accepted' }).expect(200)).body;
     expect(ok.request.status).toBe('accepted');
     const owned = (await request(app).patch(`/api/maintenance-requests/${reqId}`).set(as(owner)).send({ actual_cost: 42.5 }).expect(200)).body;
     expect(Number(owned.request.actual_cost)).toBe(42.5);
@@ -169,9 +171,11 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
 
   test('G6-R1: manager convert above the threshold 409s; owner self-approves and converts', async () => {
     const pid = await mkConvertProperty('Convert Court', 50000);
-    const reqId = await mkReq(pid, 'Convert leak, no estimate', 'normal', longDesc);
-    // No estimate recorded, so the spend is unbounded: any set threshold
-    // (here $500) blocks a non-owner converter.
+    const reqId = await mkReq(pid, 'Convert leak above threshold', 'normal', longDesc);
+    // Estimate above the $500 threshold blocks a non-owner converter.
+    // (F-A3: with no estimate at all, convert refuses estimate_required
+    // for owner and manager alike; pinned in g7Slice1Property.)
+    await pool.query('UPDATE property_maintenance_requests SET estimated_cost=600 WHERE id=$1', [reqId]);
     const denied = await convertDirect(manager, reqId);
     expect(denied.err).toMatchObject({ statusCode: 409, code: 'owner_approval_required' });
     const { rows: [still] } = await pool.query('SELECT job_id FROM property_maintenance_requests WHERE id=$1', [reqId]);
@@ -237,6 +241,7 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
   test('G6-R1: the list carries convert_blocked_reason for the viewer', async () => {
     const pid = await mkConvertProperty('Reason Court', 50000);
     const blockedId = await mkReq(pid, 'Convert reason blocked', 'normal', longDesc);
+    await pool.query('UPDATE property_maintenance_requests SET estimated_cost=600 WHERE id=$1', [blockedId]);
     const pendingId = await mkReq(pid, 'Convert reason pending', 'normal', longDesc);
     await request(app).post(`${B()}/requests/${pendingId}/approval`).set(as(manager)).send({ amount_cents: 60000 }).expect(200);
     const asManager = (await request(app).get(M()).set(as(manager)).expect(200)).body.requests;
