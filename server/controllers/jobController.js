@@ -1351,6 +1351,21 @@ exports.assignHelper = async (req, res, next) => {
     } catch (notifErr) {
       logger.warn('Failed to send hire notification to helper', { error: notifErr.message });
     }
+
+    // G4R-A1 (D-2015): losing bidders get a persistent notification too,
+    // not only the socket nudge above. Idempotent per bid, so a replayed
+    // hire cannot stack copies.
+    try {
+      const { notifyRejectedBidders } = require('../services/rejectedBidNotifications');
+      await notifyRejectedBidders({
+        rejectedBids: result.rejectedBids,
+        jobId: result.job.id,
+        jobTitle: result.job.title,
+        reason: 'hire',
+      });
+    } catch (notifErr) {
+      logger.warn('Failed to notify rejected bidders after hire', { error: notifErr.message });
+    }
   } catch (err) {
     if (err?.etag && !res.headersSent) res.set('ETag', err.etag);
     next(err);
