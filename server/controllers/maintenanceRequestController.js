@@ -31,6 +31,47 @@ async function requireTeamPermission(businessId, userId, code) {
   if (!permissions.has(code)) throw new AppError('You do not have permission to do this', 403, 'permission_denied');
 }
 
+// F-A2: legacy maintenance paths apply the same per-property assignment
+// scope as the property console (access.js). Business owner/manager
+// members are unrestricted; any other member acts only through a live
+// property assignment, and a unit_contact only on their unit's requests.
+// A request with no property is therefore admin-only on these paths.
+async function legacyScope(businessId, userId) {
+  const { rows: [biz] } = await pool.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
+  if (biz && String(biz.user_id) === String(userId)) return { admin: true, assignments: [] };
+  const { rows: [m] } = await pool.query(
+    `SELECT role FROM business_members WHERE business_id=$1 AND member_id=$2
+     AND status='active' AND member_id IS NOT NULL AND (access_valid_until IS NULL OR access_valid_until > NOW()) AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1`,
+    [businessId, userId]);
+  if (m && (m.role === 'owner' || m.role === 'manager')) return { admin: true, assignments: [] };
+  if (!m) return { admin: false, assignments: [] };
+  const { rows: assignments } = await pool.query(
+    `SELECT a.property_id, a.role, a.unit_id FROM property_staff_assignments a
+     JOIN business_members bm ON bm.business_id=a.business_id AND bm.member_id=a.user_id AND bm.status='active'
+       AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW()) AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
+     WHERE a.business_id=$1 AND a.user_id=$2 AND a.status='active' AND a.starts_at <= NOW() AND (a.ends_at IS NULL OR a.ends_at > NOW())`,
+    [businessId, userId]);
+  return { admin: false, assignments };
+}
+function scopeAllowsRequest(scope, request) {
+  if (scope.admin) return true;
+  if (!request.property_id) return false;
+  return scope.assignments.some(a => String(a.property_id) === String(request.property_id)
+    && (a.role !== 'unit_contact' || (request.unit_id && String(a.unit_id) === String(request.unit_id))));
+}
+function scopeAllowsProperty(scope, propertyId, unitId) {
+  if (scope.admin) return true;
+  return scope.assignments.some(a => String(a.property_id) === String(propertyId)
+    && (a.role !== 'unit_contact' || (unitId && String(a.unit_id) === String(unitId))));
+}
+// SQL twin of scopeAllowsRequest for list queries; alias is the request
+// table alias and userPh the placeholder bound to the caller's id.
+const requestScopeSql = (alias, userPh) => `EXISTS (SELECT 1 FROM property_staff_assignments a
+  JOIN business_members bm ON bm.business_id=a.business_id AND bm.member_id=a.user_id AND bm.status='active'
+    AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW()) AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
+  WHERE a.property_id=${alias}.property_id AND a.user_id=${userPh} AND a.status='active' AND a.starts_at <= NOW() AND (a.ends_at IS NULL OR a.ends_at > NOW())
+    AND (a.role <> 'unit_contact' OR (${alias}.unit_id IS NOT NULL AND a.unit_id=${alias}.unit_id)))`;
+
 const VALID_STATUSES = new Set([
   'reported',
   'accepted',
@@ -376,8 +417,12 @@ exports.createRequest = async (req, res, next) => {
 exports.listBusinessRequests = async (req, res, next) => {
   try {
     const { businessId } = req.params;
-    const access = businessScopeSatisfies(req, businessId, 'any') || await canAccessBusinessTeam(req.user.id, businessId);
+    const scopeSatisfied = businessScopeSatisfies(req, businessId, 'any');
+    const access = scopeSatisfied || await canAccessBusinessTeam(req.user.id, businessId);
     if (!access) throw new AppError('Business not found', 404, 'not_found');
+    // F-A2: non-admin members list only their assigned properties' (and
+    // for unit contacts, their units') requests.
+    const scope = scopeSatisfied ? { admin: true, assignments: [] } : await legacyScope(businessId, req.user.id);
 
     const status = req.query.status && VALID_STATUSES.has(req.query.status) ? req.query.status : null;
     // G-17: filter by canonical property. The free-text property_label is
@@ -397,6 +442,10 @@ exports.listBusinessRequests = async (req, res, next) => {
     if (propertyId) {
       params.push(propertyId);
       where += ` AND r.property_id = $${params.length}`;
+    }
+    if (!scope.admin) {
+      params.push(req.user.id);
+      where += ` AND ${requestScopeSql('r', `$${params.length}`)}`;
     }
     params.push(limit, offset);
 
@@ -430,20 +479,24 @@ exports.listBusinessRequests = async (req, res, next) => {
     // Stats follow the same filter so a property's cost total is that
     // property's, not the whole business's.
     const statsParams = [businessId];
-    let statsWhere = 'WHERE business_id = $1';
+    let statsWhere = 'WHERE r.business_id = $1';
     if (propertyId) {
       statsParams.push(propertyId);
-      statsWhere += ` AND property_id = $${statsParams.length}`;
+      statsWhere += ` AND r.property_id = $${statsParams.length}`;
+    }
+    if (!scope.admin) {
+      statsParams.push(req.user.id);
+      statsWhere += ` AND ${requestScopeSql('r', `$${statsParams.length}`)}`;
     }
     const { rows: [stats] } = await pool.query(
       `SELECT
          COUNT(*)::int AS total,
-         COUNT(*) FILTER (WHERE status IN ('reported','accepted','scheduled','assigned','in_progress'))::int AS open_count,
-         COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_count,
-         COUNT(*) FILTER (WHERE workflow_stage = 'follow_up')::int AS follow_up_count,
-         COUNT(*) FILTER (WHERE sla_target_at IS NOT NULL AND sla_target_at < NOW() AND status NOT IN ('completed', 'cancelled', 'rejected'))::int AS overdue_sla_count,
-         COALESCE(SUM(actual_cost), 0)::numeric AS actual_cost_total
-       FROM property_maintenance_requests
+         COUNT(*) FILTER (WHERE r.status IN ('reported','accepted','scheduled','assigned','in_progress'))::int AS open_count,
+         COUNT(*) FILTER (WHERE r.status = 'completed')::int AS completed_count,
+         COUNT(*) FILTER (WHERE r.workflow_stage = 'follow_up')::int AS follow_up_count,
+         COUNT(*) FILTER (WHERE r.sla_target_at IS NOT NULL AND r.sla_target_at < NOW() AND r.status NOT IN ('completed', 'cancelled', 'rejected'))::int AS overdue_sla_count,
+         COALESCE(SUM(r.actual_cost), 0)::numeric AS actual_cost_total
+       FROM property_maintenance_requests r
        ${statsWhere}`,
       statsParams
     );
@@ -461,13 +514,16 @@ exports.listBusinessRequests = async (req, res, next) => {
     const isOwnerViewer = (row) => String(req.user.id) === String(biz?.user_id)
       || (row.property_id && String(thresholds.get(String(row.property_id))?.owner_user_id || '') === String(req.user.id));
     const convertBlockedReason = (row) => {
+      if (['completed', 'cancelled', 'rejected'].includes(row.status)) return 'request_closed';
+      if (!row.property_id) return 'request_needs_property';
       if (row.approval_status === 'declined') return 'owner_approval_declined';
       if (row.approval_status === 'pending') return 'owner_approval_pending';
-      const p = row.property_id ? thresholds.get(String(row.property_id)) : null;
+      if (row.estimated_cost == null) return 'estimate_required';
+      const p = thresholds.get(String(row.property_id));
       if (!p || p.approval_threshold_cents == null) return null;
-      const amount = row.estimated_cost != null ? Math.round(Number(row.estimated_cost) * 100) : null;
-      const covered = row.approval_status === 'approved' && amount != null && (row.approval_amount_cents ?? 0) >= amount;
-      if (amount == null || (amount > p.approval_threshold_cents && !covered)) {
+      const amount = Math.round(Number(row.estimated_cost) * 100);
+      const covered = row.approval_status === 'approved' && (row.approval_amount_cents ?? 0) >= amount;
+      if (amount > p.approval_threshold_cents && !covered) {
         return isOwnerViewer(row) ? null : 'owner_approval_required';
       }
       return null;
@@ -497,19 +553,31 @@ exports.listBusinessRequests = async (req, res, next) => {
 exports.listProperties = async (req, res, next) => {
   try {
     const { businessId } = req.params;
-    const access = businessScopeSatisfies(req, businessId, 'any') || await canAccessBusinessTeam(req.user.id, businessId);
+    const scopeSatisfied = businessScopeSatisfies(req, businessId, 'any');
+    const access = scopeSatisfied || await canAccessBusinessTeam(req.user.id, businessId);
     if (!access) throw new AppError('Business not found', 404, 'not_found');
+    // F-A2: non-admin members see only properties they are assigned to.
+    const scope = scopeSatisfied ? { admin: true, assignments: [] } : await legacyScope(businessId, req.user.id);
     // 302/305 (Batch F): archived properties are excluded by default so a
     // sold building stops appearing in the maintenance filter and the add
     // form; the console portfolio (?archived=1) is the archived history
     // view, and ?include_archived=true lists them here when needed.
     const includeArchived = req.query?.include_archived === 'true' || req.query?.include_archived === '1';
+    const params = [businessId];
+    let scopeSql = '';
+    if (!scope.admin) {
+      params.push(req.user.id);
+      scopeSql = `AND EXISTS (SELECT 1 FROM property_staff_assignments a
+        JOIN business_members bm ON bm.business_id=a.business_id AND bm.member_id=a.user_id AND bm.status='active'
+          AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW()) AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
+        WHERE a.property_id=properties.id AND a.user_id=$${params.length} AND a.status='active' AND a.starts_at <= NOW() AND (a.ends_at IS NULL OR a.ends_at > NOW())) `;
+    }
     const { rows } = await pool.query(
       `SELECT id, business_id, label, address, address_city, address_state,
               address_zip, address_country, status, archived_at, created_at, updated_at
-         FROM properties WHERE business_id = $1 ${includeArchived ? '' : 'AND archived_at IS NULL '}
+         FROM properties WHERE business_id = $1 ${includeArchived ? '' : 'AND archived_at IS NULL '}${scopeSql}
          ORDER BY label ASC, created_at ASC`,
-      [businessId]
+      params
     );
     return res.json({ properties: rows });
   } catch (err) {
@@ -558,8 +626,18 @@ exports.getRequest = async (req, res, next) => {
   try {
     const request = await loadRequestForUser(req.params.id, req.user.id);
     if (!request) throw new AppError('Maintenance request not found', 404, 'not_found');
-    const isTeam = String(request.business_owner_id) === String(req.user.id)
+    const isTeamMember = String(request.business_owner_id) === String(req.user.id)
       || Boolean(await canAccessBusinessTeam(req.user.id, request.business_id));
+    // F-A2: team access alone no longer opens the request. A non-admin
+    // member needs a live assignment covering it; without one they fall
+    // back to requester/helper access if they have it, else 404.
+    const scope = isTeamMember ? await legacyScope(request.business_id, req.user.id) : { admin: false, assignments: [] };
+    const isTeam = isTeamMember && scopeAllowsRequest(scope, request);
+    if (isTeamMember && !isTeam
+      && String(request.requester_id || '') !== String(req.user.id)
+      && String(request.assigned_helper_id || '') !== String(req.user.id)) {
+      throw new AppError('Maintenance request not found', 404, 'not_found');
+    }
     // G6-R46 (D-1827): team reads of a single request need business.view;
     // the requester and the assigned helper pass through unchanged.
     if (isTeam) await requireTeamPermission(request.business_id, req.user.id, 'business.view');
@@ -603,13 +681,23 @@ exports.updateRequest = async (req, res, next) => {
     if (!access && existing.assigned_helper_id !== req.user.id) {
       throw new AppError('Not authorized', 403, 'forbidden');
     }
+    // F-A2: a non-admin team member mutates only requests their live
+    // assignment covers (unit contacts: their unit only). The assigned
+    // helper path below is unchanged.
+    const scope = access ? await legacyScope(existing.business_id, req.user.id) : { admin: false, assignments: [] };
+    if (access && !scopeAllowsRequest(scope, existing)
+      && String(existing.assigned_helper_id || '') !== String(req.user.id)) {
+      throw new AppError('Maintenance request not found', 404, 'not_found');
+    }
     // G6-R46 (D-1827): team mutations of a request need
     // jobs.change_status; the assigned-helper path passes through
     // unchanged.
     if (access) await requireTeamPermission(existing.business_id, req.user.id, 'jobs.change_status');
+    const teamScoped = Boolean(access) && scopeAllowsRequest(scope, existing);
     // WP-057: an assigned helper who is not on the business team may progress
     // the work but cannot reassign it or write the business's internal notes.
-    if (!access) {
+    // F-A2: the same limits bind a team member acting only as the helper.
+    if (!teamScoped) {
       const wantsAssignee = req.body.assigned_helper_id ?? req.body.assignedHelperId;
       if ((wantsAssignee !== undefined && String(wantsAssignee) !== String(existing.assigned_helper_id || ''))
           || req.body.owner_notes !== undefined) {
@@ -660,6 +748,11 @@ exports.updateRequest = async (req, res, next) => {
       );
       if (!newProperty) throw new AppError('Property not found', 404, 'not_found');
       if (newProperty.archived_at) throw new AppError('Property is archived', 409, 'property_archived');
+      // F-A2: re-linking cannot move a request into a property (or unit)
+      // the caller is not assigned to.
+      if (!scopeAllowsProperty(scope, newProperty.id, req.body.unit_id ?? req.body.unitId ?? null)) {
+        throw new AppError('Property not found', 404, 'not_found');
+      }
       nextPropertyId = newProperty.id;
       nextPropertyLabel = newProperty.label;
       const wantedUnitId = req.body.unit_id ?? req.body.unitId;
@@ -861,11 +954,21 @@ exports.convertToJob = async (req, res, next) => {
     if (!access) throw new AppError('Not authorized', 403, 'forbidden');
     // G6-R46 (D-1827): converting a request is a job mutation.
     await requireTeamPermission(request.business_id, req.user.id, 'jobs.change_status');
+    // F-A2: converting needs the same assignment scope as every other
+    // legacy team path; unassigned members get a 404, not the request.
+    const scope = await legacyScope(request.business_id, req.user.id);
+    if (!scopeAllowsRequest(scope, request)) throw new AppError('Maintenance request not found', 404, 'not_found');
     if (request.job_id) throw new AppError('Request already has a job', 409, 'state_conflict');
     // G6-R4 (slice E, D-1867): a duplicate-linked request must not convert;
     // the duplicate stays open for its own triage. Slice A owns the G6-R1
     // changes on this same function; this check is the duplicate leg only.
     if (request.duplicate_of_id) throw new AppError('Request is a duplicate of another request', 409, 'duplicate_request');
+    // F-A3: a closed request never converts, and F-A1: a request with
+    // no property has no approval gate to run, so it refuses until it
+    // is linked. F-A3: the estimate is the amount approval covers, so
+    // converting without one refuses instead of publishing unbounded.
+    if (['completed', 'cancelled', 'rejected'].includes(request.status)) throw new AppError('This request is closed', 409, 'request_closed');
+    if (!request.property_id) throw new AppError('Link this request to a property before converting it', 409, 'request_needs_property');
 
     // G6-R1 (D-1819): the legacy convert path published an open-budget
     // public job with no threshold, approval, or impersonation check. A
@@ -890,6 +993,7 @@ exports.convertToJob = async (req, res, next) => {
     // be posted against it. Fail closed; the manager re-links the request
     // to an active property first.
     if (property && property.status === 'archived') throw new AppError('Property is archived', 409, 'property_archived');
+    if (request.estimated_cost == null) throw new AppError('Add an estimated cost before converting this request', 409, 'estimate_required');
 
     // G6-R1 (D-1819): the issueWorkOrder over-threshold rule, applied to
     // the convert. The job is open-budget, so the amount is the request's
@@ -918,13 +1022,13 @@ exports.convertToJob = async (req, res, next) => {
     // same schema POST /api/jobs uses so invalid jobs fail fast at 422.
     const jobInput = {
       title: request.title,
+      // F-A3: the published job is public. Access notes, entry
+      // permission, and preferred times stay on the private request
+      // and reach the assignee through it, never the public listing.
       description: [
         request.description,
         request.property_label ? `Property: ${request.property_label}` : '',
         request.unit_label ? `Unit: ${request.unit_label}` : '',
-        request.access_notes ? `Access notes: ${request.access_notes}` : '',
-        request.preferred_times ? `Preferred times: ${request.preferred_times}` : '',
-        request.permission_to_enter ? 'Tenant granted permission to enter if required.' : '',
       ].filter(Boolean).join('\n\n'),
       category_name: request.issue_category,
       budget_type: 'open',

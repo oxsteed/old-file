@@ -369,10 +369,10 @@ describe('G6-R57 turnover remembers prior occupancy and scopes request ids', () 
 });
 
 describe('G6-R58 invoices need an issued work order', () => {
-  const vendorRow = [{ id: VENDOR }];
+  const vendorRow = [{ id: VENDOR, status: 'approved' }];
   test('refuses an invoice against a completed work order', async () => {
     routeQueries(mockQuery, [
-      [/SELECT id FROM property_vendors WHERE/, { rows: vendorRow }],
+      [/FROM property_vendors WHERE/, { rows: vendorRow }],
       [/FROM property_work_orders o JOIN property_maintenance_requests/, { rows: [{
         id: WOID, vendor_id: VENDOR, status: 'completed', property_id: PROP, unit_id: null,
         not_to_exceed_cents: 10000, billed: 0,
@@ -385,11 +385,12 @@ describe('G6-R58 invoices need an issued work order', () => {
 
   test('accepts an invoice against an issued work order', async () => {
     routeQueries(mockQuery, [
-      [/SELECT id FROM property_vendors WHERE/, { rows: vendorRow }],
+      [/FROM property_vendors WHERE/, { rows: vendorRow }],
       [/FROM property_work_orders o JOIN property_maintenance_requests/, { rows: [{
         id: WOID, vendor_id: VENDOR, status: 'issued', property_id: PROP, unit_id: null,
         not_to_exceed_cents: 10000, billed: 0,
       }] }],
+      [/SUM\(i\.amount_cents\)/, { rows: [{ billed: 0 }] }],
       [/INSERT INTO property_vendor_invoices/, { rows: [{ id: 'inv1', match_status: 'matched' }] }],
     ]);
     const out = await upkeep.addInvoice(BIZ, USER,

@@ -39,7 +39,10 @@ describeDb('Group 7: property manager', () => {
 
   test('301-310: portfolio, profile, units, areas, assignments, access review, archive', async () => {
     await request(app).post(B()).set(as(staff)).send({ label: 'No' }).expect(403);
-    pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Elm Court', address: '1 Elm', property_type: 'multi_family', approval_threshold_cents: 50000, monthly_budget_cents: 100000, owner_user_id: landlord, reserve_target_cents: 200000, reserve_balance_cents: 50000 }).expect(201)).body.id;
+    pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Elm Court', address: '1 Elm', property_type: 'multi_family', approval_threshold_cents: 50000, monthly_budget_cents: 100000, reserve_target_cents: 200000, reserve_balance_cents: 50000 }).expect(201)).body.id;
+    // F-A1: a manager cannot appoint the approver; only the business owner can.
+    await request(app).patch(`${B()}/p/${pid}`).set(as(manager)).send({ owner_user_id: landlord }).expect(403);
+    await request(app).patch(`${B()}/p/${pid}`).set(as(owner)).send({ owner_user_id: landlord }).expect(200);
     unitId = (await request(app).post(`${B()}/p/${pid}/units`).set(as(manager)).send({ unit_label: '2A', occupancy_status: 'occupied' }).expect(201)).body.id;
     await request(app).post(`${B()}/p/${pid}/common-areas`).set(as(manager)).send({ name: 'Laundry', kind: 'laundry' }).expect(201);
     await request(app).get(`${B()}/p/${pid}`).set(as(staff)).expect(404);
@@ -114,7 +117,8 @@ describeDb('Group 7: property manager', () => {
   test('321-325: entry consent, occupant window choice, expiring instructions, keys', async () => {
     await request(app).put(`${B()}/requests/${reqId}/entry`).set(as(other)).send({}).expect(404);
     const start = new Date(Date.now() + 864e5).toISOString(); const end = new Date(Date.now() + 864e5 + 72e5).toISOString();
-    await request(app).put(`${B()}/requests/${reqId}/entry`).set(as(staff)).send({ consent: 'granted', consent_method: 'phone', consent_given_by: 'Tenant', offered_windows: [{ start, end }], instructions: 'Code 1234', instructions_expire_at: new Date(Date.now() + 1000).toISOString() }).expect(200);
+    await request(app).put(`${B()}/requests/${reqId}/entry`).set(as(staff)).send({ consent: 'granted', consent_method: 'phone', consent_given_by: 'Tenant' }).expect(403); // F-A10 manager-only
+    await request(app).put(`${B()}/requests/${reqId}/entry`).set(as(manager)).send({ consent: 'granted', consent_method: 'phone', consent_given_by: 'Tenant', offered_windows: [{ start, end }], instructions: 'Code 1234', instructions_expire_at: new Date(Date.now() + 1000).toISOString() }).expect(200);
     await request(app).post(`${B()}/requests/${reqId}/entry/notify`).set(as(staff)).expect(200);
     expect(sent('property_entry_scheduled')).toContain(tenant);
     expect((await request(app).get(`/api/me/property/entry/${reqId}`).set(as(tenant)).expect(200)).body.entry.offered_windows.length).toBe(1);
@@ -135,7 +139,7 @@ describeDb('Group 7: property manager', () => {
     // latest offered window end.
     const req2 = (await pool.query(`INSERT INTO property_maintenance_requests(business_id,owner_id,requester_id,status,urgency,issue_category,title,description,property_id) VALUES($1,$2,$3,'reported','normal','plumbing','Tap','d',$4) RETURNING id`, [bizId, owner, tenant, pid])).rows[0].id;
     const w2s = new Date(Date.now() + 2 * 864e5).toISOString(); const w2e = new Date(Date.now() + 3 * 864e5).toISOString();
-    const e3 = (await request(app).put(`${B()}/requests/${req2}/entry`).set(as(staff)).send({ consent: 'granted', consent_method: 'portal', offered_windows: [{ start: w2s, end: w2e }], instructions: 'Knock twice' }).expect(200)).body;
+    const e3 = (await request(app).put(`${B()}/requests/${req2}/entry`).set(as(manager)).send({ consent: 'granted', consent_method: 'portal', offered_windows: [{ start: w2s, end: w2e }], instructions: 'Knock twice' }).expect(200)).body;
     expect(new Date(e3.instructions_expire_at).toISOString()).toBe(w2e);
     keyId = (await request(app).post(`${B()}/p/${pid}/keys`).set(as(manager)).send({ label: '2A front', unit_id: unitId }).expect(201)).body.id;
     await request(app).post(`${B()}/keys/${keyId}/check-out`).set(as(staff)).send({ holder_user_id: staff, request_id: reqId }).expect(200);
