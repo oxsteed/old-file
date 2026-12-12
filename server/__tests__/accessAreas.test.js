@@ -151,7 +151,43 @@ describe('status from existing applications', () => {
 
   test('an active grant shows Ready and opens the area', async () => {
     state({ extra: [[/FROM access_grants/, { rows: [{ capability: 'restaurant.own' }] }]] });
-    expect(find(await listAccessAreas(USER), 'restaurant_owner')).toMatchObject({ status: 'ready', action: 'open', href: '/food/merchant' });
+    const res = await listAccessAreas(USER);
+    expect(find(res, 'restaurant_owner')).toMatchObject({ group: 'ready', status: 'ready', action: 'open', href: '/food/merchant' });
+    // D-2009: state drives the section, not the catalog group.
+    expect(keys(res.ready)).toContain('restaurant_owner');
+    expect(keys(res.apply)).not.toContain('restaurant_owner');
+  });
+
+  // D-2009 (Emile, 2026-12-11 live): Business owner and Restaurant owner
+  // showed Ready with Open but sat under Apply for access. A ready state
+  // lands in Ready to use whatever the catalog group; apply and in-progress
+  // states keep their catalog group.
+  test('state drives the section: ready in Ready, apply and in-progress keep catalog group', async () => {
+    state({
+      extra: [
+        [/FROM businesses b/, { rows: [{ id: 11, business_name: 'to pare food', has_restaurant: true }] }],
+        [/FROM access_requests/, { rows: [
+          { id: 7, capability: 'helper.offer_services', status: 'submitted' },
+          { id: 9, capability: 'consultant.accept_paying_clients', status: 'needs_information' },
+          { id: 10, capability: 'tool_owner.list_equipment', status: 'draft' },
+        ] }],
+      ],
+    });
+    const res = await listAccessAreas(USER);
+    expect(keys(res.ready)).toEqual(expect.arrayContaining(['business_owner', 'restaurant_owner']));
+    expect(keys(res.apply)).not.toContain('business_owner');
+    expect(keys(res.apply)).not.toContain('restaurant_owner');
+    expect(find(res, 'business_owner')).toMatchObject({ group: 'ready', status: 'ready', action: 'open' });
+    // In-progress states keep their catalog group, as before.
+    expect(keys(res.ready)).toContain('helper');
+    expect(find(res, 'helper')).toMatchObject({ group: 'ready', status: 'in_review' });
+    expect(keys(res.apply)).toContain('consultant');
+    expect(find(res, 'consultant')).toMatchObject({ group: 'apply', status: 'needs_info' });
+    expect(keys(res.apply)).toContain('tool_rental');
+    expect(find(res, 'tool_rental')).toMatchObject({ group: 'apply', status: 'draft' });
+    // An untouched apply area still applies.
+    expect(keys(res.apply)).toContain('local_delivery');
+    expect(find(res, 'local_delivery')).toMatchObject({ group: 'apply', status: 'none', action: 'apply' });
   });
 
   // D-1933: canonical ownership is authority for business.own and

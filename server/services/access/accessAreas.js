@@ -7,8 +7,14 @@
  * OxSteed into three groups for one person:
  *   - invited: sectors this person holds a sector grant for (from an invite
  *     tied to their verified email or their account), shown first;
- *   - ready:   public areas they can start using now;
+ *   - ready:   areas they can start using now, public ones and any area
+ *     whose state is already ready (owned or granted);
  *   - apply:   areas that need their own details or a review first.
+ *
+ * State drives the section, not the catalog group (D-2009): an area the
+ * person already holds renders under Ready even when its catalog group is
+ * apply (Business owner and Restaurant owner for an owner). In-progress
+ * states (draft, needs_info, in_review) keep their catalog group.
  *
  * Rules:
  *   - Off sectors are hidden. A sector whose features are all Off is hidden.
@@ -31,8 +37,9 @@ const { getSectorDefinition, stricterLevel } = require('./sectorCatalog');
 const APPLY = (capability) => `/settings/access?apply=${encodeURIComponent(capability)}`;
 
 /**
- * The areas the Access page can show, in display order. `group` is where a
- * public area lands for a person with no invite. Apply and open routes go
+ * The areas the Access page can show, in display order. `group` is where an
+ * area lands for a person with no invite and no held access; a ready state
+ * overrides it into the ready group (D-2009). Apply and open routes go
  * into the existing onboarding flows; nothing here is a new form.
  */
 const AREAS = Object.freeze([
@@ -335,7 +342,10 @@ async function listAccessAreas(user) {
       action = area.group === 'ready' ? 'open' : 'apply';
       target = startHref(area);
     }
-    const entry = { sector: area.sector, group: area.group, status, action, href: target };
+    // D-2009: a held area (status ready) belongs in Ready to use whatever
+    // its catalog group says; every other state keeps the catalog group.
+    const group = status === 'ready' ? 'ready' : area.group;
+    const entry = { sector: area.sector, group, status, action, href: target };
     if (status === 'ready' && area.capability === 'business.own' && statuses?.ownedBusinesses?.length) {
       entry.businesses = statuses.ownedBusinesses.map(({ id, name }) => ({ id, name }));
     }
@@ -343,7 +353,7 @@ async function listAccessAreas(user) {
       const restaurants = statuses.ownedBusinesses.filter((b) => b.hasRestaurant);
       if (restaurants.length) entry.businesses = restaurants.map(({ id, name }) => ({ id, name }));
     }
-    (area.group === 'ready' ? ready : apply).push(entry);
+    (group === 'ready' ? ready : apply).push(entry);
   }
 
   return { signedIn, invited, ready, apply, claimed };

@@ -98,3 +98,26 @@ test('SWEEP-1: hidden footer links are dropped for guests and non-admins but kep
     clearCachedHiddenPagePatterns();
   }
 });
+
+test('mobile footer groups collapse behind heading toggles, desktop stays expanded (D-2010)', async () => {
+  const jsx = await readFile(new URL('../src/components/Footer.jsx', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/components/Footer.css', import.meta.url), 'utf8');
+  // One open group at a time, closed by default.
+  assert.match(jsx, /const \[openGroup, setOpenGroup\] = useState\(null\)/);
+  assert.match(jsx, /setOpenGroup\(open \? null : group\.id\)/);
+  // The toggle exists only at the mobile breakpoint; desktop renders the
+  // plain heading and never hides the links.
+  assert.match(jsx, /matchMedia\('\(max-width: 720px\)'\)/);
+  assert.match(jsx, /hidden=\{isMobileFooter && !open\}/);
+  // Button semantics with the existing heading copy, no new locale keys.
+  assert.match(jsx, /className="site-footer__group-toggle"\s*\n\s*aria-expanded=\{open\}\s*\n\s*aria-controls=\{linksId\}/);
+  assert.match(jsx, /data-track=\{`ui\.footer\.group_toggle_\$\{group\.id\}`\}/);
+  // Single-column rows under 720px, chevron rotates, hidden links stay out
+  // of layout, and the bottom row is outside the collapsible groups.
+  const mobile = css.slice(css.indexOf('@media (max-width: 720px)'));
+  assert.match(mobile, /\.site-footer__link-grid \{ grid-template-columns: 1fr;/);
+  assert.match(css, /\.site-footer__group-links\[hidden\] \{ display: none; \}/);
+  assert.match(css, /\.site-footer__group\.is-open \.site-footer__chevron \{ transform: rotate\(180deg\); \}/);
+  assert.ok(jsx.indexOf('site-footer__bottom') > jsx.indexOf('site-footer__link-grid'));
+  assert.doesNotMatch(jsx.slice(jsx.indexOf('site-footer__bottom')), /hidden=\{isMobileFooter/);
+});

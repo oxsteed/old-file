@@ -110,6 +110,37 @@
   text-transform: uppercase;
 }
 
+.site-footer__group-links { display: flex; min-width: 0; flex-direction: column; }
+.site-footer__group-links[hidden] { display: none; }
+
+/* Mobile-only toggle (D-2010); the button renders only at 720px and under,
+   so desktop keeps the plain expanded heading. */
+.site-footer__group-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.site-footer__chevron {
+  flex: none;
+  margin-inline-start: auto;
+  transition: transform var(--transition-fast);
+}
+
+.site-footer__group.is-open .site-footer__chevron { transform: rotate(180deg); }
+
 .site-footer__link,
 .site-footer__cookie-button {
   display: flex;
@@ -262,7 +293,13 @@
 @media (max-width: 720px) {
   .site-footer { padding-top: 2.75rem; }
   .site-footer__tagline { font-size: 1rem; }
-  .site-footer__link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 1.25rem; }
+  /* D-2010: one collapsed row per link group, heading plus chevron. The
+     bottom row below stays always visible. */
+  .site-footer__link-grid { grid-template-columns: 1fr; gap: 0; margin-bottom: 2rem; }
+  .site-footer__group { border-top: 1px solid var(--color-border); }
+  .site-footer__group:last-child { border-bottom: 1px solid var(--color-border); }
+  .site-footer__heading { margin: 0; }
+  .site-footer__group-links { padding-bottom: 0.75rem; }
   .site-footer__bottom { flex-direction: column; gap: 1.5rem; }
   .site-footer__badges { align-items: flex-start; }
   .site-footer__contact { gap: 1rem; }
@@ -281,4 +318,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .site-footer :is(a, button) { transition: none; }
+  .site-footer__chevron { transition: none; }
 }

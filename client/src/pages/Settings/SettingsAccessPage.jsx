@@ -16,7 +16,7 @@ import { fetchAccessAreas } from '../../api/accessControl';
 import { useAuth } from '../../context/AuthContext';
 import { ACCESS_CHANGED_EVENT } from '../../hooks/useAccessProjection';
 import {
-  accessActionKey, accessBadge, almostReadyModel, approvedDateBySector,
+  accessActionKey, accessBadge, almostReadyModel, approvedDateBySector, groupAccessAreas,
   attentionNextStep, businessOpenRows, identityModel, needsAttentionModel,
   safeAccessHref,
 } from '../../utils/accessAreas';
@@ -241,10 +241,12 @@ export default function SettingsAccessPage() {
     return dates;
   }, [payload]);
 
-  const ready = areas?.ready || [];
+  // D-2009: state drives the section, so a held area never sits under Apply.
+  const grouped = groupAccessAreas(areas);
+  const ready = grouped.ready;
   // In-progress areas live in Needs your attention, not in Apply.
-  const apply = (areas?.apply || []).filter((area) => area.status === 'none');
-  const invited = areas?.invited || [];
+  const apply = grouped.apply.filter((area) => area.status === 'none');
+  const invited = grouped.invited;
 
   const toggle = (id) => setOpenSection((current) => (current === id ? null : id));
 

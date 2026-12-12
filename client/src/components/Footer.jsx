@@ -29,6 +29,20 @@ export default function Footer() {
   // Visitor location (D-1767). Starts on the Springfield, Ohio fallback so
   // the pill never shifts the layout while the browser position resolves.
   const [location, setLocation] = useState(FALLBACK_LOCATION);
+  // Mobile footer (D-2010): at 720px and under each link group collapses
+  // behind its heading, closed by default, one open at a time. Desktop
+  // keeps the expanded groups with no toggle at all.
+  const [openGroup, setOpenGroup] = useState(null);
+  const [isMobileFooter, setIsMobileFooter] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 720px)');
+    const onChange = (event) => setIsMobileFooter(event.matches);
+    setIsMobileFooter(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
 
   // After login, reopen Vortex with a token saved before sign-in, or open
   // the dialog for a visitor who tapped "Join a team with a code" while
@@ -154,20 +168,45 @@ export default function Footer() {
         </div>
 
         <div className="site-footer__link-grid">
-          {groups.map(group => (
-            <nav key={group.id} className="site-footer__group" aria-labelledby={`${footerId}-${group.id}`}>
-              <h2 id={`${footerId}-${group.id}`} className="site-footer__heading">{t(group.labelKey)}</h2>
-              {group.links.map(item => (
-                <FooterLink
-                  key={`${item.to}::${item.labelKey}`}
-                  to={item.to}
-                  ariaLabel={group.id === 'your-access' ? `${t(item.labelKey)} — ${t(group.labelKey)}` : undefined}
-                >
-                  {t(item.labelKey)}
-                </FooterLink>
-              ))}
-            </nav>
-          ))}
+          {groups.map(group => {
+            const open = openGroup === group.id;
+            const headingId = `${footerId}-${group.id}`;
+            const linksId = `${footerId}-${group.id}-links`;
+            return (
+              <nav
+                key={group.id}
+                className={open ? 'site-footer__group is-open' : 'site-footer__group'}
+                aria-labelledby={headingId}
+              >
+                <h2 id={headingId} className="site-footer__heading">
+                  {isMobileFooter ? (
+                    <button
+                      type="button"
+                      className="site-footer__group-toggle"
+                      aria-expanded={open}
+                      aria-controls={linksId}
+                      onClick={() => setOpenGroup(open ? null : group.id)}
+                      data-track={`ui.footer.group_toggle_${group.id}`}
+                    >
+                      <span>{t(group.labelKey)}</span>
+                      <svg className="site-footer__chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                    </button>
+                  ) : t(group.labelKey)}
+                </h2>
+                <div id={linksId} className="site-footer__group-links" hidden={isMobileFooter && !open}>
+                  {group.links.map(item => (
+                    <FooterLink
+                      key={`${item.to}::${item.labelKey}`}
+                      to={item.to}
+                      ariaLabel={group.id === 'your-access' ? `${t(item.labelKey)} — ${t(group.labelKey)}` : undefined}
+                    >
+                      {t(item.labelKey)}
+                    </FooterLink>
+                  ))}
+                </div>
+              </nav>
+            );
+          })}
         </div>
 
         <hr className="site-footer__divider" />
