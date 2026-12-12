@@ -30,7 +30,7 @@ async function read(businessId) {
     UNION ALL
     SELECT 'quote', q.id::text, q.total_cents, q.title, q.created_at, TRIM(CONCAT(u.first_name,' ',u.last_name))
       FROM business_quotes q LEFT JOIN users u ON u.id=q.created_by
-     WHERE q.business_id=$1 AND q.status='draft' AND $2::int IS NOT NULL AND q.total_cents > $2 AND (q.approved_total_cents IS DISTINCT FROM q.total_cents)
+     WHERE q.business_id=$1 AND q.status='draft' AND $2::int IS NOT NULL AND q.total_cents > $2 AND (q.approved_total_cents IS DISTINCT FROM q.total_cents OR q.approved_by IS NULL OR q.approved_by = q.created_by)
     ORDER BY created_at DESC LIMIT 100`, [businessId, policy.quote_approval_cents]);
   return {
     policy,
@@ -97,17 +97,26 @@ async function update(businessId, actorId, body) {
 
 const isApprover = (role, perms, code) => role === 'owner' || Boolean(perms && perms.has && perms.has(code) && RANK[role] >= RANK.manager);
 
-// 226 quotes: sending a quote above the threshold needs an approver, or an
-// approval recorded for exactly the current total. The optional totalCents
-// override (BO-B1, slice E, D-1876) lets updateQuote re-check the gate
-// against the new total before it is stored, instead of the stored one.
-async function assertQuoteSendAllowed(db, businessId, quoteId, role, perms, { totalCents } = {}) {
+// 226 quotes (D-2029, BO-B1 residual): above the threshold, sending needs
+// an approval recorded for exactly the current total by someone other
+// than the quote's creator. Holding quotes.approve_discounts (a manager
+// default) makes a member an approver of other people's quotes; it no
+// longer exempts their own, so the threshold binds managers too. The
+// owner who set the threshold stays exempt, or a sole owner could never
+// send. A legacy quote with no recorded creator counts any recorded
+// approver as distinct. The optional totalCents override (D-1876) lets
+// updateQuote re-check the gate against the new total before it is
+// stored, instead of the stored one.
+async function assertQuoteSendAllowed(db, businessId, quoteId, role, perms, { totalCents } = {}) { // eslint-disable-line no-unused-vars -- perms kept for call-site compatibility
   const policy = await policyRow(db, businessId);
-  if (!policy.quote_approval_cents || isApprover(role, perms, 'quotes.approve_discounts')) return;
-  const { rows: [q] } = await db.query('SELECT total_cents, approved_total_cents FROM business_quotes WHERE id=$1 AND business_id=$2', [quoteId, businessId]);
+  if (!policy.quote_approval_cents || role === 'owner') return;
+  const { rows: [q] } = await db.query('SELECT total_cents, approved_total_cents, approved_by, created_by FROM business_quotes WHERE id=$1 AND business_id=$2', [quoteId, businessId]);
   if (!q) return;
   const total = totalCents != null ? Number(totalCents) : Number(q.total_cents);
-  if (total > policy.quote_approval_cents && Number(q.approved_total_cents) !== total) fail(409, 'quote_approval_required', 'This quote needs approval before it can be sent');
+  const recordedApproval = Number(q.approved_total_cents) === total
+    && q.approved_by != null
+    && String(q.approved_by) !== String(q.created_by ?? '');
+  if (total > policy.quote_approval_cents && !recordedApproval) fail(409, 'quote_approval_required', 'This quote needs approval before it can be sent');
 }
 async function approveQuote(businessId, actorId, quoteId) {
   const id = int(quoteId, { min: 1, field: 'quote' });
