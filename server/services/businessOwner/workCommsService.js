@@ -61,9 +61,14 @@ async function addNote(businessId, userId, ctx, appointmentId, body) {
     // (assignee, crew, managers, owner), so the note never leaks wider.
     for (const m of mentionIds) {
       if (String(m) === String(userId) || !(await isStaff(db, businessId, m))) invalid('mention_user_ids');
-      const { rows: [ok] } = await db.query(`SELECT ($3::uuid = $4::uuid) OR EXISTS (SELECT 1 FROM business_appointment_crew WHERE appointment_id=$2 AND user_id=$3)
+      // A1: declined crew cannot see the job, so they cannot be mentioned
+      // on it either (the inbox preview would leak the note).
+      const { rows: [ok] } = await db.query(`SELECT ($3::uuid = $4::uuid) OR EXISTS (SELECT 1 FROM business_appointment_crew WHERE appointment_id=$2 AND user_id=$3 AND attendance <> 'declined')
           OR EXISTS (SELECT 1 FROM businesses WHERE id=$1 AND user_id=$3)
-          OR EXISTS (SELECT 1 FROM business_members WHERE business_id=$1 AND member_id=$3 AND status='active' AND role='manager') AS ok`, [businessId, appt.id, m, appt.staff_id]);
+          OR EXISTS (SELECT 1 FROM business_members WHERE business_id=$1 AND member_id=$3 AND role='manager'
+            AND status='active' AND member_id IS NOT NULL
+            AND (access_valid_until IS NULL OR access_valid_until > NOW())
+            AND (expires_at IS NULL OR expires_at > NOW())) AS ok`, [businessId, appt.id, m, appt.staff_id]);
       if (!ok.ok) fail(409, 'mention_not_on_job');
     }
     const { rows: [note] } = await db.query("INSERT INTO business_appointment_notes(appointment_id,created_by_id,note_type,content) VALUES($1,$2,'internal',$3) RETURNING *", [appt.id, userId, content]);
@@ -297,17 +302,22 @@ async function notes(businessId, userId, ctx, appointmentId) {
 }
 
 // D-1861 (G5-R18) + D-1862 (G5-R19): the OxSteed-job side of the
-// handoff/notes surfaces. Jobs carry no business id, so admission is the
-// client, the assigned helper, or a business member linked to the job
-// (D-1864 helper in jobCrewMessaging).
+// handoff/notes surfaces. These are internal team surfaces: admission
+// is the assigned helper or a business member actually linked to the
+// job (crew/task/booking) or managing it with jobs.view_all
+// (jobCrewMessaging). A2 (2026-12-12 Group 6 audit): the client is
+// never admitted, even if they also hold a business role, so internal
+// notes and the handoff (materials cost, open exceptions) stay
+// internal. The client keeps the helper chat and job exceptions,
+// which are participant surfaces.
 async function jobAdmission(jobId, userId) {
   const { rows: [job] } = await pool.query(
     `SELECT id, client_id, assigned_helper_id, status, title, scheduled_start_at, scheduled_date,
             location_city, location_state, attendance_confirmed_at, arrived_at, metadata
        FROM jobs WHERE id = $1 AND deleted_at IS NULL`, [jobId]);
   if (!job) fail(404, 'not_found');
-  if (String(job.client_id) === String(userId)
-    || (job.assigned_helper_id && String(job.assigned_helper_id) === String(userId))) return job;
+  if (String(job.client_id) === String(userId)) fail(404, 'not_found');
+  if (job.assigned_helper_id && String(job.assigned_helper_id) === String(userId)) return job;
   if (await isJobLinkedBusinessMember(job, userId)) return job;
   fail(404, 'not_found');
 }

@@ -223,8 +223,9 @@ function JobRefundRequestSection({ job, fieldId }) {
   );
 }
 
-// D-1862 (G5-R19): team-visible notes on the job itself, for the client,
-// the assigned helper, and linked business members. The server 404s
+// D-1862 (G5-R19): internal team notes on the job itself, for the
+// assigned helper and linked business members only. The client never
+// sees this section (A2, 2026-12-12 Group 6 audit); the server 404s
 // anyone else, and the section hides itself then.
 function JobTeamNotes({ jobId }) {
   const { t } = useTranslation();
@@ -1053,7 +1054,7 @@ function JobDetailContent() {
               signed-in viewer; the component hides itself when the server
               does not admit them (client, helper, or linked member). */}
           {user && job.assigned_helper_id && <JobExceptions jobId={id} canRaise={['accepted', 'in_progress'].includes(job.status)} />}
-          {user && job.assigned_helper_id && <JobTeamNotes jobId={id} />}
+          {user && !isOwner && job.assigned_helper_id && <JobTeamNotes jobId={id} />}
           {isAssignedHelper && job.status === 'accepted' && !job.arrived_at && <JobHandback jobId={id} onDone={(msg) => { toast.success(msg); navigate('/dashboard'); }} />}
           {isAssignedHelper && <HelperJobSupport jobId={id} />}
           {/* G1-B7: the customer files booking-linked support from the job
