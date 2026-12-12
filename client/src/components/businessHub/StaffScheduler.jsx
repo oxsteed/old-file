@@ -741,10 +741,15 @@ export function StaffScheduler({ businessId, isManager = false }) {
                         </div>
                       )}
                     </div>
-                    <div className="staff-sched-actions-row">
-                      <button onClick={() => decideSwap(r.id, 'approve')} className="staff-sched-btn-approve" data-track="ui.34ed3b0a4c.18">{t('businessHub.staffScheduler.swaps.approve')}</button>
-                      <button onClick={() => decideSwap(r.id, 'reject')} className="staff-sched-btn-reject" data-track="ui.34ed3b0a4c.19">{t('businessHub.staffScheduler.swaps.reject')}</button>
-                    </div>
+                    {/* G6 finding 9: no self-review. The server 403s a
+                        decider who requested the swap or is its target,
+                        so do not offer the decision on your own swap. */}
+                    {String(r.requester_user_id) !== String(user?.id) && String(r.target_user_id) !== String(user?.id) && (
+                      <div className="staff-sched-actions-row">
+                        <button onClick={() => decideSwap(r.id, 'approve')} className="staff-sched-btn-approve" data-track="ui.34ed3b0a4c.18">{t('businessHub.staffScheduler.swaps.approve')}</button>
+                        <button onClick={() => decideSwap(r.id, 'reject')} className="staff-sched-btn-reject" data-track="ui.34ed3b0a4c.19">{t('businessHub.staffScheduler.swaps.reject')}</button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
