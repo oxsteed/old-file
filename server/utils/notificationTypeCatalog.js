@@ -317,6 +317,7 @@ const NOTIFICATION_TYPES = [
   { type: 'delivery:delivery_in_transit', group: 'orders' },
   { type: 'delivery:delivery_picked_up', group: 'orders' },
   { type: 'delivery:delivery_posted', group: 'orders' },
+  { type: 'delivery:delivery_stop_skipped', group: 'orders' },
   { type: 'delivery:delivery_reschedule_approved', group: 'orders' },
   { type: 'delivery:delivery_reschedule_rejected', group: 'orders' },
   { type: 'delivery:delivery_reschedule_requested', group: 'orders' },
