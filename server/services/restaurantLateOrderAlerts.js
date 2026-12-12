@@ -2,7 +2,7 @@
 // G8-15: proactive late-order alert. Orders that cross their promised
 // time while still in the kitchen alert the store managers once, instead
 // of waiting for someone to open the pull-only late list. The claim is
-// the late_alerted_at stamp (migration 99995): the UPDATE claims rows
+// the late_alerted_at stamp (migration 20261212150000): the UPDATE claims rows
 // atomically, so replicas and re-runs never double-alert. If every send
 // fails the stamp is cleared so the next pass retries.
 const pool = require('../db');
