@@ -414,6 +414,8 @@ describe('restaurant app-flow backend', () => {
       .send({
         status: 'active',
         acceptsOnlineOrders: false,
+        // G8 S1: turning online orders off acknowledges open orders.
+        acknowledgeOpenOrders: true,
         fulfillmentModes: ['pickup', 'delivery'],
         prepTimeMin: 18,
         deliveryRadiusMeters: 6000,

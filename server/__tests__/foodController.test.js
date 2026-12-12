@@ -209,6 +209,8 @@ describe('food controller', () => {
     expect(res.body.restaurant.settings).toEqual({
       externalPaymentEnabled: true,
       externalPaymentHandle: 'oxburger@example.com',
+      // G8 S1: resolved canonical delivery fee is advertised in settings.
+      deliveryFeeCents: 0,
     });
     expect(res.body.restaurant).not.toHaveProperty('owner_user_id');
     expect(res.body.restaurant).not.toHaveProperty('business_stripe_account_id');
@@ -533,6 +535,10 @@ describe('food controller', () => {
     mockQuery
       .mockResolvedValueOnce({
         rows: [{ id: 9, business_id: 42, effective_role: 'owner' }],
+      })
+      // G8 S1 pause guard: current state + open order count (none open).
+      .mockResolvedValueOnce({
+        rows: [{ status: 'active', is_accepting_orders_now: true, open_orders: 0 }],
       })
       .mockResolvedValueOnce({
         rows: [{ id: 9, business_id: 42, display_name: 'Island Grill', status: 'paused', discovery_status: 'hidden' }],

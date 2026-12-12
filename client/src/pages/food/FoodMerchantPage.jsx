@@ -712,8 +712,19 @@ function OrdersTab({ t, restaurant }) {
   const advance = async (order) => {
     const next = NEXT_STATUS[order.status];
     if (!next) return;
+    const options = {};
+    if (next === 'completed' && order.fulfillment_type === 'pickup' && !order.pickup_code_verified_at) {
+      const code = window.prompt(t('food.merchant.pickupCodePrompt'));
+      if (code?.trim()) {
+        options.pickup_code = code.trim();
+      } else {
+        const reason = window.prompt(t('food.merchant.pickupOverridePrompt'));
+        if (!reason?.trim()) return;
+        options.pickup_code_override_reason = reason.trim();
+      }
+    }
     try {
-      await updateFoodOrderStatus(restaurant.id, order.id, next);
+      await updateFoodOrderStatus(restaurant.id, order.id, next, options);
       refreshOrderInView(order.id);
     } catch (err) {
       updateFailure(err);
@@ -1400,7 +1411,17 @@ function SettingsTab({ t, i18n, restaurant, onUpdated, onSetupChanged }) {
   const patch = async (payload) => {
     setSaving(true);
     try {
-      const updated = await updateFoodRestaurant(restaurant.id, payload);
+      let updated;
+      try {
+        updated = await updateFoodRestaurant(restaurant.id, payload);
+      } catch (err) {
+        // G8 S1: pausing with open orders needs an explicit confirm;
+        // emergency closure with dispositions lives in the ops console.
+        if (err?.response?.data?.code !== 'pause_open_orders_acknowledgement_required') throw err;
+        const count = Number(err.response.data.fields?.openOrders || 0);
+        if (!window.confirm(t('food.ownerHome.pauseOpenOrdersConfirm', { count }))) return;
+        updated = await updateFoodRestaurant(restaurant.id, { ...payload, acknowledgeOpenOrders: true });
+      }
       onUpdated(updated);
       onSetupChanged?.();
       toast.success(t('food.common.saved'));
@@ -2536,11 +2557,23 @@ function OwnerHomeTab({ t, restaurant, onGoTab, onUpdated }) {
   }, [onGoTab, restaurant.is_accepting_orders_now, restaurant.status, summary.drafts, summary.soldOut, t]);
 
   const toggleOrders = async () => {
+    const pausing = restaurant.is_accepting_orders_now !== false;
+    if (pausing && summary.activeOrders > 0
+      && !window.confirm(t('food.ownerHome.pauseOpenOrdersConfirm', { count: summary.activeOrders }))) return;
     setSaving(true);
     try {
-      const updated = await updateFoodRestaurant(restaurant.id, {
-        isAcceptingOrdersNow: !(restaurant.is_accepting_orders_now !== false),
-      });
+      let updated;
+      try {
+        updated = await updateFoodRestaurant(restaurant.id, {
+          isAcceptingOrdersNow: !pausing,
+          ...(pausing && summary.activeOrders > 0 ? { acknowledgeOpenOrders: true } : {}),
+        });
+      } catch (error) {
+        if (error?.response?.data?.code !== 'pause_open_orders_acknowledgement_required') throw error;
+        const count = Number(error.response.data.fields?.openOrders || 0);
+        if (!window.confirm(t('food.ownerHome.pauseOpenOrdersConfirm', { count }))) return;
+        updated = await updateFoodRestaurant(restaurant.id, { isAcceptingOrdersNow: false, acknowledgeOpenOrders: true });
+      }
       onUpdated(updated);
       toast.success(updated.is_accepting_orders_now
         ? t('food.ownerHome.ordersOn', 'Restaurant is accepting orders')

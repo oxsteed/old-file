@@ -220,9 +220,9 @@ export default function FoodKitchenPage() {
     });
   };
 
-  const changeOrderStatus = (order, status, action) => {
+  const changeOrderStatus = (order, status, action, extra = {}) => {
     const idempotencyKey = operationId(`status-${order.id}-${status}`);
-    const payload = { status, action, idempotencyKey };
+    const payload = { status, action, idempotencyKey, ...extra };
     return runMutation({
       key: `order-${order.id}`,
       queuedAction: { id: idempotencyKey, type: 'order_status', restaurantId, entityId: order.id, payload },
@@ -271,6 +271,19 @@ export default function FoodKitchenPage() {
       .sort((a, b) => a.course - b.course);
   };
 
+  // G8-N4: pickup handoff needs the customer code unless already verified
+  // in the shift panel. Cancelling the prompt aborts the handoff; a locked
+  // code is reset by a manager in the shift panel, never bypassed here.
+  const confirmHandoff = (order) => {
+    if (order.fulfillment_type === 'pickup' && !order.pickup_code_verified_at) {
+      const pickupCode = window.prompt(t('food.kds.pickupCodePrompt'));
+      if (!pickupCode?.trim()) return null;
+      return changeOrderStatus(order, 'completed', 'handoff', { pickup_code: pickupCode.trim() });
+    }
+    if (window.confirm(t('food.kds.handoffConfirm'))) return changeOrderStatus(order, 'completed', 'handoff');
+    return null;
+  };
+
   const askForReason = (translationKey) => {
     const value = window.prompt(t(translationKey));
     return value?.trim() || null;
@@ -307,8 +320,7 @@ export default function FoodKitchenPage() {
     if (order.status === 'preparing' && allItemsFinished && !workflow.requireQualityCheck) return changeOrderStatus(order, 'ready', 'mark_ready');
     if (order.status === 'preparing' && allItemsFinished) return performOrderAction(order, 'ready_for_check');
     if (order.status === 'ready' && order.fulfillment_type !== 'delivery') {
-      if (window.confirm(t('food.kds.handoffConfirm'))) return changeOrderStatus(order, 'completed', 'handoff');
-      return null;
+      return confirmHandoff(order);
     }
     return null;
   };
@@ -510,7 +522,7 @@ export default function FoodKitchenPage() {
                       {order.status === 'ready' && order.fulfillment_type !== 'delivery' && (
                         <button
                           disabled={orderBusy}
-                          onClick={() => window.confirm(t('food.kds.handoffConfirm')) && changeOrderStatus(order, 'completed', 'handoff')} data-track="ui.c0077c088e.10"
+                          onClick={() => confirmHandoff(order)} data-track="ui.c0077c088e.10"
                         >{t('food.kds.confirmHandoff')}</button>
                       )}
                       {order.status === 'ready' && order.fulfillment_type === 'delivery' && (

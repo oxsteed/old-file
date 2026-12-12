@@ -28,6 +28,7 @@ const { resolveLocationRow } = require('../services/restaurantLocationService');
 const { pickupInfo: getRestaurantPickupInfo } = require('../services/restaurantPersona/ownerService');
 const { pendingQuestions: getPendingSubstitutionQuestions } = require('../services/restaurantPersona/teamService');
 const storeMenu = require('../services/restaurantStoreMenuService');
+const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { listBusinessCategories } = require('../services/businessCategories');
 // Canonical business subtype values (businessCategories.js) keyed by
 // lowercase, so `?subtype=food truck` resolves to the stored 'Food Truck'
@@ -944,7 +945,12 @@ function normalizeRestaurantSort(value) {
 function restaurantListResponse(rows, limit, offset) {
   const total = Number(rows[0]?.total_count);
   const safeTotal = Number.isSafeInteger(total) && total >= 0 ? total : rows.length;
-  const restaurants = rows.map(({ total_count: _totalCount, ...row }) => attachRestaurantHours(row));
+  const restaurants = rows.map(({ total_count: _totalCount, settings: _settings, ...row }) => attachRestaurantHours({
+    ...row,
+    delivery_fee_cents: resolveDeliveryFeeCents({ ...row, settings: _settings }),
+    delivery_radius_meters: resolveDeliveryRadiusMeters(row),
+    service_area_radius_meters: resolveDeliveryRadiusMeters(row),
+  }));
   const nextOffset = offset + restaurants.length;
   return {
     restaurants,
@@ -1522,7 +1528,7 @@ function publicTrackedOrder(order) {
     restaurant_name: order.restaurant_name,
     prep_time_min: order.prep_time_min,
     has_review: order.has_review,
-    pickup_code: order.pickup_code || null,
+    pickup_code: order.fulfillment_type === 'pickup' ? (order.pickup_code || null) : null,
     pickup_info: order.pickup_info || null,
     pending_substitution_questions: Array.isArray(order.pending_substitution_questions)
       ? order.pending_substitution_questions.map((q) => ({
@@ -1587,6 +1593,12 @@ function publicRestaurantPayload(restaurant) {
       .filter((key) => sourceSettings[key] !== undefined && sourceSettings[key] !== null)
       .map((key) => [key, sourceSettings[key]])
   );
+  // G8 S1: advertised fee/radius are the resolved canonical values that
+  // quote and order create actually charge/enforce.
+  const resolvedDeliveryFeeCents = resolveDeliveryFeeCents(restaurant);
+  const resolvedDeliveryRadiusMeters = resolveDeliveryRadiusMeters(restaurant);
+  settings.deliveryFeeCents = resolvedDeliveryFeeCents;
+  delete settings.delivery_fee_cents;
   return {
     id: restaurant.id,
     business_id: restaurant.business_id,
@@ -1612,8 +1624,9 @@ function publicRestaurantPayload(restaurant) {
     is_accepting_orders_now: restaurant.is_accepting_orders_now,
     temporarily_closed_until: restaurant.temporarily_closed_until,
     minimum_order_cents: restaurant.minimum_order_cents,
-    delivery_fee_cents: restaurant.delivery_fee_cents,
-    service_area_radius_meters: restaurant.service_area_radius_meters,
+    delivery_fee_cents: resolvedDeliveryFeeCents,
+    delivery_radius_meters: resolvedDeliveryRadiusMeters,
+    service_area_radius_meters: resolvedDeliveryRadiusMeters,
     order_count: restaurant.order_count,
     last_ordered_at: restaurant.last_ordered_at,
     last_reviewed_at: restaurant.last_reviewed_at,
@@ -2461,8 +2474,8 @@ exports.listRestaurants = async (req, res, next) => {
               fr.price_level,
               fr.is_featured, fr.featured_rank, fr.featured_until, fr.discovery_status,
               fr.is_accepting_orders_now, fr.temporarily_closed_until,
-              fr.minimum_order_cents, fr.delivery_fee_cents,
-              fr.service_area_radius_meters, fr.order_count,
+              fr.minimum_order_cents, fr.delivery_fee_cents, fr.settings,
+              fr.delivery_radius_meters, fr.service_area_radius_meters, fr.order_count,
               fr.last_ordered_at, fr.last_reviewed_at,
               fr.brand_accent_hex, fr.operating_hours, fr.timezone, fr.is_verified,
               fr.dietary_tags,
@@ -2897,8 +2910,8 @@ exports.createRestaurant = async (req, res, next) => {
             accepts_online_orders, accepts_in_store_orders, kitchen_display_enabled, status, prep_time_min,
             estimated_delivery_minutes, price_level, dietary_tags,
             is_accepting_orders_now, temporarily_closed_until, minimum_order_cents,
-            delivery_fee_cents, service_area_radius_meters)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32)
+            delivery_fee_cents, delivery_radius_meters, service_area_radius_meters)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$32)
          RETURNING *`,
         [
           businessId,
@@ -2932,7 +2945,7 @@ exports.createRestaurant = async (req, res, next) => {
           parseOptionalFutureDate(req.body.temporarilyClosedUntil ?? req.body.temporarily_closed_until),
           parseNonNegativeInt(req.body.minimumOrderCents ?? req.body.minimum_order_cents, 0),
           parseNonNegativeInt(req.body.deliveryFeeCents ?? req.body.delivery_fee_cents, 0),
-          parseOptionalPositiveInt(req.body.serviceAreaRadiusMeters ?? req.body.service_area_radius_meters),
+          parseOptionalPositiveInt(req.body.deliveryRadiusMeters ?? req.body.delivery_radius_meters ?? req.body.serviceAreaRadiusMeters ?? req.body.service_area_radius_meters),
         ]
       );
       // Mint universal entity IDs (migration 670) inside the same transaction.
@@ -3280,7 +3293,8 @@ exports.quoteOrder = async (req, res, next) => {
     if (fulfillmentType === 'delivery') {
       deliveryAddress = normalizeDeliveryAddress(req.body.deliveryAddress || req.body.delivery_address);
       assertValidDeliveryAddress(deliveryAddress, restaurant);
-      if (Number(restaurant.delivery_radius_meters || 0) > 0) {
+      const deliveryRadiusMeters = resolveDeliveryRadiusMeters(restaurant);
+      if (deliveryRadiusMeters) {
         if (![restaurant.latitude, restaurant.longitude, deliveryAddress.lat, deliveryAddress.lng]
           .every((coordinate) => Number.isFinite(Number(coordinate)))) {
           throw new AppError('Delivery coordinates are required to verify the delivery area', 400, 'delivery_coordinates_required');
@@ -3291,16 +3305,15 @@ exports.quoteOrder = async (req, res, next) => {
           Number(deliveryAddress.lat),
           Number(deliveryAddress.lng)
         );
-        if (deliveryDistanceMeters > Number(restaurant.delivery_radius_meters)) {
+        if (deliveryDistanceMeters > deliveryRadiusMeters) {
           throw new AppError('Delivery address is outside this restaurant\'s delivery area', 409, 'outside_delivery_area', {
             deliveryDistanceMeters: Math.round(deliveryDistanceMeters),
-            deliveryRadiusMeters: Number(restaurant.delivery_radius_meters),
+            deliveryRadiusMeters,
           });
         }
         deliveryAddress.distanceMeters = Math.round(deliveryDistanceMeters);
       }
-      const settings = restaurant.settings && typeof restaurant.settings === 'object' ? restaurant.settings : {};
-      deliveryFeeCents = parseMoneyCents(settings.deliveryFeeCents ?? settings.delivery_fee_cents ?? 0, 'deliveryFeeCents');
+      deliveryFeeCents = resolveDeliveryFeeCents(restaurant);
     }
 
     const taxableSubtotalCents = Math.max(0, subtotalCents - discountCents);
@@ -3997,7 +4010,8 @@ exports.createOrder = async (req, res, next) => {
       if (fulfillmentType === 'delivery') {
         deliveryAddress = normalizeDeliveryAddress(req.body.deliveryAddress || req.body.delivery_address);
         assertValidDeliveryAddress(deliveryAddress, restaurant);
-        if (Number(restaurant.delivery_radius_meters || 0) > 0) {
+        const deliveryRadiusMeters = resolveDeliveryRadiusMeters(restaurant);
+        if (deliveryRadiusMeters) {
           if (![restaurant.latitude, restaurant.longitude, deliveryAddress.lat, deliveryAddress.lng]
             .every((coordinate) => Number.isFinite(Number(coordinate)))) {
             throw new AppError('Delivery coordinates are required to verify the delivery area', 400, 'delivery_coordinates_required');
@@ -4008,18 +4022,15 @@ exports.createOrder = async (req, res, next) => {
             Number(deliveryAddress.lat),
             Number(deliveryAddress.lng)
           );
-          if (deliveryDistanceMeters > Number(restaurant.delivery_radius_meters)) {
+          if (deliveryDistanceMeters > deliveryRadiusMeters) {
             throw new AppError('Delivery address is outside this restaurant\'s delivery area', 409, 'outside_delivery_area', {
               deliveryDistanceMeters: Math.round(deliveryDistanceMeters),
-              deliveryRadiusMeters: Number(restaurant.delivery_radius_meters),
+              deliveryRadiusMeters,
             });
           }
           deliveryAddress.distanceMeters = Math.round(deliveryDistanceMeters);
         }
-        deliveryFeeCents = parseMoneyCents(
-          restaurantSettings.deliveryFeeCents ?? restaurantSettings.delivery_fee_cents ?? 0,
-          'deliveryFeeCents'
-        );
+        deliveryFeeCents = resolveDeliveryFeeCents(restaurant);
       }
 
       const tip = parseTipCents(req.body.tipCents ?? req.body.tip_cents ?? 0, subtotal, 'tipCents');
@@ -5337,6 +5348,19 @@ exports.updateOrderStatus = async (req, res, next) => {
       req.body.completeUnpaidReason || req.body.complete_unpaid_reason,
       1000
     );
+    // G8-N4: a pickup handoff (completed) requires the customer's pickup
+    // code verified, either beforehand in the shift panel, inline here via
+    // pickup_code, or a manager override with a recorded reason. Device
+    // credentials may present the code but can never override.
+    const pickupCodeInput = normalizeString(req.body.pickup_code || req.body.pickupCode, 10);
+    const pickupOverrideReason = normalizeString(
+      req.body.pickup_code_override_reason || req.body.pickupCodeOverrideReason, 1000);
+    let pickupCompletionOverride = false;
+    if (status === 'completed' && pickupOverrideReason && req.user
+      && !req.screenDevice && !req.displayDevice) {
+      pickupCompletionOverride = await hasRestaurantPermission(restaurant, ['orders.manage']);
+    }
+    let pickupAudit = {};
     let unpaidCompletionOverride = false;
     if (status === 'completed' && completeUnpaidReason && req.user
       && !req.screenDevice && !req.displayDevice) {
@@ -5403,6 +5427,28 @@ exports.updateOrderStatus = async (req, res, next) => {
         if(req.screenDevice&&String(current.location_id||'')!==String(req.screenDevice.location_id||''))throw new AppError('Wrong device location',403,'screen_location_mismatch');
         if(req.screenDevice&&status==='completed'&&current.payment_status!=='paid')throw new AppError('Record payment before handoff',409,'order_unpaid');
       }
+      if (status === 'completed') {
+        const { rows: [cur] } = await client.query(
+          'SELECT fulfillment_type, pickup_code, pickup_code_verified_at, metadata FROM food_orders WHERE id=$1 AND restaurant_id=$2 FOR UPDATE',
+          [orderId, restaurantId]);
+        if (cur && cur.fulfillment_type === 'pickup' && cur.pickup_code && !cur.pickup_code_verified_at) {
+          if (pickupCompletionOverride) {
+            pickupAudit = { pickupCodeOverride: true, pickupCodeOverrideReason: pickupOverrideReason };
+          } else if (pickupCodeInput) {
+            const tries = Number(cur.metadata?.pickupCodeAttempts || 0);
+            if (tries >= 5) return { pickupCodeRejected: 'pickup_code_locked', attemptsLeft: 0 };
+            const okCode = /^\d{4,6}$/.test(pickupCodeInput)
+              && crypto.timingSafeEqual(Buffer.from(pickupCodeInput.padEnd(6)), Buffer.from(String(cur.pickup_code).padEnd(6)));
+            if (!okCode) {
+              await client.query(`UPDATE food_orders SET metadata=COALESCE(metadata,'{}'::jsonb) || jsonb_build_object('pickupCodeAttempts', $2::int) WHERE id=$1`,
+                [orderId, tries + 1]);
+              return { pickupCodeRejected: 'pickup_code_invalid', attemptsLeft: Math.max(0, 4 - tries) };
+            }
+            await client.query('UPDATE food_orders SET pickup_code_verified_at=NOW() WHERE id=$1', [orderId]);
+            pickupAudit = { pickupCodeVerifiedInline: true };
+          }
+        }
+      }
       const kitchenPrep = restaurant.settings?.kitchenPrep || restaurant.settings?.kitchen_prep || {};
       const qualityCheckRequired = kitchenPrep.requireQualityCheck !== false
         && kitchenPrep.require_quality_check !== false;
@@ -5463,6 +5509,8 @@ exports.updateOrderStatus = async (req, res, next) => {
             AND ($1 <> 'completed' OR current.payment_status IN ('paid','comped') OR $8 = TRUE)
             AND ($1 <> 'completed' OR current.fulfillment_type <> 'delivery'
                  OR EXISTS (SELECT 1 FROM restaurant_runner_tasks WHERE food_order_id = current.id AND status = 'Completed' AND handoff_at IS NOT NULL))
+            AND ($1 <> 'completed' OR current.fulfillment_type <> 'pickup'
+                 OR current.pickup_code IS NULL OR current.pickup_code_verified_at IS NOT NULL OR $9 = TRUE)
             AND (
               $1 <> 'ready'
               OR $7 = FALSE
@@ -5489,11 +5537,12 @@ exports.updateOrderStatus = async (req, res, next) => {
           qualityCheckRequired,
           enforceKitchenReadiness,
           unpaidCompletionOverride,
+          pickupCompletionOverride,
         ]
       );
       if (!order) {
         const { rows: existing } = await client.query(
-          `SELECT status, kitchen_stage, fulfillment_type, payment_status, metadata
+          `SELECT status, kitchen_stage, fulfillment_type, payment_status, metadata, pickup_code, pickup_code_verified_at
              FROM food_orders WHERE id = $1 AND restaurant_id = $2`,
           [orderId, restaurantId]
         );
@@ -5507,6 +5556,15 @@ exports.updateOrderStatus = async (req, res, next) => {
           && !['paid', 'comped'].includes(existing[0].payment_status)
           && !unpaidCompletionOverride) {
           throw new AppError('Record payment before completing this order', 409, 'order_unpaid');
+        }
+        if (status === 'completed' && existing[0].fulfillment_type === 'pickup'
+          && existing[0].pickup_code && !existing[0].pickup_code_verified_at && !pickupCompletionOverride
+          && ORDER_TRANSITIONS.completed.includes(existing[0].status)) {
+          const locked = Number(existing[0].metadata?.pickupCodeAttempts || 0) >= 5;
+          throw new AppError(
+            locked ? 'Pickup code is locked; a manager must reset it or override the handoff'
+              : 'Verify the customer pickup code before completing this order',
+            409, locked ? 'pickup_code_locked' : 'pickup_code_required');
         }
         if (status === 'completed' && existing[0].fulfillment_type === 'delivery') {
           throw new AppError(
@@ -5579,7 +5637,7 @@ exports.updateOrderStatus = async (req, res, next) => {
           order.previous_status,
           status,
           stationLabel,
-          usedUnpaidOverride ? completeUnpaidReason : reason,
+          usedUnpaidOverride ? completeUnpaidReason : (pickupAudit.pickupCodeOverride ? pickupOverrideReason : reason),
           JSON.stringify({
             fromKitchenStage: order.previous_kitchen_stage || null,
             toKitchenStage: order.kitchen_stage || null,
@@ -5588,6 +5646,7 @@ exports.updateOrderStatus = async (req, res, next) => {
             ...(usedUnpaidOverride
               ? { completeUnpaidOverride: true, completeUnpaidReason }
               : {}),
+            ...pickupAudit,
           }),
           idempotencyKey,
           req.user?.id || null,
@@ -5838,6 +5897,14 @@ exports.updateOrderStatus = async (req, res, next) => {
 
       return { order, walletRefund, payment };
     }, 'food_update_order_status');
+    if (transitionResult.pickupCodeRejected) {
+      // The wrong-code attempt count committed above; only now refuse.
+      throw new AppError(
+        transitionResult.pickupCodeRejected === 'pickup_code_locked'
+          ? 'Pickup code is locked; a manager must reset it or override the handoff'
+          : 'That pickup code does not match this order',
+        409, transitionResult.pickupCodeRejected, { attemptsLeft: transitionResult.attemptsLeft });
+    }
     const order = transitionResult.order;
     let runnerTask = null;
 
@@ -6230,6 +6297,7 @@ const RESTAURANT_PATCH_FIELDS = {
   minimumOrderCents: { column: 'minimum_order_cents', value: (v) => parseNonNegativeInt(v, 0) },
   deliveryFeeCents: { column: 'delivery_fee_cents', value: (v) => parseNonNegativeInt(v, 0) },
   serviceAreaRadiusMeters: { column: 'service_area_radius_meters', value: (v) => parseOptionalPositiveInt(v) },
+  deliveryRadiusMeters: { column: 'delivery_radius_meters', value: (v) => parseOptionalPositiveInt(v) },
   acceptsOnlineOrders: { column: 'accepts_online_orders', value: (v) => v !== false },
   acceptsInStoreOrders: { column: 'accepts_in_store_orders', value: (v) => v !== false },
   kitchenDisplayEnabled: { column: 'kitchen_display_enabled', value: (v) => v !== false },
@@ -6467,6 +6535,31 @@ exports.updateRestaurant = async (req, res, next) => {
       ...normalizeFoodPacingSettingsPatch(settingsInput),
       ...normalizeKitchenFireSettingsPatch(settingsInput),
     };
+    // G8 S1: fee/radius mirrors stay in sync with the canonical columns,
+    // whichever spelling the caller used, so no reader sees a stale value.
+    const feeRaw = req.body.deliveryFeeCents !== undefined ? req.body.deliveryFeeCents
+      : req.body.delivery_fee_cents !== undefined ? req.body.delivery_fee_cents
+      : settingsInput?.deliveryFeeCents !== undefined ? settingsInput.deliveryFeeCents
+      : settingsInput?.delivery_fee_cents;
+    if (feeRaw !== undefined) {
+      const feeValue = parseNonNegativeInt(feeRaw, 0);
+      settingsPatch.deliveryFeeCents = feeValue;
+      if (!sets.some((x) => x.startsWith('delivery_fee_cents'))) {
+        params.push(feeValue);
+        sets.push(`delivery_fee_cents = $${params.length}`);
+      }
+    }
+    const radiusSet = sets.findIndex((x) => x.startsWith('delivery_radius_meters') || x.startsWith('service_area_radius_meters'));
+    if (radiusSet >= 0) {
+      // Canonical spelling wins when both were sent; mirror to the other.
+      const canonicalIdx = sets.findIndex((x) => x.startsWith('delivery_radius_meters'));
+      const valueIdx = Number(sets[canonicalIdx >= 0 ? canonicalIdx : radiusSet].match(/\$(\d+)/)[1]) - 1;
+      for (const col of ['delivery_radius_meters', 'service_area_radius_meters']) {
+        const idx = sets.findIndex((x) => x.startsWith(col));
+        if (idx >= 0) sets[idx] = `${col} = $${valueIdx + 1}`;
+        else sets.push(`${col} = $${valueIdx + 1}`);
+      }
+    }
     if (Object.keys(settingsPatch).length > 0) {
       params.push(JSON.stringify(settingsPatch));
       sets.push(`settings = COALESCE(settings, '{}'::jsonb) || $${params.length}::jsonb`);
@@ -6484,6 +6577,29 @@ exports.updateRestaurant = async (req, res, next) => {
     }
     if (sets.length === 0) {
       throw new AppError('Validation failed', 400, 'validation_failed', { body: 'No updatable fields provided' });
+    }
+    // G8 S1 (393): pausing must not silently bypass open orders. The
+    // emergency-closure flow dispositions and notices them; a plain pause
+    // leaves them to finish, which the operator must acknowledge first.
+    const pausing = status === 'paused'
+      || (sets.some((x) => x.startsWith('is_accepting_orders_now')) && (req.body.isAcceptingOrdersNow === false || req.body.is_accepting_orders_now === false));
+    const acknowledgeOpenOrders = req.body.acknowledgeOpenOrders === true || req.body.acknowledge_open_orders === true;
+    if (pausing && !acknowledgeOpenOrders) {
+      const { rows: [current] } = await pool.query(
+        `SELECT status, is_accepting_orders_now,
+                (SELECT COUNT(*)::int FROM food_orders WHERE restaurant_id = $1 AND status IN ('received','accepted','preparing','ready')) AS open_orders
+           FROM food_restaurants WHERE id = $1`,
+        [restaurantId]
+      );
+      const alreadyPaused = status === 'paused' ? current?.status === 'paused' : current?.is_accepting_orders_now === false;
+      if (current && !alreadyPaused && current.open_orders > 0) {
+        throw new AppError(
+          'Open orders need a disposition and customer notice, or an explicit acknowledgement that they will finish while paused',
+          409,
+          'pause_open_orders_acknowledgement_required',
+          { openOrders: current.open_orders }
+        );
+      }
     }
 
     params.push(restaurantId);
