@@ -66,7 +66,15 @@ async function completeTransfer(db, t, actorId) {
   if (!b || String(b.user_id) !== String(t.from_user_id)) fail(409, 'transfer_stale');
   const { rows: [target] } = await db.query("SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active' FOR UPDATE", [t.business_id, t.to_user_id]);
   if (!target) fail(409, 'transfer_stale');
-  await db.query('UPDATE businesses SET user_id=$2, is_primary=FALSE, updated_at=NOW() WHERE id=$1', [t.business_id, t.to_user_id]);
+  // D-2028 (BOR-B1): payout destinations belong to the former owner's
+  // identity, so they clear in the same transaction as the ownership
+  // move. The new owner onboards their own account before money can move
+  // again: invoice Connect resolution then finds no account and fails
+  // closed, and launch payout readiness drops until re-onboarding.
+  await db.query(`UPDATE businesses SET user_id=$2, is_primary=FALSE,
+      stripe_account_id=NULL, stripe_charges_enabled=FALSE,
+      stripe_payouts_enabled=FALSE, stripe_account_status=NULL,
+      updated_at=NOW() WHERE id=$1`, [t.business_id, t.to_user_id]);
   await db.query("UPDATE business_members SET status='revoked', role_updated_at=NOW(), role_updated_by=$2 WHERE id=$1", [target.id, actorId]);
   const { rows: [from] } = await db.query('SELECT email FROM users WHERE id=$1', [t.from_user_id]);
   await db.query(`INSERT INTO business_members(business_id, owner_id, member_id, invite_email, role, status, accepted_at, role_updated_at, role_updated_by)
@@ -81,11 +89,13 @@ async function completeTransfer(db, t, actorId) {
   // the ownership move, so there is no window where the old owner still
   // holds a working token and the new owner already owns the business.
   const rotated = await rotateTransferCredentials(db, t, actorId);
+  const payoutCleared = await clearTransferPayoutDestinations(db, t.business_id);
   const { rows: [done] } = await db.query("UPDATE business_ownership_transfers SET status='completed', completed_at=NOW() WHERE id=$1 RETURNING *", [t.id]);
-  await audit(db, t.business_id, actorId, 'business.ownership_transfer.completed', 'ownership_transfer', t.id, { from_user_id: t.from_user_id, to_user_id: t.to_user_id, credentials_rotated: rotated.counts });
+  await audit(db, t.business_id, actorId, 'business.ownership_transfer.completed', 'ownership_transfer', t.id, { from_user_id: t.from_user_id, to_user_id: t.to_user_id, credentials_rotated: rotated.counts, payout_destinations_cleared: payoutCleared });
   return {
     ...done,
     credentials_rotated: rotated.counts,
+    payout_destinations_cleared: payoutCleared,
     // The new webhook secrets are shown once, and only to the new owner
     // accepting the transfer (the rotate endpoint's contract). An admin
     // approving the transfer gets counts only; the new owner re-rotates
@@ -98,6 +108,34 @@ function afterComplete(t) {
   permissions.invalidateCache(t.business_id, t.from_user_id);
   permissions.invalidateCache(t.business_id, t.to_user_id);
   return Promise.all([t.from_user_id, t.to_user_id].map(u => notify(u, 'business_ownership_transfer_completed', { businessId: t.business_id }, `own-transfer-done:${t.id}:${u}`, consoleUrl(t.business_id))));
+}
+
+// D-2028 (BOR-B1): clear the remaining payout stores on ownership
+// transfer, in the transfer transaction. Registered business payment
+// methods are the former owner's funding instruments (top-up history
+// keeps its rows; the reference nulls on delete), and
+// restaurant_connect_accounts is the food payout destination plus the
+// invoice Connect fallback, so leaving either would keep paying the
+// former owner after completion. The businesses.stripe_* columns clear
+// with the ownership update in completeTransfer. No money moves here;
+// the new owner re-onboards through the existing payout gates.
+async function clearTransferPayoutDestinations(db, businessId) {
+  const { rows: methods } = await db.query(
+    'DELETE FROM business_payment_methods WHERE business_id=$1 RETURNING id',
+    [businessId],
+  );
+  const { rows: connectRows } = await db.query(
+    `DELETE FROM restaurant_connect_accounts rca
+      USING food_restaurants fr
+      WHERE fr.id = rca.restaurant_id AND fr.business_id=$1
+      RETURNING rca.restaurant_id`,
+    [businessId],
+  );
+  return {
+    stripe_account: true,
+    payment_methods: methods.length,
+    restaurant_connect_accounts: connectRows.length,
+  };
 }
 
 // D-1436/D-1437 (BO-B2): rotate/revoke every live credential on ownership
