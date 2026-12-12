@@ -128,6 +128,12 @@ describeDb('Groups 5-6: team member start and dispatch', () => {
     expect((await request(app).post(`/api/businesses/${bizId}/work/appointments/${a}/dispatch`).set(as(other)).send({ response: 'confirm' })).status).toBe(404);
     expect((await request(app).post(`/api/businesses/${bizId}/work/appointments/${a}/dispatch`).set(as(employee)).send({ response: 'decline' })).status).toBe(400);
     await request(app).post(`/api/businesses/${bizId}/work/appointments/${a}/dispatch`).set(as(employee)).send({ response: 'confirm' }).expect(200);
+    // D-2038: decline answers a pending dispatch only. After confirming,
+    // decline is refused (409) so the 24h release floor cannot be
+    // bypassed; release is the path for a confirmed assignee (below).
+    expect((await request(app).post(`/api/businesses/${bizId}/work/appointments/${a}/dispatch`).set(as(employee)).send({ response: 'decline', note: 'Car broke down' })).status).toBe(409);
+    // A fresh pending dispatch (manager re-dispatches) can be declined.
+    await pool.query("UPDATE business_appointments SET dispatch_status='pending' WHERE id=$1", [a]);
     const d = (await request(app).post(`/api/businesses/${bizId}/work/appointments/${a}/dispatch`).set(as(employee)).send({ response: 'decline', note: 'Car broke down' }).expect(200)).body;
     expect(d.staff_id).toBeNull();
     const ev = (await pool.query('SELECT source FROM business_appointment_assignment_events WHERE appointment_id=$1 ORDER BY id', [a])).rows.map(r => r.source);
