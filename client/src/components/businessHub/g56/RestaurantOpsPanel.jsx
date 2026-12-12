@@ -222,6 +222,7 @@ function MenuSection({ base, locationId, restaurantId }) {
         <label>{m.tr('effectiveAt')}<input type="datetime-local" value={form.effective_at} onChange={(e) => setForm({ ...form, effective_at: e.target.value })} /></label>
         <button type="submit" disabled={m.busy} data-track="ui.f17c022f60.13">{m.tr('scheduleChange')}</button>
       </form>
+      {menuItems.errorText && <p className="g56-error">{menuItems.errorText}</p>}
       <h5>{hist.tr('menuHistory')}</h5>
       {!hist.data ? (hist.errorText && <p className="g56-error">{hist.errorText}</p>) : hist.data.changes.length === 0 ? <p>{hist.common('empty')}</p> : (
         <ul className="g56-list">{hist.data.changes.slice(0, 20).map((c) => <li key={c.id}>{c.item_name} · {c.field} · {String(c.old_value ?? '')} → {String(c.new_value ?? '')} · {c.changed_by_name || ''} · {hist.time(c.created_at)}</li>)}</ul>
@@ -428,7 +429,7 @@ function DowntimeSection({ base, locationId, restaurantId }) {
           </select>
         </label>
         <label>{d.common('reason')}<input value={form.note} maxLength={2000} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
-        <fieldset>
+        <fieldset style={{ flexBasis: '100%', minWidth: 0 }}>
           <legend>{d.tr('affectedItems')}</legend>
           <p className="g56-muted">{d.tr('affectedItemsHint')}</p>
           {menuItems.errorText && <p className="g56-error">{menuItems.errorText}</p>}
