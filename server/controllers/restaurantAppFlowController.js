@@ -2239,6 +2239,31 @@ exports.updatePublishing = async (req, res, next) => {
       }
     }
 
+    // G8 S1 (393): same pause guard as updateRestaurant; open orders
+    // need the emergency-closure flow or an explicit acknowledgement.
+    const pausing = (status === 'paused' && restaurant.status !== 'paused')
+      || (acceptsOnlineOrders === false && restaurant.accepts_online_orders !== false);
+    if (pausing && req.body.acknowledgeOpenOrders !== true && req.body.acknowledge_open_orders !== true) {
+      const { rows: [{ open_orders: openOrders }] } = await pool.query(
+        `SELECT COUNT(*)::int AS open_orders FROM food_orders WHERE restaurant_id = $1 AND status IN ('received','accepted','preparing','ready')`,
+        [restaurantId]
+      );
+      if (openOrders > 0) {
+        throw new AppError(
+          'Open orders need a disposition and customer notice, or an explicit acknowledgement that they will finish while paused',
+          409,
+          'pause_open_orders_acknowledgement_required',
+          { openOrders }
+        );
+      }
+    }
+    // G8 S1: a fee written through settings syncs to the canonical column.
+    const feeRaw = req.body.deliveryFeeCents ?? req.body.delivery_fee_cents
+      ?? settingsPatch?.deliveryFeeCents ?? settingsPatch?.delivery_fee_cents;
+    const deliveryFeeCentsPatch = feeRaw === undefined || feeRaw === null ? null
+      : parseOptionalInteger(feeRaw, 'deliveryFeeCents', 0, 100000000);
+    if (deliveryFeeCentsPatch !== null && settingsPatch) settingsPatch.deliveryFeeCents = deliveryFeeCentsPatch;
+
     const pauseReasonProvided = Object.prototype.hasOwnProperty.call(req.body, 'onlineOrderPauseReason')
       || Object.prototype.hasOwnProperty.call(req.body, 'online_order_pause_reason');
 
@@ -2276,6 +2301,7 @@ exports.updatePublishing = async (req, res, next) => {
                 address_country = COALESCE($20, address_country),
                 latitude = COALESCE($21, latitude),
                 longitude = COALESCE($22, longitude),
+                delivery_fee_cents = COALESCE($24, delivery_fee_cents),
                 updated_at = NOW()
           WHERE id = $23
           RETURNING *`,
@@ -2303,6 +2329,7 @@ exports.updatePublishing = async (req, res, next) => {
           latitude,
           longitude,
           restaurantId,
+          deliveryFeeCentsPatch,
         ]
       );
 
