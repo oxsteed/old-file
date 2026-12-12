@@ -1317,7 +1317,14 @@
     "notRecorded": "Not recorded",
     "pagination": "Earnings pages",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "railCredit": "OxSteed Credit",
+    "railStripe": "Card payment",
+    "railOffline": "Paid directly",
+    "railUnknown": "Payment method not recorded",
+    "statusFailed": "Payout failed",
+    "statusReversed": "Payout reversed",
+    "statusCancelled": "Payout cancelled"
   },
   "queryBuilder": {
     "title": "Query builder",
@@ -51403,7 +51410,12 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "Paid through",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "Card payment",
+      "railOffline": "Paid directly",
+      "railUnknown": "Payment method not recorded"
     },
     "jobSupport": {
       "title": "Get help with this job",

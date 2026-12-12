@@ -1317,7 +1317,14 @@
     "notRecorded": "غير مسجل",
     "pagination": "صفحات الأرباح",
     "previous": "السابق",
-    "next": "التالي"
+    "next": "التالي",
+    "railCredit": "رصيد OxSteed",
+    "railStripe": "دفع بالبطاقة",
+    "railOffline": "مدفوع مباشرة",
+    "railUnknown": "طريقة الدفع غير مسجلة",
+    "statusFailed": "فشل الدفع",
+    "statusReversed": "تم عكس الدفع",
+    "statusCancelled": "تم إلغاء الدفع"
   },
   "queryBuilder": {
     "title": "منشئ الاستعلامات",
@@ -51533,7 +51540,12 @@
         "other_recorded_difference": "فرق آخر مسجّل — اسأل الدعم إذا لم يكن واضحًا",
         "not_priced": "لا يوجد سعر مسجّل لهذا العمل بعد"
       },
-      "none": "لا توجد خصومات أو تعديلات على هذا العمل."
+      "none": "لا توجد خصومات أو تعديلات على هذا العمل.",
+      "rail": "مدفوع عبر",
+      "railCredit": "رصيد OxSteed",
+      "railStripe": "دفع بالبطاقة",
+      "railOffline": "مدفوع مباشرة",
+      "railUnknown": "طريقة الدفع غير مسجلة"
     },
     "jobSupport": {
       "title": "احصل على مساعدة بشأن هذا العمل",
