@@ -256,9 +256,22 @@ if (url) {
       expect((await orderRow(order.id)).kitchen_stage).toBe('quality_check');
       ok(await send(f, f.managerA, 'patch', `/orders/${order.id}/status`, { status: 'ready', action: 'mark_ready' }));
       // Expo marks the finished ticket ready, then the cashier hands it out.
+      // G8-N4 (D-2053): pickup handoff requires the customer's pickup code,
+      // so an unverified completion is refused and the cashier completes
+      // with the code the customer presents, as the KDS/merchant UI does.
       expect((await orderRow(order.id)).status).toBe('ready');
-      ok(await send(f, f.cashier, 'patch', `/orders/${order.id}/status`, { status: 'completed' }));
-      expect((await orderRow(order.id)).status).toBe('completed');
+      const unverified = await send(f, f.cashier, 'patch', `/orders/${order.id}/status`, { status: 'completed' });
+      expect(unverified.status).toBe(409);
+      expect(unverified.body.code).toBe('pickup_code_required');
+      expect((await orderRow(order.id)).status).toBe('ready');
+      const { pickup_code: pickupCode } = await orderRow(order.id);
+      expect(pickupCode).toBeTruthy();
+      ok(await send(f, f.cashier, 'patch', `/orders/${order.id}/status`, {
+        status: 'completed', pickup_code: pickupCode,
+      }));
+      const handedOff = await orderRow(order.id);
+      expect(handedOff.status).toBe('completed');
+      expect(handedOff.pickup_code_verified_at).toBeTruthy();
     }
     feed = ok(await send(f, f.managerA, 'get', '/kitchen/feed'));
     expect(feed.orders).toHaveLength(0);
