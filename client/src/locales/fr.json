@@ -51729,6 +51729,7 @@
       "transfer_not_pending": "Ce transfert n'est plus ouvert.",
       "transfer_stale": "L'équipe a changé. Lancez un nouveau transfert.",
       "coverage_appointment_conflict": "Le remplaçant a déjà du travail qui chevauche ce quart.",
+      "booking_transfer_required": "Une visite réservée de ce quart nomme encore le membre d'origine comme prestataire. Transférez d'abord cette réservation au membre remplaçant, puis approuvez.",
       "appointment_reassign_conflict": "Le nouveau responsable a déjà du travail qui chevauche cette intervention.",
       "appointment_reassign_on_time_off": "Le nouveau responsable est en congé approuvé pour cette intervention.",
       "appointment_reassign_not_assigned": "Le nouveau responsable n’est pas affecté à ce service.",

@@ -1635,6 +1635,47 @@ exports.transferBookingRequest = async (req, res) => {
           [booking.appointment_id, newHelperId]
         );
       }
+      // The business calendar visit moves with the booking: without this
+      // the new provider holds the booking while the old provider still
+      // holds (and can work) the visit. Overlap with the new provider's
+      // own open work (staff or non-declined crew) aborts the whole
+      // transfer, so booking and visit never split.
+      if (booking.business_appointment_id) {
+        const { rows: [visit] } = await client.query(
+          `SELECT id, business_id, staff_id, status, start_time, end_time
+             FROM business_appointments WHERE id = $1 FOR UPDATE`,
+          [booking.business_appointment_id]
+        );
+        if (visit && ['pending', 'confirmed', 'in_progress'].includes(visit.status)) {
+          const { rows: overlap } = await client.query(
+            `SELECT o.id FROM business_appointments o
+              WHERE o.business_id = $1 AND o.id <> $2
+                AND o.status IN ('pending','confirmed','in_progress')
+                AND o.start_time < $4 AND o.end_time > $3
+                AND (o.staff_id = $5 OR EXISTS (
+                  SELECT 1 FROM business_appointment_crew c
+                   WHERE c.appointment_id = o.id AND c.user_id = $5 AND c.attendance <> 'declined'))
+              LIMIT 1`,
+            [visit.business_id, visit.id, visit.start_time, visit.end_time, newHelperId]
+          );
+          if (overlap.length) {
+            const err = new Error('New provider already has work overlapping this visit');
+            err.status = 409; err.code = 'schedule_conflict';
+            throw err;
+          }
+          await client.query(
+            `UPDATE business_appointments
+                SET staff_id = $2, dispatch_status = NULL, dispatch_responded_at = NULL, updated_at = NOW()
+              WHERE id = $1`,
+            [visit.id, newHelperId]
+          );
+          await client.query(
+            `INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source)
+             VALUES($1,$2,$3,$4,$5,'transfer')`,
+            [visit.id, visit.business_id, visit.staff_id, newHelperId, actorId]
+          );
+        }
+      }
       // The two-party thread moves to the new provider.
       if (booking.conversation_id) {
         await client.query(
@@ -1706,6 +1747,9 @@ exports.transferBookingRequest = async (req, res) => {
       ...(handoff ? { handoff } : {}),
     });
   } catch (err) {
+    if (err.status === 409 && err.code === 'schedule_conflict') {
+      return sendError(res, 409, err.message, 'schedule_conflict');
+    }
     logger.error('Error transferring booking', { error: err.message });
     sendError(res, 500, 'Failed to transfer booking');
   }

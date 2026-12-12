@@ -17,12 +17,19 @@ async function isStaff(db, businessId, userId) {
   return rows.length > 0;
 }
 // The appointment, if the user works on it (assignee or crew) — else 404.
-async function workedAppointment(db, businessId, appointmentId, userId, { lock = false, allowManager = null } = {}) {
+// A1 (2026-12-12 Group 6 audit): declined crew no longer work the
+// appointment, so they lose notes/documents/handoff/checklist/progress
+// access. Only the attendance-response path passes allowDeclinedCrew, so
+// a declined member can still change their own response. A declined crew
+// member who is also a manager keeps manager access via allowManager.
+async function workedAppointment(db, businessId, appointmentId, userId, { lock = false, allowManager = null, allowDeclinedCrew = false } = {}) {
   const { rows: [a] } = await db.query(`SELECT a.*, s.name AS service_name FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
     WHERE a.id::text=$1 AND a.business_id=$2 ${lock ? 'FOR UPDATE OF a' : ''}`, [String(appointmentId), businessId]);
   if (!a) fail(404, 'not_found');
   if (String(a.staff_id) === String(userId)) return { appt: a, assignee: true };
-  const { rows: crew } = await db.query('SELECT role FROM business_appointment_crew WHERE appointment_id=$1 AND user_id=$2', [a.id, userId]);
+  const { rows: crew } = await db.query(
+    `SELECT role FROM business_appointment_crew WHERE appointment_id=$1 AND user_id=$2 ${allowDeclinedCrew ? '' : "AND attendance <> 'declined'"}`,
+    [a.id, userId]);
   if (crew.length) return { appt: a, assignee: false, crewRole: crew[0].role };
   if (allowManager) return { appt: a, assignee: false, manager: true };
   fail(404, 'not_found');
@@ -127,10 +134,37 @@ async function reassignWindowWork(db, { businessId, fromUserId, toUserId, startA
     [businessId, toUserId, startAt, endAt, statuses, candidateIds]);
   const overlaps = (a, b) => new Date(a.start_time) < new Date(b.end_time) && new Date(a.end_time) > new Date(b.start_time);
   const clashesFor = (candidate) => coverAppts.filter(c => overlaps(candidate, c));
-  const blocked = candidates.filter(c => clashesFor(c).length > 0);
+  const clashing = candidates.filter(c => clashesFor(c).length > 0);
+  // Payee guard (Group 6 S3-1, money fails closed): a staff visit linked
+  // to a live booking whose provider (booking_requests.helper_id, and the
+  // converted job's assignee when converted_to_job_id is set) is still the
+  // member giving up the shift must not move on coverage/swap/delegation
+  // alone. The only recorded payee-transfer leg is the booking transfer
+  // endpoint (eligibility, qualification, customer notice, audit); there
+  // is no in-transaction leg that also moves a converted job's payee, so
+  // inventing one here would silently leave the customer paying the
+  // non-working member. Block (or, when partial, skip) those visits until
+  // the booking itself is transferred. Crew-spot moves never change the
+  // payee, so they are not guarded.
+  let payeeBlocked = [];
+  if (staffAppts.length) {
+    const { rows: linked } = await db.query(
+      `SELECT br.id AS booking_id, br.business_appointment_id AS appointment_id,
+              br.status AS booking_status, br.converted_to_job_id
+         FROM booking_requests br
+        WHERE br.business_id=$1 AND br.business_appointment_id::text = ANY($2::text[])
+          AND br.helper_id=$3 AND br.status IN ('pending','counter_proposed','accepted')`,
+      [businessId, staffAppts.map(a => String(a.id)), fromUserId]);
+    payeeBlocked = linked.map(r => ({
+      appointment_id: r.appointment_id, booking_id: r.booking_id,
+      booking_status: r.booking_status, converted_to_job_id: r.converted_to_job_id || null,
+    }));
+  }
+  const payeeIds = new Set(payeeBlocked.map(p => String(p.appointment_id)));
+  const blocked = candidates.filter(c => clashing.includes(c) || payeeIds.has(String(c.id)));
   if (blocked.length && !partial) {
-    const clashIds = new Set(blocked.flatMap(c => clashesFor(c)).map(c => String(c.id)));
-    return { blocked: true, conflicts: coverAppts.filter(c => clashIds.has(String(c.id))), moved: [], movedCrew: 0, skipped: [] };
+    const clashIds = new Set(clashing.flatMap(c => clashesFor(c)).map(c => String(c.id)));
+    return { blocked: true, conflicts: coverAppts.filter(c => clashIds.has(String(c.id))), payeeBlocked, moved: [], movedCrew: 0, skipped: [] };
   }
   const moving = partial ? candidates.filter(c => !blocked.includes(c)) : candidates;
   const moved = [];
@@ -162,7 +196,11 @@ async function reassignWindowWork(db, { businessId, fromUserId, toUserId, startA
       movedCrew += rowCount || 0;
     }
   }
-  return { blocked: false, conflicts: [], moved, movedCrew, skipped: blocked.map(b => ({ ...b, conflicts_with: clashesFor(b) })) };
+  const payeeByAppt = new Map(payeeBlocked.map(p => [String(p.appointment_id), p]));
+  return { blocked: false, conflicts: [], payeeBlocked, moved, movedCrew,
+    skipped: blocked.map(b => (payeeByAppt.has(String(b.id))
+      ? { ...b, reason: 'booking_payee', booking_id: payeeByAppt.get(String(b.id)).booking_id, conflicts_with: clashesFor(b) }
+      : { ...b, conflicts_with: clashesFor(b) })) };
 }
 
 // Shift-shaped wrapper: the shift row carries a date + wall-clock times.

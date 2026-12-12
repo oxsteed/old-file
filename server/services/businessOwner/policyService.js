@@ -38,10 +38,13 @@ async function read(businessId) {
      WHERE q.business_id=$1 AND q.status='draft' AND $2::int IS NOT NULL AND q.total_cents > $2 AND (q.approved_total_cents IS DISTINCT FROM q.total_cents OR q.approved_by IS NULL OR q.approved_by = q.created_by)
     ORDER BY created_at DESC LIMIT 100`, [businessId, policy.quote_approval_cents]);
   // D-2034 (BOR-B4): the inbox caps at 100; report the true pending count.
+  // G6 C-1: the count uses the exact pending-list predicate above,
+  // approved_by limbs included, so a legacy/self-approved quote at the
+  // approved total is counted the same way it is listed (never X > Y).
   const { rows: [pt] } = await pool.query(`SELECT
       (SELECT COUNT(*) FROM business_expenses WHERE business_id=$1 AND approval_status='pending')
     + (SELECT COUNT(*) FROM business_quotes WHERE business_id=$1 AND status='draft' AND $2::int IS NOT NULL
-         AND total_cents > $2 AND (approved_total_cents IS DISTINCT FROM total_cents)) AS n`,
+         AND total_cents > $2 AND (approved_total_cents IS DISTINCT FROM total_cents OR approved_by IS NULL OR approved_by = created_by)) AS n`,
     [businessId, policy.quote_approval_cents]);
   return {
     pending_total: Number(pt.n),

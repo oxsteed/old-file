@@ -151,10 +151,10 @@ function Board({ businessId, onOpen }) {
           appointments above. Open lands on the calendar tab, where the
           assignment queue panel holds the respond actions. */}
       <h4>{p.tr('requests')} ({requests.length})</h4>
-      <div className="g56-row">
+      {p.data.can_see_all_requests && <div className="g56-row">
         <button type="button" disabled={mineOnly} onClick={() => setMineOnly(true)} data-track="ui.9ab3b7b94b.12">{p.tr('mine')}</button>
         <button type="button" disabled={!mineOnly} onClick={() => setMineOnly(false)} data-track="ui.9ab3b7b94b.13">{p.tr('all')}</button>
-      </div>
+      </div>}
       {!requests.length ? <p>{p.tr('requestsEmpty')}</p> : (
         <ul className="g56-list">{requests.map(r => (
           <li key={r.id}>

@@ -86,8 +86,8 @@ router.get('/categories',                    listBusinessCategories);
 
 // ── Member invitations (must come before /:id routes) ─────────────────────────
 router.get('/invitations',                   authenticate, requireEmailVerified, listMyInvitations);
-router.post('/invitations/:id/accept',       authenticate, requireEmailVerified, acceptInvitation);
-router.post('/invitations/:id/decline',      authenticate, requireEmailVerified, declineInvitation);
+router.post('/invitations/:id/accept',       authenticate, requireEmailVerified, rejectImpersonated, acceptInvitation);
+router.post('/invitations/:id/decline',      authenticate, requireEmailVerified, rejectImpersonated, declineInvitation);
 router.get('/managed',                       authenticate, listManagedBusinesses);
 router.get('/media/:assetId',                getBusinessMediaAsset);
 
@@ -174,10 +174,10 @@ router.delete('/:id/clients/:clientId', authenticate, bizIdAccess('any'), requir
 
 // ── Business team members ─────────────────────────────────────────────────────
 router.get('/:id/members', authenticate, bizIdAccess('any'), requirePermission('business.view'), listMembers);
-router.post('/:id/members', authenticate, bizIdAccess('manager'), requirePermission('team.invite'), inviteMember);
-router.delete('/:id/members/:memberId', authenticate, bizIdAccess('manager'), requirePermission('team.remove_member'), revokeMember);
-router.post('/:id/members/:memberId/resend', authenticate, bizIdAccess('manager'), requirePermission('team.invite'), resendMemberInvite);
-router.post('/:id/members/:memberId/expire', authenticate, bizIdAccess('manager'), requirePermission('team.invite'), expireMemberInvite);
+router.post('/:id/members', authenticate, rejectImpersonated, bizIdAccess('manager'), requirePermission('team.invite'), inviteMember);
+router.delete('/:id/members/:memberId', authenticate, rejectImpersonated, bizIdAccess('manager'), requirePermission('team.remove_member'), revokeMember);
+router.post('/:id/members/:memberId/resend', authenticate, rejectImpersonated, bizIdAccess('manager'), requirePermission('team.invite'), resendMemberInvite);
+router.post('/:id/members/:memberId/expire', authenticate, rejectImpersonated, bizIdAccess('manager'), requirePermission('team.invite'), expireMemberInvite);
 router.get('/:id/members/offboarding', authenticate, bizIdAccess('manager'), requirePermission('team.view'), listOffboardingRecords);
 router.post('/:id/members/rehire', authenticate, rejectImpersonated, bizIdAccess('manager'), requirePermission('team.invite'), rehireMember);
 // Slice B BT-10: owner-only; a manager must not approve their own undo

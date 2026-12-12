@@ -91,8 +91,10 @@ async function insertMembership(memberId, role, status = 'active') {
     [bizId, OWNER, memberId, role, `sched-${memberId.slice(-8)}@example.com`, status, status === 'active' ? new Date() : null]
   );
 }
-const asManager = (id) => ({ user: { id }, businessRole: 'manager', params: { businessId: String(bizId) } });
-const asEmployee = (id) => ({ user: { id }, businessRole: 'employee', params: { businessId: String(bizId) } });
+// G6 finding 10: listShifts scopes by req.permissions (set by
+// requireBusinessAccess on the real route); mirror that here.
+const asManager = (id) => ({ user: { id }, businessRole: 'manager', permissions: new Set(['calendar.view_all', 'calendar.manage_all']), params: { businessId: String(bizId) } });
+const asEmployee = (id) => ({ user: { id }, businessRole: 'employee', permissions: new Set(['calendar.view_self']), params: { businessId: String(bizId) } });
 
 suite('S-04 schedule publishing + time-off (DB)', () => {
   beforeAll(async () => {

@@ -51729,6 +51729,7 @@
       "transfer_not_pending": "Transfè sa a pa ouvè ankò.",
       "transfer_stale": "Ekip la chanje. Kòmanse yon nouvo transfè.",
       "coverage_appointment_conflict": "Manm k ap kouvri a gen travay deja ki tonbe sou ekip sa a.",
+      "booking_transfer_required": "Yon vizit ki rezève nan orè sa a toujou nonmen manm orijinal la kòm founisè li. Transfere rezèvasyon sa a bay manm k ap ranplase a anvan, apre apwouve.",
       "appointment_reassign_conflict": "Nouvo moun nan gen travay deja ki tonbe sou vizit sa a.",
       "appointment_reassign_on_time_off": "Nouvo moun nan nan konje yo apwouve pou vizit sa a.",
       "appointment_reassign_not_assigned": "Nouvo moun nan pa asiyen nan sèvis sa a.",

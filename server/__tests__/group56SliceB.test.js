@@ -140,7 +140,13 @@ describe('G5-R31/R32/R33: applyStaffOffboarding', () => {
         if (sql.includes('SELECT 1 FROM business_members')) return { rows: [{ 1: 1 }] };
         if (sql.includes('SELECT user_id FROM businesses')) return { rows: [{ user_id: OWNER }] };
         if (sql.includes('UPDATE business_staff_shifts SET cancelled_at')) return { rows: [], rowCount: 2 };
-        if (sql.includes('UPDATE business_time_entries')) return { rows: [], rowCount: 1 };
+        // G6 finding 8: open punches are selected (with their shift-end
+        // bound) and closed one by one at the capped close time.
+        if (sql.includes('FROM business_time_entries te')) return { rows: [{
+          id: 21, clock_in_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+          breaks: [], containing_close_at: null, fallback_close_at: null,
+        }] };
+        if (sql.includes('UPDATE business_time_entries')) return { rows: [{ id: 21 }], rowCount: 1 };
         if (sql.includes('UPDATE business_appointments SET staff_id')) return { rows: [{ id: 11, staff_id: TARGET }] };
         if (sql.includes('UPDATE business_shift_coverage_requests SET status')) return { rows: [], rowCount: 1 };
         if (sql.includes('UPDATE business_work_exceptions SET routed_to')) return { rows: [], rowCount: 2 };

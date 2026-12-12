@@ -63,12 +63,15 @@ async function expireForUser(userId){
     }
    }catch{/* name is best-effort */}
    const o=member.offboarding;
-   const movedSummary=o?` Your open work moved${reassignedToName?` to ${reassignedToName}`:''}: ${o.teamTasksReassigned||0} tasks, ${o.bookingsReassigned||0} bookings, ${o.appointmentsReassigned||0} appointments, ${o.jobsReassigned||0} jobs.`:'';
+   // G6 R39: counts ride in params for the localized template; standalone
+   // appointment moves count toward the summary.
+   const appointmentsMoved=(o?.appointmentsReassigned||0)+(o?.standaloneAppointmentsReassigned||0);
+   const movedSummary=o?` Your open work moved${reassignedToName?` to ${reassignedToName}`:''}: ${o.teamTasksReassigned||0} tasks, ${o.bookingsReassigned||0} bookings, ${appointmentsMoved} appointments, ${o.jobsReassigned||0} jobs.`:'';
    sendNotification({userId,type:'member_removed',
     body:`You were removed as a ${member.role} from "${member.business_name}" because your access period ended.${movedSummary}`,
     data:{business_id:member.business_id,membership_id:member.id,
-      params:{businessName:member.business_name,role:member.role},
-      offboarding:o?{team_tasks_reassigned:o.teamTasksReassigned||0,bookings_reassigned:o.bookingsReassigned||0,appointments_reassigned:o.appointmentsReassigned||0,jobs_reassigned:o.jobsReassigned||0,reassigned_to_user_id:o.reassignedToUserId||null,reassigned_to_name:reassignedToName}:null},
+      params:{businessName:member.business_name,role:member.role,tasks:o?.teamTasksReassigned||0,bookings:o?.bookingsReassigned||0,appointments:appointmentsMoved,jobs:o?.jobsReassigned||0},
+      offboarding:o?{team_tasks_reassigned:o.teamTasksReassigned||0,bookings_reassigned:o.bookingsReassigned||0,appointments_reassigned:appointmentsMoved,jobs_reassigned:o.jobsReassigned||0,reassigned_to_user_id:o.reassignedToUserId||null,reassigned_to_name:reassignedToName}:null},
     action_url:REMAINING_ACCESS_URL,idempotencyKey:`member-expired:${member.id}`})
     .catch(err=>logger.warn('Membership expiry notice failed',{businessId:member.business_id,membershipId:member.id,error:err.message}));
   }

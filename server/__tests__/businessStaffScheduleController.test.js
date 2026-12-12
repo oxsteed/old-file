@@ -154,7 +154,9 @@ describe('businessStaffScheduleController shifts (P1-5-F02)', () => {
     // S-04: listShifts checks isBusinessManager; provide businessRole to
     // bypass the DB lookup (mockQuery is stubbed for the shift query only).
     const req = { params: { businessId: '2' }, query: { from: '2026-10-14', to: '2026-10-15' },
-      user: { id: 'test-user' }, businessRole: 'manager' };
+      user: { id: 'test-user' }, businessRole: 'manager',
+      // G6 finding 10: view_all is what un-scopes the list from self.
+      permissions: new Set(['calendar.view_all', 'calendar.manage_all']) };
     const res = mockRes();
     await ctrl.listShifts(req, res, next);
 

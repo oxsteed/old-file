@@ -91,12 +91,16 @@ const staffNotifications = {
       ht: 'Yo retire ou nan {businessName}',
       ar: 'تمت إزالتك من {businessName}',
     },
+    // G6 R39: the moved-work summary rides in the template itself. Callers
+    // used to append it to the English body, but template-wins rendering
+    // discarded that body, so the removed member never saw the counts.
+    // Every member_removed caller passes tasks/bookings/appointments/jobs.
     body: {
-      en: 'You have been removed as a {role} from "{businessName}".',
-      es: 'Has sido eliminado como {role} de "{businessName}".',
-      fr: 'Vous avez été retiré en tant que {role} de « {businessName} ».',
-      ht: 'Yo retire ou kòm {role} nan "{businessName}".',
-      ar: 'تمت إزالتك بصفة {role} من "{businessName}".',
+      en: 'You have been removed as a {role} from "{businessName}". Your open work moved: {tasks} tasks, {bookings} bookings, {appointments} appointments, {jobs} jobs.',
+      es: 'Has sido eliminado como {role} de "{businessName}". Tu trabajo abierto se reasignó: {tasks} tareas, {bookings} reservas, {appointments} citas, {jobs} trabajos.',
+      fr: 'Vous avez été retiré en tant que {role} de « {businessName} ». Votre travail en cours a été réattribué : {tasks} tâches, {bookings} réservations, {appointments} rendez-vous, {jobs} missions.',
+      ht: 'Yo retire ou kòm {role} nan "{businessName}". Travay ou ki te louvri yo deplase: {tasks} tach, {bookings} rezèvasyon, {appointments} randevou, {jobs} djòb.',
+      ar: 'تمت إزالتك بصفة {role} من "{businessName}". تم نقل عملك المفتوح: {tasks} مهام، {bookings} حجوزات، {appointments} مواعيد، {jobs} أعمال.',
     },
   },
   member_rehired: {

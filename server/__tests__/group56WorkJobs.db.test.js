@@ -60,10 +60,20 @@ describeDb('Groups 5-6: team member jobs and crews', () => {
     const mine = await mkReq(employee, 'Mine job');
     const theirs = await mkReq(manager, 'Manager job');
     try {
+      // D-2038: pending booking requests are owner/manager scope. A plain
+      // employee sees only their own (customer details included); the
+      // manager board merges every request with the mine flag.
       const board = (await request(app).get(`${B()}/work/board`).set(as(employee)).expect(200)).body;
+      expect(board.can_see_all_requests).toBe(false);
       expect(board.requests).toEqual(expect.arrayContaining([
         expect.objectContaining({ id: mine, service_name: 'Mine job', is_mine: true }),
-        expect.objectContaining({ id: theirs, service_name: 'Manager job', is_mine: false }),
+      ]));
+      expect(board.requests.map((r) => r.id)).not.toContain(theirs);
+      const mgrBoard = (await request(app).get(`${B()}/work/board`).set(as(manager)).expect(200)).body;
+      expect(mgrBoard.can_see_all_requests).toBe(true);
+      expect(mgrBoard.requests).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: mine, service_name: 'Mine job', is_mine: false }),
+        expect.objectContaining({ id: theirs, service_name: 'Manager job', is_mine: true }),
       ]));
     } finally {
       await pool.query('DELETE FROM booking_requests WHERE id = ANY($1::uuid[])', [[mine, theirs]]);

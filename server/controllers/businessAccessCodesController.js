@@ -768,8 +768,12 @@ exports.removeMembership = async (req, res, next) => {
         reassignedToName = u?.name || null;
       }
     } catch { /* name is best-effort; the counts still go out */ }
+    // G6 R39: standalone appointment moves count toward the summary, and
+    // the counts ride in params so the localized template renders them
+    // (template-wins rendering discards the English body below).
+    const appointmentsMoved = (offboarding?.appointmentsReassigned || 0) + (offboarding?.standaloneAppointmentsReassigned || 0);
     const movedSummary = offboarding
-      ? ` Your open work moved${reassignedToName ? ` to ${reassignedToName}` : ''}: ${offboarding.teamTasksReassigned || 0} tasks, ${offboarding.bookingsReassigned || 0} bookings, ${offboarding.appointmentsReassigned || 0} appointments, ${offboarding.jobsReassigned || 0} jobs.`
+      ? ` Your open work moved${reassignedToName ? ` to ${reassignedToName}` : ''}: ${offboarding.teamTasksReassigned || 0} tasks, ${offboarding.bookingsReassigned || 0} bookings, ${appointmentsMoved} appointments, ${offboarding.jobsReassigned || 0} jobs.`
       : '';
     // Fire-and-forget: notify the removed member (S-19: type + params).
     sendNotification({
@@ -779,11 +783,17 @@ exports.removeMembership = async (req, res, next) => {
       body: `You were removed from the team of "${req.business.business_name}".${movedSummary}`,
       data: {
         business_id: req.business.id, membership_id: mid,
-        params: { businessName: req.business.business_name, role: rows[0].role },
+        params: {
+          businessName: req.business.business_name, role: rows[0].role,
+          tasks: offboarding?.teamTasksReassigned || 0,
+          bookings: offboarding?.bookingsReassigned || 0,
+          appointments: appointmentsMoved,
+          jobs: offboarding?.jobsReassigned || 0,
+        },
         offboarding: offboarding ? {
           team_tasks_reassigned: offboarding.teamTasksReassigned || 0,
           bookings_reassigned: offboarding.bookingsReassigned || 0,
-          appointments_reassigned: offboarding.appointmentsReassigned || 0,
+          appointments_reassigned: appointmentsMoved,
           jobs_reassigned: offboarding.jobsReassigned || 0,
           reassigned_to_user_id: offboarding.reassignedToUserId || null,
           reassigned_to_name: reassignedToName,

@@ -375,7 +375,11 @@ suite('design-review items 33/55/61 (DB)', () => {
     let shiftB;
     let draftA;
     let draftB;
-    const asOwner = () => ({ user: { id: OWNER }, businessRole: 'owner', params: { businessId: String(businessId) } });
+    // Legitimate owner shape: requireBusinessAccess attaches the effective
+    // permission set, and an owner holds every permission (incl.
+    // calendar.view_all). Without it listShifts fails closed to own-only
+    // (G6 finding 10 / D-2039), so the fixture must carry it.
+    const asOwner = () => ({ user: { id: OWNER }, businessRole: 'owner', permissions: new Set(['calendar.view_all', 'calendar.manage_all']), params: { businessId: String(businessId) } });
 
     beforeAll(async () => {
       await insertUser(OWNER, `fix61-owner-${stamp}@example.invalid`, 'Olga');

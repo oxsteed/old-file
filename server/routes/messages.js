@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../middleware/auth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { conversationMessageLimiter, userChatLimiter, userUploadLimiter, strictLimiter } = require('../middleware/rateLimiter');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
@@ -85,11 +86,11 @@ router.get('/conversations', getConversations);
 // POST /api/messages/conversations - Create or get existing conversation
 // P3-13-F15: conversation creation is a messaging mutation; give it the same
 // user-level chat limiter as the other mutation routes to bound spam.
-router.post('/conversations', userChatLimiter, getOrCreateConversation);
+router.post('/conversations', rejectImpersonated, userChatLimiter, getOrCreateConversation);
 
 // POST /api/messages/jobs/:jobId/conversation - job-scoped chat (P1-136)
 // Same limiter: it also creates conversations.
-router.post('/jobs/:jobId/conversation', userChatLimiter, getOrCreateJobConversation);
+router.post('/jobs/:jobId/conversation', rejectImpersonated, userChatLimiter, getOrCreateJobConversation);
 
 // GET /api/messages/conversations/:conversationId/meta - conversation name, job title, business
 router.get('/conversations/:conversationId/meta', getConversationMeta);
@@ -139,7 +140,7 @@ router.get('/conversations/:conversationId/gallery', getThreadGallery);
 // User limit prevents chat spam across all conversations
 // Conversation limit prevents spam within a single conversation
 // Slice F (items 56, 59): leavers cannot send; an active 24h pause freezes sends.
-router.post('/conversations/:conversationId', userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, rejectPausedConversation, sendMessage);
+router.post('/conversations/:conversationId', rejectImpersonated, userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, rejectPausedConversation, sendMessage);
 
 // DELETE /api/messages/conversations/:conversationId/:messageId - Delete a message
 router.delete('/conversations/:conversationId/:messageId', userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, deleteMessage);
