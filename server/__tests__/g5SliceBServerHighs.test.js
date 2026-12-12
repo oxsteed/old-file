@@ -10,6 +10,10 @@ const path = require('path');
 const { mockQuery, resetMocks } = require('./setup');
 const { routeQueries } = require('./helpers/sqlRouter');
 
+// Real withTransaction so BEGIN/COMMIT boundaries are observable; the
+// mocked pool's connect() hands back the same mockQuery as the client.
+jest.unmock('../utils/transaction');
+
 const servicesCtrl = require('../controllers/businessServicesController');
 const quotesCtrl = require('../controllers/businessQuotesController');
 const policy = require('../services/businessOwner/policyService');
@@ -37,7 +41,7 @@ function serviceRoutes({ member = true } = {}) {
   return [
     [/FROM business_services WHERE id=\$1 AND business_id=\$2/,
       (sql, params) => ({ rows: String(params[1]) === String(BIZ) ? [{ id: SERVICE }] : [] })],
-    [/business_members m WHERE m\.business_id/,
+    [/business_members m\s+WHERE m\.business_id/,
       { rows: member ? [{ ok: 1 }] : [] }],
     [/INSERT INTO business_service_staff/, { rows: [{ service_id: SERVICE, staff_id: STAFF }] }],
     [/DELETE FROM business_service_availability/, { rows: [], rowCount: 1 }],

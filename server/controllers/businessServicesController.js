@@ -3,8 +3,40 @@
 
 const pool = require('../db');
 const { AppError } = require('../utils/apiError');
+const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const { resolvePublicBusinessOwner } = require('../services/businessPublicOwner');
+
+// D-2030 (BO-A1/BOR-A1): the route gates prove the caller manages the
+// business in the URL; they say nothing about the service or staff id in
+// the request. Both write paths below re-scope server-side before writing:
+// the service must belong to that business, and a named staff member must
+// be the business owner or an active, unexpired member of it. A service
+// from another business reads as not found, never as a write target.
+async function assertServiceInBusiness(db, businessId, serviceId) {
+  const { rows } = await db.query(
+    'SELECT id FROM business_services WHERE id=$1 AND business_id=$2 AND deleted_at IS NULL',
+    [serviceId, businessId]
+  );
+  if (!rows.length) throw new AppError('Service not found', 404, 'service_not_found');
+}
+
+async function assertStaffInBusiness(db, businessId, staffId) {
+  const { rows } = await db.query(
+    `SELECT 1 AS ok FROM businesses b
+      WHERE b.id=$1 AND b.deleted_at IS NULL
+        AND (b.user_id=$2 OR EXISTS (
+          SELECT 1 FROM business_members m
+           WHERE m.business_id=$1 AND m.member_id=$2 AND m.status='active'
+             AND (m.access_valid_until IS NULL OR m.access_valid_until > NOW())
+             AND (m.expires_at IS NULL OR m.expires_at > NOW())
+        ))`,
+    [businessId, staffId]
+  );
+  if (!rows.length) {
+    throw new AppError('Staff member does not belong to this business', 409, 'staff_not_business_member');
+  }
+}
 
 // Get all services for a business
 async function listServices(req, res, next) {
@@ -51,6 +83,9 @@ async function assignStaffToService(req, res, next) {
       return next(new AppError('Staff ID is required', 400));
     }
 
+    await assertServiceInBusiness(pool, businessId, serviceId);
+    await assertStaffInBusiness(pool, businessId, staff_id);
+
     const result = await pool.query(
       `INSERT INTO business_service_staff
        (service_id, staff_id, service_price_override_cents)
@@ -63,6 +98,7 @@ async function assignStaffToService(req, res, next) {
 
     res.status(201).json(result.rows[0]);
   } catch (error) {
+    if (error instanceof AppError) return next(error);
     logger.error('Error assigning staff', { error });
     next(new AppError('Failed to assign staff', 500));
   }
@@ -78,30 +114,46 @@ async function setServiceAvailability(req, res, next) {
       return next(new AppError('Availability must be an array', 400));
     }
 
-    // Delete existing availability for this service/staff
-    const deleteQuery = staff_id
-      ? 'DELETE FROM business_service_availability WHERE service_id = $1 AND staff_id = $2'
-      : 'DELETE FROM business_service_availability WHERE service_id = $1 AND staff_id IS NULL';
-
-    const deleteParams = staff_id ? [serviceId, staff_id] : [serviceId];
-    await pool.query(deleteQuery, deleteParams);
-
-    // Insert new availability
+    // Validate every slot before touching stored rows: day_of_week 0 is
+    // Sunday and must pass (BO-A10), and a bad slot late in the list must
+    // not leave the service with its schedule already deleted.
+    const seenDays = new Set();
     for (const slot of availability) {
-      if (!slot.day_of_week || !slot.start_time || !slot.end_time) {
-        return next(new AppError('Each availability slot must have day_of_week, start_time, and end_time', 400));
+      const day = slot?.day_of_week;
+      if (!Number.isInteger(day) || day < 0 || day > 6 || !slot.start_time || !slot.end_time) {
+        return next(new AppError('Each availability slot must have day_of_week (0-6), start_time, and end_time', 400));
       }
-
-      await pool.query(
-        `INSERT INTO business_service_availability
-         (service_id, staff_id, day_of_week, start_time, end_time, is_available)
-         VALUES ($1, $2, $3, $4, $5, true)`,
-        [serviceId, staff_id || null, slot.day_of_week, slot.start_time, slot.end_time]
-      );
+      if (seenDays.has(day)) {
+        return next(new AppError('Each day_of_week may appear only once', 400));
+      }
+      seenDays.add(day);
     }
+
+    // D-2030 (BOR-A1): scope service and staff to the caller's business,
+    // then replace the schedule atomically so a failed insert cannot
+    // strand the service with no availability.
+    await withTransaction(pool, async (db) => {
+      await assertServiceInBusiness(db, businessId, serviceId);
+      if (staff_id) await assertStaffInBusiness(db, businessId, staff_id);
+
+      const deleteQuery = staff_id
+        ? 'DELETE FROM business_service_availability WHERE service_id = $1 AND staff_id = $2'
+        : 'DELETE FROM business_service_availability WHERE service_id = $1 AND staff_id IS NULL';
+      await db.query(deleteQuery, staff_id ? [serviceId, staff_id] : [serviceId]);
+
+      for (const slot of availability) {
+        await db.query(
+          `INSERT INTO business_service_availability
+           (service_id, staff_id, day_of_week, start_time, end_time, is_available)
+           VALUES ($1, $2, $3, $4, $5, true)`,
+          [serviceId, staff_id || null, slot.day_of_week, slot.start_time, slot.end_time]
+        );
+      }
+    }, 'business_service_availability_replace');
 
     res.json({ message: 'Availability updated successfully' });
   } catch (error) {
+    if (error instanceof AppError) return next(error);
     logger.error('Error setting availability', { error });
     next(new AppError('Failed to set availability', 500));
   }
