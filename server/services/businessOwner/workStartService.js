@@ -296,6 +296,10 @@ async function respondDispatch(businessId, userId, appointmentId, body) {
       await db.query("INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source) VALUES($1,$2,$3,$3,$3,'confirm')", [appt.id, businessId, userId]);
       return r;
     }
+    // Decline is only the answer to a pending dispatch. A confirmed or
+    // self-claimed assignee must use release, which enforces the 24h
+    // floor; declining here would bypass it minutes before start.
+    if (appt.dispatch_status !== 'pending') fail(409, 'invalid_transition');
     const { rows: [r] } = await db.query("UPDATE business_appointments SET staff_id=NULL, dispatch_status=NULL, dispatch_responded_at=NOW(), dispatch_note=$2, updated_at=NOW() WHERE id=$1 RETURNING *", [appt.id, note]);
     await db.query("INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source,reason) VALUES($1,$2,$3,NULL,$3,'decline',$4)", [appt.id, businessId, userId, note]);
     return { ...r, declined: true };

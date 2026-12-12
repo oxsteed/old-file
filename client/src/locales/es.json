@@ -51729,6 +51729,7 @@
       "transfer_not_pending": "Esta transferencia ya no está abierta.",
       "transfer_stale": "El equipo cambió. Inicia una nueva transferencia.",
       "coverage_appointment_conflict": "El miembro que cubre ya tiene trabajo que se solapa con este turno.",
+      "booking_transfer_required": "Una visita reservada en este turno aún nombra al miembro original como su proveedor. Transfiera primero esa reserva al miembro que cubre y luego apruebe.",
       "appointment_reassign_conflict": "La nueva persona asignada ya tiene trabajo que se solapa con esta visita.",
       "appointment_reassign_on_time_off": "La nueva persona asignada tiene tiempo libre aprobado para esta visita.",
       "appointment_reassign_not_assigned": "La nueva persona asignada no está asignada a este servicio.",

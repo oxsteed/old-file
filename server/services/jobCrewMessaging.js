@@ -1,50 +1,132 @@
 'use strict';
-// G5-14 (271): a business crew member may message the customer of a job
-// they are crewing. Jobs carry no business id, so the job's business is
-// the assigned helper's earliest active membership business (the D-459
-// pattern from jobExceptionService). Admission additionally requires the
-// caller to hold messages.reply on that business, so a member who can
-// only view assigned threads cannot write into a customer's job thread.
+// Job-surface admission for business team members (items 265/271/272/273).
+//
+// A2/B-6 (2026-12-12 Group 6 audit): admission used to be "any active
+// member of the assigned helper's earliest-joined business", with no
+// access-expiry check, so every employee of that business could read and
+// raise exceptions, read/post internal team notes, read the handoff, and
+// (with messages.reply) message the customer on every job the helper
+// held. Admission is now scoped to an actual link to this job:
+//
+//   linked  - the caller is the assignee of a team task on the job, or
+//             works the linked business booking (booking helper,
+//             appointment assignee, or non-declined appointment crew);
+//   manager - the caller owns or manages (role manager) a business the
+//             job is linked to (team task / business booking), or a
+//             business the assigned helper actively belongs to, and
+//             holds jobs.view_all there (owner holds every permission).
+//
+// Both membership expiry columns (access_valid_until, expires_at) must
+// be live, matching ACTIVE_MEMBER in businessOwner/teamCommon. Declined
+// crew are not linked. The client and the assigned helper are admitted
+// by the callers that treat them as participants (chat, exceptions);
+// internal team notes and handoff exclude the client in workCommsService.
 const pool = require('../db');
 const { getEffectivePermissions } = require('./permissionsService');
 
-// The business a job belongs to, via its assigned helper. Null when the
-// job has no helper or the helper belongs to no active business.
-async function jobCrewBusinessId(job) {
-  if (!job?.assigned_helper_id) return null;
-  const { rows: [m] } = await pool.query(
-    `SELECT b.id FROM business_members bm JOIN businesses b ON b.id = bm.business_id
-      WHERE bm.member_id = $1 AND bm.status = 'active' AND b.deleted_at IS NULL AND b.is_active = TRUE
-      ORDER BY bm.accepted_at ASC NULLS LAST, bm.id ASC LIMIT 1`,
-    [job.assigned_helper_id]
-  );
-  return m ? Number(m.id) : null;
+const ACTIVE = (alias) => `${alias}.status = 'active' AND ${alias}.member_id IS NOT NULL
+  AND (${alias}.access_valid_until IS NULL OR ${alias}.access_valid_until > NOW())
+  AND (${alias}.expires_at IS NULL OR ${alias}.expires_at > NOW())`;
+
+// One row per business where the caller is linked to the job or is a
+// manager candidate for it. Ordinary members of the helper's business
+// produce no row. $1 job id, $2 caller, $3 assigned helper (nullable).
+const CANDIDATES_SQL = `
+  WITH linked_businesses AS (
+    SELECT t.business_id FROM business_team_tasks t
+     WHERE t.job_id = $1 AND t.assignee_id = $2
+    UNION
+    SELECT COALESCE(br.business_id, a.business_id) FROM booking_requests br
+      LEFT JOIN business_appointments a ON a.id = br.business_appointment_id
+     WHERE br.converted_to_job_id = $1
+       AND COALESCE(br.business_id, a.business_id) IS NOT NULL
+       AND (br.helper_id = $2 OR a.staff_id = $2
+            OR EXISTS (SELECT 1 FROM business_appointment_crew c
+                        WHERE c.appointment_id = a.id AND c.user_id = $2
+                          AND c.attendance <> 'declined'))
+  ),
+  manager_businesses AS (
+    SELECT business_id FROM business_team_tasks WHERE job_id = $1
+    UNION
+    SELECT COALESCE(br.business_id, a.business_id) FROM booking_requests br
+      LEFT JOIN business_appointments a ON a.id = br.business_appointment_id
+     WHERE br.converted_to_job_id = $1
+       AND COALESCE(br.business_id, a.business_id) IS NOT NULL
+    UNION
+    SELECT bm.business_id FROM business_members bm
+      JOIN businesses b ON b.id = bm.business_id
+     WHERE $3::uuid IS NOT NULL AND bm.member_id = $3 AND ${ACTIVE('bm')}
+       AND b.deleted_at IS NULL AND b.is_active = TRUE
+  ),
+  caller_businesses AS (
+    SELECT b.id AS business_id, 'owner' AS role, NULL::bigint AS membership_id
+      FROM businesses b
+     WHERE b.user_id = $2 AND b.deleted_at IS NULL AND b.is_active = TRUE
+    UNION ALL
+    SELECT bm.business_id, bm.role, bm.id
+      FROM business_members bm JOIN businesses b ON b.id = bm.business_id
+     WHERE bm.member_id = $2 AND ${ACTIVE('bm')}
+       AND b.deleted_at IS NULL AND b.is_active = TRUE
+  )
+  SELECT business_id, role, membership_id, linked, manager_candidate FROM (
+    SELECT cb.business_id, cb.role, cb.membership_id,
+           EXISTS (SELECT 1 FROM linked_businesses l WHERE l.business_id = cb.business_id) AS linked,
+           (cb.role IN ('owner', 'manager')
+             AND EXISTS (SELECT 1 FROM manager_businesses m WHERE m.business_id = cb.business_id)) AS manager_candidate
+      FROM caller_businesses cb
+  ) x
+  WHERE linked OR manager_candidate`;
+
+async function admissionCandidates(job, userId) {
+  const { rows } = await pool.query(CANDIDATES_SQL, [job.id, userId, job.assigned_helper_id || null]);
+  return rows;
+}
+
+async function permissionsFor(candidate, userId) {
+  if (candidate.role === 'owner') return null; // owner holds every permission
+  const { permissions } = await getEffectivePermissions({
+    businessId: Number(candidate.business_id),
+    userId: String(userId),
+    role: candidate.role,
+    membershipId: candidate.membership_id,
+  });
+  return permissions;
+}
+
+// True when the caller is linked crew/task/booking staff on this job, or
+// a manager with jobs.view_all over it. Used for the internal job
+// surfaces: exceptions, team notes, handoff. The client is NOT admitted
+// here by link alone; callers decide participant access per surface.
+async function isJobLinkedBusinessMember(job, userId) {
+  if (!job || !userId) return false;
+  const candidates = await admissionCandidates(job, userId);
+  for (const candidate of candidates) {
+    if (candidate.linked) return true;
+    if (candidate.manager_candidate) {
+      const permissions = await permissionsFor(candidate, userId);
+      if (!permissions || permissions.has('jobs.view_all')) return true;
+    }
+  }
+  return false;
 }
 
 // True when userId may message on the job's thread: the client, the
-// assigned helper, or an active member (or the owner) of the job's
-// business holding messages.reply. Scoped to this job only: the caller
-// gains no access to any other job or business thread.
+// assigned helper, or a linked crew member / manager (jobs.view_all)
+// holding messages.reply in the business that links them to the job.
+// Scoped to this job only: the caller gains no access to any other job
+// or business thread.
 async function canCrewMessageJob(job, userId) {
   if (!job || !userId) return false;
   if (String(job.client_id) === String(userId)) return true;
   if (job.assigned_helper_id && String(job.assigned_helper_id) === String(userId)) return true;
-  const businessId = await jobCrewBusinessId(job);
-  if (!businessId) return false;
-  const { rows: [m] } = await pool.query(
-    `SELECT 'owner' AS role, NULL::bigint AS membership_id FROM businesses
-      WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL AND is_active = TRUE
-     UNION ALL
-     SELECT role, id FROM business_members
-      WHERE business_id = $1 AND member_id = $2 AND status = 'active'
-     LIMIT 1`,
-    [businessId, userId]
-  );
-  if (!m) return false;
-  const { permissions } = await getEffectivePermissions({
-    businessId, userId: String(userId), role: m.role, membershipId: m.membership_id,
-  });
-  return permissions.has('messages.reply');
+  const candidates = await admissionCandidates(job, userId);
+  for (const candidate of candidates) {
+    const permissions = await permissionsFor(candidate, userId);
+    const admitted = candidate.linked
+      || (candidate.manager_candidate && (!permissions || permissions.has('jobs.view_all')));
+    if (admitted && (!permissions || permissions.has('messages.reply'))) return true;
+  }
+  return false;
 }
 
 // True when userId may read/send in a job-keyed conversation they are not
@@ -61,37 +143,4 @@ async function isCrewMessengerForJobConversation(queryable, conversationId, user
   return canCrewMessageJob(job, userId);
 }
 
-// D-1864 (G5-R25): a business member linked to the job — an active
-// member of the job's business (via the assigned helper, the D-459
-// pattern), or a member linked only through a team task
-// (business_team_tasks.job_id) or a business booking
-// (booking_requests.converted_to_job_id) — may use the job surfaces
-// (exceptions, team notes, handoff). Mirrors canCrewMessageJob minus the
-// messages.reply requirement: these surfaces are work coordination, not
-// customer messaging.
-async function isJobLinkedBusinessMember(job, userId) {
-  if (!job || !userId) return false;
-  const businessId = await jobCrewBusinessId(job);
-  if (businessId) {
-    const { rows } = await pool.query(
-      `SELECT 1 FROM businesses WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL AND is_active = TRUE
-       UNION ALL
-       SELECT 1 FROM business_members WHERE business_id = $1 AND member_id = $2 AND status = 'active'`,
-      [businessId, userId]
-    );
-    if (rows.length) return true;
-  }
-  const { rows: linked } = await pool.query(
-    `SELECT 1 FROM business_team_tasks t
-       JOIN business_members bm ON bm.business_id = t.business_id AND bm.member_id = $2 AND bm.status = 'active'
-      WHERE t.job_id = $1
-     UNION
-     SELECT 1 FROM booking_requests br
-       JOIN business_members bm ON bm.business_id = br.business_id AND bm.member_id = $2 AND bm.status = 'active'
-      WHERE br.converted_to_job_id = $1`,
-    [job.id, userId]
-  );
-  return linked.length > 0;
-}
-
-module.exports = { jobCrewBusinessId, canCrewMessageJob, isCrewMessengerForJobConversation, isJobLinkedBusinessMember };
+module.exports = { canCrewMessageJob, isCrewMessengerForJobConversation, isJobLinkedBusinessMember };

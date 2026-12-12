@@ -1,5 +1,15 @@
 'use strict';
 
+const { computedHours } = require('./restaurantPunchHours');
+
+// G6 finding 8: the offboarding punch close follows the same policy as
+// the close-of-day sweep (restaurantPunchCloseout.AUTO_CLOSE_CAP_HOURS):
+// no single punch is credited beyond 12 hours without a manager looking
+// at it. Kept as a local constant so this module stays free of the
+// closeout sweep's notification chain; group6SliceS4.test.js pins the
+// two values equal.
+const PUNCH_AUTO_CLOSE_CAP_HOURS = 12;
+
 /**
  * server/services/staffOffboarding.js
  *
@@ -218,16 +228,91 @@ async function applyStaffOffboarding(client, {
   // removed member; an open punch is system-closed as 'offboarded' (the
   // same flag the close-of-day sweep stamps), with hours derived from the
   // punch. Wage history itself is kept: rows are closed, not deleted.
+  // G6 finding 8: the punch close is capped at the closeout bound, never
+  // at removal time alone. A forgotten Friday punch removed on Monday
+  // used to credit ~72 paid hours. The bound is the published shift end
+  // for the punch (containing shift, else nearest shift end after
+  // clock-in, same SQL shape as restaurantPunchCloseout), else
+  // clock-in + PUNCH_AUTO_CLOSE_CAP_HOURS. A punch still inside its
+  // shift closes at removal time as before. Hours are net of breaks
+  // (computedHours), and each close writes the same edit-audit row the
+  // sweep writes. Punches close before shifts are cancelled below so
+  // today's containing shift is still visible to the bound lookup.
+  const { rows: openPunches } = await client.query(
+    `SELECT te.*,
+            (SELECT ((sh.shift_date + sh.end_time
+                       + CASE WHEN sh.end_time <= sh.start_time THEN INTERVAL '1 day' ELSE INTERVAL '0 days' END)
+                      AT TIME ZONE COALESCE(l.timezone, b.timezone, 'UTC'))
+               FROM business_staff_shifts sh
+              WHERE sh.business_id = te.business_id
+                AND sh.user_id = te.user_id
+                AND sh.shift_date = te.entry_date
+                AND sh.published_at IS NOT NULL
+                AND sh.cancelled_at IS NULL
+                AND sh.location_id IS NOT DISTINCT FROM te.location_id
+                AND te.clock_in_at >= ((sh.shift_date + sh.start_time) AT TIME ZONE COALESCE(l.timezone, b.timezone, 'UTC'))
+                AND te.clock_in_at < ((sh.shift_date + sh.end_time
+                       + CASE WHEN sh.end_time <= sh.start_time THEN INTERVAL '1 day' ELSE INTERVAL '0 days' END)
+                      AT TIME ZONE COALESCE(l.timezone, b.timezone, 'UTC'))
+              ORDER BY sh.start_time DESC LIMIT 1) AS containing_close_at,
+            (SELECT ((sh.shift_date + sh.end_time
+                       + CASE WHEN sh.end_time <= sh.start_time THEN INTERVAL '1 day' ELSE INTERVAL '0 days' END)
+                      AT TIME ZONE COALESCE(l.timezone, b.timezone, 'UTC'))
+               FROM business_staff_shifts sh
+              WHERE sh.business_id = te.business_id
+                AND sh.user_id = te.user_id
+                AND sh.shift_date IN (te.entry_date, te.entry_date - 1)
+                AND sh.published_at IS NOT NULL
+                AND sh.cancelled_at IS NULL
+                AND sh.location_id IS NOT DISTINCT FROM te.location_id
+                AND ((sh.shift_date + sh.end_time
+                       + CASE WHEN sh.end_time <= sh.start_time THEN INTERVAL '1 day' ELSE INTERVAL '0 days' END)
+                      AT TIME ZONE COALESCE(l.timezone, b.timezone, 'UTC')) > te.clock_in_at
+              ORDER BY ((sh.shift_date + sh.end_time
+                       + CASE WHEN sh.end_time <= sh.start_time THEN INTERVAL '1 day' ELSE INTERVAL '0 days' END)
+                      AT TIME ZONE COALESCE(l.timezone, b.timezone, 'UTC')) ASC LIMIT 1) AS fallback_close_at
+       FROM business_time_entries te
+       JOIN businesses b ON b.id = te.business_id
+       LEFT JOIN restaurant_locations l ON l.id = te.location_id
+      WHERE te.business_id=$1 AND te.user_id=$2 AND te.clock_in_at IS NOT NULL
+        AND te.clock_out_at IS NULL AND te.voided_at IS NULL
+      ORDER BY te.clock_in_at ASC, te.id ASC
+      FOR UPDATE OF te`,
+    [businessId, userId]);
+  let punchesClosed = 0;
+  for (const entry of openPunches) {
+    const clockInMs = new Date(entry.clock_in_at).getTime();
+    if (!Number.isFinite(clockInMs)) continue;
+    const shiftEnd = entry.containing_close_at || entry.fallback_close_at;
+    let boundMs = shiftEnd ? new Date(shiftEnd).getTime() : NaN;
+    if (!Number.isFinite(boundMs) || boundMs <= clockInMs) {
+      boundMs = clockInMs + PUNCH_AUTO_CLOSE_CAP_HOURS * 3600 * 1000;
+    }
+    const closeMs = Math.min(Date.now(), boundMs);
+    const closeAt = new Date(closeMs);
+    const hours = computedHours({ ...entry, clock_out_at: closeAt }, closeMs);
+    const { rows: updated } = await client.query(
+      `UPDATE business_time_entries
+          SET clock_out_at=$1, system_closed_at=NOW(), system_closed_reason='offboarded',
+              hours_worked=$2
+        WHERE id=$3 AND business_id=$4 AND clock_out_at IS NULL AND voided_at IS NULL
+        RETURNING id`,
+      [closeAt.toISOString(), hours > 0 ? hours : null, entry.id, businessId]);
+    if (!updated.length) continue;
+    punchesClosed += 1;
+    await client.query(
+      `INSERT INTO business_time_entry_edits
+         (entry_id, business_id, editor_user_id, approved_by, field, old_value, new_value, reason)
+       VALUES ($1, $2, $3, NULL, 'clock_out_at', NULL, $4, $5)`,
+      [entry.id, businessId, removedBy || null, closeAt.toISOString(),
+        closeMs < boundMs
+          ? 'System close at staff offboarding (member removed mid-shift)'
+          : 'System close at staff offboarding, capped at the published shift end or clock-in + 12 hours (forgotten punch)']);
+  }
+  const punches = { rowCount: punchesClosed };
   const shifts = await client.query(
     `UPDATE business_staff_shifts SET cancelled_at=NOW()
       WHERE business_id=$1 AND user_id=$2 AND cancelled_at IS NULL AND shift_date >= CURRENT_DATE RETURNING id`,
-    [businessId, userId]);
-  const punches = await client.query(
-    `UPDATE business_time_entries
-        SET clock_out_at=NOW(), system_closed_at=NOW(), system_closed_reason='offboarded',
-            hours_worked=NULLIF(ROUND(EXTRACT(EPOCH FROM (NOW() - clock_in_at)) / 3600, 2), 0)
-      WHERE business_id=$1 AND user_id=$2 AND clock_in_at IS NOT NULL AND clock_out_at IS NULL AND voided_at IS NULL
-      RETURNING id`,
     [businessId, userId]);
 
   // G5-R33 (D-1834): standalone appointments (created directly, no booking)
@@ -515,4 +600,4 @@ async function reassignJobsAfterDisputeResolved(jobId) {
   }
 }
 
-module.exports = { applyStaffOffboarding, reassignJobsAfterDisputeResolved };
+module.exports = { applyStaffOffboarding, reassignJobsAfterDisputeResolved, PUNCH_AUTO_CLOSE_CAP_HOURS };

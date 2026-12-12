@@ -11,10 +11,11 @@
 const express = require('express');
 const router  = express.Router();
 const { authenticate } = require('../middleware/auth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 
 const team = require('../controllers/businessTeamController');
 
 router.get('/businesses',           authenticate, team.getMyBusinesses);
-router.post('/workspace-context',   authenticate, team.setWorkspaceContext);
+router.post('/workspace-context',   authenticate, rejectImpersonated, team.setWorkspaceContext);
 
 module.exports = router;

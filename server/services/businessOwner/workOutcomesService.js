@@ -138,11 +138,23 @@ async function assignmentHistory(businessId, userId, ctx, appointmentId) {
 }
 
 // 285: 1-3 star visit feedback becomes a follow-up for the closest manager.
+// G6 finding 7: routing runs at submission time (bookingRecipientController
+// calls this right after the customer feedback insert), not only when a
+// manager happens to open the queue. The queue GET keeps calling it as an
+// idempotent backstop (ON CONFLICT DO NOTHING, notify keys per follow-up).
+// The customer submission path writes booking_recipient_feedback, linked to
+// the visit through booking_requests.business_appointment_id, so that is a
+// rating source here alongside appointment_feedback / feedback_rating.
 async function syncFeedback(businessId) {
   const { rows } = await pool.query(`INSERT INTO business_feedback_followups(business_id,appointment_id,rating,staff_id)
-    SELECT a.business_id, a.id, COALESCE(f.rating, a.feedback_rating), a.staff_id FROM business_appointments a
-    LEFT JOIN LATERAL (SELECT rating FROM appointment_feedback WHERE appointment_id=a.id ORDER BY created_at DESC LIMIT 1) f ON TRUE
-    WHERE a.business_id=$1 AND COALESCE(f.rating, a.feedback_rating) BETWEEN 1 AND 3 AND a.updated_at > NOW() - INTERVAL '180 days'
+    SELECT a.business_id, a.id, COALESCE(bf.rating, f.rating, a.feedback_rating), a.staff_id FROM business_appointments a
+    LEFT JOIN LATERAL (SELECT rating FROM appointment_feedback WHERE appointment_id=a.id AND rating IS NOT NULL ORDER BY created_at DESC LIMIT 1) f ON TRUE
+    LEFT JOIN LATERAL (SELECT bf2.rating, bf2.created_at FROM booking_recipient_feedback bf2
+        JOIN booking_requests br ON br.id=bf2.booking_id
+       WHERE br.business_appointment_id=a.id AND bf2.rating IS NOT NULL
+       ORDER BY bf2.created_at DESC LIMIT 1) bf ON TRUE
+    WHERE a.business_id=$1 AND COALESCE(bf.rating, f.rating, a.feedback_rating) BETWEEN 1 AND 3
+      AND (a.updated_at > NOW() - INTERVAL '180 days' OR bf.created_at > NOW() - INTERVAL '180 days')
     ON CONFLICT (appointment_id) DO NOTHING RETURNING *`, [businessId]);
   for (const r of rows) {
     const to = await routeTarget(pool, businessId, r.staff_id);
@@ -159,7 +171,9 @@ async function syncFeedback(businessId) {
   return rows.length;
 }
 const FB_SELECT = `SELECT f.*, a.start_time, a.customer_name, s.name AS service_name, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS staff_name,
-    (SELECT feedback_text FROM appointment_feedback x WHERE x.appointment_id=f.appointment_id ORDER BY created_at DESC LIMIT 1) AS feedback_text
+    COALESCE((SELECT feedback_text FROM appointment_feedback x WHERE x.appointment_id=f.appointment_id ORDER BY created_at DESC LIMIT 1),
+             (SELECT bf.body FROM booking_recipient_feedback bf JOIN booking_requests br ON br.id=bf.booking_id
+               WHERE br.business_appointment_id=f.appointment_id AND bf.body IS NOT NULL ORDER BY bf.created_at DESC LIMIT 1)) AS feedback_text
   FROM business_feedback_followups f JOIN business_appointments a ON a.id=f.appointment_id LEFT JOIN business_services s ON s.id=a.service_id
   LEFT JOIN users u ON u.id=f.staff_id`;
 async function feedbackQueue(businessId, userId, ctx, query) {
@@ -172,11 +186,15 @@ async function feedbackQueue(businessId, userId, ctx, query) {
 }
 // The worker sees feedback on their own visits (no customer contact details).
 async function myFeedback(businessId, userId) {
-  const { rows } = await pool.query(`SELECT a.id AS appointment_id, a.start_time, s.name AS service_name, COALESCE(f.rating, a.feedback_rating) AS rating, f.feedback_text,
+  const { rows } = await pool.query(`SELECT a.id AS appointment_id, a.start_time, s.name AS service_name, COALESCE(bf.rating, f.rating, a.feedback_rating) AS rating,
+      COALESCE(f.feedback_text, bf.body) AS feedback_text,
       fu.status AS follow_up_status FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
     LEFT JOIN LATERAL (SELECT rating, feedback_text FROM appointment_feedback WHERE appointment_id=a.id ORDER BY created_at DESC LIMIT 1) f ON TRUE
+    LEFT JOIN LATERAL (SELECT bf2.rating, bf2.body FROM booking_recipient_feedback bf2
+        JOIN booking_requests br ON br.id=bf2.booking_id
+       WHERE br.business_appointment_id=a.id ORDER BY bf2.created_at DESC LIMIT 1) bf ON TRUE
     LEFT JOIN business_feedback_followups fu ON fu.appointment_id=a.id
-    WHERE a.business_id=$1 AND a.staff_id=$2 AND COALESCE(f.rating, a.feedback_rating) IS NOT NULL ORDER BY a.start_time DESC LIMIT 100`, [businessId, userId]);
+    WHERE a.business_id=$1 AND a.staff_id=$2 AND COALESCE(bf.rating, f.rating, a.feedback_rating) IS NOT NULL ORDER BY a.start_time DESC LIMIT 100`, [businessId, userId]);
   return { feedback: rows };
 }
 async function updateFollowup(businessId, userId, ctx, followupId, body) {

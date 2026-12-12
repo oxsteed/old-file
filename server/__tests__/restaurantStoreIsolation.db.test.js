@@ -527,7 +527,17 @@ if (url) {
     // the live shift list is the only schedule read left, and it
     // carries the same store scoping.
     test('live schedule hides sibling shifts', async () => {
-      const data = success(await call(schedule.listShifts));
+      // Legitimate manager shape: the route attaches the effective
+      // permission set and manager defaults include calendar.view_all.
+      // Without it listShifts fails closed to own-only (G6 finding 10 /
+      // D-2039) and the store-scope assertion below proves nothing.
+      const data = success(
+        await call(schedule.listShifts, {
+          req: {
+            permissions: new Set(['calendar.view_all', 'calendar.manage_all']),
+          },
+        }),
+      );
       const shifts = Array.isArray(data) ? data : data.shifts;
       expect(shifts.map((r) => r.id)).toContain(shiftA.id);
       expect(shifts.map((r) => r.id)).not.toContain(shiftB.id);
