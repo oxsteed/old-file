@@ -60,7 +60,7 @@
     "test:footer-navigation": "node --test scripts/footerNavigation.test.mjs",
     "test:launch-scope-visibility": "node --test scripts/launchScopeVisibility.test.mjs",
     "test:footer-navigation-browser": "node --test scripts/footerNavigation.browser-check.cjs",
-    "test:navbar-navigation": "node --test scripts/navbarNavigation.test.mjs scripts/adaptiveNavbar.test.mjs scripts/impersonationBannerOffset.test.mjs",
+    "test:navbar-navigation": "node --test scripts/navbarNavigation.test.mjs scripts/adaptiveNavbar.test.mjs scripts/impersonationBannerOffset.test.mjs scripts/accountMenu.test.mjs",
     "test:invest": "node --test scripts/investPages.test.mjs scripts/navbarNavigation.test.mjs src/utils/invest.test.mjs",
     "test:lender": "node --test src/utils/lender.test.mjs",
     "test:home-mode": "node --test scripts/homeModeRouting.test.mjs",
