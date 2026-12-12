@@ -107,17 +107,18 @@ test('mobile footer groups collapse behind heading toggles, desktop stays expand
   assert.match(jsx, /setOpenGroup\(open \? null : group\.id\)/);
   // The toggle exists only at the mobile breakpoint; desktop renders the
   // plain heading and never hides the links.
-  assert.match(jsx, /matchMedia\('\(max-width: 720px\)'\)/);
+  assert.match(jsx, /useIsMobile\(721\)/);
   assert.match(jsx, /hidden=\{isMobileFooter && !open\}/);
-  // Button semantics with the existing heading copy, no new locale keys.
-  assert.match(jsx, /className="site-footer__group-toggle"\s*\n\s*aria-expanded=\{open\}\s*\n\s*aria-controls=\{linksId\}/);
+  // Button semantics; the accessible name distinguishes the toggle from
+  // same-named navbar buttons (Account) via footer.groupLinks.
+  assert.match(jsx, /className="site-footer__group-toggle"\s*\n\s*aria-expanded=\{open\}\s*\n\s*aria-controls=\{`\$\{footerId\}-\$\{group\.id\}-links`\}\s*\n\s*aria-label=\{t\('footer\.groupLinks'/);
   assert.match(jsx, /data-track=\{`ui\.footer\.group_toggle_\$\{group\.id\}`\}/);
   // Single-column rows under 720px, chevron rotates, hidden links stay out
   // of layout, and the bottom row is outside the collapsible groups.
   const mobile = css.slice(css.indexOf('@media (max-width: 720px)'));
   assert.match(mobile, /\.site-footer__link-grid \{ grid-template-columns: 1fr;/);
   assert.match(css, /\.site-footer__group-links\[hidden\] \{ display: none; \}/);
-  assert.match(css, /\.site-footer__group\.is-open \.site-footer__chevron \{ transform: rotate\(180deg\); \}/);
+  assert.match(css, /\.site-footer__group\.is-open \.site-footer__group-toggle::after \{ transform: rotate\(225deg\); \}/);
   assert.ok(jsx.indexOf('site-footer__bottom') > jsx.indexOf('site-footer__link-grid'));
   assert.doesNotMatch(jsx.slice(jsx.indexOf('site-footer__bottom')), /hidden=\{isMobileFooter/);
 });

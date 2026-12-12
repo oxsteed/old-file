@@ -4377,6 +4377,7 @@
     "services": "Services",
     "help": "Help",
     "compactTagline": "Local help, food, and business services.",
+    "groupLinks": "{{group}} links",
     "teamAccess": "Team access (Vortex)",
     "networkTagline": "OxSteed network",
     "platform": "Platform",

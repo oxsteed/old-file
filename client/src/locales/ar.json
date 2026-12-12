@@ -4377,6 +4377,7 @@
     "services": "الخدمات",
     "help": "المساعدة",
     "compactTagline": "مساعدة محلية وطعام وخدمات للأعمال.",
+    "groupLinks": "روابط {{group}}",
     "teamAccess": "دخول الفريق (Vortex)",
     "networkTagline": "شبكة أوكسستيد",
     "platform": "المنصة",

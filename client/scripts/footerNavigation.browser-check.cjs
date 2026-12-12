@@ -65,7 +65,7 @@ test('footer layouts, shared support access, cookie settings and preserved invit
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
   try{
     browser=await chromium.launch({headless:true,channel:'chrome'});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.configure);
+    await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.configure);await page.locator('.newsletter-signup__input').waitFor();
     // The public footer stays customer-first. Signed-in accounts get their
     // personal entry points, while team/staff workspaces remain access-gated.
     const expected=[['/helpers','/restaurants','/jobs','/helpers','/discover','/top-rated','/access'],['/direct','/pro','/delivery','/media','/products','/food-trucks'],['/how-it-works','/community','/tool-rentals','/learn','/blog','/trust'],['/about','/careers','/careers/employers','/careers/salaries','/careers/interview-tips','/press'],['/login','/join','/dashboard','/dashboard','/oxsteed-credit','/referrals'],['/support','/support','/trust','/support/report','/faqs','/safety']];
@@ -79,7 +79,9 @@ test('footer layouts, shared support access, cookie settings and preserved invit
         assert.equal(await page.locator('.site-footer__legal-links button').count(),1);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`no overflow ${language} ${width}`);
         const report=await page.locator('.site-footer').evaluate(footer=>{
-          const nodes=[...footer.querySelectorAll('a,button')];const launcher=document.querySelector('.qa-assistant').getBoundingClientRect();
+          // Collapsed mobile groups (D-2010) keep their links in the DOM
+          // under `hidden`; only visible targets owe the 44px minimum.
+          const nodes=[...footer.querySelectorAll('a,button')].filter(node=>node.checkVisibility());const launcher=document.querySelector('.qa-assistant').getBoundingClientRect();
           return {short:nodes.filter(node=>node.getBoundingClientRect().height<44).map(node=>node.textContent),
             covered:nodes.filter(node=>{const r=node.getBoundingClientRect();return r.left<launcher.right&&r.right>launcher.left&&r.top<launcher.bottom&&r.bottom>launcher.top;}).map(node=>node.textContent),
             unlabeled:[...footer.querySelectorAll('nav')].filter(node=>!node.getAttribute('aria-label')&&!document.getElementById(node.getAttribute('aria-labelledby'))).length};
@@ -94,7 +96,29 @@ test('footer layouts, shared support access, cookie settings and preserved invit
         }
       }
     }
-    await page.setViewportSize({width:1600,height:850});await page.evaluate(()=>window.configure({mode:'customer',userId:10}));
+    // Mobile collapse (D-2010): groups start closed behind heading toggles
+    // with distinct accessible names, one opens at a time, and desktop
+    // renders no toggles at all.
+    await page.setViewportSize({width:390,height:850});await page.evaluate(()=>window.configure({mode:'customer',userId:10}));
+    const toggles=page.locator('.site-footer__group-toggle');
+    await toggles.first().waitFor();
+    assert.equal(await toggles.count(),6,'mobile footer groups collapse');
+    assert.deepEqual(await toggles.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-expanded'))),Array(6).fill('false'),'groups closed by default');
+    assert.equal(await page.locator('.site-footer__group-links:not([hidden])').count(),0,'collapsed links hidden');
+    assert.equal(await page.getByRole('button',{name:'Account links',exact:true}).count(),1,'footer toggle name distinct from navbar Account');
+    await page.getByRole('button',{name:'Account links',exact:true}).click();
+    assert.equal(await page.locator('.site-footer__group-links:not([hidden])').count(),1,'one group opens');
+    await toggles.first().click();
+    assert.deepEqual(await toggles.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-expanded'))),['true','false','false','false','false','false'],'opening another group closes the first');
+    await page.setViewportSize({width:1600,height:850});
+    await page.waitForFunction(()=>!document.querySelector('.site-footer__group-toggle'));
+    assert.equal(await toggles.count(),0,'desktop footer has no toggles');
+    assert.equal(await page.locator('.site-footer__group-links[hidden]').count(),0,'desktop groups expanded');
+    await page.evaluate(()=>window.configure({mode:'customer',userId:10}));
+    await page.locator('.newsletter-signup__input').waitFor();
+    // The mobile toggle clicks above are mouse input; restore keyboard
+    // modality so :focus-visible outlines apply in the tab-order loop.
+    await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Tab');
     const footerTargets=page.locator('.site-footer a,.site-footer button,.site-footer input');
     await footerTargets.first().focus();
     for(let index=0;index<await footerTargets.count();index++){

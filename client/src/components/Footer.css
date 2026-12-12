@@ -89,6 +89,7 @@
 }
 
 .site-footer__newsletter { min-width: 0; }
+.site-footer__newsletter-loading { min-height: 11rem; }
 
 .site-footer__link-grid {
   display: grid;
@@ -133,13 +134,20 @@
   cursor: pointer;
 }
 
-.site-footer__chevron {
+.site-footer__group-toggle::after {
+  content: "";
   flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
   margin-inline-start: auto;
+  /* Physical sides: a down chevron is symmetric in LTR and RTL alike. */
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
   transition: transform var(--transition-fast);
 }
 
-.site-footer__group.is-open .site-footer__chevron { transform: rotate(180deg); }
+.site-footer__group.is-open .site-footer__group-toggle::after { transform: rotate(225deg); }
 
 .site-footer__link,
 .site-footer__cookie-button {
@@ -318,5 +326,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .site-footer :is(a, button) { transition: none; }
-  .site-footer__chevron { transition: none; }
+  .site-footer__group-toggle::after { transition: none; }
 }
