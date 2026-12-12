@@ -1,6 +1,7 @@
 'use strict';
 // Group 7 items 326-330 (prevention), 331-335 (turnover), 336-340 (costs).
 const pool = require('../../db');
+const logger = require('../../utils/logger');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, notify, ownerOf } = require('../businessOwner/common');
 const { cents, day, oneOf, property, propertyAccess, propertyPeople, readScope, assignmentExistsSql } = require('./access');
@@ -365,26 +366,45 @@ async function budgetAlerts(businessId, { month } = {}) {
 async function addInvoice(businessId, user, body) {
   const b = body || {};
   const vendor = uuid(b.vendor_id, 'vendor_id');
-  const { rows: [v] } = await pool.query('SELECT id FROM property_vendors WHERE id=$1 AND business_id=$2', [vendor, businessId]);
-  if (!v) fail(404, 'not_found');
   const amount = cents(b.amount_cents, 'amount_cents', { required: true });
-  let wo = null; let status = 'unmatched'; let note = null; let propertyId = null; let unitId = null;
-  if (b.work_order_id) {
-    ({ rows: [wo] } = await pool.query(`SELECT o.*, r.property_id, r.unit_id, (SELECT COALESCE(SUM(i.amount_cents),0)::int FROM property_vendor_invoices i WHERE i.work_order_id=o.id AND i.match_status<>'rejected') AS billed
-      FROM property_work_orders o JOIN property_maintenance_requests r ON r.id=o.request_id WHERE o.id::text=$1 AND o.business_id=$2`, [String(b.work_order_id), businessId]));
-    if (!wo) fail(404, 'not_found');
-    // G6-R58 (slice E, D-1875): refuse invoices against non-issued work
-    // orders instead of letting cancelled-WO invoices into SPEND.
-    if (wo.status !== 'issued') fail(409, 'work_order_not_issued');
-    if (wo.vendor_id !== vendor) fail(409, 'invoice_vendor_mismatch');
-    propertyId = wo.property_id; unitId = wo.unit_id;
-    status = wo.billed + amount <= wo.not_to_exceed_cents ? 'matched' : 'over';
-    if (status === 'over') note = `over_nte:${wo.billed + amount - wo.not_to_exceed_cents}`;
-  } else if (b.property_id) { propertyId = (await property(pool, businessId, b.property_id)).id; }
-  const { rows: [inv] } = await pool.query(`INSERT INTO property_vendor_invoices(business_id, vendor_id, work_order_id, property_id, unit_id, invoice_number, amount_cents, invoice_date, match_status, match_note, created_by)
-    VALUES($1,$2,$3,$4,$5,$6,$7,COALESCE($8::date,CURRENT_DATE),$9,$10,$11) ON CONFLICT DO NOTHING RETURNING *`, [businessId, vendor, wo?.id || null, propertyId, unitId, text(b.invoice_number, 60), amount, day(b.invoice_date, 'invoice_date'), status, note, user]);
-  if (!inv) fail(409, 'duplicate_invoice');
-  return inv;
+  // B-10 (G7 slice 3): money writes fail closed. A zero invoice is not an
+  // invoice, and a future-dated invoice must not enter spend early.
+  if (!amount || amount <= 0) invalid('amount_cents');
+  const invoiceDate = day(b.invoice_date, 'invoice_date');
+  if (invoiceDate && invoiceDate > today()) invalid('invoice_date');
+  const invoiceNumber = text(b.invoice_number, 60);
+  return withTransaction(pool, async db => {
+    const { rows: [v] } = await db.query('SELECT id, status FROM property_vendors WHERE id=$1 AND business_id=$2 FOR SHARE', [vendor, businessId]);
+    if (!v) fail(404, 'not_found');
+    // B-10: only an approved vendor can be invoiced against, matching the
+    // quote and work-order gates (pending/inactive vendors are not payable).
+    if (v.status !== 'approved') fail(409, 'vendor_not_approved');
+    let wo = null; let status = 'unmatched'; let note = null; let propertyId = null; let unitId = null;
+    if (b.work_order_id) {
+      // B-10: lock the work-order row first, then read the billed sum in a
+      // separate statement. Concurrent invoices against one work order
+      // serialize on the row lock, and the second reader sees the first
+      // invoice committed, so two invoices cannot each match under the
+      // not-to-exceed limit while together exceeding it.
+      ({ rows: [wo] } = await db.query(`SELECT o.*, r.property_id, r.unit_id
+        FROM property_work_orders o JOIN property_maintenance_requests r ON r.id=o.request_id
+        WHERE o.id::text=$1 AND o.business_id=$2 FOR UPDATE OF o`, [String(b.work_order_id), businessId]));
+      if (!wo) fail(404, 'not_found');
+      // G6-R58 (slice E, D-1875): refuse invoices against non-issued work
+      // orders instead of letting cancelled-WO invoices into SPEND.
+      if (wo.status !== 'issued') fail(409, 'work_order_not_issued');
+      if (wo.vendor_id !== vendor) fail(409, 'invoice_vendor_mismatch');
+      const { rows: [{ billed }] } = await db.query(`SELECT COALESCE(SUM(i.amount_cents),0)::int AS billed
+        FROM property_vendor_invoices i WHERE i.work_order_id=$1 AND i.match_status<>'rejected'`, [wo.id]);
+      propertyId = wo.property_id; unitId = wo.unit_id;
+      status = billed + amount <= wo.not_to_exceed_cents ? 'matched' : 'over';
+      if (status === 'over') note = `over_nte:${billed + amount - wo.not_to_exceed_cents}`;
+    } else if (b.property_id) { propertyId = (await property(db, businessId, b.property_id)).id; }
+    const { rows: [inv] } = await db.query(`INSERT INTO property_vendor_invoices(business_id, vendor_id, work_order_id, property_id, unit_id, invoice_number, amount_cents, invoice_date, match_status, match_note, created_by)
+      VALUES($1,$2,$3,$4,$5,$6,$7,COALESCE($8::date,CURRENT_DATE),$9,$10,$11) ON CONFLICT DO NOTHING RETURNING *`, [businessId, vendor, wo?.id || null, propertyId, unitId, invoiceNumber, amount, invoiceDate, status, note, user]);
+    if (!inv) fail(409, 'duplicate_invoice');
+    return inv;
+  });
 }
 async function decideInvoice(businessId, id, user, body) {
   const decision = oneOf(body?.decision, ['approved', 'rejected'], 'decision');
@@ -473,8 +493,11 @@ async function sweepDueVendorSchedules() {
       advanced += rowCount;
     } catch (err) {
       failed += 1;
-      // One bad schedule must not block the rest of the sweep.
-      require('../utils/logger').warn('Vendor booking sweep failed for schedule', { schedule_id: s.id, error: err.message });
+      // One bad schedule must not block the rest of the sweep. The logger
+      // is required at module top (B-7: the old inline '../utils/logger'
+      // resolved to a nonexistent path, so this catch itself threw and
+      // aborted the sweep on the first failing schedule).
+      logger.warn('Vendor booking sweep failed for schedule', { schedule_id: s.id, error: err?.message || String(err) });
     }
   }
   return { due: due.length, booked, already_booked: already, advanced, failed };
