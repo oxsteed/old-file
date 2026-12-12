@@ -68,12 +68,14 @@ async function completeTransfer(db, t, actorId) {
   if (!target) fail(409, 'transfer_stale');
   await db.query('UPDATE businesses SET user_id=$2, is_primary=FALSE, updated_at=NOW() WHERE id=$1', [t.business_id, t.to_user_id]);
   await db.query("UPDATE business_members SET status='revoked', role_updated_at=NOW(), role_updated_by=$2 WHERE id=$1", [target.id, actorId]);
-  const { rows: [from] } = await db.query('SELECT email FROM users WHERE id=$1', [t.from_user_id]);
-  await db.query(`INSERT INTO business_members(business_id, owner_id, member_id, invite_email, role, status, accepted_at, role_updated_at, role_updated_by)
-    VALUES($1,$2,$3,$4,'manager','active',NOW(),NOW(),$5)
-    ON CONFLICT (business_id, member_id) WHERE member_id IS NOT NULL AND status <> 'revoked'
-    DO UPDATE SET role='manager', status='active', accepted_at=COALESCE(business_members.accepted_at, NOW()), role_updated_at=NOW(), role_updated_by=$5`,
-  [t.business_id, t.to_user_id, t.from_user_id, from?.email || `former-owner-${t.from_user_id}@invalid.local`, actorId]);
+  // D-2031 (BOR-B3): the former owner gets NO membership by default.
+  // Auto-inserting them as an active manager silently kept quote and
+  // expense write access plus discount approval after the sale, with no
+  // opt-out for either side. Fail closed: revoke any membership row the
+  // former owner somehow holds, and let the new owner explicitly invite
+  // them back through the normal team invite if they want them on.
+  await db.query(`UPDATE business_members SET status='revoked', role_updated_at=NOW(), role_updated_by=$3
+    WHERE business_id=$1 AND member_id=$2 AND status <> 'revoked'`, [t.business_id, t.from_user_id, actorId]);
   await db.query('UPDATE business_members SET owner_id=$2 WHERE business_id=$1', [t.business_id, t.to_user_id]);
   await endDeputies(db, t.business_id);
   // D-1436/D-1437 (BO-B2): the former owner keeps nothing live. Rotate or
@@ -82,7 +84,7 @@ async function completeTransfer(db, t, actorId) {
   // holds a working token and the new owner already owns the business.
   const rotated = await rotateTransferCredentials(db, t, actorId);
   const { rows: [done] } = await db.query("UPDATE business_ownership_transfers SET status='completed', completed_at=NOW() WHERE id=$1 RETURNING *", [t.id]);
-  await audit(db, t.business_id, actorId, 'business.ownership_transfer.completed', 'ownership_transfer', t.id, { from_user_id: t.from_user_id, to_user_id: t.to_user_id, credentials_rotated: rotated.counts });
+  await audit(db, t.business_id, actorId, 'business.ownership_transfer.completed', 'ownership_transfer', t.id, { from_user_id: t.from_user_id, to_user_id: t.to_user_id, credentials_rotated: rotated.counts, former_owner_membership: 'none' });
   return {
     ...done,
     credentials_rotated: rotated.counts,

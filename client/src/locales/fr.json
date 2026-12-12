@@ -52144,7 +52144,7 @@
     "continuity": {
       "title": "Continuité",
       "transfer": "Transfert de propriété",
-      "transferHelp": "Confiez l'entreprise à l'un de vos responsables. Il doit accepter sous 7 jours. Vous restez responsable. Les entreprises avec un compte de versement sont vérifiées par OxSteed avant le changement.",
+      "transferHelp": "Confiez l'entreprise à l'un de vos responsables. Il doit accepter sous 7 jours. Votre accès prend fin à l’achèvement du transfert, sauf si le nouveau propriétaire vous invite à nouveau dans l’équipe. Les entreprises avec un compte de versement sont vérifiées par OxSteed avant le changement.",
       "newOwner": "Nouveau propriétaire",
       "confirmName": "Saisissez le nom de l'entreprise pour confirmer",
       "note": "Note",
@@ -52153,7 +52153,7 @@
       "transferTo": "À {{name}}",
       "expires": "expire",
       "transferForYou": "{{name}} souhaite vous nommer propriétaire de cette entreprise.",
-      "acceptConfirm": "Accepter la propriété ? Vous serez responsable de cette entreprise. Lors du transfert, les clés API et les jetons d'intégration de l'ancien propriétaire sont révoqués et les secrets de webhook sont renouvelés ; les nouveaux secrets vous sont affichés une seule fois.",
+      "acceptConfirm": "Accepter la propriété ? Vous serez responsable de cette entreprise. Lors du transfert, les clés API et les jetons d'intégration de l'ancien propriétaire sont révoqués et les secrets de webhook sont renouvelés ; les nouveaux secrets vous sont affichés une seule fois. L’ancien propriétaire ne conserve aucun accès à l’équipe sauf si vous l’invitez à nouveau.",
       "accept": "Accepter",
       "decline": "Refuser",
       "transferStatus": {

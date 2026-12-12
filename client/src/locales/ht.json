@@ -52144,7 +52144,7 @@
     "continuity": {
       "title": "Kontinwite",
       "transfer": "Transfè pwopriyete",
-      "transferHelp": "Bay youn nan manadjè ou yo biznis la. Li dwe aksepte nan 7 jou. Ou rete kòm manadjè. OxSteed revize biznis ki gen kont peman anvan chanjman an.",
+      "transferHelp": "Bay youn nan manadjè ou yo biznis la. Li dwe aksepte nan 7 jou. Aksè ou fini lè transfè a fini, sof si nouvo pwopriyetè a envite ou tounen nan ekip la. OxSteed revize biznis ki gen kont peman anvan chanjman an.",
       "newOwner": "Nouvo pwopriyetè",
       "confirmName": "Tape non biznis la pou konfime",
       "note": "Nòt",
@@ -52153,7 +52153,7 @@
       "transferTo": "Pou {{name}}",
       "expires": "ekspire",
       "transferForYou": "{{name}} vle fè w pwopriyetè biznis sa a.",
-      "acceptConfirm": "Aksepte pwopriyete a? W ap responsab biznis sa a. Lè yo transfere a, kle API ak token entegrasyon ansyen pwopriyetè a revoke, epi sekrè webhook yo chanje; nouvo sekrè webhook yo parèt pou ou yon sèl fwa.",
+      "acceptConfirm": "Aksepte pwopriyete a? W ap responsab biznis sa a. Lè yo transfere a, kle API ak token entegrasyon ansyen pwopriyetè a revoke, epi sekrè webhook yo chanje; nouvo sekrè webhook yo parèt pou ou yon sèl fwa. Ansyen pwopriyetè a pa kenbe aksè ekip sof si ou envite li tounen.",
       "accept": "Aksepte",
       "decline": "Refize",
       "transferStatus": {
