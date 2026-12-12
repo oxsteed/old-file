@@ -3,12 +3,14 @@
 // transfers, and emergency closure. Server enforces every permission; the
 // panel only renders what the API returns.
 import { useState } from 'react';
-import { useBizG56 } from './useBizG56';
+import { useBizG56, moneyFmt, parseAmountInput } from './useBizG56';
 import './g56.css';
 
 const SUBSTITUTION = ['contact_customer', 'substitute_similar', 'refund_item', 'cancel_order'];
 const REOPEN_KEYS = ['equipment_checked', 'food_safety_checked', 'staff_ready', 'systems_online'];
 const CLOSURE_REASONS = ['power', 'water', 'weather', 'equipment', 'staffing', 'safety', 'other'];
+
+const orderLabel = (o) => `#${o.queue_number || o.id} · ${o.status}${o.customer ? ` · ${o.customer}` : ''}`;
 
 function Notice({ p }) {
   return (
@@ -20,7 +22,7 @@ function Notice({ p }) {
 }
 
 export default function RestaurantOpsPanel({ restaurantId }) {
-  const locs = useBizG56(`/restaurants/${restaurantId}/locations`, 'ops');
+  const locs = useBizG56(`/food/restaurants/${restaurantId}/locations`, 'ops');
   const [locationId, setLocationId] = useState('');
   const locations = locs.data?.locations || [];
   const selected = locationId || (locations[0] ? String(locations[0].id) : '');
@@ -40,12 +42,12 @@ export default function RestaurantOpsPanel({ restaurantId }) {
       {selected && (
         <>
           <ReadinessSection base={base} locationId={selected} locations={locations} />
-          <MenuSection base={base} locationId={selected} />
+          <MenuSection base={base} locationId={selected} restaurantId={restaurantId} />
           <MenuImportSection base={base} />
-          <DowntimeSection base={base} locationId={selected} />
-          <TransfersSection base={base} locationId={selected} locations={locations} />
+          <DowntimeSection base={base} locationId={selected} restaurantId={restaurantId} />
+          <TransfersSection base={base} restaurantId={restaurantId} locationId={selected} locations={locations} />
           <ClosureSection base={base} locationId={selected} />
-          <PackageLabelSection restaurantId={restaurantId} />
+          <PackageLabelSection restaurantId={restaurantId} locationId={selected} />
           <DriverArrivalsSection restaurantId={restaurantId} locationId={selected} />
           <KitchenTicketsSection base={base} restaurantId={restaurantId} locationId={selected} />
         </>
@@ -64,7 +66,7 @@ function ReadinessSection({ base, locationId, locations }) {
   const [hoursForm, setHoursForm] = useState({ on_date: '', closed: false, opens_at: '', closes_at: '', label: '' });
   const current = settings ?? s.data;
   if (!r.data) return r.errorText ? <p className="g56-error">{r.errorText}</p> : null;
-  const setCheck = (key, done) => r.send('post', `${base}/locations/${locationId}/checks/${key}`, { done });
+  const setCheck = (key, done) => r.send('post', `${base}/locations/${locationId}/readiness/${key}`, { done });
   const saveSettings = async (e) => {
     e.preventDefault();
     if (!current) return;
@@ -83,7 +85,7 @@ function ReadinessSection({ base, locationId, locations }) {
   const addHours = async (e) => {
     e.preventDefault();
     if (!hoursForm.on_date) return;
-    const created = await h.send('post', `${base}/locations/${locationId}/special-hours`, {
+    const created = await h.send('put', `${base}/locations/${locationId}/special-hours`, {
       on_date: hoursForm.on_date, closed: hoursForm.closed,
       opens_at: hoursForm.closed ? undefined : hoursForm.opens_at,
       closes_at: hoursForm.closed ? undefined : hoursForm.closes_at,
@@ -109,8 +111,11 @@ function ReadinessSection({ base, locationId, locations }) {
           </li>
         ))}
       </ul>
-      {!r.data.ready && (
-        <button type="button" disabled={r.busy} onClick={() => r.send('post', `${base}/locations/${locationId}/launch`, {})} data-track="ui.f17c022f60.2">{r.tr('launch')}</button>
+      {!r.data.launched_at && (
+        <>
+          <button type="button" disabled={r.busy || !r.data.ready} onClick={() => r.send('post', `${base}/locations/${locationId}/launch`, {})} data-track="ui.f17c022f60.2">{r.tr('launch')}</button>
+          {!r.data.ready && <p className="g56-muted">{r.tr('launchNotReady')}</p>}
+        </>
       )}
       <div className="g56-row">
         <label>{r.common('location')}
@@ -142,7 +147,7 @@ function ReadinessSection({ base, locationId, locations }) {
         <ul className="g56-list">{h.data.special_hours.map((row) => (
           <li key={row.id}>
             {row.on_date} · {row.closed ? h.tr('closed') : `${row.opens_at}–${row.closes_at}`}{row.label ? ` · ${row.label}` : ''}
-            {' '}<button type="button" disabled={h.busy} onClick={() => h.send('delete', `${base}/locations/${locationId}/special-hours/${row.id}`)} data-track="ui.f17c022f60.7">{h.common('delete')}</button>
+            {' '}<button type="button" disabled={h.busy} onClick={() => h.send('delete', `${base}/special-hours/${row.id}`)} data-track="ui.f17c022f60.7">{h.common('delete')}</button>
           </li>
         ))}</ul>
       )}
@@ -162,8 +167,17 @@ function ReadinessSection({ base, locationId, locations }) {
   );
 }
 
-function MenuSection({ base, locationId }) {
-  const m = useBizG56(`${base}/menu/scheduled-changes`, 'ops');
+function useMenuItems(restaurantId) {
+  const q = useBizG56(restaurantId ? `/food/restaurants/${restaurantId}/menu/manage` : null, 'ops');
+  const items = [...(q.data?.menu || []).flatMap((cat) => cat.items || []), ...(q.data?.uncategorizedItems || [])]
+    .filter((i) => !i.archived_at)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  return { items, errorText: q.errorText };
+}
+
+function MenuSection({ base, locationId, restaurantId }) {
+  const menuItems = useMenuItems(restaurantId);
+  const m = useBizG56(`${base}/menu/scheduled`, 'ops');
   const hist = useBizG56(`${base}/menu/history?location_id=${locationId}`, 'ops');
   const [form, setForm] = useState({ menu_item_id: '', price: '', is_available: '', effective_at: '' });
   const schedule = async (e) => {
@@ -171,9 +185,13 @@ function MenuSection({ base, locationId }) {
     const itemId = Number(form.menu_item_id);
     if (!itemId || !form.effective_at) return;
     const body = { menu_item_id: itemId, location_id: Number(locationId), effective_at: new Date(form.effective_at).toISOString() };
-    if (form.price !== '') body.price_cents = Math.round(parseFloat(form.price) * 100);
+    if (form.price !== '') {
+      const amount = parseAmountInput(form.price);
+      if (amount == null) return;
+      body.price_cents = Math.round(amount * 100);
+    }
     if (form.is_available !== '') body.is_available = form.is_available === 'true';
-    const created = await m.send('post', `${base}/menu/scheduled-changes`, body);
+    const created = await m.send('post', `${base}/menu/scheduled`, body);
     if (created) setForm({ menu_item_id: '', price: '', is_available: '', effective_at: '' });
   };
   return (
@@ -187,20 +205,26 @@ function MenuSection({ base, locationId }) {
           <tbody>{m.data.changes.map((c) => (
             <tr key={c.id}>
               <td>{c.item_name}</td><td>{c.location_name || '—'}</td>
-              <td>{c.price_cents != null ? `$${(c.price_cents / 100).toFixed(2)}` : ''}{c.is_available != null ? ` · ${c.is_available ? m.tr('ready') : m.tr('closed')}` : ''}</td>
+              <td>{c.price_cents != null ? moneyFmt(c.price_cents, c.currency_code || m.data.currency_code) : ''}{c.is_available != null ? ` · ${c.is_available ? m.tr('ready') : m.tr('closed')}` : ''}</td>
               <td>{m.time(c.effective_at)}</td><td>{c.status}</td>
-              <td>{c.status === 'pending' && <button type="button" disabled={m.busy} onClick={() => m.send('post', `${base}/menu/scheduled-changes/${c.id}/cancel`, {})} data-track="ui.f17c022f60.11">{m.tr('cancelChange')}</button>}</td>
+              <td>{c.status === 'pending' && <button type="button" disabled={m.busy} onClick={() => m.send('delete', `${base}/menu/scheduled/${c.id}`)} data-track="ui.f17c022f60.11">{m.tr('cancelChange')}</button>}</td>
             </tr>
           ))}</tbody>
         </table>
       )}
       <form onSubmit={schedule} className="g56-row" data-track="ui.f17c022f60.12">
-        <label>{m.tr('menuItemId')}<input inputMode="numeric" value={form.menu_item_id} onChange={(e) => setForm({ ...form, menu_item_id: e.target.value })} dir="ltr" /></label>
+        <label>{m.common('item')}
+          <select value={form.menu_item_id} onChange={(e) => setForm({ ...form, menu_item_id: e.target.value })} data-track="ui.f17c022f60.37">
+            <option value="">—</option>
+            {menuItems.items.map((i) => <option key={i.id} value={String(i.id)}>{i.name}</option>)}
+          </select>
+        </label>
         <label>{m.common('amount')}<input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} dir="ltr" /></label>
         <label>{m.tr('changeType')}<select value={form.is_available} onChange={(e) => setForm({ ...form, is_available: e.target.value })}><option value="">—</option><option value="true">{m.tr('ready')}</option><option value="false">{m.tr('closed')}</option></select></label>
         <label>{m.tr('effectiveAt')}<input type="datetime-local" value={form.effective_at} onChange={(e) => setForm({ ...form, effective_at: e.target.value })} /></label>
         <button type="submit" disabled={m.busy} data-track="ui.f17c022f60.13">{m.tr('scheduleChange')}</button>
       </form>
+      {menuItems.errorText && <p className="g56-error">{menuItems.errorText}</p>}
       <h5>{hist.tr('menuHistory')}</h5>
       {!hist.data ? (hist.errorText && <p className="g56-error">{hist.errorText}</p>) : hist.data.changes.length === 0 ? <p>{hist.common('empty')}</p> : (
         <ul className="g56-list">{hist.data.changes.slice(0, 20).map((c) => <li key={c.id}>{c.item_name} · {c.field} · {String(c.old_value ?? '')} → {String(c.new_value ?? '')} · {c.changed_by_name || ''} · {hist.time(c.created_at)}</li>)}</ul>
@@ -251,7 +275,7 @@ function MenuImportSection({ base }) {
               <tbody>{preview.rows.map((row) => (
                 <tr key={row.line}>
                   <td>{row.name || '—'}{row.category ? ` · ${row.category}` : ''}</td>
-                  <td>{row.price_cents != null ? `$${(row.price_cents / 100).toFixed(2)}` : '—'}</td>
+                  <td>{row.price_cents != null ? moneyFmt(row.price_cents, preview.currency_code) : '—'}</td>
                   <td>{row.status}{row.errors?.length > 0 ? ` · ${row.errors.join(', ')}` : ''}</td>
                 </tr>
               ))}</tbody>
@@ -268,8 +292,8 @@ function MenuImportSection({ base }) {
 
 function ReportsSection({ base, locationId }) {
   const days = 30;
-  const unc = useBizG56(`${base}/reports/unclaimed?days=${days}`, 'ops');
-  const can = useBizG56(`${base}/reports/cancellations?days=${days}`, 'ops');
+  const unc = useBizG56(`${base}/unclaimed-pickups`, 'ops');
+  const can = useBizG56(`${base}/cancellations`, 'ops');
   const dis = useBizG56(`${base}/reports/dispatch-delays?days=${days}`, 'ops');
   const prep = useBizG56(`${base}/reports/prep-trends?days=${days}`, 'ops');
   const unav = useBizG56(`${base}/reports/unavailability?days=${days}`, 'ops');
@@ -291,9 +315,9 @@ function ReportsSection({ base, locationId }) {
             <tr key={o.id}>
               <td>#{o.queue_number || o.id} · {o.guest_name || ''}</td><td>{can.time(o.cancelled_at)}</td><td>{o.follow_up_status || 'pending'}</td>
               <td>
-                <button type="button" disabled={can.busy} onClick={() => can.send('post', `${base}/reports/cancellations/${o.id}/follow-up`, { status: 'contacted' })} data-track="ui.f17c022f60.14">{can.tr('followUp')}</button>
+                <button type="button" disabled={can.busy} onClick={() => can.send('post', `${base}/cancellations/${o.id}/follow-up`, { status: 'contacted' })} data-track="ui.f17c022f60.14">{can.tr('followUp')}</button>
                 {' '}
-                <button type="button" disabled={can.busy} onClick={() => can.send('post', `${base}/reports/cancellations/${o.id}/follow-up`, { status: 'resolved' })} data-track="ui.f17c022f60.15">{can.tr('resolution')}</button>
+                <button type="button" disabled={can.busy} onClick={() => can.send('post', `${base}/cancellations/${o.id}/follow-up`, { status: 'resolved' })} data-track="ui.f17c022f60.15">{can.tr('resolution')}</button>
               </td>
             </tr>
           ))}</tbody>
@@ -304,8 +328,8 @@ function ReportsSection({ base, locationId }) {
         <>
           {dis.data.locations.length > 0 && (
             <table className="g56-table">
-              <thead><tr><th scope="col">{dis.common('location')}</th><th scope="col">{dis.tr('orders')}</th><th scope="col">{dis.tr('minutesLate')}</th></tr></thead>
-              <tbody>{dis.data.locations.map((row) => <tr key={row.location_id}><td>{row.location_name}</td><td>{row.tasks}</td><td>{row.late_deliveries ?? row.avg_late_minutes ?? '—'}</td></tr>)}</tbody>
+              <thead><tr><th scope="col">{dis.common('location')}</th><th scope="col">{dis.tr('orders')}</th><th scope="col">{dis.tr('lateDeliveries')}</th></tr></thead>
+              <tbody>{dis.data.locations.map((row) => <tr key={row.location_id}><td>{row.location_name}</td><td>{row.tasks}</td><td>{row.late_deliveries ?? '—'}</td></tr>)}</tbody>
             </table>
           )}
           {dis.data.worst.length > 0 && <ul className="g56-list">{dis.data.worst.map((w) => <li key={w.id}>{w.order_reference} · {w.late_minutes} {dis.tr('minutesLate')}</li>)}</ul>}
@@ -321,13 +345,20 @@ function ReportsSection({ base, locationId }) {
             </table>
           )}
           {prep.data.by_location.length > 0 && (
-            <ul className="g56-list">{prep.data.by_location.map((row) => <li key={row.location_id}>{row.location_id} · {row.orders} · {row.avg_minutes} min</li>)}</ul>
+            <ul className="g56-list">{prep.data.by_location.map((row) => <li key={row.location_id}>{row.location_name || '—'} · {row.orders} · {row.avg_minutes} {prep.tr('avgMinutes')}</li>)}</ul>
           )}
         </>
       )}
       <h5>{unav.tr('unavailability')}</h5>
       {!unav.data ? (unav.errorText && <p className="g56-error">{unav.errorText}</p>) : unav.data.items.length === 0 ? <p>{unav.common('empty')}</p> : (
-        <ul className="g56-list">{unav.data.items.map((row) => <li key={row.menu_item_id}>{row.name} · {row.inventory_outages ?? 0} outages</li>)}</ul>
+        <ul className="g56-list">{unav.data.items.map((row) => (
+          <li key={row.menu_item_id}>
+            {row.name} · {unav.tr('timesUnavailable')}: {row.times_unavailable ?? 0} · {unav.tr('inventoryOutages')}: {row.inventory_outages ?? 0}
+            {row.unavailable_everywhere ? ` · ${unav.tr('unavailableEverywhere')}` : ''}
+            {row.unavailable_at?.length > 0 ? ` · ${unav.tr('unavailableAtLocations', { count: row.unavailable_at.length })}` : ''}
+            {row.last_unavailable_at ? ` · ${unav.tr('lastUnavailable')}: ${unav.time(row.last_unavailable_at)}` : ''}
+          </li>
+        ))}</ul>
       )}
       <h5>{peak.tr('peakLoad')}</h5>
       {!peak.data ? (peak.errorText && <p className="g56-error">{peak.errorText}</p>) : peak.data.locations.length === 0 ? <p>{peak.common('empty')}</p> : (
@@ -356,14 +387,25 @@ function ReportsSection({ base, locationId }) {
   );
 }
 
-function DowntimeSection({ base, locationId }) {
+function DowntimeSection({ base, locationId, restaurantId }) {
   const d = useBizG56(`${base}/downtime?location_id=${locationId}`, 'ops');
-  const [form, setForm] = useState({ equipment: '', note: '' });
+  const menuItems = useMenuItems(restaurantId);
+  const [form, setForm] = useState({ equipment: '', note: '', station_id: '' });
+  const [affected, setAffected] = useState([]);
+  const [itemFilter, setItemFilter] = useState('');
+  const toggleItem = (id) => setAffected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const visibleItems = menuItems.items.filter((i) => String(i.name).toLowerCase().includes(itemFilter.trim().toLowerCase()));
   const report = async (e) => {
     e.preventDefault();
     if (!form.equipment.trim()) return;
-    const created = await d.send('post', `${base}/downtime`, { location_id: Number(locationId), equipment: form.equipment.trim(), note: form.note.trim() || undefined });
-    if (created) setForm({ equipment: '', note: '' });
+    const created = await d.send('post', `${base}/downtime`, {
+      location_id: Number(locationId),
+      equipment: form.equipment.trim(),
+      note: form.note.trim() || undefined,
+      station_id: form.station_id ? Number(form.station_id) : undefined,
+      affected_item_ids: affected.length ? affected : undefined,
+    });
+    if (created) { setForm({ equipment: '', note: '', station_id: '' }); setAffected([]); setItemFilter(''); }
   };
   return (
     <div>
@@ -371,10 +413,10 @@ function DowntimeSection({ base, locationId }) {
       <Notice p={d} />
       {!d.data ? (d.errorText && <p className="g56-error">{d.errorText}</p>) : d.data.downtime.length === 0 ? <p>{d.common('empty')}</p> : (
         <table className="g56-table">
-          <thead><tr><th scope="col">{d.tr('equipment')}</th><th scope="col">{d.common('location')}</th><th scope="col">{d.common('status')}</th><th scope="col">{d.common('created')}</th><th scope="col"><span className="g56-sr">{d.tr('restoreDowntime')}</span></th></tr></thead>
+          <thead><tr><th scope="col">{d.tr('equipment')}</th><th scope="col">{d.common('location')}</th><th scope="col">{d.tr('station')}</th><th scope="col">{d.tr('affectedItems')}</th><th scope="col">{d.common('status')}</th><th scope="col">{d.common('created')}</th><th scope="col"><span className="g56-sr">{d.tr('restoreDowntime')}</span></th></tr></thead>
           <tbody>{d.data.downtime.map((row) => (
             <tr key={row.id}>
-              <td>{row.equipment}</td><td>{row.location_name}</td><td>{row.status}</td><td>{d.time(row.started_at)}</td>
+              <td>{row.equipment}</td><td>{row.location_name}</td><td>{row.station_name || '—'}</td><td>{row.affected_item_ids?.length || 0}</td><td>{row.status}</td><td>{d.time(row.started_at)}</td>
               <td>{row.status === 'down' && <RestoreDowntime base={base} id={row.id} d={d} />}</td>
             </tr>
           ))}</tbody>
@@ -382,15 +424,37 @@ function DowntimeSection({ base, locationId }) {
       )}
       <form onSubmit={report} className="g56-row" data-track="ui.f17c022f60.16">
         <label>{d.tr('equipment')}<input value={form.equipment} maxLength={120} onChange={(e) => setForm({ ...form, equipment: e.target.value })} /></label>
+        <label>{d.tr('station')}
+          <select value={form.station_id} onChange={(e) => setForm({ ...form, station_id: e.target.value })} data-track="ui.f17c022f60.38">
+            <option value="">—</option>
+            {(d.data?.stations || []).map((st) => <option key={st.id} value={String(st.id)}>{st.name}</option>)}
+          </select>
+        </label>
         <label>{d.common('reason')}<input value={form.note} maxLength={2000} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
+        <fieldset className="g56-fieldset-full">
+          <legend>{d.tr('affectedItems')}</legend>
+          <p className="g56-muted">{d.tr('affectedItemsHint')}</p>
+          {menuItems.errorText && <p className="g56-error">{menuItems.errorText}</p>}
+          <label>{d.tr('searchItems')}<input value={itemFilter} onChange={(e) => setItemFilter(e.target.value)} data-track="ui.f17c022f60.39" /></label>
+          <ul className="g56-list">
+            {visibleItems.map((i) => (
+              <li key={i.id}>
+                <label>
+                  <input type="checkbox" checked={affected.includes(Number(i.id))} onChange={() => toggleItem(Number(i.id))} data-track="ui.f17c022f60.40" /> {i.name}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
         <button type="submit" disabled={d.busy || !form.equipment.trim()} data-track="ui.f17c022f60.17">{d.tr('reportDowntime')}</button>
       </form>
     </div>
   );
 }
 
-function TransfersSection({ base, locationId, locations }) {
+function TransfersSection({ base, restaurantId, locationId, locations }) {
   const t = useBizG56(`${base}/transfers`, 'ops');
+  const pick = useBizG56(`/restaurants/${restaurantId}/shift/pickers?location_id=${locationId}`, 'ops');
   const [form, setForm] = useState({ order_id: '', to_location_id: '', reason: '' });
   const request = async (e) => {
     e.preventDefault();
@@ -412,9 +476,9 @@ function TransfersSection({ base, locationId, locations }) {
               <td>
                 {row.status === 'requested' && (
                   <>
-                    <button type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decide`, { decision: 'accepted' })} data-track="ui.f17c022f60.18">{t.common('approve')}</button>
+                    <button type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decision`, { decision: 'accepted' })} data-track="ui.f17c022f60.18">{t.common('approve')}</button>
                     {' '}
-                    <button type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decide`, { decision: 'declined' })} data-track="ui.f17c022f60.19">{t.common('decline')}</button>
+                    <button type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decision`, { decision: 'declined' })} data-track="ui.f17c022f60.19">{t.common('decline')}</button>
                   </>
                 )}
               </td>
@@ -423,7 +487,12 @@ function TransfersSection({ base, locationId, locations }) {
         </table>
       )}
       <form onSubmit={request} className="g56-row" data-track="ui.f17c022f60.20">
-        <label>{t.tr('orderId')}<input inputMode="numeric" value={form.order_id} onChange={(e) => setForm({ ...form, order_id: e.target.value })} dir="ltr" /></label>
+        <label>{t.tr('orderId')}
+          <select value={form.order_id} onChange={(e) => setForm({ ...form, order_id: e.target.value })}>
+            <option value="">—</option>
+            {(pick.data?.orders || []).map((o) => <option key={o.id} value={String(o.id)}>{orderLabel(o)}</option>)}
+          </select>
+        </label>
         <label>{t.tr('toLocation')}<select value={form.to_location_id} onChange={(e) => setForm({ ...form, to_location_id: e.target.value })}><option value="">—</option>{locations.filter((l) => String(l.id) !== String(locationId)).map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}</select></label>
         <label>{t.common('reason')}<input value={form.reason} maxLength={500} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
         <button type="submit" disabled={t.busy} data-track="ui.f17c022f60.21">{t.tr('requestTransfer')}</button>
@@ -449,7 +518,7 @@ function ClosureSection({ base, locationId }) {
   const allDispositioned = openOrders.every((o) => dispFor(o).disposition);
   const close = async (e) => {
     e.preventDefault();
-    if (!notice.trim() || !allDispositioned) return;
+    if ((openOrders.length > 0 && !notice.trim()) || !allDispositioned) return;
     const dispositions = openOrders.map((o) => ({ order_id: Number(o.id), disposition: dispFor(o).disposition, note: dispFor(o).note.trim() || undefined }));
     const done = await c.send('post', `${base}/emergency-closures`, { location_id: Number(locationId), reason: form.reason, note: form.note.trim() || undefined, dispositions, customer_notice: notice.trim() });
     if (done) { setNotice(''); setDisps(null); }
@@ -462,9 +531,10 @@ function ClosureSection({ base, locationId }) {
         <>
           <p className="g56-muted">{c.tr('currentClosure')}: {closure.reason} · {c.time(closure.created_at)}</p>
           {closure.customer_notice_message && <p className="g56-muted">{c.tr('noticeSent')}: {closure.customer_notice_message}</p>}
+          {recorded.some((d) => d.notice_channel === 'undeliverable') && <p className="g56-muted">{c.tr('noticeUndeliverable')}</p>}
           {recorded.length > 0 && (
             <ul className="g56-list">{recorded.map((d) => (
-              <li key={d.id}>#{d.order_id} · {c.tr(`disp.${d.disposition}`)}{d.note ? ` · ${d.note}` : ''}{d.decided_by_name ? ` · ${d.decided_by_name}` : ''}</li>
+              <li key={d.id}>#{d.order_id} · {c.tr(`disp.${d.disposition}`)}{d.note ? ` · ${d.note}` : ''}{d.decided_by_name ? ` · ${d.decided_by_name}` : ''}{d.disposition === 'cancel' && d.order_status && !['cancelled', 'refunded'].includes(d.order_status) ? ` · ${c.tr('cancelRefundPending')}` : ''}</li>
             ))}</ul>
           )}
           {openOrders.length > 0 && (
@@ -510,10 +580,11 @@ function ClosureSection({ base, locationId }) {
   );
 }
 
-function PackageLabelSection({ restaurantId }) {
+function PackageLabelSection({ restaurantId, locationId }) {
   const [orderId, setOrderId] = useState('');
   const [loadedId, setLoadedId] = useState('');
   const t = useBizG56(loadedId ? `/restaurants/${restaurantId}/shift/orders/${loadedId}/label` : null, 'ops');
+  const pick = useBizG56(`/restaurants/${restaurantId}/shift/pickers?location_id=${locationId}`, 'ops');
   const load = async (e) => {
     e.preventDefault();
     if (!orderId.trim()) return;
@@ -524,7 +595,12 @@ function PackageLabelSection({ restaurantId }) {
       <h4>{t.tr('packageLabel')}</h4>
       <Notice p={t} />
       <form onSubmit={load} className="g56-row" data-track="ui.f17c022f60.30">
-        <label>{t.tr('orderId')}<input inputMode="numeric" value={orderId} onChange={(e) => setOrderId(e.target.value)} dir="ltr" /></label>
+        <label>{t.tr('orderId')}
+          <select value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+            <option value="">—</option>
+            {(pick.data?.orders || []).map((o) => <option key={o.id} value={String(o.id)}>{orderLabel(o)}</option>)}
+          </select>
+        </label>
         <button type="submit" disabled={t.busy || !orderId.trim()} data-track="ui.f17c022f60.36">{t.tr('labelLoad')}</button>
       </form>
       {t.data && (
@@ -639,7 +715,7 @@ function RestoreDowntime({ base, id, d }) {
         </label>
       ))}
       {' '}
-      <button type="button" disabled={d.busy || !allDone} onClick={() => d.send('post', `${base}/downtime/${id}/restore`, { checks: { cleaned: true, tested: true, temperature_ok: true } })} data-track="ui.f17c022f60.27">{d.tr('restoreDowntime')}</button>
+      <button type="button" disabled={d.busy || !allDone} onClick={() => d.send('post', `${base}/downtime/${id}/restore`, { checks })} data-track="ui.f17c022f60.27">{d.tr('restoreDowntime')}</button>
     </span>
   );
 }

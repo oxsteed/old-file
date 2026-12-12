@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const pool = require('../db');
+const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { AppError } = require('../middleware/errorHandler');
 // Canonical restaurant access gate (analytics scope model, Phase 1 Item 6).
 const { resolveRestaurantAccess } = require('../services/scopeModel');
@@ -2238,6 +2239,31 @@ exports.updatePublishing = async (req, res, next) => {
       }
     }
 
+    // G8 S1 (393): same pause guard as updateRestaurant; open orders
+    // need the emergency-closure flow or an explicit acknowledgement.
+    const pausing = (status === 'paused' && restaurant.status !== 'paused')
+      || (acceptsOnlineOrders === false && restaurant.accepts_online_orders !== false);
+    if (pausing && req.body.acknowledgeOpenOrders !== true && req.body.acknowledge_open_orders !== true) {
+      const { rows: [{ open_orders: openOrders }] } = await pool.query(
+        `SELECT COUNT(*)::int AS open_orders FROM food_orders WHERE restaurant_id = $1 AND status IN ('received','accepted','preparing','ready')`,
+        [restaurantId]
+      );
+      if (openOrders > 0) {
+        throw new AppError(
+          'Open orders need a disposition and customer notice, or an explicit acknowledgement that they will finish while paused',
+          409,
+          'pause_open_orders_acknowledgement_required',
+          { openOrders }
+        );
+      }
+    }
+    // G8 S1: a fee written through settings syncs to the canonical column.
+    const feeRaw = req.body.deliveryFeeCents ?? req.body.delivery_fee_cents
+      ?? settingsPatch?.deliveryFeeCents ?? settingsPatch?.delivery_fee_cents;
+    const deliveryFeeCentsPatch = feeRaw === undefined || feeRaw === null ? null
+      : parseOptionalInteger(feeRaw, 'deliveryFeeCents', 0, 100000000);
+    if (deliveryFeeCentsPatch !== null && settingsPatch) settingsPatch.deliveryFeeCents = deliveryFeeCentsPatch;
+
     const pauseReasonProvided = Object.prototype.hasOwnProperty.call(req.body, 'onlineOrderPauseReason')
       || Object.prototype.hasOwnProperty.call(req.body, 'online_order_pause_reason');
 
@@ -2260,6 +2286,7 @@ exports.updatePublishing = async (req, res, next) => {
                 fulfillment_modes = COALESCE($5, fulfillment_modes),
                 prep_time_min = COALESCE($6, prep_time_min),
                 delivery_radius_meters = COALESCE($7, delivery_radius_meters),
+                service_area_radius_meters = COALESCE($7, service_area_radius_meters),
                 tax_rate_bps = COALESCE($8, tax_rate_bps),
                 service_fee_bps = COALESCE($9, service_fee_bps),
                 online_order_pause_reason = CASE WHEN $10 = TRUE THEN $11 ELSE online_order_pause_reason END,
@@ -2274,6 +2301,7 @@ exports.updatePublishing = async (req, res, next) => {
                 address_country = COALESCE($20, address_country),
                 latitude = COALESCE($21, latitude),
                 longitude = COALESCE($22, longitude),
+                delivery_fee_cents = COALESCE($24, delivery_fee_cents),
                 updated_at = NOW()
           WHERE id = $23
           RETURNING *`,
@@ -2301,6 +2329,7 @@ exports.updatePublishing = async (req, res, next) => {
           latitude,
           longitude,
           restaurantId,
+          deliveryFeeCentsPatch,
         ]
       );
 
@@ -4698,7 +4727,8 @@ exports.createPosOrder = async (req, res, next) => {
           lat,
           lng,
         };
-        if (Number(restaurantRow.delivery_radius_meters || 0) > 0) {
+        const deliveryRadiusMeters = resolveDeliveryRadiusMeters(restaurantRow);
+        if (deliveryRadiusMeters) {
           if (![restaurantRow.latitude, restaurantRow.longitude, lat, lng]
             .every((coordinate) => Number.isFinite(Number(coordinate)))) {
             throw new AppError('Delivery coordinates are required to verify the delivery area', 400, 'delivery_coordinates_required');
@@ -4716,19 +4746,15 @@ exports.createPosOrder = async (req, res, next) => {
               Number(lat),
               Number(lng)
             );
-          if (deliveryDistanceMeters > Number(restaurantRow.delivery_radius_meters)) {
+          if (deliveryDistanceMeters > deliveryRadiusMeters) {
             throw new AppError('Delivery address is outside this restaurant\'s delivery area', 409, 'outside_delivery_area', {
               deliveryDistanceMeters: Math.round(deliveryDistanceMeters),
-              deliveryRadiusMeters: Number(restaurantRow.delivery_radius_meters),
+              deliveryRadiusMeters,
             });
           }
           deliveryAddress.distanceMeters = Math.round(deliveryDistanceMeters);
         }
-        const publishedSettings = safeJson(restaurantRow.settings);
-        deliveryFeeCents = parseCents(
-          publishedSettings.deliveryFeeCents ?? publishedSettings.delivery_fee_cents,
-          'deliveryFeeCents'
-        );
+        deliveryFeeCents = resolveDeliveryFeeCents(restaurantRow);
       }
       // F-19: the tax is computed after every fee is known so taxable fees
       // (service/delivery, per the store's flags) price into the total.
@@ -7986,7 +8012,7 @@ exports.getKitchenFeed = async (req, res, next) => {
               fo.currency_code, fo.table_label, fo.table_id, fo.covers, fo.queue_number,
               fo.promised_at, fo.created_at, fo.updated_at,
               fo.accepted_at, fo.ready_at, fo.completed_at,
-              fo.kitchen_stage, fo.preparation_started_at,
+              fo.kitchen_stage, fo.preparation_started_at, fo.pickup_code_verified_at,
               COALESCE(json_agg(json_build_object(
                 'id', foi.id,
                 'menuItemId', foi.menu_item_id,

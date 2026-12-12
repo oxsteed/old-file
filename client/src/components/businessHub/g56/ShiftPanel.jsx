@@ -14,6 +14,8 @@ const ISSUE_KINDS = ['missing_item', 'substitution', 'wrong_order', 'late'];
 const INCIDENT_CATEGORIES = ['food_service', 'equipment', 'safety', 'guest', 'other'];
 const HANDOFF_KINDS = ['owner', 'station', 'prep'];
 
+const orderLabel = (o) => `#${o.queue_number || o.id} · ${o.status}${o.customer ? ` · ${o.customer}` : ''}`;
+
 function Notice({ p }) {
   return (
     <>
@@ -64,7 +66,12 @@ export default function ShiftPanel({ restaurantId }) {
                 {(b.data.locations || []).map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
               </select>
             </label>
-            <label>{b.tr('todaysShifts')}<input inputMode="numeric" value={startForm.shift_id} onChange={(e) => setStartForm({ ...startForm, shift_id: e.target.value })} dir="ltr" /></label>
+            <label>{b.tr('todaysShifts')}
+              <select value={startForm.shift_id} onChange={(e) => setStartForm({ ...startForm, shift_id: e.target.value })}>
+                <option value="">—</option>
+                {(b.data.todays_shifts || []).map((sh) => <option key={sh.id} value={String(sh.id)}>{sh.role_label || ''} · {b.time(sh.start_time)} – {b.time(sh.end_time)}</option>)}
+              </select>
+            </label>
             <button type="submit" disabled={b.busy || !startForm.location_id} data-track="ui.33e821f241.2">{b.tr('startShift')}</button>
           </form>
         </div>
@@ -88,17 +95,19 @@ function ShiftBrief({ b, restaurantId }) {
   const [stationId, setStationId] = useState('');
   const [readiness, setReadiness] = useState({});
   const stations = useBizG56(`/restaurants/${restaurantId}/kitchen/stations`, 'shift');
-  const acked = d.readiness_items?.every((key) => readiness[key]) || d.ready;
+  const acked = Boolean(d.ready);
+  const allChecked = (d.readiness_items || READINESS).every((key) => readiness[key]);
   const assign = async (e) => {
     e.preventDefault();
     if (!stationId) return;
     await b.send('post', `/restaurants/${restaurantId}/shift/station`, { station_id: Number(stationId) });
   };
   const ack = async () => {
+    if (!allChecked) return;
     const items = {};
-    for (const key of (d.readiness_items || READINESS)) items[key] = true;
-    await b.send('post', `/restaurants/${restaurantId}/shift/readiness`, { items });
-    setReadiness(items);
+    for (const key of (d.readiness_items || READINESS)) items[key] = Boolean(readiness[key]);
+    const saved = await b.send('post', `/restaurants/${restaurantId}/shift/readiness`, { items });
+    if (saved) setReadiness(items);
   };
   return (
     <div>
@@ -130,10 +139,16 @@ function ShiftBrief({ b, restaurantId }) {
       <h4>{b.tr('readinessItems')}</h4>
       <ul className="g56-list">
         {(d.readiness_items || READINESS).map((key) => (
-          <li key={key}>{b.tr(`readyItem.${key}`)} · {readiness[key] || d.ready ? b.tr('ready') : b.tr('notReady')}</li>
+          <li key={key}>
+            <label>
+              <input type="checkbox" checked={Boolean(readiness[key]) || acked} disabled={acked || b.busy}
+                onChange={(e) => setReadiness({ ...readiness, [key]: e.target.checked })} data-track="ui.33e821f241.31" />
+              {' '}{b.tr(`readyItem.${key}`)} · {readiness[key] || acked ? b.tr('ready') : b.tr('notReady')}
+            </label>
+          </li>
         ))}
       </ul>
-      {!acked && <button type="button" disabled={b.busy} onClick={ack} data-track="ui.33e821f241.5">{b.tr('acknowledgeReadiness')}</button>}
+      {!acked && <button type="button" disabled={b.busy || !allChecked} onClick={ack} data-track="ui.33e821f241.5">{b.tr('acknowledgeReadiness')}</button>}
     </div>
   );
 }
@@ -257,6 +272,7 @@ function LateOrdersSection({ restaurantId }) {
 
 function StockNoticesSection({ restaurantId, locationId }) {
   const p = useBizG56(`/restaurants/${restaurantId}/shift/stock-notices`, 'shift');
+  const pick = useBizG56(locationId ? `/restaurants/${restaurantId}/shift/pickers?location_id=${locationId}` : `/restaurants/${restaurantId}/shift/pickers`, 'shift');
   const [form, setForm] = useState({ kind: 'low_stock', menu_item_id: '', note: '', substitutes: '' });
   const create = async (e) => {
     e.preventDefault();
@@ -297,7 +313,12 @@ function StockNoticesSection({ restaurantId, locationId }) {
       )}
       <form onSubmit={create} className="g56-row" data-track="ui.33e821f241.8">
         <label>{p.tr('note')}<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{NOTICE_KINDS.map((k) => <option key={k} value={k}>{p.tr(`noticeKind.${k}`)}</option>)}</select></label>
-        <label>{p.tr('itemName')}<input inputMode="numeric" value={form.menu_item_id} onChange={(e) => setForm({ ...form, menu_item_id: e.target.value })} dir="ltr" /></label>
+        <label>{p.tr('itemName')}
+          <select value={form.menu_item_id} onChange={(e) => setForm({ ...form, menu_item_id: e.target.value })}>
+            <option value="">—</option>
+            {(pick.data?.menu_items || []).map((i) => <option key={i.id} value={String(i.id)}>{i.name}</option>)}
+          </select>
+        </label>
         <label>{p.tr('note')}<input value={form.note} maxLength={1000} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
         {form.kind === 'substitution' && <label>{p.tr('substitutes')}<input value={form.substitutes} maxLength={1200} onChange={(e) => setForm({ ...form, substitutes: e.target.value })} /></label>}
         <button type="submit" disabled={p.busy || !locationId} data-track="ui.33e821f241.9">{p.tr('createNotice')}</button>
@@ -308,6 +329,7 @@ function StockNoticesSection({ restaurantId, locationId }) {
 
 function IssuesSection({ restaurantId }) {
   const p = useBizG56(`/restaurants/${restaurantId}/shift/issues`, 'shift');
+  const pick = useBizG56(`/restaurants/${restaurantId}/shift/pickers`, 'shift');
   const [form, setForm] = useState({ order_id: '', kind: 'late', detail: '', proposed_substitute: '' });
   const [resolution, setResolution] = useState('');
   const report = async (e) => {
@@ -316,7 +338,7 @@ function IssuesSection({ restaurantId }) {
     if (!orderId) return;
     const body = { kind: form.kind, detail: form.detail.trim() || undefined };
     if (form.proposed_substitute.trim()) body.proposed_substitute = form.proposed_substitute.trim();
-    const created = await p.send('post', `/restaurants/${restaurantId}/shift/issues/${orderId}`, body);
+    const created = await p.send('post', `/restaurants/${restaurantId}/shift/orders/${orderId}/issues`, body);
     if (created) setForm({ order_id: '', kind: 'late', detail: '', proposed_substitute: '' });
   };
   if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
@@ -329,7 +351,7 @@ function IssuesSection({ restaurantId }) {
           <thead><tr><th scope="col">{p.tr('orderId')}</th><th scope="col">{p.tr('issueKind')}</th><th scope="col">{p.common('status')}</th><th scope="col"><span className="g56-sr">{p.tr('resolve')}</span></th></tr></thead>
           <tbody>{p.data.issues.map((row) => (
             <tr key={row.id}>
-              <td>#{row.order_id}</td><td>{p.tr(`issKind.${row.kind}`)}{row.detail ? ` · ${row.detail}` : ''}</td><td>{row.status}{row.customer_response ? ` · ${row.customer_response}` : ''}{row.escalated_to ? ` · ${p.tr('escalatedTo')}: ${row.escalated_to}` : ''}</td>
+              <td>#{row.queue_number || row.order_id}</td><td>{p.tr(`issKind.${row.kind}`)}{row.detail ? ` · ${row.detail}` : ''}</td><td>{row.status}{row.customer_response ? ` · ${row.customer_response}` : ''}{row.escalated_to_name ? ` · ${p.tr('escalatedTo')}: ${row.escalated_to_name}` : ''}</td>
               <td>
                 {row.status !== 'resolved' && (
                   <>
@@ -346,7 +368,12 @@ function IssuesSection({ restaurantId }) {
         </table>
       )}
       <form onSubmit={report} className="g56-row" data-track="ui.33e821f241.12">
-        <label>{p.tr('orderId')}<input inputMode="numeric" value={form.order_id} onChange={(e) => setForm({ ...form, order_id: e.target.value })} dir="ltr" /></label>
+        <label>{p.tr('orderId')}
+          <select value={form.order_id} onChange={(e) => setForm({ ...form, order_id: e.target.value })}>
+            <option value="">—</option>
+            {(pick.data?.orders || []).map((o) => <option key={o.id} value={String(o.id)}>{orderLabel(o)}</option>)}
+          </select>
+        </label>
         <label>{p.tr('issueKind')}<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{ISSUE_KINDS.map((k) => <option key={k} value={k}>{p.tr(`issKind.${k}`)}</option>)}</select></label>
         <label>{p.tr('issueDetail')}<input value={form.detail} maxLength={2000} onChange={(e) => setForm({ ...form, detail: e.target.value })} /></label>
         <label>{p.tr('proposedSubstitute')}<input value={form.proposed_substitute} maxLength={160} onChange={(e) => setForm({ ...form, proposed_substitute: e.target.value })} /></label>
@@ -415,68 +442,119 @@ function IncidentsSection({ restaurantId, locationId }) {
 function TicketSection({ restaurantId }) {
   const [orderId, setOrderId] = useState('');
   const [code, setCode] = useState('');
-  const [printIds, setPrintIds] = useState('');
-  const t = useBizG56(orderId ? `/restaurants/${restaurantId}/shift/tickets/${orderId}` : null, 'shift');
+  const [printIds, setPrintIds] = useState([]);
+  const [resetReason, setResetReason] = useState('');
+  const pick = useBizG56(`/restaurants/${restaurantId}/shift/pickers`, 'shift');
+  const t = useBizG56(orderId ? `/restaurants/${restaurantId}/shift/orders/${orderId}/ticket` : null, 'shift');
   const [handoffForm, setHandoffForm] = useState({ kind: 'station', to_station: '', to_user_id: '', note: '' });
+  const orders = pick.data?.orders || [];
   const verify = async (e) => {
     e.preventDefault();
     if (!orderId || !code.trim()) return;
-    await t.send('post', `/restaurants/${restaurantId}/shift/verify-pickup/${orderId}`, { code: code.trim() });
+    const out = await t.send('post', `/restaurants/${restaurantId}/shift/orders/${orderId}/pickup-code`, { code: code.trim() });
+    if (out?.verified) setCode('');
+  };
+  const resetCode = async (e) => {
+    e.preventDefault();
+    if (!orderId) return;
+    const out = await t.send('post', `/restaurants/${restaurantId}/shift/orders/${orderId}/pickup-code/reset`, { reason: resetReason.trim() || undefined });
+    if (out) setResetReason('');
   };
   const print = async (e) => {
     e.preventDefault();
-    const ids = printIds.split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n > 0);
+    const ids = printIds.map(Number).filter((n) => Number.isFinite(n) && n > 0);
     if (!ids.length) return;
-    await t.send('post', `/restaurants/${restaurantId}/shift/batch-print`, { order_ids: ids });
+    await t.send('post', `/restaurants/${restaurantId}/shift/print-batch`, { order_ids: ids });
   };
   const handoff = async (e) => {
     e.preventDefault();
     if (!orderId) return;
     const body = { kind: handoffForm.kind, note: handoffForm.note.trim() || undefined };
-    if (handoffForm.kind === 'station') body.to_station = handoffForm.to_station.trim();
-    if (handoffForm.kind === 'owner') body.to_user_id = handoffForm.to_user_id.trim();
-    await t.send('post', `/restaurants/${restaurantId}/shift/handoff/${orderId}`, body);
+    if (handoffForm.kind === 'station') body.to_station = handoffForm.to_station;
+    if (handoffForm.kind === 'owner') body.to_user_id = handoffForm.to_user_id;
+    await t.send('post', `/restaurants/${restaurantId}/shift/orders/${orderId}/handoff`, body);
   };
+  const togglePrint = (id) => setPrintIds(printIds.includes(id) ? printIds.filter((x) => x !== id) : [...printIds, id]);
   return (
     <div>
       <h4>{t.tr('ticket')}</h4>
       <Notice p={t} />
       <form onSubmit={verify} className="g56-row" data-track="ui.33e821f241.19">
-        <label>{t.tr('orderId')}<input inputMode="numeric" value={orderId} onChange={(e) => setOrderId(e.target.value)} dir="ltr" /></label>
-        <label>{t.tr('pickupCode')}<input value={code} maxLength={10} onChange={(e) => setCode(e.target.value)} dir="ltr" /></label>
-        <button type="submit" disabled={t.busy} data-track="ui.33e821f241.20">{t.tr('verify')}</button>
+        <label>{t.tr('orderId')}
+          <select value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+            <option value="">—</option>
+            {orders.map((o) => <option key={o.id} value={String(o.id)}>{orderLabel(o)}</option>)}
+          </select>
+        </label>
+        <label>{t.tr('pickupCode')}<input value={code} maxLength={10} onChange={(e) => setCode(e.target.value)} dir="ltr" inputMode="numeric" autoComplete="off" /></label>
+        <button type="submit" disabled={t.busy || !orderId || !code.trim()} data-track="ui.33e821f241.20">{t.tr('verify')}</button>
       </form>
+      {t.data?.pickup && (
+        <p className="g56-muted">
+          {t.data.pickup.verified_at
+            ? `${t.tr('pickupVerified')} · ${t.time(t.data.pickup.verified_at)}`
+            : t.data.pickup.locked ? t.tr('pickupLocked') : t.tr('pickupNotVerified')}
+        </p>
+      )}
+      {t.data?.pickup?.locked && t.data.pickup.can_reset && (
+        <form onSubmit={resetCode} className="g56-row" data-track="ui.33e821f241.32">
+          <label>{t.tr('pickupResetReason')}<input value={resetReason} maxLength={1000} onChange={(e) => setResetReason(e.target.value)} /></label>
+          <button type="submit" disabled={t.busy} data-track="ui.33e821f241.33">{t.tr('pickupReset')}</button>
+        </form>
+      )}
       {t.data && (
         <div>
-          <p className="g56-muted">{t.tr('ticketHistory')}: #{t.data.order_id}</p>
+          <p className="g56-muted">{t.tr('ticketHistory')}: #{t.data.queue_number || t.data.order_id}</p>
           {Array.isArray(t.data.pack_checklist) && t.data.pack_checklist.length > 0 && (
             <ul className="g56-list">{t.data.pack_checklist.map((item) => (
               <li key={item.key}>
                 {t.tr(`packItem.${item.key}`)} · {item.done ? t.tr('ready') : t.tr('notReady')}
-                {' '}<button type="button" disabled={t.busy} onClick={() => t.send('post', `/restaurants/${restaurantId}/shift/tickets/${orderId}/pack/${item.key}`, { done: !item.done })} data-track="ui.33e821f241.21">{t.tr('pack')}</button>
+                {' '}<button type="button" disabled={t.busy} onClick={() => t.send('post', `/restaurants/${restaurantId}/shift/orders/${orderId}/pack/${item.key}`, { done: !item.done })} data-track="ui.33e821f241.21">{t.tr('pack')}</button>
               </li>
             ))}</ul>
           )}
-          {t.data.handoffs?.length > 0 && <ul className="g56-list">{t.data.handoffs.map((h) => <li key={h.id}>{h.kind} · {h.note || ''} · {t.time(h.created_at)}</li>)}</ul>}
+          {t.data.handoffs?.length > 0 && <ul className="g56-list">{t.data.handoffs.map((h) => <li key={h.id}>{h.kind} · {h.to_name || h.to_station || ''} · {h.note || ''} · {t.time(h.created_at)}</li>)}</ul>}
         </div>
       )}
       <form onSubmit={handoff} className="g56-row" data-track="ui.33e821f241.22">
         <label>{t.tr('handoff')}<select value={handoffForm.kind} onChange={(e) => setHandoffForm({ ...handoffForm, kind: e.target.value })}>{HANDOFF_KINDS.map((k) => <option key={k} value={k}>{t.tr(`handoffKind.${k}`)}</option>)}</select></label>
-        {handoffForm.kind === 'station' && <label>{t.tr('stationName')}<input value={handoffForm.to_station} maxLength={80} onChange={(e) => setHandoffForm({ ...handoffForm, to_station: e.target.value })} /></label>}
-        {handoffForm.kind === 'owner' && <label>{t.tr('handoffToUser')}<input value={handoffForm.to_user_id} onChange={(e) => setHandoffForm({ ...handoffForm, to_user_id: e.target.value })} dir="ltr" /></label>}
+        {handoffForm.kind === 'station' && (
+          <label>{t.tr('stationName')}
+            <select value={handoffForm.to_station} onChange={(e) => setHandoffForm({ ...handoffForm, to_station: e.target.value })}>
+              <option value="">—</option>
+              {(pick.data?.stations || []).map((st) => <option key={st.id} value={st.name}>{st.name}</option>)}
+            </select>
+          </label>
+        )}
+        {handoffForm.kind === 'owner' && (
+          <label>{t.tr('handoffToUser')}
+            <select value={handoffForm.to_user_id} onChange={(e) => setHandoffForm({ ...handoffForm, to_user_id: e.target.value })}>
+              <option value="">—</option>
+              {(pick.data?.teammates || []).map((m) => <option key={m.user_id} value={m.user_id}>{m.name || '—'}</option>)}
+            </select>
+          </label>
+        )}
         <label>{t.tr('note')}<input value={handoffForm.note} maxLength={1000} onChange={(e) => setHandoffForm({ ...handoffForm, note: e.target.value })} /></label>
         <button type="submit" disabled={t.busy || !orderId} data-track="ui.33e821f241.23">{t.tr('handoff')}</button>
       </form>
       <form onSubmit={print} className="g56-row" data-track="ui.33e821f241.24">
-        <label>{t.tr('orderIds')}<input value={printIds} onChange={(e) => setPrintIds(e.target.value)} dir="ltr" /></label>
-        <button type="submit" disabled={t.busy} data-track="ui.33e821f241.25">{t.tr('batchPrint')}</button>
+        <fieldset>
+          <legend>{t.tr('orderIds')}</legend>
+          {orders.length === 0 ? <p className="g56-muted">{t.common('empty')}</p> : orders.map((o) => (
+            <label key={o.id}>
+              <input type="checkbox" checked={printIds.includes(String(o.id))} onChange={() => togglePrint(String(o.id))} data-track="ui.33e821f241.34" />
+              {' '}{orderLabel(o)}
+            </label>
+          ))}
+        </fieldset>
+        <button type="submit" disabled={t.busy || printIds.length === 0} data-track="ui.33e821f241.25">{t.tr('batchPrint')}</button>
       </form>
     </div>
   );
 }
 
 function EndShiftSection({ restaurantId }) {
-  const p = useBizG56(`/restaurants/${restaurantId}/shift/end/preview`, 'shift');
+  const p = useBizG56(`/restaurants/${restaurantId}/shift/end`, 'shift');
   const [note, setNote] = useState('');
   const [handoffTo, setHandoffTo] = useState('');
   const [ended, setEnded] = useState(false);
@@ -499,8 +577,13 @@ function EndShiftSection({ restaurantId }) {
       {p.data.owned_tickets.length > 0 && <ul className="g56-list">{p.data.owned_tickets.map((o) => <li key={o.id}>#{o.queue_number || o.id} · {o.status}</li>)}</ul>}
       <form onSubmit={end} className="g56-row" data-track="ui.33e821f241.26">
         <label>{p.tr('endReason')}<input value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} /></label>
-        <label>{p.tr('handoffTo')}<input value={handoffTo} onChange={(e) => setHandoffTo(e.target.value)} dir="ltr" /></label>
-        <button type="submit" disabled={p.busy} data-track="ui.33e821f241.27">{p.tr('endShift')}</button>
+        <label>{p.tr('handoffTo')}
+          <select value={handoffTo} onChange={(e) => setHandoffTo(e.target.value)}>
+            <option value="">—</option>
+            {(p.data.teammates_on_shift || []).map((m) => <option key={m.user_id} value={m.user_id}>{m.name || '—'}</option>)}
+          </select>
+        </label>
+        <button type="submit" disabled={p.busy || (p.data.needs_handoff && !handoffTo)} data-track="ui.33e821f241.27">{p.tr('endShift')}</button>
       </form>
     </div>
   );

@@ -17,6 +17,7 @@ const asMenuActor = async (db, c, source) => { await db.query("SELECT set_config
 
 // 353, 354, 396 location readiness
 async function readiness(c, locationId) {
+  need(c, 'business.manage_locations');
   const l = await location(c, locationId);
   const q = (sql, args) => pool.query(sql, args).then(r => r.rows[0]);
   const [r, menu, station, staff, saved] = await Promise.all([
@@ -80,6 +81,7 @@ async function copySettings(c, toLocationId, body) {
 }
 // 370, 372, 374, 377 location ops settings
 async function opsSettings(c, locationId) {
+  need(c, 'business.manage_locations');
   const l = await location(c, locationId);
   const pick = ['scheduled_slot_minutes', 'scheduled_slot_max_orders', 'pickup_area_label', 'pickup_instructions', 'pickup_parking_note', 'curbside_enabled', 'substitution_policy', 'unclaimed_pickup_minutes'];
   return { location_id: l.id, ...Object.fromEntries(pick.map(k => [k, l[k]])), substitution_policies: SUBSTITUTION };
@@ -101,6 +103,7 @@ async function updateOpsSettings(c, locationId, body) {
 // 369 holiday hours
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 async function specialHours(c, locationId) {
+  need(c, 'business.manage_hours');
   const l = await location(c, locationId);
   const { rows } = await pool.query('SELECT * FROM restaurant_location_special_hours WHERE location_id=$1 AND on_date >= CURRENT_DATE - 1 ORDER BY on_date', [l.id]);
   return { location_id: l.id, special_hours: rows };
@@ -178,6 +181,47 @@ function parseCsv(textIn) {
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
   return rows.filter(r => r.some(x => x.trim() !== ''));
 }
+// Locale-aware menu price parse (global-first): accepts decimal comma or
+// decimal point with the other separator (or spaces) as thousands grouping,
+// e.g. 12,50 / 12.50 / 1.234,56 / 1,234.56 / 1 234,56. A lone separator
+// followed by exactly three digits (1,234 or 1.234) is ambiguous between a
+// thousands group and a decimal fraction, so it is rejected rather than
+// guessed. Returns a number of major units, or null when invalid.
+function parseMenuPrice(value) {
+  if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : null;
+  if (typeof value !== 'string') return null;
+  // Drop currency symbols/codes and grouping spaces; keep digits and separators.
+  let t = value.trim().replace(/[\s\u00a0\u202f]/g, '').replace(/[$€£¥₹]/g, '');
+  t = t.replace(/^[A-Za-z]{3}/, '').replace(/[A-Za-z]{3}$/, '');
+  if (!t || !/^\d[\d.,]*$/.test(t) || /[.,]$/.test(t)) return null;
+  const groupOk = (parts) => parts[0].length >= 1 && parts[0].length <= 3 && parts.slice(1).every((x) => x.length === 3);
+  const hasDot = t.includes('.'); const hasComma = t.includes(',');
+  let normalized = null;
+  if (hasDot && hasComma) {
+    const dec = t.lastIndexOf('.') > t.lastIndexOf(',') ? '.' : ',';
+    const thou = dec === '.' ? ',' : '.';
+    const [intPart, fracPart, ...rest] = t.split(dec);
+    if (rest.length || !/^\d+$/.test(fracPart)) return null;
+    const groups = intPart.split(thou);
+    if (!groupOk(groups)) return null;
+    normalized = `${groups.join('')}.${fracPart}`;
+  } else if (hasDot || hasComma) {
+    const sep = hasDot ? '.' : ',';
+    const parts = t.split(sep);
+    if (parts.length > 2) {
+      if (!groupOk(parts)) return null;
+      normalized = parts.join('');
+    } else if (parts[1].length === 3 && parts[0].length <= 3 && !/^0+$/.test(parts[0])) {
+      return null; // ambiguous: 1,234 could be 1234 or 1.234
+    } else {
+      normalized = `${parts[0]}.${parts[1]}`;
+    }
+  } else {
+    normalized = t;
+  }
+  const n = Number(normalized);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 async function importMenu(c, body) {
   need(c, 'menu.manage');
   let rows = body?.rows;
@@ -190,24 +234,27 @@ async function importMenu(c, body) {
   }
   if (!Array.isArray(rows) || !rows.length || rows.length > 500) invalid('rows');
   const { rows: existing } = await pool.query('SELECT lower(name) AS n FROM food_menu_items WHERE restaurant_id=$1 AND archived_at IS NULL', [c.restaurantId]);
+  const { rows: [restRow] } = await pool.query('SELECT currency_code FROM food_restaurants WHERE id=$1', [c.restaurantId]);
+  const currencyCode = /^[A-Za-z]{3}$/.test(restRow?.currency_code || '') ? restRow.currency_code.toUpperCase() : null;
   const seen = new Set(existing.map(r => r.n));
   const report = rows.map((r, i) => {
     const name = typeof r.name === 'string' ? r.name.trim().slice(0, 160) : '';
-    const priceNum = Number(String(r.price ?? '').replace(/[^0-9.]/g, ''));
+    const priceNum = parseMenuPrice(r.price);
     const errors = [];
     if (!name) errors.push('name');
-    if (!Number.isFinite(priceNum) || String(r.price ?? '').trim() === '' || priceNum > 100000) errors.push('price');
+    if (priceNum == null || priceNum > 100000) errors.push('price');
     const dup = name && seen.has(name.toLowerCase());
     if (name) seen.add(name.toLowerCase());
     const list = v => (typeof v === 'string' ? v.split(/[|;]/).map(x => x.trim().toLowerCase()).filter(Boolean).slice(0, 20) : Array.isArray(v) ? v.map(String).slice(0, 20) : []);
-    return { line: i + 2, name, price_cents: Math.round(priceNum * 100), category: typeof r.category === 'string' ? r.category.trim().slice(0, 120) || null : null,
+    return { line: i + 2, name, price_cents: priceNum == null ? null : Math.round(priceNum * 100), category: typeof r.category === 'string' ? r.category.trim().slice(0, 120) || null : null,
       description: typeof r.description === 'string' ? r.description.trim().slice(0, 2000) || null : null, allergens: list(r.allergens), tags: list(r.tags),
       status: errors.length ? 'error' : dup ? 'duplicate' : 'new', errors };
   });
   const toCreate = report.filter(r => r.status === 'new');
-  if (body?.dry_run !== false) return { dry_run: true, rows: report, create: toCreate.length, skipped: report.length - toCreate.length };
+  if (body?.dry_run !== false) return { dry_run: true, rows: report, create: toCreate.length, skipped: report.length - toCreate.length, currency_code: currencyCode };
+  // Fail closed rather than inventing a currency for priced items.
+  if (toCreate.length && !currencyCode) fail(409, 'currency_not_set', 'Set the restaurant currency before importing priced items');
   return withTransaction(pool, async db => {
-    const { rows: [rest] } = await db.query('SELECT currency_code FROM food_restaurants WHERE id=$1', [c.restaurantId]);
     const cats = new Map();
     for (const r of toCreate) {
       let catId = null;
@@ -221,9 +268,9 @@ async function importMenu(c, body) {
       }
       // Imported items land as drafts so nothing goes live before review.
       await db.query(`INSERT INTO food_menu_items(restaurant_id, category_id, name, description, price_cents, currency_code, allergens, tags, publication_status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'draft')`,
-        [c.restaurantId, catId, r.name, r.description, r.price_cents, rest?.currency_code || 'USD', r.allergens, r.tags]);
+        [c.restaurantId, catId, r.name, r.description, r.price_cents, currencyCode, r.allergens, r.tags]);
     }
-    return { dry_run: false, created: toCreate.length, skipped: report.length - toCreate.length, rows: report };
+    return { dry_run: false, created: toCreate.length, skipped: report.length - toCreate.length, rows: report, currency_code: currencyCode };
   });
 }
 // 358 effective-date scheduling
@@ -244,10 +291,11 @@ async function scheduleMenuChange(c, body) {
   return row;
 }
 async function scheduledChanges(c) {
+  need(c, 'menu.view');
   const ids = storeIds(c);
-  const { rows } = await pool.query(`SELECT s.*, i.name AS item_name, l.name AS location_name FROM restaurant_scheduled_menu_changes s JOIN food_menu_items i ON i.id=s.menu_item_id LEFT JOIN restaurant_locations l ON l.id=s.location_id
-    WHERE s.restaurant_id=$1 AND ($2::bigint[] IS NULL OR s.location_id = ANY($2)) AND (s.status='pending' OR s.created_at > NOW() - INTERVAL '30 days') ORDER BY s.status='pending' DESC, s.effective_at`, [c.restaurantId, ids]);
-  return { changes: rows };
+  const { rows } = await pool.query(`SELECT s.*, i.name AS item_name, l.name AS location_name, r.currency_code FROM restaurant_scheduled_menu_changes s JOIN food_menu_items i ON i.id=s.menu_item_id LEFT JOIN restaurant_locations l ON l.id=s.location_id JOIN food_restaurants r ON r.id=s.restaurant_id
+    WHERE s.restaurant_id=$1 AND ($2::bigint[] IS NULL OR s.location_id IS NULL OR s.location_id = ANY($2)) AND (s.status='pending' OR s.created_at > NOW() - INTERVAL '30 days') ORDER BY s.status='pending' DESC, s.effective_at`, [c.restaurantId, ids]);
+  return { changes: rows, currency_code: rows[0]?.currency_code || null };
 }
 async function cancelMenuChange(c, id) {
   need(c, 'menu.manage');
@@ -276,10 +324,11 @@ async function applyDueMenuChanges({ restaurantId = null, limit = 200 } = {}) {
 }
 // 360 menu change history
 async function menuHistory(c, { menu_item_id: itemId, location_id: loc, limit } = {}) {
+  need(c, 'menu.view');
   const ids = storeIds(c);
   const { rows } = await pool.query(`SELECT h.*, i.name AS item_name, l.name AS location_name, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS changed_by_name
     FROM restaurant_menu_change_log h JOIN food_menu_items i ON i.id=h.menu_item_id LEFT JOIN restaurant_locations l ON l.id=h.location_id LEFT JOIN users u ON u.id=h.changed_by
-    WHERE h.restaurant_id=$1 AND ($2::bigint IS NULL OR h.menu_item_id=$2) AND ($3::bigint IS NULL OR h.location_id=$3)
+    WHERE h.restaurant_id=$1 AND ($2::bigint IS NULL OR h.menu_item_id=$2) AND ($3::bigint IS NULL OR h.location_id IS NULL OR h.location_id=$3)
       AND ($4::bigint[] IS NULL OR h.location_id IS NULL OR h.location_id = ANY($4)) ORDER BY h.created_at DESC, h.id DESC LIMIT $5`,
   [c.restaurantId, itemId ? posInt(itemId, 'menu_item_id') : null, loc ? posInt(loc, 'location_id') : null, ids, Math.min(Number(limit) || 100, 500)]);
   return { changes: rows };
@@ -288,8 +337,9 @@ async function menuHistory(c, { menu_item_id: itemId, location_id: loc, limit } 
 const days = (v, d = 28) => Math.min(Math.max(Number(v) || d, 1), 120);
 // 372 unclaimed pickups
 async function unclaimed(c, { location_id: loc } = {}) {
+  need(c, 'orders.view');
   const ids = storeIds(c); const locId = loc ? (await location(c, loc)).id : null;
-  const { rows } = await pool.query(`SELECT o.id, o.queue_number, o.guest_name, o.pickup_contact_name, o.pickup_contact_phone, o.ready_at, o.location_id, l.name AS location_name, l.unclaimed_pickup_minutes,
+  const { rows } = await pool.query(`SELECT o.id, o.queue_number, o.guest_name, o.pickup_contact_name, o.ready_at, o.location_id, l.name AS location_name, l.unclaimed_pickup_minutes,
       ROUND(EXTRACT(EPOCH FROM NOW() - o.ready_at)/60)::int AS waiting_minutes, o.unclaimed_alerted_at
     FROM food_orders o JOIN restaurant_locations l ON l.id=o.location_id WHERE o.restaurant_id=$1 AND o.status='ready' AND o.fulfillment_type='pickup' AND o.handed_off_at IS NULL
       AND o.ready_at < NOW() - make_interval(mins => l.unclaimed_pickup_minutes) AND ($2::bigint[] IS NULL OR o.location_id = ANY($2)) AND ($3::bigint IS NULL OR o.location_id=$3) ORDER BY o.ready_at`, [c.restaurantId, ids, locId]);
@@ -355,33 +405,37 @@ async function dispatchDelays(c, q = {}) {
 }
 // 386 prep time trends
 async function prepTrends(c, q = {}) {
+  need(c, 'analytics.view_ops');
   const ids = storeIds(c); const n = days(q.days);
   const base = `FROM food_orders o JOIN food_restaurants r ON r.id=o.restaurant_id WHERE o.restaurant_id=$1 AND o.ready_at IS NOT NULL AND o.created_at > NOW() - make_interval(days => $2) AND ($3::bigint[] IS NULL OR o.location_id = ANY($3))`;
   const mins = `EXTRACT(EPOCH FROM o.ready_at - COALESCE(o.preparation_started_at, o.accepted_at, o.created_at))/60`;
   const [{ rows: byDay }, { rows: byHour }, { rows: byLoc }] = await Promise.all([
     pool.query(`SELECT (o.created_at AT TIME ZONE COALESCE(r.timezone,'UTC'))::date AS day, COUNT(*)::int AS orders, ROUND(AVG(${mins})::numeric,1) AS avg_minutes, ROUND((percentile_cont(0.9) WITHIN GROUP (ORDER BY ${mins}))::numeric,1) AS p90_minutes ${base} GROUP BY 1 ORDER BY 1`, [c.restaurantId, n, ids]),
     pool.query(`SELECT EXTRACT(HOUR FROM o.created_at AT TIME ZONE COALESCE(r.timezone,'UTC'))::int AS hour, COUNT(*)::int AS orders, ROUND(AVG(${mins})::numeric,1) AS avg_minutes ${base} GROUP BY 1 ORDER BY 1`, [c.restaurantId, n, ids]),
-    pool.query(`SELECT o.location_id, COUNT(*)::int AS orders, ROUND(AVG(${mins})::numeric,1) AS avg_minutes ${base} GROUP BY 1 ORDER BY 3 DESC NULLS LAST`, [c.restaurantId, n, ids]),
+    pool.query(`SELECT o.location_id, l.name AS location_name, COUNT(*)::int AS orders, ROUND(AVG(${mins})::numeric,1) AS avg_minutes FROM food_orders o JOIN food_restaurants r ON r.id=o.restaurant_id LEFT JOIN restaurant_locations l ON l.id=o.location_id WHERE o.restaurant_id=$1 AND o.ready_at IS NOT NULL AND o.created_at > NOW() - make_interval(days => $2) AND ($3::bigint[] IS NULL OR o.location_id = ANY($3)) GROUP BY 1, 2 ORDER BY 4 DESC NULLS LAST`, [c.restaurantId, n, ids]),
   ]);
   return { days: n, by_day: byDay, by_hour: byHour, by_location: byLoc };
 }
 // 387 item unavailability
 async function unavailability(c, q = {}) {
+  need(c, 'analytics.view_ops');
   const ids = storeIds(c); const n = days(q.days, 30);
   const { rows } = await pool.query(`SELECT i.id AS menu_item_id, i.name,
       COUNT(h.*) FILTER (WHERE h.new_value='false')::int AS times_unavailable,
       (NOT i.is_available) AS unavailable_everywhere,
       (SELECT array_agg(o.location_id) FROM restaurant_store_menu_overrides o WHERE o.menu_item_id=i.id AND o.restaurant_id=i.restaurant_id AND o.is_available = FALSE AND ($3::bigint[] IS NULL OR o.location_id = ANY($3))) AS unavailable_at,
-      (SELECT COUNT(*)::int FROM restaurant_inventory_availability_events e WHERE e.menu_item_id=i.id AND e.next_available = FALSE AND e.created_at > NOW() - make_interval(days => $2)) AS inventory_outages
+      (SELECT COUNT(*)::int FROM restaurant_inventory_availability_events e WHERE e.menu_item_id=i.id AND e.restaurant_id=i.restaurant_id AND e.next_available = FALSE AND e.created_at > NOW() - make_interval(days => $2)) AS inventory_outages,
+      MAX(h.created_at) FILTER (WHERE h.new_value='false') AS last_unavailable_at
     FROM food_menu_items i LEFT JOIN restaurant_menu_change_log h ON h.menu_item_id=i.id AND h.field IN ('is_available','store_is_available') AND h.created_at > NOW() - make_interval(days => $2)
       AND ($3::bigint[] IS NULL OR h.location_id IS NULL OR h.location_id = ANY($3))
     WHERE i.restaurant_id=$1 AND i.archived_at IS NULL GROUP BY i.id
-    HAVING COUNT(h.*) FILTER (WHERE h.new_value='false') > 0 OR NOT i.is_available OR EXISTS (SELECT 1 FROM restaurant_store_menu_overrides o WHERE o.menu_item_id=i.id AND o.is_available = FALSE)
+    HAVING COUNT(h.*) FILTER (WHERE h.new_value='false') > 0 OR NOT i.is_available OR EXISTS (SELECT 1 FROM restaurant_store_menu_overrides o WHERE o.menu_item_id=i.id AND o.restaurant_id=i.restaurant_id AND o.is_available = FALSE AND ($3::bigint[] IS NULL OR o.location_id = ANY($3)))
     ORDER BY times_unavailable DESC, i.name LIMIT 200`, [c.restaurantId, n, ids]);
   return { days: n, items: rows };
 }
 // 388 peak load comparison
 async function peakLoad(c, q = {}) {
+  need(c, 'analytics.view_ops');
   const ids = storeIds(c); const n = days(q.days);
   const { rows } = await pool.query(`SELECT o.location_id, l.name AS location_name, EXTRACT(ISODOW FROM o.created_at AT TIME ZONE COALESCE(l.timezone, r.timezone, 'UTC'))::int AS weekday,
       EXTRACT(HOUR FROM o.created_at AT TIME ZONE COALESCE(l.timezone, r.timezone, 'UTC'))::int AS hour, COUNT(*)::int AS orders
@@ -399,6 +453,7 @@ async function peakLoad(c, q = {}) {
 }
 // 389 repeat issues
 async function repeatIssues(c, q = {}) {
+  need(c, 'analytics.view_ops');
   const ids = storeIds(c); const n = days(q.days, 30);
   const [{ rows: cases }, { rows: issues }] = await Promise.all([
     pool.query(`SELECT s.issue_type, s.issue_subtype, COUNT(*)::int AS cases, MAX(s.created_at) AS last_at FROM restaurant_support_cases s LEFT JOIN food_orders o ON o.id=s.order_id
@@ -410,6 +465,7 @@ async function repeatIssues(c, q = {}) {
 }
 // 398 staff capacity forecast
 async function capacityForecast(c, q = {}) {
+  need(c, 'analytics.view_ops');
   const l = await location(c, q.location_id);
   const day = typeof q.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(q.date) ? q.date : null;
   const perStaff = Math.min(Math.max(Number(q.orders_per_staff_hour) || 8, 1), 100);
@@ -454,11 +510,15 @@ async function reportDowntime(c, body) {
   return out;
 }
 async function downtimeList(c, { location_id: loc, status } = {}) {
+  need(c, 'kitchen.view');
   const ids = storeIds(c);
   const { rows } = await pool.query(`SELECT d.*, s.name AS station_name, l.name AS location_name FROM restaurant_equipment_downtime d LEFT JOIN restaurant_kitchen_stations s ON s.id=d.station_id LEFT JOIN restaurant_locations l ON l.id=d.location_id
     WHERE d.restaurant_id=$1 AND ($2::bigint[] IS NULL OR d.location_id = ANY($2)) AND ($3::bigint IS NULL OR d.location_id=$3) AND ($4::text IS NULL OR d.status=$4) ORDER BY d.status, d.started_at DESC LIMIT 100`,
   [c.restaurantId, ids, loc ? posInt(loc, 'location_id') : null, ['down', 'restored'].includes(status) ? status : null]);
-  return { downtime: rows, reopen_checks: REOPEN_CHECKS };
+  const { rows: stations } = await pool.query(`SELECT id, name, location_id FROM restaurant_kitchen_stations
+    WHERE restaurant_id=$1 AND is_active AND ($2::bigint[] IS NULL OR location_id = ANY($2)) AND ($3::bigint IS NULL OR location_id=$3) ORDER BY name`,
+  [c.restaurantId, ids, loc ? posInt(loc, 'location_id') : null]);
+  return { downtime: rows, reopen_checks: REOPEN_CHECKS, stations };
 }
 async function restoreDowntime(c, id, body) {
   need(c, 'kitchen.update');
@@ -497,6 +557,7 @@ async function requestTransfer(c, body) {
   return t;
 }
 async function transfers(c) {
+  need(c, 'orders.manage');
   const ids = storeIds(c);
   const { rows } = await pool.query(`SELECT t.*, o.queue_number, o.status AS order_status, fl.name AS from_location, tl.name AS to_location FROM restaurant_order_transfers t JOIN food_orders o ON o.id=t.order_id
     JOIN restaurant_locations fl ON fl.id=t.from_location_id JOIN restaurant_locations tl ON tl.id=t.to_location_id
@@ -526,7 +587,7 @@ async function decideTransfer(c, id, body) {
 }
 // 393-395 emergency closure, open order cleanup, reopening checklist
 async function openOrders(db, locationId) {
-  const { rows } = await db.query(`SELECT id, queue_number, status, fulfillment_type, scheduled_for, guest_name, total_cents, payment_status, customer_id FROM food_orders
+  const { rows } = await db.query(`SELECT id, queue_number, status, fulfillment_type, scheduled_for, guest_name, guest_phone, guest_email, pickup_contact_phone, total_cents, payment_status, customer_id FROM food_orders
     WHERE location_id=$1 AND status IN ('received','accepted','preparing','ready') ORDER BY created_at`, [locationId]);
   return rows.map(o => ({ ...o, suggested: o.status === 'ready' ? 'hand_off' : o.status === 'preparing' ? 'finish_or_transfer' : 'transfer_or_cancel' }));
 }
@@ -539,6 +600,43 @@ async function openOrders(db, locationId) {
 // still goes through the existing order flows. With no open orders there is
 // nothing to disposition and the close proceeds as before (a notice supplied
 // anyway is recorded).
+
+// G8 S1 (393): guest orders have no customer_id, so the in-app notice
+// never reached them. Use the contact channel the guest left on the
+// order, through the same SMS/email machinery as order-ready notices.
+// Returns the honest delivery state; 'undeliverable' means the order
+// carries no reachable guest channel, never a pretend send.
+async function notifyGuestClosure(order, locationName, notice, closureId) {
+  const queue = order.queue_number != null ? `#${order.queue_number}` : `#${order.id}`;
+  const body = `${locationName} is temporarily closed. Your order ${queue}: ${notice}`;
+  const phone = order.guest_phone || order.pickup_contact_phone;
+  try {
+    if (phone) {
+      const { sendDirectSMS } = require('../smsNotificationService');
+      const sent = await sendDirectSMS(phone, body, { notificationType: 'restaurant_closure_guest' });
+      if (sent) return { order_id: order.id, channel: 'sms', status: 'sent' };
+      if (!order.guest_email) return { order_id: order.id, channel: 'sms', status: 'failed' };
+    }
+    if (order.guest_email) {
+      const emailService = require('../emailService');
+      const escapeHtml = require('../../utils/escapeHtml');
+      const sent = await emailService.send({
+        to: order.guest_email,
+        subject: `${locationName} is temporarily closed (order ${queue})`,
+        html: `<p>${escapeHtml(body)}</p>`,
+        text: body,
+        idempotencyKey: `restaurant-closure-guest:${closureId}:${order.id}`,
+      });
+      return sent
+        ? { order_id: order.id, channel: 'email', status: 'sent' }
+        : { order_id: order.id, channel: 'email', status: 'failed' };
+    }
+  } catch {
+    return { order_id: order.id, channel: phone ? 'sms' : 'email', status: 'failed' };
+  }
+  return { order_id: order.id, channel: 'undeliverable', status: 'undeliverable' };
+}
+const stripGuestContact = (orders) => orders.map(({ guest_phone, guest_email, pickup_contact_phone, ...rest }) => rest);
 async function emergencyClose(c, body) {
   need(c, 'orders.manage');
   const l = await location(c, body?.location_id);
@@ -580,21 +678,42 @@ async function emergencyClose(c, body) {
   const { rows: staff } = await pool.query(`SELECT DISTINCT bm.member_id FROM restaurant_location_memberships lm JOIN business_members bm ON bm.id=lm.membership_id WHERE lm.location_id=$1 AND lm.status='active' AND bm.status='active'`, [l.id]);
   const people = new Set([...staff.map(s => String(s.member_id)), ...(await storeManagers(c, l.id)).map(String)]); people.delete(String(c.userId));
   for (const p of people) await notify(p, 'restaurant_location_emergency_closed', { location: l.name }, `restaurant_location_emergency_closed:${out.closure.id}:${p}`, url(c.restaurantId));
+  const notice_delivery = [];
   if (notice) for (const o of out.open_orders) {
-    if (o.customer_id && String(o.customer_id) !== String(c.userId)) await notify(o.customer_id, 'restaurant_closure_customer_notice', { queue: String(o.queue_number || o.id), location: l.name, message: notice }, `restaurant_closure_customer_notice:${out.closure.id}:${o.id}`, `/food/orders/${o.id}`);
+    if (o.customer_id) {
+      if (String(o.customer_id) !== String(c.userId)) {
+        const sent = await notify(o.customer_id, 'restaurant_closure_customer_notice', { queue: String(o.queue_number || o.id), location: l.name, message: notice }, `restaurant_closure_customer_notice:${out.closure.id}:${o.id}`, `/food/orders/${o.id}`);
+        notice_delivery.push({ order_id: o.id, channel: 'in_app', status: sent ? 'sent' : 'failed' });
+      }
+    } else {
+      notice_delivery.push(await notifyGuestClosure(o, l.name, notice, out.closure.id));
+    }
   }
-  return out;
+  // G8 S1: a 'cancel' disposition still does not cancel or refund; the
+  // refund leg cannot run inside this transaction (the existing cancel
+  // flow is the req/res order-status handler, which moves money through
+  // Stripe/wallet/credit inside its own transaction). Surface the orders
+  // that still need that flow instead of implying they were refunded.
+  const cancel_pending_order_ids = out.dispositions.filter(d => d.disposition === 'cancel').map(d => d.order_id);
+  return { ...out, open_orders: stripGuestContact(out.open_orders), notice_delivery, cancel_pending_order_ids };
 }
 async function currentClosure(c, locationId) {
+  need(c, 'orders.manage');
   const l = await location(c, locationId);
   const { rows: [cl] } = await pool.query('SELECT * FROM restaurant_location_closures WHERE location_id=$1 AND reopened_at IS NULL', [l.id]);
   // Open orders are returned whether or not a closure is active, so the
   // close form can show them (and take dispositions + a notice) before the
   // pause is requested; D-436.
   const open = await openOrders(pool, l.id);
-  const { rows: dispositions } = cl ? await pool.query(`SELECT d.*, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS decided_by_name
-    FROM restaurant_closure_order_dispositions d LEFT JOIN users u ON u.id=d.decided_by WHERE d.closure_id=$1 ORDER BY d.decided_at`, [cl.id]) : { rows: [] };
-  return { location_id: l.id, closure: cl || null, open_orders: open, dispositions, reopen_keys: REOPEN_KEYS };
+  const { rows: dispositions } = cl ? await pool.query(`SELECT d.*, o.status AS order_status, o.payment_status AS order_payment_status,
+      CASE WHEN o.customer_id IS NOT NULL THEN 'in_app'
+           WHEN COALESCE(NULLIF(o.guest_phone,''), NULLIF(o.pickup_contact_phone,'')) IS NOT NULL THEN 'sms'
+           WHEN NULLIF(o.guest_email,'') IS NOT NULL THEN 'email'
+           ELSE 'undeliverable' END AS notice_channel,
+      NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS decided_by_name
+    FROM restaurant_closure_order_dispositions d JOIN food_orders o ON o.id=d.order_id
+    LEFT JOIN users u ON u.id=d.decided_by WHERE d.closure_id=$1 ORDER BY d.decided_at`, [cl.id]) : { rows: [] };
+  return { location_id: l.id, closure: cl || null, open_orders: stripGuestContact(open), dispositions, reopen_keys: REOPEN_KEYS };
 }
 async function setReopenCheck(c, locationId, key, body) {
   need(c, 'orders.manage');
@@ -627,6 +746,7 @@ async function reopen(c, locationId) {
 // Read-only: owner, handoff and pack changes still go through the existing
 // shift endpoints (D-250), so this list cannot disturb them.
 async function kitchenTickets(c, { location_id: loc, station } = {}) {
+  need(c, 'kitchen.view');
   const l = await location(c, loc);
   const st = typeof station === 'string' ? station.trim().slice(0, 120) : '';
   if (st && st !== 'unassigned') {
@@ -646,6 +766,6 @@ async function kitchenTickets(c, { location_id: loc, station } = {}) {
   return { location_id: l.id, station: st || null, stations, tickets: rows };
 }
 module.exports = { MANUAL_CHECKS, REOPEN_KEYS, REOPEN_CHECKS, CLOSURE_DISPOSITIONS, readiness, setReadinessCheck, launch, copySettings, opsSettings, updateOpsSettings, specialHours, setSpecialHours, deleteSpecialHours,
-  assertOrderAllowed, slots, pickupInfo, parseCsv, importMenu, scheduleMenuChange, scheduledChanges, cancelMenuChange, applyDueMenuChanges, menuHistory,
+  assertOrderAllowed, slots, pickupInfo, parseCsv, parseMenuPrice, importMenu, scheduleMenuChange, scheduledChanges, cancelMenuChange, applyDueMenuChanges, menuHistory,
   unclaimed, alertUnclaimed, cancellations, followUpCancellation, dispatchDelays, prepTrends, unavailability, peakLoad, repeatIssues, capacityForecast,
   reportDowntime, downtimeList, restoreDowntime, requestTransfer, transfers, decideTransfer, emergencyClose, currentClosure, setReopenCheck, reopen, kitchenTickets };
