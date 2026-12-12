@@ -1633,6 +1633,11 @@ exports.confirmJobAttendanceByCustomer = async (req, res, next) => {
 // G-15: no-show is a terminal state for a job (and its linked appointment)
 // when one party never shows. The other party is notified and the client
 // gets a rebook prompt on the job page.
+// G4R-B2: the money/arrival rules live in jobNoShowService: a recorded
+// helper arrival blocks a customer no-show (409, dispute instead), held
+// Credit/Stripe money is released/refunded through the existing
+// mechanisms, and money that already moved refuses the no-show instead
+// of stranding in a terminal state.
 exports.markJobNoShow = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -1640,40 +1645,18 @@ exports.markJobNoShow = async (req, res, next) => {
     if (!reason) {
       throw new AppError('A reason is required to mark a no-show', 400, 'validation_failed');
     }
-    const { rows: jobRows } = await pool.query(
-      `SELECT id, client_id, assigned_helper_id, status
-         FROM jobs WHERE id = $1 AND (client_id = $2 OR assigned_helper_id = $2)`,
-      [id, req.user.id]
-    );
-    if (!jobRows[0]) {
-      throw new AppError('Job not found or you are not authorized', 404, 'job_not_found');
-    }
-    const job = jobRows[0];
-    if (!['accepted', 'in_progress'].includes(job.status)) {
-      throw new AppError(`Job cannot be marked no-show in '${job.status}' state`, 400, 'invalid_job_state');
-    }
-    const { start_at: startAt, now_at: nowAt } = await jobStartGuard(id);
-    if (startAt && new Date(startAt) > new Date(nowAt)) {
-      throw new AppError('A no-show can be reported only after the scheduled start', 409, 'no_show_too_early', { scheduled_start: new Date(startAt).toISOString() });
-    }
-    const isClient = String(job.client_id) === String(req.user.id);
-    const otherPartyId = isClient ? job.assigned_helper_id : job.client_id;
-    const result = await withJobTransaction(pool, async (client) => {
-      const { rows } = await client.query(
-        `UPDATE jobs SET status = 'no_show', no_show_at = NOW(),
-               no_show_by = $2, no_show_reason = $3, updated_at = NOW()
-          WHERE id = $1 AND status IN ('accepted', 'in_progress') RETURNING *`,
-        [id, req.user.id, reason]
-      );
-      if (!rows.length) throw new AppError('Job state changed during processing', 400, 'state_conflict');
-      await client.query(
-        `UPDATE appointments SET status = 'no_show', no_show_at = NOW(),
-               no_show_by = $2, no_show_reason = $3, updated_at = NOW()
-          WHERE job_id = $1 AND status NOT IN ('completed', 'cancelled', 'no_show')`,
-        [id, req.user.id, reason]
-      );
-      return rows[0];
-    }, 'job_no_show');
+    const { markNoShow } = require('../services/jobNoShowService');
+    const result = await markNoShow({
+      jobId: id,
+      reporterId: req.user.id,
+      reason,
+      startGuard: async () => {
+        const { start_at: startAt, now_at: nowAt } = await jobStartGuard(id);
+        return { startAt, nowAt };
+      },
+    });
+    const isClient = String(result.client_id) === String(req.user.id);
+    const otherPartyId = isClient ? result.assigned_helper_id : result.client_id;
     if (otherPartyId) {
       await sendNotification({
         userId: otherPartyId,

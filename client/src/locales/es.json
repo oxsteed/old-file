@@ -1317,7 +1317,14 @@
     "notRecorded": "Sin registrar",
     "pagination": "Páginas de ingresos",
     "previous": "Anterior",
-    "next": "Siguiente"
+    "next": "Siguiente",
+    "railCredit": "Crédito OxSteed",
+    "railStripe": "Pago con tarjeta",
+    "railOffline": "Pagado directamente",
+    "railUnknown": "Método de pago no registrado",
+    "statusFailed": "Pago fallido",
+    "statusReversed": "Pago revertido",
+    "statusCancelled": "Pago cancelado"
   },
   "queryBuilder": {
     "title": "Constructor de consultas",
@@ -51403,7 +51410,12 @@
         "other_recorded_difference": "Otra diferencia registrada: consulta a soporte si no está clara",
         "not_priced": "Este trabajo aún no tiene precio registrado"
       },
-      "none": "No hay deducciones ni ajustes en este trabajo."
+      "none": "No hay deducciones ni ajustes en este trabajo.",
+      "rail": "Pagado mediante",
+      "railCredit": "Crédito OxSteed",
+      "railStripe": "Pago con tarjeta",
+      "railOffline": "Pagado directamente",
+      "railUnknown": "Método de pago no registrado"
     },
     "jobSupport": {
       "title": "Obtén ayuda con este trabajo",

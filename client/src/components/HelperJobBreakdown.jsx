@@ -40,7 +40,12 @@ export default function HelperJobBreakdown({ jobId }) {
         <dl>
           <div><dt>{c('jobValue')}</dt><dd>{money(data.breakdown.jobValueCents)}</dd></div>
           <div><dt>{c('yourPayout')}</dt><dd>{money(data.breakdown.helperPayoutCents)}</dd></div>
+          {data.rail && <div><dt>{c('rail')}</dt><dd>{c({ credit: 'railCredit', stripe: 'railStripe', offline: 'railOffline' }[data.rail] || 'railUnknown')}</dd></div>}
         </dl>
+        {data.payments?.length > 0 && <ul>{data.payments.map((pay) => <li key={`${pay.rail}-${pay.id}`}>
+          <span>{c({ credit: 'railCredit', stripe: 'railStripe', offline: 'railOffline' }[pay.rail] || 'railUnknown')}</span>
+          <strong dir="ltr">{pay.helperPayoutCents == null ? c('notRecorded') : moneyMinor(pay.helperPayoutCents, pay.currencyCode || data.currencyCode, i18n.language)}</strong>
+        </li>)}</ul>}
         <h4>{c('why')}</h4>
         {data.adjustments.length === 0
           ? <p>{c('none')}</p>

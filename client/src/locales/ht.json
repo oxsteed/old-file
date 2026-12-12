@@ -1317,7 +1317,14 @@
     "notRecorded": "Pa anrejistre",
     "pagination": "Paj revni yo",
     "previous": "Anvan",
-    "next": "Apre"
+    "next": "Apre",
+    "railCredit": "Kredi OxSteed",
+    "railStripe": "Peman kat",
+    "railOffline": "Peye dirèkteman",
+    "railUnknown": "Metòd peman pa anrejistre",
+    "statusFailed": "Peman echwe",
+    "statusReversed": "Peman ranvèse",
+    "statusCancelled": "Peman anile"
   },
   "queryBuilder": {
     "title": "Konstriktè rechèch",
@@ -51403,7 +51410,12 @@
         "other_recorded_difference": "Lòt diferans ki anrejistre — mande sipò si li pa klè",
         "not_priced": "Travay sa a poko gen pri anrejistre"
       },
-      "none": "Pa gen dediksyon ni ajisteman sou travay sa a."
+      "none": "Pa gen dediksyon ni ajisteman sou travay sa a.",
+      "rail": "Peye atravè",
+      "railCredit": "Kredi OxSteed",
+      "railStripe": "Peman kat",
+      "railOffline": "Peye dirèkteman",
+      "railUnknown": "Metòd peman pa anrejistre"
     },
     "jobSupport": {
       "title": "Jwenn èd pou travay sa a",

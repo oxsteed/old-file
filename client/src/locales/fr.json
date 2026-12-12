@@ -1317,7 +1317,14 @@
     "notRecorded": "Non enregistré",
     "pagination": "Pages des revenus",
     "previous": "Précédent",
-    "next": "Suivant"
+    "next": "Suivant",
+    "railCredit": "Crédit OxSteed",
+    "railStripe": "Paiement par carte",
+    "railOffline": "Payé directement",
+    "railUnknown": "Moyen de paiement non enregistré",
+    "statusFailed": "Paiement échoué",
+    "statusReversed": "Paiement annulé",
+    "statusCancelled": "Paiement annulé"
   },
   "queryBuilder": {
     "title": "Constructeur de requêtes",
@@ -51403,7 +51410,12 @@
         "other_recorded_difference": "Autre écart enregistré — demandez à l'assistance si besoin",
         "not_priced": "Ce travail n'a pas encore de prix enregistré"
       },
-      "none": "Aucune déduction ni ajustement sur ce travail."
+      "none": "Aucune déduction ni ajustement sur ce travail.",
+      "rail": "Payé via",
+      "railCredit": "Crédit OxSteed",
+      "railStripe": "Paiement par carte",
+      "railOffline": "Payé directement",
+      "railUnknown": "Moyen de paiement non enregistré"
     },
     "jobSupport": {
       "title": "Obtenir de l'aide pour ce travail",
