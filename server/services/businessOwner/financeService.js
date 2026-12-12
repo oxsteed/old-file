@@ -21,11 +21,17 @@ async function invoiceOverview(businessId) {
       COALESCE(SUM(${toCents('total')} - ${toCents('amount_paid')}) FILTER (WHERE status NOT IN ('draft','paid','void','cancelled') AND due_date < CURRENT_DATE - 60 AND due_date >= CURRENT_DATE - 90),0)::bigint AS d61_90_cents,
       COALESCE(SUM(${toCents('total')} - ${toCents('amount_paid')}) FILTER (WHERE status NOT IN ('draft','paid','void','cancelled') AND due_date < CURRENT_DATE - 90),0)::bigint AS d90_plus_cents,
       COALESCE(SUM(${toCents('total')}) FILTER (WHERE status NOT IN ('draft','void','cancelled') AND issue_date >= date_trunc('month', CURRENT_DATE)),0)::bigint AS invoiced_this_month_cents,
-      COALESCE(SUM(${toCents('amount_paid')}) FILTER (WHERE paid_at >= date_trunc('month', NOW())),0)::bigint AS collected_this_month_cents
+      -- D-2034 (BOR-B5): a cancelled or draft invoice with a stale paid_at
+      -- collected nothing; only live statuses count as collected.
+      COALESCE(SUM(${toCents('amount_paid')}) FILTER (WHERE paid_at >= date_trunc('month', NOW()) AND status NOT IN ('draft','void','cancelled')),0)::bigint AS collected_this_month_cents
     FROM business_invoices WHERE business_id=$1`, [businessId]);
   const { rows: overdue } = await pool.query(`SELECT id, invoice_number, client_name, due_date, (${toCents('total')} - ${toCents('amount_paid')}) AS balance_cents, CURRENT_DATE - due_date AS days_overdue
     FROM business_invoices WHERE business_id=$1 AND status NOT IN ('draft','paid','void','cancelled') AND due_date < CURRENT_DATE ORDER BY due_date LIMIT 20`, [businessId]);
-  return { totals: t, overdue };
+  // D-2034 (BOR-B4): the list caps at 20; the total must not lie about it.
+  const { rows: [oc] } = await pool.query(`SELECT COUNT(*)::int AS n FROM business_invoices
+    WHERE business_id=$1 AND status NOT IN ('draft','paid','void','cancelled') AND due_date < CURRENT_DATE`, [businessId]);
+  const { rows: [b] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
+  return { totals: t, overdue, overdue_total: oc.n, currency_code: b?.currency_code || null };
 }
 
 // 232: every refund request this business queued, newest first.
@@ -99,10 +105,18 @@ async function reconciliation(businessId) {
       GROUP BY i.id ORDER BY i.paid_at DESC NULLS LAST LIMIT 200`,
     [businessId],
   );
+  // D-2034 (BOR-B4): unmatched_cents used to sum only the capped 200 rows,
+  // understating what is waiting. Totals cover the full set; the UI shows
+  // how many of them are listed. Same for the capped deposits list.
+  const { rows: [ut] } = await pool.query(`SELECT COUNT(*)::int AS n, COALESCE(SUM(p.amount_cents),0)::bigint AS cents FROM (${PAYMENT_ITEMS}) p
+    WHERE NOT EXISTS (SELECT 1 FROM business_payout_deposit_items d WHERE d.business_id=$1 AND d.source=p.source AND d.source_id=p.source_id)`, [businessId]);
+  const { rows: [dt] } = await pool.query('SELECT COUNT(*)::int AS n FROM business_payout_deposits WHERE business_id=$1', [businessId]);
+  const { rows: [b] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
   return {
-    unmatched, unmatched_cents: unmatched.reduce((n, r) => n + Number(r.amount_cents), 0),
+    unmatched, unmatched_cents: Number(ut.cents), unmatched_total: ut.n,
     deposits: deposits.map(d => ({ ...d, variance_cents: Number(d.amount_cents) - Number(d.matched_cents) })),
-    creditInvoices,
+    deposits_total: dt.n,
+    creditInvoices, currency_code: b?.currency_code || null,
   };
 }
 async function recordDeposit(businessId, actorId, body) {
@@ -155,7 +169,8 @@ async function deleteDeposit(businessId, actorId, depositId) {
 async function listCategories(businessId) {
   const { rows } = await pool.query(`SELECT c.*, COALESCE(SUM(e.amount_cents) FILTER (WHERE e.approval_status='approved'),0)::bigint AS total_cents, COUNT(e.id)::int AS expenses
     FROM business_expense_categories c LEFT JOIN business_expenses e ON e.custom_category_id=c.id WHERE c.business_id=$1 GROUP BY c.id ORDER BY c.is_archived, LOWER(c.name)`, [businessId]);
-  return { categories: rows, base: BASE };
+  const { rows: [b] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
+  return { categories: rows, base: BASE, currency_code: b?.currency_code || null };
 }
 async function saveCategory(businessId, actorId, body, categoryId) {
   const name = text(body?.name, 60);

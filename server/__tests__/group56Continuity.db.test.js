@@ -97,7 +97,12 @@ describeDb('Groups 5-6: continuity', () => {
     const done = (await request(app).post(`/api/businesses/${bizId}/ownership-transfer/${t.id}/accept`).set(as(manager)).expect(200)).body;
     expect(done.status).toBe('completed');
     expect((await pool.query('SELECT user_id FROM businesses WHERE id=$1', [bizId])).rows[0].user_id).toBe(manager);
-    expect((await pool.query("SELECT role FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'", [bizId, owner])).rows[0].role).toBe('manager');
+    // BOR-B3 (D-2031): the former owner gets no membership by default. The
+    // new owner must explicitly invite them back; until then they have no
+    // manager write access (quotes, expenses, discount approval).
+    expect((await pool.query("SELECT role FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'", [bizId, owner])).rows).toEqual([]);
+    // No membership means the business is not even visible to them.
+    expect((await request(app).get(url).set(as(owner))).status).toBe(404);
     expect((await pool.query("SELECT COUNT(*)::int AS n FROM business_members WHERE business_id=$1 AND owner_id<>$2", [bizId, manager])).rows[0].n).toBe(0);
 
     const t2 = (await request(app).post(`/api/businesses/${otherBiz}/owner/ownership-transfer`).set(as(owner)).send({ to_user_id: manager, confirm_name: 'Paid Co' }).expect(201)).body;
@@ -108,7 +113,9 @@ describeDb('Groups 5-6: continuity', () => {
 
   test('245: closure checklist blocks on open work and needs an export confirmation', async () => {
     const url = `/api/businesses/${bizId}/owner/closure-checklist`;
-    expect((await request(app).get(url).set(as(owner))).status).toBe(403);
+    // D-2031: the former owner holds no membership after transfer, so the
+    // business is invisible to them (404), not merely owner-gated (403).
+    expect((await request(app).get(url).set(as(owner))).status).toBe(404);
     let c = (await request(app).get(url).set(as(manager)).expect(200)).body;
     expect(c.ready).toBe(false);
     expect(c.items.find(i => i.key === 'future_bookings').count).toBeGreaterThan(0);

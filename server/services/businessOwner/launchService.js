@@ -46,6 +46,9 @@ async function readiness(businessId) {
     check('verified_badge', byId.get('verified_badge').complete, false),
   ];
   const now = Date.now();
+  // D-2032 (BOR-A2): these per-service checks are mirrored in SQL by
+  // publishable_service_count in businessSetupReadiness.js, so the publish
+  // gate and this checklist cannot disagree. Change both together.
   const servicePublication = services.map(s => {
     const paused = Boolean(s.paused_at) && (!s.paused_until || new Date(s.paused_until).getTime() > now);
     const checks = [

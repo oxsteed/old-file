@@ -51678,6 +51678,7 @@
       "date": "Fecha"
     },
     "errors": {
+      "self_approval_forbidden": "No puedes aprobar tu propia cotización. Otra persona debe aprobarla.",
       "saveError": "No se guardó. Inténtalo de nuevo.",
       "loadError": "Esta sección no se pudo cargar.",
       "noAccess": "No tienes acceso a esta sección.",
@@ -51877,6 +51878,7 @@
       "6": "Sáb"
     },
     "oversight": {
+      "timezoneUnset": "No hay zona horaria del negocio, así que las horas se muestran en UTC. Configura tu zona horaria en los ajustes del negocio.",
       "title": "Supervisar el trabajo",
       "openTitle": "Asignaciones pendientes",
       "openNone": "Cada visita próxima tiene a alguien asignado.",
@@ -51955,6 +51957,7 @@
       "sent": "Enviado. El negocio responderá aquí."
     },
     "policies": {
+      "showingOf": "Mostrando {{shown}} de {{total}}",
       "title": "Políticas del negocio",
       "ownerOnly": "Solo el dueño puede cambiar estas políticas.",
       "thresholds": "Límites de aprobación",
@@ -51990,9 +51993,23 @@
       },
       "approve": "Aprobar",
       "reject": "Rechazar",
-      "history": "Historial de políticas"
+      "history": "Historial de políticas",
+      "decline": "Declinar",
+      "reason": "Motivo (obligatorio para rechazar una cotización)",
+      "decisions": "Decisiones de aprobación",
+      "decisionsNone": "Aún no hay decisiones de aprobación.",
+      "decision": {
+        "approved": "Aprobado",
+        "declined": "Rechazado",
+        "rejected": "Rechazado"
+      },
+      "client": "Cliente",
+      "subtotal": "Subtotal",
+      "tax": "Impuesto",
+      "total": "Total"
     },
     "finance": {
+      "showingOf": "Mostrando {{shown}} de {{total}}",
       "title": "Finanzas",
       "invoices": "Facturas",
       "outstanding": "Pendiente de cobro",
@@ -52130,7 +52147,7 @@
     "continuity": {
       "title": "Continuidad",
       "transfer": "Transferencia de propiedad",
-      "transferHelp": "Entrega el negocio a uno de tus gerentes. Debe aceptar en 7 días. Tú sigues como gerente. Los negocios con cuenta de pagos son revisados por OxSteed antes del cambio.",
+      "transferHelp": "Entrega el negocio a uno de tus gerentes. Debe aceptar en 7 días. Tu acceso termina cuando se completa la transferencia, a menos que el nuevo propietario te invite de nuevo al equipo. Los negocios con cuenta de pagos son revisados por OxSteed antes del cambio.",
       "newOwner": "Nuevo dueño",
       "confirmName": "Escribe el nombre del negocio para confirmar",
       "note": "Nota",
@@ -52139,7 +52156,7 @@
       "transferTo": "Para {{name}}",
       "expires": "vence",
       "transferForYou": "{{name}} quiere hacerte dueño de este negocio.",
-      "acceptConfirm": "¿Aceptar la propiedad? Serás responsable de este negocio. Al transferir, se revocan las claves de API y los tokens de integración del propietario anterior y se rotan los secretos de webhook; los nuevos secretos de webhook se te muestran una sola vez.",
+      "acceptConfirm": "¿Aceptar la propiedad? Serás responsable de este negocio. Al transferir, se revocan las claves de API y los tokens de integración del propietario anterior y se rotan los secretos de webhook; los nuevos secretos de webhook se te muestran una sola vez. El propietario anterior no conserva acceso al equipo a menos que lo invites de nuevo.",
       "accept": "Aceptar",
       "decline": "Rechazar",
       "transferStatus": {
@@ -52201,6 +52218,8 @@
       "approved": "Aprobado"
     },
     "reports": {
+      "upcomingBilling": "Facturación próxima",
+      "overdueBilling": "Facturación vencida",
       "title": "Rendimiento",
       "period": "Periodo",
       "periods": {

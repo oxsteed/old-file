@@ -166,8 +166,28 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await page.setViewportSize({ width: 1600, height: 850 });
     await page.evaluate(projection => window.configure({ scenario: 'customer', projection, language: 'en', theme: 'dark' }), projections.customer);
     const account = page.getByRole('button', { name: 'Account', exact: true });
-    await account.focus(); await page.keyboard.press('Enter'); await page.locator('.ox-nav-account-panel').waitFor(); await page.keyboard.press('Tab');
+    await account.focus(); await page.keyboard.press('Enter'); await page.locator('.ox-nav-account-panel').waitFor();
+    // Account menu redesign: sections start collapsed, single-open, and the
+    // needs-action badge stays on the collapsed Profile header.
+    await page.waitForFunction(() => document.querySelector('[data-acct-section="profile"] .ox-acct-section-badge')?.textContent === '2');
+    assert.deepEqual(
+      await page.locator('.ox-acct-section-head').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-expanded'))),
+      await page.locator('.ox-acct-section-head').evaluateAll(nodes => nodes.map(() => 'false')),
+    );
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.closest('[data-acct-section]')?.dataset.acctSection), 'profile');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('[data-acct-section="profile"] .ox-acct-section-head').getAttribute('aria-expanded'), 'true');
+    await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute('href')), '/dashboard?tab=editprofile');
+    await page.locator('[data-acct-section="access"] .ox-acct-section-head').click();
+    assert.equal(await page.locator('[data-acct-section="profile"] .ox-acct-section-head').getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('[data-acct-section="access"] .ox-acct-section-head').getAttribute('aria-expanded'), 'true');
+    // Pinned footer: Settings and Sign Out are visible without scrolling,
+    // and the panel never exceeds the viewport.
+    assert.equal(await page.locator('.ox-acct-foot .ox-nav-signout').isVisible(), true);
+    const panelBox = await page.locator('.ox-nav-account-panel').boundingBox();
+    assert.ok(panelBox.y >= 0 && panelBox.y + panelBox.height <= 850, 'panel capped at viewport');
     await page.keyboard.press('Escape'); await waitExpanded(account, 'false'); assert.equal(await account.getAttribute('aria-expanded'), 'false');
     assert.equal(await account.evaluate(node => node === document.activeElement), true);
     await page.evaluate(projection => window.configure({ scenario: 'customer', projection, language: 'en', theme: 'dark' }), {
@@ -180,7 +200,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     // aggregator (badgeCount), not from the projection's openRequestCount.
     assert.equal(await page.locator('.ox-nav-account-panel a[href="/settings/access"] .ox-acct-badge').textContent(), '2');
     await page.keyboard.press('Escape'); await waitExpanded(account, 'false');
-    await account.click(); await page.locator('#outside').click(); await waitExpanded(account, 'false'); assert.equal(await account.getAttribute('aria-expanded'), 'false');
+    await account.click(); await page.locator('.ox-acct-scrim').click({ position: { x: 40, y: 400 } }); await waitExpanded(account, 'false'); assert.equal(await account.getAttribute('aria-expanded'), 'false');
     await account.click(); await page.locator('.ox-nav-account-panel a[href="/settings"]').click();
     await waitExpanded(account, 'false');
     assert.equal(await account.getAttribute('aria-expanded'), 'false');
@@ -254,7 +274,12 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await page.setViewportSize({ width: 390, height: 850 });
     const mobileToggle = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
     await page.locator('.ox-nav-mobile-controls .ox-nav-avatar-btn').click();
-    await page.locator('.ox-acct-panel--drawer').waitFor();
+    await page.locator('.ox-acct-panel--sheet').waitFor();
+    // Mobile bottom sheet: full width, anchored to the bottom, drag handle.
+    const sheetBox = await page.locator('.ox-acct-panel--sheet').boundingBox();
+    assert.ok(Math.abs(sheetBox.width - 390) <= 1, 'sheet spans the viewport width');
+    assert.ok(Math.abs(sheetBox.y + sheetBox.height - 850) <= 1, 'sheet anchored to the bottom');
+    assert.equal(await page.locator('.ox-acct-panel--sheet .ox-acct-grab').isVisible(), true);
     await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
     assert.equal(await page.locator('.ox-nav-mobile-mode').count(), 0);
     await waitExpanded(mobileToggle, 'false');

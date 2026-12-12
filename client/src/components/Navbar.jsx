@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PageShellContext } from './PageShellContext';
 import useUnreadMessages from '../hooks/useUnreadMessages';
 import { useLocation } from 'react-router-dom';
@@ -483,6 +484,11 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
   const { refreshUser } = useAuth();
   const badge = useNeedsActionBadge(!!user);
   const verified = String(user?.didit_status || '').toLowerCase() === 'verified';
+  // Account menu redesign (approved mockup 2026-12-10): sections are
+  // collapsed by default and single-open. Reset on every close so the
+  // menu always reopens fully collapsed.
+  const [openSection, setOpenSection] = useState(null);
+  useEffect(() => { if (!open) setOpenSection(null); }, [open]);
 
   const close = () => {
     setOpen(false);
@@ -490,16 +496,17 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
   };
 
   // Spec 6.1: focus the first item when the menu opens. The camera control
-  // is the first focusable element in the panel, so one Tab from here lands
-  // on Profile in the customer menu (the workspace row is not focusable
-  // without organizations). Escape still returns focus to the avatar via
-  // useNavDisclosure.
+  // is the first focusable element in the pinned header, so one Tab from
+  // here lands on the first section header (sections start collapsed).
+  // Escape still returns focus to the avatar via useNavDisclosure. The
+  // mobile panel is portaled to the body (bottom sheet), so look it up by
+  // id rather than inside the trigger container.
   useEffect(() => {
     if (!open) return undefined;
-    const panel = containerRef.current?.querySelector('.ox-nav-account-panel');
+    const panel = document.getElementById(panelId);
     panel?.querySelector('button:not([disabled]), a[href]')?.focus();
     return undefined;
-  }, [open, containerRef]);
+  }, [open, panelId]);
 
   const onPhoto = async (event) => {
     const file = event.target.files && event.target.files[0];
@@ -555,27 +562,55 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
     </PrefetchLink>
   );
 
-  const grid = (list, labelKey, cols) => {
-    if (!list.length) return null;
+  const grid = (list, cols) => (
+    <div className={`ox-acct-grid ox-acct-grid--${cols}`}>
+      {list.map((item) => (
+        <PrefetchLink
+          key={item.id}
+          to={item.to}
+          className="ox-acct-cell"
+          aria-current={navbarLinkActive(item, location.pathname, mode) ? 'page' : undefined}
+          onClick={close}
+        >
+          {t(item.labelKey)}
+        </PrefetchLink>
+      ))}
+    </div>
+  );
+
+  // One collapsible section: header stays visible with a one-line summary
+  // of the items inside (built from their own labels, so it can never
+  // drift from what expanding reveals) plus any attention badge, so a
+  // collapsed section never hides that something needs the user. Items
+  // stay mounted but hidden while collapsed, preserving item order and
+  // keeping them out of the tab order until expanded.
+  const section = (id, labelKey, summaryItems, badgeCount, children) => {
+    const expanded = openSection === id;
+    const summary = summaryItems.filter(Boolean).map((item) => t(item.labelKey)).join(', ');
     return (
-      <div className="ox-acct-group">
-        <span className="ox-nav-section-label">{t(labelKey)}</span>
-        <div className={`ox-acct-grid ox-acct-grid--${cols}`}>
-          {list.map((item) => (
-            <PrefetchLink
-              key={item.id}
-              to={item.to}
-              className="ox-acct-cell"
-              aria-current={navbarLinkActive(item, location.pathname, mode) ? 'page' : undefined}
-              onClick={close}
-            >
-              {t(item.labelKey)}
-            </PrefetchLink>
-          ))}
+      <div key={id} className={`ox-acct-section${expanded ? ' ox-acct-section--open' : ''}`} data-acct-section={id}>
+        <button
+          type="button"
+          className="ox-acct-section-head"
+          aria-expanded={expanded}
+          onClick={() => setOpenSection(expanded ? null : id)} data-track="ui.0b9e115b87.12"
+        >
+          <span className="ox-acct-section-text">
+            <span className="ox-acct-section-label">{t(labelKey)}</span>
+            <span className="ox-acct-section-summary">{summary}</span>
+          </span>
+          {badgeCount > 0 ? <span className="ox-nav-unread ox-acct-badge ox-acct-section-badge">{badgeCount}</span> : null}
+          <span className="ox-acct-section-chev" aria-hidden="true">›</span>
+        </button>
+        <div className="ox-acct-section-items" hidden={!expanded}>
+          {children}
         </div>
       </div>
     );
   };
+
+  const improveProfile = { id: 'improveProfile', to: '/dashboard?tab=editprofile', labelKey: 'messages.improveProfile' };
+  const findHelpers = { id: 'findHelpers', to: '/helpers', labelKey: 'messages.findHelpers' };
 
   return (
     <div ref={containerRef} data-nav-disclosure className={`ox-nav-account${mobile ? ' ox-nav-account--mobile' : ''}`}>
@@ -592,87 +627,127 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
         <AccountAvatar user={user} initials={identity.initials} />
         <span className="ox-nav-avatar-chevron" aria-hidden="true">▾</span>
       </button>
-      {open && (
-        <>
-          {mobile && <button type="button" className="ox-acct-scrim" aria-label={t('nav.closeMenu')} onClick={() => setOpen(false)} data-track="ui.0b9e115b87.9" />}
-          <div id={panelId} className={`ox-nav-account-panel ox-acct-panel${mobile ? ' ox-acct-panel--drawer' : ''}`}>
-            <div className="ox-nav-account-identity">
-              <span className="ox-acct-avatar-wrap">
-                <AccountAvatar user={user} initials={identity.initials} className="ox-nav-account-avatar--lg" />
-                <button
-                  type="button"
-                  className="ox-acct-cam"
-                  aria-label={t('nav.changePhoto')}
-                  title={t('nav.changePhoto')}
-                  disabled={uploading}
-                  onClick={() => fileRef.current?.click()} data-track="ui.0b9e115b87.10"
-                >
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M8 8.5 9.7 6.2h4.6L16 8.5" />
-                    <rect x="4.5" y="8.5" width="15" height="11" rx="2" />
-                    <circle cx="12" cy="14" r="3.1" />
-                  </svg>
-                </button>
-                <input ref={fileRef} type="file" accept="image/*" className="ox-acct-file" onChange={onPhoto} tabIndex={-1} />
-              </span>
-              <span className="ox-nav-account-identity-text">
-                {identity.name && <span className="ox-nav-account-name">{identity.name}</span>}
-                {identity.email && <span className="ox-nav-account-email">{identity.email}</span>}
-                {verified && <span className="ox-acct-verified">{t('nav.identityVerified')}</span>}
-              </span>
+      {open && (() => {
+        // True overlay (approved mockup): a scrim dims the page behind the
+        // panel. The scrim is portaled to the body because the sticky nav's
+        // backdrop-filter would otherwise become the containing block for
+        // fixed descendants and shrink it to the nav box. On mobile the
+        // panel itself is portaled too, as a bottom sheet; on desktop it
+        // stays anchored to the avatar. useNavDisclosure is panel-aware
+        // (by panelId) so outside-click and Escape still work portaled.
+        const scrim = createPortal(
+          <button type="button" tabIndex={-1} className={`ox-acct-scrim${mobile ? ' ox-acct-scrim--sheet' : ''}`} aria-label={t('nav.closeMenu')} onClick={() => setOpen(false)} data-track="ui.0b9e115b87.9" />,
+          document.body,
+        );
+        const panel = (
+          <div id={panelId} data-nav-disclosure className={`ox-nav-account-panel ox-acct-panel${mobile ? ' ox-acct-panel--drawer ox-acct-panel--sheet' : ''}`}>
+            {mobile && <div className="ox-acct-grab" aria-hidden="true" />}
+            {/* Pinned identity header: who is signed in and the workspace
+                switcher never scroll away. */}
+            <div className="ox-acct-head">
+              <div className="ox-nav-account-identity">
+                <span className="ox-acct-avatar-wrap">
+                  <AccountAvatar user={user} initials={identity.initials} className="ox-nav-account-avatar--lg" />
+                  <button
+                    type="button"
+                    className="ox-acct-cam"
+                    aria-label={t('nav.changePhoto')}
+                    title={t('nav.changePhoto')}
+                    disabled={uploading}
+                    onClick={() => fileRef.current?.click()} data-track="ui.0b9e115b87.10"
+                  >
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M8 8.5 9.7 6.2h4.6L16 8.5" />
+                      <rect x="4.5" y="8.5" width="15" height="11" rx="2" />
+                      <circle cx="12" cy="14" r="3.1" />
+                    </svg>
+                  </button>
+                  <input ref={fileRef} type="file" accept="image/*" className="ox-acct-file" onChange={onPhoto} tabIndex={-1} />
+                </span>
+                <span className="ox-nav-account-identity-text">
+                  {identity.name && <span className="ox-nav-account-name">{identity.name}</span>}
+                  {identity.email && <span className="ox-nav-account-email">{identity.email}</span>}
+                  {verified && <span className="ox-acct-verified">{t('nav.identityVerified')}</span>}
+                </span>
+              </div>
+
+              <div className="ox-acct-workspace">
+                {(authorizedOrganizations || []).length === 0 ? (
+                  <div className="ox-acct-ws-personal">
+                    <span className="ox-acct-ws-avatar" aria-hidden="true">{identity.initials}</span>
+                    <span className="ox-acct-row-text">
+                      <span>{t('nav.personalAccount')}</span>
+                      <span className="ox-acct-hint">{t('nav.personalHint')}</span>
+                    </span>
+                  </div>
+                ) : (
+                  <BusinessSwitcher authorizedOrganizations={authorizedOrganizations} />
+                )}
+              </div>
             </div>
 
-            <div className="ox-acct-workspace">
-              {(authorizedOrganizations || []).length === 0 ? (
-                <div className="ox-acct-ws-personal">
-                  <span className="ox-acct-ws-avatar" aria-hidden="true">{identity.initials}</span>
-                  <span className="ox-acct-row-text">
-                    <span>{t('nav.personalAccount')}</span>
-                    <span className="ox-acct-hint">{t('nav.personalHint')}</span>
-                  </span>
-                </div>
-              ) : (
-                <BusinessSwitcher authorizedOrganizations={authorizedOrganizations} />
-              )}
+            {/* Scrolling middle: collapsible single-open sections in the
+                same item order as the previous flat menu. Nothing was
+                removed. The needs-action badge stays on the collapsed
+                Profile header (and on the Access row inside). */}
+            <div className="ox-acct-body">
+              {section('profile', 'nav.profile', [profile, improveProfile, findHelpers], badge, (
+                <>
+                  {profile && row(profile)}
+                  {/* v2 slice 3 (D-1674): relocated from the inbox More menu,
+                      which no longer lists them. Improve profile opens the
+                      same dashboard profile-editor tab the Profile row above
+                      opens; it is listed under the inbox's own label so
+                      helpers find it. Find helpers is the /helpers directory,
+                      previously reachable only from the primary nav. Post a
+                      Job needs no row: it is already a primary button in the
+                      top nav. */}
+                  {row(improveProfile)}
+                  {row(findHelpers)}
+                </>
+              ))}
+              {section('access', 'nav.access', [access, messagesItem, household], unreadMessages, (
+                <>
+                  {access && row(access, {
+                    badgeCount: badge,
+                    hint: badge > 0 ? `${badge} ${t('nav.appsHint')}` : t('nav.accessHint'),
+                  })}
+                  {row(messagesItem, { badgeCount: unreadMessages })}
+                  {/* D-1996 (R58): Household is its own account row, not a
+                      cell in the Business grid. It renders only when the
+                      filtered account items carry it, so sector and
+                      page-visibility filtering in the parent still decide
+                      whether it shows. */}
+                  {household && row(household)}
+                </>
+              ))}
+              {money.length > 0 && section('money', 'nav.sectionMoney', money, 0, grid(money, '2'))}
+              {work.length > 0 && section('ordersWork', 'nav.sectionOrdersWork', work, 0, grid(work, '3'))}
+              {extra.length > 0 && section('business', 'nav.sectionBusiness', extra, 0, grid(extra, '2'))}
             </div>
 
-            {profile && row(profile)}
-            {/* v2 slice 3 (D-1674): relocated from the inbox More menu, which
-                no longer lists them. Improve profile opens the same
-                dashboard profile-editor tab the Profile row above opens; it
-                is listed under the inbox's own label so helpers find it.
-                Find helpers is the /helpers directory, previously reachable
-                only from the primary nav. Post a Job needs no row: it is
-                already a primary button in the top nav. */}
-            {row({ id: 'improveProfile', to: '/dashboard?tab=editprofile', labelKey: 'messages.improveProfile' })}
-            {row({ id: 'findHelpers', to: '/helpers', labelKey: 'messages.findHelpers' })}
-            {access && row(access, {
-              badgeCount: badge,
-              hint: badge > 0 ? `${badge} ${t('nav.appsHint')}` : t('nav.accessHint'),
-            })}
-            {row(messagesItem, { badgeCount: unreadMessages })}
-            {/* D-1996 (R58): Household is its own account row, not a cell in
-                the Business grid. It renders only when the filtered account
-                items carry it, so sector and page-visibility filtering in
-                the parent still decide whether it shows. */}
-            {household && row(household)}
-
-            {grid(money, 'nav.sectionMoney', '2')}
-            {grid(work, 'nav.sectionOrdersWork', '3')}
-            {grid(extra, 'nav.sectionBusiness', '2')}
-
-            <div className="ox-acct-pair">
-              {settings && (
-                <PrefetchLink to={settings.to} className="ox-acct-row" aria-current={navbarLinkActive(settings, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(settings.labelKey)}</PrefetchLink>
-              )}
-              {help && (
-                <PrefetchLink to={help.to} className="ox-acct-row" aria-current={navbarLinkActive(help, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(help.labelKey)}</PrefetchLink>
-              )}
+            {/* Pinned footer: Settings, Help, and Sign Out are always
+                reachable without scrolling. */}
+            <div className="ox-acct-foot">
+              <div className="ox-acct-pair">
+                {settings && (
+                  <PrefetchLink to={settings.to} className="ox-acct-row" aria-current={navbarLinkActive(settings, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(settings.labelKey)}</PrefetchLink>
+                )}
+                {help && (
+                  <PrefetchLink to={help.to} className="ox-acct-row" aria-current={navbarLinkActive(help, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(help.labelKey)}</PrefetchLink>
+                )}
+              </div>
+              <button type="button" className="ox-nav-signout" onClick={() => { logout(); close(); }} data-track="ui.0b9e115b87.11">{t('nav.signOut')}</button>
             </div>
-            <button type="button" className="ox-nav-signout" onClick={() => { logout(); close(); }} data-track="ui.0b9e115b87.11">{t('nav.signOut')}</button>
           </div>
-        </>
-      )}
+        );
+        return (
+          <>
+            {scrim}
+            {mobile ? createPortal(panel, document.body) : panel}
+          </>
+        );
+      })()}
     </div>
   );
 }
