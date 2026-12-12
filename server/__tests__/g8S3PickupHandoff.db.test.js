@@ -63,13 +63,15 @@ describeDb('G8 S3 pickup handoff', () => {
   });
 
   test('N2 tracked order: token holder sees code, wrong token and delivery do not', async () => {
-    const o = await mkOrder({ token: 's3-token-1' });
-    const tracked = (await request(app).get('/api/food/orders/track/s3-token-1').expect(200)).body.order;
+    const tok1 = `s3-${crypto.randomUUID()}`;
+    const o = await mkOrder({ token: tok1 });
+    const tracked = (await request(app).get(`/api/food/orders/track/${tok1}`).expect(200)).body.order;
     expect(tracked.pickup_code).toBe(o.pickup_code);
     await request(app).get('/api/food/orders/track/not-the-token').expect(404);
-    const d = await mkOrder({ fulfillment: 'delivery', token: 's3-token-2' });
+    const tok2 = `s3-${crypto.randomUUID()}`;
+    const d = await mkOrder({ fulfillment: 'delivery', token: tok2 });
     await pool.query('UPDATE food_orders SET pickup_code=$2 WHERE id=$1', [d.id, '9999']);
-    const trackedDelivery = (await request(app).get('/api/food/orders/track/s3-token-2').expect(200)).body.order;
+    const trackedDelivery = (await request(app).get(`/api/food/orders/track/${tok2}`).expect(200)).body.order;
     expect(trackedDelivery.pickup_code).toBeNull();
   });
 
