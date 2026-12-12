@@ -3029,7 +3029,14 @@ html.dark .lrn-up-next-thumb {
   color: var(--app-text-faint, #64748b);
 }
 
-/* Featured guides: horizontal scroll row */
+/* Featured guides: horizontal scroll row.
+   Item 18 (2026-12-11): cards rendered far taller than their content
+   with a blank top. Three causes: the card's align-items:flex-start
+   shrank the thumb to its 28px icon, leaving the 110px thumb band
+   mostly empty; the grid row stretched every card to the tallest
+   card's height; and flex:1 on the body/name plus margin-top:auto on
+   the meta pinned text to the bottom of that stretched height. Cards
+   now size to their own content and the thumb spans the full width. */
 .lrn-featured-row {
   display: grid;
   grid-auto-flow: column;
@@ -3038,6 +3045,7 @@ html.dark .lrn-up-next-thumb {
   overflow-x: auto;
   padding-bottom: .375rem;
   scroll-snap-type: x proximity;
+  align-items: start;
 }
 
 .lrn-featured-row .lrn-featured-card {
@@ -3048,6 +3056,15 @@ html.dark .lrn-up-next-thumb {
   border-color: var(--border-color, #e2e8f0);
   min-height: 0;
   scroll-snap-align: start;
+  align-items: stretch;
+}
+
+.lrn-featured-row .lrn-featured-name {
+  flex: none;
+}
+
+.lrn-featured-row .lrn-featured-meta {
+  margin-top: 0;
 }
 
 html.dark .lrn-featured-row .lrn-featured-card {
@@ -3059,6 +3076,8 @@ html.dark .lrn-featured-row .lrn-featured-card {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
+  flex: none;
   height: 110px;
   color: #334155;
 }
@@ -3074,7 +3093,6 @@ html.dark .lrn-featured-row .lrn-featured-card {
   align-items: flex-start;
   gap: .35rem;
   padding: .75rem .875rem .875rem;
-  flex: 1;
   min-width: 0;
 }
 
@@ -3083,6 +3101,8 @@ html.dark .lrn-featured-row .lrn-featured-card {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: .75rem;
+  /* Same shell as featured cards: size to content, never stretch. */
+  align-items: start;
 }
 
 .lrn-programs-grid .lrn-featured-card {

@@ -92,6 +92,25 @@ test('learn redesign renders the two-column layout with sidebar for guests', asy
   assert.doesNotMatch(html, /Ask AI/);
 });
 
+test('start here featured cards size to content with a full-width thumb (item 18)', () => {
+  const css = read('src/pages/LearnModePage.css');
+  const rule = (selector) => {
+    const match = css.match(new RegExp(selector.replace(/[.]/g, '\\.') + '\\s*\\{([^}]*)\\}'));
+    assert.ok(match, `missing CSS rule ${selector}`);
+    return match[1];
+  };
+  // Row must not stretch cards to the tallest card.
+  assert.match(rule('.lrn-featured-row'), /align-items:\s*start/);
+  assert.match(rule('.lrn-programs-grid'), /align-items:\s*start/);
+  // Card children stretch so the thumb band spans the card.
+  assert.match(rule('.lrn-featured-row .lrn-featured-card'), /align-items:\s*stretch/);
+  assert.match(rule('.lrn-featured-thumb'), /width:\s*100%/);
+  // Text is not pinned to the bottom of empty space.
+  assert.match(rule('.lrn-featured-row .lrn-featured-name'), /flex:\s*none/);
+  assert.match(rule('.lrn-featured-row .lrn-featured-meta'), /margin-top:\s*0/);
+  assert.doesNotMatch(rule('.lrn-featured-body'), /flex:\s*1/);
+});
+
 test('learn redesign renders all ten workspace tabs for a signed-in learner', async () => {
   const render = await renderWithUser(true);
   const html = render('/learn');
