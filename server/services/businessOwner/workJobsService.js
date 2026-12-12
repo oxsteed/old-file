@@ -401,7 +401,9 @@ async function setCrewTask(businessId, userId, appointmentId, memberId, body) {
 // 270
 async function respondAttendance(businessId, userId, appointmentId, body) {
   if (!['confirm', 'decline', 'check_in'].includes(body?.response)) invalid('response');
-  const { appt } = await workedAppointment(pool, businessId, appointmentId, userId);
+  // A1: the one path a declined crew member may still use, to change
+  // their own attendance response.
+  const { appt } = await workedAppointment(pool, businessId, appointmentId, userId, { allowDeclinedCrew: true });
   if (['completed', 'cancelled', 'no_show'].includes(appt.status)) fail(409, 'invalid_status_transition');
   if (body.response === 'check_in' && new Date(appt.start_time) - Date.now() > 2 * 36e5) fail(409, 'too_early_to_check_in');
   const value = { confirm: 'confirmed', decline: 'declined', check_in: 'checked_in' }[body.response];

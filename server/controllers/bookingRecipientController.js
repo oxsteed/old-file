@@ -580,9 +580,10 @@ exports.getChecklist = async (req, res) => {
     let admitted = party && ['booker', 'recipient', 'site_contact', 'helper'].includes(party.role);
     if (!admitted && booking.business_id && booking.business_appointment_id) {
       const { rows } = await pool.query(
+        // A1 (2026-12-12 Group 6 audit): declined crew lose checklist access.
         `SELECT 1 FROM business_appointments a WHERE a.id = $1 AND a.business_id = $2
            AND (a.staff_id = $3 OR EXISTS (SELECT 1 FROM business_appointment_crew c
-             WHERE c.appointment_id = a.id AND c.user_id = $3))`,
+             WHERE c.appointment_id = a.id AND c.user_id = $3 AND c.attendance <> 'declined'))`,
         [booking.business_appointment_id, booking.business_id, req.user?.id],
       );
       admitted = rows.length > 0;

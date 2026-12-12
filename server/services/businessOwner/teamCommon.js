@@ -17,12 +17,19 @@ async function isStaff(db, businessId, userId) {
   return rows.length > 0;
 }
 // The appointment, if the user works on it (assignee or crew) — else 404.
-async function workedAppointment(db, businessId, appointmentId, userId, { lock = false, allowManager = null } = {}) {
+// A1 (2026-12-12 Group 6 audit): declined crew no longer work the
+// appointment, so they lose notes/documents/handoff/checklist/progress
+// access. Only the attendance-response path passes allowDeclinedCrew, so
+// a declined member can still change their own response. A declined crew
+// member who is also a manager keeps manager access via allowManager.
+async function workedAppointment(db, businessId, appointmentId, userId, { lock = false, allowManager = null, allowDeclinedCrew = false } = {}) {
   const { rows: [a] } = await db.query(`SELECT a.*, s.name AS service_name FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
     WHERE a.id::text=$1 AND a.business_id=$2 ${lock ? 'FOR UPDATE OF a' : ''}`, [String(appointmentId), businessId]);
   if (!a) fail(404, 'not_found');
   if (String(a.staff_id) === String(userId)) return { appt: a, assignee: true };
-  const { rows: crew } = await db.query('SELECT role FROM business_appointment_crew WHERE appointment_id=$1 AND user_id=$2', [a.id, userId]);
+  const { rows: crew } = await db.query(
+    `SELECT role FROM business_appointment_crew WHERE appointment_id=$1 AND user_id=$2 ${allowDeclinedCrew ? '' : "AND attendance <> 'declined'"}`,
+    [a.id, userId]);
   if (crew.length) return { appt: a, assignee: false, crewRole: crew[0].role };
   if (allowManager) return { appt: a, assignee: false, manager: true };
   fail(404, 'not_found');

@@ -39,9 +39,12 @@ function isParticipant(job, userId) {
     || (job.assigned_helper_id && String(job.assigned_helper_id) === String(userId));
 }
 
-// D-1864 (G5-R25): admission for the job exception surface. Participants
-// plus business members linked to the job (task, business booking, or the
-// job's business via the assigned helper). Async because the link check
+// D-1864 (G5-R25), narrowed by B-6 (2026-12-12 Group 6 audit):
+// admission for the job exception surface. Participants (client,
+// assigned helper) plus business members actually linked to the job
+// (task assignee, booking/appointment crew) or managing it with
+// jobs.view_all, membership expiry checked. Ordinary members of the
+// helper's business are not admitted. Async because the link check
 // reads the database.
 async function isAdmitted(job, userId) {
   if (isParticipant(job, userId)) return true;
@@ -56,7 +59,10 @@ async function resolveRoutedTo(job, raiserId) {
   if (job.assigned_helper_id && String(job.assigned_helper_id) === String(raiserId)) {
     const { rows: [m] } = await pool.query(
       `SELECT b.user_id FROM business_members bm JOIN businesses b ON b.id = bm.business_id
-        WHERE bm.member_id = $1 AND bm.status = 'active' AND b.deleted_at IS NULL AND b.is_active = TRUE
+        WHERE bm.member_id = $1 AND bm.status = 'active' AND bm.member_id IS NOT NULL
+          AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+          AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
+          AND b.deleted_at IS NULL AND b.is_active = TRUE
         ORDER BY bm.accepted_at ASC NULLS LAST, bm.id ASC LIMIT 1`,
       [raiserId],
     );
