@@ -12,7 +12,7 @@ const owner = require('./ownerService');
 const READINESS = ['uniform_ready', 'hands_washed', 'station_stocked', 'handoff_read'];
 const PACK = ['items_verified', 'sauces_utensils', 'drinks', 'sealed', 'label_applied'];
 const OPEN_ORDER = `('received','accepted','preparing','ready')`;
-const url = (r, tab = 'shift') => `/restaurants/${r}/portal?tab=${tab}`;
+const url = (r, tab = 'shift') => (tab === 'kitchen' ? `/restaurants/kitchen/${r}` : `/restaurants/${r}/portal?tab=${tab}`);
 // NEW-3/B2: shift surfaces that read or write order/kitchen state require a
 // catalog permission, not mere restaurant membership (mirrors D-2050 ops).
 const needAny = (c, codes) => { if (!codes.some(code => can(c, code))) fail(403, 'permission_required', `Requires ${codes.join(' or ')}`); };

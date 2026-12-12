@@ -125,7 +125,7 @@ describe('cons G8-12 ready gate and G8-2/G8-15 notification legs', () => {
     expect(merchant).toContain("options.action = 'mark_ready'");
     const food = read('server/controllers/foodController.js');
     expect(food).toContain('cons G8-12');
-    expect(food).toContain("foi.kitchen_status <> 'queued'");
+    expect(food).toContain("engaged.kitchen_status <> 'queued'");
   });
   test('case outbox dispatcher and late sweeper are scheduled', () => {
     const { SCHEDULED_WORKERS } = require('../workers/scheduledWorkerSchedule');

@@ -104,6 +104,8 @@ const REVIEWED = {
   'services/businessOwner/expansionService.js': BUSINESS_LEVEL,
   'services/businessOwner/performanceService.js': BUSINESS_LEVEL,
   'services/businessOwner/workLeaveService.js': CUSTOMER_OR_SELF,
+  'services/restaurantLateOrderAlerts.js': SYSTEM_JOB,
+  'services/restaurantSupportNotificationDispatch.js': SYSTEM_JOB,
   'services/restaurantPersona/ownerService.js': 'store-scoped through restaurantPersona/access storeIds()/location() (getLocationScope + assertLocationAccess); cross-store reports are owner/manager role-gated',
   'controllers/restaurantHelpController.js': 'restaurant-level support requests gated by requireRestaurantAccess + support permissions; location_id is optional context added in 20261123210000',
   'services/businessOwner/workStartService.js': CUSTOMER_OR_SELF,

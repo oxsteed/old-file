@@ -8297,7 +8297,7 @@ exports.performKitchenItemAction = async (req, res, next) => {
           await notify(m.user_id, 'restaurant_order_issue_escalated',
             { queue: String(result.order?.queue_number || result.order?.id || '') },
             `restaurant_kitchen_problem:${result.event.id}:${m.user_id}`,
-            `/restaurants/${restaurantId}/portal?tab=kitchen`);
+            `/restaurants/kitchen/${restaurantId}`);
         }
       } catch { /* the problem state itself is already committed */ }
     }
@@ -8637,27 +8637,21 @@ exports.upsertKitchenStation = async (req, res, next) => {
     // not a bare flag flip. It requires the reopening checklist (cleaned,
     // tested, temperature ok, staffed) attested in the same request; a
     // brand-new station and edits to an already-active station do not.
+    // One statement: the upsert only fires when the gate passes, and a
+    // refused reopening returns no row.
     const wantsActive = req.body.isActive !== false && req.body.is_active !== false;
-    if (wantsActive) {
-      const { rows: [existingStation] } = await pool.query(
-        'SELECT id, is_active FROM restaurant_kitchen_stations WHERE restaurant_id = $1 AND name = $2',
-        [restaurantId, name]
-      );
-      if (existingStation && !existingStation.is_active) {
-        const checks = req.body.reopeningChecks || req.body.reopening_checks || {};
-        const missing = ['cleaned', 'tested', 'temperature_ok', 'staffed'].filter((k) => checks[k] !== true);
-        if (missing.length) {
-          throw new AppError(
-            `Complete the station reopening check before reactivating: ${missing.join(', ')}`,
-            409, 'station_reopening_checks_incomplete', { missing }
-          );
-        }
-      }
-    }
+    const reopeningChecks = req.body.reopeningChecks || req.body.reopening_checks || {};
+    const missingChecks = ['cleaned', 'tested', 'temperature_ok', 'staffed'].filter((k) => reopeningChecks[k] !== true);
     const { rows: [station] } = await pool.query(
-      `INSERT INTO restaurant_kitchen_stations
+      `WITH existing AS (
+         SELECT is_active FROM restaurant_kitchen_stations
+          WHERE restaurant_id = $1 AND name = $2
+       )
+       INSERT INTO restaurant_kitchen_stations
          (restaurant_id, name, device_id, printer_config, is_active, created_by, location_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       SELECT $1,$2,$3,$4,$5,$6,$7
+        WHERE NOT ($5 = TRUE AND $8 = FALSE
+                   AND EXISTS (SELECT 1 FROM existing WHERE is_active = FALSE))
        ON CONFLICT (restaurant_id, name)
        DO UPDATE SET device_id = COALESCE(EXCLUDED.device_id, restaurant_kitchen_stations.device_id),
                      printer_config = EXCLUDED.printer_config,
@@ -8669,11 +8663,18 @@ exports.upsertKitchenStation = async (req, res, next) => {
         name,
         deviceId,
         safeJson(req.body.printerConfig || req.body.printer_config),
-        req.body.isActive !== false && req.body.is_active !== false,
+        wantsActive,
         req.user.id,
         locationId,
+        missingChecks.length === 0,
       ]
     );
+    if (!station) {
+      throw new AppError(
+        `Complete the station reopening check before reactivating: ${missingChecks.join(', ')}`,
+        409, 'station_reopening_checks_incomplete', { missing: missingChecks }
+      );
+    }
     res.status(201).json({ station });
   } catch (err) {
     next(err);
