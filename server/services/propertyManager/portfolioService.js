@@ -6,6 +6,7 @@ const { maskEmail } = require('../../utils/directQuote');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, isoDate, notify, ownerOf } = require('../businessOwner/common');
 const { canReadBusinessFinance } = require('../../utils/businessOwnership');
+const { csvCell: sharedCsvCell } = require('../../utils/csv');
 const { ACTIVE_ASSIGNMENT, cents, oneOf, property, propertyAccess } = require('./access');
 
 const TYPES = ['single_family', 'multi_family', 'condo', 'commercial', 'mixed_use', 'other'];
@@ -13,6 +14,42 @@ const AREA_KINDS = ['lobby', 'laundry', 'parking', 'grounds', 'roof', 'mechanica
 const ROLES = ['manager', 'building_staff', 'coverage', 'unit_contact'];
 const OPEN_REQ = `status NOT IN ('completed','cancelled','rejected')`;
 const url = (b) => `/business/${b}/workspace/maintenance`; // Dec 2 B1 (S9): was /workspace?tab=properties; the tab is 'maintenance' and it reads no property param
+// F-A6/B-6 (2026-12-12 audit): budget, reserve and the approval
+// threshold are finance data. Reads null them for callers without
+// finance read, mirroring the profile history cost strip (D-1821).
+const FINANCE_FIELDS = ['monthly_budget_cents', 'reserve_target_cents', 'reserve_balance_cents', 'approval_threshold_cents'];
+const stripFinance = (row) => { const out = { ...row }; for (const k of FINANCE_FIELDS) if (k in out) out[k] = null; return out; };
+// B-5: expire the pending business-member invite behind each ended
+// assignment, unless another live assignment still depends on that
+// invite (the endAssignment pattern, shared by archive, transfer and
+// revoke so an invitee cannot join after their grant is gone).
+async function expireInvitesForEnded(db, businessId, endedRows) {
+  let expired = 0; const seen = new Set();
+  for (const a of endedRows || []) {
+    if (!a.invite_email && !a.user_id) continue;
+    const key = `${(a.invite_email || '').toLowerCase()}|${a.user_id || ''}`;
+    if (seen.has(key)) continue; seen.add(key);
+    const { rows: deps } = await db.query(`SELECT 1 FROM property_staff_assignments WHERE business_id=$1 AND status IN ('active','invited')
+      AND ((invite_email IS NOT NULL AND $2::text IS NOT NULL AND LOWER(invite_email)=LOWER($2)) OR (user_id IS NOT NULL AND $3::uuid IS NOT NULL AND user_id=$3)) LIMIT 1`,
+      [businessId, a.invite_email, a.user_id]);
+    if (deps.length) continue;
+    const { rows } = await db.query(`UPDATE business_members SET status='expired' WHERE business_id=$1 AND status='pending'
+      AND ((invite_email IS NOT NULL AND $2::text IS NOT NULL AND LOWER(invite_email)=LOWER($2)) OR (member_id IS NOT NULL AND $3::uuid IS NOT NULL AND member_id=$3)) RETURNING id`,
+      [businessId, a.invite_email, a.user_id]);
+    expired += rows.length;
+  }
+  return expired;
+}
+// F-A1: only the business owner may name or change the property owner
+// (the approver). A manager naming themselves would self-approve spend.
+async function assertOwnerOnlyOwnerChange(db, businessId, actor, role) {
+  if (role === 'owner') return;
+  if (actor) {
+    const { rows: [biz] } = await db.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
+    if (biz && String(biz.user_id) === String(actor)) return;
+  }
+  fail(403, 'owner_user_id_owner_only');
+}
 
 // 301 portfolio dashboard (admins see all; assigned staff see their properties)
 async function portfolio(businessId, user, role, { archived = false } = {}) {
@@ -30,10 +67,11 @@ async function portfolio(businessId, user, role, { archived = false } = {}) {
       (SELECT string_agg(DISTINCT COALESCE(NULLIF(TRIM(CONCAT(us.first_name,' ',us.last_name)),''),'?'), ', ') FROM property_staff_assignments a JOIN users us ON us.id=a.user_id
          WHERE a.property_id=p.id AND a.role='manager' AND ${ACTIVE_ASSIGNMENT}) AS managers
     FROM properties p WHERE p.business_id=$1 AND p.status = $2
-      AND ($3::boolean OR EXISTS (SELECT 1 FROM property_staff_assignments a WHERE a.property_id=p.id AND a.user_id=$4 AND ${ACTIVE_ASSIGNMENT}))
+      AND ($3::boolean OR EXISTS (SELECT 1 FROM property_staff_assignments a WHERE a.property_id=p.id AND a.business_id=p.business_id AND a.user_id=$4 AND ${ACTIVE_ASSIGNMENT}))
     ORDER BY p.label`, [businessId, archived ? 'archived' : 'active', admin, user]);
   const totals = rows.reduce((t, r) => { for (const k of ['units', 'vacant', 'open_requests', 'urgent_requests', 'pending_approvals', 'overdue_maintenance', 'open_incidents']) t[k] = (t[k] || 0) + r[k]; return t; }, { properties: rows.length });
-  return { properties: rows, totals, can_manage: admin };
+  const canReadFinance = await canReadBusinessFinance(user, businessId);
+  return { properties: canReadFinance ? rows : rows.map(stripFinance), totals, can_manage: admin };
 }
 function profileFields(body, partial) {
   const out = {};
@@ -45,12 +83,19 @@ function profileFields(body, partial) {
   if (body.property_type !== undefined) out.property_type = oneOf(body.property_type, TYPES, 'property_type', null);
   if (body.owner_name !== undefined) out.owner_name = text(body.owner_name, 160, { required: false });
   if (body.notes !== undefined) out.notes = text(body.notes, 4000, { required: false });
-  for (const k of ['approval_threshold_cents', 'monthly_budget_cents', 'reserve_target_cents']) if (body[k] !== undefined) out[k] = cents(body[k], k);
+  // F-A1: a null threshold disables the spending approval gate, so it
+  // is rejected outright; budget and reserve target may still clear.
+  if (body.approval_threshold_cents !== undefined) {
+    if (body.approval_threshold_cents == null || body.approval_threshold_cents === '') invalid('approval_threshold_cents');
+    out.approval_threshold_cents = cents(body.approval_threshold_cents, 'approval_threshold_cents', { required: true });
+  }
+  for (const k of ['monthly_budget_cents', 'reserve_target_cents']) if (body[k] !== undefined) out[k] = cents(body[k], k);
   if (body.owner_user_id !== undefined) out.owner_user_id = body.owner_user_id ? uuid(body.owner_user_id, 'owner_user_id') : null;
   return out;
 }
-async function createProperty(businessId, user, body) {
+async function createProperty(businessId, user, body, role = null) {
   const f = profileFields(body || {}, false);
+  if (f.owner_user_id) await assertOwnerOnlyOwnerChange(pool, businessId, user, role);
   // D-1850: the free balance edit is gone (updateProperty can no longer
   // set reserve_balance_cents), but creating a property may still carry an
   // initial balance: it is recorded as one opening contribution with
@@ -71,12 +116,18 @@ async function createProperty(businessId, user, body) {
     return p;
   });
 }
-async function updateProperty(businessId, propertyId, body) {
+async function updateProperty(businessId, propertyId, body, actor = null, role = null) {
   const f = profileFields(body || {}, true);
-  if (f.owner_user_id) { const { rows } = await pool.query('SELECT 1 FROM users WHERE id=$1', [f.owner_user_id]); if (!rows.length) invalid('owner_user_id'); }
   const keys = Object.keys(f);
   if (!keys.length) invalid();
-  await property(pool, businessId, propertyId);
+  const current = await property(pool, businessId, propertyId);
+  // F-A1: changing the approver is owner-only. Resending the current
+  // value is not a change. With no actor supplied this fails closed;
+  // the route must pass the caller (see coordinator wiring note).
+  if ('owner_user_id' in f && String(f.owner_user_id || '') !== String(current.owner_user_id || '')) {
+    await assertOwnerOnlyOwnerChange(pool, businessId, actor, role);
+  }
+  if (f.owner_user_id) { const { rows } = await pool.query('SELECT 1 FROM users WHERE id=$1', [f.owner_user_id]); if (!rows.length) invalid('owner_user_id'); }
   const { rows: [p] } = await pool.query(`UPDATE properties SET ${keys.map((k, i) => `${k}=$${i + 3}`).join(',')}, updated_at=NOW() WHERE id=$1 AND business_id=$2 RETURNING *`, [propertyId, businessId, ...keys.map(k => f[k])]);
   return p;
 }
@@ -86,21 +137,29 @@ async function profile(businessId, propertyId, user, role, query = {}) {
   // G6-8 (slice E): history pages; default page size preserved at 100.
   const historyLimit = Math.min(Math.max(Number(query.history_limit) || 100, 1), 100);
   const historyOffset = Math.max(Number(query.history_offset) || 0, 0);
+  // F-A8: unit-contact scope applies in SQL before LIMIT/OFFSET and to
+  // the count, so pages are full and the total never reveals other
+  // units' volume. unitIds come from the caller's own assignments.
+  const unitOnly = !admin && roles.length > 0 && roles.every(r => r === 'unit_contact');
+  const unitIdList = [...new Set((unitIds || []).map(String))];
   const [units, areas, assignments, historyRows, historyTotal] = await Promise.all([
     pool.query(`SELECT id, unit_label, property_type, occupancy_status, contact_name, contact_phone, contact_email, access_summary, priority_tier FROM property_portfolio_units WHERE property_id=$1 ORDER BY unit_label`, [p.id]),
     pool.query('SELECT id, name, kind, access_notes, archived_at FROM property_common_areas WHERE property_id=$1 AND archived_at IS NULL ORDER BY name', [p.id]),
     pool.query(`SELECT a.id, a.role, a.unit_id, a.user_id, a.contact_name, a.contact_email, a.contact_phone, a.status, a.invite_email, a.starts_at, a.ends_at, a.reviewed_at,
         NULLIF(TRIM(CONCAT(us.first_name,' ',us.last_name)),'') AS user_name FROM property_staff_assignments a LEFT JOIN users us ON us.id=a.user_id
-        WHERE a.property_id=$1 AND ((a.status='active' AND a.starts_at <= NOW() AND (a.ends_at IS NULL OR a.ends_at > NOW())) OR (a.status='invited' AND $2::boolean)) ORDER BY a.role, a.created_at`, [p.id, admin]),
-    pool.query(`SELECT id, title, status, urgency, issue_category, unit_id, unit_label, created_at, status_updated_at, actual_cost FROM property_maintenance_requests WHERE property_id=$1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`, [p.id, historyLimit, historyOffset]),
-    pool.query(`SELECT COUNT(*)::int n FROM property_maintenance_requests WHERE property_id=$1`, [p.id]),
+        WHERE a.property_id=$1 AND a.business_id=$3 AND ((a.status='active' AND a.starts_at <= NOW() AND (a.ends_at IS NULL OR a.ends_at > NOW())) OR (a.status='invited' AND $2::boolean)) ORDER BY a.role, a.created_at`, [p.id, admin, businessId]),
+    unitOnly
+      ? pool.query(`SELECT id, title, status, urgency, issue_category, unit_id, unit_label, created_at, status_updated_at, actual_cost FROM property_maintenance_requests WHERE property_id=$1 AND unit_id = ANY($4::uuid[]) ORDER BY created_at DESC LIMIT $2 OFFSET $3`, [p.id, historyLimit, historyOffset, unitIdList])
+      : pool.query(`SELECT id, title, status, urgency, issue_category, unit_id, unit_label, created_at, status_updated_at, actual_cost FROM property_maintenance_requests WHERE property_id=$1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`, [p.id, historyLimit, historyOffset]),
+    unitOnly
+      ? pool.query(`SELECT COUNT(*)::int n FROM property_maintenance_requests WHERE property_id=$1 AND unit_id = ANY($2::uuid[])`, [p.id, unitIdList])
+      : pool.query(`SELECT COUNT(*)::int n FROM property_maintenance_requests WHERE property_id=$1`, [p.id]),
   ]);
-  // D-1843: a unit-contact-only caller sees only their units and their
-  // units' requests; staff reads never carry finance data.
-  const unitOnly = !admin && roles.length > 0 && roles.every(r => r === 'unit_contact');
-  const unitSet = new Set((unitIds || []).map(String));
+  // D-1843: a unit-contact-only caller sees only their units; their
+  // history is already unit-scoped in SQL above (F-A8).
+  const unitSet = new Set(unitIdList);
   const visibleUnits = unitOnly ? units.rows.filter(u => unitSet.has(String(u.id))) : units.rows;
-  let visibleHistory = unitOnly ? historyRows.rows.filter(r => r.unit_id && unitSet.has(String(r.unit_id))) : historyRows.rows;
+  const visibleHistory = historyRows.rows;
   // G6-R42 (D-1821): actual_cost is finance data. A reader without
   // finance read sees the history with the cost nulled — the panel already
   // renders a null cost as a dash — mirroring the legacy list strip.
@@ -113,7 +172,11 @@ async function profile(businessId, propertyId, user, role, query = {}) {
   // code, and false for a manager with the codes denied.
   const canReadFinance = await canReadBusinessFinance(user, businessId);
   const history = canReadFinance ? visibleHistory : visibleHistory.map(r => ({ ...r, actual_cost: null }));
-  return { property: p, can_manage: admin, my_roles: roles, units: visibleUnits, common_areas: areas.rows, assignments: admin ? assignments.rows : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user), history, history_total: historyTotal.rows[0].n, history_limit: historyLimit, history_offset: historyOffset };
+  // F-A6/F-A1: the full property row carried budget, reserve, the
+  // approval threshold and the approver id to any assigned staff.
+  // Finance fields need finance read; the approver id is admin-only.
+  const visibleProperty = { ...(canReadFinance ? p : stripFinance(p)), ...(admin ? {} : { owner_user_id: null }) };
+  return { property: visibleProperty, can_manage: admin, my_roles: roles, units: visibleUnits, common_areas: areas.rows, assignments: admin ? assignments.rows : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user), history, history_total: historyTotal.rows[0].n, history_limit: historyLimit, history_offset: historyOffset };
 }
 async function archive(businessId, propertyId, user, body) {
   const reason = text(body?.reason, 500, { required: false });
@@ -122,11 +185,15 @@ async function archive(businessId, propertyId, user, body) {
     if (p.status === 'archived') fail(409, 'already_archived');
     const { rows: [open] } = await db.query(`SELECT COUNT(*)::int n FROM property_maintenance_requests WHERE property_id=$1 AND ${OPEN_REQ}`, [p.id]);
     if (open.n && !body?.force) fail(409, 'property_has_open_requests');
-    await db.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$2, end_reason='archived' WHERE property_id=$1 AND status='active'`, [p.id, user]);
+    // B-2/B-5: invited rows end too (distinct reason, so reinstate
+    // never activates a never-accepted invite) and their pending
+    // member invites expire with them.
+    const { rows: ended } = await db.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$2, end_reason=CASE WHEN status='invited' THEN 'archived_invited' ELSE 'archived' END WHERE property_id=$1 AND status IN ('active','invited') RETURNING invite_email, user_id`, [p.id, user]);
+    const invitesExpired = await expireInvitesForEnded(db, businessId, ended);
     const { rows: [out] } = await db.query(`UPDATE properties SET status='archived', archived_at=NOW(), archived_reason=$2, updated_at=NOW() WHERE id=$1 RETURNING *`, [p.id, reason]);
     // G6-R54 (slice E, D-1873): the force path reports how many open
     // requests it strands, so the console can confirm with the count.
-    return { ...out, open_requests: open.n };
+    return { ...out, open_requests: open.n, assignments_ended: ended.length, invites_expired: invitesExpired };
   });
 }
 async function restore(businessId, propertyId) {
@@ -321,16 +388,7 @@ async function endAssignment(businessId, assignmentId, actor, reason = 'removed'
   return withTransaction(pool, async db => {
     const { rows: [a] } = await db.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$3, end_reason=$4 WHERE id::text=$1 AND business_id=$2 AND status IN ('active','invited') RETURNING *`, [String(assignmentId), businessId, actor, reason]);
     if (!a) fail(404, 'not_found');
-    const { rows: deps } = await db.query(`SELECT 1 FROM property_staff_assignments WHERE business_id=$1 AND id<>$2 AND status IN ('active','invited')
-      AND ((invite_email IS NOT NULL AND $3::text IS NOT NULL AND LOWER(invite_email)=LOWER($3)) OR (user_id IS NOT NULL AND $4::uuid IS NOT NULL AND user_id=$4)) LIMIT 1`,
-      [businessId, a.id, a.invite_email, a.user_id]);
-    let invitesExpired = 0;
-    if (!deps.length && (a.invite_email || a.user_id)) {
-      const { rows: expired } = await db.query(`UPDATE business_members SET status='expired' WHERE business_id=$1 AND status='pending'
-        AND ((invite_email IS NOT NULL AND $2::text IS NOT NULL AND LOWER(invite_email)=LOWER($2)) OR (member_id IS NOT NULL AND $3::uuid IS NOT NULL AND member_id=$3)) RETURNING id`,
-        [businessId, a.invite_email, a.user_id]);
-      invitesExpired = expired.length;
-    }
+    const invitesExpired = await expireInvitesForEnded(db, businessId, [a]);
     return { ...a, invites_expired: invitesExpired };
   });
 }
@@ -346,7 +404,7 @@ async function accessReview(businessId) {
       (COALESCE(a.reviewed_at, a.created_at) < NOW() - INTERVAL '90 days') AS review_due,
       (SELECT COUNT(*)::int FROM property_keys k WHERE k.holder_user_id=a.user_id AND k.property_id=a.property_id AND k.status='out') AS keys_out
     FROM property_staff_assignments a JOIN properties p ON p.id=a.property_id LEFT JOIN users us ON us.id=a.user_id
-    WHERE a.business_id=$1 AND a.status IN ('active','invited') ORDER BY p.label, a.role`, [businessId]);
+    WHERE a.business_id=$1 AND p.business_id=$1 AND a.status IN ('active','invited') ORDER BY p.label, a.role`, [businessId]);
   return { assignments: rows, flagged: rows.filter(r => r.member_inactive || r.ending_soon || r.review_due).length };
 }
 async function reviewAssignment(businessId, assignmentId, actor, body) {
@@ -361,18 +419,19 @@ async function reviewAssignment(businessId, assignmentId, actor, body) {
 async function mine(businessId, user) {
   const { rows } = await pool.query(`SELECT p.id, p.label, p.address, array_agg(DISTINCT a.role) AS roles, MIN(a.ends_at) AS ends_at,
       (SELECT COUNT(*)::int FROM property_maintenance_requests r WHERE r.property_id=p.id AND r.${OPEN_REQ}) AS open_requests
-    FROM property_staff_assignments a JOIN properties p ON p.id=a.property_id WHERE a.business_id=$1 AND a.user_id=$2 AND ${ACTIVE_ASSIGNMENT} AND p.status='active'
+    FROM property_staff_assignments a JOIN properties p ON p.id=a.property_id WHERE a.business_id=$1 AND p.business_id=$1 AND a.user_id=$2 AND ${ACTIVE_ASSIGNMENT} AND p.status='active'
     GROUP BY p.id ORDER BY p.label`, [businessId, user]);
   return { properties: rows };
 }
 // 346, 348 handover export
-async function handoverExport(businessId, propertyId) {
+async function handoverExport(businessId, propertyId, { canReadFinance = false, userId = null } = {}) {
   const p = await property(pool, businessId, propertyId);
+  const finance = canReadFinance || (userId ? !!(await canReadBusinessFinance(userId, businessId)) : false);
   const q = (sql) => pool.query(sql, [p.id]).then(r => r.rows);
   const [units, areas, assignments, open, schedules, keys, incidents, vendors] = await Promise.all([
     q('SELECT unit_label, occupancy_status, contact_name, contact_phone, contact_email, access_summary FROM property_portfolio_units WHERE property_id=$1 ORDER BY unit_label'),
     q('SELECT name, kind, access_notes FROM property_common_areas WHERE property_id=$1 AND archived_at IS NULL'),
-    q(`SELECT a.role, a.contact_name, a.contact_phone, a.ends_at, NULLIF(TRIM(CONCAT(us.first_name,' ',us.last_name)),'') AS user_name FROM property_staff_assignments a LEFT JOIN users us ON us.id=a.user_id WHERE a.property_id=$1 AND ${ACTIVE_ASSIGNMENT}`),
+    pool.query(`SELECT a.role, a.contact_name, a.contact_phone, a.ends_at, NULLIF(TRIM(CONCAT(us.first_name,' ',us.last_name)),'') AS user_name FROM property_staff_assignments a LEFT JOIN users us ON us.id=a.user_id WHERE a.property_id=$1 AND a.business_id=$2 AND ${ACTIVE_ASSIGNMENT}`, [p.id, businessId]).then(r => r.rows),
     q(`SELECT id, title, status, urgency, unit_label, vendor_name, scheduled_start_at, created_at FROM property_maintenance_requests WHERE property_id=$1 AND ${OPEN_REQ} ORDER BY created_at`),
     q('SELECT kind, title, equipment_name, next_due_on, interval_days, months FROM property_maintenance_schedules WHERE property_id=$1 AND active ORDER BY next_due_on'),
     q('SELECT label, status, holder_name, due_back_at FROM property_keys WHERE property_id=$1 ORDER BY label'),
@@ -381,20 +440,23 @@ async function handoverExport(businessId, propertyId) {
         SELECT o.vendor_id FROM property_work_orders o JOIN property_maintenance_requests r ON r.id=o.request_id WHERE r.property_id=$1
         UNION SELECT s.vendor_id FROM property_maintenance_schedules s WHERE s.property_id=$1 AND s.vendor_id IS NOT NULL)`),
   ]);
-  return { generated_at: new Date().toISOString(), property: { label: p.label, address: p.address, city: p.address_city, type: p.property_type, owner_name: p.owner_name, notes: p.notes },
+  return { generated_at: new Date().toISOString(), property: { label: p.label, address: p.address, city: p.address_city, type: p.property_type, owner_name: p.owner_name, notes: p.notes,
+      ...(finance ? { monthly_budget_cents: p.monthly_budget_cents, reserve_target_cents: p.reserve_target_cents, reserve_balance_cents: p.reserve_balance_cents, approval_threshold_cents: p.approval_threshold_cents } : {}) },
     units, common_areas: areas, assignments, open_requests: open, schedules, keys, open_incidents: incidents, vendor_contacts: vendors };
 }
 // 347 reassignment: end current managers, add the new one, tell both
 async function reassign(businessId, propertyId, actor, body) {
   const to = uuid(body?.to_user_id, 'to_user_id');
   const p = await property(pool, businessId, propertyId);
-  const { rows: prev } = await pool.query(`SELECT a.id, a.user_id FROM property_staff_assignments a WHERE a.property_id=$1 AND a.role='manager' AND a.status='active'`, [p.id]);
+  // B-2: an invited manager survives no reassign; ending the row also
+  // expires the pending member invite behind it (endAssignment, B-5).
+  const { rows: prev } = await pool.query(`SELECT a.id, a.user_id, a.status FROM property_staff_assignments a WHERE a.property_id=$1 AND a.business_id=$2 AND a.role='manager' AND a.status IN ('active','invited')`, [p.id, businessId]);
   const created = await assign(businessId, propertyId, actor, { role: 'manager', user_id: to }).catch(e => { if (e.code === 'already_assigned') return null; throw e; });
   for (const a of prev.filter(x => String(x.user_id) !== to)) {
     await endAssignment(businessId, a.id, actor, 'reassigned');
-    await notify(a.user_id, 'property_manager_changed', { property: p.label }, `property_manager_changed:${a.id}`, url(businessId));
+    if (a.user_id) await notify(a.user_id, 'property_manager_changed', { property: p.label }, `property_manager_changed:${a.id}`, url(businessId));
   }
-  return { assignment: created, ended: prev.filter(x => String(x.user_id) !== to).length, handover: await handoverExport(businessId, propertyId) };
+  return { assignment: created, ended: prev.filter(x => String(x.user_id) !== to).length, handover: await handoverExport(businessId, propertyId, { userId: actor }) };
 }
 // 349 tell occupants (requesters with accounts) who to contact now
 async function notifyOccupants(businessId, propertyId, actor) {
@@ -442,17 +504,28 @@ async function transferProperty(businessId, propertyId, actor, body) {
       if (!String(body?.handover_note || '').trim()) fail(409, 'transfer_needs_confirmation');
       handoverNote = text(body?.handover_note, 2000);
     }
-    const { rows: vendors } = await db.query(`SELECT DISTINCT v.name, v.trade, v.contact_name, v.phone, v.email, v.license_number, v.status FROM property_vendors v WHERE v.id IN (
+    const { rows: vendors } = await db.query(`SELECT DISTINCT v.name, v.id, v.trade, v.contact_name, v.phone, v.email, v.license_number, v.status, v.insurance_expires_on, v.notes FROM property_vendors v WHERE v.id IN (
         SELECT o.vendor_id FROM property_work_orders o JOIN property_maintenance_requests r ON r.id=o.request_id WHERE r.property_id=$1
+        UNION SELECT q.vendor_id FROM property_work_quotes q JOIN property_maintenance_requests r ON r.id=q.request_id WHERE r.property_id=$1
+        UNION SELECT i.vendor_id FROM property_vendor_invoices i WHERE i.property_id=$1 OR i.work_order_id IN (SELECT o.id FROM property_work_orders o JOIN property_maintenance_requests r ON r.id=o.request_id WHERE r.property_id=$1)
         UNION SELECT s.vendor_id FROM property_maintenance_schedules s WHERE s.property_id=$1 AND s.vendor_id IS NOT NULL)`, [p.id]);
     let vendorsCarried = 0;
+    // B-3: build the old to new vendor id map so every vendor FK on the
+    // moved rows points at the target business's directory row, not the
+    // source business's. Insurance expiry carries with the contact.
+    const vendorMap = new Map();
     for (const v of vendors) {
-      const { rows: [ex] } = await db.query('SELECT 1 FROM property_vendors WHERE business_id=$1 AND LOWER(name)=LOWER($2) AND COALESCE(email,\'\')=COALESCE($3,\'\') LIMIT 1', [toBusinessId, v.name, v.email]);
-      if (ex) continue;
+      const { rows: [ex] } = await db.query('SELECT id FROM property_vendors WHERE business_id=$1 AND LOWER(name)=LOWER($2) AND COALESCE(email,\'\')=COALESCE($3,\'\') LIMIT 1', [toBusinessId, v.name, v.email]);
+      if (ex) {
+        vendorMap.set(v.id, ex.id);
+        if (v.insurance_expires_on) await db.query('UPDATE property_vendors SET insurance_expires_on=COALESCE(insurance_expires_on,$2) WHERE id=$1 AND business_id=$3', [ex.id, v.insurance_expires_on, toBusinessId]);
+        continue;
+      }
       // G6-R5 (slice E): carry the vendor's own status; a pending vendor
       // must not be laundered to 'approved' by the move.
-      await db.query(`INSERT INTO property_vendors(business_id, created_by, name, trade, contact_name, phone, email, license_number, status)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [toBusinessId, actor, v.name, v.trade, v.contact_name, v.phone, v.email, v.license_number, v.status]);
+      const { rows: [created] } = await db.query(`INSERT INTO property_vendors(business_id, created_by, name, trade, contact_name, phone, email, license_number, status, insurance_expires_on, notes)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, [toBusinessId, actor, v.name, v.trade, v.contact_name, v.phone, v.email, v.license_number, v.status, v.insurance_expires_on, v.notes]);
+      if (created) vendorMap.set(v.id, created.id);
       vendorsCarried += 1;
     }
     const moved = {};
@@ -471,28 +544,37 @@ async function transferProperty(businessId, propertyId, actor, body) {
     await move('common_areas', 'UPDATE property_common_areas SET business_id=$2 WHERE property_id=$1', [p.id, toBusinessId]);
     await move('entry_records', `UPDATE property_entry_records SET business_id=$2 WHERE request_id IN (SELECT id FROM property_maintenance_requests WHERE property_id=$1)`, [p.id, toBusinessId]);
     await move('compliance_records', `UPDATE property_compliance_records SET business_id=$2 WHERE unit_id IN (SELECT id FROM property_portfolio_units WHERE property_id=$1)`, [p.id, toBusinessId]);
-    moved.assignments_ended = (await db.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$2, end_reason='transferred' WHERE property_id=$1 AND status='active'`, [p.id, actor])).rowCount;
-    return { property_id: p.id, property_label: p.label, from_business_id: businessId, from_owner_id: from.user_id, to_business_id: toBusinessId, to_owner_id: to.user_id, moved, vendors_carried: vendorsCarried, jobs_carried: jobsCarried, handover_note: handoverNote };
+    for (const [oldVendorId, newVendorId] of vendorMap) {
+      await db.query('UPDATE property_maintenance_schedules SET vendor_id=$2 WHERE property_id=$1 AND vendor_id=$3', [p.id, newVendorId, oldVendorId]);
+      await db.query(`UPDATE property_work_orders SET vendor_id=$2 WHERE vendor_id=$3 AND request_id IN (SELECT id FROM property_maintenance_requests WHERE property_id=$1)`, [p.id, newVendorId, oldVendorId]);
+      await db.query(`UPDATE property_work_quotes SET vendor_id=$2 WHERE vendor_id=$3 AND request_id IN (SELECT id FROM property_maintenance_requests WHERE property_id=$1)`, [p.id, newVendorId, oldVendorId]);
+      await db.query(`UPDATE property_vendor_invoices SET vendor_id=$2 WHERE vendor_id=$3 AND (property_id=$1 OR work_order_id IN (SELECT id FROM property_work_orders WHERE request_id IN (SELECT id FROM property_maintenance_requests WHERE property_id=$1)))`, [p.id, newVendorId, oldVendorId]);
+    }
+    // B-2/B-5: invited assignments end with active ones and their
+    // pending member invites expire in the source business.
+    const { rows: endedAssignments } = await db.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$2, end_reason='transferred' WHERE property_id=$1 AND status IN ('active','invited') RETURNING invite_email, user_id`, [p.id, actor]);
+    moved.assignments_ended = endedAssignments.length;
+    moved.invites_expired = await expireInvitesForEnded(db, businessId, endedAssignments);
+    return { property_id: p.id, property_label: p.label, from_business_id: businessId, from_owner_id: from.user_id, to_business_id: toBusinessId, to_owner_id: to.user_id, moved, vendors_carried: vendorsCarried, vendors_remapped: vendorMap.size, jobs_carried: jobsCarried, handover_note: handoverNote };
   });
   // D-1849: both businesses are notified (both owners are the caller by
   // the ownership check, so the two notices differ by direction).
   for (const [target, direction] of [[out.from_owner_id, 'out'], [out.to_owner_id, 'in']]) {
     await notify(target, 'property_transferred', { property: out.property_label, direction, jobs_carried: out.jobs_carried.length, handover_note: out.handover_note }, `property_transferred:${out.property_id}:${direction}:${out.to_business_id}`, url(out.to_business_id));
   }
-  return { ...out, handover: await handoverExport(toBusinessId, propertyId) };
+  return { ...out, handover: await handoverExport(toBusinessId, propertyId, { canReadFinance: true }) }; // actor owns both businesses
 }
 // 346 portfolio handover export (G6-13): the whole portfolio as JSON, or
 // CSV by section. JSON reuses handoverExport per property so the bundle
 // matches the per-property handover exactly, plus the full vendor
 // directory. CSV flattens one row per unit (properties without units get
 // one row); the vendors section flattens the directory.
-const csvCell = (v) => {
-  if (v == null) return '';
-  const s = String(v);
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
+// B-8: the shared cell helper neutralizes spreadsheet formula
+// injection (leading = + - @, tab, CR) on user-controlled names.
+const csvCell = (v) => sharedCsvCell(v);
 const toCsv = (headers, rows) => [headers.map(csvCell).join(','), ...rows.map(r => r.map(csvCell).join(','))].join('\r\n');
-async function portfolioExport(businessId, { format = 'json', section = 'properties' } = {}) {
+async function portfolioExport(businessId, { format = 'json', section = 'properties', canReadFinance = false, userId = null } = {}) {
+  const finance = canReadFinance || (userId ? !!(await canReadBusinessFinance(userId, businessId)) : false);
   const fmt = format === 'csv' ? 'csv' : 'json';
   const sec = section === 'vendors' ? 'vendors' : 'properties';
   if (fmt === 'csv' && sec === 'vendors') {
@@ -504,7 +586,7 @@ async function portfolioExport(businessId, { format = 'json', section = 'propert
   }
   const { rows: props } = await pool.query(`SELECT id FROM properties WHERE business_id=$1 AND status='active' ORDER BY label`, [businessId]);
   const handovers = [];
-  for (const { id } of props) handovers.push(await handoverExport(businessId, id));
+  for (const { id } of props) handovers.push(await handoverExport(businessId, id, { canReadFinance: finance }));
   if (fmt === 'json') {
     const { rows: vendors } = await pool.query('SELECT * FROM property_vendors WHERE business_id=$1 ORDER BY name', [businessId]);
     return { contentType: 'application/json', body: { generated_at: new Date().toISOString(), properties: handovers, vendors } };
@@ -524,10 +606,24 @@ async function portfolioExport(businessId, { format = 'json', section = 'propert
 async function revokeAccess(businessId, propertyId, actor, body) {
   const userId = uuid(body?.user_id, 'user_id');
   const p = await property(pool, businessId, propertyId);
-  const { rows } = await pool.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$3, end_reason='revoked' WHERE property_id=$1 AND user_id=$2 AND status IN ('active','invited') RETURNING id`, [p.id, userId, actor]);
-  if (!rows.length) fail(404, 'not_found');
-  const { rows: keys } = await pool.query(`SELECT id, label, due_back_at FROM property_keys WHERE property_id=$1 AND holder_user_id=$2 AND status='out'`, [p.id, userId]);
-  await notify(userId, 'property_access_revoked', { property: p.label }, `property_access_revoked:${rows[0].id}`, null);
-  return { ended: rows.length, keys_to_recover: keys };
+  const out = await withTransaction(pool, async db => {
+    const { rows } = await db.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$3, end_reason='revoked' WHERE property_id=$1 AND user_id=$2 AND status IN ('active','invited') RETURNING id, invite_email, user_id, contact_name`, [p.id, userId, actor]);
+    if (!rows.length) fail(404, 'not_found');
+    // B-5: the pending member invite behind the grant expires too, so
+    // the invitee cannot still join as an employee.
+    const invitesExpired = await expireInvitesForEnded(db, businessId, rows);
+    // B-5: console check-outs often record holder_name only, so match
+    // keys by the person's name (account name and assignment contact
+    // names) as well as by holder_user_id.
+    const { rows: [person] } = await db.query('SELECT first_name, last_name FROM users WHERE id=$1', [userId]);
+    const names = [...new Set([person ? `${person.first_name || ''} ${person.last_name || ''}`.trim() : '', ...rows.map(r => r.contact_name || '')]
+      .map(n => n.trim().toLowerCase()).filter(Boolean))];
+    const { rows: keys } = await db.query(`SELECT id, label, due_back_at, holder_name FROM property_keys WHERE property_id=$1 AND status='out'
+      AND (holder_user_id=$2 OR LOWER(TRIM(holder_name)) = ANY($3::text[]))`, [p.id, userId, names]);
+    return { ended: rows.length, invites_expired: invitesExpired, keys_to_recover: keys, firstId: rows[0].id };
+  });
+  await notify(userId, 'property_access_revoked', { property: p.label }, `property_access_revoked:${out.firstId}`, null);
+  const { firstId, ...result } = out;
+  return result;
 }
 module.exports = { TYPES, portfolio, createProperty, updateProperty, profile, archive, restore, reinstateAssignments, deleteProperty, addUnit, addArea, archiveArea, assign, endAssignment, accessReview, reviewAssignment, mine, handoverExport, portfolioExport, transferProperty, reassign, notifyOccupants, revokeAccess, OPEN_REQ, ownerOf };
