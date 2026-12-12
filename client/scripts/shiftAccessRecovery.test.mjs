@@ -94,7 +94,7 @@ test('all 15 bizG56.shift keys exist non-empty in all five locales', () => {
     const catalog = JSON.parse(fs.readFileSync(
       new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
     const shift = catalog.bizG56.shift;
-    assert.equal(Object.keys(shift).length, 87, `${lang} must have 87 shift keys`);
+    assert.equal(Object.keys(shift).length, 101, `${lang} must have 101 shift keys`);
     for (const key of NEW_KEYS) {
       assert.equal(typeof shift[key], 'string', `${lang} bizG56.shift.${key} must exist`);
       assert.ok(shift[key].length > 0, `${lang} bizG56.shift.${key} must not be empty`);

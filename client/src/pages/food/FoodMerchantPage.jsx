@@ -713,6 +713,9 @@ function OrdersTab({ t, restaurant }) {
     const next = NEXT_STATUS[order.status];
     if (!next) return;
     const options = {};
+    // cons G8-12: Advance to ready goes through the same item/QC gate as
+    // the KDS mark-ready button.
+    if (next === 'ready') options.action = 'mark_ready';
     if (next === 'completed' && order.fulfillment_type === 'pickup' && !order.pickup_code_verified_at) {
       const code = window.prompt(t('food.merchant.pickupCodePrompt'));
       if (code?.trim()) {
