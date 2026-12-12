@@ -1414,6 +1414,21 @@ function DriverOnboarding({ t, profile, onRegistered, canRegister = true }) {
         <div className="delivery-icon-badge delivery-icon-badge--green"><Truck size={20} aria-hidden="true" /></div>
         <div><h2>{t('delivery.driver.title')}</h2><p>{t('delivery.driver.body')}</p></div>
       </div>
+      {/* Verification is part of approval; say so before submission,
+        not only in the pending panel afterwards. Kept outside the form
+        so the form's growth tracking stays non-private. */}
+      {(() => {
+        const diditStatus = user?.didit_status || 'pending';
+        const diditDone = diditStatus === 'verified' && isDiditVerificationFresh(user?.didit_verified_at);
+        return diditDone
+          ? <p className="delivery-estimate-defaults">{t('delivery.driver.diditDoneBody')}</p>
+          : (
+            <p className="delivery-estimate-defaults">
+              {t('delivery.driver.diditRequiredBody')}{' '}
+              <Link to="/verify-identity?returnTo=/delivery">{t('delivery.driver.diditStart')}</Link>
+            </p>
+          );
+      })()}
       <form className="delivery-form" onSubmit={submit} data-track="ui.2f5c44f3da.40">
         {!canRegister && <p className="delivery-alert delivery-alert--error" role="alert">{t('delivery.driver.driverAccessHint')}</p>}
         <fieldset className="delivery-form-fields" disabled={!canRegister}>
@@ -1467,20 +1482,6 @@ function DriverOnboarding({ t, profile, onRegistered, canRegister = true }) {
           <label><input type="checkbox" checked={form.perishableSupported} onChange={(event) => set('perishableSupported', event.target.checked)} data-track="ui.2f5c44f3da.43" /> {t('delivery.ui.perishableSupported')}</label>
         </div>
         <ServiceAreaFields t={t} area={area} onChange={setArea} />
-        {/* Identity verification is part of approval; say so before
-          submission, not only in the pending panel afterwards. */}
-        {(() => {
-          const diditStatus = user?.didit_status || 'pending';
-          const diditDone = diditStatus === 'verified' && isDiditVerificationFresh(user?.didit_verified_at);
-          return diditDone
-            ? <p className="delivery-estimate-defaults">{t('delivery.driver.diditDoneBody')}</p>
-            : (
-              <p className="delivery-estimate-defaults">
-                {t('delivery.driver.diditRequiredBody')}{' '}
-                <Link to="/verify-identity?returnTo=/delivery" data-track="ui.2f5c44f3da.46">{t('delivery.driver.diditStart')}</Link>
-              </p>
-            );
-        })()}
         <label className="delivery-check">
           <input type="checkbox" checked={form.insuranceAcknowledged} onChange={(event) => set('insuranceAcknowledged', event.target.checked)} data-track="ui.2f5c44f3da.44" />
           <span>{t('delivery.driver.insuranceAck')}</span>
