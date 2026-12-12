@@ -95,4 +95,20 @@ describeDb('Groups 5-6: owner oversight', () => {
     expect((await request(app).patch(`/api/businesses/${bizId}/owner/service-issues/${created.body.id}`).set(as(owner)).send({ status: 'dismissed', resolution: 'x', expectedVersion: 1 })).status).toBe(409);
     expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: customer, type: 'business_service_issue_resolved' }));
   });
+
+  // BOR-A3/A4 (D-2034): repeat-record money carries the business currency
+  // (never a hard-coded USD), and an unset business timezone buckets in
+  // UTC and says so instead of silently assuming America/New_York.
+  test('BOR-A3/A4: business currency and honest timezone', async () => {
+    await pool.query("UPDATE businesses SET currency_code='EUR', timezone='' WHERE id=$1", [bizId]);
+    const rep = await request(app).get(`/api/businesses/${bizId}/owner/repeat-customers`).set(as(owner));
+    expect(rep.body.currency_code).toBe('EUR');
+    const heat = await request(app).get(`/api/businesses/${bizId}/owner/schedule-heatmap?weeks=2`).set(as(owner));
+    expect(heat.body.timezone).toBe('UTC');
+    expect(heat.body.timezone_set).toBe(false);
+    await pool.query("UPDATE businesses SET timezone='Europe/Paris' WHERE id=$1", [bizId]);
+    const heat2 = await request(app).get(`/api/businesses/${bizId}/owner/schedule-heatmap?weeks=2`).set(as(owner));
+    expect(heat2.body.timezone).toBe('Europe/Paris');
+    expect(heat2.body.timezone_set).toBe(true);
+  });
 });

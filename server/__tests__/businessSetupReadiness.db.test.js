@@ -73,6 +73,34 @@ describeDb('BO-A5: Credit counts as launch-ready', () => {
     }
   });
 
+  // BOR-A2 (D-2032): the publish gate must not count a service the launch
+  // checklist would reject. A paused, under-described, unpriced or
+  // duration-less only service leaves nothing orderable, so publish stays
+  // blocked even with payouts ready.
+  test('BOR-A2: publish blocked when the only service is paused or unpublishable', async () => {
+    process.env.FEATURE_RAIL_CREDIT = 'true';
+    const svc = async (set) => pool.query(`UPDATE business_services SET ${set} WHERE business_id=$1`, [businessId]);
+    const serviceCheck = async () => (await loadBusinessSetupReadiness(pool, businessId)).checks.find((c) => c.id === 'service');
+    try {
+      await svc('paused_at = NOW(), paused_until = NULL');
+      expect(await serviceCheck()).toMatchObject({ complete: false, required: true });
+      expect((await loadBusinessSetupReadiness(pool, businessId)).readyToPublish).toBe(false);
+      const launch = await launchService.readiness(businessId);
+      expect(launch.status).not.toBe('ready_to_publish');
+      await svc('paused_at = NULL, description = $2'.replace('$2', "'Too short.'"));
+      expect((await serviceCheck()).complete).toBe(false);
+      await svc("description = 'A fixture service description that is long enough.', base_price_cents = 0, price = 0");
+      expect((await serviceCheck()).complete).toBe(false);
+      await svc('base_price_cents = 5000, duration_minutes = NULL, duration = NULL');
+      expect((await serviceCheck()).complete).toBe(false);
+      await svc('duration_minutes = 60');
+      expect((await serviceCheck()).complete).toBe(true);
+      expect((await loadBusinessSetupReadiness(pool, businessId)).readyToPublish).toBe(true);
+    } finally {
+      await svc("paused_at = NULL, paused_until = NULL, description = 'A fixture service description that is long enough.', base_price_cents = 5000, duration_minutes = 60");
+    }
+  });
+
   test('launch status agrees with the publish gate on the Credit rail', async () => {
     process.env.FEATURE_RAIL_CREDIT = 'true';
     const out = await launchService.readiness(businessId);

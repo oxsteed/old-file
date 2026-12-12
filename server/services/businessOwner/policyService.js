@@ -25,14 +25,27 @@ async function read(businessId) {
   const rules = await rulesRow(pool, businessId);
   const { rows: history } = await pool.query(`SELECT h.version, h.snapshot, h.created_at, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS actor_name
     FROM business_operating_policy_history h LEFT JOIN users u ON u.id=h.actor_id WHERE h.business_id=$1 ORDER BY h.version DESC LIMIT 50`, [businessId]);
-  const { rows: pending } = await pool.query(`SELECT 'expense' AS kind, e.id::text AS id, e.amount_cents, e.category AS label, e.created_at, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS requester
+  // BOR-B2 (D-2033): pending items carry enough detail to decide without
+  // leaving the inbox (quote client, line items, subtotal and tax;
+  // expense description and date), and past decisions read back below.
+  const { rows: pending } = await pool.query(`SELECT 'expense' AS kind, e.id::text AS id, e.amount_cents, e.category AS label, e.created_at, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS requester,
+        jsonb_build_object('description', e.description, 'expense_date', e.expense_date, 'notes', e.notes) AS detail
       FROM business_expenses e LEFT JOIN users u ON u.id=e.created_by WHERE e.business_id=$1 AND e.approval_status='pending'
     UNION ALL
-    SELECT 'quote', q.id::text, q.total_cents, q.title, q.created_at, TRIM(CONCAT(u.first_name,' ',u.last_name))
+    SELECT 'quote', q.id::text, q.total_cents, q.title, q.created_at, TRIM(CONCAT(u.first_name,' ',u.last_name)),
+        jsonb_build_object('client_name', q.client_name, 'line_items', q.line_items, 'subtotal_cents', q.subtotal_cents, 'tax_rate', q.tax_rate, 'valid_until', q.valid_until)
       FROM business_quotes q LEFT JOIN users u ON u.id=q.created_by
      WHERE q.business_id=$1 AND q.status='draft' AND $2::int IS NOT NULL AND q.total_cents > $2 AND (q.approved_total_cents IS DISTINCT FROM q.total_cents OR q.approved_by IS NULL OR q.approved_by = q.created_by)
     ORDER BY created_at DESC LIMIT 100`, [businessId, policy.quote_approval_cents]);
+  // D-2034 (BOR-B4): the inbox caps at 100; report the true pending count.
+  const { rows: [pt] } = await pool.query(`SELECT
+      (SELECT COUNT(*) FROM business_expenses WHERE business_id=$1 AND approval_status='pending')
+    + (SELECT COUNT(*) FROM business_quotes WHERE business_id=$1 AND status='draft' AND $2::int IS NOT NULL
+         AND total_cents > $2 AND (approved_total_cents IS DISTINCT FROM total_cents)) AS n`,
+    [businessId, policy.quote_approval_cents]);
   return {
+    pending_total: Number(pt.n),
+    decisions: await decisions(businessId),
     policy,
     cancellation: {
       notice_hours: rules?.cancellation_allowed_hours_before ?? 24,
@@ -118,12 +131,57 @@ async function assertQuoteSendAllowed(db, businessId, quoteId, role, perms, { to
     && String(q.approved_by) !== String(q.created_by ?? '');
   if (total > policy.quote_approval_cents && !recordedApproval) fail(409, 'quote_approval_required', 'This quote needs approval before it can be sent');
 }
-async function approveQuote(businessId, actorId, quoteId) {
+// BOR-B2 (D-2033): every approval decision writes a business_audit_log row
+// in the same transaction as the decision, so the history surface below
+// can never show a decision that did not happen or miss one that did.
+async function auditDecision(db, businessId, actorId, action, targetType, targetId, after) {
+  await db.query(`INSERT INTO business_audit_log(business_id, actor_user_id, actor_role, action, target_type, target_id, after_state)
+    VALUES($1,$2,NULL,$3,$4,$5,$6)`, [businessId, actorId, action, targetType, String(targetId), JSON.stringify(after)]);
+}
+async function decisions(businessId) {
+  const { rows } = await pool.query(`SELECT a.id, a.action, a.target_type AS kind, a.target_id, a.after_state, a.created_at,
+      TRIM(CONCAT(u.first_name,' ',u.last_name)) AS actor_name
+    FROM business_audit_log a LEFT JOIN users u ON u.id=a.actor_user_id
+   WHERE a.business_id=$1 AND a.action LIKE 'business.approval.%'
+   ORDER BY a.id DESC LIMIT 50`, [businessId]);
+  return rows.map(r => ({ id: r.id, kind: r.kind, target_id: r.target_id,
+    decision: r.action.split('_').pop(), amount_cents: r.after_state?.amount_cents ?? null,
+    label: r.after_state?.label ?? null, reason: r.after_state?.reason ?? null,
+    actor_name: r.actor_name, created_at: r.created_at }));
+}
+async function approveQuote(businessId, actorId, quoteId, body) {
   const id = int(quoteId, { min: 1, field: 'quote' });
-  const { rows: [q] } = await pool.query(`UPDATE business_quotes SET approved_by=$3, approved_at=NOW(), approved_total_cents=total_cents, updated_at=NOW()
-    WHERE id=$1 AND business_id=$2 AND status='draft' RETURNING id, total_cents, approved_total_cents, approved_at`, [id, businessId, actorId]);
-  if (!q) fail(404, 'not_found');
-  return q;
+  const note = text(body?.note, 500, { required: false });
+  return withTransaction(pool, async db => {
+    const { rows: [cur] } = await db.query("SELECT id, title, total_cents, created_by FROM business_quotes WHERE id=$1 AND business_id=$2 AND status='draft' FOR UPDATE", [id, businessId]);
+    if (!cur) fail(404, 'not_found');
+    // Self-approval never counts: the requester cannot be the approver,
+    // matching decideExpense. Someone else must approve, or the quote
+    // stays pending (fail closed).
+    if (cur.created_by && String(cur.created_by) === String(actorId)) fail(403, 'self_approval_forbidden', 'You cannot approve your own quote');
+    const { rows: [q] } = await db.query(`UPDATE business_quotes SET approved_by=$3, approved_at=NOW(), approved_total_cents=total_cents, updated_at=NOW()
+      WHERE id=$1 AND business_id=$2 RETURNING id, total_cents, approved_total_cents, approved_at`, [id, businessId, actorId]);
+    await auditDecision(db, businessId, actorId, 'business.approval.quote_approved', 'quote', id,
+      { amount_cents: Number(cur.total_cents), label: cur.title, reason: note });
+    return q;
+  }, 'business_quote_approve');
+}
+// Declining is the fail-closed direction, so the requester may also
+// decline their own draft; a reason is required either way and any prior
+// approval stamp is cleared so a revived quote cannot reuse it.
+async function declineQuote(businessId, actorId, quoteId, body) {
+  const id = int(quoteId, { min: 1, field: 'quote' });
+  const reason = text(body?.reason, 500);
+  return withTransaction(pool, async db => {
+    const { rows: [cur] } = await db.query("SELECT id, title, total_cents FROM business_quotes WHERE id=$1 AND business_id=$2 AND status='draft' FOR UPDATE", [id, businessId]);
+    if (!cur) fail(404, 'not_found');
+    const { rows: [q] } = await db.query(`UPDATE business_quotes SET status='declined', decline_reason=$3,
+        approved_by=NULL, approved_at=NULL, approved_total_cents=NULL, updated_at=NOW()
+      WHERE id=$1 AND business_id=$2 RETURNING id, status, decline_reason, total_cents`, [id, businessId, reason]);
+    await auditDecision(db, businessId, actorId, 'business.approval.quote_declined', 'quote', id,
+      { amount_cents: Number(cur.total_cents), label: cur.title, reason });
+    return q;
+  }, 'business_quote_decline');
 }
 // 226 expenses: a non-approver's expense above the threshold waits for approval.
 async function expenseStatusFor(businessId, role, perms, amountCents) {
@@ -135,10 +193,14 @@ async function decideExpense(businessId, actorId, expenseId, body) {
   const id = int(expenseId, { min: 1, field: 'expense' });
   if (!['approved', 'rejected'].includes(body?.decision)) invalid('decision');
   const note = text(body?.note, 500, { required: false });
-  const { rows: [e] } = await pool.query(`UPDATE business_expenses SET approval_status=$3, approved_by=$4, approval_decided_at=NOW(), approval_note=$5, updated_at=NOW()
-    WHERE id=$1 AND business_id=$2 AND approval_status='pending' AND created_by IS DISTINCT FROM $4 RETURNING *`, [id, businessId, body.decision, actorId, note]);
-  if (!e) fail(409, 'conflict');
-  return e;
+  return withTransaction(pool, async db => {
+    const { rows: [e] } = await db.query(`UPDATE business_expenses SET approval_status=$3, approved_by=$4, approval_decided_at=NOW(), approval_note=$5, updated_at=NOW()
+      WHERE id=$1 AND business_id=$2 AND approval_status='pending' AND created_by IS DISTINCT FROM $4 RETURNING *`, [id, businessId, body.decision, actorId, note]);
+    if (!e) fail(409, 'conflict');
+    await auditDecision(db, businessId, actorId, `business.approval.expense_${body.decision}`, 'expense', id,
+      { amount_cents: Number(e.amount_cents), label: e.category, reason: note });
+    return e;
+  }, 'business_expense_decision');
 }
 // 226 refunds: above the threshold only the owner may request a refund
 // (it still goes to OxSteed admin approval afterwards).
@@ -163,4 +225,4 @@ async function defaultFees(db, businessId) {
   return { fee: p.default_cancellation_fee_percent, noShow: p.no_show_fee_percent };
 }
 
-module.exports = { policyRow, read, update, assertQuoteSendAllowed, approveQuote, expenseStatusFor, decideExpense, assertRefundRequestAllowed, assertWorkStart, defaultFees };
+module.exports = { policyRow, read, update, assertQuoteSendAllowed, approveQuote, declineQuote, decisions, expenseStatusFor, decideExpense, assertRefundRequestAllowed, assertWorkStart, defaultFees };

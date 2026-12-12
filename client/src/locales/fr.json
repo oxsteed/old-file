@@ -51678,6 +51678,7 @@
       "date": "Date"
     },
     "errors": {
+      "self_approval_forbidden": "Vous ne pouvez pas approuver votre propre devis. Une autre personne doit l’approuver.",
       "saveError": "L’enregistrement a échoué. Réessayez.",
       "loadError": "Cette section n’a pas pu se charger.",
       "noAccess": "Vous n’avez pas accès à cette section.",
@@ -51877,6 +51878,7 @@
       "6": "Sam"
     },
     "oversight": {
+      "timezoneUnset": "Aucun fuseau horaire n’est défini pour l’entreprise, les heures sont donc en UTC. Définissez votre fuseau horaire dans les paramètres.",
       "title": "Superviser le travail",
       "openTitle": "Affectations ouvertes",
       "openNone": "Chaque visite à venir a un responsable.",
@@ -51955,6 +51957,7 @@
       "sent": "Envoyé. L’entreprise répondra ici."
     },
     "policies": {
+      "showingOf": "Affichage de {{shown}} sur {{total}}",
       "title": "Règles de l’entreprise",
       "ownerOnly": "Seul le propriétaire peut modifier ces règles.",
       "thresholds": "Seuils d’approbation",
@@ -51990,9 +51993,23 @@
       },
       "approve": "Approuver",
       "reject": "Refuser",
-      "history": "Historique des règles"
+      "history": "Historique des règles",
+      "decline": "Refuser",
+      "reason": "Motif (obligatoire pour refuser un devis)",
+      "decisions": "Décisions d’approbation",
+      "decisionsNone": "Aucune décision d’approbation pour le moment.",
+      "decision": {
+        "approved": "Approuvé",
+        "declined": "Refusé",
+        "rejected": "Refusé"
+      },
+      "client": "Client",
+      "subtotal": "Sous-total",
+      "tax": "Taxe",
+      "total": "Total"
     },
     "finance": {
+      "showingOf": "Affichage de {{shown}} sur {{total}}",
       "title": "Finances",
       "invoices": "Factures",
       "outstanding": "Impayé",
@@ -52130,7 +52147,7 @@
     "continuity": {
       "title": "Continuité",
       "transfer": "Transfert de propriété",
-      "transferHelp": "Confiez l'entreprise à l'un de vos responsables. Il doit accepter sous 7 jours. Vous restez responsable. Les entreprises avec un compte de versement sont vérifiées par OxSteed avant le changement.",
+      "transferHelp": "Confiez l'entreprise à l'un de vos responsables. Il doit accepter sous 7 jours. Votre accès prend fin à l’achèvement du transfert, sauf si le nouveau propriétaire vous invite à nouveau dans l’équipe. Les entreprises avec un compte de versement sont vérifiées par OxSteed avant le changement.",
       "newOwner": "Nouveau propriétaire",
       "confirmName": "Saisissez le nom de l'entreprise pour confirmer",
       "note": "Note",
@@ -52139,7 +52156,7 @@
       "transferTo": "À {{name}}",
       "expires": "expire",
       "transferForYou": "{{name}} souhaite vous nommer propriétaire de cette entreprise.",
-      "acceptConfirm": "Accepter la propriété ? Vous serez responsable de cette entreprise. Lors du transfert, les clés API et les jetons d'intégration de l'ancien propriétaire sont révoqués et les secrets de webhook sont renouvelés ; les nouveaux secrets vous sont affichés une seule fois.",
+      "acceptConfirm": "Accepter la propriété ? Vous serez responsable de cette entreprise. Lors du transfert, les clés API et les jetons d'intégration de l'ancien propriétaire sont révoqués et les secrets de webhook sont renouvelés ; les nouveaux secrets vous sont affichés une seule fois. L’ancien propriétaire ne conserve aucun accès à l’équipe sauf si vous l’invitez à nouveau.",
       "accept": "Accepter",
       "decline": "Refuser",
       "transferStatus": {
@@ -52201,6 +52218,8 @@
       "approved": "Approuvé"
     },
     "reports": {
+      "upcomingBilling": "Facturation à venir",
+      "overdueBilling": "Facturation en retard",
       "title": "Performance",
       "period": "Période",
       "periods": {

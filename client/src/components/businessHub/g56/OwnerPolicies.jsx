@@ -10,6 +10,7 @@ const cents = v => (v === '' || v == null ? null : Math.round(Number(v) * 100));
 export default function OwnerPolicies({ businessId, role }) {
   const p = useBizG56(`/businesses/${businessId}/owner/policies`, 'policies');
   const [f, setF] = useState(null);
+  const [reasons, setReasons] = useState({});
   useEffect(() => {
     if (!p.data) return;
     const { policy, cancellation } = p.data;
@@ -57,16 +58,37 @@ export default function OwnerPolicies({ businessId, role }) {
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
       {p.notice && <p role="status">{p.common('saved')}</p>}
       <h4>{p.tr('pending')}</h4>
+      {p.data.pending_total > p.data.pending.length && <p>{p.tr('showingOf', { shown: p.data.pending.length, total: p.data.pending_total })}</p>}
       {!p.data.pending.length ? <p>{p.tr('pendingNone')}</p> : (
-        <ul className="g56-list">{p.data.pending.map(item => (
-          <li key={`${item.kind}-${item.id}`}><span className="g56-badge">{p.tr(`kind.${item.kind}`)}</span> {item.label} · {(Number(item.amount_cents) / 100).toFixed(2)} · {item.requester}
+        <ul className="g56-list">{p.data.pending.map(item => {
+          const key = `${item.kind}-${item.id}`;
+          const reason = (reasons[key] || '').trim();
+          const detail = item.detail || {};
+          return (
+          <li key={key}><span className="g56-badge">{p.tr(`kind.${item.kind}`)}</span> {item.label} · {(Number(item.amount_cents) / 100).toFixed(2)} · {item.requester}
+            {item.kind === 'quote' && (
+              <div>
+                {detail.client_name && <p>{p.tr('client')}: {detail.client_name}</p>}
+                {Array.isArray(detail.line_items) && detail.line_items.length > 0 && (
+                  <ul className="g56-list">{detail.line_items.map((line, i) => (
+                    <li key={i}>{line.description} × {line.quantity} · {((Number(line.unit_price_cents ?? Math.round(Number(line.unit_price || 0) * 100)) * Number(line.quantity || 0)) / 100).toFixed(2)}</li>))}</ul>)}
+                <p>{p.tr('subtotal')} {(Number(detail.subtotal_cents || 0) / 100).toFixed(2)} · {p.tr('tax')} {Number(detail.tax_rate || 0)}% · {p.tr('total')} {(Number(item.amount_cents) / 100).toFixed(2)}</p>
+              </div>)}
+            {item.kind === 'expense' && detail.description && <p>{detail.description}{detail.expense_date ? ` · ${String(detail.expense_date).slice(0, 10)}` : ''}</p>}
             <div className="g56-row">
+              <label>{p.tr('reason')}<input maxLength={500} value={reasons[key] || ''} onChange={e => setReasons({ ...reasons, [key]: e.target.value })} /></label>
               {item.kind === 'quote'
-                ? <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/quotes/${item.id}/approve`)} data-track="ui.71b99d1d52.3">{p.tr('approve')}</button>
+                ? <>
+                  <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/quotes/${item.id}/approve`, { note: reason || null })} data-track="ui.71b99d1d52.3">{p.tr('approve')}</button>
+                  <button type="button" disabled={p.busy || !reason} onClick={() => p.send('post', `/businesses/${businessId}/owner/quotes/${item.id}/decline`, { reason })} data-track="ui.71b99d1d52.6">{p.tr('decline')}</button></>
                 : <>
-                  <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/expenses/${item.id}/decision`, { decision: 'approved' })} data-track="ui.71b99d1d52.4">{p.tr('approve')}</button>
-                  <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/expenses/${item.id}/decision`, { decision: 'rejected' })} data-track="ui.71b99d1d52.5">{p.tr('reject')}</button></>}
-            </div></li>))}</ul>)}
+                  <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/expenses/${item.id}/decision`, { decision: 'approved', note: reason || null })} data-track="ui.71b99d1d52.4">{p.tr('approve')}</button>
+                  <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/expenses/${item.id}/decision`, { decision: 'rejected', note: reason || null })} data-track="ui.71b99d1d52.5">{p.tr('reject')}</button></>}
+            </div></li>); })}</ul>)}
+      <h4>{p.tr('decisions')}</h4>
+      {!p.data.decisions?.length ? <p>{p.tr('decisionsNone')}</p> : (
+        <ul className="g56-list">{p.data.decisions.map(d => (
+          <li key={d.id}><span className="g56-badge">{p.tr(`kind.${d.kind}`)}</span> {d.label} · {p.tr(`decision.${d.decision}`)} · {(Number(d.amount_cents || 0) / 100).toFixed(2)} · {d.actor_name} · {p.time(d.created_at)}{d.reason ? ` · ${d.reason}` : ''}</li>))}</ul>)}
       <h4>{p.tr('history')}</h4>
       <ul className="g56-list">{p.data.history.map(h => <li key={h.version}>v{h.version} · {p.time(h.created_at)} · {h.actor_name}</li>)}</ul>
     </section>

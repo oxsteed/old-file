@@ -1,11 +1,11 @@
 // Groups 5-6 items 246-250: quote acceptance, utilization, service quality
 // trends, operating cost snapshots and recurring revenue.
 import { useState } from 'react';
-import { useBizG56 } from './useBizG56';
+import { useBizG56, moneyFmt } from './useBizG56';
 import './g56.css';
 
 const pct = v => (v == null ? '—' : `${Math.round(v * 100)}%`);
-const useMoney = () => c => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(c || 0) / 100);
+const useMoney = currency => c => moneyFmt(c, currency);
 const PERIODS = ['30d', '90d', '365d'];
 
 function Period({ p, value, onChange }) {
@@ -15,7 +15,7 @@ function Period({ p, value, onChange }) {
 function Quotes({ base }) {
   const [period, setPeriod] = useState('90d');
   const p = useBizG56(`${base}/quote-acceptance?period=${period}`, 'reports');
-  const money = useMoney();
+  const money = useMoney(p.data?.currency_code);
   return (
     <div>
       <h4>{p.tr('quotes')}</h4>
@@ -85,7 +85,7 @@ function Costs({ base }) {
   const now = new Date();
   const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
   const p = useBizG56(`${base}/costs?month=${month}`, 'reports');
-  const money = useMoney();
+  const money = useMoney(p.data?.currency_code);
   const l = p.data?.live;
   return (
     <div>
@@ -117,7 +117,7 @@ function Costs({ base }) {
 
 function Recurring({ base }) {
   const p = useBizG56(`${base}/recurring`, 'reports');
-  const money = useMoney();
+  const money = useMoney(p.data?.currency_code);
   if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
   const d = p.data;
   return (
@@ -131,7 +131,12 @@ function Recurring({ base }) {
         <span className="g56-badge">{p.tr('churned')}: {d.churned_90d} ({money(d.churned_mrr_90d_cents)})</span>
       </div>
       {d.top_clients.length > 0 && <p>{p.tr('topClients')}: {d.top_clients.map(c => `${c.client_name} ${money(c.mrr_cents)}`).join(' · ')}</p>}
-      {d.upcoming.length > 0 && <ul className="g56-list">{d.upcoming.map(u => <li key={u.id}>{String(u.next_billing_date).slice(0, 10)} · {u.client_name} · {money(u.amount_cents)}</li>)}</ul>}
+      {d.overdue_billing?.length > 0 && (<>
+        <p>{p.tr('overdueBilling')}</p>
+        <ul className="g56-list">{d.overdue_billing.map(u => <li key={u.id}>{String(u.next_billing_date).slice(0, 10)} · {u.client_name} · {money(u.amount_cents)}</li>)}</ul></>)}
+      {d.upcoming.length > 0 && (<>
+        <p>{p.tr('upcomingBilling')}</p>
+        <ul className="g56-list">{d.upcoming.map(u => <li key={u.id}>{String(u.next_billing_date).slice(0, 10)} · {u.client_name} · {money(u.amount_cents)}</li>)}</ul></>)}
     </div>
   );
 }
