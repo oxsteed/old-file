@@ -51729,6 +51729,7 @@
       "transfer_not_pending": "This transfer is no longer open.",
       "transfer_stale": "The team changed. Start a new transfer.",
       "coverage_appointment_conflict": "The covering member already has work overlapping this shift.",
+      "booking_transfer_required": "A booked visit in this shift still names the original member as its provider. Transfer that booking to the covering member first, then approve.",
       "appointment_reassign_conflict": "The new assignee already has work overlapping this visit.",
       "appointment_reassign_on_time_off": "The new assignee is on approved time off for this visit.",
       "appointment_reassign_not_assigned": "The new assignee is not assigned to this service.",

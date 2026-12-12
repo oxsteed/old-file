@@ -1407,7 +1407,16 @@ function BusinessHubInner() {
         await revokeMember(bizId, member.id);
         toast.success(t('businessHub.toastMemberRemoved'));
         await loadTeam();
-      } catch { toast.error(t('businessHub.toastMemberRemoveFail')); }
+      } catch (e) {
+        // The member may have become active since the list loaded; the
+        // server then applies the offboarding blocker gate to this route
+        // too, and that refusal deserves its honest message.
+        if (e?.response?.status === 409 && e?.response?.data?.code === 'remove_blocked') {
+          toast.error(t('businessHub.toastMemberRemoveBlocked'));
+        } else {
+          toast.error(t('businessHub.toastMemberRemoveFail'));
+        }
+      }
       return;
     }
     // 297 (G5-34, D-1866) / G5-R34 (D-1842): show everything the removal

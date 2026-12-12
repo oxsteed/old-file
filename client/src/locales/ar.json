@@ -51859,6 +51859,7 @@
       "transfer_not_pending": "لم يعد هذا النقل مفتوحًا.",
       "transfer_stale": "تغيّر الفريق. ابدأ نقلًا جديدًا.",
       "coverage_appointment_conflict": "لدى العضو المغطّي عمل يتداخل مع هذه الوردية.",
+      "booking_transfer_required": "لا تزال زيارة محجوزة في هذه الوردية تسمي العضو الأصلي مقدمًا لها. انقل هذا الحجز أولاً إلى العضو البديل، ثم وافق.",
       "appointment_reassign_conflict": "لدى المسؤول الجديد عمل يتداخل مع هذه الزيارة.",
       "appointment_reassign_on_time_off": "المسؤول الجديد في إجازة معتمدة لهذه الزيارة.",
       "appointment_reassign_not_assigned": "المسؤول الجديد غير مُسند إلى هذه الخدمة.",

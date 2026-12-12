@@ -580,9 +580,10 @@ exports.getChecklist = async (req, res) => {
     let admitted = party && ['booker', 'recipient', 'site_contact', 'helper'].includes(party.role);
     if (!admitted && booking.business_id && booking.business_appointment_id) {
       const { rows } = await pool.query(
+        // A1 (2026-12-12 Group 6 audit): declined crew lose checklist access.
         `SELECT 1 FROM business_appointments a WHERE a.id = $1 AND a.business_id = $2
            AND (a.staff_id = $3 OR EXISTS (SELECT 1 FROM business_appointment_crew c
-             WHERE c.appointment_id = a.id AND c.user_id = $3))`,
+             WHERE c.appointment_id = a.id AND c.user_id = $3 AND c.attendance <> 'declined'))`,
         [booking.business_appointment_id, booking.business_id, req.user?.id],
       );
       admitted = rows.length > 0;
@@ -3220,6 +3221,20 @@ async function doFeedback(booking, party, body) {
     // G3-30: the feedback row id is the stable per-event key.
     idempotencyKey: `booking-feedback:${booking.id}:${rows[0].id}`,
   });
+  // G6 finding 7 (285): route low-rating business feedback at submission
+  // time. Routing used to happen only when a manager opened the feedback
+  // queue, so a 1-star visit could sit unrouted indefinitely. Best-effort:
+  // the feedback row is already stored, and the queue GET re-runs the same
+  // idempotent sweep as a backstop, so a routing failure never fails the
+  // customer's submission.
+  if (rating != null && rating <= 3 && booking.business_id) {
+    try {
+      const { syncFeedback } = require('../services/businessOwner/workOutcomesService');
+      await syncFeedback(booking.business_id);
+    } catch (err) {
+      logger.warn('Feedback routing on submission failed', { bookingId: booking.id, error: err.message });
+    }
+  }
   return { row: rows[0] };
 }
 
