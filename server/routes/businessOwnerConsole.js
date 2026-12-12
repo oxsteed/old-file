@@ -53,7 +53,9 @@ router.post('/:businessId/appointments/:appointmentId/service-issues', authentic
 // 226-228 policies (owner edits; approvers act on pending items)
 router.get('/:businessId/owner/policies', ...biz('manager', 'business.view'), h(async (req, res) => res.json(await policies.read(req.business.id))));
 router.put('/:businessId/owner/policies', ...write('owner', 'settings.general'), h(async (req, res) => res.json(await policies.update(req.business.id, req.user.id, req.body))));
-router.post('/:businessId/owner/quotes/:quoteId/approve', ...write('manager', 'quotes.approve_discounts'), h(async (req, res) => res.json(await policies.approveQuote(req.business.id, req.user.id, req.params.quoteId))));
+router.post('/:businessId/owner/quotes/:quoteId/approve', ...write('manager', 'quotes.approve_discounts'), h(async (req, res) => res.json(await policies.approveQuote(req.business.id, req.user.id, req.params.quoteId, req.body))));
+router.post('/:businessId/owner/quotes/:quoteId/decline', ...write('manager', 'quotes.approve_discounts'), h(async (req, res) => res.json(await policies.declineQuote(req.business.id, req.user.id, req.params.quoteId, req.body))));
+router.get('/:businessId/owner/approval-decisions', ...biz('manager', 'business.view'), h(async (req, res) => res.json({ decisions: await policies.decisions(req.business.id) })));
 router.post('/:businessId/owner/expenses/:expenseId/decision', ...write('manager', 'payouts.manage'), h(async (req, res) => res.json(await policies.decideExpense(req.business.id, req.user.id, req.params.expenseId, req.body))));
 
 // 231-234 finance (finance-read codes see; payouts.manage reconciles; invoices.create edits categories)

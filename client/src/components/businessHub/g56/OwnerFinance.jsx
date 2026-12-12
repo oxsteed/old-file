@@ -1,19 +1,17 @@
 // Groups 5-6 items 231-234: invoice aging, refund request tracker, payout
 // reconciliation against recorded bank deposits, and business expense categories.
 import { useState } from 'react';
-import { useBizG56 } from './useBizG56';
+import { useBizG56, moneyFmt } from './useBizG56';
 import './g56.css';
 
 const BASE = ['materials', 'labor', 'vehicle', 'software', 'marketing', 'equipment', 'utilities', 'other'];
 const BUCKETS = ['current_cents', 'd1_30_cents', 'd31_60_cents', 'd61_90_cents', 'd90_plus_cents'];
 
-function useMoney(lang) {
-  return c => new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD' }).format(Number(c || 0) / 100);
-}
+const useMoney = currency => c => moneyFmt(c, currency);
 
 function InvoiceOverview({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/invoice-overview`, 'finance');
-  const money = useMoney();
+  const money = useMoney(p.data?.currency_code);
   if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
   const tt = p.data.totals;
   return (
@@ -29,6 +27,7 @@ function InvoiceOverview({ businessId }) {
         <thead><tr>{BUCKETS.map(b => <th key={b} scope="col">{p.tr(`bucket.${b}`)}</th>)}</tr></thead>
         <tbody><tr>{BUCKETS.map(b => <td key={b}>{money(tt[b])}</td>)}</tr></tbody>
       </table>
+      {p.data.overdue_total > p.data.overdue.length && <p>{p.tr('showingOf', { shown: p.data.overdue.length, total: p.data.overdue_total })}</p>}
       {p.data.overdue.length > 0 && (
         <ul className="g56-list">
           {p.data.overdue.map(o => <li key={o.id}>{o.invoice_number} · {o.client_name} · {money(o.balance_cents)} · {p.tr('daysOverdue', { count: o.days_overdue })}</li>)}
@@ -40,7 +39,6 @@ function InvoiceOverview({ businessId }) {
 
 function RefundTracker({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/refund-tracker`, 'finance');
-  const money = useMoney();
   if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
   return (
     <div>
@@ -49,7 +47,7 @@ function RefundTracker({ businessId }) {
         <ul className="g56-list">
           {p.data.requests.map(r => (
             <li key={r.id}>
-              <span className="g56-badge">{p.tr(`refundStatus.${r.status}`)}</span> {money(r.amount_cents)} · {r.job_title || `#${r.job_id}`} · {r.reason} · {r.requested_by_name} · {p.time(r.created_at)}
+              <span className="g56-badge">{p.tr(`refundStatus.${r.status}`)}</span> {moneyFmt(r.amount_cents, r.currency_code)} · {r.job_title || `#${r.job_id}`} · {r.reason} · {r.requested_by_name} · {p.time(r.created_at)}
             </li>
           ))}
         </ul>
@@ -60,7 +58,7 @@ function RefundTracker({ businessId }) {
 
 function Reconciliation({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/payout-reconciliation`, 'finance');
-  const money = useMoney();
+  const money = useMoney(p.data?.currency_code);
   const [picked, setPicked] = useState({});
   const [f, setF] = useState({ amount: '', date: '', reference: '' });
   if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
@@ -75,7 +73,7 @@ function Reconciliation({ businessId }) {
     <div>
       <h4>{p.tr('reconcile')}</h4>
       <p>{p.tr('reconcileHelp')}</p>
-      <p>{p.tr('unmatched')}: {money(p.data.unmatched_cents)}</p>
+      <p>{p.tr('unmatched')}: {money(p.data.unmatched_cents)}{p.data.unmatched_total > p.data.unmatched.length ? ` · ${p.tr('showingOf', { shown: p.data.unmatched.length, total: p.data.unmatched_total })}` : ''}</p>
       <ul className="g56-list">
         {p.data.unmatched.map(u => (
           <li key={key(u)}>
@@ -91,6 +89,7 @@ function Reconciliation({ businessId }) {
         <button type="button" disabled={!f.amount || !f.date} onClick={record} data-track="ui.a1f0c2d901.2">{p.tr('recordDeposit')}</button>
       </fieldset>
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
+      {p.data.deposits_total > p.data.deposits.length && <p>{p.tr('showingOf', { shown: p.data.deposits.length, total: p.data.deposits_total })}</p>}
       <ul className="g56-list">
         {p.data.deposits.map(d => (
           <li key={d.id}>
@@ -107,7 +106,7 @@ function Reconciliation({ businessId }) {
 
 function ExpenseCategories({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/expense-categories`, 'finance');
-  const money = useMoney();
+  const money = useMoney(p.data?.currency_code);
   const [f, setF] = useState({ name: '', base: 'materials' });
   if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
   const add = async () => { if (await p.send('post', `/businesses/${businessId}/owner/expense-categories`, { name: f.name, base_category: f.base })) setF({ name: '', base: 'materials' }); };

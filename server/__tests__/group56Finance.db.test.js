@@ -93,4 +93,31 @@ describeDb('Groups 5-6: business finance', () => {
     expect(list.categories[0]).toMatchObject({ name: 'Fuel', base_category: 'equipment', total_cents: '4000', expenses: 1 });
     expect((await pool.query('SELECT category FROM business_expenses WHERE id=$1', [e.body.id])).rows[0].category).toBe('equipment');
   });
+
+  // BOR-B4/B5 (D-2034): capped lists report their true totals, and
+  // collected-this-month ignores cancelled/draft rows with stale paid_at.
+  test('BOR-B4/B5: honest totals past the caps; collected excludes cancelled and draft', async () => {
+    const before = (await request(app).get(`/api/businesses/${bizId}/owner/invoice-overview`).set(as(owner))).body;
+    expect(before.overdue_total).toBe(before.overdue.length);
+    const ins = (n, status, paid) => pool.query(`INSERT INTO business_invoices(user_id,business_id,invoice_number,client_name,status,total,amount_paid,paid_at,issue_date,due_date)
+      VALUES($1,$2,$3,'C',$4,$5,$5,NOW(),CURRENT_DATE,CURRENT_DATE + 5)`, [owner, bizId, n, status, paid]);
+    await ins(`F-${bizId}-cancelled-paid`, 'cancelled', 999);
+    await ins(`F-${bizId}-draft-paid`, 'draft', 888);
+    await ins(`F-${bizId}-paid-now`, 'paid', 100);
+    const after = (await request(app).get(`/api/businesses/${bizId}/owner/invoice-overview`).set(as(owner))).body;
+    expect(Number(after.totals.collected_this_month_cents) - Number(before.totals.collected_this_month_cents)).toBe(10000);
+    // 205 unmatched card payments: the list caps at 200, the total must not.
+    await pool.query(`INSERT INTO business_appointments(business_id,service_id,start_time,end_time,status,final_price_cents,payment_status,stripe_payment_intent_id)
+      SELECT $1,$2,NOW(),NOW()+interval '1 hour','completed',100,'paid','pi_cap_' || g FROM generate_series(1,205) g`, [bizId, serviceId]);
+    try {
+      const rec = (await request(app).get(`/api/businesses/${bizId}/owner/payout-reconciliation`).set(as(owner))).body;
+      expect(rec.unmatched).toHaveLength(200);
+      expect(rec.unmatched_total).toBeGreaterThanOrEqual(205);
+      const shown = rec.unmatched.reduce((n, u) => n + Number(u.amount_cents), 0);
+      expect(rec.unmatched_cents).toBeGreaterThan(shown);
+      expect(rec.deposits_total).toBe(rec.deposits.length);
+    } finally {
+      await pool.query("DELETE FROM business_appointments WHERE business_id=$1 AND stripe_payment_intent_id LIKE 'pi_cap_%'", [bizId]);
+    }
+  });
 });

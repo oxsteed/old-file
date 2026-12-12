@@ -14,7 +14,7 @@ const controller = require('../controllers/businessController');
 
 const business = { id: 7, user_id: 'owner', role: 'owner', business_name: 'Repair shop', business_kind: 'service',
   business_type: 'Handyman', industry_category: 'home_services', address_city: 'Springfield', description: 'Repairs',
-  service_count: 1, setup_status: 'active', is_active: true, is_listed: true };
+  service_count: 1, publishable_service_count: 1, setup_status: 'active', is_active: true, is_listed: true };
 function context(row = business, progress = null) {
   return { pool: { query: jest.fn().mockResolvedValueOnce({ rows: row ? [row] : [] }).mockResolvedValueOnce({ rows: progress ? [progress] : [] }) },
     tableExists: jest.fn().mockResolvedValue(true), now: new Date() };
@@ -26,7 +26,7 @@ test.each([null, { current_step: 'complete', completed_steps: ['kind', 'category
   expect((await collect(business, context(business, progress))).items).toEqual([]);
 });
 test('saved complete marker cannot conceal an actually incomplete business', async () => {
-  const result = await collect(business, context({ ...business, service_count: 0 }, { current_step: 'complete', completed_steps: ['complete'] }));
+  const result = await collect(business, context({ ...business, service_count: 0, publishable_service_count: 0 }, { current_step: 'complete', completed_steps: ['complete'] }));
   expect(result.items[0].reasonParams.currentStep).toBe('service');
   expect(result.items[0].taskDestination).toMatchObject({ type: 'component', component: 'BusinessOnboarding', route: '/business/7/onboarding' });
 });
@@ -66,7 +66,7 @@ test('manager cannot publish even by directly calling the API', async () => {
 });
 test('owner cannot publish when actual requirements are missing', async () => {
   mockQuery.mockResolvedValueOnce({ rows: [{ id: 7, effective_role: 'manager', owner_id: 'owner' }] })
-    .mockResolvedValueOnce({ rows: [{ ...business, service_count: 0 }] });
+    .mockResolvedValueOnce({ rows: [{ ...business, service_count: 0, publishable_service_count: 0 }] });
   const next = jest.fn();
   await controller.completeBusinessOnboarding({ user: { id: 'owner' }, params: { id: '7' } }, {}, next);
   expect(next.mock.calls[0][0].code).toBe('business_setup_incomplete');

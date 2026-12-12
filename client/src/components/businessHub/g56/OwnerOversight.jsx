@@ -1,10 +1,10 @@
 // Groups 5-6 items 217, 218, 220, 222, 225: owner oversight panels.
 import { useState } from 'react';
-import { useBizG56 } from './useBizG56';
+import { useBizG56, moneyFmt } from './useBizG56';
 import './g56.css';
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
-const money = (cents, lang) => new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD' }).format((Number(cents) || 0) / 100);
+const money = (cents, lang, currency) => moneyFmt(cents, currency, lang);
 
 function OpenAssignments({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/open-assignments`, 'oversight');
@@ -33,6 +33,7 @@ function Heatmap({ businessId }) {
     {p.data && (
       <div role="table" aria-label={p.tr('heatTitle')}>
         <p>{p.tr('heatLegend', { tz: p.data.timezone })}</p>
+        {p.data.timezone_set === false && <p className="g56-miss">{p.tr('timezoneUnset')}</p>}
         {DAYS.map(d => (
           <div key={d} role="row" className="g56-row">
             <span role="rowheader" className="g56-dayhead">{t(`bizG56.days.${d}`)}</span>
@@ -65,7 +66,7 @@ function RepeatCustomers({ businessId }) {
     <h4>{p.tr('repeatTitle')}</h4>
     {!p.data.customers.length ? <p>{p.tr('repeatNone')}</p> : (
       <table className="g56-table"><thead><tr><th>{p.tr('customer')}</th><th>{p.tr('visits')}</th><th>{p.tr('lastVisit')}</th><th>{p.tr('every')}</th><th>{p.tr('lifetime')}</th></tr></thead>
-        <tbody>{p.data.customers.map(c => <tr key={c.customer_key}><td>{c.customer_name}<br /><small>{(c.services || []).join(', ')}</small></td><td>{c.visits}</td><td>{p.time(c.last_visit)}</td><td>{c.avg_days_between != null ? p.tr('days', { n: c.avg_days_between }) : ''}</td><td>{money(c.lifetime_cents, lang)}</td></tr>)}</tbody></table>)}
+        <tbody>{p.data.customers.map(c => <tr key={c.customer_key}><td>{c.customer_name}<br /><small>{(c.services || []).join(', ')}</small></td><td>{c.visits}</td><td>{p.time(c.last_visit)}</td><td>{c.avg_days_between != null ? p.tr('days', { n: c.avg_days_between }) : ''}</td><td>{money(c.lifetime_cents, lang, p.data.currency_code)}</td></tr>)}</tbody></table>)}
   </>);
 }
 

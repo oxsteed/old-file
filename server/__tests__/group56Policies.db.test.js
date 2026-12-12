@@ -33,7 +33,12 @@ describeDb('Groups 5-6: business policies', () => {
     app.use('/api/businesses', require('../routes/businessFinance'));
     app.use((err, req, res, next) => res.status(err.statusCode || err.status || 500).json({ code: err.code })); // eslint-disable-line no-unused-vars
   });
-  afterAll(async () => { await pool.query('DELETE FROM businesses WHERE id=$1', [bizId]); await pool.end(); });
+  afterAll(async () => {
+    // business_audit_log is append-only (BOR-B2 decisions land there), so
+    // tombstone instead of deleting, like group56Continuity.
+    await pool.query('UPDATE businesses SET deleted_at=NOW(), is_active=FALSE WHERE id=$1', [bizId]);
+    await pool.end();
+  });
 
   test('owner-only, versioned policy edits with history; managers can read', async () => {
     const base = { quote_approval_cents: 50000, expense_approval_cents: 10000, refund_approval_cents: 5000, work_start_requires: 'confirmed_booking', work_start_min_role: 'employee', default_cancellation_fee_percent: 25, no_show_fee_percent: 50, cancellation_notice_hours: 48, allow_customer_reschedule: true };
@@ -69,6 +74,52 @@ describeDb('Groups 5-6: business policies', () => {
     await expect(policy.assertRefundRequestAllowed(bizId, 'manager', 6000, false)).rejects.toMatchObject({ code: 'refund_owner_approval_required' });
     await expect(policy.assertRefundRequestAllowed(bizId, 'manager', 4000, false)).resolves.toBeUndefined();
     await expect(policy.assertRefundRequestAllowed(bizId, 'manager', null, true)).rejects.toMatchObject({ code: 'refund_owner_approval_required' });
+  });
+
+  // BOR-B2 (D-2033): the approval inbox can decline a quote with a reason,
+  // compare line items before deciding, cannot self-approve, and every
+  // decision is audit-logged and readable back.
+  test('BOR-B2: decline with reason, no self-approval, decision history read-back', async () => {
+    const items = JSON.stringify([{ description: 'Tile work', quantity: 2, unit_price_cents: 30000 }]);
+    const mkQuote = async (creator, title) => (await pool.query(
+      "INSERT INTO business_quotes(business_id,client_name,title,line_items,subtotal_cents,tax_rate,total_cents,status,created_by) VALUES($1,'Client Co',$2,$3,60000,0,60000,'draft',$4) RETURNING id",
+      [bizId, title, items, creator])).rows[0].id;
+    const ownQuote = await mkQuote(owner, 'Owner quote');
+    const selfApprove = await request(app).post(`/api/businesses/${bizId}/owner/quotes/${ownQuote}/approve`).set(as(owner)).send({});
+    expect(selfApprove.status).toBe(403);
+    expect(selfApprove.body.code).toBe('self_approval_forbidden');
+    const mgrQuote = await mkQuote(manager, 'Manager quote');
+    const read = await request(app).get(`/api/businesses/${bizId}/owner/policies`).set(as(owner));
+    const pending = read.body.pending.find((x) => x.kind === 'quote' && String(x.id) === String(mgrQuote));
+    expect(pending.detail.client_name).toBe('Client Co');
+    expect(pending.detail.line_items[0].description).toBe('Tile work');
+    expect(Number(pending.detail.subtotal_cents)).toBe(60000);
+    // Decline requires a reason, then records it and leaves the inbox.
+    expect((await request(app).post(`/api/businesses/${bizId}/owner/quotes/${mgrQuote}/decline`).set(as(owner)).send({})).status).toBe(400);
+    const declined = await request(app).post(`/api/businesses/${bizId}/owner/quotes/${mgrQuote}/decline`).set(as(owner)).send({ reason: 'Margin too thin' });
+    expect(declined.status).toBe(200);
+    expect(declined.body.status).toBe('declined');
+    expect(declined.body.decline_reason).toBe('Margin too thin');
+    // Approving another quote with a note, and an expense with a note.
+    const mgrQuote2 = await mkQuote(manager, 'Manager quote two');
+    expect((await request(app).post(`/api/businesses/${bizId}/owner/quotes/${mgrQuote2}/approve`).set(as(owner)).send({ note: 'Checked against rate card' })).status).toBe(200);
+    const { rows: [e] } = await pool.query("INSERT INTO business_expenses(business_id,category,description,amount_cents,expense_date,created_by,approval_status) VALUES($1,'materials','Grout',20000,CURRENT_DATE,$2,'pending') RETURNING id", [bizId, manager]);
+    expect((await request(app).post(`/api/businesses/${bizId}/owner/expenses/${e.id}/decision`).set(as(owner)).send({ decision: 'rejected', note: 'Use stock on hand' })).body.approval_note).toBe('Use stock on hand');
+    // History read-back: dedicated endpoint and the policies payload agree.
+    const hist = await request(app).get(`/api/businesses/${bizId}/owner/approval-decisions`).set(as(owner));
+    expect(hist.status).toBe(200);
+    const byTarget = Object.fromEntries(hist.body.decisions.map((d) => [`${d.kind}:${d.target_id}`, d]));
+    expect(byTarget[`quote:${mgrQuote}`]).toMatchObject({ decision: 'declined', reason: 'Margin too thin' });
+    expect(byTarget[`quote:${mgrQuote2}`]).toMatchObject({ decision: 'approved', reason: 'Checked against rate card' });
+    expect(byTarget[`expense:${e.id}`]).toMatchObject({ decision: 'rejected', reason: 'Use stock on hand' });
+    expect(byTarget[`quote:${mgrQuote}`].actor_name).toContain('Pol');
+    const read2 = await request(app).get(`/api/businesses/${bizId}/owner/policies`).set(as(owner));
+    expect(read2.body.decisions.length).toBeGreaterThanOrEqual(3);
+    expect(read2.body.pending.some((x) => String(x.id) === String(mgrQuote))).toBe(false);
+    const { rows: auditRows } = await pool.query(
+      "SELECT action FROM business_audit_log WHERE business_id=$1 AND action LIKE 'business.approval.%' ORDER BY id", [bizId]);
+    expect(auditRows.map((r) => r.action)).toEqual(expect.arrayContaining([
+      'business.approval.quote_declined', 'business.approval.quote_approved', 'business.approval.expense_rejected']));
   });
 
   test('227 + 228: work start needs a confirmed booking; business default fees apply', async () => {

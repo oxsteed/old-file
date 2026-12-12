@@ -67,7 +67,11 @@ router.get   ('/:businessId/quotes',                 requireAuth, financeMember,
 router.get   ('/:businessId/quotes/:quoteId',        requireAuth, financeMember, financeRead, quotes.getQuote);
 router.post  ('/:businessId/quotes',                 requireAuth, financeMember, financeWrite, quotes.createQuote);
 router.put   ('/:businessId/quotes/:quoteId',        requireAuth, financeMember, financeWrite, quotes.updateQuote);
-router.post  ('/:businessId/quotes/:quoteId/send',   requireAuth, financeMember, financeWrite, quotes.sendQuote);
+// D-2029 (BO-B1 residual): sending gates on quotes.send, the code
+// representatives and managers hold by default, not invoices.create,
+// which representatives never hold. The approval threshold still runs
+// inside sendQuote.
+router.post  ('/:businessId/quotes/:quoteId/send',   requireAuth, financeMember, requireFinanceWrite('quotes.send'), quotes.sendQuote);
 router.post  ('/:businessId/quotes/:quoteId/convert', requireAuth, financeMember, financeWrite, (req, res, next) => {
   req.params.id = req.params.quoteId;
   return quotes.convertToInvoice(req, res, next);

@@ -542,7 +542,7 @@ describe('BO-B1 quote update cannot bypass the send gate', () => {
     const calls = routeQueries(mockQuery, [
       [/SELECT \* FROM business_quotes/, { rows: [quoteRow('sent', 40000)] }],
       [/FROM business_operating_policies/, { rows: [{ quote_approval_cents: 50000 }] }],
-      [/SELECT total_cents, approved_total_cents FROM business_quotes/, { rows: [{ total_cents: 40000, approved_total_cents: null }] }],
+      [/SELECT total_cents, approved_total_cents, approved_by, created_by FROM business_quotes/, { rows: [{ total_cents: 40000, approved_total_cents: null, approved_by: null, created_by: null }] }],
     ]);
     const res = mockRes();
     const next = jest.fn();
@@ -559,7 +559,7 @@ describe('BO-B1 quote update cannot bypass the send gate', () => {
   test('assertQuoteSendAllowed uses the new total when given', async () => {
     routeQueries(mockQuery, [
       [/FROM business_operating_policies/, { rows: [{ quote_approval_cents: 50000 }] }],
-      [/SELECT total_cents, approved_total_cents FROM business_quotes/, { rows: [{ total_cents: 40000, approved_total_cents: null }] }],
+      [/SELECT total_cents, approved_total_cents, approved_by, created_by FROM business_quotes/, { rows: [{ total_cents: 40000, approved_total_cents: null, approved_by: null, created_by: null }] }],
     ]);
     await expect(policy.assertQuoteSendAllowed(pool, BIZ, 1, 'manager', new Set(), { totalCents: 60000 }))
       .rejects.toMatchObject({ status: 409, code: 'quote_approval_required' });
