@@ -17,6 +17,7 @@ const {
   SCOPE_DESCRIPTIONS,
   cleanScopes,
   serializeDelegation,
+  handoffPending,
   logActivity,
   findActiveDelegation,
   hasScope,
@@ -73,6 +74,26 @@ function dayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
+// D-1989: coordinator, substitute, and handoff assignments tell the
+// assignee, like invite/revoke/renew already do. The idempotency key
+// carries the write's updated_at so a repeated assignment on a later
+// day (or a handoff back) notifies again, while one write never
+// double-sends. notifyHousehold already swallows send failures.
+async function notifyAssignment(updatedRow, kind, body) {
+  if (!updatedRow || !updatedRow.delegate_user_id) return;
+  const stamp = updatedRow.updated_at instanceof Date
+    ? updatedRow.updated_at.toISOString()
+    : String(updatedRow.updated_at || '');
+  await notifyHousehold({
+    userId: updatedRow.delegate_user_id,
+    type: 'household_delegation_update',
+    body,
+    data: { delegationId: updatedRow.id },
+    actionUrl: '/household',
+    idempotencyKey: `household-${kind}:${updatedRow.id}:${stamp}`,
+  });
+}
+
 // Read the visit-prep row without creating one (R63): a read by a site
 // contact or a recipient just viewing must not INSERT a prep row.
 async function loadPrep(booking) {
@@ -91,6 +112,95 @@ function delegateMayDoVisitAction(access) {
   if (!access) return false;
   if (access.role !== 'delegate') return true;
   return hasScope(access.delegation, 'prepare') || hasScope(access.delegation, 'schedule');
+}
+
+// D-1992 (G2-B4): disruption records append to a history inside the
+// existing disruption JSONB instead of overwriting each other. The
+// latest record keeps the top-level fields every reader already uses;
+// prior records move, oldest first, into disruption.history. The merge
+// is one atomic UPDATE so concurrent disruption actions cannot lose a
+// record between a read and a write.
+async function appendDisruption(prepId, entry) {
+  const { rows } = await pool.query(
+    `UPDATE household_visit_preps
+        SET disruption = $2::jsonb || jsonb_build_object(
+              'history',
+              COALESCE(disruption -> 'history', '[]'::jsonb)
+                || CASE WHEN disruption IS NULL THEN '[]'::jsonb
+                        ELSE jsonb_build_array(disruption - 'history') END),
+            updated_at = NOW()
+      WHERE id = $1 RETURNING *`,
+    [prepId, JSON.stringify(entry)],
+  );
+  return rows[0];
+}
+
+// D-1992 (G2-B4): a disruption action on a finished or past visit only
+// notifies people about something that can no longer change. Terminal
+// statuses refuse every disruption action; a past requested_date also
+// refuses replacement, unavailability, and emergency fallback. A missed
+// visit follow-up is the exception: the visit being past is its whole
+// point, so it refuses terminal bookings only.
+const TERMINAL_BOOKING_STATUSES = ['cancelled', 'completed', 'declined', 'expired'];
+
+function disruptionRefusal(booking, { allowPast = false } = {}) {
+  if (TERMINAL_BOOKING_STATUSES.includes(String(booking.status || ''))) {
+    return 'This visit is already finished, so this action no longer applies.';
+  }
+  if (!allowPast && dateOnly(booking.requested_date) < todayString()) {
+    return 'This visit is in the past, so this action no longer applies.';
+  }
+  return null;
+}
+
+// Notify each distinct visit party once. Entries are
+// { userId, actionUrl, idempotencyKey }; a person holding two roles on
+// the same visit (for example helper and recipient) gets one notice.
+async function notifyVisitParties(booking, body, parties) {
+  const seen = new Set();
+  for (const party of parties) {
+    if (!party.userId || seen.has(String(party.userId))) continue;
+    seen.add(String(party.userId));
+    await notifyHousehold({
+      userId: party.userId,
+      type: 'household_visit_update',
+      body,
+      data: { bookingId: booking.id },
+      actionUrl: party.actionUrl || '/household',
+      idempotencyKey: party.idempotencyKey,
+    });
+  }
+}
+
+// Item 86 leg, shared by requestReplacement and by a missed-visit
+// follow-up choosing replacement (G2-B3): record the request and tell
+// the owner, the helper, and the recipient. It requests; it never
+// reassigns by itself.
+async function recordReplacementRequest(booking, prep, actorId, reason) {
+  const updated = await appendDisruption(prep.id, {
+    type: 'replacement_request',
+    reason,
+    status: 'requested',
+    requestedBy: actorId,
+    requestedAt: new Date().toISOString(),
+  });
+  await notifyVisitParties(
+    booking,
+    `A replacement provider was requested for ${booking.service_name}: ${reason}`,
+    [
+      { userId: booking.customer_id, idempotencyKey: `household-replacement:${booking.id}:${dayKey()}` },
+      booking.helper_id && {
+        userId: booking.helper_id,
+        actionUrl: '/my-bookings',
+        idempotencyKey: `household-replacement-helper:${booking.id}:${dayKey()}`,
+      },
+      booking.recipient_user_id && {
+        userId: booking.recipient_user_id,
+        idempotencyKey: `household-replacement-recipient:${booking.id}:${dayKey()}`,
+      },
+    ].filter(Boolean),
+  );
+  return updated;
 }
 
 async function loadBooking(id) {
@@ -234,7 +344,7 @@ exports.inviteDelegation = async (req, res) => {
       await sendEmail({
         to: email,
         subject: 'You were invited to help manage a household on OxSteed',
-        text: `You were invited to help manage a household on OxSteed. Sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`,
+        text: `You were invited to help manage a household on OxSteed. If you do not have an OxSteed account yet, create one with this email first. Then sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`,
       });
     } catch (err) {
       logger.warn('Failed to email household invite', { delegationId: row.id, error: err.message });
@@ -351,6 +461,19 @@ async function acceptDelegationRow(row, userId) {
     [row.id, userId],
   );
   if (!updated.rows.length) return null;
+  // D-1990: one coordinator per household. An invite flagged
+  // isCoordinator takes the role on accept, clearing every other
+  // delegation's flag (standing or still invited) in the same flow,
+  // so accepting can never leave two coordinators. The invite itself
+  // does not clear the standing coordinator: a declined invite must
+  // not de-coordinate the household.
+  if (updated.rows[0].is_coordinator) {
+    await pool.query(
+      `UPDATE household_delegations SET is_coordinator = FALSE, coordinator_until = NULL, updated_at = NOW()
+        WHERE owner_id = $1 AND id <> $2 AND is_coordinator = TRUE`,
+      [row.owner_id, row.id],
+    );
+  }
   await logActivity(pool, row.id, userId, 'accepted', { scopes: updated.rows[0].scopes });
   await notifyHousehold({
     userId: row.owner_id,
@@ -592,6 +715,7 @@ exports.remindDelegation = async (req, res) => {
 // the flag from the owner's other delegations in the same write.
 exports.setCoordinator = async (req, res) => {
   try {
+    await markExpiredDelegations(pool);
     const row = await loadDelegation(req.params.id);
     if (!row || String(row.owner_id) !== String(req.user.id)) {
       return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
@@ -604,11 +728,22 @@ exports.setCoordinator = async (req, res) => {
     if (until && Number.isNaN(until.getTime())) {
       return sendValidationError(res, { until: 'Invalid date.' });
     }
-    await pool.query(
-      `UPDATE household_delegations SET is_coordinator = FALSE, coordinator_until = NULL, updated_at = NOW()
-        WHERE owner_id = $1 AND id <> $2`,
-      [row.owner_id, row.id],
-    );
+    // D-1990: a past end date is refused up front, like the substitute
+    // write, instead of lapsing on the next sweep with a confusing
+    // owner notice.
+    if (isCoordinator && until && until <= new Date()) {
+      return sendValidationError(res, { until: 'A future end date is required.' });
+    }
+    // D-1990: only setting a coordinator clears the others. Removing
+    // the flag from one row must not silently de-coordinate whoever
+    // actually holds the role.
+    if (isCoordinator) {
+      await pool.query(
+        `UPDATE household_delegations SET is_coordinator = FALSE, coordinator_until = NULL, updated_at = NOW()
+          WHERE owner_id = $1 AND id <> $2`,
+        [row.owner_id, row.id],
+      );
+    }
     const updated = await pool.query(
       `UPDATE household_delegations
           SET is_coordinator = $2, coordinator_until = $3, updated_at = NOW()
@@ -618,6 +753,13 @@ exports.setCoordinator = async (req, res) => {
     await logActivity(pool, row.id, req.user.id, isCoordinator ? 'coordinator_assigned' : 'coordinator_removed', {
       until: until ? until.toISOString() : null,
     });
+    await notifyAssignment(
+      updated.rows[0],
+      isCoordinator ? 'coordinator-assigned' : 'coordinator-removed',
+      isCoordinator
+        ? 'You are now the coordinator for a household.'
+        : 'You are no longer the coordinator for a household.',
+    );
     res.json({ delegation: serializeDelegation(updated.rows[0], { forOwner: true }) });
   } catch (err) {
     logger.error('setCoordinator error', { message: err.message });
@@ -630,6 +772,7 @@ exports.setCoordinator = async (req, res) => {
 // the owner re-assigns (the handoff is explicit, never silent).
 exports.setSubstituteCoordinator = async (req, res) => {
   try {
+    await markExpiredDelegations(pool);
     const row = await loadDelegation(req.params.id);
     if (!row || String(row.owner_id) !== String(req.user.id)) {
       return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
@@ -641,7 +784,18 @@ exports.setSubstituteCoordinator = async (req, res) => {
     if (!until || Number.isNaN(until.getTime()) || until <= new Date()) {
       return sendValidationError(res, { until: 'A future end date is required.' });
     }
-    const note = req.body && req.body.note ? String(req.body.note).trim().slice(0, 1000) : null;
+    const note = req.body && req.body.note ? String(req.body.note).trim().slice(0, 1000) || null : null;
+    // D-1989: record who the role came from (when a standing
+    // coordinator held it) and clear any earlier acknowledgment, so
+    // the substitute can acknowledge even when the optional note is
+    // blank. handoffPending also treats the live substitute term
+    // itself as pending, covering a household with no prior holder.
+    const prior = await pool.query(
+      `SELECT id FROM household_delegations
+        WHERE owner_id = $1 AND id <> $2 AND is_coordinator = TRUE AND status = 'accepted'
+        ORDER BY updated_at DESC LIMIT 1`,
+      [row.owner_id, row.id],
+    );
     await pool.query(
       `UPDATE household_delegations SET is_coordinator = FALSE, coordinator_until = NULL, updated_at = NOW()
         WHERE owner_id = $1 AND id <> $2`,
@@ -649,13 +803,20 @@ exports.setSubstituteCoordinator = async (req, res) => {
     );
     const updated = await pool.query(
       `UPDATE household_delegations
-          SET is_coordinator = TRUE, coordinator_until = $2, handoff_note = $3, updated_at = NOW()
+          SET is_coordinator = TRUE, coordinator_until = $2, handoff_note = $3,
+              handoff_from_delegation_id = $4, handoff_acknowledged_at = NULL,
+              updated_at = NOW()
         WHERE id = $1 RETURNING *`,
-      [row.id, until, note],
+      [row.id, until, note, prior.rows[0] ? prior.rows[0].id : null],
     );
     await logActivity(pool, row.id, req.user.id, 'substitute_coordinator_assigned', {
       until: until.toISOString(),
     });
+    await notifyAssignment(
+      updated.rows[0],
+      'substitute-coordinator-assigned',
+      'You are now the temporary substitute coordinator for a household. Please acknowledge the handoff.',
+    );
     res.json({ delegation: serializeDelegation(updated.rows[0], { forOwner: true }) });
   } catch (err) {
     logger.error('setSubstituteCoordinator error', { message: err.message });
@@ -668,6 +829,7 @@ exports.setSubstituteCoordinator = async (req, res) => {
 // until the receiving delegate acknowledges it.
 exports.handoffDelegation = async (req, res) => {
   try {
+    await markExpiredDelegations(pool);
     const row = await loadDelegation(req.params.id);
     if (!row || String(row.owner_id) !== String(req.user.id)) {
       return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
@@ -697,6 +859,11 @@ exports.handoffDelegation = async (req, res) => {
     );
     await logActivity(pool, target.id, req.user.id, 'handoff_received', { fromDelegationId: row.id, note: cleanNote });
     await logActivity(pool, row.id, req.user.id, 'handoff_given', { toDelegationId: target.id, note: cleanNote });
+    await notifyAssignment(
+      updated.rows[0],
+      'handoff-received',
+      'Household coordination was handed to you. Please acknowledge the handoff.',
+    );
     res.json({ delegation: serializeDelegation(updated.rows[0], { forOwner: true }) });
   } catch (err) {
     logger.error('handoffDelegation error', { message: err.message });
@@ -711,7 +878,9 @@ exports.acknowledgeHandoff = async (req, res) => {
     if (!row || !row.delegate_user_id || String(row.delegate_user_id) !== String(req.user.id)) {
       return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
     }
-    if (!row.handoff_note && !row.handoff_from_delegation_id) {
+    // D-1989: pending never depends on the optional note alone; a
+    // blank-note substitute assignment is acknowledgeable too.
+    if (!handoffPending(row) && !row.handoff_acknowledged_at) {
       return sendError(res, 409, 'There is no handoff to acknowledge', 'NO_HANDOFF');
     }
     // R62/F21: an acknowledgment is recorded once; a repeat call returns
@@ -867,7 +1036,7 @@ exports.reinviteDelegation = async (req, res) => {
       await sendEmail({
         to: created.rows[0].delegate_email,
         subject: 'You were invited again to help manage a household on OxSteed',
-        text: `You were invited again to help manage a household on OxSteed. Sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`, // Dec 2 B6: no bearer token in the mail; accept from the invitations list on /household
+        text: `You were invited again to help manage a household on OxSteed. If you do not have an OxSteed account yet, create one with this email first. Then sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`, // Dec 2 B6: no bearer token in the mail; accept from the invitations list on /household
       });
     } catch (err) {
       logger.warn('Failed to email household re-invite', { delegationId: created.rows[0].id, error: err.message });
@@ -1058,6 +1227,7 @@ exports.getAvailability = async (req, res) => {
 // moves with it, with a note. The new coordinator acknowledges (75).
 exports.handoffCalendar = async (req, res) => {
   try {
+    await markExpiredDelegations(pool);
     const ownerId = req.user.id;
     const { fromDelegationId, toDelegationId, note } = req.body || {};
     const from = await loadDelegation(fromDelegationId);
@@ -1065,6 +1235,9 @@ exports.handoffCalendar = async (req, res) => {
     if (!from || String(from.owner_id) !== String(ownerId)
       || !to || String(to.owner_id) !== String(ownerId) || to.status !== 'accepted') {
       return sendValidationError(res, { toDelegationId: 'Choose two delegations in this household, with an accepted recipient.' });
+    }
+    if (String(from.id) === String(to.id)) {
+      return sendValidationError(res, { toDelegationId: 'Choose a different delegate.' });
     }
     const cleanNote = note ? String(note).trim().slice(0, 1000) : '';
     await pool.query(
@@ -1093,6 +1266,11 @@ exports.handoffCalendar = async (req, res) => {
     }
     await logActivity(pool, to.id, ownerId, 'calendar_handoff_received', { fromDelegationId: from.id, reassigned });
     await logActivity(pool, from.id, ownerId, 'calendar_handoff_given', { toDelegationId: to.id, reassigned });
+    await notifyAssignment(
+      updated.rows[0],
+      'calendar-handoff-received',
+      'The household calendar was handed to you. Please acknowledge the handoff.',
+    );
     res.json({
       delegation: serializeDelegation(updated.rows[0], { forOwner: true }),
       reassignedVisits: reassigned,
@@ -1267,9 +1445,14 @@ exports.shareVisitSummary = async (req, res) => {
       'UPDATE household_visit_preps SET summary = $2, updated_at = NOW() WHERE id = $1',
       [prep.id, summary],
     );
+    // D-1994 (G2R-B7): the summary audience is the delegations holding
+    // view_records right now. Sharing to every accepted delegation was
+    // latent widening: a later view_records grant would silently make
+    // every past summary readable. Existing shared rows are unchanged.
     const { rows: delegations } = await pool.query(
       `SELECT id FROM household_delegations
-        WHERE owner_id = $1 AND status = 'accepted' AND expires_at > NOW()`,
+        WHERE owner_id = $1 AND status = 'accepted' AND expires_at > NOW()
+          AND scopes @> '["view_records"]'::jsonb`,
       [booking.customer_id],
     );
     const sharedIds = delegations.map((d) => d.id);
@@ -1293,9 +1476,9 @@ exports.shareVisitSummary = async (req, res) => {
   }
 };
 
-// Item 86: replacement provider request — recorded on the visit with the
-// reason; the owner and the helper are notified. It requests, it never
-// reassigns by itself.
+// Item 86: replacement provider request, recorded on the visit with the
+// reason; the owner, the helper, and the recipient are notified
+// (G2-B3). It requests, it never reassigns by itself.
 exports.requestReplacement = async (req, res) => {
   try {
     const booking = await loadBooking(req.params.bookingId);
@@ -1310,49 +1493,21 @@ exports.requestReplacement = async (req, res) => {
     }
     const reason = req.body && req.body.reason ? String(req.body.reason).trim().slice(0, 1000) : '';
     if (!reason) return sendValidationError(res, { reason: 'A reason is required.' });
+    const refusal = disruptionRefusal(booking);
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
     const prep = await ensurePrep(booking);
-    const disruption = {
-      type: 'replacement_request',
-      reason,
-      status: 'requested',
-      requestedBy: req.user.id,
-      requestedAt: new Date().toISOString(),
-    };
-    const updated = await pool.query(
-      `UPDATE household_visit_preps SET disruption = $2, updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
-      [prep.id, JSON.stringify(disruption)],
-    );
-    await notifyHousehold({
-      userId: booking.customer_id,
-      type: 'household_visit_update',
-      body: `A replacement provider was requested for ${booking.service_name}: ${reason}`,
-      data: { bookingId: booking.id },
-      actionUrl: '/household',
-      idempotencyKey: `household-replacement:${booking.id}:${dayKey()}`,
-    });
-    // Item 86 (R34/F11): the assigned helper is notified too, as the
-    // comment on this endpoint always promised.
-    if (booking.helper_id) {
-      await notifyHousehold({
-        userId: booking.helper_id,
-        type: 'household_visit_update',
-        body: `A replacement provider was requested for ${booking.service_name}: ${reason}`,
-        data: { bookingId: booking.id },
-        actionUrl: '/my-bookings',
-        idempotencyKey: `household-replacement-helper:${booking.id}:${dayKey()}`,
-      });
-    }
-    res.json({ prep: serializePrepRow(updated.rows[0]) });
+    const updated = await recordReplacementRequest(booking, prep, req.user.id, reason);
+    res.json({ prep: serializePrepRow(updated) });
   } catch (err) {
     logger.error('requestReplacement error', { message: err.message });
     res.status(500).json({ error: 'Failed to request a replacement provider.' });
   }
 };
 
-// Item 87: missed visit follow-up — what happens next, recorded on the
-// visit (reschedule, replacement, or a note) so a missed visit is never
-// silently dropped.
+// Item 87: missed visit follow-up, what happens next (reschedule,
+// replacement, or a note), recorded on the visit and acted on: a
+// replacement is actually requested and the people affected are told
+// (G2-B3), so a missed visit is never silently dropped.
 exports.missedFollowup = async (req, res) => {
   try {
     const booking = await loadBooking(req.params.bookingId);
@@ -1370,6 +1525,10 @@ exports.missedFollowup = async (req, res) => {
       return sendValidationError(res, { action: 'Action must be reschedule, replacement, or note.' });
     }
     const note = req.body && req.body.note ? String(req.body.note).trim().slice(0, 2000) : '';
+    // A missed visit is in the past by definition; only a terminal
+    // booking refuses the follow-up (G2-B4).
+    const refusal = disruptionRefusal(booking, { allowPast: true });
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
     const prep = await ensurePrep(booking);
     const followUp = {
       action,
@@ -1378,12 +1537,44 @@ exports.missedFollowup = async (req, res) => {
       at: new Date().toISOString(),
       bookingStatusAtFollowup: booking.status,
     };
-    const updated = await pool.query(
+    let updated = (await pool.query(
       `UPDATE household_visit_preps SET follow_up = $2, updated_at = NOW()
         WHERE id = $1 RETURNING *`,
       [prep.id, JSON.stringify(followUp)],
-    );
-    res.json({ prep: serializePrepRow(updated.rows[0]) });
+    )).rows[0];
+    // G2-B3 / D-1992: the chosen action executes or notifies; it is
+    // never only a record. Replacement reuses the item 86 leg.
+    // Reschedule invents no new booking: it tells the owner, helper,
+    // and recipient the visit needs rebooking. A note tells the owner.
+    if (action === 'replacement') {
+      updated = await recordReplacementRequest(
+        booking, prep, req.user.id, note || 'The visit was missed and a replacement was requested.',
+      );
+    } else if (action === 'reschedule') {
+      await notifyVisitParties(
+        booking,
+        `The missed visit for ${booking.service_name} needs to be rebooked.${note ? ` ${note}` : ''}`,
+        [
+          { userId: booking.customer_id, idempotencyKey: `household-missed-reschedule:${booking.id}:${dayKey()}` },
+          booking.helper_id && {
+            userId: booking.helper_id,
+            actionUrl: '/my-bookings',
+            idempotencyKey: `household-missed-reschedule-helper:${booking.id}:${dayKey()}`,
+          },
+          booking.recipient_user_id && {
+            userId: booking.recipient_user_id,
+            idempotencyKey: `household-missed-reschedule-recipient:${booking.id}:${dayKey()}`,
+          },
+        ].filter(Boolean),
+      );
+    } else {
+      await notifyVisitParties(
+        booking,
+        `A follow-up note was recorded for the missed ${booking.service_name} visit.${note ? ` ${note}` : ''}`,
+        [{ userId: booking.customer_id, idempotencyKey: `household-missed-note:${booking.id}:${dayKey()}` }],
+      );
+    }
+    res.json({ prep: serializePrepRow(updated) });
   } catch (err) {
     logger.error('missedFollowup error', { message: err.message });
     res.status(500).json({ error: 'Failed to record follow-up.' });
@@ -1403,40 +1594,45 @@ exports.markUnavailable = async (req, res) => {
     }
     const reason = req.body && req.body.reason ? String(req.body.reason).trim().slice(0, 1000) : '';
     if (!reason) return sendValidationError(res, { reason: 'A reason is required.' });
+    const refusal = disruptionRefusal(booking);
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
     const prep = await ensurePrep(booking);
-    const disruption = {
+    const updated = await appendDisruption(prep.id, {
       type: 'recipient_unavailable',
       reason,
       status: 'noted',
       notedBy: req.user.id,
       notedAt: new Date().toISOString(),
-    };
-    const updated = await pool.query(
-      `UPDATE household_visit_preps SET disruption = $2, updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
-      [prep.id, JSON.stringify(disruption)],
-    );
+    });
     if (booking.helper_id) {
       await notifyHousehold({
         userId: booking.helper_id,
         type: 'household_visit_update',
-        body: `The recipient is unavailable for ${booking.service_name} on ${booking.requested_date}: ${reason}`,
+        body: `The recipient is unavailable for ${booking.service_name} on ${dateOnly(booking.requested_date)}: ${reason}`,
         data: { bookingId: booking.id },
         actionUrl: '/household',
-        idempotencyKey: `household-unavailable:${booking.id}:${Date.now()}`,
+        // G2-A4: stable day key, like the reminders, so a repeat the
+        // same day does not notify the helper again.
+        idempotencyKey: `household-unavailable:${booking.id}:${dayKey()}`,
       });
     }
-    res.json({ prep: serializePrepRow(updated.rows[0]) });
+    res.json({ prep: serializePrepRow(updated) });
   } catch (err) {
     logger.error('markUnavailable error', { message: err.message });
     res.status(500).json({ error: 'Failed to record unavailability.' });
   }
 };
 
-// Item 89: emergency contact fallback — when the recipient cannot be
-// reached, the household's emergency contact is the next step. The
-// contact is returned (so the delegate can call) and notified when they
-// hold an account; the attempt is logged on the visit.
+// Item 89: emergency contact fallback, when the recipient cannot be
+// reached, the household emergency contact is the next step. The first
+// emergency contact is returned so the delegate can call them. The
+// first emergency contact whose email resolves to an account is
+// notified in the app, which may be a later contact when the first has
+// no reachable account (G2-B2). D-1991: the record never claims
+// "contacted" on its own. Status is "notified" when an account was
+// notified, "fallback_recorded" when nobody was reached by the system,
+// and "contacted_confirmed" only when the caller explicitly confirms
+// they reached the contact themselves.
 exports.emergencyFallback = async (req, res) => {
   try {
     const booking = await loadBooking(req.params.bookingId);
@@ -1449,44 +1645,53 @@ exports.emergencyFallback = async (req, res) => {
     if (!delegateMayDoVisitAction(access)) {
       return sendError(res, 403, 'This delegation cannot trigger emergency fallback', 'SCOPE_DENIED');
     }
-    const { rows } = await pool.query(
+    const refusal = disruptionRefusal(booking);
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
+    const { rows: contacts } = await pool.query(
       `SELECT * FROM household_contacts
         WHERE owner_id = $1 AND is_emergency = TRUE AND is_archived = FALSE
-        ORDER BY created_at ASC LIMIT 1`,
+        ORDER BY created_at ASC`,
       [booking.customer_id],
     );
-    if (!rows.length) {
+    if (!contacts.length) {
       return sendError(res, 409, 'No emergency contact is set for this household', 'NO_EMERGENCY_CONTACT');
     }
-    const contact = rows[0];
+    const contact = contacts[0];
+    const confirmedContacted = Boolean(req.body && req.body.confirmedContacted === true);
+    let notifiedAccount = false;
+    let notifiedContact = null;
+    for (const candidate of contacts) {
+      if (!candidate.email) continue;
+      const account = await resolveUserByEmail(pool, candidate.email);
+      if (!account) continue;
+      notifiedAccount = true;
+      notifiedContact = candidate;
+      await notifyHousehold({
+        userId: account.id,
+        type: 'household_visit_update',
+        body: `Emergency contact for ${booking.service_name} on ${dateOnly(booking.requested_date)}: the recipient could not be reached.`,
+        data: { bookingId: booking.id },
+        actionUrl: '/household',
+        // G2-A4: stable day key per notified contact, like reminders.
+        idempotencyKey: `household-emergency:${booking.id}:${candidate.id}:${dayKey()}`,
+      });
+      break;
+    }
+    const status = confirmedContacted
+      ? 'contacted_confirmed'
+      : (notifiedAccount ? 'notified' : 'fallback_recorded');
     const prep = await ensurePrep(booking);
-    const disruption = {
+    await appendDisruption(prep.id, {
       type: 'emergency_fallback',
       contactId: contact.id,
       contactName: contact.name,
+      notifiedContactId: notifiedContact ? notifiedContact.id : null,
+      notifiedContactName: notifiedContact ? notifiedContact.name : null,
       usedBy: req.user.id,
       usedAt: new Date().toISOString(),
-      status: 'contacted',
-    };
-    await pool.query(
-      `UPDATE household_visit_preps SET disruption = $2, updated_at = NOW() WHERE id = $1`,
-      [prep.id, JSON.stringify(disruption)],
-    );
-    let notifiedAccount = false;
-    if (contact.email) {
-      const account = await resolveUserByEmail(pool, contact.email);
-      if (account) {
-        notifiedAccount = true;
-        await notifyHousehold({
-          userId: account.id,
-          type: 'household_visit_update',
-          body: `Emergency contact for ${booking.service_name} on ${booking.requested_date}: the recipient could not be reached.`,
-          data: { bookingId: booking.id },
-          actionUrl: '/household',
-          idempotencyKey: `household-emergency:${booking.id}:${Date.now()}`,
-        });
-      }
-    }
+      status,
+      ...(confirmedContacted ? { confirmedBy: req.user.id } : {}),
+    });
     res.json({
       contact: {
         id: contact.id,
@@ -1496,6 +1701,10 @@ exports.emergencyFallback = async (req, res) => {
         relationship: contact.relationship,
       },
       notifiedAccount,
+      notifiedContact: notifiedContact
+        ? { id: notifiedContact.id, name: notifiedContact.name }
+        : null,
+      status,
     });
   } catch (err) {
     logger.error('emergencyFallback error', { message: err.message });
@@ -1503,46 +1712,60 @@ exports.emergencyFallback = async (req, res) => {
   }
 };
 
-// Item 90: cancellation impact preview — what cancelling this visit
+// Item 90: cancellation impact preview, what cancelling this visit
 // touches, before anyone cancels. Money is deliberately absent: the
 // preview lists linked work (prep state, template, same-day visits,
-// recurring booking), never amounts or deposit state.
+// recurring booking), never amounts or deposit state. G2-B6 / D-1992:
+// the household-wide sections (same-day visits, templates, recurring)
+// go only to the owner and to prepare/schedule delegates. A recipient,
+// site contact, or book-only delegate admitted to this one visit gets
+// this visit prep-level information only, with empty household
+// sections. The read never creates a prep row: loadPrep, and a missing
+// prep reads as empty.
 exports.cancellationPreview = async (req, res) => {
   try {
     const booking = await loadBooking(req.params.bookingId);
     if (!booking) return sendError(res, 404, 'Booking not found', 'BOOKING_NOT_FOUND');
     const access = await householdBookingAccess(pool, booking, req.user.id);
     if (!access) return sendError(res, 403, 'Not authorized for this visit', 'NOT_HOUSEHOLD');
-    const prep = await ensurePrep(booking);
-    const checklist = Array.isArray(prep.checklist) ? prep.checklist : [];
-    const { rows: sameDay } = await pool.query(
-      `SELECT id, service_name, requested_start_time, status FROM booking_requests
-        WHERE customer_id = $1 AND requested_date = $2 AND id <> $3
-          AND status IN ('pending', 'accepted', 'confirmed')
-        ORDER BY requested_start_time ASC`,
-      [booking.customer_id, booking.requested_date, booking.id],
-    );
-    const { rows: templates } = await pool.query(
-      `SELECT id, name, frequency FROM household_templates
-        WHERE owner_id = $1 AND is_active = TRUE
-          AND service_name = $2 LIMIT 5`,
-      [booking.customer_id, booking.service_name],
-    );
-    const { rows: recurring } = await pool.query(
-      `SELECT id, frequency, status FROM recurring_bookings
-        WHERE customer_id = $1 AND status = 'active' LIMIT 5`,
-      [booking.customer_id],
-    ).catch(() => ({ rows: [] }));
+    const householdSections = access.role === 'owner'
+      || (access.role === 'delegate' && delegateMayDoVisitAction(access));
+    const prep = await loadPrep(booking);
+    const checklist = prep && Array.isArray(prep.checklist) ? prep.checklist : [];
+    let sameDay = [];
+    let templates = [];
+    let recurring = [];
+    if (householdSections) {
+      ({ rows: sameDay } = await pool.query(
+        `SELECT id, service_name, requested_start_time, status FROM booking_requests
+          WHERE customer_id = $1 AND requested_date = $2 AND id <> $3
+            AND status IN ('pending', 'accepted', 'confirmed')
+          ORDER BY requested_start_time ASC`,
+        [booking.customer_id, booking.requested_date, booking.id],
+      ));
+      ({ rows: templates } = await pool.query(
+        `SELECT id, name, frequency FROM household_templates
+          WHERE owner_id = $1 AND is_active = TRUE
+            AND service_name = $2 LIMIT 5`,
+        [booking.customer_id, booking.service_name],
+      ));
+      ({ rows: recurring } = await pool.query(
+        `SELECT id, frequency, status FROM recurring_bookings
+          WHERE customer_id = $1 AND status = 'active' LIMIT 5`,
+        [booking.customer_id],
+      ).catch(() => ({ rows: [] })));
+    }
     res.json({
       bookingId: booking.id,
       serviceName: booking.service_name,
       status: booking.status,
       requestedDate: booking.requested_date,
+      householdSectionsIncluded: householdSections,
       impacts: {
         checklistItems: checklist.length,
         checklistDone: checklist.filter((c) => c.done).length,
-        readinessConfirmed: Boolean(prep.readiness_confirmed_at),
-        hasSummary: Boolean(prep.summary),
+        readinessConfirmed: Boolean(prep && prep.readiness_confirmed_at),
+        hasSummary: Boolean(prep && prep.summary),
         sameDayVisits: sameDay.map((v) => ({
           bookingId: v.id, serviceName: v.service_name,
           requestedStartTime: v.requested_start_time, status: v.status,
@@ -1562,7 +1785,20 @@ exports.cancellationPreview = async (req, res) => {
 // checklist, supplies, and readiness state) to another delegate.
 exports.reassignVisits = async (req, res) => {
   try {
-    const ownerId = req.user.id;
+    // D-1993 (G2-A1): a prepare/schedule delegate may reassign upcoming
+    // visits inside the household they serve, the same validation the
+    // owner path always had (target is a live delegate of that owner,
+    // bookings belong to that owner, upcoming only). The household is
+    // named by ownerId and re-resolved against the live delegation row;
+    // no other scope is admitted.
+    const ownerId = req.body && req.body.ownerId ? String(req.body.ownerId) : req.user.id;
+    const access = await resolveHouseholdAccess(pool, ownerId, req.user.id, null);
+    if (!access) return sendError(res, 403, 'Not part of this household', 'NOT_HOUSEHOLD');
+    if (access.role === 'delegate'
+      && !hasScope(access.delegation, 'prepare')
+      && !hasScope(access.delegation, 'schedule')) {
+      return sendError(res, 403, 'This delegation cannot reassign visits', 'SCOPE_DENIED');
+    }
     const { bookingIds, toDelegateUserId } = req.body || {};
     if (!Array.isArray(bookingIds) || !bookingIds.length || !isUuid(toDelegateUserId)) {
       return sendValidationError(res, { bookingIds: 'Choose visits and a delegate.' });
@@ -1587,7 +1823,7 @@ exports.reassignVisits = async (req, res) => {
       );
       moved.push(bookingId);
     }
-    await logActivity(pool, delegation.id, ownerId, 'visits_reassigned', { bookingIds: moved });
+    await logActivity(pool, delegation.id, req.user.id, 'visits_reassigned', { bookingIds: moved });
     res.json({ reassigned: moved });
   } catch (err) {
     logger.error('reassignVisits error', { message: err.message });
@@ -1848,6 +2084,14 @@ exports.prefillTemplate = async (req, res) => {
     if (!template || !template.is_active) return sendError(res, 404, 'Template not found', 'TEMPLATE_NOT_FOUND');
     const access = await resolveHouseholdAccess(pool, template.owner_id, req.user.id, null);
     if (!access) return sendError(res, 403, 'Not part of this household', 'NOT_HOUSEHOLD');
+    // Same scope gate as listTemplates: the prefill carries the
+    // recipient name, phone, service location, and description, so a
+    // view_calendar-only or view_records-only delegate who learns a
+    // template id must not read them. Fail closed.
+    if (access.role === 'delegate'
+      && !['schedule', 'book', 'coordinate'].some((s) => hasScope(access.delegation, s))) {
+      return sendError(res, 403, 'This delegation cannot use templates', 'SCOPE_DENIED');
+    }
     res.json({
       prefill: {
         serviceName: template.service_name,
@@ -1989,6 +2233,41 @@ exports.decideSpendingApproval = async (req, res) => {
 // own records; these plans are the household-shared layer on top.
 const TASK_KINDS = ['vehicle', 'household', 'personal_care'];
 
+// D-1995 (G2-A5): the task form's vehicle picker reads the context
+// owner's vehicles. Owner, or a delegate holding manage_tasks (the same
+// gate as creating the task the picker feeds); id and label fields only,
+// never notes, mileage, or service history.
+exports.listHouseholdVehicles = async (req, res) => {
+  try {
+    const ownerId = req.query.ownerId ? String(req.query.ownerId) : req.user.id;
+    const access = await resolveHouseholdAccess(pool, ownerId, req.user.id, null);
+    if (!access) return sendError(res, 403, 'Not part of this household', 'NOT_HOUSEHOLD');
+    if (access.role === 'delegate' && !hasScope(access.delegation, 'manage_tasks')) {
+      return sendError(res, 403, 'This delegation cannot view household vehicles', 'SCOPE_DENIED');
+    }
+    const { rows } = await pool.query(
+      `SELECT id, nickname, year, make_name, model_name
+         FROM user_vehicles
+        WHERE user_id = $1
+        ORDER BY created_at DESC
+        LIMIT 100`,
+      [ownerId],
+    );
+    res.json({
+      vehicles: rows.map((row) => ({
+        id: row.id,
+        nickname: row.nickname || null,
+        year: row.year || null,
+        makeName: row.make_name || null,
+        modelName: row.model_name || null,
+      })),
+    });
+  } catch (err) {
+    logger.error('listHouseholdVehicles error', { message: err.message });
+    res.status(500).json({ error: 'Failed to list household vehicles.' });
+  }
+};
+
 exports.listTasks = async (req, res) => {
   try {
     const ownerId = req.query.ownerId ? String(req.query.ownerId) : req.user.id;
@@ -2044,6 +2323,26 @@ exports.createTask = async (req, res) => {
     if (recurrence !== null && (!Number.isFinite(recurrence) || recurrence <= 0)) {
       return sendValidationError(res, { recurrenceDays: 'Recurrence must be a positive number of days.' });
     }
+    // D-1995 (G2-A5): a named vehicle must belong to the context owner.
+    // The picker only offers that owner's vehicles; anything else (a
+    // stranger's id, a malformed id) fails closed instead of silently
+    // linking or dropping the reference. Vehicle ids are the garage's
+    // BIGINT ids, not UUIDs (see the household task vehicle migration).
+    let cleanVehicleId = null;
+    if (vehicleId !== undefined && vehicleId !== null && vehicleId !== '') {
+      const parsed = Number(vehicleId);
+      if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+        return sendValidationError(res, { vehicleId: 'Choose a vehicle from this household.' });
+      }
+      const vehicle = await pool.query(
+        'SELECT id FROM user_vehicles WHERE id = $1 AND user_id = $2',
+        [parsed, ownerId],
+      );
+      if (!vehicle.rows.length) {
+        return sendValidationError(res, { vehicleId: 'Choose a vehicle from this household.' });
+      }
+      cleanVehicleId = parsed;
+    }
     const { rows } = await pool.query(
       `INSERT INTO household_tasks
          (owner_id, created_by, kind, title, vehicle_id, due_date, recurrence_days, notes)
@@ -2051,7 +2350,7 @@ exports.createTask = async (req, res) => {
       [
         ownerId, req.user.id, kind,
         String(title).trim().slice(0, 200),
-        vehicleId && isUuid(vehicleId) ? vehicleId : null,
+        cleanVehicleId,
         dueDate || null, recurrence,
         notes ? String(notes).trim().slice(0, 2000) : null,
       ],
@@ -2197,6 +2496,85 @@ exports.taskHistory = async (req, res) => {
   }
 };
 
+// D-1993 (G2-A1): the household members read. Pickers in delegate view
+// (prep assignee, handoff, reassign, document forward/share) need the
+// context household's delegates, but listDelegations only ever returns
+// the viewer's own household. The caller must be the owner or a live
+// accepted delegate of the named household; the answer carries only
+// what a picker needs (delegation id, delegate user id, display name,
+// coordinator flag). No emails, scopes, phones, or expiry leave here:
+// fellow delegates learn names, nothing else.
+exports.listHouseholdMembers = async (req, res) => {
+  try {
+    const ownerId = req.query.ownerId ? String(req.query.ownerId) : req.user.id;
+    const access = await resolveHouseholdAccess(pool, ownerId, req.user.id, null);
+    if (!access) return sendError(res, 403, 'Not part of this household', 'NOT_HOUSEHOLD');
+    const { rows } = await pool.query(
+      `SELECT d.id, d.delegate_user_id, d.delegate_name, d.is_coordinator,
+              u.first_name, u.last_name
+         FROM household_delegations d
+         LEFT JOIN users u ON u.id = d.delegate_user_id
+        WHERE d.owner_id = $1 AND d.status = 'accepted' AND d.expires_at > NOW()
+        ORDER BY d.is_coordinator DESC, d.created_at ASC`,
+      [ownerId],
+    );
+    res.json({
+      members: rows.map((row) => ({
+        id: row.id,
+        delegateUserId: row.delegate_user_id,
+        name: row.delegate_name
+          || [row.first_name, row.last_name].filter(Boolean).join(' ')
+          || null,
+        isCoordinator: Boolean(row.is_coordinator),
+      })),
+    });
+  } catch (err) {
+    logger.error('listHouseholdMembers error', { message: err.message });
+    res.status(500).json({ error: 'Failed to list household members.' });
+  }
+};
+
+// D-1994 (G2-A3): the recipient document vault without an ownerId. The
+// household is resolved from the bookings where the caller is the
+// recipient or site contact, never from a caller-supplied owner, so a
+// recipient needs nothing they were never shown. Booking-linked
+// documents of every kind are readable (a document the owner linked to
+// the visit is for the visit); unlinked household documents never are.
+// A caller with no such booking gets an empty list, not an error that
+// confirms anything about other households.
+exports.listRecipientDocuments = async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT d.*, b.service_name AS booking_service_name,
+              b.requested_date AS booking_requested_date
+         FROM household_documents d
+         JOIN booking_requests b ON b.id = d.booking_id
+        WHERE (b.recipient_user_id = $1 OR b.site_contact_user_id = $1)
+          AND d.owner_id = b.customer_id
+          AND d.kind IN ('visit_summary', 'receipt', 'document')
+        ORDER BY d.created_at DESC
+        LIMIT 200`,
+      [req.user.id],
+    );
+    // Minimal recipient shape: no owner, creator, or delegation ids.
+    res.json({
+      documents: rows.map((row) => ({
+        id: row.id,
+        bookingId: row.booking_id,
+        kind: row.kind,
+        title: row.title,
+        body: row.body,
+        createdAt: row.created_at,
+        bookingServiceName: row.booking_service_name,
+        bookingRequestedDate: row.booking_requested_date,
+      })),
+    });
+  } catch (err) {
+    logger.error('listRecipientDocuments error', { message: err.message });
+    res.status(500).json({ error: 'Failed to list your visit documents.' });
+  }
+};
+
 // Item 92: the recipient-owned document vault — documents the owner
 // creates and shares with named delegations. A delegate reads only the
 // documents shared with their delegation (or that they created).
@@ -2266,12 +2644,25 @@ exports.createDocument = async (req, res) => {
       return sendValidationError(res, { title: 'A title is required.' });
     }
     let sharedIds = [];
-    if (Array.isArray(sharedWithDelegationIds)) {
+    if (Array.isArray(sharedWithDelegationIds) && sharedWithDelegationIds.length) {
+      // D-1994 (G2R-B7): share targets must be live delegations of this
+      // household, expiry included. Any named target that does not
+      // resolve refuses the create instead of silently sharing with a
+      // subset (an expired delegation could otherwise become readable
+      // again on renewal).
+      const wanted = [...new Set(sharedWithDelegationIds.filter(isUuid))];
+      if (wanted.length !== new Set(sharedWithDelegationIds).size) {
+        return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
+      }
       const { rows } = await pool.query(
         `SELECT id FROM household_delegations
-          WHERE owner_id = $1 AND id = ANY($2::uuid[]) AND status = 'accepted'`,
-        [ownerId, sharedWithDelegationIds.filter(isUuid)],
+          WHERE owner_id = $1 AND id = ANY($2::uuid[]) AND status = 'accepted'
+            AND expires_at > NOW()`,
+        [ownerId, wanted],
       );
+      if (rows.length !== wanted.length) {
+        return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
+      }
       sharedIds = rows.map((r) => r.id);
     }
     if (bookingId) {
@@ -2325,12 +2716,21 @@ exports.forwardDocument = async (req, res) => {
     if (!Array.isArray(toDelegationIds) || !toDelegationIds.length) {
       return sendValidationError(res, { toDelegationIds: 'Choose at least one delegation.' });
     }
+    // D-1994 (G2R-B7): forward targets must be live delegations of this
+    // household, expiry included, and every named target must resolve;
+    // forwarding to an expired delegation is refused whole, never
+    // silently narrowed to the targets that happen to be live.
+    const wanted = [...new Set(toDelegationIds.filter(isUuid))];
+    if (wanted.length !== new Set(toDelegationIds).size) {
+      return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
+    }
     const found = await pool.query(
       `SELECT id, delegate_user_id FROM household_delegations
-        WHERE owner_id = $1 AND id = ANY($2::uuid[]) AND status = 'accepted'`,
-      [doc.owner_id, toDelegationIds.filter(isUuid)],
+        WHERE owner_id = $1 AND id = ANY($2::uuid[]) AND status = 'accepted'
+          AND expires_at > NOW()`,
+      [doc.owner_id, wanted],
     );
-    if (!found.rows.length) {
+    if (found.rows.length !== wanted.length) {
       return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
     }
     // D-590: forwarding creates a forwarded copy (forwarded_from = the

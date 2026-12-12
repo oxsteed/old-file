@@ -89,6 +89,16 @@ export const JOB_TIMELINE_KEYS = Object.freeze({
   bidsReceived: 'timelineBidsReceived',
   accepted: 'timelineAccepted',
   started: 'timelineStarted',
+  // G1R2-B2: the lifecycle events the first timeline omitted.
+  // completion_requested_at already rode the payload; no_show_at and
+  // the change-order / refund aggregates are party-only serializer
+  // fields, so a public viewer simply never receives them.
+  changeOrderProposed: 'timelineChangeOrderProposed',
+  changeOrderApproved: 'timelineChangeOrderApproved',
+  completionRequested: 'timelineCompletionRequested',
+  noShow: 'timelineNoShow',
+  refundRequested: 'timelineRefundRequested',
+  refundIssued: 'timelineRefundIssued',
   completed: 'timelineCompleted',
   cancelled: 'timelineCancelled',
 });
@@ -118,6 +128,12 @@ export function buildJobTimeline(job, bids = []) {
   }
   push('accepted', job.accepted_at);
   push('started', job.started_at);
+  push('changeOrderProposed', job.change_order_proposed_at);
+  push('changeOrderApproved', job.change_order_approved_at);
+  push('completionRequested', job.completion_requested_at);
+  push('noShow', job.no_show_at);
+  push('refundRequested', job.refund_requested_at);
+  push('refundIssued', job.refund_issued_at);
   push('completed', job.completed_at);
   push('cancelled', job.cancelled_at);
   // Chronological; ties keep lifecycle order (posted, bids, accepted,

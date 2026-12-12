@@ -339,11 +339,25 @@ exports.forceCancel = async (req, res) => {
       return res.status(409).json({ error: `Cannot cancel: already '${rows[0].status}'.` });
     }
 
-    // Update with safeguard to prevent race conditions
-    const updateResult = await db.query(
-      "UPDATE planned_needs SET status = 'cancelled', cancelled_at = NOW(), updated_at = NOW() WHERE id = $1 AND status NOT IN ('cancelled', 'completed', 'regenerated') RETURNING id",
-      [id]
-    );
+    // G1R2-B1 (D-1984): force-cancelling a funded need releases its
+    // Credit hold in the same transaction as the status change, so an
+    // admin cancel can never strand the customer's reserved money. A
+    // release failure rolls the force-cancel back (fail closed).
+    const { releasePlannedNeedCreditHolds } = require('../services/plannedNeedCreditHoldService');
+    const updateResult = await withTransaction(db, async (client) => {
+      const result = await client.query(
+        "UPDATE planned_needs SET status = 'cancelled', cancelled_at = NOW(), reserved_amount = 0, updated_at = NOW() WHERE id = $1 AND status NOT IN ('cancelled', 'completed', 'regenerated') RETURNING id",
+        [id]
+      );
+      if (result.rows.length) {
+        await releasePlannedNeedCreditHolds(client, {
+          needId: id,
+          reason: 'need_force_cancelled',
+          actorUserId: req.user.id,
+        });
+      }
+      return result;
+    }, 'planned_need_force_cancel');
 
     if (!updateResult.rows.length) {
       return res.status(409).json({ error: 'Planned need status changed during update. Please try again.' });

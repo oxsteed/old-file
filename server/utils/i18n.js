@@ -759,11 +759,11 @@ const T = {
       ar: 'تم رفض طلب التوفير الخاص بك',
     },
     body: {
-      en: 'Your {caseLabel} provisioning request was declined. Reason: {reason} You can review the decision on your applications page and contact support if you believe it was made in error.',
-      fr: 'Votre demande d’approvisionnement {caseLabel} a été refusée. Motif : {reason} Vous pouvez consulter la décision sur votre page de demandes et contacter l’assistance si vous pensez qu’il s’agit d’une erreur.',
-      es: 'Tu solicitud de aprovisionamiento {caseLabel} fue rechazada. Motivo: {reason} Puedes revisar la decisión en tu página de solicitudes y contactar con soporte si crees que fue un error.',
-      ht: 'Demann apwovizyònman {caseLabel} ou an te refize. Rezon: {reason} Ou ka revize desizyon an sou paj aplikasyon ou an epi kontakte sipò si w panse se te yon erè.',
-      ar: 'تم رفض طلب التوفير {caseLabel} الخاص بك. السبب: {reason} يمكنك مراجعة القرار في صفحة طلباتك والاتصال بالدعم إذا كنت تعتقد أنه صدر عن طريق الخطأ.',
+      en: 'Your {caseLabel} provisioning request was declined. Reason: {reason} You can review the decision on your access page and contact support if you believe it was made in error.',
+      fr: 'Votre demande d’approvisionnement {caseLabel} a été refusée. Motif : {reason} Vous pouvez consulter la décision sur votre page d’accès et contacter l’assistance si vous pensez qu’il s’agit d’une erreur.',
+      es: 'Tu solicitud de aprovisionamiento {caseLabel} fue rechazada. Motivo: {reason} Puedes revisar la decisión en tu página de acceso y contactar con soporte si crees que fue un error.',
+      ht: 'Demann apwovizyònman {caseLabel} ou an te refize. Rezon: {reason} Ou ka revize desizyon an sou paj aksè ou an epi kontakte sipò si w panse se te yon erè.',
+      ar: 'تم رفض طلب التوفير {caseLabel} الخاص بك. السبب: {reason} يمكنك مراجعة القرار في صفحة الوصول الخاصة بك والاتصال بالدعم إذا كنت تعتقد أنه صدر عن طريق الخطأ.',
     },
   },
   provisioning_handed_off: {

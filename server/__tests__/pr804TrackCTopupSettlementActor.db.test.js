@@ -17,6 +17,12 @@
 // under its own savepoint, so the parking UPDATE lands in a live
 // transaction (previously the call threw 'current transaction is
 // aborted' and no incident was recorded).
+// Sweep #9 item 6 (D-1986): completion re-runs the fiat compliance
+// choke point before the settlement actor is resolved, so the fixture
+// customer carries a verified identity tier and a fresh clear sanctions
+// screening (the group13Slice4f verifyCustomer pattern). Without that
+// seed every case below parks on the compliance denial instead of
+// exercising the 487 actor behavior it names.
 
 jest.unmock('pg');
 jest.unmock('../db');
@@ -91,6 +97,18 @@ describe('R-3 top-up settlement actor (migration 487)', () => {
        ON CONFLICT (key) DO UPDATE SET is_enabled = true`
     );
     customerId = await createUser('customer', 'customer');
+    // D-1986 compliance re-check at completion: tier 1 covers the 5000
+    // fixture amount; the sanctions row must be fresh (24h TTL).
+    await pool.query(
+      `INSERT INTO oxsteed_credit_identity_verifications (customer_id, requested_tier, tier, status, expires_at)
+       VALUES ($1, 1, 1, 'verified', NOW() + INTERVAL '1 year')`,
+      [customerId]
+    );
+    await pool.query(
+      `INSERT INTO oxsteed_credit_sanctions_screenings (subject_type, subject_id, provider, result, payload_hash)
+       VALUES ('customer', $1, 'manual_review', 'clear', $2) ON CONFLICT DO NOTHING`,
+      [customerId, `r3-sanctions-${customerId}`]
+    );
     serviceAdminId = await createUser('service-admin', 'admin');
     plainCustomerId = await createUser('plain', 'customer');
     await withTransaction(pool, async (client) => {

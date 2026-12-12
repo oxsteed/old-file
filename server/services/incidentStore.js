@@ -141,6 +141,23 @@ async function listIncidents({ hours = 24, limit = 100, status, includeUnresolve
   return result.rows || [];
 }
 
+// G19R2-B5: exact totals for the same predicate listIncidents pages,
+// so a capped list can say how much it is not showing instead of
+// silently truncating at the limit.
+async function countIncidents({ hours = 24, includeUnresolved = false } = {}) {
+  const safeHours = Math.min(720, Math.max(1, Number.parseInt(hours, 10) || 24));
+  const result = await db.query(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE resolved_at IS NULL)::int AS unresolved_total
+     FROM incident_log
+     WHERE (last_seen_at >= NOW() - ($1::integer * INTERVAL '1 hour')
+            ${includeUnresolved ? 'OR resolved_at IS NULL' : ''})`,
+    [safeHours]
+  );
+  const row = result.rows[0] || {};
+  return { total: row.total || 0, unresolvedTotal: row.unresolved_total || 0 };
+}
+
 async function acknowledgeIncident(id, adminId) {
   const result = await db.query(
     `UPDATE incident_log
@@ -315,6 +332,7 @@ module.exports = {
   incidentDedupeKey,
   recordIncident,
   listIncidents,
+  countIncidents,
   acknowledgeIncident,
   verifyIncident,
   reopenIncident,

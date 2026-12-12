@@ -2,6 +2,7 @@ import { businessHubLandingPath } from './businessProfileForm.js';
 import { investNavLinks } from './invest.js';
 import { lenderNavLinks } from './lender.js';
 import { deriveAdaptiveNavigation } from './personaNavigation.js';
+import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
 
 export function navbarWorkspacePath(pathname = '', savedBusinessId) {
   const routeId = pathname.match(/^\/business\/([^/]+)\/workspace(?:\/|$)/)?.[1];
@@ -47,15 +48,21 @@ export function navbarNavigation(user, { dashboardPath = '/dashboard', workspace
     if (!item.section) item.section = 'money';
     if (![...primary, ...account].some((x) => x.id === item.id || x.to === item.to)) account.push(item);
   }
-  // Wave 4, item 61 (F17): /household was reachable only from the saved
-  // locations page. Signed-in users get it in the account menu, ahead of
-  // the support entry, which stays the final account action.
+  // Wave 4, item 61 (F17) and D-1996 (R58): /household was reachable only
+  // from the starter home and the saved locations page. Signed-in users
+  // get it in the account menu, ahead of the support entry, which stays
+  // the final account action. It is appended after deriveAdaptiveNavigation
+  // has filtered its own links, so it must pass the same page-visibility
+  // filter here: a hidden /household stays hidden for non-admins, and the
+  // projection admin marker keeps it visible for admins (SWEEP-1).
   if (user && ![...primary, ...account].some((x) => x.id === 'household' || x.to === '/household')) {
     const item = link('household', '/household', 'nav.household');
     item.section = 'account';
-    const supportIndex = account.findIndex((x) => x.id === 'support');
-    if (supportIndex >= 0) account.splice(supportIndex, 0, item);
-    else account.push(item);
+    if (filterVisiblePageLinks([item], { isAdmin: projection?.access?.admin === true }).length) {
+      const supportIndex = account.findIndex((x) => x.id === 'support');
+      if (supportIndex >= 0) account.splice(supportIndex, 0, item);
+      else account.push(item);
+    }
   }
   return {
     ...navigation,

@@ -58,7 +58,7 @@ test('warranty keys have matching legacy and namespace copies in every language'
   for (const language of ['en', 'es', 'fr', 'ht', 'ar']) {
     const legacy = JSON.parse(await readFile(new URL(`../src/locales/${language}.json`, import.meta.url)));
     const common = JSON.parse(await readFile(new URL(`../src/i18n/locales/${language}/common.json`, import.meta.url)));
-    assert.equal(Object.keys(common.jobDetail).length, 59);
+    assert.equal(Object.keys(common.jobDetail).length, 65);
     for (const key of keys) {
       assert.ok(common.jobDetail[key]?.trim(), `${language} ${key}`);
       assert.equal(legacy.jobDetail[key], common.jobDetail[key], `${language} ${key}`);

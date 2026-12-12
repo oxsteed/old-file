@@ -105,6 +105,8 @@ async function evaluateFundingCompliance({
   requestIp = null,
   correlationId = null,
   skipIssuanceCapacity = false,
+  client: callerClient = null,
+  bypassFreeze = false,
 }) {
   if (!customerId) {
     throw new AppError('Customer is required for fiat funding compliance', 400, 'fiat_compliance_customer_required');
@@ -123,9 +125,18 @@ async function evaluateFundingCompliance({
   };
   let decision;
   try {
-    decision = await withTransaction(pool, async (client) => {
+    // Sweep #9 item 6 (D-1986): a caller that already holds a transaction
+    // (the top-up webhook completion) passes its client so the re-check
+    // runs inside that transaction, under the caller's savepoint, and a
+    // denial rolls back to the savepoint instead of aborting the whole
+    // completion. bypassFreeze mirrors the webhook completion rule:
+    // in-flight money Stripe already moved still resolves during an
+    // operator freeze, but sanctions, identity tier, disclosure, and
+    // issuance capacity are re-checked in full. The rail-enabled gate
+    // is never bypassed.
+    const runChecks = async (client) => {
       // 1. Kill switch: fail closed when the rail is suspended.
-      await assertCreditRailEnabled(client);
+      await assertCreditRailEnabled(client, { bypassFreeze });
 
       // 2. Amount and currency validation against the existing limits.
       const amount = Number(amountCents);
@@ -196,12 +207,15 @@ async function evaluateFundingCompliance({
       });
 
       return { allowed: true, checkedAt, identityTier: identity.tier };
-    }, 'fiat_compliance_check');
+    };
+    decision = callerClient
+      ? await runChecks(callerClient)
+      : await withTransaction(pool, runChecks, 'fiat_compliance_check');
   } catch (error) {
     // The check transaction rolled back, so the denial is recorded in its
     // own transaction: blocked attempts are compliance evidence too. A
     // failing denial write must never mask the original denial.
-    if (error instanceof AppError) {
+    if (error instanceof AppError && !callerClient) {
       try {
         await withTransaction(pool, async (client) => {
           await writeComplianceAudit(client, {

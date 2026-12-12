@@ -362,6 +362,26 @@ describe('createTopup Stripe intent', () => {
     expect(fakeStripe.paymentIntents.create).not.toHaveBeenCalled();
   });
 
+  test('sweep #9 item 12: cross-customer replay is refused and never retrieves the secret', async () => {
+    stubQueries([
+      ...railEnabledHandlers(true),
+      { match: 'INSERT INTO oxsteed_credit_topups', rows: [] },
+      {
+        match: 'SELECT * FROM oxsteed_credit_topups WHERE idempotency_key',
+        rows: [{ ...baseTopupRow, stripe_payment_intent_id: 'pi_existing' }],
+      },
+    ]);
+    const fakeStripe = makeFakeStripe({
+      retrieve: jest.fn().mockResolvedValue({ id: 'pi_existing', client_secret: 'cs_existing' }),
+    });
+    await expect(topupService.createTopup({
+      customerId: OTHER_CUSTOMER_ID, amountCents: 5000, currencyCode: 'USD', idempotencyKey: 'idem-key-1',
+      getStripe: () => fakeStripe,
+    })).rejects.toMatchObject({ code: 'credit_topup_idempotency_conflict', statusCode: 409 });
+    expect(fakeStripe.paymentIntents.retrieve).not.toHaveBeenCalled();
+    expect(fakeStripe.paymentIntents.create).not.toHaveBeenCalled();
+  });
+
   test('marks the top-up failed and throws 502 when Stripe rejects the intent', async () => {
     const fakeStripe = makeFakeStripe({
       create: jest.fn().mockRejectedValue(new Error('stripe is down')),
@@ -476,6 +496,40 @@ describe('completeCreditTopupFromWebhook', () => {
     const result = await topupService.completeCreditTopupFromWebhook({ paymentIntentId: 'pi_topup_1' });
     expect(result.outcome).toBe('duplicate');
     expect(mockQuery.mock.calls.some((c) => c[0].includes('INSERT INTO oxsteed_credit_transactions'))).toBe(false);
+  });
+
+  test('sweep #9 item 6: completion re-runs the compliance choke point inside the transaction', async () => {
+    stubQueries(completionHandlers());
+    const result = await topupService.completeCreditTopupFromWebhook({ paymentIntentId: 'pi_topup_1' });
+    expect(result.outcome).toBe('completed');
+    expect(complianceService.evaluateFundingCompliance).toHaveBeenCalledWith(expect.objectContaining({
+      customerId: CUSTOMER_ID,
+      amountCents: 5000,
+      currencyCode: 'USD',
+      fundingMethod: 'stripe_topup',
+      bypassFreeze: true,
+      client: expect.anything(),
+    }));
+  });
+
+  test('sweep #9 item 6: a compliance denial at completion parks the top-up and posts no journal', async () => {
+    const denial = new AppError('Sanctions screening blocked this funding', 403, 'sanctions_blocked');
+    complianceService.evaluateFundingCompliance.mockRejectedValueOnce(denial);
+    stubQueries([
+      {
+        match: 'FROM oxsteed_credit_topups WHERE stripe_payment_intent_id',
+        rows: [{ ...baseTopupRow, stripe_payment_intent_id: 'pi_topup_1' }],
+      },
+      { match: "SET status = 'requires_attention'", rows: [] },
+      { match: 'INSERT INTO incident_log', rows: [{ id: 10, type: 'oxsteed_credit_topup_uncredited' }] },
+    ]);
+    await expect(topupService.completeCreditTopupFromWebhook({ paymentIntentId: 'pi_topup_1' }))
+      .rejects.toMatchObject({ code: 'sanctions_blocked' });
+    expect(mockQuery.mock.calls.some((c) => c[0].includes('ROLLBACK TO SAVEPOINT credit_topup_compliance'))).toBe(true);
+    expect(mockQuery.mock.calls.some((c) => c[0].includes("SET status = 'requires_attention'"))).toBe(true);
+    expect(mockQuery.mock.calls.some((c) => c[0].includes('credit.topup.compliance_denied_at_webhook'))).toBe(true);
+    expect(mockQuery.mock.calls.some((c) => c[0].includes('INSERT INTO oxsteed_credit_transactions'))).toBe(false);
+    expect(mockQuery.mock.calls.some((c) => c[0].includes("SET status = 'completed'"))).toBe(false);
   });
 
   test('an unknown payment intent is ignored', async () => {
