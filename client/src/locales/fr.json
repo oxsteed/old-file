@@ -645,7 +645,7 @@
         },
         "lockedHint": "Fonctionnalités sous licence bloquées sur invitation tant qu’aucune licence n’est enregistrée",
         "yes": "Oui",
-        "footnote": "35 secteurs issus de la carte des secteurs du 2 décembre. Un secteur Public laisse les fonctionnalités sous licence sur invitation tant qu’une licence n’est pas enregistrée et qu’un second administrateur n’a pas approuvé. Les espaces réservés au personnel restent cachés aux clients, même activés."
+        "footnote": "34 secteurs issus de la carte des secteurs du 2 décembre. Un secteur Public laisse les fonctionnalités sous licence sur invitation tant qu’une licence n’est pas enregistrée et qu’un second administrateur n’a pas approuvé. Les espaces réservés au personnel restent cachés aux clients, même activés."
       },
       "bulk": {
         "label": "Actions groupées",
@@ -849,7 +849,6 @@
       "admin_ops": "Administration / équipe des opérations",
       "discover": "Découvrir / recherche",
       "calendar": "Agenda / rendez-vous",
-      "translator": "Traducteur",
       "device_kiosk": "Comptes appareil / borne",
       "vortex_network": "Vortex et réseau"
     },
@@ -886,7 +885,6 @@
       "admin_ops": "Admin, super-admin et équipe des opérations",
       "discover": "Découverte et recherche partagée",
       "calendar": "Agenda partagé et rendez-vous",
-      "translator": "Traduction en direct",
       "device_kiosk": "Comptes d’appareil, de borne et d’intégration",
       "vortex_network": "Espace Vortex et réseau d’entreprises"
     },
@@ -923,7 +921,6 @@
       "admin_ops": "Admin",
       "discover": "Découvrir",
       "calendar": "Agenda",
-      "translator": "Traducteur",
       "device_kiosk": "Appareils",
       "vortex_network": "Réseau"
     },
@@ -960,7 +957,6 @@
       "admin_ops": "Administration du personnel.",
       "discover": "Cherchez tout ce qui est près de chez vous.",
       "calendar": "Tous vos rendez-vous au même endroit.",
-      "translator": "Traduisez les conversations en temps réel.",
       "device_kiosk": "Comptes d’appareil du personnel.",
       "vortex_network": "Travaillez dans tout votre réseau d’entreprises."
     },
@@ -1317,7 +1313,14 @@
     "notRecorded": "Non enregistré",
     "pagination": "Pages des revenus",
     "previous": "Précédent",
-    "next": "Suivant"
+    "next": "Suivant",
+    "railCredit": "Crédit OxSteed",
+    "railStripe": "Paiement par carte",
+    "railOffline": "Payé directement",
+    "railUnknown": "Moyen de paiement non enregistré",
+    "statusFailed": "Paiement échoué",
+    "statusReversed": "Paiement annulé",
+    "statusCancelled": "Paiement annulé"
   },
   "queryBuilder": {
     "title": "Constructeur de requêtes",
@@ -4377,6 +4380,7 @@
     "services": "Services",
     "help": "Aide",
     "compactTagline": "Aide locale, restauration et services aux entreprises.",
+    "groupLinks": "Liens {{group}}",
     "teamAccess": "Accès à l’équipe (Vortex)",
     "networkTagline": "Réseau OxSteed",
     "platform": "Plateforme",
@@ -17671,6 +17675,7 @@
   },
   "calendar": {
     "markArrived": "Marquer l’arrivée",
+    "siteActionsShow": "Afficher les actions sur place",
     "arrivedAt": "Arrivé à {{time}}",
     "arrivedRecorded": "Arrivée enregistrée.",
     "markingArrived": "Enregistrement de l’arrivée...",
@@ -18133,7 +18138,7 @@
     "pageTitle": "Choisissez votre modele de profil",
     "pageDescription": "Parcourez et activez un modele de profil pour personnaliser la facon dont les clients voient votre profil.",
     "heading": "Modeles de profil",
-    "subheading": "Choisissez un modele qui represente le mieux votre marque. Les modeles premium donnent a votre profil une apparence unique.",
+    "subheading": "Choisissez un modele qui represente le mieux votre marque. Tous les modeles sont gratuits.",
     "currentTemplate": "Modele actif",
     "revertDefault": "Restaurer par defaut",
     "backToHelperDash": "Retour au tableau de bord",
@@ -18573,7 +18578,8 @@
     "confirmCancel": "Confirmer l'annulation",
     "cancelling": "Annulation…",
     "cancelled": "Travail annulé.",
-    "feeNotice": "Des frais de reconnaissance de {{fee}} iront à {{helper}}."
+    "feeNotice": "Des frais de reconnaissance de {{fee}} iront à {{helper}}.",
+    "feeCorrectionNotice": "Avis de correction des frais, daté du 11 décembre 2026 : à partir du 19 décembre 2026, ces frais correspondent au montant complet du barème, 10 pour cent de l'offre plafonnés à 100.00, selon le moment de l'annulation. Les annulations précédentes ont été facturées moins cher à cause d'une erreur de calcul. Elles ne seront pas facturées à nouveau."
   },
   "helperCancelConfirm": {
     "title": "Annuler ce travail ?",
@@ -19075,6 +19081,7 @@
       "relayMessageLabel": "Message",
       "relayMessageRequired": "Écrivez d’abord un message.",
       "relaySent": "Message envoyé.",
+      "relayNotDelivered": "Ce message n'a pas été livré. L'autre personne a peut-être mis les mises à jour de cette visite en sourdine, ou l'envoi a échoué.",
       "relayFailed": "Impossible d’envoyer ce message.",
       "relaySend": "Envoyer le message",
       "sponsorTitle": "Votre parrainage",
@@ -19170,6 +19177,8 @@
       "yourRole": "Vous êtes {{role}} pour cette visite.",
       "doorName": "La personne à la porte : {{name}}",
       "careTitle": "Consignes de suivi",
+      "arrivalInstructionsTitle": "Instructions d'arrivée",
+      "arrivalInstructionsNone": "Aucune instruction d'arrivée n'a encore été ajoutée pour cette visite.",
       "expiryExplain": "Après son expiration, demandez un nouveau lien au client.",
       "checklistTitle": "Liste de la visite",
       "checklist": {
@@ -19255,6 +19264,7 @@
       "relayMessagePlaceholder": "Votre message (aucun numéro de téléphone n'est partagé)",
       "relaySend": "Envoyer le message",
       "relaySent": "Message envoyé.",
+      "relayNotDelivered": "Ce message n'a pas été livré. L'autre personne a peut-être mis les mises à jour de cette visite en sourdine, ou l'envoi a échoué.",
       "relayFailed": "Impossible d'envoyer le message.",
       "linkTitle": "Votre lien",
       "renewalExplain": "Si ce lien est sur le point d'expirer, demandez-en un nouveau au client. Votre demande lui est transmise.",
@@ -19346,6 +19356,9 @@
     "paymentStatusRequested": "Demandé",
     "additionalChargeSuffix": "(frais supplémentaires)",
     "bookForLabel": "Réserver pour",
+    "spendingEstimateLabel": "Montant estimé ({{currency}})",
+    "spendingEstimateHint": "Ce foyer a une limite de réservation de {{amount}} {{currency}}. Ajoutez le montant estimé. Au-dessus de la limite, le propriétaire doit approuver avant la réservation.",
+    "spendingApprovalPending": "Cette réservation dépasse la limite du foyer. L'approbation du propriétaire a été demandée. Réessayez après son approbation.",
     "bookForMyself": "Moi-même",
     "templatePrefillNotice": "Réservation depuis votre modèle : {{serviceName}}. Choisissez un horaire ci-dessous.",
     "addToCalendar": "Ajouter au calendrier (.ics)",
@@ -19428,6 +19441,15 @@
     "noTasks": "Aucun plan ouvert.",
     "approvalsTitle": "Approbations de dépenses",
     "approvalsNote": "Un délégué demande, le propriétaire décide. Approuver ne facture jamais rien.",
+    "thresholdTitle": "Limite de dépenses de réservation",
+    "thresholdNote": "Les réservations au-dessus de ce montant ont besoin de votre approbation avant d'être faites. Laissez vide pour aucune limite.",
+    "thresholdAmountLabel": "Montant de la limite",
+    "thresholdCurrencyLabel": "Devise",
+    "thresholdSave": "Enregistrer la limite",
+    "thresholdClear": "Retirer la limite",
+    "thresholdCurrent": "Limite actuelle : {{amount}} {{currency}}",
+    "thresholdNone": "Aucune limite de dépenses définie.",
+    "thresholdDelegateNote": "Votre limite de réservation est de {{amount}} {{currency}}. Les réservations au-dessus ont d'abord besoin de l'approbation du propriétaire.",
     "amountLabel": "Montant (centimes)",
     "reasonLabel": "Motif",
     "requestApproval": "Demander une approbation",
@@ -23815,6 +23837,28 @@
         "showing": "Affichage de {{from}} à {{to}} sur {{total}}",
         "previous": "Précédent",
         "next": "Suivant",
+        "externalCopy": "Payé hors Stripe (banque, Venmo ou autre) ? Enregistrez la destination et la référence. Un second opérateur doit attester avant la clôture du paiement. L'enregistrement ne déplace aucun argent.",
+        "methodLabel": "Mode de paiement",
+        "methodBank": "Virement bancaire",
+        "methodVenmo": "Venmo",
+        "methodOther": "Autre",
+        "destinationLabel": "Destination",
+        "destinationPlaceholder": "Identifiant Venmo, ou banque avec les 4 derniers chiffres",
+        "externalReferenceLabel": "Référence du paiement externe",
+        "externalReferencePlaceholder": "Référence de confirmation bancaire ou Venmo",
+        "recordEvidence": "Enregistrer la preuve de paiement",
+        "recordEvidenceDone": "Preuve enregistrée. Un second opérateur doit attester pour clôturer ce paiement.",
+        "evidencePending": "Preuve en attente d'attestation",
+        "evidenceSummary": "{{method}} vers {{destination}}, référence {{reference}}",
+        "recordedBy": "Enregistré par {{name}}",
+        "waitingAttestation": "Vous avez enregistré cette preuve, un autre opérateur doit donc l'attester.",
+        "attestEvidence": "Attester et marquer payé",
+        "attestDone": "Preuve attestée. Paiement marqué comme payé.",
+        "withdrawEvidence": "Retirer la preuve",
+        "withdrawDone": "Preuve de paiement retirée.",
+        "evidenceRequired": "Saisissez une destination et une référence de paiement externe.",
+        "confirmAttest": "Attester que ce paiement externe a été effectué et marquer le paiement comme payé ?",
+        "confirmWithdraw": "Retirer cette preuve de paiement ? Un enregistrement corrigé pourra ensuite être déposé.",
         "pagerLabel": "Pages des paiements aux chauffeurs"
       }
     },
@@ -43284,6 +43328,21 @@
     "confirmRemove": "Supprimer cette entrée de la liste autorisée ?",
     "removeAriaLabel": "Supprimer l'entrée de la liste autorisée"
   },
+  "adminDiditStalled": {
+    "title": "Vérifications d'identité bloquées",
+    "subtitle": "Vérifications Didit toujours en attente ou en examen après {{hours}} heures, les plus anciennes d'abord.",
+    "loading": "Chargement des vérifications bloquées...",
+    "loadFailed": "Impossible de charger les vérifications bloquées.",
+    "empty": "Aucune vérification d'identité ne dépasse le seuil d'attente.",
+    "statusPending": "En attente",
+    "statusInReview": "En examen",
+    "ageHours": "En attente depuis {{count}} heures",
+    "ageDays": "En attente depuis {{count}} jours",
+    "ageUnknown": "Temps d'attente inconnu",
+    "startedAt": "Commencée le {{date}}",
+    "enforcementRequired": "Vérification obligatoire",
+    "showing": "Affichage de {{shown}} sur {{total}}"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Le mot de passe temporaire doit comporter au moins 12 caractères.",
     "createFailed": "Échec de la création du compte.",
@@ -48762,6 +48821,8 @@
     "email": "E-mail vérifié",
     "terms": "Conditions acceptées",
     "termsHelp": "Nous n'avons aucune trace de votre acceptation des conditions. Consultez et acceptez les conditions ci-dessous pour continuer.",
+    "termsReackHelp": "Les conditions ont été mises à jour depuis votre dernière acceptation. Lisez et acceptez les conditions actuelles pour continuer à prendre de nouvelles missions.",
+    "acceptUpdatedTerms": "Lire et accepter les conditions mises à jour",
     "acceptTerms": "Consulter et accepter les conditions",
     "termsSaved": "Conditions acceptées",
     "profile": "Profil et coordonnées",
@@ -50917,6 +50978,8 @@
     "aftercare": "Conseils après intervention",
     "save": "Enregistrer le dossier",
     "completionHelp": "Enregistrer le compte rendu ne termine pas le travail. Utilisez la commande de fin après vérification.",
+    "frozenNote": "Cette mission est terminée, le compte rendu est donc verrouillé. Vous pouvez encore ajouter des notes de suivi ci-dessous ; le texte existant ne peut pas être modifié.",
+    "aftercareAppend": "Notes de suivi (ajouts uniquement)",
     "notShared": "Rien de partagé pour le moment.",
     "updates": "Historique de progression",
     "newUpdate": "Nouvelle mise à jour",
@@ -51384,7 +51447,12 @@
         "other_recorded_difference": "Autre écart enregistré — demandez à l'assistance si besoin",
         "not_priced": "Ce travail n'a pas encore de prix enregistré"
       },
-      "none": "Aucune déduction ni ajustement sur ce travail."
+      "none": "Aucune déduction ni ajustement sur ce travail.",
+      "rail": "Payé via",
+      "railCredit": "Crédit OxSteed",
+      "railStripe": "Paiement par carte",
+      "railOffline": "Payé directement",
+      "railUnknown": "Moyen de paiement non enregistré"
     },
     "jobSupport": {
       "title": "Obtenir de l'aide pour ce travail",
@@ -51411,7 +51479,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "Vous pouvez signaler votre arrivée à partir de 2 heures avant le début prévu.",
-      "noShowTooEarly": "Vous ne pouvez signaler une absence qu'après l'heure de début prévue."
+      "noShowTooEarly": "Vous ne pouvez signaler une absence qu'après l'heure de début prévue.",
+      "arrivalWindowPassed": "La plage horaire prévue pour cette mission est terminée, l'arrivée ne peut donc plus être enregistrée.",
+      "arrivalLate": "Arrivée enregistrée. Vous êtes arrivé {{minutes}} minutes après l'heure de début prévue."
     },
     "endorsements": {
       "publicCount": "· {{count}} recommandations",
@@ -51455,7 +51525,11 @@
         "withdrawn": "Retirée",
         "superseded": "Remplacée par une proposition plus récente"
       },
-      "failed": "Cela n'a pas fonctionné. Vérifiez l'horaire et réessayez."
+      "failed": "Cela n'a pas fonctionné. Vérifiez l'horaire et réessayez.",
+      "availabilityWarning": "Attention : cet horaire entre actuellement en conflit avec les disponibilités du prestataire. La proposition a été envoyée, mais elle ne pourra pas être acceptée sauf si l'horaire se libère.",
+      "unavailable": "Le prestataire n'est pas disponible à cet horaire, le nouvel horaire n'a donc pas été accepté. Proposez un autre horaire.",
+      "dailyCapacity": "Le prestataire a atteint sa limite quotidienne de réservations pour ce jour, le nouvel horaire n'a donc pas été accepté.",
+      "useAppointment": "Cette mission a maintenant un rendez-vous au calendrier. Déplacez plutôt le rendez-vous."
     },
     "handback": {
       "title": "Vous ne pouvez pas faire ce travail ?",
@@ -53489,11 +53563,6 @@
         "title": "Carrières",
         "body": "Trouvez un poste ponctuel ou à temps plein près de chez vous.",
         "short": "Carrières"
-      },
-      "translator": {
-        "title": "Traducteur",
-        "body": "Traduisez vos conversations en temps réel.",
-        "short": "Traducteur"
       },
       "business_owner": {
         "title": "Propriétaire d’entreprise",

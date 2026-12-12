@@ -21,6 +21,7 @@ jest.mock('../services/notificationService', () => ({
 }));
 
 const jobController = require('../controllers/jobController');
+const { CURRENT_HELPER_TERMS_VERSION } = require('../services/helperOnboarding');
 
 const incompleteFacts = {
   id: 'helper-1', role: 'helper', email_verified: true,
@@ -33,6 +34,7 @@ const incompleteFacts = {
 const completeFacts = {
   ...incompleteFacts,
   profile_completed: true, contact_completed: true, didit_status: 'verified',
+  terms_version: CURRENT_HELPER_TERMS_VERSION,
 };
 const jobRow = {
   id: 'job-1', client_id: 'client-1', assigned_helper_id: 'helper-1',
@@ -90,4 +92,30 @@ test('client starting a job is not subject to the helper onboarding gate', async
   expect(r.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Job started' }));
   // The onboarding derivation query must not run for the client side.
   expect(mockQuery.mock.calls.some(([sql]) => /FROM users/.test(sql))).toBe(false);
+});
+
+test('stale terms version alone does not lock a hired helper out of starting (G4R-A3)', async () => {
+  mockQuery.mockImplementation(async (sql) => {
+    if (/FROM jobs/.test(sql)) return { rows: [jobRow] };
+    if (/FROM users/.test(sql)) return { rows: [{ ...completeFacts, terms_version: '2000-01-01' }] };
+    return { rows: [] };
+  });
+  const r = res();
+  const next = jest.fn();
+  await jobController.startJob(req('helper-1'), r, next);
+  expect(next).not.toHaveBeenCalled();
+  expect(r.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Job started' }));
+});
+
+test('stale terms plus another missing fact still blocks the start (G4R-A3)', async () => {
+  mockQuery.mockImplementation(async (sql) => {
+    if (/FROM jobs/.test(sql)) return { rows: [jobRow] };
+    if (/FROM users/.test(sql)) return { rows: [{ ...completeFacts, terms_version: '2000-01-01', didit_status: 'pending' }] };
+    return { rows: [] };
+  });
+  const r = res();
+  const next = jest.fn();
+  await jobController.startJob(req('helper-1'), r, next);
+  expect(next).toHaveBeenCalledTimes(1);
+  expect(next.mock.calls[0][0].code).toBe('helper_onboarding_incomplete');
 });

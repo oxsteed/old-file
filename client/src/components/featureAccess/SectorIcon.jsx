@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Briefcase, UtensilsCrossed, ShoppingBag, ShoppingCart, ClipboardList, Home, UserRound, Search, CalendarDays,
-  Truck, Store, Users, BookOpen, Wallet, Building2, HeartHandshake, Languages, Sparkles,
+  Truck, Store, Users, BookOpen, Wallet, Building2, HeartHandshake, Sparkles,
 } from 'lucide-react';
 
 // One icon and tint per sector for the new-user home and the admin preview.
@@ -23,7 +23,6 @@ const ICONS = {
   oxsteed_credit: [Wallet, 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300'],
   property_manager: [Building2, 'bg-slate-100 text-slate-700 dark:bg-white/5 dark:text-slate-300'],
   partner_affiliate: [HeartHandshake, 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300'],
-  translator: [Languages, 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'],
 };
 
 export default function SectorIcon({ sectorKey, size = 'md' }) {

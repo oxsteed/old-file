@@ -258,6 +258,7 @@ exports.createBookingRequest = async (req, res) => {
     // gets a 403, never a booking on a stranger's account.
     let customerId = req.user.id;
     let bookedByUserId = req.user.id;
+    let delegateDelegation = null;
     const onBehalfOfOwnerId = req.body && req.body.onBehalfOfOwnerId
       ? String(req.body.onBehalfOfOwnerId) : null;
     if (onBehalfOfOwnerId) {
@@ -270,6 +271,7 @@ exports.createBookingRequest = async (req, res) => {
         return sendError(res, 403, 'You do not hold booking scope for this household', 'DELEGATE_SCOPE_DENIED');
       }
       customerId = onBehalfOfOwnerId;
+      delegateDelegation = delegation;
     }
     const {
       helperId: helperIdInput,
@@ -492,6 +494,44 @@ exports.createBookingRequest = async (req, res) => {
       }
     }
 
+    // G2R-B1 (D-2007): the delegate spending gate. When the owner set
+    // a threshold on this delegation, a booking above it does not
+    // complete without a recorded owner approval (fail closed). No
+    // threshold, or at/below it, is unchanged. This is the only spend
+    // path a delegate can trigger; delegates hold no payment path.
+    let spendingApprovalToConsume = null;
+    if (delegateDelegation) {
+      const gate = require('../services/householdSpendingGate');
+      const verdict = await gate.evaluateDelegateSpending(pool, {
+        delegation: delegateDelegation,
+        ownerId: customerId,
+        delegateUserId: req.user.id,
+        serviceId,
+        serviceName,
+        requestedDate,
+        requestedStartTime,
+        requestedEndTime,
+        estimatedAmountCents: req.body.estimatedAmountCents,
+        estimatedCurrency: req.body.estimatedCurrency,
+        spendingApprovalId: req.body.spendingApprovalId,
+      });
+      if (!verdict.allowed) {
+        const messages = {
+          SPENDING_APPROVAL_REQUIRED: 'This booking is above the household spending limit and needs the owner approval first. The owner has been notified.',
+          SPENDING_ESTIMATE_REQUIRED: 'This household has a spending limit. Add an estimated amount so the booking can be checked against it.',
+          SPENDING_CURRENCY_MISMATCH: 'The estimated amount currency does not match the household spending limit currency.',
+          SPENDING_APPROVAL_INVALID: 'That spending approval does not cover this booking.',
+        };
+        return sendError(res, 403, messages[verdict.code] || messages.SPENDING_APPROVAL_REQUIRED, verdict.code, {
+          approvalId: verdict.approvalId || null,
+          thresholdCents: verdict.thresholdCents ?? null,
+          amountCents: verdict.amountCents ?? null,
+          currency: verdict.currency || null,
+        });
+      }
+      spendingApprovalToConsume = verdict.approvalId || null;
+    }
+
 const bookingId = uuidv4();
     const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
 
@@ -541,6 +581,12 @@ const bookingId = uuidv4();
           statusTokenExpiresAt,
         ]
       );
+      if (spendingApprovalToConsume) {
+        // One approval, one booking: consumption inside this
+        // transaction, so a replay rolls the booking back.
+        await require('../services/householdSpendingGate')
+          .consumeSpendingApproval(client, spendingApprovalToConsume, bookingId);
+      }
       await emitDomainEvent(client, 'booking.requested', serviceEventProps({ service_id: serviceId }), { userId: customerId, req });
       return inserted;
     }, 'booking_requested_growth');
@@ -730,10 +776,12 @@ exports.getPublicBookingStatus = async (req, res) => {
               b.status_token_expires_at, b.status_token_revoked_at,
               b.recipient_user_id, b.recipient_name, b.helper_id,
               b.care_instructions,
+              prep.arrival_instructions,
               COALESCE(a.arrived_at, ba.arrived_at) AS arrived_at
          FROM booking_requests b
          LEFT JOIN appointments a ON a.id = b.appointment_id
          LEFT JOIN business_appointments ba ON ba.id = b.business_appointment_id
+         LEFT JOIN household_visit_preps prep ON prep.booking_id = b.id
         WHERE b.status_token = $1 OR b.recipient_token = $1`,
       [token]
     );
@@ -812,6 +860,10 @@ exports.getPublicBookingStatus = async (req, res) => {
         statusTokenExpiresAt: row.status_token_expires_at || null,
         canRespondAsRecipient: Boolean(isRecipientToken && (row.recipient_consent_status || 'pending') === 'pending'),
         helperDoorName: ['accepted', 'completed'].includes(row.status) ? (helper?.doorName || null) : null,
+        // G3R-2: this token resolves only to the recipient or site
+        // contact, the parties asked to acknowledge arrival
+        // instructions, so the prep instructions ride the payload.
+        arrivalInstructions: row.arrival_instructions || null,
         careInstructions: row.status === 'completed' ? (row.care_instructions || null) : null,
       },
     });

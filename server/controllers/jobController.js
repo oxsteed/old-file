@@ -1351,6 +1351,21 @@ exports.assignHelper = async (req, res, next) => {
     } catch (notifErr) {
       logger.warn('Failed to send hire notification to helper', { error: notifErr.message });
     }
+
+    // G4R-A1 (D-2015): losing bidders get a persistent notification too,
+    // not only the socket nudge above. Idempotent per bid, so a replayed
+    // hire cannot stack copies.
+    try {
+      const { notifyRejectedBidders } = require('../services/rejectedBidNotifications');
+      await notifyRejectedBidders({
+        rejectedBids: result.rejectedBids,
+        jobId: result.job.id,
+        jobTitle: result.job.title,
+        reason: 'hire',
+      });
+    } catch (notifErr) {
+      logger.warn('Failed to notify rejected bidders after hire', { error: notifErr.message });
+    }
   } catch (err) {
     if (err?.etag && !res.headersSent) res.set('ETag', err.etag);
     next(err);
@@ -1406,7 +1421,15 @@ exports.startJob = async (req, res, next) => {
       } catch (onboardingErr) {
         onboarding = null;
       }
-      if (!onboarding || !onboarding.complete) {
+      // G4R-A3 (D-2016): a stale terms version alone does not lock a
+      // helper out of a job they were already hired for. Re-acknowledgment
+      // is required at the gates that already keyed on complete onboarding
+      // for new work (bidding, listing, finalize); starting this job only
+      // needs every other fact plus a recorded acceptance of some version.
+      const staleTermsOnly = Boolean(onboarding && !onboarding.complete
+        && onboarding.termsReacknowledgmentRequired
+        && onboarding.missing.length === 1 && onboarding.missing[0] === 'terms');
+      if (!onboarding || (!onboarding.complete && !staleTermsOnly)) {
         throw new AppError('Finish helper onboarding before starting work.', 403, 'helper_onboarding_incomplete');
       }
     }
@@ -1469,7 +1492,10 @@ exports.startJob = async (req, res, next) => {
 // Start = earliest live appointment, else the job's scheduled_time, else the
 // start of scheduled_date in the job's zone (UTC when the zone is unknown).
 // A job with no schedule at all keeps the previous behavior (no time check).
-const ARRIVAL_EARLY_WINDOW = '2 hours';
+const ARRIVAL_EARLY_WINDOW_MS = 2 * 60 * 60_000;
+// G4R-B4 (D-2018): arrival more than this long after the scheduled start
+// is flagged late in the response and the customer notification.
+const ARRIVAL_LATE_GRACE_MS = 15 * 60_000;
 async function jobStartGuard(jobId) {
   const { rows: [row] } = await pool.query(
     `SELECT COALESCE(
@@ -1481,11 +1507,30 @@ async function jobStartGuard(jobId) {
                         (CASE WHEN EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = j.timezone)
                               THEN j.timezone ELSE 'UTC' END)
               END) AS start_at,
+            -- G4R-B4 (D-2018): the scheduled window end, mirroring the
+            -- start sources: earliest live appointment end, else the
+            -- scheduled time plus the accepted bid estimate, else the
+            -- end of the scheduled date in the job zone.
+            COALESCE(
+              (SELECT a.scheduled_end_time FROM appointments a
+                WHERE a.job_id = j.id AND a.status NOT IN ('cancelled')
+                ORDER BY a.scheduled_start_time LIMIT 1),
+              CASE WHEN j.scheduled_time IS NULL THEN NULL
+                   ELSE j.scheduled_time + make_interval(mins =>
+                     LEAST(480, GREATEST(15, ROUND(COALESCE(
+                       (SELECT b.eta_hours FROM bids b
+                         WHERE b.job_id = j.id AND b.status = 'accepted' LIMIT 1), 1) * 60)::int)))
+              END,
+              CASE WHEN j.scheduled_date IS NULL THEN NULL
+                   ELSE (j.scheduled_date + 1)::timestamp AT TIME ZONE
+                        (CASE WHEN EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = j.timezone)
+                              THEN j.timezone ELSE 'UTC' END)
+              END) AS end_at,
             NOW() AS now_at
        FROM jobs j WHERE j.id = $1`,
     [jobId]
   );
-  return row || { start_at: null, now_at: new Date() };
+  return row || { start_at: null, end_at: null, now_at: new Date() };
 }
 
 exports.markJobArrived = async (req, res, next) => {
@@ -1506,14 +1551,30 @@ exports.markJobArrived = async (req, res, next) => {
     if (job.arrived_at) {
       throw new AppError('Arrival is already recorded for this job', 409, 'already_arrived');
     }
-    const { start_at: startAt } = await jobStartGuard(id);
-    if (startAt) {
-      const { rows: [early] } = await pool.query(
-        `SELECT ($1::timestamptz - $2::interval) > NOW() AS too_early`, [startAt, ARRIVAL_EARLY_WINDOW]);
-      if (early?.too_early) {
-        throw new AppError('Arrival can be recorded from 2 hours before the scheduled start', 409, 'arrival_too_early', { scheduled_start: new Date(startAt).toISOString() });
-      }
+    const { start_at: startAt, end_at: endAt, now_at: nowAt } = await jobStartGuard(id);
+    const nowMs = new Date(nowAt || Date.now()).getTime();
+    if (startAt && new Date(startAt).getTime() - ARRIVAL_EARLY_WINDOW_MS > nowMs) {
+      throw new AppError('Arrival can be recorded from 2 hours before the scheduled start', 409, 'arrival_too_early', { scheduled_start: new Date(startAt).toISOString() });
     }
+    // G4R-B4 (D-2018): arrival is bounded on the late side too. Once the
+    // scheduled window has ended the stamp can no longer be recorded;
+    // completed/closed/cancelled jobs already refuse above. A job with
+    // no schedule keeps the previous unbounded behavior.
+    if (endAt && nowMs > new Date(endAt).getTime()) {
+      throw new AppError('Arrival can no longer be recorded after the scheduled window ends', 409, 'arrival_window_passed', {
+        scheduled_start: startAt ? new Date(startAt).toISOString() : null,
+        scheduled_end: new Date(endAt).toISOString(),
+      });
+    }
+    const lateByMinutes = startAt
+      ? Math.max(0, Math.floor((nowMs - new Date(startAt).getTime()) / 60_000))
+      : 0;
+    const arrival = {
+      late: Boolean(startAt) && nowMs - new Date(startAt).getTime() > ARRIVAL_LATE_GRACE_MS,
+      late_by_minutes: lateByMinutes,
+      scheduled_start: startAt ? new Date(startAt).toISOString() : null,
+      scheduled_end: endAt ? new Date(endAt).toISOString() : null,
+    };
     const result = await withJobTransaction(pool, async (client) => {
       const { rows } = await client.query(
         `UPDATE jobs SET arrived_at = NOW(), updated_at = NOW()
@@ -1531,13 +1592,13 @@ exports.markJobArrived = async (req, res, next) => {
     await sendNotification({
       userId: result.client_id,
       type: 'job_arrived',
-      data: { job_id: result.id },
+      data: { job_id: result.id, late: arrival.late, late_by_minutes: arrival.late_by_minutes },
       action_url: `/jobs/${result.id}`,
       idempotencyKey: `job-arrived:${result.id}`,
     }).catch((notifErr) => logger.warn('Failed to send job arrived notification', {
       jobId: result.id, error: notifErr.message,
     }));
-    res.json({ message: 'Arrival recorded', job: serializeJob(result, { user: req.user }) });
+    res.json({ message: 'Arrival recorded', job: serializeJob(result, { user: req.user }), arrival });
   } catch (err) {
     next(err);
   }
@@ -1569,13 +1630,9 @@ exports.confirmJobAttendance = async (req, res, next) => {
     // D-1855 (G5-R14): the scheduled-start window, mirroring arrival
     // (jobStartGuard, 2 hours before start). A job with no schedule at
     // all keeps the previous behavior (no time check).
-    const { start_at: startAt } = await jobStartGuard(id);
-    if (startAt) {
-      const { rows: [early] } = await pool.query(
-        `SELECT ($1::timestamptz - $2::interval) > NOW() AS too_early`, [startAt, ARRIVAL_EARLY_WINDOW]);
-      if (early?.too_early) {
-        throw new AppError('Attendance can be confirmed from 2 hours before the scheduled start', 409, 'attendance_too_early', { scheduled_start: new Date(startAt).toISOString() });
-      }
+    const { start_at: startAt, now_at: nowAt } = await jobStartGuard(id);
+    if (startAt && new Date(startAt).getTime() - ARRIVAL_EARLY_WINDOW_MS > new Date(nowAt || Date.now()).getTime()) {
+      throw new AppError('Attendance can be confirmed from 2 hours before the scheduled start', 409, 'attendance_too_early', { scheduled_start: new Date(startAt).toISOString() });
     }
     let result;
     try {
@@ -1633,6 +1690,11 @@ exports.confirmJobAttendanceByCustomer = async (req, res, next) => {
 // G-15: no-show is a terminal state for a job (and its linked appointment)
 // when one party never shows. The other party is notified and the client
 // gets a rebook prompt on the job page.
+// G4R-B2: the money/arrival rules live in jobNoShowService: a recorded
+// helper arrival blocks a customer no-show (409, dispute instead), held
+// Credit/Stripe money is released/refunded through the existing
+// mechanisms, and money that already moved refuses the no-show instead
+// of stranding in a terminal state.
 exports.markJobNoShow = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -1640,40 +1702,18 @@ exports.markJobNoShow = async (req, res, next) => {
     if (!reason) {
       throw new AppError('A reason is required to mark a no-show', 400, 'validation_failed');
     }
-    const { rows: jobRows } = await pool.query(
-      `SELECT id, client_id, assigned_helper_id, status
-         FROM jobs WHERE id = $1 AND (client_id = $2 OR assigned_helper_id = $2)`,
-      [id, req.user.id]
-    );
-    if (!jobRows[0]) {
-      throw new AppError('Job not found or you are not authorized', 404, 'job_not_found');
-    }
-    const job = jobRows[0];
-    if (!['accepted', 'in_progress'].includes(job.status)) {
-      throw new AppError(`Job cannot be marked no-show in '${job.status}' state`, 400, 'invalid_job_state');
-    }
-    const { start_at: startAt, now_at: nowAt } = await jobStartGuard(id);
-    if (startAt && new Date(startAt) > new Date(nowAt)) {
-      throw new AppError('A no-show can be reported only after the scheduled start', 409, 'no_show_too_early', { scheduled_start: new Date(startAt).toISOString() });
-    }
-    const isClient = String(job.client_id) === String(req.user.id);
-    const otherPartyId = isClient ? job.assigned_helper_id : job.client_id;
-    const result = await withJobTransaction(pool, async (client) => {
-      const { rows } = await client.query(
-        `UPDATE jobs SET status = 'no_show', no_show_at = NOW(),
-               no_show_by = $2, no_show_reason = $3, updated_at = NOW()
-          WHERE id = $1 AND status IN ('accepted', 'in_progress') RETURNING *`,
-        [id, req.user.id, reason]
-      );
-      if (!rows.length) throw new AppError('Job state changed during processing', 400, 'state_conflict');
-      await client.query(
-        `UPDATE appointments SET status = 'no_show', no_show_at = NOW(),
-               no_show_by = $2, no_show_reason = $3, updated_at = NOW()
-          WHERE job_id = $1 AND status NOT IN ('completed', 'cancelled', 'no_show')`,
-        [id, req.user.id, reason]
-      );
-      return rows[0];
-    }, 'job_no_show');
+    const { markNoShow } = require('../services/jobNoShowService');
+    const result = await markNoShow({
+      jobId: id,
+      reporterId: req.user.id,
+      reason,
+      startGuard: async () => {
+        const { start_at: startAt, now_at: nowAt } = await jobStartGuard(id);
+        return { startAt, nowAt };
+      },
+    });
+    const isClient = String(result.client_id) === String(req.user.id);
+    const otherPartyId = isClient ? result.assigned_helper_id : result.client_id;
     if (otherPartyId) {
       await sendNotification({
         userId: otherPartyId,

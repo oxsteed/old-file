@@ -1,6 +1,7 @@
 'use strict';
 
 const { mockQuery, resetMocks } = require('./setup');
+const { TERMS_CONFIG } = require('../constants/termsConfig');
 
 jest.mock('../services/auditService', () => ({ logAdminAction: jest.fn().mockResolvedValue({}) }));
 
@@ -115,7 +116,7 @@ describe('affiliatePayouts router gate (real router)', () => {
         // identity + terms. The stub helper keeps W-9, fresh Didit, and
         // Connect charges + payouts as a fully-provisioned helper;
         // payout_setup is no longer a gate requirement.
-        const stubUser = { id: 'user-123', is_active: true, id_verified: true, terms_accepted: true, terms_accepted_at: new Date(), terms_version: 'test-v1', w9_completed: true, didit_status: 'verified', didit_verified_at: new Date(), connect_charges_enabled: true, connect_payouts_enabled: true };
+        const stubUser = { id: 'user-123', is_active: true, id_verified: true, terms_accepted: true, terms_accepted_at: new Date(), terms_version: TERMS_CONFIG.terms_of_service.version, w9_completed: true, didit_status: 'verified', didit_verified_at: new Date(), connect_charges_enabled: true, connect_payouts_enabled: true };
         if (/FROM users u/.test(sql)) return { rows: [stubUser] };
         if (/FROM users WHERE id/.test(sql)) return { rows: [stubUser] };
         if (/FROM access_grants/.test(sql)) {

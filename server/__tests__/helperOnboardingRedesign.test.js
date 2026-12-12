@@ -2,7 +2,7 @@
 
 // Review W6: P2-476, P2-477, P2-593, P2-594, P2-595, P2-596.
 const { mockQuery, resetMocks } = require('./setup');
-const { deriveHelperOnboarding, missingFor, isIdentityVerified } = require('../services/helperOnboarding');
+const { deriveHelperOnboarding, missingFor, isIdentityVerified, CURRENT_HELPER_TERMS_VERSION } = require('../services/helperOnboarding');
 const { requireHelperStep, requireListingEligible } = require('../middleware/helperOnboardingMiddleware');
 const ctrl = require('../controllers/helperRegistrationController');
 
@@ -15,7 +15,7 @@ function res() {
 
 const done = {
   id: 'u1', role: 'helper', email_verified: true, profile_completed: true, contact_completed: true,
-  terms_accepted: true, terms_accepted_at: new Date(), terms_version: 'v1', didit_status: 'verified',
+  terms_accepted: true, terms_accepted_at: new Date(), terms_version: CURRENT_HELPER_TERMS_VERSION, didit_status: 'verified',
   onboarding_completed: true,
 };
 
@@ -30,10 +30,26 @@ describe('deriveHelperOnboarding', () => {
     expect(missingFor('finalize', onboarding)).toEqual(['identityVerified']);
   });
   test('fresh helper is not complete and lists missing steps', () => {
-    const o = deriveHelperOnboarding({ email_verified: true, terms_accepted: true, terms_accepted_at: new Date(), terms_version: 'v1' });
+    const o = deriveHelperOnboarding({ email_verified: true, terms_accepted: true, terms_accepted_at: new Date(), terms_version: CURRENT_HELPER_TERMS_VERSION });
     expect(o.complete).toBe(false);
     expect(o.missing).toEqual(['profile', 'identity']);
     expect(o.canAppearInSearch).toBe(false);
+  });
+  test('a historical terms version no longer completes onboarding (G4R-A3)', () => {
+    const o = deriveHelperOnboarding({ ...done, terms_version: '2000-01-01' });
+    expect(o.steps.terms).toBe(false);
+    expect(o.complete).toBe(false);
+    expect(o.canAppearInSearch).toBe(false);
+    expect(o.missing).toEqual(['terms']);
+    expect(o.termsReacknowledgmentRequired).toBe(true);
+    expect(o.currentTermsVersion).toBe(CURRENT_HELPER_TERMS_VERSION);
+    expect(o.acceptedTermsVersion).toBe('2000-01-01');
+    expect(missingFor('finalize', o)).toEqual(['terms']);
+  });
+  test('never accepting terms is not a re-acknowledgment case (G4R-A3)', () => {
+    const o = deriveHelperOnboarding({ ...done, terms_accepted: false, terms_accepted_at: null, terms_version: null });
+    expect(o.steps.terms).toBe(false);
+    expect(o.termsReacknowledgmentRequired).toBe(false);
   });
   test('terms flag without a record does not count (P2-477)', () => {
     expect(deriveHelperOnboarding({ ...done, terms_accepted_at: null }).missing).toContain('terms');
@@ -166,7 +182,7 @@ describe('requireHelperWorkEligible (P2-7-F01)', () => {
   const { requireHelperWorkEligible } = require('../middleware/helperOnboardingMiddleware');
   const completeFacts = {
     id: 'u1', role: 'helper', email_verified: true, profile_completed: true, contact_completed: true,
-    terms_accepted: true, terms_accepted_at: new Date(), terms_version: 'v1', didit_status: 'verified',
+    terms_accepted: true, terms_accepted_at: new Date(), terms_version: CURRENT_HELPER_TERMS_VERSION, didit_status: 'verified',
     onboarding_completed: false, onboarding_status: 'verified_pending_onboarding',
   };
   test('403s a helper whose DB facts are incomplete even if the JWT flag claims complete', async () => {

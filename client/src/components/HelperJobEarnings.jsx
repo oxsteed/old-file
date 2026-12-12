@@ -44,8 +44,8 @@ function HelperEarningsWorkspace({ userId }) {
     {!data && !error && <p role="status">{oldCopy('loading')}</p>}
     {error && <div role="alert"><p>{oldCopy('loadFailed')}</p><button onClick={() => setRetry(value => value + 1)} data-track="ui.ebd0443089.1">{oldCopy('retry')}</button></div>}
     {data && <>
-      <label>{copy('currency')} <select aria-label={copy('currency')} value={summary.currencyCode} onChange={event => { setCurrency(event.target.value); setOffset(0); }}>
-        {(data.accounts?.length ? data.accounts : [{ currencyCode: summary.currencyCode }]).map(account =>
+      <label>{copy('currency')} <select aria-label={copy('currency')} value={summary.currencyCode || ''} onChange={event => { setCurrency(event.target.value); setOffset(0); }}>
+        {(data.accounts?.length ? data.accounts : (summary.currencyCode ? [{ currencyCode: summary.currencyCode }] : [])).map(account =>
           <option key={account.currencyCode} value={account.currencyCode}>{account.currencyCode}</option>)}
       </select></label>
       <p>{copy('recordedOnly')}</p>
@@ -65,13 +65,15 @@ function HelperEarningsWorkspace({ userId }) {
       <ul className="helper-earnings-jobs">{data.jobs?.map(job => <li key={job.id}>
         <Link to={`/jobs/${encodeURIComponent(job.id)}`}>{job.title || copy('untitled')}</Link>
         <time>{formatDate(job.completedAt, { locale: i18n.language })}</time>
-        <span>{oldCopy({ earned: 'statusEarned', pending: 'statusPending', processing: 'statusProcessing', paid: 'statusPaid' }[job.payoutStatus] || 'statusNotReady')}</span>
+        <span>{({ earned: oldCopy('statusEarned'), pending: oldCopy('statusPending'), processing: oldCopy('statusProcessing'), paid: oldCopy('statusPaid'),
+          failed: copy('statusFailed'), reversed: copy('statusReversed'), cancelled: copy('statusCancelled') }[job.payoutStatus]) || oldCopy('statusNotReady')}</span>
+        {job.rail && <span>{copy({ credit: 'railCredit', stripe: 'railStripe', offline: 'railOffline' }[job.rail] || 'railUnknown')}</span>}
         <strong>{job.amountCents == null ? copy('notRecorded') : money(job.amountCents)}</strong>
         <HelperJobBreakdown jobId={job.id} />
       </li>)}</ul>
       <nav aria-label={copy('pagination')}>
         <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))} data-track="ui.ebd0443089.2">{copy('previous')}</button>
-        <span>{data.pagination?.total || 0} · {summary.currencyCode}</span>
+        <span>{data.pagination?.total || 0}{summary.currencyCode ? ` · ${summary.currencyCode}` : ''}</span>
         <button disabled={!data.pagination?.hasMore} onClick={() => setOffset(offset + 20)} data-track="ui.ebd0443089.3">{copy('next')}</button>
       </nav>
     </>}

@@ -2,6 +2,7 @@
 
 const pool = require('../db');
 const logger = require('../utils/logger');
+const { derivedPayoutStatusSql } = require('../services/jobPayoutState');
 
 const PAYOUT_MINIMUM_CENTS = 1000;
 
@@ -114,27 +115,24 @@ function serializeServicePackage(row) {
 }
 
 async function getPayoutBalances(userId) {
+  // G4R-B1: earned/pending/paid derive from rail settlement records
+  // (jobPayoutState), never from the unwritten jobs.payout_status alone.
+  // A completed job already settled by Stripe/Credit/offline is paid and
+  // can never fund a manual payout request (double-pay guard); money
+  // still held on a rail is pending, not available. Currency is the
+  // helper's own job currency, with no USD literal default (G4R-B5).
+  const derived = derivedPayoutStatusSql('j');
+  const amount = 'COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0)';
   const { rows } = await pool.query(
     `WITH job_earnings AS (
-       SELECT COALESCE(SUM(CASE
-                WHEN payout_status IN ('earned', 'not_ready')
-                THEN COALESCE(helper_payout_cents, final_price_cents, budget_max_cents, budget_min_cents, 0)
-                ELSE 0
-              END), 0)::bigint AS earned_cents,
-              COALESCE(SUM(CASE
-                WHEN payout_status IN ('pending', 'processing')
-                THEN COALESCE(helper_payout_cents, final_price_cents, budget_max_cents, budget_min_cents, 0)
-                ELSE 0
-              END), 0)::bigint AS job_pending_cents,
-              COALESCE(SUM(CASE
-                WHEN payout_status = 'paid'
-                THEN COALESCE(helper_payout_cents, final_price_cents, budget_max_cents, budget_min_cents, 0)
-                ELSE 0
-              END), 0)::bigint AS paid_cents,
-              COALESCE(MAX(currency_code), 'USD') AS currency_code
-         FROM jobs
-        WHERE assigned_helper_id = $1
-          AND status = 'completed'
+       SELECT COALESCE(SUM(CASE WHEN ${derived} = 'earned' THEN ${amount} ELSE 0 END), 0)::bigint AS earned_cents,
+              COALESCE(SUM(CASE WHEN ${derived} IN ('pending', 'processing') THEN ${amount} ELSE 0 END), 0)::bigint AS job_pending_cents,
+              COALESCE(SUM(CASE WHEN ${derived} = 'paid' THEN ${amount} ELSE 0 END), 0)::bigint AS paid_cents,
+              MAX(j.currency_code) AS currency_code
+         FROM jobs j
+        WHERE j.assigned_helper_id = $1
+          AND j.status = 'completed'
+          AND j.deleted_at IS NULL
      ),
      request_totals AS (
        SELECT COALESCE(SUM(amount_cents) FILTER (WHERE status IN ('pending', 'processing')), 0)::bigint AS requested_cents
@@ -156,7 +154,7 @@ async function getPayoutBalances(userId) {
     paid_cents: 0,
     requested_cents: 0,
     available_cents: 0,
-    currency_code: 'USD',
+    currency_code: null,
   };
 }
 

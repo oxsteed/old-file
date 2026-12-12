@@ -1,4 +1,4 @@
-import { useState, useEffect, useId } from 'react';
+import { useState, useEffect, useId, lazy, Suspense } from 'react';
 import OxSteedIcon from './OxSteedIcon';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
@@ -14,10 +14,13 @@ import { filterNavItems } from '../utils/featureAccess';
 import { JOIN_TEAM_OPEN_EVENT, consumeJoinTeamAfterLogin } from '../utils/joinTeam';
 import { useSupportWorkspaceAccess } from '../hooks/useSupportWorkspaceAccess';
 import useAccessProjection from '../hooks/useAccessProjection';
-import NewsletterSignup from './NewsletterSignup';
 import { getSiteLinks } from '../api/siteLinks';
 import { resolveVisitorLocation, FALLBACK_LOCATION } from '../utils/visitorLocation';
 import './Footer.css';
+
+// Below the fold on every page: keep the newsletter form out of the
+// initial bundle (PWA startup budget); the fallback reserves its height.
+const NewsletterSignup = lazy(() => import('./NewsletterSignup'));
 
 const OXSTEED_MAIN_PHONE = '+1 (937) 408-5169';
 
@@ -29,6 +32,15 @@ export default function Footer() {
   // Visitor location (D-1767). Starts on the Springfield, Ohio fallback so
   // the pill never shifts the layout while the browser position resolves.
   const [location, setLocation] = useState(FALLBACK_LOCATION);
+  // Mobile footer (D-2010): at 720px and under each link group collapses
+  // behind its heading, closed by default, one open at a time. The
+  // breakpoint itself is CSS-only (Footer.css): a JS width state lags the
+  // media query on resize, so the page first laid out collapsed at tablet
+  // width and then grew ~520px when the state caught up, leaving a reader
+  // scrolled to the page end mid-footer with links under the fixed
+  // assistant launcher. CSS expands in the same layout pass as the
+  // breakpoint, so scroll position and clearance stay true.
+  const [openGroup, setOpenGroup] = useState(null);
 
   // After login, reopen Vortex with a token saved before sign-in, or open
   // the dialog for a visitor who tapped "Join a team with a code" while
@@ -149,25 +161,49 @@ export default function Footer() {
           </div>
 
           <div className="site-footer__newsletter">
-            <NewsletterSignup />
+            <Suspense fallback={<div className="site-footer__newsletter-loading" aria-hidden="true" />}>
+              <NewsletterSignup />
+            </Suspense>
           </div>
         </div>
 
         <div className="site-footer__link-grid">
-          {groups.map(group => (
-            <nav key={group.id} className="site-footer__group" aria-labelledby={`${footerId}-${group.id}`}>
-              <h2 id={`${footerId}-${group.id}`} className="site-footer__heading">{t(group.labelKey)}</h2>
-              {group.links.map(item => (
-                <FooterLink
-                  key={`${item.to}::${item.labelKey}`}
-                  to={item.to}
-                  ariaLabel={group.id === 'your-access' ? `${t(item.labelKey)} — ${t(group.labelKey)}` : undefined}
-                >
-                  {t(item.labelKey)}
-                </FooterLink>
-              ))}
-            </nav>
-          ))}
+          {groups.map(group => {
+            const open = openGroup === group.id;
+            return (
+              <nav
+                key={group.id}
+                className={`site-footer__group${open ? ' is-open' : ''}`}
+                aria-labelledby={`${footerId}-${group.id}`}
+              >
+                <h2 id={`${footerId}-${group.id}`} className="site-footer__heading">
+                  <span className="site-footer__heading-label">{t(group.labelKey)}</span>
+                  <button
+                    type="button"
+                    className="site-footer__group-toggle"
+                    aria-expanded={open}
+                    aria-controls={`${footerId}-${group.id}-links`}
+                    aria-label={t('footer.groupLinks', { group: t(group.labelKey) })}
+                    onClick={() => setOpenGroup(open ? null : group.id)}
+                    data-track={`ui.footer.group_toggle_${group.id}`}
+                  >
+                    {t(group.labelKey)}
+                  </button>
+                </h2>
+                <div id={`${footerId}-${group.id}-links`} className="site-footer__group-links">
+                  {group.links.map(item => (
+                    <FooterLink
+                      key={`${item.to}::${item.labelKey}`}
+                      to={item.to}
+                      ariaLabel={group.id === 'your-access' ? `${t(item.labelKey)} — ${t(group.labelKey)}` : undefined}
+                    >
+                      {t(item.labelKey)}
+                    </FooterLink>
+                  ))}
+                </div>
+              </nav>
+            );
+          })}
         </div>
 
         <hr className="site-footer__divider" />

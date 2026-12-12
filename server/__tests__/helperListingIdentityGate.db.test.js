@@ -68,7 +68,7 @@ describeDatabase('helper listing identity gate against migrated PostgreSQL', () 
          profile_completed, contact_completed, onboarding_completed,
          id_verified, identity_verified, didit_status, didit_verified_at, w9_completed, created_at)
        VALUES ($1, $2, 'synthetic-unusable', 'Synthetic', 'Helper', 'helper',
-         TRUE, TRUE, TRUE, NOW(), 'v1',
+         TRUE, TRUE, TRUE, NOW(), '2026-10-13',
          TRUE, TRUE, TRUE,
          $3, $4, $5, ${didit.at}, TRUE, NOW())`,
       [id, `${id}@example.invalid`, identity === 'verified', identity === 'verified', didit.status],

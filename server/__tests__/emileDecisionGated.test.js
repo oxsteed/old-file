@@ -43,9 +43,15 @@ describe('Emile decision #7 food cancel policy', () => {
   });
 });
 
-describe('Emile decision #5 admin self-approve removed', () => {
-  test('approveRequest module rejects self-approval at source', async () => {
+describe('ADMIN-A4 lone-super-admin exception (Emile approved 2026-12-11)', () => {
+  // Supersedes the former "decision #5: no self-approval path" reading:
+  // the lone active super-admin may self-approve with fresh step-up,
+  // audit-marked; with two or more active super-admins self-approval
+  // stays refused. Behavior is pinned in
+  // adminAccountLoneSuperAdmin.test.js; this keeps the module surface.
+  test('approveRequest module exposes the approval queue at source', async () => {
     const service = require('../services/adminAccountRequestService');
+    expect(service.approveRequest).toEqual(expect.any(Function));
     expect(service.sealBreakGlass).toEqual(expect.any(Function));
     expect(service.unlockBreakGlass).toEqual(expect.any(Function));
   });

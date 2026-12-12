@@ -645,7 +645,7 @@
         },
         "lockedHint": "Fonksyon ki gen lisans yo rete bloke sou envitasyon jiskaske yo anrejistre yon lisans",
         "yes": "Wi",
-        "footnote": "35 sektè ki soti nan kat sektè 2 desanm nan. Yon sektè Piblik kenbe fonksyon ki gen lisans yo sou envitasyon jiskaske yo anrejistre yon lisans epi yon dezyèm admin apwouve. Espas pou anplwaye sèlman yo rete kache pou kliyan menm lè yo limen."
+        "footnote": "34 sektè ki soti nan kat sektè 2 desanm nan. Yon sektè Piblik kenbe fonksyon ki gen lisans yo sou envitasyon jiskaske yo anrejistre yon lisans epi yon dezyèm admin apwouve. Espas pou anplwaye sèlman yo rete kache pou kliyan menm lè yo limen."
       },
       "bulk": {
         "label": "Aksyon an gwo",
@@ -849,7 +849,6 @@
       "admin_ops": "Admin / ekip operasyon",
       "discover": "Dekouvri / chèche",
       "calendar": "Kalandriye / randevou",
-      "translator": "Tradiktè",
       "device_kiosk": "Kont aparèy / kyòs",
       "vortex_network": "Vortex ak rezo"
     },
@@ -886,7 +885,6 @@
       "admin_ops": "Admin, super-admin ak ekip operasyon",
       "discover": "Dekouvèt ak rechèch pataje",
       "calendar": "Kalandriye pataje ak randevou",
-      "translator": "Tradiksyon an dirèk",
       "device_kiosk": "Kont aparèy, kyòs ak entegrasyon",
       "vortex_network": "Espas Vortex ak rezo biznis"
     },
@@ -923,7 +921,6 @@
       "admin_ops": "Admin",
       "discover": "Dekouvri",
       "calendar": "Kalandriye",
-      "translator": "Tradiktè",
       "device_kiosk": "Aparèy",
       "vortex_network": "Rezo"
     },
@@ -960,7 +957,6 @@
       "admin_ops": "Administrasyon anplwaye.",
       "discover": "Chèche tout sa ki toupre w.",
       "calendar": "Tout randevou ou nan yon sèl kote.",
-      "translator": "Tradui konvèsasyon an tan reyèl.",
       "device_kiosk": "Kont aparèy anplwaye.",
       "vortex_network": "Travay nan tout rezo biznis ou."
     },
@@ -1317,7 +1313,14 @@
     "notRecorded": "Pa anrejistre",
     "pagination": "Paj revni yo",
     "previous": "Anvan",
-    "next": "Apre"
+    "next": "Apre",
+    "railCredit": "Kredi OxSteed",
+    "railStripe": "Peman kat",
+    "railOffline": "Peye dirèkteman",
+    "railUnknown": "Metòd peman pa anrejistre",
+    "statusFailed": "Peman echwe",
+    "statusReversed": "Peman ranvèse",
+    "statusCancelled": "Peman anile"
   },
   "queryBuilder": {
     "title": "Konstriktè rechèch",
@@ -4678,6 +4681,7 @@
     "services": "Sèvis",
     "help": "Èd",
     "compactTagline": "Èd lokal, manje ak sèvis pou biznis.",
+    "groupLinks": "Lyen {{group}}",
     "teamAccess": "Aksè ekip (Vortex)",
     "networkTagline": "Rezo OxSteed",
     "platform": "Platfòm",
@@ -17671,6 +17675,7 @@
   },
   "calendar": {
     "markArrived": "Make arive",
+    "siteActionsShow": "Montre aksyon sou plas yo",
     "arrivedAt": "Rive a {{time}}",
     "arrivedRecorded": "Arive a anrejistre.",
     "markingArrived": "N ap anrejistre arive a...",
@@ -18133,7 +18138,7 @@
     "pageTitle": "Chwazi Modèl Pwofil Ou",
     "pageDescription": "Ekspore epi aktive yon modèl pwofil pou pèsonalize fason kliyan wè pwofil ou.",
     "heading": "Modèl Pwofil",
-    "subheading": "Chwazi yon modèl ki reprezante mye mak ou a. Modèl premium ba pwofil ou yon aparans inik.",
+    "subheading": "Chwazi yon modèl ki reprezante mye mak ou a. Tout modèl gratis.",
     "currentTemplate": "Modèl aktif",
     "revertDefault": "Retounen pa defò",
     "backToHelperDash": "Retounen nan tablo bò",
@@ -18573,7 +18578,8 @@
     "confirmCancel": "Konfime anilasyon",
     "cancelling": "Ap anile…",
     "cancelled": "Travay anile.",
-    "feeNotice": "Yon frè rekonesans {{fee}} pral ale bay {{helper}}."
+    "feeNotice": "Yon frè rekonesans {{fee}} pral ale bay {{helper}}.",
+    "feeCorrectionNotice": "Avi koreksyon frè, date 11 desanm 2026: apati 19 desanm 2026, frè sa a se montan konplè barèm lan, 10 pousan òf la ak yon maksimòm 100.00, selon moman anilasyon an. Anilasyon anvan yo te koute mwens akoz yon erè kalkil. Yo pap chaje yo ankò."
   },
   "helperCancelConfirm": {
     "title": "Anile travay sa a?",
@@ -19075,6 +19081,7 @@
       "relayMessageLabel": "Mesaj",
       "relayMessageRequired": "Ekri yon mesaj anvan.",
       "relaySent": "Mesaj la voye.",
+      "relayNotDelivered": "Mesaj sa a pa rive. Lòt moun nan ka mete nouvèl vizit sa a an silans, oswa voye a echwe.",
       "relayFailed": "Mesaj sa a pa t kapab voye.",
       "relaySend": "Voye mesaj la",
       "sponsorTitle": "Sponsorship ou a",
@@ -19170,6 +19177,8 @@
       "yourRole": "Ou se {{role}} pou vizit sa a.",
       "doorName": "Moun nan pòt la: {{name}}",
       "careTitle": "Enstriksyon apre vizit la",
+      "arrivalInstructionsTitle": "Enstriksyon lè yo rive",
+      "arrivalInstructionsNone": "Yo poko ajoute enstriksyon lè yo rive pou vizit sa a.",
       "expiryExplain": "Lè li ekspire, mande moun ki te rezève a yon lòt lyen.",
       "checklistTitle": "Lis vizit la",
       "checklist": {
@@ -19255,6 +19264,7 @@
       "relayMessagePlaceholder": "Mesaj ou a (yo pa pataje nimewo telefòn)",
       "relaySend": "Voye mesaj la",
       "relaySent": "Mesaj la voye.",
+      "relayNotDelivered": "Mesaj sa a pa rive. Lòt moun nan ka mete nouvèl vizit sa a an silans, oswa voye a echwe.",
       "relayFailed": "Pa t ka voye mesaj la.",
       "linkTitle": "Lyen ou a",
       "renewalExplain": "Si lyen sa a prèt pou ekspire, mande moun ki te rezève a yon lòt. Demann ou a ale jwenn li.",
@@ -19346,6 +19356,9 @@
     "paymentStatusRequested": "Mande",
     "additionalChargeSuffix": "(frè adisyonèl)",
     "bookForLabel": "Rezève pou",
+    "spendingEstimateLabel": "Montan estime ({{currency}})",
+    "spendingEstimateHint": "Kay sa a gen yon limit rezèvasyon {{amount}} {{currency}}. Mete montan estime a. Pi wo pase limit la, pwopriyetè a dwe apwouve anvan rezèvasyon an fèt.",
+    "spendingApprovalPending": "Rezèvasyon sa a depase limit kay la. Nou mande pwopriyetè a apwouve l. Eseye ankò apre li apwouve.",
     "bookForMyself": "Mwen menm",
     "templatePrefillNotice": "Rezèvasyon soti nan modèl ou a: {{serviceName}}. Chwazi yon lè anba a.",
     "addToCalendar": "Mete nan kalandriye (.ics)",
@@ -19428,6 +19441,15 @@
     "noTasks": "Pa gen plan ouvè.",
     "approvalsTitle": "Apwobasyon pou depans",
     "approvalsNote": "Yon delege mande, pwopriyetè a deside. Apwouve pa janm fè okenn chaj.",
+    "thresholdTitle": "Limit depans rezèvasyon",
+    "thresholdNote": "Rezèvasyon ki depase montan sa a bezwen apwobasyon ou anvan yo fèt. Kite l vid pou pa gen limit.",
+    "thresholdAmountLabel": "Montan limit la",
+    "thresholdCurrencyLabel": "Lajan",
+    "thresholdSave": "Sove limit la",
+    "thresholdClear": "Retire limit la",
+    "thresholdCurrent": "Limit aktyèl: {{amount}} {{currency}}",
+    "thresholdNone": "Pa gen limit depans.",
+    "thresholdDelegateNote": "Limit rezèvasyon ou se {{amount}} {{currency}}. Rezèvasyon ki depase l bezwen apwobasyon pwopriyetè a anvan.",
     "amountLabel": "Montan (santim)",
     "reasonLabel": "Rezon",
     "requestApproval": "Mande apwobasyon",
@@ -23815,6 +23837,28 @@
         "showing": "Ap montre {{from}}–{{to}} sou {{total}}",
         "previous": "Anvan",
         "next": "Apre",
+        "externalCopy": "Ou te peye deyò Stripe (bank, Venmo, oswa lòt)? Anrejistre destinasyon an ak referans la. Yon dezyèm operatè dwe ateste anvan peman an fèmen kòm peye. Anrejistreman an pa deplase lajan.",
+        "methodLabel": "Metòd peman",
+        "methodBank": "Transfè bankè",
+        "methodVenmo": "Venmo",
+        "methodOther": "Lòt",
+        "destinationLabel": "Destinasyon",
+        "destinationPlaceholder": "Non Venmo, oswa non bank ak 4 dènye chif yo",
+        "externalReferenceLabel": "Referans peman ekstèn lan",
+        "externalReferencePlaceholder": "Referans konfimasyon bank oswa Venmo",
+        "recordEvidence": "Anrejistre prèv peman an",
+        "recordEvidenceDone": "Prèv la anrejistre. Yon dezyèm operatè dwe ateste pou fèmen peman sa a.",
+        "evidencePending": "Prèv k ap tann atestasyon",
+        "evidenceSummary": "{{method}} bay {{destination}}, referans {{reference}}",
+        "recordedBy": "Se {{name}} ki anrejistre l",
+        "waitingAttestation": "Se ou ki anrejistre prèv sa a, kidonk yon lòt operatè dwe ateste l.",
+        "attestEvidence": "Ateste epi make peye",
+        "attestDone": "Prèv la ateste. Peman an make kòm peye.",
+        "withdrawEvidence": "Retire prèv la",
+        "withdrawDone": "Prèv peman an retire.",
+        "evidenceRequired": "Mete yon destinasyon ak yon referans peman ekstèn.",
+        "confirmAttest": "Èske w ateste peman ekstèn sa a te fèt epi w make peman an kòm peye?",
+        "confirmWithdraw": "Èske w retire prèv peman sa a? Ou ka anrejistre yon lòt ki korije apre.",
         "pagerLabel": "Paj peman chofè"
       }
     },
@@ -43284,6 +43328,21 @@
     "confirmRemove": "Retire antre sa a nan lis otorize a?",
     "removeAriaLabel": "Retire antre nan lis otorize a"
   },
+  "adminDiditStalled": {
+    "title": "Verifikasyon idantite ki bloke",
+    "subtitle": "Verifikasyon Didit ki toujou an atant oswa an revizyon apre {{hours}} èdtan, sa ki pi ansyen yo an premye.",
+    "loading": "N ap chaje verifikasyon ki bloke yo...",
+    "loadFailed": "Nou pa t ka chaje verifikasyon ki bloke yo.",
+    "empty": "Pa gen verifikasyon idantite ki depase limit atant la.",
+    "statusPending": "An atant",
+    "statusInReview": "An revizyon",
+    "ageHours": "Ap tann depi {{count}} èdtan",
+    "ageDays": "Ap tann depi {{count}} jou",
+    "ageUnknown": "Tan atant la pa konnen",
+    "startedAt": "Li te kòmanse {{date}}",
+    "enforcementRequired": "Verifikasyon obligatwa",
+    "showing": "N ap montre {{shown}} sou {{total}}"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Modpas tanporè a dwe gen omwen 12 karaktè.",
     "createFailed": "Pa t kapab kreye kont lan.",
@@ -48762,6 +48821,8 @@
     "email": "Imèl verifye",
     "terms": "Kondisyon aksepte",
     "termsHelp": "Nou pa gen dosye ou te aksepte kondisyon yo. Revize epi aksepte kondisyon yo anba a pou kontinye.",
+    "termsReackHelp": "Kondisyon yo chanje depi dènye fwa ou te aksepte yo. Li epi aksepte kondisyon aktyèl yo pou w ka kontinye pran nouvo travay.",
+    "acceptUpdatedTerms": "Li epi aksepte kondisyon ki chanje yo",
     "acceptTerms": "Revize epi aksepte kondisyon yo",
     "termsSaved": "Kondisyon aksepte",
     "profile": "Pwofil ak enfòmasyon kontak",
@@ -50917,6 +50978,8 @@
     "aftercare": "Enstriksyon swen apre travay",
     "save": "Sove dosye travay",
     "completionHelp": "Sove yon rapò pa fini travay la. Sèvi ak aksyon pou fini travay la apre ou revize li.",
+    "frozenNote": "Travay sa a fini, kidonk dosye travay la fèmen. Ou ka toujou ajoute nòt swen apre travay anba a; ou pa ka chanje tèks ki te la anvan.",
+    "aftercareAppend": "Nòt swen apre travay (ajou sèlman)",
     "notShared": "Pa gen anyen ki pataje ankò.",
     "updates": "Istwa pwogrè",
     "newUpdate": "Nouvo mizajou pwogrè",
@@ -51384,7 +51447,12 @@
         "other_recorded_difference": "Lòt diferans ki anrejistre — mande sipò si li pa klè",
         "not_priced": "Travay sa a poko gen pri anrejistre"
       },
-      "none": "Pa gen dediksyon ni ajisteman sou travay sa a."
+      "none": "Pa gen dediksyon ni ajisteman sou travay sa a.",
+      "rail": "Peye atravè",
+      "railCredit": "Kredi OxSteed",
+      "railStripe": "Peman kat",
+      "railOffline": "Peye dirèkteman",
+      "railUnknown": "Metòd peman pa anrejistre"
     },
     "jobSupport": {
       "title": "Jwenn èd pou travay sa a",
@@ -51411,7 +51479,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "Ou ka anrejistre arive w depi 2 èdtan anvan lè ki pwograme a.",
-      "noShowTooEarly": "Ou ka rapòte yon absans sèlman apre lè kòmansman ki pwograme a."
+      "noShowTooEarly": "Ou ka rapòte yon absans sèlman apre lè kòmansman ki pwograme a.",
+      "arrivalWindowPassed": "Tan ki te pwograme pou travay sa a fini, kidonk yo pa ka anrejistre arive a ankò.",
+      "arrivalLate": "Arive anrejistre. Ou rive {{minutes}} minit apre lè kòmansman ki te pwograme a."
     },
     "endorsements": {
       "publicCount": "· {{count}} apwobasyon",
@@ -51455,7 +51525,11 @@
         "withdrawn": "Retire",
         "superseded": "Ranplase pa yon pwopozisyon pi resan"
       },
-      "failed": "Sa pa t mache. Verifye lè a epi eseye ankò."
+      "failed": "Sa pa t mache. Verifye lè a epi eseye ankò.",
+      "availabilityWarning": "Atansyon: lè sa a an konfli kounye a ak disponiblite èd la. Pwopozisyon an voye, men yo pap ka aksepte l sof si lè a vin lib.",
+      "unavailable": "Èd la pa disponib nan lè sa a, kidonk yo pa aksepte nouvo lè a. Pwopoze yon lòt lè.",
+      "dailyCapacity": "Èd la rive nan limit rezèvasyon li pou jou sa a, kidonk yo pa aksepte nouvo lè a.",
+      "useAppointment": "Travay sa a gen yon randevou nan kalandriye kounye a. Chanje lè randevou a pito."
     },
     "handback": {
       "title": "Ou pa ka fè travay sa a?",
@@ -53489,11 +53563,6 @@
         "title": "Travay",
         "body": "Jwenn yon shift oswa yon travay aplentan toupre ou.",
         "short": "Travay"
-      },
-      "translator": {
-        "title": "Tradiktè",
-        "body": "Tradui konvèsasyon an tan reyèl.",
-        "short": "Tradiktè"
       },
       "business_owner": {
         "title": "Pwopriyetè biznis",

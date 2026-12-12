@@ -1555,11 +1555,6 @@
     "title": "Top Rated Services"
   },
   {
-    "path": "/translator",
-    "section": "translator",
-    "title": "Translator"
-  },
-  {
     "path": "/trust",
     "section": "trust",
     "title": "Trust & Safety"

@@ -20,6 +20,7 @@ const crypto = require('crypto');
 const { AppError } = require('../../middleware/errorHandler');
 const logger = require('../../utils/logger');
 const money = require('../../validation/money');
+const { markJobPayoutPaid } = require('../jobPayoutState');
 
 const QUOTE_TTL_MINUTES = 15;
 const MAX_SPREAD_BPS = 100;
@@ -260,6 +261,8 @@ async function capturePayment(client, { job, actorUserId }) {
     `UPDATE job_credit_payments SET status = 'captured', captured_at = NOW(), platform_fee_minor = $2, updated_at = NOW() WHERE id = $1`,
     [payment.id, fee]
   );
+  // G4R-B1: record the settlement on the job in the same transaction.
+  await markJobPayoutPaid(client, job.id);
   logger.info('credit_rail.captured', { jobId: job.id, amount: finalAmount, fee });
   return { capture, amount: finalAmount, fee };
 }

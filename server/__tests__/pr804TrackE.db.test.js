@@ -119,7 +119,7 @@ ddescribe('PR #804 Track E', () => {
       const userId = await makeUser({
         terms_accepted: true,
         terms_accepted_at: new Date(),
-        terms_version: '2026-01-01',
+        terms_version: '2026-10-13',
         id_verified: true,
         identity_verified: true,
         didit_status: 'verified',
@@ -145,7 +145,7 @@ ddescribe('PR #804 Track E', () => {
       const userId = await makeUser({
         terms_accepted: true,
         terms_accepted_at: new Date(),
-        terms_version: '2026-01-01',
+        terms_version: '2026-10-13',
         id_verified: true,
         didit_status: 'verified',
         didit_verified_at: new Date(),
@@ -167,7 +167,7 @@ ddescribe('PR #804 Track E', () => {
       const userId = await makeUser({
         terms_accepted: true,
         terms_accepted_at: new Date(),
-        terms_version: '2026-01-01',
+        terms_version: '2026-10-13',
         id_verified: true,
         didit_status: 'verified',
         didit_verified_at: stale,

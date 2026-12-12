@@ -6,7 +6,10 @@
 // 'delivered'. Money never moves automatically: accrued -> approved ->
 // paid requires explicit ops actions, and 'paid' requires a Stripe transfer
 // id verified against Stripe (G9-B8, D-745) — enforced here, by the rail
-// gate, and by the DB constraint on a non-empty reference.
+// gate, and by the DB constraint on a non-empty reference. ADMIN-B3 adds
+// the one other honest close: evidence of a payment already made outside
+// Stripe (bank/Venmo/other), recorded by one operator and attested by a
+// second, distinct operator. It records evidence only; no money moves.
 
 const pool = require('../db');
 const AppError = require('../utils/appError');
@@ -280,6 +283,188 @@ async function markPayoutPaid(client, payoutId, payerUserId, paymentReference, n
   return updated;
 }
 
+// ─── ADMIN-B3: non-Stripe payment evidence ────────────────────────────
+// A driver paid by bank transfer or Venmo could never be marked paid:
+// the only close was a Stripe transfer id. This path records evidence
+// of a payment already made outside the platform and closes the payout
+// only after a second operator attests. Fails closed at every step:
+// no destination or reference, no record; no attestation, no close;
+// the attestor can never be the recorder; the recorder can never be
+// the approver (same separation as mark-paid). No money moves here.
+
+const EXTERNAL_EVIDENCE_METHODS = new Set(['bank', 'venmo', 'other']);
+
+function validateExternalEvidenceInput(input = {}) {
+  const method = String(input.method || '').trim().toLowerCase();
+  if (!EXTERNAL_EVIDENCE_METHODS.has(method)) {
+    fail('Payment method must be bank, venmo, or other', 'driver_payout_evidence_method_invalid', 400);
+  }
+  const destination = String(input.destination || '').trim().slice(0, 200);
+  if (destination.length < 3) {
+    fail('A payment destination is required (for example a Venmo handle or bank name with last 4 digits)', 'driver_payout_evidence_destination_required', 400);
+  }
+  // Destination is a label, never a credential: refuse anything that
+  // looks like a full account or card number so one is never stored.
+  if (/\d{9,}/.test(destination.replace(/[\s-]/g, ''))) {
+    fail('Record only a destination label (handle or last 4 digits), never a full account number', 'driver_payout_evidence_destination_unsafe', 400);
+  }
+  const reference = String(input.reference || '').trim().slice(0, 200);
+  if (reference.length < 3) {
+    fail('An external payment reference is required', 'driver_payout_evidence_reference_required', 400);
+  }
+  if (TRANSFER_ID_RE.test(reference)) {
+    fail('A Stripe transfer id must be marked paid through the Stripe path so it can be verified', 'driver_payout_evidence_reference_is_stripe', 400);
+  }
+  const note = input.note ? String(input.note).trim().slice(0, 1000) : null;
+  return { method, destination, reference, note };
+}
+
+async function assertEvidenceReferenceUnused(client, payoutId, reference) {
+  const { rows: [paidClash] } = await client.query(
+    `SELECT id FROM delivery_driver_payouts
+      WHERE payment_reference = $1 AND id <> $2
+      LIMIT 1`,
+    [reference, payoutId]
+  );
+  if (paidClash) {
+    fail('This payment reference already paid another driver payout', 'driver_payout_reference_reused', 409);
+  }
+  const { rows: [evidenceClash] } = await client.query(
+    `SELECT id FROM delivery_driver_payout_external_evidence
+      WHERE reference = $1 AND payout_id <> $2
+        AND status IN ('pending_attestation', 'attested')
+      LIMIT 1`,
+    [reference, payoutId]
+  );
+  if (evidenceClash) {
+    fail('This payment reference already paid another driver payout', 'driver_payout_reference_reused', 409);
+  }
+}
+
+function assertApprovedForEvidence(payout) {
+  if (payout.status !== 'approved') {
+    fail('External payment evidence can only be recorded on an approved payout', 'driver_payout_transition_invalid');
+  }
+  if (payout.approved_by_user_id == null) {
+    fail('This payout was approved before approver recording began; re-approve it first so the approver is recorded', 'driver_payout_approver_unknown', 403);
+  }
+}
+
+async function recordExternalEvidence(client, payoutId, recorderUserId, input) {
+  const { method, destination, reference, note } = validateExternalEvidenceInput(input);
+  const payout = await getPayout(client, payoutId, { lock: true });
+  assertApprovedForEvidence(payout);
+  if (String(payout.approved_by_user_id) === String(recorderUserId)) {
+    fail('The approving operator cannot record the external payment evidence', 'driver_payout_evidence_recorder_is_approver', 403);
+  }
+  const { rows: [pending] } = await client.query(
+    `SELECT id FROM delivery_driver_payout_external_evidence
+      WHERE payout_id = $1 AND status = 'pending_attestation'
+      LIMIT 1`,
+    [payoutId]
+  );
+  if (pending) {
+    fail('External payment evidence is already awaiting attestation for this payout', 'driver_payout_evidence_pending', 409);
+  }
+  await assertEvidenceReferenceUnused(client, payoutId, reference);
+  try {
+    const { rows: [evidence] } = await client.query(
+      `INSERT INTO delivery_driver_payout_external_evidence
+         (payout_id, method, destination, reference, note, recorded_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [payoutId, method, destination, reference, note, recorderUserId]
+    );
+    return evidence;
+  } catch (error) {
+    if (error && error.code === '23505') {
+      fail('External payment evidence conflicts with an existing record for this payout or reference', 'driver_payout_evidence_conflict', 409);
+    }
+    throw error;
+  }
+}
+
+async function getPendingEvidence(client, payoutId) {
+  const { rows: [evidence] } = await client.query(
+    `SELECT * FROM delivery_driver_payout_external_evidence
+      WHERE payout_id = $1 AND status = 'pending_attestation'
+      FOR UPDATE`,
+    [payoutId]
+  );
+  if (!evidence) {
+    fail('No external payment evidence is awaiting attestation for this payout', 'driver_payout_evidence_not_found', 404);
+  }
+  return evidence;
+}
+
+// Attestation is the close: only here does the payout flip to paid,
+// with the external reference as its payment_reference (so the unique
+// reference index covers this path too) and the recorder as the payer.
+// The attestor may be the approver: the two-person rule that matters
+// is recorder versus attestor, and the approver was already separated
+// from the recorder at record time.
+async function attestExternalEvidence(client, payoutId, attestorUserId) {
+  const payout = await getPayout(client, payoutId, { lock: true });
+  assertApprovedForEvidence(payout);
+  const evidence = await getPendingEvidence(client, payoutId);
+  if (String(evidence.recorded_by_user_id) === String(attestorUserId)) {
+    fail('The operator who recorded this evidence cannot attest it; a second operator must attest', 'driver_payout_evidence_self_attestation', 403);
+  }
+  await assertEvidenceReferenceUnused(client, payoutId, evidence.reference);
+  await assertCreditRailEnabled(client);
+  const { rows: [attested] } = await client.query(
+    `UPDATE delivery_driver_payout_external_evidence
+        SET status = 'attested', attested_by_user_id = $2, attested_at = NOW()
+      WHERE id = $1 AND status = 'pending_attestation'
+      RETURNING *`,
+    [evidence.id, attestorUserId]
+  );
+  if (!attested) fail('External payment evidence changed concurrently');
+  let updated;
+  try {
+    ({ rows: [updated] } = await client.query(
+      `UPDATE delivery_driver_payouts
+          SET status = 'paid',
+              paid_at = NOW(),
+              paid_by_user_id = $2,
+              payment_reference = $3,
+              note = COALESCE($4, note),
+              updated_at = NOW()
+        WHERE id = $1 AND status = 'approved'
+        RETURNING *`,
+      [payoutId, evidence.recorded_by_user_id, evidence.reference, evidence.note]
+    ));
+  } catch (error) {
+    if (error && error.code === '23505'
+      && (!error.constraint || String(error.constraint).includes('payment_reference'))) {
+      fail('This payment reference already paid another driver payout', 'driver_payout_reference_reused', 409);
+    }
+    throw error;
+  }
+  if (!updated) fail('Payout status changed concurrently');
+  return { payout: updated, evidence: attested };
+}
+
+// The recorder can withdraw a mistaken record before attestation so a
+// corrected one can be filed; the row stays as the audit trail.
+async function withdrawExternalEvidence(client, payoutId, actorUserId) {
+  const payout = await getPayout(client, payoutId, { lock: true });
+  assertApprovedForEvidence(payout);
+  const evidence = await getPendingEvidence(client, payoutId);
+  if (String(evidence.recorded_by_user_id) !== String(actorUserId)) {
+    fail('Only the operator who recorded this evidence can withdraw it', 'driver_payout_evidence_withdraw_forbidden', 403);
+  }
+  const { rows: [withdrawn] } = await client.query(
+    `UPDATE delivery_driver_payout_external_evidence
+        SET status = 'withdrawn', withdrawn_by_user_id = $2, withdrawn_at = NOW()
+      WHERE id = $1 AND status = 'pending_attestation'
+      RETURNING *`,
+    [evidence.id, actorUserId]
+  );
+  if (!withdrawn) fail('External payment evidence changed concurrently');
+  return withdrawn;
+}
+
 async function voidPayout(client, payoutId, actorUserId, note) {
   const payout = await getPayout(client, payoutId, { lock: true });
   assertTransition(payout, 'voided');
@@ -305,6 +490,10 @@ module.exports = {
   getPayout,
   approvePayout,
   markPayoutPaid,
+  validateExternalEvidenceInput,
+  recordExternalEvidence,
+  attestExternalEvidence,
+  withdrawExternalEvidence,
   voidPayout,
   fail,
 };

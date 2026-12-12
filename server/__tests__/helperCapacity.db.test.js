@@ -11,7 +11,7 @@ async function appointment(start,end,status='confirmed'){
 async function policy(daily,travel){const current=await service.read(helper);return service.save(helper,{daily_job_limit:daily,travel_buffer_minutes:travel,expectedVersion:current.capacity_version});}
 describeDb('daily helper capacity and travel enforcement',()=>{
  beforeAll(async()=>{
-  for(const id of [helper,customer])await db.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,id_verified,didit_status,terms_accepted,terms_accepted_at,terms_version,timezone) VALUES($1,$2,'x','Capacity','Fixture','customer',TRUE,TRUE,TRUE,'verified',TRUE,NOW(),'capacity-test','UTC')`,[id,`capacity-${id}@example.invalid`]);
+  for(const id of [helper,customer])await db.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,id_verified,didit_status,terms_accepted,terms_accepted_at,terms_version,timezone) VALUES($1,$2,'x','Capacity','Fixture','customer',TRUE,TRUE,TRUE,'verified',TRUE,NOW(),'2026-10-13','UTC')`,[id,`capacity-${id}@example.invalid`]);
   await db.query(`INSERT INTO access_grants(user_id,capability,subject_type,subject_key,status,provenance,policy_version) VALUES($1,'helper.offer_services','self','self','active','legacy_backfill','helper-policy-1')`,[helper]);
   for(let day=0;day<7;day++)await db.query("INSERT INTO helper_availability(helper_id,day_of_week,start_time,end_time,is_active) VALUES($1,$2,'08:00','18:00',TRUE)",[helper,day]);
  });

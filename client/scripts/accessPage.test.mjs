@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { accessActionKey, accessBadge, isSectorKey, safeAccessHref, welcomeSector } from '../src/utils/accessAreas.js';
+import { accessActionKey, accessBadge, groupAccessAreas, isSectorKey, safeAccessHref, welcomeSector } from '../src/utils/accessAreas.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -89,4 +89,31 @@ test('Access copy never mentions licensing or regulators', () => {
   for (const file of ['src/pages/AccessPage.jsx', 'src/utils/accessAreas.js']) {
     assert.doesNotMatch(read(file).replace(/^\s*\/\/.*$/gm, ''), /licen|regulat/i, file);
   }
+});
+
+test('state drives the section: ready areas render in Ready, never under Apply (D-2009)', () => {
+  const grouped = groupAccessAreas({
+    invited: [{ sector: 'investor', group: 'invited', status: 'ready', action: 'open' }],
+    ready: [
+      { sector: 'helper', group: 'ready', status: 'none', action: 'open' },
+      { sector: 'learn', group: 'ready', status: 'in_review', action: 'view' },
+    ],
+    apply: [
+      // The live bug: owned areas labeled Ready with Open, grouped in Apply.
+      { sector: 'business_owner', group: 'apply', status: 'ready', action: 'open' },
+      { sector: 'restaurant_owner', group: 'apply', status: 'ready', action: 'open' },
+      { sector: 'consultant', group: 'apply', status: 'needs_info', action: 'continue' },
+      { sector: 'tool_rental', group: 'apply', status: 'draft', action: 'continue' },
+      { sector: 'logistics', group: 'apply', status: 'none', action: 'apply' },
+    ],
+  });
+  assert.deepEqual(grouped.ready.map((a) => a.sector), ['helper', 'learn', 'business_owner', 'restaurant_owner']);
+  assert.ok(grouped.ready.every((a) => a.group === 'ready'));
+  assert.deepEqual(grouped.apply.map((a) => a.sector), ['consultant', 'tool_rental', 'logistics']);
+  // Invited stays invited; it is not pulled into Ready.
+  assert.deepEqual(grouped.invited.map((a) => a.sector), ['investor']);
+  assert.deepEqual(groupAccessAreas(null), { invited: [], ready: [], apply: [] });
+  // Both surfaces render through the same grouping.
+  assert.match(read('src/pages/AccessPage.jsx'), /groupAccessAreas\(data\)/);
+  assert.match(read('src/pages/Settings/SettingsAccessPage.jsx'), /groupAccessAreas\(areas\)/);
 });

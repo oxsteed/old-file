@@ -147,36 +147,16 @@ describe('ADM-110: server-side per-user filters for 360-degree views', () => {
   });
 });
 
-// ─── ADM-025: template expiry job ─────────────────────────────────────────────
+// ─── Template expiry job (retired: all templates free, 2026-12-11) ─────────
 
-describe('ADM-025: template expiry job uses user_id and survives bad rows', () => {
+describe('template expiry job is a no-op now that all templates are free', () => {
   const job = require('../jobs/templateExpiryJob');
 
-  test('expired businesses revert via user_id and one bad row does not abort the run', async () => {
-    const expiredRows = [
-      { id: 1, user_id: 'u-bad', template_slug: 'pro' },
-      { id: 2, user_id: 'u-good', template_slug: 'pro' },
-    ];
-    let bizUpdates = 0;
-    mockQuery.mockImplementation(async (sql, params) => {
-      if (/UPDATE template_access/.test(sql)) return { rows: expiredRows };
-      if (/FROM template_access/.test(sql)) return { rows: [] }; // no covering access
-      if (/UPDATE businesses/.test(sql)) {
-        expect(sql).toMatch(/WHERE user_id = \$1/);
-        expect(sql).not.toMatch(/owner_id/);
-        bizUpdates += 1;
-        if (params[0] === 'u-bad') throw new Error('boom');
-        return { rowCount: 1 };
-      }
-      if (/UPDATE helper_profiles/.test(sql)) return { rowCount: 0 };
-      return { rows: [] };
-    });
-
+  test('expires and reverts nothing, and issues no queries', async () => {
+    mockQuery.mockImplementation(async () => { throw new Error('must not query'); });
     const result = await job.runTemplateExpiryJob();
-    expect(result.expired).toBe(2);
-    expect(result.reverted).toBe(1); // u-good still processed after u-bad failed
-    expect(result.failed).toBe(1);
-    expect(bizUpdates).toBe(2);
+    expect(result).toEqual({ expired: 0, reverted: 0, failed: 0 });
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 });
 

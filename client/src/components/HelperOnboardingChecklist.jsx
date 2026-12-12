@@ -110,10 +110,12 @@ export default function HelperOnboardingChecklist() {
       <ul className="mt-2">
         <Row done={steps.email} label={t('helperOnboarding.email')} />
         <Row done={steps.terms} label={t('helperOnboarding.terms')}>
-          <p className="text-sm">{t('helperOnboarding.termsHelp')}</p>
+          {/* G4R-A3 (D-2016): an older accepted version needs a fresh
+              acknowledgment of the current terms, not a first acceptance. */}
+          <p className="text-sm">{t(status.terms_reacknowledgment_required ? 'helperOnboarding.termsReackHelp' : 'helperOnboarding.termsHelp')}</p>
           {!steps.terms && (
             <button type="button" disabled={busy} onClick={acceptTerms} className="underline text-start" data-track="ui.6b938e0bab.1">
-              {t('helperOnboarding.acceptTerms')}
+              {t(status.terms_reacknowledgment_required ? 'helperOnboarding.acceptUpdatedTerms' : 'helperOnboarding.acceptTerms')}
             </button>
           )}
         </Row>

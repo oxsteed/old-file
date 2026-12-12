@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
-import { markBookingProviderArrived } from '../../api/bookings';
+import { markBookingProviderArrived, listBookingSiteActions } from '../../api/bookings';
 import { toast } from 'sonner';
 import { useSocket } from '../../hooks/useSocket';
 import { useAuth } from '../../hooks/useAuth';
@@ -494,6 +494,22 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onR
   // not loaded (or not applicable); [] means loaded but no candidates.
   const [candidates, setCandidates] = useState(null);
   const [dispatchTarget, setDispatchTarget] = useState('');
+  // G3R-1: on-site actions (entry problems, callback and window
+  // requests) for this booking, loaded on demand by its provider.
+  const [siteActions, setSiteActions] = useState(null);
+  const [siteActionsLoading, setSiteActionsLoading] = useState(false);
+  const isOwnBooking = helperId && currentUserId && String(helperId) === String(currentUserId);
+  const toggleSiteActions = async () => {
+    if (siteActions !== null) { setSiteActions(null); return; }
+    setSiteActionsLoading(true);
+    try {
+      setSiteActions(await listBookingSiteActions(booking.id));
+    } catch {
+      toast.error(t('booking.token.actionFailed'));
+    } finally {
+      setSiteActionsLoading(false);
+    }
+  };
   useEffect(() => {
     if ((!onTransfer && !onDispatch) || !businessId) return undefined;
     let cancelled = false;
@@ -649,6 +665,39 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onR
             >
               {markingArrived ? t('calendar.markingArrived') : t('calendar.markArrived')}
             </button>
+          )}
+        </div>
+      )}
+
+      {isOwnBooking && (
+        <div className="booking-actions">
+          <button
+            type="button"
+            className="btn-propose"
+            onClick={toggleSiteActions}
+            disabled={siteActionsLoading} data-track="ui.79e8a0a062.8"
+          >
+            {siteActions !== null ? t('common.hide') : t('calendar.siteActionsShow')}
+          </button>
+          {siteActions !== null && (
+            <div className="booking-details">
+              <div className="detail-row">
+                <div className="detail-content">
+                  <div className="detail-value">{t('booking.token.actionsTitle')}</div>
+                  {siteActions.length === 0 && (
+                    <div className="detail-value detail-notes">{t('booking.noSiteActions')}</div>
+                  )}
+                  {siteActions.map((a) => (
+                    <div key={a.id} className="detail-value detail-notes">
+                      {t(`booking.token.siteActions.${a.actionType}`)}
+                      {a.details?.window ? ` · ${a.details.window}` : ''}
+                      {a.details?.problem ? ` · ${a.details.problem}` : ''}
+                      {a.createdAt ? ` · ${new Date(a.createdAt).toLocaleString(locale)}` : ''}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
           )}
         </div>
       )}

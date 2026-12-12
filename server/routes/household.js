@@ -49,6 +49,7 @@ router.put('/templates/:id', authenticate, ctrl.updateTemplate);
 router.delete('/templates/:id', authenticate, ctrl.deleteTemplate);
 router.get('/templates/:id/prefill', authenticate, ctrl.prefillTemplate);
 
+router.put('/delegations/:id/spending-threshold', authenticate, ctrl.setSpendingThreshold);
 router.post('/spending-approvals', authenticate, ctrl.createSpendingApproval);
 router.get('/spending-approvals', authenticate, ctrl.listSpendingApprovals);
 router.post('/spending-approvals/:id/decide', authenticate, ctrl.decideSpendingApproval);
