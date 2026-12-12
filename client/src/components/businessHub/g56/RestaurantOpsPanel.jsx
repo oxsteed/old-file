@@ -431,7 +431,7 @@ function DowntimeSection({ base, locationId, restaurantId }) {
           </select>
         </label>
         <label>{d.common('reason')}<input value={form.note} maxLength={2000} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
-        <fieldset style={{ flexBasis: '100%', minWidth: 0 }}>
+        <fieldset className="g56-fieldset-full">
           <legend>{d.tr('affectedItems')}</legend>
           <p className="g56-muted">{d.tr('affectedItemsHint')}</p>
           {menuItems.errorText && <p className="g56-error">{menuItems.errorText}</p>}
