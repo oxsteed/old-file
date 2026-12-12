@@ -101,9 +101,10 @@ ddescribe('G-15 arrival / no-show and G-16 rework', () => {
   }
 
   let apptDayOffset = 0;
-  async function makeAppointment(jobId) {
-    // Group 4 rest (177/182): windows are in the past so arrival and no-show
-    // are inside their time guards.
+  async function makeAppointment(jobId, { spanning = false } = {}) {
+    // Group 4 rest (177/182) + G4R-B4: the arrival window spans now
+    // (arrival refuses after the scheduled window ends); the no-show
+    // window stays in the past so the no-show guard is satisfied.
     // Each appointment needs its own window: an appointments trigger
     // rejects overlapping bookings for the same helper.
     apptDayOffset += 1;
@@ -112,15 +113,18 @@ ddescribe('G-15 arrival / no-show and G-16 rework', () => {
       `INSERT INTO appointments (job_id, customer_id, helper_id, status, service_description,
                                 scheduled_start_time, scheduled_end_time)
        VALUES ($1, $2, $3, 'confirmed', 'Fix the sink',
-               NOW() - ($4 || ' day')::interval, NOW() - ($4 || ' day')::interval + interval '1 hour') RETURNING *`,
-      [jobId, clientId, helperId, String(day)],
+               CASE WHEN $5 THEN NOW() - interval '30 minutes'
+                    ELSE NOW() - ($4 || ' day')::interval END,
+               CASE WHEN $5 THEN NOW() + interval '30 minutes'
+                    ELSE NOW() - ($4 || ' day')::interval + interval '1 hour' END) RETURNING *`,
+      [jobId, clientId, helperId, String(day), spanning],
     );
     return appt;
   }
 
   test('G-15: helper marks arrival; job + appointment stamped, status unchanged, client notified', async () => {
     const job = await makeJob({ status: 'accepted' });
-    const appt = await makeAppointment(job.id);
+    const appt = await makeAppointment(job.id, { spanning: true });
     const { res, err } = await call(jobController.markJobArrived, {
       params: { id: job.id }, user: { id: helperId }, body: {},
     });

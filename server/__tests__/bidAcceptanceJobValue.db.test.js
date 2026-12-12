@@ -91,7 +91,7 @@ describeDb('bid acceptance records the agreed price (P1-2-F11)', () => {
       await db.query(
         `INSERT INTO users(id, role, is_active, id_verified, terms_accepted,
                            terms_accepted_at, terms_version, didit_status, didit_verified_at, w9_completed)
-         VALUES($1, $2, TRUE, $3, $4, CASE WHEN $4 THEN NOW() END, CASE WHEN $4 THEN 'test-v1' END,
+         VALUES($1, $2, TRUE, $3, $4, CASE WHEN $4 THEN NOW() END, CASE WHEN $4 THEN '2026-10-13' END,
                 CASE WHEN $2 = 'helper' THEN 'verified' END,
                 CASE WHEN $2 = 'helper' THEN NOW() END,
                 $2 = 'helper')`,

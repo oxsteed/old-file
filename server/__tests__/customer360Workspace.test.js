@@ -108,7 +108,7 @@ test("diagnostics use authoritative helper derivation; skip is not blanket eligi
     contact_completed: true,
     terms_accepted: true,
     terms_accepted_at: new Date(),
-    terms_version: "1",
+    terms_version: "2026-10-13",
     didit_status: "skipped",
   };
   const out = service.eligibility(facts);
