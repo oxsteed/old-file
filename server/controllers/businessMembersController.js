@@ -418,6 +418,33 @@ async function revokeMember(req, res) {
       return res.status(403).json({ error: 'You can only manage members with roles below your own' });
     }
 
+    // Group 6 S2 (finding 2): this legacy route is what the client calls
+    // to cancel a non-active invite, but it also removed ACTIVE members
+    // with none of the dedicated remove path's gates. An active removal
+    // here now runs the same gates as removeMembership: no self-removal,
+    // and the G5-R30 (D-1832) offboarding blockers (clocked in, visit in
+    // progress) 409 with remove_blocked unless override_blockers is
+    // explicitly confirmed, with the override recorded in audit metadata.
+    // Cancelling a pending invite never consults the blockers.
+    let blockersOverridden = [];
+    if (member.status === 'active' && member.member_id) {
+      if (String(member.member_id) === String(req.user.id)) {
+        return res.status(400).json({ error: 'You cannot remove yourself.', code: 'cannot_remove_self' });
+      }
+      const { leavePreview } = require('../services/businessOwner/workLeaveService');
+      const preview = await leavePreview(biz.id, member.member_id);
+      const blockers = (preview.blockers || []).filter((b) => b === 'visit_in_progress' || b === 'clocked_in');
+      if (blockers.length && req.body?.override_blockers !== true) {
+        return res.status(409).json({
+          error: 'This member is clocked in or has a visit in progress. Confirm the override to remove them anyway.',
+          code: 'remove_blocked',
+          blockers,
+          counts: preview.counts,
+        });
+      }
+      blockersOverridden = blockers;
+    }
+
     const outcome = await withTransaction(pool, async (client) => {
       const { rowCount } = await client.query(
         `UPDATE business_members
@@ -498,7 +525,7 @@ async function revokeMember(req, res) {
         target_id: req.params.memberId,
         before_state: { status: member.status, role: member.role },
         after_state: { status: 'revoked' },
-        metadata: { offboarding },
+        metadata: { offboarding, ...(blockersOverridden.length ? { blockers_overridden: blockersOverridden } : {}) },
         business_id: biz.id,
         actor_role: biz.actor_role,
         client,

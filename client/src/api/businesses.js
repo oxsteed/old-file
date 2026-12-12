@@ -75,7 +75,10 @@ export const deleteGoal      = (id, goalId)    => api.delete(`/businesses/${id}/
 // ── Team members ──────────────────────────────────────────────────────────────
 export const listMembers         = (id)           => api.get(`/businesses/${id}/members`).then(r => r.data?.members || []);
 export const inviteMember        = (id, payload)  => api.post(`/businesses/${id}/members`, payload).then(r => r.data);
-export const revokeMember        = (id, memberId) => api.delete(`/businesses/${id}/members/${memberId}`).then(r => r.data);
+// Cancels a non-active invite. The server applies the same offboarding
+// blocker gate as the dedicated remove path if the member is active, so
+// an explicit override can be passed through as the DELETE body.
+export const revokeMember        = (id, memberId, payload) => api.delete(`/businesses/${id}/members/${memberId}`, payload ? { data: payload } : undefined).then(r => r.data);
 export const resendMemberInvite  = (id, memberId) => api.post(`/businesses/${id}/members/${memberId}/resend`).then(r => r.data);
 // S-10: expire a pending invite immediately.
 export const expireMemberInvite  = (id, memberId) => api.post(`/businesses/${id}/members/${memberId}/expire`).then(r => r.data);
