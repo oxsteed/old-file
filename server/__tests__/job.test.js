@@ -2,6 +2,7 @@
 
 const { mockQuery, resetMocks } = require('./setup');
 const { currentConsentRows } = require('./helpers/currentConsents');
+const { TERMS_CONFIG } = require('../constants/termsConfig');
 const { routeQueries } = require('./helpers/sqlRouter');
 
 // Extra mocks needed for job controller
@@ -327,7 +328,7 @@ describe('POST /api/jobs/assign', () => {
   };
   const HELPER_EVIDENCE = {
     id: 2, role: 'helper', is_active: true, id_verified: true,
-    terms_accepted: true, terms_accepted_at: new Date(), terms_version: 'test-v1',
+    terms_accepted: true, terms_accepted_at: new Date(), terms_version: TERMS_CONFIG.terms_of_service.version,
     // G-1 (Emile decision, 2026-11-19): assignHelper calls
     // assertHelperCanBeHired, which requires the helper to be activated
     // on identity + terms. payout_setup is no longer an activation
