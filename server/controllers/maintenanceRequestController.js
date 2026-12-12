@@ -516,9 +516,9 @@ exports.listBusinessRequests = async (req, res, next) => {
     const convertBlockedReason = (row) => {
       if (['completed', 'cancelled', 'rejected'].includes(row.status)) return 'request_closed';
       if (!row.property_id) return 'request_needs_property';
-      if (row.estimated_cost == null) return 'estimate_required';
       if (row.approval_status === 'declined') return 'owner_approval_declined';
       if (row.approval_status === 'pending') return 'owner_approval_pending';
+      if (row.estimated_cost == null) return 'estimate_required';
       const p = thresholds.get(String(row.property_id));
       if (!p || p.approval_threshold_cents == null) return null;
       const amount = Math.round(Number(row.estimated_cost) * 100);
@@ -959,17 +959,16 @@ exports.convertToJob = async (req, res, next) => {
     const scope = await legacyScope(request.business_id, req.user.id);
     if (!scopeAllowsRequest(scope, request)) throw new AppError('Maintenance request not found', 404, 'not_found');
     if (request.job_id) throw new AppError('Request already has a job', 409, 'state_conflict');
+    // G6-R4 (slice E, D-1867): a duplicate-linked request must not convert;
+    // the duplicate stays open for its own triage. Slice A owns the G6-R1
+    // changes on this same function; this check is the duplicate leg only.
+    if (request.duplicate_of_id) throw new AppError('Request is a duplicate of another request', 409, 'duplicate_request');
     // F-A3: a closed request never converts, and F-A1: a request with
     // no property has no approval gate to run, so it refuses until it
     // is linked. F-A3: the estimate is the amount approval covers, so
     // converting without one refuses instead of publishing unbounded.
     if (['completed', 'cancelled', 'rejected'].includes(request.status)) throw new AppError('This request is closed', 409, 'request_closed');
     if (!request.property_id) throw new AppError('Link this request to a property before converting it', 409, 'request_needs_property');
-    if (request.estimated_cost == null) throw new AppError('Add an estimated cost before converting this request', 409, 'estimate_required');
-    // G6-R4 (slice E, D-1867): a duplicate-linked request must not convert;
-    // the duplicate stays open for its own triage. Slice A owns the G6-R1
-    // changes on this same function; this check is the duplicate leg only.
-    if (request.duplicate_of_id) throw new AppError('Request is a duplicate of another request', 409, 'duplicate_request');
 
     // G6-R1 (D-1819): the legacy convert path published an open-budget
     // public job with no threshold, approval, or impersonation check. A
@@ -977,6 +976,7 @@ exports.convertToJob = async (req, res, next) => {
     // converting past it would bypass the owner's decision itself.
     if (request.approval_status === 'declined') throw new AppError('Owner approval was declined for this request', 409, 'owner_approval_declined');
     if (request.approval_status === 'pending') throw new AppError('Owner approval is still pending for this request', 409, 'owner_approval_pending');
+    if (request.estimated_cost == null) throw new AppError('Add an estimated cost before converting this request', 409, 'estimate_required');
 
     // G-17: carry the canonical property onto the job. The property's
     // address is the job location when one is linked; the free-text

@@ -246,14 +246,14 @@ async function issueWorkOrder(businessId, requestId, user, role, body) {
     const nte = cents(body?.not_to_exceed_cents ?? quote?.amount_cents, 'not_to_exceed_cents', { required: true });
     {
       const p = await property(db, businessId, r.property_id);
-      const ownerUserId = p.owner_user_id || (await ownerOf(db, businessId)).user_id;
-      const isOwner = String(user) === String(ownerUserId);
-      // F-A1 state guard: a pending approval blocks a non-owner issuer
-      // even under the threshold; the owner issuing is the decision and
-      // is recorded as a self-approval. Declined already refused above.
-      if (r.approval_status === 'pending' && !isOwner) fail(409, 'owner_approval_pending');
       const over = p.approval_threshold_cents != null && nte > p.approval_threshold_cents && !(r.approval_status === 'approved' && (r.approval_amount_cents ?? 0) >= nte);
       if (over || r.approval_status === 'pending') {
+        const ownerUserId = p.owner_user_id || (await ownerOf(db, businessId)).user_id;
+        const isOwner = String(user) === String(ownerUserId);
+        // F-A1 state guard: a pending approval blocks a non-owner issuer
+        // even under the threshold; the owner issuing is the decision and
+        // is recorded as a self-approval. Declined already refused above.
+        if (r.approval_status === 'pending' && !isOwner) fail(409, 'owner_approval_pending');
         // D-498: the converter is an owner of the business/property — record
         // a self-approval (auditable) instead of blocking on another
         // approver. A non-owner converter still stops at 409.
@@ -292,9 +292,8 @@ async function closeWorkOrder(businessId, workOrderId, user, body) {
     if (!await canReadBusinessFinance(user, businessId)) fail(403, 'business_finance_read_required');
   }
   return withTransaction(pool, async db => {
-    const { rows: [existing] } = await db.query('SELECT * FROM property_work_orders WHERE id::text=$1 AND business_id=$2 FOR UPDATE', [String(workOrderId), businessId]);
-    if (!existing || existing.status !== 'issued') fail(404, 'not_found');
-    const { rows: [wo] } = await db.query(`UPDATE property_work_orders SET status=$2, completed_at=CASE WHEN $2='completed' THEN NOW() END WHERE id=$1 RETURNING *`, [existing.id, status]);
+    const { rows: [wo] } = await db.query(`UPDATE property_work_orders SET status=$3, completed_at=CASE WHEN $3='completed' THEN NOW() END WHERE id::text=$1 AND business_id=$2 AND status='issued' RETURNING *`, [String(workOrderId), businessId, status]);
+    if (!wo) fail(404, 'not_found');
     if (actual != null) await db.query(`UPDATE property_maintenance_requests SET actual_cost=$2::numeric/100 WHERE id=$1 AND actual_cost IS NULL`, [wo.request_id, actual]);
     await event(db, wo.request_id, user, `work_order_${status}`, null, { work_order: wo.number, ...(actual != null ? { actual_cost_cents: actual } : {}) });
     return wo;

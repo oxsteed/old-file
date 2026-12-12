@@ -225,7 +225,6 @@ describe('B-10 closeWorkOrder actual cost', () => {
     expect(out.status).toBe('completed');
     // All three writes ride the withTransaction client (BEGIN/COMMIT are
     // issued on the checked-out client, not recorded by routeQueries).
-    expect(calls.some(c => /FOR UPDATE/.test(c.sql))).toBe(true);
     expect(calls.some(c => /UPDATE property_work_orders SET/.test(c.sql))).toBe(true);
     expect(calls.some(c => /UPDATE property_maintenance_requests SET actual_cost/.test(c.sql))).toBe(true);
     expect(calls.some(c => /INSERT INTO property_maintenance_request_events/.test(c.sql))).toBe(true);
