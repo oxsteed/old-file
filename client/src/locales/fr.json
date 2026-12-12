@@ -645,7 +645,7 @@
         },
         "lockedHint": "Fonctionnalités sous licence bloquées sur invitation tant qu’aucune licence n’est enregistrée",
         "yes": "Oui",
-        "footnote": "35 secteurs issus de la carte des secteurs du 2 décembre. Un secteur Public laisse les fonctionnalités sous licence sur invitation tant qu’une licence n’est pas enregistrée et qu’un second administrateur n’a pas approuvé. Les espaces réservés au personnel restent cachés aux clients, même activés."
+        "footnote": "34 secteurs issus de la carte des secteurs du 2 décembre. Un secteur Public laisse les fonctionnalités sous licence sur invitation tant qu’une licence n’est pas enregistrée et qu’un second administrateur n’a pas approuvé. Les espaces réservés au personnel restent cachés aux clients, même activés."
       },
       "bulk": {
         "label": "Actions groupées",
@@ -849,7 +849,6 @@
       "admin_ops": "Administration / équipe des opérations",
       "discover": "Découvrir / recherche",
       "calendar": "Agenda / rendez-vous",
-      "translator": "Traducteur",
       "device_kiosk": "Comptes appareil / borne",
       "vortex_network": "Vortex et réseau"
     },
@@ -886,7 +885,6 @@
       "admin_ops": "Admin, super-admin et équipe des opérations",
       "discover": "Découverte et recherche partagée",
       "calendar": "Agenda partagé et rendez-vous",
-      "translator": "Traduction en direct",
       "device_kiosk": "Comptes d’appareil, de borne et d’intégration",
       "vortex_network": "Espace Vortex et réseau d’entreprises"
     },
@@ -923,7 +921,6 @@
       "admin_ops": "Admin",
       "discover": "Découvrir",
       "calendar": "Agenda",
-      "translator": "Traducteur",
       "device_kiosk": "Appareils",
       "vortex_network": "Réseau"
     },
@@ -960,7 +957,6 @@
       "admin_ops": "Administration du personnel.",
       "discover": "Cherchez tout ce qui est près de chez vous.",
       "calendar": "Tous vos rendez-vous au même endroit.",
-      "translator": "Traduisez les conversations en temps réel.",
       "device_kiosk": "Comptes d’appareil du personnel.",
       "vortex_network": "Travaillez dans tout votre réseau d’entreprises."
     },
@@ -53508,11 +53504,6 @@
         "title": "Carrières",
         "body": "Trouvez un poste ponctuel ou à temps plein près de chez vous.",
         "short": "Carrières"
-      },
-      "translator": {
-        "title": "Traducteur",
-        "body": "Traduisez vos conversations en temps réel.",
-        "short": "Traducteur"
       },
       "business_owner": {
         "title": "Propriétaire d’entreprise",

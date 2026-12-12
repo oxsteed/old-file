@@ -10,7 +10,7 @@ import SectorIcon from './SectorIcon';
 // Sectors that have a home card, in the order they appear on the starter home.
 const CARD_ORDER = [
   'customer_jobs', 'food', 'product_marketplace', 'careers', 'household_life', 'helper',
-  'local_delivery', 'direct_booking', 'translator', 'calendar',
+  'local_delivery', 'direct_booking', 'calendar',
 ];
 const CARD_PATH = {
   customer_jobs: '/jobs',
@@ -21,7 +21,6 @@ const CARD_PATH = {
   helper: '/helper-dashboard',
   local_delivery: '/delivery',
   direct_booking: '/direct',
-  translator: '/translator',
   calendar: '/calendar',
 };
 

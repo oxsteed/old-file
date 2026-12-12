@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowRight, Briefcase, Building2, Camera, GraduationCap, Hammer, HeartHandshake, Languages,
+  ArrowRight, Briefcase, Building2, Camera, GraduationCap, Hammer, HeartHandshake,
   MessagesSquare, Network, Package, ShoppingBag, Soup, Sparkles, Store, TrendingUp, Truck,
   UtensilsCrossed, Users, Wallet,
 } from 'lucide-react';
@@ -21,7 +21,6 @@ const ICONS = {
   media: Camera,
   learn: GraduationCap,
   careers: Briefcase,
-  translator: Languages,
   business_owner: Store,
   restaurant_owner: Soup,
   restaurant_team: UtensilsCrossed,

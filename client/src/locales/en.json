@@ -645,7 +645,7 @@
         },
         "lockedHint": "Licensed features locked to Invite only until a license is on file",
         "yes": "Yes",
-        "footnote": "35 sectors from the December 2 sector map. A sector set to Public still leaves licensed features on Invite only until a license is on file and a second admin approves. Staff-only surfaces stay hidden from customers even if switched on."
+        "footnote": "34 sectors from the December 2 sector map. A sector set to Public still leaves licensed features on Invite only until a license is on file and a second admin approves. Staff-only surfaces stay hidden from customers even if switched on."
       },
       "bulk": {
         "label": "Bulk actions",
@@ -849,7 +849,6 @@
       "admin_ops": "Admin / operations staff",
       "discover": "Discover / search",
       "calendar": "Calendar / appointments",
-      "translator": "Translator",
       "device_kiosk": "Device / kiosk accounts",
       "vortex_network": "Vortex and Network"
     },
@@ -886,7 +885,6 @@
       "admin_ops": "Admin, super-admin and operations staff",
       "discover": "Discover and shared search",
       "calendar": "Shared calendar and appointments",
-      "translator": "Live translation",
       "device_kiosk": "Device, kiosk and integration accounts",
       "vortex_network": "Vortex workspace and business network"
     },
@@ -923,7 +921,6 @@
       "admin_ops": "Admin",
       "discover": "Discover",
       "calendar": "Calendar",
-      "translator": "Translator",
       "device_kiosk": "Devices",
       "vortex_network": "Network"
     },
@@ -960,7 +957,6 @@
       "admin_ops": "Staff administration.",
       "discover": "Search everything near you.",
       "calendar": "Your appointments in one place.",
-      "translator": "Translate conversations in real time.",
       "device_kiosk": "Staff device accounts.",
       "vortex_network": "Work across your business network."
     },
@@ -53508,11 +53504,6 @@
         "title": "Careers",
         "body": "Find a shift or a full-time role near you.",
         "short": "Careers"
-      },
-      "translator": {
-        "title": "Translator",
-        "body": "Translate conversations in real time.",
-        "short": "Translator"
       },
       "business_owner": {
         "title": "Business owner",

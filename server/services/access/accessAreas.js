@@ -48,7 +48,6 @@ const AREAS = Object.freeze([
   { sector: 'media', group: 'ready', feature: 'oxsteedMedia', openRoute: '/media' },
   { sector: 'learn', group: 'ready', openRoute: '/learn' },
   { sector: 'careers', group: 'ready', openRoute: '/careers' },
-  { sector: 'translator', group: 'ready', openRoute: '/translator' },
   { sector: 'business_owner', group: 'apply', capability: 'business.own', readyRoute: '/business-hub' },
   { sector: 'restaurant_owner', group: 'apply', capability: 'restaurant.own', readyRoute: '/food/merchant' },
   { sector: 'local_delivery', group: 'apply', openRoute: '/delivery' },
