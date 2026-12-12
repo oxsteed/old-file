@@ -32,8 +32,9 @@ async function propertyAccess(db, businessId, propertyId, user, role, { adminOnl
   const p = await property(db, businessId, propertyId);
   if (isAdmin(role)) return { property: p, admin: true, roles: ['admin'], unitIds: [] };
   if (adminOnly) fail(404, 'not_found');
+  // B-2: a.business_id must equal the property's business (see readScope).
   const { rows } = await db.query(`SELECT a.role, a.unit_id FROM property_staff_assignments a JOIN business_members m ON m.business_id=a.business_id AND m.member_id=a.user_id AND m.status='active' AND (m.access_valid_until IS NULL OR m.access_valid_until > NOW()) AND (m.expires_at IS NULL OR m.expires_at > NOW())
-    WHERE a.property_id=$1 AND a.user_id=$2 AND ${ACTIVE_ASSIGNMENT}`, [p.id, user]);
+    WHERE a.property_id=$1 AND a.user_id=$2 AND a.business_id=$3 AND ${ACTIVE_ASSIGNMENT}`, [p.id, user, businessId]);
   if (!rows.length) fail(404, 'not_found');
   return { property: p, admin: false, roles: rows.map(r => r.role), unitIds: rows.map(r => r.unit_id).filter(Boolean) };
 }
@@ -44,7 +45,10 @@ async function propertyAccess(db, businessId, propertyId, user, role, { adminOnl
 // pg; callers bind them as uuid[].
 async function readScope(db, businessId, user, role) {
   if (isAdmin(role)) return { admin: true, unitOnly: false, hasAssignment: true, unitIds: [] };
-  const { rows } = await db.query(`SELECT a.property_id, a.role, a.unit_id FROM property_staff_assignments a JOIN business_members m ON m.business_id=a.business_id AND m.member_id=a.user_id AND m.status='active' AND (m.access_valid_until IS NULL OR m.access_valid_until > NOW()) AND (m.expires_at IS NULL OR m.expires_at > NOW())
+  // B-2 (2026-12-12 audit): the assignment's business must be the
+  // property's business. A stale invited row from before a transfer
+  // otherwise activates into the moved property under the old business.
+  const { rows } = await db.query(`SELECT a.property_id, a.role, a.unit_id FROM property_staff_assignments a JOIN properties p ON p.id=a.property_id AND p.business_id=a.business_id JOIN business_members m ON m.business_id=a.business_id AND m.member_id=a.user_id AND m.status='active' AND (m.access_valid_until IS NULL OR m.access_valid_until > NOW()) AND (m.expires_at IS NULL OR m.expires_at > NOW())
     WHERE a.business_id=$1 AND a.user_id=$2 AND ${ACTIVE_ASSIGNMENT}`, [businessId, user]);
   if (!rows.length) return { admin: false, unitOnly: false, hasAssignment: false, unitIds: [] };
   const unitOnly = rows.every(r => r.role === 'unit_contact');
@@ -56,7 +60,7 @@ const isUnitContactOnly = (roles) => Array.isArray(roles) && roles.length > 0 &&
 // future-dated assignment or a lapsed membership cannot read through them.
 // propExpr is a SQL expression for the property id column; userPh is the
 // $n placeholder for the user id.
-const assignmentExistsSql = (propExpr, userPh) => `EXISTS (SELECT 1 FROM property_staff_assignments a JOIN business_members m ON m.business_id=a.business_id AND m.member_id=a.user_id AND m.status='active' AND (m.access_valid_until IS NULL OR m.access_valid_until > NOW()) AND (m.expires_at IS NULL OR m.expires_at > NOW()) WHERE a.property_id=${propExpr} AND a.user_id=${userPh} AND ${ACTIVE_ASSIGNMENT})`;
+const assignmentExistsSql = (propExpr, userPh) => `EXISTS (SELECT 1 FROM property_staff_assignments a JOIN properties pp ON pp.id=a.property_id AND pp.business_id=a.business_id JOIN business_members m ON m.business_id=a.business_id AND m.member_id=a.user_id AND m.status='active' AND (m.access_valid_until IS NULL OR m.access_valid_until > NOW()) AND (m.expires_at IS NULL OR m.expires_at > NOW()) WHERE a.property_id=${propExpr} AND a.user_id=${userPh} AND ${ACTIVE_ASSIGNMENT})`;
 async function requestAccess(db, businessId, requestId, user, role, opts = {}) {
   const { rows: [r] } = await db.query(`SELECT * FROM property_maintenance_requests WHERE id::text=$1 AND business_id=$2 ${opts.lock ? 'FOR UPDATE' : ''}`, [String(requestId), businessId]);
   if (!r) fail(404, 'not_found');
@@ -70,7 +74,7 @@ async function requestAccess(db, businessId, requestId, user, role, opts = {}) {
 }
 // Active assignees on a property (people who should hear about it).
 async function propertyPeople(db, propertyId, roles = ['manager', 'coverage', 'building_staff']) {
-  const { rows } = await db.query(`SELECT DISTINCT a.user_id FROM property_staff_assignments a WHERE a.property_id=$1 AND a.user_id IS NOT NULL AND a.role = ANY($2) AND ${ACTIVE_ASSIGNMENT}`, [propertyId, roles]);
+  const { rows } = await db.query(`SELECT DISTINCT a.user_id FROM property_staff_assignments a JOIN properties p ON p.id=a.property_id AND p.business_id=a.business_id WHERE a.property_id=$1 AND a.user_id IS NOT NULL AND a.role = ANY($2) AND ${ACTIVE_ASSIGNMENT}`, [propertyId, roles]);
   return rows.map(r => r.user_id);
 }
 module.exports = { ADMIN_ROLES, ACTIVE_ASSIGNMENT, isAdmin, cents, day, oneOf, property, propertyAccess, requestAccess, propertyPeople, readScope, isUnitContactOnly, assignmentExistsSql };

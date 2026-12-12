@@ -221,6 +221,11 @@ const LogisticsOperationsFinancePage=lazyWithRetry(()=>import('./pages/logistics
 const AllocationDetailPage=lazyWithRetry(()=>import('./pages/logistics/AllocationDetailPage'));
 const LogisticsPaymentsPage = lazyWithRetry(() => import('./pages/logistics/LogisticsPaymentsPage'));
 const BusinessHubPage = lazyWithRetry(routeLoaders.businessWorkspace, { name: 'businessWorkspace' });
+// F-A4 (G7 slice 4): external property owners (owner_user_id, not
+// business members) get a user-scoped approvals and incidents surface
+// at /my-properties; the owner console inside the business hub is
+// unreachable for them. Not an admin route.
+const PropertyOwnerHome = lazyWithRetry(() => import('./components/businessHub/g56/PropertyConsolePanel').then((m) => ({ default: m.PropertyOwnerHome })));
 const BusinessOnboardingPage = lazyWithRetry(() => import('./pages/BusinessOnboardingPage'));
 const CreditApplyPage = lazyWithRetry(() => import('./pages/CreditApplyPage'));
 const LocationReconciliationPage = lazyWithRetry(() => import('./pages/food/LocationReconciliationPage'));
@@ -754,6 +759,7 @@ export default function App() {
                     <Route path="/tool-rentals"            element={<Guarded><ToolRentalsBrowse /></Guarded>} />
                     <Route path="/tool-rentals/:toolId"    element={<Guarded><ToolRentalsBrowse /></Guarded>} />
                     <Route path="/my-bookings"             element={<Guarded><ProtectedRoute><MyBookingsPage /></ProtectedRoute></Guarded>} />
+                    <Route path="/my-properties"           element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><PropertyOwnerHome /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/receipts"                element={<Guarded><ProtectedRoute><ReceiptsPage /></ProtectedRoute></Guarded>} />
                     <Route path="/my-quotes"               element={<Guarded><ProtectedRoute><MyQuotesPage /></ProtectedRoute></Guarded>} />
                     <Route path="/tool-rentals/analytics"  element={<Guarded><ProtectedRoute><ToolRentalsAnalytics /></ProtectedRoute></Guarded>} />

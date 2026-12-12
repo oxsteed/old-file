@@ -3,7 +3,7 @@
 // review, upkeep, vendors, and work orders. Server enforces every
 // permission; the panel only renders what the API returns.
 import { useState } from 'react';
-import { useBizG56 } from './useBizG56';
+import { useBizG56, moneyFmt } from './useBizG56';
 import api from '../../../api/axios';
 import './g56.css';
 
@@ -17,11 +17,21 @@ const toCents = (v) => {
   const n = parseFloat(v);
   return Number.isFinite(n) ? Math.round(n * 100) : null;
 };
-const dollars = (c) => (c == null ? '' : (Number(c) / 100).toFixed(2));
+const dollars = (c) => (c == null || !Number.isFinite(Number(c)) ? '' : (Number(c) / 100).toFixed(2));
 
+// F-A6 (G7 slice 4): finance fields may be stripped server-side for
+// callers without finance read. Absent or non-numeric amounts render as
+// a dash, never NaN and never a fake zero. The property payloads carry
+// no currency code, so moneyFmt shows the plain amount instead of the
+// old hardcoded USD label (global-first).
 function useMoney() {
-  return (c) => (c == null ? '—' : new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(c) / 100));
+  return (c) => (c == null || c === '' || !Number.isFinite(Number(c)) ? '—' : moneyFmt(Number(c)));
 }
+
+// F-A5 (G7 slice 4): vendor pickers only offer vendors the server will
+// accept (approved and insured); pending or inactive vendors used to be
+// offered and then refused at submit time.
+const usableVendors = (list) => (list || []).filter((vendor) => vendor.status === 'approved' && !vendor.insurance_expired);
 
 function Notice({ p }) {
   return (
@@ -59,6 +69,21 @@ export default function PropertyConsolePanel({ businessId }) {
       <UpkeepSection base={base} />
       <VendorsSection base={base} />
       <WorkOrdersSection base={base} />
+      <OwnerApprovalsSection />
+      <OwnerIncidentsSection />
+    </section>
+  );
+}
+
+// F-A4 (G7 slice 4): user-scoped owner surface. An owner_user_id owner
+// who is not a business member never reaches the owner console, so the
+// approval inbox and shared incidents also mount on /my-properties,
+// reachable by any signed-in user. The endpoints stay scoped to the
+// caller server-side (/me/property/*), so an owner with nothing pending
+// just sees the empty states.
+export function PropertyOwnerHome() {
+  return (
+    <section className="g56-panel" aria-label="property owner">
       <OwnerApprovalsSection />
       <OwnerIncidentsSection />
     </section>
@@ -323,8 +348,8 @@ function ReserveSection({ base, propertyId, p }) {
       <h4>{r.tr('reserve')}</h4>
       <p className="g56-muted">{r.tr('reserveBalance')}: {money(r.data.balance_cents)}{r.data.target_cents != null && <> · {r.tr('reserveTarget')}: {money(r.data.target_cents)}</>}</p>
       <Notice p={r} />
-      {r.data.movements.length === 0 ? <p>{r.common('empty')}</p> : (
-        <ul className="g56-list">{r.data.movements.map((m) => (
+      {(r.data.movements || []).length === 0 ? <p>{r.common('empty')}</p> : (
+        <ul className="g56-list">{(r.data.movements || []).map((m) => (
           <li key={m.id}>{m.direction} · {money(m.amount_cents)} · {m.reason}{m.actor_name ? ` · ${m.actor_name}` : ''} · {r.time(m.created_at)}</li>
         ))}</ul>
       )}
@@ -620,31 +645,31 @@ function RequestDetail({ base, requestId, onClose }) {
       </p>
       <h5>{q.tr('quotes')}</h5>
       <DuplicatesSection base={base} requestId={requestId} dup={dup} />
-      {q.data.quotes.length === 0 ? <p>{q.common('empty')}</p> : (
+      {(q.data.quotes || []).length === 0 ? <p>{q.common('empty')}</p> : (
         <div className="g56-table-wrap">
           <table className="g56-table">
             <thead><tr><th scope="col">{q.common('vendor')}</th><th scope="col">{q.common('amount')}</th><th scope="col">{q.common('scope')}</th><th scope="col">{q.tr('availableOn')}</th><th scope="col">{q.common('status')}</th><th scope="col"><span className="g56-sr">{q.tr('selectQuote')}</span></th></tr></thead>
-            <tbody>{q.data.quotes.map((quote) => (
+            <tbody>{(q.data.quotes || []).map((quote) => (
               <tr key={quote.id}>
                 <td>{quote.vendor}</td><td>{money(quote.amount_cents)}{quote.lowest ? ` (${q.tr('lowest')})` : ''}</td>
                 <td>{quote.scope || '—'}</td><td>{quote.available_on || '—'}</td>
                 <td>{quote.status}{quote.needs_approval ? ` · ${q.tr('needsApproval')}` : ''}</td>
-                <td>{quote.status !== 'selected' && <button type="button" disabled={q.busy} onClick={() => q.send('post', `${base}/quotes/${quote.id}/select`, {})} title={quote.needs_approval && q.data.approval_status !== 'approved' ? q.tr('selectNeedsApproval') : undefined} data-track="ui.e96cf59a5b.19">{q.tr('selectQuote')}</button>}</td>
+                <td>{!['selected', 'rejected'].includes(quote.status) && <button type="button" disabled={q.busy} onClick={() => q.send('post', `${base}/quotes/${quote.id}/select`, {})} title={quote.needs_approval && q.data.approval_status !== 'approved' ? q.tr('selectNeedsApproval') : undefined} data-track="ui.e96cf59a5b.19">{q.tr('selectQuote')}</button>}</td>
               </tr>
             ))}</tbody>
           </table>
         </div>
       )}
       <form onSubmit={addQuote} className="g56-row" data-track="ui.e96cf59a5b.20">
-        <label>{q.common('vendor')}<select value={quoteForm.vendor_id} onChange={(ev) => setQuoteForm({ ...quoteForm, vendor_id: ev.target.value })}><option value="">—</option>{(v.data?.vendors || []).map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
+        <label>{q.common('vendor')}<select value={quoteForm.vendor_id} onChange={(ev) => setQuoteForm({ ...quoteForm, vendor_id: ev.target.value })}><option value="">—</option>{usableVendors(v.data?.vendors).map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
         <label>{q.common('amount')}<input inputMode="decimal" value={quoteForm.amount} onChange={(ev) => setQuoteForm({ ...quoteForm, amount: ev.target.value })} dir="ltr" /></label>
         <label>{q.common('scope')}<input value={quoteForm.scope} maxLength={2000} onChange={(ev) => setQuoteForm({ ...quoteForm, scope: ev.target.value })} /></label>
         <label>{q.tr('availableOn')}<input type="date" value={quoteForm.available_on} onChange={(ev) => setQuoteForm({ ...quoteForm, available_on: ev.target.value })} /></label>
         <button type="submit" disabled={q.busy || !quoteForm.vendor_id} data-track="ui.e96cf59a5b.21">{q.tr('addQuote')}</button>
       </form>
       <form onSubmit={issueWO} className="g56-row" data-track="ui.e96cf59a5b.22">
-        <label>{q.common('vendor')}<select value={woForm.vendor_id} onChange={(ev) => setWoForm({ ...woForm, vendor_id: ev.target.value, quote_id: '' })}><option value="">—</option>{(v.data?.vendors || []).map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
-        <label>{q.tr('quotes')}<select value={woForm.quote_id} onChange={(ev) => setWoForm({ ...woForm, quote_id: ev.target.value })}><option value="">—</option>{q.data.quotes.filter((quote) => quote.status !== 'rejected').map((quote) => <option key={quote.id} value={quote.id}>{quote.vendor} · {money(quote.amount_cents)}</option>)}</select></label>
+        <label>{q.common('vendor')}<select value={woForm.vendor_id} onChange={(ev) => setWoForm({ ...woForm, vendor_id: ev.target.value, quote_id: '' })}><option value="">—</option>{usableVendors(v.data?.vendors).map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
+        <label>{q.tr('quotes')}<select value={woForm.quote_id} onChange={(ev) => setWoForm({ ...woForm, quote_id: ev.target.value })}><option value="">—</option>{(q.data.quotes || []).filter((quote) => quote.status !== 'rejected').map((quote) => <option key={quote.id} value={quote.id}>{quote.vendor} · {money(quote.amount_cents)}</option>)}</select></label>
         <label>{q.tr('notToExceed')}<input inputMode="decimal" value={woForm.nte} onChange={(ev) => setWoForm({ ...woForm, nte: ev.target.value })} dir="ltr" /></label>
         <label>{q.common('scope')}<input value={woForm.scope} maxLength={4000} onChange={(ev) => setWoForm({ ...woForm, scope: ev.target.value })} /></label>
         <button type="submit" disabled={q.busy} data-track="ui.e96cf59a5b.23">{q.tr('issueWorkOrder')}</button>
@@ -997,6 +1022,44 @@ function AccessReviewSection({ base }) {
   );
 }
 
+// B-7 (G7 slice 4): schedule Done, Edit, and Deactivate on calendar
+// rows. The routes already existed with no client caller: POST
+// /schedules/:id/done advances next_due_on, PATCH /schedules/:id edits
+// title and next_due_on or deactivates with active:false. The server
+// still enforces role and permission on each call.
+function ScheduleRowActions({ base, row, cal }) {
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ title: row.title || '', next_due_on: row.due_on ? String(row.due_on).slice(0, 10) : '' });
+  const save = async (ev) => {
+    ev.preventDefault();
+    const body = {};
+    if (form.title.trim() && form.title.trim() !== row.title) body.title = form.title.trim();
+    if (form.next_due_on && form.next_due_on !== String(row.due_on || '').slice(0, 10)) body.next_due_on = form.next_due_on;
+    if (!Object.keys(body).length) { setEditing(false); return; }
+    const out = await cal.send('patch', `${base}/schedules/${row.id}`, body);
+    if (out) setEditing(false);
+  };
+  if (editing) {
+    return (
+      <form onSubmit={save} className="g56-row">
+        <label>{cal.tr('scheduleTitle')}<input value={form.title} maxLength={160} onChange={(ev) => setForm({ ...form, title: ev.target.value })} /></label>
+        <label>{cal.tr('nextDueOn')}<input type="date" value={form.next_due_on} onChange={(ev) => setForm({ ...form, next_due_on: ev.target.value })} /></label>
+        <button type="submit" disabled={cal.busy}>{cal.common('save')}</button>
+        <button type="button" disabled={cal.busy} onClick={() => setEditing(false)}>{cal.common('cancel')}</button>
+      </form>
+    );
+  }
+  return (
+    <>
+      <button type="button" disabled={cal.busy} onClick={() => cal.send('post', `${base}/schedules/${row.id}/done`, {})}>{cal.tr('scheduleDone')}</button>
+      {' '}
+      <button type="button" disabled={cal.busy} onClick={() => setEditing(true)}>{cal.tr('scheduleEdit')}</button>
+      {' '}
+      <button type="button" disabled={cal.busy} onClick={() => { if (window.confirm(cal.tr('scheduleDeactivateConfirm', { title: row.title || row.kind }))) cal.send('patch', `${base}/schedules/${row.id}`, { active: false }); }}>{cal.tr('scheduleDeactivate')}</button>
+    </>
+  );
+}
+
 function UpkeepSection({ base }) {
   // G6-R33 (slice E): month navigation; the calendar endpoint already
   // accepts from/to, the panel just never passed them.
@@ -1033,8 +1096,21 @@ function UpkeepSection({ base }) {
         <span className="g56-muted">{monthLabel}</span>
         <button type="button" onClick={() => setMonthOffset(monthOffset + 1)} data-track="ui.e96cf59a5b.96">{cal.t('common.next')}</button>
       </div>
+      <Notice p={cal} />
       {!cal.data ? (cal.errorText && <p className="g56-error">{cal.errorText}</p>) : cal.data.items.length === 0 ? <p>{cal.common('empty')}</p> : (
-        <ul className="g56-list">{cal.data.items.map((row, idx) => <li key={row.id || idx}>{row.title || row.kind} · {row.due_on || ''}{row.overdue ? ` · ${cal.tr('overdue')}` : ''}{row.source === 'schedule' && <button type="button" disabled={cal.busy} onClick={() => cal.send('post', `${base}/schedules/${row.id}/book`, {})} data-track="ui.e96cf59a5b.64">{cal.tr('bookOccurrence')}</button>}</li>)}</ul>
+        <ul className="g56-list">{cal.data.items.map((row, idx) => (
+          <li key={row.id || idx}>
+            {row.title || row.kind} · {row.due_on ? String(row.due_on).slice(0, 10) : ''}{row.overdue ? ` · ${cal.tr('overdue')}` : ''}
+            {row.source === 'schedule' && (
+              <>
+                {' '}
+                <button type="button" disabled={cal.busy} onClick={() => cal.send('post', `${base}/schedules/${row.id}/book`, {})} data-track="ui.e96cf59a5b.64">{cal.tr('bookOccurrence')}</button>
+                {' '}
+                <ScheduleRowActions base={base} row={row} cal={cal} />
+              </>
+            )}
+          </li>
+        ))}</ul>
       )}
       <h4>{al.tr('alerts')}</h4>
       {!al.data ? (al.errorText && <p className="g56-error">{al.errorText}</p>) : (
@@ -1097,7 +1173,7 @@ function UpkeepSection({ base }) {
           <div className="g56-table-wrap">
             <table className="g56-table">
               <thead><tr><th scope="col">{co.tr('label')}</th><th scope="col">{co.tr('monthSpend')}</th><th scope="col">{co.tr('budget')}</th><th scope="col">{co.tr('variance')}</th><th scope="col">{co.tr('reserve')}</th><th scope="col">{co.tr('reserveTarget')}</th></tr></thead>
-              <tbody>{co.data.properties.map((row) => (
+              <tbody>{(co.data.properties || []).map((row) => (
                 <tr key={row.id}><td>{row.label}</td><td>{money(row.month_spend_cents)}</td><td>{row.monthly_budget_cents == null ? '—' : money(row.monthly_budget_cents)}</td><td>{row.variance_cents == null ? '—' : money(row.variance_cents)}{row.over_budget ? ` · ${co.tr('overdue')}` : ''}</td><td>{row.reserve_balance_cents == null ? '—' : money(row.reserve_balance_cents)}</td><td>{row.reserve_target_cents == null ? '—' : money(row.reserve_target_cents)}{row.reserve_funded_pct != null ? ` · ${row.reserve_funded_pct}%` : ''}</td></tr>
               ))}</tbody>
             </table>
@@ -1105,11 +1181,11 @@ function UpkeepSection({ base }) {
         </>
       )}</>)}
       <h4>{inv.tr('invoices')}</h4>
-      {!inv.data ? (inv.errorText && <p className="g56-error">{inv.errorText}</p>) : inv.data.invoices.length === 0 ? <p>{inv.common('empty')}</p> : (
+      {!inv.data ? (inv.errorText && <p className="g56-error">{inv.errorText}</p>) : (inv.data.invoices || []).length === 0 ? <p>{inv.common('empty')}</p> : (
         <div className="g56-table-wrap">
           <table className="g56-table">
             <thead><tr><th scope="col">{inv.common('vendor')}</th><th scope="col">{inv.common('amount')}</th><th scope="col">{inv.tr('matchStatus')}</th><th scope="col">{inv.tr('label')}</th><th scope="col"><span className="g56-sr">{inv.tr('invoiceDecision')}</span></th></tr></thead>
-            <tbody>{inv.data.invoices.map((row) => (
+            <tbody>{(inv.data.invoices || []).map((row) => (
               <tr key={row.id}>
                 <td>{row.vendor}</td><td>{money(row.amount_cents)}</td><td>{row.match_status}</td><td>{row.property || '—'}</td>
                 <td>
@@ -1161,7 +1237,7 @@ function VendorsInvoiceForm({ base, inv, invoiceForm, setInvoiceForm, addInvoice
   if (!v.data) return v.errorText ? <p className="g56-error">{v.errorText}</p> : null;
   return (
     <form onSubmit={addInvoice} className="g56-row" data-track="ui.e96cf59a5b.52">
-      <label>{inv.common('vendor')}<select value={invoiceForm.vendor_id} onChange={(ev) => setInvoiceForm({ ...invoiceForm, vendor_id: ev.target.value })}><option value="">—</option>{v.data.vendors.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
+      <label>{inv.common('vendor')}<select value={invoiceForm.vendor_id} onChange={(ev) => setInvoiceForm({ ...invoiceForm, vendor_id: ev.target.value })}><option value="">—</option>{usableVendors(v.data.vendors).map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
       <label>{inv.tr('invoiceNumber')}<input value={invoiceForm.invoice_number} maxLength={60} onChange={(ev) => setInvoiceForm({ ...invoiceForm, invoice_number: ev.target.value })} dir="ltr" /></label>
       <label>{inv.common('amount')}<input inputMode="decimal" value={invoiceForm.amount} onChange={(ev) => setInvoiceForm({ ...invoiceForm, amount: ev.target.value })} dir="ltr" /></label>
       <label>{inv.tr('workOrders')}<input value={invoiceForm.work_order_id} onChange={(ev) => setInvoiceForm({ ...invoiceForm, work_order_id: ev.target.value })} dir="ltr" /></label>
@@ -1217,11 +1293,11 @@ function WorkOrdersSection({ base }) {
     <div>
       <h3>{w.tr('workOrders')}</h3>
       <Notice p={w} />
-      {w.data.work_orders.length === 0 ? <p>{w.common('empty')}</p> : (
+      {(w.data.work_orders || []).length === 0 ? <p>{w.common('empty')}</p> : (
         <div className="g56-table-wrap">
           <table className="g56-table">
             <thead><tr><th scope="col">{w.tr('workOrders')}</th><th scope="col">{w.common('vendor')}</th><th scope="col">{w.common('title')}</th><th scope="col">{w.common('status')}</th><th scope="col">{w.tr('notToExceed')}</th><th scope="col"><span className="g56-sr">{w.tr('closeWorkOrder')}</span></th></tr></thead>
-            <tbody>{w.data.work_orders.map((row) => (
+            <tbody>{(w.data.work_orders || []).map((row) => (
               <tr key={row.id}>
                 <td>{row.number}</td><td>{row.vendor}</td><td>{row.title}</td><td>{row.status}</td>
                 <td>{money(row.not_to_exceed_cents)}</td>
@@ -1387,11 +1463,11 @@ function UnitSpendSection({ base, propertyId, p }) {
     <div>
       <h4>{u.tr('unitSpend')}</h4>
       <p className="g56-muted">{u.tr('months')}: {u.data.months} · {u.tr('cost')}: {money(u.data.building_wide_cents)}</p>
-      {u.data.units.length === 0 ? <p>{u.common('empty')}</p> : (
+      {(u.data.units || []).length === 0 ? <p>{u.common('empty')}</p> : (
         <div className="g56-table-wrap">
           <table className="g56-table">
             <thead><tr><th scope="col">{u.tr('unitLabel')}</th><th scope="col">{u.tr('cost')}</th><th scope="col">{u.common('quantity')}</th></tr></thead>
-            <tbody>{u.data.units.map((row) => <tr key={row.id}><td>{row.unit_label}</td><td>{money(row.spend_cents)}</td><td>{row.items}</td></tr>)}</tbody>
+            <tbody>{(u.data.units || []).map((row) => <tr key={row.id}><td>{row.unit_label}</td><td>{money(row.spend_cents)}</td><td>{row.items}</td></tr>)}</tbody>
           </table>
         </div>
       )}
@@ -1436,7 +1512,7 @@ function ScheduleCreateSection({ base, propertyId, units, p }) {
           <label>{p.tr('equipmentName')}<input value={form.equipment_name} maxLength={160} onChange={(ev) => setForm({ ...form, equipment_name: ev.target.value })} /></label>
         )}
         {form.kind === 'vendor' && (
-          <label>{p.common('vendor')}<select value={form.vendor_id} onChange={(ev) => setForm({ ...form, vendor_id: ev.target.value })}><option value="">—</option>{(v.data?.vendors || []).map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
+          <label>{p.common('vendor')}<select value={form.vendor_id} onChange={(ev) => setForm({ ...form, vendor_id: ev.target.value })}><option value="">—</option>{usableVendors(v.data?.vendors).map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
         )}
         <button type="submit" disabled={p.busy} data-track="ui.e96cf59a5b.67">{p.tr('createSchedule')}</button>
       </form>
