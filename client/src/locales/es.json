@@ -48781,6 +48781,8 @@
     "email": "Correo verificado",
     "terms": "Términos aceptados",
     "termsHelp": "No tenemos registro de tu aceptación de los términos. Revisa y acepta los términos a continuación para continuar.",
+    "termsReackHelp": "Los términos se actualizaron desde la última vez que los aceptaste. Revisa y acepta los términos actuales para seguir tomando trabajos nuevos.",
+    "acceptUpdatedTerms": "Revisar y aceptar los términos actualizados",
     "acceptTerms": "Revisar y aceptar los términos",
     "termsSaved": "Términos aceptados",
     "profile": "Perfil y datos de contacto",

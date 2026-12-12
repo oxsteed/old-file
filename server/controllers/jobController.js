@@ -1421,7 +1421,15 @@ exports.startJob = async (req, res, next) => {
       } catch (onboardingErr) {
         onboarding = null;
       }
-      if (!onboarding || !onboarding.complete) {
+      // G4R-A3 (D-2016): a stale terms version alone does not lock a
+      // helper out of a job they were already hired for. Re-acknowledgment
+      // is required at the gates that already keyed on complete onboarding
+      // for new work (bidding, listing, finalize); starting this job only
+      // needs every other fact plus a recorded acceptance of some version.
+      const staleTermsOnly = Boolean(onboarding && !onboarding.complete
+        && onboarding.termsReacknowledgmentRequired
+        && onboarding.missing.length === 1 && onboarding.missing[0] === 'terms');
+      if (!onboarding || (!onboarding.complete && !staleTermsOnly)) {
         throw new AppError('Finish helper onboarding before starting work.', 403, 'helper_onboarding_incomplete');
       }
     }

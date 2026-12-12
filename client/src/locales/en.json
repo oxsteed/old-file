@@ -48781,6 +48781,8 @@
     "email": "Email verified",
     "terms": "Terms accepted",
     "termsHelp": "We have no record of your terms acceptance. Review and accept the terms below to continue.",
+    "termsReackHelp": "The terms have been updated since you last accepted them. Review and accept the current terms to keep taking new work.",
+    "acceptUpdatedTerms": "Review and accept the updated terms",
     "acceptTerms": "Review and accept terms",
     "termsSaved": "Terms accepted",
     "profile": "Profile and contact details",

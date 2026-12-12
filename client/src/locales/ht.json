@@ -48781,6 +48781,8 @@
     "email": "Imèl verifye",
     "terms": "Kondisyon aksepte",
     "termsHelp": "Nou pa gen dosye ou te aksepte kondisyon yo. Revize epi aksepte kondisyon yo anba a pou kontinye.",
+    "termsReackHelp": "Kondisyon yo chanje depi dènye fwa ou te aksepte yo. Li epi aksepte kondisyon aktyèl yo pou w ka kontinye pran nouvo travay.",
+    "acceptUpdatedTerms": "Li epi aksepte kondisyon ki chanje yo",
     "acceptTerms": "Revize epi aksepte kondisyon yo",
     "termsSaved": "Kondisyon aksepte",
     "profile": "Pwofil ak enfòmasyon kontak",

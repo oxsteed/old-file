@@ -48781,6 +48781,8 @@
     "email": "E-mail vérifié",
     "terms": "Conditions acceptées",
     "termsHelp": "Nous n'avons aucune trace de votre acceptation des conditions. Consultez et acceptez les conditions ci-dessous pour continuer.",
+    "termsReackHelp": "Les conditions ont été mises à jour depuis votre dernière acceptation. Lisez et acceptez les conditions actuelles pour continuer à prendre de nouvelles missions.",
+    "acceptUpdatedTerms": "Lire et accepter les conditions mises à jour",
     "acceptTerms": "Consulter et accepter les conditions",
     "termsSaved": "Conditions acceptées",
     "profile": "Profil et coordonnées",
