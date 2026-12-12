@@ -51678,6 +51678,7 @@
       "date": "Date"
     },
     "errors": {
+      "self_approval_forbidden": "You cannot approve your own quote. Someone else must approve it.",
       "saveError": "That didn’t save. Try again.",
       "loadError": "This section couldn’t load.",
       "noAccess": "You don’t have access to this section.",
@@ -51877,6 +51878,7 @@
       "6": "Sat"
     },
     "oversight": {
+      "timezoneUnset": "No business timezone is set, so hours are shown in UTC. Set your timezone in business settings.",
       "title": "Oversee work",
       "openTitle": "Open assignments",
       "openNone": "Every upcoming visit has someone assigned.",
@@ -51955,6 +51957,7 @@
       "sent": "Sent. The business will respond here."
     },
     "policies": {
+      "showingOf": "Showing {{shown}} of {{total}}",
       "title": "Business policies",
       "ownerOnly": "Only the owner can change these policies.",
       "thresholds": "Approval thresholds",
@@ -51990,9 +51993,23 @@
       },
       "approve": "Approve",
       "reject": "Reject",
-      "history": "Policy history"
+      "history": "Policy history",
+      "decline": "Decline",
+      "reason": "Reason (required to decline a quote)",
+      "decisions": "Approval decisions",
+      "decisionsNone": "No approval decisions yet.",
+      "decision": {
+        "approved": "Approved",
+        "declined": "Declined",
+        "rejected": "Rejected"
+      },
+      "client": "Client",
+      "subtotal": "Subtotal",
+      "tax": "Tax",
+      "total": "Total"
     },
     "finance": {
+      "showingOf": "Showing {{shown}} of {{total}}",
       "title": "Finance",
       "invoices": "Invoices",
       "outstanding": "Outstanding",
@@ -52130,7 +52147,7 @@
     "continuity": {
       "title": "Continuity",
       "transfer": "Ownership transfer",
-      "transferHelp": "Hand the business to one of your managers. They must accept within 7 days. You stay on as a manager. Businesses with a payout account are reviewed by OxSteed before the change.",
+      "transferHelp": "Hand the business to one of your managers. They must accept within 7 days. Your access ends when the transfer completes, unless the new owner invites you back to the team. Businesses with a payout account are reviewed by OxSteed before the change.",
       "newOwner": "New owner",
       "confirmName": "Type the business name to confirm",
       "note": "Note",
@@ -52139,7 +52156,7 @@
       "transferTo": "To {{name}}",
       "expires": "expires",
       "transferForYou": "{{name}} wants to make you the owner of this business.",
-      "acceptConfirm": "Accept ownership? You will be responsible for this business. The former owner's API keys and integration tokens are revoked on transfer, and webhook secrets are rotated; new webhook secrets are shown to you once.",
+      "acceptConfirm": "Accept ownership? You will be responsible for this business. The former owner's API keys and integration tokens are revoked on transfer, and webhook secrets are rotated; new webhook secrets are shown to you once. The former owner keeps no team access unless you invite them back.",
       "accept": "Accept",
       "decline": "Decline",
       "transferStatus": {
@@ -52201,6 +52218,8 @@
       "approved": "Approved"
     },
     "reports": {
+      "upcomingBilling": "Upcoming billing",
+      "overdueBilling": "Overdue billing",
       "title": "Performance",
       "period": "Period",
       "periods": {

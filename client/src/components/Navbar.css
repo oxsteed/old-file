@@ -11,7 +11,7 @@
           display: flex; flex-direction: column; min-width: 12rem; padding: var(--space-2);
           border: 1px solid var(--color-border); border-radius: var(--radius-md);
           background: var(--color-surface); box-shadow: 0 10px 40px rgba(0,0,0,0.18); z-index: 60;
-          max-height: min(80vh, 40rem); overflow-y: auto;
+          max-height: calc(100dvh - 5rem); overflow: hidden;
         }
         .ox-nav-account-identity { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem 0.75rem; border-bottom: 1px solid var(--color-border); margin-bottom: 0.25rem; }
         .ox-nav-account-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-full); background: var(--color-primary); color: #fff; font-size: var(--text-sm); font-weight: 700; }
@@ -220,13 +220,108 @@
 }
 .ox-nav-account-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ox-nav-account-avatar--lg { width: 2.5rem; height: 2.5rem; }
+/* Account menu overlay (approved mockup 2026-12-10): opaque panel capped
+   at the viewport with a strong shadow. The identity header and the
+   Settings/Help/Sign Out footer are pinned; only the section list in the
+   middle scrolls. The old uncapped, fully visible overflow overrides are
+   gone: they made the panel taller than the viewport and interleaved it
+   with the page underneath. */
 .ox-acct-panel {
-  width: 332px;
-  max-height: none;
-  overflow: visible;
-  border-radius: 16px;
-  padding: 8px;
+  width: min(360px, calc(100vw - 1rem));
+  max-height: calc(100dvh - 5rem);
+  overflow: hidden;
+  border-radius: 18px;
+  padding: 0;
+  background: var(--color-surface);
+  box-shadow: 0 24px 64px rgba(20, 12, 4, 0.28), 0 2px 8px rgba(20, 12, 4, 0.12);
 }
+.ox-acct-head {
+  flex: none;
+  padding: 8px 8px 4px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.ox-acct-head .ox-nav-account-identity { border-bottom: 0; margin-bottom: 0; }
+/* The workspace switcher dropdown lives in the pinned header and paints
+   over the scrolling body; give the panel room and let a long
+   organization list scroll inside the dropdown instead of clipping at
+   the panel's rounded bottom edge. */
+.ox-acct-panel:has(.ox-biz-switcher__menu) { min-height: min(34rem, calc(100dvh - 5rem)); }
+.ox-acct-panel--sheet:has(.ox-biz-switcher__menu) { min-height: min(34rem, 88dvh); }
+.ox-acct-head .ox-biz-switcher__menu { max-height: calc(100dvh - 14rem); overflow-y: auto; }
+.ox-acct-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 8px;
+  scrollbar-width: thin;
+}
+.ox-acct-foot {
+  flex: none;
+  padding: 4px 8px 8px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.ox-acct-foot .ox-nav-signout { width: 100%; }
+.ox-acct-grab {
+  display: none;
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-border);
+  margin: 10px auto 2px;
+  flex: none;
+}
+/* Collapsible sections: collapsed by default, single-open, one-line
+   summary, badge stays on the collapsed header. */
+.ox-acct-section { border-bottom: 1px solid var(--color-border); }
+.ox-acct-section:last-child { border-bottom: 0; }
+.ox-acct-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  padding: 10px;
+  cursor: pointer;
+  border-radius: 10px;
+  font: inherit;
+}
+.ox-acct-section-head:hover { background: var(--color-surface-2); }
+.ox-acct-section-text { flex: 1; min-width: 0; }
+.ox-acct-section-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.ox-acct-section-summary {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ox-acct-section-badge { flex: none; margin-inline-start: 0; }
+.ox-acct-section-chev {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: 16px;
+  line-height: 1;
+  transition: transform 0.18s ease;
+}
+.ox-acct-section--open .ox-acct-section-chev { transform: rotate(90deg); }
+.ox-acct-section-items { padding: 0 0 8px; }
+.ox-acct-section-items[hidden] { display: none; }
 .ox-acct-avatar-wrap { position: relative; display: inline-flex; flex: none; }
 .ox-acct-cam {
   position: absolute;
@@ -328,31 +423,35 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ox-acct-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; border-top: 1px solid var(--color-border); padding-top: 4px; }
+.ox-acct-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .ox-acct-scrim {
   position: fixed;
   inset: 0;
   top: calc(3.75rem + var(--ox-impersonation-banner-height, 0px));
   border: 0;
+  padding: 0;
   background: rgba(15, 23, 42, 0.35);
-  z-index: 70;
+  z-index: 40;
+  cursor: default;
 }
-@media (max-width: 1500px) {
-  .ox-nav-account-panel.ox-acct-panel--drawer {
-    position: fixed;
-    top: calc(3.75rem + var(--ox-impersonation-banner-height, 0px));
-    bottom: 0;
-    inset-inline-end: 0;
-    width: min(360px, 92vw);
-    border-radius: 0;
-    overflow: auto;
-    z-index: 80;
-  }
+.ox-acct-scrim--sheet { z-index: 70; }
+/* Mobile: the same menu as a bottom sheet with a drag handle instead of
+   a desktop dropdown squeezed onto a small screen. The sheet is portaled
+   to the body, so fixed positioning is against the viewport. The legacy
+   --drawer class is kept alongside --sheet for existing selectors. */
+.ox-nav-account-panel.ox-acct-panel--sheet {
+  position: fixed;
+  top: auto;
+  bottom: 0;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  width: auto;
+  max-height: 88dvh;
+  border-radius: 22px 22px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 80;
 }
-.ox-nav-account-panel.ox-acct-panel {
-  max-height: none;
-  overflow: visible;
-}
+.ox-acct-panel--sheet .ox-acct-grab { display: block; }
 
 /* D-1812: dense desktop bar (1501-1830px). The French guest bar
    measures ~1510px of content against a 1200px container, so it spills

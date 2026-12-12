@@ -42,6 +42,25 @@ async function loadBusinessReadiness(db, businessId) {
             (SELECT COUNT(*)::int
                FROM business_services bs
               WHERE bs.business_id = b.id AND bs.is_active = TRUE AND bs.deleted_at IS NULL) AS service_count,
+            -- D-2032 (BOR-A2): publishable means the service passes the same
+            -- publication checks the launch checklist shows
+            -- (launchService.readiness servicePublication): active, not
+            -- paused, a real description, a price, a duration, and bookable
+            -- staff unless online booking is off. Counting any active row
+            -- let a business publish with only a paused or unbookable
+            -- service, listed with nothing orderable (orderable-only rule).
+            (SELECT COUNT(*)::int
+               FROM business_services bs
+              WHERE bs.business_id = b.id AND bs.deleted_at IS NULL
+                AND bs.is_active IS NOT FALSE
+                AND (bs.paused_at IS NULL OR (bs.paused_until IS NOT NULL AND bs.paused_until <= NOW()))
+                AND bs.description IS NOT NULL AND length(btrim(bs.description)) >= 20
+                AND (COALESCE(bs.base_price_cents, 0) > 0 OR COALESCE(bs.price, 0) > 0)
+                AND (COALESCE(bs.duration_minutes, 0) > 0 OR (bs.duration IS NOT NULL AND btrim(bs.duration) <> ''))
+                AND (bs.allow_online_booking IS FALSE
+                     OR EXISTS (SELECT 1 FROM business_service_staff ss
+                                 WHERE ss.service_id = bs.id AND ss.is_available IS NOT FALSE))
+             ) AS publishable_service_count,
             (SELECT fr.id
                FROM food_restaurants fr
               WHERE fr.business_id = b.id
@@ -76,7 +95,7 @@ async function loadBusinessReadiness(db, businessId) {
   } else {
     checks.push(
       { id: 'description', label: 'Customer-facing description', complete: !!row.description?.trim(), required: true },
-      { id: 'service', label: 'At least one active service', complete: Number(row.service_count || 0) > 0, required: true },
+      { id: 'service', label: 'At least one publishable service', complete: Number(row.publishable_service_count || 0) > 0, required: true },
     );
   }
   checks.push(

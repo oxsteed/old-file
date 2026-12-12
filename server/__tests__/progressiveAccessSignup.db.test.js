@@ -220,7 +220,17 @@ ddescribe('customer-first signup (real database)', () => {
       expect((await publish(target)).body.code).toBe('business_setup_incomplete');
       expect((await pool.query('SELECT subject_type FROM access_grants WHERE id = $1', [review.grantId])).rows[0].subject_type)
         .toBe('business_proposal');
-      await pool.query('INSERT INTO business_services (business_id, name) VALUES ($1, $3), ($2, $3)', [target, duplicate, 'Brake inspection']);
+      // D-2032 (BOR-A2): publish requires a publishable service, not any
+      // active row. Seed both matching drafts with a service that passes
+      // the launch publication checks (description, price, duration,
+      // online booking off so no bookable staff is needed); AC-029's
+      // assertion is that only one of the two drafts can publish.
+      await pool.query(
+        `INSERT INTO business_services
+           (business_id, name, description, base_price_cents, duration_minutes, is_active, allow_online_booking)
+         VALUES ($1, $3, $4, 7500, 60, TRUE, FALSE), ($2, $3, $4, 7500, 60, TRUE, FALSE)`,
+        [target, duplicate, 'Brake inspection', 'Full brake inspection with a written safety report.'],
+      );
       const [first, second] = await Promise.all([publish(target), publish(duplicate)]);
       expect([first.status, second.status].sort()).toEqual([200, 403]);
       expect((first.status === 200 ? first : second).body.business.is_listed).toBe(true);

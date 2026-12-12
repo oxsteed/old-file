@@ -29,9 +29,13 @@ async function heatmap(businessId, { range = 'upcoming', weeks = 4 } = {}) {
   if (!['upcoming', 'past'].includes(range)) invalid('range');
   const w = int(weeks, { min: 1, max: 26, field: 'weeks' });
   const window = range === 'upcoming' ? "a.start_time >= NOW() AND a.start_time < NOW() + make_interval(weeks => $2)" : "a.start_time < NOW() AND a.start_time >= NOW() - make_interval(weeks => $2)";
-  const { rows: [b] } = await pool.query("SELECT COALESCE(NULLIF(timezone,''),'America/New_York') AS tz FROM businesses WHERE id=$1", [businessId]);
+  // D-2034 (BOR-A4): never silently assume a US timezone. An unset
+  // business timezone buckets in UTC and says so (timezone_set false),
+  // so the owner can set the real one instead of trusting shifted hours.
+  const { rows: [b] } = await pool.query("SELECT NULLIF(timezone,'') AS tz FROM businesses WHERE id=$1", [businessId]);
+  const tz = b?.tz || 'UTC';
   const { rows: booked } = await pool.query(`SELECT EXTRACT(DOW FROM a.start_time AT TIME ZONE $3)::int AS dow, EXTRACT(HOUR FROM a.start_time AT TIME ZONE $3)::int AS hour, COUNT(*)::int AS n
-    FROM business_appointments a WHERE a.business_id=$1 AND a.status <> 'cancelled' AND ${window} GROUP BY 1,2`, [businessId, w, b.tz]);
+    FROM business_appointments a WHERE a.business_id=$1 AND a.status <> 'cancelled' AND ${window} GROUP BY 1,2`, [businessId, w, tz]);
   const { rows: staffed } = await pool.query(`SELECT day_of_week AS dow, h AS hour, COUNT(DISTINCT user_id)::int AS n
     FROM business_staff_availability, generate_series(0,23) h
     WHERE business_id=$1 AND make_time(h,0,0) >= start_time AND make_time(h,0,0) < end_time GROUP BY 1,2`, [businessId]);
@@ -39,7 +43,7 @@ async function heatmap(businessId, { range = 'upcoming', weeks = 4 } = {}) {
   for (const r of booked) cells[r.dow][r.hour].booked = r.n;
   for (const r of staffed) if (cells[r.dow]) cells[r.dow][r.hour].staffed = r.n;
   const peak = Math.max(0, ...booked.map(r => r.n));
-  return { timezone: b.tz, range, weeks: w, peak, cells: cells.flat() };
+  return { timezone: tz, timezone_set: Boolean(b?.tz), range, weeks: w, peak, cells: cells.flat() };
 }
 
 // 220: who took over what, from authoritative rows.
@@ -74,7 +78,10 @@ async function repeatRecords(businessId) {
     FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
     WHERE a.business_id=$1 AND a.status='completed' AND (a.customer_id IS NOT NULL OR a.customer_email IS NOT NULL)
     GROUP BY 1 HAVING COUNT(*) >= 2 ORDER BY MAX(a.start_time) DESC LIMIT 200`, [businessId]);
-  return { customers: rows };
+  // D-2034 (BOR-A3): lifetime value is in the business currency (appointments
+  // carry no currency of their own); null means unknown, never assumed USD.
+  const { rows: [b] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
+  return { customers: rows, currency_code: b?.currency_code || null };
 }
 
 // 225: customer reports an issue on their own completed (or no-show) visit.

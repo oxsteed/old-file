@@ -114,9 +114,9 @@ exports.createQuote = async (req, res, next) => {
     const { subtotal, tax, total } = calculateTotals(normalizedItems.items, taxRate);
     const token = crypto.randomBytes(16).toString('hex');
     const row = await pool.query(
-      `INSERT INTO business_quotes (business_id, client_name, client_email, title, line_items, subtotal_cents, tax_rate, total_cents, valid_until, token,standard_terms)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-      [businessId, client_name, client_email, title, JSON.stringify(normalizedItems.items), subtotal, taxRate, total, valid_until, token,req.body.standard_terms??null]
+      `INSERT INTO business_quotes (business_id, client_name, client_email, title, line_items, subtotal_cents, tax_rate, total_cents, valid_until, token,standard_terms,created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+      [businessId, client_name, client_email, title, JSON.stringify(normalizedItems.items), subtotal, taxRate, total, valid_until, token,req.body.standard_terms??null,req.user?.id||null]
     );
     res.status(201).json(row.rows[0]);
   } catch (err) { next(err); }
@@ -144,10 +144,17 @@ exports.updateQuote = async (req, res, next) => {
     if (status !== undefined && !VALID_STATUSES.has(status)) {
       return res.status(400).json({ error: 'Invalid quote status' });
     }
-    // BO-B1 (slice E, D-1876): a quote reaches 'sent' only through sendQuote,
-    // which runs the approval gate; the update body must never flip it.
-    if (status === 'sent') {
-      return res.status(409).json({ error: 'Quotes must be sent through the send endpoint', code: 'quote_send_via_send' });
+    // BO-B1 (D-1876, completed by D-2029): quote status moves only through
+    // its dedicated endpoints (send runs the approval gate, the customer
+    // response records who approved or declined, convert mints the
+    // invoice). The update body may echo the current status but must
+    // never flip it, so a direct PUT cannot manufacture an approved,
+    // converted, declined, or expired quote over the threshold.
+    if (status !== undefined && status !== existing.status) {
+      if (status === 'sent') {
+        return res.status(409).json({ error: 'Quotes must be sent through the send endpoint', code: 'quote_send_via_send' });
+      }
+      return res.status(409).json({ error: 'Quote status changes only through its dedicated endpoint', code: 'quote_status_via_dedicated_endpoint' });
     }
 
     const nextItems = nextItemsResult.items;

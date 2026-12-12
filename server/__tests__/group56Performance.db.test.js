@@ -82,6 +82,12 @@ describeDb('Groups 5-6: performance reports', () => {
     const r = (await request(app).get(`/api/businesses/${bizId}/owner/reports/recurring`).set(as(manager)).expect(200)).body;
     expect(r).toMatchObject({ mrr_cents: 5200 + 3000, arr_cents: 8200 * 12, active: 2, paused: 1, paused_mrr_cents: 5000, churned_90d: 1, churned_mrr_90d_cents: 2000 });
     expect(r.upcoming).toHaveLength(2);
+    // BOR-B6 (D-2034): a past-due plan is overdue, not upcoming.
+    await pool.query("INSERT INTO business_recurring_billing(business_id,client_name,description,amount_cents,frequency,next_billing_date,status) VALUES($1,'Late Client','Plan',7000,'monthly',CURRENT_DATE - 3,'active')", [bizId]);
+    const r2 = (await request(app).get(`/api/businesses/${bizId}/owner/reports/recurring`).set(as(manager))).body;
+    expect(r2.upcoming.map(u => u.client_name)).not.toContain('Late Client');
+    expect(r2.overdue_billing.map(u => u.client_name)).toEqual(['Late Client']);
+    expect(r2).toHaveProperty('currency_code');
     expect((await request(app).get(`/api/businesses/${bizId}/owner/reports/recurring`).set(as(employee))).status).toBe(403);
   });
 });
