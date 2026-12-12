@@ -8,6 +8,7 @@ const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const Stripe = require('stripe');
 const { logAdminAction } = require('./auditService');
+const { markJobPayoutPaid } = require('./jobPayoutState');
 
 // P3-11-F13: escrow captures move real money but had no audit trail. The
 // capture can be triggered by the job completer (API), the payer (manual
@@ -179,6 +180,8 @@ async function captureAuthorizedPayment({ paymentId, jobId, amount, actorUserId 
        WHERE id = $3 AND status = 'authorized'`,
       ['captured', captured.charges?.data?.[0]?.id || null, paymentId],
     );
+    // G4R-B1: direct/destination capture settles the helper; record it.
+    await markJobPayoutPaid(client, payment.job_id);
     await auditPaymentCapture(client, {
       payment,
       actorUserId,
@@ -253,6 +256,8 @@ async function captureAuthorizedPaymentWithClient(client, paymentRow, { actorUse
        WHERE id = $3 AND status = 'authorized'`,
       ['captured', captured.charges?.data?.[0]?.id || null, paymentRow.id],
     );
+    // G4R-B1: direct/destination capture settles the helper; record it.
+    await markJobPayoutPaid(client, paymentRow.job_id);
     chargeId = captured.charges?.data?.[0]?.id || null;
 
     logger.info('Payment captured (in job transaction)', {
@@ -396,6 +401,8 @@ async function settlePlatformHold(client, paymentRow) {
       WHERE id = $1 AND status = 'authorized'`,
     [paymentRow.id, chargeId, transferId],
   );
+  // G4R-B1: the transfer above settled the helper; record it on the job.
+  await markJobPayoutPaid(client, paymentRow.job_id);
   logger.info('Platform-held payment settled', { paymentId: paymentRow.id, transferId, finalAmount, fee });
   return { paymentId: paymentRow.id, chargeId, transferId };
 }
