@@ -3220,6 +3220,20 @@ async function doFeedback(booking, party, body) {
     // G3-30: the feedback row id is the stable per-event key.
     idempotencyKey: `booking-feedback:${booking.id}:${rows[0].id}`,
   });
+  // G6 finding 7 (285): route low-rating business feedback at submission
+  // time. Routing used to happen only when a manager opened the feedback
+  // queue, so a 1-star visit could sit unrouted indefinitely. Best-effort:
+  // the feedback row is already stored, and the queue GET re-runs the same
+  // idempotent sweep as a backstop, so a routing failure never fails the
+  // customer's submission.
+  if (rating != null && rating <= 3 && booking.business_id) {
+    try {
+      const { syncFeedback } = require('../services/businessOwner/workOutcomesService');
+      await syncFeedback(booking.business_id);
+    } catch (err) {
+      logger.warn('Feedback routing on submission failed', { bookingId: booking.id, error: err.message });
+    }
+  }
   return { row: rows[0] };
 }
 

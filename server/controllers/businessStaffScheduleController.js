@@ -107,12 +107,20 @@ exports.listShifts = async (req, res, next) => {
     // row with its published flag; everyone else sees published shifts.
     const manager = await isBusinessManager(req, businessId, req.user.id);
     if (!manager) where += ' AND s.published_at IS NOT NULL';
+    // G6 finding 10: calendar.view_self means your own shifts only. The
+    // route admits view_all OR view_self; without view_all the list is
+    // scoped to the caller (fail closed when the permission set is
+    // absent), instead of returning the whole roster. Staff emails are
+    // manager-only: non-manager payloads carry user_email NULL, never
+    // the raw address (the scheduler renders names, not emails).
+    const canViewAll = req.permissions instanceof Set && req.permissions.has('calendar.view_all');
+    if (!canViewAll) { where += ` AND s.user_id = $${p++}`; params.push(req.user.id); }
     // Item 61: cancelled (soft-deleted) shifts never list as active.
     where += ' AND s.cancelled_at IS NULL';
     where += workforce.clause(storeContext,'s',params);
     const rows = await pool.query(
       `SELECT s.*,
-              u.email AS user_email,
+              ${manager ? 'u.email' : 'NULL'} AS user_email,
               COALESCE(u.display_name_preference, u.first_name || ' ' || u.last_name) AS user_name,
               -- Derived wall-clock datetimes for the existing client, which
               -- renders new Date(shift_start)/new Date(shift_end).
@@ -504,6 +512,14 @@ async function decideShiftSwap(req, res, next, status) {
       );
       const swap = rows[0];
       if (!swap) return { missing: true };
+      // G6 finding 9: no self-review. A manager who requested the swap,
+      // or who is the target taking the shift, cannot decide it; a
+      // different manager must. Same convention as punch corrections
+      // (decideTimeEntryCorrection) and feedback follow-ups (self_review).
+      if (String(swap.requester_user_id) === String(req.user.id)
+        || String(swap.target_user_id) === String(req.user.id)) {
+        return { selfReview: true };
+      }
       const scopedShift=await workforce.assertRecord(storeContext,'business_staff_shifts',swap.shift_id,client);
       // Phase 3 Track C: approval requires target acceptance first.
       // 'requested' means the target has not answered yet; 'target_accepted'
@@ -558,6 +574,7 @@ async function decideShiftSwap(req, res, next, status) {
       return { request: updated[0], beforeStatus: swap.status };
     });
     if (result.missing) return res.status(404).json({ error: 'Shift swap request not found' });
+    if (result.selfReview) return res.status(403).json({ error: 'You cannot decide your own shift swap request; a different manager must decide it', code: 'self_review' });
     if (result.targetPending) return res.status(409).json({ error: 'The target staff member has not accepted this swap yet' });
     if (result.conflict) return res.status(409).json({ error: 'Shift swap request is no longer pending' });
     if (result.noTarget) return res.status(409).json({ error: 'A target staff member is required before approval' });
