@@ -9,6 +9,17 @@ import { createMessageRequestId } from '../../../lib/messageRequestId';
 
 export const requestId = () => createMessageRequestId();
 
+// D-2034: format cents in the business currency the server reports. When
+// the business has no currency set, show the plain amount instead of
+// inventing USD (global-first; a wrong currency label is worse than none).
+export function moneyFmt(cents, currency, lang) {
+  const value = (Number(cents) || 0) / 100;
+  if (currency) {
+    try { return new Intl.NumberFormat(lang, { style: 'currency', currency }).format(value); } catch { /* fall through */ }
+  }
+  return new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+}
+
 export function useBizG56(url, section) {
   const { t, i18n } = useTranslation();
   const tr = useCallback((key, vars) => t(`bizG56.${section}.${key}`, vars), [t, section]);

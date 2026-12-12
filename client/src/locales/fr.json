@@ -51878,6 +51878,7 @@
       "6": "Sam"
     },
     "oversight": {
+      "timezoneUnset": "Aucun fuseau horaire n’est défini pour l’entreprise, les heures sont donc en UTC. Définissez votre fuseau horaire dans les paramètres.",
       "title": "Superviser le travail",
       "openTitle": "Affectations ouvertes",
       "openNone": "Chaque visite à venir a un responsable.",
@@ -51956,6 +51957,7 @@
       "sent": "Envoyé. L’entreprise répondra ici."
     },
     "policies": {
+      "showingOf": "Affichage de {{shown}} sur {{total}}",
       "title": "Règles de l’entreprise",
       "ownerOnly": "Seul le propriétaire peut modifier ces règles.",
       "thresholds": "Seuils d’approbation",
@@ -52007,6 +52009,7 @@
       "total": "Total"
     },
     "finance": {
+      "showingOf": "Affichage de {{shown}} sur {{total}}",
       "title": "Finances",
       "invoices": "Factures",
       "outstanding": "Impayé",
@@ -52215,6 +52218,8 @@
       "approved": "Approuvé"
     },
     "reports": {
+      "upcomingBilling": "Facturation à venir",
+      "overdueBilling": "Facturation en retard",
       "title": "Performance",
       "period": "Période",
       "periods": {

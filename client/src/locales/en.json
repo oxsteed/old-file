@@ -51878,6 +51878,7 @@
       "6": "Sat"
     },
     "oversight": {
+      "timezoneUnset": "No business timezone is set, so hours are shown in UTC. Set your timezone in business settings.",
       "title": "Oversee work",
       "openTitle": "Open assignments",
       "openNone": "Every upcoming visit has someone assigned.",
@@ -51956,6 +51957,7 @@
       "sent": "Sent. The business will respond here."
     },
     "policies": {
+      "showingOf": "Showing {{shown}} of {{total}}",
       "title": "Business policies",
       "ownerOnly": "Only the owner can change these policies.",
       "thresholds": "Approval thresholds",
@@ -52007,6 +52009,7 @@
       "total": "Total"
     },
     "finance": {
+      "showingOf": "Showing {{shown}} of {{total}}",
       "title": "Finance",
       "invoices": "Invoices",
       "outstanding": "Outstanding",
@@ -52215,6 +52218,8 @@
       "approved": "Approved"
     },
     "reports": {
+      "upcomingBilling": "Upcoming billing",
+      "overdueBilling": "Overdue billing",
       "title": "Performance",
       "period": "Period",
       "periods": {

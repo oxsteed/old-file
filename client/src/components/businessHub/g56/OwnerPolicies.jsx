@@ -58,6 +58,7 @@ export default function OwnerPolicies({ businessId, role }) {
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
       {p.notice && <p role="status">{p.common('saved')}</p>}
       <h4>{p.tr('pending')}</h4>
+      {p.data.pending_total > p.data.pending.length && <p>{p.tr('showingOf', { shown: p.data.pending.length, total: p.data.pending_total })}</p>}
       {!p.data.pending.length ? <p>{p.tr('pendingNone')}</p> : (
         <ul className="g56-list">{p.data.pending.map(item => {
           const key = `${item.kind}-${item.id}`;

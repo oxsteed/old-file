@@ -51878,6 +51878,7 @@
       "6": "Sam"
     },
     "oversight": {
+      "timezoneUnset": "Pa gen zòn lè biznis la mete, kidonk è yo parèt an UTC. Mete zòn lè ou nan paramèt biznis la.",
       "title": "Sipèvize travay la",
       "openTitle": "Travay ki poko asiyen",
       "openNone": "Chak vizit k ap vini gen yon moun asiyen.",
@@ -51956,6 +51957,7 @@
       "sent": "Voye. Biznis la ap reponn isit la."
     },
     "policies": {
+      "showingOf": "N ap montre {{shown}} sou {{total}}",
       "title": "Règ biznis la",
       "ownerOnly": "Se pwopriyetè a sèlman ki ka chanje règ sa yo.",
       "thresholds": "Limit apwobasyon",
@@ -52007,6 +52009,7 @@
       "total": "Total"
     },
     "finance": {
+      "showingOf": "N ap montre {{shown}} sou {{total}}",
       "title": "Finans",
       "invoices": "Fakti",
       "outstanding": "Pa peye",
@@ -52215,6 +52218,8 @@
       "approved": "Apwouve"
     },
     "reports": {
+      "upcomingBilling": "Fakti k ap vini",
+      "overdueBilling": "Fakti ki an reta",
       "title": "Pèfòmans",
       "period": "Peryòd",
       "periods": {

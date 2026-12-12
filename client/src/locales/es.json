@@ -51878,6 +51878,7 @@
       "6": "Sáb"
     },
     "oversight": {
+      "timezoneUnset": "No hay zona horaria del negocio, así que las horas se muestran en UTC. Configura tu zona horaria en los ajustes del negocio.",
       "title": "Supervisar el trabajo",
       "openTitle": "Asignaciones pendientes",
       "openNone": "Cada visita próxima tiene a alguien asignado.",
@@ -51956,6 +51957,7 @@
       "sent": "Enviado. El negocio responderá aquí."
     },
     "policies": {
+      "showingOf": "Mostrando {{shown}} de {{total}}",
       "title": "Políticas del negocio",
       "ownerOnly": "Solo el dueño puede cambiar estas políticas.",
       "thresholds": "Límites de aprobación",
@@ -52007,6 +52009,7 @@
       "total": "Total"
     },
     "finance": {
+      "showingOf": "Mostrando {{shown}} de {{total}}",
       "title": "Finanzas",
       "invoices": "Facturas",
       "outstanding": "Pendiente de cobro",
@@ -52215,6 +52218,8 @@
       "approved": "Aprobado"
     },
     "reports": {
+      "upcomingBilling": "Facturación próxima",
+      "overdueBilling": "Facturación vencida",
       "title": "Rendimiento",
       "period": "Periodo",
       "periods": {

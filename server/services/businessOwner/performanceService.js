@@ -32,7 +32,9 @@ async function quoteAcceptance(businessId, query) {
     FROM business_quotes WHERE business_id=$1 AND superseded_at IS NULL AND created_at >= NOW() - make_interval(days => $2) GROUP BY 1 ORDER BY 1`, [businessId, n]);
   const { rows: reasons } = await pool.query(`SELECT LEFT(TRIM(decline_reason), 80) AS reason, COUNT(*)::int AS n FROM business_quotes
     WHERE business_id=$1 AND status='declined' AND decline_reason IS NOT NULL AND TRIM(decline_reason) <> '' AND created_at >= NOW() - make_interval(days => $2) GROUP BY 1 ORDER BY 2 DESC LIMIT 5`, [businessId, n]);
+  const { rows: [biz] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
   return {
+    currency_code: biz?.currency_code || null,
     period_days: n, totals: t, acceptance_rate: decided ? t.accepted / decided : null,
     average_accepted_cents: t.accepted ? Math.round(Number(t.accepted_cents) / t.accepted) : null,
     by_person: byPerson.map(p => ({ ...p, acceptance_rate: p.sent ? p.accepted / p.sent : null })), by_month: byMonth, decline_reasons: reasons,
@@ -42,7 +44,9 @@ async function quoteAcceptance(businessId, query) {
 // 247: scheduled (shifts, else availability) vs worked-on (completed/in-progress visits) per person.
 async function utilization(businessId, query) {
   const n = days(query);
-  const { rows: [b] } = await pool.query("SELECT COALESCE(NULLIF(timezone,''),'America/New_York') AS tz FROM businesses WHERE id=$1", [businessId]);
+  // D-2034 (BOR-A4 class): unset timezone means UTC, never a silent US zone.
+  const { rows: [b] } = await pool.query("SELECT NULLIF(timezone,'') AS tz FROM businesses WHERE id=$1", [businessId]);
+  b.tz = b?.tz || 'UTC';
   const { rows } = await pool.query(`WITH staff AS (SELECT user_id FROM businesses WHERE id=$1
         UNION SELECT member_id FROM business_members WHERE business_id=$1 AND status='active' AND member_id IS NOT NULL),
       d AS (SELECT (timezone($2, NOW()))::date - g AS day FROM generate_series(1, $3) g),
@@ -119,7 +123,8 @@ async function costSnapshots(businessId, query) {
   const live = await computeCosts(pool, businessId, month);
   const { rows: saved } = await pool.query(`SELECT DISTINCT ON (period_month) *, to_char(period_month,'YYYY-MM') AS month FROM business_cost_snapshots WHERE business_id=$1
     ORDER BY period_month DESC, version DESC LIMIT 24`, [businessId]);
-  return { month: month.slice(0, 7), live, snapshots: saved };
+  const { rows: [biz] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
+  return { month: month.slice(0, 7), live, snapshots: saved, currency_code: biz?.currency_code || null };
 }
 async function takeSnapshot(businessId, actorId, body) {
   const month = monthStart(body?.month);
@@ -149,14 +154,22 @@ async function recurringRevenue(businessId) {
   const byClient = {};
   for (const r of active) byClient[r.client_name] = (byClient[r.client_name] || 0) + monthly(r);
   const soon = Date.now() + 30 * 864e5;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  // D-2034 (BOR-B6): past-due billing is overdue, not upcoming; reports
+  // carry the business currency instead of assuming USD in the UI.
+  const billingItem = r => ({ id: r.id, client_name: r.client_name, amount_cents: r.amount_cents, next_billing_date: r.next_billing_date });
+  const { rows: [biz] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
   return {
+    currency_code: biz?.currency_code || null,
     mrr_cents: mrr, arr_cents: mrr * 12, active: active.length, paused: rows.filter(r => r.status === 'paused').length,
     paused_mrr_cents: rows.filter(r => r.status === 'paused').reduce((n, r) => n + monthly(r), 0),
     churned_90d: churned.length, churned_mrr_90d_cents: churned.reduce((n, r) => n + monthly(r), 0),
     by_frequency: Object.keys(MONTHLY).map(f => ({ frequency: f, count: active.filter(r => r.frequency === f).length, mrr_cents: active.filter(r => r.frequency === f).reduce((n, r) => n + monthly(r), 0) })),
     top_clients: Object.entries(byClient).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([client_name, mrr_cents]) => ({ client_name, mrr_cents })),
-    upcoming: active.filter(r => r.next_billing_date && new Date(r.next_billing_date).getTime() <= soon).sort((a, b) => new Date(a.next_billing_date) - new Date(b.next_billing_date)).slice(0, 20)
-      .map(r => ({ id: r.id, client_name: r.client_name, amount_cents: r.amount_cents, next_billing_date: r.next_billing_date })),
+    upcoming: active.filter(r => r.next_billing_date && new Date(r.next_billing_date).getTime() >= today.getTime() && new Date(r.next_billing_date).getTime() <= soon)
+      .sort((a, b) => new Date(a.next_billing_date) - new Date(b.next_billing_date)).slice(0, 20).map(billingItem),
+    overdue_billing: active.filter(r => r.next_billing_date && new Date(r.next_billing_date).getTime() < today.getTime())
+      .sort((a, b) => new Date(a.next_billing_date) - new Date(b.next_billing_date)).slice(0, 20).map(billingItem),
   };
 }
 
