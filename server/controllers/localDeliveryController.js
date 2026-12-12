@@ -1795,6 +1795,55 @@ exports.internalDrivers = async (_req, res, next) => {
   }
 };
 
+// D-2061 (G9 A2/A3): one validation rule for every driver-profile
+// write path. An inverted availability window can never claim and a
+// past insurance date blocks every claim, so both refuse at save time
+// on onboarding re-post, own-profile PATCH, and ops upsert alike. The
+// check is scoped to fields the request actually sets (merged with
+// the stored other end for the window), so a driver whose insurance
+// lapsed can still save an unrelated service-area edit; the lapsed
+// insurance still blocks claiming at checkAssignment.
+function validateDriverWindowInsurance({ availableFrom, availableUntil, insuranceExpiresAt }, { checkWindow = true, checkInsurance = true } = {}) {
+  if (checkWindow && availableFrom && availableUntil
+    && new Date(availableFrom).getTime() > new Date(availableUntil).getTime()) {
+    throw new AppError('Availability must start before it ends', 400, 'delivery_availability_window_invalid');
+  }
+  if (checkInsurance && insuranceExpiresAt
+    && new Date(insuranceExpiresAt).getTime() < Date.now()) {
+    throw new AppError('Insurance expiry must be in the future', 400, 'delivery_insurance_expired');
+  }
+}
+
+// D-2061: approval attests the capacity and insurance ops reviewed. A
+// self-serve change that expands what the driver claims they can carry
+// (more payload/pieces/dimensions, new equipment or handling, a
+// different vehicle type) or weakens insurance (shorter or removed
+// expiry) sends an approved profile back to pending re-review instead
+// of silently keeping approval. Decreases, insurance extensions,
+// service-area and availability edits keep approval.
+function driverMaterialChange(existing, next) {
+  if (!existing) return false;
+  const num = (value) => (value === null || value === undefined || value === '' ? null : Number(value));
+  for (const field of ['max_payload_lbs', 'cargo_length_in', 'cargo_width_in', 'cargo_height_in', 'max_pieces']) {
+    const before = num(existing[field]);
+    const after = num(next[field]);
+    if (after !== null && (before === null || after > before)) return true;
+  }
+  if (next.vehicle_type && next.vehicle_type !== existing.vehicle_type) return true;
+  const beforeEquipment = existing.equipment && typeof existing.equipment === 'object' ? existing.equipment : {};
+  const afterEquipment = next.equipment && typeof next.equipment === 'object' ? next.equipment : {};
+  if (Object.keys(afterEquipment).some((key) => afterEquipment[key] === true && beforeEquipment[key] !== true)) return true;
+  if (next.fragile_supported === true && existing.fragile_supported !== true) return true;
+  if (next.perishable_supported === true && existing.perishable_supported !== true) return true;
+  // Day granularity: the profile editor sends date-only values, so
+  // re-saving the same expiry date must not read as shortening it.
+  const day = (value) => (value ? new Date(value).toISOString().slice(0, 10) : null);
+  const beforeInsurance = day(existing.insurance_expires_at);
+  const afterInsurance = day(next.insurance_expires_at);
+  if (beforeInsurance !== null && (afterInsurance === null || afterInsurance < beforeInsurance)) return true;
+  return false;
+}
+
 exports.upsertDriver = async (req, res, next) => {
   let client;
   try {
@@ -1806,6 +1855,9 @@ exports.upsertDriver = async (req, res, next) => {
     // none of them; the columns exist (migration 572) and the values
     // were silently dropped. They are written now.
     const fields = [text(req.body.vehicleType, 32) || null, positiveNumber(req.body.maxPayloadLbs), positiveNumber(req.body.cargoLengthIn), positiveNumber(req.body.cargoWidthIn), positiveNumber(req.body.cargoHeightIn), JSON.stringify(normalizeHandling(req.body.equipment)), JSON.stringify(normalizeServiceArea(req.body.serviceArea ?? req.body.service_area)), Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1)), req.body.fragileSupported === true || req.body.fragile_supported === true, req.body.perishableSupported === true || req.body.perishable_supported === true, isoDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, 'insuranceExpiresAt'), isoDate(req.body.availableFrom ?? req.body.available_from, 'availableFrom'), isoDate(req.body.availableUntil ?? req.body.available_until, 'availableUntil'), req.body.insuranceAcknowledged === true];
+    validateDriverWindowInsurance({
+      availableFrom: fields[11], availableUntil: fields[12], insuranceExpiresAt: fields[10],
+    });
     client = await pool.connect();
     await client.query('BEGIN');
     // Serialise approval rounds per driver so two operators cannot both
@@ -1849,6 +1901,7 @@ exports.upsertDriver = async (req, res, next) => {
 // G-46: admission is driver admission, not legacy helper state alone: a
 // logistics.ship holder with no helper history registers here too.
 exports.selfServeDriverOnboarding = async (req, res, next) => {
+  let client;
   try {
     if (!(await isAdmittedDriver(req.user))) {
       throw new AppError('Helper access required', 403, 'delivery_helper_required');
@@ -1857,7 +1910,38 @@ exports.selfServeDriverOnboarding = async (req, res, next) => {
     if (!insuranceAcknowledged) {
       throw new AppError('Insurance acknowledgement is required to drive', 400, 'delivery_driver_insurance_required');
     }
-    const { rows: [profile] } = await pool.query(
+    // D-2061: re-posting onboarding is a profile write like any other.
+    // It validates the window and insurance it sets (the N9 bypass),
+    // and a material capacity/insurance change on an approved profile
+    // returns it to pending re-review instead of keeping approval.
+    const nextProfile = {
+      vehicle_type: text(req.body.vehicleType ?? req.body.vehicle_type, 32) || null,
+      max_payload_lbs: positiveNumber(req.body.maxPayloadLbs ?? req.body.max_payload_lbs),
+      cargo_length_in: positiveNumber(req.body.cargoLengthIn ?? req.body.cargo_length_in),
+      cargo_width_in: positiveNumber(req.body.cargoWidthIn ?? req.body.cargo_width_in),
+      cargo_height_in: positiveNumber(req.body.cargoHeightIn ?? req.body.cargo_height_in),
+      equipment: normalizeHandling(req.body.equipment),
+      service_area: normalizeServiceArea(req.body.serviceArea ?? req.body.service_area),
+      max_pieces: Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1)),
+      fragile_supported: req.body.fragileSupported === true || req.body.fragile_supported === true,
+      perishable_supported: req.body.perishableSupported === true || req.body.perishable_supported === true,
+      insurance_expires_at: isoDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, 'insuranceExpiresAt'),
+      available_from: isoDate(req.body.availableFrom ?? req.body.available_from, 'availableFrom'),
+      available_until: isoDate(req.body.availableUntil ?? req.body.available_until, 'availableUntil'),
+    };
+    validateDriverWindowInsurance({
+      availableFrom: nextProfile.available_from,
+      availableUntil: nextProfile.available_until,
+      insuranceExpiresAt: nextProfile.insurance_expires_at,
+    });
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows: [existing] } = await client.query(
+      'SELECT * FROM delivery_driver_profiles WHERE user_id = $1 FOR UPDATE',
+      [req.user.id],
+    );
+    const approvalReset = Boolean(existing?.approved === true && driverMaterialChange(existing, nextProfile));
+    const { rows: [profile] } = await client.query(
       `INSERT INTO delivery_driver_profiles
          (user_id, approved, active, vehicle_type, max_payload_lbs,
           cargo_length_in, cargo_width_in, cargo_height_in, equipment,
@@ -1866,6 +1950,9 @@ exports.selfServeDriverOnboarding = async (req, res, next) => {
           insurance_acknowledged, updated_by_user_id)
        VALUES ($1, FALSE, TRUE, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE, $1)
        ON CONFLICT (user_id) DO UPDATE SET
+         approved = CASE WHEN $15 THEN FALSE ELSE delivery_driver_profiles.approved END,
+         approved_by_user_id = CASE WHEN $15 THEN NULL ELSE delivery_driver_profiles.approved_by_user_id END,
+         approved_at = CASE WHEN $15 THEN NULL ELSE delivery_driver_profiles.approved_at END,
          vehicle_type = EXCLUDED.vehicle_type,
          max_payload_lbs = EXCLUDED.max_payload_lbs,
          cargo_length_in = EXCLUDED.cargo_length_in,
@@ -1881,34 +1968,37 @@ exports.selfServeDriverOnboarding = async (req, res, next) => {
          available_until = EXCLUDED.available_until,
          insurance_acknowledged = TRUE,
          updated_by_user_id = EXCLUDED.updated_by_user_id,
-         approval_requested_by_user_id = CASE WHEN delivery_driver_profiles.approved THEN delivery_driver_profiles.approval_requested_by_user_id END,
-         approval_requested_at = CASE WHEN delivery_driver_profiles.approved THEN delivery_driver_profiles.approval_requested_at END,
+         approval_requested_by_user_id = CASE WHEN $15 THEN NULL WHEN delivery_driver_profiles.approved THEN delivery_driver_profiles.approval_requested_by_user_id END,
+         approval_requested_at = CASE WHEN $15 THEN NULL WHEN delivery_driver_profiles.approved THEN delivery_driver_profiles.approval_requested_at END,
          updated_at = NOW()
        RETURNING *`,
       [
         req.user.id,
-        text(req.body.vehicleType ?? req.body.vehicle_type, 32) || null,
-        positiveNumber(req.body.maxPayloadLbs ?? req.body.max_payload_lbs),
-        positiveNumber(req.body.cargoLengthIn ?? req.body.cargo_length_in),
-        positiveNumber(req.body.cargoWidthIn ?? req.body.cargo_width_in),
-        positiveNumber(req.body.cargoHeightIn ?? req.body.cargo_height_in),
-        JSON.stringify(normalizeHandling(req.body.equipment)),
-        // Group 9 Slice A (item 454a): a structured service-area object,
-        // never a bare string. normalizeServiceArea coerces free text
-        // (or a JSON string of an object) into that shape.
-        JSON.stringify(normalizeServiceArea(req.body.serviceArea ?? req.body.service_area)),
-        Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1)),
-        req.body.fragileSupported === true || req.body.fragile_supported === true,
-        req.body.perishableSupported === true || req.body.perishable_supported === true,
-        isoDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, 'insuranceExpiresAt'),
-        isoDate(req.body.availableFrom ?? req.body.available_from, 'availableFrom'),
-        isoDate(req.body.availableUntil ?? req.body.available_until, 'availableUntil'),
+        nextProfile.vehicle_type,
+        nextProfile.max_payload_lbs,
+        nextProfile.cargo_length_in,
+        nextProfile.cargo_width_in,
+        nextProfile.cargo_height_in,
+        JSON.stringify(nextProfile.equipment),
+        JSON.stringify(nextProfile.service_area),
+        nextProfile.max_pieces,
+        nextProfile.fragile_supported,
+        nextProfile.perishable_supported,
+        nextProfile.insurance_expires_at,
+        nextProfile.available_from,
+        nextProfile.available_until,
+        approvalReset,
       ]
     );
-    res.status(201).json({ success: true, profile, pendingApproval: profile.approved !== true });
+    await client.query('COMMIT');
+    if (approvalReset) {
+      await notifyDriver(req.user.id, 'driver_approval_reset', { driver_user_id: req.user.id }, '/delivery', `driver-approval-reset:${req.user.id}:${new Date(profile.updated_at).getTime()}`);
+    }
+    res.status(201).json({ success: true, profile, pendingApproval: profile.approved !== true, approvalReset });
   } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     next(error);
-  }
+  } finally { client?.release(); }
 };
 
 // Group 9 Slice A (items 454/455): the driver updates their own profile
@@ -1917,62 +2007,96 @@ exports.selfServeDriverOnboarding = async (req, res, next) => {
 // are never touched here, and re-posting onboarding is not the edit path
 // (it would null fields the driver did not resend).
 exports.updateOwnDriverProfile = async (req, res, next) => {
+  let client;
   try {
     if (!(await isAdmittedDriver(req.user))) throw new AppError('Helper access required', 403, 'delivery_helper_required');
-    const { rows: [existing] } = await pool.query('SELECT * FROM delivery_driver_profiles WHERE user_id = $1', [req.user.id]);
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows: [existing] } = await client.query('SELECT * FROM delivery_driver_profiles WHERE user_id = $1 FOR UPDATE', [req.user.id]);
     if (!existing) throw new AppError('Driver profile not found', 404, 'delivery_not_found');
     const pickNumber = (value, fallback) => (value === undefined ? fallback : positiveNumber(value));
     const pickBool = (value, fallback) => (value === undefined ? fallback : value === true);
     const pickDate = (value, fallback, field) => (value === undefined ? fallback : isoDate(value, field));
     const nextServiceArea = (req.body.serviceArea ?? req.body.service_area) === undefined
       ? existing.service_area : JSON.stringify(normalizeServiceArea(req.body.serviceArea ?? req.body.service_area));
-    const nextMaxPieces = (req.body.maxPieces ?? req.body.max_pieces) === undefined
-      ? existing.max_pieces : Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1));
-    const nextVehicleType = (req.body.vehicleType ?? req.body.vehicle_type) === undefined
-      ? existing.vehicle_type : (text(req.body.vehicleType ?? req.body.vehicle_type, 32) || null);
-    const nextInsuranceExpiresAt = pickDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, existing.insurance_expires_at, 'insuranceExpiresAt');
-    const nextAvailableFrom = pickDate(req.body.availableFrom ?? req.body.available_from, existing.available_from, 'availableFrom');
-    const nextAvailableUntil = pickDate(req.body.availableUntil ?? req.body.available_until, existing.available_until, 'availableUntil');
-    // G9-N9: an inverted window can never claim (availableDuring fails
-    // every window) and a past insurance date blocks every claim with
-    // insurance_expired, so refuse both at save time instead of saving
-    // a profile that can never be used. The merged values are checked,
-    // so moving one end past the stored other end refuses too.
-    if (nextAvailableFrom && nextAvailableUntil && new Date(nextAvailableFrom) > new Date(nextAvailableUntil)) {
-      throw new AppError('Availability must start before it ends', 400, 'delivery_availability_window_invalid');
-    }
-    if (nextInsuranceExpiresAt && new Date(nextInsuranceExpiresAt).getTime() < Date.now()) {
-      throw new AppError('Insurance expiry must be in the future', 400, 'delivery_insurance_expired');
-    }
-    const { rows } = await pool.query(
+    const nextProfile = {
+      vehicle_type: (req.body.vehicleType ?? req.body.vehicle_type) === undefined
+        ? existing.vehicle_type : (text(req.body.vehicleType ?? req.body.vehicle_type, 32) || null),
+      max_payload_lbs: pickNumber(req.body.maxPayloadLbs ?? req.body.max_payload_lbs, existing.max_payload_lbs),
+      cargo_length_in: pickNumber(req.body.cargoLengthIn ?? req.body.cargo_length_in, existing.cargo_length_in),
+      cargo_width_in: pickNumber(req.body.cargoWidthIn ?? req.body.cargo_width_in, existing.cargo_width_in),
+      cargo_height_in: pickNumber(req.body.cargoHeightIn ?? req.body.cargo_height_in, existing.cargo_height_in),
+      equipment: req.body.equipment !== undefined ? normalizeHandling(req.body.equipment) : existing.equipment,
+      max_pieces: (req.body.maxPieces ?? req.body.max_pieces) === undefined
+        ? existing.max_pieces : Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1)),
+      fragile_supported: pickBool(req.body.fragileSupported ?? req.body.fragile_supported, existing.fragile_supported),
+      perishable_supported: pickBool(req.body.perishableSupported ?? req.body.perishable_supported, existing.perishable_supported),
+      insurance_expires_at: pickDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, existing.insurance_expires_at, 'insuranceExpiresAt'),
+      available_from: pickDate(req.body.availableFrom ?? req.body.available_from, existing.available_from, 'availableFrom'),
+      available_until: pickDate(req.body.availableUntil ?? req.body.available_until, existing.available_until, 'availableUntil'),
+    };
+    // D-2061 (G9 A3): validation is scoped to what this request sets.
+    // Setting either window end checks the merged window (moving one
+    // end past the stored other end still refuses); setting insurance
+    // checks the new date. An unrelated edit (service area, capacity)
+    // saves even when stored insurance has lapsed or a stored window
+    // is inverted; claiming stays gated on both at checkAssignment.
+    validateDriverWindowInsurance(
+      {
+        availableFrom: nextProfile.available_from,
+        availableUntil: nextProfile.available_until,
+        insuranceExpiresAt: nextProfile.insurance_expires_at,
+      },
+      {
+        checkWindow: (req.body.availableFrom ?? req.body.available_from) !== undefined
+          || (req.body.availableUntil ?? req.body.available_until) !== undefined,
+        checkInsurance: (req.body.insuranceExpiresAt ?? req.body.insurance_expires_at) !== undefined,
+      },
+    );
+    const approvalReset = Boolean(existing.approved === true && driverMaterialChange(existing, nextProfile));
+    const { rows } = await client.query(
       `UPDATE delivery_driver_profiles SET
+         approved = CASE WHEN $15 THEN FALSE ELSE approved END,
+         approved_by_user_id = CASE WHEN $15 THEN NULL ELSE approved_by_user_id END,
+         approved_at = CASE WHEN $15 THEN NULL ELSE approved_at END,
          vehicle_type = $2, max_payload_lbs = $3,
          cargo_length_in = $4, cargo_width_in = $5, cargo_height_in = $6,
          equipment = $7, service_area = $8, max_pieces = $9,
          fragile_supported = $10, perishable_supported = $11,
          insurance_expires_at = $12, available_from = $13, available_until = $14,
-         approval_requested_by_user_id = CASE WHEN approved THEN approval_requested_by_user_id END,
-         approval_requested_at = CASE WHEN approved THEN approval_requested_at END,
+         approval_requested_by_user_id = CASE WHEN $15 THEN NULL WHEN approved THEN approval_requested_by_user_id END,
+         approval_requested_at = CASE WHEN $15 THEN NULL WHEN approved THEN approval_requested_at END,
          updated_at = NOW()
        WHERE user_id = $1 RETURNING *`,
       [req.user.id,
-        nextVehicleType,
-        pickNumber(req.body.maxPayloadLbs ?? req.body.max_payload_lbs, existing.max_payload_lbs),
-        pickNumber(req.body.cargoLengthIn ?? req.body.cargo_length_in, existing.cargo_length_in),
-        pickNumber(req.body.cargoWidthIn ?? req.body.cargo_width_in, existing.cargo_width_in),
-        pickNumber(req.body.cargoHeightIn ?? req.body.cargo_height_in, existing.cargo_height_in),
-        req.body.equipment !== undefined ? JSON.stringify(normalizeHandling(req.body.equipment)) : existing.equipment,
-        nextServiceArea, nextMaxPieces,
-        pickBool(req.body.fragileSupported ?? req.body.fragile_supported, existing.fragile_supported),
-        pickBool(req.body.perishableSupported ?? req.body.perishable_supported, existing.perishable_supported),
-        nextInsuranceExpiresAt,
-        nextAvailableFrom,
-        nextAvailableUntil],
+        nextProfile.vehicle_type,
+        nextProfile.max_payload_lbs,
+        nextProfile.cargo_length_in,
+        nextProfile.cargo_width_in,
+        nextProfile.cargo_height_in,
+        typeof nextProfile.equipment === 'string' ? nextProfile.equipment : JSON.stringify(nextProfile.equipment || {}),
+        nextServiceArea, nextProfile.max_pieces,
+        nextProfile.fragile_supported,
+        nextProfile.perishable_supported,
+        nextProfile.insurance_expires_at,
+        nextProfile.available_from,
+        nextProfile.available_until,
+        approvalReset],
     );
-    res.json({ success: true, profile: { ...rows[0], service_area: coerceStoredServiceArea(rows[0].service_area) } });
+    await client.query('COMMIT');
+    if (approvalReset) {
+      await notifyDriver(req.user.id, 'driver_approval_reset', { driver_user_id: req.user.id }, '/delivery', `driver-approval-reset:${req.user.id}:${new Date(rows[0].updated_at).getTime()}`);
+    }
+    res.json({
+      success: true,
+      profile: { ...rows[0], service_area: coerceStoredServiceArea(rows[0].service_area) },
+      pendingApproval: rows[0].approved !== true,
+      approvalReset,
+    });
   } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     next(error);
-  }
+  } finally { client?.release(); }
 };
 
 exports.getDriverProfile = async (req, res, next) => {
@@ -2393,13 +2517,15 @@ exports.getDriverReadiness = async (req, res, next) => {
     if (expired.length) checklist.documents = { key: 'documents', status: 'fail', detail: 'document_expired', fix: 'documents' };
     else if (expiring.length) checklist.documents = { key: 'documents', status: 'warn', detail: 'document_expiring', fix: 'documents' };
     else if (!documents.length) checklist.documents = { key: 'documents', status: 'warn', detail: 'no_documents', fix: 'documents' };
-    // Active vehicle: advisory (marketplace claims carry no vehicle), so a
-    // missing active vehicle warns; a set one is also checked against the
-    // job's capacity when a job is given.
+    // D-2062: the claim binds the active vehicle, so a missing active
+    // vehicle fails readiness (it blocks claiming), and a set one is
+    // checked against the job's capacity. The vehicle's own insurance
+    // fields are not checked: insurance lives on the profile.
     if (!activeVehicle) {
-      checklist.vehicle = { key: 'vehicle', status: 'warn', detail: 'no_active_vehicle', fix: 'vehicles' };
+      checklist.vehicle = { key: 'vehicle', status: 'fail', detail: 'no_active_vehicle', fix: 'vehicles' };
     } else if (job) {
-      const vehicleReasons = capabilityFailures(activeVehicle, job, { window });
+      const vehicleReasons = capabilityFailures(activeVehicle, job, { window })
+        .filter((reason) => !['insurance', 'insurance_expired'].includes(reason));
       if (vehicleReasons.length) {
         checklist.vehicle = { key: 'vehicle', status: 'fail', detail: `vehicle_${vehicleReasons[0]}`, fix: 'vehicles' };
       }

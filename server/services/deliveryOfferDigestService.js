@@ -75,9 +75,11 @@ async function sweepDeliveryOfferDigest(db, { now = new Date(), send = null } = 
   if (!pending.length) return { examined: jobs.length, pending: 0, notified: 0, failed: 0, jobs: 0 };
 
   const { rows: profiles } = await db.query(
-    `SELECT user_id, service_area FROM delivery_driver_profiles
-      WHERE approved = TRUE AND active = TRUE AND available = TRUE
-      ORDER BY updated_at DESC LIMIT $1`,
+    `SELECT p.user_id, p.service_area FROM delivery_driver_profiles p
+      WHERE p.approved = TRUE AND p.active = TRUE AND p.available = TRUE
+        AND EXISTS (SELECT 1 FROM delivery_vehicles v
+                     WHERE v.id = p.active_vehicle_id AND v.owner_user_id = p.user_id AND v.active = TRUE)
+      ORDER BY p.updated_at DESC LIMIT $1`,
     [MAX_CANDIDATE_PROFILES],
   );
   // A legacy profile may still carry its service area as a bare JSON

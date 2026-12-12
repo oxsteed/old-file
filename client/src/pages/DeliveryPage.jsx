@@ -781,7 +781,8 @@ export function DriverReadinessChecklist({ t, jobId = null, fixBase = '' }) {
 // (updateOwnDriverProfile accepts every field here, including the
 // availability window the onboarding form never collected). Insurance
 // acknowledgement is shown read-only: the PATCH endpoint has no such
-// field. Saving never touches approval.
+// field. D-2061: a material capacity or insurance change returns an
+// approved profile to pending re-review; the save says so.
 function profileFormFromProfile(profile) {
   const toDateInput = (value) => (value ? String(value).slice(0, 10) : '');
   return {
@@ -811,6 +812,7 @@ function DriverProfileEditorSection({ t, profile, onChanged }) {
   const [form, setForm] = useState(() => profileFormFromProfile(profile));
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [approvalReset, setApprovalReset] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { setForm(profileFormFromProfile(profile)); }, [profile?.updated_at]);
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
@@ -819,11 +821,12 @@ function DriverProfileEditorSection({ t, profile, onChanged }) {
     event.preventDefault();
     setBusy(true);
     setSaved(false);
+    setApprovalReset(false);
     setError('');
     try {
       // Empty fields send null: updateOwnDriverProfile falls back to the
       // stored value for nulls, so an untouched field is never cleared.
-      await updateDriverProfile({
+      const result = await updateDriverProfile({
         vehicleType: form.vehicleType,
         maxPayloadLbs: form.maxPayloadLbs === '' ? null : Number(form.maxPayloadLbs),
         cargoLengthIn: form.cargoLengthIn === '' ? null : Number(form.cargoLengthIn),
@@ -838,6 +841,7 @@ function DriverProfileEditorSection({ t, profile, onChanged }) {
         availableUntil: form.availableUntil ? new Date(form.availableUntil).toISOString() : null,
       });
       setSaved(true);
+      setApprovalReset(result?.approvalReset === true);
       onChanged?.();
     } catch (requestError) {
       setError(deliveryError(requestError, t, 'delivery.errors.status'));
@@ -904,7 +908,9 @@ function DriverProfileEditorSection({ t, profile, onChanged }) {
           <span>{t('delivery.driver.insuranceAck')}</span>
         </label>
         {error && <p className="delivery-alert delivery-alert--error" role="alert">{error}</p>}
-        {saved && <p className="delivery-alert delivery-alert--success" role="status">{t('delivery.driver.profileSaved')}</p>}
+        {saved && !approvalReset && <p className="delivery-alert delivery-alert--success" role="status">{t('delivery.driver.profileSaved')}</p>}
+        {approvalReset && <p className="delivery-alert delivery-alert--warning" role="alert">{t('delivery.driver.profileApprovalReset')}</p>}
+        <p className="delivery-estimate-defaults">{t('delivery.driver.profileMaterialNote')}</p>
         <button type="submit" className="delivery-button delivery-button--primary" disabled={busy} data-track="ui.2f5c44f3da.22">
           {busy ? <Loader2 size={17} className="delivery-spin" aria-hidden="true" /> : <ShieldCheck size={17} aria-hidden="true" />}
           {t('delivery.driver.profileSave')}
@@ -1378,8 +1384,13 @@ function DriverOnboarding({ t, profile, onRegistered, canRegister = true }) {
     // /api/didit/session) with returnTo back to /delivery. A verified
     // but stale check still blocks approval, so it reads as not done.
     const diditStatus = user?.didit_status || 'pending';
-    const diditLabelKey = ['verified', 'pending', 'skipped', 'failed', 'duplicate', 'expired'].includes(diditStatus) ? diditStatus : 'pending';
     const diditDone = diditStatus === 'verified' && isDiditVerificationFresh(user?.didit_verified_at);
+    // A verified but stale check is expired for approval purposes;
+    // label it that way instead of showing Verified over the
+    // required-body copy.
+    const diditLabelKey = diditStatus === 'verified' && !diditDone
+      ? 'expired'
+      : (['verified', 'pending', 'skipped', 'failed', 'duplicate', 'expired'].includes(diditStatus) ? diditStatus : 'pending');
     return (
       <section className="delivery-panel delivery-onboard" aria-live="polite">
         <div className="delivery-panel__heading">
@@ -1456,6 +1467,20 @@ function DriverOnboarding({ t, profile, onRegistered, canRegister = true }) {
           <label><input type="checkbox" checked={form.perishableSupported} onChange={(event) => set('perishableSupported', event.target.checked)} data-track="ui.2f5c44f3da.43" /> {t('delivery.ui.perishableSupported')}</label>
         </div>
         <ServiceAreaFields t={t} area={area} onChange={setArea} />
+        {/* Identity verification is part of approval; say so before
+          submission, not only in the pending panel afterwards. */}
+        {(() => {
+          const diditStatus = user?.didit_status || 'pending';
+          const diditDone = diditStatus === 'verified' && isDiditVerificationFresh(user?.didit_verified_at);
+          return diditDone
+            ? <p className="delivery-estimate-defaults">{t('delivery.driver.diditDoneBody')}</p>
+            : (
+              <p className="delivery-estimate-defaults">
+                {t('delivery.driver.diditRequiredBody')}{' '}
+                <Link to="/verify-identity?returnTo=/delivery" data-track="ui.2f5c44f3da.46">{t('delivery.driver.diditStart')}</Link>
+              </p>
+            );
+        })()}
         <label className="delivery-check">
           <input type="checkbox" checked={form.insuranceAcknowledged} onChange={(event) => set('insuranceAcknowledged', event.target.checked)} data-track="ui.2f5c44f3da.44" />
           <span>{t('delivery.driver.insuranceAck')}</span>
