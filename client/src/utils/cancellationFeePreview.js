@@ -1,50 +1,62 @@
 /**
  * cancellationFeePreview.js
  *
- * G1-C2: the customer-facing cancellation-fee preview, mirroring the
- * server's timing tiers exactly (server/services/jobCancellationService.js).
+ * The customer-facing cancellation-fee preview, mirroring the server
+ * schedule exactly (server/services/cancellationFeeSchedule.js,
+ * G1R2-A1 / D-2006).
  *
- * Server rule: the fee cap is min(round(bid.amount * 0.1), 10000) cents on
- * the accepted bid amount (bid.amount is dollars), charged only for
- * OxSteed payments, tiered by hours to the scheduled start: 0% at 3+
- * days (or no scheduled date), 50% at 24-72h, 100% under 24h (including
- * past the start). The old client preview was flat (10% of budget_max,
- * capped at $100, "always applies") and showed a fee the server does
- * not charge. This helper reproduces the server arithmetic so the
- * preview is what the server will actually charge; it never changes
- * server charging logic.
+ * Schedule: cap is 10% of the accepted bid, capped at 10000 minor
+ * units, tiered by hours to the scheduled start: 0% at 3+ days (or no
+ * scheduled date), 50% at 24-72h, 100% under 24h (including past the
+ * start). OxSteed payments only.
  *
- * NOTE (observed while mirroring, for the coordinator): the server cap
- * multiplies bid.amount in dollars by 0.1 and stores the result as
- * cents, so the charged fee is ~100x smaller than the documented
- * "10% of bid, capped at $100" intent (a $400 bid caps at 40 cents,
- * not $40). Fixing that is a server money-logic change and is out of
- * this slice's scope; the preview mirrors the server as it charges
- * today.
+ * The server previously computed the cap from the bid amount in major
+ * units and treated it as cents, charging 100x under this schedule;
+ * this preview mirrored that bug. The corrected schedule applies from
+ * the announced effective date below. Before that date the preview
+ * (and the server) still show and charge the legacy amount, and past
+ * cancellations are never back-charged. The dated notice in
+ * JobCancellationConfirmation and on the cancellation policy surface
+ * announces the change before it applies.
  */
+
+export const CANCELLATION_FEE_CORRECTION_EFFECTIVE_AT = '2026-12-19T00:00:00.000Z';
 
 /**
  * @param {Object} opts
- * @param {number|string} opts.bidAmountDollars - accepted bid amount in dollars
- *   (falls back to the job budget_max when no bid is present, as before)
+ * @param {number|string} [opts.bidAmountDollars] - accepted bid amount in major units
+ * @param {number|string} [opts.bidAmountCents] - accepted bid amount in minor units
+ * @param {number|string} [opts.feeCapCents] - cap stored on the bid at acceptance
  * @param {string|Date|null} opts.scheduledDate - job scheduled start
  * @param {string} opts.paymentMethod - bid payment_method ('oxsteed' charges)
  * @param {number} [opts.nowMs] - override for "now" (tests); defaults to Date.now()
- * @returns {{ feeCents: number, feePercentage: number, hours: number|null }}
+ * @returns {{ feeCents: number, feePercentage: number, hours: number|null,
+ *   correctedSchedule: boolean }}
  */
-export function cancellationFeePreview({ bidAmountDollars, scheduledDate, paymentMethod, nowMs }) {
+export function cancellationFeePreview({ bidAmountDollars, bidAmountCents, feeCapCents, scheduledDate, paymentMethod, nowMs }) {
   const isOxsteed = paymentMethod === 'oxsteed';
   const now = typeof nowMs === 'number' ? nowMs : Date.now();
   const hours = scheduledDate ? (new Date(scheduledDate).getTime() - now) / (1000 * 60 * 60) : null;
+  const correctedSchedule = now >= Date.parse(CANCELLATION_FEE_CORRECTION_EFFECTIVE_AT);
 
-  // Same tier boundaries as the server: null (no date) or 3+ days -> 0%.
   let feePercentage = 0;
   if (hours !== null && hours < 72) {
     feePercentage = hours >= 24 ? 50 : 100;
   }
 
-  // Same cap arithmetic as the server: min(round(bid dollars * 0.1), 10000).
-  const feeCapCents = Math.min(Math.round(Number(bidAmountDollars || 0) * 0.1), 10000);
-  const feeCents = isOxsteed ? Math.round((feeCapCents * feePercentage) / 100) : 0;
-  return { feeCents, feePercentage, hours };
+  let capCents = 0;
+  if (correctedSchedule) {
+    const stored = Number(feeCapCents);
+    const minor = Number(bidAmountCents);
+    const major = Number(bidAmountDollars || 0);
+    if (Number.isFinite(stored) && stored > 0) capCents = Math.round(stored);
+    else if (Number.isFinite(minor) && minor > 0) capCents = Math.min(Math.round(minor * 0.1), 10000);
+    else if (Number.isFinite(major) && major > 0) capCents = Math.min(Math.round(major * 100 * 0.1), 10000);
+  } else {
+    // Notice window: legacy amount, mirroring the server.
+    const major = Number(bidAmountDollars || 0);
+    if (Number.isFinite(major) && major > 0) capCents = Math.min(Math.round(major * 0.1), 10000);
+  }
+  const feeCents = isOxsteed ? Math.round((capCents * feePercentage) / 100) : 0;
+  return { feeCents, feePercentage, hours, correctedSchedule };
 }

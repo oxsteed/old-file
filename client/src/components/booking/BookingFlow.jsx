@@ -130,6 +130,22 @@ export default function BookingFlow({ helperId, helperName, businessId, business
   // Wave 4, item 51 (D-599): households the viewer may book for.
   const [heldBookDelegations, setHeldBookDelegations] = useState([]);
   const [bookFor, setBookFor] = useState('');
+  // G2R-B1 (D-2007): when the selected household set a spending
+  // limit, the delegate declares an estimate and, after the owner
+  // approves, retries with that recorded approval.
+  const [spendingEstimate, setSpendingEstimate] = useState('');
+  const [spendingApprovals, setSpendingApprovals] = useState([]);
+  const bookForDelegation = heldBookDelegations.find((d) => d.ownerId === bookFor) || null;
+  const spendingLimit = bookForDelegation && bookForDelegation.spendingThresholdCents != null
+    ? bookForDelegation : null;
+  useEffect(() => {
+    if (!bookFor || !spendingLimit) { setSpendingApprovals([]); return undefined; }
+    let cancelled = false;
+    api.get('/household/spending-approvals', { params: { ownerId: bookFor } })
+      .then((r) => { if (!cancelled) setSpendingApprovals(Array.isArray(r.data?.approvals) ? r.data.approvals : []); })
+      .catch(() => { if (!cancelled) setSpendingApprovals([]); });
+    return () => { cancelled = true; };
+  }, [bookFor, spendingLimit]);
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -212,6 +228,20 @@ export default function BookingFlow({ helperId, helperName, businessId, business
         siteContactEmail: formData.siteContactEmail || undefined,
         // Wave 4, item 51 (D-599): book on behalf of the selected household.
         onBehalfOfOwnerId: bookFor || undefined,
+        // G2R-B1 (D-2007): estimate checked against the household
+        // limit; an approved, unused approval covering it rides along.
+        ...(spendingLimit ? (() => {
+          const estimateCents = Math.round(Number(spendingEstimate) * 100);
+          const approval = spendingApprovals.find((a) => a.status === 'approved'
+            && !a.consumed_at
+            && Number(a.amount_cents) >= estimateCents
+            && String(a.currency || '').toUpperCase() === String(spendingLimit.spendingThresholdCurrency || '').toUpperCase());
+          return {
+            estimatedAmountCents: Number.isFinite(estimateCents) && estimateCents > 0 ? estimateCents : undefined,
+            estimatedCurrency: spendingLimit.spendingThresholdCurrency || undefined,
+            spendingApprovalId: approval ? approval.id : undefined,
+          };
+        })() : {}),
       });
 
       setBookingRequest(bookingRow);
@@ -221,8 +251,9 @@ export default function BookingFlow({ helperId, helperName, businessId, business
       setCalendarDraft({ ...EMPTY_CALENDAR_DRAFT, serviceName: serviceHint || '' });
       onBookingCreated?.(bookingRow);
     } catch (err) {
-      const msg =
-        err?.response?.data?.fields &&
+      const msg = err?.response?.data?.code === 'SPENDING_APPROVAL_REQUIRED'
+        ? t('booking.spendingApprovalPending')
+        : err?.response?.data?.fields &&
         typeof err.response.data.fields === 'object'
           ? Object.values(err.response.data.fields).join(' ')
           : err?.response?.data?.error ||
@@ -370,6 +401,23 @@ export default function BookingFlow({ helperId, helperName, businessId, business
                 <option key={d.id} value={d.ownerId}>{d.ownerName || d.ownerId}</option>
               ))}
             </select>
+          </label>
+        )}
+
+        {spendingLimit && step !== 'status' && (
+          <label className="booking-bookfor-label">
+            <span>{t('booking.spendingEstimateHint', {
+              amount: (spendingLimit.spendingThresholdCents / 100).toFixed(2),
+              currency: spendingLimit.spendingThresholdCurrency || '',
+            })}</span>
+            <span>{t('booking.spendingEstimateLabel', { currency: spendingLimit.spendingThresholdCurrency || '' })}</span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={spendingEstimate}
+              onChange={(e) => setSpendingEstimate(e.target.value)}
+            />
           </label>
         )}
 

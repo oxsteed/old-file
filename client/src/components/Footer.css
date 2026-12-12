@@ -89,6 +89,11 @@
 }
 
 .site-footer__newsletter { min-width: 0; }
+/* Reserve the lazy newsletter's rendered height (measured en/fr/ar:
+   236-262px in the desktop column, 186px stacked wide, 273-321px with
+   the form stacked on phones) so its chunk landing does not grow the
+   footer under the reader. Slightly over-reserving only shrinks. */
+.site-footer__newsletter-loading { min-height: 16.5rem; }
 
 .site-footer__link-grid {
   display: grid;
@@ -109,6 +114,45 @@
   line-height: 1.4;
   text-transform: uppercase;
 }
+
+.site-footer__group-links { display: flex; min-width: 0; flex-direction: column; }
+
+/* Mobile-only toggle (D-2010), shown by the 720px media query below.
+   CSS owns the breakpoint so the collapse expands in the same layout
+   pass that crosses it; desktop keeps the plain expanded heading and
+   the toggle stays display:none (out of tab order and the a11y tree). */
+.site-footer__group-toggle {
+  display: none;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.site-footer__group-toggle::after {
+  content: "";
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-inline-start: auto;
+  /* Physical sides: a down chevron is symmetric in LTR and RTL alike. */
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--transition-fast);
+}
+
+.site-footer__group.is-open .site-footer__group-toggle::after { transform: rotate(225deg); }
 
 .site-footer__link,
 .site-footer__cookie-button {
@@ -255,14 +299,25 @@
 }
 
 @media (max-width: 900px) {
+  .site-footer__newsletter-loading { min-height: 11.75rem; }
   .site-footer__top { grid-template-columns: 1fr; gap: 2.5rem; }
   .site-footer__link-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 720px) {
+  .site-footer__newsletter-loading { min-height: 15rem; }
   .site-footer { padding-top: 2.75rem; }
   .site-footer__tagline { font-size: 1rem; }
-  .site-footer__link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 1.25rem; }
+  /* D-2010: one collapsed row per link group, heading plus chevron. The
+     bottom row below stays always visible. */
+  .site-footer__link-grid { grid-template-columns: 1fr; gap: 0; margin-bottom: 2rem; }
+  .site-footer__group { border-top: 1px solid var(--color-border); }
+  .site-footer__group:last-child { border-bottom: 1px solid var(--color-border); }
+  .site-footer__heading { margin: 0; }
+  .site-footer__heading-label { display: none; }
+  .site-footer__group-toggle { display: flex; }
+  .site-footer__group:not(.is-open) .site-footer__group-links { display: none; }
+  .site-footer__group-links { padding-bottom: 0.75rem; }
   .site-footer__bottom { flex-direction: column; gap: 1.5rem; }
   .site-footer__badges { align-items: flex-start; }
   .site-footer__contact { gap: 1rem; }
@@ -279,6 +334,11 @@
   .site-footer { padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
 }
 
+@media (max-width: 480px) {
+  .site-footer__newsletter-loading { min-height: 20.25rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .site-footer :is(a, button) { transition: none; }
+  .site-footer__group-toggle::after { transition: none; }
 }

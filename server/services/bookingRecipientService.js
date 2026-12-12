@@ -135,10 +135,12 @@ async function isMuted(bookingId, { userId = null, token = null } = {}) {
  * Notify one account party about a booking, unless they muted this
  * booking. Best-effort: a failed send never breaks the caller's write.
  */
-async function notifyAccountParty({ booking, userId, type, body, data = {}, actionUrl = '/my-bookings', idempotencyKey }) {
-  if (!userId) return false;
+async function notifyAccountPartyDetailed({ booking, userId, type, body, data = {}, actionUrl = '/my-bookings', idempotencyKey }) {
+  if (!userId) return { delivered: false, reason: 'no_target' };
   try {
-    if (await isMuted(booking.id, { userId: String(userId) })) return false;
+    if (await isMuted(booking.id, { userId: String(userId) })) {
+      return { delivered: false, reason: 'muted' };
+    }
   } catch (err) {
     logger.warn('Recipient mute check failed; notifying anyway', { error: err.message });
   }
@@ -152,11 +154,16 @@ async function notifyAccountParty({ booking, userId, type, body, data = {}, acti
       action_url: actionUrl,
       ...(idempotencyKey ? { idempotencyKey } : {}),
     });
-    return true;
+    return { delivered: true, reason: 'delivered' };
   } catch (err) {
     logger.warn('Failed to notify booking party', { bookingId: booking.id, type, error: err.message });
-    return false;
+    return { delivered: false, reason: 'send_failed' };
   }
+}
+
+async function notifyAccountParty(args) {
+  const result = await notifyAccountPartyDetailed(args);
+  return result.delivered;
 }
 
 /** Email the token parties who registered for visit updates (D-51). */
@@ -252,6 +259,19 @@ async function notifyProviderArrived(booking) {
 }
 
 /** One notice to the booker about a recipient/site-contact act (D-44). */
+async function notifyHelperOfSiteAction(booking, { actionLabel, detail, idempotencyKey }) {
+  if (!booking.helper_id) return false;
+  return notifyAccountParty({
+    booking,
+    userId: booking.helper_id,
+    type: 'booking_site_action',
+    body: `${booking.service_name}: ${actionLabel}${detail ? ` (${detail})` : ''}`,
+    data: { actionLabel },
+    actionUrl: '/calendar',
+    idempotencyKey: idempotencyKey ? `${idempotencyKey}:helper` : undefined,
+  });
+}
+
 async function notifyBookerOfSiteAction(booking, { actionLabel, detail, idempotencyKey }) {
   return notifyAccountParty({
     booking,
@@ -442,6 +462,8 @@ module.exports = {
   loadBooking,
   isMuted,
   notifyAccountParty,
+  notifyAccountPartyDetailed,
+  notifyHelperOfSiteAction,
   notifyRemovedPartyByEmail,
   notifyBookerOfSiteAction,
   notifyVisitCompleted,

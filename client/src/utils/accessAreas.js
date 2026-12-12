@@ -1,6 +1,30 @@
 // Access page helpers (pure, no React) so the grouping rules shown to people
-// are testable on their own. The server decides the groups; this only maps a
-// server entry to what the card shows.
+// are testable on their own. The server decides the groups; this maps a
+// server entry to what the card shows and re-checks the section at render.
+
+/**
+ * Sections for the Ready / Apply lists (D-2009). State drives the section:
+ * an area whose status is ready (owned or granted, Open action) renders in
+ * Ready to use even when its catalog group is apply. Every other state
+ * keeps the server group, so in-progress areas (draft, needs_info,
+ * in_review) stay where they were, and invited areas stay invited. The
+ * server already groups this way; regrouping here keeps both /access and
+ * /settings/access honest even against a stale payload.
+ */
+export function groupAccessAreas(data) {
+  const invited = Array.isArray(data?.invited) ? data.invited : [];
+  const rest = [
+    ...(Array.isArray(data?.ready) ? data.ready : []),
+    ...(Array.isArray(data?.apply) ? data.apply : []),
+  ].filter(Boolean);
+  const ready = [];
+  const apply = [];
+  for (const area of rest) {
+    if (area.status === 'ready' || area.group === 'ready') ready.push({ ...area, group: 'ready' });
+    else apply.push({ ...area, group: 'apply' });
+  }
+  return { invited, ready, apply };
+}
 
 // Only same-site paths are ever followed from the Access API.
 export function safeAccessHref(href) {

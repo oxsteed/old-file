@@ -678,6 +678,11 @@ exports.createBookingPaymentIntent = async (req, res, next) => {
     let createdPaymentIntent = null;
     try {
       await client.query('BEGIN');
+      // G3-A1/G3-A3: serialize gross declaration with sponsor settlement
+      // under the same booking-scoped advisory lock invite creation,
+      // sponsor confirm, and the sponsorship webhook use, taken before
+      // the booking row lock everywhere to keep lock order consistent.
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`booking-sponsorship:${booking.id}`]);
       const { rows: [locked] } = await client.query(
         'SELECT id, payment_status, stripe_payment_intent_id, payment_requirement FROM booking_requests WHERE id = $1 FOR UPDATE',
         [booking.id]);
@@ -727,6 +732,25 @@ exports.createBookingPaymentIntent = async (req, res, next) => {
         [booking.id]
       );
       const sponsoredCents = Number(sponsoredRow?.cents || 0);
+      // G3-A3: a declared gross below what sponsors already paid (net of
+      // promo, the same cap invite creation enforces) would silently
+      // keep the excess. Refuse fail closed; the booker declares a
+      // gross that covers the paid sponsorships or resolves the excess
+      // with the sponsors first. Paid charges sit on top of gross
+      // (D-581) and do not count here.
+      const { rows: [paidSponsorshipRow] } = await client.query(
+        `SELECT COALESCE(SUM(amount_cents), 0)::bigint AS cents
+           FROM booking_sponsorships WHERE booking_id = $1 AND status = 'paid'`,
+        [booking.id]
+      );
+      const paidSponsorshipCents = Number(paidSponsorshipRow?.cents || 0);
+      if (amountCents - promoDiscountCents < paidSponsorshipCents) {
+        throw new AppError(
+          'Declared amount is below what sponsors have already paid for this booking',
+          409,
+          'gross_below_paid_sponsorships',
+        );
+      }
       const chargeCents = Math.max(0, amountCents - promoDiscountCents - sponsoredCents);
       if (chargeCents > 0 && chargeCents < 50) {
         throw new AppError('Amount remaining after sponsorships is below the $0.50 minimum', 400, 'validation_failed', {

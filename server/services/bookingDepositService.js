@@ -154,7 +154,7 @@ async function findPaidSponsorshipPayments(bookingId) {
   return entries;
 }
 
-async function refundOneSponsorshipPayment(stripe, entry, bookingId, reason) {
+async function refundOneSponsorshipPayment(stripe, entry, bookingId, reason, { closeRow = false } = {}) {
   const { table, row } = entry;
   if (!row.stripe_payment_intent_id) return false;
   try {
@@ -176,11 +176,15 @@ async function refundOneSponsorshipPayment(stripe, entry, bookingId, reason) {
         || providerPaymentIntentId !== row.stripe_payment_intent_id) {
       throw new Error('Stripe sponsorship refund did not match the stored payment');
     }
+    // closeRow (G3-A2): a stranded payment on a row that never reached
+    // 'paid' (voided, declined, expired, invited, requested) still closes
+    // as refunded once the money is verifiably back, so the row carries
+    // the refund evidence instead of looking merely voided.
     await db.query(
       `UPDATE ${table}
           SET status = 'refunded', refunded_at = COALESCE(refunded_at, NOW()),
               stripe_refund_id = $2, updated_at = NOW()
-        WHERE id = $1 AND status = 'paid'`,
+        WHERE id = $1 AND status ${closeRow ? "<> 'refunded'" : "= 'paid'"}`,
       [row.id, refund.id || null]
     );
     logger.info('Booking sponsorship payment refunded', { bookingId, table, rowId: row.id, refundId: refund.id, reason });
@@ -261,26 +265,68 @@ async function refundSponsorshipPayments(booking, entries, reason) {
  * booking already ended is refunded straight away. A sponsorship payment
  * that lands past its deadline, or that would push paid sponsorships
  * past gross (D-583), is refunded immediately and never marked paid.
+ *
+ * G3-A1: the cap check and the mark-paid update run in one transaction
+ * under the booking-scoped advisory lock (the same key invite creation
+ * and sponsor confirm use), so two concurrent settlements cannot both
+ * pass the cap. Refunds run after the transaction closes; a failed
+ * refund throws so Stripe redelivers and the refund is retried.
+ *
+ * G3-A2: a succeeded payment on a row that is not 'accepted' (voided,
+ * declined, expired, invited, requested, or a charge whose sponsorship
+ * is closed) is stranded money. It is refunded, the row closes as
+ * refunded with the refund id, and a critical reconciliation exception
+ * records it. It is never silently acked as settled. Only an already
+ * 'paid' row (or 'refunded' with a refund id) acks idempotently.
  */
 async function applySponsorshipPaymentWebhook(eventType, pi, table, rowId) {
-  const { rows: [row] } = await db.query(
-    `SELECT * FROM ${table} WHERE id = $1 AND stripe_payment_intent_id = $2 FOR UPDATE`,
-    [rowId, pi.id]
-  );
-  // G3-26: an unmatched sponsorship intent is a reconciliation exception
-  // for operators, not a silent ack — a payment with no row is money
-  // with nowhere to settle.
-  if (!row) {
-    await recordException({
-      domain: 'webhook_receipt',
-      referenceId: String(pi.id),
-      severity: 'warning',
-      summary: `Sponsorship webhook matched no ${table} row for intent ${pi.id}`,
-      details: { table, rowId: String(rowId), intentId: String(pi.id), eventType },
-    });
+  if (eventType !== 'payment_intent.succeeded') {
+    const { rows: [existing] } = await db.query(
+      `SELECT id FROM ${table} WHERE id = $1 AND stripe_payment_intent_id = $2`,
+      [rowId, pi.id]
+    );
+    if (!existing) {
+      await recordException({
+        domain: 'webhook_receipt',
+        referenceId: String(pi.id),
+        severity: 'warning',
+        summary: `Sponsorship webhook matched no ${table} row for intent ${pi.id}`,
+        details: { table, rowId: String(rowId), intentId: String(pi.id), eventType },
+      });
+    }
+    // Failed/canceled/processing: the sponsorship stays 'accepted' so the
+    // sponsor can retry with a fresh intent; nothing is settled here.
     return true;
   }
-  if (eventType === 'payment_intent.succeeded') {
+
+  // Decision phase, in one transaction under the advisory lock.
+  let decision;
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [lockedRow] } = await client.query(
+      `SELECT * FROM ${table} WHERE id = $1 AND stripe_payment_intent_id = $2 FOR UPDATE`,
+      [rowId, pi.id]
+    );
+    if (!lockedRow) {
+      await client.query('ROLLBACK');
+      // G3-26: an unmatched sponsorship intent is a reconciliation
+      // exception for operators, not a silent ack: a payment with no
+      // row is money with nowhere to settle.
+      await recordException({
+        domain: 'webhook_receipt',
+        referenceId: String(pi.id),
+        severity: 'warning',
+        summary: `Sponsorship webhook matched no ${table} row for intent ${pi.id}`,
+        details: { table, rowId: String(rowId), intentId: String(pi.id), eventType },
+      });
+      return true;
+    }
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`booking-sponsorship:${lockedRow.booking_id}`]);
+    // Re-read under the lock: a concurrent settlement may have moved it.
+    const { rows: [row] } = await client.query(
+      `SELECT * FROM ${table} WHERE id = $1 FOR UPDATE`, [lockedRow.id]
+    );
     const providerAmount = Number(pi.amount_received ?? pi.amount);
     const expectedAmount = Number(row.amount_cents);
     const providerCurrency = typeof pi.currency === 'string' ? pi.currency.toLowerCase() : '';
@@ -296,95 +342,149 @@ async function applySponsorshipPaymentWebhook(eventType, pi, table, rowId) {
         'sponsorship_payment_verification_failed',
       );
     }
-    const { rows: [booking] } = await db.query(
-      'SELECT * FROM booking_requests WHERE id = $1', [row.booking_id]
+    const { rows: [booking] } = await client.query(
+      'SELECT * FROM booking_requests WHERE id = $1 FOR UPDATE', [row.booking_id]
     );
-    // D-583 (sponsorships only; charges have no deadline and sit on top
-    // of the total): a late or over-gross payment is refunded at once
-    // and never marked paid.
-    if (booking && table === 'booking_sponsorships') {
-      const pastDeadline = row.payment_deadline_at && new Date(row.payment_deadline_at) <= new Date();
-      if (pastDeadline) {
-        // Refund first; the row closes only once the money is back. A
-        // failed refund throws so Stripe redelivers the webhook and the
-        // refund is retried (the exception is already recorded).
-        const refunded = await refundOneSponsorshipPayment(stripeClient(), { table, row }, booking.id, 'sponsorship_paid_after_deadline');
-        if (!refunded) {
-          throw new AppError('Sponsorship refund failed; retry the webhook', 502, 'sponsorship_refund_failed');
-        }
-        await db.query(
-          `UPDATE booking_sponsorships SET status = 'expired', updated_at = NOW()
-            WHERE id = $1 AND status IN ('invited', 'accepted')`,
-          [row.id]
-        );
-        return true;
-      }
-      // eslint-disable-next-line global-require
-      const recipientSvc = require('./bookingRecipientService');
-      const paidSoFar = await recipientSvc.paidSponsorshipCents(booking.id);
+    let sponsorship = table === 'booking_sponsorships' ? row : null;
+    if (table === 'booking_sponsorship_charges') {
+      const { rows: [parent] } = await client.query(
+        'SELECT * FROM booking_sponsorships WHERE id = $1 FOR UPDATE', [row.sponsorship_id]
+      );
+      sponsorship = parent || null;
+    }
+    if (row.status === 'paid' || (row.status === 'refunded' && row.stripe_refund_id)) {
+      decision = { action: 'already_settled', row, booking };
+    } else if (row.status !== 'accepted'
+        || (table === 'booking_sponsorship_charges'
+          && (!sponsorship || !['accepted', 'paid'].includes(sponsorship.status)
+            || (sponsorship.status === 'accepted' && sponsorship.payment_deadline_at
+              && new Date(sponsorship.payment_deadline_at) <= new Date())))) {
+      decision = { action: 'stranded', row, booking };
+    } else if (table === 'booking_sponsorships'
+        && row.payment_deadline_at && new Date(row.payment_deadline_at) <= new Date()) {
+      decision = { action: 'late', row, booking };
+    } else if (table === 'booking_sponsorships' && booking) {
+      const { rows: [paidRow] } = await client.query(
+        `SELECT COALESCE(SUM(amount_cents), 0)::bigint AS cents
+           FROM booking_sponsorships WHERE booking_id = $1 AND status = 'paid'`,
+        [booking.id]
+      );
+      const paidSoFar = Number(paidRow?.cents || 0);
       const gross = Number(booking.gross_amount_cents || 0) > 0
         ? Number(booking.gross_amount_cents)
         : (Number(booking.payment_amount_cents || 0) > 0 ? Number(booking.payment_amount_cents) : 5000000);
       if (paidSoFar + expectedAmount > gross) {
-        const refunded = await refundOneSponsorshipPayment(stripeClient(), { table, row }, booking.id, 'sponsorship_over_gross');
-        if (!refunded) {
-          throw new AppError('Sponsorship refund failed; retry the webhook', 502, 'sponsorship_refund_failed');
-        }
-        await db.query(
-          `UPDATE booking_sponsorships SET status = 'voided', updated_at = NOW()
-            WHERE id = $1 AND status IN ('invited', 'accepted')`,
-          [row.id]
-        );
-        return true;
+        decision = { action: 'over_gross', row, booking };
       }
     }
-    const { rows: [paid] } = await db.query(
-      `UPDATE ${table}
-          SET status = 'paid', paid_at = COALESCE(paid_at, NOW()), updated_at = NOW()
-        WHERE id = $1 AND status = 'accepted' RETURNING *`,
-      [row.id]
+    if (!decision) {
+      const { rows: [paid] } = await client.query(
+        `UPDATE ${table}
+            SET status = 'paid', paid_at = COALESCE(paid_at, NOW()), updated_at = NOW()
+          WHERE id = $1 AND status = 'accepted' RETURNING *`,
+        [row.id]
+      );
+      decision = paid
+        ? { action: 'paid', row: paid, booking }
+        : { action: 'stranded', row, booking };
+    }
+    if (decision.action === 'paid' || decision.action === 'already_settled') {
+      await client.query('COMMIT');
+    } else {
+      await client.query('ROLLBACK');
+    }
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  const { row, booking } = decision;
+  if (decision.action === 'already_settled') return true;
+
+  if (decision.action !== 'paid') {
+    const reason = {
+      stranded: 'sponsorship_paid_on_closed_row',
+      late: 'sponsorship_paid_after_deadline',
+      over_gross: 'sponsorship_over_gross',
+    }[decision.action];
+    // Refund first; the row closes only once the money is back. A failed
+    // refund throws so Stripe redelivers the webhook and the refund is
+    // retried (the exception is already recorded by the refund helper).
+    const refunded = await refundOneSponsorshipPayment(
+      stripeClient(), { table, row }, row.booking_id, reason,
+      { closeRow: decision.action === 'stranded' },
     );
-    if (!paid) return true;
-    if (booking && TERMINAL_STATUSES.includes(booking.status)) {
-      await refundOneSponsorshipPayment(stripeClient(), { table, row: paid }, booking.id, 'paid_after_terminal');
-      await syncFullySponsoredRefundStatus(booking.id);
-      return true;
+    if (decision.action === 'stranded') {
+      await recordException({
+        domain: 'payment_refund',
+        referenceId: `${row.booking_id}:${table}:${row.id}`,
+        severity: 'critical',
+        summary: `Succeeded sponsorship payment landed on a ${row.status} ${table} row for booking ${row.booking_id}; refund ${refunded ? 'issued' : 'failed'}`,
+        details: {
+          bookingId: String(row.booking_id), table, rowId: String(row.id),
+          rowStatus: row.status, intentId: String(pi.id),
+          amountCents: Number(row.amount_cents), refunded,
+        },
+      });
     }
-    if (booking) {
-      try {
-        // eslint-disable-next-line global-require
-        const recipientSvc = require('./bookingRecipientService');
-        const sponsorship = table === 'booking_sponsorships'
-          ? paid
-          : (await db.query('SELECT * FROM booking_sponsorships WHERE id = $1', [paid.sponsorship_id])).rows[0];
-        if (sponsorship) {
-          await recipientSvc.notifyAccountParty({
-            booking,
-            userId: booking.customer_id,
-            type: 'booking_sponsor_update',
-            body: `${booking.service_name}: the sponsor paid the sponsored amount`,
-            data: { sponsorshipId: sponsorship.id },
-            actionUrl: '/my-bookings',
-            idempotencyKey: `booking-sponsor-paid:${sponsorship.id}`,
-          });
-          await recipientSvc.notifyAccountParty({
-            booking,
-            userId: sponsorship.sponsor_user_id,
-            type: 'booking_sponsor_update',
-            body: `${booking.service_name}: your sponsored payment was received`,
-            data: { sponsorshipId: sponsorship.id },
-            actionUrl: '/my-bookings',
-            idempotencyKey: `booking-sponsor-paid:${sponsorship.id}:sponsor`,
-          });
-        }
-      } catch (notifyErr) {
-        logger.warn('Failed to notify sponsorship payment', { error: notifyErr.message });
-      }
+    if (!refunded) {
+      throw new AppError('Sponsorship refund failed; retry the webhook', 502, 'sponsorship_refund_failed');
+    }
+    if (decision.action === 'late') {
+      await db.query(
+        `UPDATE booking_sponsorships SET status = 'expired', updated_at = NOW()
+          WHERE id = $1 AND status IN ('invited', 'accepted')`,
+        [row.id]
+      );
+    } else if (decision.action === 'over_gross') {
+      await db.query(
+        `UPDATE booking_sponsorships SET status = 'voided', updated_at = NOW()
+          WHERE id = $1 AND status IN ('invited', 'accepted')`,
+        [row.id]
+      );
     }
     return true;
   }
-  // Failed/canceled/processing: the sponsorship stays 'accepted' so the
-  // sponsor can retry with a fresh intent; nothing is settled here.
+
+  const paid = row;
+  if (booking && TERMINAL_STATUSES.includes(booking.status)) {
+    await refundOneSponsorshipPayment(stripeClient(), { table, row: paid }, booking.id, 'paid_after_terminal');
+    await syncFullySponsoredRefundStatus(booking.id);
+    return true;
+  }
+  if (booking) {
+    try {
+      // eslint-disable-next-line global-require
+      const recipientSvc = require('./bookingRecipientService');
+      const sponsorship = table === 'booking_sponsorships'
+        ? paid
+        : (await db.query('SELECT * FROM booking_sponsorships WHERE id = $1', [paid.sponsorship_id])).rows[0];
+      if (sponsorship) {
+        await recipientSvc.notifyAccountParty({
+          booking,
+          userId: booking.customer_id,
+          type: 'booking_sponsor_update',
+          body: `${booking.service_name}: the sponsor paid the sponsored amount`,
+          data: { sponsorshipId: sponsorship.id },
+          actionUrl: '/my-bookings',
+          idempotencyKey: `booking-sponsor-paid:${sponsorship.id}`,
+        });
+        await recipientSvc.notifyAccountParty({
+          booking,
+          userId: sponsorship.sponsor_user_id,
+          type: 'booking_sponsor_update',
+          body: `${booking.service_name}: your sponsored payment was received`,
+          data: { sponsorshipId: sponsorship.id },
+          actionUrl: '/my-bookings',
+          idempotencyKey: `booking-sponsor-paid:${sponsorship.id}:sponsor`,
+        });
+      }
+    } catch (notifyErr) {
+      logger.warn('Failed to notify sponsorship payment', { error: notifyErr.message });
+    }
+  }
   return true;
 }
 

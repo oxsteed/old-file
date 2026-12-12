@@ -271,13 +271,22 @@ function chargeShape(row, viewer) {
   };
 }
 
-function siteActionShape(row) {
+function siteActionShape(row, viewerRole) {
+  const details = row.details || {};
+  // G3R-1: the provider gets the operational detail only (the window or
+  // the entry problem). Free-text notes, messages, and handoff names
+  // stay with the booker, recipient, and site contact.
+  const visibleDetails = viewerRole === 'helper'
+    ? Object.fromEntries(
+      ['window', 'problem'].filter((key) => details[key] != null).map((key) => [key, details[key]]),
+    )
+    : details;
   return {
     id: String(row.id),
     actorType: row.actor_type,
     actionType: row.action_type,
     label: SITE_ACTION_LABELS[row.action_type] || row.action_type,
-    details: row.details || {},
+    details: visibleDetails,
     receiptId: String(row.id),
     createdAt: row.created_at,
   };
@@ -337,6 +346,19 @@ async function summaryFor(booking, party) {
   );
   const isBooker = party.role === 'booker';
   const isToken = party.via === 'token';
+  // G3R-2: the household prep arrival instructions are what the
+  // recipient and site contact are asked to acknowledge, so they ride
+  // the summary for the booker, recipient, and site contact only. The
+  // sponsor never sees them, and accessibility needs (same prep row)
+  // are never carried here.
+  let arrivalInstructions = null;
+  if (['booker', 'recipient', 'site_contact'].includes(party.role)) {
+    const { rows: prepRows } = await pool.query(
+      'SELECT arrival_instructions FROM household_visit_preps WHERE booking_id = $1 LIMIT 1',
+      [booking.id]
+    );
+    arrivalInstructions = prepRows[0]?.arrival_instructions || null;
+  }
   // D-596 (item 148): a token party's archive is honored on the summary.
   let archived = false;
   try {
@@ -416,6 +438,7 @@ async function summaryFor(booking, party) {
     payment,
     // G3-14 (D-48): care instructions appear once the visit is done,
     // matching the public page gate — never early via the summary.
+    arrivalInstructions,
     careInstructions: booking.status === 'completed'
       ? (booking.care_instructions || jobRows[0]?.aftercare_instructions || null)
       : null,
@@ -610,6 +633,18 @@ async function doSiteAction(booking, party, actionType, details) {
     // G3-30: the action row id is the stable per-event key.
     idempotencyKey: `booking-site-action:${booking.id}:${row.id}`,
   });
+  // G3R-1: entry, callback, and window actions change what the provider
+  // must do on site, so the provider is notified too, not only the
+  // booker. Acknowledgments and handoff stay booker-facing.
+  if (['report_entry_problem', 'request_callback', 'suggest_window'].includes(actionType)
+    && booking.helper_id
+    && String(booking.helper_id) !== String(party.userId || '')) {
+    await recipientSvc.notifyHelperOfSiteAction(booking, {
+      actionLabel: SITE_ACTION_LABELS[actionType] || actionType,
+      detail: detailText,
+      idempotencyKey: `booking-site-action:${booking.id}:${row.id}`,
+    });
+  }
   if (actionType === 'request_callback') {
     await pool.query(
       `INSERT INTO booking_callbacks (booking_id, requested_by_type, requested_by_user_id, target, preferred_window)
@@ -654,13 +689,15 @@ exports.recordTokenSiteAction = async (req, res) => {
 
 exports.listSiteActions = async (req, res) => {
   try {
-    const loaded = await loadAccountBooking(req, res, ['booker', 'recipient', 'site_contact']);
+    // G3R-1: the booking's own provider may list site actions (scoped
+    // to this booking by resolveParty, minimal projection in the shape).
+    const loaded = await loadAccountBooking(req, res, ['booker', 'recipient', 'site_contact', 'helper']);
     if (!loaded) return;
     const { rows } = await pool.query(
       `SELECT * FROM booking_site_actions WHERE booking_id = $1 ORDER BY created_at DESC LIMIT 100`,
       [loaded.booking.id]
     );
-    return res.json({ success: true, data: rows.map(siteActionShape) });
+    return res.json({ success: true, data: rows.map((row) => siteActionShape(row, loaded.party.role)) });
   } catch (err) {
     logger.error('Error listing site actions', { error: err.message });
     sendError(res, 500, 'Failed to list site actions');
@@ -1463,17 +1500,19 @@ async function doRelay(booking, party, to, message) {
     return null;
   }
   if (!targetUserId || (party.userId && String(targetUserId) === String(party.userId))) return null;
-  await recipientSvc.notifyAccountParty({
+  // N1: report the real notify outcome. A muted target or a failed
+  // send is delivered:false with the reason, never a false success.
+  const result = await recipientSvc.notifyAccountPartyDetailed({
     booking,
     userId: targetUserId,
     type: 'booking_site_action',
     body: `${booking.service_name}: ${label}: ${cleanMessage}`,
     data: { relayFrom: party.role },
-    actionUrl: '/my-bookings',
+    actionUrl: to === 'helper' ? '/calendar' : '/my-bookings',
     // G3-30: stable per message content per day, not per send.
     idempotencyKey: `booking-relay:${booking.id}:${party.role}:${to}:${crypto.createHash('sha256').update(cleanMessage).digest('hex').slice(0, 12)}:${new Date().toISOString().slice(0, 10)}`,
   });
-  return { delivered: true };
+  return { delivered: result.delivered, reason: result.reason };
 }
 
 exports.relayMessage = async (req, res) => {
@@ -1861,7 +1900,7 @@ exports.getSponsorPreviewByToken = async (req, res) => {
  * money, on the sponsor's card: metadata names the sponsorship, never the
  * booker, and the webhook settles the sponsorship row only.
  */
-async function createIntentFor({ booking, sponsorship, charge, payerEmail }) {
+async function createIntentFor({ booking, sponsorship, charge, payerEmail, idempotencyKey }) {
   const stripe = requireStripeForIntent();
   if (!stripe) throw new Error('Card payments are not configured');
   const amountCents = charge ? Number(charge.amount_cents) : Number(sponsorship.amount_cents);
@@ -1885,10 +1924,12 @@ async function createIntentFor({ booking, sponsorship, charge, payerEmail }) {
     // G3-26: one logical intent per sponsorship/charge. A retry or a
     // concurrent create with the same key returns the same Stripe
     // intent instead of minting a second one the sponsor could pay
-    // into a void.
-    idempotencyKey: charge
+    // into a void. G3-C3: after a canceled intent the caller chains a
+    // fresh key to the canceled intent id, so the retry mints a fresh
+    // intent instead of replaying the canceled one.
+    idempotencyKey: idempotencyKey || (charge
       ? `sponsorship-charge-intent:${charge.id}`
-      : `sponsorship-intent:${sponsorship.id}`,
+      : `sponsorship-intent:${sponsorship.id}`),
   });
   if (!intent || typeof intent.id !== 'string' || !intent.client_secret) {
     throw new Error('Stripe did not return a usable PaymentIntent');
@@ -1933,12 +1974,84 @@ exports.createSponsorPaymentIntent = async (req, res) => {
   }
 };
 
-async function confirmIntent({ stripe, booking, row, table, intentId, amountCents, live: preloaded }) {
-  // Payment verification at confirm time, like the booker leg: the
-  // intent must exist, belong to this row (already checked by the
-  // stored intent id), have the row amount, be USD, and be succeeded.
-  // Callers that already retrieved the intent pass it in, so Stripe is
-  // hit once per confirm.
+const TERMINAL_BOOKING_STATUSES = ['declined', 'expired', 'cancelled', 'accepted_cancelled'];
+
+function bookingIsTerminal(booking) {
+  return TERMINAL_BOOKING_STATUSES.includes(booking?.status);
+}
+
+/**
+ * State and deadline guard shared by sponsor/charge intent issuance and
+ * confirmation (G3-C1, N2). A terminal booking, a closed sponsorship, or
+ * a passed payment deadline refuses payment, fail closed. Charges carry
+ * no deadline of their own, so a charge inherits the sponsorship
+ * deadline while the sponsorship itself is still unpaid; once the
+ * sponsorship is paid its deadline no longer gates extra work.
+ * Returns an error object, or null when payment may proceed.
+ */
+async function sponsorshipStateGuard(booking, sponsorship, { forCharge = false } = {}) {
+  if (bookingIsTerminal(booking)) {
+    return { ok: false, status: 409, error: 'This booking has ended and can no longer be paid', code: 'booking_terminal' };
+  }
+  if (!sponsorship) {
+    return { ok: false, status: 409, error: 'This sponsorship is no longer payable', code: 'sponsorship_closed' };
+  }
+  const refreshed = await refreshSponsorship(sponsorship);
+  const payable = forCharge ? ['accepted', 'paid'] : ['accepted'];
+  if (!payable.includes(refreshed.status)) {
+    return {
+      ok: false, status: 409,
+      error: `This sponsorship cannot be paid while ${refreshed.status}`,
+      code: refreshed.status === 'expired' ? 'sponsorship_expired' : 'sponsorship_closed',
+      sponsorship: refreshed,
+    };
+  }
+  if (refreshed.status === 'accepted' && refreshed.payment_deadline_at
+    && new Date(refreshed.payment_deadline_at) <= new Date()) {
+    return { ok: false, status: 409, error: 'The sponsorship payment deadline has passed', code: 'sponsorship_expired', sponsorship: refreshed };
+  }
+  return null;
+}
+
+/**
+ * What to do with a row's stored PaymentIntent at issuance (G3-C3).
+ * A live intent is reused. A canceled intent can never complete, and
+ * replaying its idempotency key would return that same canceled intent,
+ * so a fresh intent is minted under a key chained to the canceled one:
+ * deterministic per canceled intent, so a retry of the fresh create
+ * replays the fresh intent instead of minting another. A stored intent
+ * Stripe cannot return, or a live intent for a different amount, fails
+ * closed instead of minting a second payable intent beside the first.
+ */
+async function existingIntentState(stripe, row, amountCents, alreadyPaidCode, alreadyPaidError) {
+  if (!row.stripe_payment_intent_id) return { kind: 'fresh', afterIntentId: null };
+  const existing = await loadLiveIntent(stripe, row.stripe_payment_intent_id);
+  if (!existing) {
+    return { kind: 'error', result: { ok: false, status: 409, error: 'The existing payment could not be verified; try again', code: 'payment_intent_unavailable' } };
+  }
+  if (existing.status === 'succeeded') {
+    return { kind: 'error', result: { ok: false, status: 409, error: alreadyPaidError, code: alreadyPaidCode } };
+  }
+  if (existing.status === 'canceled') {
+    return { kind: 'fresh', afterIntentId: existing.id };
+  }
+  if (Number(existing.amount) !== Number(amountCents)) {
+    return { kind: 'error', result: { ok: false, status: 409, error: 'An existing payment for a different amount is still open', code: 'payment_intent_mismatch' } };
+  }
+  return { kind: 'reuse', intent: existing };
+}
+
+function intentIdempotencyKey(base, afterIntentId) {
+  return afterIntentId ? `${base}:after:${afterIntentId}` : base;
+}
+
+/**
+ * Payment verification at confirm time, like the booker leg: the intent
+ * must exist, belong to this row (the stored intent id), have the row
+ * amount, be USD, and be succeeded. Callers that already retrieved the
+ * intent pass it in, so Stripe is hit once per confirm.
+ */
+async function verifyConfirmIntent({ stripe, booking, row, intentId, amountCents, live: preloaded }) {
   const intent = preloaded || (await stripe.paymentIntents.retrieve(intentId));
   if (!intent) return { ok: false, status: 409, error: 'Payment intent not found', code: 'payment_intent_not_found' };
   const expected = Number(amountCents);
@@ -1952,54 +2065,50 @@ async function confirmIntent({ stripe, booking, row, table, intentId, amountCent
   if (intent.status !== 'succeeded') {
     return { ok: false, status: 409, error: `Payment status: ${intent.status}`, paymentStatus: intent.status };
   }
-  const { rows } = await pool.query(
-    `UPDATE ${table} SET status = 'paid', paid_at = COALESCE(paid_at, NOW()), updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND status = 'accepted' RETURNING *`,
-    [row.id]
-  );
-  // G3-27: a confirm that marks nothing paid (already settled, expired,
-  // refunded) must not report success.
-  if (!rows.length) {
-    return { ok: false, status: 409, error: 'This payment was already settled or is no longer payable', code: 'payment_already_settled' };
-  }
-  return { ok: true, row: rows[0] };
+  return { ok: true, intent };
 }
 
 /**
  * Shared sponsor-intent issuance (D-583, G3-26): the account and token
  * handlers differ only in credential; the money checks are identical.
- * Refuses an intent that would push paid sponsorships past gross.
+ * Refuses an intent that would push paid sponsorships past gross, an
+ * intent on a terminal booking, and an intent past the deadline.
  */
 async function issueSponsorIntent(stripe, booking, sponsorship) {
-  if (sponsorship.status !== 'accepted') {
-    return { ok: false, status: 409, error: `This sponsorship cannot be paid while ${sponsorship.status}`, code: 'sponsorship_not_payable' };
+  const guard = await sponsorshipStateGuard(booking, sponsorship);
+  if (guard) {
+    return {
+      ...guard,
+      code: guard.code === 'sponsorship_closed' ? 'sponsorship_not_payable' : guard.code,
+      error: guard.code === 'sponsorship_closed'
+        ? `This sponsorship cannot be paid while ${sponsorship.status}` : guard.error,
+    };
   }
   if (await sponsorshipWouldExceedGross(booking, sponsorship.amount_cents)) {
     return { ok: false, status: 409, error: 'This booking is already fully covered by sponsors', code: 'sponsorship_over_gross' };
   }
-  if (sponsorship.stripe_payment_intent_id) {
-    const existing = await loadLiveIntent(stripe, sponsorship.stripe_payment_intent_id);
-    if (existing && Number(existing.amount) === Number(sponsorship.amount_cents)
-      && !['succeeded', 'canceled'].includes(existing.status)) {
-      return {
-        ok: true,
-        data: {
-          sponsorshipId: sponsorship.id,
-          clientSecret: existing.client_secret,
-          paymentIntentId: existing.id,
-          amountCents: Number(sponsorship.amount_cents),
-          publishableKey: process.env.STRIPE_PUBLISHABLE_KEY,
-        },
-      };
-    }
-    if (existing && existing.status === 'succeeded') {
-      return { ok: false, status: 409, error: 'This sponsorship is already paid', code: 'sponsorship_already_paid' };
-    }
+  const state = await existingIntentState(
+    stripe, sponsorship, sponsorship.amount_cents,
+    'sponsorship_already_paid', 'This sponsorship is already paid',
+  );
+  if (state.kind === 'error') return state.result;
+  if (state.kind === 'reuse') {
+    return {
+      ok: true,
+      data: {
+        sponsorshipId: sponsorship.id,
+        clientSecret: state.intent.client_secret,
+        paymentIntentId: state.intent.id,
+        amountCents: Number(sponsorship.amount_cents),
+        publishableKey: process.env.STRIPE_PUBLISHABLE_KEY,
+      },
+    };
   }
   const intent = await createIntentFor({
     booking,
     sponsorship,
     payerEmail: sponsorship.sponsor_email,
+    idempotencyKey: intentIdempotencyKey(`sponsorship-intent:${sponsorship.id}`, state.afterIntentId),
   });
   await pool.query(
     `UPDATE booking_sponsorships SET stripe_payment_intent_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
@@ -2018,86 +2127,168 @@ async function issueSponsorIntent(stripe, booking, sponsorship) {
 }
 
 /**
- * Shared sponsor-intent confirmation (D-583, D-595, G3-27): deadline and
- * cumulative-cap re-checks run before the row is marked paid. A payment
- * that already succeeded at Stripe but lands late or over gross is
- * refunded immediately and never marked paid.
+ * Shared sponsor-intent confirmation (D-583, D-595, G3-27, G3-C1,
+ * G3-A1): state, deadline, and cumulative-cap checks run before the row
+ * is marked paid, and the cap check plus mark-paid run in one
+ * transaction under the booking-scoped advisory lock (the same key
+ * invite creation and the webhook use), so concurrent confirms cannot
+ * both pass the cap. A payment that already succeeded at Stripe but
+ * lands on a terminal booking, past its deadline, or over gross is
+ * refunded immediately and never marked paid. Refunds run outside the
+ * transaction; a failed refund leaves the row accepted (and a
+ * reconciliation exception) so the confirm can be retried.
  */
 async function confirmSponsorIntent(stripe, booking, sponsorship, paymentIntentId, party) {
   const refreshed = await refreshSponsorship(sponsorship);
   if (!refreshed) return { ok: false, status: 404, error: 'Sponsorship not found' };
   const intent = await loadLiveIntent(stripe, paymentIntentId);
   if (intent && intent.status === 'succeeded') {
+    if (refreshed.status === 'paid') {
+      // Duplicate confirm of a settled payment: report it, never refund
+      // money that legitimately settled (G3-27).
+      return { ok: false, status: 409, error: 'This payment was already settled or is no longer payable', code: 'payment_already_settled' };
+    }
     if (['expired', 'voided', 'declined', 'refunded'].includes(refreshed.status)) {
       await refundIntentBestEffort(stripe, paymentIntentId, booking.id, 'sponsorship_closed');
       return { ok: false, status: 409, error: `This sponsorship is ${refreshed.status}`, code: 'sponsorship_closed' };
     }
-    if (await sponsorshipWouldExceedGross(booking, refreshed.amount_cents)) {
-      // D-595: void only once the money is actually back with the
-      // sponsor. A failed refund leaves the sponsorship accepted (and a
-      // reconciliation exception) so the confirm can be retried.
-      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, 'sponsorship_over_gross');
+    const guard = await sponsorshipStateGuard(booking, refreshed);
+    if (guard) {
+      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, guard.code);
       if (refunded) {
+        await pool.query(
+          `UPDATE booking_sponsorships SET status = 'voided', updated_at = CURRENT_TIMESTAMP
+            WHERE id = $1 AND status = 'accepted'`,
+          [refreshed.id]
+        );
+      }
+      return guard;
+    }
+  }
+  const verified = await verifyConfirmIntent({
+    stripe,
+    booking,
+    row: refreshed,
+    intentId: paymentIntentId,
+    amountCents: refreshed.amount_cents,
+    live: intent,
+  });
+  if (!verified.ok) return verified;
+
+  let outcome;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`booking-sponsorship:${booking.id}`]);
+    const { rows: [freshBooking] } = await client.query(
+      'SELECT * FROM booking_requests WHERE id = $1 FOR UPDATE', [booking.id]
+    );
+    const { rows: [fresh] } = await client.query(
+      'SELECT * FROM booking_sponsorships WHERE id = $1 FOR UPDATE', [refreshed.id]
+    );
+    if (!fresh || fresh.status !== 'accepted') {
+      outcome = fresh?.status === 'paid'
+        ? { ok: false, status: 409, error: 'This payment was already settled or is no longer payable', code: 'payment_already_settled' }
+        : { ok: false, status: 409, error: `This sponsorship is ${fresh?.status || 'closed'}`, code: 'sponsorship_closed', refund: true };
+    } else if (bookingIsTerminal(freshBooking)) {
+      outcome = { ok: false, status: 409, error: 'This booking has ended and can no longer be paid', code: 'booking_terminal', refund: true, voidRow: true };
+    } else if (fresh.payment_deadline_at && new Date(fresh.payment_deadline_at) <= new Date()) {
+      outcome = { ok: false, status: 409, error: 'The sponsorship payment deadline has passed', code: 'sponsorship_expired', refund: true, expireRow: true };
+    } else {
+      const { rows: [paidRow] } = await client.query(
+        `SELECT COALESCE(SUM(amount_cents), 0)::bigint AS cents
+           FROM booking_sponsorships WHERE booking_id = $1 AND status = 'paid'`,
+        [booking.id]
+      );
+      if (Number(paidRow?.cents || 0) + Number(fresh.amount_cents) > sponsorshipGross(freshBooking || booking)) {
+        outcome = { ok: false, status: 409, error: 'This booking is already fully covered by sponsors', code: 'sponsorship_over_gross', refund: true, voidRow: true, notifyOverGross: true };
+      } else {
+        const { rows } = await client.query(
+          `UPDATE booking_sponsorships SET status = 'paid', paid_at = COALESCE(paid_at, NOW()), updated_at = CURRENT_TIMESTAMP
+            WHERE id = $1 AND status = 'accepted' RETURNING *`,
+          [fresh.id]
+        );
+        outcome = rows.length
+          ? { ok: true, row: rows[0] }
+          : { ok: false, status: 409, error: 'This payment was already settled or is no longer payable', code: 'payment_already_settled' };
+      }
+    }
+    if (outcome.ok) await client.query('COMMIT');
+    else await client.query('ROLLBACK');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  if (!outcome.ok) {
+    if (outcome.refund) {
+      // D-595: close the row only once the money is actually back with
+      // the sponsor. A failed refund leaves it accepted for retry.
+      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, outcome.code);
+      if (refunded && outcome.voidRow) {
         const { rows: voided } = await pool.query(
           `UPDATE booking_sponsorships SET status = 'voided', updated_at = CURRENT_TIMESTAMP
             WHERE id = $1 AND status = 'accepted' RETURNING *`,
           [refreshed.id]
         );
-        if (voided.length) {
+        if (voided.length && outcome.notifyOverGross) {
           await notifySponsorUpdate(booking, voided[0], 'The sponsored payment was refunded because the booking is already fully covered');
         }
       }
-      return { ok: false, status: 409, error: 'This booking is already fully covered by sponsors', code: 'sponsorship_over_gross' };
+      if (refunded && outcome.expireRow) {
+        await pool.query(
+          `UPDATE booking_sponsorships SET status = 'expired', updated_at = CURRENT_TIMESTAMP
+            WHERE id = $1 AND status = 'accepted'`,
+          [refreshed.id]
+        );
+      }
     }
+    return { ok: false, status: outcome.status, error: outcome.error, code: outcome.code };
   }
-  const result = await confirmIntent({
-    stripe,
-    booking,
-    row: refreshed,
-    table: 'booking_sponsorships',
-    intentId: paymentIntentId,
-    amountCents: refreshed.amount_cents,
-    live: intent,
-  });
-  if (!result.ok) return result;
   await logBookingAudit(booking.id, 'sponsorship_paid', party.userId || null, 'sponsor', booking.status, booking.status);
-  await notifySponsorUpdate(booking, result.row, 'The sponsor paid the sponsored amount');
-  return { ok: true, row: result.row };
+  await notifySponsorUpdate(booking, outcome.row, 'The sponsor paid the sponsored amount');
+  return { ok: true, row: outcome.row };
 }
 
 /**
- * Shared charge-intent issuance: same shape as the sponsor intent, but a
- * charge is extra work on top of the booking total, so no gross cap
- * applies (D-581). Party ownership is checked by the caller.
+ * Shared charge-intent issuance (N2, G3-C3): same shape as the sponsor
+ * intent, but a charge is extra work on top of the booking total, so no
+ * gross cap applies (D-581). The booking and sponsorship state guard
+ * does apply: no charge intent on a terminal booking, a closed
+ * sponsorship, or past the sponsorship deadline. Party ownership is
+ * checked by the caller.
  */
 async function issueChargeIntent(stripe, booking, charge, sponsorship) {
   if (charge.status !== 'accepted') {
     return { ok: false, status: 409, error: `This charge cannot be paid while ${charge.status}`, code: 'charge_not_payable' };
   }
-  if (charge.stripe_payment_intent_id) {
-    const existing = await loadLiveIntent(stripe, charge.stripe_payment_intent_id);
-    if (existing && Number(existing.amount) === Number(charge.amount_cents)
-      && !['succeeded', 'canceled'].includes(existing.status)) {
-      return {
-        ok: true,
-        data: {
-          chargeId: charge.id,
-          clientSecret: existing.client_secret,
-          paymentIntentId: existing.id,
-          amountCents: Number(charge.amount_cents),
-          publishableKey: process.env.STRIPE_PUBLISHABLE_KEY,
-        },
-      };
-    }
-    if (existing && existing.status === 'succeeded') {
-      return { ok: false, status: 409, error: 'This charge is already paid', code: 'charge_already_paid' };
-    }
+  const guard = await sponsorshipStateGuard(booking, sponsorship, { forCharge: true });
+  if (guard) return guard;
+  const state = await existingIntentState(
+    stripe, charge, charge.amount_cents,
+    'charge_already_paid', 'This charge is already paid',
+  );
+  if (state.kind === 'error') return state.result;
+  if (state.kind === 'reuse') {
+    return {
+      ok: true,
+      data: {
+        chargeId: charge.id,
+        clientSecret: state.intent.client_secret,
+        paymentIntentId: state.intent.id,
+        amountCents: Number(charge.amount_cents),
+        publishableKey: process.env.STRIPE_PUBLISHABLE_KEY,
+      },
+    };
   }
   const intent = await createIntentFor({
     booking,
     sponsorship,
     charge,
     payerEmail: sponsorship?.sponsor_email,
+    idempotencyKey: intentIdempotencyKey(`sponsorship-charge-intent:${charge.id}`, state.afterIntentId),
   });
   await pool.query(
     `UPDATE booking_sponsorship_charges SET stripe_payment_intent_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
@@ -2113,6 +2304,104 @@ async function issueChargeIntent(stripe, booking, charge, sponsorship) {
       publishableKey: process.env.STRIPE_PUBLISHABLE_KEY,
     },
   };
+}
+
+/**
+ * Shared charge confirmation (G3-C1): the same state and deadline guard
+ * as sponsor confirmation, rechecked under the advisory lock with the
+ * mark-paid update. Captured money on a refused charge is refunded and
+ * the charge voided once the refund lands.
+ */
+async function confirmChargeIntent(stripe, booking, charge, sponsorship, paymentIntentId) {
+  const intent = await loadLiveIntent(stripe, paymentIntentId);
+  if (intent && intent.status === 'succeeded') {
+    if (charge.status === 'paid') {
+      return { ok: false, status: 409, error: 'This payment was already settled or is no longer payable', code: 'payment_already_settled' };
+    }
+    if (['declined', 'refunded', 'voided'].includes(charge.status)) {
+      await refundIntentBestEffort(stripe, paymentIntentId, booking.id, 'charge_closed');
+      return { ok: false, status: 409, error: `This charge is ${charge.status}`, code: 'charge_closed' };
+    }
+    const guard = await sponsorshipStateGuard(booking, sponsorship, { forCharge: true });
+    if (guard) {
+      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, guard.code);
+      if (refunded) {
+        await pool.query(
+          `UPDATE booking_sponsorship_charges SET status = 'voided', updated_at = CURRENT_TIMESTAMP
+            WHERE id = $1 AND status = 'accepted'`,
+          [charge.id]
+        );
+      }
+      return guard;
+    }
+  }
+  const verified = await verifyConfirmIntent({
+    stripe,
+    booking,
+    row: charge,
+    intentId: paymentIntentId,
+    amountCents: charge.amount_cents,
+    live: intent,
+  });
+  if (!verified.ok) return verified;
+
+  let outcome;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`booking-sponsorship:${booking.id}`]);
+    const { rows: [freshBooking] } = await client.query(
+      'SELECT * FROM booking_requests WHERE id = $1 FOR UPDATE', [booking.id]
+    );
+    const { rows: [freshCharge] } = await client.query(
+      'SELECT * FROM booking_sponsorship_charges WHERE id = $1 FOR UPDATE', [charge.id]
+    );
+    const { rows: [freshSponsorship] } = await client.query(
+      'SELECT * FROM booking_sponsorships WHERE id = $1 FOR UPDATE', [charge.sponsorship_id]
+    );
+    if (!freshCharge || freshCharge.status !== 'accepted') {
+      outcome = freshCharge?.status === 'paid'
+        ? { ok: false, status: 409, error: 'This payment was already settled or is no longer payable', code: 'payment_already_settled' }
+        : { ok: false, status: 409, error: `This charge is ${freshCharge?.status || 'closed'}`, code: 'charge_closed', refund: true };
+    } else if (bookingIsTerminal(freshBooking)) {
+      outcome = { ok: false, status: 409, error: 'This booking has ended and can no longer be paid', code: 'booking_terminal', refund: true, voidRow: true };
+    } else if (!freshSponsorship || !['accepted', 'paid'].includes(freshSponsorship.status)
+      || (freshSponsorship.status === 'accepted' && freshSponsorship.payment_deadline_at
+        && new Date(freshSponsorship.payment_deadline_at) <= new Date())) {
+      outcome = { ok: false, status: 409, error: 'This sponsorship is no longer payable', code: 'sponsorship_closed', refund: true, voidRow: true };
+    } else {
+      const { rows } = await client.query(
+        `UPDATE booking_sponsorship_charges SET status = 'paid', paid_at = COALESCE(paid_at, NOW()), updated_at = CURRENT_TIMESTAMP
+          WHERE id = $1 AND status = 'accepted' RETURNING *`,
+        [freshCharge.id]
+      );
+      outcome = rows.length
+        ? { ok: true, row: rows[0] }
+        : { ok: false, status: 409, error: 'This payment was already settled or is no longer payable', code: 'payment_already_settled' };
+    }
+    if (outcome.ok) await client.query('COMMIT');
+    else await client.query('ROLLBACK');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  if (!outcome.ok) {
+    if (outcome.refund) {
+      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, outcome.code);
+      if (refunded && outcome.voidRow) {
+        await pool.query(
+          `UPDATE booking_sponsorship_charges SET status = 'voided', updated_at = CURRENT_TIMESTAMP
+            WHERE id = $1 AND status = 'accepted'`,
+          [charge.id]
+        );
+      }
+    }
+    return { ok: false, status: outcome.status, error: outcome.error, code: outcome.code };
+  }
+  return { ok: true, row: outcome.row };
 }
 
 exports.confirmSponsorPayment = async (req, res) => {
@@ -2329,16 +2618,9 @@ exports.confirmChargePaymentByToken = async (req, res) => {
     }
     const paymentIntentId = String(req.body?.paymentIntentId || charge.stripe_payment_intent_id || '');
     if (!paymentIntentId) return sendValidationError(res, { paymentIntentId: 'Payment intent is required' });
-    const result = await confirmIntent({
-      stripe,
-      booking: loaded.booking,
-      row: charge,
-      table: 'booking_sponsorship_charges',
-      intentId: paymentIntentId,
-      amountCents: charge.amount_cents,
-    });
-    if (!result.ok) return sendError(res, result.status, result.error, 'charge_payment_mismatch');
     const sponsorship = await loadSponsorship(loaded.booking.id, charge.sponsorship_id);
+    const result = await confirmChargeIntent(stripe, loaded.booking, charge, sponsorship, paymentIntentId);
+    if (!result.ok) return sendError(res, result.status, result.error, result.code || 'charge_payment_mismatch');
     await notifySponsorUpdate(loaded.booking, sponsorship, 'The sponsor paid the additional charge');
     return res.json({ success: true, data: chargeShape(result.row, loaded.party) });
   } catch (err) {
@@ -2528,19 +2810,9 @@ exports.confirmChargePayment = async (req, res) => {
     if (!isOwnSponsorship(loaded.party, sponsorship)) {
       return sendError(res, 403, 'Only the sponsor can confirm this charge payment');
     }
-    if (charge.status !== 'accepted') {
-      return sendError(res, 409, `This charge cannot be paid while ${charge.status}`, 'charge_not_payable');
-    }
     const paymentIntentId = String(req.body?.paymentIntentId || charge.stripe_payment_intent_id || '');
     if (!paymentIntentId) return sendValidationError(res, { paymentIntentId: 'Payment intent is required' });
-    const result = await confirmIntent({
-      stripe,
-      booking: loaded.booking,
-      row: charge,
-      table: 'booking_sponsorship_charges',
-      intentId: paymentIntentId,
-      amountCents: charge.amount_cents,
-    });
+    const result = await confirmChargeIntent(stripe, loaded.booking, charge, sponsorship, paymentIntentId);
     if (!result.ok) return sendError(res, result.status, result.error, result.code || 'charge_payment_mismatch');
     await notifySponsorUpdate(loaded.booking, sponsorship, 'The sponsor paid the additional charge');
     return res.json({ success: true, data: chargeShape(result.row, loaded.party) });

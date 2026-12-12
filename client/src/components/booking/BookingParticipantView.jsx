@@ -314,6 +314,9 @@ export default function BookingParticipantView({ booking, sponsorshipId = null, 
         {isVisitParty && (
           <div className="booking-participant-section">
             <h4>{t('booking.token.actionsTitle')}</h4>
+            {/* G3R-2: show the arrival instructions being acknowledged. */}
+            <h4>{t('booking.token.arrivalInstructionsTitle')}</h4>
+            <p>{summary.arrivalInstructions || t('booking.token.arrivalInstructionsNone')}</p>
             <div className="booking-participant-form">
               <label className="booking-field">
                 <span>{t('booking.token.actionTypeLabel')}</span>
@@ -582,14 +585,20 @@ export default function BookingParticipantView({ booking, sponsorshipId = null, 
               <button
                 type="button"
                 className="booking-btn-secondary"
-                onClick={() => {
+                onClick={async () => {
                   if (!relayMessage.trim()) { toast.error(t('booking.participant.relayMessageRequired')); return; }
-                  run(
-                    () => sendBookingRelayMessage(bookingId, { to: relayTarget, message: relayMessage.trim() }),
-                    'booking.participant.relaySent',
-                    'booking.participant.relayFailed',
-                    () => setRelayMessage(''),
-                  );
+                  try {
+                    // N1: only claim delivery when the server says so.
+                    const result = await sendBookingRelayMessage(bookingId, { to: relayTarget, message: relayMessage.trim() });
+                    if (result?.delivered) {
+                      toast.success(t('booking.participant.relaySent'));
+                      setRelayMessage('');
+                    } else {
+                      toast.error(t('booking.participant.relayNotDelivered'));
+                    }
+                  } catch {
+                    toast.error(t('booking.participant.relayFailed'));
+                  }
                 }} data-track="ui.597a27664a.16"
               >
                 {t('booking.participant.relaySend')}
