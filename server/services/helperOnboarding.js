@@ -24,6 +24,22 @@
 // directory's verified filter reads helper_profiles.is_identity_verified
 // directly, which is why only the Didit webhooks may set it.
 const db = require('../db');
+const { TERMS_CONFIG } = require('../constants/termsConfig');
+
+// G4R-A3 (D-2016): the canonical current helper terms version is the
+// terms-of-service version accept-terms stamps. The gate compares against
+// it exactly, so a terms bump forces re-acknowledgment instead of any
+// historical version passing forever.
+const CURRENT_HELPER_TERMS_VERSION = TERMS_CONFIG.terms_of_service.version;
+
+function termsAcceptedAnyVersion(u = {}) {
+  return Boolean(u.terms_accepted && u.terms_accepted_at && u.terms_version);
+}
+
+function isHelperTermsCurrent(u = {}) {
+  return termsAcceptedAnyVersion(u)
+    && String(u.terms_version) === CURRENT_HELPER_TERMS_VERSION;
+}
 
 const ONBOARDING_COLUMNS = `id, role, email_verified, profile_completed, contact_completed,
   terms_accepted, terms_accepted_at, terms_version, id_verified, identity_verified,
@@ -49,7 +65,7 @@ function backgroundState(u = {}) {
 function deriveHelperOnboarding(u = {}) {
   const steps = {
     email: Boolean(u.email_verified),
-    terms: Boolean(u.terms_accepted && u.terms_accepted_at && u.terms_version),
+    terms: isHelperTermsCurrent(u),
     profile: Boolean(u.profile_completed && u.contact_completed),
     identitySubmitted: identitySubmitted(u),
     identityVerified: isIdentityVerified(u),
@@ -62,6 +78,13 @@ function deriveHelperOnboarding(u = {}) {
   if (!steps.identityVerified) missing.push('identity');
   return {
     steps,
+    // G4R-A3 (D-2016): accepted once but not the current version. The
+    // checklist surfaces re-acknowledgment; gates that already keyed on
+    // steps.terms/complete now require the current version, while a job
+    // already hired can still be started (see startJob).
+    termsReacknowledgmentRequired: termsAcceptedAnyVersion(u) && !isHelperTermsCurrent(u),
+    currentTermsVersion: CURRENT_HELPER_TERMS_VERSION,
+    acceptedTermsVersion: u.terms_version || null,
     missing,
     // Listing and paid-tier access need a completed profile, recorded terms
     // consent and verified identity. Background checks are optional extras.
@@ -89,6 +112,9 @@ async function loadHelperOnboarding(userId, client = db) {
 }
 
 module.exports = {
+  CURRENT_HELPER_TERMS_VERSION,
+  termsAcceptedAnyVersion,
+  isHelperTermsCurrent,
   ONBOARDING_COLUMNS,
   STEP_PREREQUISITES,
   isIdentityVerified,

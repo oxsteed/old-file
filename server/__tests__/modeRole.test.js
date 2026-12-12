@@ -51,7 +51,7 @@ describe('mode role policy', () => {
       .mockResolvedValueOnce({ rows: [{
         id: 'user-1', role: 'customer', email_verified: true,
         profile_completed: true, contact_completed: true,
-        terms_accepted: true, terms_accepted_at: new Date(), terms_version: '2026-03-20',
+        terms_accepted: true, terms_accepted_at: new Date(), terms_version: '2026-10-13',
         id_verified: true, identity_verified: true, didit_status: 'verified',
         background_check_status: null, background_check_passed: false,
         onboarding_completed: false, onboarding_status: 'verified_pending_onboarding',
@@ -79,7 +79,7 @@ describe('mode role policy', () => {
       .mockResolvedValueOnce({ rows: [{
         id: 'user-1', role: 'customer', email_verified: true,
         profile_completed: false, contact_completed: false,
-        terms_accepted: true, terms_accepted_at: new Date(), terms_version: '2026-03-20',
+        terms_accepted: true, terms_accepted_at: new Date(), terms_version: '2026-10-13',
         id_verified: false, identity_verified: false, didit_status: 'pending',
         background_check_status: null, background_check_passed: false,
         onboarding_completed: true, onboarding_status: 'onboarding_complete',

@@ -91,6 +91,8 @@ export default function JobCancellationConfirmation({
   // job budget is only a fallback when no bid is present.
   const { feeCents, feePercentage } = cancellationFeePreview({
     bidAmountDollars: bid?.amount || job?.budget_max || 0,
+    bidAmountCents: bid?.amount_cents,
+    feeCapCents: bid?.cancellation_policy?.fee_cap_cents,
     scheduledDate: job?.scheduled_date,
     paymentMethod: bid?.payment_method,
   });
@@ -231,6 +233,9 @@ export default function JobCancellationConfirmation({
                 ✓ {t('cancellationConfirm.feeZeroAdvance')}
               </p>
             ) : null}
+            <p className="jcc-fee-philosophy" role="note">
+              {t('cancellationConfirm.feeCorrectionNotice')}
+            </p>
           </div>
         )}
 

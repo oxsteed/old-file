@@ -113,7 +113,7 @@ ddescribe('Group 4 Slice A: get approved, polished (153, 156, 159, 160)', () => 
                           id_verified, didit_status,
                           terms_accepted, terms_accepted_at, terms_version)
        VALUES ($1, $2, 'x', 'Slice', 'A', $3, TRUE, TRUE, TRUE,
-               $4, $5, $6, CASE WHEN $6 THEN NOW() ELSE NULL END, CASE WHEN $6 THEN 'g4a-test' ELSE NULL END)`,
+               $4, $5, $6, CASE WHEN $6 THEN NOW() ELSE NULL END, CASE WHEN $6 THEN '2026-10-13' ELSE NULL END)`,
       [id, `g4a-${id.slice(0, 8)}@example.invalid`, role, idVerified, diditStatus, terms],
     );
     return id;

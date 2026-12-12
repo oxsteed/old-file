@@ -42,7 +42,7 @@
 
 const pool = require('../../db');
 const { getCapability } = require('./policyRegistry');
-const { isIdentityVerified } = require('../helperOnboarding');
+const { isIdentityVerified, isHelperTermsCurrent } = require('../helperOnboarding');
 const { isDiditVerificationFresh } = require('../../utils/diditGate');
 
 /** Read the user-row facts every requirement below is derived from. */
@@ -108,7 +108,8 @@ function requirementSatisfied(requirement, evidence, capability) {
     case 'identity_verified':
       return isIdentityVerified(user);
     case 'helper_terms':
-      return Boolean(user.terms_accepted && user.terms_accepted_at && user.terms_version);
+      // G4R-A3 (D-2016): current version only, not any historical one.
+      return isHelperTermsCurrent(user);
     case 'payout_setup': {
       // Stripe Connect onboarding is the payout-readiness evidence for
       // every capability that declares payout_setup. Helpers additionally

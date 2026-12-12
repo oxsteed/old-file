@@ -98,3 +98,32 @@ test('SWEEP-1: hidden footer links are dropped for guests and non-admins but kep
     clearCachedHiddenPagePatterns();
   }
 });
+
+test('mobile footer groups collapse behind heading toggles, desktop stays expanded (D-2010)', async () => {
+  const jsx = await readFile(new URL('../src/components/Footer.jsx', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/components/Footer.css', import.meta.url), 'utf8');
+  // One open group at a time, closed by default.
+  assert.match(jsx, /const \[openGroup, setOpenGroup\] = useState\(null\)/);
+  assert.match(jsx, /setOpenGroup\(open \? null : group\.id\)/);
+  // CSS owns the breakpoint: a JS width state lags the media query on
+  // resize and the footer grows under a reader scrolled to the page end,
+  // so no width hook and no JS-driven hidden attribute.
+  assert.doesNotMatch(jsx, /useIsMobile/);
+  assert.doesNotMatch(jsx, /hidden=\{/);
+  assert.match(jsx, /className="site-footer__heading-label"/);
+  // Button semantics; the accessible name distinguishes the toggle from
+  // same-named navbar buttons (Account) via footer.groupLinks.
+  assert.match(jsx, /className="site-footer__group-toggle"\s*\n\s*aria-expanded=\{open\}\s*\n\s*aria-controls=\{`\$\{footerId\}-\$\{group\.id\}-links`\}\s*\n\s*aria-label=\{t\('footer\.groupLinks'/);
+  assert.match(jsx, /data-track=\{`ui\.footer\.group_toggle_\$\{group\.id\}`\}/);
+  // Single-column rows under 720px, chevron rotates, hidden links stay out
+  // of layout, and the bottom row is outside the collapsible groups.
+  const mobile = css.slice(css.indexOf('@media (max-width: 720px)'));
+  assert.match(mobile, /\.site-footer__link-grid \{ grid-template-columns: 1fr;/);
+  assert.match(mobile, /\.site-footer__group:not\(\.is-open\) \.site-footer__group-links \{ display: none; \}/);
+  assert.match(mobile, /\.site-footer__group-toggle \{ display: flex; \}/);
+  assert.match(mobile, /\.site-footer__heading-label \{ display: none; \}/);
+  assert.match(css, /\.site-footer__group-toggle \{\n  display: none;/);
+  assert.match(css, /\.site-footer__group\.is-open \.site-footer__group-toggle::after \{ transform: rotate\(225deg\); \}/);
+  assert.ok(jsx.indexOf('site-footer__bottom') > jsx.indexOf('site-footer__link-grid'));
+  assert.doesNotMatch(jsx.slice(jsx.indexOf('site-footer__bottom')), /group-toggle|group-links/);
+});

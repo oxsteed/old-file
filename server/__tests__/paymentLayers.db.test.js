@@ -95,7 +95,7 @@ describeDb('payment layers on real Postgres', () => {
         await pool.query(
           `UPDATE users
               SET id_verified = TRUE, identity_verified = TRUE,
-                  terms_accepted = TRUE, terms_accepted_at = NOW(), terms_version = 'payment-test'
+                  terms_accepted = TRUE, terms_accepted_at = NOW(), terms_version = '2026-10-13'
             WHERE id = $1`,
           [id],
         );

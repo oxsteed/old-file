@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowRight, Briefcase, Building2, Camera, GraduationCap, Hammer, HeartHandshake, Languages,
+  ArrowRight, Briefcase, Building2, Camera, GraduationCap, Hammer, HeartHandshake,
   MessagesSquare, Network, Package, ShoppingBag, Soup, Sparkles, Store, TrendingUp, Truck,
   UtensilsCrossed, Users, Wallet,
 } from 'lucide-react';
@@ -12,7 +12,7 @@ import PageMeta from '../components/PageMeta';
 import { useAuth } from '../hooks/useAuth';
 import { useFeatureAccess } from '../components/featureAccess/FeatureAccessContext';
 import { fetchAccessAreas } from '../api/accessControl';
-import { accessActionKey, accessBadge, identityModel, isSectorKey, safeAccessHref } from '../utils/accessAreas';
+import { accessActionKey, accessBadge, groupAccessAreas, identityModel, isSectorKey, safeAccessHref } from '../utils/accessAreas';
 import './AccessPage.css';
 
 const ICONS = {
@@ -21,7 +21,6 @@ const ICONS = {
   media: Camera,
   learn: GraduationCap,
   careers: Briefcase,
-  translator: Languages,
   business_owner: Store,
   restaurant_owner: Soup,
   restaurant_team: UtensilsCrossed,
@@ -128,6 +127,8 @@ export default function AccessPage() {
   const { user } = useAuth();
   const { loading, data, error, reload } = useAccessAreas();
   const signedIn = Boolean(user?.id);
+  // D-2009: state drives the section, so a held area never sits under Apply.
+  const grouped = groupAccessAreas(data);
 
   return (
     <PageShell>
@@ -158,23 +159,23 @@ export default function AccessPage() {
         ) : null}
         {data ? (
           <>
-            {(data.invited || []).length ? (
+            {grouped.invited.length ? (
               <div className="access-invited">
-                {data.invited.map((area) => (
+                {grouped.invited.map((area) => (
                   <InvitedBanner key={area.sector} area={area} email={user?.email_verified ? user?.email : null} />
                 ))}
               </div>
             ) : null}
             <section className="access-section" aria-labelledby="access-ready-title">
               <h2 id="access-ready-title">{t('access.readyTitle')}</h2>
-              {(data.ready || []).length ? (
-                <div className="access-cards">{data.ready.map((area) => <AreaCard key={area.sector} area={area} />)}</div>
+              {grouped.ready.length ? (
+                <div className="access-cards">{grouped.ready.map((area) => <AreaCard key={area.sector} area={area} />)}</div>
               ) : <p className="access-empty">{t('access.emptyReady')}</p>}
             </section>
             <section className="access-section" aria-labelledby="access-apply-title">
               <h2 id="access-apply-title">{t('access.applyTitle')}</h2>
-              {(data.apply || []).length ? (
-                <div className="access-cards">{data.apply.map((area) => <AreaCard key={area.sector} area={area} />)}</div>
+              {grouped.apply.length ? (
+                <div className="access-cards">{grouped.apply.map((area) => <AreaCard key={area.sector} area={area} />)}</div>
               ) : <p className="access-empty">{t('access.emptyApply')}</p>}
             </section>
           </>

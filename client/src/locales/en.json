@@ -645,7 +645,7 @@
         },
         "lockedHint": "Licensed features locked to Invite only until a license is on file",
         "yes": "Yes",
-        "footnote": "35 sectors from the December 2 sector map. A sector set to Public still leaves licensed features on Invite only until a license is on file and a second admin approves. Staff-only surfaces stay hidden from customers even if switched on."
+        "footnote": "34 sectors from the December 2 sector map. A sector set to Public still leaves licensed features on Invite only until a license is on file and a second admin approves. Staff-only surfaces stay hidden from customers even if switched on."
       },
       "bulk": {
         "label": "Bulk actions",
@@ -849,7 +849,6 @@
       "admin_ops": "Admin / operations staff",
       "discover": "Discover / search",
       "calendar": "Calendar / appointments",
-      "translator": "Translator",
       "device_kiosk": "Device / kiosk accounts",
       "vortex_network": "Vortex and Network"
     },
@@ -886,7 +885,6 @@
       "admin_ops": "Admin, super-admin and operations staff",
       "discover": "Discover and shared search",
       "calendar": "Shared calendar and appointments",
-      "translator": "Live translation",
       "device_kiosk": "Device, kiosk and integration accounts",
       "vortex_network": "Vortex workspace and business network"
     },
@@ -923,7 +921,6 @@
       "admin_ops": "Admin",
       "discover": "Discover",
       "calendar": "Calendar",
-      "translator": "Translator",
       "device_kiosk": "Devices",
       "vortex_network": "Network"
     },
@@ -960,7 +957,6 @@
       "admin_ops": "Staff administration.",
       "discover": "Search everything near you.",
       "calendar": "Your appointments in one place.",
-      "translator": "Translate conversations in real time.",
       "device_kiosk": "Staff device accounts.",
       "vortex_network": "Work across your business network."
     },
@@ -1317,7 +1313,14 @@
     "notRecorded": "Not recorded",
     "pagination": "Earnings pages",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "railCredit": "OxSteed Credit",
+    "railStripe": "Card payment",
+    "railOffline": "Paid directly",
+    "railUnknown": "Payment method not recorded",
+    "statusFailed": "Payout failed",
+    "statusReversed": "Payout reversed",
+    "statusCancelled": "Payout cancelled"
   },
   "queryBuilder": {
     "title": "Query builder",
@@ -4377,6 +4380,7 @@
     "services": "Services",
     "help": "Help",
     "compactTagline": "Local help, food, and business services.",
+    "groupLinks": "{{group}} links",
     "teamAccess": "Team access (Vortex)",
     "networkTagline": "OxSteed network",
     "platform": "Platform",
@@ -17671,6 +17675,7 @@
   },
   "calendar": {
     "markArrived": "Mark arrived",
+    "siteActionsShow": "Show on-site actions",
     "arrivedAt": "Arrived at {{time}}",
     "arrivedRecorded": "Arrival recorded.",
     "markingArrived": "Marking arrived...",
@@ -18320,6 +18325,7 @@
       "relayMessageLabel": "Message",
       "relayMessageRequired": "Write a message first.",
       "relaySent": "Message sent.",
+      "relayNotDelivered": "This message was not delivered. The other person may have muted updates for this visit, or sending failed.",
       "relayFailed": "Could not send this message.",
       "relaySend": "Send message",
       "sponsorTitle": "Your sponsorship",
@@ -18415,6 +18421,8 @@
       "yourRole": "You are the {{role}} for this visit.",
       "doorName": "The provider at the door: {{name}}",
       "careTitle": "Care instructions",
+      "arrivalInstructionsTitle": "Arrival instructions",
+      "arrivalInstructionsNone": "No arrival instructions have been added for this visit yet.",
       "expiryExplain": "After it expires, ask the booker for a new link.",
       "checklistTitle": "Visit checklist",
       "checklist": {
@@ -18500,6 +18508,7 @@
       "relayMessagePlaceholder": "Your message (no phone numbers are shared)",
       "relaySend": "Send message",
       "relaySent": "Message sent.",
+      "relayNotDelivered": "This message was not delivered. The other person may have muted updates for this visit, or sending failed.",
       "relayFailed": "Could not send the message.",
       "linkTitle": "Your link",
       "renewalExplain": "If this link is about to expire, ask the booker for a new one. Your request goes to the booker.",
@@ -18591,6 +18600,9 @@
     "paymentStatusRequested": "Requested",
     "additionalChargeSuffix": "(additional charge)",
     "bookForLabel": "Book for",
+    "spendingEstimateLabel": "Estimated amount ({{currency}})",
+    "spendingEstimateHint": "This household has a booking limit of {{amount}} {{currency}}. Add the estimated amount. Above the limit, the owner must approve before the booking is made.",
+    "spendingApprovalPending": "This booking is above the household limit. The owner has been asked to approve it. Try again after they approve.",
     "bookForMyself": "Myself",
     "templatePrefillNotice": "Booking from your template: {{serviceName}}. Pick a time below.",
     "addToCalendar": "Add to calendar (.ics)",
@@ -18673,6 +18685,15 @@
     "noTasks": "No open plans.",
     "approvalsTitle": "Spending approvals",
     "approvalsNote": "A delegate asks, the owner decides. Approving never charges anything.",
+    "thresholdTitle": "Booking spending limit",
+    "thresholdNote": "Bookings above this amount need your approval before they can be made. Leave empty for no limit.",
+    "thresholdAmountLabel": "Limit amount",
+    "thresholdCurrencyLabel": "Currency",
+    "thresholdSave": "Save limit",
+    "thresholdClear": "Remove limit",
+    "thresholdCurrent": "Current limit: {{amount}} {{currency}}",
+    "thresholdNone": "No spending limit set.",
+    "thresholdDelegateNote": "Your booking limit is {{amount}} {{currency}}. Bookings above it need the owner approval first.",
     "amountLabel": "Amount (cents)",
     "reasonLabel": "Reason",
     "requestApproval": "Request approval",
@@ -19040,7 +19061,7 @@
     "pageTitle": "Choose Your Profile Template",
     "pageDescription": "Browse and activate a profile template to customize how clients see your profile.",
     "heading": "Profile Templates",
-    "subheading": "Choose a template that best represents your brand. Premium templates give your profile a unique look and help you stand out.",
+    "subheading": "Choose a template that best represents your brand. Every template is free to use.",
     "currentTemplate": "Active template",
     "revertDefault": "Revert to Default",
     "backToHelperDash": "Back to Dashboard",
@@ -19561,7 +19582,8 @@
     "confirmCancel": "Confirm cancellation",
     "cancelling": "Cancelling…",
     "cancelled": "Job cancelled.",
-    "feeNotice": "A recognition fee of {{fee}} will go to {{helper}}."
+    "feeNotice": "A recognition fee of {{fee}} will go to {{helper}}.",
+    "feeCorrectionNotice": "Fee correction notice, dated December 11, 2026: from December 19, 2026, this fee is the full schedule amount, 10 percent of the bid capped at 100.00, tiered by timing. Earlier cancellations were charged less because of a calculation error. They will not be charged again."
   },
   "helperCancelConfirm": {
     "title": "Cancel this job?",
@@ -23968,6 +23990,28 @@
         "showing": "Showing {{from}}–{{to}} of {{total}}",
         "previous": "Previous",
         "next": "Next",
+        "externalCopy": "Paid outside Stripe (bank, Venmo, or other)? Record the destination and reference. A second operator must attest before the payout closes as paid. Recording moves no money.",
+        "methodLabel": "Payment method",
+        "methodBank": "Bank transfer",
+        "methodVenmo": "Venmo",
+        "methodOther": "Other",
+        "destinationLabel": "Destination",
+        "destinationPlaceholder": "Venmo handle, or bank name with last 4 digits",
+        "externalReferenceLabel": "External payment reference",
+        "externalReferencePlaceholder": "Bank or Venmo confirmation reference",
+        "recordEvidence": "Record payment evidence",
+        "recordEvidenceDone": "Payment evidence recorded. A second operator must attest to close this payout.",
+        "evidencePending": "Evidence awaiting attestation",
+        "evidenceSummary": "{{method}} to {{destination}}, reference {{reference}}",
+        "recordedBy": "Recorded by {{name}}",
+        "waitingAttestation": "You recorded this evidence, so another operator must attest it.",
+        "attestEvidence": "Attest and mark paid",
+        "attestDone": "Evidence attested. Payout marked paid.",
+        "withdrawEvidence": "Withdraw evidence",
+        "withdrawDone": "Payment evidence withdrawn.",
+        "evidenceRequired": "Enter both a destination and an external payment reference.",
+        "confirmAttest": "Attest that this external payment was made and mark the payout paid?",
+        "confirmWithdraw": "Withdraw this payment evidence? A corrected record can then be filed.",
         "pagerLabel": "Driver payout pages"
       }
     },
@@ -43284,6 +43328,21 @@
     "confirmRemove": "Remove this allow-list entry?",
     "removeAriaLabel": "Remove allow-list entry"
   },
+  "adminDiditStalled": {
+    "title": "Stalled identity verifications",
+    "subtitle": "Didit verifications still pending or in review after {{hours}} hours, oldest first.",
+    "loading": "Loading stalled verifications...",
+    "loadFailed": "We could not load stalled verifications.",
+    "empty": "No identity verifications are stalled past the threshold.",
+    "statusPending": "Pending",
+    "statusInReview": "In review",
+    "ageHours": "Waiting {{count}} hours",
+    "ageDays": "Waiting {{count}} days",
+    "ageUnknown": "Waiting time unknown",
+    "startedAt": "Started {{date}}",
+    "enforcementRequired": "Verification required",
+    "showing": "Showing {{shown}} of {{total}}"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Temporary password must be at least 12 characters.",
     "createFailed": "Failed to create account.",
@@ -48762,6 +48821,8 @@
     "email": "Email verified",
     "terms": "Terms accepted",
     "termsHelp": "We have no record of your terms acceptance. Review and accept the terms below to continue.",
+    "termsReackHelp": "The terms have been updated since you last accepted them. Review and accept the current terms to keep taking new work.",
+    "acceptUpdatedTerms": "Review and accept the updated terms",
     "acceptTerms": "Review and accept terms",
     "termsSaved": "Terms accepted",
     "profile": "Profile and contact details",
@@ -50917,6 +50978,8 @@
     "aftercare": "Aftercare instructions",
     "save": "Save work record",
     "completionHelp": "Saving a handover does not mark the job complete. Use the job completion action after reviewing the work.",
+    "frozenNote": "This job is finished, so the work record is locked. You can still add to the aftercare notes below; earlier text cannot be changed.",
+    "aftercareAppend": "Aftercare notes (additions only)",
     "notShared": "Nothing shared yet.",
     "updates": "Progress timeline",
     "newUpdate": "New progress update",
@@ -51384,7 +51447,12 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "Paid through",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "Card payment",
+      "railOffline": "Paid directly",
+      "railUnknown": "Payment method not recorded"
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -51411,7 +51479,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "The scheduled window for this job has ended, so arrival can no longer be recorded.",
+      "arrivalLate": "Arrival recorded. You checked in {{minutes}} minutes after the scheduled start."
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -51455,7 +51525,11 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "Heads up: that time currently conflicts with the helper's availability. The proposal was sent, but it cannot be accepted unless the time frees up.",
+      "unavailable": "The helper is not available at that time, so the new time was not accepted. Propose a different time.",
+      "dailyCapacity": "The helper has reached their daily booking limit for that day, so the new time was not accepted.",
+      "useAppointment": "This job now has a calendar appointment. Reschedule the appointment instead."
     },
     "handback": {
       "title": "Can't do this job?",
@@ -53489,11 +53563,6 @@
         "title": "Careers",
         "body": "Find a shift or a full-time role near you.",
         "short": "Careers"
-      },
-      "translator": {
-        "title": "Translator",
-        "body": "Translate conversations in real time.",
-        "short": "Translator"
       },
       "business_owner": {
         "title": "Business owner",

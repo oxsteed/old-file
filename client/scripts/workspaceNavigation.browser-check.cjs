@@ -91,7 +91,11 @@ test('workspace navigation defers inactive editors and remains usable during del
         assert.equal(await page.locator('.ox-navbar').count(), 1);
         assert.ok(await tabs.getByRole('button', { name: catalog.businessHub.tabOverview, exact: true }).isEnabled());
         await tabs.getByRole('button', { name: catalog.businessHub.tabOverview, exact: true }).click();
-        await page.locator('.bh-loading', { hasText: catalog.businessHub.rooms.loadingWorkspace }).waitFor({ state: 'hidden' });
+        // The retained profile panel stays mounted under `hidden` while its
+        // editor chunk loads, so its fallback remains in the DOM alongside
+        // any visible one; assert no loading status is visible instead of
+        // a strict single-element hidden wait.
+        await page.waitForFunction(text => ![...document.querySelectorAll('.bh-loading')].some(node => node.textContent.includes(text) && node.checkVisibility()), catalog.businessHub.rooms.loadingWorkspace);
         await tabs.getByRole('button', { name: catalog.businessHub.tabEditProfile, exact: true }).click();
         releaseProfile();
         await page.locator('.bpe-studio').waitFor();

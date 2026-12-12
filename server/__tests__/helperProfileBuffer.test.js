@@ -3,6 +3,7 @@
 const express = require('express');
 const request = require('supertest');
 const { mockQuery, resetMocks } = require('./setup');
+const { TERMS_CONFIG } = require('../constants/termsConfig');
 
 jest.mock('../middleware/auth', () => ({
   authenticate: (req, _res, next) => {
@@ -27,7 +28,7 @@ const helperProfileRoutes = require('../routes/helperProfile');
 const HELPER_USER = {
   id: 'helper-1', role: 'helper', is_active: true,
   id_verified: true, terms_accepted: true,
-  terms_accepted_at: new Date(), terms_version: 'test-v1',
+  terms_accepted_at: new Date(), terms_version: TERMS_CONFIG.terms_of_service.version,
   // G-1 (Emile decision, 2026-11-19): helper-profile routes run the full
   // gate, which now activates on identity + terms. The fixture keeps W-9,
   // fresh Didit, and Connect as a fully-provisioned helper; payout_setup

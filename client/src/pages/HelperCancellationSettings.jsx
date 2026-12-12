@@ -493,6 +493,9 @@ export default function HelperCancellationSettings() {
                 <Check size={16} aria-hidden="true" />
                 <p>{t('cancellationSettings.helperProtected')}</p>
               </div>
+              <div className="pcs-callout" role="note">
+                <p>{t('cancellationConfirm.feeCorrectionNotice')}</p>
+              </div>
             </div>
           )}
         </section>
