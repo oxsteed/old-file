@@ -16,6 +16,7 @@ router.get('/public/:businessId', scopeExempt('public-storefront'), controller.g
 router.post(
   '/public/:businessId',
   authenticate,
+  rejectImpersonated,
   upload.array('photos', 5),
   validateFileUpload,
   scopeExempt('public-intake'), controller.createRequest

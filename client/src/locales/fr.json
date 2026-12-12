@@ -33107,6 +33107,7 @@
       "ordersOn": "Le restaurant accepte les commandes",
       "paused": "Les commandes sont en pause",
       "pauseOrders": "Mettre les commandes en pause",
+      "pauseOpenOrdersConfirm": "Mettre en pause quand même ? {{count}} commandes ouvertes ne seront ni annulées ni remboursées et aucun avis ne sera envoyé aux clients. Utilisez la fermeture d'urgence dans la console des opérations pour les traiter et les prévenir.",
       "resumeOrders": "Reprendre les commandes",
       "soldOutItems": "Épuisé",
       "today": "Aujourd'hui",
@@ -52983,6 +52984,9 @@
       "customerNoticeHint": "Envoyé à chaque client ayant une commande ouverte.",
       "closeBlocked": "La fermeture est bloquée tant que chaque commande ouverte n’a pas de décision et que l’avis n’est pas rédigé.",
       "noticeSent": "Avis envoyé",
+      "launchNotReady": "Terminez toutes les vérifications avant de lancer cet emplacement.",
+      "cancelRefundPending": "Annulez et remboursez cette commande dans le centre de commandes. La fermeture seule ne la rembourse pas.",
+      "noticeUndeliverable": "Certaines commandes invitées n'ont ni téléphone ni courriel, donc l'avis de fermeture n'a pas pu leur être envoyé.",
       "suggested": "Suggéré",
       "disp": {
         "hand_off": "Remettre",

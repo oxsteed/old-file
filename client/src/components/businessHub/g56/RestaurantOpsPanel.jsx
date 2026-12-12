@@ -64,7 +64,7 @@ function ReadinessSection({ base, locationId, locations }) {
   const [hoursForm, setHoursForm] = useState({ on_date: '', closed: false, opens_at: '', closes_at: '', label: '' });
   const current = settings ?? s.data;
   if (!r.data) return r.errorText ? <p className="g56-error">{r.errorText}</p> : null;
-  const setCheck = (key, done) => r.send('post', `${base}/locations/${locationId}/checks/${key}`, { done });
+  const setCheck = (key, done) => r.send('post', `${base}/locations/${locationId}/readiness/${key}`, { done });
   const saveSettings = async (e) => {
     e.preventDefault();
     if (!current) return;
@@ -109,8 +109,11 @@ function ReadinessSection({ base, locationId, locations }) {
           </li>
         ))}
       </ul>
-      {!r.data.ready && (
-        <button type="button" disabled={r.busy} onClick={() => r.send('post', `${base}/locations/${locationId}/launch`, {})} data-track="ui.f17c022f60.2">{r.tr('launch')}</button>
+      {!r.data.launched_at && (
+        <>
+          <button type="button" disabled={r.busy || !r.data.ready} onClick={() => r.send('post', `${base}/locations/${locationId}/launch`, {})} data-track="ui.f17c022f60.2">{r.tr('launch')}</button>
+          {!r.data.ready && <p className="g56-muted">{r.tr('launchNotReady')}</p>}
+        </>
       )}
       <div className="g56-row">
         <label>{r.common('location')}
@@ -412,9 +415,9 @@ function TransfersSection({ base, locationId, locations }) {
               <td>
                 {row.status === 'requested' && (
                   <>
-                    <button type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decide`, { decision: 'accepted' })} data-track="ui.f17c022f60.18">{t.common('approve')}</button>
+                    <button type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decision`, { decision: 'accepted' })} data-track="ui.f17c022f60.18">{t.common('approve')}</button>
                     {' '}
-                    <button type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decide`, { decision: 'declined' })} data-track="ui.f17c022f60.19">{t.common('decline')}</button>
+                    <button type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decision`, { decision: 'declined' })} data-track="ui.f17c022f60.19">{t.common('decline')}</button>
                   </>
                 )}
               </td>
@@ -449,7 +452,7 @@ function ClosureSection({ base, locationId }) {
   const allDispositioned = openOrders.every((o) => dispFor(o).disposition);
   const close = async (e) => {
     e.preventDefault();
-    if (!notice.trim() || !allDispositioned) return;
+    if ((openOrders.length > 0 && !notice.trim()) || !allDispositioned) return;
     const dispositions = openOrders.map((o) => ({ order_id: Number(o.id), disposition: dispFor(o).disposition, note: dispFor(o).note.trim() || undefined }));
     const done = await c.send('post', `${base}/emergency-closures`, { location_id: Number(locationId), reason: form.reason, note: form.note.trim() || undefined, dispositions, customer_notice: notice.trim() });
     if (done) { setNotice(''); setDisps(null); }
@@ -462,9 +465,10 @@ function ClosureSection({ base, locationId }) {
         <>
           <p className="g56-muted">{c.tr('currentClosure')}: {closure.reason} · {c.time(closure.created_at)}</p>
           {closure.customer_notice_message && <p className="g56-muted">{c.tr('noticeSent')}: {closure.customer_notice_message}</p>}
+          {recorded.some((d) => d.notice_channel === 'undeliverable') && <p className="g56-muted">{c.tr('noticeUndeliverable')}</p>}
           {recorded.length > 0 && (
             <ul className="g56-list">{recorded.map((d) => (
-              <li key={d.id}>#{d.order_id} · {c.tr(`disp.${d.disposition}`)}{d.note ? ` · ${d.note}` : ''}{d.decided_by_name ? ` · ${d.decided_by_name}` : ''}</li>
+              <li key={d.id}>#{d.order_id} · {c.tr(`disp.${d.disposition}`)}{d.note ? ` · ${d.note}` : ''}{d.decided_by_name ? ` · ${d.decided_by_name}` : ''}{d.disposition === 'cancel' && d.order_status && !['cancelled', 'refunded'].includes(d.order_status) ? ` · ${c.tr('cancelRefundPending')}` : ''}</li>
             ))}</ul>
           )}
           {openOrders.length > 0 && (

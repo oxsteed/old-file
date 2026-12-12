@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const pool = require('../db');
+const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { AppError } = require('../middleware/errorHandler');
 // Canonical restaurant access gate (analytics scope model, Phase 1 Item 6).
 const { resolveRestaurantAccess } = require('../services/scopeModel');
@@ -2260,6 +2261,7 @@ exports.updatePublishing = async (req, res, next) => {
                 fulfillment_modes = COALESCE($5, fulfillment_modes),
                 prep_time_min = COALESCE($6, prep_time_min),
                 delivery_radius_meters = COALESCE($7, delivery_radius_meters),
+                service_area_radius_meters = COALESCE($7, service_area_radius_meters),
                 tax_rate_bps = COALESCE($8, tax_rate_bps),
                 service_fee_bps = COALESCE($9, service_fee_bps),
                 online_order_pause_reason = CASE WHEN $10 = TRUE THEN $11 ELSE online_order_pause_reason END,
@@ -4698,7 +4700,8 @@ exports.createPosOrder = async (req, res, next) => {
           lat,
           lng,
         };
-        if (Number(restaurantRow.delivery_radius_meters || 0) > 0) {
+        const deliveryRadiusMeters = resolveDeliveryRadiusMeters(restaurantRow);
+        if (deliveryRadiusMeters) {
           if (![restaurantRow.latitude, restaurantRow.longitude, lat, lng]
             .every((coordinate) => Number.isFinite(Number(coordinate)))) {
             throw new AppError('Delivery coordinates are required to verify the delivery area', 400, 'delivery_coordinates_required');
@@ -4716,19 +4719,15 @@ exports.createPosOrder = async (req, res, next) => {
               Number(lat),
               Number(lng)
             );
-          if (deliveryDistanceMeters > Number(restaurantRow.delivery_radius_meters)) {
+          if (deliveryDistanceMeters > deliveryRadiusMeters) {
             throw new AppError('Delivery address is outside this restaurant\'s delivery area', 409, 'outside_delivery_area', {
               deliveryDistanceMeters: Math.round(deliveryDistanceMeters),
-              deliveryRadiusMeters: Number(restaurantRow.delivery_radius_meters),
+              deliveryRadiusMeters,
             });
           }
           deliveryAddress.distanceMeters = Math.round(deliveryDistanceMeters);
         }
-        const publishedSettings = safeJson(restaurantRow.settings);
-        deliveryFeeCents = parseCents(
-          publishedSettings.deliveryFeeCents ?? publishedSettings.delivery_fee_cents,
-          'deliveryFeeCents'
-        );
+        deliveryFeeCents = resolveDeliveryFeeCents(restaurantRow);
       }
       // F-19: the tax is computed after every fee is known so taxable fees
       // (service/delivery, per the store's flags) price into the total.

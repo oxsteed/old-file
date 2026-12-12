@@ -526,7 +526,7 @@ async function decideTransfer(c, id, body) {
 }
 // 393-395 emergency closure, open order cleanup, reopening checklist
 async function openOrders(db, locationId) {
-  const { rows } = await db.query(`SELECT id, queue_number, status, fulfillment_type, scheduled_for, guest_name, total_cents, payment_status, customer_id FROM food_orders
+  const { rows } = await db.query(`SELECT id, queue_number, status, fulfillment_type, scheduled_for, guest_name, guest_phone, guest_email, pickup_contact_phone, total_cents, payment_status, customer_id FROM food_orders
     WHERE location_id=$1 AND status IN ('received','accepted','preparing','ready') ORDER BY created_at`, [locationId]);
   return rows.map(o => ({ ...o, suggested: o.status === 'ready' ? 'hand_off' : o.status === 'preparing' ? 'finish_or_transfer' : 'transfer_or_cancel' }));
 }
@@ -539,6 +539,43 @@ async function openOrders(db, locationId) {
 // still goes through the existing order flows. With no open orders there is
 // nothing to disposition and the close proceeds as before (a notice supplied
 // anyway is recorded).
+
+// G8 S1 (393): guest orders have no customer_id, so the in-app notice
+// never reached them. Use the contact channel the guest left on the
+// order, through the same SMS/email machinery as order-ready notices.
+// Returns the honest delivery state; 'undeliverable' means the order
+// carries no reachable guest channel, never a pretend send.
+async function notifyGuestClosure(order, locationName, notice, closureId) {
+  const queue = order.queue_number != null ? `#${order.queue_number}` : `#${order.id}`;
+  const body = `${locationName} is temporarily closed. Your order ${queue}: ${notice}`;
+  const phone = order.guest_phone || order.pickup_contact_phone;
+  try {
+    if (phone) {
+      const { sendDirectSMS } = require('../smsNotificationService');
+      const sent = await sendDirectSMS(phone, body, { notificationType: 'restaurant_closure_guest' });
+      if (sent) return { order_id: order.id, channel: 'sms', status: 'sent' };
+      if (!order.guest_email) return { order_id: order.id, channel: 'sms', status: 'failed' };
+    }
+    if (order.guest_email) {
+      const emailService = require('../emailService');
+      const escapeHtml = require('../../utils/escapeHtml');
+      const sent = await emailService.send({
+        to: order.guest_email,
+        subject: `${locationName} is temporarily closed (order ${queue})`,
+        html: `<p>${escapeHtml(body)}</p>`,
+        text: body,
+        idempotencyKey: `restaurant-closure-guest:${closureId}:${order.id}`,
+      });
+      return sent
+        ? { order_id: order.id, channel: 'email', status: 'sent' }
+        : { order_id: order.id, channel: 'email', status: 'failed' };
+    }
+  } catch {
+    return { order_id: order.id, channel: phone ? 'sms' : 'email', status: 'failed' };
+  }
+  return { order_id: order.id, channel: 'undeliverable', status: 'undeliverable' };
+}
+const stripGuestContact = (orders) => orders.map(({ guest_phone, guest_email, pickup_contact_phone, ...rest }) => rest);
 async function emergencyClose(c, body) {
   need(c, 'orders.manage');
   const l = await location(c, body?.location_id);
@@ -580,10 +617,24 @@ async function emergencyClose(c, body) {
   const { rows: staff } = await pool.query(`SELECT DISTINCT bm.member_id FROM restaurant_location_memberships lm JOIN business_members bm ON bm.id=lm.membership_id WHERE lm.location_id=$1 AND lm.status='active' AND bm.status='active'`, [l.id]);
   const people = new Set([...staff.map(s => String(s.member_id)), ...(await storeManagers(c, l.id)).map(String)]); people.delete(String(c.userId));
   for (const p of people) await notify(p, 'restaurant_location_emergency_closed', { location: l.name }, `restaurant_location_emergency_closed:${out.closure.id}:${p}`, url(c.restaurantId));
+  const notice_delivery = [];
   if (notice) for (const o of out.open_orders) {
-    if (o.customer_id && String(o.customer_id) !== String(c.userId)) await notify(o.customer_id, 'restaurant_closure_customer_notice', { queue: String(o.queue_number || o.id), location: l.name, message: notice }, `restaurant_closure_customer_notice:${out.closure.id}:${o.id}`, `/food/orders/${o.id}`);
+    if (o.customer_id) {
+      if (String(o.customer_id) !== String(c.userId)) {
+        const sent = await notify(o.customer_id, 'restaurant_closure_customer_notice', { queue: String(o.queue_number || o.id), location: l.name, message: notice }, `restaurant_closure_customer_notice:${out.closure.id}:${o.id}`, `/food/orders/${o.id}`);
+        notice_delivery.push({ order_id: o.id, channel: 'in_app', status: sent ? 'sent' : 'failed' });
+      }
+    } else {
+      notice_delivery.push(await notifyGuestClosure(o, l.name, notice, out.closure.id));
+    }
   }
-  return out;
+  // G8 S1: a 'cancel' disposition still does not cancel or refund; the
+  // refund leg cannot run inside this transaction (the existing cancel
+  // flow is the req/res order-status handler, which moves money through
+  // Stripe/wallet/credit inside its own transaction). Surface the orders
+  // that still need that flow instead of implying they were refunded.
+  const cancel_pending_order_ids = out.dispositions.filter(d => d.disposition === 'cancel').map(d => d.order_id);
+  return { ...out, open_orders: stripGuestContact(out.open_orders), notice_delivery, cancel_pending_order_ids };
 }
 async function currentClosure(c, locationId) {
   const l = await location(c, locationId);
@@ -592,9 +643,15 @@ async function currentClosure(c, locationId) {
   // close form can show them (and take dispositions + a notice) before the
   // pause is requested; D-436.
   const open = await openOrders(pool, l.id);
-  const { rows: dispositions } = cl ? await pool.query(`SELECT d.*, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS decided_by_name
-    FROM restaurant_closure_order_dispositions d LEFT JOIN users u ON u.id=d.decided_by WHERE d.closure_id=$1 ORDER BY d.decided_at`, [cl.id]) : { rows: [] };
-  return { location_id: l.id, closure: cl || null, open_orders: open, dispositions, reopen_keys: REOPEN_KEYS };
+  const { rows: dispositions } = cl ? await pool.query(`SELECT d.*, o.status AS order_status, o.payment_status AS order_payment_status,
+      CASE WHEN o.customer_id IS NOT NULL THEN 'in_app'
+           WHEN COALESCE(NULLIF(o.guest_phone,''), NULLIF(o.pickup_contact_phone,'')) IS NOT NULL THEN 'sms'
+           WHEN NULLIF(o.guest_email,'') IS NOT NULL THEN 'email'
+           ELSE 'undeliverable' END AS notice_channel,
+      NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS decided_by_name
+    FROM restaurant_closure_order_dispositions d JOIN food_orders o ON o.id=d.order_id
+    LEFT JOIN users u ON u.id=d.decided_by WHERE d.closure_id=$1 ORDER BY d.decided_at`, [cl.id]) : { rows: [] };
+  return { location_id: l.id, closure: cl || null, open_orders: stripGuestContact(open), dispositions, reopen_keys: REOPEN_KEYS };
 }
 async function setReopenCheck(c, locationId, key, body) {
   need(c, 'orders.manage');

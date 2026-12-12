@@ -33107,6 +33107,7 @@
       "ordersOn": "Restoran an ap aksepte kòmand",
       "paused": "Kòmand yo an poz",
       "pauseOrders": "Mete kòmand yo an poz",
+      "pauseOpenOrdersConfirm": "Mete an poz kanmenm? {{count}} kòmand louvri pap anile ni remèt lajan epi okenn avi pap voye bay kliyan yo. Itilize fèmti ijans nan konsòl operasyon an pou trete yo epi avèti yo.",
       "resumeOrders": "Reprann kòmand yo",
       "soldOutItems": "Vann nèt",
       "today": "Jodi a",
@@ -52983,6 +52984,9 @@
       "customerNoticeHint": "Voye bay tout kliyan ki gen yon kòmand louvri.",
       "closeBlocked": "Fèmti a bloke jiskaske tout kòmand louvri gen yon desizyon epi avi a ekri.",
       "noticeSent": "Avi voye",
+      "launchNotReady": "Fini tout verifikasyon yo anvan ou lanse lokal sa a.",
+      "cancelRefundPending": "Anile epi remèt lajan kòmand sa a nan sant kòmand la. Fèmen an sèlman pa remèt lajan an.",
+      "noticeUndeliverable": "Gen kòmand envite ki pa gen telefòn ni imèl, kidonk avi fèmti a pa t ka voye ba yo.",
       "suggested": "Sijere",
       "disp": {
         "hand_off": "Remèt",

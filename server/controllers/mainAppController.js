@@ -1,6 +1,7 @@
 'use strict';
 
 const pool = require('../db');
+const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { verifyPaymentRequestBusiness } = require('../services/paymentRequestBusiness');
 const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
 const slotEngine = require('../services/bookingSlotEngine');
@@ -552,9 +553,11 @@ async function queryPopularRestaurants(limit) {
             fr.temporarily_closed_until,
             COALESCE(fr.minimum_order_cents, 0)::int AS minimum_order_cents,
             COALESCE(fr.delivery_fee_cents, 0)::int AS delivery_fee_cents,
+            fr.settings,
             COALESCE(fr.currency_code, 'USD') AS currency_code,
             COALESCE(fr.accepts_online_orders, TRUE) AS accepts_online_orders,
             COALESCE(fr.fulfillment_modes, ARRAY['pickup']::text[]) AS fulfillment_modes,
+            fr.delivery_radius_meters,
             fr.service_area_radius_meters,
             COALESCE(fr.order_count, 0)::int AS order_count,
             fr.last_ordered_at,
@@ -618,14 +621,15 @@ async function queryPopularRestaurants(limit) {
     isAcceptingOrdersNow: Boolean(row.is_accepting_orders_now),
     temporarilyClosedUntil: row.temporarily_closed_until || null,
     minimumOrderCents: Number(row.minimum_order_cents || 0),
-    deliveryFeeCents: Number(row.delivery_fee_cents || 0),
+    deliveryFeeCents: resolveDeliveryFeeCents(row),
     currencyCode: row.currency_code || 'USD',
     acceptsOnlineOrders: Boolean(row.accepts_online_orders),
     isOrderable: Boolean(row.accepts_online_orders) && Boolean(row.is_accepting_orders_now),
     pickupEnabled: Array.isArray(row.fulfillment_modes) ? row.fulfillment_modes.includes('pickup') : true,
     deliveryEnabled: Array.isArray(row.fulfillment_modes) ? row.fulfillment_modes.includes('delivery') : false,
     dineInEnabled: Array.isArray(row.fulfillment_modes) ? row.fulfillment_modes.includes('dine_in') : false,
-    serviceAreaRadiusMeters: row.service_area_radius_meters === null ? null : Number(row.service_area_radius_meters),
+    serviceAreaRadiusMeters: resolveDeliveryRadiusMeters(row),
+    deliveryRadiusMeters: resolveDeliveryRadiusMeters(row),
     orderCount: Number(row.order_count || 0),
     lastOrderedAt: row.last_ordered_at || null,
     lastReviewedAt: row.last_reviewed_at || null,

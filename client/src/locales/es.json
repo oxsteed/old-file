@@ -33107,6 +33107,7 @@
       "ordersOn": "El restaurante está aceptando pedidos",
       "paused": "Los pedidos están en pausa",
       "pauseOrders": "Pausar pedidos",
+      "pauseOpenOrdersConfirm": "¿Pausar de todos modos? {{count}} pedidos abiertos no se cancelarán ni reembolsarán y no se enviará aviso a los clientes. Use el cierre de emergencia en la consola de operaciones para gestionarlos y avisarles.",
       "resumeOrders": "Reanudar pedidos",
       "soldOutItems": "Agotado",
       "today": "Hoy",
@@ -52983,6 +52984,9 @@
       "customerNoticeHint": "Se envía a cada cliente con un pedido abierto.",
       "closeBlocked": "El cierre está bloqueado hasta que cada pedido abierto tenga una disposición y el aviso esté escrito.",
       "noticeSent": "Aviso enviado",
+      "launchNotReady": "Complete todas las verificaciones antes de lanzar esta ubicación.",
+      "cancelRefundPending": "Cancele y reembolse este pedido en el centro de pedidos. Cerrar no lo reembolsa.",
+      "noticeUndeliverable": "Algunos pedidos de invitados no tienen teléfono ni correo, así que no se les pudo enviar el aviso de cierre.",
       "suggested": "Sugerido",
       "disp": {
         "hand_off": "Entregar",

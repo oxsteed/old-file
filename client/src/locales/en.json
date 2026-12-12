@@ -33107,6 +33107,7 @@
       "ordersOn": "Restaurant is accepting orders",
       "paused": "Ordering is paused",
       "pauseOrders": "Pause orders",
+      "pauseOpenOrdersConfirm": "Pause anyway? {{count}} open orders will not be cancelled or refunded and no customer notice will be sent. Use the emergency closure in the operations console to disposition and notify them.",
       "resumeOrders": "Resume orders",
       "soldOutItems": "Sold out",
       "today": "Today",
@@ -52983,6 +52984,9 @@
       "customerNoticeHint": "Sent to every customer with an open order.",
       "closeBlocked": "Close is blocked until every open order has a disposition and the customer notice is written.",
       "noticeSent": "Notice sent",
+      "launchNotReady": "Finish every readiness check before launching this location.",
+      "cancelRefundPending": "Cancel and refund this order in the order center. Closing alone does not refund it.",
+      "noticeUndeliverable": "Some guest orders have no phone or email on file, so the closure notice could not be sent to them.",
       "suggested": "Suggested",
       "disp": {
         "hand_off": "Hand off",
