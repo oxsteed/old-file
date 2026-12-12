@@ -14,7 +14,6 @@ import { filterNavItems } from '../utils/featureAccess';
 import { JOIN_TEAM_OPEN_EVENT, consumeJoinTeamAfterLogin } from '../utils/joinTeam';
 import { useSupportWorkspaceAccess } from '../hooks/useSupportWorkspaceAccess';
 import useAccessProjection from '../hooks/useAccessProjection';
-import { useIsMobile } from '../hooks/useIsMobile';
 import { getSiteLinks } from '../api/siteLinks';
 import { resolveVisitorLocation, FALLBACK_LOCATION } from '../utils/visitorLocation';
 import './Footer.css';
@@ -34,11 +33,14 @@ export default function Footer() {
   // the pill never shifts the layout while the browser position resolves.
   const [location, setLocation] = useState(FALLBACK_LOCATION);
   // Mobile footer (D-2010): at 720px and under each link group collapses
-  // behind its heading, closed by default, one open at a time. Desktop
-  // keeps the expanded groups with no toggle at all.
+  // behind its heading, closed by default, one open at a time. The
+  // breakpoint itself is CSS-only (Footer.css): a JS width state lags the
+  // media query on resize, so the page first laid out collapsed at tablet
+  // width and then grew ~520px when the state caught up, leaving a reader
+  // scrolled to the page end mid-footer with links under the fixed
+  // assistant launcher. CSS expands in the same layout pass as the
+  // breakpoint, so scroll position and clearance stay true.
   const [openGroup, setOpenGroup] = useState(null);
-  // 721 because the shared hook is width < breakpoint: true at 720 and under.
-  const isMobileFooter = useIsMobile(721);
 
   // After login, reopen Vortex with a token saved before sign-in, or open
   // the dialog for a visitor who tapped "Join a team with a code" while
@@ -175,21 +177,20 @@ export default function Footer() {
                 aria-labelledby={`${footerId}-${group.id}`}
               >
                 <h2 id={`${footerId}-${group.id}`} className="site-footer__heading">
-                  {isMobileFooter ? (
-                    <button
-                      type="button"
-                      className="site-footer__group-toggle"
-                      aria-expanded={open}
-                      aria-controls={`${footerId}-${group.id}-links`}
-                      aria-label={t('footer.groupLinks', { group: t(group.labelKey) })}
-                      onClick={() => setOpenGroup(open ? null : group.id)}
-                      data-track={`ui.footer.group_toggle_${group.id}`}
-                    >
-                      {t(group.labelKey)}
-                    </button>
-                  ) : t(group.labelKey)}
+                  <span className="site-footer__heading-label">{t(group.labelKey)}</span>
+                  <button
+                    type="button"
+                    className="site-footer__group-toggle"
+                    aria-expanded={open}
+                    aria-controls={`${footerId}-${group.id}-links`}
+                    aria-label={t('footer.groupLinks', { group: t(group.labelKey) })}
+                    onClick={() => setOpenGroup(open ? null : group.id)}
+                    data-track={`ui.footer.group_toggle_${group.id}`}
+                  >
+                    {t(group.labelKey)}
+                  </button>
                 </h2>
-                <div id={`${footerId}-${group.id}-links`} className="site-footer__group-links" hidden={isMobileFooter && !open}>
+                <div id={`${footerId}-${group.id}-links`} className="site-footer__group-links">
                   {group.links.map(item => (
                     <FooterLink
                       key={`${item.to}::${item.labelKey}`}

@@ -80,7 +80,7 @@ test('footer layouts, shared support access, cookie settings and preserved invit
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`no overflow ${language} ${width}`);
         const report=await page.locator('.site-footer').evaluate(footer=>{
           // Collapsed mobile groups (D-2010) keep their links in the DOM
-          // under `hidden`; only visible targets owe the 44px minimum.
+          // under display:none; only visible targets owe the 44px minimum.
           const nodes=[...footer.querySelectorAll('a,button')].filter(node=>node.checkVisibility());const launcher=document.querySelector('.qa-assistant').getBoundingClientRect();
           return {short:nodes.filter(node=>node.getBoundingClientRect().height<44).map(node=>node.textContent),
             covered:nodes.filter(node=>{const r=node.getBoundingClientRect();return r.left<launcher.right&&r.right>launcher.left&&r.top<launcher.bottom&&r.bottom>launcher.top;}).map(node=>node.textContent),
@@ -104,22 +104,24 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     await toggles.first().waitFor();
     assert.equal(await toggles.count(),6,'mobile footer groups collapse');
     assert.deepEqual(await toggles.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-expanded'))),Array(6).fill('false'),'groups closed by default');
-    assert.equal(await page.locator('.site-footer__group-links:not([hidden])').count(),0,'collapsed links hidden');
+    assert.equal(await page.locator('.site-footer__group-links:visible').count(),0,'collapsed links hidden');
     assert.equal(await page.getByRole('button',{name:'Account links',exact:true}).count(),1,'footer toggle name distinct from navbar Account');
     await page.getByRole('button',{name:'Account links',exact:true}).click();
-    assert.equal(await page.locator('.site-footer__group-links:not([hidden])').count(),1,'one group opens');
+    assert.equal(await page.locator('.site-footer__group-links:visible').count(),1,'one group opens');
     await toggles.first().click();
     assert.deepEqual(await toggles.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-expanded'))),['true','false','false','false','false','false'],'opening another group closes the first');
     await page.setViewportSize({width:1600,height:850});
-    await page.waitForFunction(()=>!document.querySelector('.site-footer__group-toggle'));
-    assert.equal(await toggles.count(),0,'desktop footer has no toggles');
-    assert.equal(await page.locator('.site-footer__group-links[hidden]').count(),0,'desktop groups expanded');
+    // CSS owns the breakpoint: the toggle stays in the DOM on desktop but
+    // display:none, so it is neither visible nor focusable there.
+    assert.equal(await page.locator('.site-footer__group-toggle:visible').count(),0,'desktop footer shows no toggles');
+    assert.equal(await page.locator('.site-footer__group-links:visible').count(),6,'desktop groups expanded');
     await page.evaluate(()=>window.configure({mode:'customer',userId:10}));
     await page.locator('.newsletter-signup__input').waitFor();
     // The mobile toggle clicks above are mouse input; restore keyboard
     // modality so :focus-visible outlines apply in the tab-order loop.
     await page.evaluate(()=>document.activeElement?.blur());await page.keyboard.press('Tab');
-    const footerTargets=page.locator('.site-footer a,.site-footer button,.site-footer input');
+    // Visible only: display:none toggles are not in the tab order.
+    const footerTargets=page.locator('.site-footer a:visible,.site-footer button:visible,.site-footer input:visible');
     await footerTargets.first().focus();
     for(let index=0;index<await footerTargets.count();index++){
       assert.equal(await footerTargets.nth(index).evaluate(node=>node===document.activeElement),true,'natural footer tab order');

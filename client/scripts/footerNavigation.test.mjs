@@ -105,10 +105,12 @@ test('mobile footer groups collapse behind heading toggles, desktop stays expand
   // One open group at a time, closed by default.
   assert.match(jsx, /const \[openGroup, setOpenGroup\] = useState\(null\)/);
   assert.match(jsx, /setOpenGroup\(open \? null : group\.id\)/);
-  // The toggle exists only at the mobile breakpoint; desktop renders the
-  // plain heading and never hides the links.
-  assert.match(jsx, /useIsMobile\(721\)/);
-  assert.match(jsx, /hidden=\{isMobileFooter && !open\}/);
+  // CSS owns the breakpoint: a JS width state lags the media query on
+  // resize and the footer grows under a reader scrolled to the page end,
+  // so no width hook and no JS-driven hidden attribute.
+  assert.doesNotMatch(jsx, /useIsMobile/);
+  assert.doesNotMatch(jsx, /hidden=\{/);
+  assert.match(jsx, /className="site-footer__heading-label"/);
   // Button semantics; the accessible name distinguishes the toggle from
   // same-named navbar buttons (Account) via footer.groupLinks.
   assert.match(jsx, /className="site-footer__group-toggle"\s*\n\s*aria-expanded=\{open\}\s*\n\s*aria-controls=\{`\$\{footerId\}-\$\{group\.id\}-links`\}\s*\n\s*aria-label=\{t\('footer\.groupLinks'/);
@@ -117,8 +119,11 @@ test('mobile footer groups collapse behind heading toggles, desktop stays expand
   // of layout, and the bottom row is outside the collapsible groups.
   const mobile = css.slice(css.indexOf('@media (max-width: 720px)'));
   assert.match(mobile, /\.site-footer__link-grid \{ grid-template-columns: 1fr;/);
-  assert.match(css, /\.site-footer__group-links\[hidden\] \{ display: none; \}/);
+  assert.match(mobile, /\.site-footer__group:not\(\.is-open\) \.site-footer__group-links \{ display: none; \}/);
+  assert.match(mobile, /\.site-footer__group-toggle \{ display: flex; \}/);
+  assert.match(mobile, /\.site-footer__heading-label \{ display: none; \}/);
+  assert.match(css, /\.site-footer__group-toggle \{\n  display: none;/);
   assert.match(css, /\.site-footer__group\.is-open \.site-footer__group-toggle::after \{ transform: rotate\(225deg\); \}/);
   assert.ok(jsx.indexOf('site-footer__bottom') > jsx.indexOf('site-footer__link-grid'));
-  assert.doesNotMatch(jsx.slice(jsx.indexOf('site-footer__bottom')), /hidden=\{isMobileFooter/);
+  assert.doesNotMatch(jsx.slice(jsx.indexOf('site-footer__bottom')), /group-toggle|group-links/);
 });
