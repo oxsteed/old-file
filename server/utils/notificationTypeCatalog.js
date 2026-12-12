@@ -30,6 +30,9 @@
 // this batch and the humanized key is unambiguous.
 const NOTIFICATION_TYPES = [
   { type: 'bid_accepted', group: 'work' },
+  // G4R-A1 (D-2015): losing-bidder outcome notices on hire and cancel.
+  { type: 'bid_not_selected', group: 'work' },
+  { type: 'bid_job_cancelled', group: 'work' },
   // Group 4 Slice B (164): 24h bid-expiry reminder from bidDeadlineNotices.
   { type: 'bid_deadline_reminder', group: 'work' },
   // Group 12 Slice 3e (625): franchise standard version change reminder.
@@ -190,6 +193,8 @@ const NOTIFICATION_TYPES = [
   { type: 'job_change_request_accepted', group: 'work' },
   { type: 'job_change_request_declined', group: 'work' },
   { type: 'helper_handover_updated', group: 'work' },
+  // G4R-B4 (D-2018): aftercare append after completion.
+  { type: 'helper_aftercare_updated', group: 'work' },
   { type: 'job_auto_cancelled', group: 'work' },
   { type: 'job_auto_cancel_warning', group: 'work' },
   { type: 'job_change_order_applied', group: 'work' },

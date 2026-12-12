@@ -35,6 +35,13 @@ async function helper(db, userId) {
   const decision = await access.can(userId, 'helper.offer_services', undefined, db);
   if (!decision.allowed) throw new AppError('Effective helper access required', 403, 'access_required');
 }
+// G4R-B4 (D-2018): the work record freezes at completion/closure. While
+// the job is accepted or in progress everything is writable; afterwards
+// the only write left is appending aftercare (enforced in save), so
+// progress updates, checklist, notes, handover and materials can no
+// longer be rewritten or re-notified after the fact.
+const WORK_WRITABLE_STATUSES = ['accepted', 'in_progress'];
+const AFTERCARE_APPEND_STATUSES = ['completed', 'closed'];
 async function jobFor(db, jobId, userId, write = false) {
   if (!UUID.test(jobId || '')) invalid();
   const { rows: [job] } = await db.query(
@@ -46,10 +53,15 @@ async function jobFor(db, jobId, userId, write = false) {
     if (String(job.assigned_helper_id) !== String(userId)) throw new AppError('Job not found', 404, 'not_found');
     await helper(db, userId);
   }
-  if (write && !['accepted', 'in_progress', 'completed', 'closed'].includes(job.status)) {
+  if (write && ![...WORK_WRITABLE_STATUSES, ...AFTERCARE_APPEND_STATUSES].includes(job.status)) {
     throw new AppError('Work record is read only', 409, 'work_read_only');
   }
   return job;
+}
+function assertWorkWritable(job) {
+  if (!WORK_WRITABLE_STATUSES.includes(job.status)) {
+    throw new AppError('Work record is read only', 409, 'work_read_only');
+  }
 }
 async function read(jobId, userId) {
   return withTransaction(pool, async db => {
@@ -65,7 +77,9 @@ async function read(jobId, userId) {
     return { work: {
       version: saved?.version || 0, handover: saved?.handover || '', aftercare: saved?.aftercare || '',
       ...(own ? { checklist: saved?.checklist || [], private_notes: saved?.private_notes || '' } : {}),
-    }, updates, materials, materials_total_cost_cents: materials.reduce((n, r) => n + Number(r.cost_cents || 0), 0), writable: own && ['accepted','in_progress','completed','closed'].includes(job.status) };
+    }, updates, materials, materials_total_cost_cents: materials.reduce((n, r) => n + Number(r.cost_cents || 0), 0),
+      writable: own && WORK_WRITABLE_STATUSES.includes(job.status),
+      aftercare_appendable: own && AFTERCARE_APPEND_STATUSES.includes(job.status) };
   }, 'helper_work_read');
 }
 async function save(jobId, userId, body) {
@@ -77,14 +91,33 @@ async function save(jobId, userId, body) {
   const outcome = await withTransaction(pool, async db => {
     const job = await jobFor(db, jobId, userId, true);
     await db.query('INSERT INTO helper_job_work (job_id,helper_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [jobId,userId]);
-    const { rows: [before] } = await db.query('SELECT handover FROM helper_job_work WHERE job_id=$1 AND helper_id=$2 FOR UPDATE', [jobId,userId]);
+    const { rows: [before] } = await db.query('SELECT checklist, private_notes, handover, aftercare FROM helper_job_work WHERE job_id=$1 AND helper_id=$2 FOR UPDATE', [jobId,userId]);
+    const frozen = AFTERCARE_APPEND_STATUSES.includes(job.status);
+    if (frozen) {
+      // G4R-B4 (D-2018): after completion/closure only an aftercare
+      // append may change the record. Checklist, private notes and
+      // handover must arrive byte-identical to what is stored, and the
+      // stored aftercare must be a prefix of the new text.
+      const sameChecklist = JSON.stringify(before?.checklist || []) === JSON.stringify(items);
+      const appendOnly = aftercare === (before?.aftercare || '')
+        || aftercare.startsWith(before?.aftercare || '');
+      if (!sameChecklist || notes !== (before?.private_notes || '')
+        || handover !== (before?.handover || '') || !appendOnly) {
+        throw new AppError('Work record is read only', 409, 'work_read_only');
+      }
+    }
     const { rows: [row] } = await db.query(`UPDATE helper_job_work SET checklist=$3,private_notes=$4,handover=$5,aftercare=$6,version=version+1,updated_at=NOW()
       WHERE job_id=$1 AND helper_id=$2 AND version=$7 RETURNING version`, [jobId,userId,JSON.stringify(items),notes,handover,aftercare,body.expectedVersion]);
     if (!row) throw new AppError('Work record changed; reload before saving',409,'work_version_conflict');
-    return { row, job, handoverChanged: !!handover && handover !== (before?.handover || '') };
+    return { row, job, frozen,
+      handoverChanged: !frozen && !!handover && handover !== (before?.handover || ''),
+      aftercareAppended: frozen && aftercare !== (before?.aftercare || '') };
   }, 'helper_work_save');
   if (outcome.handoverChanged) {
     await tellCustomer(outcome.job, 'helper_handover_updated', `helper-handover:${jobId}:${outcome.row.version}`, {});
+  }
+  if (outcome.aftercareAppended) {
+    await tellCustomer(outcome.job, 'helper_aftercare_updated', `helper-aftercare:${jobId}:${outcome.row.version}`, {});
   }
   return outcome.row;
 }
@@ -93,6 +126,7 @@ async function publish(jobId,userId,body) {
   if (!message || !UUID.test(body?.requestId || '')) invalid();
   const outcome = await withTransaction(pool, async db => {
     const job = await jobFor(db,jobId,userId,true);
+    assertWorkWritable(job);
     const { rows: [row] } = await db.query(`INSERT INTO helper_work_updates(job_id,helper_id,body,request_id) VALUES ($1,$2,$3,$4)
       ON CONFLICT (helper_id,request_id) DO NOTHING RETURNING id,body,created_at`,[jobId,userId,message,body.requestId]);
     if (row) return { row, job };
@@ -154,6 +188,7 @@ async function addMaterial(jobId, userId, body) {
   const note = body?.note == null || body.note === '' ? null : materialText(body.note, 300);
   return withTransaction(pool, async db => {
     const job = await jobFor(db, jobId, userId, true);
+    assertWorkWritable(job);
     const { rows: [{ n }] } = await db.query('SELECT COUNT(*)::int AS n FROM helper_job_work_materials WHERE job_id=$1', [job.id]);
     if (n >= 200) throw new AppError('Too many material lines on this job', 409, 'materials_limit');
     const { rows: [row] } = await db.query(
@@ -168,6 +203,10 @@ async function removeMaterial(jobId, userId, materialId) {
   if (!Number.isInteger(id) || id < 1) invalid();
   return withTransaction(pool, async db => {
     const job = await jobFor(db, jobId, userId);
+    // Lock the job row so a concurrent completion cannot slip between
+    // the freeze check and the delete; re-read the status under lock.
+    const { rows: [locked] } = await db.query('SELECT status FROM jobs WHERE id=$1 FOR UPDATE', [job.id]);
+    assertWorkWritable(locked || job);
     const { rows: [row] } = await db.query('SELECT * FROM helper_job_work_materials WHERE id=$1 AND job_id=$2', [id, job.id]);
     if (!row) throw new AppError('Material line not found', 404, 'not_found');
     if (String(row.recorded_by) !== String(userId) && String(job.client_id) !== String(userId)) {

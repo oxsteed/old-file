@@ -544,11 +544,17 @@ function JobDetailContent() {
   async function handleArrive() {
     setActionLoading(true);
     try {
-      await api.post(`/jobs/${id}/arrive`);
+      const { data } = await api.post(`/jobs/${id}/arrive`);
       fetchJob(id);
-      toast.success(t('jobDetail.arrivedRecorded'));
+      // G4R-B4 (D-2018): a late arrival is flagged, not hidden.
+      toast.success(data?.arrival?.late
+        ? t('helperG4.timeGuards.arrivalLate', { minutes: data.arrival.late_by_minutes })
+        : t('jobDetail.arrivedRecorded'));
     } catch (err) {
-      toast.error(err?.response?.data?.code === 'arrival_too_early' ? t('helperG4.timeGuards.arrivalTooEarly') : getErrorMessage(err));
+      const code = err?.response?.data?.code;
+      toast.error(code === 'arrival_too_early' ? t('helperG4.timeGuards.arrivalTooEarly')
+        : code === 'arrival_window_passed' ? t('helperG4.timeGuards.arrivalWindowPassed')
+        : getErrorMessage(err));
     } finally {
       setActionLoading(false);
     }

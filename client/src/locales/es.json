@@ -48788,6 +48788,8 @@
     "email": "Correo verificado",
     "terms": "Términos aceptados",
     "termsHelp": "No tenemos registro de tu aceptación de los términos. Revisa y acepta los términos a continuación para continuar.",
+    "termsReackHelp": "Los términos se actualizaron desde la última vez que los aceptaste. Revisa y acepta los términos actuales para seguir tomando trabajos nuevos.",
+    "acceptUpdatedTerms": "Revisar y aceptar los términos actualizados",
     "acceptTerms": "Revisar y aceptar los términos",
     "termsSaved": "Términos aceptados",
     "profile": "Perfil y datos de contacto",
@@ -50943,6 +50945,8 @@
     "aftercare": "Instrucciones de cuidados posteriores",
     "save": "Guardar registro",
     "completionHelp": "Guardar una entrega no completa el trabajo. Usa la acción de finalizar tras revisar el trabajo.",
+    "frozenNote": "Este trabajo terminó, así que el registro está bloqueado. Aún puedes agregar notas de cuidado posterior abajo; el texto anterior no se puede cambiar.",
+    "aftercareAppend": "Notas de cuidado posterior (solo agregados)",
     "notShared": "Aún no se ha compartido nada.",
     "updates": "Cronología del progreso",
     "newUpdate": "Nueva actualización de progreso",
@@ -51442,7 +51446,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "Puedes registrar tu llegada desde 2 horas antes del inicio programado.",
-      "noShowTooEarly": "Solo puedes reportar una ausencia después de la hora de inicio programada."
+      "noShowTooEarly": "Solo puedes reportar una ausencia después de la hora de inicio programada.",
+      "arrivalWindowPassed": "El horario programado de este trabajo ya terminó, así que ya no se puede registrar la llegada.",
+      "arrivalLate": "Llegada registrada. Llegaste {{minutes}} minutos después de la hora de inicio programada."
     },
     "endorsements": {
       "publicCount": "· {{count}} respaldos",
@@ -51486,7 +51492,11 @@
         "withdrawn": "Retirada",
         "superseded": "Reemplazada por una propuesta más reciente"
       },
-      "failed": "No funcionó. Revisa la hora e inténtalo de nuevo."
+      "failed": "No funcionó. Revisa la hora e inténtalo de nuevo.",
+      "availabilityWarning": "Atención: ese horario actualmente entra en conflicto con la disponibilidad del ayudante. La propuesta se envió, pero no podrá aceptarse a menos que el horario se libere.",
+      "unavailable": "El ayudante no está disponible en ese horario, así que el nuevo horario no se aceptó. Propón otro horario.",
+      "dailyCapacity": "El ayudante alcanzó su límite diario de reservas para ese día, así que el nuevo horario no se aceptó.",
+      "useAppointment": "Este trabajo ahora tiene una cita en el calendario. Reprograma la cita en su lugar."
     },
     "handback": {
       "title": "¿No puedes hacer este trabajo?",

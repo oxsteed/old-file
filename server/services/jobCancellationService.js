@@ -369,8 +369,33 @@ async function cancelJobTransaction({ jobId, actorId, actorKind = 'auto', reason
  * failure cannot turn a committed cancel into an error response.
  */
 async function finalizeJobCancellation(result) {
-  // Pre-acceptance: no fee/socket machinery (matches the user-facing flow)
+  // Pre-acceptance: no fee machinery. G4R-A1 (D-2015): every bidder whose
+  // bid the cancel rejected gets a persistent notification (idempotent per
+  // bid) plus the same socket nudge a hire sends, so an offline helper
+  // learns the job is gone without revisiting the page.
   if (result.type === 'pre_acceptance') {
+    const rejectedBids = result.rejectedBids || [];
+    try {
+      const { broadcastToUser } = require('./socketService');
+      for (const bid of rejectedBids) {
+        broadcastToUser(bid.helper_id, 'bid:updated', {
+          bidId: bid.id, jobId: result.job?.id, status: 'rejected',
+        });
+      }
+    } catch (socketErr) {
+      logger.warn('Failed to nudge bidders after pre-acceptance cancel', { error: socketErr.message });
+    }
+    try {
+      const { notifyRejectedBidders } = require('./rejectedBidNotifications');
+      await notifyRejectedBidders({
+        rejectedBids,
+        jobId: result.job?.id,
+        jobTitle: result.job?.title || null,
+        reason: 'cancelled',
+      });
+    } catch (notifErr) {
+      logger.warn('Failed to notify bidders after pre-acceptance cancel', { error: notifErr.message });
+    }
     return;
   }
 
