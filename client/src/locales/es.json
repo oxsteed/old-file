@@ -645,7 +645,7 @@
         },
         "lockedHint": "Funciones con licencia bloqueadas en solo con invitación hasta que se registre una licencia",
         "yes": "Sí",
-        "footnote": "35 sectores del mapa de sectores del 2 de diciembre. Un sector Público mantiene las funciones con licencia en solo con invitación hasta que se registre una licencia y un segundo administrador la apruebe. Las áreas solo para personal siguen ocultas a los clientes aunque estén activadas."
+        "footnote": "34 sectores del mapa de sectores del 2 de diciembre. Un sector Público mantiene las funciones con licencia en solo con invitación hasta que se registre una licencia y un segundo administrador la apruebe. Las áreas solo para personal siguen ocultas a los clientes aunque estén activadas."
       },
       "bulk": {
         "label": "Acciones masivas",
@@ -849,7 +849,6 @@
       "admin_ops": "Administración / equipo de operaciones",
       "discover": "Descubrir / buscar",
       "calendar": "Calendario / citas",
-      "translator": "Traductor",
       "device_kiosk": "Cuentas de dispositivo / quiosco",
       "vortex_network": "Vortex y red"
     },
@@ -886,7 +885,6 @@
       "admin_ops": "Admin, superadmin y equipo de operaciones",
       "discover": "Descubrimiento y búsqueda compartida",
       "calendar": "Calendario compartido y citas",
-      "translator": "Traducción en vivo",
       "device_kiosk": "Cuentas de dispositivo, quiosco e integración",
       "vortex_network": "Espacio Vortex y red de negocios"
     },
@@ -923,7 +921,6 @@
       "admin_ops": "Admin",
       "discover": "Descubrir",
       "calendar": "Calendario",
-      "translator": "Traductor",
       "device_kiosk": "Dispositivos",
       "vortex_network": "Red"
     },
@@ -960,7 +957,6 @@
       "admin_ops": "Administración del personal.",
       "discover": "Busca todo lo que hay cerca de ti.",
       "calendar": "Todas tus citas en un solo lugar.",
-      "translator": "Traduce conversaciones en tiempo real.",
       "device_kiosk": "Cuentas de dispositivo del personal.",
       "vortex_network": "Trabaja en toda tu red de negocios."
     },
@@ -18142,7 +18138,7 @@
     "pageTitle": "Elige Tu Plantilla de Perfil",
     "pageDescription": "Explora y activa una plantilla de perfil para personalizar como los clientes ven tu perfil.",
     "heading": "Plantillas de Perfil",
-    "subheading": "Elige una plantilla que represente mejor tu marca. Las plantillas premium dan a tu perfil una apariencia unica.",
+    "subheading": "Elige una plantilla que represente mejor tu marca. Todas las plantillas son gratis.",
     "currentTemplate": "Plantilla activa",
     "revertDefault": "Restaurar predeterminado",
     "backToHelperDash": "Volver al panel",
@@ -53567,11 +53563,6 @@
         "title": "Empleos",
         "body": "Encuentra un turno o un puesto de tiempo completo cerca de ti.",
         "short": "Empleos"
-      },
-      "translator": {
-        "title": "Traductor",
-        "body": "Traduce conversaciones en tiempo real.",
-        "short": "Traductor"
       },
       "business_owner": {
         "title": "Dueño de negocio",

@@ -70,8 +70,9 @@ beforeEach(() => {
 afterAll(() => { process.env = env; });
 
 describe('catalog', () => {
-  test('35 sectors, every feature mapped to a known sector', () => {
-    expect(SECTORS).toHaveLength(35);
+  test('34 sectors, every feature mapped to a known sector', () => {
+    expect(SECTORS).toHaveLength(34);
+    expect(SECTORS.map((s) => s.key)).not.toContain('translator');
     const keys = new Set(SECTORS.map((s) => s.key));
     for (const f of FEATURES) expect(keys.has(FEATURE_SECTOR[f.key])).toBe(true);
   });

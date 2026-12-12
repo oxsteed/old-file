@@ -317,7 +317,6 @@ const BeautyIntakeRequestPage = lazyWithRetry(() => import('./pages/BeautyIntake
 const CreativeIntakeRequestPage = lazyWithRetry(() => import('./pages/CreativeIntakeRequestPage'));
 const ProfessionalIntakeRequestPage = lazyWithRetry(() => import('./pages/ProfessionalIntakeRequestPage'));
 const ContinuityIntakeRequestPage = lazyWithRetry(() => import('./pages/ContinuityIntakeRequestPage'));
-const TranslatorWorkspacePage = lazyWithRetry(() => import('./pages/TranslatorWorkspacePage'));
 const InvestorDashboardPage = lazyWithRetry(() => import('./pages/InvestorDashboardPage'));
 const InvestmentsWorkspacePage = lazyWithRetry(() => import('./pages/InvestmentsWorkspacePage'));
 // OxSteed Invest (investor-facing participation surfaces; NOT the platform
@@ -646,7 +645,6 @@ export default function App() {
                     <Route path="/help/runner"             element={<Guarded><InventoryHelpCenterPage appKey="runner" /></Guarded>} />
                     <Route path="/help/:restaurantAppHelpSlug" element={<Guarded><InventoryHelpCenterPage /></Guarded>} />
                     <Route path="/learn"                   element={<Guarded><LearnModePage /></Guarded>} />
-                    <Route path="/translator"              element={<Guarded><TranslatorWorkspacePage /></Guarded>} />
                     <Route path="/about"                   element={<Guarded><AboutPage /></Guarded>} />
                     <Route path="/food-trucks"            element={<Guarded><FoodTrucksPage /></Guarded>} />
                     <Route path="/community"             element={<Guarded><CommunityPage /></Guarded>} />

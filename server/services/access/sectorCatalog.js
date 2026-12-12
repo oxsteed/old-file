@@ -3,7 +3,8 @@
 /**
  * Access control center: the sector layer above platform_features.
  *
- * The 35 sectors come from the 2026-12-02 sector map (one end-to-end journey
+ * The 34 sectors come from the 2026-12-02 sector map (the translator
+ * sector was deleted 2026-12-11; chat translation is shared plumbing) (one end-to-end journey
  * per kind of participant). The database (platform_sectors) owns each
  * sector's access level; this catalog owns what cannot live in a row: the
  * API prefixes and client routes that belong only to that sector, which
@@ -167,9 +168,6 @@ const RAW = [
     apiPrefixes: ['/api/calendar'],
     clientRoutes: ['/calendar'],
     navIcon: 'calendar',
-  }],
-  ['translator', 'business', {
-    clientRoutes: ['/translator'],
   }],
   ['device_kiosk', 'staff', { staffOnly: true }],
   ['vortex_network', 'business', {

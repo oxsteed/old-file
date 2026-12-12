@@ -187,7 +187,6 @@ const REDIRECT_PATTERNS = [
   /^\/discover(?:\/.*)?$/, // LAUNCH_ROUTE_REDIRECTS: /discover -> /jobs
   /^\/features(?:\/.*)?$/,
   /^\/hire(?:\/.*)?$/,
-  /^\/translator(?:\/.*)?$/,
   /^\/direct\/service-area(?:\/.*)?$/,
   /^\/orders\/[^/]+$/, // OrderIdRedirect to /food/orders/:id
   /^\/helpers\/public\/[^/]+$/, // LegacyHelperProfileRedirect to /helpers/:id

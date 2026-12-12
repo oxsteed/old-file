@@ -224,9 +224,6 @@ const LAUNCH_ROUTE_REDIRECTS = Object.freeze([
   // businesses, tools, products). While discoverEverything is off it
   // redirects to /jobs, the launched discovery surface.
   { prefix: '/discover', to: '/jobs', flag: 'discoverEverything' },
-  // No owning flag: translator has no launch key on either side, so this
-  // redirect stays unconditional until one is defined.
-  { prefix: '/translator', to: '/' },
   // Marketplace purchase path (2026-11-04 flip, Emile-authorized):
   // parameterized routes DO exist for these paths in App.jsx
   // (/cart/:cartId, /shared-cart/:shareToken, /checkout/:cartId), and the

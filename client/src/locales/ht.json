@@ -645,7 +645,7 @@
         },
         "lockedHint": "Fonksyon ki gen lisans yo rete bloke sou envitasyon jiskaske yo anrejistre yon lisans",
         "yes": "Wi",
-        "footnote": "35 sektè ki soti nan kat sektè 2 desanm nan. Yon sektè Piblik kenbe fonksyon ki gen lisans yo sou envitasyon jiskaske yo anrejistre yon lisans epi yon dezyèm admin apwouve. Espas pou anplwaye sèlman yo rete kache pou kliyan menm lè yo limen."
+        "footnote": "34 sektè ki soti nan kat sektè 2 desanm nan. Yon sektè Piblik kenbe fonksyon ki gen lisans yo sou envitasyon jiskaske yo anrejistre yon lisans epi yon dezyèm admin apwouve. Espas pou anplwaye sèlman yo rete kache pou kliyan menm lè yo limen."
       },
       "bulk": {
         "label": "Aksyon an gwo",
@@ -849,7 +849,6 @@
       "admin_ops": "Admin / ekip operasyon",
       "discover": "Dekouvri / chèche",
       "calendar": "Kalandriye / randevou",
-      "translator": "Tradiktè",
       "device_kiosk": "Kont aparèy / kyòs",
       "vortex_network": "Vortex ak rezo"
     },
@@ -886,7 +885,6 @@
       "admin_ops": "Admin, super-admin ak ekip operasyon",
       "discover": "Dekouvèt ak rechèch pataje",
       "calendar": "Kalandriye pataje ak randevou",
-      "translator": "Tradiksyon an dirèk",
       "device_kiosk": "Kont aparèy, kyòs ak entegrasyon",
       "vortex_network": "Espas Vortex ak rezo biznis"
     },
@@ -923,7 +921,6 @@
       "admin_ops": "Admin",
       "discover": "Dekouvri",
       "calendar": "Kalandriye",
-      "translator": "Tradiktè",
       "device_kiosk": "Aparèy",
       "vortex_network": "Rezo"
     },
@@ -960,7 +957,6 @@
       "admin_ops": "Administrasyon anplwaye.",
       "discover": "Chèche tout sa ki toupre w.",
       "calendar": "Tout randevou ou nan yon sèl kote.",
-      "translator": "Tradui konvèsasyon an tan reyèl.",
       "device_kiosk": "Kont aparèy anplwaye.",
       "vortex_network": "Travay nan tout rezo biznis ou."
     },
@@ -18142,7 +18138,7 @@
     "pageTitle": "Chwazi Modèl Pwofil Ou",
     "pageDescription": "Ekspore epi aktive yon modèl pwofil pou pèsonalize fason kliyan wè pwofil ou.",
     "heading": "Modèl Pwofil",
-    "subheading": "Chwazi yon modèl ki reprezante mye mak ou a. Modèl premium ba pwofil ou yon aparans inik.",
+    "subheading": "Chwazi yon modèl ki reprezante mye mak ou a. Tout modèl gratis.",
     "currentTemplate": "Modèl aktif",
     "revertDefault": "Retounen pa defò",
     "backToHelperDash": "Retounen nan tablo bò",
@@ -53567,11 +53563,6 @@
         "title": "Travay",
         "body": "Jwenn yon shift oswa yon travay aplentan toupre ou.",
         "short": "Travay"
-      },
-      "translator": {
-        "title": "Tradiktè",
-        "body": "Tradui konvèsasyon an tan reyèl.",
-        "short": "Tradiktè"
       },
       "business_owner": {
         "title": "Pwopriyetè biznis",
