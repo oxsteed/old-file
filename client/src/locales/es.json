@@ -51678,6 +51678,7 @@
       "date": "Fecha"
     },
     "errors": {
+      "self_approval_forbidden": "No puedes aprobar tu propia cotización. Otra persona debe aprobarla.",
       "saveError": "No se guardó. Inténtalo de nuevo.",
       "loadError": "Esta sección no se pudo cargar.",
       "noAccess": "No tienes acceso a esta sección.",
@@ -51990,7 +51991,20 @@
       },
       "approve": "Aprobar",
       "reject": "Rechazar",
-      "history": "Historial de políticas"
+      "history": "Historial de políticas",
+      "decline": "Declinar",
+      "reason": "Motivo (obligatorio para rechazar una cotización)",
+      "decisions": "Decisiones de aprobación",
+      "decisionsNone": "Aún no hay decisiones de aprobación.",
+      "decision": {
+        "approved": "Aprobado",
+        "declined": "Rechazado",
+        "rejected": "Rechazado"
+      },
+      "client": "Cliente",
+      "subtotal": "Subtotal",
+      "tax": "Impuesto",
+      "total": "Total"
     },
     "finance": {
       "title": "Finanzas",

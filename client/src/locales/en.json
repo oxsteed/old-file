@@ -51678,6 +51678,7 @@
       "date": "Date"
     },
     "errors": {
+      "self_approval_forbidden": "You cannot approve your own quote. Someone else must approve it.",
       "saveError": "That didn’t save. Try again.",
       "loadError": "This section couldn’t load.",
       "noAccess": "You don’t have access to this section.",
@@ -51990,7 +51991,20 @@
       },
       "approve": "Approve",
       "reject": "Reject",
-      "history": "Policy history"
+      "history": "Policy history",
+      "decline": "Decline",
+      "reason": "Reason (required to decline a quote)",
+      "decisions": "Approval decisions",
+      "decisionsNone": "No approval decisions yet.",
+      "decision": {
+        "approved": "Approved",
+        "declined": "Declined",
+        "rejected": "Rejected"
+      },
+      "client": "Client",
+      "subtotal": "Subtotal",
+      "tax": "Tax",
+      "total": "Total"
     },
     "finance": {
       "title": "Finance",

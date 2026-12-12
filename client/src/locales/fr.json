@@ -51678,6 +51678,7 @@
       "date": "Date"
     },
     "errors": {
+      "self_approval_forbidden": "Vous ne pouvez pas approuver votre propre devis. Une autre personne doit l’approuver.",
       "saveError": "L’enregistrement a échoué. Réessayez.",
       "loadError": "Cette section n’a pas pu se charger.",
       "noAccess": "Vous n’avez pas accès à cette section.",
@@ -51990,7 +51991,20 @@
       },
       "approve": "Approuver",
       "reject": "Refuser",
-      "history": "Historique des règles"
+      "history": "Historique des règles",
+      "decline": "Refuser",
+      "reason": "Motif (obligatoire pour refuser un devis)",
+      "decisions": "Décisions d’approbation",
+      "decisionsNone": "Aucune décision d’approbation pour le moment.",
+      "decision": {
+        "approved": "Approuvé",
+        "declined": "Refusé",
+        "rejected": "Refusé"
+      },
+      "client": "Client",
+      "subtotal": "Sous-total",
+      "tax": "Taxe",
+      "total": "Total"
     },
     "finance": {
       "title": "Finances",

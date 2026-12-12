@@ -51678,6 +51678,7 @@
       "date": "Dat"
     },
     "errors": {
+      "self_approval_forbidden": "Ou pa ka apwouve pwòp devi ou. Yon lòt moun dwe apwouve li.",
       "saveError": "Sa pa t anrejistre. Eseye ankò.",
       "loadError": "Seksyon sa a pa t ka chaje.",
       "noAccess": "Ou pa gen aksè nan seksyon sa a.",
@@ -51990,7 +51991,20 @@
       },
       "approve": "Apwouve",
       "reject": "Refize",
-      "history": "Istwa règ yo"
+      "history": "Istwa règ yo",
+      "decline": "Refize",
+      "reason": "Rezon (obligatwa pou refize yon devi)",
+      "decisions": "Desizyon apwobasyon",
+      "decisionsNone": "Pa gen desizyon apwobasyon ankò.",
+      "decision": {
+        "approved": "Apwouve",
+        "declined": "Refize",
+        "rejected": "Refize"
+      },
+      "client": "Kliyan",
+      "subtotal": "Soutotal",
+      "tax": "Taks",
+      "total": "Total"
     },
     "finance": {
       "title": "Finans",
