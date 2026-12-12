@@ -109,5 +109,13 @@ router.post('/me/shift-access/recover', authenticate, rejectImpersonated, send(r
 router.get('/:restaurantId/locations/:locationId/pickup-info', scopeExempt('public-storefront'), send(req => ops.pickupInfo(req.params.restaurantId, req.params.locationId)));
 router.get('/:restaurantId/locations/:locationId/pickup-slots', scopeExempt('public-storefront'), send(req => ops.slots(req.params.restaurantId, req.params.locationId, req.query.date)));
 router.post('/my/order-questions/:issueId', authenticate, rejectImpersonated, send(req => team.customerRespond({ userId: req.user.id }, req.params.issueId, req.body)));
+// G8-N7: a guest answers with the tracking token from their confirmation
+// link (hashed server-side, compared to the stored hash; never logged).
+const crypto = require('crypto');
+router.post('/tracked/order-questions/:issueId', send(req => {
+  const token = String(req.body?.tracking_token || '');
+  if (!token) { const e = new Error('not_found'); e.status = 404; e.code = 'not_found'; throw e; }
+  return team.customerRespond({ trackingTokenHash: crypto.createHash('sha256').update(token).digest('hex') }, req.params.issueId, req.body);
+}));
 
 module.exports = router;

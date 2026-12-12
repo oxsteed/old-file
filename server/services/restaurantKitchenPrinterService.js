@@ -4,6 +4,10 @@ async function enqueueKitchenPrinterJobs(client, {
   restaurantId,
   orderId,
   createdBy = null,
+  // NEW-2: an explicit reprint re-queues an already printed/failed job.
+  // The default enqueue stays idempotent so order creation never double
+  // prints; only a staff reprint action passes reprint: true.
+  reprint = false,
 }) {
   const { rows } = await client.query(
     `WITH default_station AS (
@@ -20,6 +24,9 @@ async function enqueueKitchenPrinterJobs(client, {
             fo.location_id AS order_location_id,
             foi.id AS order_item_id, foi.menu_item_id, foi.item_name, foi.quantity,
             foi.special_instructions,
+            COALESCE((SELECT json_agg(m.modifier_name ORDER BY m.id)
+                        FROM food_order_item_modifiers m
+                       WHERE m.order_item_id = foi.id), '[]'::json) AS modifiers,
             COALESCE(routed_station.id, default_station.id) AS station_id,
             station.name AS station_name,
             station.device_id
@@ -70,6 +77,7 @@ async function enqueueKitchenPrinterJobs(client, {
       name: row.item_name,
       quantity: row.quantity,
       specialInstructions: row.special_instructions,
+      modifiers: Array.isArray(row.modifiers) ? row.modifiers : [],
     });
   }
   const jobs = [];
@@ -88,6 +96,7 @@ async function enqueueKitchenPrinterJobs(client, {
        VALUES ($1,$2,$3,'kitchen_ticket',$4,$5,$6,$7)
        ON CONFLICT (restaurant_id, idempotency_key) WHERE idempotency_key IS NOT NULL
        DO UPDATE SET payload = EXCLUDED.payload, location_id = EXCLUDED.location_id, updated_at = NOW()
+         ${reprint ? ", status = 'queued', attempt_count = 0, error_message = NULL, printed_at = NULL, claimed_by_device_id = NULL, claimed_at = NULL" : ''}
        RETURNING *`,
       [restaurantId, group.stationId, orderId, JSON.stringify(group), createdBy, idempotencyKey, group.order.locationId]
     );

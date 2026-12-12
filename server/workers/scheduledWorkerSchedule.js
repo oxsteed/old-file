@@ -159,6 +159,14 @@ function buildSchedule() {
     // minute. Each pass is fenced and claims rows with SKIP LOCKED, so
     // replicas never double-send; the thread-load due-check in
     // getMessages is the backstop when the worker is down.
+    // cons G8-2: drain the support-case notification outbox (was insert-only).
+    ['restaurantSupportCaseNotifications',
+      (options) => require('../services/restaurantSupportNotificationDispatch').dispatchPendingCaseNotifications(options),
+      60 * 1000, { limit: 50 }],
+    // G8-15: alert managers when an order crosses its promised time.
+    ['restaurantLateOrderAlerts',
+      (options) => require('../services/restaurantLateOrderAlerts').sweepLateOrders(options),
+      60 * 1000, { limit: 100 }],
     ['deliverScheduledMessages',
       (options) => require('../services/scheduledMessageDelivery')
         .deliverDueScheduledMessages(require('../db'), options),

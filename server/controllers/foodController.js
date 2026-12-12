@@ -5452,10 +5452,26 @@ exports.updateOrderStatus = async (req, res, next) => {
       const kitchenPrep = restaurant.settings?.kitchenPrep || restaurant.settings?.kitchen_prep || {};
       const qualityCheckRequired = kitchenPrep.requireQualityCheck !== false
         && kitchenPrep.require_quality_check !== false;
-      // Older POS/Kitchen clients only send a status. Keep that contract working
-      // while the explicit KDS action opts into the stricter item/QC gate.
-      const enforceKitchenReadiness = status === 'ready'
+      // cons G8-12 / D-2057: once the kitchen workflow is engaged (any
+      // item touched on the KDS, or the order sent to quality check), the
+      // item/QC gate applies to every staff transition to ready, whichever
+      // surface sends it; order-center Advance can no longer bypass it by
+      // omitting the action. A counter/POS order whose items were never
+      // touched keeps the plain Advance path, so non-KDS restaurants are
+      // not stranded. The explicit mark_ready action always enforces.
+      let enforceKitchenReadiness = status === 'ready'
         && (action === 'mark_ready' || req.body.enforceKitchenReadiness === true);
+      if (status === 'ready' && !enforceKitchenReadiness) {
+        const { rows: [engaged] } = await client.query(
+          `SELECT (fo.kitchen_stage = 'quality_check'
+                   OR EXISTS (SELECT 1 FROM food_order_items foi
+                               WHERE foi.order_id = fo.id
+                                 AND foi.kitchen_status <> 'queued')) AS engaged
+             FROM food_orders fo WHERE fo.id = $1 AND fo.restaurant_id = $2`,
+          [orderId, restaurantId]
+        );
+        enforceKitchenReadiness = engaged?.engaged === true;
+      }
       const { rows: [order] } = await client.query(
         `WITH current AS (
            SELECT * FROM food_orders

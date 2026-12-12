@@ -4299,7 +4299,10 @@ exports.listPosOrders = async (req, res, next) => {
                 'seatNumber', foi.seat_number,
                 'kitchenStatus', foi.kitchen_status,
                 'stationLabel', foi.station_label,
-                'specialInstructions', foi.special_instructions
+                'specialInstructions', foi.special_instructions,
+                'modifiers', COALESCE((SELECT json_agg(m.modifier_name ORDER BY m.id)
+                                         FROM food_order_item_modifiers m
+                                        WHERE m.order_item_id = foi.id), '[]'::json)
               ) ORDER BY foi.course_number, foi.id) FILTER (WHERE foi.id IS NOT NULL), '[]') AS items
          FROM food_orders fo
          LEFT JOIN food_order_items foi ON foi.order_id = fo.id
@@ -8007,7 +8010,8 @@ exports.getKitchenFeed = async (req, res, next) => {
       locationFilter = `AND fo.location_id = ANY($${params.length}::bigint[])`;
     }
     const { rows: orders } = await pool.query(
-      `SELECT fo.id, fo.restaurant_id, fo.business_id, fo.order_source,
+      `SELECT fo.id, fo.restaurant_id, fo.business_id, fo.order_source, fo.location_id,
+              (SELECT rl.name FROM restaurant_locations rl WHERE rl.id = fo.location_id) AS location_name,
               fo.fulfillment_type, fo.status, fo.payment_status,
               fo.currency_code, fo.table_label, fo.table_id, fo.covers, fo.queue_number,
               fo.promised_at, fo.created_at, fo.updated_at,
@@ -8276,6 +8280,27 @@ exports.performKitchenItemAction = async (req, res, next) => {
       );
       return { item, order, event, replayed: false };
     });
+    // G8-7: a Problem flag escalates to the store managers, not just a
+    // status color on the board. Best effort, post-commit, idempotent.
+    if (action === 'problem' && !result.replayed) {
+      try {
+        const { notify } = require('../services/businessOwner/common');
+        const { rows: managers } = await pool.query(
+          `SELECT b.user_id FROM businesses b JOIN food_restaurants fr ON fr.business_id = b.id AND fr.id = $1
+           UNION SELECT bm.member_id FROM business_members bm
+             JOIN food_restaurants fr ON fr.business_id = bm.business_id AND fr.id = $1
+            WHERE bm.status = 'active' AND bm.member_id IS NOT NULL AND bm.role IN ('manager','owner')`,
+          [restaurantId]
+        );
+        for (const m of managers) {
+          if (String(m.user_id) === String(req.user?.id)) continue;
+          await notify(m.user_id, 'restaurant_order_issue_escalated',
+            { queue: String(result.order?.queue_number || result.order?.id || '') },
+            `restaurant_kitchen_problem:${result.event.id}:${m.user_id}`,
+            `/restaurants/${restaurantId}/portal?tab=kitchen`);
+        }
+      } catch { /* the problem state itself is already committed */ }
+    }
     broadcastRestaurant(restaurant, 'food:kitchen:item:action', {
       ...result,
       restaurantId,
@@ -8606,6 +8631,27 @@ exports.upsertKitchenStation = async (req, res, next) => {
     if (locationScope.mode === 'assigned') {
       if (!locationId || !locationScope.location_ids.includes(locationId)) {
         throw new AppError('You do not have access to this store', 403, 'location_scope_forbidden');
+      }
+    }
+    // Item 440 / D-2055: reactivating an inactive station is a reopening,
+    // not a bare flag flip. It requires the reopening checklist (cleaned,
+    // tested, temperature ok, staffed) attested in the same request; a
+    // brand-new station and edits to an already-active station do not.
+    const wantsActive = req.body.isActive !== false && req.body.is_active !== false;
+    if (wantsActive) {
+      const { rows: [existingStation] } = await pool.query(
+        'SELECT id, is_active FROM restaurant_kitchen_stations WHERE restaurant_id = $1 AND name = $2',
+        [restaurantId, name]
+      );
+      if (existingStation && !existingStation.is_active) {
+        const checks = req.body.reopeningChecks || req.body.reopening_checks || {};
+        const missing = ['cleaned', 'tested', 'temperature_ok', 'staffed'].filter((k) => checks[k] !== true);
+        if (missing.length) {
+          throw new AppError(
+            `Complete the station reopening check before reactivating: ${missing.join(', ')}`,
+            409, 'station_reopening_checks_incomplete', { missing }
+          );
+        }
       }
     }
     const { rows: [station] } = await pool.query(

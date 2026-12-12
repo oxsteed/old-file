@@ -295,6 +295,10 @@ const businessTeamNotifications = {
     title: t('Incident assigned', 'Incidente asignado', 'Incident attribué', 'Ensidan asiyen', 'تم إسناد حادث'),
     body: t('You own the follow-up for {title}.', 'Tienes el seguimiento de {title}.', 'Vous êtes responsable du suivi de {title}.', 'Ou responsab swivi {title}.', 'أنت مسؤول عن متابعة {title}.'),
   },
+  restaurant_support_case_update: {
+    title: t('Support case update', 'Actualización del caso de soporte', 'Mise à jour du dossier', 'Mizajou dosye sipò', 'تحديث حالة الدعم'),
+    body: t('There is an update on a restaurant support case.', 'Hay una actualización en un caso de soporte del restaurante.', 'Il y a une mise à jour sur un dossier de support du restaurant.', 'Gen yon mizajou sou yon dosye sipò restoran.', 'يوجد تحديث في حالة دعم مطعم.'),
+  },
   restaurant_access_change_handoff: {
     title: t('Shift ended by access change', 'Turno cerrado por cambio de acceso', 'Service terminé suite à un changement d’accès', 'Chif fini akoz chanjman aksè', 'انتهت الوردية بسبب تغيير الصلاحيات'),
     body: t('A teammate lost access to {location}; their tickets were released.', 'Un compañero perdió acceso a {location}; sus tickets se liberaron.', 'Un collègue a perdu l’accès à {location} ; ses tickets ont été libérés.', 'Yon kolèg pèdi aksè nan {location}; tikè l yo lage.', 'فقد زميل الوصول إلى {location}؛ تم تحرير تذاكره.'),
