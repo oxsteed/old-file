@@ -53,7 +53,11 @@ function renderKitchenTicket(payload = {}) {
   const itemLines = items.map((item) => ({
     qty: item.quantity || 0,
     name: item.name || 'Item',
-    amount: item.specialInstructions ? `\n  ${item.specialInstructions}` : '',
+    // G8-5: modifier choices (e.g. no peanuts) print with the item.
+    amount: [
+      ...(Array.isArray(item.modifiers) ? item.modifiers.map((m) => `\n  + ${m}`) : []),
+      item.specialInstructions ? `\n  ${item.specialInstructions}` : '',
+    ].join(''),
   }));
   return buildReceipt({
     headerLines: [payload.stationName || 'KITCHEN'],

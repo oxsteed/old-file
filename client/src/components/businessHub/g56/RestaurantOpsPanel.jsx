@@ -45,6 +45,7 @@ export default function RestaurantOpsPanel({ restaurantId }) {
           <MenuSection base={base} locationId={selected} restaurantId={restaurantId} />
           <MenuImportSection base={base} />
           <DowntimeSection base={base} locationId={selected} restaurantId={restaurantId} />
+          <StationsSection restaurantId={restaurantId} locationId={selected} />
           <TransfersSection base={base} restaurantId={restaurantId} locationId={selected} locations={locations} />
           <ClosureSection base={base} locationId={selected} />
           <PackageLabelSection restaurantId={restaurantId} locationId={selected} />
@@ -448,6 +449,50 @@ function DowntimeSection({ base, locationId, restaurantId }) {
         </fieldset>
         <button type="submit" disabled={d.busy || !form.equipment.trim()} data-track="ui.f17c022f60.17">{d.tr('reportDowntime')}</button>
       </form>
+    </div>
+  );
+}
+
+const STATION_REOPEN_CHECKS = ['cleaned', 'tested', 'temperature_ok', 'staffed'];
+
+// Item 440: station list with close and reopen. Reopening an inactive
+// station requires the reopening checklist, attested per station; the
+// server refuses the flip without it (409).
+function StationsSection({ restaurantId, locationId }) {
+  const p = useBizG56(`/restaurants/${restaurantId}/kitchen/stations`, 'ops');
+  const [checks, setChecks] = useState({});
+  const stations = (p.data?.stations || []).filter((st) => !st.location_id || String(st.location_id) === String(locationId));
+  const toggle = async (st) => {
+    const body = { name: st.name, location_id: st.location_id || Number(locationId), is_active: !st.is_active };
+    if (!st.is_active) body.reopening_checks = Object.fromEntries(STATION_REOPEN_CHECKS.map((k) => [k, Boolean(checks[`${st.id}:${k}`])]));
+    await p.send('post', `/restaurants/${restaurantId}/kitchen/stations`, body);
+  };
+  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  return (
+    <div>
+      <h4>{p.tr('stations')}</h4>
+      <Notice p={p} />
+      {stations.length === 0 ? <p>{p.common('empty')}</p> : (
+        <ul className="g56-list">{stations.map((st) => {
+          const allChecked = STATION_REOPEN_CHECKS.every((k) => checks[`${st.id}:${k}`]);
+          return (
+            <li key={st.id}>
+              {st.name} · {st.is_active ? p.tr('stationActive') : p.tr('stationInactive')}
+              {!st.is_active && STATION_REOPEN_CHECKS.map((k) => (
+                <label key={k}>
+                  {' '}<input type="checkbox" checked={Boolean(checks[`${st.id}:${k}`])}
+                    onChange={(e) => setChecks({ ...checks, [`${st.id}:${k}`]: e.target.checked })} data-track="ui.f17c022f60.41" />
+                  {' '}{p.tr(`stationCheck.${k}`)}
+                </label>
+              ))}
+              {' '}<button type="button" disabled={p.busy || (!st.is_active && !allChecked)} onClick={() => toggle(st)} data-track="ui.f17c022f60.42">
+                {st.is_active ? p.tr('closeStation') : p.tr('reopenStation')}
+              </button>
+            </li>
+          );
+        })}</ul>
+      )}
+      <p className="g56-muted">{p.tr('stationReopenHint')}</p>
     </div>
   );
 }

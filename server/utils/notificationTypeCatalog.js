@@ -714,6 +714,7 @@ const NOTIFICATION_TYPES = [
   { type: 'restaurant_order_late', group: 'work' },
   { type: 'restaurant_incident_assigned', group: 'work' },
   { type: 'restaurant_access_change_handoff', group: 'work' },
+  { type: 'restaurant_support_case_update', group: 'support' },
   // <<< Groups 5-6
   { type: 'lender_funds_confirmed', group: 'payments' },
   { type: 'lender_payout_released', group: 'payments' },

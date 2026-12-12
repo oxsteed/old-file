@@ -8,7 +8,7 @@ import toast from 'react-hot-toast';
 import { UtensilsCrossed } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
 import api from '../../api/axios';
-import { getFoodRestaurant, formatFoodMoney, listRestaurantTables } from '../../api/food';
+import { getFoodRestaurant, formatFoodMoney, listRestaurantTables, updateFoodMenuItem } from '../../api/food';
 import { FoodBrand } from './foodShared';
 import { isNetworkFailure, usePosSync } from './usePosSync';
 import { clearPersistedCheckout, readPersistedCheckout, writePersistedCheckout } from './posCheckoutPersistence';
@@ -490,6 +490,18 @@ export default function RestaurantPOSPage() {
       .catch(() => {});
   }, [load, restaurantId]);
 
+  // G8-27: quick-86 from POS, where counter staff learn an item is out.
+  const quick86 = async (item) => {
+    if (!window.confirm(t('food.kds.quick86Confirm', { item: item.name }))) return;
+    try {
+      await updateFoodMenuItem(restaurantId, item.id, { isAvailable: false });
+      toast.success(t('food.kds.quick86Done'));
+      load();
+    } catch {
+      toast.error(t('food.common.loadError'));
+    }
+  };
+
   const handleItemClick = (item) => {
     if (!item.is_available) return;
     if ((item.modifierGroups || []).length > 0) {
@@ -929,17 +941,23 @@ export default function RestaurantPOSPage() {
                 <EmptyState icon={UtensilsCrossed} title={t('food.pos.noItems')} />
               )}
               {visibleItems.map((item) => (
-                <button
-                  key={item.id}
-                  className={`fd-pos-item${!item.is_available ? ' fd-unavailable' : ''}`}
-                  onClick={() => handleItemClick(item)}
-                  disabled={!item.is_available} data-track="ui.c952aceb7c.12"
-                >
-                  {item.image_url && <img src={item.image_url} alt={item.name} className="fd-pos-item-img" />}
-                  <span className="fd-pos-item-name">{item.name}</span>
-                  <span className="fd-price">{formatFoodMoney(item.price_cents, currency)}</span>
-                  {!item.is_available && <span className="fd-pos-item-unavail">{t('food.pos.soldOut')}</span>}
-                </button>
+                <span key={item.id} className="fd-pos-item-wrap">
+                  <button
+                    className={`fd-pos-item${!item.is_available ? ' fd-unavailable' : ''}`}
+                    onClick={() => handleItemClick(item)}
+                    disabled={!item.is_available} data-track="ui.c952aceb7c.12"
+                  >
+                    {item.image_url && <img src={item.image_url} alt={item.name} className="fd-pos-item-img" />}
+                    <span className="fd-pos-item-name">{item.name}</span>
+                    <span className="fd-price">{formatFoodMoney(item.price_cents, currency)}</span>
+                    {!item.is_available && <span className="fd-pos-item-unavail">{t('food.pos.soldOut')}</span>}
+                  </button>
+                  {item.is_available && (
+                    <button type="button" className="fd-pos-86" onClick={() => quick86(item)} data-track="ui.c952aceb7c.30">
+                      {t('food.kds.quick86')}
+                    </button>
+                  )}
+                </span>
               ))}
             </div>
           </aside>
