@@ -73,6 +73,13 @@ export default function FoodOrderConfirmation({
         <p className="fd-ready-callout">{t('food.order.readyForPickup')}</p>
       )}
 
+      {order.fulfillment_type === 'pickup' && order.pickup_code && !['completed', 'cancelled', 'refunded'].includes(order.status) && (
+        <p className="fd-pickup-code">
+          {t('food.order.pickupCode')}: <strong dir="ltr">{order.pickup_code}</strong>
+          {' '}{t('food.order.pickupCodeHint')}
+        </p>
+      )}
+
       <p className="fd-pay-note">{t('food.order.payInStoreNote')}</p>
       <p>
         {t('food.order.total')}: <strong>{formatFoodMoney(order.total_cents, currency)}</strong>

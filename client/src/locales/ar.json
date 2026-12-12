@@ -32123,7 +32123,9 @@
       "submitReview": "إرسال التقييم",
       "reviewThanks": "شكرًا على تقييمك!",
       "reviewError": "تعذر حفظ تقييمك. يرجى المحاولة مرة أخرى.",
-      "reviewDeleted": "تم حذف تقييمك."
+      "reviewDeleted": "تم حذف تقييمك.",
+      "pickupCode": "رمز الاستلام",
+      "pickupCodeHint": "اعرض هذا الرمز عند استلام طلبك."
     },
     "status": {
       "received": "مستلم",
@@ -32151,7 +32153,9 @@
       "reviewThanks": "شكرًا لملاحظاتك.",
       "reviewPlaceholder": "كيف كان طلبك؟",
       "reviewSubmit": "إرسال التقييم",
-      "reviewDelete": "حذف التقييم"
+      "reviewDelete": "حذف التقييم",
+      "pickupCode": "رمز الاستلام",
+      "pickupCodeHint": "اعرض هذا الرمز عند استلام طلبك."
     },
     "payment": {
       "paid": "مدفوع",
@@ -32677,7 +32681,9 @@
       "suspendedNotice": "هذا المطعم موقوف. الطلبات معطّلة حتى إعادة تفعيله.",
       "posShiftCloseError": "تعذّر إغلاق وردية نقاط البيع.",
       "csvFailedSummary": "{{count}} صف فشل: {{rows}}",
-      "csvImportedPartial": "تم استيراد {{count}} عنصر ونشره.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "تم استيراد {{count}} عنصر ونشره.{{failed}}{{skipped}}{{truncated}}",
+      "pickupCodePrompt": "أدخل رمز استلام العميل. اتركه فارغا فقط لتجاوز المدير:",
+      "pickupOverridePrompt": "تجاوز المدير: لماذا يكتمل هذا الاستلام بدون الرمز؟"
     },
     "onboarding": {
       "eyebrow": "ليلة الافتتاح",
@@ -32796,7 +32802,8 @@
           "late": "متأخر",
           "watch": "يقترب من التأخير"
         }
-      }
+      },
+      "pickupCodePrompt": "أدخل رمز استلام العميل لإكمال التسليم:"
     },
     "queue": {
       "preparing": "قيد التحضير",
@@ -33118,6 +33125,7 @@
       "ordersOn": "المطعم يقبل الطلبات",
       "paused": "الطلبات متوقفة مؤقتًا",
       "pauseOrders": "إيقاف الطلبات مؤقتًا",
+      "pauseOpenOrdersConfirm": "الإيقاف المؤقت على أي حال؟ لن يتم إلغاء {{count}} من الطلبات المفتوحة أو استرداد قيمتها ولن يُرسل إشعار للعملاء. استخدم الإغلاق الطارئ في وحدة تحكم العمليات لمعالجتها وإشعارهم.",
       "resumeOrders": "استئناف الطلبات",
       "soldOutItems": "نفد",
       "today": "اليوم",
@@ -51913,7 +51921,13 @@
       "schedule_inactive": "هذا الجدول غير نشط.",
       "sla_not_alerted": "لم يتم إرسال أول تنبيه لاتفاقية مستوى الخدمة بعد.",
       "work_order_number_conflict": "رقم أمر العمل مستخدم بالفعل. حاول مرة أخرى.",
-      "turnover_request_wrong_property": "هذا الطلب يخص عقارًا آخر."
+      "turnover_request_wrong_property": "هذا الطلب يخص عقارًا آخر.",
+      "pickup_code_locked": "رمز الاستلام مقفل. يجب على المدير إعادة تعيينه أو تجاوز التسليم.",
+      "pickup_code_required": "تحقق من رمز استلام العميل أولا.",
+      "no_pickup_code": "لا يوجد رمز استلام لهذا الطلب.",
+      "pickup_code_already_verified": "تم التحقق من رمز الاستلام بالفعل.",
+      "handoff_required": "سلّم طلباتك المفتوحة قبل إنهاء ورديتك.",
+      "teammate_not_on_shift": "هذا الزميل ليس في الوردية في هذا المتجر."
     },
     "launch": {
       "title": "حالة الإطلاق",
@@ -53038,7 +53052,7 @@
       "menu": "تغييرات القائمة",
       "scheduledChanges": "التغييرات المجدولة",
       "scheduleChange": "جدولة تغيير",
-      "menuItemId": "معرّف عنصر القائمة",
+      "menuItemId": "صنف القائمة",
       "effectiveAt": "ساري اعتبارًا من",
       "changeType": "التغيير",
       "cancelChange": "إلغاء",
@@ -53062,6 +53076,16 @@
       "days": "الأيام",
       "orders": "الطلبات",
       "minutesLate": "دقائق التأخير",
+      "lateDeliveries": "عمليات تسليم متأخرة",
+      "timesUnavailable": "مرات عدم التوفر",
+      "inventoryOutages": "انقطاعات المخزون",
+      "unavailableEverywhere": "غير متوفر في كل مكان",
+      "unavailableAtLocations": "غير متوفر في {{count}} موقع",
+      "lastUnavailable": "آخر عدم توفر",
+      "station": "المحطة",
+      "affectedItems": "أصناف القائمة المتأثرة",
+      "affectedItemsHint": "تُعلَّم الأصناف المحددة كغير متوفرة في هذا الموقع حتى تتم استعادة المعدات.",
+      "searchItems": "البحث عن أصناف",
       "sub": {
         "contact_customer": "الاتصال بالعميل",
         "substitute_similar": "استبدال بعنصر مشابه",
@@ -53093,7 +53117,7 @@
       },
       "copySettings": "نسخ الإعدادات",
       "label": "التسمية",
-      "orderId": "معرّف الطلب",
+      "orderId": "الطلب",
       "avgMinutes": "متوسط الدقائق",
       "hour": "الساعة",
       "staff": "الموظفون",
@@ -53113,6 +53137,9 @@
       "customerNoticeHint": "يُرسل إلى كل عميل لديه طلب مفتوح.",
       "closeBlocked": "الإغلاق محظور حتى يكون لكل طلب مفتوح تصرف ويتم كتابة الإشعار.",
       "noticeSent": "تم إرسال الإشعار",
+      "launchNotReady": "أكمل كل فحوصات الجاهزية قبل إطلاق هذا الموقع.",
+      "cancelRefundPending": "ألغِ هذا الطلب واسترد قيمته من مركز الطلبات. الإغلاق وحده لا يسترد القيمة.",
+      "noticeUndeliverable": "بعض طلبات الضيوف ليس لديها هاتف أو بريد إلكتروني، فتعذر إرسال إشعار الإغلاق إليهم.",
       "suggested": "مقترح",
       "disp": {
         "hand_off": "تسليم",
@@ -53158,7 +53185,7 @@
       "acknowledgeReadiness": "تأكيد الجاهزية",
       "ready": "جاهز",
       "batchPrint": "طباعة جماعية",
-      "orderIds": "معرّفات الطلبات",
+      "orderIds": "طلبات للطباعة",
       "print": "طباعة",
       "lateOrders": "الطلبات المتأخرة",
       "stockNotices": "إشعارات المخزون",
@@ -53183,7 +53210,7 @@
       "ownedTickets": "تذاكري المفتوحة",
       "needsHandoff": "يحتاج تسليمًا",
       "verifyPickup": "التحقق من رمز الاستلام",
-      "orderId": "معرّف الطلب",
+      "orderId": "الطلب",
       "pickupCode": "رمز الاستلام",
       "verify": "تحقق",
       "ticketHistory": "سجل التذكرة",
@@ -53235,10 +53262,10 @@
       "resolution": "الحل",
       "substitutes": "البدائل",
       "yes": "نعم",
-      "handoffTo": "تسليم إلى (معرّف العضو)",
+      "handoffTo": "التسليم إلى",
       "escalatedTo": "تم التصعيد إلى",
       "followUpAt": "المتابعة في",
-      "handoffToUser": "تسليم إلى (معرّف العضو)",
+      "handoffToUser": "التسليم إلى",
       "recoveryTitle": "استرداد بعد تغيير الوصول",
       "recoveryLost": "فقدت الوصول إلى أحد المتاجر أثناء تسجيل دخولك. حرّر تذاكرك المفتوحة ليتمكن أحد الزملاء من توليها.",
       "recoveryTickets": "{{count}} تذاكر مفتوحة",
@@ -53253,7 +53280,12 @@
       "managerRecoveryAssignTo": "تعيين إلى",
       "managerRecoveryReassign": "إعادة تعيين",
       "managerRecoveryNoPermission": "لا يمكنك إعادة تعيين التذاكر.",
-      "managerRecoveryReleased": "تم التحرير {{time}}"
+      "managerRecoveryReleased": "تم التحرير {{time}}",
+      "pickupVerified": "تم التحقق من رمز الاستلام",
+      "pickupNotVerified": "لم يتم التحقق من رمز الاستلام بعد",
+      "pickupLocked": "تم قفل رمز الاستلام بعد محاولات خاطئة كثيرة. يمكن للمدير إعادة تعيينه.",
+      "pickupReset": "إعادة تعيين رمز الاستلام",
+      "pickupResetReason": "سبب إعادة التعيين"
     }
   },
   "lender": {

@@ -33,3 +33,4 @@
   .g56-print-area, .g56-print-area * { visibility: visible; }
   .g56-print-area { position: absolute; inset: 0 auto auto 0; width: 100%; }
 }
+.g56-fieldset-full { flex-basis: 100%; min-width: 0; }

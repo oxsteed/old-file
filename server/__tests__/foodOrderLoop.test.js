@@ -554,6 +554,8 @@ describe('food order loop E2E (F7)', () => {
     const app = buildApp();
     mockQuery
       .mockResolvedValueOnce(mockRestaurantAccess())
+      // G8-N4 pickup gate read: code already verified in the shift panel.
+      .mockResolvedValueOnce({ rows: [{ fulfillment_type: 'pickup', pickup_code: '4821', pickup_code_verified_at: new Date().toISOString(), metadata: {} }] })
       .mockResolvedValueOnce({ rows: [orderRow({ status: 'completed', fulfillment_type: 'pickup' })] })
       .mockResolvedValueOnce({ rows: [] });
 

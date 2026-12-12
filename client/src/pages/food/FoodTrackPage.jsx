@@ -138,6 +138,13 @@ export default function FoodTrackPage() {
               {order.estimated_ready_at && (
                 <p><strong>{t('food.track.readyAround', 'Ready around')}:</strong> {new Date(order.estimated_ready_at).toLocaleTimeString()}</p>
               )}
+              {order.fulfillment_type === 'pickup' && order.pickup_code && !['completed', 'cancelled', 'refunded'].includes(order.status) && (
+                <p className="food-track-pickup-code">
+                  <strong>{t('food.track.pickupCode')}:</strong>{' '}
+                  <span dir="ltr">{order.pickup_code}</span>
+                  {' '}{t('food.track.pickupCodeHint')}
+                </p>
+              )}
               {order.payment_status && (
                 <p><strong>{t('food.track.payment', 'Payment')}:</strong> {order.payment_status}</p>
               )}
