@@ -43303,6 +43303,21 @@
     "confirmRemove": "¿Eliminar esta entrada de la lista permitida?",
     "removeAriaLabel": "Eliminar entrada de la lista permitida"
   },
+  "adminDiditStalled": {
+    "title": "Verificaciones de identidad estancadas",
+    "subtitle": "Verificaciones de Didit aún pendientes o en revisión después de {{hours}} horas, las más antiguas primero.",
+    "loading": "Cargando verificaciones estancadas...",
+    "loadFailed": "No pudimos cargar las verificaciones estancadas.",
+    "empty": "Ninguna verificación de identidad supera el umbral de espera.",
+    "statusPending": "Pendiente",
+    "statusInReview": "En revisión",
+    "ageHours": "Esperando {{count}} horas",
+    "ageDays": "Esperando {{count}} días",
+    "ageUnknown": "Tiempo de espera desconocido",
+    "startedAt": "Iniciada el {{date}}",
+    "enforcementRequired": "Verificación obligatoria",
+    "showing": "Mostrando {{shown}} de {{total}}"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "La contraseña temporal debe tener al menos 12 caracteres.",
     "createFailed": "No se pudo crear la cuenta.",

@@ -43303,6 +43303,21 @@
     "confirmRemove": "Remove this allow-list entry?",
     "removeAriaLabel": "Remove allow-list entry"
   },
+  "adminDiditStalled": {
+    "title": "Stalled identity verifications",
+    "subtitle": "Didit verifications still pending or in review after {{hours}} hours, oldest first.",
+    "loading": "Loading stalled verifications...",
+    "loadFailed": "We could not load stalled verifications.",
+    "empty": "No identity verifications are stalled past the threshold.",
+    "statusPending": "Pending",
+    "statusInReview": "In review",
+    "ageHours": "Waiting {{count}} hours",
+    "ageDays": "Waiting {{count}} days",
+    "ageUnknown": "Waiting time unknown",
+    "startedAt": "Started {{date}}",
+    "enforcementRequired": "Verification required",
+    "showing": "Showing {{shown}} of {{total}}"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Temporary password must be at least 12 characters.",
     "createFailed": "Failed to create account.",

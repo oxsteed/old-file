@@ -43433,6 +43433,21 @@
     "confirmRemove": "إزالة هذا الإدخال من القائمة المسموحة؟",
     "removeAriaLabel": "إزالة إدخال القائمة المسموحة"
   },
+  "adminDiditStalled": {
+    "title": "عمليات التحقق من الهوية المتوقفة",
+    "subtitle": "عمليات تحقق Didit التي لا تزال قيد الانتظار أو المراجعة بعد {{hours}} ساعة، الأقدم أولاً.",
+    "loading": "جارٍ تحميل عمليات التحقق المتوقفة...",
+    "loadFailed": "تعذر تحميل عمليات التحقق المتوقفة.",
+    "empty": "لا توجد عمليات تحقق من الهوية تجاوزت حد الانتظار.",
+    "statusPending": "قيد الانتظار",
+    "statusInReview": "قيد المراجعة",
+    "ageHours": "في الانتظار منذ {{count}} ساعة",
+    "ageDays": "في الانتظار منذ {{count}} يوم",
+    "ageUnknown": "مدة الانتظار غير معروفة",
+    "startedAt": "بدأت في {{date}}",
+    "enforcementRequired": "التحقق مطلوب",
+    "showing": "عرض {{shown}} من {{total}}"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "يجب أن تتكون كلمة المرور المؤقتة من 12 حرفاً على الأقل.",
     "createFailed": "تعذّر إنشاء الحساب.",

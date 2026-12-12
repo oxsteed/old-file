@@ -43303,6 +43303,21 @@
     "confirmRemove": "Supprimer cette entrée de la liste autorisée ?",
     "removeAriaLabel": "Supprimer l'entrée de la liste autorisée"
   },
+  "adminDiditStalled": {
+    "title": "Vérifications d'identité bloquées",
+    "subtitle": "Vérifications Didit toujours en attente ou en examen après {{hours}} heures, les plus anciennes d'abord.",
+    "loading": "Chargement des vérifications bloquées...",
+    "loadFailed": "Impossible de charger les vérifications bloquées.",
+    "empty": "Aucune vérification d'identité ne dépasse le seuil d'attente.",
+    "statusPending": "En attente",
+    "statusInReview": "En examen",
+    "ageHours": "En attente depuis {{count}} heures",
+    "ageDays": "En attente depuis {{count}} jours",
+    "ageUnknown": "Temps d'attente inconnu",
+    "startedAt": "Commencée le {{date}}",
+    "enforcementRequired": "Vérification obligatoire",
+    "showing": "Affichage de {{shown}} sur {{total}}"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Le mot de passe temporaire doit comporter au moins 12 caractères.",
     "createFailed": "Échec de la création du compte.",

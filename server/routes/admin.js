@@ -294,6 +294,10 @@ router.get('/investigations/access',                  requireAdmin, requirePermi
 router.get('/investigations/users/:userId/profile',   requireAdmin, requirePermission('manage_users'), investigationCtrl.readInvestigationProfile);
 router.put('/users/:userId/name',  requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, superCtrl.updateUserName);
 router.put('/users/:userId/didit-enforcement', requireAdmin, rejectImpersonated, requirePermission('verify_users'), strictLimiter, superCtrl.setUserDiditEnforcement);
+// G4R-A2: stalled Didit verifications queue (pending/in_review past the
+// threshold, verdict/match summary only). Same verify_users grant as the
+// per-user enforcement toggle above.
+router.get('/didit-stalled', requireAdmin, requirePermission('verify_users'), require('../controllers/adminDiditStalledController').listStalled);
 router.post('/users/bulk-ban',    requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, superCtrl.bulkToggleUserBan);
 router.post('/users/:userId/ban',  requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, superCtrl.toggleUserBan);
 router.post(

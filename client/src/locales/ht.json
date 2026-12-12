@@ -43303,6 +43303,21 @@
     "confirmRemove": "Retire antre sa a nan lis otorize a?",
     "removeAriaLabel": "Retire antre nan lis otorize a"
   },
+  "adminDiditStalled": {
+    "title": "Verifikasyon idantite ki bloke",
+    "subtitle": "Verifikasyon Didit ki toujou an atant oswa an revizyon apre {{hours}} èdtan, sa ki pi ansyen yo an premye.",
+    "loading": "N ap chaje verifikasyon ki bloke yo...",
+    "loadFailed": "Nou pa t ka chaje verifikasyon ki bloke yo.",
+    "empty": "Pa gen verifikasyon idantite ki depase limit atant la.",
+    "statusPending": "An atant",
+    "statusInReview": "An revizyon",
+    "ageHours": "Ap tann depi {{count}} èdtan",
+    "ageDays": "Ap tann depi {{count}} jou",
+    "ageUnknown": "Tan atant la pa konnen",
+    "startedAt": "Li te kòmanse {{date}}",
+    "enforcementRequired": "Verifikasyon obligatwa",
+    "showing": "N ap montre {{shown}} sou {{total}}"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Modpas tanporè a dwe gen omwen 12 karaktè.",
     "createFailed": "Pa t kapab kreye kont lan.",
