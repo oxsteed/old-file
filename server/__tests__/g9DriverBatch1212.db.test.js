@@ -258,7 +258,11 @@ ddescribe('Group 9 driver batch 2026-12-12 (D-2060 to D-2063)', () => {
       user: helperUser(driverId),
       headers: { 'idempotency-key': `g9d-claim-vehicle-${driverId.slice(0, 8)}` },
     });
-    expect(String(claimed.response.job.vehicle_id)).toBe(String(vehicle.id));
+    expect(claimed.response.success).toBe(true);
+    const { rows: [bound] } = await pool.query(
+      'SELECT vehicle_id, helper_user_id FROM delivery_jobs WHERE id = $1', [job.id]);
+    expect(String(bound.vehicle_id)).toBe(String(vehicle.id));
+    expect(bound.helper_user_id).toBe(driverId);
   });
 
   test('D-2063: mid-route transfer to a marketplace helper binds their active vehicle', async () => {
