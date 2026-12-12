@@ -236,6 +236,8 @@ ddescribe('G-17 properties separate maintenance work', () => {
       [businessId, propertyA.id]
     );
     expect(request).toBeDefined();
+    // F-A3: convert requires a recorded estimate.
+    await pool.query('UPDATE property_maintenance_requests SET estimated_cost=100 WHERE id=$1', [request.id]);
     const { res, err } = await call(maintenanceRequestController.convertToJob, {
       user: { id: ownerId },
       params: { id: request.id },
