@@ -512,6 +512,7 @@ export default function HouseholdPage() {
   const [approvalForm, setApprovalForm] = useState({ amountDollars: '', bookingId: '', reason: '' });
   const [documentForm, setDocumentForm] = useState({ kind: 'document', title: '', body: '', bookingId: '', sharedWithDelegationIds: [] });
   const [subForm, setSubForm] = useState({});
+  const [thresholdForm, setThresholdForm] = useState({});
   const [handoffForm, setHandoffForm] = useState({});
   const [forwardTargets, setForwardTargets] = useState({});
   const [calHandoff, setCalHandoff] = useState({ fromDelegationId: '', toDelegationId: '', note: '' });
@@ -859,6 +860,14 @@ export default function HouseholdPage() {
                   {selectedHeld.daysToExpiry !== null && selectedHeld.status === 'accepted' ? ` · ${t('household.daysLeft', { count: selectedHeld.daysToExpiry })}` : ''}
                   {selectedHeld.expiresSoon ? ` · ${t('household.expiresSoon')}` : ''}
                 </p>
+                {selectedHeld.spendingThresholdCents != null && (
+                  <p className="mt-2 text-sm text-muted">
+                    {t('household.thresholdDelegateNote', {
+                      amount: (selectedHeld.spendingThresholdCents / 100).toFixed(2),
+                      currency: selectedHeld.spendingThresholdCurrency || '',
+                    })}
+                  </p>
+                )}
                 <ul className="mt-2 space-y-1 text-sm text-muted">
                   {(selectedHeld.scopes || []).map((scope) => (
                     <li key={scope}>
@@ -1003,6 +1012,55 @@ export default function HouseholdPage() {
                       </div>
                       {d.status === 'accepted' && (
                         <div className="mt-3 space-y-3 border-t border-border pt-3">
+                          {(d.scopes || []).includes('book') && (
+                            <div>
+                              <p className="text-sm text-muted">{t('household.thresholdTitle')}</p>
+                              <p className="mt-1 text-sm text-muted">{t('household.thresholdNote')}</p>
+                              <p className="mt-1 text-sm">
+                                {d.spendingThresholdCents != null
+                                  ? t('household.thresholdCurrent', {
+                                    amount: (d.spendingThresholdCents / 100).toFixed(2),
+                                    currency: d.spendingThresholdCurrency || '',
+                                  })
+                                  : t('household.thresholdNone')}
+                              </p>
+                              <div className="mt-1 flex flex-wrap gap-2">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+                                  value={thresholdForm[d.id]?.amount ?? ''}
+                                  onChange={(e) => setThresholdForm((prev) => ({ ...prev, [d.id]: { ...prev[d.id], amount: e.target.value } }))}
+                                  aria-label={t('household.thresholdAmountLabel')}
+                                  placeholder={t('household.thresholdAmountLabel')}
+                                />
+                                <input
+                                  className="w-24 rounded-md border border-border bg-background px-2 py-1.5 text-sm uppercase"
+                                  maxLength={3}
+                                  value={thresholdForm[d.id]?.currency ?? (d.spendingThresholdCurrency || '')}
+                                  onChange={(e) => setThresholdForm((prev) => ({ ...prev, [d.id]: { ...prev[d.id], currency: e.target.value.toUpperCase() } }))}
+                                  aria-label={t('household.thresholdCurrencyLabel')}
+                                  placeholder={t('household.thresholdCurrencyLabel')}
+                                />
+                                <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => {
+                                  const cents = Math.round(Number(thresholdForm[d.id]?.amount) * 100);
+                                  if (!Number.isFinite(cents) || cents < 0) { setError(t('household.amountInvalid')); return; }
+                                  act(api.put(`/household/delegations/${d.id}/spending-threshold`, {
+                                    thresholdCents: cents,
+                                    currency: thresholdForm[d.id]?.currency || d.spendingThresholdCurrency || undefined,
+                                  }));
+                                }}>
+                                  {t('household.thresholdSave')}
+                                </button>
+                                {d.spendingThresholdCents != null && (
+                                  <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.put(`/household/delegations/${d.id}/spending-threshold`, { thresholdCents: null }))}>
+                                    {t('household.thresholdClear')}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
                           <div>
                             <p className="text-sm text-muted">{t('household.substituteTitle')}</p>
                             <div className="mt-1 flex flex-wrap gap-2">

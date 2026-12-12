@@ -208,33 +208,21 @@ async function cancelJobTransaction({ jobId, actorId, actorKind = 'auto', reason
           ? (new Date(job.scheduled_date) - Date.now()) / (1000 * 60 * 60)
           : null;
 
-        // Determine fee tier based on timing
-        // Fee cap = 10% of bid amount, capped at $100
-        const feeCap = Math.min(Math.round(bid.amount * 0.1), 10000);
-
-        if (hoursBeforeStart === null || hoursBeforeStart >= 72) {
-          // 3+ days before: no fee
-          feePercentage = 0;
-        } else if (hoursBeforeStart >= 24) {
-          // 24h to 3 days before: 50% of cap
-          feePercentage = 50;
-        } else if (hoursBeforeStart > 0) {
-          // Less than 24h before: 100% of cap
-          feePercentage = 100;
-        } else {
-          // Already past scheduled start: 100% of cap (job already in progress or late cancellation)
-          feePercentage = 100;
-        }
-
-        // Calculate actual fee from percentage
-        feeToPay = Math.round((feeCap * feePercentage) / 100);
-
-        if (feeToPay > 0) {
-          // Split the fee: Platform 7.1%, Stripe ~2.2%, helper gets remainder
-          feeToPlatform = Math.round(feeToPay * 0.071);
-          const stripeFee = Math.round(feeToPay * 0.022);
-          feeToHelper = feeToPay - feeToPlatform - stripeFee;
-        }
+        // G1R2-A1 (D-2006): the schedule lives in
+        // cancellationFeeSchedule.js. The old inline cap multiplied
+        // bid.amount (major units) by 0.1 and treated it as cents,
+        // charging 100x under the documented 10%-of-bid cap. The
+        // corrected schedule applies from its announced effective
+        // date; before that the legacy amount customers were shown
+        // still applies, and past cancellations are never
+        // back-charged.
+        const { computeCancellationFee } = require('./cancellationFeeSchedule');
+        const fee = computeCancellationFee({ bid, hoursBeforeStart });
+        const feeCap = fee.feeCapCents;
+        feePercentage = fee.feePercentage;
+        feeToPay = fee.feeToPay;
+        feeToPlatform = fee.feeToPlatform;
+        feeToHelper = fee.feeToHelper;
 
         logger.info('Cancellation fee calculated', {
           jobId,

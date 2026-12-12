@@ -2111,6 +2111,76 @@ exports.prefillTemplate = async (req, res) => {
   }
 };
 
+// G2R-B1 (D-2007): the owner sets (or clears) the per-delegation
+// spending threshold the booking gate enforces. Owner only; the
+// delegate can never raise their own limit. NULL clears the gate.
+// Currency defaults to the owner's preferred currency, never a
+// hardcoded one; with no preferred currency on file the owner must
+// name it explicitly.
+exports.setSpendingThreshold = async (req, res) => {
+  try {
+    const row = await loadDelegation(req.params.id);
+    if (!row || String(row.owner_id) !== String(req.user.id)) {
+      return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
+    }
+    const raw = req.body ? req.body.thresholdCents : undefined;
+    if (raw === null || raw === '') {
+      const cleared = await pool.query(
+        `UPDATE household_delegations
+            SET spending_threshold_cents = NULL,
+                spending_threshold_currency = NULL, updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [row.id],
+      );
+      await logActivity(pool, row.id, req.user.id, 'spending_threshold_cleared', {});
+      return res.json({ delegation: serializeDelegation(cleared.rows[0], { forOwner: true }) });
+    }
+    const threshold = Number(raw);
+    if (!Number.isFinite(threshold) || threshold < 0 || !Number.isInteger(threshold)) {
+      return sendValidationError(res, { thresholdCents: 'A non-negative whole amount in minor units is required, or null to clear.' });
+    }
+    let currency = req.body && req.body.currency
+      ? String(req.body.currency).trim().toUpperCase().slice(0, 10)
+      : null;
+    if (currency && !/^[A-Z]{3}$/.test(currency)) {
+      return sendValidationError(res, { currency: 'Currency must be a three-letter code.' });
+    }
+    if (!currency) {
+      const owner = await pool.query(
+        'SELECT preferred_currency FROM users WHERE id = $1', [req.user.id],
+      );
+      currency = owner.rows[0] && owner.rows[0].preferred_currency
+        ? String(owner.rows[0].preferred_currency).trim().toUpperCase()
+        : null;
+    }
+    if (!currency) {
+      return sendValidationError(res, { currency: 'Name the threshold currency.' });
+    }
+    const updated = await pool.query(
+      `UPDATE household_delegations
+          SET spending_threshold_cents = $2,
+              spending_threshold_currency = $3, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [row.id, threshold, currency],
+    );
+    await logActivity(pool, row.id, req.user.id, 'spending_threshold_set', { threshold, currency });
+    if (row.delegate_user_id) {
+      await notifyHousehold({
+        userId: row.delegate_user_id,
+        type: 'household_delegation_update',
+        body: `Your household booking limit is now ${(threshold / 100).toFixed(2)} ${currency}. Bookings above it need the owner's approval.`,
+        data: { delegationId: row.id },
+        actionUrl: '/household',
+        idempotencyKey: `household-threshold:${row.id}:${threshold}:${currency}:${updated.rows[0].updated_at instanceof Date ? updated.rows[0].updated_at.toISOString() : String(updated.rows[0].updated_at || '')}`,
+      });
+    }
+    res.json({ delegation: serializeDelegation(updated.rows[0], { forOwner: true }) });
+  } catch (err) {
+    logger.error('setSpendingThreshold error', { message: err.message });
+    res.status(500).json({ error: 'Failed to set spending threshold.' });
+  }
+};
+
 // Item 82: spending approval request — a delegate asks, the owner
 // decides. D-36: the request is a record only; it never charges, never
 // moves Credit, never changes a price, and the requester can never

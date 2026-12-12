@@ -222,6 +222,12 @@ function serializeDelegation(row, { forOwner = false } = {}) {
     // Only the owner ever sees the invite token (to share it); the
     // delegate accepts from their own invite list instead.
     inviteToken: forOwner ? row.invite_token || null : null,
+    // G2R-B1 (D-2007): the owner's spending threshold for this
+    // delegate. The delegate sees their own limit; it is not payment
+    // internals. NULL means no gate.
+    spendingThresholdCents: row.spending_threshold_cents != null
+      ? Number(row.spending_threshold_cents) : null,
+    spendingThresholdCurrency: row.spending_threshold_currency || null,
   };
 }
 
