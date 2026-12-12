@@ -1,6 +1,7 @@
 // client/src/pages/TemplatePicker.jsx
 // Template picker for Helper & Business Dashboards
-// Browse 30 templates, preview, activate, purchase lifetime access
+// Browse templates, preview, activate. All templates are free
+// (Emile, 2026-12-11): no purchase, trial, or entitlement gating.
 
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,8 +20,6 @@ const Ico = ({ children, size = 18, cls = 'text-gray-400' }) => (
     className={`flex-shrink-0 ${cls}`}>{children}</svg>
 );
 const IcoCheck    = p => <Ico {...p}><polyline points="20 6 9 17 4 12"/></Ico>;
-const IcoLock     = p => <Ico {...p}><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></Ico>;
-const IcoStar     = p => <Ico {...p}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></Ico>;
 const IcoEye      = p => <Ico {...p}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></Ico>;
 const IcoX        = p => <Ico {...p}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></Ico>;
 const IcoZap      = p => <Ico {...p}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></Ico>;
@@ -140,11 +139,10 @@ const PREVIEW_SAMPLE_DATA = {
 };
 
 // ── Modal: Preview ──────────────────────────────────────────────────────────
-const PreviewModal = ({ template, slug, pricing, hasAccess, trialExpiry, isActive, onClose, onActivate, activating }) => {
+const PreviewModal = ({ template, slug, isActive, onClose, onActivate, activating }) => {
   const { t } = useTranslation();
   if (!template) return null;
 
-  // Review P2-9-F12: monthly price removed; no billing model exists.
   const workflowSystem = getTemplateWorkflowSystem(slug, template.category);
 
   return (
@@ -198,30 +196,7 @@ const PreviewModal = ({ template, slug, pricing, hasAccess, trialExpiry, isActiv
             </div>
           )}
 
-          {/* Pricing */}
-          {template.is_free ? (
-            <p className="text-emerald-400 font-semibold text-sm mb-4">{t('templatePicker.freeForever')}</p>
-          ) : hasAccess && trialExpiry ? (
-            <p className="text-sky-400 text-sm font-semibold mb-4 flex items-center gap-1.5">
-              <IcoCheck size={14} cls="text-sky-400" />
-              {t('templatePicker.trialExpires', {
-                date: new Date(trialExpiry).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-              })}
-            </p>
-          ) : hasAccess ? (
-            <p className="text-blue-400 text-sm font-semibold mb-4 flex items-center gap-1.5">
-              <IcoCheck size={14} cls="text-blue-400" />
-              {t('templatePicker.unlocked')}
-            </p>
-          ) : (
-            // Review P2-9-F12: no monthly billing exists, so no "$X/mo" price
-            // is advertised. Access is through free trials and admin grants.
-            <div className="bg-blue-600/20 border border-blue-500/30 rounded-xl p-4 mb-4 text-center">
-              <div className="text-blue-400 text-[11px] mb-1.5 font-semibold uppercase tracking-wide">{t('templatePicker.accessLabel', { defaultValue: 'Access' })}</div>
-              <div className="text-blue-300 text-xs mt-1">{t('templatePicker.freeTrialOneYear', { defaultValue: '1-year free trial' })}</div>
-              <div className="text-blue-300/70 text-[11px] mt-2.5">{t('templatePicker.trialGrantNote', { defaultValue: 'Included with your account' })}</div>
-            </div>
-          )}
+          <p className="text-emerald-400 font-semibold text-sm mb-4">{t('templatePicker.freeForever')}</p>
 
           <div className="rounded-xl border border-gray-700/50 bg-gray-950/70 p-4 mb-4">
             <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500 mb-2">
@@ -251,7 +226,7 @@ const PreviewModal = ({ template, slug, pricing, hasAccess, trialExpiry, isActiv
                 <IcoCheck size={15} cls="text-emerald-400" />
                 {t('templatePicker.currentlyActive')}
               </button>
-            ) : (hasAccess || template.is_free) ? (
+            ) : (
               <button
                 onClick={() => onActivate(slug)}
                 disabled={activating}
@@ -259,15 +234,6 @@ const PreviewModal = ({ template, slug, pricing, hasAccess, trialExpiry, isActiv
               >
                 {activating ? <IcoRefresh size={15} cls="text-white animate-spin" /> : <IcoZap size={15} cls="text-white" />}
                 {activating ? t('templatePicker.activating') : t('templatePicker.activateNow')}
-              </button>
-            ) : (
-              <button
-                onClick={() => onActivate(slug)}
-                disabled={activating}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white font-bold text-sm transition disabled:opacity-60 flex items-center justify-center gap-2" data-track="ui.e21e6e6828.4"
-              >
-                {activating ? <IcoRefresh size={15} cls="text-white animate-spin" /> : <IcoStar size={15} cls="text-white" />}
-                {activating ? t('templatePicker.activating') : t('templatePicker.startFreeTrial', { defaultValue: 'Start Free Trial' })}
               </button>
             )}
             <button
@@ -284,7 +250,7 @@ const PreviewModal = ({ template, slug, pricing, hasAccess, trialExpiry, isActiv
 };
 
 // ── Template Card ───────────────────────────────────────────────────────────
-const TemplateCard = ({ slug, template, isActive, hasAccess, trialExpiry, onPreview, onActivate, activating }) => {
+const TemplateCard = ({ slug, template, isActive, onPreview, onActivate, activating }) => {
   const { t } = useTranslation();
   const accent = TEMPLATE_ACCENT[slug] || 'from-gray-700 to-gray-900';
 
@@ -303,34 +269,15 @@ const TemplateCard = ({ slug, template, isActive, hasAccess, trialExpiry, onPrev
 
         {/* Badges */}
         <div className="absolute top-2 left-2 flex gap-1.5">
-          {template.is_free ? (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-white">
-              {t('templatePicker.free')}
-            </span>
-          ) : (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/90 text-white flex items-center gap-1">
-              <IcoStar size={9} cls="text-white" />
-              {t('templatePicker.premium')}
-            </span>
-          )}
-          {!template.is_free && hasAccess && trialExpiry && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/90 text-white">
-              {t('templatePicker.trial')}
-            </span>
-          )}
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-white">
+            {t('templatePicker.free')}
+          </span>
           {isActive && (
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500 text-white">
               {t('templatePicker.active')}
             </span>
           )}
         </div>
-
-        {/* Lock overlay */}
-        {!template.is_free && !hasAccess && (
-          <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
-            <IcoLock size={24} cls="text-white/80" />
-          </div>
-        )}
       </div>
 
       {/* Info */}
@@ -342,28 +289,11 @@ const TemplateCard = ({ slug, template, isActive, hasAccess, trialExpiry, onPrev
           </span>
         </div>
 
-        {/* Access status */}
         <div className="text-xs">
-          {hasAccess || template.is_free ? (
-            trialExpiry && !template.is_free ? (
-              <span className="text-sky-400 flex items-center gap-1">
-                <IcoCheck size={11} cls="text-sky-400" />
-                {t('templatePicker.trialExpires', {
-                  date: new Date(trialExpiry).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-                })}
-              </span>
-            ) : (
-              <span className="text-emerald-400 flex items-center gap-1">
-                <IcoCheck size={11} cls="text-emerald-400" />
-                {t('templatePicker.unlocked')}
-              </span>
-            )
-          ) : (
-            <span className="text-amber-400 flex items-center gap-1">
-              <IcoLock size={11} cls="text-amber-400" />
-              {t('templatePicker.premiumRequired')}
-            </span>
-          )}
+          <span className="text-emerald-400 flex items-center gap-1">
+            <IcoCheck size={11} cls="text-emerald-400" />
+            {t('templatePicker.freeForever')}
+          </span>
         </div>
 
         {/* Actions */}
@@ -384,7 +314,7 @@ const TemplateCard = ({ slug, template, isActive, hasAccess, trialExpiry, onPrev
               <IcoCheck size={13} cls="text-emerald-400" />
               {t('templatePicker.active')}
             </button>
-          ) : (hasAccess || template.is_free) ? (
+          ) : (
             <button
               onClick={() => onActivate(slug)}
               disabled={activating === slug}
@@ -396,19 +326,6 @@ const TemplateCard = ({ slug, template, isActive, hasAccess, trialExpiry, onPrev
                 : <IcoZap size={13} cls="text-white" />
               }
               {activating === slug ? t('templatePicker.activating') : t('templatePicker.activate')}
-            </button>
-          ) : (
-            <button
-              onClick={() => onActivate(slug)}
-              disabled={activating === slug}
-              aria-label={t('templatePicker.startTrialAriaLabel', { name: template.name })}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 text-xs font-semibold transition disabled:opacity-60" data-track="ui.e21e6e6828.9"
-            >
-              {activating === slug
-                ? <IcoRefresh size={13} cls="text-blue-400 animate-spin" />
-                : <IcoZap size={13} cls="text-blue-400" />
-              }
-              {activating === slug ? t('templatePicker.activating') : t('templatePicker.startTrial', { defaultValue: 'Start Trial' })}
             </button>
           )}
         </div>
@@ -430,15 +347,11 @@ export default function TemplatePicker() {
   const bizIdParam = searchParams.get('bizId') || null;
 
   const [templates, setTemplates]         = useState([]);
-  const [pricing, setPricing]             = useState({});   // slug → pricing row
-  const [myAccess, setMyAccess]           = useState([]);   // array of slug strings I own
-  const [trialExpiries, setTrialExpiries] = useState({});  // slug → expiry ISO string
   const [activeSlug, setActiveSlug]       = useState('default');
   const [loading, setLoading]             = useState(true);
   const [activating, setActivating]       = useState(null); // slug being activated
 
   const [filterCat, setFilterCat]         = useState('all');
-  const [filterAccess, setFilterAccess]   = useState('all'); // all | owned | free
   const [search, setSearch]               = useState('');
   const [previewSlug, setPreviewSlug]     = useState(null);
 
@@ -446,34 +359,19 @@ export default function TemplatePicker() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [tRes, aRes, activeRes] = await Promise.all([
+      const [tRes, activeRes] = await Promise.all([
         api.get('/templates'),
-        api.get('/templates/my-access'),
         api.get(`/templates/active?type=${profileType}${bizIdParam ? `&bizId=${encodeURIComponent(bizIdParam)}` : ''}`),
       ]);
 
-      // Build pricing map keyed by slug
-      const pricingMap = {};
-      (tRes.data?.data || []).forEach(row => { pricingMap[row.slug] = row; });
-      setPricing(pricingMap);
-
-      // Templates list from registry (always complete, server just adds pricing)
-      const all = Object.entries(TEMPLATE_REGISTRY).map(([slug, meta]) => ({
-        slug,
-        ...meta,
-        ...(pricingMap[slug] || {}),
-      }));
+      // Server rows only confirm which templates are active; every
+      // template is free and selectable.
+      const serverSlugs = new Set((tRes.data?.data || []).map(row => row.slug));
+      const all = Object.entries(TEMPLATE_REGISTRY)
+        .filter(([slug]) => serverSlugs.size === 0 || serverSlugs.has(slug))
+        .map(([slug, meta]) => ({ slug, ...meta }));
       setTemplates(all);
 
-      const accessRows = aRes.data?.data || [];
-      setMyAccess(accessRows.map(r => r.template_slug));
-      const trialMap = {};
-      accessRows.forEach(r => {
-        if (r.access_type === 'free_trial' && r.expiry_date) {
-          trialMap[r.template_slug] = r.expiry_date;
-        }
-      });
-      setTrialExpiries(trialMap);
       setActiveSlug(activeRes.data?.data?.active_template || 'default');
     } catch (err) {
       toast.error(t('templatePicker.loadError'));
@@ -507,8 +405,6 @@ export default function TemplatePicker() {
   // ── Filter ─────────────────────────────────────────────────────────────────
   const filtered = templates.filter(tpl => {
     if (filterCat !== 'all' && tpl.category !== filterCat) return false;
-    if (filterAccess === 'owned' && !myAccess.includes(tpl.slug) && !tpl.is_free) return false;
-    if (filterAccess === 'free' && !tpl.is_free) return false;
     if (search && !tpl.name.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
@@ -590,23 +486,6 @@ export default function TemplatePicker() {
               ))}
             </select>
 
-            {/* Access filter */}
-            <div className="flex rounded-lg overflow-hidden border border-gray-700/50">
-              {[
-                { val: 'all',   label: t('templatePicker.filterAll')   },
-                { val: 'owned', label: t('templatePicker.filterOwned') },
-                { val: 'free',  label: t('templatePicker.filterFree')  },
-              ].map(({ val, label }) => (
-                <button
-                  key={val}
-                  onClick={() => setFilterAccess(val)}
-                  className={`px-3 py-2 text-xs font-medium transition ${filterAccess === val ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'}`} data-track="ui.e21e6e6828.11"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
             <span className="text-gray-500 text-xs ml-auto">
               {t('templatePicker.showingCount', { shown: filtered.length, total: templates.length })}
             </span>
@@ -623,7 +502,7 @@ export default function TemplatePicker() {
             <div className="text-center py-20">
               <IcoPalette size={40} cls="text-gray-600 mx-auto mb-3" />
               <p className="text-gray-400 text-sm">{t('templatePicker.noResults')}</p>
-              <button onClick={() => { setSearch(''); setFilterCat('all'); setFilterAccess('all'); }}
+              <button onClick={() => { setSearch(''); setFilterCat('all'); }}
                 className="mt-3 text-blue-400 text-sm hover:underline" data-track="ui.e21e6e6828.12">
                 {t('templatePicker.clearFilters')}
               </button>
@@ -634,10 +513,8 @@ export default function TemplatePicker() {
                 <TemplateCard
                   key={tpl.slug}
                   slug={tpl.slug}
-                  trialExpiry={trialExpiries[tpl.slug] || null}
                   template={tpl}
                   isActive={activeSlug === tpl.slug}
-                  hasAccess={myAccess.includes(tpl.slug)}
                   onPreview={setPreviewSlug}
                   onActivate={handleActivate}
                   activating={activating}
@@ -671,9 +548,6 @@ export default function TemplatePicker() {
         <PreviewModal
           template={TEMPLATE_REGISTRY[previewSlug] ? { ...TEMPLATE_REGISTRY[previewSlug], name: TEMPLATE_REGISTRY[previewSlug].name } : null}
           slug={previewSlug}
-          pricing={pricing}
-          hasAccess={myAccess.includes(previewSlug)}
-          trialExpiry={trialExpiries[previewSlug] || null}
           isActive={activeSlug === previewSlug}
           onClose={() => setPreviewSlug(null)}
           onActivate={handleActivate}
