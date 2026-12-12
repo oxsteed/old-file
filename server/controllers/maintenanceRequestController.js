@@ -976,7 +976,6 @@ exports.convertToJob = async (req, res, next) => {
     // converting past it would bypass the owner's decision itself.
     if (request.approval_status === 'declined') throw new AppError('Owner approval was declined for this request', 409, 'owner_approval_declined');
     if (request.approval_status === 'pending') throw new AppError('Owner approval is still pending for this request', 409, 'owner_approval_pending');
-    if (request.estimated_cost == null) throw new AppError('Add an estimated cost before converting this request', 409, 'estimate_required');
 
     // G-17: carry the canonical property onto the job. The property's
     // address is the job location when one is linked; the free-text
@@ -994,6 +993,7 @@ exports.convertToJob = async (req, res, next) => {
     // be posted against it. Fail closed; the manager re-links the request
     // to an active property first.
     if (property && property.status === 'archived') throw new AppError('Property is archived', 409, 'property_archived');
+    if (request.estimated_cost == null) throw new AppError('Add an estimated cost before converting this request', 409, 'estimate_required');
 
     // G6-R1 (D-1819): the issueWorkOrder over-threshold rule, applied to
     // the convert. The job is open-budget, so the amount is the request's

@@ -1150,6 +1150,11 @@
     "title": "My Jobs"
   },
   {
+    "path": "/my-properties",
+    "section": "my-properties",
+    "title": "My Properties"
+  },
+  {
     "path": "/my-quotes",
     "section": "my-quotes",
     "title": "My Quotes"

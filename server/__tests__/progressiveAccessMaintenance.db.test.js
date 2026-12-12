@@ -215,6 +215,14 @@ ddescribe('maintenance requests and property records stay scoped (WP-057, real d
     await deny(await addMember(empJobs, 'employee'), 'jobs.change_status');
     await addMember(empPlain, 'employee');
     const reqC = await requestFor(siteC, ownerC, tenantC, '1A');
+    // F-A2: legacy request access needs a live assignment (property-less
+    // requests are admin-only), so link the request and assign both
+    // employees; the BT-1 code checks below stay the only gate.
+    const propC = (await pool.query(`INSERT INTO properties(business_id, created_by, label) VALUES($1,$2,'Gamma Court') RETURNING id`, [siteC, ownerC])).rows[0].id;
+    await pool.query('UPDATE property_maintenance_requests SET property_id=$2 WHERE id=$1', [reqC, propC]);
+    for (const emp of [empJobs, empPlain]) {
+      await pool.query(`INSERT INTO property_staff_assignments(business_id, property_id, user_id, role, assigned_by) VALUES($1,$2,$3,'building_staff',$4)`, [siteC, propC, emp, ownerC]);
+    }
 
     // Reads need business.view.
     const deniedView = await as(mgrView).get(`/api/maintenance-requests/business/${siteC}/properties`);

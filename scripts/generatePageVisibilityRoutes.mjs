@@ -115,6 +115,7 @@ export const SECTION_NAMES = {
   'my-bids': 'My Bids',
   'my-bookings': 'My Bookings',
   'my-jobs': 'My Jobs',
+  'my-properties': 'My Properties',
   'my-quotes': 'My Quotes',
   network: 'Network',
   offers: 'Offers',

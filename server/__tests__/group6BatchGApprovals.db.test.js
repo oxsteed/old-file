@@ -440,6 +440,8 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     const pid = await mkConvertProperty('Convert Permission Court', 50000);
     const reqId = await mkReq(pid, 'Convert permission check', 'normal', longDesc);
     await pool.query('UPDATE property_maintenance_requests SET estimated_cost=$2 WHERE id=$1', [reqId, 100.00]);
+    // F-A2: staff convert only through a live assignment to the property.
+    await request(app).post(`${B()}/p/${pid}/assignments`).set(as(manager)).send({ role: 'building_staff', user_id: staff }).expect(201);
     // Under the threshold, so the only gate in the way is the permission.
     const denied = await convertDirect(deniedEmp, reqId);
     expect(denied.err).toMatchObject({ statusCode: 403, code: 'permission_denied' });

@@ -50,7 +50,8 @@ describeDb('Batch J: property case, transfer, escalation', () => {
     overrides.sla || new Date(Date.now() + 864e5).toISOString(), overrides.followUp || new Date('2026-12-01T00:00:00Z').toISOString()]).then(r => r.rows[0].id);
 
   test('setup: properties, units, assignments, transfer fixtures', async () => {
-    pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Elm Court', property_type: 'multi_family', owner_user_id: landlord }).expect(201)).body.id;
+    pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Elm Court', property_type: 'multi_family' }).expect(201)).body.id;
+    await request(app).patch(`${B()}/p/${pid}`).set(as(owner)).send({ owner_user_id: landlord }).expect(200); // F-A1 owner-only
     unitId = (await request(app).post(`${B()}/p/${pid}/units`).set(as(manager)).send({ unit_label: '2A', occupancy_status: 'occupied' }).expect(201)).body.id;
     await request(app).post(`${B()}/p/${pid}/assignments`).set(as(manager)).send({ role: 'building_staff', user_id: staff }).expect(201);
     pid2 = (await request(app).post(B()).set(as(manager)).send({ label: 'Maple House', property_type: 'single_family' }).expect(201)).body.id;
