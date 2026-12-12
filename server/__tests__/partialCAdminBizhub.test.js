@@ -407,7 +407,7 @@ describe('P2-3-F13 unpublishBusinessIfIncomplete', () => {
       if (sql.includes('FROM businesses b') && sql.includes('service_count')) {
         return Promise.resolve({
           rows: [readinessRow({
-            service_count: 0,
+            service_count: 0, publishable_service_count: 0,
             restaurant_id: 7,
             restaurant_status: 'active',
             menu_item_count: ready ? 3 : 0,
