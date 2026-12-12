@@ -3472,3 +3472,16 @@ input[type="color"].fd-settings-color {
 .fd-cashier-summary { display: flex; flex-wrap: wrap; gap: 1rem; }
 .fd-cashier-summary strong { display: block; font-size: 1.4rem; }
 .fd-cashier-summary span { color: #94a3b8; font-size: 0.82rem; }
+
+/* G8-27 quick-86 on POS; G8-N7 substitution question on tracking page. */
+.fd-pos-item-wrap { display: flex; flex-direction: column; gap: 4px; }
+.fd-pos-86 {
+  align-self: flex-end; font-size: 0.72rem; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid #d97706; color: #b45309; background: transparent; cursor: pointer;
+}
+html.dark .fd-pos-86 { color: #fbbf24; border-color: #92400e; }
+.food-track-substitution {
+  border: 1px solid #d97706; border-radius: 12px; padding: 12px 16px; margin: 16px 0;
+}
+html.dark .food-track-substitution { border-color: #92400e; }
+.food-track-substitution-q button { min-height: 40px; padding: 6px 14px; }

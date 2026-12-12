@@ -13,6 +13,7 @@ import {
   performRestaurantKitchenCourseAction,
   performRestaurantKitchenOrderAction,
   readDisplayToken,
+  updateFoodMenuItem,
   updateFoodOrderStatus,
 } from '../../api/food';
 import {
@@ -238,6 +239,20 @@ export default function FoodKitchenPage() {
       key: `item-${item.id}`,
       queuedAction: { id: idempotencyKey, type: 'item_action', restaurantId, entityId: item.id, payload },
       request: () => performRestaurantKitchenItemAction(restaurantId, item.id, payload),
+    });
+  };
+
+  // G8-27: quick-86 from the board where the kitchen works. Marks the
+  // menu item sold out (same endpoint as the menu manager); restoring
+  // availability stays in the menu manager / store override surface.
+  const quick86 = (item) => {
+    if (!item.menuItemId) return null;
+    if (!window.confirm(t('food.kds.quick86Confirm', { item: item.itemName }))) return null;
+    return runMutation({
+      key: `item-${item.id}`,
+      queuedAction: null,
+      request: () => updateFoodMenuItem(restaurantId, item.menuItemId, { isAvailable: false }),
+      successKey: 'food.kds.quick86Done',
     });
   };
 
@@ -470,6 +485,7 @@ export default function FoodKitchenPage() {
                               <strong>{item.quantity}× {item.itemName}</strong>
                               <span className="fd-kds-item-status">{t(`food.kds.itemStatus.${item.kitchenStatus || 'queued'}`)}</span>
                               {item.seatNumber ? <span className="fd-kds-item-seat">{t('food.kds.seat', { n: item.seatNumber })}</span> : null}
+                              {(item.modifiers || []).map((m) => <em key={m}>+ {m}</em>)}
                               {item.specialInstructions && <em>{item.specialInstructions}</em>}
                               {item.delayReason && <small>{item.delayReason}</small>}
                             </div>
@@ -493,6 +509,23 @@ export default function FoodKitchenPage() {
                                   }} data-track="ui.c0077c088e.5"
                                 >{t('food.kds.delay')}</button>
                               )}
+                              {['queued', 'preparing', 'held', 'delayed'].includes(item.kitchenStatus || 'queued') && (
+                                <button
+                                  className="fd-kds-secondary-action"
+                                  disabled={itemBusy}
+                                  onClick={() => {
+                                    const reason = askForReason('food.kds.problemReasonPrompt');
+                                    if (reason) performItemAction(order, item, 'problem', reason);
+                                  }} data-track="ui.c0077c088e.17"
+                                >{t('food.kds.problem')}</button>
+                              )}
+                              {item.menuItemId && (
+                                <button
+                                  className="fd-kds-secondary-action"
+                                  disabled={itemBusy}
+                                  onClick={() => quick86(item)} data-track="ui.c0077c088e.18"
+                                >{t('food.kds.quick86')}</button>
+                              )}
                             </div>
                           </div>
                         );
@@ -502,6 +535,7 @@ export default function FoodKitchenPage() {
                       })}
                     </div>
                     <div className="fd-kds-meta">
+                      {order.location_name ? `${order.location_name} · ` : ''}
                       {t(`food.fulfillment.${order.fulfillment_type}`)}
                       {order.table_label ? ` · ${order.table_label}` : ''}
                       {' · '}{new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

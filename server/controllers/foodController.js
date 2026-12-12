@@ -5452,8 +5452,15 @@ exports.updateOrderStatus = async (req, res, next) => {
       const kitchenPrep = restaurant.settings?.kitchenPrep || restaurant.settings?.kitchen_prep || {};
       const qualityCheckRequired = kitchenPrep.requireQualityCheck !== false
         && kitchenPrep.require_quality_check !== false;
-      // Older POS/Kitchen clients only send a status. Keep that contract working
-      // while the explicit KDS action opts into the stricter item/QC gate.
+      // cons G8-12 / D-2057: once the kitchen workflow is engaged (any
+      // item touched on the KDS, or the order sent to quality check), the
+      // item/QC gate applies to every staff transition to ready, whichever
+      // surface sends it; order-center Advance can no longer bypass it by
+      // omitting the action. A counter/POS order whose items were never
+      // touched keeps the plain Advance path, so non-KDS restaurants are
+      // not stranded. The explicit mark_ready action always enforces.
+      // Engagement is computed inside the UPDATE below ($7 is the explicit
+      // opt-in), so the gate adds no extra round trip.
       const enforceKitchenReadiness = status === 'ready'
         && (action === 'mark_ready' || req.body.enforceKitchenReadiness === true);
       const { rows: [order] } = await client.query(
@@ -5513,7 +5520,11 @@ exports.updateOrderStatus = async (req, res, next) => {
                  OR current.pickup_code IS NULL OR current.pickup_code_verified_at IS NOT NULL OR $9 = TRUE)
             AND (
               $1 <> 'ready'
-              OR $7 = FALSE
+              OR ($7 = FALSE
+                  AND current.kitchen_stage IS DISTINCT FROM 'quality_check'
+                  AND NOT EXISTS (SELECT 1 FROM food_order_items engaged
+                                   WHERE engaged.order_id = current.id
+                                     AND engaged.kitchen_status <> 'queued'))
               OR (
                 ($6 = FALSE OR current.kitchen_stage = 'quality_check')
                 AND NOT EXISTS (
@@ -5573,16 +5584,20 @@ exports.updateOrderStatus = async (req, res, next) => {
             'runner_handoff_required'
           );
         }
-        if (enforceKitchenReadiness && ORDER_TRANSITIONS.ready.includes(existing[0].status)) {
+        if (status === 'ready' && ORDER_TRANSITIONS.ready.includes(existing[0].status)) {
           const { rows: [readiness] } = await client.query(
             `SELECT COUNT(*)::int AS total_items,
-                    COUNT(*) FILTER (WHERE kitchen_status IN ('ready','bumped','cancelled'))::int AS finished_items
+                    COUNT(*) FILTER (WHERE kitchen_status IN ('ready','bumped','cancelled'))::int AS finished_items,
+                    COUNT(*) FILTER (WHERE kitchen_status <> 'queued')::int AS engaged_items
                FROM food_order_items WHERE order_id = $1`,
             [orderId]
           );
           const totalItems = Number(readiness?.total_items || 0);
           const finishedItems = Number(readiness?.finished_items || 0);
-          if (totalItems > 0 && finishedItems < totalItems) {
+          const gateApplies = enforceKitchenReadiness
+            || existing[0].kitchen_stage === 'quality_check'
+            || Number(readiness?.engaged_items || 0) > 0;
+          if (gateApplies && totalItems > 0 && finishedItems < totalItems) {
             throw new AppError(
               'All required kitchen items must be finished before the order can be marked ready',
               409,
@@ -5590,7 +5605,7 @@ exports.updateOrderStatus = async (req, res, next) => {
               { totalItems, finishedItems }
             );
           }
-          if (qualityCheckRequired && existing[0].kitchen_stage !== 'quality_check') {
+          if (gateApplies && qualityCheckRequired && existing[0].kitchen_stage !== 'quality_check') {
             throw new AppError(
               'Complete the kitchen quality check before marking this order ready',
               409,

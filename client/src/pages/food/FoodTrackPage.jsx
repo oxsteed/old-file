@@ -100,6 +100,27 @@ export default function FoodTrackPage() {
     }
   };
 
+  // G8-N7: answer a substitution question from the tracking page. The
+  // tracking token is the guest credential; signed-in customers holding
+  // the link use the same path.
+  const [submittingQuestion, setSubmittingQuestion] = useState(null);
+  const answerSubstitution = async (question, response) => {
+    setSubmittingQuestion(question.id);
+    try {
+      await axios.post(`/api/restaurants/tracked/order-questions/${question.id}`, {
+        response,
+        tracking_token: token,
+      });
+      toast.success(t('food.track.substitutionThanks'));
+      load();
+    } catch (err) {
+      const message = err?.response?.data?.error?.message || err?.response?.data?.message;
+      toast.error(typeof message === 'string' ? message : t('food.track.substitutionError'));
+    } finally {
+      setSubmittingQuestion(null);
+    }
+  };
+
   const currentIdx = STATUS_STEPS.indexOf(order?.status);
 
   return (
@@ -157,6 +178,25 @@ export default function FoodTrackPage() {
                 </p>
               )}
             </div>
+            {(order.pending_substitution_questions || []).length > 0 && (
+              <div className="food-track-substitution" role="alert">
+                <h2>{t('food.track.substitutionTitle')}</h2>
+                {order.pending_substitution_questions.map((q) => (
+                  <div key={q.id} className="food-track-substitution-q">
+                    <p>{t('food.track.substitutionQuestion', { item: q.item_name || '', substitute: q.proposed_substitute || '' })}</p>
+                    <button type="button" disabled={submittingQuestion === q.id}
+                      onClick={() => answerSubstitution(q, 'accepted')} data-track="ui.225e02a1a4.6">
+                      {t('food.track.substitutionAccept')}
+                    </button>
+                    {' '}
+                    <button type="button" disabled={submittingQuestion === q.id}
+                      onClick={() => answerSubstitution(q, 'declined')} data-track="ui.225e02a1a4.7">
+                      {t('food.track.substitutionDecline')}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             {order.items && order.items.length > 0 && (
               <div className="food-track-items">
                 <h2>{t('food.track.items', 'Items')}</h2>

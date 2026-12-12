@@ -12,7 +12,10 @@ const owner = require('./ownerService');
 const READINESS = ['uniform_ready', 'hands_washed', 'station_stocked', 'handoff_read'];
 const PACK = ['items_verified', 'sauces_utensils', 'drinks', 'sealed', 'label_applied'];
 const OPEN_ORDER = `('received','accepted','preparing','ready')`;
-const url = (r, tab = 'shift') => `/restaurants/${r}/portal?tab=${tab}`;
+const url = (r, tab = 'shift') => (tab === 'kitchen' ? `/restaurants/kitchen/${r}` : `/restaurants/${r}/portal?tab=${tab}`);
+// NEW-3/B2: shift surfaces that read or write order/kitchen state require a
+// catalog permission, not mere restaurant membership (mirrors D-2050 ops).
+const needAny = (c, codes) => { if (!codes.some(code => can(c, code))) fail(403, 'permission_required', `Requires ${codes.join(' or ')}`); };
 
 async function openCheckin(c, db = pool, { lock = false } = {}) {
   const { rows: [k] } = await db.query(`SELECT * FROM restaurant_shift_checkins WHERE restaurant_id=$1 AND user_id=$2 AND ended_at IS NULL ${lock ? 'FOR UPDATE' : ''}`, [c.restaurantId, c.userId]);
@@ -23,6 +26,13 @@ async function requireCheckin(c, db, opts) { const k = await openCheckin(c, db, 
 async function startShift(c, body) {
   const l = await location(c, body?.location_id);
   const shiftId = body.shift_id ? posInt(body.shift_id, 'shift_id') : null;
+  if (shiftId) {
+    // NEW-5: a checkin may only attach to the caller's own shift today at
+    // the confirmed location; anything else is refused, never guessed.
+    const { rows } = await pool.query(`SELECT 1 FROM business_staff_shifts WHERE id=$1 AND restaurant_id=$2 AND user_id=$3 AND location_id=$4 AND shift_date=CURRENT_DATE AND cancelled_at IS NULL`,
+      [shiftId, c.restaurantId, c.userId, l.id]);
+    if (!rows.length) fail(409, 'shift_mismatch');
+  }
   const existing = await openCheckin(c);
   if (existing) { if (Number(existing.location_id) !== l.id) fail(409, 'shift_open_elsewhere'); return brief(c); }
   await pool.query('INSERT INTO restaurant_shift_checkins(restaurant_id, location_id, user_id, shift_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [c.restaurantId, l.id, c.userId, shiftId]);
@@ -76,8 +86,9 @@ async function acknowledgeReadiness(c, body) {
   const missing = READINESS.filter(k => items[k] !== true);
   if (missing.length) fail(409, 'readiness_incomplete', missing.join(','));
   const k = await requireCheckin(c);
-  const { rows: [out] } = await pool.query(`UPDATE restaurant_shift_checkins SET readiness_ack_at=NOW(), handoff_seen_at=COALESCE(handoff_seen_at, NOW()), readiness_items=$2 WHERE id=$1 RETURNING *`, [k.id, JSON.stringify(items)]);
-  return out;
+  if (k.readiness_ack_at) return k; // recorded once per shift; re-ack is a no-op
+  const { rows: [out] } = await pool.query(`UPDATE restaurant_shift_checkins SET readiness_ack_at=NOW(), handoff_seen_at=COALESCE(handoff_seen_at, NOW()), readiness_items=$2 WHERE id=$1 AND readiness_ack_at IS NULL RETURNING *`, [k.id, JSON.stringify(items)]);
+  return out || requireCheckin(c);
 }
 // 409 batch print
 async function batchPrint(c, body) {
@@ -89,9 +100,12 @@ async function batchPrint(c, body) {
   for (const id of ids) {
     const o = await order(c, id);
     if (!['received', 'accepted', 'preparing', 'ready'].includes(o.status)) continue;
-    const out = await withTransaction(pool, db => enqueueKitchenPrinterJobs(db, { restaurantId: c.restaurantId, orderId: o.id, createdBy: c.userId }));
+    const out = await withTransaction(pool, db => enqueueKitchenPrinterJobs(db, { restaurantId: c.restaurantId, orderId: o.id, createdBy: c.userId, reprint: true }));
     jobs += Array.isArray(out) ? out.length : (out?.jobs?.length || out?.count || 0);
   }
+  // NEW-2: zero queued jobs (no station routed, or every order closed) is
+  // a failure the caller must see, never a silent success.
+  if (!jobs) fail(409, 'no_print_jobs', 'No printer jobs were queued. Check that a kitchen station is active for these orders.');
   return { orders: ids.length, jobs };
 }
 // 432, 434, 437 ticket handoffs
@@ -129,6 +143,7 @@ async function handoff(c, orderId, body) {
   return out.handoff;
 }
 async function ticketHistory(c, orderId) {
+  need(c, 'kitchen.view');
   const o = await order(c, orderId);
   const { rows } = await pool.query(`SELECT h.*, NULLIF(TRIM(CONCAT(f.first_name,' ',f.last_name)),'') AS from_name, NULLIF(TRIM(CONCAT(t.first_name,' ',t.last_name)),'') AS to_name FROM restaurant_ticket_handoffs h
     LEFT JOIN users f ON f.id=h.from_user_id LEFT JOIN users t ON t.id=h.to_user_id WHERE h.order_id=$1 ORDER BY h.created_at`, [o.id]);
@@ -143,6 +158,7 @@ async function ticketHistory(c, orderId) {
 // 435 shared order checklist
 const packView = v => PACK.map(key => ({ key, done: Boolean(v?.[key]?.done), by: v?.[key]?.by || null, at: v?.[key]?.at || null }));
 async function setPack(c, orderId, key, body) {
+  need(c, 'kitchen.update');
   if (!PACK.includes(key)) fail(404, 'not_found');
   const o = await order(c, orderId);
   const { rows: [r] } = await pool.query(`UPDATE food_orders SET pack_checklist = COALESCE(pack_checklist,'{}'::jsonb) || jsonb_build_object($2::text, $3::jsonb) WHERE id=$1 RETURNING pack_checklist`,
@@ -205,6 +221,7 @@ async function updateStockNotice(c, id, body) {
 }
 // 416 package label
 async function packageLabel(c, orderId) {
+  needAny(c, ['kitchen.view', 'orders.view']); // label carries the pickup code
   const o = await order(c, orderId);
   const { rows: items } = await pool.query(`SELECT oi.item_name, oi.quantity, oi.special_instructions, mi.allergens FROM food_order_items oi LEFT JOIN food_menu_items mi ON mi.id=oi.menu_item_id WHERE oi.order_id=$1 ORDER BY oi.id`, [o.id]);
   const { rows: [r] } = await pool.query('SELECT display_name FROM food_restaurants WHERE id=$1', [c.restaurantId]);
@@ -216,6 +233,7 @@ async function packageLabel(c, orderId) {
 }
 // 417 pickup code confirmation (5 tries, then manager override only)
 async function verifyPickupCode(c, orderId, body) {
+  needAny(c, ['kitchen.update', 'orders.manage']); // burns lockout attempts
   const code = String(body?.code || '').trim();
   if (!/^\d{4,6}$/.test(code)) invalid('code');
   return withTransaction(pool, async db => {
@@ -236,16 +254,20 @@ async function verifyPickupCode(c, orderId, body) {
 // demand raw internal ids. Scoped to the caller's stores (and one location
 // when given); customer names are shortened like the package label.
 async function pickers(c, { location_id: loc } = {}) {
+  needAny(c, ['kitchen.view', 'orders.view']);
   const l = loc ? await location(c, loc) : null;
   const scoped = l ? [l.id] : storeIds(c);
   const q = (sql, a) => pool.query(sql, a).then(r => r.rows);
-  const [orders, items, teammates, stations] = await Promise.all([
+  const [orders, orderItems, items, teammates, stations] = await Promise.all([
     q(`SELECT id, queue_number, status, fulfillment_type, location_id, pickup_code_verified_at,
          NULLIF(TRIM(CONCAT(SPLIT_PART(COALESCE(pickup_contact_name, guest_name, ''), ' ', 1),
            CASE WHEN POSITION(' ' IN TRIM(COALESCE(pickup_contact_name, guest_name, ''))) > 0
              THEN ' ' || LEFT(SPLIT_PART(TRIM(COALESCE(pickup_contact_name, guest_name, '')), ' ', 2), 1) || '.' ELSE '' END)), '') AS customer
        FROM food_orders WHERE restaurant_id=$1 AND status IN ${OPEN_ORDER}
          AND ($2::bigint[] IS NULL OR location_id = ANY($2)) ORDER BY created_at LIMIT 200`, [c.restaurantId, scoped]),
+    q(`SELECT oi.id, oi.order_id, oi.item_name, oi.quantity FROM food_order_items oi JOIN food_orders o ON o.id=oi.order_id
+       WHERE o.restaurant_id=$1 AND o.status IN ${OPEN_ORDER} AND ($2::bigint[] IS NULL OR o.location_id = ANY($2))
+         AND oi.kitchen_status NOT IN ('cancelled') ORDER BY oi.order_id, oi.id LIMIT 1000`, [c.restaurantId, scoped]),
     q(`SELECT id, name FROM food_menu_items WHERE restaurant_id=$1 AND archived_at IS NULL ORDER BY name LIMIT 500`, [c.restaurantId]),
     q(`SELECT DISTINCT k.user_id, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS name, k.location_id
        FROM restaurant_shift_checkins k JOIN users u ON u.id=k.user_id
@@ -253,7 +275,7 @@ async function pickers(c, { location_id: loc } = {}) {
     q(`SELECT id, name, location_id FROM restaurant_kitchen_stations WHERE restaurant_id=$1 AND is_active
          AND ($2::bigint[] IS NULL OR location_id = ANY($2)) ORDER BY name`, [c.restaurantId, scoped]),
   ]);
-  return { orders, menu_items: items, teammates, stations };
+  return { orders, order_items: orderItems, menu_items: items, teammates, stations };
 }
 // G8-N4 manager reset: a locked pickup code (5 wrong tries) can be unlocked
 // by a manager so a legitimate pickup is never stranded. The reset and its
@@ -278,6 +300,7 @@ async function resetPickupCode(c, orderId, body) {
 // 418 driver arrival list
 const meters = (a, b, c2, d) => { const R = 6371000; const r = x => x * Math.PI / 180; const dl = r(c2 - a); const dn = r(d - b); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c2)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 async function driverArrivals(c, { location_id: loc } = {}) {
+  needAny(c, ['orders.view', 'kitchen.view']);
   const l = await location(c, loc);
   const { rows } = await pool.query(`SELECT t.id, t.order_reference, t.food_order_id, t.status, t.pickup_eta_at, t.last_latitude, t.last_longitude, t.last_location_at, o.queue_number, o.status AS order_status,
       NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS driver_name
@@ -291,6 +314,7 @@ async function driverArrivals(c, { location_id: loc } = {}) {
 }
 // 421-425 order issues
 async function reportIssue(c, orderId, body) {
+  needAny(c, ['orders.view', 'kitchen.view']);
   const kind = oneOf(body?.kind, ['missing_item', 'substitution', 'wrong_order', 'late'], 'kind');
   const out = await withTransaction(pool, async db => {
     const o = await order(c, orderId, db, { lock: true });
@@ -312,14 +336,30 @@ async function reportIssue(c, orderId, body) {
   });
   const { issue: i, order: o } = out;
   const q = String(o.queue_number || o.id);
-  if (i.kind === 'substitution' && o.customer_id) await notify(o.customer_id, 'restaurant_substitution_request', { item: i.proposed_substitute }, `restaurant_substitution_request:${i.id}`, `/food/orders/${o.id}`);
+  if (i.kind === 'substitution' && i.customer_response === 'pending') {
+    if (o.customer_id) await notify(o.customer_id, 'restaurant_substitution_request', { item: i.proposed_substitute }, `restaurant_substitution_request:${i.id}`, `/food/orders/${o.id}`);
+    else await notifyGuestSubstitution(o, i); // guest orders were never told
+  }
+  if (i.kind === 'missing_item') for (const m of (await storeManagers(c, o.location_id)).filter(x => String(x) !== String(c.userId))) await notify(m, 'restaurant_order_issue_escalated', { queue: q }, `restaurant_missing_item:${i.id}:${m}`, url(c.restaurantId, 'orders'));
   if (i.escalated_to) await notify(i.escalated_to, 'restaurant_order_issue_escalated', { queue: q }, `restaurant_order_issue_escalated:${i.id}`, url(c.restaurantId, 'orders'));
   if (i.kind === 'late') for (const m of (await storeManagers(c, o.location_id)).filter(x => String(x) !== String(c.userId))) await notify(m, 'restaurant_order_late', { queue: q }, `restaurant_order_late:${i.id}:${m}`, url(c.restaurantId, 'orders'));
   return i;
 }
+// Guest substitution notice: no account to notify, so use the contact the
+// guest left at checkout. The raw tracking token is never stored, so the
+// message points back to the tracking link from their confirmation; the
+// question itself is answerable there (tracking-token route, D-2056).
+async function notifyGuestSubstitution(o, i) {
+  const text = `Order #${o.queue_number || o.id}: an item is out. Is ${i.proposed_substitute} OK instead? Open your order tracking link to answer.`;
+  try {
+    if (o.guest_phone) { await require('../smsNotificationService').sendDirectSMS(o.guest_phone, text, { notificationType: 'restaurant_substitution_request_guest' }); return; }
+    if (o.guest_email) await require('../emailService').send({ to: o.guest_email, subject: 'Substitution question for your order', html: `<p>${text}</p>` });
+  } catch { /* best effort: the question still shows on the tracking page */ }
+}
 const NO_RESPONSE_MIN = 10;
 const issueView = i => ({ ...i, customer_response: i.customer_response === 'pending' && Date.now() - new Date(i.created_at).getTime() > NO_RESPONSE_MIN * 60000 ? 'no_response' : i.customer_response });
 async function issues(c, { order_id: orderId, status } = {}) {
+  needAny(c, ['orders.view', 'kitchen.view']);
   const oid = orderId ? (await order(c, orderId)).id : null;
   const { rows } = await pool.query(`SELECT i.*, o.queue_number, oi.item_name, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS escalated_to_name FROM restaurant_order_issues i JOIN food_orders o ON o.id=i.order_id
     LEFT JOIN food_order_items oi ON oi.id=i.order_item_id LEFT JOIN users u ON u.id=i.escalated_to
@@ -334,6 +374,7 @@ async function issueFor(c, id, db = pool) {
   return i;
 }
 async function escalateIssue(c, id) {
+  needAny(c, ['orders.view', 'kitchen.view']);
   const out = await withTransaction(pool, async db => {
     const i = await issueFor(c, id, db);
     if (i.status !== 'open') fail(409, 'issue_not_open');
@@ -348,6 +389,7 @@ async function escalateIssue(c, id) {
   return issueView(out);
 }
 async function resolveIssue(c, id, body) {
+  needAny(c, ['orders.view', 'kitchen.view']);
   return withTransaction(pool, async db => {
     const i = await issueFor(c, id, db);
     if (i.status === 'resolved') fail(409, 'issue_resolved');
@@ -358,6 +400,7 @@ async function resolveIssue(c, id, body) {
 }
 // 423 late orders at my stores
 async function lateOrders(c) {
+  needAny(c, ['orders.view', 'kitchen.view']);
   const { rows } = await pool.query(`SELECT o.id, o.queue_number, o.status, o.promised_at, o.location_id, ROUND(EXTRACT(EPOCH FROM NOW()-o.promised_at)/60)::int AS late_minutes,
       EXISTS (SELECT 1 FROM restaurant_order_issues i WHERE i.order_id=o.id AND i.kind='late' AND i.status<>'resolved') AS flagged
     FROM food_orders o WHERE o.restaurant_id=$1 AND o.status IN ('received','accepted','preparing') AND o.promised_at < NOW() AND ($2::bigint[] IS NULL OR o.location_id = ANY($2)) ORDER BY o.promised_at LIMIT 100`, [c.restaurantId, storeIds(c)]);
@@ -400,7 +443,7 @@ async function incidents(c, { mine } = {}) {
     FROM restaurant_help_requests h LEFT JOIN users u ON u.id=h.assigned_to_user_id
     WHERE h.restaurant_id=$1 AND h.category<>'general' AND ($2::bigint[] IS NULL OR h.location_id = ANY($2)) AND (NOT $3::boolean OR h.created_by=$4 OR h.assigned_to_user_id=$4)
     ORDER BY h.status='resolved', h.follow_up_at NULLS LAST LIMIT 200`, [c.restaurantId, storeIds(c), Boolean(mine), c.userId]);
-  return { incidents: rows };
+  return { incidents: rows.map(h => ({ ...h, can_resolve: h.status !== 'resolved' && (String(h.assigned_to_user_id) === String(c.userId) || can(c, 'support.manage') || can(c, 'orders.manage')) })) };
 }
 async function updateIncident(c, id, body) {
   const { rows: [h] } = await pool.query(`SELECT * FROM restaurant_help_requests WHERE id=$1 AND restaurant_id=$2 AND category<>'general'`, [posInt(id, 'id'), c.restaurantId]);
@@ -440,27 +483,37 @@ async function endShiftPreview(c) {
   return { checkin_id: k.id, owned_tickets: owned, station_open_tickets: stationOpen, pickup_exceptions: pickup, stock_notices: notices, my_open_issues: myIssues, teammates_on_shift: teammates, needs_handoff: owned.length > 0 };
 }
 async function endShift(c, body) {
-  const preview = await endShiftPreview(c);
   const to = body?.handoff_to_user_id ? String(body.handoff_to_user_id) : null;
-  if (preview.needs_handoff && !to) fail(409, 'handoff_required');
-  if (to && !preview.teammates_on_shift.some(t => String(t.user_id) === to)) fail(409, 'teammate_not_on_shift');
   const note = str(body?.note, 2000, { required: false });
+  // RSTM-B3: the handoff decision is made inside the transaction on the
+  // locked owned-ticket set, never on a pre-transaction preview, so a
+  // ticket assigned in between cannot slip past the nothing-unowned rule.
   const out = await withTransaction(pool, async db => {
     const k = await requireCheckin(c, db, { lock: true });
-    if (to && preview.owned_tickets.length) {
-      await db.query(`UPDATE food_orders SET kitchen_owner_user_id=$1, screen_revision=COALESCE(screen_revision,0)+1 WHERE kitchen_owner_user_id=$2 AND restaurant_id=$3 AND status IN ${OPEN_ORDER}`, [to, c.userId, c.restaurantId]);
-      for (const o of preview.owned_tickets) await db.query(`INSERT INTO restaurant_ticket_handoffs(restaurant_id, order_id, kind, from_user_id, to_user_id, note, created_by) VALUES($1,$2,'owner',$3,$4,$5,$3)`, [c.restaurantId, o.id, c.userId, to, 'end_of_shift']);
+    const { rows: owned } = await db.query(`SELECT id, queue_number, status FROM food_orders WHERE kitchen_owner_user_id=$1 AND restaurant_id=$2 AND status IN ${OPEN_ORDER} FOR UPDATE`, [c.userId, c.restaurantId]);
+    if (owned.length && !to) fail(409, 'handoff_required');
+    if (to) {
+      const { rows } = await db.query('SELECT 1 FROM restaurant_shift_checkins WHERE restaurant_id=$1 AND user_id=$2 AND location_id=$3 AND ended_at IS NULL', [c.restaurantId, to, k.location_id]);
+      if (!rows.length) fail(409, 'teammate_not_on_shift');
     }
-    const summary = { handed_off_tickets: to ? preview.owned_tickets.length : 0, handoff_to: to, station_open_tickets: preview.station_open_tickets.length, pickup_exceptions: preview.pickup_exceptions.length, open_stock_notices: preview.stock_notices.length, open_issues: preview.my_open_issues.length, note };
-    if (note || summary.station_open_tickets || summary.pickup_exceptions || summary.open_stock_notices) {
-      const body2 = [note, `open tickets ${summary.station_open_tickets} · pickup exceptions ${summary.pickup_exceptions} · stock notices ${summary.open_stock_notices}`].filter(Boolean).join('\n');
+    if (to && owned.length) {
+      await db.query(`UPDATE food_orders SET kitchen_owner_user_id=$1, screen_revision=COALESCE(screen_revision,0)+1 WHERE id = ANY($2::bigint[])`, [to, owned.map(o => o.id)]);
+      for (const o of owned) await db.query(`INSERT INTO restaurant_ticket_handoffs(restaurant_id, order_id, kind, from_user_id, to_user_id, note, created_by) VALUES($1,$2,'owner',$3,$4,$5,$3)`, [c.restaurantId, o.id, c.userId, to, 'end_of_shift']);
+    }
+    const { rows: [counts] } = await db.query(`SELECT
+      (SELECT COUNT(*)::int FROM restaurant_stock_notices WHERE location_id=$1 AND status<>'resolved') AS notices,
+      (SELECT COUNT(*)::int FROM restaurant_order_issues WHERE created_by=$2 AND restaurant_id=$3 AND status<>'resolved') AS issues`, [k.location_id, c.userId, c.restaurantId]);
+    const summary = { handed_off_tickets: to ? owned.length : 0, handoff_to: to, open_stock_notices: counts.notices, open_issues: counts.issues, note };
+    if (note || summary.open_stock_notices) {
+      const body2 = [note, `open stock notices ${summary.open_stock_notices}`].filter(Boolean).join('\n');
       await db.query('INSERT INTO restaurant_logbook_entries(restaurant_id, author_user_id, body) VALUES($1,$2,$3)', [c.restaurantId, c.userId, body2.slice(0, 4000)]);
     }
     await db.query(`UPDATE restaurant_shift_checkins SET ended_at=NOW(), end_summary=$2, break_started_at=NULL WHERE id=$1`, [k.id, JSON.stringify(summary)]);
-    return summary;
+    return { ...summary, checkin_id: k.id };
   });
-  if (to && out.handed_off_tickets) await notify(to, 'restaurant_ticket_transferred', { queue: String(out.handed_off_tickets) }, `restaurant_ticket_transferred:eos:${preview.checkin_id}`, url(c.restaurantId, 'kitchen'));
-  return { ended: true, summary: out };
+  if (to && out.handed_off_tickets) await notify(to, 'restaurant_ticket_transferred', { queue: String(out.handed_off_tickets) }, `restaurant_ticket_transferred:eos:${out.checkin_id}`, url(c.restaurantId, 'kitchen'));
+  const { checkin_id, ...summary } = out;
+  return { ended: true, summary };
 }
 // 450 access change recovery: open check-ins where the user lost store access,
 // plus the releases already recovered (last 7 days) with live ticket state.
