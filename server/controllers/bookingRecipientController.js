@@ -271,13 +271,22 @@ function chargeShape(row, viewer) {
   };
 }
 
-function siteActionShape(row) {
+function siteActionShape(row, viewerRole) {
+  const details = row.details || {};
+  // G3R-1: the provider gets the operational detail only (the window or
+  // the entry problem). Free-text notes, messages, and handoff names
+  // stay with the booker, recipient, and site contact.
+  const visibleDetails = viewerRole === 'helper'
+    ? Object.fromEntries(
+      ['window', 'problem'].filter((key) => details[key] != null).map((key) => [key, details[key]]),
+    )
+    : details;
   return {
     id: String(row.id),
     actorType: row.actor_type,
     actionType: row.action_type,
     label: SITE_ACTION_LABELS[row.action_type] || row.action_type,
-    details: row.details || {},
+    details: visibleDetails,
     receiptId: String(row.id),
     createdAt: row.created_at,
   };
@@ -337,6 +346,19 @@ async function summaryFor(booking, party) {
   );
   const isBooker = party.role === 'booker';
   const isToken = party.via === 'token';
+  // G3R-2: the household prep arrival instructions are what the
+  // recipient and site contact are asked to acknowledge, so they ride
+  // the summary for the booker, recipient, and site contact only. The
+  // sponsor never sees them, and accessibility needs (same prep row)
+  // are never carried here.
+  let arrivalInstructions = null;
+  if (['booker', 'recipient', 'site_contact'].includes(party.role)) {
+    const { rows: prepRows } = await pool.query(
+      'SELECT arrival_instructions FROM household_visit_preps WHERE booking_id = $1 LIMIT 1',
+      [booking.id]
+    );
+    arrivalInstructions = prepRows[0]?.arrival_instructions || null;
+  }
   // D-596 (item 148): a token party's archive is honored on the summary.
   let archived = false;
   try {
@@ -416,6 +438,7 @@ async function summaryFor(booking, party) {
     payment,
     // G3-14 (D-48): care instructions appear once the visit is done,
     // matching the public page gate — never early via the summary.
+    arrivalInstructions,
     careInstructions: booking.status === 'completed'
       ? (booking.care_instructions || jobRows[0]?.aftercare_instructions || null)
       : null,
@@ -610,6 +633,18 @@ async function doSiteAction(booking, party, actionType, details) {
     // G3-30: the action row id is the stable per-event key.
     idempotencyKey: `booking-site-action:${booking.id}:${row.id}`,
   });
+  // G3R-1: entry, callback, and window actions change what the provider
+  // must do on site, so the provider is notified too, not only the
+  // booker. Acknowledgments and handoff stay booker-facing.
+  if (['report_entry_problem', 'request_callback', 'suggest_window'].includes(actionType)
+    && booking.helper_id
+    && String(booking.helper_id) !== String(party.userId || '')) {
+    await recipientSvc.notifyHelperOfSiteAction(booking, {
+      actionLabel: SITE_ACTION_LABELS[actionType] || actionType,
+      detail: detailText,
+      idempotencyKey: `booking-site-action:${booking.id}:${row.id}`,
+    });
+  }
   if (actionType === 'request_callback') {
     await pool.query(
       `INSERT INTO booking_callbacks (booking_id, requested_by_type, requested_by_user_id, target, preferred_window)
@@ -654,13 +689,15 @@ exports.recordTokenSiteAction = async (req, res) => {
 
 exports.listSiteActions = async (req, res) => {
   try {
-    const loaded = await loadAccountBooking(req, res, ['booker', 'recipient', 'site_contact']);
+    // G3R-1: the booking's own provider may list site actions (scoped
+    // to this booking by resolveParty, minimal projection in the shape).
+    const loaded = await loadAccountBooking(req, res, ['booker', 'recipient', 'site_contact', 'helper']);
     if (!loaded) return;
     const { rows } = await pool.query(
       `SELECT * FROM booking_site_actions WHERE booking_id = $1 ORDER BY created_at DESC LIMIT 100`,
       [loaded.booking.id]
     );
-    return res.json({ success: true, data: rows.map(siteActionShape) });
+    return res.json({ success: true, data: rows.map((row) => siteActionShape(row, loaded.party.role)) });
   } catch (err) {
     logger.error('Error listing site actions', { error: err.message });
     sendError(res, 500, 'Failed to list site actions');
@@ -1463,17 +1500,19 @@ async function doRelay(booking, party, to, message) {
     return null;
   }
   if (!targetUserId || (party.userId && String(targetUserId) === String(party.userId))) return null;
-  await recipientSvc.notifyAccountParty({
+  // N1: report the real notify outcome. A muted target or a failed
+  // send is delivered:false with the reason, never a false success.
+  const result = await recipientSvc.notifyAccountPartyDetailed({
     booking,
     userId: targetUserId,
     type: 'booking_site_action',
     body: `${booking.service_name}: ${label}: ${cleanMessage}`,
     data: { relayFrom: party.role },
-    actionUrl: '/my-bookings',
+    actionUrl: to === 'helper' ? '/calendar' : '/my-bookings',
     // G3-30: stable per message content per day, not per send.
     idempotencyKey: `booking-relay:${booking.id}:${party.role}:${to}:${crypto.createHash('sha256').update(cleanMessage).digest('hex').slice(0, 12)}:${new Date().toISOString().slice(0, 10)}`,
   });
-  return { delivered: true };
+  return { delivered: result.delivered, reason: result.reason };
 }
 
 exports.relayMessage = async (req, res) => {

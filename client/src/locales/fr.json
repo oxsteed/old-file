@@ -17671,6 +17671,7 @@
   },
   "calendar": {
     "markArrived": "Marquer l’arrivée",
+    "siteActionsShow": "Afficher les actions sur place",
     "arrivedAt": "Arrivé à {{time}}",
     "arrivedRecorded": "Arrivée enregistrée.",
     "markingArrived": "Enregistrement de l’arrivée...",
@@ -19075,6 +19076,7 @@
       "relayMessageLabel": "Message",
       "relayMessageRequired": "Écrivez d’abord un message.",
       "relaySent": "Message envoyé.",
+      "relayNotDelivered": "Ce message n'a pas été livré. L'autre personne a peut-être mis les mises à jour de cette visite en sourdine, ou l'envoi a échoué.",
       "relayFailed": "Impossible d’envoyer ce message.",
       "relaySend": "Envoyer le message",
       "sponsorTitle": "Votre parrainage",
@@ -19170,6 +19172,8 @@
       "yourRole": "Vous êtes {{role}} pour cette visite.",
       "doorName": "La personne à la porte : {{name}}",
       "careTitle": "Consignes de suivi",
+      "arrivalInstructionsTitle": "Instructions d'arrivée",
+      "arrivalInstructionsNone": "Aucune instruction d'arrivée n'a encore été ajoutée pour cette visite.",
       "expiryExplain": "Après son expiration, demandez un nouveau lien au client.",
       "checklistTitle": "Liste de la visite",
       "checklist": {
@@ -19255,6 +19259,7 @@
       "relayMessagePlaceholder": "Votre message (aucun numéro de téléphone n'est partagé)",
       "relaySend": "Envoyer le message",
       "relaySent": "Message envoyé.",
+      "relayNotDelivered": "Ce message n'a pas été livré. L'autre personne a peut-être mis les mises à jour de cette visite en sourdine, ou l'envoi a échoué.",
       "relayFailed": "Impossible d'envoyer le message.",
       "linkTitle": "Votre lien",
       "renewalExplain": "Si ce lien est sur le point d'expirer, demandez-en un nouveau au client. Votre demande lui est transmise.",

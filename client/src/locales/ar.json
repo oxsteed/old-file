@@ -17674,6 +17674,7 @@
   },
   "calendar": {
     "markArrived": "تسجيل الوصول",
+    "siteActionsShow": "إظهار الإجراءات في الموقع",
     "arrivedAt": "تم الوصول في {{time}}",
     "arrivedRecorded": "تم تسجيل الوصول.",
     "markingArrived": "جارٍ تسجيل الوصول...",
@@ -18323,6 +18324,7 @@
       "relayMessageLabel": "رسالة",
       "relayMessageRequired": "اكتب رسالة أولاً.",
       "relaySent": "تم إرسال الرسالة.",
+      "relayNotDelivered": "لم يتم تسليم هذه الرسالة. ربما كتم الشخص الآخر تحديثات هذه الزيارة، أو فشل الإرسال.",
       "relayFailed": "تعذّر إرسال هذه الرسالة.",
       "relaySend": "إرسال الرسالة",
       "sponsorTitle": "رعايتك",
@@ -18418,6 +18420,8 @@
       "yourRole": "أنت {{role}} في هذه الزيارة.",
       "doorName": "مقدم الخدمة عند الباب: {{name}}",
       "careTitle": "تعليمات الرعاية",
+      "arrivalInstructionsTitle": "تعليمات الوصول",
+      "arrivalInstructionsNone": "لم تتم إضافة تعليمات وصول لهذه الزيارة بعد.",
       "expiryExplain": "بعد انتهائه، اطلب من صاحب الحجز رابطا جديدا.",
       "checklistTitle": "قائمة الزيارة",
       "checklist": {
@@ -18503,6 +18507,7 @@
       "relayMessagePlaceholder": "رسالتك (لا تتم مشاركة أرقام الهواتف)",
       "relaySend": "إرسال الرسالة",
       "relaySent": "تم إرسال الرسالة.",
+      "relayNotDelivered": "لم يتم تسليم هذه الرسالة. ربما كتم الشخص الآخر تحديثات هذه الزيارة، أو فشل الإرسال.",
       "relayFailed": "تعذر إرسال الرسالة.",
       "linkTitle": "رابطك",
       "renewalExplain": "إذا كان هذا الرابط على وشك الانتهاء، اطلب رابطا جديدا من صاحب الحجز. يصل طلبك إليه.",

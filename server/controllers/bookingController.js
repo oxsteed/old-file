@@ -730,10 +730,12 @@ exports.getPublicBookingStatus = async (req, res) => {
               b.status_token_expires_at, b.status_token_revoked_at,
               b.recipient_user_id, b.recipient_name, b.helper_id,
               b.care_instructions,
+              prep.arrival_instructions,
               COALESCE(a.arrived_at, ba.arrived_at) AS arrived_at
          FROM booking_requests b
          LEFT JOIN appointments a ON a.id = b.appointment_id
          LEFT JOIN business_appointments ba ON ba.id = b.business_appointment_id
+         LEFT JOIN household_visit_preps prep ON prep.booking_id = b.id
         WHERE b.status_token = $1 OR b.recipient_token = $1`,
       [token]
     );
@@ -812,6 +814,10 @@ exports.getPublicBookingStatus = async (req, res) => {
         statusTokenExpiresAt: row.status_token_expires_at || null,
         canRespondAsRecipient: Boolean(isRecipientToken && (row.recipient_consent_status || 'pending') === 'pending'),
         helperDoorName: ['accepted', 'completed'].includes(row.status) ? (helper?.doorName || null) : null,
+        // G3R-2: this token resolves only to the recipient or site
+        // contact, the parties asked to acknowledge arrival
+        // instructions, so the prep instructions ride the payload.
+        arrivalInstructions: row.arrival_instructions || null,
         careInstructions: row.status === 'completed' ? (row.care_instructions || null) : null,
       },
     });

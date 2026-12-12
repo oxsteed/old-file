@@ -17671,6 +17671,7 @@
   },
   "calendar": {
     "markArrived": "Mark arrived",
+    "siteActionsShow": "Show on-site actions",
     "arrivedAt": "Arrived at {{time}}",
     "arrivedRecorded": "Arrival recorded.",
     "markingArrived": "Marking arrived...",
@@ -18320,6 +18321,7 @@
       "relayMessageLabel": "Message",
       "relayMessageRequired": "Write a message first.",
       "relaySent": "Message sent.",
+      "relayNotDelivered": "This message was not delivered. The other person may have muted updates for this visit, or sending failed.",
       "relayFailed": "Could not send this message.",
       "relaySend": "Send message",
       "sponsorTitle": "Your sponsorship",
@@ -18415,6 +18417,8 @@
       "yourRole": "You are the {{role}} for this visit.",
       "doorName": "The provider at the door: {{name}}",
       "careTitle": "Care instructions",
+      "arrivalInstructionsTitle": "Arrival instructions",
+      "arrivalInstructionsNone": "No arrival instructions have been added for this visit yet.",
       "expiryExplain": "After it expires, ask the booker for a new link.",
       "checklistTitle": "Visit checklist",
       "checklist": {
@@ -18500,6 +18504,7 @@
       "relayMessagePlaceholder": "Your message (no phone numbers are shared)",
       "relaySend": "Send message",
       "relaySent": "Message sent.",
+      "relayNotDelivered": "This message was not delivered. The other person may have muted updates for this visit, or sending failed.",
       "relayFailed": "Could not send the message.",
       "linkTitle": "Your link",
       "renewalExplain": "If this link is about to expire, ask the booker for a new one. Your request goes to the booker.",

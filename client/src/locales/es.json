@@ -17671,6 +17671,7 @@
   },
   "calendar": {
     "markArrived": "Marcar llegada",
+    "siteActionsShow": "Mostrar acciones en el lugar",
     "arrivedAt": "Llegada a las {{time}}",
     "arrivedRecorded": "Llegada registrada.",
     "markingArrived": "Registrando llegada...",
@@ -19075,6 +19076,7 @@
       "relayMessageLabel": "Mensaje",
       "relayMessageRequired": "Escribe un mensaje primero.",
       "relaySent": "Mensaje enviado.",
+      "relayNotDelivered": "Este mensaje no se entregó. La otra persona puede haber silenciado las novedades de esta visita, o el envío falló.",
       "relayFailed": "No se pudo enviar este mensaje.",
       "relaySend": "Enviar mensaje",
       "sponsorTitle": "Tu patrocinio",
@@ -19170,6 +19172,8 @@
       "yourRole": "Usted es {{role}} en esta visita.",
       "doorName": "La persona en la puerta: {{name}}",
       "careTitle": "Instrucciones de cuidado",
+      "arrivalInstructionsTitle": "Instrucciones de llegada",
+      "arrivalInstructionsNone": "Todavía no se agregaron instrucciones de llegada para esta visita.",
       "expiryExplain": "Cuando caduque, pida al cliente un enlace nuevo.",
       "checklistTitle": "Lista de la visita",
       "checklist": {
@@ -19255,6 +19259,7 @@
       "relayMessagePlaceholder": "Su mensaje (no se comparten números de teléfono)",
       "relaySend": "Enviar mensaje",
       "relaySent": "Mensaje enviado.",
+      "relayNotDelivered": "Este mensaje no se entregó. La otra persona puede haber silenciado las novedades de esta visita, o el envío falló.",
       "relayFailed": "No se pudo enviar el mensaje.",
       "linkTitle": "Su enlace",
       "renewalExplain": "Si este enlace está por caducar, pida al cliente uno nuevo. Su solicitud llega al cliente.",

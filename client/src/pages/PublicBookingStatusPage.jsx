@@ -571,6 +571,11 @@ export default function PublicBookingStatusPage() {
 
           {!status.isSponsorPreview && (
             <Section title={t('booking.token.actionsTitle')}>
+              {/* G3R-2: show the arrival instructions being acknowledged. */}
+              <p>
+                <strong>{t('booking.token.arrivalInstructionsTitle')}:</strong>{' '}
+                {status.arrivalInstructions || summary?.arrivalInstructions || t('booking.token.arrivalInstructionsNone')}
+              </p>
               <label className="token-field">
                 <span>{t('booking.token.actionTypeLabel')}</span>
                 <select value={actionType} onChange={(e) => setActionType(e.target.value)}>
@@ -761,7 +766,16 @@ export default function PublicBookingStatusPage() {
                   <span>{t('booking.token.relayMessageLabel')}</span>
                   <textarea value={relayMessage} onChange={(e) => setRelayMessage(e.target.value)} placeholder={t('booking.token.relayMessagePlaceholder')} />
                 </label>
-                <button type="button" disabled={busy || !relayMessage.trim()} onClick={() => run(async () => { await sendTokenRelayMessage(token, { to: relayTo, message: relayMessage }); setRelayMessage(''); }, 'booking.token.relaySent', 'booking.token.relayFailed')} data-track="ui.474702b501.21">
+                <button type="button" disabled={busy || !relayMessage.trim()} onClick={() => run(async () => {
+                  // N1: only claim delivery when the server says so.
+                  const result = await sendTokenRelayMessage(token, { to: relayTo, message: relayMessage });
+                  if (result?.delivered) {
+                    setRelayMessage('');
+                    toast.success(t('booking.token.relaySent'));
+                  } else {
+                    toast.error(t('booking.token.relayNotDelivered'));
+                  }
+                }, null, 'booking.token.relayFailed')} data-track="ui.474702b501.21">
                   {t('booking.token.relaySend')}
                 </button>
               </Section>

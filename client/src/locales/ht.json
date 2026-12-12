@@ -17671,6 +17671,7 @@
   },
   "calendar": {
     "markArrived": "Make arive",
+    "siteActionsShow": "Montre aksyon sou plas yo",
     "arrivedAt": "Rive a {{time}}",
     "arrivedRecorded": "Arive a anrejistre.",
     "markingArrived": "N ap anrejistre arive a...",
@@ -19075,6 +19076,7 @@
       "relayMessageLabel": "Mesaj",
       "relayMessageRequired": "Ekri yon mesaj anvan.",
       "relaySent": "Mesaj la voye.",
+      "relayNotDelivered": "Mesaj sa a pa rive. Lòt moun nan ka mete nouvèl vizit sa a an silans, oswa voye a echwe.",
       "relayFailed": "Mesaj sa a pa t kapab voye.",
       "relaySend": "Voye mesaj la",
       "sponsorTitle": "Sponsorship ou a",
@@ -19170,6 +19172,8 @@
       "yourRole": "Ou se {{role}} pou vizit sa a.",
       "doorName": "Moun nan pòt la: {{name}}",
       "careTitle": "Enstriksyon apre vizit la",
+      "arrivalInstructionsTitle": "Enstriksyon lè yo rive",
+      "arrivalInstructionsNone": "Yo poko ajoute enstriksyon lè yo rive pou vizit sa a.",
       "expiryExplain": "Lè li ekspire, mande moun ki te rezève a yon lòt lyen.",
       "checklistTitle": "Lis vizit la",
       "checklist": {
@@ -19255,6 +19259,7 @@
       "relayMessagePlaceholder": "Mesaj ou a (yo pa pataje nimewo telefòn)",
       "relaySend": "Voye mesaj la",
       "relaySent": "Mesaj la voye.",
+      "relayNotDelivered": "Mesaj sa a pa rive. Lòt moun nan ka mete nouvèl vizit sa a an silans, oswa voye a echwe.",
       "relayFailed": "Pa t ka voye mesaj la.",
       "linkTitle": "Lyen ou a",
       "renewalExplain": "Si lyen sa a prèt pou ekspire, mande moun ki te rezève a yon lòt. Demann ou a ale jwenn li.",
