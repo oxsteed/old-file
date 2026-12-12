@@ -73,8 +73,9 @@ function makeClient({ payoutOverrides = {}, evidence = null, railEnabled = true 
           destination: params[2],
           reference: params[3],
           note: params[4],
+          amount_cents: params[5],
           status: 'pending_attestation',
-          recorded_by_user_id: params[5],
+          recorded_by_user_id: params[6],
         };
         return { rows: [state.evidence] };
       }
@@ -105,7 +106,7 @@ function makeClient({ payoutOverrides = {}, evidence = null, railEnabled = true 
   return client;
 }
 
-const VALID = { method: 'venmo', destination: '@driver-handle', reference: 'venmo-txn-12345' };
+const VALID = { method: 'venmo', destination: '@driver-handle', reference: 'venmo-txn-12345', amountCents: 2500 };
 
 describe('ADMIN-B3 external evidence validation', () => {
   test('missing reference is rejected', () => {
@@ -127,7 +128,7 @@ describe('ADMIN-B3 external evidence validation', () => {
       method: 'bank', destination: '123456789012', reference: 'bank-ref-1',
     })).toThrow(expect.objectContaining({ code: 'driver_payout_evidence_destination_unsafe' }));
     expect(validateExternalEvidenceInput({
-      method: 'bank', destination: 'Chase checking last 4 6789', reference: 'bank-ref-1',
+      method: 'bank', destination: 'Chase checking last 4 6789', reference: 'bank-ref-1', amountCents: 2500,
     }).destination).toBe('Chase checking last 4 6789');
   });
 
@@ -205,5 +206,43 @@ describe('ADMIN-B3 record and attest', () => {
     await expect(recordExternalEvidence(client, 42, ATTESTOR, {
       ...VALID, reference: 'venmo-txn-55555',
     })).rejects.toMatchObject({ code: 'driver_payout_evidence_pending', statusCode: 409 });
+  });
+
+  test('evidence amount is required and must match the payout', async () => {
+    expect(() => validateExternalEvidenceInput({ ...VALID, amountCents: undefined }))
+      .toThrow(expect.objectContaining({ code: 'driver_payout_evidence_amount_required' }));
+    expect(() => validateExternalEvidenceInput({ ...VALID, amountCents: 25.5 }))
+      .toThrow(expect.objectContaining({ code: 'driver_payout_evidence_amount_required' }));
+    const client = makeClient();
+    await expect(recordExternalEvidence(client, 42, RECORDER, { ...VALID, amountCents: 2400 }))
+      .rejects.toMatchObject({ code: 'driver_payout_evidence_amount_mismatch', statusCode: 409 });
+    expect(client.state.evidence).toBeNull();
+    expect(client.state.payout.status).toBe('approved');
+  });
+
+  test('attestation fails closed when the recorded amount no longer matches', async () => {
+    const client = makeClient({
+      evidence: {
+        id: 7, payout_id: 42, method: 'venmo', destination: '@driver-handle',
+        reference: 'venmo-txn-12345', amount_cents: 2400,
+        status: 'pending_attestation', recorded_by_user_id: RECORDER,
+      },
+    });
+    await expect(attestExternalEvidence(client, 42, ATTESTOR))
+      .rejects.toMatchObject({ code: 'driver_payout_evidence_amount_mismatch', statusCode: 409 });
+    expect(client.state.payout.status).toBe('approved');
+  });
+
+  test('attestation fails closed on legacy evidence with no amount', async () => {
+    const client = makeClient({
+      evidence: {
+        id: 7, payout_id: 42, method: 'venmo', destination: '@driver-handle',
+        reference: 'venmo-txn-12345', amount_cents: null,
+        status: 'pending_attestation', recorded_by_user_id: RECORDER,
+      },
+    });
+    await expect(attestExternalEvidence(client, 42, ATTESTOR))
+      .rejects.toMatchObject({ code: 'driver_payout_evidence_amount_missing', statusCode: 409 });
+    expect(client.state.payout.status).toBe('approved');
   });
 });

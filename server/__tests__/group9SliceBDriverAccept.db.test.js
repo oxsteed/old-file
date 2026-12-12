@@ -111,6 +111,22 @@ ddescribe('Group 9 Slice B: driver accept work (456-460)', () => {
     return { id, role: 'admin' };
   }
 
+
+  // D-2062: a claim binds the driver's active vehicle, so fixtures
+  // carry one (owned, active, capable) like a real claiming driver.
+  async function ensureActiveVehicle(driverId) {
+    const { rows: [profile] } = await pool.query(
+      'SELECT active_vehicle_id FROM delivery_driver_profiles WHERE user_id = $1', [driverId]);
+    if (profile?.active_vehicle_id) return;
+    const { rows: [vehicle] } = await pool.query(
+      `INSERT INTO delivery_vehicles (label, vehicle_type, max_payload_lbs, cargo_length_in, cargo_width_in, cargo_height_in,
+          equipment, max_pieces, fragile_supported, perishable_supported, insurance_acknowledged, service_area, owner_user_id)
+       VALUES ('Fixture Van', 'van', 500, 40, 40, 40, '{}', 10, TRUE, TRUE, TRUE, '{}', $1) RETURNING id`,
+      [driverId],
+    );
+    await pool.query('UPDATE delivery_driver_profiles SET active_vehicle_id = $2 WHERE user_id = $1', [driverId, vehicle.id]);
+  }
+
   async function makeApprovedProfile(driverId) {
     await pool.query(
       `INSERT INTO delivery_driver_profiles
@@ -120,6 +136,7 @@ ddescribe('Group 9 Slice B: driver accept work (456-460)', () => {
        ON CONFLICT (user_id) DO UPDATE SET approved = TRUE, active = TRUE`,
       [driverId],
     );
+    await ensureActiveVehicle(driverId);
   }
 
   async function makeMarketplaceJob(customerId, { originState = 'OH', destinationState = 'OH', offerExpiresAt = null } = {}) {

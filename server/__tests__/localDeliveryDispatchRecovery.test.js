@@ -57,19 +57,20 @@ function fixture(jobPatch = {}, options = {}) {
       // its availability flag and service area, and assignInternal reads
       // the target driver's availability. The mock driver is online with
       // a New York service area covering the mock job's NY endpoints.
-      if (q.startsWith('SELECT approved, active, available, service_area FROM delivery_driver_profiles')) {
-        const profile = options.noDriver ? null : { approved: true, active: true, available: true, service_area: { states: ['NY'] }, ...options.driver };
+      if (q.startsWith('SELECT approved, active, available, service_area, active_vehicle_id FROM delivery_driver_profiles')) {
+        const profile = options.noDriver ? null : { approved: true, active: true, available: true, service_area: { states: ['NY'] }, active_vehicle_id: '10', ...options.driver };
         return rows(profile ? [profile] : []);
       }
-      if (q.startsWith('SELECT available FROM delivery_driver_profiles')) {
-        return rows(options.noDriver ? [] : [{ available: options.driver?.available ?? true }]);
+      if (q.startsWith('SELECT available, approved, active, service_area, active_vehicle_id FROM delivery_driver_profiles')) {
+        return rows(options.noDriver ? [] : [{ available: options.driver?.available ?? true, approved: true, active: true, service_area: { states: ['NY'] }, active_vehicle_id: '10' }]);
       }
       // F10: claim checks the caller's onboarding profile explicitly.
       if (q.startsWith('SELECT approved, active FROM delivery_driver_profiles')) {
         const profile = options.noDriver ? null : { approved: true, active: true, ...options.driver };
         return rows(profile ? [profile] : []);
       }
-      if (q.startsWith('SELECT * FROM delivery_vehicles')) return rows(options.noVehicle ? [] : [{ ...capacity(), ...options.vehicle }]);
+      if (q.startsWith('SELECT id FROM delivery_vehicles')) return rows(options.noVehicle ? [] : [{ id: '10' }]);
+      if (q.startsWith('SELECT * FROM delivery_vehicles')) return rows(options.noVehicle ? [] : [{ ...capacity(), owner_user_id: DRIVER, ...options.vehicle }]);
       if (q.startsWith('SELECT j.id FROM delivery_jobs')) return rows(options.legacyConflict ? [{ id: '9' }] : []);
       if (q.startsWith('SELECT id FROM delivery_assignment_reservations')) {
         if (q.includes('delivery_job_id <>')) return rows(db().reservations.filter((row) => String(row.delivery_job_id) !== String(args[0]) && row.status === 'active'
@@ -125,7 +126,7 @@ function fixture(jobPatch = {}, options = {}) {
         const job = db().job;
         if (q.includes("fulfillment_source = 'internal'")) Object.assign(job, { fulfillment_source: 'internal', dispatch_state: 'internal_assigned', status: 'assigned', internal_driver_user_id: args[0], vehicle_id: args[1], helper_user_id: null });
         else if (q.includes("fulfillment_source = 'marketplace'")) Object.assign(job, { fulfillment_source: 'marketplace', dispatch_state: 'marketplace_posted', status: 'posted', internal_driver_user_id: null, vehicle_id: null, helper_user_id: null });
-        else if (q.includes('helper_user_id = $1')) Object.assign(job, { status: 'assigned', dispatch_state: 'assigned', helper_user_id: args[0] });
+        else if (q.includes('helper_user_id = $1')) Object.assign(job, { status: 'assigned', dispatch_state: 'assigned', helper_user_id: args[0], vehicle_id: args[2] || job.vehicle_id });
         else if (q.includes('pickup_window_start = $1')) Object.assign(job, { pickup_window_start: args[0], pickup_window_end: args[1], delivery_window_start: args[2], delivery_window_end: args[3] });
         else if (q.includes("status = 'returned'")) Object.assign(job, { status: 'returned', dispatch_state: 'returned' });
         else if (q.includes("status = 'failed'")) Object.assign(job, { status: 'failed', dispatch_state: 'exception', exception_code: q.includes("'return_requested'") ? 'return_requested' : args[1] });
