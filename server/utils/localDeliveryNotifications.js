@@ -677,6 +677,31 @@ const copy = {
     ['Yeniden teslimat reddedildi', 'Talep edilen yeniden teslimat reddedildi. Sonraki adımlar için teslimatınızı açın.'],
     ['ปฏิเสธการจัดส่งใหม่อีกครั้ง', 'คำขอจัดส่งใหม่อีกครั้งถูกปฏิเสธ โปรดเปิดการจัดส่งของคุณเพื่อดูขั้นตอนต่อไป'],
   ],
+  // D-2060: a skipped extra stop notifies the shipper and operations.
+  // The event existed as an activity row with no catalog entry, so the
+  // event worker retired it without telling anyone.
+  stop_skipped: [
+    ['A delivery stop was skipped', 'Your driver skipped a stop on this delivery and recorded a reason. Open the delivery for details.'],
+    ['Se omitió una parada de entrega', 'Tu conductor omitió una parada de esta entrega y registró un motivo. Abre la entrega para ver los detalles.'],
+    ['Un arrêt de livraison a été sauté', 'Votre chauffeur a sauté un arrêt de cette livraison et a indiqué une raison. Ouvrez la livraison pour les détails.'],
+    ['Yo sote yon arè livrezon', 'Chofè ou a sote yon arè nan livrezon sa a epi li ekri yon rezon. Louvri livrezon an pou detay.'],
+    ['تم تخطي محطة توصيل', 'تخطى السائق محطة في هذا التوصيل وسجل سببًا. افتح التوصيل لمعرفة التفاصيل.'],
+    ['已跳过一个配送站点', '您的司机跳过了此配送的一个站点并记录了原因。打开配送查看详情。'],
+    ['배송 정류장을 건너뛰었습니다', '기사가 이 배송의 정류장 하나를 건너뛰고 사유를 기록했습니다. 자세한 내용은 배송을 여세요.'],
+    ['Kituo cha uwasilishaji kimerukwa', 'Dereva wako ameruka kituo katika uwasilishaji huu na kuandika sababu. Fungua uwasilishaji kwa maelezo.'],
+    ['Uma paragem de entrega foi ignorada', 'O seu motorista ignorou uma paragem desta entrega e registou um motivo. Abra a entrega para ver os detalhes.'],
+    ['डिलीवरी का एक स्टॉप छोड़ा गया', 'आपके ड्राइवर ने इस डिलीवरी का एक स्टॉप छोड़ा और कारण दर्ज किया। विवरण के लिए डिलीवरी खोलें।'],
+    ['Đã bỏ qua một điểm giao hàng', 'Tài xế của bạn đã bỏ qua một điểm trong lần giao này và ghi lại lý do. Mở đơn giao để xem chi tiết.'],
+    ['Остановка доставки пропущена', 'Ваш водитель пропустил остановку этой доставки и указал причину. Откройте доставку для подробностей.'],
+    ['配送の停車地をスキップしました', 'ドライバーがこの配送の停車地を1つスキップし、理由を記録しました。詳細は配送を開いてください。'],
+    ['Ein Lieferstopp wurde übersprungen', 'Ihr Fahrer hat einen Stopp dieser Lieferung übersprungen und einen Grund angegeben. Öffnen Sie die Lieferung für Details.'],
+    ['Pemberhentian pengiriman dilewati', 'Pengemudi Anda melewati satu pemberhentian pada pengiriman ini dan mencatat alasannya. Buka pengiriman untuk detail.'],
+    ['ڈیلیوری کا ایک اسٹاپ چھوڑا گیا', 'آپ کے ڈرائیور نے اس ڈیلیوری کا ایک اسٹاپ چھوڑا اور وجہ درج کی۔ تفصیلات کے لیے ڈیلیوری کھولیں۔'],
+    ['ডেলিভারির একটি স্টপ বাদ দেওয়া হয়েছে', 'আপনার ড্রাইভার এই ডেলিভারির একটি স্টপ বাদ দিয়ে কারণ লিখেছেন। বিস্তারিত জানতে ডেলিভারি খুলুন।'],
+    ['Una fermata di consegna è stata saltata', 'Il tuo autista ha saltato una fermata di questa consegna e ha registrato un motivo. Apri la consegna per i dettagli.'],
+    ['Bir teslimat durağı atlandı', 'Sürücünüz bu teslimatta bir durağı atladı ve bir neden kaydetti. Ayrıntılar için teslimatı açın.'],
+    ['ข้ามจุดจัดส่งหนึ่งจุด', 'คนขับของคุณข้ามจุดหนึ่งในงานจัดส่งนี้และบันทึกเหตุผลไว้ เปิดงานจัดส่งเพื่อดูรายละเอียด'],
+  ],
 };
 copy.return_completed = copy.returned;
 

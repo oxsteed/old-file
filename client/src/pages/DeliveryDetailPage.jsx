@@ -374,7 +374,8 @@ export default function DeliveryDetailPage() {
             onSkip={(stopId) => {
               const reason = window.prompt(t('delivery.driver.stopSkipReason'));
               if (reason == null) return Promise.resolve();
-              return act(() => skipDeliveryStop(id, stopId, reason.trim() || undefined));
+              if (!reason.trim()) { setError(t('delivery.driver.stopSkipReasonRequired')); return Promise.resolve(); }
+              return act(() => skipDeliveryStop(id, stopId, reason.trim()));
             }}
             onMove={(stopIds) => act(() => reorderDeliveryStops(id, stopIds))}
             onNote={(stopId, note) => act(() => updateDeliveryStopNote(id, stopId, note))}

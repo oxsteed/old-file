@@ -1006,7 +1006,11 @@ exports.skipStop = async (req, res, next) => {
     const job = await loadAuthorizedJob(req.params.id, req.user);
     if (!stopAssigned(job, req.user)) throw new AppError('Only the assigned driver can skip a stop', 403, 'delivery_stop_forbidden');
     if (STOP_TERMINAL_STATUSES.has(job.status)) throw new AppError('Stops cannot be skipped on a finished job', 409, 'delivery_stop_unavailable');
+    // D-2060: a skip always carries a reason. The shipper and ops are
+    // notified (delivery_stop_skipped in the notification catalog), and
+    // a reasonless skip would leave them with nothing to act on.
     const reason = text(req.body?.reason, 500) || null;
+    if (!reason) throw new AppError('A reason is required to skip a stop', 400, 'delivery_stop_skip_reason_required');
     client = await pool.connect();
     await client.query('BEGIN');
     const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
@@ -1029,6 +1033,25 @@ exports.skipStop = async (req, res, next) => {
     }
     if (!stop) throw new AppError('Delivery stop not found', 404, 'delivery_stop_not_found');
     if (stop.status !== 'pending') throw new AppError('This stop is already done', 409, 'delivery_stop_conflict');
+    // D-2060: the core pickup/dropoff is the job itself, not an extra
+    // stop. Skipping it would strand custody with nobody told; route
+    // those cases to the issue/return flows instead. is_core is set at
+    // materialization; the earliest-of-type fallback covers rows that
+    // predate the column in a not-yet-migrated read.
+    let isCore = stop.is_core === true;
+    if (!isCore) {
+      const { rows: [earliest] } = await client.query(
+        `SELECT id FROM delivery_job_stops WHERE delivery_job_id = $1 AND stop_type = $2
+          ORDER BY id ASC LIMIT 1`,
+        [job.id, stop.stop_type],
+      );
+      isCore = earliest && String(earliest.id) === String(stop.id)
+        && !(await client.query(
+          'SELECT 1 FROM delivery_job_stops WHERE delivery_job_id = $1 AND is_core = TRUE LIMIT 1',
+          [job.id],
+        )).rows.length;
+    }
+    if (isCore) throw new AppError('The main pickup or drop-off stop cannot be skipped. Report an issue instead.', 409, 'delivery_stop_core_unskippable');
     const { rows: [skipped] } = await client.query(
       `UPDATE delivery_job_stops
           SET status = 'skipped', completed_at = NOW(), completed_by_user_id = $2, updated_at = NOW()
@@ -1379,6 +1402,21 @@ exports.updateStatus = async (req,res,next) => {
     const approaching=requested==='approaching';
     if(approaching ? job.status!=='in_transit' : !canStatusTransition(job.status,requested)) throw new AppError('Delivery status cannot be changed',409,'delivery_status_conflict');
     if(requested!=='cancelled' && job.dispatch_state==='exception') throw new AppError('Resolve the active exception before continuing',409,'delivery_recovery_pending');
+    // D-2060: status respects skipped stops. A core stop skipped
+    // before this guard existed (or by any other writer) blocks the
+    // matching custody transition instead of letting the job proceed
+    // as if the pickup or drop-off happened.
+    if (requested === 'picked_up' || requested === 'delivered') {
+      const coreType = requested === 'picked_up' ? 'pickup' : 'dropoff';
+      const { rows: [skippedCore] } = await client.query(
+        `SELECT id FROM delivery_job_stops
+          WHERE delivery_job_id = $1 AND stop_type = $2 AND status = 'skipped'
+            AND (is_core = TRUE OR id = (SELECT MIN(id) FROM delivery_job_stops WHERE delivery_job_id = $1 AND stop_type = $2))
+          LIMIT 1`,
+        [job.id, coreType],
+      );
+      if (skippedCore) throw new AppError('The main stop for this delivery was skipped. Resolve it with operations before continuing.', 409, 'delivery_stop_core_skipped');
+    }
     if(job.status===requested || (approaching && job.approaching_at)) {
       const response={success:true,duplicate:true,job:customerSafeJob(job,req.user)};
       await saveAction(client,job,req.user,'status:'+requested,key,actionBody,response);
