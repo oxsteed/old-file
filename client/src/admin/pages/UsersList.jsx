@@ -15,6 +15,7 @@ import '../lib/suggestDropdownAdmin.css';
 import { useHasGrant } from '../lib/GrantGuard';
 import { adminDate, adminDateTime, adminNumber } from '../lib/formatters';
 import useDestructiveConfirm from '../hooks/useDestructiveConfirm';
+import DiditStalledSection from './DiditStalledSection';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -932,6 +933,10 @@ export default function UsersList() {
           <button type="button" onClick={fetchUsers} disabled={loading} className="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 disabled:opacity-50">{t('adminUsers.list.tryAgain')}</button>
         </div>
       )}
+
+      {/* G4R-A2: stalled Didit verifications (verify_users grant only;
+          the section renders nothing without it). */}
+      <DiditStalledSection />
 
       {/* ── Summary Stats ── */}
       <StatsBar summary={summary} t={t} onSelectStatus={(s) => update('status', s)} />

@@ -9,6 +9,9 @@ import {
   listInternalDriverPayouts,
   approveInternalDriverPayout,
   markInternalDriverPayoutPaid,
+  recordInternalDriverPayoutExternalEvidence,
+  attestInternalDriverPayoutExternalEvidence,
+  withdrawInternalDriverPayoutExternalEvidence,
   voidInternalDriverPayout,
   deliveryMoney,
 } from '../../api/delivery';
@@ -29,6 +32,7 @@ const PAYOUT_PAGE_SIZE = 50;
  */
 function DriverPayoutsSection() {
   const { t, i18n } = useTranslation();
+  const { user: me } = useAuth();
   // Group 14 Slice 5j (749, D-792): payout amounts render through
   // deliveryMoney (currency- and locale-aware) instead of a hardcoded
   // '$' plus two fixed decimals. Delivery pricing is USD; the helper
@@ -44,6 +48,15 @@ function DriverPayoutsSection() {
   const [busyId, setBusyId] = useState(null);
   const [references, setReferences] = useState({});
   const [notes, setNotes] = useState({});
+  // ADMIN-B3: per-payout external evidence form (method/destination/reference).
+  const [evidenceForms, setEvidenceForms] = useState({});
+  const evidenceForm = (payoutId) => evidenceForms[payoutId] || { method: 'bank', destination: '', reference: '' };
+  const setEvidenceField = (payoutId, field, value) => {
+    setEvidenceForms((prev) => ({
+      ...prev,
+      [payoutId]: { ...(prev[payoutId] || { method: 'bank', destination: '', reference: '' }), [field]: value },
+    }));
+  };
 
   const load = (nextStatus, nextOffset) => {
     setLoading(true);
@@ -95,6 +108,46 @@ function DriverPayoutsSection() {
       load(status, offset);
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || t('logistics.operations.driverPayouts.actionFailed'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // ADMIN-B3: record external (bank/Venmo/other) payment evidence, then a
+  // second operator attests to close the payout. The server refuses
+  // same-person attestation and recorder-equals-approver; errors surface.
+  const runEvidenceAction = async (payout, action) => {
+    const form = evidenceForm(payout.id);
+    if (action === 'record' && (!form.destination.trim() || !form.reference.trim())) {
+      setError(t('logistics.operations.driverPayouts.evidenceRequired'));
+      return;
+    }
+    if (action === 'attest' && !window.confirm(t('logistics.operations.driverPayouts.confirmAttest'))) return;
+    if (action === 'withdraw' && !window.confirm(t('logistics.operations.driverPayouts.confirmWithdraw'))) return;
+    setBusyId(payout.id);
+    setError('');
+    setNotice('');
+    try {
+      if (action === 'record') {
+        await recordInternalDriverPayoutExternalEvidence(payout.id, {
+          method: form.method,
+          destination: form.destination.trim(),
+          reference: form.reference.trim(),
+          note: (notes[payout.id] || '').trim() || undefined,
+        });
+        setNotice(t('logistics.operations.driverPayouts.recordEvidenceDone'));
+      }
+      if (action === 'attest') {
+        await attestInternalDriverPayoutExternalEvidence(payout.id);
+        setNotice(t('logistics.operations.driverPayouts.attestDone'));
+      }
+      if (action === 'withdraw') {
+        await withdrawInternalDriverPayoutExternalEvidence(payout.id);
+        setNotice(t('logistics.operations.driverPayouts.withdrawDone'));
+      }
+      load(status, offset);
+    } catch (err) {
+      setError(err?.response?.data?.message || err?.response?.data?.error || err?.message || t('logistics.operations.driverPayouts.actionFailed'));
     } finally {
       setBusyId(null);
     }
@@ -155,6 +208,79 @@ function DriverPayoutsSection() {
                       className="lx-driver-payout-input"
                     />
                   </label>
+                )}
+                {payout.status === 'approved' && (
+                  <div className="lx-compact-stack">
+                    <p className="lx-t-small lx-t-muted">{t('logistics.operations.driverPayouts.externalCopy')}</p>
+                    {payout.external_evidence?.status === 'pending_attestation' ? (
+                      <>
+                        <p className="lx-t-small">
+                          {t('logistics.operations.driverPayouts.evidencePending')}
+                          {' · '}
+                          {t('logistics.operations.driverPayouts.evidenceSummary', {
+                            method: t(`logistics.operations.driverPayouts.method${payout.external_evidence.method[0].toUpperCase()}${payout.external_evidence.method.slice(1)}`),
+                            destination: payout.external_evidence.destination,
+                            reference: payout.external_evidence.reference,
+                          })}
+                        </p>
+                        <p className="lx-t-small lx-t-muted">
+                          {t('logistics.operations.driverPayouts.recordedBy', {
+                            name: [payout.external_evidence.recorded_by_first_name, payout.external_evidence.recorded_by_last_name].filter(Boolean).join(' ')
+                              || payout.external_evidence.recorded_by_email
+                              || t('logistics.operations.driverPayouts.unknownDriver'),
+                          })}
+                        </p>
+                        {String(payout.external_evidence.recorded_by_user_id) === String(me?.id) ? (
+                          <>
+                            <p className="lx-t-small lx-t-muted">{t('logistics.operations.driverPayouts.waitingAttestation')}</p>
+                            <button type="button" className="lx-btn-secondary" onClick={() => runEvidenceAction(payout, 'withdraw')} disabled={busy} data-track="ui.4b5626a282.10">
+                              {t('logistics.operations.driverPayouts.withdrawEvidence')}
+                            </button>
+                          </>
+                        ) : (
+                          <button type="button" className="lx-btn-primary" onClick={() => runEvidenceAction(payout, 'attest')} disabled={busy} data-track="ui.4b5626a282.11">
+                            {t('logistics.operations.driverPayouts.attestEvidence')}
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <label className="lx-t-small lx-driver-payout-field">
+                          {t('logistics.operations.driverPayouts.methodLabel')}
+                          <select
+                            value={evidenceForm(payout.id).method}
+                            onChange={(event) => setEvidenceField(payout.id, 'method', event.target.value)}
+                            className="lx-driver-payout-input"
+                          >
+                            <option value="bank">{t('logistics.operations.driverPayouts.methodBank')}</option>
+                            <option value="venmo">{t('logistics.operations.driverPayouts.methodVenmo')}</option>
+                            <option value="other">{t('logistics.operations.driverPayouts.methodOther')}</option>
+                          </select>
+                        </label>
+                        <label className="lx-t-small lx-driver-payout-field">
+                          {t('logistics.operations.driverPayouts.destinationLabel')}
+                          <input
+                            value={evidenceForm(payout.id).destination}
+                            onChange={(event) => setEvidenceField(payout.id, 'destination', event.target.value)}
+                            placeholder={t('logistics.operations.driverPayouts.destinationPlaceholder')}
+                            className="lx-driver-payout-input"
+                          />
+                        </label>
+                        <label className="lx-t-small lx-driver-payout-field">
+                          {t('logistics.operations.driverPayouts.externalReferenceLabel')}
+                          <input
+                            value={evidenceForm(payout.id).reference}
+                            onChange={(event) => setEvidenceField(payout.id, 'reference', event.target.value)}
+                            placeholder={t('logistics.operations.driverPayouts.externalReferencePlaceholder')}
+                            className="lx-driver-payout-input"
+                          />
+                        </label>
+                        <button type="button" className="lx-btn-secondary" onClick={() => runEvidenceAction(payout, 'record')} disabled={busy} data-track="ui.4b5626a282.12">
+                          {t('logistics.operations.driverPayouts.recordEvidence')}
+                        </button>
+                      </>
+                    )}
+                  </div>
                 )}
                 {(payout.status === 'accrued' || payout.status === 'approved') && (
                   <label className="lx-t-small lx-driver-payout-field">

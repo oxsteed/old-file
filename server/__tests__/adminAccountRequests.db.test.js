@@ -187,7 +187,7 @@ dbDescribe('admin account requests against the real database', () => {
     await pool.query('UPDATE users SET is_active = false WHERE id = $1', [users[0].id]);
   });
 
-  test('the lone super-admin cannot self-approve (Emile decision #5)', async () => {
+  test('the lone super-admin may self-approve with fresh step-up, audit-marked (ADMIN-A4)', async () => {
     const { rows: deactivated } = await pool.query(
       "UPDATE users SET is_active = false WHERE role = 'super_admin' AND is_active = true AND id <> $1 RETURNING id",
       [super1.id],
@@ -196,9 +196,29 @@ dbDescribe('admin account requests against the real database', () => {
       const email = `a2req-lone-${Date.now()}@example.invalid`;
       const filed = await fileCreate(super1, email, 'admin');
       expect(filed.status).toBe(202);
+      // No fresh step-up: the approve route refuses before the service.
+      const noStepUp = await auth(
+        request(app).post(`/api/admin/super/admin-accounts/requests/${filed.body.request.id}/approve`),
+        super1,
+      ).send({});
+      expect(noStepUp.status).toBe(401);
+      expect(noStepUp.body.code).toBe('fresh_auth_required');
+      // With fresh step-up the lone super-admin self-approves and the
+      // approval is marked self-approved on the row and in the audit log.
       const res = await approve(filed.body.request.id, super1);
-      expect(res.status).toBe(403);
-      expect(res.body.code).toBe('admin_account_second_approver_required');
+      expect(res.status).toBe(200);
+      expect(res.body.request.status).toBe('approved');
+      expect(res.body.request.self_approved).toBe(true);
+      const { rows: audit } = await pool.query(
+        `SELECT description FROM admin_audit_log
+          WHERE target_id = $1 AND action = 'admin_account_request_approved'`,
+        [filed.body.request.id],
+      );
+      expect(audit).toHaveLength(1);
+      expect(audit[0].description).toContain('self-approved: only one active super-admin');
+      if (res.body.request.result_user_id) {
+        await pool.query('UPDATE users SET is_active = false WHERE id = $1', [res.body.request.result_user_id]);
+      }
     } finally {
       for (const row of deactivated) {
         await pool.query('UPDATE users SET is_active = true WHERE id = $1', [row.id]);
