@@ -111,6 +111,16 @@ function WorkRecord({ jobId, epoch }) {
       <p>{key('completionHelp')}</p>
     </fieldset>}
     {!state.writable && <>{[['handover', state.work.handover], ['aftercare', state.work.aftercare]].map(([label, content]) => <div key={label}><h3>{key(label)}</h3><p className="helper-work__text">{content || key('notShared')}</p></div>)}</>}
+    {/* G4R-B4 (D-2018): after completion the record is frozen except
+        appending aftercare. The draft still carries the stored fields,
+        so the save sends them back unchanged with the appended text. */}
+    {state.aftercare_appendable && <fieldset disabled={busy}>
+      <legend>{key('aftercare')}</legend>
+      <p>{key('frozenNote')}</p>
+      <label htmlFor={`${fieldId}-aftercare-append`}>{key('aftercareAppend')}</label>
+      <textarea id={`${fieldId}-aftercare-append`} maxLength={4000} value={draft.aftercare} onChange={event => setDraft(value => ({ ...value, aftercare: event.target.value }))} />
+      <button type="button" onClick={save} data-track="ui.5a31efa0b3.9">{key('save')}</button>
+    </fieldset>}
     <h3>{key('updates')}</h3>
     {state.writable && <fieldset disabled={busy}><legend>{key('newUpdate')}</legend>
       <label htmlFor={`${fieldId}-update`}>{key('sharedHelp')}</label><textarea id={`${fieldId}-update`} maxLength={2000} value={update} onChange={event => setUpdate(event.target.value)} />

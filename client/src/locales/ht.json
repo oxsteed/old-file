@@ -50938,6 +50938,8 @@
     "aftercare": "Enstriksyon swen apre travay",
     "save": "Sove dosye travay",
     "completionHelp": "Sove yon rapò pa fini travay la. Sèvi ak aksyon pou fini travay la apre ou revize li.",
+    "frozenNote": "Travay sa a fini, kidonk dosye travay la fèmen. Ou ka toujou ajoute nòt swen apre travay anba a; ou pa ka chanje tèks ki te la anvan.",
+    "aftercareAppend": "Nòt swen apre travay (ajou sèlman)",
     "notShared": "Pa gen anyen ki pataje ankò.",
     "updates": "Istwa pwogrè",
     "newUpdate": "Nouvo mizajou pwogrè",
@@ -51432,7 +51434,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "Ou ka anrejistre arive w depi 2 èdtan anvan lè ki pwograme a.",
-      "noShowTooEarly": "Ou ka rapòte yon absans sèlman apre lè kòmansman ki pwograme a."
+      "noShowTooEarly": "Ou ka rapòte yon absans sèlman apre lè kòmansman ki pwograme a.",
+      "arrivalWindowPassed": "Tan ki te pwograme pou travay sa a fini, kidonk yo pa ka anrejistre arive a ankò.",
+      "arrivalLate": "Arive anrejistre. Ou rive {{minutes}} minit apre lè kòmansman ki te pwograme a."
     },
     "endorsements": {
       "publicCount": "· {{count}} apwobasyon",

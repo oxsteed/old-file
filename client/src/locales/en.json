@@ -50938,6 +50938,8 @@
     "aftercare": "Aftercare instructions",
     "save": "Save work record",
     "completionHelp": "Saving a handover does not mark the job complete. Use the job completion action after reviewing the work.",
+    "frozenNote": "This job is finished, so the work record is locked. You can still add to the aftercare notes below; earlier text cannot be changed.",
+    "aftercareAppend": "Aftercare notes (additions only)",
     "notShared": "Nothing shared yet.",
     "updates": "Progress timeline",
     "newUpdate": "New progress update",
@@ -51432,7 +51434,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "The scheduled window for this job has ended, so arrival can no longer be recorded.",
+      "arrivalLate": "Arrival recorded. You checked in {{minutes}} minutes after the scheduled start."
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",

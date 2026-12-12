@@ -193,6 +193,8 @@ const NOTIFICATION_TYPES = [
   { type: 'job_change_request_accepted', group: 'work' },
   { type: 'job_change_request_declined', group: 'work' },
   { type: 'helper_handover_updated', group: 'work' },
+  // G4R-B4 (D-2018): aftercare append after completion.
+  { type: 'helper_aftercare_updated', group: 'work' },
   { type: 'job_auto_cancelled', group: 'work' },
   { type: 'job_auto_cancel_warning', group: 'work' },
   { type: 'job_change_order_applied', group: 'work' },

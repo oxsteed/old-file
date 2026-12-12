@@ -50938,6 +50938,8 @@
     "aftercare": "Conseils après intervention",
     "save": "Enregistrer le dossier",
     "completionHelp": "Enregistrer le compte rendu ne termine pas le travail. Utilisez la commande de fin après vérification.",
+    "frozenNote": "Cette mission est terminée, le compte rendu est donc verrouillé. Vous pouvez encore ajouter des notes de suivi ci-dessous ; le texte existant ne peut pas être modifié.",
+    "aftercareAppend": "Notes de suivi (ajouts uniquement)",
     "notShared": "Rien de partagé pour le moment.",
     "updates": "Historique de progression",
     "newUpdate": "Nouvelle mise à jour",
@@ -51432,7 +51434,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "Vous pouvez signaler votre arrivée à partir de 2 heures avant le début prévu.",
-      "noShowTooEarly": "Vous ne pouvez signaler une absence qu'après l'heure de début prévue."
+      "noShowTooEarly": "Vous ne pouvez signaler une absence qu'après l'heure de début prévue.",
+      "arrivalWindowPassed": "La plage horaire prévue pour cette mission est terminée, l'arrivée ne peut donc plus être enregistrée.",
+      "arrivalLate": "Arrivée enregistrée. Vous êtes arrivé {{minutes}} minutes après l'heure de début prévue."
     },
     "endorsements": {
       "publicCount": "· {{count}} recommandations",

@@ -50938,6 +50938,8 @@
     "aftercare": "Instrucciones de cuidados posteriores",
     "save": "Guardar registro",
     "completionHelp": "Guardar una entrega no completa el trabajo. Usa la acción de finalizar tras revisar el trabajo.",
+    "frozenNote": "Este trabajo terminó, así que el registro está bloqueado. Aún puedes agregar notas de cuidado posterior abajo; el texto anterior no se puede cambiar.",
+    "aftercareAppend": "Notas de cuidado posterior (solo agregados)",
     "notShared": "Aún no se ha compartido nada.",
     "updates": "Cronología del progreso",
     "newUpdate": "Nueva actualización de progreso",
@@ -51432,7 +51434,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "Puedes registrar tu llegada desde 2 horas antes del inicio programado.",
-      "noShowTooEarly": "Solo puedes reportar una ausencia después de la hora de inicio programada."
+      "noShowTooEarly": "Solo puedes reportar una ausencia después de la hora de inicio programada.",
+      "arrivalWindowPassed": "El horario programado de este trabajo ya terminó, así que ya no se puede registrar la llegada.",
+      "arrivalLate": "Llegada registrada. Llegaste {{minutes}} minutos después de la hora de inicio programada."
     },
     "endorsements": {
       "publicCount": "· {{count}} respaldos",
