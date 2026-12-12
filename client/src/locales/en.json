@@ -51476,7 +51476,11 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "Heads up: that time currently conflicts with the helper's availability. The proposal was sent, but it cannot be accepted unless the time frees up.",
+      "unavailable": "The helper is not available at that time, so the new time was not accepted. Propose a different time.",
+      "dailyCapacity": "The helper has reached their daily booking limit for that day, so the new time was not accepted.",
+      "useAppointment": "This job now has a calendar appointment. Reschedule the appointment instead."
     },
     "handback": {
       "title": "Can't do this job?",

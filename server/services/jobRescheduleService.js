@@ -25,9 +25,39 @@ async function loadJob(db, jobId, userId, lock = false) {
   return job;
 }
 
-function present(r) {
+function present(r, availabilityWarning = null) {
   return { id: r.id, proposedBy: r.proposed_by, proposedTime: r.proposed_time, previousTime: r.previous_time,
-    reason: r.reason, status: r.status, decidedAt: r.decided_at, createdAt: r.created_at };
+    reason: r.reason, status: r.status, decidedAt: r.decided_at, createdAt: r.created_at,
+    // G4R-B3 (D-2017): set on the propose response when the new time
+    // currently conflicts with the helper's availability. A warning only;
+    // the accept re-checks under lock and refuses on conflict.
+    availabilityWarning };
+}
+
+// G4R-B3 (D-2017): the same availability gate the hire path runs
+// (working hours, time-off/travel blocks, booking buffer, daily limit),
+// over the accepted bid's estimated duration. Returns the slot check;
+// callers decide warn (propose) versus refuse (accept).
+async function checkHelperAvailability(db, job, when) {
+  const { rows: [bid] } = await db.query(
+    "SELECT eta_hours FROM bids WHERE job_id = $1 AND status = 'accepted' LIMIT 1", [job.id]);
+  const minutes = Math.min(480, Math.max(15, Math.round((parseFloat(bid?.eta_hours) || 1) * 60)));
+  const availabilityService = require('./helperAvailabilityService');
+  const timeZone = await availabilityService.getHelperTimeZone(db, job.assigned_helper_id);
+  return availabilityService.isSlotFree(
+    job.assigned_helper_id,
+    when.toISOString(),
+    new Date(when.getTime() + minutes * 60_000).toISOString(),
+    db,
+    timeZone,
+  );
+}
+
+function availabilityError(slotCheck) {
+  if (slotCheck.reason === 'daily_capacity') {
+    return new AppError('This helper has reached their daily booking limit for that day.', 409, 'helper_daily_capacity', { reason: slotCheck.reason });
+  }
+  return new AppError('This helper is not available at that time.', 409, 'helper_unavailable', { reason: slotCheck.reason });
 }
 
 async function notify(userId, type, job, proposalId) {
@@ -58,17 +88,20 @@ async function propose(userId, jobId, body) {
     const { rows: [appt] } = await db.query(
       "SELECT 1 FROM appointments WHERE job_id = $1 AND status NOT IN ('cancelled','completed','no_show') LIMIT 1", [job.id]);
     if (appt) throw new AppError('This job has an appointment; reschedule the appointment instead', 409, 'use_appointment_reschedule');
+    // Warn, do not refuse: availability can free up before the other side
+    // answers, and the accept is the binding check.
+    const slotCheck = await checkHelperAvailability(db, job, when);
     await db.query(
       `UPDATE job_reschedule_proposals SET status = 'superseded', decided_at = NOW()
         WHERE job_id = $1 AND proposed_by = $2 AND status = 'proposed'`, [job.id, userId]);
     const { rows: [row] } = await db.query(
       `INSERT INTO job_reschedule_proposals (job_id, proposed_by, proposed_time, previous_time, reason)
        VALUES ($1, $2, $3, $4, $5) RETURNING *`, [job.id, userId, when.toISOString(), job.scheduled_time, reason]);
-    return { job, row };
+    return { job, row, availabilityWarning: slotCheck.free ? null : (slotCheck.reason || 'unavailable') };
   }, 'job_reschedule_propose');
   const other = String(out.job.client_id) === String(userId) ? out.job.assigned_helper_id : out.job.client_id;
   await notify(other, 'job_reschedule_proposed', out.job, out.row.id);
-  return present(out.row);
+  return present(out.row, out.availabilityWarning);
 }
 
 async function respond(userId, jobId, proposalId, body) {
@@ -86,6 +119,20 @@ async function respond(userId, jobId, proposalId, body) {
     if (action === 'accept') {
       if (job.status !== 'accepted') throw new AppError('The job can no longer be rescheduled', 409, 'reschedule_not_allowed');
       if (new Date(p.proposed_time).getTime() <= Date.now()) throw new AppError('The proposed time has passed', 409, 'reschedule_time_passed');
+      // An appointment created after the proposal owns the schedule now;
+      // moving only jobs.scheduled_time would split the two records (and
+      // the availability check below would read the job's own appointment
+      // as a conflict).
+      const { rows: [appt] } = await db.query(
+        "SELECT 1 FROM appointments WHERE job_id = $1 AND status NOT IN ('cancelled','completed','no_show') LIMIT 1", [job.id]);
+      if (appt) throw new AppError('This job has an appointment; reschedule the appointment instead', 409, 'use_appointment_reschedule');
+      // G4R-B3 (D-2017): serialize against concurrent hires/reschedules
+      // for this helper (same advisory lock as the hire path), then run
+      // the hire availability gate. A conflict refuses the accept and
+      // leaves the proposal open for a different time.
+      await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`appointments:${job.assigned_helper_id}`]);
+      const slotCheck = await checkHelperAvailability(db, job, new Date(p.proposed_time));
+      if (!slotCheck.free) throw availabilityError(slotCheck);
       await db.query(
         `UPDATE jobs SET scheduled_time = $2, scheduled_date = ($2::timestamptz AT TIME ZONE 'UTC')::date, updated_at = NOW()
           WHERE id = $1`, [job.id, p.proposed_time]);

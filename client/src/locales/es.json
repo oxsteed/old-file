@@ -51476,7 +51476,11 @@
         "withdrawn": "Retirada",
         "superseded": "Reemplazada por una propuesta más reciente"
       },
-      "failed": "No funcionó. Revisa la hora e inténtalo de nuevo."
+      "failed": "No funcionó. Revisa la hora e inténtalo de nuevo.",
+      "availabilityWarning": "Atención: ese horario actualmente entra en conflicto con la disponibilidad del ayudante. La propuesta se envió, pero no podrá aceptarse a menos que el horario se libere.",
+      "unavailable": "El ayudante no está disponible en ese horario, así que el nuevo horario no se aceptó. Propón otro horario.",
+      "dailyCapacity": "El ayudante alcanzó su límite diario de reservas para ese día, así que el nuevo horario no se aceptó.",
+      "useAppointment": "Este trabajo ahora tiene una cita en el calendario. Reprograma la cita en su lugar."
     },
     "handback": {
       "title": "¿No puedes hacer este trabajo?",

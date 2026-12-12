@@ -51476,7 +51476,11 @@
         "withdrawn": "Retirée",
         "superseded": "Remplacée par une proposition plus récente"
       },
-      "failed": "Cela n'a pas fonctionné. Vérifiez l'horaire et réessayez."
+      "failed": "Cela n'a pas fonctionné. Vérifiez l'horaire et réessayez.",
+      "availabilityWarning": "Attention : cet horaire entre actuellement en conflit avec les disponibilités du prestataire. La proposition a été envoyée, mais elle ne pourra pas être acceptée sauf si l'horaire se libère.",
+      "unavailable": "Le prestataire n'est pas disponible à cet horaire, le nouvel horaire n'a donc pas été accepté. Proposez un autre horaire.",
+      "dailyCapacity": "Le prestataire a atteint sa limite quotidienne de réservations pour ce jour, le nouvel horaire n'a donc pas été accepté.",
+      "useAppointment": "Cette mission a maintenant un rendez-vous au calendrier. Déplacez plutôt le rendez-vous."
     },
     "handback": {
       "title": "Vous ne pouvez pas faire ce travail ?",
