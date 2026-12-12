@@ -316,7 +316,14 @@ function validateExternalEvidenceInput(input = {}) {
     fail('A Stripe transfer id must be marked paid through the Stripe path so it can be verified', 'driver_payout_evidence_reference_is_stripe', 400);
   }
   const note = input.note ? String(input.note).trim().slice(0, 1000) : null;
-  return { method, destination, reference, note };
+  // The amount actually paid outside the platform, in cents. Required:
+  // attestation compares it with payout_cents and fails closed on any
+  // mismatch, so evidence can never close a payout for a different sum.
+  const amountCents = Number(input.amountCents ?? input.amount_cents);
+  if (!Number.isInteger(amountCents) || amountCents <= 0) {
+    fail('The amount paid is required, in cents', 'driver_payout_evidence_amount_required', 400);
+  }
+  return { method, destination, reference, note, amountCents };
 }
 
 async function assertEvidenceReferenceUnused(client, payoutId, reference) {
@@ -351,9 +358,12 @@ function assertApprovedForEvidence(payout) {
 }
 
 async function recordExternalEvidence(client, payoutId, recorderUserId, input) {
-  const { method, destination, reference, note } = validateExternalEvidenceInput(input);
+  const { method, destination, reference, note, amountCents } = validateExternalEvidenceInput(input);
   const payout = await getPayout(client, payoutId, { lock: true });
   assertApprovedForEvidence(payout);
+  if (amountCents !== Number(payout.payout_cents)) {
+    fail('The amount paid does not match the payout amount', 'driver_payout_evidence_amount_mismatch', 409);
+  }
   if (String(payout.approved_by_user_id) === String(recorderUserId)) {
     fail('The approving operator cannot record the external payment evidence', 'driver_payout_evidence_recorder_is_approver', 403);
   }
@@ -370,10 +380,10 @@ async function recordExternalEvidence(client, payoutId, recorderUserId, input) {
   try {
     const { rows: [evidence] } = await client.query(
       `INSERT INTO delivery_driver_payout_external_evidence
-         (payout_id, method, destination, reference, note, recorded_by_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6)
+         (payout_id, method, destination, reference, note, amount_cents, recorded_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
-      [payoutId, method, destination, reference, note, recorderUserId]
+      [payoutId, method, destination, reference, note, amountCents, recorderUserId]
     );
     return evidence;
   } catch (error) {
@@ -409,6 +419,15 @@ async function attestExternalEvidence(client, payoutId, attestorUserId) {
   const evidence = await getPendingEvidence(client, payoutId);
   if (String(evidence.recorded_by_user_id) === String(attestorUserId)) {
     fail('The operator who recorded this evidence cannot attest it; a second operator must attest', 'driver_payout_evidence_self_attestation', 403);
+  }
+  // Fail closed on amount: evidence recorded before amount capture
+  // (null) or for a different sum than the payout now carries can
+  // never close it. Withdraw and re-file with the amount paid.
+  if (evidence.amount_cents === null || evidence.amount_cents === undefined) {
+    fail('This evidence has no recorded amount. Withdraw it and record the amount paid.', 'driver_payout_evidence_amount_missing', 409);
+  }
+  if (Number(evidence.amount_cents) !== Number(payout.payout_cents)) {
+    fail('The amount paid does not match the payout amount', 'driver_payout_evidence_amount_mismatch', 409);
   }
   await assertEvidenceReferenceUnused(client, payoutId, evidence.reference);
   await assertCreditRailEnabled(client);

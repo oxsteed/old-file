@@ -2854,6 +2854,7 @@ exports.recordDriverPayoutExternalEvidence = async (req, res, next) => {
       method: req.body.method,
       destination: req.body.destination,
       reference: req.body.reference ?? req.body.paymentReference ?? req.body.payment_reference,
+      amountCents: req.body.amountCents ?? req.body.amount_cents,
       note: req.body.note,
     });
     await client.query('COMMIT');
