@@ -472,7 +472,9 @@ suite('S-11 offboarding records, reassignment, rehire (DB)', () => {
     );
     expect(note).toBeTruthy();
     expect(note.title).toBe(`Eliminado de Offboard Biz ${stamp}`);
-    expect(note.body).toBe(`Has sido eliminado como empleado de "Offboard Biz ${stamp}".`);
+    // R39 (2026-12-12 Group 6): the moved-work summary now renders in the
+    // localized body instead of being discarded by template-wins rendering.
+    expect(note.body).toBe(`Has sido eliminado como empleado de "Offboard Biz ${stamp}". Tu trabajo abierto se reasignó: 0 tareas, 0 reservas, 0 citas, 0 trabajos.`);
     expect(note.body).not.toContain('You have been removed');
     expect(note.body).not.toContain('employee');
   });

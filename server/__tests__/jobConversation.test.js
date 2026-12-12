@@ -1,5 +1,9 @@
 'use strict';
 const { mockQuery, resetMocks } = require('./setup');
+// A2 (2026-12-12 Group 6): admission is linked-crew/manager scoped;
+// effective permissions are stubbed per test.
+jest.mock('../services/permissionsService', () => ({ getEffectivePermissions: jest.fn() }));
+const { getEffectivePermissions } = require('../services/permissionsService');
 const { getOrCreateJobConversation } = require('../controllers/messageController');
 
 const res = () => { const r = {}; r.status = jest.fn(() => r); r.json = jest.fn(() => r); return r; };
@@ -34,16 +38,16 @@ describe('job conversation entry point (P1-136)', () => {
     expect(r.json).toHaveBeenCalledWith({ id: 'conv' });
   });
 
-  // G5-14 (271): the job's business is the assigned helper's earliest
-  // active membership business; a member there with messages.reply may
-  // open the job conversation, scoped to that job.
-  test('crew member with messages.reply on the helper business is admitted', async () => {
+  // A2 (2026-12-12 Group 6): only crew actually linked to this job
+  // (task assignee / booking staff) or a jobs.view_all manager may open
+  // the job conversation, and messaging also needs messages.reply.
+  // Ordinary members of the helper's business are no longer admitted.
+  const linkedCrew = [{ business_id: 7, role: 'employee', membership_id: 99, linked: true, manager_candidate: false }];
+  test('linked crew member with messages.reply is admitted', async () => {
+    getEffectivePermissions.mockResolvedValue({ permissions: new Set(['messages.reply']) });
     mockQuery
       .mockResolvedValueOnce({ rows: [job] })
-      .mockResolvedValueOnce({ rows: [{ id: 7 }] })
-      .mockResolvedValueOnce({ rows: [{ role: 'employee', membership_id: 99 }] })
-      .mockResolvedValueOnce({ rows: [{ code: 'messages.reply', allow: true }] })
-      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: linkedCrew })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 'conv' }] });
     const r = res();
@@ -51,13 +55,11 @@ describe('job conversation entry point (P1-136)', () => {
     expect(r.json).toHaveBeenCalledWith({ id: 'conv' });
   });
 
-  test('crew member without messages.reply is refused', async () => {
+  test('linked crew member without messages.reply is refused', async () => {
+    getEffectivePermissions.mockResolvedValue({ permissions: new Set(['messages.view_assigned']) });
     mockQuery
       .mockResolvedValueOnce({ rows: [job] })
-      .mockResolvedValueOnce({ rows: [{ id: 7 }] })
-      .mockResolvedValueOnce({ rows: [{ role: 'employee', membership_id: 99 }] })
-      .mockResolvedValueOnce({ rows: [{ code: 'messages.view_assigned', allow: true }] })
-      .mockResolvedValueOnce({ rows: [] });
+      .mockResolvedValueOnce({ rows: linkedCrew });
     const r = res();
     await getOrCreateJobConversation({ user: { id: 'crew2' }, params: { jobId: 'j1' } }, r);
     expect(r.status).toHaveBeenCalledWith(403);
@@ -66,7 +68,6 @@ describe('job conversation entry point (P1-136)', () => {
   test('member of another business is refused', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [job] })
-      .mockResolvedValueOnce({ rows: [{ id: 7 }] })
       .mockResolvedValueOnce({ rows: [] });
     const r = res();
     await getOrCreateJobConversation({ user: { id: 'outsider' }, params: { jobId: 'j1' } }, r);
