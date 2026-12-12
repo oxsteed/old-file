@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   getBookingParticipantSummary,
@@ -217,6 +218,13 @@ export default function BookingParticipantView({ booking, sponsorshipId = null, 
         {t(`booking.publicStatus.${summary.status}`)} · {t(`booking.sharingRole.${role}`)}
       </p>
       {summary.labels?.ownershipLabel && <p>{summary.labels.ownershipLabel}</p>}
+      {isVisitParty && (
+        <p>
+          <Link to="/household?tab=documents" className="booking-btn-secondary">
+            {t('household.recipientDocumentsLink')}
+          </Link>
+        </p>
+      )}
       {summary.archived && <p role="status">{t('booking.participant.archivedNote')}</p>}
       {loadErrors.length > 0 && (
         <p role="alert">

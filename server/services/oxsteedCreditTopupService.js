@@ -363,13 +363,17 @@ async function createTopup({ customerId, amountCents, currencyCode, countryCode 
     // #76 (D-1566): the money-in direction can be paused on its own.
     await require('./creditDirectionFreezeService').assertDirectionOpen(client, 'money_in');
     const { rows: priorRows } = await client.query(
-      'SELECT id FROM oxsteed_credit_topups WHERE idempotency_key = $1',
+      'SELECT id, customer_id FROM oxsteed_credit_topups WHERE idempotency_key = $1',
       [normalizedKey],
     );
     // #73 (D-1564): a new self-service load must fit today's personal
     // limit (tenure x verification tier). Replays of an existing key are
-    // not counted twice.
-    if (!fundedBy && !retriedFromTopupId && !priorRows[0]) {
+    // not counted twice. Sweep #9 item 12 (D-1988): only the owning
+    // customer's replay skips the limit; another customer's key reuse
+    // is refused by the fingerprint below and must not skip checks.
+    const priorIsOwnReplay = priorRows[0]
+      && String(priorRows[0].customer_id) === String(customerId);
+    if (!fundedBy && !retriedFromTopupId && !priorIsOwnReplay) {
       await require('./creditCompliance/starterLimits').assertTopupWithinPersonalLimit(client, { customerId, amountCents: amount, currencyCode: currency });
     }
     if (savedPaymentMethodId) {
@@ -452,6 +456,14 @@ async function createTopup({ customerId, amountCents, currencyCode, countryCode 
   let topup = insertedOrExisting;
 
   // Fingerprint check: a reused idempotency key must carry identical semantics.
+  // Sweep #9 item 12 (D-1988): the key is bound to its customer. A replay
+  // by a different customer is refused with the same generic conflict as
+  // a parameter mismatch, before any client_secret is retrieved, so one
+  // customer can never receive another customer's Stripe secret or
+  // top-up record by reusing their key.
+  if (String(topup.customer_id) !== String(customerId)) {
+    fail('Credit top-up idempotency key was already used with different parameters', 'credit_topup_idempotency_conflict', 409);
+  }
   if (Number(topup.amount_cents) !== amount || String(topup.currency_code) !== currency) {
     fail('Credit top-up idempotency key was already used with different parameters', 'credit_topup_idempotency_conflict', 409);
   }
@@ -857,6 +869,65 @@ async function completeCreditTopupFromWebhook({ paymentIntentId, providerEvidenc
           'credit_topup_verification_failed',
         );
       }
+    }
+
+    // Sweep #9 item 6 (D-1986): re-run the fiat compliance choke point
+    // at completion. The gate at intent creation ran up to 30 minutes
+    // earlier (days for a bank debit in 'processing'); a sanctions hit
+    // or identity-tier change in between must not complete unscreened.
+    // The re-check runs inside this transaction under its own savepoint:
+    // on denial we roll back to the savepoint, park the top-up as
+    // requires_attention with the denial recorded, and rethrow so Stripe
+    // redelivery re-checks again (a later clearance completes the same
+    // row; the journal idempotency key prevents any double credit).
+    // bypassFreeze mirrors the completion rule below: the freeze does
+    // not strand in-flight money, but sanctions, identity tier,
+    // disclosure, and issuance capacity are re-checked in full.
+    await client.query('SAVEPOINT credit_topup_compliance');
+    try {
+      const { evaluateFundingCompliance } = require('./fiatComplianceService');
+      await evaluateFundingCompliance({
+        customerId: topup.customer_id,
+        amountCents: amount,
+        currencyCode: currency,
+        fundingMethod: 'stripe_topup',
+        actorUserId: topup.customer_id,
+        correlationId: `credit-topup-webhook:${topup.id}`,
+        client,
+        bypassFreeze: true,
+      });
+      await client.query('RELEASE SAVEPOINT credit_topup_compliance');
+    } catch (complianceErr) {
+      await client.query('ROLLBACK TO SAVEPOINT credit_topup_compliance');
+      await client.query(
+        `UPDATE oxsteed_credit_topups
+            SET status = 'requires_attention', updated_at = NOW()
+          WHERE id = $1`,
+        [topup.id]
+      );
+      await client.query(
+        `INSERT INTO oxsteed_credit_audit_events
+           (action_type, actor_user_id, customer_id, resource_type, resource_id, reason, after_state)
+         VALUES ('credit.topup.compliance_denied_at_webhook', NULL, $1, 'credit_topup', $2, $3, $4::jsonb)`,
+        [
+          topup.customer_id,
+          String(topup.id),
+          'Fiat compliance re-check denied top-up completion',
+          JSON.stringify({
+            paymentIntentId,
+            denialCode: complianceErr.code || null,
+            denialStatus: complianceErr.status || null,
+          }),
+        ]
+      );
+      journalError = complianceErr;
+      return {
+        outcome: 'requires_attention',
+        topupId,
+        customerId: topup.customer_id,
+        amountCents: amount,
+        currencyCode: currency,
+      };
     }
 
     // Webhook-driven completion of an already-initiated external event:

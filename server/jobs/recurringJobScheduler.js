@@ -8,8 +8,12 @@
  * Recurrence values: 'daily', 'weekly', 'biweekly', 'monthly'
  * A job is ready to recur when: status = 'completed' AND no successor already exists.
  *
- * Successor detection: jobs with parent_job_id = original.id prevent duplicates.
- * (parent_job_id column added below — graceful no-op if column absent.)
+ * Successor detection (sweep #9 item 3, D-1987): every spawn records
+ * parent_job_id = original.id and a partial unique index allows exactly
+ * one successor per parent, ever. A parent whose successor already
+ * exists (any status) never respawns; the chain advances only from the
+ * successor itself. Chains spawned before the link existed are covered
+ * by the legacy same-title guard below.
  */
 
 const cron = require('node-cron');
@@ -34,9 +38,14 @@ async function spawnRecurringJobs() {
 async function spawnRecurringJobsLocked(fence) {
   const query = fence?.db?.query ? fence.db.query : db.query.bind(db);
   try {
-    // Fetch completed recurring jobs that have no successor yet.
-    // We use a LEFT JOIN on jobs with parent_job_id to detect duplicates.
-    // Fail open if parent_job_id column doesn't exist.
+    // Fetch completed recurring jobs that have no successor yet. The
+    // parent_job_id link is the fence; the same-title clause only
+    // covers legacy successors spawned before the link existed (they
+    // carry no parent_job_id), and it counts successors in ANY status
+    // so a completed legacy successor cannot make its parent respawn
+    // alongside the successor's own next instance (the duplicate-chain
+    // mechanism). Bounded per run so a backlog cannot spawn unbounded
+    // postings in one tick; the next hourly run takes the rest.
     const { rows: jobs } = await query(`
       SELECT
         j.id, j.client_id, j.title, j.description,
@@ -54,9 +63,14 @@ async function spawnRecurringJobsLocked(fence) {
         AND j.completed_at IS NOT NULL
         AND NOT EXISTS (
           SELECT 1 FROM jobs successor
-          WHERE successor.client_id = j.client_id
+          WHERE successor.parent_job_id = j.id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM jobs successor
+          WHERE successor.parent_job_id IS NULL
+            AND successor.id        <> j.id
+            AND successor.client_id = j.client_id
             AND successor.title     = j.title
-            AND successor.status NOT IN ('completed', 'cancelled', 'closed')
             AND successor.created_at > j.completed_at
         )
         -- Only recur if enough time has passed since completion
@@ -69,6 +83,8 @@ async function spawnRecurringJobsLocked(fence) {
             ELSE INTERVAL '999 years'
           END
         )
+      ORDER BY j.completed_at ASC
+      LIMIT 500
     `);
 
     if (jobs.length === 0) return;
@@ -89,6 +105,7 @@ async function spawnRecurringJobsLocked(fence) {
             location_point, location_lat, location_lng,
             requirements, urgency, recurrence,
             preferred_helper_id, preferred_helper_name,
+            parent_job_id,
             status, scheduled_time, created_at, updated_at
           ) VALUES (
             $1, $2, $3, $4,
@@ -97,8 +114,11 @@ async function spawnRecurringJobsLocked(fence) {
             $13, $14, $15,
             $16, $17, $18,
             $19, $20,
-            'published', $21, NOW(), NOW()
-          ) RETURNING id
+            $21,
+            'published', $22, NOW(), NOW()
+          )
+          ON CONFLICT (parent_job_id) WHERE parent_job_id IS NOT NULL DO NOTHING
+          RETURNING id
         `, [
           job.client_id, job.title, job.description, job.category_id,
           job.job_type, job.budget_min, job.budget_max, job.budget_type,
@@ -106,10 +126,17 @@ async function spawnRecurringJobsLocked(fence) {
           job.location_point, job.location_lat, job.location_lng,
           job.requirements, job.urgency, job.recurrence,
           job.preferred_helper_id, job.preferred_helper_name,
+          job.id,
           nextScheduled.toISOString(),
         ]);
 
         const newJobId = inserted[0]?.id;
+        if (!newJobId) {
+          // The unique parent link already has a successor (a concurrent
+          // or earlier run spawned it): no duplicate posting, no notice.
+          logger.info(`[recurringJobs] Successor already exists for ${job.id}; skipping duplicate spawn`);
+          continue;
+        }
         logger.info(`[recurringJobs] Spawned recurring job ${newJobId} from ${job.id} (${job.recurrence})`);
 
         // Notify the client that their recurring job has been re-posted
@@ -154,4 +181,4 @@ function startRecurringJobScheduler() {
   logger.info('[recurringJobs] Recurring job scheduler started (hourly)');
 }
 
-module.exports = { startRecurringJobScheduler };
+module.exports = { startRecurringJobScheduler, spawnRecurringJobs, spawnRecurringJobsLocked };

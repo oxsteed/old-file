@@ -732,6 +732,12 @@ function JobDetailContent() {
     bidsReceived: t('jobDetail.timelineBidsReceived'),
     accepted: t('jobDetail.timelineAccepted'),
     started: t('jobDetail.timelineStarted'),
+    changeOrderProposed: t('jobDetail.timelineChangeOrderProposed'),
+    changeOrderApproved: t('jobDetail.timelineChangeOrderApproved'),
+    completionRequested: t('jobDetail.timelineCompletionRequested'),
+    noShow: t('jobDetail.timelineNoShow'),
+    refundRequested: t('jobDetail.timelineRefundRequested'),
+    refundIssued: t('jobDetail.timelineRefundIssued'),
     completed: t('jobDetail.timelineCompleted'),
     cancelled: t('jobDetail.timelineCancelled'),
   };

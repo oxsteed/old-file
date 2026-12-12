@@ -185,6 +185,10 @@ export default function SettingsAccessPage() {
   const [areas, setAreas] = useState(null);
   const [access, setAccess] = useState(null);
   const [error, setError] = useState(false);
+  // SWEEP-0800-1: the access projection feeds Almost ready. Its failure
+  // used to collapse to null, so those rows vanished with no sign
+  // anything was wrong. Track it separately from a full-page failure.
+  const [accessError, setAccessError] = useState(false);
   // Collapsed single-open sections by default. A deep link into an
   // application (?request= / ?apply=) opens the applications section so the
   // editor is visible on arrival.
@@ -196,14 +200,17 @@ export default function SettingsAccessPage() {
   const load = useCallback(async () => {
     if (!user?.id) return;
     try {
-      const [apps, areaData, accessData] = await Promise.all([
+      const [apps, areaData, accessResult] = await Promise.all([
         api.get('/me/applications').then((res) => res.data),
         fetchAccessAreas(),
-        accessAPI.getAccess(user.id).then((d) => d.access).catch(() => null),
+        accessAPI.getAccess(user.id)
+          .then((d) => ({ access: d.access, failed: false }))
+          .catch(() => ({ access: null, failed: true })),
       ]);
       setPayload(apps);
       setAreas(areaData);
-      setAccess(accessData);
+      setAccess(accessResult.access);
+      setAccessError(accessResult.failed);
       setError(false);
     } catch {
       setError(true);
@@ -277,6 +284,13 @@ export default function SettingsAccessPage() {
               <div role="alert" className="access-error">
                 <p>{t('access.unavailable')}</p>
                 <button type="button" className="access-cta ghost" onClick={load}>{t('access.retry')}</button>
+              </div>
+            ) : null}
+
+            {accessError && !error ? (
+              <div role="alert" className="access-error" data-testid="settings-access-partial-error">
+                <p>{t('access.settings.partialLoadError')}</p>
+                <button type="button" className="access-cta ghost" onClick={load} data-track="ui.access.settings.partial_retry">{t('access.retry')}</button>
               </div>
             ) : null}
 

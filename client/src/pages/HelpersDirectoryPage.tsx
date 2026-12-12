@@ -511,6 +511,13 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
   // Group 1, items 4-5: provider shortlist (saved helpers, server-backed)
   // and side-by-side comparison (local, up to 3 providers).
   const [savedByHelper, setSavedByHelper] = useState<Record<string, string>>({});
+  // G1-A5: note capture at directory save time. Saving opens a small
+  // dialog with an optional private note (the same note the dashboard
+  // saved-helpers card edits); unsaving stays one tap.
+  const [saveNoteTarget, setSaveNoteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [saveNoteDraft, setSaveNoteDraft] = useState('');
+  const [saveNoteBusy, setSaveNoteBusy] = useState(false);
+  const [saveNoteError, setSaveNoteError] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [showComparison, setShowComparison] = useState(false);
 
@@ -533,18 +540,44 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
 
   const handleToggleSave = useCallback(async (helperId: string) => {
     const savedRowId = savedByHelper[helperId];
+    if (!savedRowId) {
+      const helper = [...helpers, ...businesses].find((h) => String(h.id) === String(helperId));
+      setSaveNoteDraft('');
+      setSaveNoteError(false);
+      setSaveNoteTarget({ id: helperId, name: helper?.businessName || helper?.ownerName || '' });
+      return;
+    }
     try {
-      if (savedRowId) {
-        await api.delete(`/life/saved-helpers/${savedRowId}`);
-      } else {
-        await api.post('/life/saved-helpers', { helper_id: helperId });
-      }
+      await api.delete(`/life/saved-helpers/${savedRowId}`);
       await loadSaved();
     } catch {
       // Leave the shortlist as it was; the API error surfaces in the
       // global handler. No optimistic flip, so the button never lies.
     }
-  }, [savedByHelper, loadSaved]);
+  }, [savedByHelper, loadSaved, helpers, businesses]);
+
+  const confirmSaveHelper = useCallback(async () => {
+    if (!saveNoteTarget || saveNoteBusy) return;
+    setSaveNoteBusy(true);
+    setSaveNoteError(false);
+    try {
+      const note = saveNoteDraft.trim();
+      // No note key when the field is empty: the server leaves any
+      // stored note untouched on a note-less save.
+      await api.post('/life/saved-helpers', {
+        helper_id: saveNoteTarget.id,
+        ...(note ? { note } : {}),
+      });
+      setSaveNoteTarget(null);
+      await loadSaved();
+    } catch {
+      // Keep the dialog open with the draft intact so the note is not
+      // lost to a transient failure.
+      setSaveNoteError(true);
+    } finally {
+      setSaveNoteBusy(false);
+    }
+  }, [saveNoteTarget, saveNoteBusy, saveNoteDraft, loadSaved]);
 
   // Group 1, item 7: the compare cap is 3 (D-28, unchanged). A fourth tap
   // used to be a silent no-op; it now says so instead of leaving the
@@ -1008,6 +1041,54 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
       </main>
 
       <Footer />
+
+      {/* G1-A5: save-with-note dialog */}
+      {saveNoteTarget && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="save-helper-note-title">
+          <div className="w-full max-w-md rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <h2 id="save-helper-note-title" className="text-base font-semibold text-white">
+              {t('helpersDir.saveNoteTitle', { name: saveNoteTarget.name })}
+            </h2>
+            <p className="mt-1 text-sm text-gray-400">{t('helpersDir.saveNoteHelp')}</p>
+            <label htmlFor="save-helper-note" className="mt-4 block text-sm font-medium text-gray-300">
+              {t('dashboard.home.savedHelperNoteLabel')}
+            </label>
+            <textarea
+              id="save-helper-note"
+              value={saveNoteDraft}
+              onChange={(e) => setSaveNoteDraft(e.target.value)}
+              maxLength={255}
+              rows={3}
+              autoFocus
+              placeholder={t('dashboard.home.savedHelperNotePlaceholder')}
+              className="mt-1 w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-brand-500 focus:outline-none resize-none"
+            />
+            {saveNoteError && (
+              <p role="alert" className="mt-2 text-sm text-red-400">{t('helpersDir.saveNoteFailed')}</p>
+            )}
+            <div className="mt-4 flex flex-wrap justify-end gap-3">
+              <button
+                type="button"
+                disabled={saveNoteBusy}
+                onClick={() => setSaveNoteTarget(null)}
+                className="px-4 py-2 rounded-lg border border-gray-700 text-gray-300 text-sm font-medium hover:bg-gray-800 disabled:opacity-50"
+                data-track="ui.184cdf1d7c.12"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={saveNoteBusy}
+                onClick={confirmSaveHelper}
+                className="px-4 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium disabled:opacity-50"
+                data-track="ui.184cdf1d7c.13"
+              >
+                {saveNoteBusy ? t('common.saving') : t('helpersDir.saveHelperConfirm')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Mobile filter drawer */}
       <FilterDrawer

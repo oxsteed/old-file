@@ -154,7 +154,11 @@ export default function IncidentManagement() {
   }, [reload]);
 
   const incidents = useMemo(() => data?.recentIncidents || [], [data]);
-  const openCount = useMemo(() => incidents.filter((i) => !i.resolved_at).length, [incidents]);
+  // G19R2-B5: the server caps the list; its exact totals keep the open
+  // count honest when the cap truncates.
+  const openCount = typeof data?.unresolvedTotalCount === 'number'
+    ? data.unresolvedTotalCount
+    : incidents.filter((i) => !i.resolved_at).length;
   const activeAlertCount = Array.isArray(data?.activeAlerts) ? data.activeAlerts.length : 0;
 
   // Typeahead items for the incident search, fed from the client-side rows.
@@ -292,7 +296,7 @@ export default function IncidentManagement() {
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <SummaryCard icon={Bell} label={t('adminIncidents.summaryActiveAlerts')} value={activeAlertCount} tone="text-amber-300" />
           <SummaryCard icon={ShieldAlert} label={t('adminIncidents.summaryOpenIncidents')} value={openCount} tone="text-red-300" />
-          <SummaryCard icon={AlertTriangle} label={t('adminIncidents.summaryWindow', { hours: windowHours })} value={data?.durableIncidentCount ?? 0} />
+          <SummaryCard icon={AlertTriangle} label={t('adminIncidents.summaryWindow', { hours: windowHours })} value={data?.totalIncidentCount ?? data?.durableIncidentCount ?? 0} />
         </div>
 
         <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-4 sm:flex-row sm:items-end">
@@ -362,6 +366,16 @@ export default function IncidentManagement() {
         </div>
 
         <p className="mt-3 text-xs text-gray-500">{t('adminIncidents.unresolvedNote')}</p>
+        {data?.truncated ? (
+          <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400" role="status">
+            {t('adminIncidents.truncatedNote', {
+              shown: incidents.length,
+              total: data.totalIncidentCount,
+              unresolvedShown: data.unresolvedIncidentCount,
+              unresolvedTotal: data.unresolvedTotalCount,
+            })}
+          </p>
+        ) : null}
 
         {error ? (
           <div className="mt-6">

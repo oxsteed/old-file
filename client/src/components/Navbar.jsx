@@ -526,7 +526,7 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
   const money = [];
   const work = [];
   const extra = [];
-  const seen = new Set(['dashboard', 'profile', 'applications', 'access', 'partner', 'learning', 'settings', 'help']);
+  const seen = new Set(['dashboard', 'profile', 'applications', 'access', 'partner', 'learning', 'settings', 'help', 'household']);
   for (const item of items || []) {
     if (seen.has(item.id) || isSetupApplication(item)) continue;
     seen.add(item.id);
@@ -535,6 +535,7 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
     else if (item.id === 'settings' || item.id === 'help') continue;
     else extra.push(item);
   }
+  const household = byId('household');
   const settings = byId('settings');
   const help = byId('help');
 
@@ -650,6 +651,11 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
               hint: badge > 0 ? `${badge} ${t('nav.appsHint')}` : t('nav.accessHint'),
             })}
             {row(messagesItem, { badgeCount: unreadMessages })}
+            {/* D-1996 (R58): Household is its own account row, not a cell in
+                the Business grid. It renders only when the filtered account
+                items carry it, so sector and page-visibility filtering in
+                the parent still decide whether it shows. */}
+            {household && row(household)}
 
             {grid(money, 'nav.sectionMoney', '2')}
             {grid(work, 'nav.sectionOrdersWork', '3')}

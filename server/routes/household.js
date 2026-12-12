@@ -53,6 +53,7 @@ router.post('/spending-approvals', authenticate, ctrl.createSpendingApproval);
 router.get('/spending-approvals', authenticate, ctrl.listSpendingApprovals);
 router.post('/spending-approvals/:id/decide', authenticate, ctrl.decideSpendingApproval);
 
+router.get('/vehicles', authenticate, ctrl.listHouseholdVehicles);
 router.get('/tasks', authenticate, ctrl.listTasks);
 router.post('/tasks', authenticate, ctrl.createTask);
 router.put('/tasks/:id', authenticate, ctrl.updateTask);
@@ -60,6 +61,8 @@ router.post('/tasks/:id/complete', authenticate, ctrl.completeTask);
 router.get('/tasks/triage', authenticate, ctrl.triageTasks);
 router.get('/tasks/history', authenticate, ctrl.taskHistory);
 
+router.get('/members', authenticate, ctrl.listHouseholdMembers);
+router.get('/recipient-documents', authenticate, ctrl.listRecipientDocuments);
 router.get('/documents', authenticate, ctrl.listDocuments);
 router.post('/documents', authenticate, ctrl.createDocument);
 router.post('/documents/:id/forward', authenticate, ctrl.forwardDocument);
