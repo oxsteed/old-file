@@ -20,6 +20,35 @@ export function moneyFmt(cents, currency, lang) {
   return new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 }
 
+// Locale-aware amount input (global-first), mirroring the server menu
+// import parser: decimal comma or point, the other separator or spaces as
+// thousands grouping (12,50 / 1.234,56 / 1,234.56). A lone separator with
+// exactly three trailing digits is ambiguous and returns null.
+export function parseAmountInput(value) {
+  if (typeof value !== 'string') return null;
+  const t = value.trim().replace(/[\s\u00a0\u202f]/g, '').replace(/[$€£¥₹]/g, '');
+  if (!t || !/^\d[\d.,]*$/.test(t) || /[.,]$/.test(t)) return null;
+  const groupOk = (parts) => parts[0].length >= 1 && parts[0].length <= 3 && parts.slice(1).every((x) => x.length === 3);
+  const hasDot = t.includes('.'); const hasComma = t.includes(',');
+  let normalized = null;
+  if (hasDot && hasComma) {
+    const dec = t.lastIndexOf('.') > t.lastIndexOf(',') ? '.' : ',';
+    const thou = dec === '.' ? ',' : '.';
+    const [intPart, fracPart, ...rest] = t.split(dec);
+    if (rest.length || !/^\d+$/.test(fracPart) || !groupOk(intPart.split(thou))) return null;
+    normalized = `${intPart.split(thou).join('')}.${fracPart}`;
+  } else if (hasDot || hasComma) {
+    const parts = t.split(hasDot ? '.' : ',');
+    if (parts.length > 2) {
+      if (!groupOk(parts)) return null;
+      normalized = parts.join('');
+    } else if (parts[1].length === 3 && parts[0].length <= 3 && !/^0+$/.test(parts[0])) return null;
+    else normalized = `${parts[0]}.${parts[1]}`;
+  } else normalized = t;
+  const n = Number(normalized);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 export function useBizG56(url, section) {
   const { t, i18n } = useTranslation();
   const tr = useCallback((key, vars) => t(`bizG56.${section}.${key}`, vars), [t, section]);

@@ -256,7 +256,7 @@ async function reportIssue(c, orderId, body) {
       response = l.substitution_policy === 'substitute_similar' ? 'accepted' : 'pending';
     }
     if (kind === 'late' && ['ready', 'completed', 'cancelled', 'refunded'].includes(o.status)) fail(409, 'order_not_late');
-    if (kind === 'wrong_order') { status = 'escalated'; escalatedTo = (await storeManagers(c, o.location_id, db)).find(x => String(x) !== String(c.userId)) || null; }
+    if (kind === 'wrong_order') { escalatedTo = (await storeManagers(c, o.location_id, db)).find(x => String(x) !== String(c.userId)) || null; if (escalatedTo) status = 'escalated'; }
     const { rows: [i] } = await db.query(`INSERT INTO restaurant_order_issues(restaurant_id, location_id, order_id, order_item_id, kind, detail, proposed_substitute, customer_response, customer_responded_at, status, escalated_to, created_by)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $8::varchar='accepted' THEN NOW() END,$9,$10,$11) RETURNING *`, [c.restaurantId, o.location_id, o.id, itemId, kind, str(body.detail, 1000, { required: kind !== 'substitution' && kind !== 'late' }), substitute, response, status, escalatedTo, c.userId]);
     return { issue: i, order: o };
@@ -289,6 +289,9 @@ async function escalateIssue(c, id) {
     const i = await issueFor(c, id, db);
     if (i.status !== 'open') fail(409, 'issue_not_open');
     const to = (await storeManagers(c, i.location_id, db)).find(x => String(x) !== String(c.userId)) || null;
+    // Never stamp escalated-to-nobody: with no other manager the issue
+    // stays open (visible and resolvable) and the caller is told why.
+    if (!to) fail(409, 'no_escalation_target', 'No other manager to escalate to');
     const { rows: [r] } = await db.query(`UPDATE restaurant_order_issues SET status='escalated', escalated_to=$2 WHERE id=$1 RETURNING *`, [i.id, to]);
     return r;
   });
