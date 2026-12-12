@@ -5,8 +5,9 @@ const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, isoDate, notify, ownerOf } = require('../businessOwner/common');
 const { canReadBusinessFinance } = require('../../utils/businessOwnership');
-const { cents, day, oneOf, property, propertyAccess, requestAccess, propertyPeople } = require('./access');
+const { cents, day, oneOf, property, propertyAccess, requestAccess, propertyPeople, isUnitContactOnly } = require('./access');
 const { deliverOccupantNotice } = require('../../utils/propertyOccupantNotice');
+const logger = require('../../utils/logger');
 
 const OPEN = `status NOT IN ('completed','cancelled','rejected')`;
 const TRADES = ['general', 'plumbing', 'electrical', 'hvac', 'appliance', 'roofing', 'pest', 'cleaning', 'landscaping', 'locksmith', 'painting', 'other'];
@@ -15,12 +16,19 @@ const event = (db, requestId, actor, type, note, metadata) => db.query('INSERT I
 
 // 314 duplicate candidates: same property (or unit label) + category, open, within 30 days
 async function duplicates(businessId, requestId, user, role) {
-  const { request: r } = await requestAccess(pool, businessId, requestId, user, role);
+  const access = await requestAccess(pool, businessId, requestId, user, role);
+  const r = access.request;
+  // F-A7: a unit contact only ever sees candidates in their own units,
+  // and a property-linked request only matches its own property (the
+  // label fallback is for property-less requests only, so a same-named
+  // building elsewhere cannot leak in).
+  const unitOnly = !access.admin && isUnitContactOnly(access.roles);
   const { rows } = await pool.query(`SELECT id, title, status, urgency, issue_category, unit_label, created_at FROM property_maintenance_requests
     WHERE business_id=$1 AND id<>$2 AND ${OPEN} AND duplicate_of_id IS NULL AND created_at > $3::timestamptz - INTERVAL '30 days'
-      AND (($4::uuid IS NOT NULL AND property_id=$4) OR (COALESCE(property_label,'')=COALESCE($5,'') AND COALESCE(unit_label,'')=COALESCE($6,'')))
+      AND (($4::uuid IS NOT NULL AND property_id=$4) OR ($4::uuid IS NULL AND property_id IS NULL AND COALESCE(property_label,'')=COALESCE($5,'') AND COALESCE(unit_label,'')=COALESCE($6,'')))
       AND ($7::text IS NULL OR issue_category IS NULL OR issue_category=$7)
-    ORDER BY (COALESCE(unit_label,'')=COALESCE($6,'')) DESC, created_at DESC LIMIT 20`, [businessId, r.id, r.created_at, r.property_id, r.property_label, r.unit_label, r.issue_category]);
+      AND ($8::boolean IS NOT TRUE OR unit_id = ANY($9::uuid[]))
+    ORDER BY (COALESCE(unit_label,'')=COALESCE($6,'')) DESC, created_at DESC LIMIT 20`, [businessId, r.id, r.created_at, r.property_id, r.property_label, r.unit_label, r.issue_category, unitOnly, access.unitIds.map(String)]);
   return { request_id: r.id, duplicate_of_id: r.duplicate_of_id, candidates: rows };
 }
 async function linkDuplicate(businessId, requestId, user, role, body) {
@@ -31,12 +39,26 @@ async function linkDuplicate(businessId, requestId, user, role, body) {
       await event(db, r.id, user, 'duplicate_unlinked');
       return { id: r.id, duplicate_of_id: null };
     }
+    // F-A7: only an open request can become a duplicate, and only of an
+    // open primary for the same property (and the same unit when the
+    // source names one). Anything else merges two different jobs.
+    if (['completed', 'cancelled', 'rejected'].includes(r.status)) fail(409, 'request_closed');
     const target = uuid(body.duplicate_of_id, 'duplicate_of_id');
     if (target === r.id) invalid('duplicate_of_id');
-    const { rows: [t] } = await db.query('SELECT id, duplicate_of_id FROM property_maintenance_requests WHERE id=$1 AND business_id=$2', [target, businessId]);
+    const { rows: [t] } = await db.query('SELECT id, duplicate_of_id, property_id, unit_id, status FROM property_maintenance_requests WHERE id=$1 AND business_id=$2', [target, businessId]);
     if (!t) fail(404, 'not_found');
     const primary = t.duplicate_of_id || t.id; // keep one level: link to the primary
     if (primary === r.id) fail(409, 'duplicate_cycle');
+    let p = t;
+    if (String(primary) !== String(t.id)) {
+      ({ rows: [p] } = await db.query('SELECT id, duplicate_of_id, property_id, unit_id, status FROM property_maintenance_requests WHERE id=$1 AND business_id=$2', [primary, businessId]));
+      if (!p) fail(404, 'not_found');
+    }
+    if (['completed', 'cancelled', 'rejected'].includes(p.status)) fail(409, 'duplicate_target_closed');
+    const sameProperty = (r.property_id == null && p.property_id == null)
+      || (r.property_id != null && p.property_id != null && String(r.property_id) === String(p.property_id));
+    const sameUnit = r.unit_id == null || (p.unit_id != null && String(r.unit_id) === String(p.unit_id));
+    if (!sameProperty || !sameUnit) fail(409, 'duplicate_target_mismatch');
     await db.query('UPDATE property_maintenance_requests SET duplicate_of_id=$2, updated_at=NOW() WHERE id=$1', [r.id, primary]);
     await db.query('UPDATE property_maintenance_requests SET duplicate_of_id=$2 WHERE duplicate_of_id=$1', [r.id, primary]);
     await event(db, r.id, user, 'duplicate_linked', null, { primary });
@@ -65,7 +87,7 @@ async function requestApproval(businessId, requestId, user, role, body) {
     const approver = ownerUserId;
     return { id: r.id, approval_status: status, threshold_cents: p.approval_threshold_cents, approver: status === 'pending' ? approver : null, label: p.label, title: r.title };
   });
-  if (out.approver) await notify(out.approver, 'property_approval_requested', { property: out.label, title: out.title }, `property_approval_requested:${out.id}:${Date.now()}`, '/business-hub');
+  if (out.approver) await notify(out.approver, 'property_approval_requested', { property: out.label, title: out.title }, `property_approval_requested:${out.id}:${Date.now()}`, '/my-properties');
   return { id: out.id, approval_status: out.approval_status, threshold_cents: out.threshold_cents };
 }
 const APPROVER_SQL = `(p.owner_user_id=$1 OR (p.owner_user_id IS NULL AND b.user_id=$1))`;
@@ -174,10 +196,19 @@ async function selectQuote(businessId, quoteId, user) {
   return withTransaction(pool, async db => {
     const { rows: [q] } = await db.query('SELECT * FROM property_work_quotes WHERE id::text=$1 AND business_id=$2 FOR UPDATE', [String(quoteId), businessId]);
     if (!q) fail(404, 'not_found');
+    // F-A5: a rejected quote is dead, and selection cannot move spend on
+    // a closed or duplicate-linked request, or after a work order has
+    // already been issued against another quote.
+    if (q.status === 'rejected') fail(409, 'quote_rejected');
+    const { rows: [r] } = await db.query('SELECT * FROM property_maintenance_requests WHERE id=$1 FOR UPDATE', [q.request_id]);
+    if (!r) fail(404, 'not_found');
+    if (['completed', 'cancelled', 'rejected'].includes(r.status)) fail(409, 'request_closed');
+    if (r.duplicate_of_id) fail(409, 'duplicate_request');
+    const { rows: [openWo] } = await db.query(`SELECT id, status FROM property_work_orders WHERE request_id=$1 AND status IN ('issued','completed') LIMIT 1`, [q.request_id]);
+    if (openWo) fail(409, 'work_order_open');
     await db.query(`UPDATE property_work_quotes SET status=CASE WHEN id=$2 THEN 'selected' ELSE 'rejected' END WHERE request_id=$1`, [q.request_id, q.id]);
     await db.query('UPDATE property_maintenance_requests SET estimated_cost=$2::numeric/100, updated_at=NOW() WHERE id=$1', [q.request_id, q.amount_cents]);
     await event(db, q.request_id, user, 'quote_selected', null, { quote_id: q.id, amount_cents: q.amount_cents });
-    const { rows: [r] } = await db.query('SELECT approval_status, property_id FROM property_maintenance_requests WHERE id=$1', [q.request_id]);
     const p = r?.property_id ? await property(db, businessId, r.property_id) : null;
     const threshold = p?.approval_threshold_cents ?? null;
     return { ...q, status: 'selected', threshold_cents: threshold, approval_status: r?.approval_status ?? null,
@@ -189,6 +220,16 @@ async function issueWorkOrder(businessId, requestId, user, role, body) {
   return withTransaction(pool, async db => {
     const { request: r } = await requestAccess(db, businessId, requestId, user, role, { lock: true, adminOnly: true });
     if (['completed', 'cancelled', 'rejected'].includes(r.status)) fail(409, 'request_closed');
+    // F-A7: a duplicate-linked request never issues its own work order;
+    // the primary carries the spend.
+    if (r.duplicate_of_id) fail(409, 'duplicate_request');
+    // F-A1: no property means no approval threshold and no approver, so
+    // the gate cannot run. Fail closed until the request is linked,
+    // mirroring requestApproval.
+    if (!r.property_id) fail(409, 'request_needs_property');
+    // F-A1: a declined approval refuses for every caller, checked before
+    // any owner self-approval can overwrite the decision.
+    if (r.approval_status === 'declined') fail(409, 'owner_approval_declined');
     // G6-R2 (D-1823): issuing a work order commits spend, so it needs
     // finance read, checked after access so a non-team caller still gets
     // the access failure first.
@@ -203,21 +244,25 @@ async function issueWorkOrder(businessId, requestId, user, role, body) {
     }
     const v = await usableVendor(db, businessId, quote ? quote.vendor_id : body?.vendor_id);
     const nte = cents(body?.not_to_exceed_cents ?? quote?.amount_cents, 'not_to_exceed_cents', { required: true });
-    if (r.property_id) {
+    {
       const p = await property(db, businessId, r.property_id);
+      const ownerUserId = p.owner_user_id || (await ownerOf(db, businessId)).user_id;
+      const isOwner = String(user) === String(ownerUserId);
+      // F-A1 state guard: a pending approval blocks a non-owner issuer
+      // even under the threshold; the owner issuing is the decision and
+      // is recorded as a self-approval. Declined already refused above.
+      if (r.approval_status === 'pending' && !isOwner) fail(409, 'owner_approval_pending');
       const over = p.approval_threshold_cents != null && nte > p.approval_threshold_cents && !(r.approval_status === 'approved' && (r.approval_amount_cents ?? 0) >= nte);
-      if (over) {
+      if (over || r.approval_status === 'pending') {
         // D-498: the converter is an owner of the business/property — record
         // a self-approval (auditable) instead of blocking on another
         // approver. A non-owner converter still stops at 409.
-        const ownerUserId = p.owner_user_id || (await ownerOf(db, businessId)).user_id;
-        if (String(user) !== String(ownerUserId)) fail(409, 'owner_approval_required');
+        if (!isOwner) fail(409, 'owner_approval_required');
         await db.query(`UPDATE property_maintenance_requests SET approval_status='approved', approval_amount_cents=$2, approval_decided_by=$3, approval_decided_at=NOW(), updated_at=NOW() WHERE id=$1`, [r.id, nte, user]);
         await event(db, r.id, user, 'approval_self_approved', null, { amount_cents: nte, threshold_cents: p.approval_threshold_cents });
         r.approval_status = 'approved'; r.approval_amount_cents = nte;
       }
     }
-    if (r.approval_status === 'declined') fail(409, 'owner_approval_declined');
     // G6-R52 (slice E, D-1872): serialize numbering per business with an
     // advisory lock and take MAX+1 of the numeric suffix; COUNT+1 collided
     // under concurrency. The two conflict causes get distinct codes.
@@ -238,12 +283,22 @@ async function closeWorkOrder(businessId, workOrderId, user, body) {
   const status = oneOf(body?.status, ['completed', 'cancelled'], 'status');
   // G6-R35 (slice E, D-1870): capture the actual cost on close when the
   // console supplies one; the invoice path stays authoritative.
+  // B-10: the actual cost is a finance write, only a completed order
+  // can carry one (a cancelled order must not feed spend), and the
+  // order, request cost, and event commit or roll back together.
   const actual = cents(body?.actual_cost_cents, 'actual_cost_cents');
-  const { rows: [wo] } = await pool.query(`UPDATE property_work_orders SET status=$3, completed_at=CASE WHEN $3='completed' THEN NOW() END WHERE id::text=$1 AND business_id=$2 AND status='issued' RETURNING *`, [String(workOrderId), businessId, status]);
-  if (!wo) fail(404, 'not_found');
-  if (actual != null) await pool.query(`UPDATE property_maintenance_requests SET actual_cost=$2::numeric/100 WHERE id=$1 AND actual_cost IS NULL`, [wo.request_id, actual]);
-  await event(pool, wo.request_id, user, `work_order_${status}`, null, { work_order: wo.number, ...(actual != null ? { actual_cost_cents: actual } : {}) });
-  return wo;
+  if (actual != null) {
+    if (status !== 'completed') fail(409, 'actual_cost_completed_only');
+    if (!await canReadBusinessFinance(user, businessId)) fail(403, 'business_finance_read_required');
+  }
+  return withTransaction(pool, async db => {
+    const { rows: [existing] } = await db.query('SELECT * FROM property_work_orders WHERE id::text=$1 AND business_id=$2 FOR UPDATE', [String(workOrderId), businessId]);
+    if (!existing || existing.status !== 'issued') fail(404, 'not_found');
+    const { rows: [wo] } = await db.query(`UPDATE property_work_orders SET status=$2, completed_at=CASE WHEN $2='completed' THEN NOW() END WHERE id=$1 RETURNING *`, [existing.id, status]);
+    if (actual != null) await db.query(`UPDATE property_maintenance_requests SET actual_cost=$2::numeric/100 WHERE id=$1 AND actual_cost IS NULL`, [wo.request_id, actual]);
+    await event(db, wo.request_id, user, `work_order_${status}`, null, { work_order: wo.number, ...(actual != null ? { actual_cost_cents: actual } : {}) });
+    return wo;
+  });
 }
 async function workOrders(businessId, { status } = {}) {
   const { rows } = await pool.query(`SELECT o.*, v.name AS vendor, r.title, r.unit_label, p.label AS property,
@@ -283,7 +338,13 @@ async function saveEntry(businessId, requestId, user, role, body) {
   const method = consent ? oneOf(b.consent_method, ['portal', 'phone', 'email', 'in_person', 'written'], 'consent_method') : null;
   const windows = windowsOf(b.offered_windows);
   return withTransaction(pool, async db => {
-    const { request: r } = await requestAccess(db, businessId, requestId, user, role, { lock: true });
+    const access = await requestAccess(db, businessId, requestId, user, role, { lock: true });
+    const r = access.request;
+    // F-A10 (flippable default): recording the occupant's entry consent
+    // on their behalf is manager-only. Building staff and unit contacts
+    // can still offer windows and instructions; they cannot mint a
+    // granted (or denied) consent record.
+    if (consent !== undefined && !access.admin && !access.roles.includes('manager')) fail(403, 'consent_manager_only');
     // D-506: visit instructions expire with the scheduled window. When new
     // instructions arrive with no explicit expiry, default to the latest
     // offered window end, else the already-selected window end, else the
@@ -409,15 +470,19 @@ async function keyAction(businessId, keyId, user, role, action, body) {
 }
 // 341 emergency routing
 // D-1845: the recipient set + alert, shared by the manual route button and
-// the emergency-urgency auto-route at intake. `actor` is excluded from the
-// page list (the router already knows); the event records who routed it.
-async function routeEmergencyCore(db, businessId, r, actor) {
+// the emergency-urgency auto-route at intake. A human `actor` is excluded
+// from the page list (the router already knows); the system auto-route
+// passes no actor, so the owner is paged too (B-1: passing the owner as
+// actor excluded the one person who must hear). Manual re-routes key
+// distinctly so already-paged staff are paged again on purpose.
+async function routeEmergencyCore(db, businessId, r, actor, { manual = false } = {}) {
   const owner = (await ownerOf(db, businessId)).user_id;
   const people = r.property_id ? await propertyPeople(db, r.property_id) : [];
-  const targets = [...new Set([...people, owner].map(String))].filter(id => id !== String(actor));
+  const targets = [...new Set([...people, owner].map(String))].filter(id => actor == null || id !== String(actor));
   const { rows: [s] } = await db.query('SELECT emergency_phone, emergency_instructions FROM property_operation_settings WHERE business_id=$1', [businessId]).catch(() => ({ rows: [] }));
-  for (const t of targets) await notify(t, 'property_emergency', { title: r.title }, `property_emergency:${r.id}`, reqUrl(businessId));
-  await event(db, r.id, actor, 'emergency_routed', null, { notified: targets.length });
+  const key = manual ? `property_emergency:${r.id}:manual:${Date.now()}` : `property_emergency:${r.id}`;
+  for (const t of targets) await notify(t, 'property_emergency', { title: r.title }, key, reqUrl(businessId));
+  await event(db, r.id, actor || null, 'emergency_routed', null, { notified: targets.length, manual });
   const { rows: contacts } = await db.query(`SELECT a.role, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS name, u.phone FROM property_staff_assignments a JOIN users u ON u.id=a.user_id
     WHERE a.property_id=$1 AND a.user_id = ANY($2::uuid[])`, [r.property_id, people]).catch(() => ({ rows: [] }));
   return { notified: targets.length, contacts, emergency_phone: s?.emergency_phone || null, emergency_instructions: s?.emergency_instructions || null };
@@ -426,17 +491,16 @@ async function routeEmergencyCore(db, businessId, r, actor) {
 // already committed, and a failed page must not fail the intake.
 async function autoRouteEmergency(businessId, r) {
   try {
-    const owner = (await ownerOf(pool, businessId)).user_id;
-    return await routeEmergencyCore(pool, businessId, r, owner);
+    return await routeEmergencyCore(pool, businessId, r, null);
   } catch (err) {
-    require('../utils/logger').warn('[property] emergency auto-route failed', { requestId: r?.id, error: err.message });
+    logger.warn('[property] emergency auto-route failed', { requestId: r?.id, error: err.message });
     return null;
   }
 }
 async function routeEmergency(businessId, requestId, user, role) {
   const { request: r } = await requestAccess(pool, businessId, requestId, user, role);
   if (r.urgency !== 'emergency') fail(409, 'not_an_emergency');
-  return routeEmergencyCore(pool, businessId, r, user);
+  return routeEmergencyCore(pool, businessId, r, user, { manual: true });
 }
 // 342-345 incidents
 // D-435: an assignee must be a real user; a bad id is rejected, never stored.
@@ -503,7 +567,7 @@ async function shareWithOwner(businessId, incidentId, user, role) {
   const p = await property(pool, businessId, i.property_id);
   if (!p.owner_user_id) fail(409, 'property_owner_not_linked');
   const { rows: [out] } = await pool.query('UPDATE property_incidents SET owner_shared_at=NOW() WHERE id=$1 RETURNING *', [i.id]);
-  await notify(p.owner_user_id, 'property_incident_summary', { property: p.label, title: i.title }, `property_incident_summary:${i.id}:${out.owner_shared_at.getTime?.() || Date.now()}`, '/business-hub');
+  await notify(p.owner_user_id, 'property_incident_summary', { property: p.label, title: i.title }, `property_incident_summary:${i.id}:${out.owner_shared_at.getTime?.() || Date.now()}`, '/my-properties');
   return out;
 }
 async function ownerIncidents(user) {

@@ -223,10 +223,33 @@ describe('B-10 closeWorkOrder actual cost', () => {
     ]);
     const out = await work.closeWorkOrder(BIZ, WO, OWNER, { status: 'completed', actual_cost_cents: 5000 });
     expect(out.status).toBe('completed');
-    const sqls = calls.map(c => c.sql.trim());
-    expect(sqls).toContain('BEGIN');
-    expect(sqls).toContain('COMMIT');
+    // All three writes ride the withTransaction client (BEGIN/COMMIT are
+    // issued on the checked-out client, not recorded by routeQueries).
+    expect(calls.some(c => /FOR UPDATE/.test(c.sql))).toBe(true);
+    expect(calls.some(c => /UPDATE property_work_orders SET/.test(c.sql))).toBe(true);
     expect(calls.some(c => /UPDATE property_maintenance_requests SET actual_cost/.test(c.sql))).toBe(true);
+    expect(calls.some(c => /INSERT INTO property_maintenance_request_events/.test(c.sql))).toBe(true);
+  });
+});
+
+describe('F-A4 external owner notification links', () => {
+  test('approval request notifies the owner at /my-properties', async () => {
+    routeQueries(mockQuery, [
+      adminReq({}),
+      [/SELECT \* FROM properties WHERE/, { rows: [propRow({ owner_user_id: OWNER, approval_threshold_cents: 100 })] }],
+    ]);
+    const out = await work.requestApproval(BIZ, REQ, STAFF, 'manager', { amount_cents: 5000 });
+    expect(out.approval_status).toBe('pending');
+    expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: OWNER, action_url: '/my-properties' }));
+  });
+  test('incident share notifies the owner at /my-properties', async () => {
+    routeQueries(mockQuery, [
+      [/FROM property_incidents WHERE id::text/, { rows: [{ id: WO, business_id: BIZ, property_id: PROP, title: 'Flood', owner_summary: 'Summary' }] }],
+      [/SELECT \* FROM properties WHERE/, { rows: [propRow({ owner_user_id: OWNER })] }],
+      [/UPDATE property_incidents SET owner_shared_at/, { rows: [{ id: WO, owner_shared_at: new Date() }] }],
+    ]);
+    await work.shareWithOwner(BIZ, WO, STAFF, 'manager');
+    expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: OWNER, action_url: '/my-properties' }));
   });
 });
 
