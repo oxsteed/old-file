@@ -1041,21 +1041,21 @@ function ScheduleRowActions({ base, row, cal }) {
   };
   if (editing) {
     return (
-      <form onSubmit={save} className="g56-row">
+      <form onSubmit={save} className="g56-row" data-track="ui.e96cf59a5b.100">
         <label>{cal.tr('scheduleTitle')}<input value={form.title} maxLength={160} onChange={(ev) => setForm({ ...form, title: ev.target.value })} /></label>
         <label>{cal.tr('nextDueOn')}<input type="date" value={form.next_due_on} onChange={(ev) => setForm({ ...form, next_due_on: ev.target.value })} /></label>
-        <button type="submit" disabled={cal.busy}>{cal.common('save')}</button>
-        <button type="button" disabled={cal.busy} onClick={() => setEditing(false)}>{cal.common('cancel')}</button>
+        <button type="submit" disabled={cal.busy} data-track="ui.e96cf59a5b.101">{cal.common('save')}</button>
+        <button type="button" disabled={cal.busy} onClick={() => setEditing(false)} data-track="ui.e96cf59a5b.102">{cal.common('cancel')}</button>
       </form>
     );
   }
   return (
     <>
-      <button type="button" disabled={cal.busy} onClick={() => cal.send('post', `${base}/schedules/${row.id}/done`, {})}>{cal.tr('scheduleDone')}</button>
+      <button type="button" disabled={cal.busy} onClick={() => cal.send('post', `${base}/schedules/${row.id}/done`, {})} data-track="ui.e96cf59a5b.103">{cal.tr('scheduleDone')}</button>
       {' '}
-      <button type="button" disabled={cal.busy} onClick={() => setEditing(true)}>{cal.tr('scheduleEdit')}</button>
+      <button type="button" disabled={cal.busy} onClick={() => setEditing(true)} data-track="ui.e96cf59a5b.104">{cal.tr('scheduleEdit')}</button>
       {' '}
-      <button type="button" disabled={cal.busy} onClick={() => { if (window.confirm(cal.tr('scheduleDeactivateConfirm', { title: row.title || row.kind }))) cal.send('patch', `${base}/schedules/${row.id}`, { active: false }); }}>{cal.tr('scheduleDeactivate')}</button>
+      <button type="button" disabled={cal.busy} onClick={() => { if (window.confirm(cal.tr('scheduleDeactivateConfirm', { title: row.title || row.kind }))) cal.send('patch', `${base}/schedules/${row.id}`, { active: false }); }} data-track="ui.e96cf59a5b.105">{cal.tr('scheduleDeactivate')}</button>
     </>
   );
 }
