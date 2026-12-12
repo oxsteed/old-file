@@ -132,7 +132,13 @@ async function ticketHistory(c, orderId) {
   const o = await order(c, orderId);
   const { rows } = await pool.query(`SELECT h.*, NULLIF(TRIM(CONCAT(f.first_name,' ',f.last_name)),'') AS from_name, NULLIF(TRIM(CONCAT(t.first_name,' ',t.last_name)),'') AS to_name FROM restaurant_ticket_handoffs h
     LEFT JOIN users f ON f.id=h.from_user_id LEFT JOIN users t ON t.id=h.to_user_id WHERE h.order_id=$1 ORDER BY h.created_at`, [o.id]);
-  return { order_id: o.id, kitchen_owner_user_id: o.kitchen_owner_user_id, handoffs: rows, pack_checklist: packView(o.pack_checklist) };
+  const attempts = Number(o.metadata?.pickupCodeAttempts || 0);
+  return { order_id: o.id, queue_number: o.queue_number, status: o.status, fulfillment_type: o.fulfillment_type,
+    kitchen_owner_user_id: o.kitchen_owner_user_id, handoffs: rows, pack_checklist: packView(o.pack_checklist),
+    pickup: o.fulfillment_type === 'pickup' && o.pickup_code ? {
+      verified_at: o.pickup_code_verified_at || null, attempts, locked: attempts >= 5 && !o.pickup_code_verified_at,
+      can_reset: can(c, 'orders.manage') || can(c, 'kitchen.manage'),
+    } : null };
 }
 // 435 shared order checklist
 const packView = v => PACK.map(key => ({ key, done: Boolean(v?.[key]?.done), by: v?.[key]?.by || null, at: v?.[key]?.at || null }));
@@ -220,10 +226,53 @@ async function verifyPickupCode(c, orderId, body) {
     const ok = crypto.timingSafeEqual(Buffer.from(code.padEnd(6)), Buffer.from(String(o.pickup_code).padEnd(6)));
     if (!ok) {
       await db.query(`UPDATE food_orders SET metadata=COALESCE(metadata,'{}'::jsonb) || jsonb_build_object('pickupCodeAttempts', $2::int) WHERE id=$1`, [o.id, tries + 1]);
-      return { verified: false, attempts_left: 4 - tries };
+      return { verified: false, attempts_left: Math.max(0, 4 - tries), locked: tries + 1 >= 5 };
     }
     await db.query('UPDATE food_orders SET pickup_code_verified_at=NOW() WHERE id=$1', [o.id]);
     return { verified: true };
+  });
+}
+// G8-N3 pickers: human-labelled choices for the panel forms that used to
+// demand raw internal ids. Scoped to the caller's stores (and one location
+// when given); customer names are shortened like the package label.
+async function pickers(c, { location_id: loc } = {}) {
+  const l = loc ? await location(c, loc) : null;
+  const scoped = l ? [l.id] : storeIds(c);
+  const q = (sql, a) => pool.query(sql, a).then(r => r.rows);
+  const [orders, items, teammates, stations] = await Promise.all([
+    q(`SELECT id, queue_number, status, fulfillment_type, location_id, pickup_code_verified_at,
+         NULLIF(TRIM(CONCAT(SPLIT_PART(COALESCE(pickup_contact_name, guest_name, ''), ' ', 1),
+           CASE WHEN POSITION(' ' IN TRIM(COALESCE(pickup_contact_name, guest_name, ''))) > 0
+             THEN ' ' || LEFT(SPLIT_PART(TRIM(COALESCE(pickup_contact_name, guest_name, '')), ' ', 2), 1) || '.' ELSE '' END)), '') AS customer
+       FROM food_orders WHERE restaurant_id=$1 AND status IN ${OPEN_ORDER}
+         AND ($2::bigint[] IS NULL OR location_id = ANY($2)) ORDER BY created_at LIMIT 200`, [c.restaurantId, scoped]),
+    q(`SELECT id, name FROM food_menu_items WHERE restaurant_id=$1 AND archived_at IS NULL ORDER BY name LIMIT 500`, [c.restaurantId]),
+    q(`SELECT DISTINCT k.user_id, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS name, k.location_id
+       FROM restaurant_shift_checkins k JOIN users u ON u.id=k.user_id
+       WHERE k.restaurant_id=$1 AND k.ended_at IS NULL AND ($2::bigint[] IS NULL OR k.location_id = ANY($2)) ORDER BY name`, [c.restaurantId, scoped]),
+    q(`SELECT id, name, location_id FROM restaurant_kitchen_stations WHERE restaurant_id=$1 AND is_active
+         AND ($2::bigint[] IS NULL OR location_id = ANY($2)) ORDER BY name`, [c.restaurantId, scoped]),
+  ]);
+  return { orders, menu_items: items, teammates, stations };
+}
+// G8-N4 manager reset: a locked pickup code (5 wrong tries) can be unlocked
+// by a manager so a legitimate pickup is never stranded. The reset and its
+// reason are recorded on the order metadata and the kitchen event log.
+async function resetPickupCode(c, orderId, body) {
+  if (!can(c, 'orders.manage') && !can(c, 'kitchen.manage')) fail(403, 'permission_required');
+  const reason = str(body?.reason, 1000, { required: false });
+  return withTransaction(pool, async db => {
+    const o = await order(c, orderId, db, { lock: true });
+    if (o.fulfillment_type !== 'pickup' || !o.pickup_code) fail(409, 'no_pickup_code');
+    if (o.pickup_code_verified_at) fail(409, 'pickup_code_already_verified');
+    await db.query(`UPDATE food_orders SET metadata = COALESCE(metadata,'{}'::jsonb)
+      || jsonb_build_object('pickupCodeAttempts', 0, 'pickupCodeResetBy', $2::text,
+           'pickupCodeResetAt', NOW()::text, 'pickupCodeResetReason', $3::text) WHERE id=$1`,
+      [o.id, String(c.userId), reason]);
+    await db.query(`INSERT INTO restaurant_kitchen_events(restaurant_id, food_order_id, event_type, from_status, to_status, reason, metadata, created_by)
+      VALUES($1,$2,'pickup_code_reset',$3,$3,$4,$5::jsonb,$6)`,
+      [c.restaurantId, o.id, o.status, reason, JSON.stringify({ source: 'shift_panel' }), c.userId]);
+    return { reset: true, order_id: o.id };
   });
 }
 // 418 driver arrival list
@@ -510,5 +559,5 @@ async function recoverAccess(userId) {
   return { recovered: releases.length, releases };
 }
 module.exports = { READINESS, PACK, startShift, brief, assignStation, acknowledgeReadiness, batchPrint, handoff, ticketHistory, setPack, startBreak, endBreak,
-  createStockNotice, stockNotices, updateStockNotice, packageLabel, verifyPickupCode, driverArrivals, reportIssue, issues, escalateIssue, resolveIssue, lateOrders,
+  createStockNotice, stockNotices, updateStockNotice, packageLabel, verifyPickupCode, pickers, resetPickupCode, driverArrivals, reportIssue, issues, escalateIssue, resolveIssue, lateOrders,
   customerRespond, pendingQuestions, createIncident, incidents, updateIncident, endShiftPreview, endShift, accessStatus, accessRecovery, recoverAccess };

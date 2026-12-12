@@ -10,6 +10,8 @@ const SUBSTITUTION = ['contact_customer', 'substitute_similar', 'refund_item', '
 const REOPEN_KEYS = ['equipment_checked', 'food_safety_checked', 'staff_ready', 'systems_online'];
 const CLOSURE_REASONS = ['power', 'water', 'weather', 'equipment', 'staffing', 'safety', 'other'];
 
+const orderLabel = (o) => `#${o.queue_number || o.id} · ${o.status}${o.customer ? ` · ${o.customer}` : ''}`;
+
 function Notice({ p }) {
   return (
     <>
@@ -43,9 +45,9 @@ export default function RestaurantOpsPanel({ restaurantId }) {
           <MenuSection base={base} locationId={selected} restaurantId={restaurantId} />
           <MenuImportSection base={base} />
           <DowntimeSection base={base} locationId={selected} restaurantId={restaurantId} />
-          <TransfersSection base={base} locationId={selected} locations={locations} />
+          <TransfersSection base={base} restaurantId={restaurantId} locationId={selected} locations={locations} />
           <ClosureSection base={base} locationId={selected} />
-          <PackageLabelSection restaurantId={restaurantId} />
+          <PackageLabelSection restaurantId={restaurantId} locationId={selected} />
           <DriverArrivalsSection restaurantId={restaurantId} locationId={selected} />
           <KitchenTicketsSection base={base} restaurantId={restaurantId} locationId={selected} />
         </>
@@ -450,8 +452,9 @@ function DowntimeSection({ base, locationId, restaurantId }) {
   );
 }
 
-function TransfersSection({ base, locationId, locations }) {
+function TransfersSection({ base, restaurantId, locationId, locations }) {
   const t = useBizG56(`${base}/transfers`, 'ops');
+  const pick = useBizG56(`/restaurants/${restaurantId}/shift/pickers?location_id=${locationId}`, 'ops');
   const [form, setForm] = useState({ order_id: '', to_location_id: '', reason: '' });
   const request = async (e) => {
     e.preventDefault();
@@ -484,7 +487,12 @@ function TransfersSection({ base, locationId, locations }) {
         </table>
       )}
       <form onSubmit={request} className="g56-row" data-track="ui.f17c022f60.20">
-        <label>{t.tr('orderId')}<input inputMode="numeric" value={form.order_id} onChange={(e) => setForm({ ...form, order_id: e.target.value })} dir="ltr" /></label>
+        <label>{t.tr('orderId')}
+          <select value={form.order_id} onChange={(e) => setForm({ ...form, order_id: e.target.value })}>
+            <option value="">—</option>
+            {(pick.data?.orders || []).map((o) => <option key={o.id} value={String(o.id)}>{orderLabel(o)}</option>)}
+          </select>
+        </label>
         <label>{t.tr('toLocation')}<select value={form.to_location_id} onChange={(e) => setForm({ ...form, to_location_id: e.target.value })}><option value="">—</option>{locations.filter((l) => String(l.id) !== String(locationId)).map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}</select></label>
         <label>{t.common('reason')}<input value={form.reason} maxLength={500} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
         <button type="submit" disabled={t.busy} data-track="ui.f17c022f60.21">{t.tr('requestTransfer')}</button>
@@ -572,10 +580,11 @@ function ClosureSection({ base, locationId }) {
   );
 }
 
-function PackageLabelSection({ restaurantId }) {
+function PackageLabelSection({ restaurantId, locationId }) {
   const [orderId, setOrderId] = useState('');
   const [loadedId, setLoadedId] = useState('');
   const t = useBizG56(loadedId ? `/restaurants/${restaurantId}/shift/orders/${loadedId}/label` : null, 'ops');
+  const pick = useBizG56(`/restaurants/${restaurantId}/shift/pickers?location_id=${locationId}`, 'ops');
   const load = async (e) => {
     e.preventDefault();
     if (!orderId.trim()) return;
@@ -586,7 +595,12 @@ function PackageLabelSection({ restaurantId }) {
       <h4>{t.tr('packageLabel')}</h4>
       <Notice p={t} />
       <form onSubmit={load} className="g56-row" data-track="ui.f17c022f60.30">
-        <label>{t.tr('orderId')}<input inputMode="numeric" value={orderId} onChange={(e) => setOrderId(e.target.value)} dir="ltr" /></label>
+        <label>{t.tr('orderId')}
+          <select value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+            <option value="">—</option>
+            {(pick.data?.orders || []).map((o) => <option key={o.id} value={String(o.id)}>{orderLabel(o)}</option>)}
+          </select>
+        </label>
         <button type="submit" disabled={t.busy || !orderId.trim()} data-track="ui.f17c022f60.36">{t.tr('labelLoad')}</button>
       </form>
       {t.data && (

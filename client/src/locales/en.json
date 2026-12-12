@@ -32112,7 +32112,9 @@
       "submitReview": "Submit review",
       "reviewThanks": "Thanks for your review!",
       "reviewError": "We couldn't save your review. Please try again.",
-      "reviewDeleted": "Your review was deleted."
+      "reviewDeleted": "Your review was deleted.",
+      "pickupCode": "Pickup code",
+      "pickupCodeHint": "Show this code when you collect your order."
     },
     "status": {
       "received": "Received",
@@ -32140,7 +32142,9 @@
       "reviewThanks": "Thanks for your feedback.",
       "reviewPlaceholder": "How was your order?",
       "reviewSubmit": "Submit review",
-      "reviewDelete": "Delete review"
+      "reviewDelete": "Delete review",
+      "pickupCode": "Pickup code",
+      "pickupCodeHint": "Show this code when you collect your order."
     },
     "payment": {
       "paid": "Paid",
@@ -32666,7 +32670,9 @@
       "suspendedNotice": "This restaurant is suspended. Ordering is disabled until it is reactivated.",
       "posShiftCloseError": "Could not close the POS shift.",
       "csvFailedSummary": "{{count}} rows failed: {{rows}}",
-      "csvImportedPartial": "{{count}} items imported and published.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "{{count}} items imported and published.{{failed}}{{skipped}}{{truncated}}",
+      "pickupCodePrompt": "Enter the customer pickup code. Leave blank only for a manager override:",
+      "pickupOverridePrompt": "Manager override: why is this pickup completing without the code?"
     },
     "onboarding": {
       "eyebrow": "Opening Night",
@@ -32785,7 +32791,8 @@
           "late": "Late",
           "watch": "Running late"
         }
-      }
+      },
+      "pickupCodePrompt": "Enter the customer pickup code to complete the handoff:"
     },
     "queue": {
       "preparing": "Preparing",
@@ -51784,7 +51791,13 @@
       "schedule_inactive": "This schedule is inactive.",
       "sla_not_alerted": "The first SLA alert has not gone out yet.",
       "work_order_number_conflict": "The work order number is already in use. Try again.",
-      "turnover_request_wrong_property": "That request belongs to a different property."
+      "turnover_request_wrong_property": "That request belongs to a different property.",
+      "pickup_code_locked": "Pickup code locked. A manager must reset it or override the handoff.",
+      "pickup_code_required": "Verify the customer pickup code first.",
+      "no_pickup_code": "This order has no pickup code.",
+      "pickup_code_already_verified": "Pickup code already verified.",
+      "handoff_required": "Hand off your open tickets before ending your shift.",
+      "teammate_not_on_shift": "That teammate is not on shift at this store."
     },
     "launch": {
       "title": "Launch status",
@@ -52909,7 +52922,7 @@
       "menu": "Menu changes",
       "scheduledChanges": "Scheduled changes",
       "scheduleChange": "Schedule a change",
-      "menuItemId": "Menu item ID",
+      "menuItemId": "Menu item",
       "effectiveAt": "Effective at",
       "changeType": "Change",
       "cancelChange": "Cancel",
@@ -52974,7 +52987,7 @@
       },
       "copySettings": "Copy settings",
       "label": "Label",
-      "orderId": "Order ID",
+      "orderId": "Order",
       "avgMinutes": "Avg minutes",
       "hour": "Hour",
       "staff": "Staff",
@@ -53042,7 +53055,7 @@
       "acknowledgeReadiness": "Acknowledge readiness",
       "ready": "Ready",
       "batchPrint": "Batch print",
-      "orderIds": "Order IDs",
+      "orderIds": "Orders to print",
       "print": "Print",
       "lateOrders": "Late orders",
       "stockNotices": "Stock notices",
@@ -53067,7 +53080,7 @@
       "ownedTickets": "My open tickets",
       "needsHandoff": "Needs handoff",
       "verifyPickup": "Verify pickup code",
-      "orderId": "Order ID",
+      "orderId": "Order",
       "pickupCode": "Pickup code",
       "verify": "Verify",
       "ticketHistory": "Ticket history",
@@ -53119,10 +53132,10 @@
       "resolution": "Resolution",
       "substitutes": "Substitutes",
       "yes": "Yes",
-      "handoffTo": "Hand off to (member ID)",
+      "handoffTo": "Hand off to",
       "escalatedTo": "Escalated to",
       "followUpAt": "Follow up at",
-      "handoffToUser": "Hand off to (member ID)",
+      "handoffToUser": "Hand off to",
       "recoveryTitle": "Access change recovery",
       "recoveryLost": "You lost access to a store while you were checked in. Release your open tickets so a teammate can take them.",
       "recoveryTickets": "{{count}} open tickets",
@@ -53137,7 +53150,12 @@
       "managerRecoveryAssignTo": "Assign to",
       "managerRecoveryReassign": "Reassign",
       "managerRecoveryNoPermission": "You cannot reassign tickets.",
-      "managerRecoveryReleased": "Released {{time}}"
+      "managerRecoveryReleased": "Released {{time}}",
+      "pickupVerified": "Pickup code verified",
+      "pickupNotVerified": "Pickup code not verified yet",
+      "pickupLocked": "Pickup code locked after too many wrong tries. A manager can reset it.",
+      "pickupReset": "Reset pickup code",
+      "pickupResetReason": "Reset reason"
     }
   },
   "lender": {

@@ -83,6 +83,8 @@ router.patch(`${S}/stock-notices/:id`, ...W, r((c, q) => team.updateStockNotice(
 // 416-418 pickup
 router.get(`${S}/orders/:orderId/label`, ...G, r((c, q) => team.packageLabel(c, q.params.orderId)));
 router.post(`${S}/orders/:orderId/pickup-code`, ...W, r((c, q) => team.verifyPickupCode(c, q.params.orderId, q.body)));
+router.post(`${S}/orders/:orderId/pickup-code/reset`, ...W, r((c, q) => team.resetPickupCode(c, q.params.orderId, q.body)));
+router.get(`${S}/pickers`, ...G, r((c, q) => team.pickers(c, q.query)));
 router.get(`${S}/driver-arrivals`, ...G, r((c, q) => team.driverArrivals(c, q.query)));
 // 421-425 order issues
 router.get(`${S}/issues`, ...G, r((c, q) => team.issues(c, q.query)));

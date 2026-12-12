@@ -32112,7 +32112,9 @@
       "submitReview": "Voye evalyasyon an",
       "reviewThanks": "Mèsi pou evalyasyon ou!",
       "reviewError": "Nou pa t kapab anrejistre evalyasyon ou. Tanpri eseye ankò.",
-      "reviewDeleted": "Revizyon w lan efase."
+      "reviewDeleted": "Revizyon w lan efase.",
+      "pickupCode": "Kòd retrè",
+      "pickupCodeHint": "Montre kòd sa a lè ou vin pran kòmand ou."
     },
     "status": {
       "received": "Resevwa",
@@ -32140,7 +32142,9 @@
       "reviewThanks": "Mèsi pou fidbak ou.",
       "reviewPlaceholder": "Kijan kòmann ou an te ye?",
       "reviewSubmit": "Voye revizyon an",
-      "reviewDelete": "Efase revizyon an"
+      "reviewDelete": "Efase revizyon an",
+      "pickupCode": "Kòd retrè",
+      "pickupCodeHint": "Montre kòd sa a lè ou vin pran kòmand ou."
     },
     "payment": {
       "paid": "Peye",
@@ -32666,7 +32670,9 @@
       "suspendedNotice": "Restoran sa a sispann. Kòmann yo dezaktive jiskaske li reaktive.",
       "posShiftCloseError": "Pa t ka fèmen chif kes la.",
       "csvFailedSummary": "{{count}} ranje echwe: {{rows}}",
-      "csvImportedPartial": "{{count}} atik enpòte epi pibliye.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "{{count}} atik enpòte epi pibliye.{{failed}}{{skipped}}{{truncated}}",
+      "pickupCodePrompt": "Antre kòd retrè kliyan an. Kite l vid sèlman pou otorizasyon manadjè :",
+      "pickupOverridePrompt": "Otorizasyon manadjè : poukisa retrè sa a fini san kòd la ?"
     },
     "onboarding": {
       "eyebrow": "Sware Ouvèti",
@@ -32785,7 +32791,8 @@
           "late": "An reta",
           "watch": "Prèt pou an reta"
         }
-      }
+      },
+      "pickupCodePrompt": "Antre kòd retrè kliyan an pou fini remiz la :"
     },
     "queue": {
       "preparing": "Ap prepare",
@@ -51784,7 +51791,13 @@
       "schedule_inactive": "Orè sa a inaktif.",
       "sla_not_alerted": "Premye alèt SLA a poko voye.",
       "work_order_number_conflict": "Nimewo lòd travay la deja itilize. Eseye ankò.",
-      "turnover_request_wrong_property": "Demann sa a pou yon lòt pwopriyete."
+      "turnover_request_wrong_property": "Demann sa a pou yon lòt pwopriyete.",
+      "pickup_code_locked": "Kòd retrè a bloke. Yon manadjè dwe reset li oswa otorize remiz la.",
+      "pickup_code_required": "Verifye kòd retrè kliyan an anvan.",
+      "no_pickup_code": "Kòmand sa a pa gen kòd retrè.",
+      "pickup_code_already_verified": "Kòd retrè a deja verifye.",
+      "handoff_required": "Bay kòmand ouvè ou yo anvan ou fini chift ou.",
+      "teammate_not_on_shift": "Moun sa a pa sou chift nan magazen sa a."
     },
     "launch": {
       "title": "Estati lansman",
@@ -52909,7 +52922,7 @@
       "menu": "Chanjman meni",
       "scheduledChanges": "Chanjman pwograme",
       "scheduleChange": "Pwograme yon chanjman",
-      "menuItemId": "ID atik meni",
+      "menuItemId": "Plat nan meni a",
       "effectiveAt": "Efektif apati",
       "changeType": "Chanjman",
       "cancelChange": "Anile",
@@ -52974,7 +52987,7 @@
       },
       "copySettings": "Kopye paramèt",
       "label": "Etikèt",
-      "orderId": "ID kòmann",
+      "orderId": "Kòmand",
       "avgMinutes": "Minit mwayèn",
       "hour": "Lè",
       "staff": "Anplwaye",
@@ -53042,7 +53055,7 @@
       "acknowledgeReadiness": "Konfime preparasyon",
       "ready": "Pare",
       "batchPrint": "Enpresyon pakè",
-      "orderIds": "ID kòmann",
+      "orderIds": "Kòmand pou enprime",
       "print": "Enprime",
       "lateOrders": "Kòmann an reta",
       "stockNotices": "Avi stock",
@@ -53067,7 +53080,7 @@
       "ownedTickets": "Tikè mwen ki ouvè",
       "needsHandoff": "Bezwen remiz",
       "verifyPickup": "Verifye kòd retrè",
-      "orderId": "ID kòmann",
+      "orderId": "Kòmand",
       "pickupCode": "Kòd retrè",
       "verify": "Verifye",
       "ticketHistory": "Istwa tikè",
@@ -53119,10 +53132,10 @@
       "resolution": "Rezolisyon",
       "substitutes": "Ranplasan",
       "yes": "Wi",
-      "handoffTo": "Remèt bay (ID)",
+      "handoffTo": "Bay",
       "escalatedTo": "Eskalade bay",
       "followUpAt": "Swivi nan dat",
-      "handoffToUser": "Remèt bay (ID)",
+      "handoffToUser": "Bay",
       "recoveryTitle": "Rekiperasyon apre yon chanjman aksè",
       "recoveryLost": "Ou te pèdi aksè nan yon magazen pandan ou te anrejistre. Lage tikè ouvè ou yo pou yon koleg ka pran yo.",
       "recoveryTickets": "{{count}} tikè ouvè",
@@ -53137,7 +53150,12 @@
       "managerRecoveryAssignTo": "Bay li bay",
       "managerRecoveryReassign": "Bay li bay yon lòt moun",
       "managerRecoveryNoPermission": "Ou pa ka bay tikè yo bay yon lòt moun.",
-      "managerRecoveryReleased": "Te lage {{time}}"
+      "managerRecoveryReleased": "Te lage {{time}}",
+      "pickupVerified": "Kòd retrè a verifye",
+      "pickupNotVerified": "Kòd retrè a poko verifye",
+      "pickupLocked": "Kòd retrè a bloke apre twòp esè. Yon manadjè ka reset li.",
+      "pickupReset": "Reset kòd retrè a",
+      "pickupResetReason": "Rezon reset la"
     }
   },
   "lender": {

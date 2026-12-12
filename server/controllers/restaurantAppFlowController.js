@@ -8012,7 +8012,7 @@ exports.getKitchenFeed = async (req, res, next) => {
               fo.currency_code, fo.table_label, fo.table_id, fo.covers, fo.queue_number,
               fo.promised_at, fo.created_at, fo.updated_at,
               fo.accepted_at, fo.ready_at, fo.completed_at,
-              fo.kitchen_stage, fo.preparation_started_at,
+              fo.kitchen_stage, fo.preparation_started_at, fo.pickup_code_verified_at,
               COALESCE(json_agg(json_build_object(
                 'id', foi.id,
                 'menuItemId', foi.menu_item_id,

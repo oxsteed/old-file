@@ -32112,7 +32112,9 @@
       "submitReview": "Enviar reseña",
       "reviewThanks": "¡Gracias por tu reseña!",
       "reviewError": "No pudimos guardar tu reseña. Inténtalo de nuevo.",
-      "reviewDeleted": "Tu reseña fue eliminada."
+      "reviewDeleted": "Tu reseña fue eliminada.",
+      "pickupCode": "Código de recogida",
+      "pickupCodeHint": "Muestre este código al recoger su pedido."
     },
     "status": {
       "received": "Recibido",
@@ -32140,7 +32142,9 @@
       "reviewThanks": "Gracias por tus comentarios.",
       "reviewPlaceholder": "¿Cómo estuvo tu pedido?",
       "reviewSubmit": "Enviar reseña",
-      "reviewDelete": "Eliminar reseña"
+      "reviewDelete": "Eliminar reseña",
+      "pickupCode": "Código de recogida",
+      "pickupCodeHint": "Muestre este código al recoger su pedido."
     },
     "payment": {
       "paid": "Pagado",
@@ -32666,7 +32670,9 @@
       "suspendedNotice": "Este restaurante está suspendido. Los pedidos están desactivados hasta que se reactive.",
       "posShiftCloseError": "No se pudo cerrar el turno de caja.",
       "csvFailedSummary": "{{count}} filas fallaron: {{rows}}",
-      "csvImportedPartial": "{{count}} artículos importados y publicados.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "{{count}} artículos importados y publicados.{{failed}}{{skipped}}{{truncated}}",
+      "pickupCodePrompt": "Ingrese el código de recogida del cliente. Déjelo vacío solo para una autorización de gerente:",
+      "pickupOverridePrompt": "Autorización de gerente: ¿por qué se completa esta recogida sin el código?"
     },
     "onboarding": {
       "eyebrow": "Noche de apertura",
@@ -32785,7 +32791,8 @@
           "late": "Atrasado",
           "watch": "Con retraso"
         }
-      }
+      },
+      "pickupCodePrompt": "Ingrese el código de recogida del cliente para completar la entrega:"
     },
     "queue": {
       "preparing": "Preparando",
@@ -51784,7 +51791,13 @@
       "schedule_inactive": "Este horario está inactivo.",
       "sla_not_alerted": "La primera alerta de SLA aún no se ha enviado.",
       "work_order_number_conflict": "El número de orden de trabajo ya está en uso. Inténtalo de nuevo.",
-      "turnover_request_wrong_property": "Esa solicitud pertenece a otra propiedad."
+      "turnover_request_wrong_property": "Esa solicitud pertenece a otra propiedad.",
+      "pickup_code_locked": "Código de recogida bloqueado. Un gerente debe restablecerlo o autorizar la entrega.",
+      "pickup_code_required": "Verifique primero el código de recogida del cliente.",
+      "no_pickup_code": "Este pedido no tiene código de recogida.",
+      "pickup_code_already_verified": "Código de recogida ya verificado.",
+      "handoff_required": "Entregue sus pedidos abiertos antes de terminar su turno.",
+      "teammate_not_on_shift": "Esa persona no está de turno en esta tienda."
     },
     "launch": {
       "title": "Estado de lanzamiento",
@@ -52909,7 +52922,7 @@
       "menu": "Cambios de menú",
       "scheduledChanges": "Cambios programados",
       "scheduleChange": "Programar un cambio",
-      "menuItemId": "ID del plato",
+      "menuItemId": "Plato del menú",
       "effectiveAt": "Vigente desde",
       "changeType": "Cambio",
       "cancelChange": "Cancelar",
@@ -52974,7 +52987,7 @@
       },
       "copySettings": "Copiar ajustes",
       "label": "Etiqueta",
-      "orderId": "ID de pedido",
+      "orderId": "Pedido",
       "avgMinutes": "Min. prom.",
       "hour": "Hora",
       "staff": "Personal",
@@ -53042,7 +53055,7 @@
       "acknowledgeReadiness": "Confirmar preparación",
       "ready": "Listo",
       "batchPrint": "Impresión por lote",
-      "orderIds": "IDs de pedido",
+      "orderIds": "Pedidos para imprimir",
       "print": "Imprimir",
       "lateOrders": "Pedidos atrasados",
       "stockNotices": "Avisos de stock",
@@ -53067,7 +53080,7 @@
       "ownedTickets": "Mis tickets abiertos",
       "needsHandoff": "Necesita entrega",
       "verifyPickup": "Verificar código de retiro",
-      "orderId": "ID de pedido",
+      "orderId": "Pedido",
       "pickupCode": "Código de retiro",
       "verify": "Verificar",
       "ticketHistory": "Historial del ticket",
@@ -53119,10 +53132,10 @@
       "resolution": "Resolución",
       "substitutes": "Sustitutos",
       "yes": "Sí",
-      "handoffTo": "Entregar a (ID)",
+      "handoffTo": "Entregar a",
       "escalatedTo": "Escalado a",
       "followUpAt": "Seguimiento el",
-      "handoffToUser": "Entregar a (ID)",
+      "handoffToUser": "Entregar a",
       "recoveryTitle": "Recuperación por cambio de acceso",
       "recoveryLost": "Perdiste el acceso a un local mientras estabas registrado. Libera tus tickets abiertos para que un compañero pueda tomarlos.",
       "recoveryTickets": "{{count}} tickets abiertos",
@@ -53137,7 +53150,12 @@
       "managerRecoveryAssignTo": "Asignar a",
       "managerRecoveryReassign": "Reasignar",
       "managerRecoveryNoPermission": "No puedes reasignar tickets.",
-      "managerRecoveryReleased": "Liberado {{time}}"
+      "managerRecoveryReleased": "Liberado {{time}}",
+      "pickupVerified": "Código de recogida verificado",
+      "pickupNotVerified": "Código de recogida aún no verificado",
+      "pickupLocked": "Código de recogida bloqueado tras demasiados intentos. Un gerente puede restablecerlo.",
+      "pickupReset": "Restablecer código de recogida",
+      "pickupResetReason": "Motivo del restablecimiento"
     }
   },
   "lender": {

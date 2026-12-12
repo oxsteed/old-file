@@ -712,8 +712,19 @@ function OrdersTab({ t, restaurant }) {
   const advance = async (order) => {
     const next = NEXT_STATUS[order.status];
     if (!next) return;
+    const options = {};
+    if (next === 'completed' && order.fulfillment_type === 'pickup' && !order.pickup_code_verified_at) {
+      const code = window.prompt(t('food.merchant.pickupCodePrompt'));
+      if (code?.trim()) {
+        options.pickup_code = code.trim();
+      } else {
+        const reason = window.prompt(t('food.merchant.pickupOverridePrompt'));
+        if (!reason?.trim()) return;
+        options.pickup_code_override_reason = reason.trim();
+      }
+    }
     try {
-      await updateFoodOrderStatus(restaurant.id, order.id, next);
+      await updateFoodOrderStatus(restaurant.id, order.id, next, options);
       refreshOrderInView(order.id);
     } catch (err) {
       updateFailure(err);

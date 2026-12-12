@@ -611,6 +611,8 @@ export const updateFoodOrderStatus = (restaurantId, orderId, status, options = {
           action: options.action,
           reason: options.reason,
           stationLabel: options.stationLabel,
+          pickup_code: options.pickup_code,
+          pickup_code_override_reason: options.pickup_code_override_reason,
           idempotencyKey,
         },
         { headers }

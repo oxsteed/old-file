@@ -1528,7 +1528,7 @@ function publicTrackedOrder(order) {
     restaurant_name: order.restaurant_name,
     prep_time_min: order.prep_time_min,
     has_review: order.has_review,
-    pickup_code: order.pickup_code || null,
+    pickup_code: order.fulfillment_type === 'pickup' ? (order.pickup_code || null) : null,
     pickup_info: order.pickup_info || null,
     pending_substitution_questions: Array.isArray(order.pending_substitution_questions)
       ? order.pending_substitution_questions.map((q) => ({
@@ -5348,6 +5348,19 @@ exports.updateOrderStatus = async (req, res, next) => {
       req.body.completeUnpaidReason || req.body.complete_unpaid_reason,
       1000
     );
+    // G8-N4: a pickup handoff (completed) requires the customer's pickup
+    // code verified, either beforehand in the shift panel, inline here via
+    // pickup_code, or a manager override with a recorded reason. Device
+    // credentials may present the code but can never override.
+    const pickupCodeInput = normalizeString(req.body.pickup_code || req.body.pickupCode, 10);
+    const pickupOverrideReason = normalizeString(
+      req.body.pickup_code_override_reason || req.body.pickupCodeOverrideReason, 1000);
+    let pickupCompletionOverride = false;
+    if (status === 'completed' && pickupOverrideReason && req.user
+      && !req.screenDevice && !req.displayDevice) {
+      pickupCompletionOverride = await hasRestaurantPermission(restaurant, ['orders.manage']);
+    }
+    let pickupAudit = {};
     let unpaidCompletionOverride = false;
     if (status === 'completed' && completeUnpaidReason && req.user
       && !req.screenDevice && !req.displayDevice) {
@@ -5414,6 +5427,28 @@ exports.updateOrderStatus = async (req, res, next) => {
         if(req.screenDevice&&String(current.location_id||'')!==String(req.screenDevice.location_id||''))throw new AppError('Wrong device location',403,'screen_location_mismatch');
         if(req.screenDevice&&status==='completed'&&current.payment_status!=='paid')throw new AppError('Record payment before handoff',409,'order_unpaid');
       }
+      if (status === 'completed') {
+        const { rows: [cur] } = await client.query(
+          'SELECT fulfillment_type, pickup_code, pickup_code_verified_at, metadata FROM food_orders WHERE id=$1 AND restaurant_id=$2 FOR UPDATE',
+          [orderId, restaurantId]);
+        if (cur && cur.fulfillment_type === 'pickup' && cur.pickup_code && !cur.pickup_code_verified_at) {
+          if (pickupCompletionOverride) {
+            pickupAudit = { pickupCodeOverride: true, pickupCodeOverrideReason: pickupOverrideReason };
+          } else if (pickupCodeInput) {
+            const tries = Number(cur.metadata?.pickupCodeAttempts || 0);
+            if (tries >= 5) return { pickupCodeRejected: 'pickup_code_locked', attemptsLeft: 0 };
+            const okCode = /^\d{4,6}$/.test(pickupCodeInput)
+              && crypto.timingSafeEqual(Buffer.from(pickupCodeInput.padEnd(6)), Buffer.from(String(cur.pickup_code).padEnd(6)));
+            if (!okCode) {
+              await client.query(`UPDATE food_orders SET metadata=COALESCE(metadata,'{}'::jsonb) || jsonb_build_object('pickupCodeAttempts', $2::int) WHERE id=$1`,
+                [orderId, tries + 1]);
+              return { pickupCodeRejected: 'pickup_code_invalid', attemptsLeft: Math.max(0, 4 - tries) };
+            }
+            await client.query('UPDATE food_orders SET pickup_code_verified_at=NOW() WHERE id=$1', [orderId]);
+            pickupAudit = { pickupCodeVerifiedInline: true };
+          }
+        }
+      }
       const kitchenPrep = restaurant.settings?.kitchenPrep || restaurant.settings?.kitchen_prep || {};
       const qualityCheckRequired = kitchenPrep.requireQualityCheck !== false
         && kitchenPrep.require_quality_check !== false;
@@ -5474,6 +5509,8 @@ exports.updateOrderStatus = async (req, res, next) => {
             AND ($1 <> 'completed' OR current.payment_status IN ('paid','comped') OR $8 = TRUE)
             AND ($1 <> 'completed' OR current.fulfillment_type <> 'delivery'
                  OR EXISTS (SELECT 1 FROM restaurant_runner_tasks WHERE food_order_id = current.id AND status = 'Completed' AND handoff_at IS NOT NULL))
+            AND ($1 <> 'completed' OR current.fulfillment_type <> 'pickup'
+                 OR current.pickup_code IS NULL OR current.pickup_code_verified_at IS NOT NULL OR $9 = TRUE)
             AND (
               $1 <> 'ready'
               OR $7 = FALSE
@@ -5500,11 +5537,12 @@ exports.updateOrderStatus = async (req, res, next) => {
           qualityCheckRequired,
           enforceKitchenReadiness,
           unpaidCompletionOverride,
+          pickupCompletionOverride,
         ]
       );
       if (!order) {
         const { rows: existing } = await client.query(
-          `SELECT status, kitchen_stage, fulfillment_type, payment_status, metadata
+          `SELECT status, kitchen_stage, fulfillment_type, payment_status, metadata, pickup_code, pickup_code_verified_at
              FROM food_orders WHERE id = $1 AND restaurant_id = $2`,
           [orderId, restaurantId]
         );
@@ -5518,6 +5556,15 @@ exports.updateOrderStatus = async (req, res, next) => {
           && !['paid', 'comped'].includes(existing[0].payment_status)
           && !unpaidCompletionOverride) {
           throw new AppError('Record payment before completing this order', 409, 'order_unpaid');
+        }
+        if (status === 'completed' && existing[0].fulfillment_type === 'pickup'
+          && existing[0].pickup_code && !existing[0].pickup_code_verified_at && !pickupCompletionOverride
+          && ORDER_TRANSITIONS.completed.includes(existing[0].status)) {
+          const locked = Number(existing[0].metadata?.pickupCodeAttempts || 0) >= 5;
+          throw new AppError(
+            locked ? 'Pickup code is locked; a manager must reset it or override the handoff'
+              : 'Verify the customer pickup code before completing this order',
+            409, locked ? 'pickup_code_locked' : 'pickup_code_required');
         }
         if (status === 'completed' && existing[0].fulfillment_type === 'delivery') {
           throw new AppError(
@@ -5590,7 +5637,7 @@ exports.updateOrderStatus = async (req, res, next) => {
           order.previous_status,
           status,
           stationLabel,
-          usedUnpaidOverride ? completeUnpaidReason : reason,
+          usedUnpaidOverride ? completeUnpaidReason : (pickupAudit.pickupCodeOverride ? pickupOverrideReason : reason),
           JSON.stringify({
             fromKitchenStage: order.previous_kitchen_stage || null,
             toKitchenStage: order.kitchen_stage || null,
@@ -5599,6 +5646,7 @@ exports.updateOrderStatus = async (req, res, next) => {
             ...(usedUnpaidOverride
               ? { completeUnpaidOverride: true, completeUnpaidReason }
               : {}),
+            ...pickupAudit,
           }),
           idempotencyKey,
           req.user?.id || null,
@@ -5849,6 +5897,14 @@ exports.updateOrderStatus = async (req, res, next) => {
 
       return { order, walletRefund, payment };
     }, 'food_update_order_status');
+    if (transitionResult.pickupCodeRejected) {
+      // The wrong-code attempt count committed above; only now refuse.
+      throw new AppError(
+        transitionResult.pickupCodeRejected === 'pickup_code_locked'
+          ? 'Pickup code is locked; a manager must reset it or override the handoff'
+          : 'That pickup code does not match this order',
+        409, transitionResult.pickupCodeRejected, { attemptsLeft: transitionResult.attemptsLeft });
+    }
     const order = transitionResult.order;
     let runnerTask = null;
 
