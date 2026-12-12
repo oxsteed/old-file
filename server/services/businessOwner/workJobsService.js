@@ -16,7 +16,7 @@ const consoleUrl = id => `/business/${id}/workspace/owner-console`;
 const mine = `(a.staff_id=$2 OR EXISTS (SELECT 1 FROM business_appointment_crew c WHERE c.appointment_id=a.id AND c.user_id=$2 AND c.attendance <> 'declined'))`;
 
 // 261
-async function board(businessId, userId) {
+async function board(businessId, userId, ctx) {
   const zone = await tz(pool, businessId);
   const { rows } = await pool.query(`SELECT a.id, a.start_time, a.end_time, a.status, a.customer_name, a.dispatch_status, a.staff_id = $2 AS is_assignee,
       s.name AS service_name, (timezone($3, a.start_time))::date = (timezone($3, NOW()))::date AS today,
@@ -35,14 +35,19 @@ async function board(businessId, userId) {
   // requests for this business come from the same inbox read the queue
   // panel uses (read-side expiry and conflict flags included); a request
   // is "mine" when the member is its provider (helper_id), which covers
-  // dispatched members (dispatch sets helper_id). Managers see every
-  // pending business request; other members see their own plus the
-  // business queue, and the UI's Mine filter narrows to is_mine.
+  // dispatched members (dispatch sets helper_id). Only the owner or a
+  // manager holding bookings.manage / jobs.view_all sees every pending
+  // business request (customer name and description included); every
+  // other member, subcontractors included, sees only their own. No ctx
+  // fails closed to own-only.
+  const canSeeAllRequests = !!ctx && !!(canManage(ctx.role, ctx.permissions, 'bookings.manage')
+    || canManage(ctx.role, ctx.permissions, 'jobs.view_all'));
   let requests = [];
   try {
     const incoming = await listIncomingForProvider(userId);
     requests = incoming
       .filter((r) => r.businessId === businessId && ['pending', 'counter_proposed'].includes(r.status))
+      .filter((r) => canSeeAllRequests || String(r.helperId) === String(userId))
       .map((r) => ({
         id: r.id, status: r.status, customer_name: r.customerName, service_name: r.serviceName,
         requested_date: r.requestedDate, requested_start_time: r.requestedStartTime,
@@ -62,7 +67,7 @@ async function board(businessId, userId) {
     else lanes.upcoming.push(a);
     if ((a.is_assignee && a.dispatch_status === 'pending') || (!a.is_assignee && a.attendance === 'pending')) lanes.to_confirm.push(a);
   }
-  return { lanes, tasks, requests };
+  return { lanes, tasks, requests, can_see_all_requests: canSeeAllRequests };
 }
 
 // 262
@@ -142,7 +147,10 @@ const KINDS = {
   access_denied: ['permission', 'location', 'document', 'other'],
   reassignment_request: ['schedule', 'skills', 'workload', 'personal', 'other'],
 };
-const overdueSql = `(e.status='open' AND e.created_at + make_interval(hours => COALESCE(p.escalation_hours,4) * (e.escalation_level + 1)) < NOW())`;
+// Acknowledged is not terminal: an acknowledged-but-unresolved item goes
+// overdue (and escalatable) once the escalation window passes from the
+// acknowledgment, same window math as open items from creation.
+const overdueSql = `(e.status IN ('open','acknowledged') AND COALESCE(e.acknowledged_at, e.created_at) + make_interval(hours => COALESCE(p.escalation_hours,4) * (e.escalation_level + 1)) < NOW())`;
 async function raiseException(businessId, userId, ctx, body) {
   const kind = body?.kind;
   if (!KINDS[kind]) invalid('kind');
@@ -379,10 +387,16 @@ async function allocateCrew(businessId, actorId, appointmentId, body) {
     const fits = await fitFor(db, businessId, fresh, a);
     const clash = fits.filter(f => f.conflict || f.time_off).map(f => f.user_id);
     if (clash.length) fail(409, 'schedule_conflict', `Busy: ${clash.join(',')}`);
-    await db.query('DELETE FROM business_appointment_crew WHERE appointment_id=$1 AND NOT (user_id::text = ANY($2::text[]))', [a.id, ids]);
+    // Additive mode (the owner console "Add crew" action) only adds the
+    // listed members; replace mode is the explicit full-list semantics.
+    // Either way retained members keep attendance and, when the payload
+    // carries no note for them, their existing task note.
+    if (body.additive !== true) {
+      await db.query('DELETE FROM business_appointment_crew WHERE appointment_id=$1 AND NOT (user_id::text = ANY($2::text[]))', [a.id, ids]);
+    }
     for (const m of members) {
       await db.query(`INSERT INTO business_appointment_crew(appointment_id,user_id,business_id,role,task_note,allocated_by) VALUES($1,$2,$3,$4,$5,$6)
-        ON CONFLICT (appointment_id,user_id) DO UPDATE SET role=EXCLUDED.role, task_note=EXCLUDED.task_note`, [a.id, m.user_id, businessId, m.role, m.task_note, actorId]);
+        ON CONFLICT (appointment_id,user_id) DO UPDATE SET role=EXCLUDED.role, task_note=COALESCE(EXCLUDED.task_note, business_appointment_crew.task_note)`, [a.id, m.user_id, businessId, m.role, m.task_note, actorId]);
     }
     return { appointment: a, fresh };
   }, 'business_crew_allocate');
@@ -487,4 +501,4 @@ async function workReport(businessId, query = {}) {
 
 module.exports = { board, checklist, addChecklistItem, setChecklistItem, setServiceChecklist, serviceChecklists, addProgress, progress,
   raiseException, myExceptions, exceptionQueue, updateException, escalate, KINDS, crews, saveCrew, appointmentCrew, allocateCrew, setCrewTask,
-  respondAttendance, applySubcontractorScope, SUBCONTRACTOR_DENY, documents, addDocument, removeDocument, workReport };
+  respondAttendance, applySubcontractorScope, SUBCONTRACTOR_DENY, documents, addDocument, removeDocument, workReport, overdueSql };

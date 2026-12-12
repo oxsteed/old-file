@@ -126,7 +126,7 @@ router.get('/:businessId/owner/dispatch', ...biz('manager', 'jobs.assign'), h(as
 
 // 261-270, 286-290 jobs, crews and blockers
 const A = '/:businessId/work/appointments/:appointmentId';
-router.get('/:businessId/work/board', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workJobs.board(req.business.id, req.user.id))));
+router.get('/:businessId/work/board', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workJobs.board(req.business.id, req.user.id, ctx(req)))));
 router.get(`${A}/checklist`, ...biz('any', 'business.view'), h(async (req, res) => res.json(await workJobs.checklist(req.business.id, req.user.id, ctx(req), req.params.appointmentId))));
 router.post(`${A}/checklist`, ...write('any', 'business.view'), h(async (req, res) => res.status(201).json(await workJobs.addChecklistItem(req.business.id, req.user.id, ctx(req), req.params.appointmentId, req.body))));
 router.patch(`${A}/checklist/:itemId`, ...write('any', 'business.view'), h(async (req, res) => res.json(await workJobs.setChecklistItem(req.business.id, req.user.id, ctx(req), req.params.appointmentId, req.params.itemId, req.body))));
@@ -181,9 +181,9 @@ router.get('/:businessId/owner/feedback-followups', ...biz('manager', 'support.v
 router.patch('/:businessId/owner/feedback-followups/:followupId', ...write('manager', 'support.manage'), h(async (req, res) => res.json(await workOutcomes.updateFollowup(req.business.id, req.user.id, ctx(req), req.params.followupId, req.body))));
 
 // 291-300 continuity and leaving a scope
-router.get('/:businessId/work/handovers', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workLeave.handovers(req.business.id, req.user.id))));
+router.get('/:businessId/work/handovers', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workLeave.handovers(req.business.id, req.user.id, ctx(req)))));
 router.post('/:businessId/work/handovers', ...write('any', 'business.view'), h(async (req, res) => res.status(201).json(await workLeave.createHandover(req.business.id, req.user.id, req.body))));
-router.post('/:businessId/work/handovers/:handoverId/ack', ...write('any', 'business.view'), h(async (req, res) => res.json(await workLeave.acknowledgeHandover(req.business.id, req.user.id, req.params.handoverId))));
+router.post('/:businessId/work/handovers/:handoverId/ack', ...write('any', 'business.view'), h(async (req, res) => res.json(await workLeave.acknowledgeHandover(req.business.id, req.user.id, ctx(req), req.params.handoverId))));
 router.post('/:businessId/owner/team-tasks/:taskId/owner', ...write('manager', 'jobs.assign'), h(async (req, res) => res.json(await workLeave.replaceTaskOwner(req.business.id, req.user.id, req.params.taskId, req.body))));
 router.post('/:businessId/work/tasks/transfer', ...write('any', 'business.view'), h(async (req, res) => res.json(await workLeave.transferUnfinished(req.business.id, req.user.id, req.body))));
 router.get('/:businessId/work/tasks/:taskId/history', ...biz('any', 'business.view'), h(async (req, res) => res.json(await workLeave.taskHistory(req.business.id, req.user.id, ctx(req), req.params.taskId))));

@@ -60,7 +60,7 @@ function Dispatch({ businessId }) {
             <h4>{p.tr('candidates')}</h4>
             <ul className="g56-list">{(m.data?.candidates || []).slice(0, 8).map(c => (
               <li key={c.user_id}>{c.name} {c.qualified ? '✓' : ''}{!c.available && <span className="g56-badge g56-miss">{p.tr('outside')}</span>}{c.conflict && <span className="g56-badge g56-miss">{p.tr('busy')}</span>}
-                <button type="button" disabled={m.busy || c.conflict || String(c.user_id) === String(m.data.appointment.staff_id)} onClick={() => m.send('put', `/businesses/${businessId}/owner/appointments/${a.id}/crew`, { members: [{ user_id: c.user_id }] })} data-track="ui.234c9937d9.7">{p.tr('addCrew')}</button></li>))}</ul>
+                <button type="button" disabled={m.busy || c.conflict || String(c.user_id) === String(m.data.appointment.staff_id)} onClick={() => m.send('put', `/businesses/${businessId}/owner/appointments/${a.id}/crew`, { members: [{ user_id: c.user_id }], additive: true })} data-track="ui.234c9937d9.7">{p.tr('addCrew')}</button></li>))}</ul>
             {m.errorText && <p className="g56-error" role="alert">{m.errorText}</p>}
             <h4>{p.tr('addDoc')}</h4>
             <div className="g56-row">

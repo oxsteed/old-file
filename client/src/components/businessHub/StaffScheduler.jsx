@@ -136,6 +136,10 @@ export function StaffScheduler({ businessId, isManager = false }) {
         setSwapViolations((prev) => ({ ...prev, [id]: data.appointments.map((a) => ({ code: 'appointment_conflict', params: { service: a.service_name || a.id, start: a.start_time } })) }));
         return;
       }
+      if (err?.response?.status === 409 && data.code === 'booking_transfer_required') {
+        toast.error(t('bizG56.errors.booking_transfer_required'));
+        return;
+      }
       if (err?.response?.status === 409 && data.code === 'shift_passed') {
         toast.error(t('businessHub.staffScheduler.swaps.shiftPassed'));
         loadSwaps();

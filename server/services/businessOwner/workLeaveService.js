@@ -17,12 +17,17 @@ async function taskEvent(db, taskId, businessId, from, to, actor, reason) {
   await db.query('INSERT INTO business_team_task_events(task_id,business_id,from_user_id,to_user_id,actor_id,reason) VALUES($1,$2,$3,$4,$5,$6)', [taskId, businessId, from, to, actor, reason || null]);
 }
 
-// 291
-async function handovers(businessId, userId) {
+// 291: a handover addressed to "the manager" (to_user_id NULL) is for
+// manager-role members only, never a broadcast to every member. The
+// sender always sees their own; a named recipient sees theirs.
+async function handovers(businessId, userId, ctx) {
+  const manager = !!canManage(ctx?.role, ctx?.permissions);
   const { rows } = await pool.query(`SELECT h.*, TRIM(CONCAT(f.first_name,' ',f.last_name)) AS from_name, TRIM(CONCAT(t.first_name,' ',t.last_name)) AS to_name
     FROM business_shift_handovers h LEFT JOIN users f ON f.id=h.from_user_id LEFT JOIN users t ON t.id=h.to_user_id
-    WHERE h.business_id=$1 AND (h.from_user_id=$2 OR h.to_user_id=$2 OR (h.to_user_id IS NULL AND h.from_user_id<>$2)) ORDER BY h.created_at DESC LIMIT 50`, [businessId, userId]);
-  return { received: rows.filter(r => String(r.from_user_id) !== String(userId)), sent: rows.filter(r => String(r.from_user_id) === String(userId)) };
+    WHERE h.business_id=$1 AND (h.from_user_id=$2 OR h.to_user_id=$2 OR (h.to_user_id IS NULL AND $3)) ORDER BY h.created_at DESC LIMIT 50`, [businessId, userId, manager]);
+  const withAck = rows.map(r => ({ ...r, can_ack: String(r.from_user_id) !== String(userId)
+    && (String(r.to_user_id) === String(userId) || (r.to_user_id == null && manager)) }));
+  return { received: withAck.filter(r => String(r.from_user_id) !== String(userId)), sent: withAck.filter(r => String(r.from_user_id) === String(userId)) };
 }
 async function createHandover(businessId, userId, body) {
   const summary = text(body?.summary, 2000, { min: 5 });
@@ -41,10 +46,11 @@ async function createHandover(businessId, userId, body) {
   await notify(to || await routeTarget(pool, businessId, userId), 'business_shift_handover', { businessId }, `handover:${h.id}`, myWorkUrl(businessId));
   return h;
 }
-async function acknowledgeHandover(businessId, userId, handoverId) {
+async function acknowledgeHandover(businessId, userId, ctx, handoverId) {
   const id = int(handoverId, { min: 1, field: 'handover' });
+  const manager = !!canManage(ctx?.role, ctx?.permissions);
   const { rows: [h] } = await pool.query(`UPDATE business_shift_handovers SET acknowledged_at=COALESCE(acknowledged_at,NOW())
-    WHERE id=$1 AND business_id=$2 AND from_user_id<>$3 AND (to_user_id=$3 OR to_user_id IS NULL) RETURNING *`, [id, businessId, userId]);
+    WHERE id=$1 AND business_id=$2 AND from_user_id<>$3 AND (to_user_id=$3 OR (to_user_id IS NULL AND $4)) RETURNING *`, [id, businessId, userId, manager]);
   if (!h) fail(404, 'not_found');
   await pool.query(`INSERT INTO business_handoff_acknowledgments(business_id,user_id,handover_id) VALUES($1,$2,$3)
     ON CONFLICT (user_id, COALESCE(appointment_id::text,''), COALESCE(handover_id,0)) DO NOTHING`, [businessId, userId, id]);
