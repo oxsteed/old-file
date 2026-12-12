@@ -64,6 +64,9 @@ function fixture(jobPatch = {}, options = {}) {
       if (q.startsWith('SELECT available, approved, active, service_area, active_vehicle_id FROM delivery_driver_profiles')) {
         return rows(options.noDriver ? [] : [{ available: options.driver?.available ?? true, approved: true, active: true, service_area: { states: ['NY'] }, active_vehicle_id: '10' }]);
       }
+      if (q.startsWith('SELECT available FROM delivery_driver_profiles')) {
+        return rows(options.noDriver ? [] : [{ available: options.driver?.available ?? true }]);
+      }
       // F10: claim checks the caller's onboarding profile explicitly.
       if (q.startsWith('SELECT approved, active FROM delivery_driver_profiles')) {
         const profile = options.noDriver ? null : { approved: true, active: true, ...options.driver };

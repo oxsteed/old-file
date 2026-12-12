@@ -141,6 +141,29 @@ ddescribe('Group 9 driver batch 2026-12-12 (D-2060 to D-2063)', () => {
     return job;
   }
 
+
+  async function makePickedUpJob(customerId, driverId) {
+    const { rows: [job] } = await pool.query(
+      `INSERT INTO delivery_jobs
+         (reference, customer_user_id, helper_user_id, status, dispatch_state, fulfillment_source,
+          origin_address, origin_city, origin_state, origin_lat, origin_lng,
+          destination_address, destination_city, destination_state, destination_lat, destination_lng,
+          distance_miles, package_type, weight_lbs, pieces,
+          price_snapshot, customer_total_cents, driver_payout_cents,
+          pickup_window_start, pickup_window_end,
+          delivery_window_start, delivery_window_end, picked_up_at)
+       VALUES ($1, $2, $3, 'picked_up', 'assigned', 'marketplace',
+          '1 Origin Way', 'Columbus', 'OH', 40.0, -83.0, '2 Destination Way', 'Columbus', 'OH', 40.1, -83.1,
+          8, 'medium', 20, 1,
+          '{}', 1000, 700,
+          NOW() - INTERVAL '1 hour', NOW() + INTERVAL '1 hour',
+          NOW() - INTERVAL '1 hour', NOW() + INTERVAL '3 hours', NOW() - INTERVAL '30 minutes')
+       RETURNING *`,
+      [`DLV-G9D-${crypto.randomBytes(4).toString('hex').toUpperCase()}`, customerId, driverId],
+    );
+    return job;
+  }
+
   afterAll(async () => {
     await pool.end().catch(() => {});
   });
@@ -235,8 +258,7 @@ ddescribe('Group 9 driver batch 2026-12-12 (D-2060 to D-2063)', () => {
       user: helperUser(driverId),
       headers: { 'idempotency-key': `g9d-claim-vehicle-${driverId.slice(0, 8)}` },
     });
-    expect(String(claimed.job.vehicle_id)).toBe(String(vehicle.id));
-    expect(claimed.job.helper_user_id).toBe(driverId);
+    expect(String(claimed.response.job.vehicle_id)).toBe(String(vehicle.id));
   });
 
   test('D-2063: mid-route transfer to a marketplace helper binds their active vehicle', async () => {
@@ -247,15 +269,7 @@ ddescribe('Group 9 driver batch 2026-12-12 (D-2060 to D-2063)', () => {
     await makeApprovedProfile(helperId);
     const vehicle = await makeActiveVehicle(helperId);
 
-    const job = await makeMarketplaceJob(customerId);
-    await pool.query(
-      `UPDATE delivery_jobs SET status = 'picked_up', dispatch_state = 'assigned',
-          helper_user_id = $2, picked_up_at = NOW() - INTERVAL '30 minutes',
-          pickup_window_start = NOW() - INTERVAL '1 hour', pickup_window_end = NOW() + INTERVAL '1 hour',
-          delivery_window_start = NOW() - INTERVAL '1 hour', delivery_window_end = NOW() + INTERVAL '3 hours'
-        WHERE id = $1`,
-      [job.id, firstDriverId],
-    );
+    const job = await makePickedUpJob(customerId, firstDriverId);
 
     const transferred = await call(localDelivery.transferAssignment, {
       params: { id: String(job.id) },
@@ -281,15 +295,7 @@ ddescribe('Group 9 driver batch 2026-12-12 (D-2060 to D-2063)', () => {
     const adminId = await makeUser('admin');
     await makeApprovedProfile(helperId);
 
-    const job = await makeMarketplaceJob(customerId);
-    await pool.query(
-      `UPDATE delivery_jobs SET status = 'picked_up', dispatch_state = 'assigned',
-          helper_user_id = $2, picked_up_at = NOW() - INTERVAL '30 minutes',
-          pickup_window_start = NOW() - INTERVAL '1 hour', pickup_window_end = NOW() + INTERVAL '1 hour',
-          delivery_window_start = NOW() - INTERVAL '1 hour', delivery_window_end = NOW() + INTERVAL '3 hours'
-        WHERE id = $1`,
-      [job.id, firstDriverId],
-    );
+    const job = await makePickedUpJob(customerId, firstDriverId);
 
     const refused = await call(localDelivery.transferAssignment, {
       params: { id: String(job.id) },

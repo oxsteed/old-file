@@ -97,7 +97,11 @@ describe('finding 3 impersonation guards on local delivery mutations', () => {
 
   test('every mutating route carries rejectImpersonated', () => {
     expect(mutating.length).toBeGreaterThan(40);
-    const unguarded = mutating.filter((route) => !route.includes('rejectImpersonated'));
+    // The public estimate is unauthenticated by design (captcha gated);
+    // every authenticated mutation must refuse impersonated sessions.
+    const unguarded = mutating.filter(
+      (route) => !route.includes('rejectImpersonated') && !route.includes("'/public/estimate'"),
+    );
     expect(unguarded).toEqual([]);
   });
 });
