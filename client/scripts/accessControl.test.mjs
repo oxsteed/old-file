@@ -251,7 +251,7 @@ test('sector wiring: routes, starter home, nav filtering', () => {
   assert.match(read('src/components/Footer.jsx'), /filterNavItems/);
   for (const lang of LANGS) {
     const ac = catalogs[lang].accessControl;
-    assert.equal(Object.keys(ac.sectors).length, 35, lang);
+    assert.equal(Object.keys(ac.sectors).length, 34, lang);
     assert.deepEqual(Object.keys(ac.sectorCard).sort(), Object.keys(ac.sectors).sort(), lang);
   }
 });

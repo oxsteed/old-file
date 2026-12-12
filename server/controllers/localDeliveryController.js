@@ -11,7 +11,7 @@ const { geocodeAddress } = require('./geoController');
 const { broadcastToUser } = require('../services/socketService');
 const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
 const { canStatusTransition, canInternalAssign, canReleaseToMarketplace, TERMINAL_STATUSES } = require('../services/localDeliveryState');
-const { accrueDriverPayout, approvePayout, markPayoutPaid, voidPayout, getPayout } = require('../services/deliveryDriverPayoutService');
+const { accrueDriverPayout, approvePayout, markPayoutPaid, recordExternalEvidence, attestExternalEvidence, withdrawExternalEvidence, voidPayout, getPayout } = require('../services/deliveryDriverPayoutService');
 // Group 9 Slice C (items 462/463): multi-stop sequence + window warnings.
 const { loadJobStops, ensureJobStops, safeStopsWithRelay, normalizeStopInput, computeWindowWarnings, TERMINAL_STATUSES: STOP_TERMINAL_STATUSES } = require('../services/deliveryJobStopsService');
 const relayService = require('../services/deliveryPhoneRelayService');
@@ -2462,6 +2462,34 @@ exports.listDriverPayouts = async (req, res, next) => {
   }
 };
 
+// ADMIN-B3: the latest non-withdrawn external payment evidence per
+// payout, for ops surfaces only (the destination label and reference are
+// operator records; the driver's own views keep showing only the
+// payment reference once paid). Recorder/attestor names ride along so
+// the attestation queue shows who recorded what.
+async function externalEvidenceForPayouts(payoutIds) {
+  const byPayout = new Map();
+  const ids = (payoutIds || []).filter(Boolean);
+  if (!ids.length) return byPayout;
+  const { rows } = await pool.query(
+    `SELECT DISTINCT ON (e.payout_id) e.*,
+            rec.first_name AS recorded_by_first_name,
+            rec.last_name AS recorded_by_last_name,
+            rec.email AS recorded_by_email,
+            att.first_name AS attested_by_first_name,
+            att.last_name AS attested_by_last_name,
+            att.email AS attested_by_email
+       FROM delivery_driver_payout_external_evidence e
+       LEFT JOIN users rec ON rec.id = e.recorded_by_user_id
+       LEFT JOIN users att ON att.id = e.attested_by_user_id
+      WHERE e.payout_id = ANY($1::bigint[]) AND e.status <> 'withdrawn'
+      ORDER BY e.payout_id, e.recorded_at DESC, e.id DESC`,
+    [ids],
+  );
+  for (const row of rows) byPayout.set(String(row.payout_id), row);
+  return byPayout;
+}
+
 // Ops: list all payouts (operations workspace enforced by route middleware).
 // Paginated: the caller pages through the full filtered list via limit/offset
 // plus a COUNT(*) total, so no status bucket silently disappears past the cap.
@@ -2491,9 +2519,14 @@ exports.listAllDriverPayouts = async (req, res, next) => {
     // Group 9 Slice F (item 493): ops sees the same adjustment
     // explanation the driver sees, on the same rows.
     const adjustments = await listAdjustmentsForPayouts(pool, rows.map((row) => row.id), { includeInternalEmail: true });
+    const evidence = await externalEvidenceForPayouts(rows.map((row) => row.id));
     res.json({
       success: true,
-      payouts: rows.map((row) => ({ ...row, adjustments: adjustments.get(String(row.id)) || [] })),
+      payouts: rows.map((row) => ({
+        ...row,
+        adjustments: adjustments.get(String(row.id)) || [],
+        external_evidence: evidence.get(String(row.id)) || null,
+      })),
       total: Number(count.rows[0]?.total || 0), limit, offset,
     });
   } catch (error) {
@@ -2537,7 +2570,7 @@ function parsePayoutId(raw) {
   return id;
 }
 
-async function loadPayoutDetail(payoutId, { includeInternalEmail = false } = {}) {
+async function loadPayoutDetail(payoutId, { includeInternalEmail = false, includeExternalEvidence = false } = {}) {
   const { rows: [payout] } = await pool.query(
     `SELECT p.*, j.reference AS job_reference, j.status AS job_status,
             ap.first_name AS approved_by_first_name, ap.last_name AS approved_by_last_name,
@@ -2563,12 +2596,16 @@ async function loadPayoutDetail(payoutId, { includeInternalEmail = false } = {})
     );
     disputes = rows;
   }
+  const evidence = includeExternalEvidence
+    ? (await externalEvidenceForPayouts([payout.id])).get(String(payout.id)) || null
+    : null;
   return {
     ...payout,
     currency: 'USD',
     adjustments: adjustments.get(String(payout.id)) || [],
     disputes,
     timeline: payoutTimeline(payout),
+    ...(includeExternalEvidence ? { external_evidence: evidence } : {}),
   };
 }
 
@@ -2595,7 +2632,7 @@ exports.getDriverPayout = async (req, res, next) => {
 // workspace is enforced by route middleware.
 exports.getInternalDriverPayout = async (req, res, next) => {
   try {
-    const payout = await loadPayoutDetail(parsePayoutId(req.params.payoutId), { includeInternalEmail: true });
+    const payout = await loadPayoutDetail(parsePayoutId(req.params.payoutId), { includeInternalEmail: true, includeExternalEvidence: true });
     const { rows: [driver] } = await pool.query(
       'SELECT id, email, first_name, last_name FROM users WHERE id = $1',
       [payout.driver_user_id],
@@ -2635,6 +2672,58 @@ exports.markDriverPayoutPaid = async (req, res, next) => {
     // driver their payout was paid. After COMMIT, never blocking.
     await notifyDriver(payout.driver_user_id, 'driver_payout_paid', { payout_id: String(payout.id), delivery_job_id: payout.delivery_job_id ? String(payout.delivery_job_id) : null, payout_cents: payout.payout_cents }, '/delivery/payouts', `driver-payout-paid:${payout.id}`);
     res.json({ success: true, payout });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    next(error);
+  } finally { client?.release(); }
+};
+
+// ADMIN-B3: record evidence of a payment made outside Stripe. The
+// payout stays approved until a second operator attests; recording
+// alone never closes it and no money moves.
+exports.recordDriverPayoutExternalEvidence = async (req, res, next) => {
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const evidence = await recordExternalEvidence(client, req.params.payoutId, req.user.id, {
+      method: req.body.method,
+      destination: req.body.destination,
+      reference: req.body.reference ?? req.body.paymentReference ?? req.body.payment_reference,
+      note: req.body.note,
+    });
+    await client.query('COMMIT');
+    res.status(201).json({ success: true, evidence });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    next(error);
+  } finally { client?.release(); }
+};
+
+// ADMIN-B3: second-person attestation closes the payout as paid.
+exports.attestDriverPayoutExternalEvidence = async (req, res, next) => {
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { payout, evidence } = await attestExternalEvidence(client, req.params.payoutId, req.user.id);
+    await client.query('COMMIT');
+    await notifyDriver(payout.driver_user_id, 'driver_payout_paid', { payout_id: String(payout.id), delivery_job_id: payout.delivery_job_id ? String(payout.delivery_job_id) : null, payout_cents: payout.payout_cents }, '/delivery/payouts', `driver-payout-paid:${payout.id}`);
+    res.json({ success: true, payout, evidence });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    next(error);
+  } finally { client?.release(); }
+};
+
+exports.withdrawDriverPayoutExternalEvidence = async (req, res, next) => {
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const evidence = await withdrawExternalEvidence(client, req.params.payoutId, req.user.id);
+    await client.query('COMMIT');
+    res.json({ success: true, evidence });
   } catch (error) {
     if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     next(error);

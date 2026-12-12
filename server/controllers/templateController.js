@@ -1,5 +1,11 @@
 // server/controllers/templateController.js
-// Profile Template System — pricing, access, grant, activate
+// Profile Template System — activate, plus legacy pricing/grant admin.
+//
+// All profile templates are free (Emile, 2026-12-11): activation has no
+// entitlement check, the public list reports every template as free, and
+// my-access reports every active template. The pricing and grant tables
+// and admin endpoints stay as inert history; nothing they store can gate
+// a template anymore.
 
 const pool   = require('../db');
 const logger = require('../utils/logger');
@@ -10,9 +16,7 @@ const { withTransaction } = require('../utils/transaction');
 exports.listTemplates = async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT slug, name, category, is_free,
-              monthly_price_cents, lifetime_price_cents,
-              bundle_monthly_cents, bundle_lifetime_cents,
+      `SELECT slug, name, category, TRUE AS is_free,
               sort_order, is_active
        FROM template_pricing
        WHERE is_active = TRUE
@@ -25,23 +29,20 @@ exports.listTemplates = async (req, res, next) => {
 };
 
 // ── Auth: get templates the current user has access to ─────────────────────
+// Every template is free, so access is the full active catalog.
 exports.getMyAccess = async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT ta.id, ta.template_slug, ta.access_type, ta.grant_type,
-              ta.start_date, ta.expiry_date, ta.status,
-              tp.name, tp.category
-       FROM template_access ta
-       JOIN template_pricing tp ON tp.slug = ta.template_slug
-       WHERE ta.user_id = $1 AND ta.status = 'active'
-         AND (ta.expiry_date IS NULL OR ta.expiry_date > NOW())
-       ORDER BY ta.created_at DESC`,
-      [req.user.id]
+      `SELECT slug AS template_slug, name, category,
+              'free' AS access_type, 'permanent' AS grant_type,
+              NULL::timestamptz AS start_date, NULL::timestamptz AS expiry_date,
+              'active' AS status
+       FROM template_pricing
+       WHERE is_active = TRUE
+       ORDER BY sort_order ASC`
     );
-    // 'default' is always accessible
-    const hasSlugs = rows.map(r => r.template_slug);
-    if (!hasSlugs.includes('default')) {
-      rows.unshift({ template_slug: 'default', name: 'Default', category: 'general', access_type: 'free', status: 'active', expiry_date: null });
+    if (!rows.some(r => r.template_slug === 'default')) {
+      rows.unshift({ template_slug: 'default', name: 'Default', category: 'general', access_type: 'free', grant_type: 'permanent', start_date: null, expiry_date: null, status: 'active' });
     }
     res.json({ success: true, data: rows });
   } catch (err) {
@@ -97,7 +98,7 @@ exports.getActiveTemplate = async (req, res, next) => {
   }
 };
 
-// ── Auth: activate a template (must have access) ───────────────────────────
+// ── Auth: activate a template (all templates are free) ────────────────────
 exports.activateTemplate = async (req, res, next) => {
   try {
     // type: 'helper' | 'business'
@@ -113,29 +114,14 @@ exports.activateTemplate = async (req, res, next) => {
       throw new AppError('type must be helper or business', 400, 'invalid_type');
     }
 
-    // Verify slug exists
+    // Verify slug exists. No entitlement check: every template is free,
+    // whatever legacy pricing or grant rows say.
     const tplRes = await pool.query(
-      `SELECT slug, is_free FROM template_pricing WHERE slug = $1 AND is_active = TRUE`,
+      `SELECT slug FROM template_pricing WHERE slug = $1 AND is_active = TRUE`,
       [slug]
     );
     if (!tplRes.rows.length) {
       throw new AppError('Template not found', 404, 'template_not_found');
-    }
-
-    const isFree = tplRes.rows[0].is_free || slug === 'default';
-
-    // Check access (free templates are always accessible)
-    if (!isFree) {
-      const accessRes = await pool.query(
-        `SELECT id FROM template_access
-         WHERE user_id = $1 AND template_slug = $2 AND status = 'active'
-           AND (expiry_date IS NULL OR expiry_date > NOW())
-         LIMIT 1`,
-        [req.user.id, slug]
-      );
-      if (!accessRes.rows.length) {
-        throw new AppError('You do not have access to this template', 403, 'template_access_denied');
-      }
     }
 
     // Apply
@@ -187,14 +173,12 @@ exports.activateTemplate = async (req, res, next) => {
   }
 };
 
-// ── Auth: purchase a template (DEPRECATED - lifetime deals removed)
-// Review P2-9-F12: the "$0.99/month" billing model was advertised (here and
-// in the template picker) but no charging code ever existed, so the claim
-// was removed. Template access is currently granted through free trials
-// and admin grants; there is no paid subscription to purchase yet.
+// ── Auth: purchase a template (gone: all templates are free)
+// No charging code ever existed for templates (review P2-9-F12); the
+// endpoint stays only so stale clients get a clear answer.
 exports.purchaseLifetime = async (req, res, next) => {
   try {
-    throw new AppError('Lifetime template purchases are no longer available. Template access is currently provided through free trials.', 400, 'lifetime_deal_removed');
+    throw new AppError('All profile templates are free. There is nothing to purchase.', 400, 'templates_free');
   } catch (err) {
     next(err);
   }
@@ -360,17 +344,8 @@ exports.adminRevokeAccess = async (req, res, next) => {
 
     const access = rows[0];
 
-    // Revert user's active template to default if it was using this slug
-    await pool.query(
-      `UPDATE businesses SET active_template = 'default', updated_at = NOW()
-       WHERE user_id = $1 AND active_template = $2`,
-      [access.user_id, access.template_slug]
-    );
-    await pool.query(
-      `UPDATE helper_profiles SET active_template = 'default', updated_at = NOW()
-       WHERE user_id = $1 AND active_template = $2`,
-      [access.user_id, access.template_slug]
-    );
+    // No active-template revert: templates are free, so revoking a legacy
+    // grant must not strip a template the user may keep using.
 
     logger.info('Template access revoked', { adminId: req.user.id, accessId, userId: access.user_id });
     res.json({ success: true, data: access });
@@ -429,31 +404,10 @@ exports.adminGetPricing = async (req, res, next) => {
   }
 };
 
-// ── Utility: grant 1-year free trial on all paid templates to a user ──────
-// Called after registration and by migration 167 backfill.
-async function grantFreeTrialToUser(userId) {
-  try {
-    const trialExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
-    await pool.query(
-      `INSERT INTO template_access
-         (user_id, template_slug, access_type, grant_type,
-          start_date, expiry_date, status, internal_note)
-       SELECT $1, slug, 'free_trial', 'timed',
-              NOW(), $2, 'active', '1-year free trial'
-       FROM template_pricing
-       WHERE is_free = FALSE AND is_active = TRUE
-         AND NOT EXISTS (
-           SELECT 1 FROM template_access ta
-           WHERE ta.user_id = $1 AND ta.template_slug = template_pricing.slug
-             AND ta.access_type = 'free_trial'
-         )`,
-      [userId, trialExpiry]
-    );
-    logger.info('Free trial templates granted', { userId });
-  } catch (err) {
-    logger.error('Failed to grant free trial templates', { userId, error: err.message });
-  }
-}
+// ── Utility: formerly granted a 1-year free trial on paid templates ───────
+// All templates are free now, so there is nothing to grant. Kept as a
+// no-op export for the registration path that still calls it.
+async function grantFreeTrialToUser() {}
 exports.grantFreeTrialToUser = grantFreeTrialToUser;
 
 // ── Admin: get stats per template ─────────────────────────────────────────

@@ -201,7 +201,6 @@
   "/tool-rentals",
   "/tool-rentals/:toolId",
   "/tool-rentals/analytics",
-  "/translator",
   "/upgrade",
   "/verify-email",
   "/verify-identity",

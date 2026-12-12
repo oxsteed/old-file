@@ -109,7 +109,7 @@ ddescribe('G-37 provider transfer + offboarding reassignment', () => {
     // accepted helper terms, W-9 + fresh Didit, and Stripe Connect ready.
     // Mirrors Track E's G-1 seeding exactly.
     await pool.query(
-      `UPDATE users SET terms_accepted = TRUE, terms_accepted_at = NOW(), terms_version = '2026-01-01',
+      `UPDATE users SET terms_accepted = TRUE, terms_accepted_at = NOW(), terms_version = '2026-10-13',
          id_verified = TRUE, identity_verified = TRUE, didit_status = 'verified',
          didit_verified_at = NOW(), w9_completed = TRUE WHERE id = $1`,
       [userId],

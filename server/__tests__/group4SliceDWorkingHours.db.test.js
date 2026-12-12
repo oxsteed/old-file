@@ -123,7 +123,7 @@ describeDb('Group 4 Slice D: working hours, time off, buffers, limits, travel bl
                            is_active, email_verified, onboarding_completed,
                            id_verified, terms_accepted, terms_accepted_at, terms_version)
          VALUES ($1, $2, 'x', 'Slice', 'D', $3, 'UTC', TRUE, TRUE, TRUE,
-                 $4, $5, CASE WHEN $5 THEN NOW() END, CASE WHEN $5 THEN 'test-v1' END)`,
+                 $4, $5, CASE WHEN $5 THEN NOW() END, CASE WHEN $5 THEN '2026-10-13' END)`,
         [id, `${id}@slice-d.test`, role, role === 'helper', role === 'helper']
       );
       await acceptCurrentConsents(db, id);

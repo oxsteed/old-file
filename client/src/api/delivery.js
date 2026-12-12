@@ -251,6 +251,17 @@ export const markInternalDriverPayoutPaid = (payoutId, paymentReference, note) =
 export const voidInternalDriverPayout = (payoutId, note) =>
   api.post(`/delivery/internal/driver-payouts/${payoutId}/void`, { note }).then((response) => response.data);
 
+// ADMIN-B3: non-Stripe payment evidence (record, second-person attest,
+// recorder withdraw). Recording never closes the payout; attestation does.
+export const recordInternalDriverPayoutExternalEvidence = (payoutId, payload) =>
+  api.post(`/delivery/internal/driver-payouts/${payoutId}/external-evidence`, payload).then((response) => response.data);
+
+export const attestInternalDriverPayoutExternalEvidence = (payoutId) =>
+  api.post(`/delivery/internal/driver-payouts/${payoutId}/external-evidence/attest`, {}).then((response) => response.data);
+
+export const withdrawInternalDriverPayoutExternalEvidence = (payoutId) =>
+  api.post(`/delivery/internal/driver-payouts/${payoutId}/external-evidence/withdraw`, {}).then((response) => response.data);
+
 export const listInternalDeliveryQueue = (page = 1, limit = 50) => api.get('/delivery/internal/queue', { params: { page, limit } }).then((response) => response.data);
 export const getInternalDelivery = (id) => api.get(`/delivery/internal/jobs/${id}`).then((response) => response.data);
 // Group 9 Slice E (item 484): the handoff state record, per job and per driver.

@@ -13,6 +13,7 @@ export default function JobRescheduleProposals({ jobId, userId, canPropose, onCh
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [warning, setWarning] = useState('');
   const base = `/jobs/${encodeURIComponent(jobId)}/reschedule-proposals`;
 
   const load = useCallback((signal) => api.get(base, { signal })
@@ -21,8 +22,17 @@ export default function JobRescheduleProposals({ jobId, userId, canPropose, onCh
   useEffect(() => { const ctrl = new AbortController(); load(ctrl.signal); return () => ctrl.abort(); }, [load]);
 
   async function run(fn) {
-    setBusy(true); setError('');
-    try { await fn(); await load(); onChanged?.(); return true; } catch { setError(c('failed')); return false; } finally { setBusy(false); }
+    setBusy(true); setError(''); setWarning('');
+    try { await fn(); await load(); onChanged?.(); return true; } catch (err) {
+      // G4R-B3 (D-2017): the accept refuses on an availability conflict;
+      // name it instead of the generic failure.
+      const code = err?.response?.data?.code;
+      setError(code === 'helper_daily_capacity' ? c('dailyCapacity')
+        : code === 'helper_unavailable' ? c('unavailable')
+        : code === 'use_appointment_reschedule' ? c('useAppointment')
+        : c('failed'));
+      return false;
+    } finally { setBusy(false); }
   }
   const fmt = (v) => formatDateTime(v, { locale: i18n.language });
 
@@ -35,9 +45,13 @@ export default function JobRescheduleProposals({ jobId, userId, canPropose, onCh
       <label>{c('newTime')} <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required /></label>
       <label>{c('reason')} <input type="text" dir="auto" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       <button type="button" className="jdp-btn-ghost" disabled={busy || !when} data-track="ui.helperG4.reschedule.propose"
-        onClick={() => run(() => api.post(base, { proposedTime: new Date(when).toISOString(), reason: reason.trim() || undefined })).then((ok) => { if (ok) { setWhen(''); setReason(''); } })}>{c('propose')}</button>
+        onClick={() => run(async () => {
+          const { data } = await api.post(base, { proposedTime: new Date(when).toISOString(), reason: reason.trim() || undefined });
+          if (data?.proposal?.availabilityWarning) setWarning(c('availabilityWarning'));
+        }).then((ok) => { if (ok) { setWhen(''); setReason(''); } })}>{c('propose')}</button>
     </div>}
     {error && <p role="alert">{error}</p>}
+    {warning && <p role="status">{warning}</p>}
     {items.length > 0 && <ul>{items.map((p) => {
       const mine = String(p.proposedBy) === String(userId);
       return <li key={p.id}>

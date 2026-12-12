@@ -11,12 +11,18 @@
  * the same transaction that marks the request approved, so a crash cannot
  * approve without executing, nor execute without approving.
  *
- * Lone-super-admin form (corrected decision 2): while exactly one active
- * super-admin exists, the lone super-admin may approve their own request.
- * The approval is audit-marked self-approved (self_approved = true on the
- * row and in the audit log) and the two-person rule snaps back
- * automatically when a second super-admin joins, because the check runs
- * at approval time, not at request time.
+ * Lone-super-admin form (ADMIN-A4, Emile approved 2026-12-11, restoring
+ * the 2026-11-30 exception; this supersedes the later "decision #5: no
+ * self-approval path" reading): while exactly one active super-admin
+ * exists, the lone super-admin may approve their own request, but only
+ * with a fresh step-up proof. The approval is audit-marked self-approved
+ * (self_approved = true on the row and in the audit log) and the
+ * two-person rule snaps back automatically when a second super-admin
+ * joins, because the active count is derived live at approval time, not
+ * stored as a flag and not read at request time. The
+ * last-active-super-admin lock below is absolute and unaffected: the
+ * lone super-admin still can never disable or demote themselves (or be
+ * disabled or demoted) into zero active super-admins.
  *
  * Dec 1 audit batch (D-1113): the safeguard extension is now built —
  * disabling or demoting a super-admin is a request too
@@ -470,10 +476,24 @@ async function approveRequest({ requestId, approverId, freshAuth, req }) {
       fail('Only an active super-admin can approve an admin account request.', 'admin_account_approval_forbidden', 403);
     }
     const isSelf = String(pending.requested_by) === String(approverId);
-    const selfApproved = false;
+    let selfApproved = false;
     if (isSelf) {
-      // Emile decision #5: no self-approval path, including lone super-admin bootstrap.
-      fail('A second super-admin must approve this request.', 'admin_account_second_approver_required', 403);
+      // ADMIN-A4 (Emile approved 2026-12-11): the lone-super-admin
+      // exception. Self-approval is allowed only while exactly one
+      // active super-admin exists (derived live here, so it snaps back
+      // the moment a second super-admin joins) and only with a fresh
+      // step-up proof, which the approve route consumes via
+      // requireFreshAuth('admin_account_approve'); the service re-checks
+      // its presence so no caller can bypass the route. With two or
+      // more active super-admins, self-approval stays refused.
+      const activeSuperAdmins = await countActiveSuperAdmins(client);
+      if (activeSuperAdmins !== 1) {
+        fail('A second super-admin must approve this request.', 'admin_account_second_approver_required', 403);
+      }
+      if (!freshAuth || !freshAuth.completedAt) {
+        fail('Fresh step-up authentication is required to self-approve as the lone super-admin.', 'admin_account_self_approval_stepup_required', 401);
+      }
+      selfApproved = true;
     }
     const { rows: breakGlassRows } = await client.query(
       `SELECT id, sealed_by, unlocked_by FROM admin_account_request_break_glass WHERE request_id = $1 LIMIT 1`,

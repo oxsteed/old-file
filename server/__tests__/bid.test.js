@@ -3,6 +3,7 @@
 const { mockQuery, resetMocks } = require('./setup');
 const { currentConsentRows } = require('./helpers/currentConsents');
 const { routeQueries } = require('./helpers/sqlRouter');
+const { CURRENT_HELPER_TERMS_VERSION } = require('../services/helperOnboarding');
 
 // helperOnboardingMiddleware requires DB + tier checks - mock it to pass
 jest.mock('../middleware/helperOnboardingMiddleware', () => ({
@@ -26,7 +27,7 @@ const MOCK_HELPER = {
   onboarding_status: 'active', onboarding_completed: true,
   contact_completed: true, profile_completed: true,
   tier_selected: true, w9_completed: true, terms_accepted: true,
-  terms_accepted_at: new Date(), terms_version: 'test-v1',
+  terms_accepted_at: new Date(), terms_version: CURRENT_HELPER_TERMS_VERSION,
   membership_tier: 'pro', id_verified: true, background_check_passed: true,
   city: 'Austin', state: 'TX', zip_code: '78701',
   display_name_preference: 'first_name', business_name: null,

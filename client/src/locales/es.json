@@ -645,7 +645,7 @@
         },
         "lockedHint": "Funciones con licencia bloqueadas en solo con invitación hasta que se registre una licencia",
         "yes": "Sí",
-        "footnote": "35 sectores del mapa de sectores del 2 de diciembre. Un sector Público mantiene las funciones con licencia en solo con invitación hasta que se registre una licencia y un segundo administrador la apruebe. Las áreas solo para personal siguen ocultas a los clientes aunque estén activadas."
+        "footnote": "34 sectores del mapa de sectores del 2 de diciembre. Un sector Público mantiene las funciones con licencia en solo con invitación hasta que se registre una licencia y un segundo administrador la apruebe. Las áreas solo para personal siguen ocultas a los clientes aunque estén activadas."
       },
       "bulk": {
         "label": "Acciones masivas",
@@ -849,7 +849,6 @@
       "admin_ops": "Administración / equipo de operaciones",
       "discover": "Descubrir / buscar",
       "calendar": "Calendario / citas",
-      "translator": "Traductor",
       "device_kiosk": "Cuentas de dispositivo / quiosco",
       "vortex_network": "Vortex y red"
     },
@@ -886,7 +885,6 @@
       "admin_ops": "Admin, superadmin y equipo de operaciones",
       "discover": "Descubrimiento y búsqueda compartida",
       "calendar": "Calendario compartido y citas",
-      "translator": "Traducción en vivo",
       "device_kiosk": "Cuentas de dispositivo, quiosco e integración",
       "vortex_network": "Espacio Vortex y red de negocios"
     },
@@ -923,7 +921,6 @@
       "admin_ops": "Admin",
       "discover": "Descubrir",
       "calendar": "Calendario",
-      "translator": "Traductor",
       "device_kiosk": "Dispositivos",
       "vortex_network": "Red"
     },
@@ -960,7 +957,6 @@
       "admin_ops": "Administración del personal.",
       "discover": "Busca todo lo que hay cerca de ti.",
       "calendar": "Todas tus citas en un solo lugar.",
-      "translator": "Traduce conversaciones en tiempo real.",
       "device_kiosk": "Cuentas de dispositivo del personal.",
       "vortex_network": "Trabaja en toda tu red de negocios."
     },
@@ -1317,7 +1313,14 @@
     "notRecorded": "Sin registrar",
     "pagination": "Páginas de ingresos",
     "previous": "Anterior",
-    "next": "Siguiente"
+    "next": "Siguiente",
+    "railCredit": "Crédito OxSteed",
+    "railStripe": "Pago con tarjeta",
+    "railOffline": "Pagado directamente",
+    "railUnknown": "Método de pago no registrado",
+    "statusFailed": "Pago fallido",
+    "statusReversed": "Pago revertido",
+    "statusCancelled": "Pago cancelado"
   },
   "queryBuilder": {
     "title": "Constructor de consultas",
@@ -18135,7 +18138,7 @@
     "pageTitle": "Elige Tu Plantilla de Perfil",
     "pageDescription": "Explora y activa una plantilla de perfil para personalizar como los clientes ven tu perfil.",
     "heading": "Plantillas de Perfil",
-    "subheading": "Elige una plantilla que represente mejor tu marca. Las plantillas premium dan a tu perfil una apariencia unica.",
+    "subheading": "Elige una plantilla que represente mejor tu marca. Todas las plantillas son gratis.",
     "currentTemplate": "Plantilla activa",
     "revertDefault": "Restaurar predeterminado",
     "backToHelperDash": "Volver al panel",
@@ -23834,6 +23837,28 @@
         "showing": "Mostrando {{from}}–{{to}} de {{total}}",
         "previous": "Anterior",
         "next": "Siguiente",
+        "externalCopy": "¿Pagado fuera de Stripe (banco, Venmo u otro)? Registre el destino y la referencia. Un segundo operador debe atestiguar antes de cerrar el pago. Registrar no mueve dinero.",
+        "methodLabel": "Método de pago",
+        "methodBank": "Transferencia bancaria",
+        "methodVenmo": "Venmo",
+        "methodOther": "Otro",
+        "destinationLabel": "Destino",
+        "destinationPlaceholder": "Usuario de Venmo, o banco con los últimos 4 dígitos",
+        "externalReferenceLabel": "Referencia del pago externo",
+        "externalReferencePlaceholder": "Referencia de confirmación bancaria o de Venmo",
+        "recordEvidence": "Registrar evidencia de pago",
+        "recordEvidenceDone": "Evidencia registrada. Un segundo operador debe atestiguar para cerrar este pago.",
+        "evidencePending": "Evidencia en espera de atestiguación",
+        "evidenceSummary": "{{method}} a {{destination}}, referencia {{reference}}",
+        "recordedBy": "Registrado por {{name}}",
+        "waitingAttestation": "Usted registró esta evidencia, así que otro operador debe atestiguarla.",
+        "attestEvidence": "Atestiguar y marcar pagado",
+        "attestDone": "Evidencia atestiguada. Pago marcado como pagado.",
+        "withdrawEvidence": "Retirar evidencia",
+        "withdrawDone": "Evidencia de pago retirada.",
+        "evidenceRequired": "Ingrese un destino y una referencia de pago externo.",
+        "confirmAttest": "¿Atestigua que este pago externo se realizó y marca el pago como pagado?",
+        "confirmWithdraw": "¿Retirar esta evidencia de pago? Luego podrá registrar una corregida.",
         "pagerLabel": "Páginas de pagos a conductores"
       }
     },
@@ -43303,6 +43328,21 @@
     "confirmRemove": "¿Eliminar esta entrada de la lista permitida?",
     "removeAriaLabel": "Eliminar entrada de la lista permitida"
   },
+  "adminDiditStalled": {
+    "title": "Verificaciones de identidad estancadas",
+    "subtitle": "Verificaciones de Didit aún pendientes o en revisión después de {{hours}} horas, las más antiguas primero.",
+    "loading": "Cargando verificaciones estancadas...",
+    "loadFailed": "No pudimos cargar las verificaciones estancadas.",
+    "empty": "Ninguna verificación de identidad supera el umbral de espera.",
+    "statusPending": "Pendiente",
+    "statusInReview": "En revisión",
+    "ageHours": "Esperando {{count}} horas",
+    "ageDays": "Esperando {{count}} días",
+    "ageUnknown": "Tiempo de espera desconocido",
+    "startedAt": "Iniciada el {{date}}",
+    "enforcementRequired": "Verificación obligatoria",
+    "showing": "Mostrando {{shown}} de {{total}}"
+  },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "La contraseña temporal debe tener al menos 12 caracteres.",
     "createFailed": "No se pudo crear la cuenta.",
@@ -48781,6 +48821,8 @@
     "email": "Correo verificado",
     "terms": "Términos aceptados",
     "termsHelp": "No tenemos registro de tu aceptación de los términos. Revisa y acepta los términos a continuación para continuar.",
+    "termsReackHelp": "Los términos se actualizaron desde la última vez que los aceptaste. Revisa y acepta los términos actuales para seguir tomando trabajos nuevos.",
+    "acceptUpdatedTerms": "Revisar y aceptar los términos actualizados",
     "acceptTerms": "Revisar y aceptar los términos",
     "termsSaved": "Términos aceptados",
     "profile": "Perfil y datos de contacto",
@@ -50936,6 +50978,8 @@
     "aftercare": "Instrucciones de cuidados posteriores",
     "save": "Guardar registro",
     "completionHelp": "Guardar una entrega no completa el trabajo. Usa la acción de finalizar tras revisar el trabajo.",
+    "frozenNote": "Este trabajo terminó, así que el registro está bloqueado. Aún puedes agregar notas de cuidado posterior abajo; el texto anterior no se puede cambiar.",
+    "aftercareAppend": "Notas de cuidado posterior (solo agregados)",
     "notShared": "Aún no se ha compartido nada.",
     "updates": "Cronología del progreso",
     "newUpdate": "Nueva actualización de progreso",
@@ -51403,7 +51447,12 @@
         "other_recorded_difference": "Otra diferencia registrada: consulta a soporte si no está clara",
         "not_priced": "Este trabajo aún no tiene precio registrado"
       },
-      "none": "No hay deducciones ni ajustes en este trabajo."
+      "none": "No hay deducciones ni ajustes en este trabajo.",
+      "rail": "Pagado mediante",
+      "railCredit": "Crédito OxSteed",
+      "railStripe": "Pago con tarjeta",
+      "railOffline": "Pagado directamente",
+      "railUnknown": "Método de pago no registrado"
     },
     "jobSupport": {
       "title": "Obtén ayuda con este trabajo",
@@ -51430,7 +51479,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "Puedes registrar tu llegada desde 2 horas antes del inicio programado.",
-      "noShowTooEarly": "Solo puedes reportar una ausencia después de la hora de inicio programada."
+      "noShowTooEarly": "Solo puedes reportar una ausencia después de la hora de inicio programada.",
+      "arrivalWindowPassed": "El horario programado de este trabajo ya terminó, así que ya no se puede registrar la llegada.",
+      "arrivalLate": "Llegada registrada. Llegaste {{minutes}} minutos después de la hora de inicio programada."
     },
     "endorsements": {
       "publicCount": "· {{count}} respaldos",
@@ -51474,7 +51525,11 @@
         "withdrawn": "Retirada",
         "superseded": "Reemplazada por una propuesta más reciente"
       },
-      "failed": "No funcionó. Revisa la hora e inténtalo de nuevo."
+      "failed": "No funcionó. Revisa la hora e inténtalo de nuevo.",
+      "availabilityWarning": "Atención: ese horario actualmente entra en conflicto con la disponibilidad del ayudante. La propuesta se envió, pero no podrá aceptarse a menos que el horario se libere.",
+      "unavailable": "El ayudante no está disponible en ese horario, así que el nuevo horario no se aceptó. Propón otro horario.",
+      "dailyCapacity": "El ayudante alcanzó su límite diario de reservas para ese día, así que el nuevo horario no se aceptó.",
+      "useAppointment": "Este trabajo ahora tiene una cita en el calendario. Reprograma la cita en su lugar."
     },
     "handback": {
       "title": "¿No puedes hacer este trabajo?",
@@ -53508,11 +53563,6 @@
         "title": "Empleos",
         "body": "Encuentra un turno o un puesto de tiempo completo cerca de ti.",
         "short": "Empleos"
-      },
-      "translator": {
-        "title": "Traductor",
-        "body": "Traduce conversaciones en tiempo real.",
-        "short": "Traductor"
       },
       "business_owner": {
         "title": "Dueño de negocio",

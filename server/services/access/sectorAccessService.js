@@ -67,7 +67,7 @@ const {
 const PENDING_TTL_MS = featureService.PENDING_TTL_MS;
 const MAX_REDEEM_ATTEMPTS = featureService.MAX_REDEEM_ATTEMPTS;
 const MAX_BULK_ITEMS = 100;
-const MAX_SECTORS_PER_INVITE = 35;
+const MAX_SECTORS_PER_INVITE = SECTORS.length;
 
 const opens = (from, to) => (RANK[to] ?? 3) < (RANK[from] ?? 3);
 

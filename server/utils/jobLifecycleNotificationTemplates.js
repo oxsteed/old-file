@@ -66,6 +66,19 @@ const jobLifecycleNotifications = {
       'Èd ou a ekri oswa mete ajou nòt remiz pou travay sa a.',
       'كتب المساعد ملاحظات التسليم لهذا العمل أو حدّثها.'),
   },
+  // G4R-B4 (D-2018): aftercare appended after completion.
+  helper_aftercare_updated: {
+    title: t('New aftercare notes on your job',
+      'Nuevas notas de cuidado posterior en tu trabajo',
+      'Nouvelles notes de suivi sur votre travail',
+      'Nouvo nòt swen apre travay ou',
+      'ملاحظات رعاية لاحقة جديدة على عملك'),
+    body: t('Your helper added aftercare notes. Open the job to read them.',
+      'Tu ayudante agregó notas de cuidado posterior. Abre el trabajo para leerlas.',
+      'Votre prestataire a ajouté des notes de suivi. Ouvrez le travail pour les lire.',
+      'Èd ou a ajoute nòt swen apre travay. Louvri travay la pou li yo.',
+      'أضاف المساعد ملاحظات رعاية لاحقة. افتح العمل لقراءتها.'),
+  },
   helper_rebook_invite: {
     title: t('A helper you worked with is available again',
       'Un ayudante con quien trabajaste está disponible de nuevo',

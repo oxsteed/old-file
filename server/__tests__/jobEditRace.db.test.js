@@ -74,7 +74,7 @@ describeDb('job edit foundation on real Postgres', () => {
                            is_active, email_verified, onboarding_completed,
                            id_verified, terms_accepted, terms_accepted_at, terms_version)
          VALUES ($1, $2, 'x', 'Job', 'Edit', $3, TRUE, TRUE, TRUE,
-                 $4, $5, CASE WHEN $5 THEN NOW() END, CASE WHEN $5 THEN 'test-v1' END)`,
+                 $4, $5, CASE WHEN $5 THEN NOW() END, CASE WHEN $5 THEN '2026-10-13' END)`,
         [id, `${id}@job-edit.test`, role, role === 'helper', role === 'helper']
       );
       await acceptCurrentConsents(pool, id);

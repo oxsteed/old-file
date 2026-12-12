@@ -20,14 +20,16 @@ const viewer = '11111111-1111-4111-8111-111111111111';
     await db.query(`CREATE SCHEMA ${schema}`);
     await db.query(`CREATE TABLE jobs (id UUID PRIMARY KEY DEFAULT gen_random_uuid(),title TEXT,assigned_helper_id UUID,
       status TEXT,currency_code TEXT,final_price_cents BIGINT,helper_payout_cents BIGINT,payout_status TEXT,
-      budget_max NUMERIC,deleted_at TIMESTAMPTZ,completed_at TIMESTAMPTZ DEFAULT NOW(),created_at TIMESTAMPTZ DEFAULT NOW())`);
+      budget_max NUMERIC,deleted_at TIMESTAMPTZ,completed_at TIMESTAMPTZ DEFAULT NOW(),created_at TIMESTAMPTZ DEFAULT NOW(),payment_rail TEXT)`);
     await db.query(`CREATE TABLE platform_ledger (job_id UUID,source_type TEXT,currency TEXT,amount_cents BIGINT,created_at TIMESTAMPTZ DEFAULT NOW())`);
     await db.query(`CREATE TABLE plans (id INTEGER,currency TEXT,amount_cents BIGINT,interval TEXT)`);
     await db.query(`CREATE TABLE subscriptions (plan_id INTEGER,status TEXT)`);
-    await db.query(`CREATE TABLE payments (currency TEXT,amount NUMERIC,capture_amount_cents BIGINT,refunded_amount NUMERIC,status TEXT,escrow_status TEXT)`);
+    await db.query(`CREATE TABLE payments (currency TEXT,amount NUMERIC,capture_amount_cents BIGINT,refunded_amount NUMERIC,status TEXT,escrow_status TEXT,job_id UUID,payee_id UUID,payment_hold_status TEXT,released_at TIMESTAMPTZ,charge_model TEXT)`);
+    await db.query(`CREATE TABLE job_credit_payments (job_id UUID,helper_id UUID,status TEXT)`);
+    await db.query(`CREATE TABLE offline_payment_confirmations (job_id UUID,customer_confirmed_at TIMESTAMPTZ,helper_confirmed_at TIMESTAMPTZ)`);
   });
   afterAll(async () => { await db.query(`DROP SCHEMA ${schema} CASCADE`); await db.end(); });
-  beforeEach(async () => { await db.query('TRUNCATE jobs,platform_ledger,plans,subscriptions,payments'); });
+  beforeEach(async () => { await db.query('TRUNCATE jobs,platform_ledger,plans,subscriptions,payments,job_credit_payments,offline_payment_confirmations'); });
 
   test('returns distinct currencies and exact large ledger amounts', async () => {
     await db.query(`INSERT INTO platform_ledger(source_type,currency,amount_cents) VALUES

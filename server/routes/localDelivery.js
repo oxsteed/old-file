@@ -146,6 +146,11 @@ router.get('/internal/driver-payouts', requireAuth, requireOperationsWorkspace, 
 router.get('/internal/driver-payouts/:payoutId', requireAuth, requireOperationsWorkspace, controller.getInternalDriverPayout);
 router.post('/internal/driver-payouts/:payoutId/approve', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.approveDriverPayout);
 router.post('/internal/driver-payouts/:payoutId/mark-paid', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.markDriverPayoutPaid);
+// ADMIN-B3: non-Stripe payment evidence. Record (destination + reference)
+// then second-person attestation closes the payout; no money moves.
+router.post('/internal/driver-payouts/:payoutId/external-evidence', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.recordDriverPayoutExternalEvidence);
+router.post('/internal/driver-payouts/:payoutId/external-evidence/attest', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.attestDriverPayoutExternalEvidence);
+router.post('/internal/driver-payouts/:payoutId/external-evidence/withdraw', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.withdrawDriverPayoutExternalEvidence);
 router.post('/internal/driver-payouts/:payoutId/void', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.voidDriverPayout);
 // Group 9 Slice F (items 488/493/494): ops adjusts a payout amount
 // with a persisted reason, reviews disputes, and sees the aggregate

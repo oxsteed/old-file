@@ -8,14 +8,13 @@ const { issueSessionCsrf } = require('../middleware/csrf');
 const { formatAuthUser } = require('./authController');
 const { sendOTPEmail } = require('../utils/email');
 const { encrypt, hashTIN, maskTIN, hashIP } = require('../utils/encryption');
-const { TERMS_CONFIG } = require('../constants/termsConfig');
 const { trialDefaults, hasProAccess } = require('../utils/trial');
 const { validate, rules } = require('../utils/validate');
 const { assertRegistrationsOpen } = require('../middleware/maintenanceGate'); // Review P3-7-F07
 const { hasCapability } = require('../middleware/requireAccess');
 const countriesUtil = require('../utils/countries');
 const logger = require('../utils/logger');
-const { ONBOARDING_COLUMNS, deriveHelperOnboarding } = require('../services/helperOnboarding');
+const { ONBOARDING_COLUMNS, deriveHelperOnboarding, CURRENT_HELPER_TERMS_VERSION } = require('../services/helperOnboarding');
 const { readDeviceFingerprint } = require('../utils/deviceFingerprint'); // Review P2-6-F12
 const { withTransaction } = require('../utils/transaction');
 const TERMS_IP_HASH_MAX_LEN = 45;
@@ -575,6 +574,9 @@ async function getOnboardingStatus(req, res) {
       background_check_passed: onboarding.steps.background === 'passed',
       profile_complete:        onboarding.steps.profile,
       terms_accepted:          onboarding.steps.terms,
+      terms_reacknowledgment_required: onboarding.termsReacknowledgmentRequired,
+      current_terms_version:   onboarding.currentTermsVersion,
+      accepted_terms_version:  onboarding.acceptedTermsVersion,
       onboarding_completed:    Boolean(u.onboarding_completed),
       w9_completed:            Boolean(u.w9_completed), // Review P2-2-F08: W9Form filed-state
       canBrowseJobs:           true,
@@ -648,7 +650,7 @@ async function acceptTerms(req, res) {
   try {
     const userId = req.user.id;
     const approved = hasCapability(req, 'helper.offer_services');
-    const termsVersion = TERMS_CONFIG?.terms_of_service?.version || '2026-03-20';
+    const termsVersion = CURRENT_HELPER_TERMS_VERSION;
     const { rows } = await pool.query(
       `UPDATE users
        SET terms_accepted      = TRUE,
@@ -684,7 +686,7 @@ async function acceptPendingTerms(req, res) {
   if (!token || typeof token !== 'string') return res.status(400).json({ error: 'Token required' });
   if (accepted !== true) return res.status(400).json({ error: 'Terms must be accepted', code: 'terms_required' });
   try {
-    const termsVersion = TERMS_CONFIG?.terms_of_service?.version || '2026-03-20';
+    const termsVersion = CURRENT_HELPER_TERMS_VERSION;
     const { rows } = await pool.query(
       `UPDATE pending_registrations
        SET terms_accepted_at   = NOW(),
@@ -720,10 +722,10 @@ async function finalizeRegistration(req, res) {
            updated_at           = NOW()
        WHERE id = $1 AND (role = 'helper' OR $2::boolean)
          AND email_verified AND profile_completed AND contact_completed
-         AND terms_accepted AND terms_accepted_at IS NOT NULL AND terms_version IS NOT NULL
+         AND terms_accepted AND terms_accepted_at IS NOT NULL AND terms_version = $3
          AND didit_status = 'verified'
        RETURNING id`,
-      [userId, approved]
+      [userId, approved, CURRENT_HELPER_TERMS_VERSION]
     );
     if (!rows.length) {
       // Review P2-593: prerequisites are re-checked in the UPDATE itself.

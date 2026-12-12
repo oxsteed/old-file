@@ -5,6 +5,7 @@ const { verifyPaymentRequestBusiness } = require('../services/paymentRequestBusi
 const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
 const slotEngine = require('../services/bookingSlotEngine');
 const mainAppContracts = require('../models/mainAppContractsModel');
+const { derivedPayoutStatusSql } = require('../services/jobPayoutState');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
@@ -1767,17 +1768,18 @@ exports.getPayoutSummary = async (req, res, next) => {
          )
          SELECT
             GREATEST(
-              COALESCE(SUM(CASE WHEN payout_status IN ('earned', 'not_ready') THEN COALESCE(helper_payout_cents, final_price_cents, budget_max_cents, budget_min_cents, 0) ELSE 0 END), 0)::bigint
+              COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} = 'earned' THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint
               - (SELECT requested_cents FROM request_totals),
               0
             )::bigint AS available_cents,
-            COALESCE(SUM(CASE WHEN payout_status IN ('pending', 'processing') THEN COALESCE(helper_payout_cents, final_price_cents, budget_max_cents, budget_min_cents, 0) ELSE 0 END), 0)::bigint AS pending_cents,
-            COALESCE(SUM(CASE WHEN payout_status = 'paid' THEN COALESCE(helper_payout_cents, final_price_cents, budget_max_cents, budget_min_cents, 0) ELSE 0 END), 0)::bigint AS paid_cents,
+            COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} IN ('pending', 'processing') THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint AS pending_cents,
+            COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} = 'paid' THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint AS paid_cents,
             (SELECT requested_cents FROM request_totals) AS requested_cents,
-            COALESCE(MAX(currency_code), 'USD') AS currency_code
-           FROM jobs
-          WHERE assigned_helper_id = $1
-            AND status = 'completed'`,
+            MAX(j.currency_code) AS currency_code
+           FROM jobs j
+          WHERE j.assigned_helper_id = $1
+            AND j.status = 'completed'
+            AND j.deleted_at IS NULL`,
         [userId]
       ),
       pool.query(
@@ -1798,7 +1800,7 @@ exports.getPayoutSummary = async (req, res, next) => {
         availableCents: Number(row.available_cents || 0),
         pendingCents: Number(row.pending_cents || 0) + Number(row.requested_cents || 0),
         paidCents: Number(row.paid_cents || 0),
-        currencyCode: normalizeCurrency(row.currency_code),
+        currencyCode: row.currency_code ? normalizeCurrency(row.currency_code) : null,
         minimumWithdrawalCents: mainAppContracts.PAYOUT_MINIMUM_CENTS,
         payoutCompletionRequiresExternalSettlement: true,
       },
@@ -1828,10 +1830,24 @@ exports.requestPayout = async (req, res, next) => {
     const balances = await mainAppContracts.getPayoutBalances(req.user.id);
     const availableCents = Number(balances.available_cents || 0);
     if (amountCents > availableCents) {
+      // G4R-B1 fail closed: earnings already settled by Stripe, Credit or
+      // a confirmed offline payment are paid, never withdrawable again.
       return res.status(409).json({
         error: {
           code: 'insufficient_withdrawable_balance',
-          message: 'Requested amount exceeds the currently withdrawable completed-job balance.',
+          message: 'Requested amount exceeds the currently withdrawable completed-job balance. Earnings already settled through a payment rail are paid out and cannot be withdrawn again.',
+          availableCents,
+          settledCents: Number(balances.paid_cents || 0),
+          pendingCents: Number(balances.job_pending_cents || 0),
+        },
+      });
+    }
+    const requestCurrency = req.body.currencyCode || req.body.currency_code || balances.currency_code || null;
+    if (!requestCurrency) {
+      return res.status(409).json({
+        error: {
+          code: 'payout_currency_unknown',
+          message: 'No earnings currency is recorded for this account, so a payout request cannot be recorded.',
           availableCents,
         },
       });
@@ -1840,7 +1856,7 @@ exports.requestPayout = async (req, res, next) => {
     const request = await mainAppContracts.createPayoutRequest({
       userId: req.user.id,
       amountCents,
-      currencyCode: req.body.currencyCode || req.body.currency_code || balances.currency_code || 'USD',
+      currencyCode: requestCurrency,
       payoutMethod,
       note: req.body.note,
       metadata: {
@@ -2773,14 +2789,14 @@ exports.getBillingHub = async (req, res, next) => {
       ),
       pool.query(
         `SELECT
-            COALESCE(SUM(CASE WHEN payout_status IN ('earned', 'not_ready') THEN COALESCE(helper_payout_cents, final_price_cents, budget_max_cents, budget_min_cents, 0) ELSE 0 END), 0)::bigint AS available_cents,
-            COALESCE(SUM(CASE WHEN payout_status IN ('pending', 'processing') THEN COALESCE(helper_payout_cents, final_price_cents, budget_max_cents, budget_min_cents, 0) ELSE 0 END), 0)::bigint AS pending_cents,
-            COALESCE(SUM(CASE WHEN payout_status = 'paid' THEN COALESCE(helper_payout_cents, final_price_cents, budget_max_cents, budget_min_cents, 0) ELSE 0 END), 0)::bigint AS paid_cents,
-            COALESCE(MAX(currency_code), 'USD') AS currency_code
-           FROM jobs
-          WHERE assigned_helper_id = $1
-            AND status = 'completed'
-            AND deleted_at IS NULL`,
+            COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} = 'earned' THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint AS available_cents,
+            COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} IN ('pending', 'processing') THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint AS pending_cents,
+            COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} = 'paid' THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint AS paid_cents,
+            MAX(j.currency_code) AS currency_code
+           FROM jobs j
+          WHERE j.assigned_helper_id = $1
+            AND j.status = 'completed'
+            AND j.deleted_at IS NULL`,
         [userId]
       ),
       pool.query(

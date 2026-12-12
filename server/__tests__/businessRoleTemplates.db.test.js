@@ -10,7 +10,7 @@ const body=extra=>({name:'Booking coordinator',role:'representative',overrides:[
 function app(){const express=require('express'),instance=express();instance.use(express.json());instance.use('/api/businesses',require('../routes/businessTeam'));instance.use(require('../middleware/errorHandler').errorHandler);return instance;}
 describeDb('owner-controlled role templates and permission previews',()=>{
  beforeAll(async()=>{
-  for(const id of [owner,member,outsider])await db.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,id_verified,didit_status,terms_accepted,terms_accepted_at,terms_version) VALUES($1,$2,'x','Role','Fixture','customer',TRUE,TRUE,TRUE,'verified',TRUE,NOW(),'role-test')`,[id,`role-${id}@example.invalid`]);
+  for(const id of [owner,member,outsider])await db.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,id_verified,didit_status,terms_accepted,terms_accepted_at,terms_version) VALUES($1,$2,'x','Role','Fixture','customer',TRUE,TRUE,TRUE,'verified',TRUE,NOW(),'2026-10-13')`,[id,`role-${id}@example.invalid`]);
   businessId=(await db.query("INSERT INTO businesses(user_id,business_name,is_primary,is_active,is_listed) VALUES($1,'Role templates',FALSE,TRUE,FALSE) RETURNING id",[owner])).rows[0].id;
   otherBusiness=(await db.query("INSERT INTO businesses(user_id,business_name,is_primary,is_active,is_listed) VALUES($1,'Independent scope',FALSE,TRUE,FALSE) RETURNING id",[outsider])).rows[0].id;
   for(const id of [businessId,otherBusiness]){

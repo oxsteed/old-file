@@ -6,6 +6,7 @@ process.env.DIDIT_API_KEY = 'synthetic-didit-provider';
 // Stripe call (failures are tracked), and payout.* webhook events must
 // reconcile that row as Stripe settles.
 const { mockQuery, resetMocks } = require('./setup');
+const { TERMS_CONFIG } = require('../constants/termsConfig');
 
 // Track A item 12: instant payouts require TOTP step-up. Mock it so these
 // tests cover payout behavior, not the step-up gate.
@@ -32,7 +33,7 @@ const HELPER = {
   id: 7, first_name: 'Rex', last_name: 'Helper', email: 'h@test.com',
   phone: null, role: 'helper', email_verified: true, is_verified: true, is_active: true,
   didit_status: 'verified', didit_verified_at: new Date(), didit_enforcement_required: false,
-  id_verified: true, terms_accepted: true, terms_accepted_at: new Date(), terms_version: 'test-v1',
+  id_verified: true, terms_accepted: true, terms_accepted_at: new Date(), terms_version: TERMS_CONFIG.terms_of_service.version,
   onboarding_completed: true, w9_completed: true,
   // G-1 (Emile decision, 2026-11-19): the instant-payout routes run the
   // full gate, which now activates on identity + terms. The fixture keeps

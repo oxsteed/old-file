@@ -405,6 +405,39 @@ const T = {
       ar: 'تم قبول عرضك من قبل العميل.',
     },
   },
+  // G4R-A1 (D-2015): a losing bidder hears the outcome persistently.
+  bid_not_selected: {
+    title: {
+      en: 'Another helper was hired',
+      fr: 'Un autre prestataire a été choisi',
+      es: 'Se contrató a otro ayudante',
+      ht: 'Yo chwazi yon lòt èd',
+      ar: 'تم اختيار مساعد آخر',
+    },
+    body: {
+      en: 'The customer hired another helper for this job, so your bid was not selected.',
+      fr: "Le client a choisi un autre prestataire pour cette mission, votre offre n'a donc pas été retenue.",
+      es: 'El cliente contrató a otro ayudante para este trabajo, así que tu oferta no fue seleccionada.',
+      ht: 'Kliyan an chwazi yon lòt èd pou travay sa a, kidonk yo pa chwazi òf ou a.',
+      ar: 'اختار العميل مساعدًا آخر لهذه المهمة، لذا لم يتم اختيار عرضك.',
+    },
+  },
+  bid_job_cancelled: {
+    title: {
+      en: 'Job cancelled',
+      fr: 'Mission annulée',
+      es: 'Trabajo cancelado',
+      ht: 'Travay la anile',
+      ar: 'تم إلغاء المهمة',
+    },
+    body: {
+      en: 'This job was cancelled, so your bid is closed.',
+      fr: 'Cette mission a été annulée, votre offre est donc fermée.',
+      es: 'Este trabajo fue cancelado, así que tu oferta está cerrada.',
+      ht: 'Travay sa a anile, kidonk òf ou a fèmen.',
+      ar: 'تم إلغاء هذه المهمة، لذا تم إغلاق عرضك.',
+    },
+  },
   payment_released: {
     title: {
       en: 'Payment released',

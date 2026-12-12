@@ -58,7 +58,7 @@ describeDatabase('PUT /api/helper-profile/core against migrated PostgreSQL', () 
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, didit_verified_at, didit_status, created_at,
          terms_accepted, terms_accepted_at, terms_version, w9_completed)
        VALUES ($1, $2, 'synthetic-unusable', 'Synthetic', 'Helper', 'helper', TRUE, TRUE, NOW(), 'verified', NOW(),
-         TRUE, NOW(), 'v1', TRUE)`,
+         TRUE, NOW(), '2026-10-13', TRUE)`,
       [id, `${id}@example.invalid`],
     );
     // Domain 6 enforce contract: the access gate 403s a legacy helper with
