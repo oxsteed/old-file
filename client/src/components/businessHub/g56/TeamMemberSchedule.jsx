@@ -76,7 +76,7 @@ function Handovers({ businessId, team }) {
         }} data-track="ui.af40cdbf1b.6">{p.tr('sendHandover')}</button>
       </div>
       <ul className="g56-list">{p.data.received.map(h => <li key={h.id}><strong>{h.from_name}</strong>: {h.summary}{h.open_items.length > 0 && <ul>{h.open_items.map((i, n) => <li key={n}>{i.label}</li>)}</ul>}
-        {h.acknowledged_at ? <span className="g56-ok"> ✓</span> : <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/work/handovers/${h.id}/ack`)} data-track="ui.af40cdbf1b.7">{p.tr('ack')}</button>}</li>)}</ul>
+        {h.acknowledged_at ? <span className="g56-ok"> ✓</span> : h.can_ack && <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/work/handovers/${h.id}/ack`)} data-track="ui.af40cdbf1b.7">{p.tr('ack')}</button>}</li>)}</ul>
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
     </section>
   );

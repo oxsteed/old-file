@@ -542,6 +542,7 @@ async function decideShiftSwap(req, res, next, status) {
           shift: { shift_date: swap.shift_date, start_time: swap.start_time, end_time: swap.end_time },
           source: 'shift_swap', actorId: req.user.id,
         });
+        if (movedWork.payeeBlocked?.length) return { payeeBlocked: movedWork.payeeBlocked };
         if (movedWork.blocked) return { appointmentConflicts: movedWork.conflicts };
         await client.query(
           `UPDATE business_staff_shifts SET user_id=$1
@@ -572,6 +573,13 @@ async function decideShiftSwap(req, res, next, status) {
       return res.status(409).json({
         error: 'The target already has work overlapping this shift', code: 'appointment_conflicts',
         appointments: result.appointmentConflicts,
+      });
+    }
+    if (result.payeeBlocked) {
+      return res.status(409).json({
+        error: 'A booked visit in this shift still names the original member as its provider. Transfer that booking first.',
+        code: 'booking_transfer_required',
+        appointments: result.payeeBlocked,
       });
     }
     await logBusinessAction(req, {

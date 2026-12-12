@@ -232,6 +232,7 @@ async function decideCoverage(businessId, actorId, requestId, body) {
       movedWork = await reassignShiftWork(db, {
         businessId, fromUserId: r.requester_id, toUserId: r.claimed_by, shift, source: 'coverage', actorId,
       });
+      if (movedWork.payeeBlocked?.length) fail(409, 'booking_transfer_required', undefined, { appointments: movedWork.payeeBlocked });
       if (movedWork.blocked) fail(409, 'coverage_appointment_conflict', undefined, { appointments: movedWork.conflicts });
       const { rowCount } = await db.query('UPDATE business_staff_shifts SET user_id=$2 WHERE id=$1 AND user_id=$3 AND cancelled_at IS NULL', [r.shift_id, r.claimed_by, r.requester_id]);
       if (!rowCount) fail(409, 'shift_changed');
