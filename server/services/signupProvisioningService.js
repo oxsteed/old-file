@@ -152,8 +152,16 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     // receipt AND for activation to be verified (by the applicant's
     // attestation or the owning team's). The server re-checks both in
     // acknowledge(); this flag is a render hint only.
+    // D-2105 (G17-B7 remainder): separation of duties at case close. The
+    // reviewer who reported issuance cannot also acknowledge completion;
+    // a different reviewer (or a super_admin who did not issue) closes
+    // the case, after a claim transfer when the issuer owns the claim.
     canAcknowledge: canRoute && row.issuance_status === 'issued' && !row.acknowledged_at
-      && !!row.owner_acknowledged_at && !!row.activation_verified_at,
+      && !!row.owner_acknowledged_at && !!row.activation_verified_at
+      && !(reviewer && row.issued_by && String(row.issued_by) === String(reviewer.id)),
+    acknowledgeBlockedByIssuer: !!(reviewer && row.issued_by
+      && String(row.issued_by) === String(reviewer.id)
+      && row.status === 'approved' && row.issuance_status === 'issued' && !row.acknowledged_at),
   };
 }
 
@@ -1594,6 +1602,10 @@ async function verifyActivationByTeam({ reviewerId, id, note = null, expectedVer
     const row = await loadJoinedClient(client, id);
     if (!row) throw err(404, 'not_found', 'Provisioning request not found.');
     const scope = await loadProvisioningScopeClient(client, reviewerId, row);
+    // G17-B21: team activation attestation is a routing act like handoff,
+    // manifest, issuance, and acknowledge, so a claimed case is attested
+    // only by its owner (or a super_admin); see assertCaseOwner.
+    assertCaseOwner(row, reviewerId, scope, 'verify activation for');
     if (!Number.isInteger(expectedVersion)) {
       const error = err(400, 'validation_failed', 'expectedVersion is required.');
       error.fields = { expectedVersion: 'required' };
@@ -1670,6 +1682,17 @@ async function acknowledge({ reviewerId, id, note = null, expectedVersion }) {
       const error = err(409, 'invalid_transition', 'This request has already been acknowledged.');
       error.current = formatRow(row, { reviewer: { id: reviewerId }, scope });
       throw error;
+    }
+    // D-2105 (G17-B7 remainder, superseding the omission in D-1292):
+    // the acknowledger must differ from the reviewer who reported
+    // issuance, so one reviewer cannot issue and close the same case.
+    // Fail closed: transfer the claim to another reviewer, or a
+    // super_admin who did not issue acknowledges. Acknowledgement is
+    // the bookkeeping close; issuance and access already happened, so
+    // waiting for a second reviewer blocks nothing the applicant uses.
+    if (row.issued_by && String(row.issued_by) === String(reviewerId)) {
+      throw err(403, 'acknowledger_is_issuer',
+        'The reviewer who reported issuance cannot acknowledge this case complete. Transfer it to another reviewer to close it.');
     }
     const cleanNote = note ? String(note).slice(0, 2000) : null;
     const { rows } = await client.query(
@@ -1790,9 +1813,13 @@ async function listExceptions({ reviewer = null } = {}) {
   const scope = await reviewService.loadReviewer(reviewer);
   const visible = triage.visibleProvisioningKinds(scope);
   if (!visible.length) throw err(403, 'decision_not_permitted', 'You cannot review provisioning requests.');
+  // G17-B22: totals count the full scoped set (the B15 report pattern)
+  // so the 100-row page cap is labelled, never silent. Past the cap the
+  // tracker shows the oldest rows and says how many more exist.
   const { rows: exRows } = await pool.query(
     `SELECT e.*, r.kind, r.status AS request_status, r.issuance_status,
-            u.first_name || ' ' || u.last_name AS applicant_name
+            u.first_name || ' ' || u.last_name AS applicant_name,
+            COUNT(*) OVER ()::bigint AS total_count
        FROM provisioning_exceptions e
        JOIN signup_provisioning_requests r ON r.id = e.request_id
        LEFT JOIN users u ON u.id = r.user_id
@@ -1802,7 +1829,8 @@ async function listExceptions({ reviewer = null } = {}) {
     [visible],
   );
   const { rows: stalledRows } = await pool.query(
-    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, u.email AS applicant_email
+    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, u.email AS applicant_email,
+            COUNT(*) OVER ()::bigint AS total_count
        FROM signup_provisioning_requests r
        LEFT JOIN users u ON u.id = r.user_id
       WHERE r.status = 'approved' AND r.issuance_status = 'pending'
@@ -1812,13 +1840,19 @@ async function listExceptions({ reviewer = null } = {}) {
       LIMIT 100`,
     [String(STALLED_DAYS), visible],
   );
+  const exceptionsTotal = exRows.length ? Number(exRows[0].total_count) : 0;
+  const stalledTotal = stalledRows.length ? Number(stalledRows[0].total_count) : 0;
   return {
     exceptions: exRows.map((r) => ({
       ...formatException(r),
       kind: r.kind, requestStatus: r.request_status, issuanceStatus: r.issuance_status,
       applicantName: r.applicant_name || null,
     })),
+    exceptionsTotal,
+    exceptionsTruncated: exceptionsTotal > exRows.length,
     stalled: stalledRows.map((r) => formatRow(r, { reviewer, scope })),
+    stalledTotal,
+    stalledTruncated: stalledTotal > stalledRows.length,
     stalledDays: STALLED_DAYS,
   };
 }

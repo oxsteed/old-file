@@ -174,7 +174,16 @@ ddescribe('Group 19 slice 6 provisioning owner ack + activation verification (re
     expect(verified.status).toBe(200);
     expect(verified.body.request.activationVerifiedMethod).toBe('applicant_attestation');
 
-    const closed = await as(superAdmin).post(
+    // D-2105 (G17-B7 remainder): the issuer cannot close their own case;
+    // a different reviewer acknowledges complete.
+    const issuerClose = await as(superAdmin).post(
+      `/api/admin/signup-provisioning-requests/${row.id}/acknowledge`,
+      { expectedVersion: verified.body.request.version },
+    );
+    expect(issuerClose.status).toBe(403);
+    expect(issuerClose.body.code).toBe('acknowledger_is_issuer');
+
+    const closed = await as(reviewer).post(
       `/api/admin/signup-provisioning-requests/${row.id}/acknowledge`,
       { expectedVersion: verified.body.request.version },
     );
