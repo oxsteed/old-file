@@ -358,26 +358,10 @@ function getInitialState() {
   return { filters, tileId };
 }
 
-// ── Apply client-side filters that the backend doesn't support ──────────────
-// G11-A18: sub-types are NOT filtered here anymore — the server matches
-// them (?subTypes=) against every listing, so a match below the loaded
-// page is not hidden. The remaining filters are still client-side only.
-function applyClientFilters(tools, f) {
-  return tools.filter((tool) => {
-    if (f.conditions.length > 0) {
-      const c = String(tool.condition || '').toLowerCase();
-      const normalized = (c === 'new' || c === 'like new') ? 'excellent' : c;
-      if (!f.conditions.includes(normalized)) return false;
-    }
-    if (f.deliveryAvailable && !tool.delivery_available) return false;
-    if (f.availableNow && !tool.is_available) return false;
-    if (f.requiresDeposit !== null) {
-      const tdRequires = !!tool.requires_deposit;
-      if (tdRequires !== f.requiresDeposit) return false;
-    }
-    return true;
-  });
-}
+// G11R-A8: conditions, delivery and deposit are server filters now
+// (browse ?conditions=&deliveryAvailable=&requiresDeposit=), like
+// sub-types before them, so matches below the loaded page are not
+// hidden and counts are honest. No client-side re-filtering remains.
 
 function applyClientSort(tools, sort, boostedCategory) {
   const copy = [...tools];
@@ -536,6 +520,9 @@ const ToolRentalsBrowse = () => {
         // so a match below the loaded page is not hidden. The client
         // filter no longer re-checks them.
         subTypes: f.subTypes.length ? f.subTypes.join(',') : undefined,
+        conditions: f.conditions.length ? f.conditions.join(',') : undefined,
+        deliveryAvailable: f.deliveryAvailable ? true : undefined,
+        requiresDeposit: f.requiresDeposit !== null ? f.requiresDeposit : undefined,
         // 562: only send a complete, valid range; a half-filled or
         // inverted range is ignored client-side (the server 400s it too).
         startDate: f.startDate && f.endDate && f.endDate > f.startDate ? f.startDate : undefined,
@@ -650,13 +637,9 @@ const ToolRentalsBrowse = () => {
     : null;
   const boostedCategory = selectedTile?.category;
 
-  const filteredTools = useMemo(
-    () => applyClientFilters(tools, filters),
-    [tools, filters],
-  );
   const displayed = useMemo(
-    () => applyClientSort(filteredTools, sort, boostedCategory),
-    [filteredTools, sort, boostedCategory],
+    () => applyClientSort(tools, sort, boostedCategory),
+    [tools, sort, boostedCategory],
   );
 
   const totalShown = displayed.length;

@@ -16,6 +16,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { ToolCardData, ToolCondition } from '../../types/toolDirectory';
 import { translateToolDirectoryCategory } from '../../utils/toolRentalsTaxonomy';
+import { formatRentalMoney } from '../../utils/toolRentalMoney';
 import ToolFavoriteButton from '../ToolFavoriteButton';
 
 interface ToolDirectoryCardProps {
@@ -147,7 +148,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
           <div className="text-end flex-shrink-0 pb-0.5">
             <p className="text-xs text-gray-500 leading-none">{t('toolRentalsDir.startingFrom')}</p>
             <p className="text-lg font-bold text-white leading-tight">
-              ${Number(tool.daily_rate || 0).toFixed(0)}
+              {formatRentalMoney(tool.daily_rate || 0, tool.currency, { fractionDigits: 0 })}
               <span className="text-xs font-normal text-gray-400">{t('toolRentalsDir.perDay')}</span>
             </p>
           </div>
@@ -216,13 +217,13 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
             {tool.weekly_rate && tool.weekly_rate > 0 ? (
               <li className="flex items-center justify-between text-xs">
                 <span className="text-gray-400">{t('toolRentalsDir.weeklyRate')}</span>
-                <span className="font-medium text-white">${Number(tool.weekly_rate).toFixed(0)}</span>
+                <span className="font-medium text-white">{formatRentalMoney(tool.weekly_rate, tool.currency, { fractionDigits: 0 })}</span>
               </li>
             ) : null}
             {tool.monthly_rate && tool.monthly_rate > 0 ? (
               <li className="flex items-center justify-between text-xs">
                 <span className="text-gray-400">{t('toolRentalsDir.monthlyRate')}</span>
-                <span className="font-medium text-white">${Number(tool.monthly_rate).toFixed(0)}</span>
+                <span className="font-medium text-white">{formatRentalMoney(tool.monthly_rate, tool.currency, { fractionDigits: 0 })}</span>
               </li>
             ) : null}
           </ul>
@@ -234,7 +235,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
             <span className="flex items-center gap-1 text-violet-400">
               <ShieldCheck className="w-3 h-3" aria-hidden="true" />
               {tool.deposit_amount && tool.deposit_amount > 0
-                ? t('toolRentalsDir.depositAmount', { amount: Number(tool.deposit_amount).toFixed(0) })
+                ? t('toolRentalsDir.depositAmount', { amount: formatRentalMoney(tool.deposit_amount, tool.currency, { fractionDigits: 0 }) })
                 : t('toolRentalsDir.depositRequired')}
             </span>
           ) : null}

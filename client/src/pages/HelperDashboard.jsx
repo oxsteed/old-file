@@ -413,7 +413,7 @@ export default function HelperDashboard() {
   const [catLookup, setCatLookup] = useState([]);
   const [toolCatLookup, setToolCatLookup] = useState([]);
   const emptySkill = { skill_name:'', category:'', hourly_rate:'', years_exp:'', description:'', is_available:true };
-  const emptyTool  = { name:'', category:'', description:'', daily_rate:'', hourly_rate:'', deposit_amount:'', replacement_value:'', owner_rules:'', owner_custom_terms:'', owner_attestation_accepted:false, condition:'good', brand:'', model:'', is_available:true, requires_deposit:false, delivery_available:false, pickup_only:true, location_city:'', location_state:'', location_lat:'', location_lng:'', capacity_value:'', capacity_unit:'', weight_kg:'', size_length_cm:'', size_width_cm:'', size_height_cm:'', pickup_window_start:'', pickup_window_end:'', return_window_start:'', return_window_end:'', cleaning_instructions:'' };
+  const emptyTool  = { name:'', category:'', description:'', currency:'', daily_rate:'', hourly_rate:'', deposit_amount:'', replacement_value:'', owner_rules:'', owner_custom_terms:'', owner_attestation_accepted:false, condition:'good', brand:'', model:'', is_available:true, requires_deposit:false, delivery_available:false, pickup_only:true, location_city:'', location_state:'', location_lat:'', location_lng:'', capacity_value:'', capacity_unit:'', weight_kg:'', size_length_cm:'', size_width_cm:'', size_height_cm:'', pickup_window_start:'', pickup_window_end:'', return_window_start:'', return_window_end:'', cleaning_instructions:'', timezone:'' };
   const [skillForm, setSkillForm] = useState(emptySkill);
   const [toolForm, setToolForm]   = useState(emptyTool);
   // Quick create Q8: new listings open in Quick (photo, name, daily price,
@@ -533,7 +533,7 @@ export default function HelperDashboard() {
   };
   const openEditTool = (tool) => {
     setEditingTool(tool);
-    setToolForm({ name:tool.name, category:tool.category||'', description:tool.description||'', daily_rate:tool.daily_rate||'', hourly_rate:tool.hourly_rate||'', deposit_amount:tool.deposit_amount||'', replacement_value:tool.replacement_value||'', owner_rules:tool.owner_rules||'', owner_custom_terms:tool.owner_custom_terms||'', owner_attestation_accepted:false, condition:tool.condition||'good', brand:tool.brand||'', model:tool.model||'', is_available:tool.is_available, requires_deposit:tool.requires_deposit, delivery_available:tool.delivery_available, pickup_only:tool.pickup_only, location_city:tool.location_city||'', location_state:tool.location_state||'', location_lat:tool.location_lat??'', location_lng:tool.location_lng??'', capacity_value:tool.capacity_value??'', capacity_unit:tool.capacity_unit||'', weight_kg:tool.weight_kg??'', size_length_cm:tool.size_length_cm??'', size_width_cm:tool.size_width_cm??'', size_height_cm:tool.size_height_cm??'', pickup_window_start:tool.pickup_window_start?String(tool.pickup_window_start).slice(0,5):'', pickup_window_end:tool.pickup_window_end?String(tool.pickup_window_end).slice(0,5):'', return_window_start:tool.return_window_start?String(tool.return_window_start).slice(0,5):'', return_window_end:tool.return_window_end?String(tool.return_window_end).slice(0,5):'', cleaning_instructions:tool.cleaning_instructions||'' });
+    setToolForm({ name:tool.name, category:tool.category||'', description:tool.description||'', currency:tool.currency||'', daily_rate:tool.daily_rate||'', hourly_rate:tool.hourly_rate||'', deposit_amount:tool.deposit_amount||'', replacement_value:tool.replacement_value||'', owner_rules:tool.owner_rules||'', owner_custom_terms:tool.owner_custom_terms||'', owner_attestation_accepted:false, condition:tool.condition||'good', brand:tool.brand||'', model:tool.model||'', is_available:tool.is_available, requires_deposit:tool.requires_deposit, delivery_available:tool.delivery_available, pickup_only:tool.pickup_only, location_city:tool.location_city||'', location_state:tool.location_state||'', location_lat:tool.location_lat??'', location_lng:tool.location_lng??'', capacity_value:tool.capacity_value??'', capacity_unit:tool.capacity_unit||'', weight_kg:tool.weight_kg??'', size_length_cm:tool.size_length_cm??'', size_width_cm:tool.size_width_cm??'', size_height_cm:tool.size_height_cm??'', pickup_window_start:tool.pickup_window_start?String(tool.pickup_window_start).slice(0,5):'', pickup_window_end:tool.pickup_window_end?String(tool.pickup_window_end).slice(0,5):'', return_window_start:tool.return_window_start?String(tool.return_window_start).slice(0,5):'', return_window_end:tool.return_window_end?String(tool.return_window_end).slice(0,5):'', cleaning_instructions:tool.cleaning_instructions||'', timezone:tool.timezone||'' });
     // 559: the editor works on the stored gallery (first photo = cover).
     setToolGalleryUrls(Array.isArray(tool.image_gallery) && tool.image_gallery.length > 0
       ? [...tool.image_gallery]
@@ -558,6 +558,10 @@ export default function HelperDashboard() {
     if (!toolForm.category.trim()) throw new Error(t('dashboard.skillsTools.toolCategoryRequired', { defaultValue: 'Tool category is required' }));
     if (!toolForm.location_city.trim()) throw new Error(t('dashboard.skillsTools.toolCityRequired', { defaultValue: 'City is required so renters know where pickup happens' }));
     if (!Number.isFinite(dailyRate) || dailyRate <= 0) throw new Error(t('dashboard.skillsTools.dailyRateRequired', { defaultValue: 'Daily rate must be greater than 0' }));
+    // G11R-A2/B4: blank stamps from the owner's preferred currency on
+    // create; a supplied code must be ISO 4217 shaped.
+    const currency = String(toolForm.currency || '').trim().toUpperCase();
+    if (currency && !/^[A-Z]{3}$/.test(currency)) throw new Error(t('dashboard.skillsTools.currencyInvalid'));
     if (toolForm.hourly_rate !== '' && (!Number.isFinite(hourlyRate) || hourlyRate <= 0)) throw new Error(t('dashboard.skillsTools.hourlyRateInvalid', { defaultValue: 'Hourly rate must be greater than 0' }));
     if (toolForm.deposit_amount !== '' && (!Number.isFinite(depositAmount) || depositAmount < 0)) throw new Error(t('dashboard.skillsTools.depositInvalid', { defaultValue: 'Deposit cannot be negative' }));
     if (toolForm.replacement_value !== '' && (!Number.isFinite(replacementValue) || replacementValue < 0)) throw new Error(t('dashboard.skillsTools.replacementInvalid', { defaultValue: 'Replacement value cannot be negative' }));
@@ -594,6 +598,8 @@ export default function HelperDashboard() {
       location_state: toolForm.location_state.trim(),
       owner_rules: toolForm.owner_rules.trim(),
       owner_custom_terms: toolForm.owner_custom_terms.trim(),
+      currency,
+      timezone: toolForm.timezone.trim(),
       daily_rate: dailyRate,
       hourly_rate: hourlyRate,
       deposit_amount: depositAmount,
@@ -2874,6 +2880,7 @@ export default function HelperDashboard() {
             <Input label={t('dashboard.skillsTools.dailyRateLabel')} type="number" step="0.01" min="0.01" required placeholder="0.00" value={toolForm.daily_rate} onChange={e=>setToolForm(p=>({...p,daily_rate:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.hourlyRateToolOptLabel')} type="number" step="0.01" min="0.01" placeholder="0.00" value={toolForm.hourly_rate} onChange={e=>setToolForm(p=>({...p,hourly_rate:e.target.value}))}/>
           </div>
+          <Input label={t('dashboard.skillsTools.currencyLabel')} maxLength={3} placeholder="USD" value={toolForm.currency} onChange={e=>setToolForm(p=>({...p,currency:e.target.value.toUpperCase()}))}/>
           <div className="grid grid-cols-2 gap-3 qc-adv">
             <Input label={t('dashboard.skillsTools.brandOptLabel')} maxLength={100} placeholder={t('dashboard.skillsTools.brandPlaceholder')} value={toolForm.brand} onChange={e=>setToolForm(p=>({...p,brand:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.modelOptLabel')} maxLength={100} placeholder={t('dashboard.skillsTools.modelPlaceholder')} value={toolForm.model} onChange={e=>setToolForm(p=>({...p,model:e.target.value}))}/>
@@ -2912,6 +2919,10 @@ export default function HelperDashboard() {
           <div className="grid grid-cols-2 gap-3 qc-adv">
             <Input label={t('dashboard.skillsTools.pickupWindowStartLabel')} type="time" value={toolForm.pickup_window_start} onChange={e=>setToolForm(p=>({...p,pickup_window_start:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.pickupWindowEndLabel')} type="time" value={toolForm.pickup_window_end} onChange={e=>setToolForm(p=>({...p,pickup_window_end:e.target.value}))}/>
+          </div>
+          {/* G11R-A9: timezone the pickup and return windows are read in. */}
+          <div className="qc-adv">
+            <Input label={t('dashboard.skillsTools.timezoneLabel')} maxLength={64} placeholder="America/New_York" value={toolForm.timezone} onChange={e=>setToolForm(p=>({...p,timezone:e.target.value}))}/>
           </div>
           {/* 576: owner return window; renters pick a return time inside it. */}
           <div className="grid grid-cols-2 gap-3 qc-adv">

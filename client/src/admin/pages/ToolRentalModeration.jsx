@@ -153,7 +153,11 @@ export default function ToolRentalModeration() {
     if (!selectedEscId) return;
     setEscBusy(true);
     try {
-      const { data: res } = await adminApi.post(`/tool-rentals/admin/escalations/${selectedEscId}/status`, { status });
+      // G11R-B8: resolving sends the reply text as the resolution
+      // note the parties read before they ack or dispute.
+      const payload = status === 'resolved' ? { status, resolution_message: escReply.trim() } : { status };
+      const { data: res } = await adminApi.post(`/tool-rentals/admin/escalations/${selectedEscId}/status`, payload);
+      if (status === 'resolved') setEscReply('');
       setEscDetail(res.escalation || null);
       toast.success(t('adminToolRentalModeration.updated'));
       reloadEscalations();
@@ -476,7 +480,7 @@ export default function ToolRentalModeration() {
                         rows={2}
                         value={escReply}
                         onChange={e => setEscReply(e.target.value)}
-                        placeholder={t('adminToolRentalModeration.escalationReplyPlaceholder')}
+                        placeholder={t('adminToolRentalModeration.escalationResolutionPlaceholder')}
                         className="w-full bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder-gray-500 focus:border-orange-500 focus:outline-none resize-none mb-2"
                       />
                       <div className="flex flex-wrap gap-2">
@@ -498,7 +502,7 @@ export default function ToolRentalModeration() {
                         )}
                         <button
                           onClick={() => handleEscalationStatus('resolved')}
-                          disabled={escBusy}
+                          disabled={escBusy || !escReply.trim()}
                           className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-semibold hover:bg-green-700 transition disabled:opacity-50"
                         >
                           {t('adminToolRentalModeration.escalationResolve')}

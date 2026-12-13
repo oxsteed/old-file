@@ -161,6 +161,12 @@ describeDb('Group 11 Slice 2f: Item photo gallery (559)', () => {
       `INSERT INTO tool_rentals (${cols.join(', ')}) VALUES (${placeholders}) RETURNING *`,
       vals,
     );
+    // G11R-A4: a bookable listing needs an active owner payment method.
+    await db.query(
+      `INSERT INTO owner_payment_methods (owner_id, payment_type, payment_identifier)
+       VALUES ($1, 'venmo', '@owner') ON CONFLICT (owner_id) DO NOTHING`,
+      [ownerId],
+    );
     return rows[0];
   }
 

@@ -5,6 +5,8 @@ const { maskEmail } = require('./directQuote'); // Review P3-852: PII masking fo
 const QRCode = require('qrcode');
 const escapeHtml = require('./escapeHtml');
 const { renderOxSteedEmail, normalizeEmailLanguage } = require('./emailTemplate');
+const { formatRentalMoney } = require('./toolRentalCurrency');
+const { normalizeCurrencyCode } = require('./currencyPrecision');
 
 const EMAIL_LOCALE_TAGS = {
   en: 'en-US',
@@ -29,7 +31,6 @@ const EMAIL_LOCALE_TAGS = {
   th: 'th-TH',
 };
 
-const FALLBACK_CURRENCY = 'USD';
 
 // Per-language copy for every user-visible string in the invoice email.
 // Brand/proper names (OxSteed, Cash App, Venmo, support@oxsteed.com) stay as-is.
@@ -859,29 +860,27 @@ function formatInvoiceDate(value, lang) {
 }
 
 /**
- * Resolve the ISO 4217 currency code for an invoice row.
- * tool_rental_invoices has no currency column, so we use the recipient's
- * preferred_currency (users.preferred_currency, defaults to USD) when the
- * invoice row itself carries no currency_code.
+ * Resolve the ISO 4217 currency code for an invoice row: only the
+ * currency stamped on the invoice itself (frozen from the booking /
+ * listing at issue time, G11R-A2/B4). The recipient's
+ * preferred_currency is never consulted: relabeling the same number
+ * in the reader's currency without conversion misstates the amount.
+ * Legacy invoices carry NULL and resolve to null, which renders as a
+ * plain amount with no symbol or code claim.
  */
 function resolveInvoiceCurrency(invoice) {
-  const raw = String(invoice.currency_code || invoice.customer_currency || FALLBACK_CURRENCY).toUpperCase();
-  return /^[A-Z]{3}$/.test(raw) ? raw : FALLBACK_CURRENCY;
+  return normalizeCurrencyCode(invoice?.currency)
+    || normalizeCurrencyCode(invoice?.currency_code)
+    || null;
 }
 
 /**
- * Format a money amount with the right locale and currency.
- * Falls back to the legacy "$X.XX" formatting if Intl cannot handle the code.
+ * Format a money amount in the invoice's stamped currency and the
+ * recipient's locale. No stamped currency means a plain amount.
  */
 function formatInvoiceMoney(amount, lang, currency) {
-  const value = Number.parseFloat(amount || 0);
-  const safeValue = Number.isFinite(value) ? value : 0;
   const tag = EMAIL_LOCALE_TAGS[lang] || EMAIL_LOCALE_TAGS.en;
-  try {
-    return new Intl.NumberFormat(tag, { style: 'currency', currency }).format(safeValue);
-  } catch (err) {
-    return `$${safeValue.toFixed(2)}`;
-  }
+  return formatRentalMoney(amount, currency, tag);
 }
 
 /**

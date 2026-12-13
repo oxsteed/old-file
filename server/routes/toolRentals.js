@@ -12,6 +12,9 @@ const router  = express.Router();
 const { authenticate } = require('../middleware/auth');
 const { toolOwnerCapabilityGate } = require('../middleware/requireAccess');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { stripPublicToolLocation, deriveActivation, expireStalePendingBookings, notifyExpiredBookings, maintenanceOverlapSql, unresolvedDamageHoldSql, validTimezone, clampPaging } = require('../utils/toolRentalRules');
+const { parseExplicitCurrency, resolveListingCurrency } = require('../utils/toolRentalCurrency');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const { generalLimiter, invoiceLimiter, reportLimiter, termsLimiter } = require('../middleware/rateLimiter');
@@ -67,7 +70,7 @@ async function getToolFields() {
          AND column_name IN ('avg_rating', 'review_count', 'image_gallery', 'location_lat', 'location_lng', 'moderation_hold',
            'capacity_value', 'capacity_unit', 'weight_kg', 'size_length_cm', 'size_width_cm', 'size_height_cm',
            'pickup_window_start', 'pickup_window_end',
-           'return_window_start', 'return_window_end', 'cleaning_instructions')
+           'return_window_start', 'return_window_end', 'cleaning_instructions', 'currency', 'timezone')
     `);
     const tr = new Set(trCols.map(r => r.column_name));
 
@@ -104,6 +107,11 @@ async function getToolFields() {
       tr.has('return_window_start') ? 't.return_window_start' : 'NULL::time AS return_window_start',
       tr.has('return_window_end') ? 't.return_window_end' : 'NULL::time AS return_window_end',
       tr.has('cleaning_instructions') ? 't.cleaning_instructions' : 'NULL AS cleaning_instructions',
+      // G11R-A2/B4: the listing's stamped currency (NULL on listings
+      // priced before the column existed; never guessed).
+      tr.has('currency') ? 't.currency' : 'NULL AS currency',
+      // G11R-A9: the listing timezone the pickup window is read in.
+      tr.has('timezone') ? 't.timezone' : 'NULL AS timezone',
     ].join(',\n  ');
 
     // Store which optional users columns are safe to select
@@ -120,7 +128,7 @@ async function getToolFields() {
     };
   } catch {
     _resolvedFields = {
-      toolFields: `${TOOL_FIELDS_BASE},\n  0 AS avg_rating, 0 AS review_count, NULL AS image_url, NULL::text[] AS image_gallery, NULL::numeric AS location_lat, NULL::numeric AS location_lng, NULL::numeric AS capacity_value, NULL AS capacity_unit, NULL::numeric AS weight_kg, NULL::numeric AS size_length_cm, NULL::numeric AS size_width_cm, NULL::numeric AS size_height_cm, NULL::time AS pickup_window_start, NULL::time AS pickup_window_end, NULL::time AS return_window_start, NULL::time AS return_window_end, NULL AS cleaning_instructions`,
+      toolFields: `${TOOL_FIELDS_BASE},\n  0 AS avg_rating, 0 AS review_count, NULL AS image_url, NULL::text[] AS image_gallery, NULL::numeric AS location_lat, NULL::numeric AS location_lng, NULL::numeric AS capacity_value, NULL AS capacity_unit, NULL::numeric AS weight_kg, NULL::numeric AS size_length_cm, NULL::numeric AS size_width_cm, NULL::numeric AS size_height_cm, NULL::time AS pickup_window_start, NULL::time AS pickup_window_end, NULL::time AS return_window_start, NULL::time AS return_window_end, NULL AS cleaning_instructions, NULL AS currency, NULL AS timezone`,
       ownerRatingExpr: '0',
       hasAvatarUrl: false,
       hasResponseTime: false,
@@ -143,8 +151,12 @@ function buildUserFields(hasAvatarUrl, hasResponseTime) {
 function attachPublicOwnerNames(rows) {
   return rows.map((row) => {
     const ownerName = resolvePublicDisplayName(row);
+    // G11R-A1: public/shared payloads never carry exact pickup
+    // coordinates. Browse, public detail and alternatives all pass
+    // through here; distance_miles (computed in SQL) is the only
+    // location precision a guest or unconfirmed renter receives.
     return {
-      ...row,
+      ...stripPublicToolLocation(row),
       owner_name: ownerName,
       first_name: ownerName,
       last_name: null,
@@ -178,6 +190,19 @@ function ownerGrantFilterApplies() {
   } catch { return true; }
 }
 
+// G11R-A4 (orderable-only): a listing whose owner has no active payment
+// method cannot complete an invoice, so it is not shown as bookable in
+// browse, alternatives or public detail, and booking creation refuses
+// it. The owner sees the missing step in readiness/activation (GET /me)
+// with a prompt to Settings payment methods.
+function ownerPaymentFilterSql() {
+  return `EXISTS (
+    SELECT 1 FROM owner_payment_methods opm
+     WHERE opm.owner_id = t.user_id
+       AND opm.is_active = TRUE
+  )`;
+}
+
 // G11-B4 (D-611): a previous rental that is paid, past its return date,
 // and not yet marked returned. The tool is physically out, so no new
 // booking for it can proceed until the return is recorded.
@@ -188,6 +213,14 @@ function overdueUnreturnedSql() {
        AND b.status = 'payment_confirmed'
        AND b.end_date < CURRENT_DATE
   )`;
+}
+
+// G11R-B12: auto-hold. A tool with an open damage claim or unresolved
+// missing accessories is not bookable and not shown as bookable, even
+// if the owner never toggled it off (the 595 checklist only gates the
+// toggle). Fail closed until the claim/missing record resolves.
+function damageHoldFilterSql() {
+  return `NOT ${unresolvedDamageHoldSql('t.id')}`;
 }
 
 // Seeded common tool categories (also merged with DB distinct values)
@@ -461,6 +494,7 @@ function normalizeToolPayload(body, { partial = false, existing = null } = {}) {
     'location_lat', 'location_lng',
     'pickup_window_start', 'pickup_window_end',
     'return_window_start', 'return_window_end',
+    'currency', 'timezone',
   ];
   const cleared = new Set();
   if (partial) {
@@ -493,6 +527,26 @@ function normalizeToolPayload(body, { partial = false, existing = null } = {}) {
   }
   if (!partial || body.location_state !== undefined) {
     payload.location_state = cleanText(body.location_state, MAX_TOOL_STATE_LEN, 'location_state', errors);
+  }
+
+  // G11R-A2/B4: the listing currency. Blank on create means stamp from
+  // the owner (route); blank on update clears back to honestly
+  // unlabeled. A supplied value must be ISO 4217 shaped.
+  if (!partial || body.currency !== undefined) {
+    const parsedCurrency = parseExplicitCurrency(body.currency);
+    if (parsedCurrency.error) errors.currency = parsedCurrency.error;
+    payload.currency = parsedCurrency.value;
+  }
+
+  // G11R-A9: listing timezone (IANA). Blank on create stamps from the
+  // owner (route); blank on update clears to honestly unknown.
+  if (!partial || body.timezone !== undefined) {
+    if (body.timezone === undefined || body.timezone === null || body.timezone === '') {
+      payload.timezone = null;
+    } else {
+      payload.timezone = validTimezone(body.timezone);
+      if (!payload.timezone) errors.timezone = 'timezone must be an IANA timezone name';
+    }
   }
 
   if (!partial || body.daily_rate !== undefined) {
@@ -637,14 +691,30 @@ router.use('/operations',require('./equipmentOperations'));
 router.get('/categories', async (req, res) => {
   try {
     const { q = '', limit = 25 } = req.query;
+    // G11R-A11: a non-string q (array/object from a crafted query) is a
+    // 400, not a crash on q.trim.
+    if (typeof q !== 'string') {
+      return res.status(400).json({ error: 'Invalid query', code: 'validation_failed', fields: { q: 'q must be text' } });
+    }
     const limitN  = Math.min(Math.max(1, parseInt(limit) || 25), 50);
     const term    = q.trim().toLowerCase();
 
-    // Fetch distinct categories already in the DB
+    // G11R-A11: DB categories come only from publicly visible listings
+    // (same gates as browse), so hidden/revoked/held listings do not
+    // leak their category names. Seed categories always show.
+    const grantFilter = ownerGrantFilterApplies() ? `AND ${ownerGrantFilterSql()}` : '';
     const dbRes = await pool.query(
-      `SELECT DISTINCT category FROM tool_rentals
-        WHERE category IS NOT NULL AND category <> ''
-        ORDER BY category LIMIT 100`
+      `SELECT DISTINCT t.category FROM tool_rentals t
+         JOIN users u ON u.id = t.user_id
+        WHERE t.category IS NOT NULL AND t.category <> ''
+          AND t.is_available = TRUE
+          AND t.moderation_hold IS NOT TRUE
+          AND u.is_active = TRUE AND u.deleted_at IS NULL
+          AND u.email_verified = TRUE AND u.onboarding_completed = TRUE
+          ${grantFilter}
+          AND ${ownerPaymentFilterSql()}
+          AND ${damageHoldFilterSql()}
+        ORDER BY t.category LIMIT 100`
     ).catch(() => ({ rows: [] }));
 
     const dbCats = dbRes.rows.map(r => r.category);
@@ -672,7 +742,7 @@ async function browseTools(req, res) {
   try {
     const { category, city, name, priceMin, priceMax, subTypes, sort = 'newest', limit = 30, offset = 0, startDate, endDate,
       capacityMin, capacityUnit, weightMax, lengthMax, widthMax, heightMax,
-      lat, lng, radius, ids } = req.query;
+      lat, lng, radius, ids, conditions, deliveryAvailable, requiresDeposit } = req.query;
     // 562: both dates together, valid calendar dates, end after start.
     // A single date is not a rental range, so it is rejected rather than
     // silently treated as open-ended.
@@ -721,10 +791,40 @@ async function browseTools(req, res) {
     // G11-A6 (D-610): a revoked/expired equipment-owner grant hides the
     // listing from browse, even if is_available is still on.
     if (ownerGrantFilterApplies()) where += ` AND ${ownerGrantFilterSql()}`;
+    where += ` AND ${ownerPaymentFilterSql()}`;
+    where += ` AND ${damageHoldFilterSql()}`;
 
-    if (category) { where += ` AND t.category ILIKE $${idx++}`; params.push(`%${category}%`); }
-    if (city)     { where += ` AND t.location_city ILIKE $${idx++}`; params.push(`%${city}%`); }
-    if (name)     { where += ` AND t.name ILIKE $${idx++}`; params.push(`%${name}%`); }
+    // G11R-A11: LIKE wildcards in user text are escaped, like subTypes.
+    if (category) { where += ` AND t.category ILIKE $${idx++} ESCAPE '\\'`; params.push(likeContains(String(category))); }
+    if (city)     { where += ` AND t.location_city ILIKE $${idx++} ESCAPE '\\'`; params.push(likeContains(String(city))); }
+    if (name)     { where += ` AND t.name ILIKE $${idx++} ESCAPE '\\'`; params.push(likeContains(String(name))); }
+    // G11R-A8: conditions/delivery/deposit are server filters now, so a
+    // match below the loaded page is not hidden (the client filter is
+    // removed). Invalid values are a 400, not a silent empty page.
+    if (conditions !== undefined && conditions !== '') {
+      const conditionList = String(conditions).split(',').map((c) => c.trim().toLowerCase()).filter(Boolean);
+      if (!conditionList.length || conditionList.some((c) => !VALID_CONDITIONS.includes(c))) {
+        return res.status(400).json({ error: 'Invalid conditions', code: 'validation_failed', fields: { conditions: `conditions must be among ${VALID_CONDITIONS.join(', ')}` } });
+      }
+      // Legacy rows may carry new/like new, which the client filter
+      // normalized to excellent; keep that meaning server-side.
+      const expanded = conditionList.includes('excellent')
+        ? [...new Set([...conditionList, 'new', 'like new'])] : conditionList;
+      where += ` AND LOWER(COALESCE(t.condition, '')) = ANY($${idx++}::text[])`;
+      params.push(expanded);
+    }
+    for (const [raw, column, field] of [
+      [deliveryAvailable, 'delivery_available', 'deliveryAvailable'],
+      [requiresDeposit, 'requires_deposit', 'requiresDeposit'],
+    ]) {
+      if (raw === undefined || raw === '') continue;
+      const normalized = String(raw).trim().toLowerCase();
+      if (!['true', 'false', '1', '0'].includes(normalized)) {
+        return res.status(400).json({ error: 'Invalid filter', code: 'validation_failed', fields: { [field]: `${field} must be true or false` } });
+      }
+      where += ` AND t.${column} = $${idx++}`;
+      params.push(normalized === 'true' || normalized === '1');
+    }
     if (idsFilter) {
       idsIdx = idx++;
       params.push(idsFilter);
@@ -829,6 +929,9 @@ async function browseTools(req, res) {
       return res.status(400).json({ error: 'Invalid sort', code: 'validation_failed', fields: { sort: 'distance sort requires lat, lng and radius' } });
     }
     if (dateRange) {
+      // G11R-A5: a stale pending request no longer blocks the calendar.
+      // Expire lazily on this calendar read and tell both parties.
+      await notifyExpiredBookings(await expireStalePendingBookings(pool).catch(() => []));
       where += ` AND NOT EXISTS (
         SELECT 1 FROM tool_rentals_bookings b
          WHERE b.tool_id = t.id
@@ -837,6 +940,11 @@ async function browseTools(req, res) {
            AND b.end_date >= $${idx + 1}
       )`;
       params.push(dateRange.endDate, dateRange.startDate);
+      idx += 2;
+      // G11R-B6: a tool in scheduled maintenance during the requested
+      // range is not free for that range.
+      where += ` AND NOT ${maintenanceOverlapSql('t.id', `$${idx}`, `$${idx + 1}`)}`;
+      params.push(dateRange.startDate, dateRange.endDate);
       idx += 2;
     }
 
@@ -849,8 +957,10 @@ async function browseTools(req, res) {
     // 565: a compare fetch comes back in the requested id order.
     if (idsFilter) orderBy = `array_position($${idsIdx}::int[], t.id)`;
 
-    params.push(Math.min(parseInt(limit) || 30, 100));
-    params.push(parseInt(offset) || 0);
+    // G11R-A11: clamp paging; a negative limit/offset must not reach SQL.
+    const paging = clampPaging(limit, offset);
+    params.push(paging.limit);
+    params.push(paging.offset);
 
     const result = await pool.query(
       `SELECT ${toolFields}${distanceSelect},
@@ -895,12 +1005,15 @@ async function getToolAlternatives(req, res) {
     const limit = Math.min(Math.max(1, parseInt(req.query.limit, 10) || 5), 10);
     const start = parseDateOnlyUTC(startDate);
     const end = parseDateOnlyUTC(endDate);
-    if (!start || !end || end <= start) {
+    // G11R-B11: past ranges are refused; suggesting listings for dates
+    // that can no longer be booked is a dead end.
+    const today = parseDateOnlyUTC(new Date().toISOString().slice(0, 10));
+    if (!start || !end || end <= start || (today && start < today)) {
       return res.status(400).json({
         error: 'Invalid rental dates',
         code: 'validation_failed',
         fields: {
-          startDate: start ? undefined : 'Invalid date',
+          startDate: !start ? 'Invalid date' : (today && start < today ? 'Start date cannot be in the past' : undefined),
           endDate: end && end > start ? undefined : 'End date must be after the start date',
         },
       });
@@ -913,10 +1026,16 @@ async function getToolAlternatives(req, res) {
       return res.status(404).json({ error: 'Tool not found' });
     }
     const category = toolResult.rows[0].category;
+    // G11R-A5: stale pending requests do not block alternatives either.
+    await notifyExpiredBookings(await expireStalePendingBookings(pool).catch(() => []));
     const { toolFields, ownerRatingExpr, hasAvatarUrl, hasResponseTime, hasModerationHold, hasLocationColumns } = await getToolFields();
     // G11-A6 (D-610): alternatives never surface a listing whose owner
     // lost the equipment-owner grant.
-    const grantFilter = ownerGrantFilterApplies() ? `\n            AND ${ownerGrantFilterSql()}` : '';
+    // G11R-B11/B12: alternatives must be orderable for the range: no
+    // overdue-held tool (its next booking hard-blocks), no scheduled
+    // maintenance inside the range ($4 start, $3 end), no open damage
+    // claim or unresolved missing accessories.
+    const grantFilter = `${ownerGrantFilterApplies() ? `\n            AND ${ownerGrantFilterSql()}` : ''}\n            AND ${ownerPaymentFilterSql()}\n            AND NOT ${overdueUnreturnedSql()}\n            AND NOT ${maintenanceOverlapSql('t.id', '$4', '$3')}\n            AND ${damageHoldFilterSql()}`;
 
     // 564: optional distance filter/ordering. lat+lng+radius arrive
     // together; a partial set is a 400, like browse.
@@ -1027,7 +1146,7 @@ router.get('/public/:id', async (req, res) => {
     const holdFilter = hasModerationHold ? ' AND NOT t.moderation_hold' : '';
     // G11-A6 (D-610): a revoked/expired equipment-owner grant hides the
     // listing from the public detail read, even if is_available is on.
-    const grantFilter = ownerGrantFilterApplies() ? ` AND ${ownerGrantFilterSql()}` : '';
+    const grantFilter = `${ownerGrantFilterApplies() ? ` AND ${ownerGrantFilterSql()}` : ''} AND ${ownerPaymentFilterSql()} AND ${damageHoldFilterSql()}`;
     const result = await pool.query(
       `SELECT ${toolFields},
               ${buildUserFields(hasAvatarUrl, hasResponseTime)},
@@ -1091,6 +1210,10 @@ router.get('/me', authenticate, async (req, res) => {
       [req.user.id, limit + 1, offset]
     );
     let publicationBlocked = false;
+    // G11R-A7: activation must mirror every browse gate, so the grant
+    // check runs for admins too (browse hides a grant-less admin listing
+    // even though the capability gate lets admins create it), and the
+    // owner's email/onboarding/payment state folds in with a reason.
     try {
       const flags = require('../services/access/flags');
       if (flags.toolOwnerEnforcement() !== 'off' && !['admin', 'super_admin'].includes(req.user.role)) {
@@ -1098,6 +1221,25 @@ router.get('/me', authenticate, async (req, res) => {
         publicationBlocked = !(await access.can(req.user.id, 'tool_owner.list_equipment')).allowed;
       }
     } catch { publicationBlocked = false; }
+    let ownerState = { email_verified: true, onboarding_completed: true, owner_payment_configured: true, grant_active: true };
+    try {
+      const { rows: ownerRows } = await pool.query(
+        `SELECT u.email_verified, u.onboarding_completed,
+                EXISTS (SELECT 1 FROM owner_payment_methods opm
+                         WHERE opm.owner_id = u.id AND opm.is_active = TRUE) AS owner_payment_configured,
+                EXISTS (SELECT 1 FROM access_grants ag
+                         WHERE ag.user_id = u.id
+                           AND ag.capability = 'tool_owner.list_equipment'
+                           AND ag.status = 'active'
+                           AND (ag.expires_at IS NULL OR ag.expires_at > NOW())) AS grant_active
+           FROM users u WHERE u.id = $1`,
+        [req.user.id],
+      );
+      if (ownerRows[0]) ownerState = ownerRows[0];
+    } catch { /* keep the permissive default, like publicationBlocked above */ }
+    // Exact browse mirror: the grant filter hides grant-less listings
+    // for admins too, whatever the capability gate allowed at write time.
+    const grantAllowed = !ownerGrantFilterApplies() || ownerState.grant_active === true;
     const { computeListingReadiness } = require('../services/toolListingReadiness');
     // Group 11 item 594: safety documents ride with the owner's rows.
     // G11-A12 (D-624): the extra row fetched above is only the hasMore
@@ -1119,15 +1261,24 @@ router.get('/me', authenticate, async (req, res) => {
     } catch { safetyByTool = new Map(); }
     res.json({
       tools: pageRows.map((tool) => {
-        const activationStatus = tool.moderation_hold === true
-          ? 'blocked_hold'
-          : publicationBlocked
-            ? 'blocked_access'
-            : tool.is_available === false
-              ? 'unavailable'
-              : 'published';
+        const activation = deriveActivation({
+          tool,
+          grantAllowed,
+          emailVerified: ownerState.email_verified,
+          onboardingCompleted: ownerState.onboarding_completed,
+          paymentConfigured: ownerState.owner_payment_configured === true,
+        });
         // 552: server-computed readiness checklist for the owner dashboard.
-        return { ...tool, publication_blocked: publicationBlocked, activation_status: activationStatus, readiness: computeListingReadiness(tool), safety_documents: safetyByTool.get(tool.id) || [] };
+        // G11R-A4: readiness includes the payment-method leg.
+        return {
+          ...tool,
+          publication_blocked: publicationBlocked,
+          activation_status: activation.status,
+          activation_reason: activation.reason,
+          owner_payment_configured: ownerState.owner_payment_configured === true,
+          readiness: computeListingReadiness({ ...tool, owner_payment_configured: ownerState.owner_payment_configured === true }),
+          safety_documents: safetyByTool.get(tool.id) || [],
+        };
       }),
       hasMore,
     });
@@ -1156,15 +1307,19 @@ router.get('/identity/mine', authenticate, async (req, res) => {
   }
 });
 
+// G11R-A3/B1: every mutating route below mounts rejectImpersonated
+// after authenticate, matching the equipmentOperations subrouter. An
+// impersonated session must not move money status, accept terms,
+// acknowledge checkout, resolve a deposit, or attest as the user.
 // PAYMENT METHODS (Option C)
 // NOTE: static paths must be registered before /:toolId/* and /:id or
 // Express matches them as tool IDs and these routes are never reached.
 router.get('/payment-method', authenticate, paymentMethodController.getPaymentMethod);
-router.post('/payment-method', authenticate, paymentMethodController.setPaymentMethod);
-router.delete('/payment-method', authenticate, paymentMethodController.deletePaymentMethod);
+router.post('/payment-method', authenticate, rejectImpersonated, paymentMethodController.setPaymentMethod);
+router.delete('/payment-method', authenticate, rejectImpersonated, paymentMethodController.deletePaymentMethod);
 
 // POST /api/tool-rentals
-router.post('/', authenticate, toolOwnerCapabilityGate, upload.single('image'), validateFileUpload, async (req, res) => {
+router.post('/', authenticate, rejectImpersonated, toolOwnerCapabilityGate, upload.single('image'), validateFileUpload, async (req, res) => {
   let uploadedKey = null;
   try {
     const { payload, errors } = normalizeToolPayload(req.body);
@@ -1172,6 +1327,19 @@ router.post('/', authenticate, toolOwnerCapabilityGate, upload.single('image'), 
       return res.status(400).json({ error: 'Validation failed', code: 'validation_failed', fields: errors });
     }
     if (req.toolOwnerAccessPending) payload.is_available = false;
+    // G11R-A2/B4: stamp the listing currency forward. An explicit
+    // owner choice wins; otherwise the owner's preferred currency /
+    // country currency. Never a guessed default.
+    if (!payload.currency || !payload.timezone) {
+      const ownerRow = await pool.query(
+        'SELECT preferred_currency, country, timezone FROM users WHERE id = $1',
+        [req.user.id],
+      ).catch(() => ({ rows: [] }));
+      if (!payload.currency) payload.currency = resolveListingCurrency({ owner: ownerRow.rows[0] || null });
+      // G11R-A9: stamp the listing timezone from the owner when the
+      // listing does not carry its own; never a guessed zone.
+      if (!payload.timezone) payload.timezone = validTimezone(ownerRow.rows[0]?.timezone);
+    }
     const { hasImageGallery } = await getToolFields();
     const imageResult = hasImageGallery ? await resolveToolImageUrl(req) : { url: null, key: null };
     const imageUrl = imageResult.url;
@@ -1193,6 +1361,10 @@ router.post('/', authenticate, toolOwnerCapabilityGate, upload.single('image'), 
       'pickup_window_start', 'pickup_window_end',
       // 576/580: return window + cleaning instructions (migration 20261124023000).
       'return_window_start', 'return_window_end', 'cleaning_instructions',
+      // G11R-A2/B4: stamped listing currency (migration 20261213032000).
+      'currency',
+      // G11R-A9: listing timezone (migration 20261213033000).
+      'timezone',
     ];
     const insertValues = [
       req.user.id,
@@ -1230,6 +1402,8 @@ router.post('/', authenticate, toolOwnerCapabilityGate, upload.single('image'), 
       payload.return_window_start ?? null,
       payload.return_window_end ?? null,
       payload.cleaning_instructions ?? null,
+      payload.currency ?? null,
+      payload.timezone ?? null,
     ];
     if (hasImageGallery && imageUrl) {
       insertColumns.push('image_gallery');
@@ -1252,6 +1426,7 @@ router.post('/', authenticate, toolOwnerCapabilityGate, upload.single('image'), 
                  location_lat, location_lng,
                  pickup_window_start, pickup_window_end,
                  return_window_start, return_window_end, cleaning_instructions,
+                 currency, timezone,
                  owner_attested_at, owner_attestation_version,
                  created_at, updated_at`,
       insertValues
@@ -1284,14 +1459,14 @@ router.post('/', authenticate, toolOwnerCapabilityGate, upload.single('image'), 
 });
 
 // PUT /api/tool-rentals/:id
-router.put('/:id', authenticate, toolOwnerCapabilityGate, upload.single('image'), validateFileUpload, async (req, res) => {
+router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, upload.single('image'), validateFileUpload, async (req, res) => {
   let uploadedKey = null;
   try {
     const { id } = req.params;
 
     // Fetch existing record first (ownership check)
     const existing = await pool.query(
-      'SELECT id, is_available, moderation_hold, image_gallery, capacity_value, capacity_unit, location_lat, location_lng, pickup_window_start, pickup_window_end, return_window_start, return_window_end, deposit_amount, requires_deposit FROM tool_rentals WHERE id = $1 AND user_id = $2',
+      'SELECT id, is_available, moderation_hold, image_gallery, capacity_value, capacity_unit, location_lat, location_lng, pickup_window_start, pickup_window_end, return_window_start, return_window_end, deposit_amount, requires_deposit, currency, timezone FROM tool_rentals WHERE id = $1 AND user_id = $2',
       [id, req.user.id]
     );
     if (!existing.rows.length) {
@@ -1353,9 +1528,10 @@ router.put('/:id', authenticate, toolOwnerCapabilityGate, upload.single('image')
     // shift by two when the gallery column exists.
     const capacityBase = hasImageGallery ? 23 : 21;
     // G11-A9 (D-621): the clear set rides as the last parameter. Its
-    // index is capacityBase + 15: 6 capacity + 2 location + 2 pickup
-    // window + 2 return window + 1 cleaning + 1 id + 1 user_id.
-    const clearIndex = capacityBase + 15;
+    // index is capacityBase + 17: 6 capacity + 2 location + 2 pickup
+    // window + 2 return window + 1 cleaning + 1 currency + 1 timezone
+    // + 1 id + 1 user_id.
+    const clearIndex = capacityBase + 17;
     const capacitySetSql = `
          capacity_value = CASE WHEN $${clearIndex}::jsonb ? 'capacity_value' THEN NULL ELSE COALESCE($${capacityBase}, capacity_value) END,
          capacity_unit  = CASE WHEN $${clearIndex}::jsonb ? 'capacity_unit' THEN NULL ELSE COALESCE($${capacityBase + 1}, capacity_unit) END,
@@ -1382,7 +1558,18 @@ router.put('/:id', authenticate, toolOwnerCapabilityGate, upload.single('image')
     const cleaningBase = returnWindowBase + 2;
     const cleaningSetSql = `
          cleaning_instructions = CASE WHEN $${clearIndex}::jsonb ? 'cleaning_instructions' THEN NULL ELSE COALESCE($${cleaningBase}, cleaning_instructions) END,`;
-    const whereOffset = cleaningBase + 2; // cleaning param, then id, then user_id
+    // G11R-A2/B4: owner-editable listing currency after cleaning. An
+    // explicit blank clears it (honestly unlabeled); omitting it keeps
+    // the stamped value. Existing bookings/invoices keep their frozen
+    // currency either way.
+    const currencyBase = cleaningBase + 1;
+    const currencySetSql = `
+         currency = CASE WHEN $${clearIndex}::jsonb ? 'currency' THEN NULL ELSE COALESCE($${currencyBase}, currency) END,`;
+    // G11R-A9: listing timezone after currency, same clear semantics.
+    const timezoneBase = currencyBase + 1;
+    const timezoneSetSql = `
+         timezone = CASE WHEN $${clearIndex}::jsonb ? 'timezone' THEN NULL ELSE COALESCE($${timezoneBase}, timezone) END,`;
+    const whereOffset = timezoneBase + 2; // timezone param, then id, then user_id
 
     const result = await pool.query(
       `UPDATE tool_rentals SET
@@ -1413,6 +1600,8 @@ router.put('/:id', authenticate, toolOwnerCapabilityGate, upload.single('image')
          ${pickupWindowSetSql}
          ${returnWindowSetSql}
          ${cleaningSetSql}
+         ${currencySetSql}
+         ${timezoneSetSql}
          updated_at         = NOW()
        WHERE id = $${whereOffset - 1} AND user_id = $${whereOffset}
        RETURNING id, user_id, name, category, description,
@@ -1426,6 +1615,7 @@ router.put('/:id', authenticate, toolOwnerCapabilityGate, upload.single('image')
                  location_lat, location_lng,
                  pickup_window_start, pickup_window_end,
                  return_window_start, return_window_end, cleaning_instructions,
+                 currency, timezone,
                  owner_attested_at, owner_attestation_version,
                  created_at, updated_at`,
       [
@@ -1463,6 +1653,8 @@ router.put('/:id', authenticate, toolOwnerCapabilityGate, upload.single('image')
         payload.return_window_start ?? null,
         payload.return_window_end ?? null,
         payload.cleaning_instructions ?? null,
+        payload.currency ?? null,
+        payload.timezone ?? null,
         id,
         req.user.id,
         // G11-A9: JSON array of explicitly-cleared optional fields.
@@ -1498,7 +1690,7 @@ router.put('/:id', authenticate, toolOwnerCapabilityGate, upload.single('image')
 // (the live booking-status CHECK); completed / cancelled bookings do
 // not block. Deliberately no toolOwnerCapabilityGate here: a revoked
 // owner must still be able to remove their own listings.
-router.delete('/:id', authenticate, async (req, res) => {
+router.delete('/:id', authenticate, rejectImpersonated, async (req, res) => {
   try {
     const { rows: live } = await pool.query(
       `SELECT COUNT(*)::int AS count FROM tool_rentals_bookings
@@ -1529,59 +1721,59 @@ router.delete('/:id', authenticate, async (req, res) => {
 
 // FAVORITES
 router.get('/favorites', authenticate, toolFavoritesController.getFavorites);
-router.post('/:toolId/favorite', authenticate, toolFavoritesController.toggleFavorite);
+router.post('/:toolId/favorite', authenticate, rejectImpersonated, toolFavoritesController.toggleFavorite);
 router.get('/:toolId/is-favorited', authenticate, toolFavoritesController.isFavorited);
 
 // REVIEWS
 router.get('/:toolId/reviews', toolReviewsController.getToolReviews);
-router.post('/:toolId/review', authenticate, toolReviewsController.submitReview);
+router.post('/:toolId/review', authenticate, rejectImpersonated, toolReviewsController.submitReview);
 
 // BOOKINGS
-router.post('/bookings', authenticate, toolBookingsController.createBooking);
+router.post('/bookings', authenticate, rejectImpersonated, toolBookingsController.createBooking);
 router.get('/bookings/my', authenticate, toolBookingsController.getMyBookings);
 router.get('/bookings/owner', authenticate, toolBookingsController.getBookingsByOwner);
-router.post('/bookings/:bookingId/approve', authenticate, toolBookingsController.approveBooking);
-router.post('/bookings/:bookingId/decline', authenticate, toolBookingsController.declineBooking);
-router.post('/bookings/:bookingId/checkout-acknowledge', authenticate, toolBookingsController.acknowledgeCheckout);
+router.post('/bookings/:bookingId/approve', authenticate, rejectImpersonated, toolBookingsController.approveBooking);
+router.post('/bookings/:bookingId/decline', authenticate, rejectImpersonated, toolBookingsController.declineBooking);
+router.post('/bookings/:bookingId/checkout-acknowledge', authenticate, rejectImpersonated, toolBookingsController.acknowledgeCheckout);
 // Group 11 item 576: return reschedule (renter proposes, owner decides).
-router.post('/bookings/:bookingId/return-reschedule', authenticate, toolBookingsController.proposeReturnReschedule);
-router.post('/bookings/:bookingId/return-reschedule/approve', authenticate, toolBookingsController.approveReturnReschedule);
-router.post('/bookings/:bookingId/return-reschedule/decline', authenticate, toolBookingsController.declineReturnReschedule);
+router.post('/bookings/:bookingId/return-reschedule', authenticate, rejectImpersonated, toolBookingsController.proposeReturnReschedule);
+router.post('/bookings/:bookingId/return-reschedule/approve', authenticate, rejectImpersonated, toolBookingsController.approveReturnReschedule);
+router.post('/bookings/:bookingId/return-reschedule/decline', authenticate, rejectImpersonated, toolBookingsController.declineReturnReschedule);
 // Group 11 item 583: cancellation recovery (record-only refund agreement).
 router.get('/bookings/:bookingId/recovery', authenticate, toolBookingsController.getCancellationRecovery);
-router.post('/bookings/:bookingId/recovery/refund', authenticate, toolBookingsController.proposeRefundSettlement);
-router.post('/bookings/:bookingId/recovery/confirm', authenticate, toolBookingsController.confirmRefundSettlement);
-router.post('/bookings/:bookingId/recovery/settle', authenticate, toolBookingsController.settleRefundSettlement);
+router.post('/bookings/:bookingId/recovery/refund', authenticate, rejectImpersonated, toolBookingsController.proposeRefundSettlement);
+router.post('/bookings/:bookingId/recovery/confirm', authenticate, rejectImpersonated, toolBookingsController.confirmRefundSettlement);
+router.post('/bookings/:bookingId/recovery/settle', authenticate, rejectImpersonated, toolBookingsController.settleRefundSettlement);
 // Group 11 item 586/590: dedicated damage claim (record-only, D-257).
 router.get('/bookings/:bookingId/damage-claims', authenticate, toolRentalDisputesController.listDamageClaims);
-router.post('/bookings/:bookingId/damage-claims', authenticate, toolRentalDisputesController.fileDamageClaim);
-router.post('/bookings/:bookingId/damage-claims/:claimId/resolve', authenticate, toolRentalDisputesController.resolveDamageClaim);
-router.post('/bookings/:bookingId/damage-claims/:claimId/acknowledge', authenticate, toolRentalDisputesController.acknowledgeDamageClaim);
+router.post('/bookings/:bookingId/damage-claims', authenticate, rejectImpersonated, toolRentalDisputesController.fileDamageClaim);
+router.post('/bookings/:bookingId/damage-claims/:claimId/resolve', authenticate, rejectImpersonated, toolRentalDisputesController.resolveDamageClaim);
+router.post('/bookings/:bookingId/damage-claims/:claimId/acknowledge', authenticate, rejectImpersonated, toolRentalDisputesController.acknowledgeDamageClaim);
 // Group 11 item 589: rental-specific escalation thread.
 router.get('/bookings/:bookingId/escalations', authenticate, toolRentalDisputesController.listEscalations);
-router.post('/bookings/:bookingId/escalations', authenticate, toolRentalDisputesController.openEscalation);
-router.post('/escalations/:escalationId/messages', authenticate, toolRentalDisputesController.postEscalationMessage);
+router.post('/bookings/:bookingId/escalations', authenticate, rejectImpersonated, toolRentalDisputesController.openEscalation);
+router.post('/escalations/:escalationId/messages', authenticate, rejectImpersonated, toolRentalDisputesController.postEscalationMessage);
 // Wave 3 (589, D-569): either party accepts or disputes an admin-closed
 // escalation; a dispute reopens the thread.
-router.post('/escalations/:escalationId/acknowledge', authenticate, toolRentalDisputesController.acknowledgeEscalation);
+router.post('/escalations/:escalationId/acknowledge', authenticate, rejectImpersonated, toolRentalDisputesController.acknowledgeEscalation);
 router.get('/admin/escalations', authenticate, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminListEscalations);
 router.get('/admin/escalations/:escalationId', authenticate, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminGetEscalation);
-router.post('/admin/escalations/:escalationId/messages', authenticate, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminPostEscalationMessage);
-router.post('/admin/escalations/:escalationId/status', authenticate, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminSetEscalationStatus);
+router.post('/admin/escalations/:escalationId/messages', authenticate, rejectImpersonated, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminPostEscalationMessage);
+router.post('/admin/escalations/:escalationId/status', authenticate, rejectImpersonated, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminSetEscalationStatus);
 // Group 11 item 590: explicit acknowledgment of the missing-accessory (578)
 // and deposit (588) resolutions.
-router.post('/bookings/:bookingId/missing/:reportId/acknowledge', authenticate, toolRentalDisputesController.acknowledgeMissingResolution);
-router.post('/bookings/:bookingId/deposit/acknowledge', authenticate, toolRentalDisputesController.acknowledgeDepositResolution);
+router.post('/bookings/:bookingId/missing/:reportId/acknowledge', authenticate, rejectImpersonated, toolRentalDisputesController.acknowledgeMissingResolution);
+router.post('/bookings/:bookingId/deposit/acknowledge', authenticate, rejectImpersonated, toolRentalDisputesController.acknowledgeDepositResolution);
 // Group 11 item 591: maintenance calendar per tool.
 router.get('/:toolId/maintenance', authenticate, toolRentalDisputesController.listMaintenanceEvents);
-router.post('/:toolId/maintenance', authenticate, toolRentalDisputesController.createMaintenanceEvent);
-router.post('/:toolId/maintenance/:eventId/complete', authenticate, toolRentalDisputesController.completeMaintenanceEvent);
-router.post('/:toolId/maintenance/:eventId/cancel', authenticate, toolRentalDisputesController.cancelMaintenanceEvent);
+router.post('/:toolId/maintenance', authenticate, rejectImpersonated, toolRentalDisputesController.createMaintenanceEvent);
+router.post('/:toolId/maintenance/:eventId/complete', authenticate, rejectImpersonated, toolRentalDisputesController.completeMaintenanceEvent);
+router.post('/:toolId/maintenance/:eventId/cancel', authenticate, rejectImpersonated, toolRentalDisputesController.cancelMaintenanceEvent);
 // Group 11 item 594: safety documents per listing.
 router.get('/:toolId/safety-documents', authenticate, toolRentalDisputesController.listSafetyDocuments);
 router.get('/:toolId/safety-documents/public', toolRentalDisputesController.listPublicSafetyDocuments);
-router.post('/:toolId/safety-documents', authenticate, upload.single('document'), validateFileUpload, toolRentalDisputesController.uploadSafetyDocument);
-router.delete('/:toolId/safety-documents/:docId', authenticate, toolRentalDisputesController.deleteSafetyDocument);
+router.post('/:toolId/safety-documents', authenticate, rejectImpersonated, upload.single('document'), validateFileUpload, toolRentalDisputesController.uploadSafetyDocument);
+router.delete('/:toolId/safety-documents/:docId', authenticate, rejectImpersonated, toolRentalDisputesController.deleteSafetyDocument);
 router.get('/admin/tool-rentals/:toolId/safety-documents', authenticate, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminListSafetyDocuments);
 // Group 11 item 559: multi-photo gallery management (D-290). Owner-only,
 // server-enforced via loadOwnedToolGallery (stranger 404). Photos are
@@ -1589,7 +1781,7 @@ router.get('/admin/tool-rentals/:toolId/safety-documents', authenticate, require
 // (resolveGalleryImageFile: uploadFile/getPublicUrl, data-URL fallback
 // when no storage is configured). The first photo is the cover
 // (image_url); reorder moves the cover, removing it promotes the next.
-router.post('/:toolId/gallery', authenticate, upload.array('images', MAX_GALLERY_PHOTOS), validateFileUpload, async (req, res) => {
+router.post('/:toolId/gallery', authenticate, rejectImpersonated, upload.array('images', MAX_GALLERY_PHOTOS), validateFileUpload, async (req, res) => {
   const uploadedKeys = [];
   try {
     const { hasImageGallery } = await getToolFields();
@@ -1620,7 +1812,7 @@ router.post('/:toolId/gallery', authenticate, upload.array('images', MAX_GALLERY
     return res.status(err.status || 500).json({ error: err.status ? err.message : 'Failed to add photos' });
   }
 });
-router.put('/:toolId/gallery', authenticate, async (req, res) => {
+router.put('/:toolId/gallery', authenticate, rejectImpersonated, async (req, res) => {
   try {
     const { hasImageGallery } = await getToolFields();
     if (!hasImageGallery) return res.status(503).json({ error: 'Photo gallery is unavailable', code: 'unavailable' });
@@ -1636,7 +1828,7 @@ router.put('/:toolId/gallery', authenticate, async (req, res) => {
     return res.status(500).json({ error: 'Failed to update photos' });
   }
 });
-router.delete('/:toolId/gallery/:index', authenticate, async (req, res) => {
+router.delete('/:toolId/gallery/:index', authenticate, rejectImpersonated, async (req, res) => {
   try {
     const { hasImageGallery } = await getToolFields();
     if (!hasImageGallery) return res.status(503).json({ error: 'Photo gallery is unavailable', code: 'unavailable' });
@@ -1660,40 +1852,42 @@ router.delete('/:toolId/gallery/:index', authenticate, async (req, res) => {
 router.get('/:toolId/availability-checklist', authenticate, toolRentalDisputesController.getAvailabilityChecklist);
 // Group 11 item 600: repeat renters + follow-up notes.
 router.get('/renters/repeat', authenticate, toolRentalDisputesController.listRepeatRenters);
-router.post('/renters/followups', authenticate, toolRentalDisputesController.recordFollowup);
+router.post('/renters/followups', authenticate, rejectImpersonated, toolRentalDisputesController.recordFollowup);
 router.get('/bookings/:bookingId/receipt', authenticate, toolBookingsController.getBookingReceipt);
 router.get('/:toolId/availability', toolBookingsController.checkAvailability);
-router.put('/bookings/:bookingId', authenticate, toolBookingsController.updateBookingStatus);
+router.put('/bookings/:bookingId', authenticate, rejectImpersonated, toolBookingsController.updateBookingStatus);
 
 // ANALYTICS
-router.post('/analytics/track', authenticate, generalLimiter, toolAnalyticsController.trackEvent);
+router.post('/analytics/track', authenticate, rejectImpersonated, generalLimiter, toolAnalyticsController.trackEvent);
 router.get('/analytics/utilization', authenticate, toolAnalyticsController.getUtilization);
-router.get('/:toolId/analytics', toolAnalyticsController.getAnalytics);
-router.get('/analytics/top', toolAnalyticsController.getTopTools);
+// G11R-B15: analytics counts are the owner's, not public; /top is
+// registered before /:toolId so it is reachable at all.
+router.get('/analytics/top', authenticate, toolAnalyticsController.getTopTools);
+router.get('/:toolId/analytics', authenticate, toolAnalyticsController.getAnalytics);
 router.get('/analytics/dashboard', authenticate, toolAnalyticsController.getOwnerDashboard);
 
 // NOTIFICATIONS
 router.get('/notifications/prefs', authenticate, toolNotificationsController.getNotificationPrefs);
-router.put('/notifications/prefs', authenticate, toolNotificationsController.updateNotificationPrefs);
+router.put('/notifications/prefs', authenticate, rejectImpersonated, toolNotificationsController.updateNotificationPrefs);
 
 // INVOICES (Option C)
-router.post('/invoices', authenticate, invoiceLimiter, invoiceController.createInvoice);
+router.post('/invoices', authenticate, rejectImpersonated, invoiceLimiter, invoiceController.createInvoice);
 router.get('/invoices/:invoiceId', authenticate, invoiceController.getInvoice);
 router.get('/invoices/:invoiceId/pdf', authenticate, invoiceController.generateInvoicePDF);
-router.post('/invoices/:invoiceId/confirm-payment', authenticate, invoiceLimiter, invoiceController.confirmPayment);
-router.post('/invoices/:invoiceId/record-payment', authenticate, invoiceLimiter, invoiceController.recordPayment);
-router.post('/bookings/:bookingId/deposit/resolve', authenticate, invoiceLimiter, invoiceController.resolveDeposit);
+router.post('/invoices/:invoiceId/confirm-payment', authenticate, rejectImpersonated, invoiceLimiter, invoiceController.confirmPayment);
+router.post('/invoices/:invoiceId/record-payment', authenticate, rejectImpersonated, invoiceLimiter, invoiceController.recordPayment);
+router.post('/bookings/:bookingId/deposit/resolve', authenticate, rejectImpersonated, invoiceLimiter, invoiceController.resolveDeposit);
 
 // USER REPORTS (Option C)
-router.post('/reports', authenticate, reportLimiter, userReportController.submitReport);
+router.post('/reports', authenticate, rejectImpersonated, reportLimiter, userReportController.submitReport);
 router.get('/reports/me/submitted', authenticate, userReportController.getMyReports);
 router.get('/reports/me/against', authenticate, userReportController.getReportsAgainstMe);
 router.get('/admin/reports', authenticate, requireAdmin, requirePermission('moderate_content'), userReportController.adminGetReports);
-router.put('/admin/reports/:reportId', authenticate, requireAdmin, requirePermission('moderate_content'), userReportController.adminUpdateReportStatus);
+router.put('/admin/reports/:reportId', authenticate, rejectImpersonated, requireAdmin, requirePermission('moderate_content'), userReportController.adminUpdateReportStatus);
 
 // TERMS & CONDITIONS (Option C)
 router.get('/terms', termsController.getTerms);
-router.post('/terms/accept', authenticate, termsLimiter, termsController.acceptTerms);
+router.post('/terms/accept', authenticate, rejectImpersonated, termsLimiter, termsController.acceptTerms);
 router.get('/bookings/:bookingId/terms-status', authenticate, termsController.getBookingTermsStatus);
 
 module.exports = router;

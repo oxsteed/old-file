@@ -28,8 +28,8 @@ describe('tool booking owner lifecycle', () => {
         user: { id: 'renter-1' },
         body: {
           toolId: 'tool-1',
-          startDate: '2026-12-01',
-          endDate: '2026-12-03',
+          startDate: '2099-12-01',
+          endDate: '2099-12-03',
           renterAgreementAccepted: true,
         },
       },

@@ -1,5 +1,6 @@
 const db = require('../db');
 const logger = require('../utils/logger');
+const { stripPublicToolLocation } = require('../utils/toolRentalRules');
 
 const getFavorites = async (req, res) => {
   try {
@@ -11,7 +12,9 @@ const getFavorites = async (req, res) => {
        ORDER BY utf.created_at DESC`,
       [userId]
     );
-    res.json(result.rows);
+    // G11R-A1: favorites are a shared listing payload; exact pickup
+    // coordinates stay out until a confirmed booking reveals them.
+    res.json(result.rows.map(stripPublicToolLocation));
   } catch (err) {
     logger.error('getFavorites error', { err, userId: req.user.id });
     res.status(500).json({ error: 'Failed to load favorites' });

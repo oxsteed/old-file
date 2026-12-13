@@ -12,6 +12,7 @@ import { X, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ToolCardData, ToolCondition } from '../../types/toolDirectory';
 import { translateToolDirectoryCategory } from '../../utils/toolRentalsTaxonomy';
+import { formatRentalMoney } from '../../utils/toolRentalMoney';
 
 interface ToolCompareModalProps {
   tools: ToolCardData[];
@@ -41,21 +42,22 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
   const { t } = useTranslation();
 
   const notListed = t('toolRentalsDir.compareNotListed');
-  const money = (v: number | string | null | undefined) =>
-    v != null && Number(v) > 0 ? `$${Number(v).toFixed(0)}` : notListed;
+  // G11R-A2/B4: each listing's amounts wear its own stamped currency.
+  const money = (tool: ToolCardData, v: number | string | null | undefined) =>
+    v != null && Number(v) > 0 ? formatRentalMoney(v, tool.currency, { fractionDigits: 0 }) : notListed;
 
   const rows: { label: string; values: string[] }[] = [
     {
       label: t('toolRentalsDir.compareDailyRate'),
-      values: tools.map((tool) => `${money(tool.daily_rate)}${t('toolRentalsDir.perDay')}`),
+      values: tools.map((tool) => `${money(tool, tool.daily_rate)}${t('toolRentalsDir.perDay')}`),
     },
     {
       label: t('toolRentalsDir.compareHourlyRate'),
-      values: tools.map((tool) => (tool.hourly_rate != null && Number(tool.hourly_rate) > 0 ? money(tool.hourly_rate) : notListed)),
+      values: tools.map((tool) => (tool.hourly_rate != null && Number(tool.hourly_rate) > 0 ? money(tool, tool.hourly_rate) : notListed)),
     },
     {
       label: t('toolRentalsDir.compareDeposit'),
-      values: tools.map((tool) => (tool.requires_deposit ? money(tool.deposit_amount) : t('toolRentalsDir.noDeposit'))),
+      values: tools.map((tool) => (tool.requires_deposit ? money(tool, tool.deposit_amount) : t('toolRentalsDir.noDeposit'))),
     },
     {
       label: t('toolRentalsDir.compareCondition'),
