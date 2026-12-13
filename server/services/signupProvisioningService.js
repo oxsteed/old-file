@@ -147,6 +147,9 @@ function formatRow(row, { reviewer = null, scope = null } = {}) {
     canSetManifest: !!reviewer && ownsCase && (row.status === 'pending' || (row.status === 'approved' && !row.approved_scope)),
     canHandoff: canRoute && ['not_started', 'failed'].includes(row.issuance_status || 'not_started'),
     canReportIssuance: canRoute && row.issuance_status === 'pending',
+    // G17-B21: team attestation is owner-routed like the rest; render
+    // hint only, verifyActivationByTeam re-checks with assertCaseOwner.
+    canVerifyActivation: canRoute && row.issuance_status === 'issued' && !row.activation_verified_at,
     // Group 19 second half, items 959/960 (D-1395): the reviewer ack is
     // the case-close step, so it waits for the applicant to acknowledge
     // receipt AND for activation to be verified (by the applicant's

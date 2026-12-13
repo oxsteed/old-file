@@ -6952,7 +6952,8 @@
       "alreadyOpen": "Ya tienes una solicitud abierta para esto.",
       "alreadyGranted": "Ya tienes este acceso.",
       "grantNotExpired": "Solo un permiso que ya venció puede marcarse como vencido. Revoca un permiso activo en su lugar.",
-      "grantInvalidTransition": "Este acceso no puede hacer eso ahora. Recarga y comprueba su estado actual."
+      "grantInvalidTransition": "Este acceso no puede hacer eso ahora. Recarga y comprueba su estado actual.",
+      "grantExpired": "Este acceso superó su fecha de vencimiento y no puede restablecerse. Márquelo como vencido y conceda el acceso de nuevo mediante una nueva aprobación."
     },
     "openApplications": "Abrir solicitudes",
     "admin": {
@@ -6989,7 +6990,8 @@
           "acknowledgedLabel": "Confirmado",
           "notAcknowledged": "Aún no confirmado",
           "acknowledgeBlockedOwner": "El caso no puede confirmarse como completo hasta que el solicitante confirme la recepción.",
-          "acknowledgeBlockedActivation": "El caso no puede confirmarse como completo hasta que se verifique la activación."
+          "acknowledgeBlockedActivation": "El caso no puede confirmarse como completo hasta que se verifique la activación.",
+          "acknowledgeBlockedIssuer": "Usted informó la emisión de este caso, por lo que otro revisor debe confirmar su finalización. Transfiera el caso para cerrarlo."
         },
         "exceptions": {
           "title": "Excepciones de aprovisionamiento",
@@ -7016,7 +7018,9 @@
           "openCase": "Abrir caso",
           "closeCase": "Cerrar caso",
           "filteredEmpty": "Ningún caso de este registro coincide con ese estado de emisión.",
-          "loadFailed": "No se pudo cargar el registro de excepciones."
+          "loadFailed": "No se pudo cargar el registro de excepciones.",
+          "exceptionsTruncated": "Mostrando las {{shown}} excepciones abiertas más antiguas de {{total}}.",
+          "stalledTruncated": "Mostrando los {{shown}} casos detenidos más antiguos de {{total}}."
         },
         "manifest": {
           "title": "Alcance aprobado",
@@ -7195,7 +7199,8 @@
           "suspended": "Suspendido",
           "revoked": "Revocado",
           "expired": "Vencido"
-        }
+        },
+        "reinstateExpiredHint": "Este acceso superó su fecha de vencimiento, por lo que no puede restablecerse. Márquelo como vencido y conceda el acceso de nuevo mediante una nueva aprobación."
       },
       "policy": {
         "title": "Gestionar política",
@@ -7416,7 +7421,11 @@
         "notDuplicate": "Esa solicitud no es un duplicado de este caso.",
         "applicantInactive": "La cuenta del solicitante no está activa, por lo que esta solicitud no se puede aprobar.",
         "unknownCapability": "Este tipo de solicitud ya no está disponible, por lo que no puede aprobarse."
-      }
+      },
+      "priorityFilter": "Prioridad",
+      "sortLabel": "Ordenar",
+      "sortOldest": "Más antiguos primero",
+      "sortPriority": "Prioridad primero"
     },
     "accessRequired": "Primero necesitas un acceso aprobado.",
     "home": {
