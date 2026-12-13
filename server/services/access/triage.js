@@ -113,14 +113,61 @@ function visibleProvisioningKinds(scope) {
   return [];
 }
 
+// G17-A16: priority levels in triage order (most urgent first). The
+// reviewer queue filters and sorts on these server-side; the badge
+// alone left an urgent case behind every older standard case.
+const PRIORITY_LEVELS = Object.freeze(['urgent', 'high', 'standard', 'waiting']);
+const PRIORITY_RANK = Object.freeze({ urgent: 0, high: 1, standard: 2, waiting: 3 });
+
+/**
+ * SQL mirror of accessPriority for a row aliased `r` in access_requests,
+ * so the queue can filter and sort by the same derivation the badge
+ * renders. Keep the two in step: needs_information waits, decided rows
+ * have no level, age runs from the earlier stamp (caseAgeStart), and
+ * the 7/30 day thresholds escalate exactly as escalate() does. The
+ * capability list is interpolated from the frozen constant above, never
+ * from request input.
+ */
+function accessPriorityLevelSql(alias = 'r') {
+  const highBase = [...HIGH_BASE_CAPABILITIES].map((c) => `'${c}'`).join(', ');
+  const ageStart = `LEAST(COALESCE(${alias}.created_at, ${alias}.submitted_at),`
+    + ` COALESCE(${alias}.submitted_at, ${alias}.created_at))`;
+  const base = `(CASE WHEN ${alias}.capability IN (${highBase}) THEN 'high' ELSE 'standard' END)`;
+  return `(CASE
+    WHEN ${alias}.status = 'needs_information' THEN 'waiting'
+    WHEN ${alias}.status NOT IN ('submitted', 'in_review') THEN NULL
+    WHEN ${ageStart} <= NOW() - INTERVAL '${URGENT_DAYS} days' THEN 'urgent'
+    WHEN ${ageStart} <= NOW() - INTERVAL '${ESCALATION_DAYS} days'
+      THEN (CASE WHEN ${base} = 'high' THEN 'urgent' ELSE 'high' END)
+    ELSE ${base}
+  END)`;
+}
+
+function accessAgeStartSql(alias = 'r') {
+  return `LEAST(COALESCE(${alias}.created_at, ${alias}.submitted_at),`
+    + ` COALESCE(${alias}.submitted_at, ${alias}.created_at))`;
+}
+
+function accessPriorityRankSql(alias = 'r') {
+  const level = accessPriorityLevelSql(alias);
+  return `(CASE ${level}
+    WHEN 'urgent' THEN 0 WHEN 'high' THEN 1
+    WHEN 'standard' THEN 2 WHEN 'waiting' THEN 3 ELSE 4 END)`;
+}
+
 module.exports = {
   PROVISIONING_KINDS,
   REVIEWER_PROVISIONING_KINDS,
   ESCALATION_DAYS,
   URGENT_DAYS,
+  PRIORITY_LEVELS,
+  PRIORITY_RANK,
   ageSeconds,
   caseAgeStart,
   accessPriority,
+  accessPriorityLevelSql,
+  accessAgeStartSql,
+  accessPriorityRankSql,
   provisioningPriority,
   visibleProvisioningKinds,
 };

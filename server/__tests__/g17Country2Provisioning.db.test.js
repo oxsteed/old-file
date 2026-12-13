@@ -110,6 +110,7 @@ ddescribe('G17-B21/B22 provisioning attestation gate + tracker totals (real data
     app.use(express.json());
     app.use('/api/me', provRoutes.meRouter);
     app.use('/api/admin/signup-provisioning-requests', provRoutes.adminRouter);
+    app.use('/api/admin/access-requests', require('../routes/progressiveAccess').adminRouter);
     superAdmin = await newUser('super', { role: 'super_admin', mode: 'customer' });
     reviewer = await newUser('reviewer', { role: 'admin' });
     reviewer2 = await newUser('reviewer2', { role: 'admin' });
@@ -202,5 +203,64 @@ ddescribe('G17-B21/B22 provisioning attestation gate + tracker totals (real data
     expect(tracker.body.exceptionsTruncated).toBe(true);
     expect(tracker.body.stalledTotal).toBeGreaterThanOrEqual(1);
     expect(tracker.body.stalledTruncated).toBe(tracker.body.stalledTotal > tracker.body.stalled.length);
+  });
+
+  test('G17-A16: queue priority filter and sort run server-side with a stable cursor', async () => {
+    async function seedCase(label, capability, status, ageDays) {
+      const applicant = await newUser(label);
+      const { rows } = await pool.query(
+        `INSERT INTO access_requests
+           (applicant_id, capability, subject_type, subject_id, subject_key, status, policy_version,
+            answers, source, return_to, created_at, submitted_at)
+         VALUES ($1, $2, 'self', NULL, 'self', $3, 'test-policy-1', '{}'::jsonb, 'in_context', NULL,
+                 NOW() - ($4 || ' days')::interval, NOW() - ($4 || ' days')::interval)
+         RETURNING id`,
+        [applicant, capability, status, String(ageDays)],
+      );
+      return String(rows[0].id);
+    }
+    const urgent = await seedCase('a16-urgent', 'helper.offer_services', 'submitted', 40);
+    const standard = await seedCase('a16-standard', 'helper.offer_services', 'submitted', 0);
+    const waiting = await seedCase('a16-waiting', 'helper.offer_services', 'needs_information', 40);
+
+    const filtered = await as(superAdmin).get(
+      '/api/admin/access-requests?status=open&program=helper.offer_services&priority=urgent&limit=100',
+    );
+    expect(filtered.status).toBe(200);
+    const filteredIds = filtered.body.requests.map((r) => String(r.id));
+    expect(filteredIds).toContain(urgent);
+    expect(filteredIds).not.toContain(standard);
+    expect(filteredIds).not.toContain(waiting);
+    expect(filtered.body.requests.every((r) => r.priority && r.priority.level === 'urgent')).toBe(true);
+
+    const sorted = await as(superAdmin).get(
+      '/api/admin/access-requests?status=open&program=helper.offer_services&sort=priority&limit=100',
+    );
+    expect(sorted.status).toBe(200);
+    const sortedIds = sorted.body.requests.map((r) => String(r.id));
+    expect(sortedIds.indexOf(urgent)).toBeGreaterThanOrEqual(0);
+    expect(sortedIds.indexOf(urgent)).toBeLessThan(sortedIds.indexOf(standard));
+    expect(sortedIds.indexOf(standard)).toBeLessThan(sortedIds.indexOf(waiting));
+
+    // Priority-sorted paging: page two never repeats page one.
+    const page1 = await as(superAdmin).get(
+      '/api/admin/access-requests?status=open&program=helper.offer_services&sort=priority&limit=2',
+    );
+    expect(page1.status).toBe(200);
+    if (page1.body.nextCursor) {
+      const page2 = await as(superAdmin).get(
+        `/api/admin/access-requests?status=open&program=helper.offer_services&sort=priority&limit=2&after=${encodeURIComponent(page1.body.nextCursor)}`,
+      );
+      expect(page2.status).toBe(200);
+      const page1Ids = new Set(page1.body.requests.map((r) => String(r.id)));
+      expect(page2.body.requests.every((r) => !page1Ids.has(String(r.id)))).toBe(true);
+    }
+
+    const badPriority = await as(superAdmin).get('/api/admin/access-requests?status=open&priority=critical');
+    expect(badPriority.status).toBe(400);
+    const badSort = await as(superAdmin).get('/api/admin/access-requests?status=open&sort=newest');
+    expect(badSort.status).toBe(400);
+    const badCursor = await as(superAdmin).get('/api/admin/access-requests?status=open&sort=priority&after=not-a-cursor');
+    expect(badCursor.status).toBe(400);
   });
 });
