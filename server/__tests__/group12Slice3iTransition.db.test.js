@@ -194,6 +194,19 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
       .set('x-test-user', operator.id)
       .send({ signed_by_name: 'Franchise Fixture' })
       .expect(200);
+    // G12R-A1: PATCH launch now enforces fee/training/checklist too.
+    await db.query(
+      "UPDATE franchise_applications SET training_status = 'completed' WHERE id = $1",
+      [applicationId],
+    );
+    await db.query(
+      "UPDATE franchise_application_checklist_items SET status = 'completed' WHERE application_id = $1",
+      [applicationId],
+    );
+    await db.query(
+      'UPDATE franchise_agreements SET initial_fee_waived = TRUE WHERE application_id = $1',
+      [applicationId],
+    );
     const reviewer = await addUser('super_admin');
     await request(app)
       .post(`/api/franchise/applications/${applicationId}/readiness-review`)
@@ -285,6 +298,13 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
       ? `/api/franchise/applications/${applicationId}/handoffs`
       : `/api/franchise/my-applications/${applicationId}/handoffs`;
     return request(app).get(base).set('x-test-user', user.id);
+  }
+
+  async function acceptAs(incoming, applicationId, handoffId) {
+    return request(app)
+      .post(`/api/franchise/my-applications/${applicationId}/handoffs/${handoffId}/accept`)
+      .set('x-test-user', incoming.id)
+      .expect(200);
   }
 
   function reviewAs(admin, applicationId, handoffId, body) {
@@ -448,15 +468,16 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
         .then((res) => expect(res.body.code).toBe('handoff_decision_reason_required'));
       const rejected = await reviewAs(admin, applicationId, handoffId, { decision: 'reject', reason: 'Incoming operator is not vetted yet.' }).expect(200);
       expect(rejected.body.handoffs.handoffs[0].status).toBe('rejected');
-      // G12-B5 (D-645): the outgoing operator learns the handoff was rejected; the incoming is not told.
+      // G12R-B5: both operators learn the handoff was rejected.
       expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({
         userId: operator.id,
         type: 'franchise_handoff_decided',
         data: expect.objectContaining({ params: expect.objectContaining({ decision: 'rejected' }) }),
       }));
-      expect(sendNotification).not.toHaveBeenCalledWith(expect.objectContaining({
+      expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({
         userId: incoming.id,
         type: 'franchise_handoff_decided',
+        data: expect.objectContaining({ params: expect.objectContaining({ decision: 'rejected' }) }),
       }));
       const detail = await applicantDetail(operator, applicationId).expect(200);
       expect(detail.body.application.owner_user_id).toBe(operator.id);
@@ -496,6 +517,7 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
       );
       expect(before.rows[0].owner_user_id).toBe(operator.id);
 
+      await acceptAs(incoming, applicationId, handoffId);
       const approved = await reviewAs(admin, applicationId, handoffId, { decision: 'approve' }).expect(200);
       expect(approved.body.handoff.status).toBe('approved');
       // G12-B5 (D-645): both operators learn the handoff was approved.
@@ -579,6 +601,7 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
         .expect(201);
 
       const created = await initiateAs(operator, applicationId, { incoming_operator_id: incoming.id }).expect(201);
+      await acceptAs(incoming, applicationId, created.body.handoff.id);
       const approved = await reviewAs(admin, applicationId, created.body.handoff.id, { decision: 'approve' }).expect(200);
       expect(approved.body.handoff.status).toBe('approved');
 
@@ -707,6 +730,7 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
         .expect(201);
       const created = await initiateAs(operator, applicationId, { incoming_operator_id: incoming.id }).expect(201);
 
+      await acceptAs(incoming, applicationId, created.body.handoff.id);
       const approved = await reviewAs(admin, applicationId, created.body.handoff.id, { decision: 'approve' }).expect(200);
       const snapshot = approved.body.handoff.records_snapshot;
       expect(snapshot.exceptions).toBe(1);
@@ -947,6 +971,7 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
       expect(await grantStatus(operator.id, applicationId)).toBe('active');
       expect(await grantStatus(incoming.id, applicationId)).toBe(null);
 
+      await acceptAs(incoming, applicationId, created.body.handoff.id);
       await reviewAs(admin, applicationId, created.body.handoff.id, { decision: 'approve' }).expect(200);
       expect(await grantStatus(operator.id, applicationId)).toBe('revoked');
       expect(await grantStatus(incoming.id, applicationId)).toBe('active');
