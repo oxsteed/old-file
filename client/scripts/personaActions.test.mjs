@@ -10,6 +10,10 @@ import {
   hasPageStickyBar,
   registerStickyBar,
 } from '../src/utils/stickyBarRegistry.js';
+import {
+  EMPTY_NEEDS_ATTENTION,
+  normalizeNeedsAttention,
+} from '../src/utils/needsAttention.js';
 
 const customer = { access: { personal: ['customer'], organizations: [], locations: [] } };
 const helper = { access: { personal: ['customer', 'helper.offer_services'], organizations: [], locations: [] } };
@@ -87,6 +91,47 @@ test('last context storage is account scoped and validated', () => {
   assert.equal(personaContextForPath('/helper-dashboard'), 'helper');
   assert.equal(personaContextForPath('/restaurants/merchant'), 'restaurant');
   assert.equal(personaContextForPath('/'), null);
+});
+
+// D-2093: the aggregate payload contract. Only a positive integer
+// count with a same-app destination may take over the primary slot.
+test('needs-attention payload normalization fails closed', () => {
+  assert.deepEqual(normalizeNeedsAttention(null), EMPTY_NEEDS_ATTENTION);
+  assert.deepEqual(normalizeNeedsAttention('nope'), EMPTY_NEEDS_ATTENTION);
+  const normalized = normalizeNeedsAttention({
+    ordersRequests: { count: 3, to: '/restaurants/merchant' },
+    payment: { count: 1, to: 'https://example.com/payouts' },
+    confirmation: { count: 0, to: '/my-jobs' },
+    application: { count: 9, to: '/settings/access' },
+  });
+  assert.deepEqual(normalized.ordersRequests, { count: 3, to: '/restaurants/merchant' });
+  assert.deepEqual(normalized.payment, { count: 0, to: null });
+  assert.deepEqual(normalized.confirmation, { count: 0, to: null });
+  assert.equal('application' in normalized, false);
+  const fractional = normalizeNeedsAttention({
+    payment: { count: 1.5, to: '/helper/payouts' },
+    confirmation: { count: -1, to: '/my-jobs' },
+    ordersRequests: { count: 2, to: '//example.com' },
+  });
+  assert.deepEqual(fractional, {
+    ordersRequests: { count: 0, to: null },
+    payment: { count: 0, to: null },
+    confirmation: { count: 0, to: null },
+  });
+});
+
+test('aggregate classes feed the takeover in priority order', () => {
+  const needsAttention = {
+    ...normalizeNeedsAttention({
+      ordersRequests: { count: 0, to: '/restaurants/merchant' },
+      payment: { count: 1, to: '/helper/payouts' },
+      confirmation: { count: 2, to: '/my-jobs' },
+    }),
+    application: { count: 1, to: '/settings/access' },
+  };
+  const actions = derivePersonaActions({ projection: helper, lastContext: 'helper', needsAttention });
+  assert.equal(actions.takeover.attention, 'payment');
+  assert.equal(actions.primary.to, '/helper/payouts');
 });
 
 test('sticky registry yields while a page bar is registered', () => {

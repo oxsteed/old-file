@@ -56,6 +56,23 @@ meRouter.post('/access-requests/:id/submit', authenticate, ctrl.requireRequestsF
 meRouter.post('/access-requests/:id/resubmit', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.transition('resubmit'));
 meRouter.post('/access-requests/:id/withdraw', authenticate, ctrl.requireRequestsFlag, rejectImpersonated, writeLimiter, ctrl.transition('withdraw'));
 
+// Needs-attention aggregate (D-2093): the account-level counts behind
+// the navbar persona-button takeover (orders/requests, payment,
+// confirmation). Own-user only, completable states only, read-only.
+// Each class fails closed to zero inside the service, so this route
+// only 500s when the aggregate itself cannot be built at all; the
+// client hides the takeover on any error.
+const needsAttention = require('../services/needsAttention');
+meRouter.get('/needs-attention', authenticate, async (req, res) => {
+  try {
+    const payload = await needsAttention.getNeedsAttention(req.user.id);
+    res.set('Cache-Control', 'private, no-store');
+    return res.json(payload);
+  } catch (err) {
+    return res.status(500).json({ error: 'Could not load needs-attention counts.', code: 'needs_attention_unavailable' });
+  }
+});
+
 // Unified My applications inbox: sector applications, team invitations,
 // signup resumes, partner provisioning, credit and franchise, with one
 // canonical status vocabulary. Read-only; writes stay on existing routes.
