@@ -1,3 +1,5 @@
+import { singleRentalCurrency } from './toolRentalMoney.js';
+
 export function withinNextDays(value, days, now = Date.now()) {
   if (!value) return false;
   const timestamp = new Date(value).getTime();
@@ -23,27 +25,31 @@ export function deriveToolOwnerStats(listings = [], bookings = [], now = Date.no
     withinNextDays(booking.end_date || booking.end_at, 7, now)
   )).length;
   const thirtyDaysAgo = now - 30 * 24 * 60 * 60 * 1000;
-  const earnings30 = bookings
-    .filter((booking) => (
-      (booking.status === 'completed' || booking.status === 'paid')
-      && new Date(booking.completed_at || booking.end_date || booking.created_at).getTime() >= thirtyDaysAgo
-    ))
+  const earningsBookings = bookings.filter((booking) => (
+    (booking.status === 'completed' || booking.status === 'paid')
+    && new Date(booking.completed_at || booking.end_date || booking.created_at).getTime() >= thirtyDaysAgo
+  ));
+  const earnings30 = earningsBookings
     .reduce((sum, booking) => sum + Math.round((Number(booking.total_price) || 0) * 100), 0);
+  // G11R-A2/B4: the aggregate wears a currency only when every counted
+  // booking shares one stamped currency; otherwise it renders plain.
+  const earningsCurrency = singleRentalCurrency(earningsBookings.map((b) => b.currency));
   // G11-B14 (D-633): invoices sent but not paid are invoiced, not
   // earnings. The 30-day tile already counts only completed/paid; the
   // invoiced total (cents, like earnings30) is surfaced as a hint on
   // the earnings tile. The server counts the same way (D-574); the
   // dashboard never read its `invoiced` figure.
-  const invoiced = bookings
-    .filter((booking) => booking.status === 'invoice_sent')
+  const invoicedBookings = bookings.filter((booking) => booking.status === 'invoice_sent');
+  const invoiced = invoicedBookings
     .reduce((sum, booking) => sum + Math.round((Number(booking.total_price) || 0) * 100), 0);
+  const invoicedCurrency = singleRentalCurrency(invoicedBookings.map((b) => b.currency));
   const rated = listings.filter((listing) => listing.avg_rating != null && listing.review_count > 0);
   const reviewCount = rated.reduce((sum, listing) => sum + (Number(listing.review_count) || 0), 0);
   const avgRating = reviewCount === 0
     ? null
     : rated.reduce((sum, listing) => sum + (Number(listing.avg_rating) || 0) * (Number(listing.review_count) || 0), 0) / reviewCount;
 
-  return { activeListings, pending, upcomingPickups, upcomingReturns, earnings30, invoiced, avgRating };
+  return { activeListings, pending, upcomingPickups, upcomingReturns, earnings30, earningsCurrency, invoiced, invoicedCurrency, avgRating };
 }
 
 export function upcomingToolOwnerHandoffs(bookings = [], now = Date.now()) {

@@ -179,9 +179,9 @@ describe('invoice email localization', () => {
     expect(enText).toContain('9/15/2026');
   });
 
-  test('currency uses the invoice currency code, not a hardcoded $', () => {
+  test('currency is the invoice stamp, never the recipient preference (G11R-A2/B4)', () => {
     const eurHtml = renderInvoiceHTML(
-      fixtureInvoice({ customer_currency: 'EUR' }),
+      fixtureInvoice({ currency: 'EUR', customer_currency: 'USD' }),
       QR_STUB,
       '',
       'es'
@@ -189,26 +189,37 @@ describe('invoice email localization', () => {
     expect(eurHtml).toContain('\u20AC');
     expect(eurHtml).not.toMatch(/\$\d/);
 
-    // invoice-level currency_code wins over the customer preference
-    expect(resolveInvoiceCurrency({ currency_code: 'GHS', customer_currency: 'EUR' })).toBe('GHS');
-    expect(resolveInvoiceCurrency({ customer_currency: 'eur' })).toBe('EUR');
-    expect(resolveInvoiceCurrency({})).toBe('USD');
+    // An unstamped (legacy) invoice renders plain amounts: the
+    // recipient's preferred currency must not relabel the number.
+    const plainHtml = renderInvoiceHTML(
+      fixtureInvoice({ customer_currency: 'EUR' }),
+      QR_STUB,
+      '',
+      'es'
+    );
+    expect(plainHtml).not.toContain('\u20AC');
+    expect(plainHtml).not.toMatch(/\$\d/);
+    expect(plainHtml).toContain('75');
+
+    expect(resolveInvoiceCurrency({ currency: 'GHS', customer_currency: 'EUR' })).toBe('GHS');
+    expect(resolveInvoiceCurrency({ customer_currency: 'eur' })).toBeNull();
+    expect(resolveInvoiceCurrency({})).toBeNull();
     // garbage can never reach Intl
-    expect(resolveInvoiceCurrency({ customer_currency: 'bogus!' })).toBe('USD');
-    expect(resolveInvoiceCurrency({ customer_currency: 'US' })).toBe('USD');
+    expect(resolveInvoiceCurrency({ currency: 'bogus!' })).toBeNull();
+    expect(resolveInvoiceCurrency({ currency: 'US' })).toBeNull();
   });
 
-  test('formatInvoiceMoney falls back to $ formatting when Intl rejects the currency', () => {
-    // 'XXX' passes the regex but some runtimes render it oddly; an outright
-    // invalid-for-Intl path is exercised via a monkey-patched NumberFormat.
+  test('formatInvoiceMoney renders plain when Intl rejects the currency', () => {
     const original = Intl.NumberFormat;
     Intl.NumberFormat = function () { throw new RangeError('bad currency'); };
     try {
-      expect(formatInvoiceMoney('25.5', 'en', 'USD')).toBe('$25.50');
+      expect(formatInvoiceMoney('25.5', 'en', 'USD')).toBe('25.50 USD');
+      expect(formatInvoiceMoney('25.5', 'en', null)).toBe('25.50');
     } finally {
       Intl.NumberFormat = original;
     }
     expect(formatInvoiceMoney('25', 'en', 'USD')).toContain('$25.00');
+    expect(formatInvoiceMoney('25', 'en', null)).toBe('25.00');
   });
 
   test('payment method names are localized, brand names stay intact', () => {

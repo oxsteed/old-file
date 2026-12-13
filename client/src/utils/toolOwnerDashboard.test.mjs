@@ -22,7 +22,9 @@ test('dashboard metrics use live tool-rental statuses and fields', () => {
     upcomingPickups: 1,
     upcomingReturns: 1,
     earnings30: 0,
+    earningsCurrency: null,
     invoiced: 0,
+    invoicedCurrency: null,
     avgRating: null,
   });
 });

@@ -113,6 +113,51 @@ exports.toolRentalNotifications = {
     title: t('A deposit resolution was acknowledged', 'Se reconoció la resolución de un depósito', 'La résolution d’un dépôt a été reconnue', 'Yo rekonèt rezolisyon yon depo', 'تم الإقرار بتسوية وديعة'),
     body: t('The renter acknowledged the deposit resolution. Open the booking to review it.', 'El arrendatario reconoció la resolución del depósito. Abre la reserva para revisarla.', 'Le locataire a reconnu la résolution du dépôt. Ouvrez la réservation pour la vérifier.', 'Lokatè a rekonèt rezolisyon depo a. Louvri rezervasyon an pou revize li.', 'أقرّ المستأجر بتسوية الوديعة. افتح الحجز لمراجعتها.'),
   },
+  // G11R-B2: the renter asked to extend the rental; the owner decides.
+  tool_rental_extension_requested: {
+    title: t('A rental extension was requested', 'Se solicitó una extensión de alquiler', 'Une prolongation de location a été demandée', 'Yo mande yon ekstansyon lokasyon', 'تم طلب تمديد إيجار'),
+    body: t('The renter requested a later return date for a rental. Open the booking to decide.', 'El arrendatario solicitó una fecha de devolución posterior para un alquiler. Abre la reserva para decidir.', 'Le locataire a demandé une date de retour plus tardive pour une location. Ouvrez la réservation pour décider.', 'Lokatè a mande yon dat retou pi ta pou yon lokasyon. Louvri rezervasyon an pou deside.', 'طلب المستأجر موعد إعادة لاحقًا لإيجار. افتح الحجز لاتخاذ القرار.'),
+  },
+  // G11R-B2: the owner approved the extension.
+  tool_rental_extension_approved: {
+    title: t('Your rental extension was approved', 'Se aprobó la extensión de tu alquiler', 'Votre prolongation de location a été approuvée', 'Ekstansyon lokasyon ou a apwouve', 'تمت الموافقة على تمديد الإيجار الخاص بك'),
+    body: t('The tool owner approved your extension request. Open the booking to review the new return date.', 'El propietario aprobó tu solicitud de extensión. Abre la reserva para revisar la nueva fecha de devolución.', 'Le propriétaire a approuvé votre demande de prolongation. Ouvrez la réservation pour vérifier la nouvelle date de retour.', 'Pwopriyetè zouti a apwouve demann ekstansyon ou. Louvri rezervasyon an pou revize nouvo dat retou a.', 'وافق مالك الأداة على طلب التمديد الخاص بك. افتح الحجز لمراجعة موعد الإعادة الجديد.'),
+  },
+  // G11R-B2: the owner declined the extension.
+  tool_rental_extension_declined: {
+    title: t('Your rental extension was declined', 'Se rechazó la extensión de tu alquiler', 'Votre prolongation de location a été refusée', 'Ekstansyon lokasyon ou a refize', 'تم رفض تمديد الإيجار الخاص بك'),
+    body: t('The tool owner declined your extension request. Open the booking to review the return date.', 'El propietario rechazó tu solicitud de extensión. Abre la reserva para revisar la fecha de devolución.', 'Le propriétaire a refusé votre demande de prolongation. Ouvrez la réservation pour vérifier la date de retour.', 'Pwopriyetè zouti a refize demann ekstansyon ou. Louvri rezervasyon an pou revize dat retou a.', 'رفض مالك الأداة طلب التمديد الخاص بك. افتح الحجز لمراجعة موعد الإعادة.'),
+  },
+  // G11R-B2: a return condition report was filed.
+  tool_rental_return_report_filed: {
+    title: t('A return condition report was filed', 'Se presentó un informe de condición de devolución', 'Un rapport d’état de retour a été déposé', 'Yo depoze yon rapò kondisyon retou', 'تم تقديم تقرير حالة الإعادة'),
+    body: t('The other party filed a return condition report on a booking. Open the booking to review it.', 'La otra parte presentó un informe de condición de devolución en una reserva. Abre la reserva para revisarlo.', 'L’autre partie a déposé un rapport d’état de retour sur une réservation. Ouvrez la réservation pour le vérifier.', 'Lòt pati a depoze yon rapò kondisyon retou sou yon rezervasyon. Louvri rezervasyon an pou revize li.', 'قدّم الطرف الآخر تقرير حالة إعادة على حجز. افتح الحجز لمراجعته.'),
+  },
+  // G11R-B2: missing accessories were recorded on the return report.
+  tool_rental_missing_accessory_recorded: {
+    title: t('Missing accessories were recorded on your rental', 'Se registraron accesorios faltantes en tu alquiler', 'Des accessoires manquants ont été enregistrés sur votre location', 'Yo anrejistre akseswa ki manke sou lokasyon ou', 'تم تسجيل ملحقات مفقودة على إيجارك'),
+    body: t('A return report recorded missing accessories on a booking. Open the booking to review them.', 'Un informe de devolución registró accesorios faltantes en una reserva. Abre la reserva para revisarlos.', 'Un rapport de retour a enregistré des accessoires manquants sur une réservation. Ouvrez la réservation pour les vérifier.', 'Yon rapò retou anrejistre akseswa ki manke sou yon rezervasyon. Louvri rezervasyon an pou revize yo.', 'سجّل تقرير إعادة ملحقات مفقودة على حجز. افتح الحجز لمراجعتها.'),
+  },
+  // G11R-B2: the owner resolved the missing accessories.
+  tool_rental_missing_accessory_resolved: {
+    title: t('Missing accessories were resolved', 'Se resolvieron los accesorios faltantes', 'Les accessoires manquants ont été résolus', 'Akseswa ki manke yo rezoud', 'تمت تسوية الملحقات المفقودة'),
+    body: t('The tool owner resolved the missing accessories on a booking. Open the booking to review and acknowledge.', 'El propietario resolvió los accesorios faltantes en una reserva. Abre la reserva para revisarlo y reconocerlo.', 'Le propriétaire a résolu les accessoires manquants sur une réservation. Ouvrez la réservation pour vérifier et reconnaître.', 'Pwopriyetè zouti a rezoud akseswa ki manke yo sou yon rezervasyon. Louvri rezervasyon an pou revize epi rekonèt.', 'سوّى مالك الأداة الملحقات المفقودة على حجز. افتح الحجز للمراجعة والإقرار.'),
+  },
+  // G11R-B2: the renter acknowledged the missing-accessory resolution.
+  tool_rental_missing_accessory_acknowledged: {
+    title: t('A missing-accessory resolution was acknowledged', 'Se reconoció la resolución de accesorios faltantes', 'La résolution des accessoires manquants a été reconnue', 'Yo rekonèt rezolisyon akseswa ki manke yo', 'تم الإقرار بتسوية الملحقات المفقودة'),
+    body: t('The renter acknowledged the missing-accessory resolution. Open the booking to review it.', 'El arrendatario reconoció la resolución de accesorios faltantes. Abre la reserva para revisarla.', 'Le locataire a reconnu la résolution des accessoires manquants. Ouvrez la réservation pour la vérifier.', 'Lokatè a rekonèt rezolisyon akseswa ki manke yo. Louvri rezervasyon an pou revize li.', 'أقرّ المستأجر بتسوية الملحقات المفقودة. افتح الحجز لمراجعتها.'),
+  },
+  // G11R-B2: the renter disputed the missing-accessory resolution.
+  tool_rental_missing_accessory_disputed: {
+    title: t('A missing-accessory resolution was disputed', 'Se disputó la resolución de accesorios faltantes', 'La résolution des accessoires manquants a été contestée', 'Yo konteste rezolisyon akseswa ki manke yo', 'تم الاعتراض على تسوية الملحقات المفقودة'),
+    body: t('The renter disputed the missing-accessory resolution. Open the booking to review it.', 'El arrendatario disputó la resolución de accesorios faltantes. Abre la reserva para revisarla.', 'Le locataire a contesté la résolution des accessoires manquants. Ouvrez la réservation pour la vérifier.', 'Lokatè a konteste rezolisyon akseswa ki manke yo. Louvri rezervasyon an pou revize li.', 'اعترض المستأجر على تسوية الملحقات المفقودة. افتح الحجز لمراجعتها.'),
+  },
+  // G11R-B2: the owner completed the booking after return.
+  tool_rental_booking_completed: {
+    title: t('Your rental booking was completed', 'Se completó tu reserva de alquiler', 'Votre réservation de location a été terminée', 'Rezèvasyon lokasyon ou a fini', 'اكتمل حجز الإيجار الخاص بك'),
+    body: t('The tool owner marked the rental booking completed. Open the booking to review it.', 'El propietario marcó la reserva de alquiler como completada. Abre la reserva para revisarla.', 'Le propriétaire a marqué la réservation de location comme terminée. Ouvrez la réservation pour la vérifier.', 'Pwopriyetè zouti a make rezèvasyon lokasyon an kòm fini. Louvri rezervasyon an pou revize li.', 'وضع مالك الأداة علامة على حجز الإيجار كاكتمل. افتح الحجز لمراجعته.'),
+  },
   // G11-A5 (D-609): owner-facing copy for the payment-confirmation
   // email (sendPaymentConfirmedToOwner). Email-only: never sent
   // in-app, so it has no notifyRental call site; the renter-facing

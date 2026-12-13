@@ -823,6 +823,15 @@ const acknowledgeMissingResolution = async (req, res) => {
           WHERE report_id = $1 AND ack_status = 'pending' RETURNING *`,
         [req.params.reportId, req.user.id],
       );
+      // G11R-B2: the owner learns the resolution was acknowledged.
+      if (updated[0]) {
+        await notifyRental({
+          userId: party.booking.owner_id,
+          type: 'tool_rental_missing_accessory_acknowledged',
+          bookingId: party.booking.id,
+          eventKey: `missing-ack:${req.params.reportId}:${updated[0].acknowledged_at}`,
+        });
+      }
       return res.json({ missing: updated[0] });
     }
     const { rows: updated } = await db.query(
@@ -832,6 +841,16 @@ const acknowledgeMissingResolution = async (req, res) => {
         WHERE report_id = $1 AND ack_status = 'pending' RETURNING *`,
       [req.params.reportId, req.user.id],
     );
+    // G11R-B2: a dispute reopens the resolution; the owner must know
+    // to resolve again instead of polling the booking card.
+    if (updated[0]) {
+      await notifyRental({
+        userId: party.booking.owner_id,
+        type: 'tool_rental_missing_accessory_disputed',
+        bookingId: party.booking.id,
+        eventKey: `missing-dispute:${req.params.reportId}:${updated[0].version}`,
+      });
+    }
     return res.json({ missing: updated[0] });
   } catch (err) {
     logger.error('acknowledgeMissingResolution error', { err });

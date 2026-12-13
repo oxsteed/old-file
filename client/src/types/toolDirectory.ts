@@ -298,6 +298,9 @@ export interface ToolCardData {
   category: string;
   description?: string | null;
   daily_rate: number;
+  // G11R-A2/B4: stamped listing currency; null = priced before
+  // currency existed, render the amount without a symbol claim.
+  currency?: string | null;
   hourly_rate?: number | null;
   weekly_rate?: number | null;
   monthly_rate?: number | null;

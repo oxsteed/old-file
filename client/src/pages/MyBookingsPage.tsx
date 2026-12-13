@@ -15,7 +15,7 @@ import { receiptsApi } from '../api/receipts';
 import BookingParticipantView from '../components/booking/BookingParticipantView';
 import BookingRescheduleBox from '../components/calendar/BookingRescheduleBox';
 import { prefillBookingDraft } from '../components/booking/BookingFlow';
-import { Calendar, MapPin, User, DollarSign, AlertCircle, Loader, FileText, Flag, Clock, CheckCircle, XCircle, Briefcase, Wrench, Receipt } from 'lucide-react';
+import { Calendar, MapPin, User, AlertCircle, Loader, FileText, Flag, Clock, CheckCircle, XCircle, Briefcase, Wrench, Receipt } from 'lucide-react';
 import toast from 'react-hot-toast';
 import InvoiceModal from '../components/InvoiceModal';
 import TermsAcceptanceModal from '../components/TermsAcceptanceModal';
@@ -25,6 +25,7 @@ import { buildBookingSupportHandoff } from '../components/helperProfile/chat/sup
 // Groups 5-6 item 225: customer service-issue reports on business visits.
 import MyBusinessVisits from '../components/businessHub/g56/MyBusinessVisits';
 import MyFormerWorkplaces from '../components/businessHub/g56/MyFormerWorkplaces';
+import { formatRentalMoney } from '../utils/toolRentalMoney';
 
 function formatTime(hhmm: string | null | undefined, locale: string): string {
   if (!hhmm) return '';
@@ -76,6 +77,8 @@ interface Booking {
   start_date: string;
   end_date: string;
   total_price: number;
+  // G11R-A2/B4: currency frozen at booking time; null = unstamped.
+  currency?: string | null;
   status: 'pending' | 'invoice_sent' | 'payment_confirmed' | 'returned' | 'cancelled' | 'completed' | 'expired';
   created_at: string;
   name?: string;
@@ -119,6 +122,7 @@ interface Booking {
   invoice_number?: string | null;
   invoice_status?: string | null;
   invoice_total_amount?: number | string | null;
+  invoice_currency?: string | null;
   payment_proof_reference?: string | null;
   payment_proof_amount?: number | string | null;
   payment_proof_submitted_at?: string | null;
@@ -405,8 +409,8 @@ const MyBookingsPageContent = () => {
       const agreed = booking.agreed_damage_amount != null ? Number(booking.agreed_damage_amount) : null;
       if (agreed != null && Number(amountText) !== agreed) {
         const ok = window.confirm(t('toolRentals.depositWithholdDiffers', {
-          agreed: agreed.toFixed(2),
-          amount: Number(amountText).toFixed(2),
+          agreed: formatRentalMoney(agreed, booking.currency),
+          amount: formatRentalMoney(amountText, booking.currency),
         }));
         if (!ok) return;
       }
@@ -829,7 +833,7 @@ const MyBookingsPageContent = () => {
         {recovery ? (
           <div>
             <p>
-              {t('toolRentals.recoveryAmount') || 'Refund'}: ${Number(recovery.refund_amount || 0).toFixed(2)}
+              {t('toolRentals.recoveryAmount') || 'Refund'}: {formatRentalMoney(recovery.refund_amount || 0, booking.currency)}
               {' · '}
               {t(`toolRentals.recoveryDirection_${recovery.refund_direction}`) || recovery.refund_direction}
               {' · '}
@@ -942,7 +946,7 @@ const MyBookingsPageContent = () => {
               {alternatives.map((alt: any) => (
                 <li key={alt.id}>
                   <Link to={`/tool-rentals/${alt.id}`}>
-                    {alt.name} · ${Number(alt.daily_rate).toFixed(2)}/day
+                    {alt.name} · {formatRentalMoney(alt.daily_rate, alt.currency)}/day
                     {alt.distance_miles != null ? ` · ${Number(alt.distance_miles).toFixed(1)} mi` : ''}
                   </Link>
                 </li>
@@ -988,12 +992,12 @@ const MyBookingsPageContent = () => {
           {fulfillment && (
             <div><dt>{t('toolRentals.receiptFulfillment') || 'How you get it'}</dt><dd>{t(`toolRentals.receiptFulfillment_${fulfillment}`) || fulfillment}</dd></div>
           )}
-          <div><dt>{t('toolRentals.receiptTotal') || 'Total'}</dt><dd>${Number(booking.total_price || 0).toFixed(2)}</dd></div>
+          <div><dt>{t('toolRentals.receiptTotal') || 'Total'}</dt><dd>{formatRentalMoney(booking.total_price || 0, receipt.booking?.currency ?? booking.currency)}</dd></div>
           {(Number(receipt.invoice?.deposit_amount || 0) > 0 || Number(booking.deposit_amount || 0) > 0) && (
             <div>
               <dt>{t('toolRentals.receiptDeposit') || 'Deposit'}</dt>
               <dd>
-                ${Number(receipt.invoice?.deposit_amount ?? booking.deposit_amount ?? 0).toFixed(2)}
+                {formatRentalMoney(receipt.invoice?.deposit_amount ?? booking.deposit_amount ?? 0, receipt.invoice?.currency ?? booking.currency)}
                 {booking.deposit_status && booking.deposit_status !== 'none' && (
                   <> · {t(`toolRentals.depositStatus_${booking.deposit_status}`) || booking.deposit_status}</>
                 )}
@@ -1017,7 +1021,7 @@ const MyBookingsPageContent = () => {
             <dd>
               {receipt.invoice ? (
                 <>
-                  {receipt.invoice.invoice_number} · {receipt.invoice.status} · ${Number(receipt.invoice.total_amount || 0).toFixed(2)}
+                  {receipt.invoice.invoice_number} · {receipt.invoice.status} · {formatRentalMoney(receipt.invoice.total_amount || 0, receipt.invoice.currency ?? booking.currency)}
                   {' '}
                   <button
                     type="button"
@@ -1028,7 +1032,7 @@ const MyBookingsPageContent = () => {
                   </button>
                   {receipt.invoice.payment_proof_reference && (
                     <div>
-                      {t('toolRentals.paymentProofLabel', { reference: receipt.invoice.payment_proof_reference, amount: Number(receipt.invoice.payment_proof_amount || 0).toFixed(2) })}
+                      {t('toolRentals.paymentProofLabel', { reference: receipt.invoice.payment_proof_reference, amount: formatRentalMoney(receipt.invoice.payment_proof_amount || 0, receipt.invoice.currency ?? booking.currency) })}
                     </div>
                   )}
                 </>
@@ -1137,7 +1141,7 @@ const MyBookingsPageContent = () => {
       <div className="booking-card-payment" data-testid={`booking-payment-${booking.id}`}>
         <h4>{t('toolRentals.paymentTitle') || 'Payment'}</h4>
         <p className="booking-card-note">
-          {t('toolRentals.paymentInvoiceLine', { number: booking.invoice_number || '', amount: Number(booking.invoice_total_amount || 0).toFixed(2) })}
+          {t('toolRentals.paymentInvoiceLine', { number: booking.invoice_number || '', amount: formatRentalMoney(booking.invoice_total_amount || 0, booking.invoice_currency ?? booking.currency) })}
         </p>
         {/* TR-01 (D-1629): the renter pays the owner directly off-platform;
             OxSteed holds nothing. Shown in both renter states (before and
@@ -1174,7 +1178,7 @@ const MyBookingsPageContent = () => {
           <p className="booking-card-note">
             {t('toolRentals.paymentWaitingOwner') || 'Payment recorded. Waiting for the owner to confirm receipt.'}
             {' '}
-            {t('toolRentals.paymentProofLabel', { reference: booking.payment_proof_reference || '', amount: Number(booking.payment_proof_amount || 0).toFixed(2) })}
+            {t('toolRentals.paymentProofLabel', { reference: booking.payment_proof_reference || '', amount: formatRentalMoney(booking.payment_proof_amount || 0, booking.invoice_currency ?? booking.currency) })}
           </p>
         )}
         {isOwner && !proofRecorded && (
@@ -1183,7 +1187,7 @@ const MyBookingsPageContent = () => {
         {isOwner && proofRecorded && (
           <div>
             <p className="booking-card-note">
-              {t('toolRentals.paymentProofLabel', { reference: booking.payment_proof_reference || '', amount: Number(booking.payment_proof_amount || 0).toFixed(2) })}
+              {t('toolRentals.paymentProofLabel', { reference: booking.payment_proof_reference || '', amount: formatRentalMoney(booking.payment_proof_amount || 0, booking.invoice_currency ?? booking.currency) })}
             </p>
             <div className="booking-card-actions">
               <button type="button" onClick={() => handleConfirmInvoicePayment(booking)} className="booking-action-btn booking-action-approve" data-track="ui.5655b990ea.24" data-track-private>
@@ -1208,8 +1212,7 @@ const MyBookingsPageContent = () => {
           </span>
         </div>
         <div className="booking-card-price">
-          <DollarSign className="w-4 h-4" />
-          <span>${booking.total_price?.toFixed(2) || '0.00'}</span>
+          <span>{formatRentalMoney(booking.total_price || 0, booking.currency)}</span>
         </div>
       </div>
 
@@ -1355,18 +1358,18 @@ const MyBookingsPageContent = () => {
       {Number(booking.deposit_amount || 0) > 0 && booking.deposit_status && booking.deposit_status !== 'none' && (
         <div className="booking-card-deposit" data-testid="booking-deposit">
           <span>
-            {t('toolRentals.depositLine', { amount: Number(booking.deposit_amount).toFixed(2) })}
+            {t('toolRentals.depositLine', { amount: formatRentalMoney(booking.deposit_amount, booking.currency) })}
             {' · '}
             {t(`toolRentals.depositStatus_${booking.deposit_status}`)}
           </span>
           {booking.deposit_withheld_amount != null && Number(booking.deposit_withheld_amount) > 0 && (
-            <p>{t('toolRentals.depositWithheldDetail', { amount: Number(booking.deposit_withheld_amount).toFixed(2), reason: booking.deposit_resolution_note || '' })}</p>
+            <p>{t('toolRentals.depositWithheldDetail', { amount: formatRentalMoney(booking.deposit_withheld_amount, booking.currency), reason: booking.deposit_resolution_note || '' })}</p>
           )}
           {/* G11-B8 (D-628): the agreed damage amount sits next to the
               deposit, so the owner sees what was agreed before choosing
               how much to withhold. */}
           {booking.agreed_damage_amount != null && (
-            <p>{t('toolRentals.depositAgreedAmount', { amount: Number(booking.agreed_damage_amount).toFixed(2) })}</p>
+            <p>{t('toolRentals.depositAgreedAmount', { amount: formatRentalMoney(booking.agreed_damage_amount, booking.currency) })}</p>
           )}
           {isOwner && booking.deposit_status === 'held' && ['returned', 'completed', 'cancelled'].includes(booking.status) && (
             <div className="booking-card-actions">

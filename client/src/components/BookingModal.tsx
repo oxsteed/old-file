@@ -6,6 +6,7 @@ import { toolRentalsApi } from '../api/toolRentals';
 import toast from 'react-hot-toast';
 import './BookingModal.css';
 import { toolRentalDatesOverlap } from '../utils/toolRentalDates';
+import { formatRentalMoney } from '../utils/toolRentalMoney';
 import ToolRentalCalendar from './ToolRentalCalendar';
 
 interface BookingModalProps {
@@ -13,6 +14,7 @@ interface BookingModalProps {
     id: number;
     name: string;
     daily_rate: number;
+    currency?: string | null;
     deposit_amount?: number;
     requires_deposit?: boolean;
     replacement_value?: number;
@@ -53,7 +55,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
   const [returnTime, setReturnTime] = useState('');
   // Group 11 item 584: replacement suggestions when the requested dates
   // are already booked.
-  const [alternatives, setAlternatives] = useState<Array<{ id: number; name: string; daily_rate: number; distance_miles?: number | null }>>([]);
+  const [alternatives, setAlternatives] = useState<Array<{ id: number; name: string; daily_rate: number; currency?: string | null; distance_miles?: number | null }>>([]);
   const [alternativesLoading, setAlternativesLoading] = useState(false);
   // Group 11 item 594: safety documents the owner uploaded for this
   // listing, shown to the renter before booking.
@@ -430,7 +432,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
                   {alternatives.map((alt) => (
                     <li key={alt.id}>
                       <Link to={`/tool-rentals/${alt.id}`} onClick={onClose} data-track="ui.043dee9378.7">
-                        {alt.name} · ${Number(alt.daily_rate).toFixed(2)}/day
+                        {alt.name} · {formatRentalMoney(alt.daily_rate, alt.currency)}/day
                         {alt.distance_miles != null ? ` · ${Number(alt.distance_miles).toFixed(1)} mi` : ''}
                       </Link>
                     </li>
@@ -445,16 +447,16 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
               <div className="booking-price-summary">
                 <div className="booking-price-row">
                   <span>{t('toolRentals.days', { count: days })}</span>
-                  <span>${(days * tool.daily_rate).toFixed(2)}</span>
+                  <span>{formatRentalMoney(days * tool.daily_rate, tool.currency)}</span>
                 </div>
                 <div className="booking-price-row booking-total">
                   <span>{t('toolRentals.totalPrice')}</span>
-                  <span className="booking-total-amount">${totalPrice.toFixed(2)}</span>
+                  <span className="booking-total-amount">{formatRentalMoney(totalPrice, tool.currency)}</span>
                 </div>
                 {tool.requires_deposit && (
                   <div className="booking-price-row">
                     <span>{t('toolRentals.depositLabel')}</span>
-                    <span>${Number(tool.deposit_amount || 0).toFixed(2)}</span>
+                    <span>{formatRentalMoney(tool.deposit_amount || 0, tool.currency)}</span>
                   </div>
                 )}
               </div>
@@ -477,7 +479,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
                 <div className="booking-peer-tool-snapshot">
                   {tool.brand || tool.model ? <p><strong>{t('toolRentals.makeModel')}:</strong> {[tool.brand, tool.model].filter(Boolean).join(' ')}</p> : null}
                   {tool.condition ? <p><strong>{t('toolRentals.condition')}:</strong> {tool.condition}</p> : null}
-                  {tool.replacement_value ? <p><strong>{t('toolRentals.replacementValue')}:</strong> ${Number(tool.replacement_value).toFixed(2)}</p> : null}
+                  {tool.replacement_value ? <p><strong>{t('toolRentals.replacementValue')}:</strong> {formatRentalMoney(tool.replacement_value, tool.currency)}</p> : null}
                   {tool.owner_rules ? <p><strong>{t('toolRentals.ownerRules')}:</strong> {tool.owner_rules}</p> : null}
                 </div>
               )}

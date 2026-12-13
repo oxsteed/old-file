@@ -89,12 +89,16 @@ function buildAgreementSnapshot(tool, { startDate, endDate, rentalDays, totalPri
       // Group 11 item 580: the cleaning instructions as written at
       // booking time, frozen so later owner edits do not rewrite history.
       cleaningInstructions: tool.cleaning_instructions || null,
+      // G11R-A2/B4: the listing currency frozen with the agreement
+      // (null on listings priced before currency was stamped).
+      currency: tool.currency || null,
     },
     rental: {
       startDate,
       endDate,
       rentalDays,
       dailyRate: Number(tool.daily_rate),
+      currency: tool.currency || null,
       totalPrice,
       fulfillment: fulfillment || 'pickup',
       // Group 11 item 574: the pickup time-of-day, frozen with the rest
@@ -187,7 +191,7 @@ const createBooking = async (req, res, next) => {
               tr.is_available, tr.moderation_hold, tr.pickup_only, tr.delivery_available,
               tr.accessories, tr.condition_checklist, tr.equipment_version,
               tr.pickup_window_start, tr.pickup_window_end,
-              tr.return_window_start, tr.return_window_end, tr.cleaning_instructions,
+              tr.return_window_start, tr.return_window_end, tr.cleaning_instructions, tr.currency,
               EXISTS (SELECT 1 FROM owner_payment_methods opm
                        WHERE opm.owner_id = tr.user_id AND opm.is_active = TRUE) AS owner_payment_configured
          FROM tool_rentals tr
@@ -335,10 +339,11 @@ const createBooking = async (req, res, next) => {
     const booking = await client.query(
       `INSERT INTO tool_rentals_bookings
          (tool_id, customer_id, owner_id, start_date, end_date, total_price,
-          agreement_snapshot, renter_acknowledged_at, renter_agreement_version, pickup_time, return_time)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), $8, $9, $10)
+          agreement_snapshot, renter_acknowledged_at, renter_agreement_version, pickup_time, return_time,
+          currency)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), $8, $9, $10, $11)
        RETURNING *`,
-      [toolId, userId, ownerId, startDate, endDate, totalPrice, agreementSnapshot, TOOL_RENTAL_AGREEMENT_VERSION, pickupTime, returnTime]
+      [toolId, userId, ownerId, startDate, endDate, totalPrice, agreementSnapshot, TOOL_RENTAL_AGREEMENT_VERSION, pickupTime, returnTime, listedTool.currency || null]
     );
 
     // 569 (D-570): the renter ticked the agreement checkbox to book
@@ -405,7 +410,7 @@ const getMyBookings = async (req, res, next) => {
               tr.location_city AS pickup_location_city, tr.location_state AS pickup_location_state,
               tr.location_lat AS pickup_location_lat, tr.location_lng AS pickup_location_lng,
               inv.id AS invoice_id, inv.invoice_number, inv.status AS invoice_status,
-              inv.total_amount AS invoice_total_amount,
+              inv.total_amount AS invoice_total_amount, inv.currency AS invoice_currency,
               inv.payment_proof_reference, inv.payment_proof_amount, inv.payment_proof_submitted_at,
               -- G11-B8 (D-628): the latest resolved damage claim's agreed
               -- amount, so the deposit section can show what was agreed
@@ -468,7 +473,7 @@ const getBookingsByOwner = async (req, res, next) => {
               tr.location_city AS pickup_location_city, tr.location_state AS pickup_location_state,
               tr.location_lat AS pickup_location_lat, tr.location_lng AS pickup_location_lng,
               inv.id AS invoice_id, inv.invoice_number, inv.status AS invoice_status,
-              inv.total_amount AS invoice_total_amount,
+              inv.total_amount AS invoice_total_amount, inv.currency AS invoice_currency,
               inv.payment_proof_reference, inv.payment_proof_amount, inv.payment_proof_submitted_at,
               -- G11-B8 (D-628): latest resolved damage claim's agreed
               -- amount, mirrored from getMyBookings.
@@ -635,6 +640,12 @@ const updateBookingStatus = async (req, res, next) => {
       await notifyRentalCounterparty({
         booking, actorId: userId, type: 'tool_rental_return_marked', eventKey: `returned:${bookingId}`,
       });
+    } else if (status === 'completed') {
+      // G11R-B2: completion was silent; the renter learns the rental
+      // is closed without polling the booking card.
+      await notifyRentalCounterparty({
+        booking, actorId: userId, type: 'tool_rental_booking_completed', eventKey: `completed:${bookingId}`,
+      });
     }
 
     res.json(updatedBooking);
@@ -758,7 +769,7 @@ const getBookingReceipt = async (req, res, next) => {
     const bookingResult = await db.query(
       `SELECT b.*, tr.name AS tool_name, tr.category AS tool_category,
               tr.brand AS tool_brand, tr.model AS tool_model,
-              tr.condition AS tool_condition, tr.daily_rate AS tool_daily_rate,
+              tr.condition AS tool_condition, tr.daily_rate AS tool_daily_rate, tr.currency AS tool_currency,
               tr.replacement_value AS tool_replacement_value,
               tr.location_city AS pickup_location_city, tr.location_state AS pickup_location_state,
               tr.location_lat AS pickup_location_lat, tr.location_lng AS pickup_location_lng,
@@ -794,7 +805,7 @@ const getBookingReceipt = async (req, res, next) => {
     });
     terms.bothAccepted = terms.customerAccepted && terms.ownerAccepted;
     const invoiceResult = await db.query(
-      `SELECT id, invoice_number, status, total_amount, rental_amount, deposit_amount, created_at,
+      `SELECT id, invoice_number, status, total_amount, rental_amount, deposit_amount, currency, created_at,
               payment_proof_reference, payment_proof_amount, payment_proof_submitted_at
          FROM tool_rental_invoices WHERE booking_id = $1`,
       [bookingId]
@@ -809,6 +820,7 @@ const getBookingReceipt = async (req, res, next) => {
         model: booking.tool_model,
         condition: booking.tool_condition,
         daily_rate: booking.tool_daily_rate,
+        currency: booking.tool_currency || null,
         replacement_value: booking.tool_replacement_value,
       },
       terms,

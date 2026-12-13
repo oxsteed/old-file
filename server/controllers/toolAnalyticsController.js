@@ -1,5 +1,6 @@
 const db = require('../db');
 const logger = require('../utils/logger');
+const { singleAggregateCurrency } = require('../utils/toolRentalCurrency');
 
 const PUBLIC_EVENT_TYPES = new Set(['view', 'favorite', 'inquire', 'book', 'review']);
 
@@ -161,7 +162,7 @@ const getOwnerDashboard = async (req, res) => {
 
     // Fetch owner's tools
     const toolsResult = await db.query(
-      `SELECT id, name, daily_rate FROM tool_rentals WHERE user_id = $1`,
+      `SELECT id, name, daily_rate, currency FROM tool_rentals WHERE user_id = $1`,
       [userId]
     );
     const tools = toolsResult.rows;
@@ -175,6 +176,9 @@ const getOwnerDashboard = async (req, res) => {
         totalBookings: 0,
         completedBookings: 0,
         totalRevenue: 0,
+        totalInvoiced: 0,
+        revenueCurrency: null,
+        invoicedCurrency: null,
         averageRating: 0,
         monthlyRevenue: [],
         toolMetrics: []
@@ -207,7 +211,13 @@ const getOwnerDashboard = async (req, res) => {
          COUNT(*) as total,
          SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed,
          SUM(CASE WHEN status IN ('payment_confirmed', 'returned', 'completed') THEN total_price ELSE 0 END) as revenue,
-         SUM(CASE WHEN status = 'invoice_sent' THEN total_price ELSE 0 END) as invoiced
+         SUM(CASE WHEN status = 'invoice_sent' THEN total_price ELSE 0 END) as invoiced,
+         -- G11R-A2/B4: an aggregate may wear a currency label only when
+         -- every counted booking shares one stamped currency.
+         ARRAY_AGG(DISTINCT currency) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed')) as revenue_currencies,
+         COUNT(*) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed') AND currency IS NULL) as revenue_unstamped,
+         ARRAY_AGG(DISTINCT currency) FILTER (WHERE status = 'invoice_sent') as invoiced_currencies,
+         COUNT(*) FILTER (WHERE status = 'invoice_sent' AND currency IS NULL) as invoiced_unstamped
        FROM tool_rentals_bookings
        WHERE tool_id = ANY($1)`,
       [toolIds]
@@ -228,6 +238,8 @@ const getOwnerDashboard = async (req, res) => {
          DATE_TRUNC('month', COALESCE(payment_confirmed_at, created_at))::date as month,
          SUM(CASE WHEN status IN ('payment_confirmed', 'returned', 'completed') THEN total_price ELSE 0 END) as revenue,
          SUM(CASE WHEN status = 'invoice_sent' THEN total_price ELSE 0 END) as invoiced,
+         ARRAY_AGG(DISTINCT currency) as currencies,
+         COUNT(*) FILTER (WHERE currency IS NULL) as unstamped,
          COUNT(*) as bookings
        FROM tool_rentals_bookings
        WHERE tool_id = ANY($1) AND status IN ('invoice_sent', 'payment_confirmed', 'returned', 'completed')
@@ -253,7 +265,11 @@ const getOwnerDashboard = async (req, res) => {
                 COUNT(*) AS inquiries,
                 COUNT(*) FILTER (WHERE status = 'completed') AS completed_bookings,
                 COALESCE(SUM(total_price) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed')), 0) AS total_revenue,
-                COALESCE(SUM(total_price) FILTER (WHERE status = 'invoice_sent'), 0) AS total_invoiced
+                COALESCE(SUM(total_price) FILTER (WHERE status = 'invoice_sent'), 0) AS total_invoiced,
+                ARRAY_AGG(DISTINCT currency) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed')) AS revenue_currencies,
+                COUNT(*) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed') AND currency IS NULL) AS revenue_unstamped,
+                ARRAY_AGG(DISTINCT currency) FILTER (WHERE status = 'invoice_sent') AS invoiced_currencies,
+                COUNT(*) FILTER (WHERE status = 'invoice_sent' AND currency IS NULL) AS invoiced_unstamped
            FROM tool_rentals_bookings
           WHERE tool_id = ANY($1)
           GROUP BY tool_id
@@ -266,12 +282,15 @@ const getOwnerDashboard = async (req, res) => {
        )
        SELECT tr.id,
               tr.name,
+              tr.currency,
               COALESCE(a.views, 0) AS views,
               COALESCE(a.favorites, 0) AS favorites,
               COALESCE(b.inquiries, 0) AS inquiries,
               COALESCE(b.completed_bookings, 0) AS completed_bookings,
               COALESCE(b.total_revenue, 0) AS total_revenue,
               COALESCE(b.total_invoiced, 0) AS total_invoiced,
+              b.revenue_currencies, b.revenue_unstamped,
+              b.invoiced_currencies, b.invoiced_unstamped,
               COALESCE(r.avg_rating, 0) AS avg_rating
          FROM tool_rentals tr
          LEFT JOIN analytics a ON tr.id = a.tool_id
@@ -290,8 +309,31 @@ const getOwnerDashboard = async (req, res) => {
       completedBookings: parseInt(bookingStats.completed) || 0,
       totalRevenue: parseFloat(bookingStats.revenue) || 0,
       totalInvoiced: parseFloat(bookingStats.invoiced) || 0,
-      monthlyRevenue: monthlyResult.rows,
-      toolMetrics: toolMetricsResult.rows
+      revenueCurrency: Number(bookingStats.revenue_unstamped) > 0
+        ? null
+        : singleAggregateCurrency(bookingStats.revenue_currencies || []),
+      invoicedCurrency: Number(bookingStats.invoiced_unstamped) > 0
+        ? null
+        : singleAggregateCurrency(bookingStats.invoiced_currencies || []),
+      monthlyRevenue: monthlyResult.rows.map((row) => ({
+        ...row,
+        currency: Number(row.unstamped) > 0 ? null : singleAggregateCurrency(row.currencies || []),
+        currencies: undefined,
+        unstamped: undefined,
+      })),
+      toolMetrics: toolMetricsResult.rows.map((row) => ({
+        ...row,
+        revenue_currency: Number(row.revenue_unstamped) > 0
+          ? null
+          : singleAggregateCurrency(row.revenue_currencies || []),
+        invoiced_currency: Number(row.invoiced_unstamped) > 0
+          ? null
+          : singleAggregateCurrency(row.invoiced_currencies || []),
+        revenue_currencies: undefined,
+        revenue_unstamped: undefined,
+        invoiced_currencies: undefined,
+        invoiced_unstamped: undefined,
+      }))
     });
   } catch (err) {
     logger.error('getOwnerDashboard error', { err });

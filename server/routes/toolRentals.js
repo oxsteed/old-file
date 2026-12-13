@@ -14,6 +14,7 @@ const { toolOwnerCapabilityGate } = require('../middleware/requireAccess');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { stripPublicToolLocation, deriveActivation, expireStalePendingBookings, notifyExpiredBookings } = require('../utils/toolRentalRules');
+const { parseExplicitCurrency, resolveListingCurrency } = require('../utils/toolRentalCurrency');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const { generalLimiter, invoiceLimiter, reportLimiter, termsLimiter } = require('../middleware/rateLimiter');
@@ -69,7 +70,7 @@ async function getToolFields() {
          AND column_name IN ('avg_rating', 'review_count', 'image_gallery', 'location_lat', 'location_lng', 'moderation_hold',
            'capacity_value', 'capacity_unit', 'weight_kg', 'size_length_cm', 'size_width_cm', 'size_height_cm',
            'pickup_window_start', 'pickup_window_end',
-           'return_window_start', 'return_window_end', 'cleaning_instructions')
+           'return_window_start', 'return_window_end', 'cleaning_instructions', 'currency')
     `);
     const tr = new Set(trCols.map(r => r.column_name));
 
@@ -106,6 +107,9 @@ async function getToolFields() {
       tr.has('return_window_start') ? 't.return_window_start' : 'NULL::time AS return_window_start',
       tr.has('return_window_end') ? 't.return_window_end' : 'NULL::time AS return_window_end',
       tr.has('cleaning_instructions') ? 't.cleaning_instructions' : 'NULL AS cleaning_instructions',
+      // G11R-A2/B4: the listing's stamped currency (NULL on listings
+      // priced before the column existed; never guessed).
+      tr.has('currency') ? 't.currency' : 'NULL AS currency',
     ].join(',\n  ');
 
     // Store which optional users columns are safe to select
@@ -122,7 +126,7 @@ async function getToolFields() {
     };
   } catch {
     _resolvedFields = {
-      toolFields: `${TOOL_FIELDS_BASE},\n  0 AS avg_rating, 0 AS review_count, NULL AS image_url, NULL::text[] AS image_gallery, NULL::numeric AS location_lat, NULL::numeric AS location_lng, NULL::numeric AS capacity_value, NULL AS capacity_unit, NULL::numeric AS weight_kg, NULL::numeric AS size_length_cm, NULL::numeric AS size_width_cm, NULL::numeric AS size_height_cm, NULL::time AS pickup_window_start, NULL::time AS pickup_window_end, NULL::time AS return_window_start, NULL::time AS return_window_end, NULL AS cleaning_instructions`,
+      toolFields: `${TOOL_FIELDS_BASE},\n  0 AS avg_rating, 0 AS review_count, NULL AS image_url, NULL::text[] AS image_gallery, NULL::numeric AS location_lat, NULL::numeric AS location_lng, NULL::numeric AS capacity_value, NULL AS capacity_unit, NULL::numeric AS weight_kg, NULL::numeric AS size_length_cm, NULL::numeric AS size_width_cm, NULL::numeric AS size_height_cm, NULL::time AS pickup_window_start, NULL::time AS pickup_window_end, NULL::time AS return_window_start, NULL::time AS return_window_end, NULL AS cleaning_instructions, NULL AS currency`,
       ownerRatingExpr: '0',
       hasAvatarUrl: false,
       hasResponseTime: false,
@@ -480,6 +484,7 @@ function normalizeToolPayload(body, { partial = false, existing = null } = {}) {
     'location_lat', 'location_lng',
     'pickup_window_start', 'pickup_window_end',
     'return_window_start', 'return_window_end',
+    'currency',
   ];
   const cleared = new Set();
   if (partial) {
@@ -512,6 +517,15 @@ function normalizeToolPayload(body, { partial = false, existing = null } = {}) {
   }
   if (!partial || body.location_state !== undefined) {
     payload.location_state = cleanText(body.location_state, MAX_TOOL_STATE_LEN, 'location_state', errors);
+  }
+
+  // G11R-A2/B4: the listing currency. Blank on create means stamp from
+  // the owner (route); blank on update clears back to honestly
+  // unlabeled. A supplied value must be ISO 4217 shaped.
+  if (!partial || body.currency !== undefined) {
+    const parsedCurrency = parseExplicitCurrency(body.currency);
+    if (parsedCurrency.error) errors.currency = parsedCurrency.error;
+    payload.currency = parsedCurrency.value;
   }
 
   if (!partial || body.daily_rate !== undefined) {
@@ -1233,6 +1247,16 @@ router.post('/', authenticate, rejectImpersonated, toolOwnerCapabilityGate, uplo
       return res.status(400).json({ error: 'Validation failed', code: 'validation_failed', fields: errors });
     }
     if (req.toolOwnerAccessPending) payload.is_available = false;
+    // G11R-A2/B4: stamp the listing currency forward. An explicit
+    // owner choice wins; otherwise the owner's preferred currency /
+    // country currency. Never a guessed default.
+    if (!payload.currency) {
+      const ownerRow = await pool.query(
+        'SELECT preferred_currency, country FROM users WHERE id = $1',
+        [req.user.id],
+      ).catch(() => ({ rows: [] }));
+      payload.currency = resolveListingCurrency({ owner: ownerRow.rows[0] || null });
+    }
     const { hasImageGallery } = await getToolFields();
     const imageResult = hasImageGallery ? await resolveToolImageUrl(req) : { url: null, key: null };
     const imageUrl = imageResult.url;
@@ -1254,6 +1278,8 @@ router.post('/', authenticate, rejectImpersonated, toolOwnerCapabilityGate, uplo
       'pickup_window_start', 'pickup_window_end',
       // 576/580: return window + cleaning instructions (migration 20261124023000).
       'return_window_start', 'return_window_end', 'cleaning_instructions',
+      // G11R-A2/B4: stamped listing currency (migration 20261213032000).
+      'currency',
     ];
     const insertValues = [
       req.user.id,
@@ -1291,6 +1317,7 @@ router.post('/', authenticate, rejectImpersonated, toolOwnerCapabilityGate, uplo
       payload.return_window_start ?? null,
       payload.return_window_end ?? null,
       payload.cleaning_instructions ?? null,
+      payload.currency ?? null,
     ];
     if (hasImageGallery && imageUrl) {
       insertColumns.push('image_gallery');
@@ -1313,6 +1340,7 @@ router.post('/', authenticate, rejectImpersonated, toolOwnerCapabilityGate, uplo
                  location_lat, location_lng,
                  pickup_window_start, pickup_window_end,
                  return_window_start, return_window_end, cleaning_instructions,
+                 currency,
                  owner_attested_at, owner_attestation_version,
                  created_at, updated_at`,
       insertValues
@@ -1352,7 +1380,7 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
 
     // Fetch existing record first (ownership check)
     const existing = await pool.query(
-      'SELECT id, is_available, moderation_hold, image_gallery, capacity_value, capacity_unit, location_lat, location_lng, pickup_window_start, pickup_window_end, return_window_start, return_window_end, deposit_amount, requires_deposit FROM tool_rentals WHERE id = $1 AND user_id = $2',
+      'SELECT id, is_available, moderation_hold, image_gallery, capacity_value, capacity_unit, location_lat, location_lng, pickup_window_start, pickup_window_end, return_window_start, return_window_end, deposit_amount, requires_deposit, currency FROM tool_rentals WHERE id = $1 AND user_id = $2',
       [id, req.user.id]
     );
     if (!existing.rows.length) {
@@ -1414,9 +1442,10 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
     // shift by two when the gallery column exists.
     const capacityBase = hasImageGallery ? 23 : 21;
     // G11-A9 (D-621): the clear set rides as the last parameter. Its
-    // index is capacityBase + 15: 6 capacity + 2 location + 2 pickup
-    // window + 2 return window + 1 cleaning + 1 id + 1 user_id.
-    const clearIndex = capacityBase + 15;
+    // index is capacityBase + 16: 6 capacity + 2 location + 2 pickup
+    // window + 2 return window + 1 cleaning + 1 currency + 1 id + 1
+    // user_id.
+    const clearIndex = capacityBase + 16;
     const capacitySetSql = `
          capacity_value = CASE WHEN $${clearIndex}::jsonb ? 'capacity_value' THEN NULL ELSE COALESCE($${capacityBase}, capacity_value) END,
          capacity_unit  = CASE WHEN $${clearIndex}::jsonb ? 'capacity_unit' THEN NULL ELSE COALESCE($${capacityBase + 1}, capacity_unit) END,
@@ -1443,7 +1472,14 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
     const cleaningBase = returnWindowBase + 2;
     const cleaningSetSql = `
          cleaning_instructions = CASE WHEN $${clearIndex}::jsonb ? 'cleaning_instructions' THEN NULL ELSE COALESCE($${cleaningBase}, cleaning_instructions) END,`;
-    const whereOffset = cleaningBase + 2; // cleaning param, then id, then user_id
+    // G11R-A2/B4: owner-editable listing currency after cleaning. An
+    // explicit blank clears it (honestly unlabeled); omitting it keeps
+    // the stamped value. Existing bookings/invoices keep their frozen
+    // currency either way.
+    const currencyBase = cleaningBase + 1;
+    const currencySetSql = `
+         currency = CASE WHEN $${clearIndex}::jsonb ? 'currency' THEN NULL ELSE COALESCE($${currencyBase}, currency) END,`;
+    const whereOffset = currencyBase + 2; // currency param, then id, then user_id
 
     const result = await pool.query(
       `UPDATE tool_rentals SET
@@ -1474,6 +1510,7 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
          ${pickupWindowSetSql}
          ${returnWindowSetSql}
          ${cleaningSetSql}
+         ${currencySetSql}
          updated_at         = NOW()
        WHERE id = $${whereOffset - 1} AND user_id = $${whereOffset}
        RETURNING id, user_id, name, category, description,
@@ -1487,6 +1524,7 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
                  location_lat, location_lng,
                  pickup_window_start, pickup_window_end,
                  return_window_start, return_window_end, cleaning_instructions,
+                 currency,
                  owner_attested_at, owner_attestation_version,
                  created_at, updated_at`,
       [
@@ -1524,6 +1562,7 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
         payload.return_window_start ?? null,
         payload.return_window_end ?? null,
         payload.cleaning_instructions ?? null,
+        payload.currency ?? null,
         id,
         req.user.id,
         // G11-A9: JSON array of explicitly-cleared optional fields.

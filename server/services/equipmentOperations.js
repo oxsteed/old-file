@@ -2,6 +2,10 @@
 const pool=require('../db'),access=require('./access/accessService'),{withTransaction}=require('../utils/transaction'),AppError=require('../utils/appError');
 const {parseDateOnlyUTC}=require('../utils/dateOnly');
 const {checkoutWindowOpen}=require('../utils/toolRentalRules');
+// G11R-B2: lifecycle notices for operations transitions (extension,
+// return report, missing accessory). notifyRental never throws, so a
+// failed notice cannot break the transition it reports.
+const {notifyRental,notifyRentalCounterparty}=require('../utils/toolRentalNotifications');
 const fail=(status,code)=>{throw new AppError(code,status,code);};
 const uuid=value=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value||'');
 function id(value){if(!/^[1-9]\d*$/.test(String(value))||!Number.isSafeInteger(Number(value)))fail(400,'validation_failed');return String(value);}
@@ -70,7 +74,8 @@ async function addEvidence(bookingId,userId,body,file){
 }
 async function report(bookingId,userId,body){
  if(!['pickup','return'].includes(body?.phase)||!Number.isInteger(body.expectedVersion)||body.expectedVersion<0||!Array.isArray(body.counts)||!Array.isArray(body.checklist))fail(400,'validation_failed');const notes=text(body.notes);
- return withTransaction(pool,async db=>{
+ let notice=null;
+ const saved=await withTransaction(pool,async db=>{
   const {row}=await booking(db,bookingId,userId,true);
   if(!['payment_confirmed','returned','completed'].includes(row.status)||(body.phase==='pickup'&&row.status!=='payment_confirmed'))fail(409,'equipment_state_conflict');
   // G11R-A6: a pickup condition report is windowed to the rental dates
@@ -90,18 +95,28 @@ async function report(bookingId,userId,body){
    const {rows:[pickup]}=await db.query("SELECT counts FROM equipment_reports WHERE booking_id=$1 AND actor_id=$2 AND phase='pickup' ORDER BY version DESC LIMIT 1",[bookingId,row.owner_id]);
    const expected=pickup?.counts||inventory,missing=expected.map((item,index)=>({name:item.name,quantity:Math.max(0,item.quantity-counts[index].quantity)})).filter(item=>item.quantity>0);
    if(missing.length)await db.query('INSERT INTO equipment_missing_accessories(report_id,items) VALUES($1,$2)',[saved.id,JSON.stringify(missing)]);
+   notice={booking:row,missingCount:missing.length,reportId:saved.id};
   }
   return saved;
  },'equipment_condition_report');
+ if(notice){
+  await notifyRentalCounterparty({booking:notice.booking,actorId:userId,type:'tool_rental_return_report_filed',eventKey:`return-report:${notice.reportId}`});
+  if(notice.missingCount>0)await notifyRentalCounterparty({booking:notice.booking,actorId:userId,type:'tool_rental_missing_accessory_recorded',eventKey:`missing-recorded:${notice.reportId}`});
+ }
+ return saved;
 }
 async function resolveMissing(bookingId,userId,reportId,body){
  if(!uuid(reportId)||!Number.isInteger(body?.expectedVersion))fail(400,'validation_failed');const notes=text(body.notes);
- return withTransaction(pool,async db=>{const {owner}=await booking(db,bookingId,userId,true);if(!owner)fail(403,'access_required');
- const {rows:[row]}=await db.query('UPDATE equipment_missing_accessories m SET resolution=$4,resolved_at=NOW(),version=m.version+1,ack_status=$5,acknowledged_by=NULL,acknowledged_at=NULL FROM equipment_reports r WHERE r.id=m.report_id AND r.booking_id=$1 AND m.report_id=$2 AND m.version=$3 AND m.resolved_at IS NULL RETURNING m.*',[bookingId,reportId,body.expectedVersion,notes,'pending']);if(!row)fail(409,'equipment_changed');return row;},'equipment_missing_resolve');
+ let notice=null;
+ const resolved=await withTransaction(pool,async db=>{const {row:bookingRow,owner}=await booking(db,bookingId,userId,true);if(!owner)fail(403,'access_required');
+ const {rows:[row]}=await db.query('UPDATE equipment_missing_accessories m SET resolution=$4,resolved_at=NOW(),version=m.version+1,ack_status=$5,acknowledged_by=NULL,acknowledged_at=NULL FROM equipment_reports r WHERE r.id=m.report_id AND r.booking_id=$1 AND m.report_id=$2 AND m.version=$3 AND m.resolved_at IS NULL RETURNING m.*',[bookingId,reportId,body.expectedVersion,notes,'pending']);if(!row)fail(409,'equipment_changed');notice={booking:bookingRow,version:row.version};return row;},'equipment_missing_resolve');
+ if(notice)await notifyRentalCounterparty({booking:notice.booking,actorId:userId,type:'tool_rental_missing_accessory_resolved',eventKey:`missing-resolved:${reportId}:${notice.version}`});
+ return resolved;
 }
 async function extend(bookingId,userId,body){
  const end=parseDateOnlyUTC(body?.end_date);if(!end||!uuid(body.requestId)||body.no_additional_charge!==true)fail(400,'validation_failed');
- return withTransaction(pool,async db=>{
+ let notice=null;
+ const extension=await withTransaction(pool,async db=>{
   const {row,owner}=await booking(db,bookingId,userId,true);if(owner)fail(403,'access_required');if(row.status!=='payment_confirmed')fail(409,'equipment_state_conflict');
   const old=new Date(row.end_date);
   // G11-B17 (D-1920): the extension must land on today or later. An
@@ -113,12 +128,19 @@ async function extend(bookingId,userId,body){
   const existing=await db.query('SELECT *,requested_end::text AS requested_end FROM equipment_extensions WHERE request_id=$1',[body.requestId]);
   if(existing.rows[0]){const prior=existing.rows[0];if(String(prior.booking_id)!==String(bookingId)||String(prior.requested_by)!==String(userId)||new Date(prior.requested_end).getTime()!==end.getTime())fail(409,'equipment_changed');return prior;}
   if((await db.query("SELECT 1 FROM equipment_extensions WHERE booking_id=$1 AND status='pending'",[bookingId])).rows.length)fail(409,'equipment_changed');
-  return (await db.query('INSERT INTO equipment_extensions(booking_id,requested_by,old_end,requested_end,request_id) VALUES($1,$2,$3,$4,$5) RETURNING *',[bookingId,userId,row.end_date,body.end_date,body.requestId])).rows[0];
+  const created=(await db.query('INSERT INTO equipment_extensions(booking_id,requested_by,old_end,requested_end,request_id) VALUES($1,$2,$3,$4,$5) RETURNING *',[bookingId,userId,row.end_date,body.end_date,body.requestId])).rows[0];
+  notice={booking:row,extensionId:created.id};
+  return created;
  },'equipment_extension_request');
+ // Idempotent replays return the prior row with notice still null, so
+ // the owner is told once per real request.
+ if(notice)await notifyRental({userId:notice.booking.owner_id,type:'tool_rental_extension_requested',bookingId,eventKey:`extension-requested:${notice.extensionId}`});
+ return extension;
 }
 async function decideExtension(bookingId,userId,extensionId,body){
  if(!uuid(extensionId)||!['approved','declined','cancelled'].includes(body?.status))fail(400,'validation_failed');
- return withTransaction(pool,async db=>{
+ let notice=null;
+ const decided=await withTransaction(pool,async db=>{
   const {row,owner}=await booking(db,bookingId,userId,true);if(owner?body.status==='cancelled':body.status!=='cancelled')fail(403,'access_required');
   const {rows:[extension]}=await db.query('SELECT *,old_end::text AS old_end FROM equipment_extensions WHERE id=$1 AND booking_id=$2 FOR UPDATE',[extensionId,bookingId]);if(!extension)fail(404,'not_found');if(extension.status!=='pending'||row.status!=='payment_confirmed')fail(409,'equipment_state_conflict');
   if(body.status==='approved'){
@@ -130,8 +152,12 @@ async function decideExtension(bookingId,userId,extensionId,body){
    const today=parseDateOnlyUTC(new Date().toISOString().slice(0,10));if(today&&new Date(extension.requested_end)<today)fail(400,'validation_failed');
    await db.query('UPDATE tool_rentals_bookings SET end_date=$2 WHERE id=$1',[bookingId,extension.requested_end]);
   }
-  return (await db.query('UPDATE equipment_extensions SET status=$2,decided_at=NOW(),decided_by=$3 WHERE id=$1 RETURNING *',[extensionId,body.status,userId])).rows[0];
+  const updated=(await db.query('UPDATE equipment_extensions SET status=$2,decided_at=NOW(),decided_by=$3 WHERE id=$1 RETURNING *',[extensionId,body.status,userId])).rows[0];
+  if(body.status==='approved'||body.status==='declined')notice={booking:row,status:body.status};
+  return updated;
  },'equipment_extension_decide');
+ if(notice)await notifyRental({userId:notice.booking.customer_id,type:notice.status==='approved'?'tool_rental_extension_approved':'tool_rental_extension_declined',bookingId,eventKey:`extension-${notice.status}:${extensionId}`});
+ return decided;
 }
 async function record(toolId,userId,body){
  if(!['repair','late_return_followup'].includes(body?.kind)||!parseDateOnlyUTC(body.occurred_on)||body.occurred_on>new Date().toISOString().slice(0,10))fail(400,'validation_failed');const notes=text(body.notes);
