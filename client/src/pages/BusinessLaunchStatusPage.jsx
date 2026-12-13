@@ -25,6 +25,8 @@ import { deliverablesApi } from '../api/consultantDeliverables';
 import { changesApi } from '../api/consultantChanges';
 import { confidentialityApi, downloadEngagementRecord } from '../api/consultantConfidentiality';
 import { closeoutApi } from '../api/consultantCloseout';
+import { moneyMinor } from '../lib/moneyExact';
+import { feeAmountMinor, feeAmountStep, feeInvoiceStateKey } from '../lib/consultingFee';
 import '../styles/BusinessLaunchStatus.css';
 
 const STATUS_PROGRESS = {
@@ -399,7 +401,7 @@ function DetailField({ icon: Icon, label, value }) {
 
 function fmtProposalPrice(priceCents, currency) {
   if (priceCents === null || priceCents === undefined) return '—';
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }).format(priceCents / 100);
+  return moneyMinor(priceCents, currency);
 }
 
 // Group 10 Slice D (521-525): the client reviews the sent proposal and
@@ -895,6 +897,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [feeCurrency, setFeeCurrency] = useState(null);
 
   const loadChanges = useCallback(async () => {
     try {
@@ -902,6 +905,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
         changesApi.listClientChangeRequests(session.id),
         changesApi.getClientHistory(session.id),
       ]);
+      setFeeCurrency(reqRes.data?.feeCurrency || histRes.data?.feeCurrency || null);
       setRequests(Array.isArray(reqRes.data?.changeRequests) ? reqRes.data.changeRequests : []);
       setEvents(Array.isArray(histRes.data?.events) ? histRes.data.events : []);
     } catch (err) {
@@ -937,8 +941,8 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
     new_title: formTitle.trim() || null,
     new_description: formDescription.trim() || null,
     new_due_date: formDueDate || null,
-    amount_cents: formType === 'additional_fee' ? Math.round(Number(formAmount) * 100) : null,
-    currency: 'USD',
+    amount_cents: formType === 'additional_fee' ? feeAmountMinor(formAmount, feeCurrency) : null,
+    currency: feeCurrency,
   }), 'consultantChange.requested', 'Change request sent.').then(() => {
     setShowForm(false);
     setFormTitle('');
@@ -1056,10 +1060,10 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
             <input
               type="number"
               min="0"
-              step="0.01"
+              step={feeAmountStep(feeCurrency)}
               value={formAmount}
               onChange={(event) => setFormAmount(event.target.value)}
-              placeholder={t('consultantChange.amountPlaceholder', { defaultValue: 'Additional fee in dollars' })}
+              placeholder={t('consultantChange.amountPlaceholderCurrency', { currency: feeCurrency || '' })}
               className="bl-milestone__feedback-text"
             />
           )}
@@ -1073,7 +1077,8 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
           <button
             type="button"
             onClick={submitRequest}
-            disabled={busy === 'submit-request' || formReason.trim().length < 10}
+            disabled={busy === 'submit-request' || formReason.trim().length < 10
+              || (formType === 'additional_fee' && feeAmountMinor(formAmount, feeCurrency) == null)}
             className="bl-milestone__btn-feedback" data-track="ui.478f2e3593.17"
           >
             {t('consultantChange.submitRequest', { defaultValue: 'Send change request' })}
@@ -1093,9 +1098,14 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
             {t(`consultantChange.status.${request.status}`, { defaultValue: request.status })}
             {' • '}
             {t('consultantChange.requestedBy', { defaultValue: 'Requested by {{role}}', role: t(`consultantChange.roles.${request.requestedByRole}`, { defaultValue: request.requestedByRole }) })}
-            {request.amountCents != null ? ` • $${(request.amountCents / 100).toFixed(2)}` : ''}
+            {request.amountCents != null ? ` • ${moneyMinor(request.amountCents, request.currency || feeCurrency)}` : ''}
             {request.newDueDate ? ` • ${t('consultantDeliverable.dueLabel', { defaultValue: 'due {{date}}', date: request.newDueDate })}` : ''}
           </div>
+          {feeInvoiceStateKey(request) && (
+            <p className="bl-milestone__draft">
+              {t(feeInvoiceStateKey(request), { invoiceNumber: request.invoiceNumber || '' })}
+            </p>
+          )}
           {request.reason && <p className="bl-milestone__draft">{request.reason}</p>}
           {request.decisionReason && (
             <p className="bl-milestone__draft">
@@ -1898,10 +1908,10 @@ function DetailModal({ request, onClose }) {
                 {t('businessLaunchStatus.support', { defaultValue: 'Support' })}
               </div>
               <p style={{ margin: '0 0 0.8rem', color: 'var(--muted-text)', lineHeight: 1.6 }}>
-                {t('businessLaunchStatus.contactSupport', { defaultValue: 'Questions? Email us at' })}{' '}
-                <a href="mailto:support@oxsteed.com" style={{ color: '#FDBA74', fontWeight: 700, textDecoration: 'none' }} data-track="ui.478f2e3593.3">
-                  support@oxsteed.com
-                </a>
+                {t('businessLaunchStatus.contactSupportInApp')}{' '}
+                <Link to="/support/escalation" style={{ color: '#FDBA74', fontWeight: 700, textDecoration: 'none' }} data-track="ui.478f2e3593.3">
+                  {t('businessLaunchStatus.openSupport')}
+                </Link>
               </p>
               <div style={{ display: 'grid', gap: '0.65rem' }}>
                 <Link
@@ -2302,8 +2312,7 @@ export default function BusinessLaunchStatusPage() {
                         'Questions about your launch request, package, or timeline can go through the consulting team.',
                     })}
                   </p>
-                  <a
-                    href="mailto:support@oxsteed.com"
+                  <Link to="/support/escalation"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -2313,9 +2322,9 @@ export default function BusinessLaunchStatusPage() {
                       textDecoration: 'none',
                   }} data-track="ui.478f2e3593.7"
                 >
-                    {t('businessLaunchStatus.emailSupport', { defaultValue: 'Email support@oxsteed.com' })}{' '}
+                    {t('businessLaunchStatus.openSupport')}{' '}
                     <ArrowRight size={14} />
-                  </a>
+                  </Link>
                 </div>
 
                 <div

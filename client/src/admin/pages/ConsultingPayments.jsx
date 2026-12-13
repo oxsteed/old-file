@@ -95,6 +95,38 @@ function MarkInvoicePaid({ invoice, onDone }) {
   );
 }
 
+// B-1: a draft invoice (an approved additional fee whose engagement
+// was not scheduled yet, or a legacy draft) is sent from here; the
+// server links it to the scheduled row and restores the fee currency,
+// or refuses until the engagement is scheduled.
+function SendDraftInvoice({ invoice, onDone }) {
+  const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
+  if (invoice.status !== 'draft') return null;
+  const send = async () => {
+    setSaving(true);
+    try {
+      await axios.post(`/consulting/admin/invoices/${invoice.id}/send`, {});
+      toast.success(t(`${NS}.sendInvoiceDone`));
+      onDone?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t(`${NS}.sendInvoiceFailed`));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <>
+      {invoice.fee_session_id && !invoice.fee_session_scheduled && (
+        <span className="consulting-mark-paid-approvals">{t(`${NS}.feeInvoiceAwaitingSchedule`)}</span>
+      )}
+      <button type="button" onClick={send} disabled={saving} className="consulting-approve-mark-paid">
+        {t(`${NS}.sendInvoice`)}
+      </button>
+    </>
+  );
+}
+
 const SESSION_PAYOUT_STATUS_I18N = { pending: 'statusPending', paid: 'statusPaid', void: 'statusVoid' };
 
 // G10-1 manual settlement leg (D-1449): a session payout is settled only
@@ -944,6 +976,7 @@ export default function ConsultingPayments() {
                         >
                           {t(`${NS}.download`)}
                         </button>
+                        <SendDraftInvoice invoice={inv} onDone={reload} />
                         <MarkInvoicePaid invoice={inv} onDone={reload} />
                       </td>
                     </tr>
