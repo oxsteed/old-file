@@ -47717,7 +47717,7 @@
   },
   "statementOps": {
     "title": "Operaciones de estados de cuenta",
-    "subtitle": "Ejecuciones de emision, fallos, enmiendas, instantáneas, auditoria y alertas de los estados de cuenta de clientes.",
+    "subtitle": "Ejecuciones de emision, fallos, enmiendas, instantáneas, informes, auditoria y alertas de los estados de cuenta de clientes.",
     "lastLoaded": "Actualizado {when}",
     "refresh": "Actualizar",
     "loading": "Cargando...",

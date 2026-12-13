@@ -47717,7 +47717,7 @@
   },
   "statementOps": {
     "title": "Operations des releves",
-    "subtitle": "Cycles d'emission, echecs, modifications, instantanés, audit et alertes des releves clients.",
+    "subtitle": "Cycles d'emission, echecs, modifications, instantanés, signalements, audit et alertes des releves clients.",
     "lastLoaded": "Derniere actualisation {when}",
     "refresh": "Actualiser",
     "loading": "Chargement...",

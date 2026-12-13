@@ -47717,7 +47717,7 @@
   },
   "statementOps": {
     "title": "Statement operations",
-    "subtitle": "Issuance runs, failures, amendments, snapshots, audit and alerts for customer statements.",
+    "subtitle": "Issuance runs, failures, amendments, snapshots, reports, audit and alerts for customer statements.",
     "lastLoaded": "Last loaded {when}",
     "refresh": "Refresh",
     "loading": "Loading...",
