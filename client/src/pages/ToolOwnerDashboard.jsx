@@ -326,7 +326,7 @@ function ToolOwnerDashboardContent() {
                     </div>
                     {/* G11R-A7: the exact reason browse hides it. */}
                     {activationReasonLabelKey(l.activation_reason) && (
-                      <p className="mt-0.5 text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+                      <p className="mt-0.5 text-[11px] text-gray-500">
                         {t(activationReasonLabelKey(l.activation_reason))}
                       </p>
                     )}
