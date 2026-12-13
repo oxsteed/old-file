@@ -267,25 +267,32 @@ exports.submitAppeal = async (req, res, next) => {
     // Notify admins
     try {
       // G18R-B2 (D-1952): grant predicate inside the SQL; every eligible
-      // admin is notified (bounded), not an arbitrary pre-filter sample.
+      // admin is notified, not an arbitrary pre-filter sample. The
+      // helper pages internally (no oldest-100 starvation); sends go
+      // out in bounded-concurrency chunks.
       const eligibleAdminRows = await listAdminsWithGlobalGrant('manage_disputes');
+      if (eligibleAdminRows.truncated) {
+        logger.warn('Enforcement appeal fan-out truncated at safety ceiling', { appealId: appeal.id });
+      }
 
       const { sendNotification } = require('../services/notificationService');
 
-      await Promise.allSettled(
-        eligibleAdminRows.map(admin =>
-          sendNotification({
-            userId: admin.id,
-            type: 'enforcement_appeal_submitted',
-            title: 'New Enforcement Appeal',
-            body: `${req.user.first_name} ${req.user.last_name} has appealed their ${enforcement.action_type} restriction`,
-            data: { appealId: appeal.id, enforcementId },
-            // P3-2-F13: link to the real Appeals tab on /admin/enforcement;
-            // the old /admin/enforcement-appeals/:id route never existed.
-            action_url: `/admin/enforcement?tab=appeals&appealId=${appeal.id}`
-          })
-        )
-      );
+      for (let i = 0; i < eligibleAdminRows.length; i += 20) {
+        await Promise.allSettled(
+          eligibleAdminRows.slice(i, i + 20).map(admin =>
+            sendNotification({
+              userId: admin.id,
+              type: 'enforcement_appeal_submitted',
+              title: 'New Enforcement Appeal',
+              body: `${req.user.first_name} ${req.user.last_name} has appealed their ${enforcement.action_type} restriction`,
+              data: { appealId: appeal.id, enforcementId },
+              // P3-2-F13: link to the real Appeals tab on /admin/enforcement;
+              // the old /admin/enforcement-appeals/:id route never existed.
+              action_url: `/admin/enforcement?tab=appeals&appealId=${appeal.id}`
+            })
+          )
+        );
+      }
     } catch (notifyErr) {
       logger.warn('Failed to notify admins of appeal', { appealId: appeal.id, error: notifyErr.message });
     }

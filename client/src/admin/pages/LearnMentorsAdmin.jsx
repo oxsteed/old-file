@@ -52,7 +52,10 @@ export default function LearnMentorsAdmin() {
     let cancelled = false;
     adminApi.get('/learn/admin/guides')
       .then(({ data }) => {
-        if (!cancelled) setGuideOptions((data.guides ?? []).map((g) => ({ id: g.id, title: g.title })));
+        // G16-A17: keep each guide's status; the prerequisite editor
+        // below may only offer published guides (the server refuses
+        // a draft on either side of the relation).
+        if (!cancelled) setGuideOptions((data.guides ?? []).map((g) => ({ id: g.id, title: g.title, status: g.status })));
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -86,8 +89,14 @@ export default function LearnMentorsAdmin() {
       });
       setReviewNote((prev) => ({ ...prev, [mentorId]: '' }));
       reloadMentors();
-    } catch {
-      setReviewError(t('adminLearnMentors.reviewError'));
+    } catch (err) {
+      // G16-A15: a self-review refusal is shown honestly instead of
+      // as a generic save failure.
+      setReviewError(
+        err?.response?.data?.code === 'mentor_profile_self_review'
+          ? t('adminLearnMentors.reviewSelfError')
+          : t('adminLearnMentors.reviewError'),
+      );
     } finally {
       setReviewBusy(null);
     }
@@ -273,7 +282,11 @@ export default function LearnMentorsAdmin() {
     }
   };
 
-  const prereqAddOptions = guideOptions.filter(
+  // G16-A17: both prerequisite pickers offer published guides only;
+  // a draft guide can neither carry nor be a prerequisite (the
+  // server refuses it), so offering one only dead-ends the admin.
+  const publishedGuideOptions = guideOptions.filter((g) => g.status === 'published');
+  const prereqAddOptions = publishedGuideOptions.filter(
     (g) => g.id !== prereqGuide && !prereqList.some((p) => p.id === g.id),
   );
 
@@ -619,7 +632,7 @@ export default function LearnMentorsAdmin() {
               className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-200"
             >
               <option value="">{t('adminLearnMentors.prerequisitesGuidePlaceholder')}</option>
-              {guideOptions.map((g) => (
+              {publishedGuideOptions.map((g) => (
                 <option key={g.id} value={g.id}>{g.title}</option>
               ))}
             </select>

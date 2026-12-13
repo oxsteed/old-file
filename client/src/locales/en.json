@@ -30717,6 +30717,7 @@
       "shareViewerAssessor": "{{name}} (assessor)"
     },
     "findOpportunities": {
+      "matchedTruncated": "Showing matches from the {{scanned}} most recent of {{total}} openings. Narrow your filters to check the rest.",
       "title": "Find opportunities",
       "subtitle": "Openings matched to your verified skills and training, with the gaps named so you know what to work on next.",
       "loadError": "Could not load opportunities.",
@@ -40680,6 +40681,7 @@
     "restaurantPayRuns": "Restaurant Pay Runs",
     "markets": "Markets",
     "licenses": "Licenses",
+    "countryAccess": "Country access",
     "reportsDashboard": "Reports Dashboard",
     "consultingAnalytics": "Consulting Analytics",
     "adminUserSettings": "Admin User Settings",
@@ -44870,6 +44872,9 @@
     "appealAssessorConflict": "You assessed this skill, so another admin must decide this appeal."
   },
   "adminLearnCohorts": {
+    "enrollmentStatus_enrolled": "Enrolled",
+    "enrollmentStatus_withdrawn": "Withdrawn",
+    "withdrawnOn": "Withdrawn on {{date}}",
     "title": "Learn cohorts",
     "subtitle": "Create cohorts, run the group schedule, mark attendance, post announcements, and read the completion roster.",
     "loadError": "Could not load cohorts.",
@@ -45339,6 +45344,48 @@
     "toastCopyFailed": "Failed to copy template content",
     "deleteTemplateAria": "Delete template: {{name}}",
     "editTemplateAria": "Edit template: {{name}}"
+  },
+  "adminCountryAccess": {
+    "title": "Country access",
+    "subtitle": "Only open countries can reach OxSteed. Every other country is blocked for everyone, on every page and API. Changes take effect within about 30 seconds on every server.",
+    "openCount": "{{count}} open",
+    "closedCount": "{{count}} closed",
+    "warningsTitle": "Read before changing anything",
+    "warnNoExemptions": "There are no exemptions. Admins and super-admins in a closed country are blocked too, including this page.",
+    "warnRecovery": "If you close the country you are in, you lock yourself out. Recovery then needs direct server access to change the database.",
+    "warnTravel": "People from open countries who travel to, or live in, a closed country are blocked while they are there. This includes diaspora members visiting family.",
+    "warnVpn": "Country is detected from the network edge. A VPN can make a visitor appear to be in another country, so this is an availability control, not proof of where someone is.",
+    "searchPlaceholder": "Search by country name or code",
+    "filterLabel": "Filter by status",
+    "filter": {
+      "all": "All",
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "colCountry": "Country",
+    "colStatus": "Status",
+    "colReason": "Reason",
+    "colUpdated": "Last changed",
+    "colAction": "Action",
+    "statusOpen": "Open",
+    "statusClosed": "Closed",
+    "openAction": "Open country",
+    "closeAction": "Close country",
+    "noReason": "No reason recorded",
+    "never": "Never",
+    "byLine": "by {{name}}",
+    "noResults": "No countries match your search.",
+    "auditTitle": "Recent changes",
+    "auditEmpty": "No changes recorded yet.",
+    "auditOpen": "Opened",
+    "auditClose": "Closed",
+    "confirmOpenTitle": "Open this country?",
+    "confirmCloseTitle": "Close this country?",
+    "confirmOpenBody": "Everyone in {{name}} ({{code}}) will be able to reach OxSteed, including sign-in, bookings, and payments. Make sure OxSteed is ready to operate there.",
+    "confirmCloseBody": "Everyone in {{name}} ({{code}}) will be blocked from OxSteed immediately, including admins, signed-in users, and provider webhooks sent from that country.",
+    "reasonLabel": "Reason (required)",
+    "reasonPlaceholder": "Why is this country being opened or closed?",
+    "updated": "{{name}} updated."
   },
   "adminMarketZipCodes": {
     "invalidZips": "Invalid zip codes: {{zips}}",
@@ -54095,7 +54142,8 @@
           "auditLog": "Audit log",
           "legal": "Legal",
           "governance": "Governance",
-          "modePolicies": "Mode policies"
+          "modePolicies": "Mode policies",
+          "countryAccess": "Country access"
         },
         "guardrailsTitle": "Guardrails in this dashboard",
         "guardrailsBody": "Money movement and super-admin changes need two different admins. Feature tier changes need two different admins. The last active super-admin can never be disabled. Every decision in this dashboard is written to the audit log with who did it and when."
@@ -54237,6 +54285,7 @@
     }
   },
   "adminLearnMentors": {
+    "reviewSelfError": "You cannot review your own mentor profile. Another admin must approve or reject it.",
     "title": "Learn mentors and content",
     "description": "Approve mentor profiles, map skills to guides, and maintain guide translations.",
     "loading": "Loading…",

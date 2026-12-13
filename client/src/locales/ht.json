@@ -30717,6 +30717,7 @@
       "shareViewerAssessor": "{{name}} (evalyatè)"
     },
     "findOpportunities": {
+      "matchedTruncated": "N ap montre rezilta nan {{scanned}} dènye òf sou {{total}}. Rale filtè ou yo pou w wè rès la.",
       "title": "Jwenn opòtinite",
       "subtitle": "Òf ki koresponn ak konpetans ou verifye yo ak fòmasyon ou, ak sa ki manke yo make pou ou konnen kisa pou ou travay sou li.",
       "loadError": "Nou pa t kapab chaje opòtinite yo.",
@@ -40680,6 +40681,7 @@
     "restaurantPayRuns": "Sik peman restoran",
     "markets": "Mache",
     "licenses": "Lis an",
+    "countryAccess": "Aksè pa peyi",
     "reportsDashboard": "Tablo rapò",
     "consultingAnalytics": "Analiz konsiltasyon",
     "adminUserSettings": "Paramèt itilizatè administratè",
@@ -44870,6 +44872,9 @@
     "appealAssessorConflict": "Ou te evalye konpetans sa a, kidonk yon lòt administratè dwe deside apèl sa a."
   },
   "adminLearnCohorts": {
+    "enrollmentStatus_enrolled": "Enskri",
+    "enrollmentStatus_withdrawn": "Retire",
+    "withdrawnOn": "Retire {{date}}",
     "title": "Kowòt aprantisaj",
     "subtitle": "Kreye kowòt, jere orè gwoup la, make prezans, pibliye anons, epi li lis konplesyon an.",
     "loadError": "Nou pa t kapab chaje kowòt yo.",
@@ -45339,6 +45344,48 @@
     "toastCopyFailed": "Pa te kapab kopye kontni modèl la",
     "deleteTemplateAria": "Efase modèl la: {{name}}",
     "editTemplateAria": "Modifye modèl la: {{name}}"
+  },
+  "adminCountryAccess": {
+    "title": "Aksè pa peyi",
+    "subtitle": "Se sèlman peyi ki louvri yo ki ka rive sou OxSteed. Tout lòt peyi bloke pou tout moun, sou chak paj ak chak API. Chanjman yo pran efè nan anviwon 30 segonn sou chak sèvè.",
+    "openCount": "{{count}} louvri",
+    "closedCount": "{{count}} fèmen",
+    "warningsTitle": "Li sa anvan ou chanje anyen",
+    "warnNoExemptions": "Pa gen okenn eksepsyon. Admin ak super-admin ki nan yon peyi ki fèmen bloke tou, enkli paj sa a.",
+    "warnRecovery": "Si ou fèmen peyi ou ye a, ou bloke tèt ou deyò. Pou rekipere, w ap bezwen aksè dirèk sou sèvè a pou chanje baz done a.",
+    "warnTravel": "Moun ki soti nan peyi louvri epi ki vwayaje ale nan yon peyi ki fèmen, oswa ki rete la, bloke pandan yo la. Sa enkli manm dyaspora k ap vizite fanmi yo.",
+    "warnVpn": "Yo detekte peyi a depi rezo a. Yon VPN ka fè yon vizitè parèt tankou li nan yon lòt peyi, kidonk sa se yon kontwòl disponiblite, se pa yon prèv kote yon moun ye.",
+    "searchPlaceholder": "Chèche pa non oswa kòd peyi",
+    "filterLabel": "Filtre pa estati",
+    "filter": {
+      "all": "Tout",
+      "open": "Louvri",
+      "closed": "Fèmen"
+    },
+    "colCountry": "Peyi",
+    "colStatus": "Estati",
+    "colReason": "Rezon",
+    "colUpdated": "Dènye chanjman",
+    "colAction": "Aksyon",
+    "statusOpen": "Louvri",
+    "statusClosed": "Fèmen",
+    "openAction": "Louvri peyi a",
+    "closeAction": "Fèmen peyi a",
+    "noReason": "Pa gen rezon anrejistre",
+    "never": "Janm",
+    "byLine": "pa {{name}}",
+    "noResults": "Pa gen peyi ki koresponn ak rechèch ou a.",
+    "auditTitle": "Chanjman resan yo",
+    "auditEmpty": "Pa gen chanjman anrejistre ankò.",
+    "auditOpen": "Louvri",
+    "auditClose": "Fèmen",
+    "confirmOpenTitle": "Louvri peyi sa a?",
+    "confirmCloseTitle": "Fèmen peyi sa a?",
+    "confirmOpenBody": "Tout moun nan {{name}} ({{code}}) ap ka rive sou OxSteed, enkli koneksyon, rezèvasyon, ak peman. Asire w OxSteed pare pou li opere la.",
+    "confirmCloseBody": "Tout moun nan {{name}} ({{code}}) ap bloke sou OxSteed imedyatman, enkli admin, itilizatè ki konekte, ak webhook founisè ki voye depi peyi sa a.",
+    "reasonLabel": "Rezon (obligatwa)",
+    "reasonPlaceholder": "Poukisa peyi sa a ap louvri oswa fèmen?",
+    "updated": "{{name}} mete ajou."
   },
   "adminMarketZipCodes": {
     "invalidZips": "Kòd postal ki pa valab: {{zips}}",
@@ -54095,7 +54142,8 @@
           "auditLog": "Jounal odit",
           "legal": "Legal",
           "governance": "Gouvènans",
-          "modePolicies": "Règ mòd"
+          "modePolicies": "Règ mòd",
+          "countryAccess": "Aksè pa peyi"
         },
         "guardrailsTitle": "Pwoteksyon nan tablodbò sa a",
         "guardrailsBody": "Mouvman lajan ak chanjman siper-admin bezwen de admin diferan. Chanjman nivo fonksyon bezwen de admin diferan. Dènye siper-admin aktif la pa janm ka dezaktive. Chak desizyon nan tablodbò sa a ekri nan jounal odit la ak ki moun ki te pran li ak kilè."
@@ -54237,6 +54285,7 @@
     }
   },
   "adminLearnMentors": {
+    "reviewSelfError": "Ou pa ka revize pwòp pwofil mantò ou. Yon lòt administratè dwe apwouve oswa rejte li.",
     "title": "Mantò ak kontni Learn",
     "description": "Apwouve pwofil mantò, mare konpetans ak gid, epi kenbe tradiksyon gid yo ajou.",
     "loading": "Ap chaje…",

@@ -93,6 +93,7 @@ export const DASHBOARD_GROUPS = Object.freeze([
     { routeKey: 'legalAcceptances', labelKey: 'unifiedDashboard.groups.settings.sections.legal' },
     { routeKey: 'governance', labelKey: 'unifiedDashboard.groups.settings.sections.governance' },
     { routeKey: 'modePolicies', labelKey: 'unifiedDashboard.groups.settings.sections.modePolicies' },
+    { routeKey: 'countryAccess', labelKey: 'unifiedDashboard.groups.settings.sections.countryAccess' },
   ] },
 ]);
 

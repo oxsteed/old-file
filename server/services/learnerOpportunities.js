@@ -345,6 +345,11 @@ function publicOpeningSummary(opening) {
 
 // An opening is an opportunity only while the public listing would
 // show it: open, moderated ok, not internal, inside its window.
+// G16-B2 residual: a promoted opening (promoted_until in the future,
+// the same predicate the public listing computes is_promoted from)
+// is refused here too, so detail, shortlist, and reminder reads by
+// id cannot bypass the matched list's promoted exclusion. Callers
+// already map a null here to the same 404 as a missing opening.
 async function loadOpenOpening(client, openingId) {
   const { rows } = await client.query(
     `SELECT o.*
@@ -353,6 +358,7 @@ async function loadOpenOpening(client, openingId) {
         AND o.status = 'open'
         AND o.moderation_status = 'ok'
         AND o.is_internal = FALSE
+        AND (o.promoted_until IS NULL OR o.promoted_until <= NOW())
         AND (o.opens_at IS NULL OR o.opens_at <= NOW())
         AND (COALESCE(o.applications_close_at, o.closes_at) IS NULL
              OR COALESCE(o.applications_close_at, o.closes_at) >= NOW())`,
@@ -443,6 +449,12 @@ function effectiveFilters(stored, query) {
 // last page instead of an empty list for a non-empty result.
 const MATCH_PAGE_SIZES = Object.freeze([10, 20, 50]);
 const MATCH_DEFAULT_PAGE_SIZE = 20;
+// G16-B23: the candidate walk is bounded. Scoring stays exact for
+// the scanned set (the most recent candidates, the public listing's
+// order); when the listing holds more than the cap, the response
+// says so (truncated + scanned/total) instead of silently claiming
+// a complete match over an unbounded in-memory walk.
+const MATCH_MAX_CANDIDATES = 500;
 
 function parseMatchPage(query) {
   const pageSize = MATCH_PAGE_SIZES.includes(Number(query.page_size))
@@ -464,25 +476,31 @@ async function listMatchedOpenings(learnerId, query = {}) {
   if (query.industry) listQuery.industry = String(query.industry);
   if (query.experience && EXPERIENCE_LEVELS.includes(String(query.experience))) listQuery.experience = query.experience;
   if (query.q) listQuery.q = String(query.q).slice(0, 120);
-  // G16-B7: score the full candidate set first, then page. The
-  // public listing pages at 50, so walk every page of it (the
-  // candidate set is the learner-visible public listing, bounded by
-  // the filters above) instead of capping at the newest 50 before
-  // scoring, which hid older high-match openings.
+  // G16-B7: score the candidate set first, then page. The public
+  // listing pages at 50, so walk its pages instead of capping at
+  // the newest 50 before scoring, which hid older high-match
+  // openings. G16-B23: the walk stops at MATCH_MAX_CANDIDATES; the
+  // listing's own total rides back so truncation is honest.
   const candidates = [];
   let pageNo = 1;
   let pages = 1;
+  let candidatesTotal = 0;
   do {
     const res = await openings.listPublic(pool, { ...listQuery, page: pageNo, page_size: 50 });
     candidates.push(...res.openings);
     pages = res.pages || 1;
+    if (Number.isFinite(res.total)) candidatesTotal = res.total;
     pageNo += 1;
-  } while (pageNo <= pages);
+  } while (pageNo <= pages && candidates.length < MATCH_MAX_CANDIDATES);
+  const scanned = candidates.slice(0, MATCH_MAX_CANDIDATES);
+  const candidatesScanned = scanned.length;
+  if (!candidatesTotal) candidatesTotal = candidatesScanned;
+  const truncated = candidatesScanned < candidatesTotal;
   // G16-B2: promoted openings never enter the learner list. The
   // public listing returns them inside `openings` as well as in its
   // own labeled `promoted` list, so exclude them here by the
   // is_promoted flag instead of trusting the listing shape.
-  let matched = candidates.filter((o) => !o.is_promoted);
+  let matched = scanned.filter((o) => !o.is_promoted);
   // City and region filter in memory: the public listing has no
   // city/region text filter (D-976). A remote opening always passes.
   // G16-B13: compare normalized on both sides.
@@ -513,6 +531,11 @@ async function listMatchedOpenings(learnerId, query = {}) {
     },
     filters,
     total,
+    // G16-B23: total counts matches inside the scanned set only;
+    // truncated says the listing held more candidates than scanned.
+    truncated,
+    candidatesScanned,
+    candidatesTotal,
     page,
     pageSize,
     pages: totalPages,
@@ -538,6 +561,7 @@ module.exports = {
   BAND_ORDER,
   MATCH_PAGE_SIZES,
   MATCH_DEFAULT_PAGE_SIZE,
+  MATCH_MAX_CANDIDATES,
   normalizePlace,
   loadReadiness,
   scoreOpening,

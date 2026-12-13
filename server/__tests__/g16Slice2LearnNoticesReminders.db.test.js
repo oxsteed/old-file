@@ -268,6 +268,12 @@ dbDescribe('G16 slice 2 (Learn notices + reminder worker) against the real datab
 
   // ── G16-A1: feedback received ───────────────────────────────────────
   test('A1: mentor feedback on a session notifies the learner', async () => {
+    // G16-A18: feedback needs a held session; move its time into the
+    // past (still 'scheduled', so the cancel test below still works).
+    await pool.query(
+      `UPDATE learner_mentor_sessions SET scheduled_at = NOW() - interval '1 hour' WHERE id = $1`,
+      [sessionId],
+    );
     const given = await auth(request(app).post('/api/learn/learner/mentors/feedback'), mentorUser)
       .send({ session_id: sessionId, body: 'Nice work on the washer swap.' });
     expect(given.status).toBe(201);
