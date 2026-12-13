@@ -2090,6 +2090,20 @@ async function listEligiblePartners({ customerId, currencyCode = CREDIT_CURRENCY
   };
 }
 
+// The mint-on-read path used to refuse non-customer roles; the
+// no-mint read keeps that guard so a helper account does not gain a
+// customer wallet view by having no account yet.
+async function assertCustomerWalletOwner(customerId) {
+  const { rows } = await pool.query(
+    `SELECT id FROM users
+      WHERE id = $1 AND role = 'customer' AND is_active = TRUE AND deleted_at IS NULL`,
+    [customerId]
+  );
+  if (!rows[0]) {
+    throw new AppError('OxSteed Credit is only available to customer accounts', 404, 'credit_customer_not_found');
+  }
+}
+
 async function getCustomerCreditAccount(customerId, currencyCode = null, { createIfMissing = false } = {}) {
   // G13R-A2 (D-2088): a read never mints a wallet. With no currency
   // named, the caller's existing funded-first account answers; with
@@ -2098,7 +2112,10 @@ async function getCustomerCreditAccount(customerId, currencyCode = null, { creat
   // actually lands.
   if (!currencyCode) {
     const accounts = await listCustomerCreditAccounts(customerId);
-    if (!accounts.length) return null;
+    if (!accounts.length) {
+      await assertCustomerWalletOwner(customerId);
+      return null;
+    }
     const sorted = [...accounts].sort((a, b) => (b.balanceCents || 0) - (a.balanceCents || 0));
     return getCustomerCreditAccount(customerId, sorted[0].currencyCode);
   }
@@ -2136,7 +2153,10 @@ async function getCustomerCreditAccount(customerId, currencyCode = null, { creat
     }
     return account;
   }
-  if (!createIfMissing) return null;
+  if (!createIfMissing) {
+    await assertCustomerWalletOwner(customerId);
+    return null;
+  }
   return withTransaction(pool, async (client) => {
     const account = await ensureAccount(client, { accountType: 'customer_wallet', customerId, currencyCode: currency });
     const formatted = formatAccount(account);
