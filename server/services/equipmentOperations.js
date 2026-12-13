@@ -1,7 +1,7 @@
 'use strict';
 const pool=require('../db'),access=require('./access/accessService'),{withTransaction}=require('../utils/transaction'),AppError=require('../utils/appError');
 const {parseDateOnlyUTC}=require('../utils/dateOnly');
-const {checkoutWindowOpen}=require('../utils/toolRentalRules');
+const {checkoutWindowOpen,maintenanceOverlapSql,MAX_EVIDENCE_PER_BOOKING,EVIDENCE_BOOKING_STATUSES}=require('../utils/toolRentalRules');
 // G11R-B2: lifecycle notices for operations transitions (extension,
 // return report, missing accessory). notifyRental never throws, so a
 // failed notice cannot break the transition it reports.
@@ -47,7 +47,9 @@ async function readBooking(bookingId,userId){
  const {rows:reports}=await pool.query('SELECT r.*,m.items AS missing_items,m.resolved_at,m.resolution,m.version AS missing_version,m.ack_status AS missing_ack_status FROM equipment_reports r LEFT JOIN equipment_missing_accessories m ON m.report_id=r.id WHERE r.booking_id=$1 ORDER BY r.created_at,r.id LIMIT 200',[bookingId]);
  const {rows:evidence}=await pool.query("SELECT e.id,e.report_id,e.uploaded_by,e.image_url,e.created_at,u.first_name AS uploader_first_name,u.last_name AS uploader_last_name FROM tool_rental_report_evidence e LEFT JOIN users u ON u.id=e.uploaded_by WHERE e.booking_id=$1 ORDER BY e.created_at,e.id LIMIT 200",[bookingId]);
  const {rows:extensions}=await pool.query('SELECT * FROM equipment_extensions WHERE booking_id=$1 ORDER BY created_at DESC LIMIT 50',[bookingId]);
- const {rows:followups}=await pool.query("SELECT id,notes,occurred_on FROM equipment_records WHERE booking_id=$1 AND kind='late_return_followup' ORDER BY created_at DESC LIMIT 100",[bookingId]);
+ // G11R-B13: late-return follow-up notes are the owner's working notes
+ // about the renter; the renter never reads them.
+ const followups=owner?(await pool.query("SELECT id,notes,occurred_on FROM equipment_records WHERE booking_id=$1 AND kind='late_return_followup' ORDER BY created_at DESC LIMIT 100",[bookingId])).rows:[];
  return {booking:{id:row.id,tool_id:row.tool_id,status:row.status,end_date:row.end_date,equipment:row.equipment_snapshot||{accessories:[],checklist:[],rules:''},owner_id:row.owner_id},owner,reports,evidence,extensions,followups};
 }
 // 587: photo evidence on a condition/damage report. The image goes through
@@ -56,21 +58,40 @@ async function readBooking(bookingId,userId){
 async function addEvidence(bookingId,userId,body,file){
  if(!file||!file.mimetype||!file.mimetype.startsWith('image/'))fail(400,'validation_failed');
  if(!uuid(body?.report_id))fail(400,'validation_failed');
- const {uploadFile,getPublicUrl}=require('../utils/storage');
+ // G11R-B10: party, report, booking-status and count checks run BEFORE
+ // any bytes reach storage, so a stranger cannot push orphaned images
+ // and evidence cannot attach to a cancelled/expired booking or grow
+ // without bound. The transaction below rechecks under the booking lock.
+ id(bookingId);
+ const {rows:[pre]}=await pool.query('SELECT id,owner_id,customer_id,status FROM tool_rentals_bookings WHERE id=$1',[bookingId]);
+ if(!pre||(String(pre.owner_id)!==String(userId)&&String(pre.customer_id)!==String(userId)))fail(404,'not_found');
+ if(!EVIDENCE_BOOKING_STATUSES.includes(pre.status))fail(409,'equipment_state_conflict');
+ const {rows:[preReport]}=await pool.query('SELECT id FROM equipment_reports WHERE id=$1 AND booking_id=$2',[body.report_id,bookingId]);
+ if(!preReport)fail(404,'not_found');
+ const {rows:[preCount]}=await pool.query('SELECT COUNT(*)::int AS n FROM tool_rental_report_evidence WHERE booking_id=$1',[bookingId]);
+ if(preCount.n>=MAX_EVIDENCE_PER_BOOKING)fail(409,'record_limit');
+ const {uploadFile,getPublicUrl,deleteFile}=require('../utils/storage');
  const key=await uploadFile(file.buffer,'tool-rentals/evidence',file.originalname,file.mimetype);
  let imageUrl=null;
- if(key){imageUrl=getPublicUrl(key);if(!imageUrl){const {deleteFile}=require('../utils/storage');await deleteFile(key).catch(()=>{});fail(503,'unavailable');}}
+ if(key){imageUrl=getPublicUrl(key);if(!imageUrl){await deleteFile(key).catch(()=>{});fail(503,'unavailable');}}
  if(!imageUrl){
   if(file.size>2*1024*1024)fail(400,'validation_failed');
   imageUrl=`data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
  }
- return withTransaction(pool,async db=>{
-  const {row}=await booking(db,bookingId,userId,true);
-  const {rows:[report]}=await db.query('SELECT id FROM equipment_reports WHERE id=$1 AND booking_id=$2',[body.report_id,bookingId]);
-  if(!report)fail(404,'not_found');
-  void row;
-  return (await db.query('INSERT INTO tool_rental_report_evidence(report_id,booking_id,uploaded_by,image_url,storage_key) VALUES($1,$2,$3,$4,$5) RETURNING id,report_id,uploaded_by,image_url,created_at',[body.report_id,bookingId,userId,imageUrl,key||null])).rows[0];
- },'equipment_evidence_add');
+ try{
+  return await withTransaction(pool,async db=>{
+   const {row}=await booking(db,bookingId,userId,true);
+   if(!EVIDENCE_BOOKING_STATUSES.includes(row.status))fail(409,'equipment_state_conflict');
+   const {rows:[report]}=await db.query('SELECT id FROM equipment_reports WHERE id=$1 AND booking_id=$2',[body.report_id,bookingId]);
+   if(!report)fail(404,'not_found');
+   const {rows:[count]}=await db.query('SELECT COUNT(*)::int AS n FROM tool_rental_report_evidence WHERE booking_id=$1',[bookingId]);
+   if(count.n>=MAX_EVIDENCE_PER_BOOKING)fail(409,'record_limit');
+   return (await db.query('INSERT INTO tool_rental_report_evidence(report_id,booking_id,uploaded_by,image_url,storage_key) VALUES($1,$2,$3,$4,$5) RETURNING id,report_id,uploaded_by,image_url,created_at',[body.report_id,bookingId,userId,imageUrl,key||null])).rows[0];
+  },'equipment_evidence_add');
+ }catch(err){
+  if(key)await deleteFile(key).catch(()=>{});
+  throw err;
+ }
 }
 async function report(bookingId,userId,body){
  if(!['pickup','return'].includes(body?.phase)||!Number.isInteger(body.expectedVersion)||body.expectedVersion<0||!Array.isArray(body.counts)||!Array.isArray(body.checklist))fail(400,'validation_failed');const notes=text(body.notes);
@@ -125,6 +146,8 @@ async function extend(bookingId,userId,body){
   // UTC midnight, the same basis as the D-608 reschedule rule.
   const today=parseDateOnlyUTC(new Date().toISOString().slice(0,10));if(today&&end<today)fail(400,'validation_failed');
   if(end<=old||end-old>90*86400000)fail(400,'validation_failed');
+  // G11R-B6: an extension into scheduled maintenance is refused.
+  if((await db.query(`SELECT 1 WHERE ${maintenanceOverlapSql('$1','$2::date + 1','$3::date')}`,[row.tool_id,row.end_date,body.end_date])).rows.length)fail(409,'maintenance_conflict');
   const existing=await db.query('SELECT *,requested_end::text AS requested_end FROM equipment_extensions WHERE request_id=$1',[body.requestId]);
   if(existing.rows[0]){const prior=existing.rows[0];if(String(prior.booking_id)!==String(bookingId)||String(prior.requested_by)!==String(userId)||new Date(prior.requested_end).getTime()!==end.getTime())fail(409,'equipment_changed');return prior;}
   if((await db.query("SELECT 1 FROM equipment_extensions WHERE booking_id=$1 AND status='pending'",[bookingId])).rows.length)fail(409,'equipment_changed');
@@ -150,6 +173,9 @@ async function decideExtension(bookingId,userId,extensionId,body){
    // 400, like the propose path: the request content itself is invalid,
    // not a concurrency conflict. Declines and cancels are unaffected.
    const today=parseDateOnlyUTC(new Date().toISOString().slice(0,10));if(today&&new Date(extension.requested_end)<today)fail(400,'validation_failed');
+   // G11R-B6: maintenance scheduled since the request blocks approval.
+   const requestedEndRaw=extension.requested_end instanceof Date?extension.requested_end.toISOString().slice(0,10):String(extension.requested_end).slice(0,10);
+   if((await db.query(`SELECT 1 WHERE ${maintenanceOverlapSql('$1','$2::date + 1','$3::date')}`,[row.tool_id,row.end_date,requestedEndRaw])).rows.length)fail(409,'maintenance_conflict');
    await db.query('UPDATE tool_rentals_bookings SET end_date=$2 WHERE id=$1',[bookingId,extension.requested_end]);
   }
   const updated=(await db.query('UPDATE equipment_extensions SET status=$2,decided_at=NOW(),decided_by=$3 WHERE id=$1 RETURNING *',[extensionId,body.status,userId])).rows[0];

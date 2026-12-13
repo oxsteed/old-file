@@ -3,6 +3,7 @@ const logger = require('../utils/logger');
 const crypto = require('crypto');
 const { hashIP } = require('../utils/encryption');
 const { AppError } = require('../middleware/errorHandler');
+const { TERMS_ACCEPT_BOOKING_STATUSES } = require('../utils/toolRentalRules');
 
 const TERMS_VERSION = '1.1';
 const TERMS_CONTENT = {
@@ -59,6 +60,13 @@ const acceptTerms = async (req, res, next) => {
     }
 
     const booking = bookingResult.rows[0];
+
+    // G11R-A10: terms can only be accepted on a live booking; accepting
+    // on a cancelled, completed or expired booking writes a meaningless
+    // acceptance record after the fact.
+    if (!TERMS_ACCEPT_BOOKING_STATUSES.includes(booking.status)) {
+      throw new AppError('Terms can no longer be accepted for this booking', 409, 'state_conflict');
+    }
 
     // Verify user role matches their booking role
     if (userRole === 'customer' && booking.customer_id !== userId) {

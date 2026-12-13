@@ -158,6 +158,12 @@ exports.toolRentalNotifications = {
     title: t('Your rental booking was completed', 'Se completó tu reserva de alquiler', 'Votre réservation de location a été terminée', 'Rezèvasyon lokasyon ou a fini', 'اكتمل حجز الإيجار الخاص بك'),
     body: t('The tool owner marked the rental booking completed. Open the booking to review it.', 'El propietario marcó la reserva de alquiler como completada. Abre la reserva para revisarla.', 'Le propriétaire a marqué la réservation de location comme terminée. Ouvrez la réservation pour la vérifier.', 'Pwopriyetè zouti a make rezèvasyon lokasyon an kòm fini. Louvri rezervasyon an pou revize li.', 'وضع مالك الأداة علامة على حجز الإيجار كاكتمل. افتح الحجز لمراجعته.'),
   },
+  // G11R-A9: a renter requested a booking; the owner decides and sees
+  // the pickup appointment choice on the booking.
+  tool_rental_booking_requested: {
+    title: t('A renter requested your tool', 'Un arrendatario solicitó tu herramienta', 'Un locataire a demandé votre outil', 'Yon lokatè mande zouti ou', 'طلب مستأجر أداتك'),
+    body: t('A renter requested a booking for your tool, including a pickup time or a note to arrange it in chat. Open the booking to approve or decline.', 'Un arrendatario solicitó una reserva para tu herramienta, con una hora de recogida o una nota para acordarla en el chat. Abre la reserva para aprobar o rechazar.', 'Un locataire a demandé une réservation pour votre outil, avec une heure de récupération ou une note pour l’organiser dans le chat. Ouvrez la réservation pour approuver ou refuser.', 'Yon lokatè mande yon rezervasyon pou zouti ou, ak yon lè ramase oswa yon nòt pou aranje l nan chat la. Louvri rezervasyon an pou apwouve oswa refize.', 'طلب مستأجر حجز أداتك، مع موعد استلام أو ملاحظة للترتيب في المحادثة. افتح الحجز للموافقة أو الرفض.'),
+  },
   // G11-A5 (D-609): owner-facing copy for the payment-confirmation
   // email (sendPaymentConfirmedToOwner). Email-only: never sent
   // in-app, so it has no notifyRental call site; the renter-facing

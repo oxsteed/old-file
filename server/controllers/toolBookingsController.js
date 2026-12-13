@@ -11,6 +11,7 @@ const { notifyRental, notifyRentalCounterparty } = require('../utils/toolRentalN
 const {
   validateBookingDates, expireStalePendingBookings, notifyExpiredBookings,
   checkoutWindowOpen, cancelBlockReason, returnAllowed,
+  maintenanceOverlapSql, unresolvedDamageHoldSql, validateRescheduleDate, validTimezone,
 } = require('../utils/toolRentalRules');
 
 // G11R-A1: pickup coordinates are revealed only to the owner and to a
@@ -61,7 +62,7 @@ async function assertOwnerGrant(ownerId, dbClient) {
   }
 }
 
-function buildAgreementSnapshot(tool, { startDate, endDate, rentalDays, totalPrice, fulfillment, pickupTime, returnTime }) {
+function buildAgreementSnapshot(tool, { startDate, endDate, rentalDays, totalPrice, fulfillment, pickupTime, returnTime, pickupArrangeInChat = false, pickupTimezone = null }) {
   return {
     version: TOOL_RENTAL_AGREEMENT_VERSION,
     oxsteedRole: 'OxSteed provides tools for neighbors to document and coordinate rentals. OxSteed is not the tool owner, renter, inspector, insurer, or guarantor.',
@@ -104,6 +105,10 @@ function buildAgreementSnapshot(tool, { startDate, endDate, rentalDays, totalPri
       // Group 11 item 574: the pickup time-of-day, frozen with the rest
       // of the agreement (null when the renter picked no time).
       pickupTime: pickupTime || null,
+      // G11R-A9: the explicit arrange-in-chat choice and the listing
+      // timezone the pickup time/window are read in, frozen together.
+      pickupArrangeInChat: pickupArrangeInChat === true,
+      pickupTimezone: pickupTimezone || null,
       // Group 11 item 576: the return time-of-day, frozen the same way.
       returnTime: returnTime || null,
     },
@@ -129,6 +134,8 @@ const createBooking = async (req, res, next) => {
     const returnTime = req.body.returnTime == null || req.body.returnTime === ''
       ? null
       : String(req.body.returnTime).trim();
+    // G11R-A9: explicit "arrange pickup time in chat" instead of a time.
+    const pickupArrangeInChat = req.body.pickupArrangeInChat === true;
 
     const fields = {};
     if (!toolId) fields.toolId = 'toolId is required';
@@ -145,6 +152,12 @@ const createBooking = async (req, res, next) => {
     }
     if (pickupTime !== null && fulfillment === 'delivery') {
       fields.pickupTime = 'pickupTime only applies to pickup';
+    }
+    if (pickupArrangeInChat && fulfillment === 'delivery') {
+      fields.pickupArrangeInChat = 'pickupArrangeInChat only applies to pickup';
+    }
+    if (pickupArrangeInChat && pickupTime !== null) {
+      fields.pickupTime = 'Pick a pickup time or arrange it in chat, not both';
     }
     if (!renterAgreementAccepted) {
       fields.renterAgreementAccepted = 'You must accept the peer rental agreement before booking';
@@ -191,7 +204,8 @@ const createBooking = async (req, res, next) => {
               tr.is_available, tr.moderation_hold, tr.pickup_only, tr.delivery_available,
               tr.accessories, tr.condition_checklist, tr.equipment_version,
               tr.pickup_window_start, tr.pickup_window_end,
-              tr.return_window_start, tr.return_window_end, tr.cleaning_instructions, tr.currency,
+              tr.return_window_start, tr.return_window_end, tr.cleaning_instructions, tr.currency, tr.timezone,
+              owner.timezone AS owner_timezone,
               EXISTS (SELECT 1 FROM owner_payment_methods opm
                        WHERE opm.owner_id = tr.user_id AND opm.is_active = TRUE) AS owner_payment_configured
          FROM tool_rentals tr
@@ -246,6 +260,13 @@ const createBooking = async (req, res, next) => {
         throw new AppError('Pickup time is outside the owner pickup window', 400, 'validation_failed', { pickupTime: 'Pick a time inside the owner pickup window' });
       }
     }
+    // G11R-A9: when the owner set a pickup window, a pickup booking
+    // must carry a time inside it or the explicit arrange-in-chat
+    // choice; a silent no-time booking leaves the appointment unmade.
+    if (fulfillment === 'pickup' && listedTool.pickup_window_start && listedTool.pickup_window_end
+      && pickupTime === null && !pickupArrangeInChat) {
+      throw new AppError('Pick a pickup time inside the owner window, or choose to arrange it in chat', 400, 'validation_failed', { pickupTime: 'Pick a pickup time or arrange it in chat' });
+    }
     // 576: the same window rule for the return time, against the owner's
     // daily return window when one is set.
     if (returnTime !== null && listedTool.return_window_start && listedTool.return_window_end) {
@@ -271,6 +292,8 @@ const createBooking = async (req, res, next) => {
       fulfillment,
       pickupTime,
       returnTime,
+      pickupArrangeInChat,
+      pickupTimezone: validTimezone(listedTool.timezone) || validTimezone(listedTool.owner_timezone),
     });
 
     // Serialize bookings per tool before checking availability. The previous
@@ -336,6 +359,25 @@ const createBooking = async (req, res, next) => {
       throw new AppError('A previous rental of this tool is overdue and has not been returned yet', 409, 'previous_rental_overdue');
     }
 
+    // G11R-B6: scheduled maintenance inside the range blocks the
+    // booking (flippable block-vs-warn; block chosen, fail closed).
+    const maintenanceResult = await client.query(
+      `SELECT 1 WHERE ${maintenanceOverlapSql('$1', '$2::date', '$3::date')}`,
+      [toolId, startDate, endDate],
+    );
+    if (maintenanceResult.rows.length > 0) {
+      throw new AppError('This tool is scheduled for maintenance during those dates', 409, 'maintenance_conflict');
+    }
+    // G11R-B12: auto-hold while a damage claim is open or missing
+    // accessories are unresolved, even if never toggled off.
+    const holdResult = await client.query(
+      `SELECT 1 WHERE ${unresolvedDamageHoldSql('$1')}`,
+      [toolId],
+    );
+    if (holdResult.rows.length > 0) {
+      throw new AppError('This tool is on hold until an open damage claim or missing-item record is resolved', 409, 'damage_hold');
+    }
+
     const booking = await client.query(
       `INSERT INTO tool_rentals_bookings
          (tool_id, customer_id, owner_id, start_date, end_date, total_price,
@@ -375,6 +417,19 @@ const createBooking = async (req, res, next) => {
 
     await client.query('COMMIT');
     await notifyExpiredBookings(expiredPending);
+    // G11R-A9: the owner is told in-app about the request, including
+    // the pickup appointment choice, not only by email.
+    await notifyRental({
+      userId: ownerId,
+      type: 'tool_rental_booking_requested',
+      bookingId: booking.rows[0].id,
+      eventKey: `requested:${booking.rows[0].id}`,
+      data: {
+        pickup_time: pickupTime || '',
+        pickup_arrange_in_chat: pickupArrangeInChat ? 'true' : 'false',
+        pickup_timezone: agreementSnapshot.rental.pickupTimezone || '',
+      },
+    });
 
     // Fetch customer and owner data for email
     const customerData = await db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [userId]);
@@ -810,6 +865,14 @@ const getBookingReceipt = async (req, res, next) => {
          FROM tool_rental_invoices WHERE booking_id = $1`,
       [bookingId]
     );
+    // G11R-A10: the receipt reads the frozen agreement snapshot, so a
+    // post-booking price edit cannot rewrite the rate or replacement
+    // value the renter agreed to. Legacy bookings without a snapshot
+    // value fall back to the current listing row.
+    const snapshot = booking.agreement_snapshot || {};
+    const snapshotRate = snapshot.rental?.dailyRate;
+    const snapshotReplacement = snapshot.tool?.replacementValue;
+    const snapshotCurrency = snapshot.rental?.currency ?? snapshot.tool?.currency;
     res.json({
       booking: withPickupLocation(booking, userId),
       tool: {
@@ -819,9 +882,9 @@ const getBookingReceipt = async (req, res, next) => {
         brand: booking.tool_brand,
         model: booking.tool_model,
         condition: booking.tool_condition,
-        daily_rate: booking.tool_daily_rate,
-        currency: booking.tool_currency || null,
-        replacement_value: booking.tool_replacement_value,
+        daily_rate: snapshotRate != null ? snapshotRate : booking.tool_daily_rate,
+        currency: snapshotCurrency ?? booking.tool_currency ?? null,
+        replacement_value: snapshotReplacement !== undefined ? snapshotReplacement : booking.tool_replacement_value,
       },
       terms,
       invoice: invoiceResult.rows[0] || null,
@@ -963,15 +1026,14 @@ const proposeReturnReschedule = async (req, res, next) => {
     const end = parseDateOnlyUTC(proposedEndDate);
     if (!end) fields.proposedEndDate = 'Proposed return date is required and must be a valid date';
     else {
-      // G11-B7 (D-608): a return cannot be rescheduled into the past.
-      const today = parseDateOnlyUTC(new Date().toISOString().slice(0, 10));
-      if (today && end < today) fields.proposedEndDate = 'The new return date cannot be in the past';
-      // booking.start_date comes back from pg as a Date, not a string.
-      const startRaw = booking.start_date instanceof Date
-        ? booking.start_date.toISOString().slice(0, 10)
-        : String(booking.start_date).slice(0, 10);
-      const start = parseDateOnlyUTC(startRaw);
-      if (start && end <= start) fields.proposedEndDate = 'The new return date must be after the pickup date';
+      // G11-B7 (D-608) + G11R-B7: not in the past, after pickup, and
+      // at most 90 days past the current return date (horizon cap).
+      const dateError = validateRescheduleDate({
+        proposedEndDate,
+        startDate: booking.start_date,
+        currentEndDate: booking.end_date,
+      });
+      if (dateError) fields.proposedEndDate = dateError;
     }
     if (proposedTime !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(proposedTime)) {
       fields.proposedTime = 'proposedTime must be a time like 09:30';
@@ -982,6 +1044,19 @@ const proposeReturnReschedule = async (req, res, next) => {
       [booking.tool_id]
     );
     const tool = toolQuery.rows[0];
+    // G11R-B6: extending the return into scheduled maintenance is
+    // refused at propose time (and again at approve).
+    const currentEndRaw = booking.end_date instanceof Date
+      ? booking.end_date.toISOString().slice(0, 10) : String(booking.end_date).slice(0, 10);
+    if (proposedEndDate > currentEndRaw) {
+      const maintenance = await db.query(
+        `SELECT 1 WHERE ${maintenanceOverlapSql('$1', '$2::date + 1', '$3::date')}`,
+        [booking.tool_id, currentEndRaw, proposedEndDate],
+      );
+      if (maintenance.rows.length) {
+        throw new AppError('The new return date overlaps scheduled maintenance for this tool', 409, 'maintenance_conflict');
+      }
+    }
     if (proposedTime !== null && tool && !timeWithinWindow(proposedTime, tool.return_window_start, tool.return_window_end)) {
       throw new AppError('Return time is outside the owner return window', 400, 'validation_failed', { proposedTime: 'Pick a time inside the owner return window' });
     }
@@ -1026,6 +1101,30 @@ const approveReturnReschedule = async (req, res, next) => {
       throw new AppError('There is no return reschedule waiting for a decision', 409, 'state_conflict');
     }
     const proposedEnd = booking.return_reschedule_proposed_end_date;
+    // G11R-B7: recheck at approve time; a proposal approved after its
+    // date passed (or beyond the horizon) must not move end_date.
+    const approveDateError = validateRescheduleDate({
+      proposedEndDate: proposedEnd,
+      startDate: booking.start_date,
+      currentEndDate: booking.end_date,
+    });
+    if (approveDateError) {
+      throw new AppError(approveDateError, 400, 'validation_failed', { proposedEndDate: approveDateError });
+    }
+    // G11R-B6: maintenance scheduled since the proposal also blocks.
+    const currentEndRaw = booking.end_date instanceof Date
+      ? booking.end_date.toISOString().slice(0, 10) : String(booking.end_date).slice(0, 10);
+    const proposedEndRaw = proposedEnd instanceof Date
+      ? proposedEnd.toISOString().slice(0, 10) : String(proposedEnd).slice(0, 10);
+    if (proposedEndRaw > currentEndRaw) {
+      const maintenance = await db.query(
+        `SELECT 1 WHERE ${maintenanceOverlapSql('$1', '$2::date + 1', '$3::date')}`,
+        [booking.tool_id, currentEndRaw, proposedEndRaw],
+      );
+      if (maintenance.rows.length) {
+        throw new AppError('The new return date overlaps scheduled maintenance for this tool', 409, 'maintenance_conflict');
+      }
+    }
     // The new return date must not double-book the tool: any other live
     // booking overlapping the extended range blocks approval.
     const overlap = await db.query(
@@ -1283,6 +1382,31 @@ const checkAvailability = async (req, res, next) => {
     }
     // G11R-A5: calendar reads expire stale pending requests first.
     await notifyExpiredBookings(await expireStalePendingBookings(db, { toolId }).catch(() => []));
+    // G11R-A11: availability is gated like the public detail read; an
+    // unavailable, held, revoked or unbookable listing reveals no
+    // booked dates to the public.
+    const grantEnforced = toolOwnerGrantEnforced();
+    const visible = await db.query(
+      `SELECT t.id FROM tool_rentals t
+         JOIN users u ON u.id = t.user_id
+        WHERE t.id = $1
+          AND t.is_available = TRUE
+          AND t.moderation_hold IS NOT TRUE
+          AND u.is_active = TRUE AND u.deleted_at IS NULL
+          AND u.email_verified = TRUE AND u.onboarding_completed = TRUE
+          AND EXISTS (SELECT 1 FROM owner_payment_methods opm
+                       WHERE opm.owner_id = t.user_id AND opm.is_active = TRUE)
+          AND NOT ${unresolvedDamageHoldSql('t.id')}
+          ${grantEnforced ? `AND EXISTS (SELECT 1 FROM access_grants ag
+                       WHERE ag.user_id = t.user_id
+                         AND ag.capability = 'tool_owner.list_equipment'
+                         AND ag.status = 'active'
+                         AND (ag.expires_at IS NULL OR ag.expires_at > NOW()))` : ''}`,
+      [toolId],
+    );
+    if (!visible.rows.length) {
+      throw new AppError('Tool not found', 404, 'not_found');
+    }
     const result = await db.query(
       `SELECT start_date, end_date, status
        FROM tool_rentals_bookings
@@ -1290,7 +1414,16 @@ const checkAvailability = async (req, res, next) => {
        ORDER BY start_date ASC`,
       [toolId]
     );
-    res.json({ booked_dates: result.rows });
+    // G11R-B6: scheduled maintenance days ride the calendar as blocked
+    // dates so the picker cannot offer them.
+    const maintenance = await db.query(
+      `SELECT scheduled_date AS start_date, scheduled_date AS end_date, 'maintenance' AS status
+         FROM tool_rental_maintenance_events
+        WHERE tool_id = $1 AND status = 'scheduled' AND scheduled_date >= CURRENT_DATE
+        ORDER BY scheduled_date ASC`,
+      [toolId],
+    ).catch(() => ({ rows: [] }));
+    res.json({ booked_dates: [...result.rows, ...maintenance.rows], maintenance_dates: maintenance.rows });
   } catch (err) {
     next(err);
   }

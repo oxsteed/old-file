@@ -550,6 +550,8 @@ const NOTIFICATION_TYPES = [
   { type: 'tool_rental_missing_accessory_acknowledged', group: 'support' },
   { type: 'tool_rental_missing_accessory_disputed', group: 'support' },
   { type: 'tool_rental_booking_completed', group: 'support' },
+  // G11R-A9: a new booking request tells the owner in-app.
+  { type: 'tool_rental_booking_requested', group: 'support' },
   // G11-A5 (D-609): email-only copy for the owner's payment
   // confirmation email; never sent in-app.
   { type: 'tool_rental_payment_confirmed_owner', group: 'support' },

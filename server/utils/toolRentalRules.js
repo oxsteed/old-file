@@ -13,12 +13,25 @@
 //   payment-confirmed booking once the rental period has begun (start
 //   date reached); those bookings route to return or escalation.
 // - A booking can only be marked returned once its start date is reached.
+// - Slice 3 LOWs: scheduled maintenance blocks (not merely warns on) any
+//   booking, extension, reschedule or alternative that overlaps it.
+// - A tool with an open damage claim or unresolved missing accessories is
+//   auto-held from browse and booking until resolved (fail closed).
+// - A return reschedule may move the return at most 90 days past the
+//   current end date, mirroring the extension cap.
+// - Evidence is capped at 50 photos per booking; escalations are capped
+//   at one open thread per booking per party.
 
 const PENDING_BOOKING_TTL_HOURS = 72;
 const MAX_RENTAL_DAYS = 90;
 const CHECKOUT_EARLY_GRACE_DAYS = 1;
 const CHECKOUT_LATE_GRACE_DAYS = 1;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_RESCHEDULE_EXTENSION_DAYS = 90;
+const MAX_EVIDENCE_PER_BOOKING = 50;
+const ESCALATION_BOOKING_STATUSES = ['pending', 'invoice_sent', 'payment_confirmed', 'returned', 'completed', 'cancelled'];
+const TERMS_ACCEPT_BOOKING_STATUSES = ['pending', 'invoice_sent', 'payment_confirmed', 'returned'];
+const EVIDENCE_BOOKING_STATUSES = ['payment_confirmed', 'returned', 'completed'];
 
 function dateOnlyString(value) {
   if (!value) return null;
@@ -154,6 +167,76 @@ function deriveActivation({ tool = {}, grantAllowed = true, emailVerified = true
   return { status: 'published', reason: null };
 }
 
+
+// G11R-B6: a scheduled (not completed/cancelled) maintenance day inside
+// the requested range blocks it. `toolExpr` is the SQL expression for the
+// tool id; start/end are parameter placeholders or expressions.
+function maintenanceOverlapSql(toolExpr, startExpr, endExpr) {
+  return `EXISTS (
+    SELECT 1 FROM tool_rental_maintenance_events me
+     WHERE me.tool_id = ${toolExpr}
+       AND me.status = 'scheduled'
+       AND me.scheduled_date >= ${startExpr}
+       AND me.scheduled_date <= ${endExpr}
+  )`;
+}
+
+// G11R-B12: auto-hold while a damage claim is open or missing
+// accessories are unresolved for any booking of this tool. The toggle
+// checklist (595) still gates turning a listing back on; this closes
+// the never-toggled-off bypass on browse, public detail, alternatives
+// and booking creation.
+function unresolvedDamageHoldSql(toolExpr) {
+  return `(EXISTS (
+    SELECT 1 FROM tool_rental_damage_claims c
+     WHERE c.tool_id = ${toolExpr} AND c.status = 'open'
+  ) OR EXISTS (
+    SELECT 1 FROM equipment_missing_accessories m
+      JOIN equipment_reports r ON r.id = m.report_id
+      JOIN tool_rentals_bookings b ON b.id = r.booking_id
+     WHERE b.tool_id = ${toolExpr} AND m.resolved_at IS NULL
+  ))`;
+}
+
+// G11R-B7: a proposed return date must be today or later, after the
+// start, and at most 90 days past the current end date. Returns null
+// when valid, otherwise a message. Used at propose and at approve, so a
+// proposal that ages past its date cannot move end_date into the past.
+function validateRescheduleDate({ proposedEndDate, startDate, currentEndDate }, now = new Date()) {
+  const proposed = dateOnlyString(proposedEndDate);
+  const start = dateOnlyString(startDate);
+  const currentEnd = dateOnlyString(currentEndDate);
+  if (!proposed) return 'Proposed return date is required and must be a valid date';
+  if (proposed < todayUtcString(now)) return 'The new return date cannot be in the past';
+  if (start && proposed <= start) return 'The new return date must be after the pickup date';
+  if (currentEnd && proposed > addDays(currentEnd, MAX_RESCHEDULE_EXTENSION_DAYS)) {
+    return `The new return date can be at most ${MAX_RESCHEDULE_EXTENSION_DAYS} days after the current return date`;
+  }
+  return null;
+}
+
+// G11R-A9: a listing timezone must be a real IANA zone; anything else is
+// honestly null rather than a guessed zone.
+function validTimezone(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const zone = value.trim();
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return zone;
+  } catch { return null; }
+}
+
+// G11R-A11: paging is clamped, never passed raw to SQL (a negative
+// limit/offset is a Postgres error, not a page).
+function clampPaging(limit, offset, { defaultLimit = 30, maxLimit = 100 } = {}) {
+  const parsedLimit = parseInt(limit, 10);
+  const parsedOffset = parseInt(offset, 10);
+  return {
+    limit: Number.isFinite(parsedLimit) ? Math.min(Math.max(1, parsedLimit), maxLimit) : defaultLimit,
+    offset: Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0,
+  };
+}
+
 module.exports = {
   PENDING_BOOKING_TTL_HOURS,
   MAX_RENTAL_DAYS,
@@ -170,4 +253,15 @@ module.exports = {
   returnAllowed,
   stripPublicToolLocation,
   deriveActivation,
+  MAX_RESCHEDULE_EXTENSION_DAYS,
+  MAX_EVIDENCE_PER_BOOKING,
+  ESCALATION_BOOKING_STATUSES,
+  TERMS_ACCEPT_BOOKING_STATUSES,
+  EVIDENCE_BOOKING_STATUSES,
+  maintenanceOverlapSql,
+  unresolvedDamageHoldSql,
+  validateRescheduleDate,
+  validTimezone,
+  clampPaging,
+  addDays,
 };

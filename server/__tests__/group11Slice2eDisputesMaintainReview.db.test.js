@@ -463,7 +463,7 @@ describeDb('Group 11 Slice 2e: Disputes + Maintain + Review (586, 587, 589, 590,
       const resolved = await request(app)
         .post(`/api/tool-rentals/admin/escalations/${escalationId}/status`)
         .set('x-test-user', admin)
-        .send({ status: 'resolved' })
+        .send({ status: 'resolved', resolution_message: 'Resolved after reviewing both reports.' }) // G11R-B8: note required
         .expect(200);
       expect(resolved.body.escalation.status).toBe('resolved');
       expect(resolved.body.escalation.resolved_at).toBeTruthy();
@@ -479,8 +479,8 @@ describeDb('Group 11 Slice 2e: Disputes + Maintain + Review (586, 587, 589, 590,
         .set('x-test-user', renter)
         .expect(200);
       expect(asRenter.body.escalations[0].status).toBe('resolved');
-      expect(asRenter.body.escalations[0].messages).toHaveLength(3);
-      expect(asRenter.body.escalations[0].messages[2].author_role).toBe('admin');
+      expect(asRenter.body.escalations[0].messages).toHaveLength(4); // + G11R-B8 resolution note
+      expect(asRenter.body.escalations[0].messages[3].author_role).toBe('admin');
     });
 
     test('bad category or empty message is refused; a non-admin cannot use the admin routes', async () => {
@@ -564,7 +564,7 @@ describeDb('Group 11 Slice 2e: Disputes + Maintain + Review (586, 587, 589, 590,
       const resolved = await request(app)
         .post(`/api/tool-rentals/admin/escalations/${escalationId}/status`)
         .set('x-test-user', admin)
-        .send({ status: 'resolved' })
+        .send({ status: 'resolved', resolution_message: 'Resolved after reviewing both reports.' }) // G11R-B8: note required
         .expect(200);
       expect(resolved.body.escalation.ack_status).toBe('pending');
       expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({
@@ -599,7 +599,7 @@ describeDb('Group 11 Slice 2e: Disputes + Maintain + Review (586, 587, 589, 590,
       await request(app)
         .post(`/api/tool-rentals/admin/escalations/${secondId}/status`)
         .set('x-test-user', admin)
-        .send({ status: 'resolved' })
+        .send({ status: 'resolved', resolution_message: 'Resolved after reviewing both reports.' }) // G11R-B8: note required
         .expect(200);
       const disputed = await request(app)
         .post(`/api/tool-rentals/escalations/${secondId}/acknowledge`)
@@ -612,7 +612,7 @@ describeDb('Group 11 Slice 2e: Disputes + Maintain + Review (586, 587, 589, 590,
       const reResolved = await request(app)
         .post(`/api/tool-rentals/admin/escalations/${secondId}/status`)
         .set('x-test-user', admin)
-        .send({ status: 'resolved' })
+        .send({ status: 'resolved', resolution_message: 'Resolved after reviewing both reports.' }) // G11R-B8: note required
         .expect(200);
       expect(reResolved.body.escalation.ack_status).toBe('pending');
       expect(reResolved.body.escalation.acknowledged_by).toBeNull();
@@ -638,7 +638,7 @@ describeDb('Group 11 Slice 2e: Disputes + Maintain + Review (586, 587, 589, 590,
       await request(app)
         .post(`/api/tool-rentals/admin/escalations/${escalationId}/status`)
         .set('x-test-user', admin)
-        .send({ status: 'resolved' })
+        .send({ status: 'resolved', resolution_message: 'Resolved after reviewing both reports.' }) // G11R-B8: note required
         .expect(200);
       jest.clearAllMocks();
       await request(app)
@@ -666,7 +666,7 @@ describeDb('Group 11 Slice 2e: Disputes + Maintain + Review (586, 587, 589, 590,
       await request(app)
         .post(`/api/tool-rentals/admin/escalations/${secondId}/status`)
         .set('x-test-user', admin)
-        .send({ status: 'resolved' })
+        .send({ status: 'resolved', resolution_message: 'Resolved after reviewing both reports.' }) // G11R-B8: note required
         .expect(200);
       jest.clearAllMocks();
       await request(app)
@@ -694,7 +694,7 @@ describeDb('Group 11 Slice 2e: Disputes + Maintain + Review (586, 587, 589, 590,
       await request(app)
         .post(`/api/tool-rentals/admin/escalations/${thirdId}/status`)
         .set('x-test-user', admin)
-        .send({ status: 'resolved' })
+        .send({ status: 'resolved', resolution_message: 'Resolved after reviewing both reports.' }) // G11R-B8: note required
         .expect(200);
       jest.clearAllMocks();
       const disputed = await request(app)
@@ -745,7 +745,7 @@ describeDb('Group 11 Slice 2e: Disputes + Maintain + Review (586, 587, 589, 590,
       await request(app)
         .post(`/api/tool-rentals/admin/escalations/${escalationId}/status`)
         .set('x-test-user', admin)
-        .send({ status: 'resolved' })
+        .send({ status: 'resolved', resolution_message: 'Resolved after reviewing both reports.' }) // G11R-B8: note required
         .expect(200);
       // A bad decision is refused.
       await request(app)

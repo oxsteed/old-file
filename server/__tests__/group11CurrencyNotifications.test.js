@@ -136,7 +136,7 @@ describe('A2/B4: stamp-forward wiring', () => {
   test('listing create stamps, booking freezes listing currency, invoice freezes booking currency', () => {
     const routes = read('routes/toolRentals.js');
     expect(routes).toMatch(/resolveListingCurrency\(\{ owner:/);
-    expect(routes).toMatch(/'currency',\n    \];/);
+    expect(routes).toMatch(/'currency',/); // timezone column follows currency (G11R-A9)
     const bookings = read('controllers/toolBookingsController.js');
     expect(bookings).toMatch(/listedTool\.currency \|\| null/);
     expect(bookings).toMatch(/currency: tool\.currency \|\| null/);
@@ -196,6 +196,7 @@ describe('B2: operations transitions notify the counterparty', () => {
   test('extension request notifies the owner once', async () => {
     primeBooking(bookingRow());
     mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // G11R-B6 maintenance check
       .mockResolvedValueOnce({ rows: [] }) // existing request replay check
       .mockResolvedValueOnce({ rows: [] }) // pending check
       .mockResolvedValueOnce({ rows: [{ id: 'ext-1', status: 'pending' }] });
@@ -213,6 +214,7 @@ describe('B2: operations transitions notify the counterparty', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 5, user_id: 'owner-1' }] }) // owner tool check
       .mockResolvedValueOnce({ rows: [{ id: UUID, status: 'pending', old_end: day(2), requested_end: day(5) }] })
+      .mockResolvedValueOnce({ rows: [] }) // G11R-B6 maintenance check
       .mockResolvedValueOnce({ rows: [] }) // booking end_date update
       .mockResolvedValueOnce({ rows: [{ id: UUID, status: 'approved' }] });
     await equipmentOperations.decideExtension(9, 'owner-1', UUID, { status: 'approved', no_additional_charge: true });

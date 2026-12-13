@@ -12,6 +12,7 @@ const { parseDateOnlyUTC } = require('../utils/dateOnly');
 // Wave 3 sender below: an escalation is a safety thread, so the
 // bookings toggle does not silence it.
 const { notifyRental, notifyRentalCounterparty } = require('../utils/toolRentalNotifications');
+const { ESCALATION_BOOKING_STATUSES } = require('../utils/toolRentalRules');
 
 const MAX_TEXT = 2000;
 const MAX_TITLE = 200;
@@ -146,12 +147,22 @@ const fileDamageClaim = async (req, res) => {
     if (open.rows.length) {
       return fail(res, 409, 'claim_already_open', 'A damage claim is already open on this booking');
     }
-    const { rows } = await db.query(
-      `INSERT INTO tool_rental_damage_claims
-         (booking_id, tool_id, filed_by, amount, description, evidence_report_id)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [booking.id, booking.tool_id, req.user.id, amount, description, evidenceReportId],
-    );
+    let rows;
+    try {
+      ({ rows } = await db.query(
+        `INSERT INTO tool_rental_damage_claims
+           (booking_id, tool_id, filed_by, amount, description, evidence_report_id)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+        [booking.id, booking.tool_id, req.user.id, amount, description, evidenceReportId],
+      ));
+    } catch (err) {
+      // G11R-B14: the unique partial index (migration 20261213033000)
+      // is the race backstop; a concurrent filing is a 409, not a 500.
+      if (err && err.code === '23505') {
+        return fail(res, 409, 'claim_already_open', 'A damage claim is already open on this booking');
+      }
+      throw err;
+    }
     // G11-B2 (D-609): the counterparty is told a claim was filed.
     await notifyRentalCounterparty({
       booking, actorId: req.user.id, type: 'tool_rental_damage_claim_filed',
@@ -265,6 +276,9 @@ const acknowledgeDamageClaim = async (req, res) => {
           WHERE id = $1 AND ack_status = 'pending' RETURNING *`,
         [claim.id, req.user.id],
       );
+      // G11R-B14: a double-submit race updates zero rows; that is a
+      // 409, not a dereference of rows[0] in the notice below.
+      if (!rows.length) return fail(res, 409, 'state_conflict', 'This resolution was already acknowledged');
       // G11-B2 (D-609): the resolver is told the filer acknowledged.
       await notifyRental({
         userId: claim.resolved_by,
@@ -275,14 +289,24 @@ const acknowledgeDamageClaim = async (req, res) => {
       });
       return res.json({ claim: rows[0] });
     }
-    const { rows } = await db.query(
-      `UPDATE tool_rental_damage_claims
-          SET status = 'open', ack_status = 'disputed', acknowledged_by = $2,
-              acknowledged_at = NOW(), agreed_amount = NULL, resolution_reason = NULL,
-              resolved_by = NULL, resolved_at = NULL, updated_at = NOW()
-        WHERE id = $1 AND ack_status = 'pending' RETURNING *`,
-      [claim.id, req.user.id],
-    );
+    let rows;
+    try {
+      ({ rows } = await db.query(
+        `UPDATE tool_rental_damage_claims
+            SET status = 'open', ack_status = 'disputed', acknowledged_by = $2,
+                acknowledged_at = NOW(), agreed_amount = NULL, resolution_reason = NULL,
+                resolved_by = NULL, resolved_at = NULL, updated_at = NOW()
+          WHERE id = $1 AND ack_status = 'pending' RETURNING *`,
+        [claim.id, req.user.id],
+      ));
+    } catch (err) {
+      // Reopening would collide with a newer open claim (unique index).
+      if (err && err.code === '23505') {
+        return fail(res, 409, 'claim_already_open', 'Another damage claim is already open on this booking');
+      }
+      throw err;
+    }
+    if (!rows.length) return fail(res, 409, 'state_conflict', 'This resolution was already acknowledged');
     // G11-B2 (D-609): the resolver is told the filer disputed, so the
     // claim is open again. resolved_by was cleared by the UPDATE above,
     // so it is read from the pre-update claim row.
@@ -516,11 +540,33 @@ const openEscalation = async (req, res) => {
     if (message === undefined) {
       return fail(res, 400, 'validation_failed', 'Message is too long');
     }
-    const { rows } = await db.query(
-      `INSERT INTO tool_rental_escalations (booking_id, tool_id, opened_by, category)
-       VALUES ($1, $2, $3, $4) RETURNING *`,
-      [party.booking.id, party.booking.tool_id, req.user.id, category],
+    // G11R-B9: escalations open only on a live or settled booking (not
+    // an expired request), and each party holds at most one open
+    // thread per booking, so the admin queue cannot be spammed.
+    if (!ESCALATION_BOOKING_STATUSES.includes(party.booking.status)) {
+      return fail(res, 409, 'state_conflict', 'An escalation cannot be opened on this booking');
+    }
+    const openMine = await db.query(
+      `SELECT id FROM tool_rental_escalations
+        WHERE booking_id = $1 AND opened_by = $2 AND status IN ('open', 'in_review') LIMIT 1`,
+      [party.booking.id, req.user.id],
     );
+    if (openMine.rows.length) {
+      return fail(res, 409, 'escalation_already_open', 'You already have an open escalation on this booking');
+    }
+    let rows;
+    try {
+      ({ rows } = await db.query(
+        `INSERT INTO tool_rental_escalations (booking_id, tool_id, opened_by, category)
+         VALUES ($1, $2, $3, $4) RETURNING *`,
+        [party.booking.id, party.booking.tool_id, req.user.id, category],
+      ));
+    } catch (err) {
+      if (err && err.code === '23505') {
+        return fail(res, 409, 'escalation_already_open', 'You already have an open escalation on this booking');
+      }
+      throw err;
+    }
     const escalation = rows[0];
     const { rows: first } = await db.query(
       `INSERT INTO tool_rental_escalation_messages (escalation_id, author_id, author_role, body)
@@ -691,10 +737,37 @@ const adminSetEscalationStatus = async (req, res) => {
       return fail(res, 400, 'validation_failed', 'status must be open, in_review or resolved');
     }
     const { rows: prior } = await db.query(
-      'SELECT status FROM tool_rental_escalations WHERE id = $1',
+      'SELECT * FROM tool_rental_escalations WHERE id = $1',
       [req.params.escalationId],
     );
     if (!prior.length) return fail(res, 404, 'not_found', 'Escalation not found');
+    // G11R-B8: resolving again is a true no-op. The parties'
+    // acknowledgment record and resolved_at are preserved, not wiped
+    // by a repeat write, and no second notice sends.
+    if (status === 'resolved' && prior[0].status === 'resolved') {
+      const { rows: messages } = await db.query(
+        `SELECT id, author_id, author_role, body, created_at
+           FROM tool_rental_escalation_messages WHERE escalation_id = $1 ORDER BY created_at, id`,
+        [req.params.escalationId],
+      );
+      return res.json({ escalation: serializeEscalation(prior[0], messages) });
+    }
+    // G11R-B8: a fresh resolution needs a resolution note in the
+    // thread, so the parties ack or dispute with the reasoning in
+    // front of them, not blind.
+    let resolutionNote = null;
+    if (status === 'resolved') {
+      resolutionNote = cleanText(
+        req.body?.resolution_message ?? req.body?.message ?? req.body?.note,
+        MAX_TEXT, { required: true },
+      );
+      if (resolutionNote === null) {
+        return fail(res, 400, 'validation_failed', 'Resolving an escalation needs a resolution note for the parties');
+      }
+      if (resolutionNote === undefined) {
+        return fail(res, 400, 'validation_failed', 'Resolution note is too long');
+      }
+    }
     const { rows } = await db.query(
       `UPDATE tool_rental_escalations
           SET status = $2, resolved_at = CASE WHEN $2 = 'resolved' THEN NOW() ELSE NULL END,
@@ -706,12 +779,12 @@ const adminSetEscalationStatus = async (req, res) => {
     );
     if (!rows.length) return fail(res, 404, 'not_found', 'Escalation not found');
     const escalation = rows[0];
-    // 589 (D-569/D-572): a fresh resolution arms the acknowledgment
-    // (pending, both parties) and notifies both parties. A repeat resolve
-    // of an already-resolved thread is a no-op for notices (the ack was
-    // already armed and both parties were already told); a status move
-    // away from resolved leaves the ack state as-is.
-    if (status === 'resolved' && prior[0].status !== 'resolved') {
+    if (status === 'resolved' && resolutionNote) {
+      await db.query(
+        `INSERT INTO tool_rental_escalation_messages (escalation_id, author_id, author_role, body)
+         VALUES ($1, $2, 'admin', $3)`,
+        [escalation.id, req.user.id, resolutionNote],
+      );
       const { rows: bookingRows } = await db.query(
         'SELECT owner_id, customer_id FROM tool_rentals_bookings WHERE id = $1',
         [escalation.booking_id],
@@ -832,6 +905,7 @@ const acknowledgeMissingResolution = async (req, res) => {
           eventKey: `missing-ack:${req.params.reportId}:${updated[0].acknowledged_at}`,
         });
       }
+      if (!updated.length) return fail(res, 409, 'state_conflict', 'This resolution was already acknowledged');
       return res.json({ missing: updated[0] });
     }
     const { rows: updated } = await db.query(
@@ -851,6 +925,7 @@ const acknowledgeMissingResolution = async (req, res) => {
         eventKey: `missing-dispute:${req.params.reportId}:${updated[0].version}`,
       });
     }
+    if (!updated.length) return fail(res, 409, 'state_conflict', 'This resolution was already acknowledged');
     return res.json({ missing: updated[0] });
   } catch (err) {
     logger.error('acknowledgeMissingResolution error', { err });
@@ -886,6 +961,7 @@ const acknowledgeDepositResolution = async (req, res) => {
         RETURNING id, deposit_status, deposit_ack_status, deposit_acknowledged_by, deposit_acknowledged_at`,
       [booking.id, decision, req.user.id],
     );
+    if (!rows.length) return fail(res, 409, 'state_conflict', 'This deposit resolution was already acknowledged');
     // G11-B2 (D-609): the owner resolved the deposit, so the owner is
     // told the renter acknowledged (or disputed) it.
     await notifyRental({
@@ -970,7 +1046,13 @@ const completeMaintenanceEvent = async (req, res) => {
       return fail(res, 409, 'state_conflict', 'This event is already decided');
     }
     const createRepair = req.body?.create_repair_record === true;
-    const notes = cleanText(req.body?.notes, MAX_TEXT) ?? event.notes;
+    // G11R-B16: an over-long notes value is a 400, not a silent
+    // fallback to the event notes.
+    const suppliedNotes = cleanText(req.body?.notes, MAX_TEXT);
+    if (suppliedNotes === undefined) {
+      return fail(res, 400, 'validation_failed', 'Notes are too long');
+    }
+    const notes = suppliedNotes ?? event.notes;
     if (createRepair && !notes) {
       return fail(res, 400, 'validation_failed', 'A repair record needs notes');
     }
@@ -979,10 +1061,18 @@ const completeMaintenanceEvent = async (req, res) => {
       await client.query('BEGIN');
       let repairRecordId = null;
       if (createRepair) {
+        // G11R-B16: completing early never writes a future-dated
+        // repair record; occurred_on clamps to today, matching the
+        // direct repair path's no-future-dates rule.
+        const scheduledRaw = event.scheduled_date instanceof Date
+          ? event.scheduled_date.toISOString().slice(0, 10)
+          : String(event.scheduled_date).slice(0, 10);
+        const todayRaw = new Date().toISOString().slice(0, 10);
+        const occurredOn = scheduledRaw > todayRaw ? todayRaw : scheduledRaw;
         const { rows } = await client.query(
           `INSERT INTO equipment_records (tool_id, booking_id, actor_id, kind, notes, occurred_on)
            VALUES ($1, NULL, $2, 'repair', $3, $4) RETURNING id`,
-          [tool.id, req.user.id, notes, event.scheduled_date],
+          [tool.id, req.user.id, notes, occurredOn],
         );
         repairRecordId = rows[0].id;
       }
@@ -993,6 +1083,10 @@ const completeMaintenanceEvent = async (req, res) => {
           WHERE id = $1 AND status = 'scheduled' RETURNING *`,
         [event.id, repairRecordId, notes || null],
       );
+      if (!rows.length) {
+        await client.query('ROLLBACK').catch(() => {});
+        return fail(res, 409, 'state_conflict', 'This event is already decided');
+      }
       await client.query('COMMIT');
       return res.json({ event: rows[0] });
     } catch (err) {
@@ -1022,6 +1116,7 @@ const cancelMaintenanceEvent = async (req, res) => {
         WHERE id = $1 AND status = 'scheduled' RETURNING *`,
       [event.id],
     );
+    if (!rows.length) return fail(res, 409, 'state_conflict', 'This event is already decided');
     return res.json({ event: rows[0] });
   } catch (err) {
     logger.error('cancelMaintenanceEvent error', { err });
@@ -1080,8 +1175,26 @@ const listPublicSafetyDocuments = async (req, res) => {
     if (!Number.isInteger(toolId) || toolId <= 0) {
       return fail(res, 400, 'validation_failed', 'Invalid tool id');
     }
+    // G11R-B15: public docs gate like the public listing: a revoked
+    // grant (publication_blocked), inactive/unverified owner, missing
+    // payment method or damage hold hides the documents too.
+    let grantEnforced = true;
+    try {
+      grantEnforced = require('../services/access/flags').toolOwnerEnforcement() !== 'off';
+    } catch { grantEnforced = true; }
     const { rows: tools } = await db.query(
-      'SELECT id FROM tool_rentals WHERE id = $1 AND is_available = TRUE AND moderation_hold IS NOT TRUE',
+      `SELECT t.id FROM tool_rentals t
+         JOIN users u ON u.id = t.user_id
+        WHERE t.id = $1 AND t.is_available = TRUE AND t.moderation_hold IS NOT TRUE
+          AND u.is_active = TRUE AND u.deleted_at IS NULL
+          AND u.email_verified = TRUE AND u.onboarding_completed = TRUE
+          AND EXISTS (SELECT 1 FROM owner_payment_methods opm
+                       WHERE opm.owner_id = t.user_id AND opm.is_active = TRUE)
+          ${grantEnforced ? `AND EXISTS (SELECT 1 FROM access_grants ag
+                       WHERE ag.user_id = t.user_id
+                         AND ag.capability = 'tool_owner.list_equipment'
+                         AND ag.status = 'active'
+                         AND (ag.expires_at IS NULL OR ag.expires_at > NOW()))` : ''}`,
       [toolId],
     );
     if (!tools.length) return fail(res, 404, 'not_found', 'Tool not found');
@@ -1234,14 +1347,13 @@ const listRepeatRenters = async (req, res) => {
       `SELECT b.customer_id AS renter_id,
               COALESCE(u.first_name, '') AS first_name,
               COALESCE(u.last_name, '') AS last_name,
-              u.email AS email,
               COUNT(*) FILTER (WHERE b.status = 'completed') AS completed_bookings,
               MAX(b.end_date) AS last_rental_end,
               ARRAY_AGG(DISTINCT b.tool_id) AS tool_ids
          FROM tool_rentals_bookings b
          JOIN users u ON u.id = b.customer_id
         WHERE b.owner_id = $1
-        GROUP BY b.customer_id, u.first_name, u.last_name, u.email
+        GROUP BY b.customer_id, u.first_name, u.last_name
        HAVING COUNT(*) FILTER (WHERE b.status = 'completed') >= 2
         ORDER BY completed_bookings DESC, last_rental_end DESC`,
       [req.user.id],

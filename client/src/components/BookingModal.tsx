@@ -30,6 +30,7 @@ interface BookingModalProps {
     delivery_available?: boolean;
     owner_id?: number;
     pickup_window_start?: string | null;
+    timezone?: string | null;
     pickup_window_end?: string | null;
     // Group 11 item 576: owner daily return window.
     return_window_start?: string | null;
@@ -51,6 +52,8 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
   const [bookedDates, setBookedDates] = useState<Array<{ start_date: string; end_date: string }>>([]);
   // Group 11 item 574: pickup appointment time (HH:MM).
   const [pickupTime, setPickupTime] = useState('');
+  // G11R-A9: explicit arrange-in-chat instead of a pickup time.
+  const [pickupArrangeInChat, setPickupArrangeInChat] = useState(false);
   // Group 11 item 576: return appointment time (HH:MM).
   const [returnTime, setReturnTime] = useState('');
   // Group 11 item 584: replacement suggestions when the requested dates
@@ -158,6 +161,13 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
       return;
     }
 
+    // G11R-A9: with an owner pickup window, a time or the explicit
+    // arrange-in-chat choice is required; the server enforces it too.
+    if (fulfillment === 'pickup' && tool.pickup_window_start && tool.pickup_window_end
+      && !pickupTime && !pickupArrangeInChat) {
+      toast.error(t('toolRentals.pickupTimeRequired'));
+      return;
+    }
     // 574: the pickup time must fall inside the owner's window when the
     // listing sets one; the server enforces the same rule.
     if (fulfillment === 'pickup' && pickupTime) {
@@ -207,7 +217,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
 
     setLoading(true);
     try {
-      await toolRentalsApi.createBooking(tool.id, startDate, endDate, totalPrice, agreementAccepted, tool.equipment_version, fulfillment, fulfillment === 'pickup' ? (pickupTime || null) : null, returnTime || null);
+      await toolRentalsApi.createBooking(tool.id, startDate, endDate, totalPrice, agreementAccepted, tool.equipment_version, fulfillment, fulfillment === 'pickup' ? (pickupTime || null) : null, returnTime || null, fulfillment === 'pickup' && pickupArrangeInChat);
 
       toast.success(t('toolRentals.bookingConfirmed'));
       onClose();
@@ -372,7 +382,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
                     onChange={(e) => setPickupTime(e.target.value)}
                     min={(tool.pickup_window_start || '').slice(0, 5) || undefined}
                     max={(tool.pickup_window_end || '').slice(0, 5) || undefined}
-                    disabled={loading}
+                    disabled={loading || pickupArrangeInChat}
                   />
                 </div>
                 {tool.pickup_window_start && tool.pickup_window_end ? (
@@ -387,6 +397,20 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
                     {t('toolRentals.pickupTimeHint')}
                   </p>
                 )}
+                {tool.timezone && (
+                  <p className="booking-fulfillment-hint" role="note">
+                    {t('toolRentals.pickupTimezoneHint', { timezone: tool.timezone })}
+                  </p>
+                )}
+                <label className="booking-fulfillment-option">
+                  <input
+                    type="checkbox"
+                    checked={pickupArrangeInChat}
+                    onChange={(e) => { setPickupArrangeInChat(e.target.checked); if (e.target.checked) setPickupTime(''); }}
+                    disabled={loading} data-track="ui.043dee9378.9"
+                  />
+                  <span>{t('toolRentals.pickupArrangeInChat')}</span>
+                </label>
               </div>
             )}
 

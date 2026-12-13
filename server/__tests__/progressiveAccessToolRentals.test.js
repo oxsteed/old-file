@@ -26,7 +26,7 @@ describe('progressive access tool-rental boundary (WP-037)', () => {
   test('rent search and booking remain independent from listing publication access', () => {
     const source = read('routes/toolRentals.js');
     expect(source).toMatch(/router\.get\('\/browse', browseTools\)/);
-    expect(source).toMatch(/router\.post\('\/bookings', authenticate, toolBookingsController\.createBooking\)/);
+    expect(source).toMatch(/router\.post\('\/bookings', authenticate, rejectImpersonated, toolBookingsController\.createBooking\)/);
     expect(source).not.toMatch(/toolOwnerCapabilityGate,?\s*toolBookingsController\.createBooking/);
   });
 

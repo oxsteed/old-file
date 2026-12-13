@@ -45,6 +45,13 @@ const trackEvent = async (req, res) => {
 const getAnalytics = async (req, res) => {
   try {
     const { toolId } = req.params;
+    // G11R-B15: counts are owner-scoped; a stranger (or another owner)
+    // gets the same 404 as a missing tool.
+    const owned = await db.query(
+      'SELECT id FROM tool_rentals WHERE id = $1 AND user_id = $2',
+      [toolId, req.user.id],
+    );
+    if (!owned.rows.length) return res.status(404).json({ error: 'Tool not found' });
     const result = await db.query(
       `SELECT event_type, COUNT(*) as count
        FROM tool_rentals_analytics
@@ -61,14 +68,17 @@ const getAnalytics = async (req, res) => {
 
 const getTopTools = async (req, res) => {
   try {
+    // G11R-B15: top tools are scoped to the caller's own listings.
     const result = await db.query(
-      `SELECT tool_id, COUNT(*) as event_count
-       FROM tool_rentals_analytics
-       WHERE created_at > NOW() - INTERVAL '30 days'
-         AND event_type <> 'book'
-       GROUP BY tool_id
+      `SELECT a.tool_id, COUNT(*) as event_count
+       FROM tool_rentals_analytics a
+       JOIN tool_rentals t ON t.id = a.tool_id AND t.user_id = $1
+       WHERE a.created_at > NOW() - INTERVAL '30 days'
+         AND a.event_type <> 'book'
+       GROUP BY a.tool_id
        ORDER BY event_count DESC
-       LIMIT 10`
+       LIMIT 10`,
+      [req.user.id],
     );
     res.json(result.rows);
   } catch (err) {

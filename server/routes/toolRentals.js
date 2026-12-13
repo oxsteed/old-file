@@ -13,7 +13,7 @@ const { authenticate } = require('../middleware/auth');
 const { toolOwnerCapabilityGate } = require('../middleware/requireAccess');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
-const { stripPublicToolLocation, deriveActivation, expireStalePendingBookings, notifyExpiredBookings } = require('../utils/toolRentalRules');
+const { stripPublicToolLocation, deriveActivation, expireStalePendingBookings, notifyExpiredBookings, maintenanceOverlapSql, unresolvedDamageHoldSql, validTimezone, clampPaging } = require('../utils/toolRentalRules');
 const { parseExplicitCurrency, resolveListingCurrency } = require('../utils/toolRentalCurrency');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
@@ -70,7 +70,7 @@ async function getToolFields() {
          AND column_name IN ('avg_rating', 'review_count', 'image_gallery', 'location_lat', 'location_lng', 'moderation_hold',
            'capacity_value', 'capacity_unit', 'weight_kg', 'size_length_cm', 'size_width_cm', 'size_height_cm',
            'pickup_window_start', 'pickup_window_end',
-           'return_window_start', 'return_window_end', 'cleaning_instructions', 'currency')
+           'return_window_start', 'return_window_end', 'cleaning_instructions', 'currency', 'timezone')
     `);
     const tr = new Set(trCols.map(r => r.column_name));
 
@@ -110,6 +110,8 @@ async function getToolFields() {
       // G11R-A2/B4: the listing's stamped currency (NULL on listings
       // priced before the column existed; never guessed).
       tr.has('currency') ? 't.currency' : 'NULL AS currency',
+      // G11R-A9: the listing timezone the pickup window is read in.
+      tr.has('timezone') ? 't.timezone' : 'NULL AS timezone',
     ].join(',\n  ');
 
     // Store which optional users columns are safe to select
@@ -126,7 +128,7 @@ async function getToolFields() {
     };
   } catch {
     _resolvedFields = {
-      toolFields: `${TOOL_FIELDS_BASE},\n  0 AS avg_rating, 0 AS review_count, NULL AS image_url, NULL::text[] AS image_gallery, NULL::numeric AS location_lat, NULL::numeric AS location_lng, NULL::numeric AS capacity_value, NULL AS capacity_unit, NULL::numeric AS weight_kg, NULL::numeric AS size_length_cm, NULL::numeric AS size_width_cm, NULL::numeric AS size_height_cm, NULL::time AS pickup_window_start, NULL::time AS pickup_window_end, NULL::time AS return_window_start, NULL::time AS return_window_end, NULL AS cleaning_instructions, NULL AS currency`,
+      toolFields: `${TOOL_FIELDS_BASE},\n  0 AS avg_rating, 0 AS review_count, NULL AS image_url, NULL::text[] AS image_gallery, NULL::numeric AS location_lat, NULL::numeric AS location_lng, NULL::numeric AS capacity_value, NULL AS capacity_unit, NULL::numeric AS weight_kg, NULL::numeric AS size_length_cm, NULL::numeric AS size_width_cm, NULL::numeric AS size_height_cm, NULL::time AS pickup_window_start, NULL::time AS pickup_window_end, NULL::time AS return_window_start, NULL::time AS return_window_end, NULL AS cleaning_instructions, NULL AS currency, NULL AS timezone`,
       ownerRatingExpr: '0',
       hasAvatarUrl: false,
       hasResponseTime: false,
@@ -211,6 +213,14 @@ function overdueUnreturnedSql() {
        AND b.status = 'payment_confirmed'
        AND b.end_date < CURRENT_DATE
   )`;
+}
+
+// G11R-B12: auto-hold. A tool with an open damage claim or unresolved
+// missing accessories is not bookable and not shown as bookable, even
+// if the owner never toggled it off (the 595 checklist only gates the
+// toggle). Fail closed until the claim/missing record resolves.
+function damageHoldFilterSql() {
+  return `NOT ${unresolvedDamageHoldSql('t.id')}`;
 }
 
 // Seeded common tool categories (also merged with DB distinct values)
@@ -484,7 +494,7 @@ function normalizeToolPayload(body, { partial = false, existing = null } = {}) {
     'location_lat', 'location_lng',
     'pickup_window_start', 'pickup_window_end',
     'return_window_start', 'return_window_end',
-    'currency',
+    'currency', 'timezone',
   ];
   const cleared = new Set();
   if (partial) {
@@ -526,6 +536,17 @@ function normalizeToolPayload(body, { partial = false, existing = null } = {}) {
     const parsedCurrency = parseExplicitCurrency(body.currency);
     if (parsedCurrency.error) errors.currency = parsedCurrency.error;
     payload.currency = parsedCurrency.value;
+  }
+
+  // G11R-A9: listing timezone (IANA). Blank on create stamps from the
+  // owner (route); blank on update clears to honestly unknown.
+  if (!partial || body.timezone !== undefined) {
+    if (body.timezone === undefined || body.timezone === null || body.timezone === '') {
+      payload.timezone = null;
+    } else {
+      payload.timezone = validTimezone(body.timezone);
+      if (!payload.timezone) errors.timezone = 'timezone must be an IANA timezone name';
+    }
   }
 
   if (!partial || body.daily_rate !== undefined) {
@@ -670,14 +691,30 @@ router.use('/operations',require('./equipmentOperations'));
 router.get('/categories', async (req, res) => {
   try {
     const { q = '', limit = 25 } = req.query;
+    // G11R-A11: a non-string q (array/object from a crafted query) is a
+    // 400, not a crash on q.trim.
+    if (typeof q !== 'string') {
+      return res.status(400).json({ error: 'Invalid query', code: 'validation_failed', fields: { q: 'q must be text' } });
+    }
     const limitN  = Math.min(Math.max(1, parseInt(limit) || 25), 50);
     const term    = q.trim().toLowerCase();
 
-    // Fetch distinct categories already in the DB
+    // G11R-A11: DB categories come only from publicly visible listings
+    // (same gates as browse), so hidden/revoked/held listings do not
+    // leak their category names. Seed categories always show.
+    const grantFilter = ownerGrantFilterApplies() ? `AND ${ownerGrantFilterSql()}` : '';
     const dbRes = await pool.query(
-      `SELECT DISTINCT category FROM tool_rentals
-        WHERE category IS NOT NULL AND category <> ''
-        ORDER BY category LIMIT 100`
+      `SELECT DISTINCT t.category FROM tool_rentals t
+         JOIN users u ON u.id = t.user_id
+        WHERE t.category IS NOT NULL AND t.category <> ''
+          AND t.is_available = TRUE
+          AND t.moderation_hold IS NOT TRUE
+          AND u.is_active = TRUE AND u.deleted_at IS NULL
+          AND u.email_verified = TRUE AND u.onboarding_completed = TRUE
+          ${grantFilter}
+          AND ${ownerPaymentFilterSql()}
+          AND ${damageHoldFilterSql()}
+        ORDER BY t.category LIMIT 100`
     ).catch(() => ({ rows: [] }));
 
     const dbCats = dbRes.rows.map(r => r.category);
@@ -705,7 +742,7 @@ async function browseTools(req, res) {
   try {
     const { category, city, name, priceMin, priceMax, subTypes, sort = 'newest', limit = 30, offset = 0, startDate, endDate,
       capacityMin, capacityUnit, weightMax, lengthMax, widthMax, heightMax,
-      lat, lng, radius, ids } = req.query;
+      lat, lng, radius, ids, conditions, deliveryAvailable, requiresDeposit } = req.query;
     // 562: both dates together, valid calendar dates, end after start.
     // A single date is not a rental range, so it is rejected rather than
     // silently treated as open-ended.
@@ -755,10 +792,39 @@ async function browseTools(req, res) {
     // listing from browse, even if is_available is still on.
     if (ownerGrantFilterApplies()) where += ` AND ${ownerGrantFilterSql()}`;
     where += ` AND ${ownerPaymentFilterSql()}`;
+    where += ` AND ${damageHoldFilterSql()}`;
 
-    if (category) { where += ` AND t.category ILIKE $${idx++}`; params.push(`%${category}%`); }
-    if (city)     { where += ` AND t.location_city ILIKE $${idx++}`; params.push(`%${city}%`); }
-    if (name)     { where += ` AND t.name ILIKE $${idx++}`; params.push(`%${name}%`); }
+    // G11R-A11: LIKE wildcards in user text are escaped, like subTypes.
+    if (category) { where += ` AND t.category ILIKE $${idx++} ESCAPE '\\'`; params.push(likeContains(String(category))); }
+    if (city)     { where += ` AND t.location_city ILIKE $${idx++} ESCAPE '\\'`; params.push(likeContains(String(city))); }
+    if (name)     { where += ` AND t.name ILIKE $${idx++} ESCAPE '\\'`; params.push(likeContains(String(name))); }
+    // G11R-A8: conditions/delivery/deposit are server filters now, so a
+    // match below the loaded page is not hidden (the client filter is
+    // removed). Invalid values are a 400, not a silent empty page.
+    if (conditions !== undefined && conditions !== '') {
+      const conditionList = String(conditions).split(',').map((c) => c.trim().toLowerCase()).filter(Boolean);
+      if (!conditionList.length || conditionList.some((c) => !VALID_CONDITIONS.includes(c))) {
+        return res.status(400).json({ error: 'Invalid conditions', code: 'validation_failed', fields: { conditions: `conditions must be among ${VALID_CONDITIONS.join(', ')}` } });
+      }
+      // Legacy rows may carry new/like new, which the client filter
+      // normalized to excellent; keep that meaning server-side.
+      const expanded = conditionList.includes('excellent')
+        ? [...new Set([...conditionList, 'new', 'like new'])] : conditionList;
+      where += ` AND LOWER(COALESCE(t.condition, '')) = ANY($${idx++}::text[])`;
+      params.push(expanded);
+    }
+    for (const [raw, column, field] of [
+      [deliveryAvailable, 'delivery_available', 'deliveryAvailable'],
+      [requiresDeposit, 'requires_deposit', 'requiresDeposit'],
+    ]) {
+      if (raw === undefined || raw === '') continue;
+      const normalized = String(raw).trim().toLowerCase();
+      if (!['true', 'false', '1', '0'].includes(normalized)) {
+        return res.status(400).json({ error: 'Invalid filter', code: 'validation_failed', fields: { [field]: `${field} must be true or false` } });
+      }
+      where += ` AND t.${column} = $${idx++}`;
+      params.push(normalized === 'true' || normalized === '1');
+    }
     if (idsFilter) {
       idsIdx = idx++;
       params.push(idsFilter);
@@ -875,6 +941,11 @@ async function browseTools(req, res) {
       )`;
       params.push(dateRange.endDate, dateRange.startDate);
       idx += 2;
+      // G11R-B6: a tool in scheduled maintenance during the requested
+      // range is not free for that range.
+      where += ` AND NOT ${maintenanceOverlapSql('t.id', `$${idx}`, `$${idx + 1}`)}`;
+      params.push(dateRange.startDate, dateRange.endDate);
+      idx += 2;
     }
 
     let orderBy = 't.created_at DESC';
@@ -886,8 +957,10 @@ async function browseTools(req, res) {
     // 565: a compare fetch comes back in the requested id order.
     if (idsFilter) orderBy = `array_position($${idsIdx}::int[], t.id)`;
 
-    params.push(Math.min(parseInt(limit) || 30, 100));
-    params.push(parseInt(offset) || 0);
+    // G11R-A11: clamp paging; a negative limit/offset must not reach SQL.
+    const paging = clampPaging(limit, offset);
+    params.push(paging.limit);
+    params.push(paging.offset);
 
     const result = await pool.query(
       `SELECT ${toolFields}${distanceSelect},
@@ -932,12 +1005,15 @@ async function getToolAlternatives(req, res) {
     const limit = Math.min(Math.max(1, parseInt(req.query.limit, 10) || 5), 10);
     const start = parseDateOnlyUTC(startDate);
     const end = parseDateOnlyUTC(endDate);
-    if (!start || !end || end <= start) {
+    // G11R-B11: past ranges are refused; suggesting listings for dates
+    // that can no longer be booked is a dead end.
+    const today = parseDateOnlyUTC(new Date().toISOString().slice(0, 10));
+    if (!start || !end || end <= start || (today && start < today)) {
       return res.status(400).json({
         error: 'Invalid rental dates',
         code: 'validation_failed',
         fields: {
-          startDate: start ? undefined : 'Invalid date',
+          startDate: !start ? 'Invalid date' : (today && start < today ? 'Start date cannot be in the past' : undefined),
           endDate: end && end > start ? undefined : 'End date must be after the start date',
         },
       });
@@ -955,7 +1031,11 @@ async function getToolAlternatives(req, res) {
     const { toolFields, ownerRatingExpr, hasAvatarUrl, hasResponseTime, hasModerationHold, hasLocationColumns } = await getToolFields();
     // G11-A6 (D-610): alternatives never surface a listing whose owner
     // lost the equipment-owner grant.
-    const grantFilter = `${ownerGrantFilterApplies() ? `\n            AND ${ownerGrantFilterSql()}` : ''}\n            AND ${ownerPaymentFilterSql()}`;
+    // G11R-B11/B12: alternatives must be orderable for the range: no
+    // overdue-held tool (its next booking hard-blocks), no scheduled
+    // maintenance inside the range ($4 start, $3 end), no open damage
+    // claim or unresolved missing accessories.
+    const grantFilter = `${ownerGrantFilterApplies() ? `\n            AND ${ownerGrantFilterSql()}` : ''}\n            AND ${ownerPaymentFilterSql()}\n            AND NOT ${overdueUnreturnedSql()}\n            AND NOT ${maintenanceOverlapSql('t.id', '$4', '$3')}\n            AND ${damageHoldFilterSql()}`;
 
     // 564: optional distance filter/ordering. lat+lng+radius arrive
     // together; a partial set is a 400, like browse.
@@ -1066,7 +1146,7 @@ router.get('/public/:id', async (req, res) => {
     const holdFilter = hasModerationHold ? ' AND NOT t.moderation_hold' : '';
     // G11-A6 (D-610): a revoked/expired equipment-owner grant hides the
     // listing from the public detail read, even if is_available is on.
-    const grantFilter = `${ownerGrantFilterApplies() ? ` AND ${ownerGrantFilterSql()}` : ''} AND ${ownerPaymentFilterSql()}`;
+    const grantFilter = `${ownerGrantFilterApplies() ? ` AND ${ownerGrantFilterSql()}` : ''} AND ${ownerPaymentFilterSql()} AND ${damageHoldFilterSql()}`;
     const result = await pool.query(
       `SELECT ${toolFields},
               ${buildUserFields(hasAvatarUrl, hasResponseTime)},
@@ -1250,12 +1330,15 @@ router.post('/', authenticate, rejectImpersonated, toolOwnerCapabilityGate, uplo
     // G11R-A2/B4: stamp the listing currency forward. An explicit
     // owner choice wins; otherwise the owner's preferred currency /
     // country currency. Never a guessed default.
-    if (!payload.currency) {
+    if (!payload.currency || !payload.timezone) {
       const ownerRow = await pool.query(
-        'SELECT preferred_currency, country FROM users WHERE id = $1',
+        'SELECT preferred_currency, country, timezone FROM users WHERE id = $1',
         [req.user.id],
       ).catch(() => ({ rows: [] }));
-      payload.currency = resolveListingCurrency({ owner: ownerRow.rows[0] || null });
+      if (!payload.currency) payload.currency = resolveListingCurrency({ owner: ownerRow.rows[0] || null });
+      // G11R-A9: stamp the listing timezone from the owner when the
+      // listing does not carry its own; never a guessed zone.
+      if (!payload.timezone) payload.timezone = validTimezone(ownerRow.rows[0]?.timezone);
     }
     const { hasImageGallery } = await getToolFields();
     const imageResult = hasImageGallery ? await resolveToolImageUrl(req) : { url: null, key: null };
@@ -1280,6 +1363,8 @@ router.post('/', authenticate, rejectImpersonated, toolOwnerCapabilityGate, uplo
       'return_window_start', 'return_window_end', 'cleaning_instructions',
       // G11R-A2/B4: stamped listing currency (migration 20261213032000).
       'currency',
+      // G11R-A9: listing timezone (migration 20261213033000).
+      'timezone',
     ];
     const insertValues = [
       req.user.id,
@@ -1318,6 +1403,7 @@ router.post('/', authenticate, rejectImpersonated, toolOwnerCapabilityGate, uplo
       payload.return_window_end ?? null,
       payload.cleaning_instructions ?? null,
       payload.currency ?? null,
+      payload.timezone ?? null,
     ];
     if (hasImageGallery && imageUrl) {
       insertColumns.push('image_gallery');
@@ -1340,7 +1426,7 @@ router.post('/', authenticate, rejectImpersonated, toolOwnerCapabilityGate, uplo
                  location_lat, location_lng,
                  pickup_window_start, pickup_window_end,
                  return_window_start, return_window_end, cleaning_instructions,
-                 currency,
+                 currency, timezone,
                  owner_attested_at, owner_attestation_version,
                  created_at, updated_at`,
       insertValues
@@ -1380,7 +1466,7 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
 
     // Fetch existing record first (ownership check)
     const existing = await pool.query(
-      'SELECT id, is_available, moderation_hold, image_gallery, capacity_value, capacity_unit, location_lat, location_lng, pickup_window_start, pickup_window_end, return_window_start, return_window_end, deposit_amount, requires_deposit, currency FROM tool_rentals WHERE id = $1 AND user_id = $2',
+      'SELECT id, is_available, moderation_hold, image_gallery, capacity_value, capacity_unit, location_lat, location_lng, pickup_window_start, pickup_window_end, return_window_start, return_window_end, deposit_amount, requires_deposit, currency, timezone FROM tool_rentals WHERE id = $1 AND user_id = $2',
       [id, req.user.id]
     );
     if (!existing.rows.length) {
@@ -1442,10 +1528,10 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
     // shift by two when the gallery column exists.
     const capacityBase = hasImageGallery ? 23 : 21;
     // G11-A9 (D-621): the clear set rides as the last parameter. Its
-    // index is capacityBase + 16: 6 capacity + 2 location + 2 pickup
-    // window + 2 return window + 1 cleaning + 1 currency + 1 id + 1
-    // user_id.
-    const clearIndex = capacityBase + 16;
+    // index is capacityBase + 17: 6 capacity + 2 location + 2 pickup
+    // window + 2 return window + 1 cleaning + 1 currency + 1 timezone
+    // + 1 id + 1 user_id.
+    const clearIndex = capacityBase + 17;
     const capacitySetSql = `
          capacity_value = CASE WHEN $${clearIndex}::jsonb ? 'capacity_value' THEN NULL ELSE COALESCE($${capacityBase}, capacity_value) END,
          capacity_unit  = CASE WHEN $${clearIndex}::jsonb ? 'capacity_unit' THEN NULL ELSE COALESCE($${capacityBase + 1}, capacity_unit) END,
@@ -1479,7 +1565,11 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
     const currencyBase = cleaningBase + 1;
     const currencySetSql = `
          currency = CASE WHEN $${clearIndex}::jsonb ? 'currency' THEN NULL ELSE COALESCE($${currencyBase}, currency) END,`;
-    const whereOffset = currencyBase + 2; // currency param, then id, then user_id
+    // G11R-A9: listing timezone after currency, same clear semantics.
+    const timezoneBase = currencyBase + 1;
+    const timezoneSetSql = `
+         timezone = CASE WHEN $${clearIndex}::jsonb ? 'timezone' THEN NULL ELSE COALESCE($${timezoneBase}, timezone) END,`;
+    const whereOffset = timezoneBase + 2; // timezone param, then id, then user_id
 
     const result = await pool.query(
       `UPDATE tool_rentals SET
@@ -1511,6 +1601,7 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
          ${returnWindowSetSql}
          ${cleaningSetSql}
          ${currencySetSql}
+         ${timezoneSetSql}
          updated_at         = NOW()
        WHERE id = $${whereOffset - 1} AND user_id = $${whereOffset}
        RETURNING id, user_id, name, category, description,
@@ -1524,7 +1615,7 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
                  location_lat, location_lng,
                  pickup_window_start, pickup_window_end,
                  return_window_start, return_window_end, cleaning_instructions,
-                 currency,
+                 currency, timezone,
                  owner_attested_at, owner_attestation_version,
                  created_at, updated_at`,
       [
@@ -1563,6 +1654,7 @@ router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, up
         payload.return_window_end ?? null,
         payload.cleaning_instructions ?? null,
         payload.currency ?? null,
+        payload.timezone ?? null,
         id,
         req.user.id,
         // G11-A9: JSON array of explicitly-cleared optional fields.
@@ -1768,8 +1860,10 @@ router.put('/bookings/:bookingId', authenticate, rejectImpersonated, toolBooking
 // ANALYTICS
 router.post('/analytics/track', authenticate, rejectImpersonated, generalLimiter, toolAnalyticsController.trackEvent);
 router.get('/analytics/utilization', authenticate, toolAnalyticsController.getUtilization);
-router.get('/:toolId/analytics', toolAnalyticsController.getAnalytics);
-router.get('/analytics/top', toolAnalyticsController.getTopTools);
+// G11R-B15: analytics counts are the owner's, not public; /top is
+// registered before /:toolId so it is reachable at all.
+router.get('/analytics/top', authenticate, toolAnalyticsController.getTopTools);
+router.get('/:toolId/analytics', authenticate, toolAnalyticsController.getAnalytics);
 router.get('/analytics/dashboard', authenticate, toolAnalyticsController.getOwnerDashboard);
 
 // NOTIFICATIONS
