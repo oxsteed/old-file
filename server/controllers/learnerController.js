@@ -462,6 +462,15 @@ async function addGuidePrerequisite(req, res, next) {
       await client.query('ROLLBACK');
       return validationFailed(res, 'prerequisite_guide_id is not a published guide');
     }
+    // G16-A17: serialize prerequisite inserts on one graph lock
+    // inside the transaction, before the cycle check. Without it two
+    // concurrent opposite inserts (A requires B, B requires A) each
+    // pass the check against a snapshot missing the other's edge and
+    // commit a cycle. Prerequisite edits are rare admin writes, so a
+    // single graph-wide lock costs nothing that matters.
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtext('learn-guide-prerequisites'))`,
+    );
     if (await learner.wouldCreateCycle(client, guideId, prerequisiteId)) {
       await client.query('ROLLBACK');
       return res.status(409).json({

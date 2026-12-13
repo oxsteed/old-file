@@ -300,11 +300,15 @@ async function listMentorProfilesAdmin(client, statusFilter) {
 
 async function reviewMentorProfile(client, userId, adminId, decision, note) {
   const status = decision === 'approve' ? 'approved' : 'rejected';
+  // G16-A15: the self-review refusal also lives in the write itself
+  // (user_id <> reviewer), so no caller can approve its own profile
+  // by skipping the controller check; a self-review matches zero
+  // rows and returns null like a missing profile.
   const { rows } = await client.query(
     `UPDATE learn_mentors
         SET approval_status = $2, reviewed_by = $3, reviewed_at = NOW(),
             review_note = $4, updated_at = NOW()
-      WHERE user_id = $1 RETURNING *`,
+      WHERE user_id = $1 AND user_id <> $3 RETURNING *`,
     [userId, status, adminId, note ? String(note).trim().slice(0, 500) : null],
   );
   return rows[0] || null;

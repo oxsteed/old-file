@@ -150,6 +150,8 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   disputeDetail: defineRoute('/admin/disputes/:disputeId', { grant: 'manage_disputes' }),
   markets: defineRoute('/admin/markets', { grant: 'manage_operations' }),
   licenses: defineRoute('/admin/licenses', { grant: 'manage_operations' }),
+  // Item 28: country allowlist (only opened countries can reach OxSteed).
+  countryAccess: defineRoute('/admin/country-access', { grant: 'manage_operations' }),
   businessDetail: defineRoute('/admin/businesses/:id', { grant: 'manage_users' }),
   business360: defineRoute('/admin/businesses/:businessId/360', { grant: 'manage_users' }),
   consultingAnalytics: defineRoute('/admin/consulting/analytics', { grant: 'view_growth_insights' }),

@@ -411,30 +411,50 @@ function linkIsLive(link) {
 async function createResultLink(learnerId, applicationId) {
   const application = await loadApplicationForLearner(pool, learnerId, applicationId);
   if (!application) throw notFound('Application not found', 'application_not_found');
-  return withTransaction(pool, async (client) => {
-    // Expired links are dead rows; clear them so a fresh link can be
-    // issued, then refuse while a live link is still open (D-988).
-    await client.query(
-      `DELETE FROM learner_application_result_links
-        WHERE application_id = $1 AND revoked_at IS NULL AND expires_at <= NOW()`,
-      [applicationId],
-    );
-    const { rows: [live] } = await client.query(
-      `SELECT * FROM learner_application_result_links
-        WHERE application_id = $1 AND revoked_at IS NULL AND expires_at > NOW()
-        ORDER BY created_at DESC LIMIT 1`,
-      [applicationId],
-    );
-    if (live) throw conflict('This application already has an open result link', 'result_link_exists');
-    const token = crypto.randomBytes(32).toString('hex');
-    const { rows: [row] } = await client.query(
-      `INSERT INTO learner_application_result_links (application_id, learner_id, token, expires_at)
-       VALUES ($1, $2, $3, NOW() + ($4 || ' days')::interval)
-       RETURNING *`,
-      [applicationId, learnerId, token, String(RESULT_LINK_TTL_DAYS)],
-    );
-    return serializeResultLink(row);
-  }, 'learner_result_link_create');
+  try {
+    return await withTransaction(pool, async (client) => {
+      // G16-B25: lock the application row for the whole transaction so
+      // two concurrent creates serialize on it; the check-then-insert
+      // below can no longer interleave. The partial unique index
+      // (migration 20261213150000) is the backstop, mapped to the same
+      // 409 below.
+      const { rows: [locked] } = await client.query(
+        'SELECT id FROM career_applications WHERE id = $1 AND user_id = $2 FOR UPDATE',
+        [applicationId, learnerId],
+      );
+      if (!locked) throw notFound('Application not found', 'application_not_found');
+      // Expired links are dead rows; clear them so a fresh link can be
+      // issued, then refuse while a live link is still open (D-988).
+      await client.query(
+        `DELETE FROM learner_application_result_links
+          WHERE application_id = $1 AND revoked_at IS NULL AND expires_at <= NOW()`,
+        [applicationId],
+      );
+      const { rows: [live] } = await client.query(
+        `SELECT * FROM learner_application_result_links
+          WHERE application_id = $1 AND revoked_at IS NULL AND expires_at > NOW()
+          ORDER BY created_at DESC LIMIT 1`,
+        [applicationId],
+      );
+      if (live) throw conflict('This application already has an open result link', 'result_link_exists');
+      const token = crypto.randomBytes(32).toString('hex');
+      const { rows: [row] } = await client.query(
+        `INSERT INTO learner_application_result_links (application_id, learner_id, token, expires_at)
+         VALUES ($1, $2, $3, NOW() + ($4 || ' days')::interval)
+         RETURNING *`,
+        [applicationId, learnerId, token, String(RESULT_LINK_TTL_DAYS)],
+      );
+      return serializeResultLink(row);
+    }, 'learner_result_link_create');
+  } catch (err) {
+    // G16-B25: the one-open partial unique index lost the race for
+    // us; that is the same refusal as the live-link check above.
+    if (err && err.code === '23505'
+      && (!err.constraint || err.constraint === 'learner_result_link_one_open_idx')) {
+      throw conflict('This application already has an open result link', 'result_link_exists');
+    }
+    throw err;
+  }
 }
 
 async function listResultLinks(learnerId, applicationId) {

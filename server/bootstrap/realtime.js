@@ -117,12 +117,18 @@ function createRealtimeServer({
   httpServer[REALTIME_INSTANCE] = io;
 
   try {
+    // Item 28 country allowlist: socket handshakes bypass Express
+    // middleware, so every namespace runs the same gate before auth.
+    const { socketCountryGate } = require('../middleware/countryAccessGate');
+
     const chat = io.of('/chat');
+    chat.use(socketCountryGate);
     chat.use(createChatAuthenticator({ pool, jwtSecret, allowedOrigins }));
     bindChatNamespace(chat, { pool, socketService, logger: log });
     socketService.init(chat);
 
     const support = io.of('/support');
+    support.use(socketCountryGate);
     support.use(async (socket, next) => {
       const guestToken = socket.handshake.auth?.guestToken;
       const guestConversationId = socket.handshake.auth?.conversationId;
@@ -196,12 +202,14 @@ function createRealtimeServer({
     require('../services/realtimePresence').startPresenceHeartbeat();
 
     const restaurantDisplay = io.of('/restaurant-display');
+    restaurantDisplay.use(socketCountryGate);
     bindRestaurantDisplayNamespace(restaurantDisplay);
     socketService.initRestaurantDisplay(restaurantDisplay);
 
     // Public, read-only Media count updates. REST remains the source of truth;
     // this namespace only helps already-rendered cards reconcile quickly.
     const media = io.of('/media');
+    media.use(socketCountryGate);
     bindMediaNamespace(media);
     socketService.initMedia?.(media);
 

@@ -30,6 +30,10 @@
 // keeps read access to the learner's own history (G16-B21): a
 // withdrawn learner reads the cohort's sessions, announcements,
 // attendance, and roster row, but cannot write to the cohort.
+// G16-B22: that history is bounded by the learner's membership
+// window(s): a withdrawn learner sees only announcements created and
+// sessions scheduled inside an enrollment window, never future
+// announcements or upcoming session locations after they left.
 
 // D-990 (841): a cohort is an admin-created group bound to one
 // learn_programs row. One active enrollment per (learner, cohort);
@@ -275,22 +279,44 @@ async function requireMember(client, learnerId, cohortId) {
 // attendance, and roster row for cohorts they were enrolled in; a
 // stranger still reads the same 404 as a missing cohort. Writes
 // stay on requireMember: only a currently enrolled member may write.
-async function anyEnrollment(client, learnerId, cohortId) {
+// G16-B22: the read is bounded by membership window(s) once the
+// learner is no longer enrolled. Re-enrollment opens a new row, so
+// a learner can hold several windows; content inside ANY window is
+// their history, content between or after windows is not. A
+// currently enrolled member reads unbounded, exactly as before.
+async function allEnrollments(client, learnerId, cohortId) {
   const { rows } = await client.query(
     `SELECT * FROM learner_cohort_enrollments
       WHERE learner_id = $1 AND cohort_id = $2
       ORDER BY enrolled_at DESC`,
     [learnerId, cohortId],
   );
-  return rows[0] || null;
+  return rows;
 }
 
 async function requireMemberRead(client, learnerId, cohortId) {
   const cohort = await loadCohort(client, cohortId);
   if (!cohort) throw notFound('Cohort not found', 'cohort_not_found');
-  const enrollment = await anyEnrollment(client, learnerId, cohortId);
-  if (!enrollment) throw notFound('Cohort not found', 'cohort_not_found');
-  return { cohort, enrollment };
+  const enrollments = await allEnrollments(client, learnerId, cohortId);
+  if (!enrollments.length) throw notFound('Cohort not found', 'cohort_not_found');
+  return {
+    cohort,
+    enrollment: enrollments[0],
+    enrollments,
+    isActiveMember: enrollments.some((e) => e.status === 'enrolled'),
+  };
+}
+
+// G16-B22: SQL predicate keeping a timestamp column inside one of
+// the learner's enrollment windows for this cohort. The caller
+// binds cohort id and learner id as $1/$2 (the shape both bounded
+// reads already use); `column` is a fixed literal from this file,
+// never caller input.
+function withinMembershipWindow(column) {
+  return `EXISTS (SELECT 1 FROM learner_cohort_enrollments e
+                   WHERE e.cohort_id = $1 AND e.learner_id = $2
+                     AND ${column} >= e.enrolled_at
+                     AND (e.withdrawn_at IS NULL OR ${column} <= e.withdrawn_at))`;
 }
 
 // ── 841: Cohort enrollment ──────────────────────────────────────────
@@ -454,16 +480,25 @@ async function listMyCohorts(learnerId) {
   });
 }
 
-async function listCohortEnrollmentsAdmin(cohortId) {
+const ENROLLMENT_ADMIN_STATUSES = Object.freeze(['enrolled', 'withdrawn', 'all']);
+
+// G16-B16(i): admins can see withdrawn enrollments, not only the
+// currently enrolled. Admin-only surface (the route is gated); the
+// default stays enrolled-only so existing callers (attendance) keep
+// their shape, and withdrawn rows surface only on explicit request.
+async function listCohortEnrollmentsAdmin(cohortId, { status = 'enrolled' } = {}) {
+  if (!ENROLLMENT_ADMIN_STATUSES.includes(status)) {
+    throw new AppError('status must be enrolled, withdrawn, or all', 400, 'validation_failed');
+  }
   const cohort = await loadCohort(pool, cohortId);
   if (!cohort) throw notFound('Cohort not found', 'cohort_not_found');
   const { rows } = await pool.query(
     `SELECT e.*, u.first_name, u.last_name
        FROM learner_cohort_enrollments e
        JOIN users u ON u.id = e.learner_id
-      WHERE e.cohort_id = $1 AND e.status = 'enrolled'
+      WHERE e.cohort_id = $1 AND ($2 = 'all' OR e.status = $2)
       ORDER BY e.enrolled_at ASC`,
-    [cohortId],
+    [cohortId, status],
   );
   return rows.map((row) => ({
     ...serializeEnrollment(row, cohort),
@@ -561,14 +596,18 @@ async function createSession(adminId, cohortId, input) {
 }
 
 async function listSessionsForLearner(learnerId, cohortId) {
-  const { cohort } = await requireMemberRead(pool, learnerId, cohortId);
+  const { cohort, isActiveMember } = await requireMemberRead(pool, learnerId, cohortId);
+  // G16-B22: a withdrawn learner keeps only the sessions scheduled
+  // inside their membership window(s); upcoming session locations
+  // after they left are not theirs to read.
   const { rows } = await pool.query(
     `SELECT s.*, u.first_name AS facilitator_first_name, u.last_name AS facilitator_last_name
        FROM learner_cohort_sessions s
        LEFT JOIN users u ON u.id = s.facilitator_id
       WHERE s.cohort_id = $1
+        ${isActiveMember ? '' : `AND ${withinMembershipWindow('s.scheduled_at')}`}
       ORDER BY s.scheduled_at ASC`,
-    [cohortId],
+    isActiveMember ? [cohortId] : [cohortId, learnerId],
   );
   return {
     cohort: serializeCohort(cohort),
@@ -830,14 +869,18 @@ async function listEnrolledLearnerIds(client, cohortId) {
 }
 
 async function listAnnouncementsForLearner(learnerId, cohortId) {
-  const { cohort } = await requireMemberRead(pool, learnerId, cohortId);
+  const { cohort, isActiveMember } = await requireMemberRead(pool, learnerId, cohortId);
+  // G16-B22: a withdrawn learner keeps only announcements created
+  // inside their membership window(s); later announcements are for
+  // current members.
   const { rows } = await pool.query(
     `SELECT a.*, u.first_name, u.last_name
        FROM learner_cohort_announcements a
        JOIN users u ON u.id = a.author_id
       WHERE a.cohort_id = $1
+        ${isActiveMember ? '' : `AND ${withinMembershipWindow('a.created_at')}`}
       ORDER BY a.created_at DESC`,
-    [cohortId],
+    isActiveMember ? [cohortId] : [cohortId, learnerId],
   );
   return {
     cohort: serializeCohort(cohort),
@@ -1052,6 +1095,7 @@ module.exports = {
   pool,
   ATTENDANCE_STATUSES,
   SESSION_MODES,
+  ENROLLMENT_ADMIN_STATUSES,
   serializeCohort,
   serializeEnrollment,
   serializeSession,

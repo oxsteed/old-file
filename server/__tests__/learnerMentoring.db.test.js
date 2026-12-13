@@ -456,7 +456,13 @@ dbDescribe('get mentoring against the real database', () => {
     expect(revised.status).toBe(201);
     expect(revised.body.submission.version).toBe(2);
 
-    // Feedback on a session lands in the same inbox.
+    // Feedback on a session lands in the same inbox. G16-A18: the
+    // session must have been held, so its time moves into the past
+    // first (it stays 'scheduled', held but not yet marked).
+    await pool.query(
+      `UPDATE learner_mentor_sessions SET scheduled_at = NOW() - interval '1 hour' WHERE id = $1`,
+      [scheduled.id],
+    );
     const sessionFeedback = await auth(request(app).post('/api/learn/learner/mentors/feedback'), mentorUser)
       .send({ session_id: scheduled.id, body: 'Great session — bring the wrench next time.' });
     expect(sessionFeedback.status).toBe(201);
@@ -570,9 +576,15 @@ dbDescribe('get mentoring against the real database', () => {
     ).send({ session_id: sessionId, body: 'Good session.' });
 
     // Consent active: booking and session feedback both work.
+    // G16-A18: feedback needs a held session, so the booked session's
+    // time moves into the past before the mentor writes about it.
     const first = await book(2);
     expect(first.status).toBe(201);
     const sessionId = first.body.session.id;
+    await pool.query(
+      `UPDATE learner_mentor_sessions SET scheduled_at = NOW() - interval '1 hour' WHERE id = $1`,
+      [sessionId],
+    );
     const firstFeedback = await feedback(sessionId);
     expect(firstFeedback.status).toBe(201);
 
@@ -596,6 +608,10 @@ dbDescribe('get mentoring against the real database', () => {
     expect(regranted.status).toBe(201);
     const afterRegrant = await book(6);
     expect(afterRegrant.status).toBe(201);
+    await pool.query(
+      `UPDATE learner_mentor_sessions SET scheduled_at = NOW() - interval '1 hour' WHERE id = $1`,
+      [afterRegrant.body.session.id],
+    );
     const feedbackAfterRegrant = await feedback(afterRegrant.body.session.id);
     expect(feedbackAfterRegrant.status).toBe(201);
 
