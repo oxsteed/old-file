@@ -30717,6 +30717,7 @@
       "shareViewerAssessor": "{{name}} (évaluateur)"
     },
     "findOpportunities": {
+      "matchedTruncated": "Affichage des correspondances parmi les {{scanned}} offres les plus récentes sur {{total}}. Affinez vos filtres pour voir le reste.",
       "title": "Trouver des opportunités",
       "subtitle": "Des offres adaptées à vos compétences vérifiées et à votre formation, avec les écarts indiqués pour savoir sur quoi travailler.",
       "loadError": "Impossible de charger les opportunités.",
@@ -40680,6 +40681,7 @@
     "restaurantPayRuns": "Cycles de paie des restaurants",
     "markets": "Marchés",
     "licenses": "Licences",
+    "countryAccess": "Accès par pays",
     "reportsDashboard": "Tableau de bord des rapports",
     "consultingAnalytics": "Analytique de consultation",
     "adminUserSettings": "Paramètres utilisateur administrateur",
@@ -44870,6 +44872,9 @@
     "appealAssessorConflict": "Vous avez évalué cette compétence, un autre administrateur doit donc statuer sur cet appel."
   },
   "adminLearnCohorts": {
+    "enrollmentStatus_enrolled": "Inscrit",
+    "enrollmentStatus_withdrawn": "Retiré",
+    "withdrawnOn": "Retiré le {{date}}",
     "title": "Cohortes d’apprentissage",
     "subtitle": "Créez des cohortes, gérez l’horaire du groupe, relevez la présence, publiez des annonces et consultez la liste d’achèvement.",
     "loadError": "Impossible de charger les cohortes.",
@@ -45339,6 +45344,48 @@
     "toastCopyFailed": "Échec de la copie du contenu du modèle",
     "deleteTemplateAria": "Supprimer le modèle : {{name}}",
     "editTemplateAria": "Modifier le modèle : {{name}}"
+  },
+  "adminCountryAccess": {
+    "title": "Accès par pays",
+    "subtitle": "Seuls les pays ouverts peuvent accéder à OxSteed. Tous les autres pays sont bloqués pour tout le monde, sur chaque page et chaque API. Les changements prennent effet en environ 30 secondes sur chaque serveur.",
+    "openCount": "{{count}} ouverts",
+    "closedCount": "{{count}} fermés",
+    "warningsTitle": "À lire avant tout changement",
+    "warnNoExemptions": "Il n'y a aucune exemption. Les administrateurs et super-administrateurs dans un pays fermé sont bloqués aussi, y compris sur cette page.",
+    "warnRecovery": "Si vous fermez le pays où vous vous trouvez, vous vous bloquez vous-même. La récupération exigera alors un accès direct au serveur pour modifier la base de données.",
+    "warnTravel": "Les personnes des pays ouverts qui voyagent dans un pays fermé, ou y vivent, sont bloquées pendant leur séjour. Cela inclut les membres de la diaspora en visite familiale.",
+    "warnVpn": "Le pays est détecté au niveau du réseau. Un VPN peut faire croire qu'un visiteur est dans un autre pays : c'est un contrôle de disponibilité, pas une preuve du lieu où se trouve quelqu'un.",
+    "searchPlaceholder": "Rechercher par nom ou code de pays",
+    "filterLabel": "Filtrer par statut",
+    "filter": {
+      "all": "Tous",
+      "open": "Ouverts",
+      "closed": "Fermés"
+    },
+    "colCountry": "Pays",
+    "colStatus": "Statut",
+    "colReason": "Motif",
+    "colUpdated": "Dernier changement",
+    "colAction": "Action",
+    "statusOpen": "Ouvert",
+    "statusClosed": "Fermé",
+    "openAction": "Ouvrir le pays",
+    "closeAction": "Fermer le pays",
+    "noReason": "Aucun motif enregistré",
+    "never": "Jamais",
+    "byLine": "par {{name}}",
+    "noResults": "Aucun pays ne correspond à votre recherche.",
+    "auditTitle": "Changements récents",
+    "auditEmpty": "Aucun changement enregistré pour le moment.",
+    "auditOpen": "Ouvert",
+    "auditClose": "Fermé",
+    "confirmOpenTitle": "Ouvrir ce pays ?",
+    "confirmCloseTitle": "Fermer ce pays ?",
+    "confirmOpenBody": "Tout le monde dans {{name}} ({{code}}) pourra accéder à OxSteed, y compris la connexion, les réservations et les paiements. Assurez-vous qu'OxSteed est prêt à y opérer.",
+    "confirmCloseBody": "Tout le monde dans {{name}} ({{code}}) sera bloqué d'OxSteed immédiatement, y compris les administrateurs, les utilisateurs connectés et les webhooks de fournisseurs envoyés depuis ce pays.",
+    "reasonLabel": "Motif (obligatoire)",
+    "reasonPlaceholder": "Pourquoi ce pays est-il ouvert ou fermé ?",
+    "updated": "{{name}} mis à jour."
   },
   "adminMarketZipCodes": {
     "invalidZips": "Codes postaux invalides : {{zips}}",
@@ -54095,7 +54142,8 @@
           "auditLog": "Journal d’audit",
           "legal": "Juridique",
           "governance": "Gouvernance",
-          "modePolicies": "Politiques de mode"
+          "modePolicies": "Politiques de mode",
+          "countryAccess": "Accès par pays"
         },
         "guardrailsTitle": "Garde-fous de ce tableau de bord",
         "guardrailsBody": "Les mouvements d’argent et les changements de super-admin demandent deux admins différents. Les changements de niveau de fonctionnalité demandent deux admins différents. Le dernier super-admin actif ne peut jamais être désactivé. Chaque décision de ce tableau de bord est écrite dans le journal d’audit avec qui l’a prise et quand."
@@ -54237,6 +54285,7 @@
     }
   },
   "adminLearnMentors": {
+    "reviewSelfError": "Vous ne pouvez pas examiner votre propre profil de mentor. Un autre administrateur doit l'approuver ou le rejeter.",
     "title": "Mentors et contenu Learn",
     "description": "Approuvez les profils de mentor, associez les compétences aux guides et tenez à jour les traductions des guides.",
     "loading": "Chargement…",

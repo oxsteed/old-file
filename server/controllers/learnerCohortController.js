@@ -224,8 +224,14 @@ async function reopenCohort(req, res, next) {
 async function listCohortEnrollments(req, res, next) {
   const cohortId = idParam(req, 'cohortId');
   if (cohortId === null) return next(notFound('Cohort not found', 'cohort_not_found'));
+  // G16-B16(i): admin-only status filter; default enrolled-only, so
+  // withdrawn learners surface only when the admin asks for them.
+  const status = req.query?.status === undefined ? 'enrolled' : String(req.query.status);
+  if (!cohorts.ENROLLMENT_ADMIN_STATUSES.includes(status)) {
+    return validationFailed(res, 'status must be enrolled, withdrawn, or all');
+  }
   try {
-    const enrollments = await cohorts.listCohortEnrollmentsAdmin(cohortId);
+    const enrollments = await cohorts.listCohortEnrollmentsAdmin(cohortId, { status });
     return res.json({ enrollments });
   } catch (err) {
     return fail(res, next, err, 'Failed to list cohort enrollments', 'cohort_enrollments_failed');
@@ -355,6 +361,40 @@ async function listSessionAttendance(req, res, next) {
 
 // ── Admin: announcements ────────────────────────────────────────────
 
+// G16-B24: notify enrolled members in capped-concurrency chunks
+// instead of one sequential await per member. Idempotency keys are
+// unchanged, so a retry never double-notifies. Returns honest
+// counts: complete is true only when every attempted send landed.
+const ANNOUNCEMENT_NOTIFY_CHUNK = 20;
+
+async function fanOutAnnouncementNotifications({
+  memberIds,
+  authorId,
+  cohortId,
+  announcementId,
+  send = sendNotification,
+  chunkSize = ANNOUNCEMENT_NOTIFY_CHUNK,
+}) {
+  const recipients = (memberIds || []).filter((memberId) => memberId !== authorId);
+  let sent = 0;
+  let failed = 0;
+  for (let i = 0; i < recipients.length; i += chunkSize) {
+    const chunk = recipients.slice(i, i + chunkSize);
+    const results = await Promise.allSettled(chunk.map((memberId) => send({
+      userId: memberId,
+      type: 'learn_cohort_announcement',
+      data: { cohort_id: cohortId, announcement_id: announcementId },
+      action_url: '/learn',
+      idempotencyKey: `learn-cohort-announcement:${announcementId}:${memberId}`,
+    })));
+    for (const result of results) {
+      if (result.status === 'fulfilled') sent += 1;
+      else failed += 1;
+    }
+  }
+  return { attempted: recipients.length, sent, failed, complete: failed === 0 };
+}
+
 async function createAnnouncement(req, res, next) {
   const cohortId = idParam(req, 'cohortId');
   if (cohortId === null) return next(notFound('Cohort not found', 'cohort_not_found'));
@@ -367,22 +407,31 @@ async function createAnnouncement(req, res, next) {
     // G16-A1: every enrolled member learns about the announcement,
     // best-effort after the create; a failed send never fails it. The
     // author is not notified about their own announcement.
-    const memberIds = await cohorts.listEnrolledLearnerIds(cohorts.pool, cohortId);
-    for (const memberId of memberIds) {
-      if (memberId === req.user.id) continue;
-      try {
-        await sendNotification({
-          userId: memberId,
-          type: 'learn_cohort_announcement',
-          data: { cohort_id: cohortId, announcement_id: announcement.id },
-          action_url: '/learn',
-          idempotencyKey: `learn-cohort-announcement:${announcement.id}:${memberId}`,
-        });
-      } catch (notifyErr) {
-        logger.warn('Cohort announcement notice failed (non-fatal)', { error: notifyErr.message });
-      }
+    // G16-B24: capped-concurrency fan-out with honest counts, so a
+    // 1000-member cohort no longer serializes 1000 sends inside the
+    // request and a partial failure never looks complete.
+    let notifications;
+    try {
+      const memberIds = await cohorts.listEnrolledLearnerIds(cohorts.pool, cohortId);
+      notifications = await fanOutAnnouncementNotifications({
+        memberIds,
+        authorId: req.user.id,
+        cohortId,
+        announcementId: announcement.id,
+      });
+    } catch (notifyErr) {
+      logger.warn('Cohort announcement fan-out failed (non-fatal)', { error: notifyErr.message });
+      notifications = { attempted: 0, sent: 0, failed: 0, complete: false };
     }
-    return res.status(201).json({ announcement });
+    if (!notifications.complete) {
+      logger.warn('Cohort announcement notices incomplete', {
+        announcementId: announcement.id,
+        attempted: notifications.attempted,
+        sent: notifications.sent,
+        failed: notifications.failed,
+      });
+    }
+    return res.status(201).json({ announcement, notifications });
   } catch (err) {
     return fail(res, next, err, 'Failed to create cohort announcement', 'cohort_announcement_create_failed');
   }
@@ -446,6 +495,8 @@ module.exports = {
   markAttendance,
   listSessionAttendance,
   createAnnouncement,
+  fanOutAnnouncementNotifications,
+  ANNOUNCEMENT_NOTIFY_CHUNK,
   listAnnouncementsAdmin,
   deleteAnnouncement,
   getRoster,

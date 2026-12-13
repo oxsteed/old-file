@@ -100,19 +100,26 @@ const {
 // never fails the intake that already succeeded.
 async function notifyAffiliateQueueResolvers({ type, title, body, data, idempotencyKeyPrefix, logLabel }) {
   try {
-    // One capped query with the grant predicate in SQL (D-1952
-    // fan-out helper): per-admin grant lookups over every admin row
-    // made intake hang as the admin table grew.
+    // Grant predicate in SQL (D-1952 fan-out helper): per-admin grant
+    // lookups over every admin row made intake hang as the admin
+    // table grew. The helper pages internally and returns ALL
+    // eligible resolvers (no oldest-100 starvation); sends go out in
+    // bounded-concurrency chunks.
     const eligibleAdmins = await listAdminsWithGlobalGrant('manage_financials', { runner: pool });
-    await Promise.allSettled(eligibleAdmins.map((admin) => sendNotification({
-      userId: admin.id,
-      type,
-      title,
-      body,
-      data,
-      action_url: '/admin/super/affiliate-queues',
-      idempotencyKey: `${idempotencyKeyPrefix}:admin:${admin.id}`,
-    })));
+    if (eligibleAdmins.truncated) {
+      logger.warn('Affiliate queue resolver fan-out truncated at safety ceiling', { logLabel });
+    }
+    for (let i = 0; i < eligibleAdmins.length; i += 20) {
+      await Promise.allSettled(eligibleAdmins.slice(i, i + 20).map((admin) => sendNotification({
+        userId: admin.id,
+        type,
+        title,
+        body,
+        data,
+        action_url: '/admin/super/affiliate-queues',
+        idempotencyKey: `${idempotencyKeyPrefix}:admin:${admin.id}`,
+      })));
+    }
   } catch (err) {
     logger.warn(logLabel, { error: err.message });
   }

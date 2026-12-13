@@ -1587,20 +1587,27 @@ exports.submitAppeal = async (req, res) => {
     }
 
     // Notify every admin who can resolve it (grant predicate in SQL,
-    // D-1952). Best effort: the appeal is filed either way.
+    // D-1952; helper pages internally, no oldest-100 starvation).
+    // Best effort: the appeal is filed either way. Sends go out in
+    // bounded-concurrency chunks.
     try {
       const admins = await listAdminsWithGlobalGrant('manage_profile_visibility');
+      if (admins.truncated) {
+        logger.warn('profileVisibility appeal fan-out truncated at safety ceiling', { appealId: appeal.id });
+      }
       const { sendNotification } = require('../services/notificationService');
-      await Promise.allSettled(admins.map((admin) => sendNotification({
-        userId: admin.id,
-        type: 'profile_visibility_appeal_submitted',
-        title: 'New profile visibility appeal',
-        body: `The owner of ${appeal.display_name || 'a hidden profile'} appealed its admin visibility hold.`,
-        params: { profileLabel: appeal.display_name || '' },
-        data: { appeal_id: String(appeal.id), profile_type: profileType, profile_id: profileId },
-        action_url: '/admin/super/profile-visibility',
-        idempotencyKey: `pv-appeal:${appeal.id}:admin:${admin.id}`,
-      })));
+      for (let i = 0; i < admins.length; i += 20) {
+        await Promise.allSettled(admins.slice(i, i + 20).map((admin) => sendNotification({
+          userId: admin.id,
+          type: 'profile_visibility_appeal_submitted',
+          title: 'New profile visibility appeal',
+          body: `The owner of ${appeal.display_name || 'a hidden profile'} appealed its admin visibility hold.`,
+          params: { profileLabel: appeal.display_name || '' },
+          data: { appeal_id: String(appeal.id), profile_type: profileType, profile_id: profileId },
+          action_url: '/admin/super/profile-visibility',
+          idempotencyKey: `pv-appeal:${appeal.id}:admin:${admin.id}`,
+        })));
+      }
     } catch (notifyErr) {
       logger.warn('profileVisibility appeal admin notification failed', {
         appealId: appeal.id, error: notifyErr.message,
