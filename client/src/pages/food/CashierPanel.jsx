@@ -776,6 +776,10 @@ export default function CashierPanel({
         </section>
       </div>
       {pinPromptOpen && (
+        // Backdrop click is a pointer convenience only; keyboard users
+        // get Escape via the document-capture focus trap above and the
+        // labelled Cancel button inside the dialog.
+        // a11y-ok: keyboard path is the focus trap Escape, not this div
         <div
           className="fd-modal-overlay"
           role="presentation"

@@ -93,8 +93,12 @@ test('built app recovers a cold outage and transient refresh without losing a pr
     await logoutTab.getByRole('textbox', { name: /Job Title/i }).waitFor();
     // Sign out lives in the account drawer now, not in the hamburger menu
     // (which opens primary navigation only). Open it from the avatar.
+    // On mobile the sheet corner Sign out opens a confirm step first
+    // (item 27), so confirm inside that group to actually log out.
     await logoutTab.getByRole('button', { name: 'Account', exact: true }).click();
     await logoutTab.getByRole('button', { name: /Sign out/i, exact: true }).click();
+    await logoutTab.getByRole('group', { name: 'Sign out of OxSteed?' })
+      .getByRole('button', { name: /Sign out/i, exact: true }).click();
     await page.waitForURL('**/login');
     assert.equal(await title.count(), 0);
     await logoutTab.close();
