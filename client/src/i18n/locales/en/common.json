@@ -2462,6 +2462,9 @@
     }
   },
   "jobDetail": {
+    "repostJob": "Repost job",
+    "repostJobHelp": "Repost it to start receiving bids again.",
+    "postingExpiredHelp": "Helpers can no longer bid on this posting.",
     "acceptingBids": "Accepting Bids",
     "draftStatus": "Draft",
     "matchedStatus": "Matched",

@@ -3467,6 +3467,7 @@
     "business": "Business",
     "settings": "Settings",
     "signOut": "Sign Out",
+    "signOutConfirm": "Sign out of OxSteed?",
     "signIn": "Sign In",
     "register": "Register",
     "howItWorks": "How It Works",
@@ -8067,6 +8068,9 @@
     "draftSaveFailed": "Could not save the draft."
   },
   "jobDetail": {
+    "repostJob": "Repost job",
+    "repostJobHelp": "Repost it to start receiving bids again.",
+    "postingExpiredHelp": "Helpers can no longer bid on this posting.",
     "customerConfirmsEscrow": "On protected-payment jobs the customer confirms completion, which releases your payment.",
     "openJobChat": "Message about this job",
     "openChatFailed": "Couldn't open the job chat. Try again.",
@@ -27852,7 +27856,9 @@
         "none": "No skill set for this kit.",
         "save": "Save skill",
         "clear": "Clear skill",
-        "saveFailed": "Could not save the skill. Please try again."
+        "saveFailed": "Could not save the skill. Please try again.",
+        "searching": "Searching skills...",
+        "searchFailed": "Skill search failed. Please try again."
       },
       "duplicateName": "An active kit with this name already exists for this program.",
       "statusFailed": "Could not change the kit status. Please try again.",
@@ -28021,7 +28027,7 @@
       "periodMonth": "Period month",
       "claimAll": "Claim all unclaimed commissions",
       "note": "Payouts are processed via Stripe. Ensure your payout method is configured in Settings.",
-      "partialFulfillmentWarning": "Only the fulfilled share of each order is paid. If a supplier fulfills more units after you claim, the later share is not paid on this payout.",
+      "partialFulfillmentWarning": "Only the fulfilled share of each order is paid. Claiming now permanently forfeits the unfulfilled share: if a supplier fulfills more units after you claim, that later share will never be paid.",
       "calculating": "Calculating…",
       "table": {
         "period": "Period",

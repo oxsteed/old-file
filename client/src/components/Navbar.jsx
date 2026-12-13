@@ -237,7 +237,7 @@ export default function Navbar() {
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
                   {unreadMsgs > 0 && <span className="ox-nav-unread ox-icon-btn-badge" aria-hidden="true">{unreadMsgs > 99 ? '99+' : unreadMsgs}</span>}
                 </PrefetchLink>
-                <AccountDisclosure items={accountItems} mode={currentMode} logout={logout} user={user} authorizedOrganizations={authorizedOrganizations} unreadMessages={unreadMsgs} applicationBadge={applicationBadge} />
+                <AccountDisclosure items={accountItems} mode={currentMode} logout={logout} user={user} authorizedOrganizations={authorizedOrganizations} unreadMessages={unreadMsgs} applicationBadge={applicationBadge} needsAttention={needsAttention} />
               </>
             )}
           </div>
@@ -274,7 +274,7 @@ export default function Navbar() {
               </svg>
             </button>
             {user && (
-              <AccountDisclosure items={accountItems} mode={currentMode} logout={logout} user={user} authorizedOrganizations={authorizedOrganizations} unreadMessages={unreadMsgs} applicationBadge={applicationBadge} mobile onNavigate={() => setMobileOpen(false)} />
+              <AccountDisclosure items={accountItems} mode={currentMode} logout={logout} user={user} authorizedOrganizations={authorizedOrganizations} unreadMessages={unreadMsgs} applicationBadge={applicationBadge} needsAttention={needsAttention} mobile onNavigate={() => setMobileOpen(false)} />
             )}
             <button
               ref={mobileTriggerRef}
@@ -514,7 +514,7 @@ function isSetupApplication(item) {
   return /(?:Setup|Application)$/i.test(item.id) || item.to === '/business-launch-status';
 }
 
-function AccountDisclosure({ items, mode, logout, user, mobile = false, onNavigate, authorizedOrganizations = null, unreadMessages = 0, applicationBadge = 0 }) {
+function AccountDisclosure({ items, mode, logout, user, mobile = false, onNavigate, authorizedOrganizations = null, unreadMessages = 0, applicationBadge = 0, needsAttention = null }) {
   const { t } = useTranslation();
   const location = useLocation();
   const { open, setOpen, containerRef, triggerRef, panelId } = useNavDisclosure(mode);
@@ -528,7 +528,8 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
   // collapsed by default and single-open. Reset on every close so the
   // menu always reopens fully collapsed.
   const [openSection, setOpenSection] = useState(null);
-  useEffect(() => { if (!open) setOpenSection(null); }, [open]);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  useEffect(() => { if (!open) { setOpenSection(null); setConfirmSignOut(false); } }, [open]);
 
   const close = () => {
     setOpen(false);
@@ -706,31 +707,98 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
                   <input ref={fileRef} type="file" accept="image/*" className="ox-acct-file" onChange={onPhoto} tabIndex={-1} />
                 </span>
                 <span className="ox-nav-account-identity-text">
-                  {identity.name && <span className="ox-nav-account-name">{identity.name}</span>}
-                  {identity.email && <span className="ox-nav-account-email">{identity.email}</span>}
-                  {verified && <span className="ox-acct-verified">{t('nav.identityVerified')}</span>}
-                </span>
-              </div>
-
-              <div className="ox-acct-workspace">
-                {(authorizedOrganizations || []).length === 0 ? (
-                  <div className="ox-acct-ws-personal">
-                    <span className="ox-acct-ws-avatar" aria-hidden="true">{identity.initials}</span>
-                    <span className="ox-acct-row-text">
-                      <span>{t('nav.personalAccount')}</span>
-                      <span className="ox-acct-hint">{t('nav.personalHint')}</span>
+                  {identity.name && (
+                    <span className="ox-nav-account-name">
+                      <span className="ox-nav-account-name-text">{identity.name}</span>
+                      {verified && (
+                        <span className="ox-acct-verified-check" role="img" aria-label={t('nav.identityVerified')} title={t('nav.identityVerified')}>
+                          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6.5 5 9 9.5 3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                        </span>
+                      )}
                     </span>
-                  </div>
-                ) : (
-                  <Suspense fallback={null}><BusinessSwitcher authorizedOrganizations={authorizedOrganizations} /></Suspense>
+                  )}
+                  {!identity.name && verified && (
+                    <span className="ox-acct-verified-check" role="img" aria-label={t('nav.identityVerified')} title={t('nav.identityVerified')}>
+                      <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6.5 5 9 9.5 3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    </span>
+                  )}
+                  {identity.email && <span className="ox-nav-account-email">{identity.email}</span>}
+                </span>
+                {/* Item 27 (approved mobile sheet mockup): on mobile the
+                    workspace switcher and Sign out stack in the top
+                    corner of the sheet. Desktop keeps the workspace row
+                    below the identity and Sign out in the footer. */}
+                {mobile && (
+                  <span className="ox-acct-corner">
+                    <span className="ox-acct-workspace ox-acct-workspace--corner">
+                      {(authorizedOrganizations || []).length === 0 ? (
+                        <span className="ox-acct-ws-personal ox-acct-ws-personal--corner">
+                          <span className="ox-acct-ws-avatar" aria-hidden="true">{identity.initials}</span>
+                          <span>{t('nav.personalAccount')}</span>
+                        </span>
+                      ) : (
+                        <Suspense fallback={null}><BusinessSwitcher authorizedOrganizations={authorizedOrganizations} /></Suspense>
+                      )}
+                    </span>
+                    <button type="button" className="ox-acct-signout-corner" aria-expanded={confirmSignOut} onClick={() => setConfirmSignOut(true)} data-track="ui.0b9e115b87.11">{t('nav.signOut')}</button>
+                  </span>
                 )}
               </div>
+
+              {!mobile && (
+                <div className="ox-acct-workspace">
+                  {(authorizedOrganizations || []).length === 0 ? (
+                    <div className="ox-acct-ws-personal">
+                      <span className="ox-acct-ws-avatar" aria-hidden="true">{identity.initials}</span>
+                      <span className="ox-acct-row-text">
+                        <span>{t('nav.personalAccount')}</span>
+                        <span className="ox-acct-hint">{t('nav.personalHint')}</span>
+                      </span>
+                    </div>
+                  ) : (
+                    <Suspense fallback={null}><BusinessSwitcher authorizedOrganizations={authorizedOrganizations} /></Suspense>
+                  )}
+                </div>
+              )}
+              {mobile && confirmSignOut && (
+                <div className="ox-acct-confirm" role="group" aria-label={t('nav.signOutConfirm')}>
+                  <span className="ox-acct-confirm-text">{t('nav.signOutConfirm')}</span>
+                  <span className="ox-acct-confirm-actions">
+                    <button type="button" className="ox-acct-confirm-cancel" onClick={() => setConfirmSignOut(false)} data-track="ui.0b9e115b87.13">{t('common.cancel')}</button>
+                    <button type="button" className="ox-acct-confirm-go" onClick={() => { logout(); close(); }} data-track="ui.0b9e115b87.14">{t('nav.signOut')}</button>
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Scrolling middle: collapsible single-open sections in the
                 same item order as the previous flat menu. Nothing was
                 removed. The needs-action badge stays on the collapsed
                 Profile header (and on the Access row inside). */}
+            {/* Item 27 quick actions (mobile sheet only): real counts
+                from the sources the navbar already loads. A zero count
+                shows no badge; nothing is invented. Wallet and Orders
+                render only when their filtered account items exist, so
+                a hidden sector stays hidden here too. */}
+            {mobile && (
+              <nav className="ox-acct-quick" aria-label={t('nav.account')}>
+                {[
+                  { id: 'messages', to: '/messages', labelKey: 'nav.messages', count: unreadMessages, icon: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /> },
+                  { id: 'bookings', to: '/my-bookings', labelKey: 'activity.filters.bookings', count: needsAttention?.confirmation?.count || 0, icon: <><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></> },
+                  byId('wallet') && { id: 'wallet', to: byId('wallet').to, labelKey: 'nav.wallet', count: 0, icon: <><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="16" cy="12" r="1" fill="currentColor" /></> },
+                  byId('foodOrders') && { id: 'orders', to: byId('foodOrders').to, labelKey: 'commandPalette.pages.orders', count: needsAttention?.ordersRequests?.count || 0, icon: <><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></> },
+                ].filter(Boolean).map((action) => (
+                  <PrefetchLink key={action.id} to={action.to} className="ox-acct-quick-cell" onClick={close}>
+                    <span className="ox-acct-quick-icon">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{action.icon}</svg>
+                      {action.count > 0 && <span className="ox-nav-unread ox-acct-quick-badge">{action.count > 99 ? '99+' : action.count}</span>}
+                    </span>
+                    <span className="ox-acct-quick-label">{t(action.labelKey)}</span>
+                  </PrefetchLink>
+                ))}
+              </nav>
+            )}
+
             <div className="ox-acct-body">
               {section('profile', 'nav.profile', [profile, improveProfile, findHelpers], badge, (
                 <>
@@ -782,7 +850,7 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
                   <PrefetchLink to={help.to} className="ox-acct-row" aria-current={navbarLinkActive(help, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(help.labelKey)}</PrefetchLink>
                 )}
               </div>
-              <button type="button" className="ox-nav-signout" onClick={() => { logout(); close(); }} data-track="ui.0b9e115b87.11">{t('nav.signOut')}</button>
+              {!mobile && <button type="button" className="ox-nav-signout" onClick={() => { logout(); close(); }} data-track="ui.0b9e115b87.11">{t('nav.signOut')}</button>}
             </div>
           </div>
         );

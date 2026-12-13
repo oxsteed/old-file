@@ -28,7 +28,7 @@ import { LAUNCH_VISIBILITY } from '../utils/launchScope';
 
 import JobImageViewer from '../components/JobImageViewer';
 import { useJobDetailBids } from '../hooks/useJobDetailBids';
-import { JOB_STATUS_KEYS, buildJobTimeline, buildJobWarranty, jobDetailView, jobList, jobMediaType, matchingHelpersPath, samePartyId } from '../utils/jobDetailModel';
+import { buildJobTimeline, buildJobWarranty, jobDetailView, jobList, jobMediaType, matchingHelpersPath, samePartyId } from '../utils/jobDetailModel';
 import { bidNeedingReconfirm, canEditJob } from '../utils/jobEditModel';
 import PaymentReauthorizationBanner from '../components/PaymentReauthorizationBanner';
 import JobPaymentLayersPanel from '../components/paymentLayers/JobPaymentLayersPanel';
@@ -747,6 +747,7 @@ function JobDetailContent() {
     refundIssued: t('jobDetail.timelineRefundIssued'),
     completed: t('jobDetail.timelineCompleted'),
     cancelled: t('jobDetail.timelineCancelled'),
+    expired: t('jobDetail.postingExpired'),
   };
   const ownBidToReconfirm = !isOwner && isHelper ? bidNeedingReconfirm(visibleBids, user, job) : null;
   const showRevisions = Number(job.revision) > 1 || Number(job.version) > 1;
@@ -760,10 +761,12 @@ function JobDetailContent() {
   const jobTypeLabel = JOB_TYPE_MAP[job.job_type_label] || JOB_TYPE_MAP[job.job_type] || job.job_type_label;
   const location = [job.location_city, job.location_state].filter(Boolean).join(', ');
   const daysLeft = daysUntil(job.expires_at);
-  const statusLabel = t(`jobDetail.${JOB_STATUS_KEYS[job.status] || 'statusUnknown'}`);
+  // Item 23: status comes from the one derived posting truth, so an
+  // expired posting never reads Accepting Bids beside Posting expired.
+  const statusLabel = t(`jobDetail.${view.statusKey}`);
   const focusSection = target => { const node = document.getElementById(`${fieldId}-${target}`); node?.focus(); node?.scrollIntoView({ behavior: 'auto', block: 'start' }); };
-  const actionLabels = { reviewBids: 'reviewBids', findHelpers: 'findHelpers', bid: 'placeBid', onboarding: 'completeProfile', manageBid: 'manageBid', start: 'startJob', messages: 'openMessages', payment: 'recordDirectPayment', complete: 'markComplete', signIn: 'signInToBid', retry: 'retryBids' };
-  const actionHelp = { reviewBids: 'reviewBidsHelp', findHelpers: 'findHelpersHelp', bid: 'placeBidHelp', onboarding: 'completeProfileHelp', manageBid: 'manageBidHelp', start: 'chosenHelp', messages: 'messagesHelp', payment: 'directPaymentHelp', complete: 'completeHelp', signIn: 'signInHelp', retry: 'bidsFailed' };
+  const actionLabels = { reviewBids: 'reviewBids', findHelpers: 'findHelpers', bid: 'placeBid', onboarding: 'completeProfile', manageBid: 'manageBid', start: 'startJob', messages: 'openMessages', payment: 'recordDirectPayment', complete: 'markComplete', signIn: 'signInToBid', retry: 'retryBids', repost: 'repostJob' };
+  const actionHelp = { reviewBids: 'reviewBidsHelp', findHelpers: 'findHelpersHelp', bid: 'placeBidHelp', onboarding: 'completeProfileHelp', manageBid: 'manageBidHelp', start: 'chosenHelp', messages: 'messagesHelp', payment: 'directPaymentHelp', complete: 'completeHelp', signIn: 'signInHelp', retry: 'bidsFailed', repost: 'repostJobHelp' };
   function runNextStep() {
     if (action === 'reviewBids') focusSection('bids');
     else if (action === 'bid') focusSection('bid-form');
@@ -776,6 +779,7 @@ function JobDetailContent() {
     else if (action === 'complete') handleComplete();
     else if (action === 'payment') setPaymentRecordOpen(true);
     else if (action === 'retry') loadBids();
+    else if (action === 'repost') navigate(`/post-job?flow=quick&repost=${encodeURIComponent(id)}`);
   }
   const requirementsCard = (visibleRequirements.length > 0 || requiredSkills.length > 0) && (
     <section className="jdp-card" aria-labelledby={`${fieldId}-requirements`}>
@@ -811,7 +815,7 @@ function JobDetailContent() {
       {bidsStatus === 'loading' && <p role="status">{t('jobDetail.loadingBids')}</p>}
       {bidsStatus === 'error' && <div role="alert"><p>{t('jobDetail.bidsFailed')}</p>
         <button type="button" className="jdp-btn-ghost" onClick={loadBids} data-track="ui.573dfef74b.2">{t('jobDetail.retry')}</button></div>}
-      {bidsStatus === 'success' && (visibleBids.length === 0 ? <p className="jdp-empty-bids">{t(`jobDetail.${!isOwner ? 'noOwnBid' : totalBids > 0 ? 'noVisibleBids' : job.status === 'published' ? 'noBidsOpen' : 'noBidsClosed'}`)}</p> : (
+      {bidsStatus === 'success' && (visibleBids.length === 0 ? <p className="jdp-empty-bids">{t(`jobDetail.${!isOwner ? 'noOwnBid' : totalBids > 0 ? 'noVisibleBids' : view.biddable && job.status === 'published' ? 'noBidsOpen' : 'noBidsClosed'}`)}</p> : (
                 <div className="jdp-bids-list">
                   {visibleBids.map(bid => (
                     <div key={bid.id} className={`jdp-bid-card ${bid.status}`}>
@@ -859,7 +863,7 @@ function JobDetailContent() {
                       )}
                       <div className="jdp-bid-footer">
                         <span className="jdp-bid-date">{timeAgo(bid.created_at)}</span>
-                        {isOwner && ['published', 'matched', 'negotiating'].includes(job.status) && bid.status === 'pending' && (
+                        {isOwner && view.biddable && bid.status === 'pending' && (
                           <button
                             className="jdp-btn-accept"
                             onClick={() => handleAcceptClick(bid)}
@@ -885,7 +889,7 @@ function JobDetailContent() {
       <section className="jdp-card jdp-summary" aria-labelledby={`${fieldId}-title`}>
         <div className="jdp-summary-content"><div className="jdp-hero-chips">
           {job.category_name && <span className="jdp-chip jdp-chip-cat">{job.category_name}</span>}
-          <span className="jdp-chip jdp-status" data-status={job.status}>{statusLabel}</span></div>
+          <span className="jdp-chip jdp-status" data-status={view.effectiveStatus}>{statusLabel}</span></div>
           <h1 id={`${fieldId}-title`} className="jdp-title">{job.title || t('jobDetail.details')}</h1>
           <dl className="jdp-meta-strip">
             {location && <div><dt>{t('jobs.location')}</dt><dd>{location}</dd></div>}
@@ -899,13 +903,25 @@ function JobDetailContent() {
           {job.budget_type === 'hourly' && <p>{t('jobDetail.hourlyBudgetHelp')}</p>}
         </div>
       </section>
+      {view.postingExpired && (
+        <section className="jdp-card jdp-expired" aria-labelledby={`${fieldId}-expired`}>
+          <h2 id={`${fieldId}-expired`} className="jdp-section-title">{t('jobDetail.postingExpired')}</h2>
+          <p>{t('jobDetail.postingExpiredHelp')}</p>
+          <div className="jdp-expired-actions">
+            {isOwner
+              ? <Link className="jdp-btn-primary" to={`/post-job?flow=quick&repost=${encodeURIComponent(id)}`}>{t('jobDetail.repostJob')}</Link>
+              : <Link className="jdp-btn-primary" to="/jobs">{t('jobDetail.browseJobs')}</Link>}
+            {isOwner && canEditJob(job, user) && <Link className="jdp-btn-ghost" to={`/jobs/${id}/edit`}>{t('jobEdit.editJob')}</Link>}
+          </div>
+        </section>
+      )}
       <div className="jdp-layout">
         <section className="jdp-card jdp-next-step" aria-labelledby={`${fieldId}-next-step`}>
           <h2 id={`${fieldId}-next-step`} className="jdp-section-title">{t('jobDetail.nextStep')}</h2>
           {action ? <><p>{t(`jobDetail.${actionHelp[action] || 'reviewHelp'}`)}</p>
             {action === 'review' ? <ReviewModal jobId={id} revieweeName={isOwner ? (formatNameForPrivacy(job.helper_name) || t('jobDetail.yourHelper')) : (formatNameForPrivacy(job.client_name) || t('jobDetail.yourCustomer'))} onComplete={() => setReviewEligible(false)} />
               : <button type="button" className="jdp-btn-primary" onClick={runNextStep} disabled={actionLoading || loading} data-track="ui.573dfef74b.4">{actionLoading ? t('jobDetail.processing') : t(`jobDetail.${actionLabels[action]}`)}</button>}
-          </> : <p role="status">{t(`jobDetail.${['loading', 'idle'].includes(bidsStatus) && user && ['published', 'matched', 'negotiating'].includes(job.status) ? 'checkingBids' : 'noNextStep'}`)}</p>}
+          </> : <p role="status">{t(`jobDetail.${['loading', 'idle'].includes(bidsStatus) && user && view.biddable ? 'checkingBids' : 'noNextStep'}`)}</p>}
           {view.expiryDaysLeft !== null && <JobAutoExpiryWarning status={job.status} acceptedAt={job.accepted_at} daysUntilExpiry={view.expiryDaysLeft} />}
           {view.completionPending && <p role="status" className="jdp-completion-pending">
             {isOwner
@@ -1160,7 +1176,7 @@ function JobDetailContent() {
             <h2 id={`${fieldId}-details`} className="jdp-section-title">{t('jobDetail.details')}</h2>
             <dl className="jdp-detail-rows">
               {job.created_at && <div><dt>{t('jobDetail.posted')}</dt><dd>{formatDate(job.created_at, { month: 'long' })}</dd></div>}
-              {daysLeft !== null && <div><dt>{t('jobDetail.expires')}</dt><dd>{daysLeft === 0 ? t('jobDetail.postingExpired') : calendarDate(job.expires_at)}</dd></div>}
+              {daysLeft !== null && <div><dt>{t('jobDetail.expires')}</dt><dd>{view.postingExpired ? `${t('jobDetail.postingExpired')} · ${calendarDate(job.expires_at)}` : calendarDate(job.expires_at)}</dd></div>}
               {(job.scheduled_date || job.scheduled_time) && <div><dt>{t('jobDetail.scheduled')}</dt><dd>{job.scheduled_date && calendarDate(job.scheduled_date)}{job.scheduled_date && job.scheduled_time && ` ${t('jobDetail.at')} `}{job.scheduled_time && String(job.scheduled_time).substring(0, 5)}</dd></div>}
               {job.location_address && <div><dt>{t('jobDetail.addressLabel')}</dt><dd>{job.location_address}</dd></div>}
               {isAssignedHelper && !job.location_address && !job.attendance_confirmed_at && ['accepted', 'in_progress'].includes(job.status) && <div><dt>{t('jobDetail.addressLabel')}</dt><dd>{t('jobDetail.addressHiddenUntilAttendance')}</dd></div>}

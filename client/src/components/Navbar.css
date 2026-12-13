@@ -349,16 +349,74 @@
   opacity: 0;
   pointer-events: none;
 }
-.ox-acct-verified {
-  align-self: flex-start;
-  margin-top: 2px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #047857;
-  background: rgba(16, 185, 129, 0.14);
-  border-radius: 999px;
-  padding: 1px 8px;
+/* Item 27: green checkmark after the name replaces the Identity
+   verified pill; the text survives as the aria-label and title. */
+.ox-nav-account-name { display: inline-flex; align-items: center; gap: 5px; }
+.ox-nav-account-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ox-acct-verified-check {
+  flex: none; width: 18px; height: 18px; border-radius: 999px;
+  background: var(--color-success, #15803d); color: #fff;
+  display: inline-grid; place-items: center;
 }
+/* Item 27 mobile sheet corner: workspace switcher and Sign out
+   stacked at the top end of the identity header. Rendered only for
+   the mobile disclosure; the desktop panel keeps its footer. */
+.ox-acct-corner {
+  margin-inline-start: auto; flex: none;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  max-width: 55%;
+}
+.ox-acct-workspace--corner { padding: 0; max-width: 100%; }
+.ox-acct-workspace--corner .ox-biz-switcher,
+.ox-acct-workspace--corner .ox-biz-switcher__btn,
+.ox-acct-workspace--corner .ox-biz-switcher--single { width: auto; max-width: 100%; }
+.ox-acct-workspace--corner .ox-biz-switcher__name { display: block; max-width: 110px; }
+.ox-acct-ws-personal--corner {
+  display: inline-flex; align-items: center; gap: 7px;
+  border: 1px solid var(--color-border); border-radius: 999px;
+  padding: 5px 11px 5px 5px; min-height: 44px;
+  font-size: var(--text-sm); font-weight: 700; color: var(--color-text);
+  background: var(--color-surface-2); white-space: nowrap;
+}
+[dir="rtl"] .ox-acct-workspace--corner .ox-biz-switcher__name { display: block; max-width: 110px; }
+.ox-acct-ws-personal--corner { padding: 5px 5px 5px 11px; }
+.ox-acct-signout-corner {
+  display: inline-flex; align-items: center; min-height: 44px;
+  border: 1px solid var(--color-border); border-radius: 999px;
+  padding: 8px 14px; background: var(--color-surface);
+  color: var(--color-error); font: inherit; font-size: var(--text-sm);
+  font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.ox-acct-signout-corner:hover { background: var(--color-error-bg); }
+.ox-acct-confirm {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin: 4px 4px 8px; padding: 10px 12px;
+  border: 1px solid var(--color-border); border-radius: 12px;
+  background: var(--color-surface-2);
+}
+.ox-acct-confirm-text { flex: 1 1 140px; font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
+.ox-acct-confirm-actions { display: inline-flex; gap: 8px; margin-inline-start: auto; }
+.ox-acct-confirm-cancel, .ox-acct-confirm-go {
+  min-height: 44px; padding: 8px 14px; border-radius: 999px;
+  font: inherit; font-size: var(--text-sm); font-weight: 700; cursor: pointer;
+}
+.ox-acct-confirm-cancel { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); }
+.ox-acct-confirm-go { border: 1px solid transparent; background: var(--color-error); color: #fff; }
+/* Item 27 quick actions row: Messages, Bookings, Wallet, Orders. */
+.ox-acct-quick {
+  flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px; padding: 10px 12px 4px;
+}
+.ox-acct-quick-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  min-height: 64px; padding: 10px 4px 8px; border-radius: 16px;
+  border: 1px solid var(--color-border); background: var(--color-surface-2);
+  color: var(--color-text); text-decoration: none;
+  font-size: 0.8125rem; font-weight: 700; text-align: center;
+}
+.ox-acct-quick-icon { position: relative; display: inline-grid; place-items: center; color: var(--color-primary); }
+.ox-acct-quick-badge { position: absolute; top: -7px; inset-inline-end: -14px; margin: 0; }
+.ox-acct-quick-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ox-acct-workspace { padding: 6px 4px 4px; }
 .ox-acct-workspace .ox-biz-switcher,
 .ox-acct-workspace .ox-biz-switcher__btn,
@@ -456,13 +514,21 @@
     inset-inline-start: 0;
     inset-inline-end: 0;
     width: auto;
-    max-height: 88dvh;
+    height: calc(100dvh - 4.5rem);
+    max-height: calc(100dvh - 4.5rem);
     border-radius: 22px 22px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
     z-index: 80;
   }
-  .ox-acct-panel--sheet:has(.ox-biz-switcher__menu) { min-height: min(34rem, 88dvh); }
+  .ox-acct-panel--sheet:has(.ox-biz-switcher__menu) { min-height: min(34rem, calc(100dvh - 4.5rem)); }
   .ox-acct-panel--sheet .ox-acct-grab { display: block; }
+  .ox-acct-panel--sheet .ox-nav-account-avatar--lg { width: 3.5rem; height: 3.5rem; font-size: var(--text-lg); }
+  .ox-acct-panel--sheet .ox-nav-account-identity { align-items: flex-start; padding: 0.75rem 0.75rem 0.5rem; }
+  .ox-acct-panel--sheet .ox-nav-account-name { font-size: 1.0625rem; }
+  .ox-acct-panel--sheet .ox-acct-section-head { min-height: 60px; padding: 12px 10px; }
+  .ox-acct-panel--sheet .ox-acct-section-label { font-size: 0.75rem; color: var(--color-text); }
+  .ox-acct-panel--sheet .ox-acct-section-summary { font-size: 0.8125rem; white-space: normal; }
+  .ox-acct-panel--sheet .ox-acct-pair .ox-acct-row { justify-content: center; min-height: 48px; border: 1px solid var(--color-border); background: var(--color-surface-2); }
 }
 @media (min-width: 1024px) {
   /* A sheet left open while the window widened past 1024px: the

@@ -2462,6 +2462,9 @@
     }
   },
   "jobDetail": {
+    "repostJob": "إعادة نشر المهمة",
+    "repostJobHelp": "أعد نشرها لتبدأ في تلقي العروض مرة أخرى.",
+    "postingExpiredHelp": "لم يعد بإمكان المساعدين تقديم عروض على هذا الإعلان.",
     "acceptingBids": "تقبل العروض",
     "draftStatus": "مسودة",
     "matchedStatus": "تمت المطابقة",

@@ -2462,6 +2462,9 @@
     }
   },
   "jobDetail": {
+    "repostJob": "Republier la mission",
+    "repostJobHelp": "Republiez-la pour recommencer à recevoir des offres.",
+    "postingExpiredHelp": "Les prestataires ne peuvent plus enchérir sur cette annonce.",
     "acceptingBids": "Ouvert aux offres",
     "draftStatus": "Brouillon",
     "matchedStatus": "Mise en relation",
