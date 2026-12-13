@@ -2,13 +2,26 @@
 @config "../tailwind.config.js";
 
 /* ═══════════════════════════════════════════════════════════════
-   OxSteed Design System - Semantic Tokens
-   Dark mode is the default (.dark class + data-theme="dark").
-   Light mode removes .dark and sets data-theme="light".
+   OxSteed Design System - Semantic Tokens (phase 1, D-2091)
+   Light is the default theme; a stored explicit choice wins.
+   Dark adds .dark + data-theme="dark"; light removes .dark and
+   sets data-theme="light". Token values below are the truth;
+   mockups are layout and density reference only.
+   Breakpoint scale for new and changed code (media queries use
+   these exact values; JS mirror in utils/mobileBreakpoint.js):
+   480 / 768 / 1024 / 1280. Navbar collapses below 1024 and is
+   compact at 1024-1279. Existing off-scale queries migrate when
+   their surface is touched, never in a mass rewrite.
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
   color-scheme: dark;
+  /* Layer scale for new code: one place decides stacking. */
+  --z-nav: 50;
+  --z-sticky-bar: 45;
+  --z-sheet: 80;
+  --z-modal: 90;
+  --z-toast: 120;
   /* ── Surfaces ── */
   --color-bg:            #0a0f1a;
   --color-surface:       #111827;
@@ -508,6 +521,32 @@ html:not(.dark),
 @media (min-width: 1024px) {
   .ox-container { padding-inline: var(--space-8); }
 }
+
+/* Design system phase 1 primitives (components/ui/primitives.jsx). */
+.ox-icon-btn { position: relative; }
+.ox-icon-btn-badge {
+  position: absolute; top: 2px; inset-inline-end: 2px; margin: 0;
+  min-width: 1.1rem; text-align: center;
+}
+.ox-page-header {
+  display: flex; flex-wrap: wrap; align-items: flex-start;
+  justify-content: space-between; gap: var(--space-4);
+}
+.ox-page-header h1 { margin: 0; font-size: var(--text-3xl); line-height: 1.15; }
+.ox-page-eyebrow {
+  margin: 0 0 var(--space-1); font-size: var(--text-xs); font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-primary);
+}
+.ox-page-description { margin: var(--space-2) 0 0; color: var(--color-text-muted); }
+.ox-page-header-actions { display: flex; gap: var(--space-2); align-items: center; }
+.ox-stat-tile {
+  display: flex; flex-direction: column; gap: var(--space-1);
+  padding: var(--space-4); border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-lg); background: var(--color-card-bg);
+}
+.ox-stat-tile-label { font-size: var(--text-sm); color: var(--color-text-muted); }
+.ox-stat-tile-value { font-size: var(--text-2xl); line-height: 1.1; }
+.ox-stat-tile-hint { font-size: var(--text-xs); color: var(--color-text-faint); }
 
 .ox-section {
   padding-block: var(--space-12);

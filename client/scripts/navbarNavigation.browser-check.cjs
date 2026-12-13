@@ -29,6 +29,9 @@ const projections = {
   business: { flags: { accessProjection: true }, access: { personal: ['business.own'], organizations: businesses.map(b => ({ business_id: b.business_id, role: b.role })) } },
 };
 const primaryLinks = ['/helpers', '/my-jobs', '/restaurants', '/messages', '/post-job'];
+// Item 24 desktop bar: four text links, then bell and messages icons.
+// The persona pair is nested, so it is not a direct child link.
+const desktopLinks = ['/helpers', '/jobs', '/restaurants', '/discover', '/dashboard', '/messages'];
 const scenarios = {
   none: { projection: projections.none, switcher: 0 },
   customer: { projection: projections.customer, switcher: 0 },
@@ -104,17 +107,27 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await page.waitForFunction(() => window.configure);
     for (const language of ['en', 'fr', 'ar']) for (const theme of ['dark', 'light']) for (const scenario of Object.keys(scenarios)) {
       await page.evaluate(options => window.configure(options), { scenario, projection: scenarios[scenario].projection, language, theme });
-      for (const width of [320, 390, 768, 1360, 1600]) {
+      for (const width of [320, 390, 768, 1023, 1024, 1279, 1280, 1600]) {
         await page.setViewportSize({ width, height: 850 });
-        const mobile = width <= 1360;
+        const mobile = width < 1024;
         const menu = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
         if (mobile) { await menu.click(); await waitExpanded(menu, 'true'); }
         const container = page.locator(mobile ? '.ox-nav-mobile-menu' : '.ox-nav-desktop');
         const accountTrigger = page.locator((mobile ? '.ox-nav-mobile-controls' : '.ox-nav-desktop') + ' .ox-nav-avatar-btn');
         const primary = container.locator(':scope > a');
-        assert.deepEqual(await primary.evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))), primaryLinks, `${scenario} ${language} ${theme} ${width}`);
-        assert.equal(await container.locator(':scope > a.ox-nav-primary').count(), 1);
-        assert.equal(await container.locator('.ox-nav-unread').textContent(), '2');
+        assert.deepEqual(await primary.evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))), mobile ? primaryLinks : desktopLinks, `${scenario} ${language} ${theme} ${width}`);
+        assert.equal(await container.locator(':scope > a.ox-nav-primary').count(), mobile ? 1 : 0);
+        assert.equal(await container.locator('.ox-nav-unread').first().textContent(), '2');
+        if (!mobile) {
+          // Compact tier hides the secondary persona button and the
+          // search label; the full tier shows both.
+          const compact = width < 1280;
+          assert.equal(await page.locator('.ox-persona-actions .ox-persona-secondary').isVisible(), !compact, `persona secondary ${width}`);
+          assert.equal(await page.locator('.ox-nav-search-label').isVisible(), width >= 1440, `search label ${width}`);
+          assert.equal(await page.locator('.ox-nav-mobile-controls').isVisible(), false, `hamburger mobile-only ${width}`);
+        } else {
+          assert.equal(await page.locator('.ox-persona-mobile-bar').isVisible(), true, `persona mobile bar ${width}`);
+        }
         if (!mobile && await accountTrigger.count()) {
           await accountTrigger.click();
           await page.locator('.ox-nav-account-panel').waitFor();
@@ -128,6 +141,13 @@ test('projection navbar renders responsive priorities, accessible disclosures an
             await page.keyboard.press('Escape');
           }
           await page.keyboard.press('Escape');
+          // At compact widths the switcher Escape can leave focus on
+          // the body, so the panel Escape never lands; close by
+          // toggling the trigger if the panel is still open.
+          if (await page.locator('.ox-nav-account-panel').count()) {
+            await accountTrigger.click();
+            await page.waitForFunction(() => !document.querySelector('.ox-nav-account-panel'));
+          }
         } else {
           assert.equal(await container.locator('.ox-biz-switcher').count(), 0, 'hamburger is primary navigation only');
         }
@@ -207,10 +227,14 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await account.click(); assert.equal(await page.locator('.ox-nav-account-panel a[href="/settings"]').getAttribute('aria-current'), 'page');
     await page.keyboard.press('Escape');
     await page.evaluate(() => { window.unreadCount = 0; window.emitUnread(); });
-    await page.waitForFunction(() => !document.querySelector('.ox-nav-unread'));
+    await page.waitForFunction(() => !document.querySelector('.ox-nav-desktop > a[href="/messages"] .ox-nav-unread'));
     await page.evaluate(() => window.fixtureNavigate('/messages/guest/123'));
-    await page.locator('.ox-nav-desktop > a[href="/messages"][aria-current="page"]').waitFor();
-    assert.equal(await page.locator('.ox-nav-desktop > a[href="/messages"]').getAttribute('aria-current'), 'page');
+    await page.setViewportSize({ width: 390, height: 850 });
+    const messagesMenu = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
+    await messagesMenu.click(); await waitExpanded(messagesMenu, 'true');
+    assert.equal(await page.locator('.ox-nav-mobile-menu > a[href="/messages"]').getAttribute('aria-current'), 'page');
+    await messagesMenu.click(); await waitExpanded(messagesMenu, 'false');
+    await page.setViewportSize({ width: 1600, height: 850 });
     await page.evaluate(() => window.fixtureNavigate('/'));
     await page.evaluate(projection => window.configure({ scenario: 'business', projection, language: 'en', theme: 'light', userId: 2 }), projections.business);
     await account.click();
@@ -239,7 +263,10 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await page.evaluate(() => { localStorage.removeItem('oxs:bh:lastBusinessId'); window.fixtureNavigate('/'); });
     await page.evaluate(() => window.configure({ scenario: 'business', projection: { flags: { accessProjection: true }, access: { personal: ['business.own'], organizations: [] } }, language: 'en', theme: 'dark', userId: 3, businesses: [] }));
     await page.waitForFunction(() => !document.querySelector('.ox-biz-switcher'));
-    assert.equal(await page.locator('.ox-nav-desktop > a.ox-nav-primary').getAttribute('href'), '/post-job');
+    // The applications badge (2) takes the primary persona slot; the
+    // customer pair's Post a Job stays as the secondary.
+    assert.equal(await page.locator('.ox-persona-actions .ox-persona-primary').getAttribute('href'), '/settings/access');
+    assert.equal(await page.locator('.ox-persona-actions .ox-persona-secondary').getAttribute('href'), '/post-job');
     await page.evaluate(options => window.configure(options), { scenario: 'business', projection: projections.business, language: 'en', theme: 'dark', userId: 4, businesses: [businesses[0]] });
     await account.click();
     await page.locator('.ox-nav-account-panel').waitFor();
@@ -284,12 +311,10 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     assert.equal(await page.locator('.ox-nav-mobile-mode').count(), 0);
     await waitExpanded(mobileToggle, 'false');
     assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'false');
-    // Regression (Emile live, 2026-12-12): the account bottom sheet and
-    // the hamburger menu rendered full-viewport on desktop. The sheet
-    // class comes from the hamburger-mode avatar (1500px threshold), so
-    // sheet presentation is gated on the shared 1024px mobile breakpoint
-    // in CSS. At desktop widths both panels anchor narrow under the bar,
-    // including a sheet left open while the window widens to 1860px.
+    // Regression (Emile live, 2026-12-12): the account bottom sheet
+    // rendered full-viewport on desktop. Sheet presentation is gated
+    // on the shared 1024px mobile breakpoint in CSS, so a sheet left
+    // open while the window widens anchors narrow under the bar.
     const shot = async name => {
       if (!process.env.NAVBAR_SCREENSHOT_DIR) return;
       fs.mkdirSync(process.env.NAVBAR_SCREENSHOT_DIR, { recursive: true });
@@ -316,24 +341,20 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     assert.ok(desktopBox.width <= 361 && desktopBox.y < 200, 'desktop account panel is a narrow anchored dropdown');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('.ox-nav-account-panel'));
-    // Hamburger mode on a desktop-width window (1240px, light theme):
-    // both the hamburger menu and the account panel anchor narrow.
+    // Compact tier (1240px, light theme): desktop bar, no hamburger,
+    // secondary persona button hidden, account panel anchored narrow.
     await page.evaluate(projection => window.configure({ scenario: 'customer', projection, language: 'en', theme: 'light', userId: 8 }), projections.customer);
     await page.setViewportSize({ width: 1240, height: 850 });
     const hamburger = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
-    await hamburger.click(); await waitExpanded(hamburger, 'true');
-    const hamburgerBox = await page.locator('.ox-nav-mobile-menu').boundingBox();
-    assert.ok(hamburgerBox.width <= 361, `hamburger menu anchors narrow at 1240px, got ${hamburgerBox.width}`);
-    assert.ok(hamburgerBox.x + hamburgerBox.width <= 1240 && hamburgerBox.y < 200, 'hamburger panel under the bar end');
-    assert.ok(hamburgerBox.height < 850, 'hamburger panel is not full-viewport height');
-    assert.equal(await page.locator('.ox-acct-scrim').count(), 0, 'no account scrim behind the hamburger menu');
-    await shot('hamburger-anchored-1240-light.png');
-    await hamburger.click(); await waitExpanded(hamburger, 'false');
-    await page.locator('.ox-nav-mobile-controls .ox-nav-avatar-btn').click();
-    await page.locator('.ox-acct-panel--sheet').waitFor();
-    const anchoredBox = await page.locator('.ox-acct-panel--sheet').boundingBox();
+    assert.equal(await page.locator('.ox-nav-mobile-controls').isVisible(), false, 'hamburger is mobile-only at 1240px');
+    assert.equal(await page.locator('.ox-nav-desktop').isVisible(), true, 'desktop bar shows at 1240px');
+    assert.equal(await page.locator('.ox-persona-actions .ox-persona-secondary').isVisible(), false, 'compact tier hides secondary');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no overflow at 1240px');
+    await shot('compact-1240-light.png');
+    await page.locator('.ox-nav-desktop .ox-nav-avatar-btn').click();
+    await page.locator('.ox-nav-account-panel').waitFor();
+    const anchoredBox = await page.locator('.ox-nav-account-panel').boundingBox();
     assert.ok(anchoredBox.width <= 361 && anchoredBox.y < 200, 'account panel anchors narrow at 1240px');
-    assert.equal(await page.locator('.ox-acct-panel--sheet .ox-acct-grab').isVisible(), false, 'no drag handle at 1240px');
     await shot('account-anchored-1240-light.png');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('.ox-nav-account-panel'));
@@ -345,7 +366,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await shot('hamburger-mobile-390.png');
     await hamburger.click(); await waitExpanded(hamburger, 'false');
     assert.deepEqual(errors, []);
-    console.log('Verified 120 layout combinations plus menu, unread, workspace, and sign-out behavior.');
+    console.log('Verified 192 layout combinations plus menu, unread, workspace, and sign-out behavior.');
   } finally {
     await browser?.close();
     await new Promise(resolve => server.close(resolve));

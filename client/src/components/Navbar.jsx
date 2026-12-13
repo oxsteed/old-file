@@ -2,6 +2,8 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PageShellContext } from './PageShellContext';
 import useUnreadMessages from '../hooks/useUnreadMessages';
+import useNotifications from '../hooks/useNotifications';
+import { PersonaActionPair, PersonaMobileBar, usePersonaActions } from './PersonaActions';
 import { useLocation } from 'react-router-dom';
 import PrefetchLink from './PrefetchLink';
 import { useAuth } from '../context/AuthContext';
@@ -37,6 +39,8 @@ export default function Navbar() {
   // N-6: the bar used to load 100 notifications on every page and never render
   // them. Notification surfaces (Dashboard, Media) load them where they show.
   const { unreadCount: unreadMsgs } = useUnreadMessages();
+  const { unreadCount: unreadNotifs } = useNotifications();
+  const applicationBadge = useNeedsActionBadge(!!user);
   const accessProjection = useAccessProjection(user);
   const showSupportWorkspaceNav = useSupportWorkspaceAccess(user);
   // WP-104: navigation is projection-only; every account lands in the
@@ -51,6 +55,14 @@ export default function Navbar() {
     primary: filterNavItems(rawNavigation.primary, featureAccess),
     account: filterNavItems(rawNavigation.account, featureAccess),
   };
+  const personaActions = usePersonaActions({
+    user,
+    projection: accessProjection,
+    unreadMessages: unreadMsgs,
+    needsAttention: {
+      application: { count: applicationBadge, to: '/settings/access' },
+    },
+  });
   const currentMode = navigation.mode;
   const authorizedOrganizations = accessProjection?.access?.organizations || [];
   const { open: mobileOpen, setOpen: setMobileOpen, containerRef: mobileRef, triggerRef: mobileTriggerRef, panelId: mobilePanelId } = useNavDisclosure(currentMode);
@@ -165,13 +177,17 @@ export default function Navbar() {
           }}>
             {user ? (
               <>
-                {navigation.primary.map(item => (
-                  <NavLink key={item.id} to={item.to} active={navbarLinkActive(item, location.pathname, currentMode)} primary={item.primary}>
+                {filterNavItems([
+                  { id: 'findHelp', to: '/helpers', labelKey: 'nav.findHelp' },
+                  { id: 'browseJobs', to: '/jobs', labelKey: 'nav.browseJobs' },
+                  { id: 'orderFood', to: '/restaurants', labelKey: 'nav.orderFood' },
+                  { id: 'discover', to: '/discover', labelKey: 'nav.discover' },
+                ], featureAccess).map(item => (
+                  <NavLink key={item.id} to={item.to} active={navbarLinkActive(item, location.pathname, currentMode)}>
                     {t(item.labelKey)}
-                    {item.id === 'messages' && <UnreadBadge count={unreadMsgs} />}
                   </NavLink>
                 ))}
-
+                <PersonaActionPair actions={personaActions} />
               </>
             ) : (
               <>
@@ -190,26 +206,35 @@ export default function Navbar() {
                 </PrefetchLink>
               </>
             )}
-            <LanguageSelector />
-            <ThemeToggle />
-            {/* UI gaps item 11: visible palette trigger (was hotkey-only).
-                The hotkey keeps working; this button dispatches the same open. */}
+            {!user && <><LanguageSelector /><ThemeToggle /></>}
+            {/* Visible search field: opens the palette; Ctrl K keeps working. */}
             <button
               type="button"
-              className="ox-btn ox-btn-ghost ox-btn-sm"
+              className="ox-nav-search-pill"
               aria-label={t('commandPalette.title')}
               title={t('commandPalette.title')}
               onClick={openCommandPalette}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }} data-track="ui.0b9e115b87.4"
+              data-track="ui.0b9e115b87.4"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />
                 <line x1="21" y1="21" x2="16.5" y2="16.5" />
               </svg>
-              <kbd className="ox-nav-kbd-hint" style={{ fontSize: '0.7rem', opacity: 0.75 }}>Ctrl K</kbd>
+              <span className="ox-nav-search-label">{t('commandPalette.search')}</span>
+              <kbd className="ox-nav-kbd-hint">Ctrl K</kbd>
             </button>
             {user && (
-              <AccountDisclosure items={accountItems} mode={currentMode} logout={logout} user={user} authorizedOrganizations={authorizedOrganizations} unreadMessages={unreadMsgs} />
+              <>
+                <PrefetchLink to="/dashboard" className="ox-btn-icon ox-icon-btn" aria-label={t('nav.notifications')} title={t('nav.notifications')}>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
+                  {unreadNotifs > 0 && <span className="ox-nav-unread ox-icon-btn-badge" aria-hidden="true">{unreadNotifs > 99 ? '99+' : unreadNotifs}</span>}
+                </PrefetchLink>
+                <PrefetchLink to="/messages" className="ox-btn-icon ox-icon-btn" aria-label={t('nav.messages')} title={t('nav.messages')}>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+                  {unreadMsgs > 0 && <span className="ox-nav-unread ox-icon-btn-badge" aria-hidden="true">{unreadMsgs > 99 ? '99+' : unreadMsgs}</span>}
+                </PrefetchLink>
+                <AccountDisclosure items={accountItems} mode={currentMode} logout={logout} user={user} authorizedOrganizations={authorizedOrganizations} unreadMessages={unreadMsgs} applicationBadge={applicationBadge} />
+              </>
             )}
           </div>
 
@@ -222,9 +247,18 @@ export default function Navbar() {
             gap: 'var(--space-2)',
             marginInlineStart: 'auto',
           }}>
-            <LanguageSelector menuAlign="start" />
-            <ThemeToggle />
-            {/* UI gaps item 11: mobile trigger, next to the menu button. */}
+            {user && (
+              <>
+                <PrefetchLink to="/dashboard" className="ox-btn-icon ox-icon-btn" aria-label={t('nav.notifications')} title={t('nav.notifications')}>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
+                  {unreadNotifs > 0 && <span className="ox-nav-unread ox-icon-btn-badge" aria-hidden="true">{unreadNotifs > 99 ? '99+' : unreadNotifs}</span>}
+                </PrefetchLink>
+                <PrefetchLink to="/messages" className="ox-btn-icon ox-icon-btn" aria-label={t('nav.messages')} title={t('nav.messages')}>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+                  {unreadMsgs > 0 && <span className="ox-nav-unread ox-icon-btn-badge" aria-hidden="true">{unreadMsgs > 99 ? '99+' : unreadMsgs}</span>}
+                </PrefetchLink>
+              </>
+            )}
             <button
               type="button"
               aria-label={t('commandPalette.title')}
@@ -239,7 +273,7 @@ export default function Navbar() {
               </svg>
             </button>
             {user && (
-              <AccountDisclosure items={accountItems} mode={currentMode} logout={logout} user={user} authorizedOrganizations={authorizedOrganizations} unreadMessages={unreadMsgs} mobile onNavigate={() => setMobileOpen(false)} />
+              <AccountDisclosure items={accountItems} mode={currentMode} logout={logout} user={user} authorizedOrganizations={authorizedOrganizations} unreadMessages={unreadMsgs} applicationBadge={applicationBadge} mobile onNavigate={() => setMobileOpen(false)} />
             )}
             <button
               ref={mobileTriggerRef}
@@ -282,6 +316,10 @@ export default function Navbar() {
               <span>{t('commandPalette.search')}</span>
               <kbd className="ox-nav-kbd-hint">Ctrl K</kbd>
             </button>
+            <div className="ox-nav-mobile-preferences">
+              <LanguageSelector menuAlign="start" />
+              <ThemeToggle />
+            </div>
             {user ? (
               <>
                 {navigation.primary.map(item => (
@@ -337,6 +375,7 @@ export default function Navbar() {
 
       {/* Responsive hide/show via CSS */}
     </nav>
+    {user && <PersonaMobileBar actions={personaActions} />}
     </>
   );
 }
@@ -474,7 +513,7 @@ function isSetupApplication(item) {
   return /(?:Setup|Application)$/i.test(item.id) || item.to === '/business-launch-status';
 }
 
-function AccountDisclosure({ items, mode, logout, user, mobile = false, onNavigate, authorizedOrganizations = null, unreadMessages = 0 }) {
+function AccountDisclosure({ items, mode, logout, user, mobile = false, onNavigate, authorizedOrganizations = null, unreadMessages = 0, applicationBadge = 0 }) {
   const { t } = useTranslation();
   const location = useLocation();
   const { open, setOpen, containerRef, triggerRef, panelId } = useNavDisclosure(mode);
@@ -482,7 +521,7 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
   const fileRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const { refreshUser } = useAuth();
-  const badge = useNeedsActionBadge(!!user);
+  const badge = applicationBadge;
   const verified = String(user?.didit_status || '').toLowerCase() === 'verified';
   // Account menu redesign (approved mockup 2026-12-10): sections are
   // collapsed by default and single-open. Reset on every close so the
@@ -625,6 +664,7 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
         onClick={() => setOpen((value) => !value)} data-track-private
       >
         <AccountAvatar user={user} initials={identity.initials} />
+        {identity.name && <span className="ox-nav-avatar-name">{identity.name}</span>}
         <span className="ox-nav-avatar-chevron" aria-hidden="true">▾</span>
       </button>
       {open && (() => {
@@ -729,6 +769,10 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
             {/* Pinned footer: Settings, Help, and Sign Out are always
                 reachable without scrolling. */}
             <div className="ox-acct-foot">
+              <div className="ox-acct-preferences">
+                <LanguageSelector menuAlign="start" />
+                <ThemeToggle />
+              </div>
               <div className="ox-acct-pair">
                 {settings && (
                   <PrefetchLink to={settings.to} className="ox-acct-row" aria-current={navbarLinkActive(settings, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(settings.labelKey)}</PrefetchLink>
