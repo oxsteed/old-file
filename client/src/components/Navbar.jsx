@@ -764,8 +764,8 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
                 <div className="ox-acct-confirm" role="group" aria-label={t('nav.signOutConfirm')}>
                   <span className="ox-acct-confirm-text">{t('nav.signOutConfirm')}</span>
                   <span className="ox-acct-confirm-actions">
-                    <button type="button" className="ox-acct-confirm-cancel" onClick={() => setConfirmSignOut(false)}>{t('common.cancel')}</button>
-                    <button type="button" className="ox-acct-confirm-go" onClick={() => { logout(); close(); }}>{t('nav.signOut')}</button>
+                    <button type="button" className="ox-acct-confirm-cancel" onClick={() => setConfirmSignOut(false)} data-track="ui.0b9e115b87.13">{t('common.cancel')}</button>
+                    <button type="button" className="ox-acct-confirm-go" onClick={() => { logout(); close(); }} data-track="ui.0b9e115b87.14">{t('nav.signOut')}</button>
                   </span>
                 </div>
               )}
