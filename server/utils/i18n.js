@@ -520,6 +520,25 @@ const T = {
       ar: 'تمت الموافقة على ملف السائق الخاص بك. يمكنك الآن استلام التوصيلات.',
     },
   },
+  // D-2061: a material capacity or insurance change returns an
+  // approved driver profile to pending re-review; the driver hears
+  // why claiming paused instead of discovering it at claim time.
+  driver_approval_reset: {
+    title: {
+      en: 'Driver profile needs re-review',
+      fr: 'Profil de chauffeur à réexaminer',
+      es: 'El perfil de conductor necesita otra revisión',
+      ht: 'Pwofil chofè a bezwen revizyon ankò',
+      ar: 'يحتاج ملف السائق إلى إعادة مراجعة',
+    },
+    body: {
+      en: 'You changed your capacity or insurance, so operations must re-review your profile before you can claim deliveries again.',
+      fr: 'Vous avez modifié votre capacité ou votre assurance; les opérations doivent réexaminer votre profil avant que vous puissiez accepter des livraisons.',
+      es: 'Cambiaste tu capacidad o tu seguro, así que operaciones debe revisar tu perfil antes de que puedas aceptar entregas otra vez.',
+      ht: 'Ou chanje kapasite ou oswa asirans ou, kidonk operasyon dwe revize pwofil ou anvan ou ka reklame livrezon ankò.',
+      ar: 'لقد غيرت قدرتك أو تأمينك، لذا يجب على العمليات إعادة مراجعة ملفك قبل أن تتمكن من استلام التوصيلات مرة أخرى.',
+    },
+  },
   // Group 9 audit fix 2026-12-10 (G9-N6): the driver hears when ops
   // decides a document. New types, not driver_document_renewal: that
   // title says the document is expiring soon, which would mislabel a
@@ -3664,6 +3683,13 @@ const EMAIL_TEMPLATES = {
       ar: 'عرض المدفوعات',
     },
     driver_approved: {
+      en: 'View Driving',
+      fr: 'Voir la conduite',
+      es: 'Ver conducción',
+      ht: 'Gade kondwi',
+      ar: 'عرض القيادة',
+    },
+    driver_approval_reset: {
       en: 'View Driving',
       fr: 'Voir la conduite',
       es: 'Ver conducción',

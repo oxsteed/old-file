@@ -236,7 +236,17 @@ async function checkAssignment(client, job, assignment, window) {
   const driver = (await client.query('SELECT * FROM delivery_driver_profiles WHERE user_id = $1 FOR SHARE', [assignment.driverId])).rows[0];
   const vehicle = assignment.vehicleId ? (await client.query('SELECT * FROM delivery_vehicles WHERE id = $1 FOR SHARE', [assignment.vehicleId])).rows[0] : null;
   const reasons = capabilityFailures(driver, job, { driver: true, window });
-  if (assignment.vehicleId) reasons.push(...capabilityFailures(vehicle, job, { window }).map((reason) => `vehicle_${reason}`));
+  if (assignment.vehicleId) {
+    let vehicleReasons = capabilityFailures(vehicle, job, { window });
+    // D-2062: a driver-owned vehicle's insurance is the profile's
+    // insurance (already checked above); the vehicle row carries no
+    // acknowledgement of its own, so checking it there failed every
+    // marketplace vehicle. Fleet vehicles keep their own check.
+    if (vehicle && vehicle.owner_user_id && sameId(vehicle.owner_user_id, assignment.driverId)) {
+      vehicleReasons = vehicleReasons.filter((reason) => !['insurance', 'insurance_expired'].includes(reason));
+    }
+    reasons.push(...vehicleReasons.map((reason) => `vehicle_${reason}`));
+  }
   // D-56 (D-966): an expired driver document blocks the claim/assignment,
   // same rule as the dispatcher readiness overview (any expired document,
   // not only the one for this job). A pending verification never blocks
@@ -535,14 +545,56 @@ function createDispatchService(deps = {}) {
       const openReturn = await client.query(`SELECT id FROM delivery_returns WHERE delivery_job_id = $1 AND status IN ('requested','approved','in_transit') LIMIT 1`, [job.id]);
       if (openReturn.rows.length) throw fail('Resolve the open return before transferring', 'delivery_recovery_pending');
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.body?.driverUserId || '')) throw fail('A valid driver is required', 'delivery_driver_invalid', 400);
-      const assignment = { driverId: req.body.driverUserId.toLowerCase(), vehicleId: positiveId(req.body.vehicleId) };
+      // D-2063: the transfer target may be a marketplace helper, not
+      // only an internal driver. targetSource names the leg explicitly
+      // (default internal, the historical behavior). A marketplace
+      // target passes the same gates a claim does: marketplace
+      // admission, approved profile, online, service area, capability
+      // and documents via checkAssignment, and a bound vehicle (the
+      // target's active vehicle unless ops names one they own).
+      const targetSource = String(req.body?.targetSource || req.body?.target_source || 'internal').trim().toLowerCase();
+      if (!['internal', 'marketplace'].includes(targetSource)) throw fail('Transfer target must be internal or marketplace', 'delivery_transfer_target_invalid', 400);
+      const marketplace = targetSource === 'marketplace';
+      const assignment = {
+        driverId: req.body.driverUserId.toLowerCase(),
+        vehicleId: req.body?.vehicleId ? positiveId(req.body.vehicleId) : null,
+      };
+      if (!marketplace && !assignment.vehicleId) throw fail('Invalid delivery identifier', 'delivery_id_invalid', 400);
       const reason = cleanText(req.body?.reason, 1000);
       const { rows: [targetProfile] } = await client.query(
-        'SELECT available FROM delivery_driver_profiles WHERE user_id = $1',
+        'SELECT available, approved, active, service_area, active_vehicle_id FROM delivery_driver_profiles WHERE user_id = $1',
         [assignment.driverId],
       );
       if (targetProfile && targetProfile.available !== true) {
         throw new AppError('The driver is offline. Ask the driver to turn on availability in Driving before assigning.', 409, 'delivery_driver_offline', { reasons: ['offline'] });
+      }
+      if (marketplace) {
+        const { rows: [targetUser] } = await client.query(
+          'SELECT id, role, default_mode, logistics_role FROM users WHERE id = $1',
+          [assignment.driverId],
+        );
+        if (!targetUser || !(await canDriveMarketplace(targetUser))) {
+          throw fail('The transfer target is not a marketplace driver', 'delivery_transfer_target_invalid', 409);
+        }
+        if (!targetProfile || targetProfile.approved !== true || targetProfile.active !== true) {
+          throw fail('The transfer target has no approved driver profile', 'delivery_driver_pending_approval', 409);
+        }
+        if (!hasServiceArea(targetProfile.service_area)) {
+          throw new AppError('The transfer target has no service area set', 409, 'delivery_service_area_required', { reasons: ['service_area'] });
+        }
+        if (!assignment.vehicleId) {
+          if (!targetProfile.active_vehicle_id) {
+            throw new AppError('The transfer target has no active vehicle', 409, 'delivery_vehicle_required', { reasons: ['vehicle'] });
+          }
+          assignment.vehicleId = String(targetProfile.active_vehicle_id);
+        }
+        const { rows: [ownedVehicle] } = await client.query(
+          'SELECT id FROM delivery_vehicles WHERE id = $1 AND owner_user_id = $2 AND active = TRUE',
+          [assignment.vehicleId, assignment.driverId],
+        );
+        if (!ownedVehicle) {
+          throw new AppError('The transfer vehicle must belong to the marketplace driver and be active', 409, 'delivery_vehicle_required', { reasons: ['vehicle'] });
+        }
       }
       await lockResources(client, assignmentOf(job), assignment);
       // A mid-route handover starts now; the window end is the job's
@@ -564,10 +616,14 @@ function createDispatchService(deps = {}) {
         [job.id]
       );
       const previousDriverUserId = job.helper_user_id || job.internal_driver_user_id || null;
-      const updated = (await client.query(`UPDATE delivery_jobs SET fulfillment_source = 'internal', dispatch_state = 'internal_assigned',
-        helper_user_id = NULL, internal_driver_user_id = $1, vehicle_id = $2, assigned_by_user_id = $3,
-        internal_assigned_at = NOW(), updated_at = NOW() WHERE id = $4 RETURNING *`, [assignment.driverId, assignment.vehicleId, req.user.id, job.id])).rows[0];
-      await client.query("INSERT INTO delivery_dispatch_attempts (delivery_job_id, source, driver_user_id, vehicle_id, action, reason, actor_user_id) VALUES ($1,'internal',$2,$3,'transferred',$4,$5)", [job.id, assignment.driverId, assignment.vehicleId, reason || null, req.user.id]);
+      const updated = marketplace
+        ? (await client.query(`UPDATE delivery_jobs SET fulfillment_source = 'marketplace', dispatch_state = 'assigned',
+            helper_user_id = $1, internal_driver_user_id = NULL, vehicle_id = $2, assigned_by_user_id = $3,
+            assigned_at = NOW(), internal_assigned_at = NULL, updated_at = NOW() WHERE id = $4 RETURNING *`, [assignment.driverId, assignment.vehicleId, req.user.id, job.id])).rows[0]
+        : (await client.query(`UPDATE delivery_jobs SET fulfillment_source = 'internal', dispatch_state = 'internal_assigned',
+            helper_user_id = NULL, internal_driver_user_id = $1, vehicle_id = $2, assigned_by_user_id = $3,
+            internal_assigned_at = NOW(), updated_at = NOW() WHERE id = $4 RETURNING *`, [assignment.driverId, assignment.vehicleId, req.user.id, job.id])).rows[0];
+      await client.query("INSERT INTO delivery_dispatch_attempts (delivery_job_id, source, driver_user_id, vehicle_id, action, reason, actor_user_id) VALUES ($1,$6,$2,$3,'transferred',$4,$5)", [job.id, assignment.driverId, assignment.vehicleId, reason || null, req.user.id, marketplace ? 'marketplace' : 'internal']);
       await recordReplacement(activity, client, job, req.user.id, { previousDriverUserId, newDriverUserId: assignment.driverId, releasedToMarketplace: false });
       return { success: true, job: updated };
     }),
@@ -600,7 +656,7 @@ function createDispatchService(deps = {}) {
       // approved profile. Fail with a targeted code so the client can route
       // the helper to onboarding instead of a generic capacity error.
       const { rows: [selfProfile] } = await client.query(
-        'SELECT approved, active, available, service_area FROM delivery_driver_profiles WHERE user_id = $1',
+        'SELECT approved, active, available, service_area, active_vehicle_id FROM delivery_driver_profiles WHERE user_id = $1',
         [req.user.id]
       );
       if (!selfProfile) {
@@ -643,11 +699,27 @@ function createDispatchService(deps = {}) {
           throw new AppError('This pickup is more than 50 miles from your location', 409, 'delivery_claim_too_far', { distanceMiles: Math.round(haversineMiles(driverLat, driverLng, originLat, originLng)) });
         }
       }
+      // D-2062: the claim binds the driver's active vehicle and checks
+      // it can carry the job. No active vehicle, or one that is not
+      // theirs or no longer active, refuses the claim (fail closed)
+      // instead of recording a vehicle-free assignment.
+      if (!selfProfile.active_vehicle_id) {
+        throw new AppError('Add a vehicle and set it active before claiming deliveries', 409, 'delivery_vehicle_required', { reasons: ['vehicle'] });
+      }
+      const { rows: [activeVehicle] } = await client.query(
+        'SELECT id FROM delivery_vehicles WHERE id = $1 AND owner_user_id = $2 AND active = TRUE',
+        [selfProfile.active_vehicle_id, req.user.id],
+      );
+      if (!activeVehicle) {
+        throw new AppError('Your active vehicle is no longer available. Set another vehicle active before claiming.', 409, 'delivery_vehicle_required', { reasons: ['vehicle'] });
+      }
+      assignment.vehicleId = String(activeVehicle.id);
+      await lockResources(client, assignment);
       const window = windowForJob(job, now);
       await checkAssignment(client, job, assignment, window);
       await reserve(client, job, assignment, window);
-      const updated = (await client.query("UPDATE delivery_jobs SET helper_user_id = $1, status = 'assigned', dispatch_state = 'assigned', assigned_at = NOW(), updated_at = NOW() WHERE id = $2 RETURNING *", [req.user.id, job.id])).rows[0];
-      await client.query("INSERT INTO delivery_dispatch_attempts (delivery_job_id, source, driver_user_id, action, actor_user_id) VALUES ($1,'marketplace',$2,'claimed',$2)", [job.id, req.user.id]);
+      const updated = (await client.query("UPDATE delivery_jobs SET helper_user_id = $1, vehicle_id = $3, status = 'assigned', dispatch_state = 'assigned', assigned_at = NOW(), updated_at = NOW() WHERE id = $2 RETURNING *", [req.user.id, job.id, assignment.vehicleId])).rows[0];
+      await client.query("INSERT INTO delivery_dispatch_attempts (delivery_job_id, source, driver_user_id, vehicle_id, action, actor_user_id) VALUES ($1,'marketplace',$2,$3,'claimed',$2)", [job.id, req.user.id, assignment.vehicleId]);
       await activity(client, job.id, req.user.id, 'delivery_assigned');
       return { success: true, job: updated };
     }),

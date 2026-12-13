@@ -366,6 +366,7 @@ export function deliveryError(error, t, fallback = 'delivery.errors.status') {
     insuranceExpired: ['delivery_insurance_expired'],
     offline: ['delivery_driver_offline'],
     claimTooFar: ['delivery_claim_too_far'],
+    vehicleRequired: ['delivery_vehicle_required'],
     // Group 9 partials Wave 2 Batch N (467/468, G9-A4, D-540): the
     // inbox card no longer offers a bare picked_up move, but any
     // caller that still hits the confirmation 400 gets pointed at
@@ -417,6 +418,7 @@ const CLAIM_REASON_LABELS = {
   // refusal carries reasons ['offline'] so the claim-reasons list can
   // name the toggle instead of rendering a raw code.
   offline: 'offline',
+  vehicle: 'vehicle',
 };
 export function deliveryClaimReasons(error, t) {
   const fields = error?.response?.data?.fields || error?.response?.data?.error?.fields || {};

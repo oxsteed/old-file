@@ -7,9 +7,18 @@
 // skipped (the admin queue is their surface). Rows are claimed by flipping
 // delivery_status under SKIP LOCKED so replicas never double-send; the
 // send itself is idempotent per event row.
+//
+// D-2064 (2026-12-12 fix loop): the claim is a real 'processing' state
+// with attempts and claimed_at, not a flip to 'failed'. A total send
+// failure or an exception unclaims the row back to 'pending' for retry
+// until the attempt cap, and a claim whose owner died is reclaimable
+// once it is stale. Only exhausting the cap lands a row in 'failed'.
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { notify } = require('./businessOwner/common');
+
+const MAX_ATTEMPTS = 5;
+const CLAIM_STALE_MINUTES = 10;
 
 async function recipientsFor(db, event) {
   if (event.recipient_user_id) return [event.recipient_user_id];
@@ -42,12 +51,17 @@ async function recipientsFor(db, event) {
 async function dispatchPendingCaseNotifications({ limit = 50 } = {}) {
   const { rows: events } = await pool.query(
     `UPDATE restaurant_support_notification_events e
-        SET delivery_status = 'failed'
+        SET delivery_status = 'processing',
+            attempts = e.attempts + 1,
+            claimed_at = NOW()
       WHERE e.id IN (SELECT id FROM restaurant_support_notification_events
                       WHERE delivery_status = 'pending'
+                         OR (delivery_status = 'processing'
+                             AND claimed_at IS NOT NULL
+                             AND claimed_at < NOW() - ($2::int * INTERVAL '1 minute'))
                       ORDER BY created_at LIMIT $1 FOR UPDATE SKIP LOCKED)
       RETURNING e.*`,
-    [limit]
+    [limit, CLAIM_STALE_MINUTES]
   );
   let sent = 0;
   for (const event of events) {
@@ -55,7 +69,9 @@ async function dispatchPendingCaseNotifications({ limit = 50 } = {}) {
       const recipients = await recipientsFor(pool, event);
       if (!recipients.length) {
         await pool.query(
-          `UPDATE restaurant_support_notification_events SET delivery_status = 'skipped', sent_at = NOW() WHERE id = $1`,
+          `UPDATE restaurant_support_notification_events
+              SET delivery_status = 'skipped', sent_at = NOW(), claimed_at = NULL
+            WHERE id = $1 AND delivery_status = 'processing'`,
           [event.id]
         );
         continue;
@@ -68,17 +84,36 @@ async function dispatchPendingCaseNotifications({ limit = 50 } = {}) {
           '/food/orders');
         delivered = delivered || ok;
       }
-      await pool.query(
-        `UPDATE restaurant_support_notification_events
-            SET delivery_status = $2, sent_at = NOW() WHERE id = $1`,
-        [event.id, delivered ? 'sent' : 'failed']
-      );
-      if (delivered) sent += 1;
+      if (delivered) {
+        await pool.query(
+          `UPDATE restaurant_support_notification_events
+              SET delivery_status = 'sent', sent_at = NOW(), claimed_at = NULL, last_error = NULL
+            WHERE id = $1 AND delivery_status = 'processing'`,
+          [event.id]
+        );
+        sent += 1;
+      } else {
+        await unclaim(event, 'no_recipient_delivered');
+      }
     } catch (error) {
       logger.warn('Support case notification dispatch failed', { eventId: event.id, error: error.message });
+      await unclaim(event, 'dispatch_error').catch(() => {});
     }
   }
   return { claimed: events.length, sent };
 }
 
-module.exports = { dispatchPendingCaseNotifications, recipientsFor };
+// Return a claimed row for retry, or land it in 'failed' once the
+// attempt cap is exhausted. The attempts count was incremented at
+// claim time, so this attempt is already counted.
+async function unclaim(event, errorCode) {
+  const exhausted = Number(event.attempts) >= MAX_ATTEMPTS;
+  await pool.query(
+    `UPDATE restaurant_support_notification_events
+        SET delivery_status = $2, claimed_at = NULL, last_error = $3
+      WHERE id = $1 AND delivery_status = 'processing'`,
+    [event.id, exhausted ? 'failed' : 'pending', errorCode]
+  );
+}
+
+module.exports = { dispatchPendingCaseNotifications, recipientsFor, MAX_ATTEMPTS, CLAIM_STALE_MINUTES };

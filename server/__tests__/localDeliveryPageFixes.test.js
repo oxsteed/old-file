@@ -279,7 +279,9 @@ describe('claiming is gated on availability (item 1, D-536)', () => {
       captured: { updateArgs: null },
       query: jest.fn(async (sql, args) => {
         if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'SAVEPOINT delivery_action' || sql === 'RELEASE SAVEPOINT delivery_action' || sql === 'ROLLBACK TO SAVEPOINT delivery_action') return { rows: [] };
-        if (sql.includes('SELECT approved, active, available, service_area FROM delivery_driver_profiles')) return { rows: [{ approved: true, active: true, available, service_area: { center: { lat: 39.9242, lng: -83.8088 }, radiusMiles: 50 } }] };
+        if (sql.includes('SELECT approved, active, available, service_area, active_vehicle_id FROM delivery_driver_profiles')) return { rows: [{ approved: true, active: true, available, service_area: { center: { lat: 39.9242, lng: -83.8088 }, radiusMiles: 50 }, active_vehicle_id: 10 }] };
+        if (sql.includes('SELECT id FROM delivery_vehicles')) return { rows: [{ id: 10 }] };
+        if (sql.includes('SELECT * FROM delivery_vehicles')) return { rows: [{ ...capacityRow, id: 10, owner_user_id: USER_ID }] };
         if (sql.includes('SELECT * FROM delivery_driver_profiles')) return { rows: [capacityRow] };
         if (sql.includes('SELECT * FROM delivery_jobs WHERE id')) return { rows: [jobRow] };
         if (sql.includes('SELECT id FROM delivery_jobs WHERE id')) return { rows: [{ id: 7 }] };
@@ -325,6 +327,6 @@ describe('claiming is gated on availability (item 1, D-536)', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.job.status).toBe('assigned');
-    expect(client.captured.updateArgs).toEqual([USER_ID, 7]);
+    expect(client.captured.updateArgs).toEqual([USER_ID, 7, '10']);
   });
 });
