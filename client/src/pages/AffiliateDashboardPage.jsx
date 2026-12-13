@@ -14,7 +14,7 @@
  *  6. Referral link generator per program
  */
 
-import { useState, useEffect, useCallback, Fragment } from 'react';
+import { useState, useEffect, useCallback, useRef, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
@@ -372,6 +372,17 @@ export default function AffiliateDashboardPage() {
   const [kitSkillResults, setKitSkillResults] = useState({});
   const [kitSkillPicked, setKitSkillPicked] = useState({});
   const [kitSkillError, setKitSkillError] = useState('');
+  // G15-B16: skill search is debounced and sequence-guarded (the home
+  // autocomplete pattern: 220ms timer plus a cancelled flag), and a
+  // failed search says so instead of silently reading as no matches.
+  const [newKitSkillSearching, setNewKitSkillSearching] = useState(false);
+  const [newKitSkillSearchFailed, setNewKitSkillSearchFailed] = useState(false);
+  const [kitSkillSearching, setKitSkillSearching] = useState({});
+  const [kitSkillSearchFailed, setKitSkillSearchFailed] = useState({});
+  const newKitSkillSeqRef = useRef(0);
+  const newKitSkillTimerRef = useRef(null);
+  const kitSkillSeqRef = useRef({});
+  const kitSkillTimerRef = useRef({});
   const [savingKitSkill, setSavingKitSkill] = useState(false);
   // Slice 6g (D-863): per-kit inventory, derived live from the
   // catalog by GET .../kits/:kitId/inventory. Stock is never stored,
@@ -1090,30 +1101,61 @@ export default function AffiliateDashboardPage() {
 
   // G15-781 (D-1931): skill search for the kit pickers, over the same
   // public GET /helpers/skills the home skill autocomplete uses.
-  const searchKitSkills = useCallback(async (query) => {
+  // G15-B16: only the latest keystroke's search may write results,
+  // loading, or error state; a slower earlier response is dropped.
+  const searchKitSkills = useCallback((query) => {
+    const sequence = ++newKitSkillSeqRef.current;
+    if (newKitSkillTimerRef.current) clearTimeout(newKitSkillTimerRef.current);
     if (!(query || '').trim()) {
       setNewKitSkillResults([]);
+      setNewKitSkillSearching(false);
+      setNewKitSkillSearchFailed(false);
       return;
     }
-    try {
-      const r = await api.get('/helpers/skills', { params: { q: query.trim(), limit: 8 } });
-      setNewKitSkillResults(r.data?.skills || []);
-    } catch {
-      setNewKitSkillResults([]);
-    }
+    setNewKitSkillSearching(true);
+    setNewKitSkillSearchFailed(false);
+    newKitSkillTimerRef.current = setTimeout(async () => {
+      try {
+        const r = await api.get('/helpers/skills', { params: { q: query.trim(), limit: 8 } });
+        if (sequence !== newKitSkillSeqRef.current) return;
+        setNewKitSkillResults(r.data?.skills || []);
+      } catch {
+        if (sequence !== newKitSkillSeqRef.current) return;
+        setNewKitSkillResults([]);
+        setNewKitSkillSearchFailed(true);
+      } finally {
+        if (sequence === newKitSkillSeqRef.current) setNewKitSkillSearching(false);
+      }
+    }, 220);
   }, []);
 
-  const searchKitSkillsForKit = useCallback(async (kitId, query) => {
+  const searchKitSkillsForKit = useCallback((kitId, query) => {
+    const sequence = (kitSkillSeqRef.current[kitId] || 0) + 1;
+    kitSkillSeqRef.current[kitId] = sequence;
+    if (kitSkillTimerRef.current[kitId]) clearTimeout(kitSkillTimerRef.current[kitId]);
     if (!(query || '').trim()) {
       setKitSkillResults((r) => ({ ...r, [kitId]: [] }));
+      setKitSkillSearching((prev) => ({ ...prev, [kitId]: false }));
+      setKitSkillSearchFailed((prev) => ({ ...prev, [kitId]: false }));
       return;
     }
-    try {
-      const r = await api.get('/helpers/skills', { params: { q: query.trim(), limit: 8 } });
-      setKitSkillResults((prev) => ({ ...prev, [kitId]: r.data?.skills || [] }));
-    } catch {
-      setKitSkillResults((prev) => ({ ...prev, [kitId]: [] }));
-    }
+    setKitSkillSearching((prev) => ({ ...prev, [kitId]: true }));
+    setKitSkillSearchFailed((prev) => ({ ...prev, [kitId]: false }));
+    kitSkillTimerRef.current[kitId] = setTimeout(async () => {
+      try {
+        const r = await api.get('/helpers/skills', { params: { q: query.trim(), limit: 8 } });
+        if (sequence !== kitSkillSeqRef.current[kitId]) return;
+        setKitSkillResults((prev) => ({ ...prev, [kitId]: r.data?.skills || [] }));
+      } catch {
+        if (sequence !== kitSkillSeqRef.current[kitId]) return;
+        setKitSkillResults((prev) => ({ ...prev, [kitId]: [] }));
+        setKitSkillSearchFailed((prev) => ({ ...prev, [kitId]: true }));
+      } finally {
+        if (sequence === kitSkillSeqRef.current[kitId]) {
+          setKitSkillSearching((prev) => ({ ...prev, [kitId]: false }));
+        }
+      }
+    }, 220);
   }, []);
 
   const addSupplierKitItem = useCallback(async (programId, kitId) => {
@@ -3482,10 +3524,16 @@ export default function AffiliateDashboardPage() {
                     placeholder={t('affiliateDashboard.kits.skill.searchPlaceholder')}
                     className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                   />
+                  {newKitSkillSearching && !newKitSkillPicked && (
+                    <p className="text-xs text-gray-500" role="status">{t('affiliateDashboard.kits.skill.searching')}</p>
+                  )}
+                  {newKitSkillSearchFailed && !newKitSkillPicked && (
+                    <p className="text-xs text-red-400" role="alert">{t('affiliateDashboard.kits.skill.searchFailed')}</p>
+                  )}
                   {newKitSkillResults.length > 0 && !newKitSkillPicked && (
                     <div className="space-y-1">
                       {newKitSkillResults.map((s) => (
-                        <button key={s.id} onClick={() => { setNewKitSkillPicked(s); setNewKitSkillSearch(s.name); setNewKitSkillResults([]); }} className="block w-full text-left text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.75">
+                        <button key={s.id} onClick={() => { newKitSkillSeqRef.current += 1; if (newKitSkillTimerRef.current) clearTimeout(newKitSkillTimerRef.current); setNewKitSkillSearching(false); setNewKitSkillSearchFailed(false); setNewKitSkillPicked(s); setNewKitSkillSearch(s.name); setNewKitSkillResults([]); }} className="block w-full text-left text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.75">
                           {s.name}{s.category ? ` (${s.category})` : ''}
                         </button>
                       ))}
@@ -3572,10 +3620,16 @@ export default function AffiliateDashboardPage() {
                                             </button>
                                           )}
                                         </div>
+                                        {kitSkillSearching[kitDetail.id] && !kitSkillPicked[kitDetail.id] && (
+                                          <p className="text-xs text-gray-500" role="status">{t('affiliateDashboard.kits.skill.searching')}</p>
+                                        )}
+                                        {kitSkillSearchFailed[kitDetail.id] && !kitSkillPicked[kitDetail.id] && (
+                                          <p className="text-xs text-red-400" role="alert">{t('affiliateDashboard.kits.skill.searchFailed')}</p>
+                                        )}
                                         {(kitSkillResults[kitDetail.id] || []).length > 0 && !kitSkillPicked[kitDetail.id] && (
                                           <div className="space-y-1">
                                             {(kitSkillResults[kitDetail.id] || []).map((s) => (
-                                              <button key={s.id} onClick={() => { setKitSkillPicked((prev) => ({ ...prev, [kitDetail.id]: s })); setKitSkillSearch((s2) => ({ ...s2, [kitDetail.id]: s.name })); setKitSkillResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className="block w-full text-left text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.76">
+                                              <button key={s.id} onClick={() => { kitSkillSeqRef.current[kitDetail.id] = (kitSkillSeqRef.current[kitDetail.id] || 0) + 1; if (kitSkillTimerRef.current[kitDetail.id]) clearTimeout(kitSkillTimerRef.current[kitDetail.id]); setKitSkillSearching((prev) => ({ ...prev, [kitDetail.id]: false })); setKitSkillSearchFailed((prev) => ({ ...prev, [kitDetail.id]: false })); setKitSkillPicked((prev) => ({ ...prev, [kitDetail.id]: s })); setKitSkillSearch((s2) => ({ ...s2, [kitDetail.id]: s.name })); setKitSkillResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className="block w-full text-left text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.76">
                                                 {s.name}{s.category ? ` (${s.category})` : ''}
                                               </button>
                                             ))}
@@ -3650,7 +3704,8 @@ export default function AffiliateDashboardPage() {
                                                     )}
                                                   </td>
                                                   <td className="py-2 pr-4 text-gray-300">{line.quantity}</td>
-                                                  <td className="py-2 pr-4 text-gray-300">{(line.substitution?.available ? line.substitution.unitPriceCents : line.unitPriceCents) == null ? '—' : fmt$(line.substitution?.available ? line.substitution.unitPriceCents : line.unitPriceCents)}</td>
+                                                  {/* G15-B15: the unit price is the effective price the line total is derived from (substitute only when it effectively stands in, pause and stock included), never the substitute's live flag alone. */}
+                                                  <td className="py-2 pr-4 text-gray-300">{line.effectiveUnitPriceCents == null ? '—' : fmt$(line.effectiveUnitPriceCents)}</td>
                                                   <td className="py-2 pr-4 font-semibold text-white">{line.effectiveLineTotalCents == null ? '—' : fmt$(line.effectiveLineTotalCents)}</td>
                                                   <td className="py-2 text-gray-300">
                                                     {/* Slice 7a (D-876): a paused line reads as paused, never silently unavailable. */}

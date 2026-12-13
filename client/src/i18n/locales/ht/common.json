@@ -2462,6 +2462,9 @@
     }
   },
   "jobDetail": {
+    "repostJob": "Reposte travay la",
+    "repostJobHelp": "Reposte l pou w ka resevwa òf ankò.",
+    "postingExpiredHelp": "Èd yo pa ka fè òf sou anons sa a ankò.",
     "acceptingBids": "Ap aksepte òf",
     "draftStatus": "Bouyon",
     "matchedStatus": "Korespondans jwenn",

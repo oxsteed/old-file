@@ -121,7 +121,13 @@ router.patch(
   strictLimiter,
   affiliatePayoutsController.setProgramRate
 );
-router.post('/calculate', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.calculateAndCreatePayout);
+// G15-N2/B14: every owner (non-admin) mutation below carries
+// rejectImpersonated, like the admin money routes above. An
+// impersonated session must not claim, close, accept terms, or run
+// supplier mutations as the owner; owner reads stay open. The kit
+// add-to-cart write is included: it is a buyer action, but it creates
+// a draft cart, so it is money-adjacent and refused the same way.
+router.post('/calculate', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.calculateAndCreatePayout);
 // Review P3-787: processing moves real money, so it is an admin action with
 // the financials grant, rate-limited and audited.
 // ADM-040: processing moves real money; impersonated sessions are blocked.
@@ -203,10 +209,10 @@ router.get('/kits/:kitId/preview', authLimiter, affiliatePayoutsController.previ
 // G15-B12 (D-938): buying a kit writes a draft cart, so it is an
 // authenticated write like the other kit endpoints — never beside the
 // public preview above.
-router.post('/kits/:kitId/add-to-cart', strictLimiter, requireAuth, affiliatePayoutsController.addKitToCart);
+router.post('/kits/:kitId/add-to-cart', strictLimiter, requireAuth, rejectImpersonated, affiliatePayoutsController.addKitToCart);
 
 // ── Programs ──────────────────────────────────────────────────────────────
-router.post('/', requireAuth, requireHelperCapability, affiliatePayoutsController.createAffiliateProgram);
+router.post('/', requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.createAffiliateProgram);
 router.get('/', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliatePrograms);
 // ── Referral links (Group 15 Slice 6b, D-817..D-822) ────────────────────
 // The public preview sits before the guard below on purpose: the
@@ -232,28 +238,28 @@ router.get('/referral-links/preview', authLimiter, affiliatePayoutsController.pr
 // gate as well.
 router.use('/:programId', requireAuth, requireHelperCapability, affiliatePayoutsController.rejectClosedProgramWrites);
 router.get('/:programId', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateProgram);
-router.post('/:programId/terms', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.acceptTerms);
-router.post('/:programId/affiliate-id', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setAffiliateId);
+router.post('/:programId/terms', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.acceptTerms);
+router.post('/:programId/affiliate-id', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.setAffiliateId);
 
 // ── Offboarding (Group 15 Slice 7b, D-878..D-882) ───────────────────────
 router.get('/:programId/offboarding', requireAuth, requireHelperCapability, affiliatePayoutsController.getOffboardingChecklist);
-router.post('/:programId/close', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.closeAffiliateProgram);
+router.post('/:programId/close', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.closeAffiliateProgram);
 
 // ── Referral links (Group 15 Slice 6b, D-817..D-822) ────────────────────
 // (The public preview lives above the /:programId guard so the guard
 // never 401s an anonymous preview; see the note there.)
 router.get('/:programId/referral-links', requireAuth, requireHelperCapability, affiliatePayoutsController.listReferralLinks);
-router.post('/:programId/referral-links', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createReferralLink);
-router.patch('/:programId/referral-links/:linkId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.renameReferralLink);
-router.post('/:programId/referral-links/:linkId/archive', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.archiveReferralLink);
-router.post('/:programId/referral-links/:linkId/restore', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.restoreReferralLink);
+router.post('/:programId/referral-links', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.createReferralLink);
+router.patch('/:programId/referral-links/:linkId', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.renameReferralLink);
+router.post('/:programId/referral-links/:linkId/archive', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.archiveReferralLink);
+router.post('/:programId/referral-links/:linkId/restore', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.restoreReferralLink);
 router.get('/:programId/referral-links/:linkId/preview', requireAuth, requireHelperCapability, affiliatePayoutsController.previewReferralLink);
 router.get('/:programId/referral-attributions', requireAuth, requireHelperCapability, affiliatePayoutsController.listReferralAttributions);
 router.get('/:programId/referral-links/:linkId/outcomes', requireAuth, requireHelperCapability, affiliatePayoutsController.getReferralLinkOutcomes);
 router.get('/:programId/referral-performance', requireAuth, requireHelperCapability, affiliatePayoutsController.getReferralPerformance);
-router.post('/:programId/referral-attributions/:attributionId/reverse', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.reverseReferralAttribution);
-router.post('/:programId/referral-attributions/:attributionId/correction-requests', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createCorrectionRequest);
-router.post('/:programId/referral-correction-requests/:requestId/withdraw', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.withdrawCorrectionRequest);
+router.post('/:programId/referral-attributions/:attributionId/reverse', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.reverseReferralAttribution);
+router.post('/:programId/referral-attributions/:attributionId/correction-requests', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.createCorrectionRequest);
+router.post('/:programId/referral-correction-requests/:requestId/withdraw', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.withdrawCorrectionRequest);
 router.get('/:programId/referral-correction-requests', requireAuth, requireHelperCapability, affiliatePayoutsController.listCorrectionRequests);
 
 // ── Statements (Group 15 Slice 6d, D-828/D-829) ─────────────────────────
@@ -262,21 +268,21 @@ router.get('/:programId/statements/:payoutId', requireAuth, requireHelperCapabil
 router.get('/:programId/earnings-adjustments', requireAuth, requireHelperCapability, affiliatePayoutsController.listAdjustments);
 
 // ── Statement disputes + approved earnings export (Slice 6d, D-831/D-832) ─
-router.post('/:programId/statements/:payoutId/disputes', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createStatementDispute);
-router.post('/:programId/statement-disputes/:disputeId/withdraw', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.withdrawStatementDispute);
+router.post('/:programId/statements/:payoutId/disputes', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.createStatementDispute);
+router.post('/:programId/statement-disputes/:disputeId/withdraw', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.withdrawStatementDispute);
 router.get('/:programId/statement-disputes', requireAuth, requireHelperCapability, affiliatePayoutsController.listStatementDisputes);
 router.get('/:programId/earnings-export.csv', requireAuth, requireHelperCapability, creditExportLimiter, affiliatePayoutsController.exportApprovedEarnings);
 
 // ── Supplier orders (Group 15 Slice 6e, D-833/D-835) ────────────────────
 router.get('/:programId/supplier-orders', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierOrders);
 router.get('/:programId/supplier-orders/:orderId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierOrderDetail);
-router.post('/:programId/supplier-orders/:orderId/accept', requireAuth, requireHelperCapability, affiliatePayoutsController.acceptSupplierOrder);
-router.post('/:programId/supplier-orders/:orderId/decline', requireAuth, requireHelperCapability, affiliatePayoutsController.declineSupplierOrder);
-router.post('/:programId/supplier-orders/:orderId/ship', requireAuth, requireHelperCapability, affiliatePayoutsController.shipSupplierOrder);
-router.post('/:programId/supplier-orders/:orderId/fulfill', requireAuth, requireHelperCapability, affiliatePayoutsController.fulfillSupplierOrderLines);
-router.post('/:programId/supplier-orders/:orderId/delays', requireAuth, requireHelperCapability, affiliatePayoutsController.raiseSupplierOrderDelay);
-router.post('/:programId/supplier-orders/:orderId/delays/:delayId/resolve', requireAuth, requireHelperCapability, affiliatePayoutsController.resolveSupplierOrderDelay);
-router.post('/:programId/supplier-orders/:orderId/escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.createSupplierOrderEscalation);
+router.post('/:programId/supplier-orders/:orderId/accept', requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.acceptSupplierOrder);
+router.post('/:programId/supplier-orders/:orderId/decline', requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.declineSupplierOrder);
+router.post('/:programId/supplier-orders/:orderId/ship', requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.shipSupplierOrder);
+router.post('/:programId/supplier-orders/:orderId/fulfill', requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.fulfillSupplierOrderLines);
+router.post('/:programId/supplier-orders/:orderId/delays', requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.raiseSupplierOrderDelay);
+router.post('/:programId/supplier-orders/:orderId/delays/:delayId/resolve', requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.resolveSupplierOrderDelay);
+router.post('/:programId/supplier-orders/:orderId/escalations', requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.createSupplierOrderEscalation);
 router.get('/:programId/supplier-order-escalations', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierOrderEscalations);
 
 // ── Supplier returns (Group 15 Slice 6h, D-867/D-869) ─────────────────
@@ -286,37 +292,37 @@ router.get('/:programId/supplier-order-escalations', requireAuth, requireHelperC
 // the audit record (here the return row + its event).
 router.get('/:programId/supplier-returns', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierReturns);
 router.get('/:programId/supplier-returns/:returnId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierReturnDetail);
-router.post('/:programId/supplier-returns/:returnId/approve', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.approveSupplierReturn);
-router.post('/:programId/supplier-returns/:returnId/decline', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.declineSupplierReturn);
-router.post('/:programId/supplier-returns/:returnId/receive', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.receiveSupplierReturn);
-router.post('/:programId/supplier-returns/:returnId/replacements', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.recordSupplierReturnReplacement);
-router.post('/:programId/supplier-returns/:returnId/replacements/:replacementId/ship', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.shipSupplierReturnReplacement);
-router.post('/:programId/supplier-returns/:returnId/replacements/:replacementId/deliver', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.deliverSupplierReturnReplacement);
+router.post('/:programId/supplier-returns/:returnId/approve', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.approveSupplierReturn);
+router.post('/:programId/supplier-returns/:returnId/decline', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.declineSupplierReturn);
+router.post('/:programId/supplier-returns/:returnId/receive', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.receiveSupplierReturn);
+router.post('/:programId/supplier-returns/:returnId/replacements', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.recordSupplierReturnReplacement);
+router.post('/:programId/supplier-returns/:returnId/replacements/:replacementId/ship', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.shipSupplierReturnReplacement);
+router.post('/:programId/supplier-returns/:returnId/replacements/:replacementId/deliver', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.deliverSupplierReturnReplacement);
 
 // ── Supplier kits (Group 15 Slice 6g, D-860) ───────────────────────────
-router.post('/:programId/kits', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.createSupplierKit);
+router.post('/:programId/kits', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.createSupplierKit);
 router.get('/:programId/kits', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierKits);
 router.get('/:programId/kits/:kitId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierKitDetail);
-router.patch('/:programId/kits/:kitId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.updateSupplierKit);
-router.post('/:programId/kits/:kitId/archive', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.archiveSupplierKit);
-router.post('/:programId/kits/:kitId/restore', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.restoreSupplierKit);
-router.post('/:programId/kits/:kitId/items', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.addSupplierKitItem);
-router.patch('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.updateSupplierKitItem);
-router.delete('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.removeSupplierKitItem);
-router.post('/:programId/kits/:kitId/items/:itemId/substitutions', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.recordSupplierKitSubstitution);
-router.post('/:programId/kits/:kitId/items/:itemId/substitutions/:substitutionId/supersede', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.supersedeSupplierKitSubstitution);
+router.patch('/:programId/kits/:kitId', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.updateSupplierKit);
+router.post('/:programId/kits/:kitId/archive', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.archiveSupplierKit);
+router.post('/:programId/kits/:kitId/restore', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.restoreSupplierKit);
+router.post('/:programId/kits/:kitId/items', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.addSupplierKitItem);
+router.patch('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.updateSupplierKitItem);
+router.delete('/:programId/kits/:kitId/items/:itemId', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.removeSupplierKitItem);
+router.post('/:programId/kits/:kitId/items/:itemId/substitutions', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.recordSupplierKitSubstitution);
+router.post('/:programId/kits/:kitId/items/:itemId/substitutions/:substitutionId/supersede', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.supersedeSupplierKitSubstitution);
 router.get('/:programId/kits/:kitId/inventory', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierKitInventory);
 
 // ── Supplier catalog (Group 15 Slice 7a, D-872) ────────────────────────
 router.get('/:programId/catalog/quality', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierCatalogQuality);
 router.get('/:programId/catalog/items', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierCatalogItems);
 router.get('/:programId/catalog/items/:productId', requireAuth, requireHelperCapability, affiliatePayoutsController.getSupplierCatalogItemProfile);
-router.post('/:programId/catalog/items/:productId/stock', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setSupplierCatalogItemStock);
-router.post('/:programId/catalog/items/:productId/lead-time', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.setSupplierCatalogItemLeadTime);
-router.post('/:programId/catalog/items/:productId/pause', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.pauseSupplierCatalogItem);
-router.post('/:programId/catalog/items/:productId/resume', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.resumeSupplierCatalogItem);
-router.post('/:programId/kits/:kitId/pause', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.pauseSupplierKit);
-router.post('/:programId/kits/:kitId/resume', strictLimiter, requireAuth, requireHelperCapability, affiliatePayoutsController.resumeSupplierKit);
+router.post('/:programId/catalog/items/:productId/stock', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.setSupplierCatalogItemStock);
+router.post('/:programId/catalog/items/:productId/lead-time', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.setSupplierCatalogItemLeadTime);
+router.post('/:programId/catalog/items/:productId/pause', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.pauseSupplierCatalogItem);
+router.post('/:programId/catalog/items/:productId/resume', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.resumeSupplierCatalogItem);
+router.post('/:programId/kits/:kitId/pause', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.pauseSupplierKit);
+router.post('/:programId/kits/:kitId/resume', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.resumeSupplierKit);
 
 // ── Commissions ───────────────────────────────────────────────────────────
 router.get('/:programId/commissions', requireAuth, requireHelperCapability, affiliatePayoutsController.getAffiliateCommissions);

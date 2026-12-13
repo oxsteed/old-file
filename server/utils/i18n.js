@@ -221,6 +221,38 @@ const T = {
   // (data.params.decision, approved/denied/resolved so the word
   // localizes through staffDecisionName). The escalation has a single
   // outcome, so its body is fixed text.
+  affiliate_correction_request_created: {
+    title: {
+      en: 'Correction request needs review',
+      fr: 'Demande de correction à examiner',
+      es: 'Solicitud de corrección por revisar',
+      ht: 'Demann koreksyon bezwen revizyon',
+      ar: 'طلب التصحيح يحتاج إلى مراجعة',
+    },
+    body: {
+      en: 'A partner filed a referral correction request. Open the affiliate queues to review it.',
+      fr: 'Un partenaire a déposé une demande de correction de parrainage. Ouvrez les files affiliées pour l\u2019examiner.',
+      es: 'Un socio presentó una solicitud de corrección de referidos. Abre las colas de afiliados para revisarla.',
+      ht: 'Yon patnè depoze yon demann koreksyon referans. Louvri ke afilye yo pou revize l.',
+      ar: 'قدّم شريك طلب تصحيح إحالة. افتح قوائم الشركاء لمراجعته.',
+    },
+  },
+  affiliate_statement_dispute_created: {
+    title: {
+      en: 'Statement dispute needs review',
+      fr: 'Litige de relevé à examiner',
+      es: 'Disputa de estado de cuenta por revisar',
+      ht: 'Diskisyon releve bezwen revizyon',
+      ar: 'نزاع كشف الحساب يحتاج إلى مراجعة',
+    },
+    body: {
+      en: 'A partner disputed a payout statement. Open the affiliate queues to review it.',
+      fr: 'Un partenaire conteste un relevé de versement. Ouvrez les files affiliées pour l\u2019examiner.',
+      es: 'Un socio disputó un estado de cuenta de pago. Abre las colas de afiliados para revisarlo.',
+      ht: 'Yon patnè konteste yon releve peman. Louvri ke afilye yo pou revize l.',
+      ar: 'اعترض شريك على كشف حساب دفع. افتح قوائم الشركاء لمراجعته.',
+    },
+  },
   affiliate_correction_request_decided: {
     title: {
       en: 'Correction request decided',
@@ -4728,6 +4760,20 @@ const EMAIL_TEMPLATES = {
       ar: 'عرض البرنامج',
     },
     // G15-A7 (D-904): the queue-decision emails link to the affiliate dashboard.
+    affiliate_correction_request_created: {
+      en: 'View Affiliate Queues',
+      fr: 'Voir les files affiliées',
+      es: 'Ver colas de afiliados',
+      ht: 'Gade ke afilye yo',
+      ar: 'عرض قوائم الشركاء',
+    },
+    affiliate_statement_dispute_created: {
+      en: 'View Affiliate Queues',
+      fr: 'Voir les files affiliées',
+      es: 'Ver colas de afiliados',
+      ht: 'Gade ke afilye yo',
+      ar: 'عرض قوائم الشركاء',
+    },
     affiliate_correction_request_decided: {
       en: 'View Affiliate Dashboard',
       fr: 'Voir le tableau de bord affilié',

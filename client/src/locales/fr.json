@@ -3467,6 +3467,7 @@
     "business": "Entreprise",
     "settings": "Paramètres",
     "signOut": "Se déconnecter",
+    "signOutConfirm": "Se déconnecter d’OxSteed ?",
     "signIn": "Se connecter",
     "register": "S’inscrire",
     "howItWorks": "Comment ça marche",
@@ -8067,6 +8068,9 @@
     "draftSaveFailed": "Impossible d'enregistrer le brouillon."
   },
   "jobDetail": {
+    "repostJob": "Republier la mission",
+    "repostJobHelp": "Republiez-la pour recommencer à recevoir des offres.",
+    "postingExpiredHelp": "Les prestataires ne peuvent plus enchérir sur cette annonce.",
     "customerConfirmsEscrow": "Pour les missions à paiement protégé, le client confirme la fin, ce qui débloque votre paiement.",
     "openJobChat": "Écrire au sujet de cette mission",
     "openChatFailed": "Impossible d'ouvrir la discussion de la mission. Réessayez.",
@@ -27852,7 +27856,9 @@
         "none": "Aucune compétence définie pour ce kit.",
         "save": "Enregistrer la compétence",
         "clear": "Retirer la compétence",
-        "saveFailed": "Impossible d'enregistrer la compétence. Veuillez réessayer."
+        "saveFailed": "Impossible d'enregistrer la compétence. Veuillez réessayer.",
+        "searching": "Recherche de compétences...",
+        "searchFailed": "La recherche de compétences a échoué. Veuillez réessayer."
       },
       "duplicateName": "Un kit actif portant ce nom existe déjà pour ce programme.",
       "statusFailed": "Impossible de modifier le statut du kit. Veuillez réessayer.",
@@ -28021,7 +28027,7 @@
       "periodMonth": "Mois de la période",
       "claimAll": "Réclamer toutes les commissions en attente",
       "note": "Les paiements sont traités via Stripe. Assurez-vous d'avoir configuré votre méthode de paiement dans Paramètres.",
-      "partialFulfillmentWarning": "Seule la part exécutée de chaque commande est payée. Si un fournisseur exécute plus d'unités après votre demande, la part ultérieure n'est pas payée sur ce versement.",
+      "partialFulfillmentWarning": "Seule la part exécutée de chaque commande est payée. Demander le versement maintenant fait perdre définitivement la part non exécutée : si un fournisseur exécute plus d'unités après votre demande, cette part ultérieure ne sera jamais payée.",
       "calculating": "Calcul en cours…",
       "table": {
         "period": "Période",

@@ -583,9 +583,26 @@ async function downloadMyAccountLetter(req, res, next) {
     if (req.user.role !== 'customer') {
       throw new AppError('Only customer accounts can download an account letter', 403, 'credit_account_letter_customer_only');
     }
+    // Sweep C-1: no USD default. Same derivation as the SWEEP14C-1
+    // (D-2096) account reads: requested, then the existing wallet,
+    // then the verified-country currency; none known fails closed
+    // asking for an explicit currencyCode.
+    const requestedLetterCurrency = normalizeString(
+      req.body?.currencyCode || req.body?.currency_code || req.query.currencyCode || req.query.currency_code, 8,
+    );
+    const letterAccount = requestedLetterCurrency ? null : await getCustomerCreditAccount(req.user.id);
+    const letterHome = requestedLetterCurrency || letterAccount ? null : await resolveHomeCurrency(req.user.id);
+    const letterCurrency = requestedLetterCurrency || letterAccount?.currencyCode || letterHome?.currencyCode || null;
+    if (!letterCurrency) {
+      throw new AppError(
+        'A currencyCode is required: no existing OxSteed Credit account names one',
+        400,
+        'credit_currency_required',
+      );
+    }
     const { filename, text } = await issueAccountLetter({
       customerId: req.user.id,
-      currencyCode: req.body?.currencyCode || req.body?.currency_code || req.query.currencyCode || 'USD',
+      currencyCode: letterCurrency,
       locale: creditLocaleFromHeader(req.get('Accept-Language')),
       challengeId: req.body?.stepupChallengeId || req.body?.stepup_challenge_id,
       code: req.body?.stepupCode || req.body?.stepup_code,
@@ -1879,6 +1896,12 @@ async function issueAdminStepupChallenge(req, res, next) {
     // client sends pendingActionId (ApprovalsPage); without it the legacy
     // body amount (or 1) is used, exactly as before.
     let amountCents = req.body?.amountCents ?? req.body?.amount_cents ?? 1;
+    // Sweep C-1: no USD default. The challenge names the currency it
+    // authorizes, so it comes from the request or, for a checker
+    // challenge, from the pending action's own payload (the same
+    // record the amount resolves from); none known fails closed
+    // asking for an explicit currencyCode.
+    let stepupCurrency = normalizeString(req.body?.currencyCode || req.body?.currency_code, 8);
     const pendingActionId = req.body?.pendingActionId || req.body?.pending_action_id;
     if (requestedActionType === 'pending_action_approve' && pendingActionId) {
       const { rows: actionRows } = await pool.query(
@@ -1891,13 +1914,32 @@ async function issueAdminStepupChallenge(req, res, next) {
         payload: actionRows[0].payload || {},
       });
       if (resolved !== null) amountCents = resolved;
+      if (!stepupCurrency) {
+        const payload = actionRows[0].payload || {};
+        stepupCurrency = normalizeString(payload.currencyCode || payload.currency_code, 8);
+      }
+    }
+    if (!stepupCurrency) {
+      // Currency-less config actions (card issue, compliance decision,
+      // fee save) name no currency of their own; derive the admin's
+      // verified-country currency, same as the account reads, rather
+      // than defaulting to USD or breaking the flow.
+      const stepupHome = await resolveHomeCurrency(req.user.id);
+      stepupCurrency = stepupHome?.currencyCode || null;
+    }
+    if (!stepupCurrency) {
+      throw new AppError(
+        'A currencyCode is required: the step-up challenge must name the currency it authorizes',
+        400,
+        'credit_currency_required',
+      );
     }
     const { challenge, delivery } = await issueStepupChallenge({
       actorUserId: req.user.id,
       actorEmail: req.user?.email,
       actionType: requestedActionType,
       amountCents,
-      currencyCode: req.body?.currencyCode || req.body?.currency_code || 'USD',
+      currencyCode: stepupCurrency,
     });
     res.status(201).json({
       challenge: {
