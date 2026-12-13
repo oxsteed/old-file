@@ -9,6 +9,12 @@ const { withTransaction } = require('../utils/transaction');
 const { nextConsultingInvoiceNumber } = require('../utils/consultingInvoiceNumber');
 const { sessionStartInstant } = require('../utils/consultingTimezone');
 const {
+  BASE_CURRENCY,
+  isChargeableCurrency,
+  chargeAmountError,
+} = require('../services/consultingCurrency');
+const countries = require('../utils/countries');
+const {
   loadSession,
   actorForSession,
   notifyUser,
@@ -24,7 +30,11 @@ const {
 // the milestone text (or the session description for engagement-level
 // scope), a deadline moves the milestone due date, an engagement deadline
 // moves the engagement's own scheduled date (D-1427), and an additional
-// fee records a DRAFT consulting invoice — no money moves, no charge.
+// fee records a consulting invoice in the fee's own currency: sent and
+// linked to the session's scheduled row when one exists, so the existing
+// two-approver admin mark-paid settles it into consulting_payments and
+// earnings; a draft only when the engagement has no scheduled row yet
+// (an admin sends and links it once scheduled). No money moves here.
 // Approving a scope/deadline change on an accepted milestone re-opens it
 // (the D-125 revision path). One open request per session/type/target.
 // Engagement pause (535) is a session status with a resume path; while
@@ -79,6 +89,9 @@ function presentChangeRequest(row, session) {
     amountCents: row.amount_cents == null ? null : Number(row.amount_cents),
     currency: row.currency,
     invoiceId: row.invoice_id == null ? null : String(row.invoice_id),
+    invoiceStatus: row.invoice_status || null,
+    invoiceNumber: row.invoice_number || null,
+    invoiceCurrency: row.invoice_currency || null,
     decidedBy: row.decided_by ? String(row.decided_by) : null,
     decidedAt: row.decided_at,
     decisionReason: row.decision_reason,
@@ -109,14 +122,43 @@ async function recordEvent(client, { sessionId, eventType, actorId, actorRole, s
   );
 }
 
+// The currency an additional fee on this engagement is priced in: the
+// currency the engagement actually charged in (latest completed
+// payment), else the assigned consultant's home-country currency when
+// chargeable (the D-1450 rule), else the base currency. Never a
+// hardcoded label on an amount entered in another currency.
+async function resolveFeeCurrency(client, session) {
+  const { rows: [paid] } = await client.query(
+    `SELECT cp.currency
+       FROM consulting_payments cp
+       JOIN consulting_sessions_scheduled css ON css.id = cp.session_scheduled_id
+      WHERE css.session_id = $1 AND cp.status = 'completed' AND cp.currency IS NOT NULL
+      ORDER BY cp.created_at DESC, cp.id DESC LIMIT 1`,
+    [session.id],
+  );
+  const paidCurrency = String(paid?.currency || '').trim().toUpperCase();
+  if (isChargeableCurrency(paidCurrency)) return paidCurrency;
+  if (session.consultant_assigned_id) {
+    const { rows: [profile] } = await client.query(
+      'SELECT home_country FROM consultant_contractor_profiles WHERE user_id = $1',
+      [session.consultant_assigned_id],
+    );
+    const home = String(countries.getDefaultCurrency(profile?.home_country) || '').trim().toUpperCase();
+    if (isChargeableCurrency(home)) return home;
+  }
+  return BASE_CURRENCY;
+}
+
 async function loadChangeRequest(client, sessionId, requestId) {
   if (!validRequestId(requestId)) return null;
   const { rows: [row] } = await client.query(
     `SELECT cr.*, d.name AS deliverable_name,
-            s.user_id AS session_user_id, s.consultant_assigned_id AS session_consultant_id
+            s.user_id AS session_user_id, s.consultant_assigned_id AS session_consultant_id,
+            inv.status AS invoice_status, inv.invoice_number, inv.currency AS invoice_currency
        FROM consulting_change_requests cr
        LEFT JOIN consulting_deliverables d ON d.id = cr.deliverable_id
        LEFT JOIN consulting_sessions s ON s.id = cr.session_id
+       LEFT JOIN consulting_invoices inv ON inv.id = cr.invoice_id
       WHERE cr.id = $1 AND cr.session_id = $2`,
     [requestId, sessionId],
   );
@@ -172,7 +214,7 @@ async function createChangeRequest(req, res) {
   const newDescription = String(req.body?.new_description || '').trim() || null;
   const newDueDate = String(req.body?.new_due_date || '').trim() || null;
   const amountCents = req.body?.amount_cents == null ? null : Number(req.body.amount_cents);
-  const currency = String(req.body?.currency || 'USD').trim().toUpperCase() || 'USD';
+  const currency = String(req.body?.currency || BASE_CURRENCY).trim().toUpperCase() || BASE_CURRENCY;
   if (!validSessionId(sessionId)) return res.status(400).json({ error: 'Invalid session id' });
   if (!REQUEST_TYPES.has(requestType)) return res.status(400).json({ error: 'Invalid change request type', code: 'invalid_request_type' });
   if (reason.length < 10) return res.status(400).json({ error: 'A reason of at least 10 characters is required', code: 'reason_required' });
@@ -191,6 +233,13 @@ async function createChangeRequest(req, res) {
     return res.status(400).json({ error: 'An additional fee needs an amount in cents above zero', code: 'amount_required' });
   }
   if (currency.length !== 3) return res.status(400).json({ error: 'Currency must be a 3-letter code', code: 'invalid_currency' });
+  // B-2: a fee is only ever priced in a currency consulting can charge,
+  // in that currency's minor units; anything else fails closed here
+  // instead of being relabelled on the invoice at approval.
+  if (requestType === 'additional_fee'
+    && (!isChargeableCurrency(currency) || chargeAmountError(amountCents, currency))) {
+    return res.status(400).json({ error: `${currency} cannot be used for an additional fee`, code: 'invalid_currency' });
+  }
   try {
     const result = await withTransaction(db, async (client) => {
       const session = await loadSession(client, sessionId);
@@ -270,15 +319,18 @@ async function listChangeRequests(req, res) {
     if (!type) return res.status(403).json({ error: 'Session not found' });
     const { rows } = await db.query(
       `SELECT cr.*, d.name AS deliverable_name,
-            s.user_id AS session_user_id, s.consultant_assigned_id AS session_consultant_id
+            s.user_id AS session_user_id, s.consultant_assigned_id AS session_consultant_id,
+            inv.status AS invoice_status, inv.invoice_number, inv.currency AS invoice_currency
          FROM consulting_change_requests cr
          LEFT JOIN consulting_deliverables d ON d.id = cr.deliverable_id
          LEFT JOIN consulting_sessions s ON s.id = cr.session_id
+         LEFT JOIN consulting_invoices inv ON inv.id = cr.invoice_id
         WHERE cr.session_id = $1
         ORDER BY cr.created_at DESC, cr.id DESC`,
       [sessionId],
     );
-    return res.json({ changeRequests: rows.map(presentChangeRequest) });
+    const feeCurrency = await resolveFeeCurrency(db, session);
+    return res.json({ changeRequests: rows.map(presentChangeRequest), feeCurrency });
   } catch (err) {
     logger.error('Consulting list change requests failed', { sessionId, error: err.message });
     return res.status(500).json({ error: 'Failed to list change requests' });
@@ -333,6 +385,8 @@ function decideChangeRequest(decision) {
           return { status: 409, body: { error: 'The engagement is paused', code: 'engagement_paused' } };
         }
         let invoiceId = null;
+        let invoiceStatus = null;
+        let invoiceNumber = null;
         let deliverable = null;
         if (request.deliverable_id) {
           deliverable = await loadDeliverable(client, sessionId, request.deliverable_id);
@@ -413,18 +467,36 @@ function decideChangeRequest(decision) {
             }
           }
           if (request.request_type === 'additional_fee') {
-            // A draft invoice is the record of the agreed fee (G10-6).
-            // It is never sent or paid by approval; charging stays a
-            // separate step and no money moves here.
+            // B-1/B-2: approval issues the agreed fee as a real invoice
+            // in the fee's own currency. Linked to the session's
+            // scheduled row it is 'sent', so the existing two-approver
+            // admin mark-paid creates the completed consulting_payments
+            // row and the fee enters earnings; approval itself moves no
+            // money. With no scheduled row there is nothing to settle
+            // against, so the invoice stays an honest draft until an
+            // admin sends and links it (sendDraftInvoice fails closed
+            // until the engagement is scheduled).
+            const feeCurrency = String(request.currency || BASE_CURRENCY).trim().toUpperCase();
+            if (!isChargeableCurrency(feeCurrency) || chargeAmountError(request.amount_cents, feeCurrency)) {
+              return { status: 409, body: { error: 'This fee cannot be invoiced in its currency', code: 'invalid_currency' } };
+            }
+            const { rows: [scheduled] } = await client.query(
+              `SELECT id FROM consulting_sessions_scheduled WHERE session_id = $1`,
+              [sessionId],
+            );
+            invoiceStatus = scheduled ? 'sent' : 'draft';
+            invoiceNumber = await nextConsultingInvoiceNumber(client);
             const { rows: [invoice] } = await client.query(
               `INSERT INTO consulting_invoices
                  (purchase_id, user_id, invoice_number, amount_cents, issued_date,
-                  due_date, status, customer_email, customer_name, service_tier)
+                  due_date, status, customer_email, customer_name, service_tier,
+                  currency, session_scheduled_id, notes)
                VALUES (NULL, $1, $2, $3, CURRENT_DATE, CURRENT_DATE + INTERVAL '30 days',
-                       'draft', $4, $5, NULL)
+                       $4, $5, $6, 'additional_fee', $7, $8, $9)
                RETURNING id`,
-              [session.user_id, await nextConsultingInvoiceNumber(client), request.amount_cents,
-                session.email, `${session.first_name || ''} ${session.last_name || ''}`.trim() || session.email],
+              [session.user_id, invoiceNumber, request.amount_cents, invoiceStatus,
+                session.email, `${session.first_name || ''} ${session.last_name || ''}`.trim() || session.email,
+                feeCurrency, scheduled?.id ?? null, request.title || request.reason || null],
             );
             invoiceId = invoice.id;
           }
@@ -441,10 +513,16 @@ function decideChangeRequest(decision) {
           eventType: decision === 'approved' ? 'change_approved' : 'change_rejected',
           actorId: req.user.id,
           actorRole: type,
-          summary: `A ${changeLabel(request)} was ${decision}${deliverable ? ` for "${deliverable.name}"` : ''}${decision === 'approved' && request.request_type === 'additional_fee' ? ' and recorded as a draft invoice' : ''}${decision === 'approved' && deliverable && deliverable.status === 'accepted' && request.request_type !== 'additional_fee' ? ' and the milestone was re-opened' : ''}.`,
+          summary: `A ${changeLabel(request)} was ${decision}${deliverable ? ` for "${deliverable.name}"` : ''}${decision === 'approved' && request.request_type === 'additional_fee' ? (invoiceStatus === 'sent' ? ' and invoiced to the client' : ' and recorded as a draft invoice awaiting scheduling') : ''}${decision === 'approved' && deliverable && deliverable.status === 'accepted' && request.request_type !== 'additional_fee' ? ' and the milestone was re-opened' : ''}.`,
           metadata: { requestId: String(request.id), requestType: request.request_type, deliverableId: request.deliverable_id, invoiceId },
         });
-        const presented = presentChangeRequest({ ...updated, deliverable_name: deliverable?.name || null }, session);
+        const presented = presentChangeRequest({
+          ...updated,
+          deliverable_name: deliverable?.name || null,
+          invoice_status: invoiceStatus,
+          invoice_number: invoiceNumber,
+          invoice_currency: request.request_type === 'additional_fee' ? request.currency : null,
+        }, session);
         return { status: 200, body: { changeRequest: presented, session, requesterId: String(request.requested_by) } };
       });
       if (result.status === 200) {
@@ -532,14 +610,17 @@ async function getEngagementHistory(req, res) {
     if (!type) return res.status(403).json({ error: 'Session not found' });
     const { rows: requests } = await db.query(
       `SELECT cr.*, d.name AS deliverable_name,
-            s.user_id AS session_user_id, s.consultant_assigned_id AS session_consultant_id
+            s.user_id AS session_user_id, s.consultant_assigned_id AS session_consultant_id,
+            inv.status AS invoice_status, inv.invoice_number, inv.currency AS invoice_currency
          FROM consulting_change_requests cr
          LEFT JOIN consulting_deliverables d ON d.id = cr.deliverable_id
          LEFT JOIN consulting_sessions s ON s.id = cr.session_id
+         LEFT JOIN consulting_invoices inv ON inv.id = cr.invoice_id
         WHERE cr.session_id = $1
         ORDER BY cr.created_at DESC, cr.id DESC`,
       [sessionId],
     );
+    const feeCurrency = await resolveFeeCurrency(db, session);
     const { rows: events } = await db.query(
       `SELECT * FROM consulting_engagement_events
         WHERE session_id = $1 ORDER BY created_at DESC, id DESC`,
@@ -548,6 +629,7 @@ async function getEngagementHistory(req, res) {
     return res.json({
       changeRequests: requests.map(presentChangeRequest),
       events: events.map(presentEvent),
+      feeCurrency,
     });
   } catch (err) {
     logger.error('Consulting engagement history failed', { sessionId, error: err.message });

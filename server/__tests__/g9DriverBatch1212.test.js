@@ -47,7 +47,7 @@ describe('D-2064 support dispatch claim and retry', () => {
     });
     mockNotify.mockResolvedValue(false);
     const result = await dispatchPendingCaseNotifications();
-    expect(result).toEqual({ claimed: 1, sent: 0 });
+    expect(result).toEqual({ claimed: 1, sent: 0, deadLettered: 0 });
     const unclaimCall = mockQuery.mock.calls.find(([sql]) => sql.includes('last_error = $3'));
     expect(unclaimCall).toBeDefined();
     expect(unclaimCall[1]).toEqual([11, 'pending', 'no_recipient_delivered']);
@@ -71,7 +71,7 @@ describe('D-2064 support dispatch claim and retry', () => {
     });
     mockNotify.mockResolvedValue(true);
     const result = await dispatchPendingCaseNotifications();
-    expect(result).toEqual({ claimed: 1, sent: 1 });
+    expect(result).toEqual({ claimed: 1, sent: 1, deadLettered: 0 });
     const sentCall = mockQuery.mock.calls.find(([sql]) => sql.includes("delivery_status = 'sent'"));
     expect(sentCall).toBeDefined();
     expect(sentCall[0]).toContain("delivery_status = 'processing'");
@@ -80,10 +80,16 @@ describe('D-2064 support dispatch claim and retry', () => {
   test('the claim takes pending and stale processing rows only', async () => {
     mockQuery.mockResolvedValue({ rows: [] });
     await dispatchPendingCaseNotifications();
-    const claimSql = mockQuery.mock.calls[0][0];
+    // The cap dead-letters first; the claim is the second statement
+    // and only takes rows still under the attempt cap.
+    const deadLetterSql = mockQuery.mock.calls[0][0];
+    expect(deadLetterSql).toContain("delivery_status = 'failed'");
+    expect(deadLetterSql).toContain('attempts >=');
+    const claimSql = mockQuery.mock.calls[1][0];
     expect(claimSql).toContain("delivery_status = 'pending'");
     expect(claimSql).toContain("delivery_status = 'processing'");
     expect(claimSql).toContain('attempts = e.attempts + 1');
+    expect(claimSql).toContain('attempts <');
     expect(claimSql).not.toContain("'failed'");
   });
 });

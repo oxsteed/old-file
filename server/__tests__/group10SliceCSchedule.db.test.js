@@ -442,15 +442,23 @@ describeDb('Group 10 Slice C: schedule sessions', () => {
     expect(consultantCancelled.body.status).toBe('cancelled');
   });
 
-  test('519: the admin status dropdown cancelling a session mirrors the scheduled row', async () => {
+  test('519: admin cancellation runs the dedicated endpoint and mirrors the scheduled row', async () => {
     const consultant = await addApprovedConsultant();
     const client = await addUser();
     const admin = await addUser('super_admin');
     const { scheduledId, sessionId } = await addConfirmedAppointment(client, consultant);
 
-    await request(app).patch(`/api/consulting/admin/sessions/${sessionId}`)
+    // D-2066: the generic status PATCH refuses 'cancelled'; the
+    // dedicated endpoint carries the mirror, notices, and payable void.
+    const refused = await request(app).patch(`/api/consulting/admin/sessions/${sessionId}`)
       .set('x-test-user', admin)
-      .send({ status: 'cancelled' })
+      .send({ status: 'cancelled' });
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe('status_dedicated_endpoint_only');
+
+    await request(app).post(`/api/consulting/admin/sessions/${sessionId}/cancel`)
+      .set('x-test-user', admin)
+      .send({ reason: 'Admin cancellation.' })
       .expect(200);
     const rows = await db.query(
       'SELECT status FROM consulting_sessions_scheduled WHERE id = $1', [scheduledId],

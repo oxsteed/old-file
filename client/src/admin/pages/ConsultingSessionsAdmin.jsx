@@ -287,11 +287,10 @@ export default function ConsultingSessionsAdmin() {
       // unified cancel endpoint when the session has an appointment row,
       // so the reason/refund request are recorded and both parties are
       // notified. Sessions with no appointment row (or a lookup failure)
-      // fall back to the admin status PATCH, whose mirror now notifies
-      // and records the refund request as well. A failed unified cancel
-      // is a real failure and is surfaced, never silently downgraded to
-      // the PATCH (which would reintroduce the divergence the unified
-      // endpoint guards).
+      // fall back to the dedicated admin cancel endpoint, which
+      // carries the same mirror, notices, payable void, and audit.
+      // A failed unified cancel is a real failure and is surfaced,
+      // never silently downgraded.
       let scheduled = null;
       try {
         const { data: detail } = await axios.get(`/scheduling/sessions/by-consulting/${cancelTarget.id}`);
@@ -305,7 +304,7 @@ export default function ConsultingSessionsAdmin() {
           refund_requested: false,
         });
       } else {
-        await axios.patch(`/consulting/admin/sessions/${cancelTarget.id}`, { status: 'cancelled' });
+        await axios.post(`/consulting/admin/sessions/${cancelTarget.id}/cancel`, { reason: null, refund_requested: false });
       }
       toast.success(t('adminConsultingSessions.toast.cancelled'));
       reload();

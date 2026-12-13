@@ -95,6 +95,38 @@ function MarkInvoicePaid({ invoice, onDone }) {
   );
 }
 
+// B-1: a draft invoice (an approved additional fee whose engagement
+// was not scheduled yet, or a legacy draft) is sent from here; the
+// server links it to the scheduled row and restores the fee currency,
+// or refuses until the engagement is scheduled.
+function SendDraftInvoice({ invoice, onDone }) {
+  const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
+  if (invoice.status !== 'draft') return null;
+  const send = async () => {
+    setSaving(true);
+    try {
+      await axios.post(`/consulting/admin/invoices/${invoice.id}/send`, {});
+      toast.success(t(`${NS}.sendInvoiceDone`));
+      onDone?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t(`${NS}.sendInvoiceFailed`));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <>
+      {invoice.fee_session_id && !invoice.fee_session_scheduled && (
+        <span className="consulting-mark-paid-approvals">{t(`${NS}.feeInvoiceAwaitingSchedule`)}</span>
+      )}
+      <button type="button" onClick={send} disabled={saving} className="consulting-approve-mark-paid">
+        {t(`${NS}.sendInvoice`)}
+      </button>
+    </>
+  );
+}
+
 const SESSION_PAYOUT_STATUS_I18N = { pending: 'statusPending', paid: 'statusPaid', void: 'statusVoid' };
 
 // G10-1 manual settlement leg (D-1449): a session payout is settled only
@@ -108,7 +140,7 @@ function MarkSessionPayoutPaid({ payout, onDone }) {
   const [reference, setReference] = useState('');
   const [saving, setSaving] = useState(false);
   const [approving, setApproving] = useState(false);
-  if (payout.status !== 'pending') return null;
+  if (payout.status !== 'pending' || payout.refund_review_required_at) return null;
   const approvals = payout.approvals ?? ((payout.mark_paid_first_approver ? 1 : 0) + (payout.mark_paid_second_approver ? 1 : 0));
   const approve = async () => {
     setApproving(true);
@@ -160,6 +192,86 @@ function MarkSessionPayoutPaid({ payout, onDone }) {
           <input aria-label={t(`${NS}.markPaidReference`)} placeholder={t(`${NS}.markPaidReference`)} value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} required className="consulting-mark-paid-input" />
           <button type="submit" disabled={saving} className="consulting-mark-paid-small">{t(`${NS}.markPaidConfirm`)}</button>
           <button type="button" onClick={() => setOpen(false)} className="consulting-mark-paid-small">{t(`${NS}.cancel`)}</button>
+        </form>
+      )}
+    </>
+  );
+}
+
+// D-2066: a pending payable can be voided with a reason, and a
+// refund-review hold (partial refund) or flag (refund after payment)
+// can be cleared after review with a reason. While the hold stands
+// the server refuses approve and mark-paid, so the settle controls
+// above stay honest: this panel is the way out, never a bypass.
+function SessionPayoutReviewActions({ payout, onDone }) {
+  const { t } = useTranslation();
+  const [mode, setMode] = useState(null);
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const held = Boolean(payout.refund_review_required_at);
+  if (payout.status !== 'pending' && !held && payout.status !== 'void') return null;
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!reason.trim()) return;
+    setSaving(true);
+    try {
+      const path = mode === 'void'
+        ? `/consulting/admin/session-payouts/${payout.id}/void`
+        : `/consulting/admin/session-payouts/${payout.id}/clear-refund-review`;
+      await axios.post(path, { reason: reason.trim() });
+      toast.success(t(`${NS}.${mode === 'void' ? 'voidPayoutDone' : 'clearRefundReviewDone'}`));
+      setMode(null);
+      setReason('');
+      onDone?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t(`${NS}.${mode === 'void' ? 'voidPayoutFailed' : 'clearRefundReviewFailed'}`));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <>
+      {held && (
+        <span className="consulting-payments-refund-note">
+          {t(`${NS}.${payout.status === 'paid' ? 'refundReviewFlag' : 'refundReviewHold'}`)}
+          {payout.refund_review_reason ? `: ${payout.refund_review_reason}` : ''}
+        </span>
+      )}
+      {payout.status === 'void' && payout.void_reason && (
+        <span className="consulting-payments-refund-note">
+          {t(`${NS}.voidReasonLabel`)}: {payout.void_reason}
+        </span>
+      )}
+      {mode === null ? (
+        <>
+          {payout.status === 'pending' && (
+            <button type="button" onClick={() => setMode('void')} className="consulting-mark-paid-small">
+              {t(`${NS}.voidPayout`)}
+            </button>
+          )}
+          {held && (
+            <button type="button" onClick={() => setMode('clear')} className="consulting-mark-paid-small">
+              {t(`${NS}.clearRefundReview`)}
+            </button>
+          )}
+        </>
+      ) : (
+        <form onSubmit={submit} className="consulting-mark-paid-form">
+          <input
+            aria-label={t(`${NS}.${mode === 'void' ? 'voidPayoutReason' : 'clearRefundReviewReason'}`)}
+            placeholder={t(`${NS}.${mode === 'void' ? 'voidPayoutReason' : 'clearRefundReviewReason'}`)}
+            value={reason}
+            maxLength={500}
+            onChange={(e) => setReason(e.target.value)}
+            required
+            className="consulting-mark-paid-input"
+          />
+          <button type="submit" disabled={saving || !reason.trim()} className="consulting-mark-paid-small">
+            {t(`${NS}.${mode === 'void' ? 'voidPayoutConfirm' : 'clearRefundReview'}`)}
+          </button>
+          <button type="button" onClick={() => setMode(null)} className="consulting-mark-paid-small">
+            {t(`${NS}.cancel`)}
+          </button>
         </form>
       )}
     </>
@@ -891,6 +1003,7 @@ export default function ConsultingPayments() {
                       </td>
                       <td className="consulting-payments-td">
                         <MarkSessionPayoutPaid payout={p} onDone={reload} />
+                        <SessionPayoutReviewActions payout={p} onDone={reload} />
                       </td>
                     </tr>
                   ))}
@@ -944,6 +1057,7 @@ export default function ConsultingPayments() {
                         >
                           {t(`${NS}.download`)}
                         </button>
+                        <SendDraftInvoice invoice={inv} onDone={reload} />
                         <MarkInvoicePaid invoice={inv} onDone={reload} />
                       </td>
                     </tr>

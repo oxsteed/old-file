@@ -611,14 +611,20 @@ export default function ConsultingIntakePage() {
                           <Link to={`/consultants/${encodeURIComponent(consultant.user_id)}`} className="g10d-dir-link" data-track="ui.b0ba1057d1.10">
                             {t('consulting.intake.browseConsultants.viewProfile')}
                           </Link>
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/consulting-intake?consultant=${encodeURIComponent(consultant.user_id)}`)}
-                            className="g10d-dir-start"
-                            data-track="ui.b0ba1057d1.11"
-                          >
-                            {t('consulting.intake.browseConsultants.startWith', { name })}
-                          </button>
+                          {consultant.accepts_new_referrals ? (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/consulting-intake?consultant=${encodeURIComponent(consultant.user_id)}`)}
+                              className="g10d-dir-start"
+                              data-track="ui.b0ba1057d1.11"
+                            >
+                              {t('consulting.intake.browseConsultants.startWith', { name })}
+                            </button>
+                          ) : (
+                            <span className="g10d-dir-specs">
+                              {t('consulting.intake.browseConsultants.notAccepting')}
+                            </span>
+                          )}
                         </div>
                       </li>
                     );

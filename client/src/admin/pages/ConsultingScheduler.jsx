@@ -135,7 +135,7 @@ function ScheduleModal({ session, consultants, onClose, onScheduled }) {
   // Decline is confirmation-gated via the shared ConfirmDialog.
   async function confirmDecline() {
     try {
-      await axios.patch(`/consulting/admin/requests/${session.id}/status`, { status: 'cancelled' });
+      await axios.post(`/consulting/admin/sessions/${session.id}/cancel`, { reason: null, refund_requested: false });
       toast.success(t('adminConsultingScheduler.toast.requestDeclined'));
       onScheduled();
       onClose();

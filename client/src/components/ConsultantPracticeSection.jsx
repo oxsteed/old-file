@@ -6,7 +6,7 @@ import {
   Loader2, Send, TrendingUp,
 } from 'lucide-react';
 import { practiceApi } from '../api/consultantPractice';
-import { formatCents } from '../lib/format';
+import { moneyMinor } from '../lib/moneyExact';
 
 // Group 10 Slice I (546-550): operate the practice. The inquiry
 // pipeline report, availability utilization, outstanding deliverables
@@ -27,13 +27,11 @@ const STAGE_LABELS = {
   declined: 'consultantPractice.pipeline.stages.declined',
 };
 
-// G10-C3 (item 20, D-1422): format with the currency the server
-// returns for the amount. No currency means the bucket mixes
-// currencies (or has none yet); formatMoney then falls back to USD for
-// the symbol, and the caller adds the mixed-currencies note instead of
-// letting a multi-currency sum read as dollars.
+// B-4: every amount renders in its own currency at that currency's
+// minor-unit precision. The server groups totals and monthly rows by
+// currency; there is no cross-currency headline sum to format.
 function money(cents, currency) {
-  return formatCents(cents || 0, { maximumFractionDigits: 0, ...(currency ? { currency } : {}) });
+  return moneyMinor(cents || 0, currency);
 }
 
 function hours(minutes) {
@@ -269,39 +267,42 @@ export default function ConsultantPracticeSection() {
       >
         {earnings?.totals?.completedPayments ? (
           <>
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-2xl border border-gray-800 bg-[#0d1016] p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{tx('consultantPractice.earnings.gross', 'Gross')}</p>
-                <p className="mt-1 text-lg font-semibold text-white">{money(earnings.totals.grossCents, earnings.totals.currency)}</p>
+            {(earnings.totals.byCurrency || []).map((row) => (
+              <div key={row.currency} className="mb-3">
+                {(earnings.totals.byCurrency || []).length > 1 && (
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">{row.currency}</p>
+                )}
+                {row.completedPayments > 0 && (
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="rounded-2xl border border-gray-800 bg-[#0d1016] p-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{tx('consultantPractice.earnings.gross', 'Gross')}</p>
+                    <p className="mt-1 text-lg font-semibold text-white">{money(row.grossCents, row.currency)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-gray-800 bg-[#0d1016] p-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{tx('consultantPractice.earnings.yourShare', 'Your share')}</p>
+                    <p className="mt-1 text-lg font-semibold text-emerald-300">{money(row.consultantShareCents, row.currency)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-gray-800 bg-[#0d1016] p-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{tx('consultantPractice.earnings.oxsteedShare', 'OxSteed share')}</p>
+                    <p className="mt-1 text-lg font-semibold text-gray-300">{money(row.oxsteedShareCents, row.currency)}</p>
+                  </div>
+                </div>
+                )}
+                {row.refundedCount > 0 && (
+                  <p className="mt-2 text-xs text-gray-500">
+                    {tx('consultantPractice.earnings.refunded', 'Refunded: {{amount}} across {{count}} payments.', { amount: money(row.refundedCents, row.currency), count: row.refundedCount })}
+                  </p>
+                )}
               </div>
-              <div className="rounded-2xl border border-gray-800 bg-[#0d1016] p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{tx('consultantPractice.earnings.yourShare', 'Your share')}</p>
-                <p className="mt-1 text-lg font-semibold text-emerald-300">{money(earnings.totals.consultantShareCents, earnings.totals.currency)}</p>
-              </div>
-              <div className="rounded-2xl border border-gray-800 bg-[#0d1016] p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{tx('consultantPractice.earnings.oxsteedShare', 'OxSteed share')}</p>
-                <p className="mt-1 text-lg font-semibold text-gray-300">{money(earnings.totals.oxsteedShareCents, earnings.totals.currency)}</p>
-              </div>
-            </div>
-            {!earnings.totals.currency && (earnings.totals.currencies || []).length > 1 && (
-              <p className="mt-3 text-xs text-amber-300">
-                {t('consultantPractice.earnings.mixedCurrencies', { currencies: (earnings.totals.currencies || []).join(', ') })}
-              </p>
-            )}
+            ))}
             <p className="mt-3 text-xs text-gray-500">
               {tx('consultantPractice.earnings.note', 'Completed payments only, split by the agreed cut on each engagement. This is a report, not a payout.')}
-              {earnings.totals.refundedCount > 0 && (
-                <>
-                  {' '}
-                  {tx('consultantPractice.earnings.refunded', 'Refunded: {{amount}} across {{count}} payments.', { amount: money(earnings.totals.refundedCents, earnings.totals.currency), count: earnings.totals.refundedCount })}
-                </>
-              )}
             </p>
             {(earnings.monthly || []).length > 0 && (
               <ul className="mt-3 space-y-1.5">
-                {earnings.monthly.slice(0, 6).map((row) => (
-                  <li key={row.month} className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-gray-400">{row.month}</span>
+                {earnings.monthly.slice(0, 12).map((row) => (
+                  <li key={`${row.month}-${row.currency}`} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="text-gray-400">{row.month} · {row.currency}</span>
                     <span className="text-gray-200">{money(row.consultantShareCents, row.currency)}</span>
                   </li>
                 ))}

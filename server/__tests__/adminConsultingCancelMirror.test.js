@@ -1,9 +1,9 @@
 'use strict';
 
-// G10-4 residual: cancelling from the admin status dropdown (PATCH
-// /consulting/admin/sessions/:id) used to mirror the cancel to the
-// scheduled row silently — no notification, no refund_requested on
-// record. The mirror now records both and notifies both parties.
+// G10-4 residual + F9: cancelling mirrors to the scheduled row with
+// the reason and refund request on record and notifies both parties.
+// Since F9 that lives on the dedicated admin cancel endpoint; the
+// generic status PATCH refuses 'cancelled'.
 // G10-26: the manual follow-up email carries the one-click feedback link.
 
 const { mockQuery, resetMocks } = require('./setup');
@@ -21,7 +21,7 @@ jest.mock('../services/notificationService', () => ({
 const { sendEmail } = require('../utils/email');
 const { sendNotification } = require('../services/notificationService');
 const {
-  updateSessionDetails,
+  cancelSession,
   sendSessionFollowUp,
 } = require('../controllers/adminConsultingController');
 
@@ -34,10 +34,10 @@ function resMock() {
   return { status: jest.fn().mockReturnThis(), json: jest.fn() };
 }
 
-test('dropdown cancel records reason + refund and notifies both parties', async () => {
+test('admin cancel records reason + refund and notifies both parties', async () => {
   mockQuery.mockImplementation(async (sql) => {
     const t = String(sql);
-    if (t.includes('SELECT id, status, user_id, email, first_name, consultant_assigned_id FROM consulting_sessions')) {
+    if (t.includes('consultant_assigned_id') && t.includes('FROM consulting_sessions WHERE id = $1 FOR UPDATE')) {
       return { rows: [{
         id: 55, status: 'scheduled', user_id: 'client-1',
         email: 'client@example.invalid', first_name: 'Clara',
@@ -57,10 +57,10 @@ test('dropdown cancel records reason + refund and notifies both parties', async 
   });
 
   const res = resMock();
-  await updateSessionDetails(
+  await cancelSession(
     {
       params: { id: '55' },
-      body: { status: 'cancelled', reason: 'Client asked to cancel', refund_requested: true },
+      body: { reason: 'Client asked to cancel', refund_requested: true },
       user: { id: 'admin-1' },
     },
     res,
@@ -93,7 +93,7 @@ test('dropdown cancel records reason + refund and notifies both parties', async 
 test('re-cancelling an already-cancelled session notifies nobody', async () => {
   mockQuery.mockImplementation(async (sql) => {
     const t = String(sql);
-    if (t.includes('SELECT id, status, user_id, email, first_name, consultant_assigned_id FROM consulting_sessions')) {
+    if (t.includes('consultant_assigned_id') && t.includes('FROM consulting_sessions WHERE id = $1 FOR UPDATE')) {
       return { rows: [{
         id: 55, status: 'cancelled', user_id: 'client-1',
         email: 'client@example.invalid', first_name: 'Clara',
@@ -107,8 +107,8 @@ test('re-cancelling an already-cancelled session notifies nobody', async () => {
   });
 
   const res = resMock();
-  await updateSessionDetails(
-    { params: { id: '55' }, body: { status: 'cancelled' }, user: { id: 'admin-1' } },
+  await cancelSession(
+    { params: { id: '55' }, body: {}, user: { id: 'admin-1' } },
     res,
   );
   expect(sendNotification).not.toHaveBeenCalled();

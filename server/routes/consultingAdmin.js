@@ -32,6 +32,7 @@ router.get('/consultants', ...auth, adminConsultingController.getAvailableConsul
 // operations write grant, not the read-only view_financials.
 router.post('/invoices/generate', ...auth, requirePermission('manage_operations'), adminConsultingController.generateInvoice);
 router.post('/invoices/generate-manual', ...auth, requirePermission('manage_operations'), adminConsultingController.generateManualInvoice);
+router.post('/invoices/:invoiceId/send', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.sendDraftInvoice);
 router.patch('/invoices/:invoiceId/mark-paid', ...auth, requirePermission('manage_operations'), adminConsultingController.markInvoicePaid);
 router.post('/invoices/:invoiceId/approve-mark-paid', ...auth, requirePermission('manage_operations'), adminConsultingController.approveMarkPaid);
 router.get('/invoices/:invoiceId/download', ...auth, requirePermission('view_financials'), adminConsultingController.downloadInvoice);
@@ -50,6 +51,11 @@ router.get('/session-payouts/missing', ...auth, requirePermission('view_financia
 router.post('/sessions/:sessionId/payout-backfill', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.backfillSessionPayout);
 router.post('/session-payouts/:payoutId/approve-mark-paid', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.approveSessionPayoutMarkPaid);
 router.patch('/session-payouts/:payoutId/mark-paid', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.markSessionPayoutPaid);
+// D-2066: voiding a pending payable and clearing a refund-review hold
+// are money-record writes with the same discipline: manage_operations,
+// no impersonation, reason and audit enforced in the controller.
+router.post('/session-payouts/:payoutId/void', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.voidSessionPayout);
+router.post('/session-payouts/:payoutId/clear-refund-review', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.clearSessionPayoutRefundReview);
 // T25-F01: package changes alter what customers pay; require the grant.
 router.patch('/packages/:id', ...auth, requirePermission('manage_operations'), adminConsultingController.updatePackage);
 
@@ -58,6 +64,9 @@ router.get('/sessions', ...auth, adminConsultingController.listSessions);
 router.post('/sessions/create', ...writeAuth, adminConsultingController.createSessionManually);
 router.get('/sessions/:id', ...auth, adminConsultingController.getSessionDetail);
 router.patch('/sessions/:id', ...writeAuth, adminConsultingController.updateSessionDetails);
+// F9/D-2066: cancellation is a dedicated endpoint (mirror, notices,
+// payable void, audit). The generic status PATCH refuses 'cancelled'.
+router.post('/sessions/:id/cancel', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.cancelSession);
 router.patch('/sessions/:sessionId/complete', ...writeAuth, adminConsultingController.completeSession);
 router.patch('/sessions/:sessionId/no-show', ...writeAuth, adminConsultingController.markNoShow);
 // Group 10 Slice E (526-530): admin read of the milestone board.
