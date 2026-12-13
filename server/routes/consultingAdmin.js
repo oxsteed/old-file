@@ -32,6 +32,7 @@ router.get('/consultants', ...auth, adminConsultingController.getAvailableConsul
 // operations write grant, not the read-only view_financials.
 router.post('/invoices/generate', ...auth, requirePermission('manage_operations'), adminConsultingController.generateInvoice);
 router.post('/invoices/generate-manual', ...auth, requirePermission('manage_operations'), adminConsultingController.generateManualInvoice);
+router.post('/invoices/:invoiceId/send', ...auth, rejectImpersonated, requirePermission('manage_operations'), adminConsultingController.sendDraftInvoice);
 router.patch('/invoices/:invoiceId/mark-paid', ...auth, requirePermission('manage_operations'), adminConsultingController.markInvoicePaid);
 router.post('/invoices/:invoiceId/approve-mark-paid', ...auth, requirePermission('manage_operations'), adminConsultingController.approveMarkPaid);
 router.get('/invoices/:invoiceId/download', ...auth, requirePermission('view_financials'), adminConsultingController.downloadInvoice);

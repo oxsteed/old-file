@@ -1465,6 +1465,94 @@ exports.markSessionPayoutPaid = async (req, res) => {
   }
 };
 
+/**
+ * Send a draft invoice (B-1). An additional-fee draft is linked to its
+ * engagement's scheduled row and restored to the fee's agreed currency
+ * (legacy drafts were labelled with the column default) in the same
+ * transaction, so the two-approver mark-paid settles it into
+ * consulting_payments. A fee invoice whose engagement has no scheduled
+ * row fails closed: sending it unlinked would collect money that can
+ * never enter earnings. Non-fee drafts simply send.
+ * POST /api/consulting/admin/invoices/:invoiceId/send
+ */
+exports.sendDraftInvoice = async (req, res) => {
+  const invoiceId = Number(req.params.invoiceId);
+  if (!Number.isInteger(invoiceId) || invoiceId <= 0) return res.status(400).json({ error: 'Invalid invoice id' });
+  let client;
+  try {
+    client = await db.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT * FROM consulting_invoices WHERE id = $1 FOR UPDATE`,
+      [invoiceId]
+    );
+    if (!rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+    const invoice = rows[0];
+    if (invoice.status !== 'draft') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: `Invoice is ${invoice.status}`, code: 'invalid_invoice_status', status: invoice.status });
+    }
+    const { rows: feeRows } = await client.query(
+      `SELECT cr.session_id, cr.currency, css.id AS scheduled_id
+         FROM consulting_change_requests cr
+         LEFT JOIN consulting_sessions_scheduled css ON css.session_id = cr.session_id
+        WHERE cr.invoice_id = $1 AND cr.request_type = 'additional_fee'
+        LIMIT 1`,
+      [invoiceId]
+    );
+    const fee = feeRows[0] || null;
+    let scheduledId = invoice.session_scheduled_id || null;
+    let currency = String(invoice.currency || BASE_CURRENCY).trim().toUpperCase();
+    if (fee) {
+      if (!fee.scheduled_id && !scheduledId) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'This additional-fee invoice cannot be sent until the engagement is scheduled, so the payment can settle to the consultant.',
+          code: 'invoice_session_not_scheduled',
+          sessionId: fee.session_id == null ? null : String(fee.session_id),
+        });
+      }
+      scheduledId = scheduledId || fee.scheduled_id;
+      currency = String(fee.currency || currency).trim().toUpperCase();
+      if (!isChargeableCurrency(currency) || chargeAmountError(invoice.amount_cents, currency)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'This fee cannot be invoiced in its currency', code: 'invalid_currency' });
+      }
+    }
+    const { rows: updated } = await client.query(
+      `UPDATE consulting_invoices
+          SET status = 'sent', session_scheduled_id = $2, currency = $3, updated_at = NOW()
+        WHERE id = $1 AND status = 'draft'
+        RETURNING *`,
+      [invoiceId, scheduledId, currency]
+    );
+    if (!updated.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Invoice is no longer a draft', code: 'invalid_invoice_status' });
+    }
+    await logAdminAction({
+      adminId: req.user?.id,
+      action: 'consulting_invoice_sent',
+      targetType: 'consulting_invoice',
+      targetId: String(invoiceId),
+      req, client,
+      before: { status: 'draft', currency: invoice.currency, session_scheduled_id: invoice.session_scheduled_id || null },
+      after: { status: 'sent', currency, session_scheduled_id: scheduledId },
+    });
+    await client.query('COMMIT');
+    return res.json(updated[0]);
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    logger.error('sendDraftInvoice error', { error: err.message });
+    return res.status(500).json({ error: 'Failed to send invoice' });
+  } finally {
+    if (client) client.release();
+  }
+};
+
 exports.listInvoices = async (req, res) => {
   try {
     const result = await db.query(`
@@ -1472,11 +1560,17 @@ exports.listInvoices = async (req, res) => {
              COALESCE(ci.customer_name, TRIM(CONCAT(u.first_name, ' ', u.last_name))) AS client_name,
              COALESCE(ci.customer_email, u.email) AS client_email,
              pkg.name AS package_name,
-             COALESCE(ci.service_tier, pkg.tier) AS service_tier
+             COALESCE(ci.service_tier, pkg.tier) AS service_tier,
+             fee_cr.session_id AS fee_session_id,
+             (fee_sched.id IS NOT NULL) AS fee_session_scheduled
       FROM consulting_invoices ci
       LEFT JOIN consulting_purchases cp ON ci.purchase_id = cp.id
       LEFT JOIN users u ON ci.user_id = u.id
       LEFT JOIN consulting_packages pkg ON cp.package_id = pkg.id
+      LEFT JOIN consulting_change_requests fee_cr
+        ON fee_cr.invoice_id = ci.id AND fee_cr.request_type = 'additional_fee'
+      LEFT JOIN consulting_sessions_scheduled fee_sched
+        ON fee_sched.session_id = fee_cr.session_id
       ORDER BY ci.issued_date DESC, ci.id DESC
       LIMIT 200
     `);
