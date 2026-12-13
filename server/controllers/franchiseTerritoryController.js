@@ -53,16 +53,90 @@ const tableExists = async (name) => {
 const safeInt = (v) => parseInt(v ?? 0, 10) || 0;
 const safeFlt = (v) => parseFloat(v ?? 0) || 0;
 
-// Mirrors superAdminController.parseRevenueCurrency: a validated 3-letter
-// ISO code, default USD. Territory revenue must name one currency; summing
-// cents across currencies as dollars is meaningless.
+// A validated 3-letter ISO code. G12R-B11 (global-first): no USD
+// default. An absent ?currency= returns null and the caller scopes
+// revenue to the agreement currency, else the first available ledger
+// currency. Territory revenue must name one currency; summing cents
+// across currencies under an assumed dollar is meaningless.
 const parseTerritoryCurrency = (query) => {
-  const currency = String(query && query.currency ? query.currency : 'usd').toLowerCase();
+  if (!query || !query.currency) return { currency: null };
+  const currency = String(query.currency).toLowerCase();
   if (!/^[a-z]{3}$/.test(currency)) {
     return { error: 'Invalid currency. Use a 3-letter ISO code.' };
   }
   return { currency };
 };
+
+const validCurrencyCode = (value) => {
+  const code = String(value || '').trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : null;
+};
+
+// US state code to canonical region name, mirroring
+// client/src/utils/usStateNames.js. Stored data mixes the two forms
+// for the same place (a job's 'TX' against a location's 'Texas'), so
+// region comparison canonicalizes both sides before deciding a
+// mismatch. Non-US regions pass through lowercased, never rewritten.
+const US_STATE_REGION_NAMES = {
+  AL: 'alabama',
+  AK: 'alaska',
+  AZ: 'arizona',
+  AR: 'arkansas',
+  CA: 'california',
+  CO: 'colorado',
+  CT: 'connecticut',
+  DE: 'delaware',
+  DC: 'district of columbia',
+  FL: 'florida',
+  GA: 'georgia',
+  HI: 'hawaii',
+  ID: 'idaho',
+  IL: 'illinois',
+  IN: 'indiana',
+  IA: 'iowa',
+  KS: 'kansas',
+  KY: 'kentucky',
+  LA: 'louisiana',
+  ME: 'maine',
+  MD: 'maryland',
+  MA: 'massachusetts',
+  MI: 'michigan',
+  MN: 'minnesota',
+  MS: 'mississippi',
+  MO: 'missouri',
+  MT: 'montana',
+  NE: 'nebraska',
+  NV: 'nevada',
+  NH: 'new hampshire',
+  NJ: 'new jersey',
+  NM: 'new mexico',
+  NY: 'new york',
+  NC: 'north carolina',
+  ND: 'north dakota',
+  OH: 'ohio',
+  OK: 'oklahoma',
+  OR: 'oregon',
+  PA: 'pennsylvania',
+  RI: 'rhode island',
+  SC: 'south carolina',
+  SD: 'south dakota',
+  TN: 'tennessee',
+  TX: 'texas',
+  UT: 'utah',
+  VT: 'vermont',
+  VA: 'virginia',
+  WA: 'washington',
+  WV: 'west virginia',
+  WI: 'wisconsin',
+  WY: 'wyoming',
+};
+const regionCanonSql = (expr) => `CASE UPPER(BTRIM(${expr})) ${
+  Object.entries(US_STATE_REGION_NAMES)
+    .map(([code, name]) => `WHEN '${code}' THEN '${name}'`)
+    .join(' ')
+} ELSE LOWER(BTRIM(${expr})) END`;
+const US_STATE_CODES_SQL = Object.keys(US_STATE_REGION_NAMES)
+  .map((code) => `'${code}'`).join(', ');
 
 // ── GET /api/franchise/territory-stats ───────────────────────────────────────
 exports.getTerritoryStats = async (req, res) => {
@@ -154,9 +228,8 @@ exports.getTerritoryStats = async (req, res) => {
     // The territory's own footprint: every job and per-location row is
     // scoped to these locations, never to the application's desired
     // city/region. A location with no city falls back to a region/state
-    // match; a job's state is a 2-letter code while a region is a full
-    // name ('TX' vs 'Texas'), so the state leg only fires when there
-    // is no city to match on.
+    // match; region/state and country also veto a city match when both
+    // sides carry comparable values (see the predicate below).
     const [hasLocations, hasHP, hasJobs, hasLedger, hasAgreements, hasFeeAccruals] = await Promise.all([
       tableExists('franchise_locations'),
       tableExists('helper_profiles'),
@@ -200,13 +273,53 @@ exports.getTerritoryStats = async (req, res) => {
     // disjunct that could never match; it is gone. The predicate is a
     // function of the location/job aliases so the per-location query
     // can reuse it for the earlier-location guard (G12-D2, D-1922).
+    //
+    // G12R-B4: a same-named city in another region or country is not
+    // this location. When both sides carry a region/state or a country,
+    // a mismatch vetoes the match (fail closed). Legacy nulls and empty
+    // strings never veto: the row predates the field, so the city match
+    // stands alone, explicitly. Two legacy form mismatches also do not
+    // veto, because the stored data mixes forms for the same place: a
+    // non-US 2-letter region code against a full region name (US state
+    // code/name pairs canonicalize above, so 'TX' vs 'Texas' matches
+    // and 'Texas' vs 'OK' vetoes) and a free-text job country with no
+    // ISO code against the location's CHAR(2) country.
     const locationJobPredicateFor = (loc, job) => `
       (
-        (${loc}.city IS NOT NULL AND ${job}.location_city IS NOT NULL
-         AND LOWER(${job}.location_city) = LOWER(${loc}.city))
-        OR
-        (${loc}.city IS NULL AND ${loc}.region IS NOT NULL AND ${job}.location_state IS NOT NULL
-         AND LOWER(${job}.location_state) = LOWER(${loc}.region))
+        (
+          (${loc}.city IS NOT NULL AND ${job}.location_city IS NOT NULL
+           AND LOWER(${job}.location_city) = LOWER(${loc}.city))
+          OR
+          (${loc}.city IS NULL AND ${loc}.region IS NOT NULL AND ${job}.location_state IS NOT NULL
+           AND ${regionCanonSql(`${job}.location_state`)} = ${regionCanonSql(`${loc}.region`)})
+        )
+        AND (
+          NULLIF(BTRIM(${loc}.region), '') IS NULL
+          OR NULLIF(BTRIM(${job}.location_state), '') IS NULL
+          OR ${regionCanonSql(`${job}.location_state`)} = ${regionCanonSql(`${loc}.region`)}
+          OR ((LENGTH(BTRIM(${loc}.region)) = 2) <> (LENGTH(BTRIM(${job}.location_state)) = 2)
+              AND UPPER(BTRIM(${loc}.region)) NOT IN (${US_STATE_CODES_SQL})
+              AND UPPER(BTRIM(${job}.location_state)) NOT IN (${US_STATE_CODES_SQL}))
+        )
+        AND (
+          NULLIF(BTRIM(${loc}.country), '') IS NULL
+          OR COALESCE(
+               NULLIF(BTRIM(${job}.location_country_code), ''),
+               CASE WHEN BTRIM(COALESCE(${job}.location_country, '')) ~ '^[A-Za-z]{2}$'
+                    THEN UPPER(BTRIM(${job}.location_country)) END
+             ) IS NULL
+          OR UPPER(BTRIM(${loc}.country)) = COALESCE(
+               NULLIF(BTRIM(${job}.location_country_code), ''),
+               CASE WHEN BTRIM(COALESCE(${job}.location_country, '')) ~ '^[A-Za-z]{2}$'
+                    THEN UPPER(BTRIM(${job}.location_country)) END
+             )
+          OR (UPPER(BTRIM(${loc}.country)) IN ('GB', 'UK')
+              AND COALESCE(
+                    NULLIF(BTRIM(${job}.location_country_code), ''),
+                    CASE WHEN BTRIM(COALESCE(${job}.location_country, '')) ~ '^[A-Za-z]{2}$'
+                         THEN UPPER(BTRIM(${job}.location_country)) END
+                  ) IN ('GB', 'UK'))
+        )
       )
     `;
     const locationJobPredicate = locationJobPredicateFor('fl', 'j');
@@ -276,11 +389,14 @@ exports.getTerritoryStats = async (req, res) => {
       // sees which location earned what instead of a single city number.
       // G12-D2 (D-1922): a job belongs to exactly one location. The
       // city match is shared by every location in that city, so the
-      // lateral join attributes a job to the earliest-created matching
-      // location (created_at, then id as the deterministic tie-break);
-      // a later location in the same city does not recount it. The
-      // territory total still counts each job once via EXISTS, so the
+      // lateral join attributes a job to one matching location; a later
+      // location in the same city does not recount it. The territory
+      // total still counts each job once via EXISTS, so the
       // per-location rows now sum to the total instead of above it.
+      // G12R-B4: a launched location wins attribution over a planned
+      // one in the same city (the work happened where the doors are
+      // open); within the same launch state the earliest-created
+      // location wins (created_at, then id as the tie-break).
       const perLocation = await trackedQuery('jobs', `
         SELECT fl.id AS location_id,
                COUNT(j.id) FILTER (WHERE j.created_at >= now() - interval '30 days') AS posted_30d,
@@ -296,7 +412,13 @@ exports.getTerritoryStats = async (req, res) => {
                  SELECT 1 FROM franchise_locations fl2
                   WHERE fl2.application_id = $1
                     AND ${locationJobPredicateFor('fl2', 'j2')}
-                    AND (fl2.created_at, fl2.id) < (fl.created_at, fl.id)
+                    AND (
+                      (CASE WHEN fl2.status = 'launched' THEN 0 ELSE 1 END,
+                       fl2.created_at, fl2.id)
+                      <
+                      (CASE WHEN fl.status = 'launched' THEN 0 ELSE 1 END,
+                       fl.created_at, fl.id)
+                    )
                )
           ) j ON true
          WHERE fl.application_id = $1
@@ -318,28 +440,25 @@ exports.getTerritoryStats = async (req, res) => {
     }
 
     // ── Revenue (linked business, 30d) ───────────────────────────
-    // Currency-scoped (default USD): previously all currencies were summed
-    // as dollars. The caller selects via ?currency=; the response names the
-    // currency so the tile cannot be read as dollars when it is not.
-    const { currency: revenueCurrency, error: revenueCurrencyError } = parseTerritoryCurrency(req.query);
+    // Currency-scoped: previously all currencies were summed as
+    // dollars. The caller selects via ?currency=; without it the
+    // scope is the agreement currency, else the first available
+    // ledger currency (G12R-B11, global-first: no USD default). The
+    // response names the currency so the tile cannot be read as
+    // dollars when it is not. With no agreement currency and no
+    // ledger rows there is no currency to name: revenue stays 0 and
+    // revenue_currency_code is null rather than an assumed USD.
+    const { currency: requestedCurrency, error: revenueCurrencyError } = parseTerritoryCurrency(req.query);
     if (revenueCurrencyError) {
       return res.status(400).json({ error: revenueCurrencyError });
     }
     let revenue_30d_cents = 0, revenue_total_cents = 0;
     let available_revenue_currencies = [];
+    let revenueCurrency = requestedCurrency;
     if (hasLedger && appRow.linked_business_id) {
-      const [rv] = await trackedQuery('revenue', `
-        SELECT
-          COALESCE(SUM(amount_cents) FILTER (WHERE amount_cents > 0 AND created_at >= now() - interval '30 days'), 0) AS rev_30d,
-          COALESCE(SUM(amount_cents) FILTER (WHERE amount_cents > 0), 0)                                               AS rev_total
-        FROM platform_ledger
-        WHERE reference_id = $1 AND UPPER(currency) = UPPER($2)
-      `, [appRow.linked_business_id, revenueCurrency]);
-      revenue_30d_cents   = safeInt(rv?.rev_30d);
-      revenue_total_cents = safeInt(rv?.rev_total);
-      // Distinct ledger currencies for this business, so the page's currency
-      // selector offers real options instead of guessing. Fail-open: an
-      // empty list just leaves the selector on the USD default.
+      // Distinct ledger currencies for this business, so the page's
+      // currency selector offers real options instead of guessing,
+      // and so an unscoped request can fall back to a real currency.
       const currencyRows = await trackedQuery('revenue', `
         SELECT DISTINCT UPPER(currency) AS currency
           FROM platform_ledger
@@ -347,8 +466,39 @@ exports.getTerritoryStats = async (req, res) => {
          ORDER BY currency ASC
       `, [appRow.linked_business_id]);
       available_revenue_currencies = currencyRows
-        .map((row) => String(row?.currency || '').toUpperCase())
-        .filter((code) => /^[A-Z]{3}$/.test(code));
+        .map((row) => validCurrencyCode(row?.currency))
+        .filter(Boolean);
+      if (!revenueCurrency && hasAgreements) {
+        // Peek at the agreement currency for the default scope only.
+        // safeQuery, not trackedQuery: a failed peek falls back to the
+        // first available currency and must not mark royalties
+        // unavailable; the royalties block below tracks its own read.
+        const [agreementCurrency] = await safeQuery(`
+          SELECT currency FROM franchise_agreements WHERE application_id = $1
+        `, [appRow.id]);
+        revenueCurrency = validCurrencyCode(agreementCurrency?.currency)?.toLowerCase() || null;
+      }
+      if (!revenueCurrency) {
+        revenueCurrency = available_revenue_currencies[0]?.toLowerCase() || null;
+      }
+      if (revenueCurrency) {
+        const [rv] = await trackedQuery('revenue', `
+          SELECT
+            COALESCE(SUM(amount_cents) FILTER (WHERE amount_cents > 0 AND created_at >= now() - interval '30 days'), 0) AS rev_30d,
+            COALESCE(SUM(amount_cents) FILTER (WHERE amount_cents > 0), 0)                                               AS rev_total
+          FROM platform_ledger
+          WHERE reference_id = $1 AND UPPER(currency) = UPPER($2)
+        `, [appRow.linked_business_id, revenueCurrency]);
+        revenue_30d_cents   = safeInt(rv?.rev_30d);
+        revenue_total_cents = safeInt(rv?.rev_total);
+      }
+    } else if (!revenueCurrency && hasAgreements) {
+      // No ledger scope to read, but the response can still name the
+      // agreement currency the territory operates in.
+      const [agreementCurrency] = await safeQuery(`
+        SELECT currency FROM franchise_agreements WHERE application_id = $1
+      `, [appRow.id]);
+      revenueCurrency = validCurrencyCode(agreementCurrency?.currency)?.toLowerCase() || null;
     }
 
     // ── Royalties and marketing fees (read-only) ─────────────────
@@ -408,7 +558,7 @@ exports.getTerritoryStats = async (req, res) => {
           royalty_total_cents,
           marketing_fee_30d_cents,
           marketing_fee_total_cents: safeInt(agreement.marketing_fee_accrued_cents),
-          currency_code: String(agreement.currency || 'USD').toUpperCase(),
+          currency_code: validCurrencyCode(agreement.currency),
         };
       }
     }
@@ -447,7 +597,7 @@ exports.getTerritoryStats = async (req, res) => {
         completion_rate,
         revenue_30d_cents,
         revenue_total_cents,
-        revenue_currency_code: revenueCurrency.toUpperCase(),
+        revenue_currency_code: revenueCurrency ? revenueCurrency.toUpperCase() : null,
         available_revenue_currencies,
       },
       // G12-B4 (D-648): per-location job rows, this territory's royalty
