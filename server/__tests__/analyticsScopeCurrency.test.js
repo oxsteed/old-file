@@ -203,12 +203,17 @@ describe('(d) getFinancials rows currency filter', () => {
 describe('(c) franchise territory revenue currency', () => {
   const franchiseCtrl = require('../controllers/franchiseTerritoryController');
 
+  let agreementCurrency = null;
+
   function mockTerritoryQueries() {
     db.query.mockImplementation(async (text, params) => {
       const sql = String(text);
       if (sql.includes('information_schema')) return { rows: [{ '?column?': 1 }] };
       if (sql.includes('FROM franchise_applications')) {
         return { rows: [{ id: 1, desired_country: 'US', desired_region: 'OH', desired_city: 'Springfield', status: 'launched', agreement_status: 'signed', training_status: 'done', launch_readiness_status: 'ready', linked_business_id: 42, desired_brand_name: 'Test', current_company_name: 'Test', checklist_done: 1, checklist_all: 1 }] };
+      }
+      if (sql.includes('FROM franchise_agreements')) {
+        return { rows: agreementCurrency ? [{ currency: agreementCurrency }] : [] };
       }
       // Branch the ledger mock by bound currency, like the real table:
       // linked_business_id=42 holds USD and EUR rows that must never mix.
@@ -244,15 +249,18 @@ describe('(c) franchise territory revenue currency', () => {
     expect(revCall[1]).toEqual([42, 'eur']);
   });
 
-  test('default currency is USD and invalid currency fails closed 400', async () => {
+  test('default currency is the first available, never an assumed USD, and invalid currency fails closed 400', async () => {
+    agreementCurrency = null;
     mockTerritoryQueries();
     const req = { user: { id: 5 }, query: {} };
     const res = mockRes();
     await franchiseCtrl.getTerritoryStats(req, res);
     const body = res.json.mock.calls[0][0];
-    expect(body.territory_kpis.revenue_currency_code).toBe('USD');
-    expect(body.territory_kpis.revenue_30d_cents).toBe(10000);
-    expect(body.territory_kpis.revenue_total_cents).toBe(40000);
+    // No agreement currency on file: the first available ledger
+    // currency (EUR in this fixture) scopes the revenue, not USD.
+    expect(body.territory_kpis.revenue_currency_code).toBe('EUR');
+    expect(body.territory_kpis.revenue_30d_cents).toBe(20000);
+    expect(body.territory_kpis.revenue_total_cents).toBe(70000);
     const callsBeforeInvalid = revenueCalls().length;
     const res2 = mockRes();
     await franchiseCtrl.getTerritoryStats({ user: { id: 5 }, query: { currency: 'xx' } }, res2);
@@ -264,5 +272,16 @@ describe('(c) franchise territory revenue currency', () => {
     await franchiseCtrl.getTerritoryStats({ user: { id: 5 }, query: { currency: 'USDD' } }, res3);
     expect(res3.status).toHaveBeenCalledWith(400);
     expect(revenueCalls().length).toBe(callsBeforeInvalid);
+  });
+
+  test('default currency prefers the agreement currency over the first available', async () => {
+    agreementCurrency = 'USD';
+    mockTerritoryQueries();
+    const res = mockRes();
+    await franchiseCtrl.getTerritoryStats({ user: { id: 5 }, query: {} }, res);
+    const body = res.json.mock.calls[0][0];
+    expect(body.territory_kpis.revenue_currency_code).toBe('USD');
+    expect(body.territory_kpis.revenue_30d_cents).toBe(10000);
+    agreementCurrency = null;
   });
 });

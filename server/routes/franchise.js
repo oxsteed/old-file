@@ -161,6 +161,7 @@ const {
   getHandoff,
   getHandoffAsAdmin,
   cancelHandoff,
+  acceptHandoff,
   cancelHandoffAsAdmin,
   reviewHandoffAsAdmin,
   listHandoffTransfers,
@@ -352,6 +353,7 @@ router.post('/my-applications/:id/handoffs', authenticate, rejectImpersonated, r
 router.get('/my-applications/:id/handoffs', authenticate, requireFranchiseEnabled, getHandoffs);
 router.get('/my-applications/:id/handoffs/:handoffId', authenticate, requireFranchiseEnabled, getHandoff);
 router.post('/my-applications/:id/handoffs/:handoffId/cancel', authenticate, rejectImpersonated, requireFranchiseEnabled, cancelHandoff);
+router.post('/my-applications/:id/handoffs/:handoffId/accept', authenticate, rejectImpersonated, requireFranchiseEnabled, acceptHandoff);
 router.get('/my-applications/:id/handoffs/:handoffId/transfers', authenticate, requireFranchiseEnabled, listHandoffTransfers);
 router.get('/my-applications/:id/contact-directory', authenticate, requireFranchiseEnabled, getContactDirectory);
 router.post('/my-applications/:id/contact-directory', authenticate, rejectImpersonated, requireFranchiseEnabled, createContactDirectoryEntry);

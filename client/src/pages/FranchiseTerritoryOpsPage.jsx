@@ -53,11 +53,15 @@ const ZERO_DECIMAL_CURRENCIES = new Set([
   'bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga',
   'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf',
 ]);
-const fmtCents = (c, currencyCode = 'USD') => {
+// G12R-B11 (global-first): no USD assumption anywhere in formatting. An
+// unknown or missing code renders the plain amount with no invented
+// currency symbol; a code Intl rejects renders as code text.
+const fmtCents = (c, currencyCode) => {
   const raw = String(currencyCode || '');
-  const code = /^[A-Za-z]{3}$/.test(raw) ? raw.toUpperCase() : 'USD';
-  const divisor = ZERO_DECIMAL_CURRENCIES.has(code.toLowerCase()) ? 1 : 100;
+  const code = /^[A-Za-z]{3}$/.test(raw) ? raw.toUpperCase() : null;
+  const divisor = code && ZERO_DECIMAL_CURRENCIES.has(code.toLowerCase()) ? 1 : 100;
   const major = (c ?? 0) / divisor;
+  if (!code) return major.toFixed(0);
   try {
     if (Math.abs(major) >= 1_000) {
       return new Intl.NumberFormat(undefined, {
@@ -68,7 +72,7 @@ const fmtCents = (c, currencyCode = 'USD') => {
       style: 'currency', currency: code, maximumFractionDigits: 0,
     }).format(major);
   } catch {
-    return `$${major.toFixed(0)}`;
+    return `${code} ${major.toFixed(0)}`;
   }
 };
 const fmt = (n) => (n ?? 0).toLocaleString();
@@ -161,18 +165,21 @@ export default function FranchiseTerritoryOpsPage() {
       .catch(() => { if (!cancelled) setApplications([]); });
     return () => { cancelled = true; };
   }, [territoryBlocked]);
-  // Revenue currency, default USD to match the server default. The selector
-  // is sent as ?currency= so operators outside the US stop seeing every
-  // revenue tile silently converted to dollars by the USD default.
-  const [currency, setCurrency] = useState('USD');
+  // G12R-B11 (global-first): no client-side currency default. Empty means
+  // "not picked yet": the request omits ?currency= and the server scopes
+  // revenue to the agreement currency, else the first available ledger
+  // currency, and names it in the response for the selector below.
+  const [currency, setCurrency] = useState('');
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const appParam = selectedApplicationId ? `&application_id=${selectedApplicationId}` : '';
+      const currencyParam = currency ? `currency=${currency.toLowerCase()}` : '';
+      const statsQuery = [currencyParam, appParam.replace(/^&/, '')].filter(Boolean).join('&');
       const helpersQuery = selectedApplicationId ? `?application_id=${selectedApplicationId}` : '';
       const [sRes, hRes] = await Promise.all([
-        api.get(`/franchise/territory-stats?currency=${currency.toLowerCase()}${appParam}`),
+        api.get(`/franchise/territory-stats${statsQuery ? `?${statsQuery}` : ''}`),
         api.get(`/franchise/territory-helpers${helpersQuery}`),
       ]);
       setStats(sRes.data);
@@ -911,7 +918,7 @@ export default function FranchiseTerritoryOpsPage() {
   const locations = stats?.locations ?? [];
   const unavailableSources = new Set(stats?.data_unavailable ?? []);
   const isUnavailable = (source) => unavailableSources.has(source);
-  const royaltyCurrencyCode = royalties?.currency_code || 'USD';
+  const royaltyCurrencyCode = royalties?.currency_code || '';
   const royaltyRate = royalties?.royalty_bps == null
     ? '—' : (royalties.royalty_bps / 100).toFixed(1);
   const marketingFeeRate = royalties?.marketing_fee_bps == null
@@ -919,8 +926,9 @@ export default function FranchiseTerritoryOpsPage() {
   // The currency the server actually scoped the revenue to; falls back to
   // the selected currency while loading or if an older response omits it.
   const revenueCurrencyCode = kpis.revenue_currency_code || currency;
+  // G12R-B11: selector options are the currencies the server actually
+  // holds for this territory, never a hardcoded USD entry.
   const currencyOptions = [...new Set([
-    'USD',
     ...(kpis.available_revenue_currencies ?? []),
     revenueCurrencyCode,
   ])].filter((code) => /^[A-Z]{3}$/.test(code));
@@ -1006,6 +1014,14 @@ export default function FranchiseTerritoryOpsPage() {
               </div>
               <h1 className="text-2xl font-bold">{t('franchiseTerritoryPage.header.title')}</h1>
             </div>
+            <div className="flex items-center gap-2">
+            <Link
+              to="/franchise/my-locations"
+              className="self-start flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-800 bg-gray-900 text-gray-400 hover:text-white text-sm transition"
+            >
+              <MapPin size={14} />
+              {t('dashboards.franchise.myLocationsTitle')}
+            </Link>
             <button
               onClick={load}
               className="self-start flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-800 bg-gray-900 text-gray-400 hover:text-white text-sm transition" data-track="ui.35001a967e.1"
@@ -1013,6 +1029,7 @@ export default function FranchiseTerritoryOpsPage() {
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
               {t('franchiseTerritoryPage.actions.refresh')}
             </button>
+            </div>
           </div>
 
           {error && (
@@ -1061,13 +1078,14 @@ export default function FranchiseTerritoryOpsPage() {
                 </select>
               </div>
             )}
+            {currencyOptions.length > 0 && (
             <div className="flex items-center gap-2">
             <label htmlFor="territory-revenue-currency" className="text-xs text-gray-400">
               {t('franchiseTerritoryPage.currency.label')}
             </label>
             <select
               id="territory-revenue-currency"
-              value={currency}
+              value={currency || revenueCurrencyCode}
               onChange={(e) => setCurrency(e.target.value)}
               className="rounded-xl border border-gray-800 bg-gray-900 px-2.5 py-1.5 text-sm text-white"
             >
@@ -1076,6 +1094,7 @@ export default function FranchiseTerritoryOpsPage() {
               ))}
             </select>
             </div>
+            )}
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
             <KpiTile icon={Users}      label={t('franchiseTerritoryPage.kpis.helpers')} loading={loading}
@@ -1087,7 +1106,7 @@ export default function FranchiseTerritoryOpsPage() {
             <KpiTile icon={CheckCircle2} label={t('franchiseTerritoryPage.kpis.completionRate')}    loading={loading}
               value={isUnavailable('jobs') ? '—' : pct(kpis.completion_rate)} sub={isUnavailable('jobs') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : t('franchiseTerritoryPage.kpis.completedJobs30d', { count: fmt(kpis.jobs_completed) })} accent="emerald" />
             <KpiTile icon={DollarSign} label={t('franchiseTerritoryPage.kpis.revenue')}        loading={loading}
-              value={isUnavailable('revenue') ? '—' : fmtCents(kpis.revenue_30d_cents, revenueCurrencyCode)} sub={isUnavailable('revenue') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : `${t('franchiseTerritoryPage.kpis.revenueTotal', { amount: fmtCents(kpis.revenue_total_cents, revenueCurrencyCode) })} (${revenueCurrencyCode})`} accent="purple" />
+              value={isUnavailable('revenue') ? '—' : fmtCents(kpis.revenue_30d_cents, revenueCurrencyCode)} sub={isUnavailable('revenue') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : `${t('franchiseTerritoryPage.kpis.revenueTotal', { amount: fmtCents(kpis.revenue_total_cents, revenueCurrencyCode) })}${revenueCurrencyCode ? ` (${revenueCurrencyCode})` : ''}`} accent="purple" />
             <KpiTile icon={ShieldCheck} label={t('franchiseTerritoryPage.kpis.compliance')}          loading={loading}
               value={pct(app.compliance_pct)} sub={t('franchiseTerritoryPage.compliance.stepsComplete', {
                 done: app.checklist_done ?? 0,
