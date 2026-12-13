@@ -5,9 +5,11 @@
  *
  * Every route is authenticated and gated server-side on INVEST_ENABLED
  * (default on); commitment, close, proceeds, and distribution writes
- * additionally require INVEST_COMMITMENTS_ENABLED (default off, the live
- * commitment gate). No live commitment is possible while that gate is
- * off, regardless of UI state.
+ * additionally require INVEST_COMMITMENTS_ENABLED (also default on
+ * since D-752, the live commitment gate; see
+ * server/services/invest/flags.js). No live commitment is possible
+ * while either gate is turned off (env var or access registry),
+ * regardless of UI state.
  *
  * Reviewer routes use the platform pattern (requireAdmin + requirePermission)
  * with a separate permission per authority, so no single grant authorizes

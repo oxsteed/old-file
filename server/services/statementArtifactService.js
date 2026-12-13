@@ -436,7 +436,7 @@ async function getDownloadStream({ artifactId, actor, storage = defaultStorage }
 // Short-lived, scoped signed URL for an authorized download. Never mints a
 // permanent link and never uses the public-URL path. The TTL is returned so
 // callers can communicate expiry honestly.
-async function createSignedUrl({ artifactId, actor, ttlSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS, storage = defaultStorage }) {
+async function createSignedUrl({ artifactId, actor, ttlSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS, maxExpiresAt = null, storage = defaultStorage }) {
   if (!UUID_PATTERN.test(String(artifactId || ''))) {
     throw new AppError('Invalid statement artifact id', 400, 'statement_artifact_invalid_input');
   }
@@ -447,7 +447,25 @@ async function createSignedUrl({ artifactId, actor, ttlSeconds = DEFAULT_SIGNED_
       'statement_signed_url_unavailable',
     );
   }
-  const ttl = Math.min(MAX_SIGNED_URL_TTL_SECONDS, Math.max(MIN_SIGNED_URL_TTL_SECONDS, Number(ttlSeconds) || DEFAULT_SIGNED_URL_TTL_SECONDS));
+  let ttl = Math.min(MAX_SIGNED_URL_TTL_SECONDS, Math.max(MIN_SIGNED_URL_TTL_SECONDS, Number(ttlSeconds) || DEFAULT_SIGNED_URL_TTL_SECONDS));
+  // G14-A6 (D-2095): a caller bound to a grant passes its expiry as a hard
+  // cap. The cap wins over the 60s floor (a link must never outlive the
+  // grant), and an already-passed cap fails closed with no mint. The cap
+  // is re-checked at signing time below, after the read-back, so slow
+  // verification cannot push the link past it either.
+  const capMs = maxExpiresAt == null ? null : new Date(maxExpiresAt).getTime();
+  if (capMs !== null && !Number.isFinite(capMs)) {
+    throw new AppError('Signed URL expiry cap is invalid', 400, 'statement_signed_url_cap_invalid');
+  }
+  const cappedTtl = () => {
+    if (capMs === null) return ttl;
+    const remaining = Math.floor((capMs - Date.now()) / 1000);
+    if (remaining < 1) {
+      throw new AppError('The access grant for this download has expired', 403, 'statement_signed_url_grant_expired');
+    }
+    return Math.min(ttl, remaining);
+  };
+  ttl = cappedTtl();
   const client = await pool.connect();
   try {
     const row = await requireReadyArtifact(client, artifactId);
@@ -456,6 +474,7 @@ async function createSignedUrl({ artifactId, actor, ttlSeconds = DEFAULT_SIGNED_
     if (!verified || verified.bytes.length !== Number(row.byte_length) || verified.hash !== row.sha256) {
       throw new AppError('Statement original failed verification', 502, 'statement_artifact_verification_failed');
     }
+    ttl = cappedTtl();
     const url = await storage.getSignedDownloadUrl(row.object_key, ttl);
     if (!url) {
       throw new AppError('Short-lived signed URLs are not supported by the configured storage provider', 503, 'statement_signed_url_unavailable');

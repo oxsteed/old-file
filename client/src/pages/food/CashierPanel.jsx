@@ -25,6 +25,11 @@ import {
   downloadCashierReconciliationExport,
 } from "../../restaurantScreens/api";
 import LocationReconciliationSection from "../../components/credit/LocationReconciliationSection";
+import {
+  isStaffSessionRequired,
+  staffSessionErrorCode,
+  withStaffPinRetry,
+} from "../../utils/cashierStaffPin";
 
 function TransactionRow({ transaction: tx, t }) {
   return (
@@ -79,27 +84,109 @@ export default function CashierPanel({
   const [signingIn, setSigningIn] = useState(false);
   const [staffError, setStaffError] = useState(null);
 
+  // D-2094: PIN prompt for an action the server refused with a
+  // staff-session 401 (missing or expired session). The prompt PIN
+  // lives only in this state, is cleared on submit, cancel, close,
+  // and unmount, and is never stored or logged; only the session
+  // token the server returns is kept, as with the inline sign-in.
+  const [pinPromptOpen, setPinPromptOpen] = useState(false);
+  const [pinPromptPin, setPinPromptPin] = useState("");
+  const [pinPromptError, setPinPromptError] = useState(null);
+  const [pinPromptSubmitting, setPinPromptSubmitting] = useState(false);
+  const pinPromptRef = useRef(null);
+
+  const staffPinErrorKey = (err) => {
+    const code = staffSessionErrorCode(err);
+    if (code === "pin_locked") return "staffPinLocked";
+    if (code === "staff_not_member") return "staffPinNotMember";
+    return "staffInvalidPin";
+  };
+
+  const signInWithPin = async (pin) => {
+    const data = await createDeviceStaffSession(restaurantId, device, pin);
+    const next = {
+      token: data?.token || data?.sessionToken || data?.staffSession?.token || null,
+      expiresAt: data?.expiresAt || data?.staffSession?.expiresAt || null,
+      staff: data?.staff || data?.staffSession?.staff || null,
+    };
+    if (!next.token || !next.expiresAt) throw new Error("staff_session");
+    saveKioskStaffSession(device, next);
+    setStaffSession(next);
+    return next;
+  };
+
   const handleStaffSignIn = async () => {
     if (!staffPin || signingIn) return;
     setSigningIn(true);
     setStaffError(null);
     try {
-      const data = await createDeviceStaffSession(restaurantId, device, staffPin);
-      const next = {
-        token: data?.token || data?.sessionToken || data?.staffSession?.token || null,
-        expiresAt: data?.expiresAt || data?.staffSession?.expiresAt || null,
-        staff: data?.staff || data?.staffSession?.staff || null,
-      };
-      if (!next.token || !next.expiresAt) throw new Error("staff_session");
-      saveKioskStaffSession(device, next);
-      setStaffSession(next);
-      setStaffPin("");
-    } catch {
-      if (mountedRef.current) setStaffError("staffInvalidPin");
+      await signInWithPin(staffPin);
+    } catch (err) {
+      if (mountedRef.current) setStaffError(staffPinErrorKey(err));
     } finally {
+      setStaffPin("");
       if (mountedRef.current) setSigningIn(false);
     }
   };
+
+  const closePinPrompt = (token) => {
+    const pending = pinPromptRef.current;
+    pinPromptRef.current = null;
+    setPinPromptOpen(false);
+    setPinPromptPin("");
+    setPinPromptError(null);
+    setPinPromptSubmitting(false);
+    pending?.resolve(token || null);
+  };
+
+  // Ask for the PIN once; concurrent actions share the same prompt.
+  // The stale session is dropped first so the inline sign-in state
+  // and the stored token agree with the server refusal.
+  const promptForStaffToken = () => {
+    if (pinPromptRef.current) return pinPromptRef.current.promise;
+    saveKioskStaffSession(device, null);
+    setStaffSession(null);
+    setPinPromptPin("");
+    setPinPromptError(null);
+    setPinPromptOpen(true);
+    let resolve;
+    const promise = new Promise((res) => { resolve = res; });
+    pinPromptRef.current = { promise, resolve };
+    return promise;
+  };
+
+  const submitPinPrompt = async () => {
+    if (!pinPromptPin || pinPromptSubmitting) return;
+    setPinPromptSubmitting(true);
+    setPinPromptError(null);
+    try {
+      const session = await signInWithPin(pinPromptPin);
+      closePinPrompt(session.token);
+    } catch (err) {
+      if (mountedRef.current) {
+        setPinPromptError(staffPinErrorKey(err));
+        setPinPromptPin("");
+        setPinPromptSubmitting(false);
+      }
+    }
+  };
+
+  // Run a cashier action; on a staff-session 401 prompt for the PIN
+  // and retry once with the fresh token (see utils/cashierStaffPin).
+  const runWithPinRetry = (run) => withStaffPinRetry(run, promptForStaffToken, staffSession?.token);
+
+  // Closing the panel clears any entered PIN and cancels a pending
+  // prompt so no action retries behind the user.
+  const handleClose = () => {
+    setStaffPin("");
+    closePinPrompt(null);
+    onClose();
+  };
+  useEffect(() => () => {
+    const pending = pinPromptRef.current;
+    pinPromptRef.current = null;
+    pending?.resolve(null);
+  }, []);
 
   const handleStaffLock = () => {
     saveKioskStaffSession(device, null);
@@ -108,15 +195,16 @@ export default function CashierPanel({
     setStaffError(null);
   };
 
-  // A 401 on a shift write means the staff session expired or was ended
-  // elsewhere: drop it so the PIN form comes back instead of retrying.
-  const clearStaffSessionOnUnauthorized = (err) => {
+  // D-2094: a staff-session 401 that survives the PIN prompt (the
+  // cashier cancelled, or the retry was refused again) drops the
+  // stale session and says why, instead of failing silently with
+  // the PIN form hidden behind a session the server rejected.
+  const shiftErrorKeyFor = (err) => {
     if (err?.response?.status === 401) {
       saveKioskStaffSession(device, null);
       setStaffSession(null);
-      return true;
     }
-    return false;
+    return isStaffSessionRequired(err) ? "staffSessionRequired" : "error";
   };
 
   const parseCashToCents = (value) => {
@@ -133,16 +221,16 @@ export default function CashierPanel({
     setClosingShift(true);
     setShiftError(null);
     try {
-      const result = await closeCashierShift(restaurantId, device, shift.id, {
+      const result = await runWithPinRetry((staffSessionToken) => closeCashierShift(restaurantId, device, shift.id, {
         physicalCashRemainingCents: parseCashToCents(physicalCash),
-      }, { staffSessionToken: staffSession?.token });
+      }, { staffSessionToken }));
       if (!mountedRef.current) return;
       setClosedShift(result);
       setPhysicalCash("");
       await loadCurrentShift();
     } catch (err) {
       if (mountedRef.current) {
-        if (!clearStaffSessionOnUnauthorized(err)) setShiftError("error");
+        setShiftError(shiftErrorKeyFor(err));
       }
     } finally {
       if (mountedRef.current) setClosingShift(false);
@@ -179,10 +267,10 @@ export default function CashierPanel({
     setOpeningShift(true);
     setShiftError(null);
     try {
-      const data = await openCashierShift(restaurantId, device, {
+      const data = await runWithPinRetry((staffSessionToken) => openCashierShift(restaurantId, device, {
         locationId: pickedLocationId ?? defaultLocationId,
         openingCashCents: parseCashToCents(openingCash),
-      }, { staffSessionToken: staffSession?.token });
+      }, { staffSessionToken }));
       if (mountedRef.current) {
         setShiftData({ shift: data.shift, summary: null });
         setOpeningCash("");
@@ -190,7 +278,7 @@ export default function CashierPanel({
       }
     } catch (err) {
       if (mountedRef.current) {
-        if (!clearStaffSessionOnUnauthorized(err)) setShiftError("error");
+        setShiftError(shiftErrorKeyFor(err));
       }
     } finally {
       if (mountedRef.current) setOpeningShift(false);
@@ -296,7 +384,7 @@ export default function CashierPanel({
           <button
             type="button"
             className="fd-btn fd-btn-secondary fd-btn-sm"
-            onClick={onClose}
+            onClick={handleClose}
             data-track="ui.e23c624842.12"
           >
             {t("cashier.close")}
@@ -527,10 +615,10 @@ export default function CashierPanel({
             fetchers={{
               getSummary: (params) => getCashierReconciliationSummary(restaurantId, device, params),
               listExceptions: (params) => listCashierReconciliationExceptions(restaurantId, device, params),
-              addAnnotation: (exceptionId, body) => addCashierReconciliationAnnotation(restaurantId, device, exceptionId, body, { staffSessionToken: staffSession?.token }),
+              addAnnotation: (exceptionId, body) => runWithPinRetry((staffSessionToken) => addCashierReconciliationAnnotation(restaurantId, device, exceptionId, body, { staffSessionToken })),
               getPeriodClose: (params) => getCashierPeriodClose(restaurantId, device, params),
-              recordPeriodClose: (params) => recordCashierPeriodClose(restaurantId, device, params, { staffSessionToken: staffSession?.token }),
-              downloadExport: (params) => downloadCashierReconciliationExport(restaurantId, device, params, { staffSessionToken: staffSession?.token }),
+              recordPeriodClose: (params) => runWithPinRetry((staffSessionToken) => recordCashierPeriodClose(restaurantId, device, params, { staffSessionToken })),
+              downloadExport: (params) => runWithPinRetry((staffSessionToken) => downloadCashierReconciliationExport(restaurantId, device, params, { staffSessionToken })),
             }}
             track={{
               refresh: "ui.e23c624842.21",
@@ -634,6 +722,60 @@ export default function CashierPanel({
           )}
         </section>
       </div>
+      {pinPromptOpen && (
+        <div
+          className="fd-modal-overlay"
+          role="presentation"
+          onClick={() => closePinPrompt(null)}
+          onKeyDown={(event) => { if (event.key === "Escape") closePinPrompt(null); }}
+        >
+          <div
+            className="fd-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="fd-cashier-pin-prompt-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="fd-cashier-pin-prompt-title">{t("cashier.staffPinPromptTitle")}</h3>
+            <p className="fd-cashier-note">{t("cashier.staffPinPromptBody")}</p>
+            <div className="fd-field">
+              <label htmlFor="fd-cashier-pin-prompt-pin">{t("cashier.staffPinLabel")}</label>
+              <input
+                id="fd-cashier-pin-prompt-pin"
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                autoFocus
+                value={pinPromptPin}
+                onChange={(event) => setPinPromptPin(event.target.value.replace(/\D/g, "").slice(0, 12))}
+                onKeyDown={(event) => { if (event.key === "Enter") submitPinPrompt(); }}
+                placeholder={t("cashier.staffPinPlaceholder")}
+              />
+            </div>
+            {pinPromptError && <p role="alert">{t(`cashier.${pinPromptError}`)}</p>}
+            <div className="fd-pos-modal-actions">
+              <button
+                type="button"
+                className="fd-btn fd-btn-secondary"
+                onClick={() => closePinPrompt(null)}
+                disabled={pinPromptSubmitting}
+                data-track-private
+              >
+                {t("cashier.staffPinPromptCancel")}
+              </button>
+              <button
+                type="button"
+                className="fd-btn"
+                onClick={submitPinPrompt}
+                disabled={pinPromptSubmitting || pinPromptPin.length < 4}
+                data-track-private
+              >
+                {t("cashier.staffPinPromptSubmit")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
