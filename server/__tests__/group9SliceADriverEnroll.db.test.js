@@ -526,7 +526,7 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
     expect(warnRow.fix).toBe('profile');
   });
 
-  test('451b (G9-A1): PATCH driver-profile updates capacity, insurance expiry, and the availability window, and keeps approval', async () => {
+  test('451b (G9-A1, D-2061): PATCH driver-profile updates capacity, insurance expiry, and the availability window, and material changes return approval to re-review', async () => {
     const driverId = await makeUser('helper', { defaultMode: 'helper' });
     await pool.query(
       `INSERT INTO delivery_driver_profiles
@@ -545,7 +545,9 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
       },
     });
     expect(next).not.toHaveBeenCalled();
-    expect(res.payload.profile.approved).toBe(true);
+    expect(res.payload.profile.approved).toBe(false);
+    expect(res.payload.pendingApproval).toBe(true);
+    expect(res.payload.approvalReset).toBe(true);
     expect(Number(res.payload.profile.max_payload_lbs)).toBe(900);
     expect(res.payload.profile.max_pieces).toBe(5);
     expect(res.payload.profile.fragile_supported).toBe(true);
@@ -744,6 +746,15 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
        VALUES ($1, TRUE, TRUE, 'car', 500, 40, 40, 40, '{}', '{"states":["OH"]}'::jsonb, TRUE, 1, NOW() + INTERVAL '90 days', TRUE)`,
       [driverId],
     );
+    // D-2062: claim binds the active vehicle; give one that fits so the
+    // profile pieces limit is the refusal under test.
+    const { rows: [vehicle] } = await pool.query(
+      `INSERT INTO delivery_vehicles (label, vehicle_type, max_payload_lbs, cargo_length_in, cargo_width_in, cargo_height_in,
+          equipment, max_pieces, fragile_supported, perishable_supported, insurance_acknowledged, service_area, owner_user_id)
+       VALUES ('Fixture Van', 'van', 500, 40, 40, 40, '{}', 10, TRUE, TRUE, TRUE, '{}', $1) RETURNING id`,
+      [driverId],
+    );
+    await pool.query('UPDATE delivery_driver_profiles SET active_vehicle_id = $2 WHERE user_id = $1', [driverId, vehicle.id]);
     const customerId = await makeUser('customer');
     const { rows: [job] } = await pool.query(
       `INSERT INTO delivery_jobs

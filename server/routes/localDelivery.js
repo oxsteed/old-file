@@ -18,8 +18,8 @@ const checkRestrictions = require('../middleware/checkRestrictions');
 const router = express.Router();
 router.use(authenticatedLimiter);
 
-router.post('/quote', requireAuth, controller.quote);
-router.post('/estimate', requireAuth, controller.estimate);
+router.post('/quote', requireAuth, rejectImpersonated, controller.quote);
+router.post('/estimate', requireAuth, rejectImpersonated, controller.estimate);
 // Signed-out instant estimate: strict per-IP limit, bot-check hook (off until
 // CAPTCHA_ENABLED), no auth, nothing stored.
 router.get('/public/captcha-config', generalLimiter, (_req, res) => {
@@ -27,7 +27,7 @@ router.get('/public/captcha-config', generalLimiter, (_req, res) => {
   res.json({ success: true, captcha: captchaClientConfig() });
 });
 router.post('/public/estimate', deliveryPublicEstimateLimiter, verifyCaptcha, controller.publicEstimate);
-router.post('/jobs', requireAuth, controller.create);
+router.post('/jobs', requireAuth, rejectImpersonated, controller.create);
 router.get('/jobs', requireAuth, controller.list);
 router.get('/jobs/:id', requireAuth, controller.get);
 // Review P2-7-F07: checkout surfaces honor admin checkout restrictions.
@@ -131,7 +131,7 @@ router.get('/internal/jobs/:id', requireAuth, requireOperationsWorkspace, contro
 router.get('/internal/jobs/:id/handoffs', requireAuth, requireOperationsWorkspace, controller.internalHandoffs);
 router.get('/internal/handoffs', requireAuth, requireOperationsWorkspace, controller.internalDriverHandoffs);
 router.get('/internal/vehicles', requireAuth, requireOperationsWorkspace, controller.internalVehicles);
-router.post('/internal/vehicles', requireAuth, requireOperationsWorkspace, controller.createVehicle);
+router.post('/internal/vehicles', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.createVehicle);
 router.get('/internal/drivers', requireAuth, requireOperationsWorkspace, controller.internalDrivers);
 // D-1: driver approval is a two-operator decision and must be a real,
 // non-impersonated session so the two approvers are verifiably distinct.
@@ -159,41 +159,41 @@ router.post('/internal/driver-payouts/:payoutId/adjust', requireAuth, rejectImpe
 router.get('/internal/disputes', requireAuth, requireOperationsWorkspace, controller.listInternalDisputes);
 router.patch('/internal/disputes/:disputeId', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.resolveDispute);
 router.get('/internal/exceptions', requireAuth, requireOperationsWorkspace, controller.getInternalExceptions);
-router.post('/internal/jobs/:id/assign', requireAuth, requireOperationsWorkspace, controller.assignInternal);
-router.post('/internal/jobs/:id/release-marketplace', requireAuth, requireOperationsWorkspace, controller.releaseMarketplace);
+router.post('/internal/jobs/:id/assign', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.assignInternal);
+router.post('/internal/jobs/:id/release-marketplace', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.releaseMarketplace);
 // Group 9 partials Wave 2 Batch P (482, G9-B4, D-555): mid-route transfer
 // of a picked-up job to another internal driver.
-router.post('/internal/jobs/:id/transfer', requireAuth, requireOperationsWorkspace, controller.transferAssignment);
-router.patch('/internal/reschedule-requests/:requestId', requireAuth, requireOperationsWorkspace, controller.reviewReschedule);
-router.patch('/internal/returns/:returnId', requireAuth, requireOperationsWorkspace, controller.reviewReturn);
-router.patch('/internal/issues/:issueId/resolve', requireAuth, requireOperationsWorkspace, controller.resolveIssue);
+router.post('/internal/jobs/:id/transfer', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.transferAssignment);
+router.patch('/internal/reschedule-requests/:requestId', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.reviewReschedule);
+router.patch('/internal/returns/:returnId', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.reviewReturn);
+router.patch('/internal/issues/:issueId/resolve', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.resolveIssue);
 // Group 9 partials Wave 2 Batch O (475, G9-A11, D-548): ops reviews a
 // redelivery-attempt request on the internal route; the shipper uses
 // the participant route above. Same handler, same fail-closed checks.
-router.patch('/internal/redelivery-requests/:requestId', requireAuth, requireOperationsWorkspace, controller.reviewRedelivery);
+router.patch('/internal/redelivery-requests/:requestId', requireAuth, rejectImpersonated, requireOperationsWorkspace, controller.reviewRedelivery);
 
 // Customer tracking links: signed, expiring tokens for recipients without an
 // OxSteed account. Management endpoints are owner-or-ops; the public
 // tracking endpoint is unauthenticated (rate-limited, non-enumerable).
-router.post('/jobs/:id/tracking/links', requireAuth, trackingLinkController.create);
+router.post('/jobs/:id/tracking/links', requireAuth, rejectImpersonated, trackingLinkController.create);
 router.get('/jobs/:id/tracking/links', requireAuth, trackingLinkController.list);
-router.post('/jobs/:id/tracking/links/:linkId/revoke', requireAuth, trackingLinkController.revoke);
-router.post('/jobs/:id/tracking/links/:linkId/refresh', requireAuth, trackingLinkController.refresh);
+router.post('/jobs/:id/tracking/links/:linkId/revoke', requireAuth, rejectImpersonated, trackingLinkController.revoke);
+router.post('/jobs/:id/tracking/links/:linkId/refresh', requireAuth, rejectImpersonated, trackingLinkController.refresh);
 router.get('/jobs/:id/tracking/customer-state', requireAuth, trackingLinkController.customerState);
 router.get('/t/public/:token', generalLimiter, trackingLinkController.publicTrack);
 
 const trackingController = require('../controllers/deliveryTrackingController');
-router.post('/jobs/:id/tracking/consent', requireAuth, trackingController.grantConsent);
-router.delete('/jobs/:id/tracking/consent', requireAuth, trackingController.revokeConsent);
-router.post('/jobs/:id/tracking/start', requireAuth, trackingController.startTracking);
-router.post('/jobs/:id/tracking/pause', requireAuth, trackingController.pauseTracking);
-router.post('/jobs/:id/tracking/resume', requireAuth, trackingController.resumeTracking);
-router.post('/jobs/:id/tracking/stop', requireAuth, trackingController.stopTracking);
-router.post('/jobs/:id/tracking/locations', requireAuth, trackingController.ingestLocations);
-router.post('/jobs/:id/tracking/scans', requireAuth, trackingController.recordScan);
+router.post('/jobs/:id/tracking/consent', requireAuth, rejectImpersonated, trackingController.grantConsent);
+router.delete('/jobs/:id/tracking/consent', requireAuth, rejectImpersonated, trackingController.revokeConsent);
+router.post('/jobs/:id/tracking/start', requireAuth, rejectImpersonated, trackingController.startTracking);
+router.post('/jobs/:id/tracking/pause', requireAuth, rejectImpersonated, trackingController.pauseTracking);
+router.post('/jobs/:id/tracking/resume', requireAuth, rejectImpersonated, trackingController.resumeTracking);
+router.post('/jobs/:id/tracking/stop', requireAuth, rejectImpersonated, trackingController.stopTracking);
+router.post('/jobs/:id/tracking/locations', requireAuth, rejectImpersonated, trackingController.ingestLocations);
+router.post('/jobs/:id/tracking/scans', requireAuth, rejectImpersonated, trackingController.recordScan);
 router.get('/jobs/:id/tracking/scans', requireAuth, trackingController.listScans);
 router.get('/jobs/:id/tracking/status', requireAuth, trackingController.getStatus);
-router.post('/tracking/devices', requireAuth, trackingController.registerDevice);
+router.post('/tracking/devices', requireAuth, rejectImpersonated, trackingController.registerDevice);
 router.get('/tracking/devices', requireAuth, trackingController.listDevices);
 // Group 9 Slice G (item 499): device-change recovery. The driver
 // registers a new phone from the driver screens; the server moves
@@ -204,8 +204,8 @@ router.post('/tracking/devices/transfer', requireAuth, rejectImpersonated, track
 // report. The driver records the stranded queue counts from the
 // device being abandoned, before the revoke (DELETE below) lands.
 router.post('/tracking/devices/strands', requireAuth, rejectImpersonated, trackingController.reportDeviceStrands);
-router.patch('/tracking/devices/:deviceId', requireAuth, trackingController.updateDevice);
-router.delete('/tracking/devices/:deviceId', requireAuth, trackingController.updateDevice);
+router.patch('/tracking/devices/:deviceId', requireAuth, rejectImpersonated, trackingController.updateDevice);
+router.delete('/tracking/devices/:deviceId', requireAuth, rejectImpersonated, trackingController.updateDevice);
 
 // ── Delivery tracking: operations API (integration plan) ──
 router.get('/internal/jobs/:id/tracking/exact', requireAuth, requireOperationsWorkspace, trackingOpsController.getExactTracking);
@@ -214,15 +214,15 @@ router.get('/internal/tracking/review-queue', requireAuth, requireOperationsWork
 // reconcile queue for stranded device-transfer work, and the
 // per-row reconcile decision.
 router.get('/internal/tracking/device-strands', requireAuth, requireOperationsWorkspace, trackingOpsController.listDeviceStrands);
-router.post('/internal/tracking/device-strands/:strandId/reconcile', requireAuth, requireOperationsWorkspace, trackingOpsController.reconcileDeviceStrand);
-router.patch('/internal/tracking/points/:pointId', requireAuth, requireOperationsWorkspace, trackingOpsController.reviewPoint);
-router.post('/internal/telematics/connections', requireAuth, requireOperationsWorkspace, trackingOpsController.createTelematicsConnection);
+router.post('/internal/tracking/device-strands/:strandId/reconcile', requireAuth, rejectImpersonated, requireOperationsWorkspace, trackingOpsController.reconcileDeviceStrand);
+router.patch('/internal/tracking/points/:pointId', requireAuth, rejectImpersonated, requireOperationsWorkspace, trackingOpsController.reviewPoint);
+router.post('/internal/telematics/connections', requireAuth, rejectImpersonated, requireOperationsWorkspace, trackingOpsController.createTelematicsConnection);
 router.get('/internal/telematics/connections', requireAuth, requireOperationsWorkspace, trackingOpsController.listTelematicsConnections);
-router.post('/internal/telematics/connections/:id/pause', requireAuth, requireOperationsWorkspace, trackingOpsController.pauseTelematicsConnection);
-router.post('/internal/telematics/connections/:id/resume', requireAuth, requireOperationsWorkspace, trackingOpsController.resumeTelematicsConnection);
-router.post('/internal/telematics/connections/:id/revoke', requireAuth, requireOperationsWorkspace, trackingOpsController.revokeTelematicsConnection);
-router.post('/internal/telematics/connections/:id/reconcile', requireAuth, requireOperationsWorkspace, trackingOpsController.reconcileTelematicsConnection);
-router.post('/internal/tracking/eta/:id/refresh', requireAuth, requireOperationsWorkspace, trackingOpsController.refreshEta);
+router.post('/internal/telematics/connections/:id/pause', requireAuth, rejectImpersonated, requireOperationsWorkspace, trackingOpsController.pauseTelematicsConnection);
+router.post('/internal/telematics/connections/:id/resume', requireAuth, rejectImpersonated, requireOperationsWorkspace, trackingOpsController.resumeTelematicsConnection);
+router.post('/internal/telematics/connections/:id/revoke', requireAuth, rejectImpersonated, requireOperationsWorkspace, trackingOpsController.revokeTelematicsConnection);
+router.post('/internal/telematics/connections/:id/reconcile', requireAuth, rejectImpersonated, requireOperationsWorkspace, trackingOpsController.reconcileTelematicsConnection);
+router.post('/internal/tracking/eta/:id/refresh', requireAuth, rejectImpersonated, requireOperationsWorkspace, trackingOpsController.refreshEta);
 router.get('/internal/jobs/:id/tracking/geofences', requireAuth, requireOperationsWorkspace, trackingOpsController.getGeofences);
 router.get('/internal/jobs/:id/tracking/eta-history', requireAuth, requireOperationsWorkspace, trackingOpsController.getEtaHistory);
 

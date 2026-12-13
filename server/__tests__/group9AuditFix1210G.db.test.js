@@ -211,14 +211,34 @@ ddescribe('Group 9 audit fix 2026-12-10 slice G', () => {
     expect(new Date(res.payload.profile.available_from).getTime()).toBe(new Date(from).getTime());
   });
 
-  test('G9-N10: the assigned driver can skip a stop; the row stays and the skip is audited', async () => {
+  test('G9-N10: the assigned driver can skip an extra stop; core stops and reasonless skips refuse', async () => {
     const customerId = await makeUser('customer');
     const driverId = await makeUser('helper', { defaultMode: 'helper' });
     const job = await makeJob(customerId, { driverId, withStops: true });
-    const { rows: [stop] } = await pool.query(
+    const { rows: [coreStop] } = await pool.query(
       'SELECT * FROM delivery_job_stops WHERE delivery_job_id = $1 AND stop_type = $2',
       [job.id, 'dropoff'],
     );
+    // D-2060: the destination dropoff is a core stop and cannot be skipped.
+    const coreSkip = await call(localDelivery.skipStop, {
+      params: { id: String(job.id), stopId: String(coreStop.id) },
+      user: helperUser(driverId),
+      body: { reason: 'Recipient moved away' },
+    });
+    expect(coreSkip.next.error?.statusCode).toBe(409);
+    expect(coreSkip.next.error?.code).toBe('delivery_stop_core_unskippable');
+    const { rows: [stop] } = await pool.query(
+      `INSERT INTO delivery_job_stops (delivery_job_id, stop_order, stop_type, address, city, state, contact_name, contact_phone)
+       VALUES ($1, 3, 'dropoff', '3 Extra Way', 'Columbus', 'OH', 'Eve Extra', '5550103000') RETURNING *`,
+      [job.id],
+    );
+    const reasonless = await call(localDelivery.skipStop, {
+      params: { id: String(job.id), stopId: String(stop.id) },
+      user: helperUser(driverId),
+      body: {},
+    });
+    expect(reasonless.next.error?.statusCode).toBe(400);
+    expect(reasonless.next.error?.code).toBe('delivery_stop_skip_reason_required');
     const { res, next } = await call(localDelivery.skipStop, {
       params: { id: String(job.id), stopId: String(stop.id) },
       user: helperUser(driverId),
@@ -243,14 +263,14 @@ ddescribe('Group 9 audit fix 2026-12-10 slice G', () => {
     const again = await call(localDelivery.skipStop, {
       params: { id: String(job.id), stopId: String(stop.id) },
       user: helperUser(driverId),
-      body: {},
+      body: { reason: 'Still gone' },
     });
     expect(again.next.error?.statusCode).toBe(409);
 
     const shipper = await call(localDelivery.skipStop, {
       params: { id: String(job.id), stopId: String(stop.id) },
       user: customerUser(customerId),
-      body: {},
+      body: { reason: 'Shipper attempt' },
     });
     expect(shipper.next.error?.statusCode).toBe(403);
   });

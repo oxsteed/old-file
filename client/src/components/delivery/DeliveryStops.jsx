@@ -163,7 +163,9 @@ export default function DeliveryStops({ job, stops, warnings, isAssigned, isOwne
                   <button type="button" className="delivery-button delivery-button--primary" disabled={busy} onClick={() => onComplete(stop.id)} data-track="ui.68852bb3d7.2">
                     {t('delivery.driver.stopComplete')}
                   </button>
-                  {onSkip && (
+                  {/* D-2060: core pickup/dropoff stops are the job itself
+                    and cannot be skipped; only added stops offer skip. */}
+                  {onSkip && stop.is_core !== true && (
                     <button type="button" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => onSkip(stop.id)} data-track="ui.68852bb3d7.12">
                       {t('delivery.driver.stopSkip')}
                     </button>

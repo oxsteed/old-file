@@ -305,7 +305,12 @@ test('selfServeDriverOnboarding rejects non-helpers', async () => {
 });
 
 test('selfServeDriverOnboarding creates a pending-approval profile for helpers', async () => {
-  mockQuery.mockResolvedValueOnce({ rows: [{ user_id: USER_ID, approved: false, active: true }] });
+  // D-2061: onboarding reads the existing profile under lock first
+  // (BEGIN, SELECT ... FOR UPDATE, INSERT, COMMIT).
+  mockQuery
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [{ user_id: USER_ID, approved: false, active: true }] });
 
   const res = await request(buildApp({ id: USER_ID, default_mode: 'helper' }))
     .post('/api/delivery/driver-profile')
@@ -314,7 +319,7 @@ test('selfServeDriverOnboarding creates a pending-approval profile for helpers',
   expect(res.status).toBe(201);
   expect(res.body.success).toBe(true);
   expect(res.body.pendingApproval).toBe(true);
-  const insertCall = mockQuery.mock.calls[0];
+  const insertCall = mockQuery.mock.calls[2];
   expect(insertCall[0]).toMatch(/INSERT INTO delivery_driver_profiles/);
   expect(insertCall[1][0]).toBe(USER_ID);
 });

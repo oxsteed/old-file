@@ -69,6 +69,7 @@ function virtualStops(job) {
       window_end: job.pickup_window_end,
       status: delivered || pickedUp ? 'completed' : 'pending',
       completed_at: delivered ? job.delivered_at : pickedUp ? job.picked_up_at : null,
+      is_core: true,
       virtual: true,
     },
     {
@@ -89,6 +90,7 @@ function virtualStops(job) {
       window_end: job.delivery_window_end,
       status: delivered ? 'completed' : 'pending',
       completed_at: delivered ? job.delivered_at : null,
+      is_core: true,
       virtual: true,
     },
   ];
@@ -117,8 +119,8 @@ async function ensureJobStops(client, job) {
     await client.query(
       `INSERT INTO delivery_job_stops
          (delivery_job_id, stop_order, stop_type, address, city, state, country, lat, lng,
-          contact_name, contact_phone, instructions, window_start, window_end, status, completed_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+          contact_name, contact_phone, instructions, window_start, window_end, status, completed_at, is_core)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,TRUE)
        ON CONFLICT (delivery_job_id, stop_order) DO NOTHING`,
       [job.id, stop.stop_order, stop.stop_type, stop.address, stop.city, stop.state, stop.country,
         stop.lat, stop.lng, stop.contact_name, stop.contact_phone, stop.instructions,

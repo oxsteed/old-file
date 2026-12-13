@@ -112,6 +112,20 @@ async function deliverEvent(row) {
   if (event.eventType === 'delivery_assignment_replaced' && row.payload?.previousDriverUserId) {
     recipients.add(String(row.payload.previousDriverUserId));
   }
+  // D-2060: a skipped stop also reaches operations, not only the
+  // shipper. Ops means admins plus active operations-workspace
+  // credential holders, the same population the dispatch board admits.
+  if (event.eventType === 'delivery_stop_skipped') {
+    const { rows: ops } = await pool.query(
+      `SELECT u.id FROM users u
+        WHERE u.is_active = TRUE AND u.deleted_at IS NULL
+          AND (u.role IN ('admin', 'super_admin')
+            OR (u.logistics_role IN ('sourcing_operator', 'logistics_coordinator', 'warehouse_operator')
+                AND EXISTS (SELECT 1 FROM logistics_internal_access_credentials c
+                             WHERE c.user_id = u.id AND c.is_active = TRUE AND c.operations_enabled = TRUE)))`,
+    );
+    for (const op of ops) recipients.add(String(op.id));
+  }
   // The actor's other devices need invalidation, but not a push for their own
   // action. Stable eventId lets clients deduplicate at-least-once replay.
   if (row.consumer === 'notifications') recipients.delete(String(row.actor_user_id));
