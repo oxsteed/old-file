@@ -3467,6 +3467,7 @@
     "business": "Biznis",
     "settings": "Paramèt",
     "signOut": "Dekonekte",
+    "signOutConfirm": "Dekonekte sou OxSteed?",
     "signIn": "Konekte",
     "register": "Enskri",
     "howItWorks": "Kijan sa Mache",
@@ -8368,6 +8369,9 @@
     "draftSaveFailed": "Bouyon an pa t sove."
   },
   "jobDetail": {
+    "repostJob": "Reposte travay la",
+    "repostJobHelp": "Reposte l pou w ka resevwa òf ankò.",
+    "postingExpiredHelp": "Èd yo pa ka fè òf sou anons sa a ankò.",
     "customerConfirmsEscrow": "Sou travay ak peman pwoteje, se kliyan an ki konfime travay la fini, sa lage peman ou.",
     "openJobChat": "Voye mesaj sou travay sa a",
     "openChatFailed": "Nou pa t ka louvri chat travay la. Eseye ankò.",
@@ -27852,7 +27856,9 @@
         "none": "Pa gen konpetans pou kit sa a.",
         "save": "Sove konpetans",
         "clear": "Retire konpetans",
-        "saveFailed": "Konpetans lan pa t ka sove. Tanpri eseye ankò."
+        "saveFailed": "Konpetans lan pa t ka sove. Tanpri eseye ankò.",
+        "searching": "N ap chèche konpetans...",
+        "searchFailed": "Rechèch konpetans lan echwe. Tanpri eseye ankò."
       },
       "duplicateName": "Gen yon twous aktif ak non sa a deja pou pwogram sa a.",
       "statusFailed": "Pa t kapab chanje estati twous la. Eseye ankò.",
@@ -28021,7 +28027,7 @@
       "periodMonth": "Mwa peryòd la",
       "claimAll": "Reklame tout komisyon ki poko peye yo",
       "note": "Peman yo pase atravè Stripe. Asire fason peman ou an byen mete nan Anviwònman.",
-      "partialFulfillmentWarning": "Se sèlman pati ki akonpli nan chak lòd ki peye. Si yon founisè akonpli plis inite apre ou reklame, pati apre a pa peye nan peman sa a.",
+      "partialFulfillmentWarning": "Se sèlman pati ki akonpli nan chak lòd ki peye. Reklame kounye a fè w pèdi pati ki pa akonpli a pou tout tan: si yon founisè akonpli plis inite apre ou reklame, pati apre a pap janm peye.",
       "calculating": "Ap kalkile…",
       "table": {
         "period": "Peryòd",

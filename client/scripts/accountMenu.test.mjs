@@ -16,7 +16,7 @@ const disclosure = jsx.slice(jsx.indexOf('function AccountDisclosure'));
 test('sections are collapsed by default and single-open', () => {
   assert.match(disclosure, /const \[openSection, setOpenSection\] = useState\(null\)/);
   // Reopening the menu starts fully collapsed again.
-  assert.match(disclosure, /if \(!open\) setOpenSection\(null\)/);
+  assert.match(disclosure, /if \(!open\) \{ setOpenSection\(null\); setConfirmSignOut\(false\); \}/);
   // One state slot for the open section: opening one closes any other.
   assert.match(disclosure, /setOpenSection\(expanded \? null : id\)/);
   assert.match(disclosure, /aria-expanded=\{expanded\}/);
@@ -76,7 +76,7 @@ test('mobile menu is a bottom sheet with a drag handle', () => {
   assert.match(disclosure, /mobile \? createPortal\(panel, document\.body\) : panel/);
   assert.match(
     css,
-    /\.ox-nav-account-panel\.ox-acct-panel--sheet \{[^}]*position: fixed;[^}]*bottom: 0;[^}]*max-height: 88dvh;[^}]*border-radius: 22px 22px 0 0;/s,
+    /\.ox-nav-account-panel\.ox-acct-panel--sheet \{[^}]*position: fixed;[^}]*bottom: 0;[^}]*height: calc\(100dvh - 4\.5rem\);[^}]*max-height: calc\(100dvh - 4\.5rem\);[^}]*border-radius: 22px 22px 0 0;/s,
   );
   assert.match(css, /\.ox-acct-panel--sheet \.ox-acct-grab \{ display: block; \}/);
 });
@@ -134,11 +134,12 @@ test('every prior menu item is still present, in the same order', () => {
     'ox-acct-foot',
     't(settings.labelKey)',
     't(help.labelKey)',
+    '{!mobile && <button type="button" className="ox-nav-signout"',
     "t('nav.signOut')",
   ];
   let last = -1;
   for (const marker of order) {
-    const at = disclosure.indexOf(marker);
+    const at = marker === "t('nav.signOut')" ? disclosure.lastIndexOf(marker) : disclosure.indexOf(marker);
     assert.ok(at > last, `${marker} present and after the previous item`);
     last = at;
   }
@@ -146,4 +147,36 @@ test('every prior menu item is still present, in the same order', () => {
   for (const key of ['nav.profile', 'nav.access', 'nav.sectionMoney', 'nav.sectionOrdersWork', 'nav.sectionBusiness']) {
     assert.ok(disclosure.includes(`'${key}'`), key);
   }
+});
+
+// Item 27 (approved mobile sheet mockup, 2026-12-13): near-full-height
+// sheet, workspace switcher and Sign out stacked top corner with a
+// confirm step, green checkmark instead of the verified pill, and a
+// quick-actions row with real counts only. Desktop keeps the anchored
+// panel with footer Sign out.
+test('mobile sheet corner stacks workspace switcher and confirmed sign out', () => {
+  assert.match(disclosure, /ox-acct-corner/);
+  assert.match(disclosure, /ox-acct-signout-corner/);
+  assert.match(disclosure, /confirmSignOut/);
+  assert.match(disclosure, /t\('nav\.signOutConfirm'\)/);
+  // Corner and quick row are mobile-only renders.
+  assert.match(disclosure, /\{mobile && \(\s*<span className="ox-acct-corner">/);
+  assert.match(disclosure, /\{mobile && \(\s*<nav className="ox-acct-quick"/);
+  assert.match(css, /\.ox-acct-corner \{[^}]*flex-direction: column;[^}]*align-items: flex-end;/s);
+});
+
+test('verified checkmark replaces the pill, keeping the aria-label', () => {
+  assert.match(disclosure, /ox-acct-verified-check" role="img" aria-label=\{t\('nav\.identityVerified'\)\}/);
+  assert.doesNotMatch(disclosure, /ox-acct-verified">/);
+  assert.match(css, /\.ox-acct-verified-check \{[^}]*border-radius: 999px;/s);
+});
+
+test('quick actions show real counts only and respect filtered items', () => {
+  assert.match(disclosure, /count: unreadMessages/);
+  assert.match(disclosure, /needsAttention\?\.confirmation\?\.count/);
+  assert.match(disclosure, /needsAttention\?\.ordersRequests\?\.count/);
+  assert.match(disclosure, /byId\('wallet'\) &&/);
+  assert.match(disclosure, /byId\('foodOrders'\) &&/);
+  // Zero counts render no badge.
+  assert.match(disclosure, /action\.count > 0 &&/);
 });

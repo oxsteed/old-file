@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { jobDetailView, samePartyId, matchingHelpersPath, jobList, jobMediaType, JOB_STATUS_KEYS } from '../src/utils/jobDetailModel.js';
+import { jobDetailView, jobPostingState, buildJobTimeline, samePartyId, matchingHelpersPath, jobList, jobMediaType, JOB_STATUS_KEYS } from '../src/utils/jobDetailModel.js';
 const base={id:'job-one',client_id:'1',assigned_helper_id:'2',status:'published',bid_count:0};
 const owner={id:1,role:'customer'},helper={id:2,role:'helper'};
 const view=(user,job={},options={})=>jobDetailView({job:{...base,...job},user,bidsStatus:'success',canApplyToJobs:true,...options});
@@ -32,7 +32,7 @@ test('assigned helpers get start, messages and review; unrelated viewers do not'
   assert.equal(view({id:3,role:'customer'}).action,null);assert.equal(view(null).action,'signIn');
 });
 test('all status labels and terminal action gates are explicit and unknown status is neutral',()=>{
-  assert.deepEqual(Object.keys(JOB_STATUS_KEYS),['draft','published','matched','negotiating','accepted','in_progress','completed','closed','cancelled']);
+  assert.deepEqual(Object.keys(JOB_STATUS_KEYS),['draft','published','matched','negotiating','accepted','in_progress','completed','closed','cancelled','expired']);
   for(const status of ['draft','cancelled','unrecognized'])for(const user of [owner,helper,null]) {const state=view(user,{status});assert.equal(state.action,null);assert.equal(state.canSubmitBid,false);assert.equal(state.canCancelBeforeAcceptance,false);assert.equal(state.canCancelAfterAcceptance,false);}
   for(const status of ['published','matched','negotiating'])assert.equal(view(owner,{status}).canCancelBeforeAcceptance,true);
   for(const status of ['accepted','in_progress']){assert.equal(view(owner,{status}).canCancelAfterAcceptance,true);assert.equal(view(helper,{status}).canCancelAfterAcceptance,true);assert.equal(view({id:4,role:'helper'},{status}).canCancelAfterAcceptance,false);}
@@ -54,7 +54,38 @@ test('new translations have matching legacy and namespace copies in every langua
   for(const language of ['en','es','fr','ht','ar']){
     const legacy=JSON.parse(await readFile(new URL(`../src/locales/${language}.json`,import.meta.url)));
     const common=JSON.parse(await readFile(new URL(`../src/i18n/locales/${language}/common.json`,import.meta.url)));
-    assert.equal(Object.keys(common.jobDetail).length,65);
+    assert.equal(Object.keys(common.jobDetail).length,68);
     for(const [key,value]of Object.entries(common.jobDetail)){assert.ok(value.trim());assert.equal(legacy.jobDetail[key],value,`${language} ${key}`);}
   }
+});
+
+// Item 23: one derived posting truth. A biddable status past its
+// expires_at is expired everywhere, never Accepting Bids and Posting
+// expired at once.
+test('expired posting derives one truth for chip, action and bidding',()=>{
+  const past=new Date(Date.now()-86400000).toISOString();
+  const future=new Date(Date.now()+86400000).toISOString();
+  for(const status of ['published','matched','negotiating']){
+    const state=jobPostingState({status,expires_at:past});
+    assert.equal(state.postingExpired,true);assert.equal(state.effectiveStatus,'expired');
+    assert.equal(state.statusKey,'postingExpired');assert.equal(state.biddable,false);
+  }
+  assert.equal(jobPostingState({status:'published',expires_at:future}).statusKey,'acceptingBids');
+  assert.equal(jobPostingState({status:'published'}).biddable,true);
+  assert.equal(jobPostingState({status:'published',expires_at:'bad'}).postingExpired,false);
+  // Accepted or completed jobs are not expired postings.
+  for(const status of ['accepted','in_progress','completed','closed','cancelled','draft'])
+    assert.equal(jobPostingState({status,expires_at:past}).postingExpired,false);
+  assert.equal(jobPostingState({status:'expired'}).postingExpired,true);
+  // Owner next step is repost; helpers and guests are not offered bidding.
+  assert.equal(view(owner,{expires_at:past}).action,'repost');
+  assert.equal(view(owner,{expires_at:past,bid_count:3},{bids:[{id:1,helper_id:2}]}).action,'repost');
+  const helperState=view(helper,{expires_at:past});
+  assert.equal(helperState.action,null);assert.equal(helperState.canSubmitBid,false);
+  assert.equal(view(null,{expires_at:past}).action,null);
+  // A helper with an existing bid can still manage it.
+  assert.equal(view(helper,{expires_at:past},{bids:[{helper_id:'2',status:'pending'}]}).action,'manageBid');
+  // Timeline carries the expiry only for an actually expired posting.
+  assert.ok(buildJobTimeline({status:'published',created_at:past,expires_at:past}).some(e=>e.key==='expired'));
+  assert.ok(!buildJobTimeline({status:'completed',created_at:past,expires_at:past,completed_at:past}).some(e=>e.key==='expired'));
 });

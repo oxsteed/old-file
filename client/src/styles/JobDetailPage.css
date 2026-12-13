@@ -150,3 +150,10 @@
 .jdp-timeline-item[data-event="cancelled"] .jdp-timeline-dot { background: var(--color-error); border-color: var(--color-error); }
 .jdp-timeline-label { font-weight: 600; font-size: .9rem; }
 .jdp-timeline-time { font-size: .85rem; color: var(--color-text-muted); }
+
+/* Item 23: expired posting banner. One honest state, repost first. */
+.jdp-expired { border-color: var(--color-primary); margin-block-end: 1.25rem; }
+.jdp-expired p { color: var(--color-text-muted); font-size: .9rem; }
+.jdp-expired-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .9rem; }
+.jdp-status[data-status="expired"] { color: var(--color-text-muted); background: var(--color-surface-2); }
+.jdp-timeline-item[data-event="expired"] .jdp-timeline-dot { background: var(--color-text-muted); border-color: var(--color-text-muted); }
