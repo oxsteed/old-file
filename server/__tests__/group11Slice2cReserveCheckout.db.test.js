@@ -159,6 +159,12 @@ describeDb('Group 11 Slice 2c: Reserve + Checkout (566, 568, 570, 571, 574, 575)
       `INSERT INTO tool_rentals (${cols.join(', ')}) VALUES (${placeholders}) RETURNING *`,
       vals,
     );
+    // G11R-A4: a bookable listing needs an active owner payment method.
+    await db.query(
+      `INSERT INTO owner_payment_methods (owner_id, payment_type, payment_identifier)
+       VALUES ($1, 'venmo', '@owner') ON CONFLICT (owner_id) DO NOTHING`,
+      [ownerId],
+    );
     return rows[0];
   }
 
@@ -668,7 +674,7 @@ describeDb('Group 11 Slice 2c: Reserve + Checkout (566, 568, 570, 571, 574, 575)
       const tool = await insertTool(owner, { name: 'Checkout drill' });
       const booking = await insertBooking(tool.id, renter, owner, '2026-12-10', '2026-12-12', 'payment_confirmed');
       let report = null;
-      if (withReport) report = await insertPickupReport(booking.id, owner, 'pickup');
+      if (withReport) report = await insertPickupReport(booking.id, renter, 'pickup'); // G11R-A6: renter's own report
       return { owner, renter, tool, booking, report };
     }
 

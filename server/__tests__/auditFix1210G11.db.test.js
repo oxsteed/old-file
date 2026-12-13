@@ -118,6 +118,12 @@ describeDb('audit fix 2026-12-10 group 11 slice D', () => {
   }
 
   async function insertTool(ownerId, overrides = {}) {
+    // G11R-A4: browse hides listings whose owner has no active payment method.
+    await db.query(
+      `INSERT INTO owner_payment_methods (owner_id, payment_type, payment_identifier)
+       VALUES ($1, 'venmo', '@owner') ON CONFLICT (owner_id) DO NOTHING`,
+      [ownerId],
+    );
     const row = {
       name: 'Cordless drill',
       category: 'Power Tools',

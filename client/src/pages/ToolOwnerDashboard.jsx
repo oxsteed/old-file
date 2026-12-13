@@ -24,15 +24,18 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
 import { deriveToolOwnerStats, upcomingToolOwnerHandoffs } from '../utils/toolOwnerDashboard';
-import { activationStatus, activationStatusLabelKey, activationStatusTone } from '../utils/toolListingStatus';
+import { formatRentalMoney } from '../utils/toolRentalMoney';
+import { activationStatus, activationStatusLabelKey, activationStatusTone, activationReasonLabelKey } from '../utils/toolListingStatus';
 import {
   Wrench, Package, Clock, DollarSign, Star, TrendingUp,
   CheckCircle2, AlertCircle, Plus, ArrowRight,
 } from 'lucide-react';
 
-function fmtCurrency(cents, currency = 'USD') {
+// G11R-A2/B4: amounts wear their stamped currency, never the owner's
+// preferred currency. No stamp (or a mixed aggregate) renders plain.
+function fmtCurrency(cents, currency) {
   if (cents == null || isNaN(cents)) return '—';
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(cents / 100);
+  return formatRentalMoney(cents / 100, currency, { fractionDigits: 0 });
 }
 
 // Group 11 item 574: pickup appointment time (TIME "HH:MM:SS" from the
@@ -51,6 +54,7 @@ const READINESS_CHECK_LABELS = Object.freeze({
   specs: 'toolRentals.readinessSpecs',
   pricing: 'toolRentals.readinessPricing',
   fulfillment: 'toolRentals.readinessFulfillment',
+  paymentMethod: 'toolRentals.readinessPaymentMethod',
 });
 
 function StatTile({ icon, label, value, hint, accent = false }) {
@@ -79,7 +83,6 @@ export default function ToolOwnerDashboard() {
 function ToolOwnerDashboardContent() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const currency = user?.preferred_currency || 'USD';
 
   const [listings, setListings] = useState([]);
   const [listingsHasMore, setListingsHasMore] = useState(false);
@@ -166,12 +169,12 @@ function ToolOwnerDashboardContent() {
           <StatTile
             icon={<DollarSign size={14} />}
             label={t('dashboards.toolOwner.earnings30')}
-            value={fmtCurrency(stats.earnings30, currency)}
+            value={fmtCurrency(stats.earnings30, stats.earningsCurrency)}
             // G11-B14 (D-633): invoices sent but not paid are invoiced,
             // not earnings. The hint names the invoiced total so the
             // owner never mistakes it for money in hand.
             hint={stats.invoiced > 0
-              ? t('dashboards.toolOwner.invoicedHint', { amount: fmtCurrency(stats.invoiced, currency) })
+              ? t('dashboards.toolOwner.invoicedHint', { amount: fmtCurrency(stats.invoiced, stats.invoicedCurrency) })
               : t('dashboards.toolOwner.earningsHint')}
           />
         </div>
@@ -321,6 +324,21 @@ function ToolOwnerDashboardContent() {
                       />
                       <span>{t(activationStatusLabelKey(activationStatus(l)))}</span>
                     </div>
+                    {/* G11R-A7: the exact reason browse hides it. */}
+                    {activationReasonLabelKey(l.activation_reason) && (
+                      <p className="mt-0.5 text-[11px] text-gray-500">
+                        {t(activationReasonLabelKey(l.activation_reason))}
+                      </p>
+                    )}
+                    {/* G11R-A4: no payment method means not bookable. */}
+                    {l.owner_payment_configured === false && (
+                      <p className="mt-1 text-[11px]">
+                        {t('toolRentals.paymentMethodSetupPrompt')}{' '}
+                        <Link to="/settings?tab=toolRentals" className="text-orange-400 hover:text-orange-300">
+                          {t('toolRentals.paymentMethodSetupLink')}
+                        </Link>
+                      </p>
+                    )}
                     {/* 552: readiness checklist — distinct from activation status. */}
                     {l.readiness && (
                       <div className="mt-2 border-t pt-2" style={{ borderColor: 'var(--color-border)' }}>
@@ -349,7 +367,7 @@ function ToolOwnerDashboardContent() {
                           daily_rate in dollars; fmtCurrency takes cents,
                           so the old cents-field read was always
                           undefined and the card showed no rate. */}
-                      {l.daily_rate != null && <span>{fmtCurrency(Math.round(Number(l.daily_rate) * 100), currency)} / day</span>}
+                      {l.daily_rate != null && <span>{fmtCurrency(Math.round(Number(l.daily_rate) * 100), l.currency)} / day</span>}
                       {l.avg_rating != null && l.review_count > 0 && (
                         <span className="flex items-center gap-0.5">
                           <Star size={11} className="text-orange-400" />

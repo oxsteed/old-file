@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { X, MessageCircle, User, Star, MapPin, HelpCircle, Calendar, HardHat, ChevronLeft, ChevronRight } from 'lucide-react';
 import ToolReviewsList from './ToolReviewsList';
 import BookingModal from './BookingModal';
+import { formatRentalMoney } from '../utils/toolRentalMoney';
 import './ToolDetailModal.css';
 
 interface ToolDetailModalProps {
@@ -14,6 +15,7 @@ interface ToolDetailModalProps {
     condition: string;
     location_city: string;
     daily_rate: number;
+    currency?: string | null;
     deposit_amount?: number;
     requires_deposit?: boolean;
     replacement_value?: number;
@@ -216,19 +218,19 @@ const ToolDetailModal: React.FC<ToolDetailModalProps> = ({
                 {tool.daily_rate && (
                   <div className="tool-modal-price-item">
                     <span>{t('toolRentals.perDay')}</span>
-                    <span className="tool-modal-price-value">${tool.daily_rate}</span>
+                    <span className="tool-modal-price-value">{formatRentalMoney(tool.daily_rate, tool.currency)}</span>
                   </div>
                 )}
                 {tool.weekly_rate && (
                   <div className="tool-modal-price-item">
                     <span>{t('toolRentals.perWeek')}</span>
-                    <span className="tool-modal-price-value">${tool.weekly_rate}</span>
+                    <span className="tool-modal-price-value">{formatRentalMoney(tool.weekly_rate, tool.currency)}</span>
                   </div>
                 )}
                 {tool.monthly_rate && (
                   <div className="tool-modal-price-item">
                     <span>{t('toolRentals.perMonth')}</span>
-                    <span className="tool-modal-price-value">${tool.monthly_rate}</span>
+                    <span className="tool-modal-price-value">{formatRentalMoney(tool.monthly_rate, tool.currency)}</span>
                   </div>
                 )}
               </div>

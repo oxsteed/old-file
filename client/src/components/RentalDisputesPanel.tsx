@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { toolRentalsApi } from '../api/toolRentals';
+import { formatRentalMoney } from '../utils/toolRentalMoney';
 
 export default function RentalDisputesPanel({ booking, isOwner, currentUserId, onChanged }) {
   const { t } = useTranslation();
@@ -256,10 +257,10 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
         return (
           <div key={claim.id}>
             <p>
-              {t('toolRentals.damageClaimAmount') || 'Claim'}: ${Number(claim.amount).toFixed(2)}
+              {t('toolRentals.damageClaimAmount') || 'Claim'}: {formatRentalMoney(claim.amount, booking.currency)}
               {' · '}{t(`toolRentals.damageClaimStatus_${claim.status}`) || claim.status}
               {claim.status !== 'open' && claim.agreed_amount != null && (
-                <> · {t('toolRentals.damageClaimAgreed') || 'Agreed'}: ${Number(claim.agreed_amount).toFixed(2)}</>
+                <> · {t('toolRentals.damageClaimAgreed') || 'Agreed'}: {formatRentalMoney(claim.agreed_amount, booking.currency)}</>
               )}
               {claim.resolution_reason && <> · {claim.resolution_reason}</>}
             </p>

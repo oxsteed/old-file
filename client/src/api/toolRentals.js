@@ -21,6 +21,10 @@ export const toolRentalsApi = {
     if (filters.priceMin) params.priceMin = filters.priceMin;
     if (filters.priceMax) params.priceMax = filters.priceMax;
     if (filters.subTypes) params.subTypes = filters.subTypes;
+    // G11R-A8: conditions/delivery/deposit filter server-side.
+    if (filters.conditions) params.conditions = filters.conditions;
+    if (filters.deliveryAvailable !== undefined && filters.deliveryAvailable !== null) params.deliveryAvailable = filters.deliveryAvailable;
+    if (filters.requiresDeposit !== undefined && filters.requiresDeposit !== null) params.requiresDeposit = filters.requiresDeposit;
     if (filters.startDate) params.startDate = filters.startDate;
     if (filters.endDate) params.endDate = filters.endDate;
     if (filters.capacityMin !== null && filters.capacityMin !== undefined) params.capacityMin = filters.capacityMin;
@@ -94,7 +98,7 @@ export const toolRentalsApi = {
   },
 
   // BOOKINGS
-  createBooking: async (toolId, startDate, endDate, totalPrice, renterAgreementAccepted = false, equipmentVersion, fulfillment = 'pickup', pickupTime = null, returnTime = null) => {
+  createBooking: async (toolId, startDate, endDate, totalPrice, renterAgreementAccepted = false, equipmentVersion, fulfillment = 'pickup', pickupTime = null, returnTime = null, pickupArrangeInChat = false) => {
     const response = await api.post(`/tool-rentals/bookings`, {
       toolId,
       startDate,
@@ -105,6 +109,7 @@ export const toolRentalsApi = {
       fulfillment,
       pickupTime,
       returnTime,
+      pickupArrangeInChat,
     });
     return response.data;
   },
