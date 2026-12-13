@@ -166,6 +166,9 @@ describe('needs-attention aggregate (D-2093)', () => {
     expect(bySource.food).toContain("fo.status = 'received'");
     expect(bySource.food).toContain("fo.payment_status = 'requires_payment'");
     expect(bySource.food).toContain('b.deleted_at IS NULL');
+    expect(bySource.food).toContain('fo.scheduled_for');
+    expect(bySource.food).toContain("'orders.view'");
+    expect(bySource.food).toContain('restaurant_location_memberships');
     // Bookings: pending and unexpired, manager gate replicated
     // (owner, manager, dispatched member, bookings.manage).
     expect(bySource.bookings).toContain("br.status = 'pending'");

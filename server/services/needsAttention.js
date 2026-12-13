@@ -59,12 +59,47 @@ const ACTIVE_MEMBER = (alias) => `${alias}.status = 'active'
   AND (${alias}.access_valid_until IS NULL OR ${alias}.access_valid_until > NOW())
   AND (${alias}.expires_at IS NULL OR ${alias}.expires_at > NOW())`;
 
+// Effective team permission for a membership row, mirroring
+// permissionsService.getEffectivePermissions: an allow override
+// grants, a deny override revokes a role default, otherwise the
+// role default decides. Codes are internal literals, never input.
+const EFFECTIVE_PERMISSION = (alias, codes) => `(
+  EXISTS (
+    SELECT 1
+      FROM membership_permission_overrides mpo
+      JOIN team_permissions p ON p.id = mpo.permission_id
+     WHERE mpo.membership_id = ${alias}.id
+       AND p.code IN (${codes.map((code) => `'${code}'`).join(', ')})
+       AND mpo.effect = 'allow'
+       AND (mpo.expires_at IS NULL OR mpo.expires_at > NOW())
+  )
+  OR EXISTS (
+    SELECT 1
+      FROM team_role_permissions rp
+      JOIN team_roles r ON r.id = rp.role_id
+      JOIN team_permissions p ON p.id = rp.permission_id
+     WHERE r.code = ${alias}.role
+       AND p.code IN (${codes.map((code) => `'${code}'`).join(', ')})
+       AND rp.allow = TRUE
+       AND NOT EXISTS (
+         SELECT 1 FROM membership_permission_overrides mpo
+          WHERE mpo.membership_id = ${alias}.id
+            AND mpo.permission_id = p.id
+            AND mpo.effect = 'deny'
+            AND (mpo.expires_at IS NULL OR mpo.expires_at > NOW())
+       )
+  )
+)`;
+
 /**
- * Food orders in 'received' (awaiting merchant accept) across the
- * restaurants this user owns or is an active member of. Mirrors the
- * merchant order list: soft-deleted businesses are out, and a
- * pay-now order still awaiting payment is hidden there, so it does
- * not count here either.
+ * Food orders in 'received' (awaiting merchant accept) this user
+ * can actually work. Mirrors the merchant order list
+ * (listRestaurantOrders): soft-deleted businesses are out, a
+ * pay-now order still awaiting payment is hidden there, a
+ * scheduled order stays held until its fire time, a member needs
+ * an orders/kitchen permission, and a location-assigned member
+ * only counts orders at their assigned locations (no assignment
+ * keeps the staged all-store default).
  */
 async function countFoodOrders(db, userId) {
   const { rows } = await db.query(
@@ -76,6 +111,8 @@ async function countFoodOrders(db, userId) {
         AND b.deleted_at IS NULL
         AND NOT (COALESCE(fo.metadata->>'paymentMode', '') = 'pay_now'
                  AND fo.payment_status = 'requires_payment')
+        AND (fo.scheduled_for IS NULL
+             OR fo.scheduled_for <= NOW() + (COALESCE(fr.prep_time_min, 30) * INTERVAL '1 minute'))
         AND (
           b.user_id = $1
           OR fr.owner_user_id = $1
@@ -84,6 +121,21 @@ async function countFoodOrders(db, userId) {
              WHERE bm.business_id = fr.business_id
                AND bm.member_id = $1
                AND ${ACTIVE_MEMBER('bm')}
+               AND ${EFFECTIVE_PERMISSION('bm', ['orders.view', 'orders.manage', 'kitchen.view', 'kitchen.update'])}
+               AND (
+                 NOT EXISTS (
+                   SELECT 1 FROM restaurant_location_memberships lm
+                    WHERE lm.restaurant_id = fr.id
+                      AND lm.membership_id = bm.id
+                      AND lm.status = 'active'
+                 )
+                 OR fo.location_id IN (
+                   SELECT lm.location_id FROM restaurant_location_memberships lm
+                    WHERE lm.restaurant_id = fr.id
+                      AND lm.membership_id = bm.id
+                      AND lm.status = 'active'
+                 )
+               )
           )
         )`,
     [userId],
@@ -145,35 +197,7 @@ async function countBookingRequests(db, userId) {
                         AND (
                           bm.role = 'manager'
                           OR br.helper_id = $1
-                          OR EXISTS (
-                            SELECT 1
-                              FROM membership_permission_overrides mpo
-                              JOIN team_permissions p ON p.id = mpo.permission_id
-                             WHERE mpo.membership_id = bm.id
-                               AND p.code = 'bookings.manage'
-                               AND mpo.effect = 'allow'
-                               AND (mpo.expires_at IS NULL OR mpo.expires_at > NOW())
-                          )
-                          OR (
-                            EXISTS (
-                              SELECT 1
-                                FROM team_role_permissions rp
-                                JOIN team_roles r ON r.id = rp.role_id
-                                JOIN team_permissions p ON p.id = rp.permission_id
-                               WHERE r.code = bm.role
-                                 AND p.code = 'bookings.manage'
-                                 AND rp.allow = TRUE
-                            )
-                            AND NOT EXISTS (
-                              SELECT 1
-                                FROM membership_permission_overrides mpo
-                                JOIN team_permissions p ON p.id = mpo.permission_id
-                               WHERE mpo.membership_id = bm.id
-                                 AND p.code = 'bookings.manage'
-                                 AND mpo.effect = 'deny'
-                                 AND (mpo.expires_at IS NULL OR mpo.expires_at > NOW())
-                            )
-                          )
+                          OR ${EFFECTIVE_PERMISSION('bm', ['bookings.manage'])}
                         )
                    )
                  )
