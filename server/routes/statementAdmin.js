@@ -9,7 +9,7 @@
  *
  * Grant model (narrowest fit per endpoint, least privilege):
  *   view_financials   — all reads: runs, run detail, failures, amendments
- *                        queue, alerts, audit viewer.
+ *                        queue, statement reports queue, alerts, audit viewer.
  *   manage_operations — run pause/resume, safe job retry, artifact reconcile,
  *                        amendment proposal creation. (Never manage_financials:
  *                        these controls cannot move money, replay
@@ -1077,6 +1077,76 @@ router.post('/ops/snapshots/:id/approve', requireAdmin, requirePermission('manag
   (req, res, next) => decideSnapshot(req, res, next, 'approved'));
 router.post('/ops/snapshots/:id/reject', requireAdmin, requirePermission('manage_financials'),
   (req, res, next) => decideSnapshot(req, res, next, 'rejected'));
+
+// ───────────────────────────────────────────────────────────────────────────
+// GET /ops/reports — statement-level problem reports queue (migration 869,
+// D-2097). Reports are filed by statement owners through
+// statementInvestigation.js; until now only the author could read one back,
+// so support had no queue. This reader is deliberately read-only: no
+// resolve/close action exists here, status transitions stay with support
+// tooling, and nothing here moves money or edits an issued document.
+// Filters: status (default 'open', the queue view; 'all' for every status)
+// and product. Newest first, bounded pagination like every other read here.
+// ───────────────────────────────────────────────────────────────────────────
+const REPORT_STATUSES = ['open', 'under_review', 'resolved', 'closed'];
+
+function shapeStatementReport(row, namesById) {
+  const reporterId = row.user_id ? String(row.user_id) : null;
+  return {
+    reportId: row.id,
+    reporterId,
+    reporterName: reporterId && namesById ? (namesById.get(reporterId) || null) : null,
+    product: row.product,
+    documentId: row.document_id || null,
+    reportType: row.report_type,
+    description: row.description,
+    status: row.status,
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
+  };
+}
+
+router.get('/ops/reports', requireAdmin, requirePermission('view_financials'), async (req, res, next) => {
+  try {
+    const { limit, offset } = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
+    const status = req.query.status ? String(req.query.status) : 'open';
+    if (status !== 'all' && !REPORT_STATUSES.includes(status)) {
+      fail('statement_admin_invalid_filter', 'Unknown statement report status', 400);
+    }
+    const product = checkProduct(req.query.product || null);
+    const conditions = [];
+    const values = [];
+    let p = 1;
+    if (status !== 'all') { conditions.push(`status = $${p++}`); values.push(status); }
+    if (product) { conditions.push(`product = $${p++}`); values.push(product); }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const { rows } = await pool.query(
+      `SELECT id, user_id, product, document_id, report_type, description,
+              status, created_at, updated_at
+         FROM statement_reports
+         ${where}
+        ORDER BY created_at DESC, id DESC
+        LIMIT $${p++} OFFSET $${p++}`,
+      [...values, limit, offset]);
+    const { rows: [count] } = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM statement_reports ${where}`, values);
+    const { rows: statusRows } = await pool.query(
+      `SELECT status, COUNT(*)::int AS count FROM statement_reports GROUP BY status`);
+    const namesById = await statementSnapshotService.displayNamesForUserIds(
+      pool, rows.map((row) => row.user_id));
+    res.json({
+      items: rows.map((row) => shapeStatementReport(row, namesById)),
+      total: count ? count.total : 0,
+      meta: asOfMeta({
+        statusCounts: statusRows.reduce((acc, row) => ({ ...acc, [row.status]: row.count }), {}),
+        note: 'Read-only queue. Reports are observations about an issued statement; this surface never moves money, edits documents, or changes a report status.',
+      }),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 // GET /audit — bounded, paginated statement audit events from the existing
 // admin_audit_log chain (hash-chained, update-immutable, delete-guarded).

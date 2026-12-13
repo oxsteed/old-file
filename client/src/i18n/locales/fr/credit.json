@@ -69,6 +69,13 @@
     "staffLock": "Verrouiller",
     "staffSignInRequired": "Connectez-vous avec votre code PIN pour ouvrir ou fermer un poste.",
     "staffInvalidPin": "Ce code PIN ne correspond pas. Réessayez.",
+    "staffPinPromptTitle": "Entrez votre code PIN du personnel",
+    "staffPinPromptBody": "Cette action nécessite un caissier connecté. Entrez votre code PIN du personnel pour continuer.",
+    "staffPinPromptCancel": "Annuler",
+    "staffPinPromptSubmit": "Se connecter et continuer",
+    "staffSessionRequired": "Connectez-vous avec votre code PIN du personnel, puis réessayez.",
+    "staffPinLocked": "Trop de tentatives de code PIN. Attendez quelques minutes, puis réessayez.",
+    "staffPinNotMember": "Ce code PIN n'appartient plus à un membre actif de l'équipe.",
     "shiftOpenedBy": "Ouvert par {{name}}",
     "shiftClosedBy": "Fermé par {{name}}"
   },

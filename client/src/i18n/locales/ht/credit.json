@@ -69,6 +69,13 @@
     "staffLock": "Kadnase",
     "staffSignInRequired": "Konekte ak PIN anplwaye ou pou ouvri oswa fèmen yon chif.",
     "staffInvalidPin": "PIN sa a pa koresponn. Eseye ankò.",
+    "staffPinPromptTitle": "Antre PIN anplwaye ou a",
+    "staffPinPromptBody": "Aksyon sa a bezwen yon kesye ki konekte. Antre PIN anplwaye ou a pou kontinye.",
+    "staffPinPromptCancel": "Anile",
+    "staffPinPromptSubmit": "Konekte epi kontinye",
+    "staffSessionRequired": "Konekte ak PIN anplwaye ou a, apre eseye ankò.",
+    "staffPinLocked": "Twòp tantativ PIN. Tann kèk minit, apre eseye ankò.",
+    "staffPinNotMember": "PIN sa a pa pou yon manm ekip aktif ankò.",
     "shiftOpenedBy": "Te ouvri pa {{name}}",
     "shiftClosedBy": "Te fèmen pa {{name}}"
   },

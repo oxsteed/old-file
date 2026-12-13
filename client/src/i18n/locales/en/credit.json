@@ -69,6 +69,13 @@
     "staffLock": "Lock",
     "staffSignInRequired": "Sign in with your staff PIN to open or close a shift.",
     "staffInvalidPin": "That PIN did not match. Try again.",
+    "staffPinPromptTitle": "Enter your staff PIN",
+    "staffPinPromptBody": "This action needs a signed-in cashier. Enter your staff PIN to continue.",
+    "staffPinPromptCancel": "Cancel",
+    "staffPinPromptSubmit": "Sign in and continue",
+    "staffSessionRequired": "Sign in with your staff PIN, then try again.",
+    "staffPinLocked": "Too many PIN attempts. Wait a few minutes, then try again.",
+    "staffPinNotMember": "This PIN no longer belongs to an active team member.",
     "shiftOpenedBy": "Opened by {{name}}",
     "shiftClosedBy": "Closed by {{name}}"
   },

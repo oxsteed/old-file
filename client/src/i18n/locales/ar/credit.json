@@ -69,6 +69,13 @@
     "staffLock": "قفل",
     "staffSignInRequired": "سجّل الدخول باستخدام الرقم السري الخاص بك لفتح أو إغلاق وردية.",
     "staffInvalidPin": "الرقم السري غير صحيح. حاول مرة أخرى.",
+    "staffPinPromptTitle": "أدخل الرقم السري للموظفين",
+    "staffPinPromptBody": "يحتاج هذا الإجراء إلى أمين صندوق مسجل الدخول. أدخل الرقم السري للموظفين للمتابعة.",
+    "staffPinPromptCancel": "إلغاء",
+    "staffPinPromptSubmit": "تسجيل الدخول والمتابعة",
+    "staffSessionRequired": "سجل الدخول بالرقم السري للموظفين ثم حاول مرة أخرى.",
+    "staffPinLocked": "محاولات كثيرة للرقم السري. انتظر بضع دقائق ثم حاول مرة أخرى.",
+    "staffPinNotMember": "هذا الرقم السري لم يعد يخص عضو فريق نشطًا.",
     "shiftOpenedBy": "فُتح بواسطة {{name}}",
     "shiftClosedBy": "أُغلق بواسطة {{name}}"
   },

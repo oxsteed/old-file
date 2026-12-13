@@ -2,6 +2,7 @@ import { Suspense, lazy, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PageShellContext } from './PageShellContext';
 import useUnreadMessages from '../hooks/useUnreadMessages';
+import useNeedsAttention from '../hooks/useNeedsAttention';
 // Persona pair, mobile bar, and bell load lazily: their derivation
 // and the notifications store stay out of the PWA startup bundle.
 const PersonaButtons = lazy(() => import('./PersonaActions').then((m) => ({ default: m.PersonaButtons })));
@@ -42,6 +43,10 @@ export default function Navbar() {
   // them. Notification surfaces (Dashboard, Media) load them where they show.
   const { unreadCount: unreadMsgs } = useUnreadMessages();
   const applicationBadge = useNeedsActionBadge(!!user);
+  // D-2093: orders/requests, payment, and confirmation classes for
+  // the persona takeover, from the account aggregate endpoint. The
+  // application class above keeps its existing badge source.
+  const needsAttention = useNeedsAttention(!!user);
   const accessProjection = useAccessProjection(user);
   const showSupportWorkspaceNav = useSupportWorkspaceAccess(user);
   // WP-104: navigation is projection-only; every account lands in the
@@ -61,6 +66,7 @@ export default function Navbar() {
     projection: accessProjection,
     unreadMessages: unreadMsgs,
     needsAttention: {
+      ...needsAttention,
       application: { count: applicationBadge, to: '/settings/access' },
     },
   };

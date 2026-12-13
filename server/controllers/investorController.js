@@ -5,8 +5,12 @@
  * Pulls from the same underlying tables as the super-admin dashboard
  * but is scoped to the 'investor' role (plus admin / super_admin).
  *
- * All queries fail open — missing tables return zero-values so the
- * dashboard never hard-errors on a fresh or partial deployment.
+ * Queries still fail open to empty or zero values so the dashboard
+ * never hard-errors on a fresh or partial deployment, but a missing
+ * or skipped KPI source is no longer silent: getKpis records it and
+ * returns a freshness stamp (computedAt, state current or partial,
+ * unavailableSources; G14, D-1928/D-1929), and the client warns that
+ * zeros in a partial read may not be real values.
  *
  * Routes (all under /api/investor):
  *   GET /kpis          — platform health snapshot + period deltas
