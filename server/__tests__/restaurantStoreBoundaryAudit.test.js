@@ -102,6 +102,7 @@ const REVIEWED = {
   // Groups 5-6 (items 236-300): own-row reads, business-level aggregates, or
   // the shared storeBoundary filter in teamCommon.js.
   'services/businessOwner/expansionService.js': BUSINESS_LEVEL,
+  'services/needsAttention.js': 'own-user aggregate count only (D-2093); food_orders count mirrors listRestaurantOrders merchant permission and restricts location-assigned members to fo.location_id in their active restaurant_location_memberships',
   'services/businessOwner/performanceService.js': BUSINESS_LEVEL,
   'services/businessOwner/workLeaveService.js': CUSTOMER_OR_SELF,
   'services/restaurantLateOrderAlerts.js': SYSTEM_JOB,
