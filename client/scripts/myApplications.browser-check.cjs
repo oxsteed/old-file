@@ -245,14 +245,23 @@ test('My applications inbox: filters, invite accept, upload to In review, detail
     assert.equal(await page.locator('.ox-apps-row').count(), 5);
     assert.equal(await tabCount(page, 'Needs action'), 1);
 
-    // Language chip in the bar sets RTL on this page, and back to LTR.
-    await page.locator('.ox-nav-desktop button[aria-haspopup="listbox"]').click();
-    await page.getByRole('option', { name: /العربية/ }).click();
-    await page.waitForFunction(() => document.documentElement.dir === 'rtl');
+    // Language selector lives in the account panel (D-2092); it sets
+    // RTL on this page, and back to LTR.
+    const setLanguage = async (name, dir) => {
+      await page.locator('.ox-nav-desktop .ox-nav-avatar-btn').click();
+      await page.locator('.ox-nav-account-panel').waitFor();
+      await page.locator('.ox-nav-account-panel button[aria-haspopup="listbox"]').click();
+      await page.getByRole('option', { name }).click();
+      await page.waitForFunction(expected => document.documentElement.dir === expected, dir);
+      await page.keyboard.press('Escape');
+      if (await page.locator('.ox-nav-account-panel').count()) {
+        await page.locator('.ox-nav-desktop .ox-nav-avatar-btn').click();
+      }
+      await page.waitForFunction(() => !document.querySelector('.ox-nav-account-panel'));
+    };
+    await setLanguage(/العربية/, 'rtl');
     assert.equal(await page.locator('.ox-apps-row').count(), 5);
-    await page.locator('.ox-nav-desktop button[aria-haspopup="listbox"]').click();
-    await page.getByRole('option', { name: /English/ }).click();
-    await page.waitForFunction(() => document.documentElement.dir === 'ltr');
+    await setLanguage(/English/, 'ltr');
 
     // Dark theme: rows still render, no overflow.
     await page.evaluate(options => window.configure(options), { scenario: 'customer', projection: projections.customer, language: 'en', theme: 'dark' });

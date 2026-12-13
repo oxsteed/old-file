@@ -1,9 +1,11 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PageShellContext } from './PageShellContext';
 import useUnreadMessages from '../hooks/useUnreadMessages';
-import useNotifications from '../hooks/useNotifications';
-import { PersonaActionPair, PersonaMobileBar, usePersonaActions } from './PersonaActions';
+// Persona pair, mobile bar, and bell load lazily: their derivation
+// and the notifications store stay out of the PWA startup bundle.
+const PersonaButtons = lazy(() => import('./PersonaActions').then((m) => ({ default: m.PersonaButtons })));
+const NavBell = lazy(() => import('./PersonaActions').then((m) => ({ default: m.NavBell })));
 import { useLocation } from 'react-router-dom';
 import PrefetchLink from './PrefetchLink';
 import { useAuth } from '../context/AuthContext';
@@ -13,7 +15,7 @@ import api from '../api/axios';
 import { useTranslation } from 'react-i18next';
 import ThemeToggle from './ThemeToggle';
 import LanguageSelector from './LanguageSelector';
-import BusinessSwitcher from './BusinessSwitcher';
+const BusinessSwitcher = lazy(() => import('./BusinessSwitcher'));
 import { navbarNavigation, navbarLinkActive } from '../utils/navbarNavigation';
 import { footerNavigation } from '../utils/footerNavigation';
 import useAccessProjection from '../hooks/useAccessProjection';
@@ -39,7 +41,6 @@ export default function Navbar() {
   // N-6: the bar used to load 100 notifications on every page and never render
   // them. Notification surfaces (Dashboard, Media) load them where they show.
   const { unreadCount: unreadMsgs } = useUnreadMessages();
-  const { unreadCount: unreadNotifs } = useNotifications();
   const applicationBadge = useNeedsActionBadge(!!user);
   const accessProjection = useAccessProjection(user);
   const showSupportWorkspaceNav = useSupportWorkspaceAccess(user);
@@ -55,14 +56,14 @@ export default function Navbar() {
     primary: filterNavItems(rawNavigation.primary, featureAccess),
     account: filterNavItems(rawNavigation.account, featureAccess),
   };
-  const personaActions = usePersonaActions({
+  const personaProps = {
     user,
     projection: accessProjection,
     unreadMessages: unreadMsgs,
     needsAttention: {
       application: { count: applicationBadge, to: '/settings/access' },
     },
-  });
+  };
   const currentMode = navigation.mode;
   const authorizedOrganizations = accessProjection?.access?.organizations || [];
   const { open: mobileOpen, setOpen: setMobileOpen, containerRef: mobileRef, triggerRef: mobileTriggerRef, panelId: mobilePanelId } = useNavDisclosure(currentMode);
@@ -187,12 +188,12 @@ export default function Navbar() {
                     {t(item.labelKey)}
                   </NavLink>
                 ))}
-                <PersonaActionPair actions={personaActions} />
+                <Suspense fallback={null}><PersonaButtons variant="desktop" {...personaProps} /></Suspense>
               </>
             ) : (
               <>
-                {guestPrimaryLinks.map((item) => (
-                  <NavLink key={item.to} to={item.to} active={navbarLinkActive(item, location.pathname, 'customer')}>{t(item.labelKey)}</NavLink>
+                {guestPrimaryLinks.map((item, index) => (
+                  <NavLink key={item.to} to={item.to} className={index >= 3 ? 'ox-nav-guest-secondary' : undefined} active={navbarLinkActive(item, location.pathname, 'customer')}>{t(item.labelKey)}</NavLink>
                 ))}
                 <NavLink to="/login" active={isActive('/login')}>{t('nav.signIn')}</NavLink>
                 {/* Customer-first entry point: /join captures intent without
@@ -225,10 +226,7 @@ export default function Navbar() {
             </button>
             {user && (
               <>
-                <PrefetchLink to="/dashboard" className="ox-btn-icon ox-icon-btn" aria-label={t('nav.notifications')} title={t('nav.notifications')}>
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
-                  {unreadNotifs > 0 && <span className="ox-nav-unread ox-icon-btn-badge" aria-hidden="true">{unreadNotifs > 99 ? '99+' : unreadNotifs}</span>}
-                </PrefetchLink>
+                <Suspense fallback={<span className="ox-btn-icon ox-icon-btn" aria-hidden="true" />}><NavBell /></Suspense>
                 <PrefetchLink to="/messages" className="ox-btn-icon ox-icon-btn" aria-label={t('nav.messages')} title={t('nav.messages')}>
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
                   {unreadMsgs > 0 && <span className="ox-nav-unread ox-icon-btn-badge" aria-hidden="true">{unreadMsgs > 99 ? '99+' : unreadMsgs}</span>}
@@ -249,10 +247,7 @@ export default function Navbar() {
           }}>
             {user && (
               <>
-                <PrefetchLink to="/dashboard" className="ox-btn-icon ox-icon-btn" aria-label={t('nav.notifications')} title={t('nav.notifications')}>
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
-                  {unreadNotifs > 0 && <span className="ox-nav-unread ox-icon-btn-badge" aria-hidden="true">{unreadNotifs > 99 ? '99+' : unreadNotifs}</span>}
-                </PrefetchLink>
+                <Suspense fallback={<span className="ox-btn-icon ox-icon-btn" aria-hidden="true" />}><NavBell /></Suspense>
                 <PrefetchLink to="/messages" className="ox-btn-icon ox-icon-btn" aria-label={t('nav.messages')} title={t('nav.messages')}>
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
                   {unreadMsgs > 0 && <span className="ox-nav-unread ox-icon-btn-badge" aria-hidden="true">{unreadMsgs > 99 ? '99+' : unreadMsgs}</span>}
@@ -375,17 +370,17 @@ export default function Navbar() {
 
       {/* Responsive hide/show via CSS */}
     </nav>
-    {user && <PersonaMobileBar actions={personaActions} />}
+    {user && <Suspense fallback={null}><PersonaButtons variant="mobile" {...personaProps} /></Suspense>}
     </>
   );
 }
 
-function NavLink({ to, children, active, primary }) {
+function NavLink({ to, children, active, primary, className }) {
   return (
     <PrefetchLink
       to={to}
       aria-current={active ? 'page' : undefined}
-      className={primary ? 'ox-btn ox-btn-primary ox-nav-primary' : 'ox-nav-link'}
+      className={primary ? 'ox-btn ox-btn-primary ox-nav-primary' : `ox-nav-link${className ? ` ${className}` : ''}`}
       style={{
         fontSize: 'var(--text-sm)',
         fontWeight: active ? 600 : 500,
@@ -721,7 +716,7 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
                     </span>
                   </div>
                 ) : (
-                  <BusinessSwitcher authorizedOrganizations={authorizedOrganizations} />
+                  <Suspense fallback={null}><BusinessSwitcher authorizedOrganizations={authorizedOrganizations} /></Suspense>
                 )}
               </div>
             </div>

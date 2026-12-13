@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PrefetchLink from './PrefetchLink';
+import useNotifications from '../hooks/useNotifications';
 import {
   derivePersonaActions,
   personaContextForPath,
@@ -87,5 +88,25 @@ export function PersonaMobileBar({ actions }) {
       <ActionButton action={actions.primary} className="ox-persona-primary" />
       <ActionButton action={actions.secondary} className="ox-persona-secondary" />
     </div>
+  );
+}
+
+// Lazy-loaded from Navbar so the persona derivation, sticky registry,
+// and notifications store stay out of the PWA startup bundle.
+export function PersonaButtons({ variant, user, projection, needsAttention, unreadMessages }) {
+  const actions = usePersonaActions({ user, projection, needsAttention, unreadMessages });
+  return variant === 'mobile'
+    ? <PersonaMobileBar actions={actions} />
+    : <PersonaActionPair actions={actions} />;
+}
+
+export function NavBell() {
+  const { t } = useTranslation();
+  const { unreadCount } = useNotifications();
+  return (
+    <PrefetchLink to="/dashboard" className="ox-btn-icon ox-icon-btn" aria-label={t('nav.notifications')} title={t('nav.notifications')}>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
+      {unreadCount > 0 && <span className="ox-nav-unread ox-icon-btn-badge" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+    </PrefetchLink>
   );
 }

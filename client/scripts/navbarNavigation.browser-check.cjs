@@ -123,7 +123,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
           // search label; the full tier shows both.
           const compact = width < 1280;
           assert.equal(await page.locator('.ox-persona-actions .ox-persona-secondary').isVisible(), !compact, `persona secondary ${width}`);
-          assert.equal(await page.locator('.ox-nav-search-label').isVisible(), width >= 1440, `search label ${width}`);
+          assert.equal(await page.locator('.ox-nav-search-label').isVisible(), width >= 1600, `search label ${width}`);
           assert.equal(await page.locator('.ox-nav-mobile-controls').isVisible(), false, `hamburger mobile-only ${width}`);
         } else {
           assert.equal(await page.locator('.ox-persona-mobile-bar').isVisible(), true, `persona mobile bar ${width}`);
@@ -131,6 +131,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
         if (!mobile && await accountTrigger.count()) {
           await accountTrigger.click();
           await page.locator('.ox-nav-account-panel').waitFor();
+          await page.waitForFunction(expected => document.querySelectorAll('.ox-nav-account-panel .ox-biz-switcher').length === expected, scenarios[scenario].switcher);
           assert.equal(await page.locator('.ox-nav-account-panel .ox-biz-switcher').count(), scenarios[scenario].switcher, `${scenario} switcher ${language} ${theme} ${width}`);
           if (scenario === 'business') {
             const businessToggle = page.locator('.ox-nav-account-panel .ox-biz-switcher__btn');

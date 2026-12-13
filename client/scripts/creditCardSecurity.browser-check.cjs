@@ -11,6 +11,8 @@ async function fixture() {
   const api = `
     const record = (action, payload, key) => { window.writes.push({action,payload,key}); };
     export const listOxsteedCreditCards = async () => window.cards;
+    export const listOxsteedCreditAccounts = async () => [{ currencyCode: 'USD', status: 'active', balanceCents: 12500, availableBalanceCents: 12500 }];
+    export const getTopupCurrency = async () => ({ currencyCode: 'USD', country: 'US' });
     export const issueOxsteedCreditVirtualCard = async () => ({});
     export const requestOxsteedCreditPhysicalCard = async () => ({});
     export const activateOxsteedCreditCard = async (id,payload,key) => { record('activate',payload,key); return {}; };
