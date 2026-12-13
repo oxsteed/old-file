@@ -341,3 +341,128 @@ describe('socket country gate', () => {
     await expect(runSocket({})).resolves.toBeNull();
   });
 });
+
+describe('D-2107 country gate safe legs (C-1/C-3/C-4)', () => {
+  const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
+  afterEach(() => {
+    if (ORIGINAL_NODE_ENV === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = ORIGINAL_NODE_ENV;
+    jest.restoreAllMocks();
+  });
+
+  test('production blocks explicit Tor (T1) and unknown (XX), open countries pass', async () => {
+    process.env.NODE_ENV = 'production';
+    for (const code of ['T1', 'XX']) {
+      const { res, nextCalled } = await runGate(reqDouble({
+        path: '/api/jobs',
+        headers: { 'cf-ipcountry': code, accept: 'application/json' },
+      }));
+      expect(nextCalled).toBe(false);
+      expect(res.statusCode).toBe(403);
+      expect(res.payload).toMatchObject({ code: 'country_unavailable', country: code });
+      // eslint-disable-next-line no-await-in-loop
+      await expect(service.isCountryOpen(code)).resolves.toBe(false);
+    }
+    for (const code of ['US', 'HT']) {
+      const { nextCalled } = await runGate(reqDouble({
+        path: '/',
+        headers: { 'cf-ipcountry': code },
+      }));
+      expect(nextCalled).toBe(true);
+    }
+  });
+
+  test('outside production Tor and unknown still pass (local work never locks out)', async () => {
+    process.env.NODE_ENV = 'test';
+    for (const code of ['T1', 'XX']) {
+      const { nextCalled } = await runGate(reqDouble({
+        path: '/',
+        headers: { 'cf-ipcountry': code },
+      }));
+      expect(nextCalled).toBe(true);
+    }
+  });
+
+  test('absent header in production still passes but logs loudly, rate-limited', async () => {
+    process.env.NODE_ENV = 'production';
+    const logger = require('../utils/logger');
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    for (let i = 0; i < 3; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const { nextCalled } = await runGate(reqDouble({ path: '/api/jobs', headers: {} }));
+      expect(nextCalled).toBe(true);
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toMatch(/CF-IPCountry absent or invalid in production/);
+  });
+
+  test('socket handshake verifies the origin secret when configured', async () => {
+    const gate = createSocketCountryGate(service, { secret: 'origin-secret-value' });
+    const run = async (headers) => {
+      let error = null;
+      await gate({ handshake: { headers } }, (err) => { error = err || null; });
+      return error;
+    };
+    // Forged open-country header without the secret is refused.
+    const forged = await run({ 'cf-ipcountry': 'US' });
+    expect(forged).toBeInstanceOf(Error);
+    expect(forged.data).toMatchObject({ code: 'origin_locked' });
+    const wrong = await run({ 'cf-ipcountry': 'US', 'x-origin-auth': 'wrong-secret-value' });
+    expect(wrong.data).toMatchObject({ code: 'origin_locked' });
+    // Correct secret plus open country passes; correct secret plus a
+    // closed country still hits the country gate.
+    await expect(run({ 'cf-ipcountry': 'US', 'x-origin-auth': 'origin-secret-value' })).resolves.toBeNull();
+    const closed = await run({ 'cf-ipcountry': 'DO', 'x-origin-auth': 'origin-secret-value' });
+    expect(closed.data).toMatchObject({ code: 'country_unavailable', country: 'DO' });
+    // No secret configured: behavior unchanged.
+    const openGate = createSocketCountryGate(service, { secret: null });
+    let error = null;
+    await openGate({ handshake: { headers: { 'cf-ipcountry': 'US' } } }, (err) => { error = err || null; });
+    expect(error).toBeNull();
+  });
+
+  test('C-4: non-ISO codes are refused with an honest error, EU stays manageable', async () => {
+    await expect(service.setCountryAccess({
+      code: 'UK', isOpen: false, reason: 'Close the UK', actorId: ACTOR,
+    })).rejects.toMatchObject({ code: 'invalid_country_code', status: 400 });
+    await expect(service.setCountryAccess({
+      code: 'UK', isOpen: false, reason: 'Close the UK', actorId: ACTOR,
+    })).rejects.toThrow(/GB/);
+    await expect(service.setCountryAccess({
+      code: 'ZZ', isOpen: true, reason: 'Typo', actorId: ACTOR,
+    })).rejects.toMatchObject({ code: 'invalid_country_code', status: 400 });
+    expect(auditRows).toEqual([]);
+    const eu = await service.setCountryAccess({
+      code: 'EU', isOpen: true, reason: 'Edge emits EU', actorId: ACTOR,
+    });
+    expect(eu.isOpen).toBe(true);
+    await expect(service.isCountryOpen('EU')).resolves.toBe(true);
+  });
+
+  test('C-3: a load in flight during an admin change cannot re-cache the pre-change set', async () => {
+    let reads = 0;
+    let releaseFirst;
+    mockQuery.mockImplementation(async (sql) => {
+      const text = String(sql);
+      if (text.includes('FROM country_access WHERE is_open')) {
+        reads += 1;
+        if (reads === 1) {
+          // Pre-change set (US only), completing after the invalidation.
+          await new Promise((resolve) => { releaseFirst = resolve; });
+          return { rows: [{ country_code: 'US' }] };
+        }
+        return { rows: [{ country_code: 'US' }, { country_code: 'DO' }] };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    service._resetCacheForTests();
+    const inFlight = service.isCountryOpen('DO');
+    // Admin opens DO and commits while the first load is in flight.
+    service.invalidateCache();
+    releaseFirst();
+    await expect(inFlight).resolves.toBe(false); // this request saw the old set
+    // The next request must reload, not serve the re-cached old set.
+    await expect(service.isCountryOpen('DO')).resolves.toBe(true);
+    expect(reads).toBe(2);
+  });
+});

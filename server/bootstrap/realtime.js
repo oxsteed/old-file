@@ -121,6 +121,13 @@ function createRealtimeServer({
     // middleware, so every namespace runs the same gate before auth.
     const { socketCountryGate } = require('../middleware/countryAccessGate');
 
+    // C-5: the default namespace carries no features, but gate it like
+    // the named ones so no socket surface sits outside the country
+    // allowlist. Engine.IO handshake requests themselves still complete
+    // before namespace middleware runs; a blocked country gets no
+    // namespace connection and no data.
+    io.use(socketCountryGate);
+
     const chat = io.of('/chat');
     chat.use(socketCountryGate);
     chat.use(createChatAuthenticator({ pool, jwtSecret, allowedOrigins }));
