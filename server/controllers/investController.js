@@ -8,7 +8,7 @@
  * gating. INVEST_ENABLED defaults on: every Invest surface, flow, and
  * capability ships default-on. Mutating commitment/close/proceeds/
  * distribute routes additionally require INVEST_COMMITMENTS_ENABLED
- * (default off, the live commitment gate). ACCESS_INVESTOR_ENFORCEMENT
+ * (default on, the live commitment gate). ACCESS_INVESTOR_ENFORCEMENT
  * is never read here: it governs investor.reporting only.
  *
  * Suspension: a suspended account keeps ownership, statements, and
