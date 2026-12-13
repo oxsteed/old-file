@@ -118,7 +118,7 @@ function formatLocation(row) {
 // locationId is optional on the device door and defaults to the paired
 // location; an explicit location outside the device's authorized set is
 // refused with 403, exactly as the 681 picker (D-383).
-async function resolveDeviceScope(client, device, locationId = null) {
+async function resolveDeviceScope(client, device, locationId = null, staffUserId = null) {
   const locations = await getAuthorizedLocations(client, device);
   let location;
   if (locationId != null) {
@@ -135,7 +135,7 @@ async function resolveDeviceScope(client, device, locationId = null) {
     restaurantId: Number(device.restaurant_id),
     locationId: location.id,
     location,
-    actor: { type: 'cashier', deviceId: Number(device.id), userId: null },
+    actor: { type: 'cashier', deviceId: Number(device.id), userId: staffUserId ? String(staffUserId) : null },
     includeRestaurantLevel: false,
   };
 }
@@ -856,7 +856,7 @@ async function addAnnotation(client, scope, { exceptionId, body }) {
     [
       row.id,
       author.type,
-      author.type === 'participant' ? author.userId : null,
+      author.userId || null,
       author.type === 'cashier' ? author.deviceId : null,
       text,
     ],
@@ -1016,7 +1016,7 @@ async function recordPeriodCloseReview(pool, scope, { periodStart, periodEnd, cu
         period.periodStart, period.periodEnd,
         JSON.stringify(summarySnapshot),
         actor.type,
-        actor.type === 'participant' ? actor.userId : null,
+        actor.userId || null,
         actor.type === 'cashier' ? actor.deviceId : null,
       ],
     );
@@ -1110,6 +1110,10 @@ async function buildLocationExportCsv(client, scope, params) {
     ['Matched adjustments', summary.matchedAdjustmentCount],
     ['Matched adjustment (cents)', summary.matchedAdjustmentCents],
     ['Platform run difference (cents)', summary.platformDifferenceCents],
+    // G13R-B3 (D-2089): the export names who exported it.
+    ['Exported by type', scope.actor?.type || ''],
+    ['Exported by user ID', scope.actor?.userId || ''],
+    ['Exported by device ID', scope.actor?.deviceId || ''],
   ];
   for (const [field, value] of summaryRows) {
     lines.push(['SUMMARY', field, value].map(csvCell).join(','));

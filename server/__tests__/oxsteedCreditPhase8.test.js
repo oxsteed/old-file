@@ -36,6 +36,9 @@ jest.mock('../services/stepupChallengeService', () => {
 jest.mock('../services/incidentStore', () => ({
   recordIncident: jest.fn().mockResolvedValue({ id: 'incident-1' }),
 }));
+jest.mock('../services/notificationService', () => ({
+  sendNotification: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+}));
 jest.mock('../services/oxsteedCreditReserveService', () => {
   const actual = jest.requireActual('../services/oxsteedCreditReserveService');
   return { ...actual, upsertReservePolicy: jest.fn() };
@@ -59,6 +62,7 @@ const { requestPendingAction, decidePendingAction } = require('../services/oxste
 const { ingestStripeChargeback } = require('../services/oxsteedCreditChargebackService');
 const creditService = require('../services/oxsteedCreditService');
 const { recordIncident } = require('../services/incidentStore');
+const { sendNotification } = require('../services/notificationService');
 const { CREDIT_TRANSACTION_STATUSES } = require('../services/oxsteedCreditAdminService');
 
 const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111';
@@ -149,7 +153,8 @@ function installRouter() {
       const row = (sweepRows.find((r) => String(r.id) === String(params[0])))
         || (topupByIntentRow && String(topupByIntentRow.id) === String(params[0]) ? topupByIntentRow : null);
       if (!row) return { rows: [] };
-      row.status = 'failed';
+      row.status = params[1] && String(sql).includes('status = $2') ? params[1] : 'failed';
+      if (params[2]) row.failure_code = params[2];
       return { rows: [{ ...row }] };
     }
     // Audit events.
@@ -238,6 +243,7 @@ function resetPhase8State() {
   pendingActionDecidedStatus = 'pending';
   insertedDisputes.length = 0;
   recordIncident.mockClear();
+  sendNotification.mockClear();
   creditService.adjustCustomerCreditInTransaction.mockReset();
   creditService.refundCreditInTransaction.mockReset();
   reserveService.upsertReservePolicy.mockReset();
@@ -300,7 +306,7 @@ describe('expireCreditTopups', () => {
     expect(updateTopupCalls()).toHaveLength(1);
   });
 
-  test('a Stripe intent that already succeeded still expires the row and pages a critical incident', async () => {
+  test('a Stripe intent that already succeeded parks requires_attention, notifies, and pages a critical incident (G13R-B1)', async () => {
     sweepRows = [expiredTopupRow('t-3', 'pi_3')];
     const fakeStripe = makeSweepStripe('succeeded');
 
@@ -308,8 +314,17 @@ describe('expireCreditTopups', () => {
 
     expect(result.count).toBe(1);
     expect(result.expired[0].stripeCancelOutcome).toBe('already_succeeded');
-    // Never silently expired: the row fails and ops gets a critical incident.
+    // Never silently expired and never retryable: the row parks as
+    // requires_attention with the paid_but_expired code, the customer
+    // is told, and ops gets a critical incident.
+    expect(result.expired[0].requiresAttention).toBe(true);
     expect(updateTopupCalls()).toHaveLength(1);
+    expect(updateTopupCalls()[0][1]).toEqual(['t-3', 'requires_attention', 'paid_but_expired']);
+    expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: CUSTOMER_ID,
+      type: 'credit_topup_requires_attention',
+      idempotencyKey: 'credit-topup-requires-attention:t-3',
+    }));
     expect(recordIncident).toHaveBeenCalledTimes(1);
     expect(recordIncident).toHaveBeenCalledWith(expect.objectContaining({
       type: 'oxsteed_credit_topup_paid_but_expired',
@@ -344,18 +359,37 @@ describe('expireCreditTopups', () => {
 
 // ── (b) Webhook expires_at guard ─────────────────────────────────────────
 describe('completeCreditTopupFromWebhook expiry guard', () => {
-  test('an expired pending top-up fails instead of completing', async () => {
+  test('an expired pending top-up parks requires_attention instead of completing (G13R-B1)', async () => {
     topupByIntentRow = expiredTopupRow('t-9', 'pi_expired');
 
     const result = await topupService.completeCreditTopupFromWebhook({ paymentIntentId: 'pi_expired' });
 
     expect(result).toMatchObject({ outcome: 'expired', topupId: 't-9' });
     expect(updateTopupCalls()).toHaveLength(1);
+    expect(updateTopupCalls()[0][1]).toEqual(['t-9', 'paid_but_expired']);
+    expect(String(updateTopupCalls()[0][0])).toContain("status = 'requires_attention'");
+    expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'credit_topup_requires_attention',
+      idempotencyKey: 'credit-topup-requires-attention:t-9',
+    }));
     expect(auditActionTypes()).toContain('credit.topup.expired_at_webhook');
     // The late completion never posts a journal entry.
     const journalInserts = mockQuery.mock.calls.filter(([sql]) =>
       String(sql).includes('INSERT INTO oxsteed_credit_transactions'));
     expect(journalInserts).toHaveLength(0);
+  });
+});
+
+describe('completeCreditTopupFromWebhook paid-but-failed guard (G13R-B1)', () => {
+  test('a succeeded event for a failed row parks it instead of ignoring it', async () => {
+    topupByIntentRow = expiredTopupRow('t-10', 'pi_failed_paid', { status: 'failed' });
+    const result = await topupService.completeCreditTopupFromWebhook({ paymentIntentId: 'pi_failed_paid' });
+    expect(result).toMatchObject({ outcome: 'expired', topupId: 't-10' });
+    expect(updateTopupCalls()[0][1]).toEqual(['t-10', 'paid_but_expired']);
+    expect(auditActionTypes()).toContain('credit.topup.paid_but_expired_at_webhook');
+    expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({
+      idempotencyKey: 'credit-topup-requires-attention:t-10',
+    }));
   });
 });
 

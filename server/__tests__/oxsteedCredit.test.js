@@ -607,22 +607,19 @@ afterAll(() => {
   delete process.env.OXSTEED_CREDIT_LEDGER_HMAC_SECRET;
 });
 
-test('creates a customer OxSteed Credit account with zero balance', async () => {
-  mockQuery
-    .mockResolvedValueOnce({ rows: [], rowCount: 0 })
-    .mockResolvedValueOnce({ rows: [], rowCount: 0 })
-    .mockResolvedValueOnce({ rows: [{ id: 7001, account_type: 'customer_wallet', customer_id: CUSTOMER_ID, partner_id: null, currency_code: 'USD', balance_cents: '0', reserved_cents: '0', status: 'active', ledger_version: '0', updated_at: '2026-09-12T12:00:00.000Z' }] })
-    .mockResolvedValueOnce({ rows: [], rowCount: 0 });
+test('first wallet view does not mint an account on read (G13R-A2)', async () => {
+  mockQuery.mockImplementation(async (query) => {
+    if (query.includes("role = 'customer'") && query.includes('FROM users')) {
+      return { rows: [{ id: CUSTOMER_ID }], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 0 };
+  });
 
   const response = await request(createCustomerApp()).get('/account');
   expect(response.status).toBe(200);
   expect(response.body.name).toBe('OxSteed Credit');
-  expect(response.body.account).toMatchObject({
-    accountId: '7001',
-    balanceCents: 0,
-    availableBalanceCents: 0,
-    currencyCode: 'USD',
-  });
+  expect(response.body.account).toBeNull();
+  expect(mockQuery.mock.calls.some(([query]) => /INSERT INTO oxsteed_credit_accounts/i.test(query))).toBe(false);
 });
 
 test('returns customer-facing daily Credit limits and remaining allowance', async () => {
@@ -641,33 +638,33 @@ test('returns customer-facing daily Credit limits and remaining allowance', asyn
     currencyCode: 'USD',
     resetsAt: '2026-09-14T00:00:00.000Z',
     spending: { countUsed: 3, centsUsed: 4250, countRemaining: 47, centsRemaining: 995750 },
-    transfers: { countUsed: 2, centsUsed: 900, countRemaining: 18, centsRemaining: 999100 },
+    transfers: { countUsed: 2, centsUsed: 900, countRemaining: 18, centsRemaining: 249100 },
   });
   expect(mockQuery.mock.calls[0][0]).toContain("h.status = 'active'");
+  // G13R-B2: summary usage counts the same media-settlement legs as
+  // enforcement, and the limit is tenure-scaled (250000 starter cap).
+  expect(mockQuery.mock.calls[0][0]).toContain('media_creator_settlement');
   expect(mockQuery.mock.calls[0][1]).toEqual([CUSTOMER_ID, 'USD']);
 });
 
 test('does not create or expose an OxSteed Credit wallet for a non-customer role', async () => {
+  mockQuery.mockResolvedValue({ rows: [], rowCount: 0 });
   const response = await request(createCustomerApp('helper')).get('/account');
 
   expect(response.status).toBe(404);
   expect(response.body.code).toBe('credit_customer_not_found');
-  expect(mockQuery.mock.calls[0][0]).toContain("role = 'customer'");
+  expect(mockQuery.mock.calls.some(([query]) => query.includes("role = 'customer'"))).toBe(true);
   expect(mockQuery.mock.calls.some(([query]) => query.includes('JOIN users owner'))).toBe(true);
 });
 
-test('creates and reads a customer account in a supported non-USD currency', async () => {
-  mockQuery
-    .mockResolvedValueOnce({ rows: [], rowCount: 0 })
-    .mockResolvedValueOnce({ rows: [], rowCount: 0 })
-    .mockResolvedValueOnce({ rows: [{ id: 7002, account_type: 'customer_wallet', customer_id: CUSTOMER_ID, partner_id: null, currency_code: 'EUR', balance_cents: '1250', reserved_cents: '0', status: 'active', ledger_version: '1', updated_at: '2026-09-12T12:00:00.000Z' }] })
-    .mockResolvedValueOnce({ rows: [], rowCount: 0 });
+test('reads an existing customer account in a supported non-USD currency', async () => {
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: 7002, account_type: 'customer_wallet', customer_id: CUSTOMER_ID, partner_id: null, currency_code: 'EUR', balance_cents: '1250', reserved_cents: '0', status: 'active', ledger_version: '1', updated_at: '2026-09-12T12:00:00.000Z' }] });
 
   const response = await request(createCustomerApp()).get('/account?currencyCode=EUR');
 
   expect(response.status).toBe(200);
   expect(response.body.account).toMatchObject({ accountId: '7002', balanceCents: 1250, currencyCode: 'EUR' });
-  expect(mockQuery.mock.calls[2][1]).toEqual(['customer_wallet', CUSTOMER_ID, 'EUR']);
+  expect(mockQuery.mock.calls[0][1]).toEqual([CUSTOMER_ID, 'EUR']);
 });
 
 test('keeps admin credit overview balances separated by currency', async () => {

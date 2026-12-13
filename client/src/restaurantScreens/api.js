@@ -239,22 +239,22 @@ export const listCashierReconciliationExceptions = (id, device, params) =>
   api.get(`${cashierBase(id, device)}/reconciliation/exceptions`,
     { ...deviceOptions(device), params, skipSessionRefresh: true },
   ).then((r) => r.data);
-export const addCashierReconciliationAnnotation = (id, device, exceptionId, body) =>
+export const addCashierReconciliationAnnotation = (id, device, exceptionId, body, options) =>
   api.post(`${cashierBase(id, device)}/reconciliation/exceptions/${encodeURIComponent(exceptionId)}/annotations`,
     { body },
-    { ...deviceOptions(device), skipSessionRefresh: true },
+    { ...deviceOptions(device), headers: { ...deviceOptions(device).headers, ...staffSessionHeaders(options) }, skipSessionRefresh: true },
   ).then((r) => r.data);
 export const getCashierPeriodClose = (id, device, params) =>
   api.get(`${cashierBase(id, device)}/reconciliation/period-close`,
     { ...deviceOptions(device), params, skipSessionRefresh: true },
   ).then((r) => r.data);
-export const recordCashierPeriodClose = (id, device, params) =>
+export const recordCashierPeriodClose = (id, device, params, options) =>
   api.post(`${cashierBase(id, device)}/reconciliation/period-close`, params || {},
-    { ...deviceOptions(device), skipSessionRefresh: true },
+    { ...deviceOptions(device), headers: { ...deviceOptions(device).headers, ...staffSessionHeaders(options) }, skipSessionRefresh: true },
   ).then((r) => r.data);
-export const downloadCashierReconciliationExport = async (id, device, params) => {
+export const downloadCashierReconciliationExport = async (id, device, params, options) => {
   const response = await api.get(`${cashierBase(id, device)}/reconciliation/export.csv`,
-    { ...deviceOptions(device), params, skipSessionRefresh: true, responseType: 'blob' });
+    { ...deviceOptions(device), headers: { ...deviceOptions(device).headers, ...staffSessionHeaders(options) }, params, skipSessionRefresh: true, responseType: 'blob' });
   const url = window.URL.createObjectURL(response.data);
   const anchor = document.createElement('a');
   anchor.href = url;

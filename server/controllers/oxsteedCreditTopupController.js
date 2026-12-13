@@ -63,6 +63,8 @@ function formatTopup(topup) {
     paymentMethodType: topup.payment_method_type || null,
     processingAt: topup.processing_at || null,
     failureCode: topup.failure_code || null,
+    // Repeat 678: link a completed top-up to its ledger receipt.
+    journalTransactionId: topup.journal_transaction_id ? String(topup.journal_transaction_id) : null,
     expiresAt: topup.expires_at,
     createdAt: topup.created_at,
     updatedAt: topup.updated_at,
@@ -278,13 +280,14 @@ async function listMyTopups(req, res, next) {
     }
     const rawStatus = typeof req.query?.status === 'string' ? req.query.status.trim() : '';
     const status = CUSTOMER_TOPUP_STATUSES.has(rawStatus) ? rawStatus : null;
-    const topups = await topupService.listCustomerTopups({
+    const { rows: topups, pagination } = await topupService.listCustomerTopups({
       customerId,
       status,
       limit: req.query.limit,
       offset: req.query.offset,
+      includePagination: true,
     });
-    res.json({ topups: topups.map(formatTopup) });
+    res.json({ topups: topups.map(formatTopup), pagination });
   } catch (err) {
     next(err);
   }

@@ -33,6 +33,8 @@ async function fixture() {
     export const getConsentHistory = async () => ({ consents: [], disclosures: [] });
     export const getRestaurantConversionEligibility = async () => ({ enabledRestaurantIds: ['p1'] });
     export const listOxsteedCreditTopups = async () => [];
+    export const listOxsteedCreditTopupPage = async () => ({ topups: [], pagination: { limit: 25, offset: 0, hasMore: false, nextOffset: null } });
+    export const getTopupCurrency = async () => ({ currencyCode: 'USD', country: 'US' });
     export const listOxsteedCreditWithdrawals = async () => [];
     export const listOxsteedCreditCards = async () => window.cards;
     export const getOxsteedCreditAccountDetails = async () => ({ accountId: '1', accountNumber: '8123456789', memberCode: '12345678', accountHolderName: 'Fixture Customer' });

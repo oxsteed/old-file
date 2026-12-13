@@ -317,7 +317,7 @@ async function run() {
 
   const resourcesBeforeWorkload = resourceSnapshot();
   const containerResourcesBeforeWorkload = containerResourceSnapshot();
-  const accountReadWorkload = await collectSamples(readSampleCount, () => timed('accountRead', () => getCustomerCreditAccount(customerId, 'USD')), sustainedDurationMs);
+  const accountReadWorkload = await collectSamples(readSampleCount, () => timed('accountRead', () => getCustomerCreditAccount(customerId, 'USD', { createIfMissing: true })), sustainedDurationMs);
   const transactionReadWorkload = await collectSamples(readSampleCount, () => timed('transactionRead', () => listCustomerCreditTransactions(customerId, { limit: 25, offset: 0, currencyCode: 'USD' })), sustainedDurationMs);
   const eligibilityReadWorkload = await collectSamples(readSampleCount, () => timed('eligibilityRead', () => getCustomerCreditEligibility({
     customerId,
@@ -363,7 +363,7 @@ async function run() {
     console.error(JSON.stringify({ ok: false, summaries }, null, 2));
     throw new Error(summaryFailures.join('; '));
   }
-  const accounts = await Promise.all(customerIds.map((benchmarkCustomerId) => getCustomerCreditAccount(benchmarkCustomerId, 'USD')));
+  const accounts = await Promise.all(customerIds.map((benchmarkCustomerId) => getCustomerCreditAccount(benchmarkCustomerId, 'USD', { createIfMissing: true })));
   const purchaseCountByCustomer = new Map(customerIds.map((id) => [id, 0]));
   purchaseCustomerIds.forEach((id) => purchaseCountByCustomer.set(id, purchaseCountByCustomer.get(id) + 1));
   if (accounts.some((account, index) => account.balanceCents !== 10000 - purchaseCountByCustomer.get(customerIds[index]) * 10 || account.reservedCents !== 0)) {

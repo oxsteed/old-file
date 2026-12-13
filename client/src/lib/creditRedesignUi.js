@@ -10,7 +10,10 @@ export const CREDIT_UI_STORAGE_KEY = 'oxsteed-credit-ui-v1';
 
 export const CREDIT_ACTIVITY_TABS = ['all', 'holds', 'pending', 'disputes'];
 
-const DEFAULT_UI_STATE = Object.freeze({ currency: 'USD', activityTab: 'all' });
+// G13R-A2 (D-2088): no default currency. A stored choice is honored;
+// otherwise the page derives from existing accounts, then the
+// verified-country currency. Never USD by assumption.
+const DEFAULT_UI_STATE = Object.freeze({ currency: null, activityTab: 'all' });
 
 function isValidCurrency(value) {
   return typeof value === 'string' && /^[A-Z]{3}$/.test(value);
@@ -34,7 +37,7 @@ export function readCreditUiState(storage) {
 export function writeCreditUiState(storage, state) {
   try {
     storage?.setItem?.(CREDIT_UI_STORAGE_KEY, JSON.stringify({
-      currency: isValidCurrency(state?.currency) ? state.currency : DEFAULT_UI_STATE.currency,
+      currency: isValidCurrency(state?.currency) ? state.currency : null,
       activityTab: CREDIT_ACTIVITY_TABS.includes(state?.activityTab) ? state.activityTab : DEFAULT_UI_STATE.activityTab,
     }));
   } catch {
