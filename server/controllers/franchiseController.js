@@ -588,7 +588,7 @@ async function fetchFranchiseApplicationBundle(applicationId) {
   const openingTeam = await fetchTerritoryOpeningTeam(applicationId);
   // Group 12 Slice 3d (616/618/620): territory invitations, training
   // distribution, and the HQ announcement feed (HQ sees read counts).
-  const territoryInvitations = await fetchTerritoryInvitations(applicationId);
+  const territoryInvitations = await fetchTerritoryInvitations(applicationId, { includeInviteLink: true });
   const trainingAssignments = await fetchTrainingAssignments(applicationId);
   const announcements = await fetchAnnouncements(applicationId, { includeReadCounts: true });
   // Group 12 Slice 3e (621): the franchise standards library — the
@@ -830,7 +830,7 @@ async function fetchTerritoryOpeningTeam(applicationId) {
 // only for outstanding ('invited', unexpired) invites, and only to the
 // operator/HQ viewers of this list; the token is useless to anyone but
 // the invitee, whose account email must match at accept.
-async function fetchTerritoryInvitations(applicationId) {
+async function fetchTerritoryInvitations(applicationId, { includeInviteLink = false } = {}) {
   const { rows } = await db.query(
     `SELECT i.id, i.application_id, i.email, i.role, i.status,
             i.invited_by, i.expires_at, i.responded_at, i.created_at,
@@ -848,7 +848,9 @@ async function fetchTerritoryInvitations(applicationId) {
     const { invite_token, ...rest } = row;
     const outstanding = row.status === 'invited'
       && (!row.expires_at || new Date(row.expires_at).getTime() > Date.now());
-    return outstanding && invite_token
+    // G12R-A3: the accept link goes only to operator/HQ viewers, never
+    // to a pre-approval applicant reading their own status bundle.
+    return includeInviteLink && outstanding && invite_token
       ? { ...rest, invite_link: `/franchise/invitations/${invite_token}` }
       : rest;
   });
@@ -1072,6 +1074,10 @@ async function isTerritoryMember(client, applicationId, userId) {
      UNION
      SELECT 1 FROM franchise_opening_team_members
       WHERE application_id = $1 AND helper_user_id = $2
+     UNION
+     -- G12R-B7 (flippable): a location manager of record is a member.
+     SELECT 1 FROM franchise_location_managers
+      WHERE application_id = $1 AND manager_user_id = $2
      LIMIT 1`,
     [applicationId, userId]
   );
@@ -1395,7 +1401,7 @@ async function fetchApplicantApplicationDetail(applicationId, userId) {
     // Group 12 Slice 3d (616/618/620): territory invitations, training
     // distribution, and the HQ announcement feed (operator view: expired
     // hidden, `read_by_me` carried).
-    fetchTerritoryInvitations(applicationId),
+    fetchTerritoryInvitations(applicationId, { includeInviteLink: Boolean(applicationResult.rows[0].is_operator) }),
     fetchTrainingAssignments(applicationId),
     fetchAnnouncements(applicationId, { userId }),
   ]);
@@ -1578,7 +1584,7 @@ async function listApplicationActivity(req, res) {
 // leaks across applicants.
 async function loadOwnedApplication(client, applicationId, userId) {
   const { rows } = await client.query(
-    `SELECT id, applicant_user_id, owner_user_id
+    `SELECT id, applicant_user_id, owner_user_id, status
        FROM franchise_applications
       WHERE id = $1`,
     [applicationId]
@@ -1605,7 +1611,9 @@ async function loadOperatorApplication(client, applicationId, userId) {
   );
   const application = rows[0] || null;
   if (!application) return { application: null, isOperator: false, isAssociated: false };
-  const isOperator = String(application.owner_user_id) === String(userId);
+  // G12R-B11: a rejected/archived territory grants no operator access.
+  const isOperator = String(application.owner_user_id) === String(userId)
+    && !['rejected', 'archived'].includes(application.status);
   const isAssociated = isOperator
     || String(application.applicant_user_id) === String(userId);
   return { application, isOperator, isAssociated };
@@ -2155,7 +2163,7 @@ async function updateFranchiseApplication(req, res) {
       const before = await client.query(
         `SELECT id, status, applicant_user_id, owner_user_id, linked_business_id, acceptance_status,
                 acceptance_decided_by, agreement_status, email,
-                launch_readiness_status, launch_requested_by, launch_requested_at
+                launch_readiness_status, launch_requested_by, launch_requested_at, training_status
            FROM franchise_applications
           WHERE id = $1`,
         [applicationId],
@@ -2240,6 +2248,60 @@ async function updateFranchiseApplication(req, res) {
           return res.status(409).json({
             error: 'Launch readiness must be ready (passed readiness review) before launch.',
             code: 'launch_requires_readiness',
+          });
+        }
+        // G12R-A1: PATCH launch enforces the same approved, fee,
+        // training, and checklist gates as activate-store, so the two
+        // launch paths cannot diverge (money gate fails closed).
+        if (beforeRow.status !== 'approved') {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'The franchise application must be approved before launch.',
+            code: 'franchise_not_approved',
+          });
+        }
+        const launchFee = await client.query(
+          `SELECT initial_fee_cents,
+                  COALESCE(initial_fee_collected_cents, 0) AS collected_cents,
+                  COALESCE(initial_fee_waived, FALSE) AS waived
+             FROM franchise_agreements WHERE application_id = $1`,
+          [applicationId]
+        );
+        const launchFeeRow = launchFee.rows[0];
+        const launchFeeCents = Number(launchFeeRow?.initial_fee_cents || 0);
+        if (launchFeeRow && launchFeeCents > 0 && !launchFeeRow.waived
+          && Number(launchFeeRow.collected_cents) < launchFeeCents) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'The franchise initial fee has not been collected. Record the collection (or waive it) before launch.',
+            code: 'franchise_initial_fee_uncollected',
+            initial_fee_cents: launchFeeCents,
+            initial_fee_collected_cents: Number(launchFeeRow.collected_cents),
+          });
+        }
+        const effectiveTraining = body.training_status !== undefined
+          ? body.training_status : beforeRow.training_status;
+        if (effectiveTraining !== 'completed') {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'Franchise training must be completed before launch.',
+            code: 'franchise_training_incomplete',
+          });
+        }
+        const launchChecklist = await client.query(
+          `SELECT code, status FROM franchise_application_checklist_items
+            WHERE application_id = $1`,
+          [applicationId]
+        );
+        const incompleteLaunchItems = launchChecklist.rows.filter(
+          (item) => !['completed', 'waived'].includes(item.status)
+        );
+        if (incompleteLaunchItems.length) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'All franchise launch checklist items must be completed or waived before launch.',
+            code: 'franchise_checklist_incomplete',
+            incomplete_items: incompleteLaunchItems.map((item) => item.code),
           });
         }
         // Blocked milestones come from the read-only launch-dependency
@@ -2854,6 +2916,23 @@ async function recordFranchiseFeeCollection(req, res) {
         [id]
       );
       const agreement = rows[0];
+      // G12R-A6: no fee record changes on a dead application, and the
+      // settled state is exclusive: no waive after collection, no
+      // collection after waiver.
+      const { rows: [feeApp] } = await client.query(
+        'SELECT status FROM franchise_applications WHERE id = $1 FOR UPDATE', [id]);
+      if (feeApp && ['rejected', 'archived'].includes(feeApp.status)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'The initial fee cannot change on a rejected or archived application.', code: 'fee_application_closed' });
+      }
+      if (agreement && waived && Number(agreement.collected_cents) > 0) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'The initial fee was already collected and cannot be waived.', code: 'fee_already_collected' });
+      }
+      if (agreement && !waived && agreement.waived) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'The initial fee was waived and cannot be collected.', code: 'fee_already_waived' });
+      }
       if (!agreement) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'No agreement found for this application.' });
@@ -4105,7 +4184,7 @@ function parseDueDate(value) {
   if (value === null || value === undefined || value === '') return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return undefined;
   const date = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime())) return undefined;
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== String(value)) return undefined;
   return String(value);
 }
 
@@ -4127,6 +4206,9 @@ async function addLaunchPlanStep(req, res) {
   const dueDate = parseDueDate(req.body?.due_date);
   if (dueDate === undefined) {
     return res.status(400).json({ error: 'due_date must be a YYYY-MM-DD date.', code: 'invalid_launch_plan_due_date' });
+  }
+  if (dueDate && dueDate < new Date().toISOString().slice(0, 10)) {
+    return res.status(400).json({ error: 'due_date cannot be in the past.', code: 'invalid_launch_plan_due_date' });
   }
   const { id } = req.params;
   try {
@@ -4472,6 +4554,9 @@ async function addLocationMilestone(req, res) {
   const dueDate = parseDueDate(req.body?.due_date);
   if (dueDate === undefined) {
     return res.status(400).json({ error: 'due_date must be a YYYY-MM-DD date.', code: 'invalid_milestone_due_date' });
+  }
+  if (dueDate && dueDate < new Date().toISOString().slice(0, 10)) {
+    return res.status(400).json({ error: 'due_date cannot be in the past.', code: 'invalid_milestone_due_date' });
   }
   const stepId = asTrimmed(req.body?.launch_plan_step_id);
   const { id, locationId } = req.params;
@@ -4897,6 +4982,11 @@ async function assignOpeningTeamMember(req, res) {
         return res.status(result.error.status).json(result.error.body);
       }
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: result.member.helper_user_id, type: 'franchise_team_assigned',
+        params: {}, actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-team-assigned:${result.member.id}:${result.member.helper_user_id}`,
+      });
       const detail = await fetchApplicantApplicationDetail(id, req.user.id);
       return res.status(201).json(detail);
     } catch (err) {
@@ -4990,6 +5080,11 @@ async function assignOpeningTeamMemberAsAdmin(req, res) {
         return res.status(result.error.status).json(result.error.body);
       }
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: result.member.helper_user_id, type: 'franchise_team_assigned',
+        params: {}, actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-team-assigned:${result.member.id}:${result.member.helper_user_id}`,
+      });
       const bundle = await fetchFranchiseApplicationBundle(id);
       return res.status(201).json(bundle);
     } catch (err) {
@@ -5390,6 +5485,13 @@ async function confirmOpening(req, res) {
       code: 'invalid_opened_date',
     });
   }
+  // G12R-A5: an opening cannot be confirmed in the future.
+  if (body.opened_date > new Date().toISOString().slice(0, 10)) {
+    return res.status(400).json({
+      error: 'opened_date cannot be in the future.',
+      code: 'opened_date_in_future',
+    });
+  }
   try {
     const client = await db.connect();
     try {
@@ -5480,10 +5582,11 @@ async function submitReadinessReview(req, res) {
         });
       }
       const nextReadiness = outcome === 'passed' ? 'ready' : 'planning';
-      await client.query(
+      const { rows: [readinessReview] } = await client.query(
         `INSERT INTO franchise_readiness_reviews
            (application_id, reviewer_id, outcome, notes)
-         VALUES ($1, $2, $3, $4)`,
+         VALUES ($1, $2, $3, $4)
+         RETURNING id`,
         [id, req.user?.id || null, outcome, notes]
       );
       await client.query(
@@ -5503,6 +5606,11 @@ async function submitReadinessReview(req, res) {
         { outcome, notes: notes || null }
       );
       await client.query('COMMIT');
+      await notifyFranchiseOperator({
+        applicationId: id, type: 'franchise_readiness_reviewed', params: { outcome },
+        actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-readiness-reviewed:${readinessReview.id}`,
+      });
       const bundle = await fetchFranchiseApplicationBundle(id);
       return res.status(201).json(bundle);
     } catch (err) {
@@ -5532,6 +5640,8 @@ function parseExpiry(value) {
   if (value === undefined || value === null || value === '') return { ok: true, value: null };
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return { ok: false, value: null };
+  // G12R-A5: a past expiry posts an announcement nobody can see.
+  if (parsed.getTime() <= Date.now()) return { ok: false, value: null, past: true };
   return { ok: true, value: parsed.toISOString() };
 }
 
@@ -5653,6 +5763,41 @@ async function notifyFranchiseApplicant({ applicationId, type, params, actionUrl
     });
   } catch (err) {
     logger.warn('Franchise applicant lookup failed', { applicationId, type, error: err.message });
+    return { delivered: false, reason: 'error' };
+  }
+}
+
+// G12R-A2/B5: operator and HQ fan-out for silent transitions.
+async function notifyFranchiseOperator({ applicationId, type, params, actionUrl, idempotencyKey, excludeUserId }) {
+  try {
+    const { rows: [row] } = await db.query(
+      'SELECT owner_user_id, applicant_user_id FROM franchise_applications WHERE id = $1', [applicationId]);
+    const userId = row?.owner_user_id || row?.applicant_user_id || null;
+    if (!userId || String(userId) === String(excludeUserId || '')) return { delivered: false, reason: 'no_recipient' };
+    return deliverFranchiseNotice({ applicationId, userId, type, params, actionUrl, idempotencyKey: `${idempotencyKey}:${userId}` });
+  } catch (err) {
+    logger.warn('Franchise operator notice lookup failed', { applicationId, type, error: err.message });
+    return { delivered: false, reason: 'error' };
+  }
+}
+
+async function notifyFranchiseAdmins({ applicationId, type, params, actionUrl, idempotencyKey, excludeUserId }) {
+  try {
+    const { rows } = await db.query(
+      `SELECT DISTINCT u.id FROM users u
+        LEFT JOIN admin_permission_grants g ON g.grantee_id = u.id AND g.revoked_at IS NULL
+          AND (g.expires_at IS NULL OR g.expires_at > NOW())
+          AND g.permissions ? 'manage_operations'
+        WHERE (u.role = 'super_admin' OR g.id IS NOT NULL)
+          AND u.is_active = TRUE AND u.deleted_at IS NULL
+        LIMIT 50`);
+    for (const row of rows) {
+      if (String(row.id) === String(excludeUserId || '')) continue;
+      await deliverFranchiseNotice({ applicationId, userId: row.id, type, params, actionUrl, idempotencyKey: `${idempotencyKey}:${row.id}` });
+    }
+    return { delivered: rows.length > 0 };
+  } catch (err) {
+    logger.warn('Franchise admin notice fan-out failed', { applicationId, type, error: err.message });
     return { delivered: false, reason: 'error' };
   }
 }
@@ -5931,6 +6076,13 @@ async function respondToTerritoryInvitation(req, res) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'This invite has already been answered.', code: 'territory_invite_not_pending' });
       }
+      // G12R-A4: an invite to a dead territory cannot be answered.
+      const { rows: [inviteApp] } = await client.query(
+        'SELECT status FROM franchise_applications WHERE id = $1', [invite.application_id]);
+      if (inviteApp && ['rejected', 'archived'].includes(inviteApp.status)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'This territory is no longer active.', code: 'territory_invite_application_closed' });
+      }
       if (invite.expires_at && new Date(invite.expires_at).getTime() <= Date.now()) {
         await client.query(
           `UPDATE franchise_territory_invitations SET status = 'expired', updated_at = NOW() WHERE id = $1`,
@@ -5942,7 +6094,7 @@ async function respondToTerritoryInvitation(req, res) {
       const { rows: updated } = await client.query(
         `UPDATE franchise_territory_invitations
             SET status = $1, responded_at = NOW(), updated_at = NOW()
-          WHERE id = $2
+          WHERE id = $2 AND status = 'invited'
           RETURNING id, application_id, email, role, status, invited_by, expires_at, responded_at, created_at`,
         [response, invite.id]
       );
@@ -5951,6 +6103,14 @@ async function respondToTerritoryInvitation(req, res) {
         `Territory invite for ${invite.email} was ${response}.`,
         { invite_id: invite.id, email: invite.email });
       await client.query('COMMIT');
+      if (invite.invited_by) {
+        await deliverFranchiseNotice({
+          applicationId: invite.application_id, userId: invite.invited_by,
+          type: 'franchise_invitation_answered', params: { decision: response },
+          actionUrl: '/franchise/status',
+          idempotencyKey: `franchise-invitation-answered:${invite.id}:${invite.invited_by}`,
+        });
+      }
       return res.json({ invitation: updated[0] });
     } catch (err) {
       await client.query('ROLLBACK');
@@ -6020,6 +6180,11 @@ async function assignLocationManagerAsAdmin(req, res) {
         return res.status(result.error.status).json(result.error.body);
       }
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: managerUserId, type: 'franchise_manager_assignment',
+        params: { decision: 'assigned' }, actionUrl: '/franchise/my-locations',
+        idempotencyKey: `franchise-manager-assigned:${locationId}:${managerUserId}:${Date.now()}`,
+      });
       const bundle = await fetchFranchiseApplicationBundle(id);
       return res.status(201).json(bundle);
     } catch (err) {
@@ -6045,10 +6210,11 @@ async function removeLocationManagerAsAdmin(req, res) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Franchise location not found.' });
       }
-      const { rowCount } = await client.query(
-        'DELETE FROM franchise_location_managers WHERE location_id = $1 AND application_id = $2',
+      const { rows: removedManagers } = await client.query(
+        'DELETE FROM franchise_location_managers WHERE location_id = $1 AND application_id = $2 RETURNING manager_user_id',
         [locationId, id]
       );
+      const rowCount = removedManagers.length;
       if (!rowCount) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'No manager is assigned to this location.', code: 'location_manager_not_assigned' });
@@ -6056,6 +6222,11 @@ async function removeLocationManagerAsAdmin(req, res) {
       await logActivity(client, id, req.user?.id || null, 'location_manager_removed',
         `Removed the manager from ${location.name}.`, { location_id: locationId });
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: removedManagers[0].manager_user_id, type: 'franchise_manager_assignment',
+        params: { decision: 'removed' }, actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-manager-removed:${locationId}:${removedManagers[0].manager_user_id}:${Date.now()}`,
+      });
       const bundle = await fetchFranchiseApplicationBundle(id);
       return res.json(bundle);
     } catch (err) {
@@ -6178,6 +6349,9 @@ async function assignTrainingCore(client, { applicationId, locationId, assigneeU
   if (dueDate && !isValidDateString(dueDate)) {
     return { error: { status: 400, body: { error: 'due_date must be a valid YYYY-MM-DD date.', code: 'invalid_training_due_date' } } };
   }
+  if (dueDate && dueDate < new Date().toISOString().slice(0, 10)) {
+    return { error: { status: 400, body: { error: 'due_date cannot be in the past.', code: 'training_due_date_in_past' } } };
+  }
   const { rows: existing } = await client.query(
     `SELECT id FROM franchise_training_assignments
       WHERE application_id = $1 AND assignee_user_id = $2 AND module_title = $3
@@ -6245,6 +6419,12 @@ async function assignTraining(req, res, { asAdmin = false } = {}) {
         return res.status(result.error.status).json(result.error.body);
       }
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: result.assignment.assignee_user_id, type: 'franchise_training_assigned',
+        params: { moduleTitle: result.assignment.module_title, dueDate: result.assignment.due_date ? String(result.assignment.due_date).slice(0, 10) : '' },
+        actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-training-assigned:${result.assignment.id}:${result.assignment.assignee_user_id}`,
+      });
       if (asAdmin) {
         const bundle = await fetchFranchiseApplicationBundle(id);
         return res.status(201).json(bundle);
@@ -6727,7 +6907,11 @@ async function linkTerritoryTicket(client, applicationId, ticketId, locationId, 
     if (!locationResult.rows.length) {
       return { error: { status: 404, body: { error: 'Location not found in this territory.', code: 'location_not_found' } } };
     }
-    locationOk = true;
+    locationOk = true; // validated for territory membership only (G12R-B1)
+  }
+  if (ticket.franchise_application_id
+    && String(ticket.franchise_application_id) !== String(applicationId)) {
+    return { error: { status: 409, body: { error: 'That ticket is already linked to another territory. Unlink it there first.', code: 'ticket_linked_elsewhere' } } };
   }
   if (!asAdmin) {
     const linkedHere = String(ticket.franchise_application_id) === String(applicationId);
@@ -6737,7 +6921,9 @@ async function linkTerritoryTicket(client, applicationId, ticketId, locationId, 
     const { rows: [appRow] } = await client.query(
       'SELECT applicant_user_id FROM franchise_applications WHERE id = $1', [applicationId]);
     const filerIsApplicant = appRow && String(appRow.applicant_user_id) === String(ticket.user_id);
-    if (!linkedHere && !filerIsMember && !filerIsApplicant && !locationOk) {
+    // G12R-B1: owning the named location proves nothing about the
+    // ticket; only filer linkage or already-linked here passes.
+    if (!linkedHere && !filerIsMember && !filerIsApplicant) {
       return { error: { status: 404, body: { error: 'Support ticket not found.', code: 'ticket_not_found' } } };
     }
   }
@@ -6983,6 +7169,7 @@ async function escalateTerritoryTicket(client, applicationId, ticketId, actorId,
   if (['resolved', 'closed'].includes(ticket.status)) {
     return { error: { status: 409, body: { error: 'A resolved or closed exception cannot be escalated.', code: 'exception_closed' } } };
   }
+  await client.query('SELECT id FROM support_tickets WHERE id = $1 FOR UPDATE', [ticket.id]);
   const { rows: existing } = await client.query(
     `SELECT id, created_at FROM franchise_ticket_escalations
       WHERE ticket_id = $1 ORDER BY created_at DESC LIMIT 1`,
@@ -7085,6 +7272,14 @@ async function escalateTicketToTerritory(req, res, { asAdmin = false } = {}) {
           params: { ticketNumber: escalated.ticket.ticket_number },
           actionUrl: '/franchise/status',
           idempotencyKey: `franchise-exception-escalated:${escalated.escalation.id}:${escalated.filerUserId}`,
+        });
+      }
+      if (!asAdmin) {
+        await notifyFranchiseAdmins({
+          applicationId: id, type: 'franchise_exception_escalated',
+          params: { ticketNumber: escalated.ticket.ticket_number },
+          actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+          idempotencyKey: `franchise-exception-escalated:${escalated.escalation.id}:admin`,
         });
       }
       const summary = await buildExceptionSummary(id);
@@ -7208,10 +7403,21 @@ async function fetchTerritoryMembers(applicationId) {
        FROM franchise_opening_team_members m
        JOIN users hu ON hu.id = m.helper_user_id
       WHERE m.application_id = $1
+     UNION
+     SELECT mu.id, mu.first_name, mu.last_name, mu.email, 'manager' AS kind
+       FROM franchise_location_managers lm
+       JOIN users mu ON mu.id = lm.manager_user_id
+      WHERE lm.application_id = $1
       ORDER BY kind, last_name, first_name`,
     [applicationId]
   );
-  return rows.map((row) => ({
+  const kindRank = { operator: 0, manager: 1, invitee: 2, helper: 3 };
+  const byUser = new Map();
+  for (const row of rows) {
+    const key = String(row.user_id);
+    if (!byUser.has(key) || kindRank[row.kind] < kindRank[byUser.get(key).kind]) byUser.set(key, row);
+  }
+  return [...byUser.values()].map((row) => ({
     ...row,
     name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.email,
   }));
@@ -7643,17 +7849,9 @@ async function listCorrectiveActions(req, res, { asAdmin = false } = {}) {
     return res.status(404).json({ error: 'Support ticket not found.', code: 'ticket_not_found' });
   }
   try {
+    // G12R-B12: authorize the viewer before resolving the ticket, so a
+    // stranger cannot use error codes as a ticket-existence oracle.
     let ticketUuid = null;
-    if (ticketId) {
-      const client = await db.connect();
-      try {
-        const resolved = await loadTerritoryTicket(client, id, ticketId);
-        if (resolved.error) return res.status(resolved.error.status).json(resolved.error.body);
-        ticketUuid = resolved.ticket.id;
-      } finally {
-        client.release();
-      }
-    }
     if (!asAdmin) {
       const client = await db.connect();
       try {
@@ -7667,6 +7865,16 @@ async function listCorrectiveActions(req, res, { asAdmin = false } = {}) {
       const { rows } = await db.query('SELECT id FROM franchise_applications WHERE id = $1', [id]);
       if (!rows.length) {
         return res.status(404).json({ error: 'Franchise application not found.' });
+      }
+    }
+    if (ticketId) {
+      const client = await db.connect();
+      try {
+        const resolved = await loadTerritoryTicket(client, id, ticketId);
+        if (resolved.error) return res.status(resolved.error.status).json(resolved.error.body);
+        ticketUuid = resolved.ticket.id;
+      } finally {
+        client.release();
       }
     }
     const actions = await fetchCorrectiveActions(id, {
@@ -7694,7 +7902,8 @@ async function updateCorrectiveActionStatusCore(client, { applicationId, actionI
     `SELECT a.*, r.owner_user_id AS remediation_owner_id
        FROM franchise_corrective_actions a
        LEFT JOIN franchise_remediations r ON r.id = a.remediation_id
-      WHERE a.id = $1 AND a.application_id = $2`,
+      WHERE a.id = $1 AND a.application_id = $2
+      FOR UPDATE OF a`,
     [actionId, applicationId]
   );
   const action = rows[0] || null;
@@ -7723,6 +7932,14 @@ async function updateCorrectiveActionStatusCore(client, { applicationId, actionI
   if (!asAdmin && !isOperator && !action.remediation_owner_id
     && String(action.created_by) !== String(actorId)) {
     return { error: { status: 403, body: { error: 'Only the assigned operator can update this corrective action.', code: 'corrective_action_not_assignee' } } };
+  }
+  // G12R-B6: resolved/verified requires at least one evidence item.
+  if (['resolved', 'verified'].includes(status)) {
+    const { rows: [ev] } = await client.query(
+      'SELECT COUNT(*)::int AS count FROM franchise_action_evidence WHERE action_id = $1', [actionId]);
+    if (!ev.count) {
+      return { error: { status: 409, body: { error: 'Attach evidence before resolving or verifying this corrective action.', code: 'corrective_action_evidence_required' } } };
+    }
   }
   const { rows: updated } = await client.query(
     `UPDATE franchise_corrective_actions
@@ -7775,6 +7992,12 @@ async function updateCorrectiveActionStatus(req, res, { asAdmin = false } = {}) 
         return res.status(result.error.status).json(result.error.body);
       }
       await client.query('COMMIT');
+      await notifyFranchiseOperator({
+        applicationId: id, type: 'franchise_corrective_action_reviewed',
+        params: { decision: status }, actionUrl: '/franchise/status',
+        excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-corrective-status:${actionId}:${status}:${Date.now()}`,
+      });
       const actions = await fetchCorrectiveActions(id, { ticketId: result.action.ticket_id });
       const action = actions.find((row) => row.id === result.action.id) || result.action;
       return res.json({ action });
@@ -7871,7 +8094,17 @@ async function uploadActionEvidence(req, res, { asAdmin = false } = {}) {
       if (!action) {
         return res.status(404).json({ error: 'Corrective action not found.', code: 'corrective_action_not_found' });
       }
-      if (!asAdmin && !isOperator
+      // G12R-B6: the remediation-less creator who may advance the
+      // action may also attach its evidence; verified actions are frozen.
+      if (action.status === 'verified') {
+        return res.status(409).json({
+          error: 'Evidence cannot be added to a verified corrective action.',
+          code: 'evidence_action_verified',
+        });
+      }
+      const isCreator = !action.remediation_owner_id
+        && String(action.created_by || '') === String(req.user?.id);
+      if (!asAdmin && !isOperator && !isCreator
         && String(action.remediation_owner_id || '') !== String(req.user?.id)) {
         return res.status(403).json({
           error: 'Only the assigned remediation owner or the operator can submit evidence for this corrective action.',
@@ -8023,9 +8256,12 @@ async function buildExceptionResolution(applicationId) {
         : null,
     };
   });
+  const trueTotal = await countTerritoryTickets(applicationId, { status: 'all' });
   return {
     application_id: applicationId,
-    total: items.length,
+    total: trueTotal,
+    shown: items.length,
+    truncated: trueTotal > items.length,
     open: items.filter((item) => item.exception_state === 'open').length,
     awaiting_verification: items.filter((item) => item.exception_state === 'awaiting_verification').length,
     resolved: items.filter((item) => item.exception_state === 'resolved').length,
@@ -8070,6 +8306,14 @@ async function reviewCorrectiveActionAsAdmin(req, res) {
           code: 'corrective_action_not_resolved',
         });
       }
+      if (decision === 'accept') {
+        const { rows: [ev] } = await client.query(
+          'SELECT COUNT(*)::int AS count FROM franchise_action_evidence WHERE action_id = $1', [actionId]);
+        if (!ev.count) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'Attach evidence before verifying this corrective action.', code: 'corrective_action_evidence_required' });
+        }
+      }
       const nextStatus = decision === 'accept' ? 'verified' : 'in_progress';
       const { rows } = await client.query(
         `UPDATE franchise_corrective_actions
@@ -8079,7 +8323,7 @@ async function reviewCorrectiveActionAsAdmin(req, res) {
                 reviewed_at = NOW(),
                 resolved_at = CASE WHEN $2::text = 'in_progress' THEN NULL ELSE resolved_at END,
                 updated_at = NOW()
-          WHERE id = $1
+          WHERE id = $1 AND status = 'resolved'
           RETURNING *`,
         [actionId, nextStatus, reason || null, req.user?.id || null]
       );
@@ -8089,6 +8333,21 @@ async function reviewCorrectiveActionAsAdmin(req, res) {
           : `Headquarters sent a corrective action back: ${reason}.`,
         { corrective_action_id: actionId, ticket_id: action.ticket_id, decision, reason: reason || null });
       await client.query('COMMIT');
+      const reviewRecipient = action.remediation_owner_id || action.created_by;
+      if (reviewRecipient) {
+        await deliverFranchiseNotice({
+          applicationId: id, userId: reviewRecipient, type: 'franchise_corrective_action_reviewed',
+          params: { decision: decision === 'accept' ? 'verified' : 'sent back' },
+          actionUrl: '/franchise/status',
+          idempotencyKey: `franchise-corrective-reviewed:${actionId}:${nextStatus}:${reviewRecipient}:${Date.now()}`,
+        });
+      }
+      await notifyFranchiseOperator({
+        applicationId: id, type: 'franchise_corrective_action_reviewed',
+        params: { decision: decision === 'accept' ? 'verified' : 'sent back' },
+        actionUrl: '/franchise/status', excludeUserId: reviewRecipient,
+        idempotencyKey: `franchise-corrective-reviewed:${actionId}:${nextStatus}:operator:${Date.now()}`,
+      });
       const actions = await fetchCorrectiveActions(id, { ticketId: action.ticket_id });
       const presented = actions.find((row) => row.id === actionId) || rows[0];
       const resolution = await buildExceptionResolution(id);
@@ -8349,8 +8608,8 @@ async function listTerritoryTicketsAsAdmin(req, res) {
 const POLICY_QUESTION_CATEGORY = 'policy_question';
 const POLICY_QUESTION_PRIORITIES = new Set(['low', 'normal', 'high', 'urgent']);
 
-async function fetchPolicyQuestions(applicationId) {
-  return fetchTerritoryTickets(applicationId, { status: 'all', category: POLICY_QUESTION_CATEGORY, limit: 100 });
+async function fetchPolicyQuestions(applicationId, { limit = 100, before = null } = {}) {
+  return fetchTerritoryTickets(applicationId, { status: 'all', category: POLICY_QUESTION_CATEGORY, limit, before });
 }
 
 async function createPolicyQuestionCore(client, applicationId, actorId, {
@@ -8433,10 +8692,10 @@ async function createPolicyQuestion(req, res) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Franchise application not found.' });
       }
-      if (!owned.isOperator) {
+      if (!owned.isOperator && !(await isTerritoryMember(client, id, req.user?.id))) {
         await client.query('ROLLBACK');
         return res.status(403).json({
-          error: 'Only the assigned operator can ask a policy question for the territory.',
+          error: 'Only the assigned operator or a territory member can ask a policy question for the territory.',
           code: 'franchise_operator_only',
         });
       }
@@ -8465,8 +8724,14 @@ async function createPolicyQuestion(req, res) {
         subject, question, locationId, standardId, priority,
       });
       await client.query('COMMIT');
+      await notifyFranchiseAdmins({
+        applicationId: id, type: 'franchise_escalation_created', params: { kind: 'policy question' },
+        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-policy-question:${ticket.id}`,
+      });
       const policyQuestions = await fetchPolicyQuestions(id);
-      return res.status(201).json({ ticket, policy_questions: policyQuestions, total: policyQuestions.length });
+      const pqTotal = await countTerritoryTickets(id, { status: 'all', category: POLICY_QUESTION_CATEGORY });
+      return res.status(201).json({ ticket, policy_questions: policyQuestions, total: pqTotal });
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
@@ -8508,8 +8773,19 @@ async function listPolicyQuestions(req, res, { asAdmin = false } = {}) {
         return res.status(404).json({ error: 'Franchise application not found.' });
       }
     }
-    const policyQuestions = await fetchPolicyQuestions(id);
-    return res.json({ application_id: id, policy_questions: policyQuestions, total: policyQuestions.length });
+    const pqLimit = Math.min(Math.max(parseInt(req.query?.limit, 10) || 100, 1), 100);
+    const pqBefore = typeof req.query?.before === 'string' && req.query.before ? req.query.before : null;
+    if (pqBefore && !UUID_RE.test(pqBefore)) {
+      return res.status(400).json({ error: 'before must be a ticket id.', code: 'invalid_ticket_cursor' });
+    }
+    const [policyQuestions, pqTotal] = await Promise.all([
+      fetchPolicyQuestions(id, { limit: pqLimit, before: pqBefore }),
+      countTerritoryTickets(id, { status: 'all', category: POLICY_QUESTION_CATEGORY }),
+    ]);
+    return res.json({
+      application_id: id, policy_questions: policyQuestions, total: pqTotal,
+      next_before: policyQuestions.length === pqLimit ? String(policyQuestions[policyQuestions.length - 1].id) : null,
+    });
   } catch (err) {
     logger.error('Error listing franchise policy questions', { id, err: err.message });
     return res.status(500).json({ error: 'Failed to load policy questions.' });
@@ -8602,6 +8878,12 @@ async function publishOpsSlotAsAdmin(req, res) {
         `Operations appointment slot proposed for ${parsed.startsAt.toISOString()}.`,
         { slot_id: rows[0].id });
       await client.query('COMMIT');
+      await notifyFranchiseOperator({
+        applicationId: id, type: 'franchise_ops_appointment_updated',
+        params: { transition: 'published', startsAt: rows[0].starts_at.toISOString() },
+        actionUrl: '/franchise/territory',
+        idempotencyKey: `franchise-ops-slot-published:${rows[0].id}`,
+      });
       const opsAppointments = await fetchOpsAppointments(id);
       return res.status(201).json({ slot: rows[0], ops_appointments: opsAppointments, total: opsAppointments.length });
     } catch (err) {
@@ -8646,6 +8928,7 @@ async function bookOpsSlot(req, res) {
           code: 'franchise_operator_only',
         });
       }
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`franchise-ops-booking:${id}:${req.user?.id}`]);
       const slot = await loadOpsSlot(client, id, slotId);
       if (!slot) {
         await client.query('ROLLBACK');
@@ -8752,6 +9035,12 @@ async function cancelOpsBooking(req, res) {
         'Operations appointment cancelled by the operator.',
         { slot_id: slotId });
       await client.query('COMMIT');
+      await notifyFranchiseAdmins({
+        applicationId: id, type: 'franchise_ops_appointment_updated',
+        params: { transition: 'cancelled', startsAt: rows[0].starts_at.toISOString() },
+        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-ops-appointment:${slotId}:cancelled:admin`,
+      });
       const opsAppointments = await fetchOpsAppointments(id);
       return res.json({ slot: rows[0], ops_appointments: opsAppointments, total: opsAppointments.length });
     } catch (err) {
@@ -8801,6 +9090,11 @@ async function updateOpsSlotAsAdmin(req, res, transition) {
         eventType = 'ops_appointment_confirmed';
         eventSummary = 'Operations appointment confirmed by headquarters.';
       } else if (transition === 'complete') {
+        // G12R-B9: a future appointment cannot be completed today.
+        if (new Date(slot.starts_at).getTime() > Date.now()) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'A future operations appointment cannot be completed yet.', code: 'ops_slot_not_started' });
+        }
         if (slot.status !== 'confirmed') {
           await client.query('ROLLBACK');
           return res.status(409).json({ error: 'Only a confirmed operations appointment can be completed.', code: 'ops_slot_not_confirmed' });
@@ -8962,6 +9256,11 @@ async function escalateTrainingCore(client, applicationId, actorId, {
     if (!assignment) {
       return { error: { status: 404, body: { error: 'Training assignment not found in this territory.', code: 'training_assignment_not_found' } } };
     }
+    const { rows: [assignmentStatus] } = await client.query(
+      'SELECT status FROM franchise_training_assignments WHERE id = $1', [assignmentId]);
+    if (['completed', 'cancelled'].includes(assignmentStatus?.status)) {
+      return { error: { status: 409, body: { error: 'Completed or cancelled training cannot be escalated.', code: 'training_escalation_closed' } } };
+    }
     memberId = assignment.assignee_user_id;
     module = assignment.module_title;
     location = assignment.location_id;
@@ -9054,11 +9353,28 @@ async function escalateTraining(req, res, { asAdmin = false } = {}) {
           return res.status(404).json({ error: 'Franchise application not found.' });
         }
         if (!owned.isOperator) {
-          await client.query('ROLLBACK');
-          return res.status(403).json({
-            error: 'Only the assigned operator can escalate a training gap.',
-            code: 'franchise_operator_only',
-          });
+          // G12R-B8/flippable: a member may escalate their own training.
+          const isMember = await isTerritoryMember(client, id, req.user?.id);
+          const ownScope = !memberUserId || String(memberUserId) === String(req.user?.id);
+          if (!isMember || !ownScope) {
+            await client.query('ROLLBACK');
+            return res.status(403).json({
+              error: 'Only the assigned operator or the member concerned can escalate a training gap.',
+              code: 'franchise_operator_only',
+            });
+          }
+          if (assignmentId) {
+            const { rows: [ownAssignment] } = await client.query(
+              'SELECT assignee_user_id FROM franchise_training_assignments WHERE id = $1 AND application_id = $2',
+              [assignmentId, id]);
+            if (!ownAssignment || String(ownAssignment.assignee_user_id) !== String(req.user?.id)) {
+              await client.query('ROLLBACK');
+              return res.status(403).json({
+                error: 'A member can only escalate their own training assignment.',
+                code: 'franchise_operator_only',
+              });
+            }
+          }
         }
       } else {
         const exists = await client.query('SELECT id FROM franchise_applications WHERE id = $1', [id]);
@@ -9075,6 +9391,20 @@ async function escalateTraining(req, res, { asAdmin = false } = {}) {
         return res.status(escalated.error.status).json(escalated.error.body);
       }
       await client.query('COMMIT');
+      await notifyFranchiseAdmins({
+        applicationId: id, type: 'franchise_escalation_created', params: { kind: 'training' },
+        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-training-escalated:${escalated.escalation.id}:admin`,
+      });
+      if (escalated.escalation.member_user_id
+        && String(escalated.escalation.member_user_id) !== String(req.user?.id)) {
+        await deliverFranchiseNotice({
+          applicationId: id, userId: escalated.escalation.member_user_id,
+          type: 'franchise_escalation_created', params: { kind: 'training' },
+          actionUrl: '/franchise/status',
+          idempotencyKey: `franchise-training-escalated:${escalated.escalation.id}:${escalated.escalation.member_user_id}`,
+        });
+      }
       const trainingEscalations = await fetchTrainingEscalations(id);
       return res.status(201).json({
         training_escalation: escalated.escalation,
@@ -9241,10 +9571,11 @@ async function resolveTrainingEscalationAsAdmin(req, res) {
 // are the same rows the queue returns, so a case never disagrees with
 // its queue entry. Handoffs carry no location: a concrete location
 // filter excludes them, `unassigned` includes them as territory-wide.
-const CASE_TYPES = new Set(['ticket', 'policy_question', 'training_escalation', 'handoff']);
+const CASE_TYPES = new Set(['ticket', 'policy_question', 'training_escalation', 'handoff', 'ops_appointment', 'ticket_escalation', 'corrective_action']);
 const CASE_STATUSES = new Set([
   'open', 'assigned', 'in_progress', 'waiting_user', 'resolved', 'closed',
   'pending', 'approved', 'rejected', 'cancelled',
+  'proposed', 'booked', 'confirmed', 'completed', 'verified',
 ]);
 
 function parseCaseListQuery(req) {
@@ -9258,7 +9589,7 @@ function parseCaseListQuery(req) {
     ? req.query.type
     : 'all';
   if (type !== 'all' && !CASE_TYPES.has(type)) {
-    return { error: { status: 400, body: { error: 'type must be all, ticket, policy_question, training_escalation, or handoff.', code: 'invalid_case_type' } } };
+    return { error: { status: 400, body: { error: 'type must be all, ticket, policy_question, training_escalation, handoff, ops_appointment, ticket_escalation, or corrective_action.', code: 'invalid_case_type' } } };
   }
   const locationId = typeof req.query?.location_id === 'string' && req.query.location_id
     ? req.query.location_id
@@ -9330,7 +9661,56 @@ function territoryCasesUnionSql() {
          FROM franchise_handoffs h
          LEFT JOIN users inc ON inc.id = h.incoming_operator_id
          LEFT JOIN users out ON out.id = h.outgoing_operator_id
-        WHERE h.application_id = $1`;
+        WHERE h.application_id = $1
+       UNION ALL
+       SELECT 'ops_appointment' AS kind,
+         s.id AS id,
+         COALESCE(s.title, 'Operations appointment') AS title,
+         s.cancel_reason AS summary,
+         s.status AS status,
+         s.created_at AS created_at,
+         NULL::uuid AS location_id,
+         NULL AS location_name,
+         NULL::int AS ticket_number,
+         NULL AS priority,
+         COALESCE(NULLIF(CONCAT_WS(' ', bu.first_name, bu.last_name), ''), bu.email) AS actor_name
+         FROM franchise_ops_appointment_slots s
+         LEFT JOIN users bu ON bu.id = s.booked_by
+        WHERE s.application_id = $1
+       UNION ALL
+       SELECT 'ticket_escalation' AS kind,
+         e.id AS id,
+         t.subject AS title,
+         e.reason AS summary,
+         CASE WHEN t.status IN ('resolved', 'closed') THEN 'closed' ELSE 'open' END AS status,
+         e.created_at AS created_at,
+         t.franchise_location_id AS location_id,
+         l.name AS location_name,
+         t.ticket_number AS ticket_number,
+         t.priority AS priority,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name
+         FROM franchise_ticket_escalations e
+         JOIN support_tickets t ON t.id = e.ticket_id
+         LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
+         LEFT JOIN users u ON u.id = e.escalated_by
+        WHERE e.application_id = $1
+       UNION ALL
+       SELECT 'corrective_action' AS kind,
+         a.id AS id,
+         a.title AS title,
+         a.description AS summary,
+         a.status AS status,
+         a.created_at AS created_at,
+         t.franchise_location_id AS location_id,
+         l.name AS location_name,
+         t.ticket_number AS ticket_number,
+         t.priority AS priority,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name
+         FROM franchise_corrective_actions a
+         JOIN support_tickets t ON t.id = a.ticket_id
+         LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
+         LEFT JOIN users u ON u.id = a.created_by
+        WHERE a.application_id = $1`;
 }
 
 // G12-B6 (D-660): the case filter builder, shared by the page and
@@ -9345,7 +9725,10 @@ function buildCaseConditions(applicationId, { status = 'all', type = 'all', loca
   if (status === 'open') {
     conditions.push(`((kind IN ('ticket', 'policy_question') AND status IN ${EXCEPTION_OPEN_SQL})
       OR (kind = 'training_escalation' AND status IN ('open', 'in_progress'))
-      OR (kind = 'handoff' AND status = 'pending'))`);
+      OR (kind = 'handoff' AND status = 'pending')
+      OR (kind = 'ops_appointment' AND status IN ('proposed', 'booked', 'confirmed'))
+      OR (kind = 'ticket_escalation' AND status = 'open')
+      OR (kind = 'corrective_action' AND status IN ('open', 'in_progress', 'resolved')))`);
   } else if (status !== 'all') {
     params.push(status);
     conditions.push(`status = $${params.length}`);
@@ -9370,6 +9753,9 @@ async function buildTerritoryCases(applicationId, { status = 'all', type = 'all'
          SELECT id, created_at FROM support_tickets WHERE franchise_application_id = $1
          UNION ALL SELECT id, created_at FROM franchise_training_escalations WHERE application_id = $1
          UNION ALL SELECT id, created_at FROM franchise_handoffs WHERE application_id = $1
+         UNION ALL SELECT id, created_at FROM franchise_ops_appointment_slots WHERE application_id = $1
+         UNION ALL SELECT id, created_at FROM franchise_ticket_escalations WHERE application_id = $1
+         UNION ALL SELECT id, created_at FROM franchise_corrective_actions WHERE application_id = $1
        ) c WHERE id = $2`,
       [applicationId, before]
     );
@@ -9626,7 +10012,91 @@ function supportHistoryUnionSql() {
          FROM franchise_corrective_actions a
          JOIN support_tickets t ON t.id = a.ticket_id
          LEFT JOIN users u ON u.id = a.reviewed_by
-        WHERE a.application_id = $1 AND a.status = 'verified' AND a.reviewed_at IS NOT NULL`;
+        WHERE a.application_id = $1 AND a.status = 'verified' AND a.reviewed_at IS NOT NULL
+       UNION ALL
+       SELECT 'corrective_action_sent_back' AS kind,
+         a.reviewed_at AS at,
+         a.title AS title,
+         a.review_reason AS summary,
+         a.id AS ref_id, t.ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_corrective_actions a
+         JOIN support_tickets t ON t.id = a.ticket_id
+         LEFT JOIN users u ON u.id = a.reviewed_by
+        WHERE a.application_id = $1 AND a.status = 'in_progress'
+          AND a.reviewed_at IS NOT NULL AND a.review_reason IS NOT NULL
+       UNION ALL
+       SELECT 'remediation_assigned' AS kind,
+         r.created_at AS at,
+         ('#' || t.ticket_number || ' — ' || t.subject) AS title,
+         NULL AS summary,
+         r.id AS ref_id, t.ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_remediations r
+         JOIN support_tickets t ON t.id = r.ticket_id
+         LEFT JOIN users u ON u.id = r.owner_user_id
+        WHERE r.application_id = $1
+       UNION ALL
+       SELECT 'evidence_added' AS kind,
+         e.created_at AS at,
+         COALESCE(e.file_name, 'Evidence') AS title,
+         e.note AS summary,
+         e.id AS ref_id, t.ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_action_evidence e
+         JOIN support_tickets t ON t.id = e.ticket_id
+         LEFT JOIN users u ON u.id = e.uploaded_by
+        WHERE e.application_id = $1
+       UNION ALL
+       SELECT 'handoff_initiated' AS kind,
+         h.created_at AS at,
+         'Operator handoff initiated' AS title,
+         h.reason AS summary,
+         h.id AS ref_id, NULL::int AS ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_handoffs h
+         LEFT JOIN users u ON u.id = h.outgoing_operator_id
+        WHERE h.application_id = $1
+       UNION ALL
+       SELECT CASE WHEN h.status = 'approved' THEN 'handoff_approved'
+                   WHEN h.status = 'rejected' THEN 'handoff_rejected'
+                   ELSE 'handoff_cancelled' END AS kind,
+         h.decided_at AS at,
+         'Operator handoff decided' AS title,
+         h.decision_reason AS summary,
+         h.id AS ref_id, NULL::int AS ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_handoffs h
+         LEFT JOIN users u ON u.id = h.decided_by
+        WHERE h.application_id = $1 AND h.status IN ('approved', 'rejected', 'cancelled')
+          AND h.decided_at IS NOT NULL
+       UNION ALL
+       SELECT 'access_removed' AS kind,
+         r.created_at AS at,
+         'Territory access removed' AS title,
+         r.reason AS summary,
+         r.id AS ref_id, NULL::int AS ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_access_removals r
+         LEFT JOIN users u ON u.id = r.removed_by
+        WHERE r.application_id = $1
+       UNION ALL
+       SELECT CASE WHEN al.event_type = 'ticket_linked' THEN 'ticket_linked' ELSE 'ticket_unlinked' END AS kind,
+         al.created_at AS at,
+         al.event_summary AS title,
+         NULL AS summary,
+         md5(al.id::text)::uuid AS ref_id, NULL::int AS ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_activity_log al
+         LEFT JOIN users u ON u.id = al.actor_id
+        WHERE al.application_id = $1 AND al.event_type IN ('ticket_linked', 'ticket_unlinked')`;
 }
 
 const SUPPORT_HISTORY_KINDS = new Set([
@@ -9634,7 +10104,10 @@ const SUPPORT_HISTORY_KINDS = new Set([
   'escalation', 'policy_question_asked', 'training_escalation',
   'training_escalation_resolved', 'appointment_booked',
   'appointment_confirmed', 'appointment_cancelled', 'appointment_completed',
-  'corrective_action_verified',
+  'corrective_action_verified', 'corrective_action_sent_back',
+  'remediation_assigned', 'evidence_added', 'handoff_initiated',
+  'handoff_approved', 'handoff_rejected', 'handoff_cancelled',
+  'access_removed', 'ticket_linked', 'ticket_unlinked',
 ]);
 
 // G12-B6 (D-660): parse the opaque history cursor —
@@ -9695,7 +10168,7 @@ async function buildSupportHistory(applicationId, { limit = 100, before = null }
        UNION ALL
        SELECT 'training_escalation' FROM franchise_training_escalations WHERE application_id = $1
        UNION ALL
-       SELECT 'appointment' FROM franchise_ops_appointment_slots WHERE application_id = $1
+       SELECT 'appointment' FROM franchise_ops_appointment_slots WHERE application_id = $1 AND booked_at IS NOT NULL
      ) kinds GROUP BY kind ORDER BY kind`,
     [applicationId]
   );
@@ -9850,10 +10323,13 @@ async function getMyLocations(req, res) {
       }
       for (const location of health.locations) {
         if (!locationIds.includes(String(location.id))) continue;
+        const shownTickets = ticketsByLocation.get(String(location.id)) || [];
         locations.push({
           ...location,
           application_id: applicationId,
-          open_tickets: ticketsByLocation.get(String(location.id)) || [],
+          open_tickets: shownTickets,
+          open_tickets_total: location.exceptions?.open ?? shownTickets.length,
+          open_tickets_truncated: (location.exceptions?.open ?? shownTickets.length) > shownTickets.length,
         });
       }
     }
@@ -9881,7 +10357,9 @@ function parseCoverageTrendRange(query) {
   const defaultTo = today.toISOString().slice(0, 10);
   const from = typeof query?.from === 'string' && query.from ? query.from : defaultFrom;
   const to = typeof query?.to === 'string' && query.to ? query.to : defaultTo;
-  if (!DATE_ONLY_RE_630.test(from) || !DATE_ONLY_RE_630.test(to) || to < from) {
+  const realDate = (value) => DATE_ONLY_RE_630.test(value)
+    && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  if (!realDate(from) || !realDate(to) || to < from || to > defaultTo) {
     return { error: { status: 400, body: { error: 'from and to are required as YYYY-MM-DD with to on or after from.', code: 'invalid_coverage_trend_range' } } };
   }
   const rangeDays = Math.round(
@@ -9952,6 +10430,10 @@ async function buildCoverageTrend(applicationId, { from, to, rangeDays }) {
     days,
     weeks,
     coverage_pct: Math.round((coveredDays / days.length) * 100),
+    // G12R-B10 honesty: business-wide staff shifts, a day counts as
+    // covered with at least one shift; not per-location coverage.
+    scope: 'linked_business_staff',
+    covered_definition: 'at_least_one_shift',
   };
 }
 
@@ -10055,7 +10537,7 @@ async function postAnnouncementAsAdmin(req, res) {
   }
   const expiry = parseExpiry(req.body?.expires_at);
   if (!expiry.ok) {
-    return res.status(400).json({ error: 'expires_at must be a valid date.', code: 'invalid_announcement_expiry' });
+    return res.status(400).json({ error: expiry.past ? 'expires_at must be in the future.' : 'expires_at must be a valid date.', code: 'invalid_announcement_expiry' });
   }
   try {
     const client = await db.connect();
@@ -10076,6 +10558,14 @@ async function postAnnouncementAsAdmin(req, res) {
       await logActivity(client, id, req.user?.id || null, 'announcement_posted',
         `HQ posted an announcement: ${title}.`, { announcement_id: rows[0].id });
       await client.query('COMMIT');
+      const announcementMembers = await fetchTerritoryMembers(id);
+      for (const member of announcementMembers) {
+        await deliverFranchiseNotice({
+          applicationId: id, userId: member.user_id, type: 'franchise_announcement_posted',
+          params: { title }, actionUrl: '/franchise/territory',
+          idempotencyKey: `franchise-announcement-posted:${rows[0].id}:${member.user_id}`,
+        });
+      }
       const bundle = await fetchFranchiseApplicationBundle(id);
       return res.status(201).json(bundle);
     } catch (err) {
@@ -10884,6 +11374,21 @@ async function createCandidateLocation(req, res, { asAdmin = false } = {}) {
           return res.status(404).json({ error: 'Franchise application not found.' });
         }
       }
+      // G12R-B5: a candidate outside the territory areas is refused
+      // when the territory boundary is defined.
+      const { rows: areaRows } = await client.query(
+        `SELECT country, region, city FROM franchise_territory_areas
+          WHERE application_id = $1 AND area_type = 'included'`, [id]);
+      if (areaRows.length && (country || region || city)) {
+        const inside = areaRows.some((area) =>
+          (!country || !area.country || area.country === country)
+          && (!region || !area.region || area.region.toLowerCase() === region.toLowerCase())
+          && (!city || !area.city || area.city.toLowerCase() === city.toLowerCase()));
+        if (!inside) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'That candidate location is outside this territory.', code: 'candidate_outside_territory' });
+        }
+      }
       const { rows } = await client.query(
         `INSERT INTO franchise_candidate_locations
            (application_id, proposed_name, city, region, country, notes, proposed_by)
@@ -10894,6 +11399,13 @@ async function createCandidateLocation(req, res, { asAdmin = false } = {}) {
       await logActivity(client, id, req.user?.id || null, 'candidate_location_proposed',
         `Candidate location proposed: "${name}".`, { candidate_location_id: rows[0].id });
       await client.query('COMMIT');
+      if (!asAdmin) {
+        await notifyFranchiseAdmins({
+          applicationId: id, type: 'franchise_candidate_proposed', params: {},
+          actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+          idempotencyKey: `franchise-candidate-proposed:${rows[0].id}`,
+        });
+      }
       const candidateLocations = await buildCandidateLocations(id);
       const created = candidateLocations.candidate_locations.find((row) => row.id === rows[0].id) || rows[0];
       return res.status(201).json({ candidate_location: created, candidate_locations: candidateLocations });
@@ -11032,7 +11544,7 @@ async function updateCandidateLocation(req, res, { asAdmin = false } = {}) {
         }
       }
       const { rows: found } = await client.query(
-        `SELECT * FROM franchise_candidate_locations WHERE id = $1 AND application_id = $2`,
+        `SELECT * FROM franchise_candidate_locations WHERE id = $1 AND application_id = $2 FOR UPDATE`,
         [candidateId, id]
       );
       const candidate = found[0] || null;
@@ -11103,6 +11615,14 @@ async function updateCandidateLocation(req, res, { asAdmin = false } = {}) {
           { candidate_location_id: candidateId, status: updated.status });
       }
       await client.query('COMMIT');
+      if (asAdmin && nextStatus !== undefined && nextStatus !== candidate.status
+        && ['approved', 'rejected'].includes(nextStatus)) {
+        await notifyFranchiseOperator({
+          applicationId: id, type: 'franchise_candidate_decided', params: { decision: nextStatus },
+          actionUrl: '/franchise/status',
+          idempotencyKey: `franchise-candidate-decided:${candidateId}:${nextStatus}`,
+        });
+      }
       const candidateLocations = await buildCandidateLocations(id);
       const presented = candidateLocations.candidate_locations.find((row) => row.id === candidateId) || updated;
       return res.json({ candidate_location: presented, candidate_locations: candidateLocations });
@@ -11209,6 +11729,9 @@ function matchAreaId(area, place) {
   const city = norm(place.city);
   const region = norm(place.region);
   const country = norm(place.country);
+  // G12R-B10: a same-name city in another region/country is not a match.
+  if (country && area.country && norm(area.country) !== country) return 0;
+  if (region && area.region && norm(area.region) !== region) return 0;
   if (city && norm(area.city) === city) return 3;
   if (region && !area.city && norm(area.region) === region) return 2;
   if (country && !area.city && !area.region && norm(area.country) === country) return 1;
@@ -11310,7 +11833,7 @@ async function buildTerritoryCapacity(applicationId) {
     }
   }
   const finishView = (view) => {
-    const committed = view.open_locations + view.candidates.approved;
+    const committed = view.open_locations + view.planned_locations + view.candidates.approved;
     view.utilization_pct = view.target_locations
       ? Math.round((committed / view.target_locations) * 100)
       : null;
@@ -11318,7 +11841,7 @@ async function buildTerritoryCapacity(applicationId) {
   };
   const views = [...areaViews.map(finishView), finishView(unassigned)];
   const sum = (pick) => views.reduce((total, view) => total + pick(view), 0);
-  const targetTotal = areaViews.reduce((total, view) => total + (view.target_locations || 0), 0);
+  const targetTotal = areaViews.filter((view) => view.area_type === 'included').reduce((total, view) => total + (view.target_locations || 0), 0);
   const openTotal = sum((view) => view.open_locations);
   const approvedTotal = sum((view) => view.candidates.approved);
   return {
@@ -11416,6 +11939,10 @@ async function setCapacityTargetAsAdmin(req, res) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Territory area not found.', code: 'area_not_found' });
       }
+      if (areaRows[0].area_type === 'excluded') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'An excluded area cannot hold a capacity target.', code: 'capacity_target_excluded_area' });
+      }
       const { rows } = await client.query(
         `INSERT INTO franchise_capacity_targets
            (application_id, area_id, target_locations, set_by)
@@ -11492,7 +12019,7 @@ async function buildTrainingPlanner(applicationId) {
       learn_programs: assignment.category ? (programsByCategory.get(assignment.category) || []) : [],
       due_date: dueDate,
       status: assignment.status,
-      overdue: Boolean(dueDate) && dueDate < today && assignment.status !== 'completed',
+      overdue: Boolean(dueDate) && dueDate < today && !['completed', 'cancelled'].includes(assignment.status),
       completed_at: assignment.completed_at || null,
     };
   };
@@ -11505,7 +12032,7 @@ async function buildTrainingPlanner(applicationId) {
   }
   const memberPlans = members.map((member) => {
     const mine = byMember.get(String(member.user_id)) || [];
-    const dueDates = mine.filter((a) => a.due_date).map((a) => a.due_date).sort();
+    const dueDates = mine.filter((a) => a.due_date && ['assigned', 'in_progress'].includes(a.status)).map((a) => a.due_date).sort();
     return {
       user_id: member.user_id,
       name: member.name,
@@ -11529,7 +12056,7 @@ async function buildTrainingPlanner(applicationId) {
       })),
     ];
     if (location.manager) {
-      team.push({ user_id: location.manager.manager_user_id, name: location.manager.name, role: 'manager' });
+      team.push({ user_id: location.manager.manager_user_id, name: [location.manager.manager_first_name, location.manager.manager_last_name].filter(Boolean).join(' ') || location.manager.manager_email || null, role: 'manager' });
     }
     const teamIds = new Set(team.map((row) => String(row.user_id)));
     const forLocation = presented.filter((a) => String(a.location_id) === String(location.id));
@@ -11664,7 +12191,8 @@ async function getTrainingPlannerAsAdmin(req, res) {
 // is satisfied.
 async function buildLaunchDependencies(applicationId) {
   const { rows: [application] } = await db.query(
-    `SELECT agreement_status, launch_readiness_status
+    `SELECT agreement_status, launch_readiness_status, status,
+            acceptance_status, training_status
        FROM franchise_applications WHERE id = $1`,
     [applicationId]
   );
@@ -11694,7 +12222,7 @@ async function buildLaunchDependencies(applicationId) {
     const trainingDone = training.length > 0 && training.every((a) => a.status === 'completed');
     const trainingPending = training.length > 0 && !trainingDone;
     const milestonesBlocked = milestones.filter((m) => m.status === 'blocked').length;
-    const milestonesDone = milestones.length > 0 && milestones.every((m) => m.status === 'completed');
+    const milestonesDone = milestones.length > 0 && milestones.every((m) => ['completed', 'waived'].includes(m.status));
     const servicesAvailable = services.filter((s) => s.available).length;
 
     const dependencies = [
@@ -11816,8 +12344,16 @@ async function buildLaunchDependencies(applicationId) {
       location_name: location.name,
       location_status: location.status,
       launch_complete: location.launch_complete,
-      overall,
-      ready_to_launch: overall === 'ready',
+      overall: location.status === 'launched' ? 'launched' : overall,
+      ready_to_launch: location.status !== 'launched' && overall === 'ready'
+        && application?.status === 'approved'
+        && application?.acceptance_status === 'accepted'
+        && application?.training_status === 'completed',
+      territory_gates: {
+        application_status: application?.status || null,
+        acceptance_status: application?.acceptance_status || null,
+        training_status: application?.training_status || null,
+      },
       blocked_dependencies: blocked,
       pending_dependencies: pending,
       dependencies,
@@ -12036,6 +12572,8 @@ async function updateExpansionNote(req, res) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Expansion note not found.', code: 'expansion_note_not_found' });
       }
+      await logActivity(client, id, req.user?.id || null, 'expansion_note_updated',
+        'Operator edited an expansion readiness note.', { expansion_note_id: noteId });
       await client.query('COMMIT');
       const expansionNotes = await buildExpansionNotes(id);
       const updated = expansionNotes.notes.find((row) => row.id === noteId) || rows[0];
@@ -12120,7 +12658,7 @@ async function buildHandoffChecklist(applicationId) {
     fetchFranchiseStandards(applicationId),
     db.query(
       `SELECT COUNT(*)::int AS total,
-              COUNT(*) FILTER (WHERE status <> 'completed')::int AS pending
+              COUNT(*) FILTER (WHERE status IN ('assigned', 'in_progress'))::int AS pending
          FROM franchise_training_assignments WHERE application_id = $1`,
       [applicationId]
     ),
@@ -12172,6 +12710,7 @@ async function buildHandoffChecklist(applicationId) {
     {
       code: 'open_locations',
       count: locations.planned || 0,
+      planned_locations: locations.planned || 0,
       total: locations.total || 0,
     },
   ];
@@ -12223,6 +12762,7 @@ function presentHandoff(row) {
     decided_by_name: [row.decided_first_name, row.decided_last_name].filter(Boolean).join(' ') || row.decided_email || null,
     decided_at: row.decided_at,
     decision_reason: row.decision_reason,
+    incoming_accepted_at: row.incoming_accepted_at || null,
     completed_at: row.completed_at,
     created_by: row.created_by,
     created_at: row.created_at,
@@ -12404,6 +12944,16 @@ async function createHandoff(req, res) {
         'Operator initiated a handoff; awaiting HQ review. Nothing has moved yet.',
         { handoff_id: rows[0].id, incoming_operator_id: incomingOperatorId });
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: incomingOperatorId, type: 'franchise_handoff_initiated',
+        params: {}, actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-handoff-initiated:${rows[0].id}:${incomingOperatorId}`,
+      });
+      await notifyFranchiseAdmins({
+        applicationId: id, type: 'franchise_handoff_initiated', params: {},
+        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-handoff-initiated:${rows[0].id}:admin`,
+      });
       const handoffs = await buildHandoffs(id);
       const handoff = handoffs.handoffs.find((row) => row.id === rows[0].id) || rows[0];
       return res.status(201).json({ handoff, handoffs });
@@ -12551,6 +13101,11 @@ async function cancelHandoff(req, res, { asAdmin = false } = {}) {
         'A pending handoff was cancelled; the territory stays with its operator.',
         { handoff_id: handoffId });
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: row.incoming_operator_id, type: 'franchise_handoff_cancelled',
+        params: {}, actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-handoff-cancelled:${handoffId}:${row.incoming_operator_id}`,
+      });
       return res.json({ handoffs: await buildHandoffs(id) });
     } catch (err) {
       await client.query('ROLLBACK');
@@ -12688,6 +13243,68 @@ async function fetchHandoffTransfers(applicationId, handoffId) {
   }));
 }
 
+// G12R-B2 (flippable decision): the incoming operator must consent and
+// pass a fresh identity check before HQ approval can execute. Until
+// then the handoff stays pending and grants nothing.
+async function acceptHandoff(req, res) {
+  const { id, handoffId } = req.params;
+  if (!UUID_RE.test(handoffId)) {
+    return res.status(404).json({ error: 'Handoff not found.', code: 'handoff_not_found' });
+  }
+  try {
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        'SELECT * FROM franchise_handoffs WHERE id = $1 AND application_id = $2 FOR UPDATE',
+        [handoffId, id]);
+      const handoff = rows[0] || null;
+      if (!handoff || String(handoff.incoming_operator_id) !== String(req.user?.id)) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Handoff not found.', code: 'handoff_not_found' });
+      }
+      if (handoff.status !== 'pending') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Only a pending handoff can be accepted.', code: 'handoff_not_pending' });
+      }
+      const { rows: [me] } = await client.query(
+        'SELECT id, didit_status, didit_verified_at FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL',
+        [req.user?.id]);
+      if (!me || !isFreshDidit(me)) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({
+          error: 'Complete identity verification (Didit) before accepting a franchise handoff.',
+          code: 'identity_not_verified',
+        });
+      }
+      const { rows: updated } = await client.query(
+        `UPDATE franchise_handoffs
+            SET incoming_accepted_at = NOW(), incoming_accepted_by = $2, updated_at = NOW()
+          WHERE id = $1 AND status = 'pending'
+          RETURNING *`,
+        [handoffId, req.user?.id]);
+      await logActivity(client, id, req.user?.id || null, 'handoff_accepted_by_incoming',
+        'Incoming operator consented to the handoff; awaiting HQ review.',
+        { handoff_id: handoffId });
+      await client.query('COMMIT');
+      await notifyFranchiseAdmins({
+        applicationId: id, type: 'franchise_handoff_initiated', params: {},
+        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-handoff-accepted:${handoffId}:admin`,
+      });
+      return res.json({ handoff: updated[0] });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    logger.error('Error accepting franchise handoff', { id, handoffId, err: err.message });
+    return res.status(500).json({ error: 'Failed to accept handoff.' });
+  }
+}
+
 // 641/642/644/645: HQ reviews a pending handoff. Approval executes the
 // whole transition in one transaction — owner change, grant sync (the
 // outgoing operator's per-territory grant is revoked here and only here),
@@ -12767,13 +13384,29 @@ async function reviewHandoffAsAdmin(req, res) {
           actionUrl: '/franchise/status',
           idempotencyKey: `franchise-handoff-decided:${handoffId}:rejected:${handoff.outgoing_operator_id}`,
         });
+        await deliverFranchiseNotice({
+          applicationId: id, userId: handoff.incoming_operator_id,
+          type: 'franchise_handoff_decided', params: { decision: 'rejected' },
+          actionUrl: '/franchise/status',
+          idempotencyKey: `franchise-handoff-decided:${handoffId}:rejected:${handoff.incoming_operator_id}`,
+        });
         return res.json({ handoffs: await buildHandoffs(id) });
       }
 
       // Approval: re-check the incoming operator is still an active
       // account at decision time, not just at initiation time.
+      // G12R-B2: no consent, no approval. The incoming operator must
+      // have accepted and still hold a fresh identity check.
+      if (!handoff.incoming_accepted_at
+        || String(handoff.incoming_accepted_by || '') !== String(handoff.incoming_operator_id)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'The incoming operator has not accepted this handoff yet.',
+          code: 'handoff_incoming_not_consented',
+        });
+      }
       const { rows: incomingRows } = await client.query(
-        'SELECT id FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL',
+        'SELECT id, didit_status, didit_verified_at FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL',
         [handoff.incoming_operator_id]
       );
       if (!incomingRows.length) {
@@ -12781,6 +13414,13 @@ async function reviewHandoffAsAdmin(req, res) {
         return res.status(409).json({
           error: 'The incoming operator is no longer an active account.',
           code: 'handoff_incoming_unavailable',
+        });
+      }
+      if (!isFreshDidit(incomingRows[0])) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({
+          error: 'The incoming operator must complete identity verification (Didit) before the handoff can be approved.',
+          code: 'identity_not_verified',
         });
       }
       if (!HANDOFF_ACTIVE_STATUSES.has(application.status)) {
@@ -12800,9 +13440,40 @@ async function reviewHandoffAsAdmin(req, res) {
         incomingId: handoff.incoming_operator_id,
         actorId: req.user?.id || null,
       });
+      // G12R-B2 residue: the outgoing operator keeps no membership leg
+      // into the territory after approval (invitee, opening team,
+      // manager, directory listing, open training). The agreement row
+      // and linked business stay with the territory; business ownership
+      // itself is never silently transferred (flippable decision).
+      const { rows: [outgoingUser] } = await client.query(
+        'SELECT email FROM users WHERE id = $1', [handoff.outgoing_operator_id]);
+      await client.query(
+        `UPDATE franchise_territory_invitations
+            SET status = 'cancelled', updated_at = NOW()
+          WHERE application_id = $1 AND lower(email) = lower($2)
+            AND status IN ('accepted', 'invited')`,
+        [id, outgoingUser?.email || '']);
+      await client.query(
+        'DELETE FROM franchise_opening_team_members WHERE application_id = $1 AND helper_user_id = $2',
+        [id, handoff.outgoing_operator_id]);
+      await client.query(
+        'DELETE FROM franchise_location_managers WHERE application_id = $1 AND manager_user_id = $2',
+        [id, handoff.outgoing_operator_id]);
+      await client.query(
+        'DELETE FROM franchise_contact_directory WHERE application_id = $1 AND contact_user_id = $2',
+        [id, handoff.outgoing_operator_id]);
+      await client.query(
+        `DELETE FROM franchise_training_assignments
+          WHERE application_id = $1 AND assignee_user_id = $2
+            AND status IN ('assigned', 'in_progress')`,
+        [id, handoff.outgoing_operator_id]);
       await client.query(
         `UPDATE franchise_applications
-            SET owner_user_id = $2, updated_at = NOW()
+            SET owner_user_id = $2,
+                acceptance_status = 'accepted',
+                acceptance_decided_by = $2,
+                acceptance_decided_at = NOW(),
+                updated_at = NOW()
           WHERE id = $1`,
         [id, handoff.incoming_operator_id]
       );
@@ -12976,15 +13647,24 @@ async function fetchContactDirectoryEntries(applicationId) {
   return rows.map(presentDirectoryEntry);
 }
 
-async function buildContactDirectory(applicationId) {
+async function buildContactDirectory(applicationId, { includeContactDetails = true } = {}) {
   const entries = await fetchContactDirectoryEntries(applicationId);
   const roster = await fetchTerritoryMembers(applicationId);
   const listedUserIds = new Set(entries.filter((e) => e.contact_user_id).map((e) => String(e.contact_user_id)));
+  // G12R-B12: member-scoped reads do not spread other people's
+  // emails, phones, or notes; operator/HQ keep the full directory.
+  const presentedEntries = includeContactDetails ? entries : entries.map((entry) => ({
+    ...entry, email: null, phone: null, notes: null,
+  }));
+  const presentedRoster = roster.map((member) => ({
+    ...(includeContactDetails ? member : { ...member, email: null }),
+    listed: listedUserIds.has(String(member.user_id)),
+  }));
   return {
     application_id: applicationId,
     total: entries.length,
-    entries,
-    roster: roster.map((member) => ({ ...member, listed: listedUserIds.has(String(member.user_id)) })),
+    entries: presentedEntries,
+    roster: presentedRoster,
   };
 }
 
@@ -13094,12 +13774,14 @@ async function createContactDirectoryEntry(req, res) {
 async function getContactDirectory(req, res, { asAdmin = false } = {}) {
   const { id } = req.params;
   try {
+    let includeContactDetails = asAdmin;
     if (!asAdmin) {
       const client = await db.connect();
       try {
         const viewer = await loadTerritoryViewer(client, id, req.user?.id);
         const blocked = territoryReadScope(viewer);
         if (blocked) return res.status(blocked.status).json(blocked.body);
+        includeContactDetails = Boolean(viewer.isOperator);
       } finally {
         client.release();
       }
@@ -13109,7 +13791,7 @@ async function getContactDirectory(req, res, { asAdmin = false } = {}) {
         return res.status(404).json({ error: 'Franchise application not found.' });
       }
     }
-    return res.json(await buildContactDirectory(id));
+    return res.json(await buildContactDirectory(id, { includeContactDetails }));
   } catch (err) {
     logger.error('Error loading franchise contact directory', { id, err: err.message });
     return res.status(500).json({ error: 'Failed to load contact directory.' });
@@ -13179,6 +13861,8 @@ async function updateContactDirectoryEntry(req, res) {
           RETURNING *`,
         values
       );
+      await logActivity(client, id, req.user?.id || null, 'contact_directory_updated',
+        'Operator edited a contact directory entry.', { contact_directory_id: entryId });
       await client.query('COMMIT');
       const directory = await buildContactDirectory(id);
       const entry = directory.entries.find((row) => row.id === entryId) || rows[0];
@@ -13300,22 +13984,31 @@ async function removeTerritoryAccessAsAdmin(req, res) {
           WHERE application_id = $1 AND helper_user_id = $2`,
         [id, userId]
       );
-      if (!inviteRows.length && !teamRows.length) {
+      // G12R-B3: a manager of record is removable even with no invite
+      // or opening-team row.
+      const { rows: managerRows } = await client.query(
+        `SELECT id FROM franchise_location_managers
+          WHERE application_id = $1 AND manager_user_id = $2`,
+        [id, userId]
+      );
+      if (!inviteRows.length && !teamRows.length && !managerRows.length) {
         await client.query('ROLLBACK');
         return res.status(404).json({
           error: 'That user is not a member of this territory.',
           code: 'access_removal_not_member',
         });
       }
-      const membershipKind = inviteRows.length ? 'invitee' : 'helper';
-      if (inviteRows.length) {
-        await client.query(
-          `UPDATE franchise_territory_invitations
-              SET status = 'cancelled', updated_at = NOW()
-            WHERE application_id = $1 AND lower(email) = lower($2) AND status = 'accepted'`,
-          [id, email || '']
-        );
-      }
+      const membershipKind = inviteRows.length ? 'invitee' : (teamRows.length ? 'helper' : 'manager');
+      // G12R-B3: pending invites to the removed member are revoked in
+      // the same transaction, so removal cannot be undone by accepting
+      // a second outstanding invite.
+      await client.query(
+        `UPDATE franchise_territory_invitations
+            SET status = 'cancelled', updated_at = NOW()
+          WHERE application_id = $1 AND lower(email) = lower($2)
+            AND status IN ('accepted', 'invited')`,
+        [id, email || '']
+      );
       if (teamRows.length) {
         await client.query(
           `DELETE FROM franchise_opening_team_members
@@ -13616,6 +14309,7 @@ module.exports = {
   deleteFranchiseBrandAssetWide,
   listMyHandoffs,
   createHandoff,
+  acceptHandoff,
   getHandoffs,
   getHandoffsAsAdmin,
   getHandoff,

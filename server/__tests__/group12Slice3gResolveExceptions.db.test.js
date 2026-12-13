@@ -592,6 +592,15 @@ describeDb('Group 12 Slice 3g: Resolve exceptions (631-635)', () => {
       return request(app).post(base).set('x-test-user', user.id).send(body);
     }
 
+    async function addEvidenceRow(applicationId, ticketId, actionId, userId) {
+      await db.query(
+        `INSERT INTO franchise_action_evidence
+           (application_id, ticket_id, action_id, storage_key, file_name, uploaded_by)
+         VALUES ($1, $2, $3, 'test/evidence.pdf', 'evidence.pdf', $4)`,
+        [applicationId, ticketId, actionId, userId],
+      );
+    }
+
     function moveAction(user, applicationId, actionId, status, asAdmin = false) {
       const base = asAdmin
         ? `/api/franchise/applications/${applicationId}/corrective-actions/${actionId}/status`
@@ -644,6 +653,7 @@ describeDb('Group 12 Slice 3g: Resolve exceptions (631-635)', () => {
       // A same-status move is a no-op returning the row.
       expect((await moveAction(member, applicationId, actionId, 'in_progress').expect(200)).body.action.status)
         .toBe('in_progress');
+      await addEvidenceRow(applicationId, ticket.id, actionId, member.id);
       const resolved = await moveAction(member, applicationId, actionId, 'resolved').expect(200);
       expect(resolved.body.action.status).toBe('resolved');
       expect(resolved.body.action.resolved_at).toBeTruthy();
@@ -682,6 +692,7 @@ describeDb('Group 12 Slice 3g: Resolve exceptions (631-635)', () => {
         .then((res) => expect(res.body.code).toBe('corrective_action_not_assignee'));
       // The operator may also move it.
       await moveAction(operator, applicationId, actionId, 'in_progress').expect(200);
+      await addEvidenceRow(applicationId, ticket.id, actionId, member.id);
       await moveAction(member, applicationId, actionId, 'resolved').expect(200);
       // HQ sends a resolved action back to in_progress.
       const sentBack = await moveAction(admin, applicationId, actionId, 'in_progress', true).expect(200);
@@ -756,6 +767,7 @@ describeDb('Group 12 Slice 3g: Resolve exceptions (631-635)', () => {
       // The creator walks it open -> in_progress -> resolved.
       expect((await moveAction(operator, applicationId, actionId, 'in_progress').expect(200)).body.action.status)
         .toBe('in_progress');
+      await addEvidenceRow(applicationId, ticket.id, actionId, operator.id);
       expect((await moveAction(operator, applicationId, actionId, 'resolved').expect(200)).body.action.status)
         .toBe('resolved');
       // The creator still cannot verify their own work.
@@ -926,6 +938,12 @@ describeDb('Group 12 Slice 3g: Resolve exceptions (631-635)', () => {
         .set('x-test-user', member.id)
         .send({ status: 'in_progress' })
         .expect(200);
+      await db.query(
+        `INSERT INTO franchise_action_evidence
+           (application_id, ticket_id, action_id, storage_key, file_name, uploaded_by)
+         VALUES ($1, $2, $3, 'test/evidence.pdf', 'evidence.pdf', $4)`,
+        [applicationId, ticket.id, action.id, member.id],
+      );
       await request(app)
         .post(`/api/franchise/my-applications/${applicationId}/corrective-actions/${action.id}/status`)
         .set('x-test-user', member.id)

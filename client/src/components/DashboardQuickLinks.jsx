@@ -7,6 +7,7 @@ import {
   CalendarDays,
   FileText,
   LayoutDashboard,
+  MapPin,
   MessageSquare,
   QrCode,
   Search,
@@ -68,6 +69,7 @@ export const DASHBOARD_QUICK_LINKS = {
   franchise: [
     link('/franchise/status', 'franchiseApplicantDashboard.title', 'Application status', FileText),
     link('/franchise/territory', 'franchiseApplicantDashboard.territory', 'Territory', Store),
+    link('/franchise/my-locations', 'dashboards.franchise.myLocationsTitle', 'My locations', MapPin),
     link('/support/escalation', 'nav.support', 'Support', ShieldCheck),
     QR_GENERATOR_LINK,
     WALLET_LINK,
