@@ -4980,6 +4980,11 @@ async function assignOpeningTeamMember(req, res) {
         return res.status(result.error.status).json(result.error.body);
       }
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: result.member.helper_user_id, type: 'franchise_team_assigned',
+        params: {}, actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-team-assigned:${result.member.id}:${result.member.helper_user_id}`,
+      });
       const detail = await fetchApplicantApplicationDetail(id, req.user.id);
       return res.status(201).json(detail);
     } catch (err) {
@@ -5073,6 +5078,11 @@ async function assignOpeningTeamMemberAsAdmin(req, res) {
         return res.status(result.error.status).json(result.error.body);
       }
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: result.member.helper_user_id, type: 'franchise_team_assigned',
+        params: {}, actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-team-assigned:${result.member.id}:${result.member.helper_user_id}`,
+      });
       const bundle = await fetchFranchiseApplicationBundle(id);
       return res.status(201).json(bundle);
     } catch (err) {
@@ -5570,10 +5580,11 @@ async function submitReadinessReview(req, res) {
         });
       }
       const nextReadiness = outcome === 'passed' ? 'ready' : 'planning';
-      await client.query(
+      const { rows: [readinessReview] } = await client.query(
         `INSERT INTO franchise_readiness_reviews
            (application_id, reviewer_id, outcome, notes)
-         VALUES ($1, $2, $3, $4)`,
+         VALUES ($1, $2, $3, $4)
+         RETURNING id`,
         [id, req.user?.id || null, outcome, notes]
       );
       await client.query(
@@ -5593,6 +5604,11 @@ async function submitReadinessReview(req, res) {
         { outcome, notes: notes || null }
       );
       await client.query('COMMIT');
+      await notifyFranchiseOperator({
+        applicationId: id, type: 'franchise_readiness_reviewed', params: { outcome },
+        actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-readiness-reviewed:${readinessReview.id}`,
+      });
       const bundle = await fetchFranchiseApplicationBundle(id);
       return res.status(201).json(bundle);
     } catch (err) {
@@ -5745,6 +5761,41 @@ async function notifyFranchiseApplicant({ applicationId, type, params, actionUrl
     });
   } catch (err) {
     logger.warn('Franchise applicant lookup failed', { applicationId, type, error: err.message });
+    return { delivered: false, reason: 'error' };
+  }
+}
+
+// G12R-A2/B5: operator and HQ fan-out for silent transitions.
+async function notifyFranchiseOperator({ applicationId, type, params, actionUrl, idempotencyKey, excludeUserId }) {
+  try {
+    const { rows: [row] } = await db.query(
+      'SELECT owner_user_id, applicant_user_id FROM franchise_applications WHERE id = $1', [applicationId]);
+    const userId = row?.owner_user_id || row?.applicant_user_id || null;
+    if (!userId || String(userId) === String(excludeUserId || '')) return { delivered: false, reason: 'no_recipient' };
+    return deliverFranchiseNotice({ applicationId, userId, type, params, actionUrl, idempotencyKey: `${idempotencyKey}:${userId}` });
+  } catch (err) {
+    logger.warn('Franchise operator notice lookup failed', { applicationId, type, error: err.message });
+    return { delivered: false, reason: 'error' };
+  }
+}
+
+async function notifyFranchiseAdmins({ applicationId, type, params, actionUrl, idempotencyKey, excludeUserId }) {
+  try {
+    const { rows } = await db.query(
+      `SELECT DISTINCT u.id FROM users u
+        LEFT JOIN admin_permission_grants g ON g.grantee_id = u.id AND g.revoked_at IS NULL
+          AND (g.expires_at IS NULL OR g.expires_at > NOW())
+          AND g.permissions ? 'manage_operations'
+        WHERE (u.role = 'super_admin' OR g.id IS NOT NULL)
+          AND u.is_active = TRUE AND u.deleted_at IS NULL
+        LIMIT 50`);
+    for (const row of rows) {
+      if (String(row.id) === String(excludeUserId || '')) continue;
+      await deliverFranchiseNotice({ applicationId, userId: row.id, type, params, actionUrl, idempotencyKey: `${idempotencyKey}:${row.id}` });
+    }
+    return { delivered: rows.length > 0 };
+  } catch (err) {
+    logger.warn('Franchise admin notice fan-out failed', { applicationId, type, error: err.message });
     return { delivered: false, reason: 'error' };
   }
 }
@@ -6050,6 +6101,14 @@ async function respondToTerritoryInvitation(req, res) {
         `Territory invite for ${invite.email} was ${response}.`,
         { invite_id: invite.id, email: invite.email });
       await client.query('COMMIT');
+      if (invite.invited_by) {
+        await deliverFranchiseNotice({
+          applicationId: invite.application_id, userId: invite.invited_by,
+          type: 'franchise_invitation_answered', params: { decision: response },
+          actionUrl: '/franchise/status',
+          idempotencyKey: `franchise-invitation-answered:${invite.id}:${invite.invited_by}`,
+        });
+      }
       return res.json({ invitation: updated[0] });
     } catch (err) {
       await client.query('ROLLBACK');
@@ -6119,6 +6178,11 @@ async function assignLocationManagerAsAdmin(req, res) {
         return res.status(result.error.status).json(result.error.body);
       }
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: managerUserId, type: 'franchise_manager_assignment',
+        params: { decision: 'assigned' }, actionUrl: '/franchise/my-locations',
+        idempotencyKey: `franchise-manager-assigned:${locationId}:${managerUserId}:${Date.now()}`,
+      });
       const bundle = await fetchFranchiseApplicationBundle(id);
       return res.status(201).json(bundle);
     } catch (err) {
@@ -6144,10 +6208,11 @@ async function removeLocationManagerAsAdmin(req, res) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Franchise location not found.' });
       }
-      const { rowCount } = await client.query(
-        'DELETE FROM franchise_location_managers WHERE location_id = $1 AND application_id = $2',
+      const { rows: removedManagers } = await client.query(
+        'DELETE FROM franchise_location_managers WHERE location_id = $1 AND application_id = $2 RETURNING manager_user_id',
         [locationId, id]
       );
+      const rowCount = removedManagers.length;
       if (!rowCount) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'No manager is assigned to this location.', code: 'location_manager_not_assigned' });
@@ -6155,6 +6220,11 @@ async function removeLocationManagerAsAdmin(req, res) {
       await logActivity(client, id, req.user?.id || null, 'location_manager_removed',
         `Removed the manager from ${location.name}.`, { location_id: locationId });
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: removedManagers[0].manager_user_id, type: 'franchise_manager_assignment',
+        params: { decision: 'removed' }, actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-manager-removed:${locationId}:${removedManagers[0].manager_user_id}:${Date.now()}`,
+      });
       const bundle = await fetchFranchiseApplicationBundle(id);
       return res.json(bundle);
     } catch (err) {
@@ -6347,6 +6417,12 @@ async function assignTraining(req, res, { asAdmin = false } = {}) {
         return res.status(result.error.status).json(result.error.body);
       }
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: result.assignment.assignee_user_id, type: 'franchise_training_assigned',
+        params: { moduleTitle: result.assignment.module_title, dueDate: result.assignment.due_date ? String(result.assignment.due_date).slice(0, 10) : '' },
+        actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-training-assigned:${result.assignment.id}:${result.assignment.assignee_user_id}`,
+      });
       if (asAdmin) {
         const bundle = await fetchFranchiseApplicationBundle(id);
         return res.status(201).json(bundle);
@@ -7195,6 +7271,14 @@ async function escalateTicketToTerritory(req, res, { asAdmin = false } = {}) {
           idempotencyKey: `franchise-exception-escalated:${escalated.escalation.id}:${escalated.filerUserId}`,
         });
       }
+      if (!asAdmin) {
+        await notifyFranchiseAdmins({
+          applicationId: id, type: 'franchise_exception_escalated',
+          params: { ticketNumber: escalated.ticket.ticket_number },
+          actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+          idempotencyKey: `franchise-exception-escalated:${escalated.escalation.id}:admin`,
+        });
+      }
       const summary = await buildExceptionSummary(id);
       return res.status(201).json({ escalation: escalated.escalation, ticket: escalated.ticket, exception_summary: summary });
     } catch (err) {
@@ -7905,6 +7989,12 @@ async function updateCorrectiveActionStatus(req, res, { asAdmin = false } = {}) 
         return res.status(result.error.status).json(result.error.body);
       }
       await client.query('COMMIT');
+      await notifyFranchiseOperator({
+        applicationId: id, type: 'franchise_corrective_action_reviewed',
+        params: { decision: status }, actionUrl: '/franchise/status',
+        excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-corrective-status:${actionId}:${status}:${Date.now()}`,
+      });
       const actions = await fetchCorrectiveActions(id, { ticketId: result.action.ticket_id });
       const action = actions.find((row) => row.id === result.action.id) || result.action;
       return res.json({ action });
@@ -8237,6 +8327,21 @@ async function reviewCorrectiveActionAsAdmin(req, res) {
           : `Headquarters sent a corrective action back: ${reason}.`,
         { corrective_action_id: actionId, ticket_id: action.ticket_id, decision, reason: reason || null });
       await client.query('COMMIT');
+      const reviewRecipient = action.remediation_owner_id || action.created_by;
+      if (reviewRecipient) {
+        await deliverFranchiseNotice({
+          applicationId: id, userId: reviewRecipient, type: 'franchise_corrective_action_reviewed',
+          params: { decision: decision === 'accept' ? 'verified' : 'sent back' },
+          actionUrl: '/franchise/status',
+          idempotencyKey: `franchise-corrective-reviewed:${actionId}:${nextStatus}:${reviewRecipient}:${Date.now()}`,
+        });
+      }
+      await notifyFranchiseOperator({
+        applicationId: id, type: 'franchise_corrective_action_reviewed',
+        params: { decision: decision === 'accept' ? 'verified' : 'sent back' },
+        actionUrl: '/franchise/status', excludeUserId: reviewRecipient,
+        idempotencyKey: `franchise-corrective-reviewed:${actionId}:${nextStatus}:operator:${Date.now()}`,
+      });
       const actions = await fetchCorrectiveActions(id, { ticketId: action.ticket_id });
       const presented = actions.find((row) => row.id === actionId) || rows[0];
       const resolution = await buildExceptionResolution(id);
@@ -8581,10 +8686,10 @@ async function createPolicyQuestion(req, res) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Franchise application not found.' });
       }
-      if (!owned.isOperator) {
+      if (!owned.isOperator && !(await isTerritoryMember(client, id, req.user?.id))) {
         await client.query('ROLLBACK');
         return res.status(403).json({
-          error: 'Only the assigned operator can ask a policy question for the territory.',
+          error: 'Only the assigned operator or a territory member can ask a policy question for the territory.',
           code: 'franchise_operator_only',
         });
       }
@@ -8613,6 +8718,11 @@ async function createPolicyQuestion(req, res) {
         subject, question, locationId, standardId, priority,
       });
       await client.query('COMMIT');
+      await notifyFranchiseAdmins({
+        applicationId: id, type: 'franchise_escalation_created', params: { kind: 'policy question' },
+        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-policy-question:${ticket.id}`,
+      });
       const policyQuestions = await fetchPolicyQuestions(id);
       return res.status(201).json({ ticket, policy_questions: policyQuestions, total: policyQuestions.length });
     } catch (err) {
@@ -8750,6 +8860,12 @@ async function publishOpsSlotAsAdmin(req, res) {
         `Operations appointment slot proposed for ${parsed.startsAt.toISOString()}.`,
         { slot_id: rows[0].id });
       await client.query('COMMIT');
+      await notifyFranchiseOperator({
+        applicationId: id, type: 'franchise_ops_appointment_updated',
+        params: { transition: 'published', startsAt: rows[0].starts_at.toISOString() },
+        actionUrl: '/franchise/territory',
+        idempotencyKey: `franchise-ops-slot-published:${rows[0].id}`,
+      });
       const opsAppointments = await fetchOpsAppointments(id);
       return res.status(201).json({ slot: rows[0], ops_appointments: opsAppointments, total: opsAppointments.length });
     } catch (err) {
@@ -8900,6 +9016,12 @@ async function cancelOpsBooking(req, res) {
         'Operations appointment cancelled by the operator.',
         { slot_id: slotId });
       await client.query('COMMIT');
+      await notifyFranchiseAdmins({
+        applicationId: id, type: 'franchise_ops_appointment_updated',
+        params: { transition: 'cancelled', startsAt: rows[0].starts_at.toISOString() },
+        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-ops-appointment:${slotId}:cancelled:admin`,
+      });
       const opsAppointments = await fetchOpsAppointments(id);
       return res.json({ slot: rows[0], ops_appointments: opsAppointments, total: opsAppointments.length });
     } catch (err) {
@@ -9110,6 +9232,11 @@ async function escalateTrainingCore(client, applicationId, actorId, {
     if (!assignment) {
       return { error: { status: 404, body: { error: 'Training assignment not found in this territory.', code: 'training_assignment_not_found' } } };
     }
+    const { rows: [assignmentStatus] } = await client.query(
+      'SELECT status FROM franchise_training_assignments WHERE id = $1', [assignmentId]);
+    if (['completed', 'cancelled'].includes(assignmentStatus?.status)) {
+      return { error: { status: 409, body: { error: 'Completed or cancelled training cannot be escalated.', code: 'training_escalation_closed' } } };
+    }
     memberId = assignment.assignee_user_id;
     module = assignment.module_title;
     location = assignment.location_id;
@@ -9202,11 +9329,28 @@ async function escalateTraining(req, res, { asAdmin = false } = {}) {
           return res.status(404).json({ error: 'Franchise application not found.' });
         }
         if (!owned.isOperator) {
-          await client.query('ROLLBACK');
-          return res.status(403).json({
-            error: 'Only the assigned operator can escalate a training gap.',
-            code: 'franchise_operator_only',
-          });
+          // G12R-B8/flippable: a member may escalate their own training.
+          const isMember = await isTerritoryMember(client, id, req.user?.id);
+          const ownScope = !memberUserId || String(memberUserId) === String(req.user?.id);
+          if (!isMember || !ownScope) {
+            await client.query('ROLLBACK');
+            return res.status(403).json({
+              error: 'Only the assigned operator or the member concerned can escalate a training gap.',
+              code: 'franchise_operator_only',
+            });
+          }
+          if (assignmentId) {
+            const { rows: [ownAssignment] } = await client.query(
+              'SELECT assignee_user_id FROM franchise_training_assignments WHERE id = $1 AND application_id = $2',
+              [assignmentId, id]);
+            if (!ownAssignment || String(ownAssignment.assignee_user_id) !== String(req.user?.id)) {
+              await client.query('ROLLBACK');
+              return res.status(403).json({
+                error: 'A member can only escalate their own training assignment.',
+                code: 'franchise_operator_only',
+              });
+            }
+          }
         }
       } else {
         const exists = await client.query('SELECT id FROM franchise_applications WHERE id = $1', [id]);
@@ -9223,6 +9367,20 @@ async function escalateTraining(req, res, { asAdmin = false } = {}) {
         return res.status(escalated.error.status).json(escalated.error.body);
       }
       await client.query('COMMIT');
+      await notifyFranchiseAdmins({
+        applicationId: id, type: 'franchise_escalation_created', params: { kind: 'training' },
+        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-training-escalated:${escalated.escalation.id}:admin`,
+      });
+      if (escalated.escalation.member_user_id
+        && String(escalated.escalation.member_user_id) !== String(req.user?.id)) {
+        await deliverFranchiseNotice({
+          applicationId: id, userId: escalated.escalation.member_user_id,
+          type: 'franchise_escalation_created', params: { kind: 'training' },
+          actionUrl: '/franchise/status',
+          idempotencyKey: `franchise-training-escalated:${escalated.escalation.id}:${escalated.escalation.member_user_id}`,
+        });
+      }
       const trainingEscalations = await fetchTrainingEscalations(id);
       return res.status(201).json({
         training_escalation: escalated.escalation,
@@ -10224,6 +10382,14 @@ async function postAnnouncementAsAdmin(req, res) {
       await logActivity(client, id, req.user?.id || null, 'announcement_posted',
         `HQ posted an announcement: ${title}.`, { announcement_id: rows[0].id });
       await client.query('COMMIT');
+      const announcementMembers = await fetchTerritoryMembers(id);
+      for (const member of announcementMembers) {
+        await deliverFranchiseNotice({
+          applicationId: id, userId: member.user_id, type: 'franchise_announcement_posted',
+          params: { title }, actionUrl: '/franchise/territory',
+          idempotencyKey: `franchise-announcement-posted:${rows[0].id}:${member.user_id}`,
+        });
+      }
       const bundle = await fetchFranchiseApplicationBundle(id);
       return res.status(201).json(bundle);
     } catch (err) {
@@ -11032,6 +11198,21 @@ async function createCandidateLocation(req, res, { asAdmin = false } = {}) {
           return res.status(404).json({ error: 'Franchise application not found.' });
         }
       }
+      // G12R-B5: a candidate outside the territory areas is refused
+      // when the territory boundary is defined.
+      const { rows: areaRows } = await client.query(
+        `SELECT country, region, city FROM franchise_territory_areas
+          WHERE application_id = $1 AND area_type = 'included'`, [id]);
+      if (areaRows.length && (country || region || city)) {
+        const inside = areaRows.some((area) =>
+          (!country || !area.country || area.country === country)
+          && (!region || !area.region || area.region.toLowerCase() === region.toLowerCase())
+          && (!city || !area.city || area.city.toLowerCase() === city.toLowerCase()));
+        if (!inside) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'That candidate location is outside this territory.', code: 'candidate_outside_territory' });
+        }
+      }
       const { rows } = await client.query(
         `INSERT INTO franchise_candidate_locations
            (application_id, proposed_name, city, region, country, notes, proposed_by)
@@ -11042,6 +11223,13 @@ async function createCandidateLocation(req, res, { asAdmin = false } = {}) {
       await logActivity(client, id, req.user?.id || null, 'candidate_location_proposed',
         `Candidate location proposed: "${name}".`, { candidate_location_id: rows[0].id });
       await client.query('COMMIT');
+      if (!asAdmin) {
+        await notifyFranchiseAdmins({
+          applicationId: id, type: 'franchise_candidate_proposed', params: {},
+          actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+          idempotencyKey: `franchise-candidate-proposed:${rows[0].id}`,
+        });
+      }
       const candidateLocations = await buildCandidateLocations(id);
       const created = candidateLocations.candidate_locations.find((row) => row.id === rows[0].id) || rows[0];
       return res.status(201).json({ candidate_location: created, candidate_locations: candidateLocations });
@@ -11180,7 +11368,7 @@ async function updateCandidateLocation(req, res, { asAdmin = false } = {}) {
         }
       }
       const { rows: found } = await client.query(
-        `SELECT * FROM franchise_candidate_locations WHERE id = $1 AND application_id = $2`,
+        `SELECT * FROM franchise_candidate_locations WHERE id = $1 AND application_id = $2 FOR UPDATE`,
         [candidateId, id]
       );
       const candidate = found[0] || null;
@@ -11251,6 +11439,14 @@ async function updateCandidateLocation(req, res, { asAdmin = false } = {}) {
           { candidate_location_id: candidateId, status: updated.status });
       }
       await client.query('COMMIT');
+      if (asAdmin && nextStatus !== undefined && nextStatus !== candidate.status
+        && ['approved', 'rejected'].includes(nextStatus)) {
+        await notifyFranchiseOperator({
+          applicationId: id, type: 'franchise_candidate_decided', params: { decision: nextStatus },
+          actionUrl: '/franchise/status',
+          idempotencyKey: `franchise-candidate-decided:${candidateId}:${nextStatus}`,
+        });
+      }
       const candidateLocations = await buildCandidateLocations(id);
       const presented = candidateLocations.candidate_locations.find((row) => row.id === candidateId) || updated;
       return res.json({ candidate_location: presented, candidate_locations: candidateLocations });
@@ -12184,6 +12380,8 @@ async function updateExpansionNote(req, res) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Expansion note not found.', code: 'expansion_note_not_found' });
       }
+      await logActivity(client, id, req.user?.id || null, 'expansion_note_updated',
+        'Operator edited an expansion readiness note.', { expansion_note_id: noteId });
       await client.query('COMMIT');
       const expansionNotes = await buildExpansionNotes(id);
       const updated = expansionNotes.notes.find((row) => row.id === noteId) || rows[0];
@@ -13327,6 +13525,8 @@ async function updateContactDirectoryEntry(req, res) {
           RETURNING *`,
         values
       );
+      await logActivity(client, id, req.user?.id || null, 'contact_directory_updated',
+        'Operator edited a contact directory entry.', { contact_directory_id: entryId });
       await client.query('COMMIT');
       const directory = await buildContactDirectory(id);
       const entry = directory.entries.find((row) => row.id === entryId) || rows[0];
