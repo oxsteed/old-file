@@ -1,15 +1,17 @@
 .my-bookings-container {
-  max-width: 1120px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 24px;
 }
 
+/* Item 25 (design-system bookings reference): compact banner, stat
+   tiles in one row, pill tabs, and full-width row cards that fit the
+   first screen. Cards were 2-3x oversized: a 68px title, a stacked
+   summary column, and a two-column card grid. */
 .my-bookings-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 18px;
-  align-items: stretch;
-  margin-bottom: 28px;
+  gap: 14px;
+  margin-bottom: 16px;
 }
 
 .my-bookings-header,
@@ -18,12 +20,12 @@
     radial-gradient(circle at top right, rgba(249, 115, 22, 0.14), transparent 18rem),
     var(--card-bg);
   border: 1px solid var(--border-color);
-  border-radius: 18px;
-  padding: 24px;
+  border-radius: 16px;
+  padding: 20px 24px;
 }
 
 .my-bookings-eyebrow {
-  margin: 0 0 10px;
+  margin: 0 0 4px;
   color: #f97316;
   font-size: 12px;
   font-weight: 900;
@@ -32,27 +34,27 @@
 }
 
 .my-bookings-title {
-  font-size: clamp(2.25rem, 5vw, 4.25rem);
-  line-height: 0.95;
-  font-weight: 900;
+  font-size: 2rem;
+  line-height: 1.15;
+  font-weight: 800;
   color: var(--app-text);
-  margin: 0 0 12px 0;
+  margin: 0 0 4px 0;
   letter-spacing: 0;
 }
 
 .my-bookings-subtitle {
-  font-size: 16px;
+  font-size: 15px;
   color: var(--muted-text);
   margin: 0;
   max-width: 700px;
-  line-height: 1.65;
+  line-height: 1.45;
 }
 
 .my-bookings-hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 20px;
+  margin-top: 14px;
 }
 
 .my-bookings-hero-btn {
@@ -75,27 +77,32 @@
 }
 
 .my-bookings-hero-btn.secondary {
-  background: rgba(59, 130, 246, 0.12);
-  color: #93c5fd;
-  border-color: rgba(147, 197, 253, 0.26);
+  background: var(--card-bg);
+  color: var(--app-text);
+  border-color: var(--border-color);
 }
 
 .my-bookings-summary {
   display: grid;
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .my-bookings-summary div {
   border: 1px solid var(--border-color);
-  background: rgba(15, 23, 42, 0.22);
-  border-radius: 14px;
-  padding: 16px;
+  background: var(--card-bg);
+  border-radius: 12px;
+  padding: 14px 16px;
+  min-height: 76px;
 }
 
 .my-bookings-summary span {
   display: block;
   color: var(--app-text);
-  font-size: 32px;
+  font-size: 28px;
   line-height: 1;
   font-weight: 900;
 }
@@ -112,24 +119,22 @@
 /* Tabs */
 .my-bookings-tabs {
   display: flex;
-  gap: 0;
-  border-bottom: 1px solid var(--border-color);
-  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .my-bookings-tab {
   min-height: 44px;
-  padding: 12px 16px;
-  background: transparent;
-  border: none;
+  padding: 8px 16px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
   color: var(--muted-text);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
-  border-bottom: 3px solid transparent;
-  position: relative;
-  bottom: -1px;
 }
 
 .my-bookings-tab:hover {
@@ -137,13 +142,14 @@
 }
 
 .my-bookings-tab.active {
-  color: var(--app-text);
-  border-bottom-color: var(--app-text);
+  color: var(--app-bg, #fff);
+  background: var(--app-text);
+  border-color: var(--app-text);
 }
 
 /* Content */
 .my-bookings-content {
-  min-height: 300px;
+  min-height: 0;
 }
 
 .my-bookings-loading {
@@ -152,7 +158,7 @@
   align-items: center;
   justify-content: center;
   gap: 16px;
-  min-height: 300px;
+  min-height: 180px;
   color: var(--muted-text);
 }
 
@@ -192,9 +198,9 @@
   display: grid;
   justify-items: center;
   text-align: center;
-  gap: 12px;
-  min-height: 360px;
-  padding: 34px 20px;
+  gap: 10px;
+  min-height: 0;
+  padding: 28px 20px;
   border: 1px solid var(--border-color);
   border-radius: 18px;
   background:
@@ -216,8 +222,8 @@
 .my-bookings-empty-kicker {
   margin: 0;
   color: var(--app-text);
-  font-size: 24px;
-  font-weight: 900;
+  font-size: 20px;
+  font-weight: 800;
 }
 
 .my-bookings-empty-copy {
@@ -264,19 +270,19 @@
 /* Booking List */
 .my-bookings-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
 /* Booking Card */
 .booking-card {
   background: var(--card-bg);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 16px;
+  border-radius: 16px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   transition: all 0.2s ease;
 }
 
@@ -304,9 +310,10 @@
 
 .booking-card-info {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .booking-card-title {
@@ -318,8 +325,8 @@
 }
 
 .booking-card-status {
-  padding: 4px 12px;
-  border-radius: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   width: fit-content;
@@ -342,10 +349,8 @@
 /* Details */
 .booking-card-details {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-color);
+  flex-wrap: wrap;
+  gap: 4px 20px;
 }
 
 .booking-card-date,
@@ -372,9 +377,9 @@
 /* Actions */
 .booking-card-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-color);
+  padding-top: 4px;
 }
 
 .booking-card-note {
@@ -385,9 +390,9 @@
 }
 
 .booking-action-btn {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 44px;
-  padding: 10px 12px;
+  padding: 8px 14px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
   background: transparent;
@@ -511,7 +516,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 0 10px;
+  padding: 0;
   font-size: 13px;
   font-weight: 600;
 }
@@ -569,7 +574,20 @@
   }
 
   .my-bookings-title {
-    font-size: 2.25rem;
+    font-size: 1.625rem;
+  }
+
+  .my-bookings-header {
+    padding: 16px;
+  }
+
+  .my-bookings-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .booking-card {
+    padding: 14px 16px;
   }
 
   .my-bookings-tabs {
@@ -586,7 +604,7 @@
   }
 
   .booking-card-header {
-    flex-direction: column;
+    flex-wrap: wrap;
   }
 
   .booking-card-price {
@@ -597,12 +615,8 @@
     margin-left: 0;
   }
 
-  .booking-card-actions {
-    flex-direction: column;
-  }
-
   .booking-action-btn {
-    width: 100%;
+    flex: 1 1 auto;
   }
 }
 

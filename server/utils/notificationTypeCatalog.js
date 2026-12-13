@@ -498,6 +498,8 @@ const NOTIFICATION_TYPES = [
   { type: 'supplier_order_escalated', group: 'support' },
   // G15-A7 (D-904): an admin decision on a correction request, a
   // statement dispute, or a supplier escalation notifies the requester.
+  { type: 'affiliate_correction_request_created', group: 'payments' },
+  { type: 'affiliate_statement_dispute_created', group: 'payments' },
   { type: 'affiliate_correction_request_decided', group: 'payments' },
   { type: 'affiliate_statement_dispute_decided', group: 'payments' },
   { type: 'supplier_order_escalation_resolved', group: 'support' },

@@ -89,6 +89,44 @@ const {
   closeProgram: closeProgramInDb,
 } = require('../services/affiliateProgramOffboarding');
 
+// G15-N3/N4: the affiliate admin queues (correction requests,
+// statement disputes, supplier-order escalations) list for
+// view_financials but resolve only for super_admin /
+// manage_financials (routes/affiliatePayouts.js grant split). Intake
+// and escalation notices go to the resolvers, never to a grant that
+// cannot act on the queue (the escalation notice previously went to
+// manage_operations, and correction/dispute intake notified nobody).
+// Best-effort after the row commits: a notify failure is logged and
+// never fails the intake that already succeeded.
+async function notifyAffiliateQueueResolvers({ type, title, body, data, idempotencyKeyPrefix, logLabel }) {
+  try {
+    const { rows: adminRows } = await pool.query(
+      `SELECT id, role FROM users
+        WHERE role IN ('admin', 'super_admin')
+          AND is_active = true
+          AND deleted_at IS NULL`
+    );
+    const eligibleAdmins = (await Promise.all(
+      adminRows.map(async (admin) => (
+        admin.role === 'super_admin' || await hasGlobalGrant(admin.id, 'manage_financials')
+          ? admin
+          : null
+      ))
+    )).filter(Boolean);
+    await Promise.allSettled(eligibleAdmins.map((admin) => sendNotification({
+      userId: admin.id,
+      type,
+      title,
+      body,
+      data,
+      action_url: '/admin/super/affiliate-queues',
+      idempotencyKey: `${idempotencyKeyPrefix}:admin:${admin.id}`,
+    })));
+  } catch (err) {
+    logger.warn(logLabel, { error: err.message });
+  }
+}
+
 async function getAffiliateProgram(req, res) {
   try {
     const userId = req.user?.id;
@@ -217,6 +255,12 @@ async function createAffiliateProgram(req, res) {
       data: attachReadiness(program.rows[0], facts)
     });
   } catch (error) {
+    // G15-N5: a concurrent enroll lost the race to the
+    // UNIQUE (helper_id, program_type) index. The program exists, so
+    // answer 409 instead of 500ing (G15-A10 precedent).
+    if (error?.code === '23505') {
+      return sendError(res, 409, 'Program already exists for this type');
+    }
     logger.error('Error creating affiliate program', { error });
     sendError(res, 500, 'Failed to create program');
   }
@@ -699,7 +743,13 @@ async function createReferralLink(req, res) {
         );
         inserted = rows[0];
       } catch (err) {
-        if (err?.code !== '23505' || attempt === 4) throw err;
+        // G15-N5: only a code collision is worth a retry with a fresh
+        // code. A label race (UNIQUE affiliate_program_id + label)
+        // will collide on every attempt, so it goes straight to the
+        // 409 below instead of burning the retries into a 500.
+        const isLabelRace = typeof err?.constraint === 'string'
+          && err.constraint.includes('label');
+        if (err?.code !== '23505' || isLabelRace || attempt === 4) throw err;
       }
     }
     const referralCode = await ownerReferralCode(userId);
@@ -708,6 +758,12 @@ async function createReferralLink(req, res) {
       data: serializeReferralLink(inserted, { referralCode }),
     });
   } catch (error) {
+    // G15-N5: a concurrent create with the same label lost the race
+    // to the UNIQUE (affiliate_program_id, label) index; answer the
+    // 409 the pre-check returns instead of 500ing (G15-A10 precedent).
+    if (error?.code === '23505') {
+      return sendError(res, 409, 'A referral link with this label already exists for this program');
+    }
     logger.error('Error creating affiliate referral link', { error });
     sendError(res, 500, 'Failed to create referral link');
   }
@@ -742,6 +798,13 @@ async function renameReferralLink(req, res) {
     const referralCode = await ownerReferralCode(userId);
     res.json({ success: true, data: serializeReferralLink(rows[0], { referralCode }) });
   } catch (error) {
+    // G15-N5: a concurrent rename/create took the label first and
+    // this update lost the race to the UNIQUE (affiliate_program_id,
+    // label) index; answer the 409 the pre-check returns instead of
+    // 500ing (G15-A10 precedent).
+    if (error?.code === '23505') {
+      return sendError(res, 409, 'A referral link with this label already exists for this program');
+    }
     logger.error('Error renaming affiliate referral link', { error });
     sendError(res, 500, 'Failed to rename referral link');
   }
@@ -1100,6 +1163,22 @@ async function createCorrectionRequest(req, res) {
       ]
     );
     res.status(201).json({ success: true, data: serializeCorrectionRequest(inserted) });
+    // G15-N4: intake notified no admin, so a request could sit pending
+    // unseen. Notify the resolvers after commit; failure never fails
+    // the intake.
+    await notifyAffiliateQueueResolvers({
+      type: 'affiliate_correction_request_created',
+      title: 'Correction request needs review',
+      body: 'A partner filed a referral correction request. Open the affiliate queues to review it.',
+      data: {
+        correction_request_id: inserted.id,
+        attribution_id: attribution.id,
+        affiliate_program_id: programId,
+        requested_action: requestedAction,
+      },
+      idempotencyKeyPrefix: `affiliate-correction-created:${inserted.id}`,
+      logLabel: 'Failed to notify admins of correction request intake',
+    });
   } catch (error) {
     // G15-A10 (D-911): a concurrent first create lost the race to the
     // partial unique index on open requests. The open row exists, so
@@ -2204,11 +2283,12 @@ async function resolveSupplierOrderDelay(req, res) {
 }
 
 // Supplier contact escalation (775, D-837): the supplier escalates a
-// stuck order to ops. The escalation row is the record; eligible admins
-// (the marketplace-return-requested eligibility: super_admin, or an
-// admin holding the manage_operations grant) are notified after the row
-// commits, through the shared sendNotification path. A notify failure
-// is logged and never fails the escalation. Resolving is the admin leg
+// stuck order to ops. The escalation row is the record; the admins who
+// can resolve it (G15-N3: super_admin, or an admin holding the
+// manage_financials grant the resolve route requires) are notified
+// after the row commits, through the shared sendNotification path. A
+// notify failure is logged and never fails the escalation. Resolving
+// is the admin leg
 // (D-831 grant split): the read-only queue keeps view_financials,
 // resolving needs manage_financials and writes the admin-audit row
 // in-transaction, 409 on a second resolve. No admin client page exists
@@ -2227,32 +2307,14 @@ async function createSupplierOrderEscalation(req, res) {
       pool, program, orderId, userId, reason, description,
     });
     res.json({ success: true, data: escalation });
-    try {
-      const { rows: adminRows } = await pool.query(
-        `SELECT id, role FROM users
-          WHERE role IN ('admin', 'super_admin')
-            AND is_active = true
-            AND deleted_at IS NULL`
-      );
-      const eligibleAdmins = (await Promise.all(
-        adminRows.map(async (admin) => (
-          admin.role === 'super_admin' || await hasGlobalGrant(admin.id, 'manage_operations')
-            ? admin
-            : null
-        ))
-      )).filter(Boolean);
-      await Promise.allSettled(eligibleAdmins.map((admin) => sendNotification({
-        userId: admin.id,
-        type: 'supplier_order_escalated',
-        data: { order_id: orderId, escalation_id: escalation.id, reason, params: { orderId } },
-        // G15-A6 (D-904): the affiliate queue page renders the escalation
-        // queue; /admin/orders never had an escalation surface.
-        action_url: '/admin/super/affiliate-queues',
-        idempotencyKey: `supplier-order-escalated:${escalation.id}:admin:${admin.id}`,
-      })));
-    } catch (err) {
-      logger.warn('Failed to notify admins of supplier order escalation', { orderId, error: err.message });
-    }
+    // G15-A6 (D-904): the affiliate queue page renders the escalation
+    // queue; /admin/orders never had an escalation surface.
+    await notifyAffiliateQueueResolvers({
+      type: 'supplier_order_escalated',
+      data: { order_id: orderId, escalation_id: escalation.id, reason, params: { orderId } },
+      idempotencyKeyPrefix: `supplier-order-escalated:${escalation.id}`,
+      logLabel: 'Failed to notify admins of supplier order escalation',
+    });
   } catch (error) {
     if (error?.statusCode === 400) return sendValidationError(res, { reason: error.message });
     if (error?.statusCode === 404) return sendError(res, 404, error.message);
@@ -2665,6 +2727,22 @@ async function createStatementDispute(req, res) {
       [programId, payout.id, userId, reason, description.trim()]
     );
     res.status(201).json({ success: true, data: serializeStatementDispute(inserted) });
+    // G15-N4: intake notified no admin, so a dispute could sit open
+    // unseen. Notify the resolvers after commit; failure never fails
+    // the intake.
+    await notifyAffiliateQueueResolvers({
+      type: 'affiliate_statement_dispute_created',
+      title: 'Statement dispute needs review',
+      body: 'A partner disputed a payout statement. Open the affiliate queues to review it.',
+      data: {
+        dispute_id: inserted.id,
+        payout_id: payout.id,
+        affiliate_program_id: programId,
+        reason,
+      },
+      idempotencyKeyPrefix: `affiliate-dispute-created:${inserted.id}`,
+      logLabel: 'Failed to notify admins of statement dispute intake',
+    });
   } catch (error) {
     // G15-A10 (D-911): a concurrent first create lost the race to the
     // partial unique index on open disputes. The open row exists, so

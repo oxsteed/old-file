@@ -566,6 +566,9 @@ ddescribe('Track C preference toggles (DB)', () => {
         { file: 'services/jobRescheduleService.js', name: 'type', expansions: ['job_reschedule_proposed', 'job_reschedule_accepted', 'job_reschedule_declined'] },
         { file: 'analytics/regionGeoSourceSwitch.js', name: 'type', expansions: ['admin_operational_notice_region_geo_switched', 'admin_operational_notice_region_geo_rolled_back'] },
         { file: 'controllers/bookingController.js', name: 'type', expansions: ['booking_accepted', 'booking_declined', 'booking_cancelled'] },
+        // G15-N3/N4: notifyAffiliateQueueResolvers fan-out; escalation
+        // plus correction/dispute intake notices to the queue resolvers.
+        { file: 'controllers/affiliatePayoutsController.js', name: 'type', expansions: ['supplier_order_escalated', 'affiliate_correction_request_created', 'affiliate_statement_dispute_created'] },
         { file: 'controllers/businessAppointmentsController.js', name: 'notificationType', expansions: ['appointment_created', 'appointment_cancelled', 'appointment_rescheduled', 'appointment_staff_reassigned', 'appointment_payment_recorded', 'appointment_pending', 'appointment_confirmed', 'appointment_in_progress', 'appointment_completed', 'appointment_no_show'] },
         { file: 'controllers/businessInvoiceController.js', name: 'type', expansions: ['business_invoice_paid', 'business_invoice_voided'] },
         // Group 10 Slice C: notifySessionParty fan-out in the scheduling

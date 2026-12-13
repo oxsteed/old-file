@@ -94,6 +94,11 @@ export default function CashierPanel({
   const [pinPromptError, setPinPromptError] = useState(null);
   const [pinPromptSubmitting, setPinPromptSubmitting] = useState(false);
   const pinPromptRef = useRef(null);
+  // Sweep C-3: focus trap for the PIN modal, mirroring the credit
+  // dialog trap (useCreditDialogFocusTrap): Tab wraps inside the
+  // dialog, Escape cancels, and focus returns to the opener.
+  const pinPromptDialogRef = useRef(null);
+  const pinPromptOpenerRef = useRef(null);
 
   const staffPinErrorKey = (err) => {
     const code = staffSessionErrorCode(err);
@@ -136,6 +141,9 @@ export default function CashierPanel({
     setPinPromptPin("");
     setPinPromptError(null);
     setPinPromptSubmitting(false);
+    const opener = pinPromptOpenerRef.current;
+    pinPromptOpenerRef.current = null;
+    if (opener && opener.isConnected) opener.focus();
     pending?.resolve(token || null);
   };
 
@@ -144,6 +152,9 @@ export default function CashierPanel({
   // and the stored token agree with the server refusal.
   const promptForStaffToken = () => {
     if (pinPromptRef.current) return pinPromptRef.current.promise;
+    pinPromptOpenerRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
     saveKioskStaffSession(device, null);
     setStaffSession(null);
     setPinPromptPin("");
@@ -187,6 +198,48 @@ export default function CashierPanel({
     pinPromptRef.current = null;
     pending?.resolve(null);
   }, []);
+
+  // Sweep C-3: while the PIN prompt is open, keep keyboard focus
+  // inside it. Document-level capture (the AttentionModal pattern) so
+  // Escape and Tab are honored even if focus slips outside the dialog.
+  useEffect(() => {
+    if (!pinPromptOpen) return undefined;
+    const dialog = pinPromptDialogRef.current;
+    if (!dialog) return undefined;
+    const getFocusable = () => [...dialog.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )].filter((element) => element.getClientRects().length > 0);
+    const focusable = getFocusable();
+    (focusable[0] || dialog).focus();
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closePinPrompt(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const currentFocusable = getFocusable();
+      if (!currentFocusable.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = currentFocusable[0];
+      const last = currentFocusable[currentFocusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+    // closePinPrompt only touches refs and state setters, so the
+    // closure captured when the prompt opens stays correct.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinPromptOpen]);
 
   const handleStaffLock = () => {
     saveKioskStaffSession(device, null);
@@ -727,13 +780,14 @@ export default function CashierPanel({
           className="fd-modal-overlay"
           role="presentation"
           onClick={() => closePinPrompt(null)}
-          onKeyDown={(event) => { if (event.key === "Escape") closePinPrompt(null); }}
         >
           <div
+            ref={pinPromptDialogRef}
             className="fd-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="fd-cashier-pin-prompt-title"
+            tabIndex={-1}
             onClick={(event) => event.stopPropagation()}
           >
             <h3 id="fd-cashier-pin-prompt-title">{t("cashier.staffPinPromptTitle")}</h3>

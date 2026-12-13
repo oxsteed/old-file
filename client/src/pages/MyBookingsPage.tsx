@@ -1511,10 +1511,14 @@ const MyBookingsPageContent = () => {
     expired:            { icon: AlertCircle,  colorClass: 'hb-status-expired',   label: t('booking.statusExpired') },
     cancelled:          { icon: XCircle,      colorClass: 'hb-status-cancelled', label: t('booking.statusCancelled') },
     accepted_cancelled: { icon: XCircle,      colorClass: 'hb-status-declined',  label: t('booking.statusAcceptedCancelled') },
+    completed:          { icon: CheckCircle,  colorClass: 'hb-status-accepted',  label: t('booking.statusCompleted') },
   };
 
   const renderHelperBookingCard = (b: HelperBooking) => {
-    const cfg = helperBookingStatusConfig[b.status] ?? helperBookingStatusConfig.pending;
+    // Honest states only: an unknown status says so instead of
+    // borrowing the pending label.
+    const cfg = helperBookingStatusConfig[b.status]
+      ?? { icon: AlertCircle, colorClass: 'hb-status-expired', label: t('jobDetail.statusUnknown') };
     const StatusIcon = cfg.icon;
     const canCancel = b.status === 'pending' || b.status === 'accepted';
     const canConvert = b.status === 'declined' || b.status === 'expired' || b.status === 'cancelled' || b.status === 'accepted_cancelled';

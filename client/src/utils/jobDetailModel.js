@@ -25,12 +25,34 @@ export function jobMediaType(url) {
 export const JOB_STATUS_KEYS = {
   draft: 'draftStatus', published: 'acceptingBids', matched: 'matchedStatus', negotiating: 'negotiatingStatus',
   accepted: 'helperChosen', in_progress: 'inProgress', completed: 'completed', closed: 'closed', cancelled: 'cancelled',
+  expired: 'postingExpired',
 };
 
 // Open statuses still accept bids (shared with server/services/jobStatusPolicy.js).
 export const BIDDABLE_JOB_STATUSES = Object.freeze(['published', 'matched', 'negotiating']);
 
-export function jobDetailView({ job, user, bids = [], bidsStatus = 'idle', canApplyToJobs = false, needsOnboarding = false, reviewEligible = false, hasHelperAccess = false }) {
+// Item 23 (job-page honesty): one derived truth for posting state. A
+// job whose stored status is still biddable but whose expires_at has
+// passed is expired, everywhere: the status chip, the bids empty
+// state, the next step, and whether bidding or accepting is offered.
+// The page previously read status for the chip (Accepting Bids) and
+// expires_at for the details row (Posting expired) at the same time.
+export function jobPostingState(job, now = Date.now()) {
+  const status = job?.status || null;
+  const expiresMs = job?.expires_at ? Date.parse(job.expires_at) : NaN;
+  const postingExpired = status === 'expired'
+    || (BIDDABLE_JOB_STATUSES.includes(status) && Number.isFinite(expiresMs) && expiresMs <= now);
+  const effectiveStatus = postingExpired ? 'expired' : status;
+  return {
+    postingExpired,
+    effectiveStatus,
+    statusKey: JOB_STATUS_KEYS[effectiveStatus] || 'statusUnknown',
+    biddable: BIDDABLE_JOB_STATUSES.includes(status) && !postingExpired,
+  };
+}
+
+export function jobDetailView({ job, user, bids = [], bidsStatus = 'idle', canApplyToJobs = false, needsOnboarding = false, reviewEligible = false, hasHelperAccess = false, now = Date.now() }) {
+  const posting = jobPostingState(job, now);
   const isOwner = Boolean(user && samePartyId(user.id, job.client_id));
   const isAssignedHelper = Boolean(user && !isOwner && samePartyId(user.id, job.assigned_helper_id));
   const isHelper = Boolean(user && (['helper', 'helper_pro', 'broker'].includes(user.role) || hasHelperAccess));
@@ -41,6 +63,7 @@ export function jobDetailView({ job, user, bids = [], bidsStatus = 'idle', canAp
   const isDone = ['completed', 'closed'].includes(job.status);
   let action = null;
   if (isDone && (isOwner || isAssignedHelper) && reviewEligible) action = 'review';
+  else if (posting.postingExpired && isOwner) action = 'repost';
   else if (isOwner) {
     if (job.status === 'accepted') action = 'payment';
     else if (job.status === 'in_progress') action = 'complete';
@@ -52,20 +75,22 @@ export function jobDetailView({ job, user, bids = [], bidsStatus = 'idle', canAp
   } else if (isAssignedHelper && isHelper && job.status === 'accepted') action = 'start';
   else if (isAssignedHelper && isHelper && job.status === 'in_progress') action = 'messages';
   else if (isHelper && hasAlreadyBid && bidsStatus === 'success') action = 'manageBid';
-  else if (isHelper && BIDDABLE_JOB_STATUSES.includes(job.status)) {
+  else if (isHelper && posting.biddable) {
     if (bidsStatus === 'error') action = 'retry';
     else if (bidsStatus === 'success' && needsOnboarding) action = 'onboarding';
     else if (bidsStatus === 'success' && canApplyToJobs) action = 'bid';
-  } else if (!user && job.status === 'published') action = 'signIn';
+  } else if (!user && posting.biddable && job.status === 'published') action = 'signIn';
   const completionPending = job.status === 'in_progress' && Boolean(job.completion_requested_at);
   return { isOwner, isAssignedHelper, isHelper, visibleBids, hasAlreadyBid, totalBids, action,
+    postingExpired: posting.postingExpired, effectiveStatus: posting.effectiveStatus,
+    statusKey: posting.statusKey, biddable: posting.biddable,
     completionPending,
     // Review P2-478: the assigned helper can mark the job done.
     canHelperComplete: isAssignedHelper && isHelper && job.status === 'in_progress' && !completionPending,
     // Review P1-133: either party can close a completed job.
     canClose: (isOwner || isAssignedHelper) && job.status === 'completed',
     expiryDaysLeft: acceptedExpiryDaysLeft(job),
-    canSubmitBid: !isOwner && isHelper && BIDDABLE_JOB_STATUSES.includes(job.status) && bidsStatus === 'success' && !hasAlreadyBid && canApplyToJobs,
+    canSubmitBid: !isOwner && isHelper && posting.biddable && bidsStatus === 'success' && !hasAlreadyBid && canApplyToJobs,
     canCancelBeforeAcceptance: isOwner && ['published', 'matched', 'negotiating'].includes(job.status),
     canCancelAfterAcceptance: (isOwner || (isAssignedHelper && isHelper)) && ['accepted', 'in_progress'].includes(job.status),
   };
@@ -101,6 +126,7 @@ export const JOB_TIMELINE_KEYS = Object.freeze({
   refundIssued: 'timelineRefundIssued',
   completed: 'timelineCompleted',
   cancelled: 'timelineCancelled',
+  expired: 'postingExpired',
 });
 export function buildJobTimeline(job, bids = []) {
   if (!job || typeof job !== 'object') return [];
@@ -136,6 +162,11 @@ export function buildJobTimeline(job, bids = []) {
   push('refundIssued', job.refund_issued_at);
   push('completed', job.completed_at);
   push('cancelled', job.cancelled_at);
+  // Item 23: an expired posting shows when it expired, from the same
+  // derived truth as the status chip. Only for a posting that is
+  // actually expired, never for an accepted or completed job whose
+  // original expiry date has since passed.
+  if (jobPostingState(job).postingExpired) push('expired', job.expires_at);
   // Chronological; ties keep lifecycle order (posted, bids, accepted,
   // started, completed/cancelled) because Array.sort is stable.
   events.sort((a, b) => a.ms - b.ms);

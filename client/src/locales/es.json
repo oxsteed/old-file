@@ -3467,6 +3467,7 @@
     "business": "Negocio",
     "settings": "Configuración",
     "signOut": "Cerrar Sesión",
+    "signOutConfirm": "¿Cerrar sesión en OxSteed?",
     "signIn": "Iniciar Sesión",
     "register": "Registrarse",
     "howItWorks": "Cómo Funciona",
@@ -8067,6 +8068,9 @@
     "draftSaveFailed": "No se pudo guardar el borrador."
   },
   "jobDetail": {
+    "repostJob": "Volver a publicar el trabajo",
+    "repostJobHelp": "Vuelve a publicarlo para empezar a recibir ofertas de nuevo.",
+    "postingExpiredHelp": "Los ayudantes ya no pueden ofertar en esta publicación.",
     "customerConfirmsEscrow": "En trabajos con pago protegido, el cliente confirma la finalización y eso libera tu pago.",
     "openJobChat": "Enviar mensaje sobre este trabajo",
     "openChatFailed": "No se pudo abrir el chat del trabajo. Inténtalo de nuevo.",
@@ -27852,7 +27856,9 @@
         "none": "Sin habilidad asignada a este kit.",
         "save": "Guardar habilidad",
         "clear": "Quitar habilidad",
-        "saveFailed": "No se pudo guardar la habilidad. Inténtalo de nuevo."
+        "saveFailed": "No se pudo guardar la habilidad. Inténtalo de nuevo.",
+        "searching": "Buscando habilidades...",
+        "searchFailed": "La búsqueda de habilidades falló. Inténtalo de nuevo."
       },
       "duplicateName": "Ya existe un kit activo con este nombre para este programa.",
       "statusFailed": "No se pudo cambiar el estado del kit. Inténtalo de nuevo.",
@@ -28021,7 +28027,7 @@
       "periodMonth": "Mes del período",
       "claimAll": "Reclamar todas las comisiones pendientes",
       "note": "Los pagos se procesan a través de Stripe. Asegúrate de configurar tu método de pago en Configuración.",
-      "partialFulfillmentWarning": "Solo se paga la parte cumplida de cada pedido. Si un proveedor cumple más unidades después de reclamar, la parte posterior no se paga en este pago.",
+      "partialFulfillmentWarning": "Solo se paga la parte cumplida de cada pedido. Reclamar ahora hace que pierda permanentemente la parte no cumplida: si un proveedor cumple más unidades después de reclamar, esa parte posterior nunca se pagará.",
       "calculating": "Calculando…",
       "table": {
         "period": "Período",

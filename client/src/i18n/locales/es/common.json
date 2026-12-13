@@ -2462,6 +2462,9 @@
     }
   },
   "jobDetail": {
+    "repostJob": "Volver a publicar el trabajo",
+    "repostJobHelp": "Vuelve a publicarlo para empezar a recibir ofertas de nuevo.",
+    "postingExpiredHelp": "Los ayudantes ya no pueden ofertar en esta publicación.",
     "acceptingBids": "Aceptando ofertas",
     "draftStatus": "Borrador",
     "matchedStatus": "Coincidencia encontrada",
