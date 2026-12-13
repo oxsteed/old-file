@@ -525,6 +525,7 @@ const NOTIFICATION_TYPES = [
   { type: 'tool_rental_booking_declined', group: 'support' },
   { type: 'tool_rental_invoice_sent', group: 'support' },
   { type: 'tool_rental_booking_cancelled', group: 'support' },
+  { type: 'tool_rental_booking_expired', group: 'support' },
   { type: 'tool_rental_return_marked', group: 'support' },
   { type: 'tool_rental_damage_claim_filed', group: 'support' },
   { type: 'tool_rental_damage_claim_resolved', group: 'support' },
@@ -538,6 +539,19 @@ const NOTIFICATION_TYPES = [
   { type: 'tool_rental_refund_settled', group: 'support' },
   { type: 'tool_rental_deposit_resolved', group: 'support' },
   { type: 'tool_rental_deposit_acknowledged', group: 'support' },
+  // G11R-B2: operations-service transitions that notified nobody
+  // (extension, return report, missing accessory) plus completion.
+  { type: 'tool_rental_extension_requested', group: 'support' },
+  { type: 'tool_rental_extension_approved', group: 'support' },
+  { type: 'tool_rental_extension_declined', group: 'support' },
+  { type: 'tool_rental_return_report_filed', group: 'support' },
+  { type: 'tool_rental_missing_accessory_recorded', group: 'support' },
+  { type: 'tool_rental_missing_accessory_resolved', group: 'support' },
+  { type: 'tool_rental_missing_accessory_acknowledged', group: 'support' },
+  { type: 'tool_rental_missing_accessory_disputed', group: 'support' },
+  { type: 'tool_rental_booking_completed', group: 'support' },
+  // G11R-A9: a new booking request tells the owner in-app.
+  { type: 'tool_rental_booking_requested', group: 'support' },
   // G11-A5 (D-609): email-only copy for the owner's payment
   // confirmation email; never sent in-app.
   { type: 'tool_rental_payment_confirmed_owner', group: 'support' },

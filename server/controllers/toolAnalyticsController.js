@@ -1,5 +1,6 @@
 const db = require('../db');
 const logger = require('../utils/logger');
+const { singleAggregateCurrency } = require('../utils/toolRentalCurrency');
 
 const PUBLIC_EVENT_TYPES = new Set(['view', 'favorite', 'inquire', 'book', 'review']);
 
@@ -44,6 +45,13 @@ const trackEvent = async (req, res) => {
 const getAnalytics = async (req, res) => {
   try {
     const { toolId } = req.params;
+    // G11R-B15: counts are owner-scoped; a stranger (or another owner)
+    // gets the same 404 as a missing tool.
+    const owned = await db.query(
+      'SELECT id FROM tool_rentals WHERE id = $1 AND user_id = $2',
+      [toolId, req.user.id],
+    );
+    if (!owned.rows.length) return res.status(404).json({ error: 'Tool not found' });
     const result = await db.query(
       `SELECT event_type, COUNT(*) as count
        FROM tool_rentals_analytics
@@ -60,14 +68,17 @@ const getAnalytics = async (req, res) => {
 
 const getTopTools = async (req, res) => {
   try {
+    // G11R-B15: top tools are scoped to the caller's own listings.
     const result = await db.query(
-      `SELECT tool_id, COUNT(*) as event_count
-       FROM tool_rentals_analytics
-       WHERE created_at > NOW() - INTERVAL '30 days'
-         AND event_type <> 'book'
-       GROUP BY tool_id
+      `SELECT a.tool_id, COUNT(*) as event_count
+       FROM tool_rentals_analytics a
+       JOIN tool_rentals t ON t.id = a.tool_id AND t.user_id = $1
+       WHERE a.created_at > NOW() - INTERVAL '30 days'
+         AND a.event_type <> 'book'
+       GROUP BY a.tool_id
        ORDER BY event_count DESC
-       LIMIT 10`
+       LIMIT 10`,
+      [req.user.id],
     );
     res.json(result.rows);
   } catch (err) {
@@ -161,7 +172,7 @@ const getOwnerDashboard = async (req, res) => {
 
     // Fetch owner's tools
     const toolsResult = await db.query(
-      `SELECT id, name, daily_rate FROM tool_rentals WHERE user_id = $1`,
+      `SELECT id, name, daily_rate, currency FROM tool_rentals WHERE user_id = $1`,
       [userId]
     );
     const tools = toolsResult.rows;
@@ -175,6 +186,9 @@ const getOwnerDashboard = async (req, res) => {
         totalBookings: 0,
         completedBookings: 0,
         totalRevenue: 0,
+        totalInvoiced: 0,
+        revenueCurrency: null,
+        invoicedCurrency: null,
         averageRating: 0,
         monthlyRevenue: [],
         toolMetrics: []
@@ -197,15 +211,23 @@ const getOwnerDashboard = async (req, res) => {
     });
 
     // Get booking statistics. Wave 3 (599, D-574): revenue is permitted
-    // earnings only — payment_confirmed or completed. An invoice_sent
+    // earnings only. G11R-B5: 'returned' is post-payment by construction,
+    // so it stays in revenue instead of vanishing until completion.
+    // An invoice_sent
     // booking is money the renter has not paid yet, so it counts as
     // invoiced, not revenue, and is reported separately.
     const bookingsResult = await db.query(
       `SELECT
          COUNT(*) as total,
          SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed,
-         SUM(CASE WHEN status IN ('payment_confirmed', 'completed') THEN total_price ELSE 0 END) as revenue,
-         SUM(CASE WHEN status = 'invoice_sent' THEN total_price ELSE 0 END) as invoiced
+         SUM(CASE WHEN status IN ('payment_confirmed', 'returned', 'completed') THEN total_price ELSE 0 END) as revenue,
+         SUM(CASE WHEN status = 'invoice_sent' THEN total_price ELSE 0 END) as invoiced,
+         -- G11R-A2/B4: an aggregate may wear a currency label only when
+         -- every counted booking shares one stamped currency.
+         ARRAY_AGG(DISTINCT currency) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed')) as revenue_currencies,
+         COUNT(*) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed') AND currency IS NULL) as revenue_unstamped,
+         ARRAY_AGG(DISTINCT currency) FILTER (WHERE status = 'invoice_sent') as invoiced_currencies,
+         COUNT(*) FILTER (WHERE status = 'invoice_sent' AND currency IS NULL) as invoiced_unstamped
        FROM tool_rentals_bookings
        WHERE tool_id = ANY($1)`,
       [toolIds]
@@ -220,16 +242,17 @@ const getOwnerDashboard = async (req, res) => {
     // back to created_at so it stays in the series instead of
     // vanishing. invoice_sent rows have no stamp and keep their
     // creation month, which is where the invoiced amount belongs.
-    // What counts as revenue is unchanged (D-574): only
-    // payment_confirmed/completed; this is bucketing only.
+    // Revenue counts payment_confirmed/returned/completed (G11R-B5).
     const monthlyResult = await db.query(
       `SELECT
          DATE_TRUNC('month', COALESCE(payment_confirmed_at, created_at))::date as month,
-         SUM(CASE WHEN status IN ('payment_confirmed', 'completed') THEN total_price ELSE 0 END) as revenue,
+         SUM(CASE WHEN status IN ('payment_confirmed', 'returned', 'completed') THEN total_price ELSE 0 END) as revenue,
          SUM(CASE WHEN status = 'invoice_sent' THEN total_price ELSE 0 END) as invoiced,
+         ARRAY_AGG(DISTINCT currency) as currencies,
+         COUNT(*) FILTER (WHERE currency IS NULL) as unstamped,
          COUNT(*) as bookings
        FROM tool_rentals_bookings
-       WHERE tool_id = ANY($1) AND status IN ('invoice_sent', 'payment_confirmed', 'completed')
+       WHERE tool_id = ANY($1) AND status IN ('invoice_sent', 'payment_confirmed', 'returned', 'completed')
        GROUP BY DATE_TRUNC('month', COALESCE(payment_confirmed_at, created_at))
        ORDER BY month DESC
        LIMIT 12`,
@@ -251,8 +274,12 @@ const getOwnerDashboard = async (req, res) => {
          SELECT tool_id,
                 COUNT(*) AS inquiries,
                 COUNT(*) FILTER (WHERE status = 'completed') AS completed_bookings,
-                COALESCE(SUM(total_price) FILTER (WHERE status IN ('payment_confirmed', 'completed')), 0) AS total_revenue,
-                COALESCE(SUM(total_price) FILTER (WHERE status = 'invoice_sent'), 0) AS total_invoiced
+                COALESCE(SUM(total_price) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed')), 0) AS total_revenue,
+                COALESCE(SUM(total_price) FILTER (WHERE status = 'invoice_sent'), 0) AS total_invoiced,
+                ARRAY_AGG(DISTINCT currency) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed')) AS revenue_currencies,
+                COUNT(*) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed') AND currency IS NULL) AS revenue_unstamped,
+                ARRAY_AGG(DISTINCT currency) FILTER (WHERE status = 'invoice_sent') AS invoiced_currencies,
+                COUNT(*) FILTER (WHERE status = 'invoice_sent' AND currency IS NULL) AS invoiced_unstamped
            FROM tool_rentals_bookings
           WHERE tool_id = ANY($1)
           GROUP BY tool_id
@@ -265,12 +292,15 @@ const getOwnerDashboard = async (req, res) => {
        )
        SELECT tr.id,
               tr.name,
+              tr.currency,
               COALESCE(a.views, 0) AS views,
               COALESCE(a.favorites, 0) AS favorites,
               COALESCE(b.inquiries, 0) AS inquiries,
               COALESCE(b.completed_bookings, 0) AS completed_bookings,
               COALESCE(b.total_revenue, 0) AS total_revenue,
               COALESCE(b.total_invoiced, 0) AS total_invoiced,
+              b.revenue_currencies, b.revenue_unstamped,
+              b.invoiced_currencies, b.invoiced_unstamped,
               COALESCE(r.avg_rating, 0) AS avg_rating
          FROM tool_rentals tr
          LEFT JOIN analytics a ON tr.id = a.tool_id
@@ -289,8 +319,31 @@ const getOwnerDashboard = async (req, res) => {
       completedBookings: parseInt(bookingStats.completed) || 0,
       totalRevenue: parseFloat(bookingStats.revenue) || 0,
       totalInvoiced: parseFloat(bookingStats.invoiced) || 0,
-      monthlyRevenue: monthlyResult.rows,
-      toolMetrics: toolMetricsResult.rows
+      revenueCurrency: Number(bookingStats.revenue_unstamped) > 0
+        ? null
+        : singleAggregateCurrency(bookingStats.revenue_currencies || []),
+      invoicedCurrency: Number(bookingStats.invoiced_unstamped) > 0
+        ? null
+        : singleAggregateCurrency(bookingStats.invoiced_currencies || []),
+      monthlyRevenue: monthlyResult.rows.map((row) => ({
+        ...row,
+        currency: Number(row.unstamped) > 0 ? null : singleAggregateCurrency(row.currencies || []),
+        currencies: undefined,
+        unstamped: undefined,
+      })),
+      toolMetrics: toolMetricsResult.rows.map((row) => ({
+        ...row,
+        revenue_currency: Number(row.revenue_unstamped) > 0
+          ? null
+          : singleAggregateCurrency(row.revenue_currencies || []),
+        invoiced_currency: Number(row.invoiced_unstamped) > 0
+          ? null
+          : singleAggregateCurrency(row.invoiced_currencies || []),
+        revenue_currencies: undefined,
+        revenue_unstamped: undefined,
+        invoiced_currencies: undefined,
+        invoiced_unstamped: undefined,
+      }))
     });
   } catch (err) {
     logger.error('getOwnerDashboard error', { err });

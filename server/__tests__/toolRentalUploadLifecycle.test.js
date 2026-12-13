@@ -52,6 +52,10 @@ const validListing = {
   daily_rate: 18,
   location_city: 'Austin',
   owner_attestation_accepted: true,
+  // Explicit currency/timezone skip the owner-stamp read (G11R-A2/A9),
+  // keeping the mock sequence on the upload path under test.
+  currency: 'USD',
+  timezone: 'America/New_York',
 };
 
 beforeEach(() => {

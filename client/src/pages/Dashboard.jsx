@@ -15,6 +15,7 @@ import PulseScoreSettings from '../components/PulseScoreSettings';
 import RecommendationFeed from '../components/RecommendationFeed';
 import { formatDate, formatMoney } from '../lib/format';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
+import { formatRentalMoney } from '../utils/toolRentalMoney';
 import { formatFoodMoney, listMyFoodOrders, listMyFoodRestaurantWallets } from '../api/food';
 import { getOxsteedCreditAccount } from '../api/oxsteedCredit';
 import { formatCreditMinorUnits } from '../lib/creditCurrency';
@@ -470,7 +471,7 @@ export default function Dashboard() {
   const [catLookup,      setCatLookup]      = useState([]);
   const [toolCatLookup,  setToolCatLookup]  = useState([]);
   const [skillForm, setSkillForm] = useState({ skill_name:'', category:'', hourly_rate:'', description:'', years_exp:'', is_available:true });
-  const [toolForm, setToolForm] = useState({ name:'', category:'', description:'', daily_rate:'', hourly_rate:'', deposit_amount:'', condition:'good', brand:'', model:'', is_available:true, requires_deposit:false, delivery_available:false, pickup_only:true, location_city:'', location_state:'' });
+  const [toolForm, setToolForm] = useState({ name:'', category:'', description:'', currency:'', daily_rate:'', hourly_rate:'', deposit_amount:'', condition:'good', brand:'', model:'', is_available:true, requires_deposit:false, delivery_available:false, pickup_only:true, location_city:'', location_state:'' });
 
   // Budget modal (replaces prompt)
   const [showBudgetModal, setShowBudgetModal] = useState(false);
@@ -642,12 +643,12 @@ export default function Dashboard() {
   const openAddTool = () => {
     setEditingTool(null);
     setToolCatLookup([]);
-    setToolForm({ name:'', category:'', description:'', daily_rate:'', hourly_rate:'', deposit_amount:'', condition:'good', brand:'', model:'', is_available:true, requires_deposit:false, delivery_available:false, pickup_only:true, location_city:'', location_state:'' });
+    setToolForm({ name:'', category:'', description:'', currency:'', daily_rate:'', hourly_rate:'', deposit_amount:'', condition:'good', brand:'', model:'', is_available:true, requires_deposit:false, delivery_available:false, pickup_only:true, location_city:'', location_state:'' });
     setShowToolModal(true);
   };
   const openEditTool = (tool) => {
     setEditingTool(tool);
-    setToolForm({ name:tool.name, category:tool.category||'', description:tool.description||'', daily_rate:tool.daily_rate||'', hourly_rate:tool.hourly_rate||'', deposit_amount:tool.deposit_amount||'', condition:tool.condition||'good', brand:tool.brand||'', model:tool.model||'', is_available:tool.is_available, requires_deposit:tool.requires_deposit, delivery_available:tool.delivery_available, pickup_only:tool.pickup_only, location_city:tool.location_city||'', location_state:tool.location_state||'' });
+    setToolForm({ name:tool.name, category:tool.category||'', description:tool.description||'', currency:tool.currency||'', daily_rate:tool.daily_rate||'', hourly_rate:tool.hourly_rate||'', deposit_amount:tool.deposit_amount||'', condition:tool.condition||'good', brand:tool.brand||'', model:tool.model||'', is_available:tool.is_available, requires_deposit:tool.requires_deposit, delivery_available:tool.delivery_available, pickup_only:tool.pickup_only, location_city:tool.location_city||'', location_state:tool.location_state||'' });
     setShowToolModal(true);
   };
   const handleSaveTool = async (e) => {
@@ -2177,8 +2178,8 @@ export default function Dashboard() {
                       {tool.description && <p className="text-xs text-gray-500 mb-3 line-clamp-2">{tool.description}</p>}
 
                       <div className="flex items-center gap-3 flex-wrap text-sm">
-                        {tool.daily_rate  && <span className="text-emerald-400 font-semibold">${parseFloat(tool.daily_rate).toFixed(0)}/day</span>}
-                        {tool.hourly_rate && <span className="text-emerald-400 font-semibold">${parseFloat(tool.hourly_rate).toFixed(0)}/hr</span>}
+                        {tool.daily_rate  && <span className="text-emerald-400 font-semibold">{formatRentalMoney(tool.daily_rate, tool.currency, { fractionDigits: 0 })}/day</span>}
+                        {tool.hourly_rate && <span className="text-emerald-400 font-semibold">{formatRentalMoney(tool.hourly_rate, tool.currency, { fractionDigits: 0 })}/hr</span>}
                         {!tool.daily_rate && !tool.hourly_rate && <span className="text-gray-600 text-xs">{t('dashboard.skillsTools.contactForPricing')}</span>}
                       </div>
 
@@ -2858,6 +2859,7 @@ export default function Dashboard() {
             <Input label={t('dashboard.skillsTools.dailyRateLabel')} type="number" step="0.01" min="0" placeholder="0.00" value={toolForm.daily_rate} onChange={e=>setToolForm(p=>({...p,daily_rate:e.target.value}))}/>
             <Input label={t('dashboard.skillsTools.hourlyRateToolLabel')} type="number" step="0.01" min="0" placeholder="0.00" value={toolForm.hourly_rate} onChange={e=>setToolForm(p=>({...p,hourly_rate:e.target.value}))}/>
           </div>
+          <Input label={t('dashboard.skillsTools.currencyLabel')} maxLength={3} placeholder="USD" value={toolForm.currency} onChange={e=>setToolForm(p=>({...p,currency:e.target.value.toUpperCase()}))}/>
           <div className="grid grid-cols-2 gap-3">
             <Select label={t('dashboard.skillsTools.conditionLabel')} value={toolForm.condition} onChange={e=>setToolForm(p=>({...p,condition:e.target.value}))}>
               <option value="excellent">{t('dashboard.skillsTools.conditionExcellent')}</option>

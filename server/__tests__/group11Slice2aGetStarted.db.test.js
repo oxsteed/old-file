@@ -165,6 +165,12 @@ describeDb('Group 11 Slice 2a: Get started (551, 552, 554, 555)', () => {
         row.requires_deposit, row.delivery_available, row.pickup_only, row.location_city,
         row.location_state, row.image_gallery, row.moderation_hold],
     );
+    // G11R-A4: a bookable listing needs an active owner payment method.
+    await db.query(
+      `INSERT INTO owner_payment_methods (owner_id, payment_type, payment_identifier)
+       VALUES ($1, 'venmo', '@owner') ON CONFLICT (owner_id) DO NOTHING`,
+      [ownerId],
+    );
     return rows[0];
   }
 
@@ -399,7 +405,7 @@ describeDb('Group 11 Slice 2a: Get started (551, 552, 554, 555)', () => {
       const tool = await insertTool(owner);
       expect(await readinessOf(owner, tool.id)).toEqual({
         ready: true,
-        checks: { photos: true, specs: true, pricing: true, fulfillment: true },
+        checks: { photos: true, specs: true, pricing: true, fulfillment: true, paymentMethod: true },
         missing: [],
       });
     });

@@ -15,7 +15,7 @@ import { receiptsApi } from '../api/receipts';
 import BookingParticipantView from '../components/booking/BookingParticipantView';
 import BookingRescheduleBox from '../components/calendar/BookingRescheduleBox';
 import { prefillBookingDraft } from '../components/booking/BookingFlow';
-import { Calendar, MapPin, User, DollarSign, AlertCircle, Loader, FileText, Flag, Clock, CheckCircle, XCircle, Briefcase, Wrench, Receipt } from 'lucide-react';
+import { Calendar, MapPin, User, AlertCircle, Loader, FileText, Flag, Clock, CheckCircle, XCircle, Briefcase, Wrench, Receipt } from 'lucide-react';
 import toast from 'react-hot-toast';
 import InvoiceModal from '../components/InvoiceModal';
 import TermsAcceptanceModal from '../components/TermsAcceptanceModal';
@@ -25,6 +25,7 @@ import { buildBookingSupportHandoff } from '../components/helperProfile/chat/sup
 // Groups 5-6 item 225: customer service-issue reports on business visits.
 import MyBusinessVisits from '../components/businessHub/g56/MyBusinessVisits';
 import MyFormerWorkplaces from '../components/businessHub/g56/MyFormerWorkplaces';
+import { formatRentalMoney } from '../utils/toolRentalMoney';
 
 function formatTime(hhmm: string | null | undefined, locale: string): string {
   if (!hhmm) return '';
@@ -76,7 +77,9 @@ interface Booking {
   start_date: string;
   end_date: string;
   total_price: number;
-  status: 'pending' | 'invoice_sent' | 'payment_confirmed' | 'returned' | 'cancelled' | 'completed';
+  // G11R-A2/B4: currency frozen at booking time; null = unstamped.
+  currency?: string | null;
+  status: 'pending' | 'invoice_sent' | 'payment_confirmed' | 'returned' | 'cancelled' | 'completed' | 'expired';
   created_at: string;
   name?: string;
   daily_rate?: number;
@@ -107,12 +110,19 @@ interface Booking {
   owner_identity?: { status: string; verified: boolean; verifiedAt?: string | null };
   checkout_acknowledged_at?: string | null;
   checkout_report_id?: string | null;
+  // G11R-A1: pickup handoff. Coordinates are non-null only for the owner
+  // and a renter whose booking was approved or paid.
+  pickup_location_city?: string | null;
+  pickup_location_state?: string | null;
+  pickup_location_lat?: number | string | null;
+  pickup_location_lng?: number | string | null;
   // G11-A1/A3 (D-603): invoice + payment proof ride the booking lists
   // so the payment section renders without opening the receipt.
   invoice_id?: number | null;
   invoice_number?: string | null;
   invoice_status?: string | null;
   invoice_total_amount?: number | string | null;
+  invoice_currency?: string | null;
   payment_proof_reference?: string | null;
   payment_proof_amount?: number | string | null;
   payment_proof_submitted_at?: string | null;
@@ -399,8 +409,8 @@ const MyBookingsPageContent = () => {
       const agreed = booking.agreed_damage_amount != null ? Number(booking.agreed_damage_amount) : null;
       if (agreed != null && Number(amountText) !== agreed) {
         const ok = window.confirm(t('toolRentals.depositWithholdDiffers', {
-          agreed: agreed.toFixed(2),
-          amount: Number(amountText).toFixed(2),
+          agreed: formatRentalMoney(agreed, booking.currency),
+          amount: formatRentalMoney(amountText, booking.currency),
         }));
         if (!ok) return;
       }
@@ -507,6 +517,15 @@ const MyBookingsPageContent = () => {
     }
   };
 
+  // G11R-B3: cancel closes once checkout is acknowledged or a paid
+  // rental period has begun; return opens at the start date. The
+  // server enforces both; the UI stops offering dead-end actions.
+  const rentalStartReached = (booking: Booking) =>
+    String(booking.start_date).slice(0, 10) <= new Date().toISOString().slice(0, 10);
+  const canCancelRental = (booking: Booking) =>
+    !booking.checkout_acknowledged_at
+    && !(booking.status === 'payment_confirmed' && rentalStartReached(booking));
+
   const getStatusColor = (status: string) => {
     const statusMap: Record<string, string> = {
       pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100',
@@ -515,6 +534,7 @@ const MyBookingsPageContent = () => {
       payment_confirmed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100',
       returned: 'bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-100',
       cancelled: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100',
+      expired: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100',
       completed: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100',
     };
     return statusMap[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
@@ -528,6 +548,7 @@ const MyBookingsPageContent = () => {
       payment_confirmed: t('toolRentals.paymentConfirmed') || 'Payment confirmed',
       returned: t('toolRentals.returned') || 'Returned',
       cancelled: t('toolRentals.cancelled') || 'Cancelled',
+      expired: t('toolRentals.bookingExpired'),
       completed: t('toolRentals.completed') || 'Completed',
     };
     return statusMap[status] || status;
@@ -812,7 +833,7 @@ const MyBookingsPageContent = () => {
         {recovery ? (
           <div>
             <p>
-              {t('toolRentals.recoveryAmount') || 'Refund'}: ${Number(recovery.refund_amount || 0).toFixed(2)}
+              {t('toolRentals.recoveryAmount') || 'Refund'}: {formatRentalMoney(recovery.refund_amount || 0, booking.currency)}
               {' · '}
               {t(`toolRentals.recoveryDirection_${recovery.refund_direction}`) || recovery.refund_direction}
               {' · '}
@@ -925,7 +946,7 @@ const MyBookingsPageContent = () => {
               {alternatives.map((alt: any) => (
                 <li key={alt.id}>
                   <Link to={`/tool-rentals/${alt.id}`}>
-                    {alt.name} · ${Number(alt.daily_rate).toFixed(2)}/day
+                    {alt.name} · {formatRentalMoney(alt.daily_rate, alt.currency)}/day
                     {alt.distance_miles != null ? ` · ${Number(alt.distance_miles).toFixed(1)} mi` : ''}
                   </Link>
                 </li>
@@ -971,12 +992,12 @@ const MyBookingsPageContent = () => {
           {fulfillment && (
             <div><dt>{t('toolRentals.receiptFulfillment') || 'How you get it'}</dt><dd>{t(`toolRentals.receiptFulfillment_${fulfillment}`) || fulfillment}</dd></div>
           )}
-          <div><dt>{t('toolRentals.receiptTotal') || 'Total'}</dt><dd>${Number(booking.total_price || 0).toFixed(2)}</dd></div>
+          <div><dt>{t('toolRentals.receiptTotal') || 'Total'}</dt><dd>{formatRentalMoney(booking.total_price || 0, receipt.booking?.currency ?? booking.currency)}</dd></div>
           {(Number(receipt.invoice?.deposit_amount || 0) > 0 || Number(booking.deposit_amount || 0) > 0) && (
             <div>
               <dt>{t('toolRentals.receiptDeposit') || 'Deposit'}</dt>
               <dd>
-                ${Number(receipt.invoice?.deposit_amount ?? booking.deposit_amount ?? 0).toFixed(2)}
+                {formatRentalMoney(receipt.invoice?.deposit_amount ?? booking.deposit_amount ?? 0, receipt.invoice?.currency ?? booking.currency)}
                 {booking.deposit_status && booking.deposit_status !== 'none' && (
                   <> · {t(`toolRentals.depositStatus_${booking.deposit_status}`) || booking.deposit_status}</>
                 )}
@@ -1000,7 +1021,7 @@ const MyBookingsPageContent = () => {
             <dd>
               {receipt.invoice ? (
                 <>
-                  {receipt.invoice.invoice_number} · {receipt.invoice.status} · ${Number(receipt.invoice.total_amount || 0).toFixed(2)}
+                  {receipt.invoice.invoice_number} · {receipt.invoice.status} · {formatRentalMoney(receipt.invoice.total_amount || 0, receipt.invoice.currency ?? booking.currency)}
                   {' '}
                   <button
                     type="button"
@@ -1011,7 +1032,7 @@ const MyBookingsPageContent = () => {
                   </button>
                   {receipt.invoice.payment_proof_reference && (
                     <div>
-                      {t('toolRentals.paymentProofLabel', { reference: receipt.invoice.payment_proof_reference, amount: Number(receipt.invoice.payment_proof_amount || 0).toFixed(2) })}
+                      {t('toolRentals.paymentProofLabel', { reference: receipt.invoice.payment_proof_reference, amount: formatRentalMoney(receipt.invoice.payment_proof_amount || 0, receipt.invoice.currency ?? booking.currency) })}
                     </div>
                   )}
                 </>
@@ -1120,7 +1141,7 @@ const MyBookingsPageContent = () => {
       <div className="booking-card-payment" data-testid={`booking-payment-${booking.id}`}>
         <h4>{t('toolRentals.paymentTitle') || 'Payment'}</h4>
         <p className="booking-card-note">
-          {t('toolRentals.paymentInvoiceLine', { number: booking.invoice_number || '', amount: Number(booking.invoice_total_amount || 0).toFixed(2) })}
+          {t('toolRentals.paymentInvoiceLine', { number: booking.invoice_number || '', amount: formatRentalMoney(booking.invoice_total_amount || 0, booking.invoice_currency ?? booking.currency) })}
         </p>
         {/* TR-01 (D-1629): the renter pays the owner directly off-platform;
             OxSteed holds nothing. Shown in both renter states (before and
@@ -1157,7 +1178,7 @@ const MyBookingsPageContent = () => {
           <p className="booking-card-note">
             {t('toolRentals.paymentWaitingOwner') || 'Payment recorded. Waiting for the owner to confirm receipt.'}
             {' '}
-            {t('toolRentals.paymentProofLabel', { reference: booking.payment_proof_reference || '', amount: Number(booking.payment_proof_amount || 0).toFixed(2) })}
+            {t('toolRentals.paymentProofLabel', { reference: booking.payment_proof_reference || '', amount: formatRentalMoney(booking.payment_proof_amount || 0, booking.invoice_currency ?? booking.currency) })}
           </p>
         )}
         {isOwner && !proofRecorded && (
@@ -1166,7 +1187,7 @@ const MyBookingsPageContent = () => {
         {isOwner && proofRecorded && (
           <div>
             <p className="booking-card-note">
-              {t('toolRentals.paymentProofLabel', { reference: booking.payment_proof_reference || '', amount: Number(booking.payment_proof_amount || 0).toFixed(2) })}
+              {t('toolRentals.paymentProofLabel', { reference: booking.payment_proof_reference || '', amount: formatRentalMoney(booking.payment_proof_amount || 0, booking.invoice_currency ?? booking.currency) })}
             </p>
             <div className="booking-card-actions">
               <button type="button" onClick={() => handleConfirmInvoicePayment(booking)} className="booking-action-btn booking-action-approve" data-track="ui.5655b990ea.24" data-track-private>
@@ -1191,8 +1212,7 @@ const MyBookingsPageContent = () => {
           </span>
         </div>
         <div className="booking-card-price">
-          <DollarSign className="w-4 h-4" />
-          <span>${booking.total_price?.toFixed(2) || '0.00'}</span>
+          <span>{formatRentalMoney(booking.total_price || 0, booking.currency)}</span>
         </div>
       </div>
 
@@ -1272,6 +1292,22 @@ const MyBookingsPageContent = () => {
         </p>
       )}
 
+      {booking.status === 'expired' && (
+        <p className="booking-card-note">{t('toolRentals.bookingExpiredNote')}</p>
+      )}
+
+      {/* G11R-A1: pickup handoff, revealed by the server only to the
+          owner and an approved or paid renter. */}
+      {(booking.pickup_location_lat != null || booking.pickup_location_city) && (
+        <p className="booking-card-note">
+          {t('toolRentals.pickupLocationLabel')}:{' '}
+          {[booking.pickup_location_city, booking.pickup_location_state].filter(Boolean).join(', ')}
+          {booking.pickup_location_lat != null && booking.pickup_location_lng != null && (
+            <>{' · '}{t('toolRentals.pickupLocationCoords', { lat: booking.pickup_location_lat, lng: booking.pickup_location_lng })}</>
+          )}
+        </p>
+      )}
+
       {booking.status === 'cancelled' && booking.owner_decline_reason && (
         <p className="booking-card-note">
           {t('toolRentals.declineReasonLabel') || 'Decline reason:'} {booking.owner_decline_reason}
@@ -1322,18 +1358,18 @@ const MyBookingsPageContent = () => {
       {Number(booking.deposit_amount || 0) > 0 && booking.deposit_status && booking.deposit_status !== 'none' && (
         <div className="booking-card-deposit" data-testid="booking-deposit">
           <span>
-            {t('toolRentals.depositLine', { amount: Number(booking.deposit_amount).toFixed(2) })}
+            {t('toolRentals.depositLine', { amount: formatRentalMoney(booking.deposit_amount, booking.currency) })}
             {' · '}
             {t(`toolRentals.depositStatus_${booking.deposit_status}`)}
           </span>
           {booking.deposit_withheld_amount != null && Number(booking.deposit_withheld_amount) > 0 && (
-            <p>{t('toolRentals.depositWithheldDetail', { amount: Number(booking.deposit_withheld_amount).toFixed(2), reason: booking.deposit_resolution_note || '' })}</p>
+            <p>{t('toolRentals.depositWithheldDetail', { amount: formatRentalMoney(booking.deposit_withheld_amount, booking.currency), reason: booking.deposit_resolution_note || '' })}</p>
           )}
           {/* G11-B8 (D-628): the agreed damage amount sits next to the
               deposit, so the owner sees what was agreed before choosing
               how much to withhold. */}
           {booking.agreed_damage_amount != null && (
-            <p>{t('toolRentals.depositAgreedAmount', { amount: Number(booking.agreed_damage_amount).toFixed(2) })}</p>
+            <p>{t('toolRentals.depositAgreedAmount', { amount: formatRentalMoney(booking.agreed_damage_amount, booking.currency) })}</p>
           )}
           {isOwner && booking.deposit_status === 'held' && ['returned', 'completed', 'cancelled'].includes(booking.status) && (
             <div className="booking-card-actions">
@@ -1350,18 +1386,24 @@ const MyBookingsPageContent = () => {
 
       {isOwner && booking.status === 'payment_confirmed' && (
         <div className="booking-card-actions">
-          <button
-            onClick={() => handleConfirmReturn(booking)}
-            className="booking-action-btn booking-action-approve" data-track="ui.5655b990ea.5"
-          >
-            {t('toolRentals.confirmReturnReceived') || 'Confirm return received'}
-          </button>
-          <button
-            onClick={() => handleCancelRentalBooking(booking)}
-            className="booking-action-btn booking-action-cancel" data-track="ui.5655b990ea.6"
-          >
-            {t('toolRentals.cancelBooking') || 'Cancel Booking'}
-          </button>
+          {rentalStartReached(booking) && (
+            <button
+              onClick={() => handleConfirmReturn(booking)}
+              className="booking-action-btn booking-action-approve" data-track="ui.5655b990ea.5"
+            >
+              {t('toolRentals.confirmReturnReceived') || 'Confirm return received'}
+            </button>
+          )}
+          {canCancelRental(booking) ? (
+            <button
+              onClick={() => handleCancelRentalBooking(booking)}
+              className="booking-action-btn booking-action-cancel" data-track="ui.5655b990ea.6"
+            >
+              {t('toolRentals.cancelBooking') || 'Cancel Booking'}
+            </button>
+          ) : (
+            <p className="booking-card-note">{t('toolRentals.cancelAfterPickupNote')}</p>
+          )}
         </div>
       )}
 
@@ -1378,18 +1420,24 @@ const MyBookingsPageContent = () => {
 
       {!isOwner && booking.status === 'payment_confirmed' && (
         <div className="booking-card-actions">
-          <button
-            onClick={() => handleConfirmReturn(booking)}
-            className="booking-action-btn booking-action-approve" data-track="ui.5655b990ea.8"
-          >
-            {t('toolRentals.confirmReturn') || 'Confirm return'}
-          </button>
-          <button
-            onClick={() => handleCancelRentalBooking(booking)}
-            className="booking-action-btn booking-action-cancel" data-track="ui.5655b990ea.9"
-          >
-            {t('toolRentals.cancelBooking') || 'Cancel Booking'}
-          </button>
+          {rentalStartReached(booking) && (
+            <button
+              onClick={() => handleConfirmReturn(booking)}
+              className="booking-action-btn booking-action-approve" data-track="ui.5655b990ea.8"
+            >
+              {t('toolRentals.confirmReturn') || 'Confirm return'}
+            </button>
+          )}
+          {canCancelRental(booking) ? (
+            <button
+              onClick={() => handleCancelRentalBooking(booking)}
+              className="booking-action-btn booking-action-cancel" data-track="ui.5655b990ea.9"
+            >
+              {t('toolRentals.cancelBooking') || 'Cancel Booking'}
+            </button>
+          ) : (
+            <p className="booking-card-note">{t('toolRentals.cancelAfterPickupNote')}</p>
+          )}
         </div>
       )}
 
@@ -1571,7 +1619,7 @@ const MyBookingsPageContent = () => {
   const myRentalsCount = myBookings.length;
   const myToolsCount = ownerBookings.length;
   const helperBookingsCount = helperBookings.length;
-  const activeCount = [...myBookings, ...ownerBookings].filter((booking) => !['cancelled', 'completed'].includes(booking.status)).length
+  const activeCount = [...myBookings, ...ownerBookings].filter((booking) => !['cancelled', 'completed', 'expired'].includes(booking.status)).length
     + helperBookings.filter((booking) => !['declined', 'expired', 'cancelled', 'accepted_cancelled'].includes(booking.status)).length;
   const pendingCount = myBookings.filter((booking) => booking.status === 'pending' || booking.status === 'invoice_sent').length
     + ownerBookings.filter((booking) => booking.status === 'pending').length

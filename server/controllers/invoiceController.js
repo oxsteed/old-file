@@ -10,6 +10,7 @@ const {
   rentalInvoicePaymentView,
 } = require('../utils/rentalInvoicePayment');
 const { maskEmail } = require('../utils/directQuote');
+const { formatRentalMoney } = require('../utils/toolRentalCurrency');
 
 function bookingDepositAmount(booking) {
   const tool = booking?.agreement_snapshot?.tool;
@@ -129,8 +130,8 @@ const createInvoice = async (req, res) => {
     // existing invoice to anyone, leaking invoice existence and details.
     // Get booking details + owner email
     const bookingResult = await client.query(
-      `SELECT trb.*, tr.name, tr.daily_rate, cu.email as customer_email, cu.first_name as customer_first, cu.last_name as customer_last,
-              cu.preferred_language as customer_language, cu.preferred_currency as customer_currency,
+      `SELECT trb.*, tr.name, tr.daily_rate, tr.currency AS tool_currency, cu.email as customer_email, cu.first_name as customer_first, cu.last_name as customer_last,
+              cu.preferred_language as customer_language,
               ou.email as owner_email, ou.first_name as owner_first, ou.last_name as owner_last
        FROM tool_rentals_bookings trb
        JOIN tool_rentals tr ON trb.tool_id = tr.id
@@ -197,13 +198,13 @@ const createInvoice = async (req, res) => {
     // Get owner's payment method
     const paymentResult = await client.query(
       `SELECT id, payment_type, payment_identifier, payment_identifier_encrypted
-       FROM owner_payment_methods WHERE owner_id = $1`,
+       FROM owner_payment_methods WHERE owner_id = $1 AND is_active = TRUE`,
       [ownerId]
     );
 
     if (!paymentResult.rows[0]) {
       client.release();
-      return res.status(400).json({ error: 'Payment method not configured' });
+      return res.status(400).json({ error: 'Payment method not configured. Add one in Settings under Tool rentals before invoicing.', code: 'owner_payment_not_configured' });
     }
 
     const paymentRow = paymentResult.rows[0];
@@ -255,8 +256,8 @@ const createInvoice = async (req, res) => {
           `INSERT INTO tool_rental_invoices
            (booking_id, invoice_number, customer_id, owner_id, tool_id, start_date, end_date, daily_rate, total_amount,
             payment_type, payment_identifier, payment_identifier_encrypted, owner_payment_method_id, idempotency_key,
-            rental_amount, deposit_amount)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+            rental_amount, deposit_amount, currency)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
            RETURNING *`,
           [
             bookingId,
@@ -274,7 +275,11 @@ const createInvoice = async (req, res) => {
             paymentRow.id,
             idempotencyKey,
             rentalAmount,
-            depositAmount
+            depositAmount,
+            // G11R-A2/B4: freeze the booking currency (stamped from the
+            // listing at booking time); the listing currency is the
+            // fallback for bookings made before stamping existed.
+            booking.currency || booking.tool_currency || null
           ]
         );
         invoice = invoiceResult.rows[0];
@@ -311,7 +316,9 @@ const createInvoice = async (req, res) => {
         tool_name: booking.name,
         daily_rate: booking.daily_rate,
         customer_language: booking.customer_language || 'en',
-        customer_currency: booking.customer_currency || 'USD',
+        // Stamped invoice currency only; never the recipient's
+        // preferred currency (G11R-A2/B4).
+        currency: invoice.currency || null,
       };
 
       // Attempt to send email (with retries) in the recipient's preferred language
@@ -383,7 +390,8 @@ const createInvoice = async (req, res) => {
       invoiceId: invoice.id,
       invoiceNumber: invoice.invoice_number,
       status: 'sent',
-      deliveryMethod
+      deliveryMethod,
+      currency: invoice.currency || null
     });
 
     logger.info('Invoice created and sent', {
@@ -538,7 +546,7 @@ const generateInvoicePDF = async (req, res) => {
             { text: invoice.tool_name, width: 200 },
             { text: new Date(invoice.start_date).toLocaleDateString(), width: 100 },
             { text: new Date(invoice.end_date).toLocaleDateString(), width: 100 },
-            { text: `$${invoice.daily_rate}/day`, width: 100 }
+            { text: `${formatRentalMoney(invoice.daily_rate, invoice.currency)}/day`, width: 100 }
           ]
         }
       ]
@@ -563,14 +571,14 @@ const generateInvoicePDF = async (req, res) => {
     const depositLine = Number(invoice.deposit_amount || 0);
     if (depositLine > 0) {
       doc.fontSize(10).font('Helvetica')
-        .text(`Rental: $${Number(invoice.rental_amount ?? (Number(invoice.total_amount) - depositLine)).toFixed(2)}`, 350, y)
-        .text(`Refundable security deposit (held by owner): $${depositLine.toFixed(2)}`, 50, y + 15, { width: 500 });
+        .text(`Rental: ${formatRentalMoney(invoice.rental_amount ?? (Number(invoice.total_amount) - depositLine), invoice.currency)}`, 350, y)
+        .text(`Refundable security deposit (held by owner): ${formatRentalMoney(depositLine, invoice.currency)}`, 50, y + 15, { width: 500 });
       y += 30;
     }
 
     // Total
     doc.moveTo(50, y + 10).lineTo(550, y + 10).stroke();
-    doc.fontSize(14).font('Helvetica-Bold').text(`TOTAL: $${Number(invoice.total_amount).toFixed(2)}`, 350, y + 20);
+    doc.fontSize(14).font('Helvetica-Bold').text(`TOTAL: ${formatRentalMoney(invoice.total_amount, invoice.currency)}`, 350, y + 20);
 
     // QR Code section
     doc.fontSize(10).font('Helvetica-Bold').text('PAYMENT INSTRUCTIONS', 50, y + 80);

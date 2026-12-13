@@ -6,7 +6,8 @@ import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
-import { formatDate, formatMoney } from '../lib/format';
+import { formatDate } from '../lib/format';
+import { formatRentalMoney } from '../utils/toolRentalMoney';
 import './ToolRentalsAnalytics.css';
 
 interface ToolMetric {
@@ -18,6 +19,9 @@ interface ToolMetric {
   completed_bookings: number;
   total_revenue: number;
   total_invoiced: number;
+  currency?: string | null;
+  revenue_currency?: string | null;
+  invoiced_currency?: string | null;
   avg_rating: number;
 }
 
@@ -26,6 +30,7 @@ interface MonthlyRevenue {
   revenue: number;
   invoiced: number;
   bookings: number;
+  currency?: string | null;
 }
 
 interface DashboardData {
@@ -36,6 +41,8 @@ interface DashboardData {
   completedBookings: number;
   totalRevenue: number;
   totalInvoiced: number;
+  revenueCurrency?: string | null;
+  invoicedCurrency?: string | null;
   monthlyRevenue: MonthlyRevenue[];
   toolMetrics: ToolMetric[];
 }
@@ -209,7 +216,7 @@ const ToolRentalsAnalytics: React.FC = () => {
           </div>
           <div className="analytics-metric-content">
             <div className="analytics-metric-label">{t('toolRentals.totalRevenue') || 'Total Revenue'}</div>
-            <div className="analytics-metric-value">${data.totalRevenue.toFixed(2)}</div>
+            <div className="analytics-metric-value">{formatRentalMoney(data.totalRevenue, data.revenueCurrency)}</div>
             <div className="analytics-metric-subtext">
               {t('toolRentals.totalRevenueSubtext') || 'Paid or completed bookings'}
             </div>
@@ -224,7 +231,7 @@ const ToolRentalsAnalytics: React.FC = () => {
           </div>
           <div className="analytics-metric-content">
             <div className="analytics-metric-label">{t('toolRentals.totalInvoiced') || 'Invoiced'}</div>
-            <div className="analytics-metric-value">${data.totalInvoiced.toFixed(2)}</div>
+            <div className="analytics-metric-value">{formatRentalMoney(data.totalInvoiced, data.invoicedCurrency)}</div>
             <div className="analytics-metric-subtext">
               {t('toolRentals.totalInvoicedSubtext') || 'Unpaid invoices'}
             </div>
@@ -282,7 +289,7 @@ const ToolRentalsAnalytics: React.FC = () => {
                 <div className="analytics-bar-label">
                   {formatDate(month.month, { month: 'short', year: '2-digit', day: undefined })}
                 </div>
-                <div className="analytics-bar-value">{formatMoney(month.revenue, { maximumFractionDigits: 0 })}</div>
+                <div className="analytics-bar-value">{formatRentalMoney(month.revenue, month.currency, { fractionDigits: 0 })}</div>
               </div>
             ))}
           </div>
@@ -363,8 +370,8 @@ const ToolRentalsAnalytics: React.FC = () => {
                   <td>{tool.favorites.toLocaleString()}</td>
                   <td>{tool.inquiries.toLocaleString()}</td>
                   <td>{tool.completed_bookings}</td>
-                  <td>${tool.total_revenue.toFixed(2)}</td>
-                  <td>${(tool.total_invoiced || 0).toFixed(2)}</td>
+                  <td>{formatRentalMoney(tool.total_revenue, tool.revenue_currency)}</td>
+                  <td>{formatRentalMoney(tool.total_invoiced || 0, tool.invoiced_currency)}</td>
                   <td>
                     {tool.avg_rating > 0 ? (
                       <span className="analytics-rating">
