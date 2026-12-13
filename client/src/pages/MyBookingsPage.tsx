@@ -76,7 +76,7 @@ interface Booking {
   start_date: string;
   end_date: string;
   total_price: number;
-  status: 'pending' | 'invoice_sent' | 'payment_confirmed' | 'returned' | 'cancelled' | 'completed';
+  status: 'pending' | 'invoice_sent' | 'payment_confirmed' | 'returned' | 'cancelled' | 'completed' | 'expired';
   created_at: string;
   name?: string;
   daily_rate?: number;
@@ -107,6 +107,12 @@ interface Booking {
   owner_identity?: { status: string; verified: boolean; verifiedAt?: string | null };
   checkout_acknowledged_at?: string | null;
   checkout_report_id?: string | null;
+  // G11R-A1: pickup handoff. Coordinates are non-null only for the owner
+  // and a renter whose booking was approved or paid.
+  pickup_location_city?: string | null;
+  pickup_location_state?: string | null;
+  pickup_location_lat?: number | string | null;
+  pickup_location_lng?: number | string | null;
   // G11-A1/A3 (D-603): invoice + payment proof ride the booking lists
   // so the payment section renders without opening the receipt.
   invoice_id?: number | null;
@@ -507,6 +513,15 @@ const MyBookingsPageContent = () => {
     }
   };
 
+  // G11R-B3: cancel closes once checkout is acknowledged or a paid
+  // rental period has begun; return opens at the start date. The
+  // server enforces both; the UI stops offering dead-end actions.
+  const rentalStartReached = (booking: Booking) =>
+    String(booking.start_date).slice(0, 10) <= new Date().toISOString().slice(0, 10);
+  const canCancelRental = (booking: Booking) =>
+    !booking.checkout_acknowledged_at
+    && !(booking.status === 'payment_confirmed' && rentalStartReached(booking));
+
   const getStatusColor = (status: string) => {
     const statusMap: Record<string, string> = {
       pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100',
@@ -515,6 +530,7 @@ const MyBookingsPageContent = () => {
       payment_confirmed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100',
       returned: 'bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-100',
       cancelled: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100',
+      expired: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100',
       completed: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100',
     };
     return statusMap[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
@@ -528,6 +544,7 @@ const MyBookingsPageContent = () => {
       payment_confirmed: t('toolRentals.paymentConfirmed') || 'Payment confirmed',
       returned: t('toolRentals.returned') || 'Returned',
       cancelled: t('toolRentals.cancelled') || 'Cancelled',
+      expired: t('toolRentals.bookingExpired'),
       completed: t('toolRentals.completed') || 'Completed',
     };
     return statusMap[status] || status;
@@ -1272,6 +1289,22 @@ const MyBookingsPageContent = () => {
         </p>
       )}
 
+      {booking.status === 'expired' && (
+        <p className="booking-card-note">{t('toolRentals.bookingExpiredNote')}</p>
+      )}
+
+      {/* G11R-A1: pickup handoff, revealed by the server only to the
+          owner and an approved or paid renter. */}
+      {(booking.pickup_location_lat != null || booking.pickup_location_city) && (
+        <p className="booking-card-note">
+          {t('toolRentals.pickupLocationLabel')}:{' '}
+          {[booking.pickup_location_city, booking.pickup_location_state].filter(Boolean).join(', ')}
+          {booking.pickup_location_lat != null && booking.pickup_location_lng != null && (
+            <>{' · '}{t('toolRentals.pickupLocationCoords', { lat: booking.pickup_location_lat, lng: booking.pickup_location_lng })}</>
+          )}
+        </p>
+      )}
+
       {booking.status === 'cancelled' && booking.owner_decline_reason && (
         <p className="booking-card-note">
           {t('toolRentals.declineReasonLabel') || 'Decline reason:'} {booking.owner_decline_reason}
@@ -1350,18 +1383,24 @@ const MyBookingsPageContent = () => {
 
       {isOwner && booking.status === 'payment_confirmed' && (
         <div className="booking-card-actions">
-          <button
-            onClick={() => handleConfirmReturn(booking)}
-            className="booking-action-btn booking-action-approve" data-track="ui.5655b990ea.5"
-          >
-            {t('toolRentals.confirmReturnReceived') || 'Confirm return received'}
-          </button>
-          <button
-            onClick={() => handleCancelRentalBooking(booking)}
-            className="booking-action-btn booking-action-cancel" data-track="ui.5655b990ea.6"
-          >
-            {t('toolRentals.cancelBooking') || 'Cancel Booking'}
-          </button>
+          {rentalStartReached(booking) && (
+            <button
+              onClick={() => handleConfirmReturn(booking)}
+              className="booking-action-btn booking-action-approve" data-track="ui.5655b990ea.5"
+            >
+              {t('toolRentals.confirmReturnReceived') || 'Confirm return received'}
+            </button>
+          )}
+          {canCancelRental(booking) ? (
+            <button
+              onClick={() => handleCancelRentalBooking(booking)}
+              className="booking-action-btn booking-action-cancel" data-track="ui.5655b990ea.6"
+            >
+              {t('toolRentals.cancelBooking') || 'Cancel Booking'}
+            </button>
+          ) : (
+            <p className="booking-card-note">{t('toolRentals.cancelAfterPickupNote')}</p>
+          )}
         </div>
       )}
 
@@ -1378,18 +1417,24 @@ const MyBookingsPageContent = () => {
 
       {!isOwner && booking.status === 'payment_confirmed' && (
         <div className="booking-card-actions">
-          <button
-            onClick={() => handleConfirmReturn(booking)}
-            className="booking-action-btn booking-action-approve" data-track="ui.5655b990ea.8"
-          >
-            {t('toolRentals.confirmReturn') || 'Confirm return'}
-          </button>
-          <button
-            onClick={() => handleCancelRentalBooking(booking)}
-            className="booking-action-btn booking-action-cancel" data-track="ui.5655b990ea.9"
-          >
-            {t('toolRentals.cancelBooking') || 'Cancel Booking'}
-          </button>
+          {rentalStartReached(booking) && (
+            <button
+              onClick={() => handleConfirmReturn(booking)}
+              className="booking-action-btn booking-action-approve" data-track="ui.5655b990ea.8"
+            >
+              {t('toolRentals.confirmReturn') || 'Confirm return'}
+            </button>
+          )}
+          {canCancelRental(booking) ? (
+            <button
+              onClick={() => handleCancelRentalBooking(booking)}
+              className="booking-action-btn booking-action-cancel" data-track="ui.5655b990ea.9"
+            >
+              {t('toolRentals.cancelBooking') || 'Cancel Booking'}
+            </button>
+          ) : (
+            <p className="booking-card-note">{t('toolRentals.cancelAfterPickupNote')}</p>
+          )}
         </div>
       )}
 
@@ -1571,7 +1616,7 @@ const MyBookingsPageContent = () => {
   const myRentalsCount = myBookings.length;
   const myToolsCount = ownerBookings.length;
   const helperBookingsCount = helperBookings.length;
-  const activeCount = [...myBookings, ...ownerBookings].filter((booking) => !['cancelled', 'completed'].includes(booking.status)).length
+  const activeCount = [...myBookings, ...ownerBookings].filter((booking) => !['cancelled', 'completed', 'expired'].includes(booking.status)).length
     + helperBookings.filter((booking) => !['declined', 'expired', 'cancelled', 'accepted_cancelled'].includes(booking.status)).length;
   const pendingCount = myBookings.filter((booking) => booking.status === 'pending' || booking.status === 'invoice_sent').length
     + ownerBookings.filter((booking) => booking.status === 'pending').length

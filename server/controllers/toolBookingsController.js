@@ -8,6 +8,30 @@ const { rentalIdentityStatus } = require('../utils/rentalIdentity');
 // G11-B2/A5 (D-609): rental lifecycle in-app notices (notify_bookings
 // toggle, per-event idempotency, failure-safe).
 const { notifyRental, notifyRentalCounterparty } = require('../utils/toolRentalNotifications');
+const {
+  validateBookingDates, expireStalePendingBookings, notifyExpiredBookings,
+  checkoutWindowOpen, cancelBlockReason, returnAllowed,
+} = require('../utils/toolRentalRules');
+
+// G11R-A1: pickup coordinates are revealed only to the owner and to a
+// renter whose booking the owner approved (or that reached invoicing /
+// payment). Pending, declined, cancelled and expired renters, and every
+// public payload, see city/state at most. The listing has no street
+// address field, so city/state plus coordinates are the handoff.
+function withPickupLocation(row, viewerId) {
+  const isOwner = String(row.owner_id) === String(viewerId);
+  const confirmedRenter = String(row.customer_id) === String(viewerId)
+    && (row.owner_approval === 'approved'
+      || ['invoice_sent', 'payment_confirmed', 'returned', 'completed'].includes(row.status));
+  const reveal = isOwner || confirmedRenter;
+  return {
+    ...row,
+    pickup_location_city: row.pickup_location_city ?? null,
+    pickup_location_state: row.pickup_location_state ?? null,
+    pickup_location_lat: reveal ? (row.pickup_location_lat ?? null) : null,
+    pickup_location_lng: reveal ? (row.pickup_location_lng ?? null) : null,
+  };
+}
 
 const TOOL_RENTAL_AGREEMENT_VERSION = 'peer-rental-v1';
 
@@ -129,8 +153,11 @@ const createBooking = async (req, res, next) => {
       throw new AppError('Invalid date', 400, 'validation_failed', { startDate: 'Invalid date', endDate: 'Invalid date' });
     }
 
-    if (start >= end) {
-      throw new AppError('End date must be after start date', 400, 'validation_failed', { endDate: 'Must be after startDate' });
+    // G11R-A5: past start dates and over-long rentals are rejected
+    // server-side (the calendar UI blocking past dates is not a gate).
+    const dateError = validateBookingDates(startDate, endDate);
+    if (dateError) {
+      throw new AppError(dateError.message, 400, 'validation_failed', { [dateError.field]: dateError.message });
     }
 
     // G11-A14 (D-626): the renter's email must be verified to book, the
@@ -160,7 +187,9 @@ const createBooking = async (req, res, next) => {
               tr.is_available, tr.moderation_hold, tr.pickup_only, tr.delivery_available,
               tr.accessories, tr.condition_checklist, tr.equipment_version,
               tr.pickup_window_start, tr.pickup_window_end,
-              tr.return_window_start, tr.return_window_end, tr.cleaning_instructions
+              tr.return_window_start, tr.return_window_end, tr.cleaning_instructions,
+              EXISTS (SELECT 1 FROM owner_payment_methods opm
+                       WHERE opm.owner_id = tr.user_id AND opm.is_active = TRUE) AS owner_payment_configured
          FROM tool_rentals tr
          JOIN users owner
            ON owner.id = tr.user_id
@@ -183,6 +212,12 @@ const createBooking = async (req, res, next) => {
     }
     if (listedTool.moderation_hold) {
       throw new AppError('Tool is under admin review and cannot be booked', 409, 'state_conflict');
+    }
+    // G11R-A4 (orderable-only): without an active owner payment method
+    // the first invoice dead-ends, so the booking cannot start. Browse
+    // hides these listings; this is the direct-id fail-closed leg.
+    if (listedTool.owner_payment_configured !== true) {
+      throw new AppError('This listing cannot be booked yet because the owner has not set up a payment method', 409, 'owner_payment_not_configured');
     }
     // G11-A6 (D-610): the owner's equipment-owner grant must be effective
     // to take a new booking. Browse and the public detail hide a grant-less
@@ -262,6 +297,11 @@ const createBooking = async (req, res, next) => {
     // grant lost through expiry or another path leaves the flag on.)
     if (toolOwnerGrantEnforced()) await assertOwnerGrant(ownerId, client);
 
+    // G11R-A5: expire stale pending requests for this tool first, so an
+    // ignored request cannot block the calendar forever. Notices send
+    // after COMMIT below.
+    const expiredPending = await expireStalePendingBookings(client, { toolId });
+
     // Check for calendar conflicts (overlapping confirmed/pending bookings)
     const conflictResult = await client.query(
       `SELECT COUNT(*) as conflict_count FROM tool_rentals_bookings
@@ -329,6 +369,7 @@ const createBooking = async (req, res, next) => {
     await require('../growth/emit').emitDomainEvent(client, 'tool_rental.booked', require('../growth/emit').commerceEventProps({ id: booking.rows[0].id }), { userId, req });
 
     await client.query('COMMIT');
+    await notifyExpiredBookings(expiredPending);
 
     // Fetch customer and owner data for email
     const customerData = await db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [userId]);
@@ -356,9 +397,13 @@ const createBooking = async (req, res, next) => {
 const getMyBookings = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    // G11R-A5: lazy expiry on the party list read.
+    await notifyExpiredBookings(await expireStalePendingBookings(db).catch(() => []));
     const { limit, offset } = pageParams(req);
     const result = await db.query(
       `SELECT b.*, tr.name, tr.daily_rate,
+              tr.location_city AS pickup_location_city, tr.location_state AS pickup_location_state,
+              tr.location_lat AS pickup_location_lat, tr.location_lng AS pickup_location_lng,
               inv.id AS invoice_id, inv.invoice_number, inv.status AS invoice_status,
               inv.total_amount AS invoice_total_amount,
               inv.payment_proof_reference, inv.payment_proof_amount, inv.payment_proof_submitted_at,
@@ -392,7 +437,7 @@ const getMyBookings = async (req, res, next) => {
     // Group 11 item 571: identity status for both parties on every
     // booking (Didit state; 'skipped' is not verified).
     res.json(result.rows.map((row) => ({
-      ...row,
+      ...withPickupLocation(row, userId),
       renter_identity: rentalIdentityStatus({
         didit_status: row.renter_didit_status,
         didit_verified_at: row.renter_didit_verified_at,
@@ -416,9 +461,12 @@ const getMyBookings = async (req, res, next) => {
 const getBookingsByOwner = async (req, res, next) => {
   try {
     const ownerId = req.user.id;
+    await notifyExpiredBookings(await expireStalePendingBookings(db).catch(() => []));
     const { limit, offset } = pageParams(req);
     const result = await db.query(
       `SELECT b.*, tr.name, u.first_name, u.last_name,
+              tr.location_city AS pickup_location_city, tr.location_state AS pickup_location_state,
+              tr.location_lat AS pickup_location_lat, tr.location_lng AS pickup_location_lng,
               inv.id AS invoice_id, inv.invoice_number, inv.status AS invoice_status,
               inv.total_amount AS invoice_total_amount,
               inv.payment_proof_reference, inv.payment_proof_amount, inv.payment_proof_submitted_at,
@@ -449,7 +497,7 @@ const getBookingsByOwner = async (req, res, next) => {
       [ownerId, limit, offset]
     );
     res.json(result.rows.map((row) => ({
-      ...row,
+      ...withPickupLocation(row, ownerId),
       renter_identity: rentalIdentityStatus({
         didit_status: row.renter_didit_status,
         didit_verified_at: row.renter_didit_verified_at,
@@ -500,12 +548,23 @@ const updateBookingStatus = async (req, res, next) => {
     if (!validStatuses.includes(status)) {
       throw new AppError('Invalid status transition', 400, 'validation_failed', { status: 'Must be cancelled, returned or completed' });
     }
-    // P3-12-F07: cancellation stays possible after payment is confirmed.
-    // Payments are collected off-platform, so a post-payment cancellation
-    // marks the booking cancelled and the parties settle any refund
-    // directly; the status history records that money may be owed back.
+    // P3-12-F07: cancellation stays possible after payment is confirmed
+    // while the rental has not begun. Payments are collected
+    // off-platform, so a post-payment cancellation marks the booking
+    // cancelled and the parties settle any refund directly.
+    // G11R-B3: once checkout is acknowledged, or a payment-confirmed
+    // rental period has begun, cancel is forbidden: the tool may be
+    // out, and cancelling would free the calendar, make the deposit
+    // resolvable and kill the overdue block. Route to return or
+    // escalation instead. No money moves here; the deposit is untouched.
     if (status === 'cancelled' && !['pending', 'invoice_sent', 'payment_confirmed'].includes(booking.status)) {
       throw new AppError('Booking can no longer be cancelled', 409, 'state_conflict');
+    }
+    if (status === 'cancelled') {
+      const block = cancelBlockReason(booking);
+      if (block) {
+        throw new AppError('This rental has started, so it cannot be cancelled. Mark the tool returned or open an escalation instead.', 409, 'cancel_after_pickup');
+      }
     }
     // P3-12-F13: return/handover step. The renter confirms the tool was
     // handed back (optionally noting its condition) or the owner confirms
@@ -513,6 +572,10 @@ const updateBookingStatus = async (req, res, next) => {
     if (status === 'returned') {
       if (booking.status !== 'payment_confirmed') {
         throw new AppError('The tool can only be returned once payment is confirmed', 409, 'state_conflict');
+      }
+      // G11R-B3: a return cannot be recorded before the rental starts.
+      if (!returnAllowed(booking)) {
+        throw new AppError('The tool cannot be marked returned before the rental start date', 409, 'return_before_start');
       }
     }
     if (status === 'completed' && (!isOwner || booking.status !== 'returned')) {
@@ -586,6 +649,9 @@ const updateBookingStatus = async (req, res, next) => {
 // closes the request with a reason and notifies the renter. Both actions
 // are owner-only and server-enforced.
 async function loadBookingForOwnerApproval(bookingId, userId) {
+  // G11R-A5: a stale pending request expires before the owner decides,
+  // so approval cannot resurrect a request past its TTL or start date.
+  await notifyExpiredBookings(await expireStalePendingBookings(db, { bookingId }).catch(() => []));
   const bookingQuery = await db.query(
     'SELECT * FROM tool_rentals_bookings WHERE id = $1',
     [bookingId]
@@ -694,6 +760,8 @@ const getBookingReceipt = async (req, res, next) => {
               tr.brand AS tool_brand, tr.model AS tool_model,
               tr.condition AS tool_condition, tr.daily_rate AS tool_daily_rate,
               tr.replacement_value AS tool_replacement_value,
+              tr.location_city AS pickup_location_city, tr.location_state AS pickup_location_state,
+              tr.location_lat AS pickup_location_lat, tr.location_lng AS pickup_location_lng,
               cu.didit_status AS renter_didit_status,
               cu.didit_verified_at AS renter_didit_verified_at,
               cu.identity_verified AS renter_identity_verified,
@@ -732,7 +800,7 @@ const getBookingReceipt = async (req, res, next) => {
       [bookingId]
     );
     res.json({
-      booking,
+      booking: withPickupLocation(booking, userId),
       tool: {
         id: booking.tool_id,
         name: booking.tool_name,
@@ -792,6 +860,11 @@ const acknowledgeCheckout = async (req, res, next) => {
     if (booking.status !== 'payment_confirmed') {
       throw new AppError('Pickup can only be confirmed once payment is confirmed', 409, 'state_conflict');
     }
+    // G11R-A6: checkout acknowledgment is windowed to the rental dates
+    // (one day of grace on each side), not weeks early or late.
+    if (!checkoutWindowOpen(booking)) {
+      throw new AppError('Pickup can only be confirmed around the rental start date', 409, 'checkout_window_closed');
+    }
     const identityQuery = await db.query(
       `SELECT didit_status, didit_verified_at, identity_verified, id_verified, identity_verified_at
          FROM users WHERE id = $1`,
@@ -801,14 +874,16 @@ const acknowledgeCheckout = async (req, res, next) => {
     if (!identity.verified) {
       throw new AppError('Complete identity verification before confirming pickup', 403, 'identity_not_verified');
     }
+    // G11R-A6: the evidence must be the renter's own pickup report. An
+    // owner-only report no longer satisfies the renter's acknowledgment.
     const reportQuery = await db.query(
       `SELECT id FROM equipment_reports
-        WHERE booking_id = $1 AND phase = 'pickup'
+        WHERE booking_id = $1 AND phase = 'pickup' AND actor_id = $2
         ORDER BY created_at DESC, id DESC LIMIT 1`,
-      [bookingId]
+      [bookingId, userId]
     );
     if (!reportQuery.rows[0]) {
-      throw new AppError('File the pickup condition report before confirming pickup', 409, 'pickup_report_required');
+      throw new AppError('File your own pickup condition report before confirming pickup', 409, 'pickup_report_required');
     }
     const { rows } = await db.query(
       `UPDATE tool_rentals_bookings
@@ -1194,6 +1269,8 @@ const checkAvailability = async (req, res, next) => {
     if (!toolId) {
       throw new AppError('toolId is required', 400, 'validation_failed', { toolId: 'toolId is required' });
     }
+    // G11R-A5: calendar reads expire stale pending requests first.
+    await notifyExpiredBookings(await expireStalePendingBookings(db, { toolId }).catch(() => []));
     const result = await db.query(
       `SELECT start_date, end_date, status
        FROM tool_rentals_bookings

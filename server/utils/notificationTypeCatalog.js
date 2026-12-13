@@ -525,6 +525,7 @@ const NOTIFICATION_TYPES = [
   { type: 'tool_rental_booking_declined', group: 'support' },
   { type: 'tool_rental_invoice_sent', group: 'support' },
   { type: 'tool_rental_booking_cancelled', group: 'support' },
+  { type: 'tool_rental_booking_expired', group: 'support' },
   { type: 'tool_rental_return_marked', group: 'support' },
   { type: 'tool_rental_damage_claim_filed', group: 'support' },
   { type: 'tool_rental_damage_claim_resolved', group: 'support' },

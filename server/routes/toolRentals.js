@@ -12,6 +12,8 @@ const router  = express.Router();
 const { authenticate } = require('../middleware/auth');
 const { toolOwnerCapabilityGate } = require('../middleware/requireAccess');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { stripPublicToolLocation, deriveActivation, expireStalePendingBookings, notifyExpiredBookings } = require('../utils/toolRentalRules');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const { generalLimiter, invoiceLimiter, reportLimiter, termsLimiter } = require('../middleware/rateLimiter');
@@ -143,8 +145,12 @@ function buildUserFields(hasAvatarUrl, hasResponseTime) {
 function attachPublicOwnerNames(rows) {
   return rows.map((row) => {
     const ownerName = resolvePublicDisplayName(row);
+    // G11R-A1: public/shared payloads never carry exact pickup
+    // coordinates. Browse, public detail and alternatives all pass
+    // through here; distance_miles (computed in SQL) is the only
+    // location precision a guest or unconfirmed renter receives.
     return {
-      ...row,
+      ...stripPublicToolLocation(row),
       owner_name: ownerName,
       first_name: ownerName,
       last_name: null,
@@ -176,6 +182,19 @@ function ownerGrantFilterApplies() {
   try {
     return require('../services/access/flags').toolOwnerEnforcement() !== 'off';
   } catch { return true; }
+}
+
+// G11R-A4 (orderable-only): a listing whose owner has no active payment
+// method cannot complete an invoice, so it is not shown as bookable in
+// browse, alternatives or public detail, and booking creation refuses
+// it. The owner sees the missing step in readiness/activation (GET /me)
+// with a prompt to Settings payment methods.
+function ownerPaymentFilterSql() {
+  return `EXISTS (
+    SELECT 1 FROM owner_payment_methods opm
+     WHERE opm.owner_id = t.user_id
+       AND opm.is_active = TRUE
+  )`;
 }
 
 // G11-B4 (D-611): a previous rental that is paid, past its return date,
@@ -721,6 +740,7 @@ async function browseTools(req, res) {
     // G11-A6 (D-610): a revoked/expired equipment-owner grant hides the
     // listing from browse, even if is_available is still on.
     if (ownerGrantFilterApplies()) where += ` AND ${ownerGrantFilterSql()}`;
+    where += ` AND ${ownerPaymentFilterSql()}`;
 
     if (category) { where += ` AND t.category ILIKE $${idx++}`; params.push(`%${category}%`); }
     if (city)     { where += ` AND t.location_city ILIKE $${idx++}`; params.push(`%${city}%`); }
@@ -829,6 +849,9 @@ async function browseTools(req, res) {
       return res.status(400).json({ error: 'Invalid sort', code: 'validation_failed', fields: { sort: 'distance sort requires lat, lng and radius' } });
     }
     if (dateRange) {
+      // G11R-A5: a stale pending request no longer blocks the calendar.
+      // Expire lazily on this calendar read and tell both parties.
+      await notifyExpiredBookings(await expireStalePendingBookings(pool).catch(() => []));
       where += ` AND NOT EXISTS (
         SELECT 1 FROM tool_rentals_bookings b
          WHERE b.tool_id = t.id
@@ -913,10 +936,12 @@ async function getToolAlternatives(req, res) {
       return res.status(404).json({ error: 'Tool not found' });
     }
     const category = toolResult.rows[0].category;
+    // G11R-A5: stale pending requests do not block alternatives either.
+    await notifyExpiredBookings(await expireStalePendingBookings(pool).catch(() => []));
     const { toolFields, ownerRatingExpr, hasAvatarUrl, hasResponseTime, hasModerationHold, hasLocationColumns } = await getToolFields();
     // G11-A6 (D-610): alternatives never surface a listing whose owner
     // lost the equipment-owner grant.
-    const grantFilter = ownerGrantFilterApplies() ? `\n            AND ${ownerGrantFilterSql()}` : '';
+    const grantFilter = `${ownerGrantFilterApplies() ? `\n            AND ${ownerGrantFilterSql()}` : ''}\n            AND ${ownerPaymentFilterSql()}`;
 
     // 564: optional distance filter/ordering. lat+lng+radius arrive
     // together; a partial set is a 400, like browse.
@@ -1027,7 +1052,7 @@ router.get('/public/:id', async (req, res) => {
     const holdFilter = hasModerationHold ? ' AND NOT t.moderation_hold' : '';
     // G11-A6 (D-610): a revoked/expired equipment-owner grant hides the
     // listing from the public detail read, even if is_available is on.
-    const grantFilter = ownerGrantFilterApplies() ? ` AND ${ownerGrantFilterSql()}` : '';
+    const grantFilter = `${ownerGrantFilterApplies() ? ` AND ${ownerGrantFilterSql()}` : ''} AND ${ownerPaymentFilterSql()}`;
     const result = await pool.query(
       `SELECT ${toolFields},
               ${buildUserFields(hasAvatarUrl, hasResponseTime)},
@@ -1091,6 +1116,10 @@ router.get('/me', authenticate, async (req, res) => {
       [req.user.id, limit + 1, offset]
     );
     let publicationBlocked = false;
+    // G11R-A7: activation must mirror every browse gate, so the grant
+    // check runs for admins too (browse hides a grant-less admin listing
+    // even though the capability gate lets admins create it), and the
+    // owner's email/onboarding/payment state folds in with a reason.
     try {
       const flags = require('../services/access/flags');
       if (flags.toolOwnerEnforcement() !== 'off' && !['admin', 'super_admin'].includes(req.user.role)) {
@@ -1098,6 +1127,25 @@ router.get('/me', authenticate, async (req, res) => {
         publicationBlocked = !(await access.can(req.user.id, 'tool_owner.list_equipment')).allowed;
       }
     } catch { publicationBlocked = false; }
+    let ownerState = { email_verified: true, onboarding_completed: true, owner_payment_configured: true, grant_active: true };
+    try {
+      const { rows: ownerRows } = await pool.query(
+        `SELECT u.email_verified, u.onboarding_completed,
+                EXISTS (SELECT 1 FROM owner_payment_methods opm
+                         WHERE opm.owner_id = u.id AND opm.is_active = TRUE) AS owner_payment_configured,
+                EXISTS (SELECT 1 FROM access_grants ag
+                         WHERE ag.user_id = u.id
+                           AND ag.capability = 'tool_owner.list_equipment'
+                           AND ag.status = 'active'
+                           AND (ag.expires_at IS NULL OR ag.expires_at > NOW())) AS grant_active
+           FROM users u WHERE u.id = $1`,
+        [req.user.id],
+      );
+      if (ownerRows[0]) ownerState = ownerRows[0];
+    } catch { /* keep the permissive default, like publicationBlocked above */ }
+    // Exact browse mirror: the grant filter hides grant-less listings
+    // for admins too, whatever the capability gate allowed at write time.
+    const grantAllowed = !ownerGrantFilterApplies() || ownerState.grant_active === true;
     const { computeListingReadiness } = require('../services/toolListingReadiness');
     // Group 11 item 594: safety documents ride with the owner's rows.
     // G11-A12 (D-624): the extra row fetched above is only the hasMore
@@ -1119,15 +1167,24 @@ router.get('/me', authenticate, async (req, res) => {
     } catch { safetyByTool = new Map(); }
     res.json({
       tools: pageRows.map((tool) => {
-        const activationStatus = tool.moderation_hold === true
-          ? 'blocked_hold'
-          : publicationBlocked
-            ? 'blocked_access'
-            : tool.is_available === false
-              ? 'unavailable'
-              : 'published';
+        const activation = deriveActivation({
+          tool,
+          grantAllowed,
+          emailVerified: ownerState.email_verified,
+          onboardingCompleted: ownerState.onboarding_completed,
+          paymentConfigured: ownerState.owner_payment_configured === true,
+        });
         // 552: server-computed readiness checklist for the owner dashboard.
-        return { ...tool, publication_blocked: publicationBlocked, activation_status: activationStatus, readiness: computeListingReadiness(tool), safety_documents: safetyByTool.get(tool.id) || [] };
+        // G11R-A4: readiness includes the payment-method leg.
+        return {
+          ...tool,
+          publication_blocked: publicationBlocked,
+          activation_status: activation.status,
+          activation_reason: activation.reason,
+          owner_payment_configured: ownerState.owner_payment_configured === true,
+          readiness: computeListingReadiness({ ...tool, owner_payment_configured: ownerState.owner_payment_configured === true }),
+          safety_documents: safetyByTool.get(tool.id) || [],
+        };
       }),
       hasMore,
     });
@@ -1156,15 +1213,19 @@ router.get('/identity/mine', authenticate, async (req, res) => {
   }
 });
 
+// G11R-A3/B1: every mutating route below mounts rejectImpersonated
+// after authenticate, matching the equipmentOperations subrouter. An
+// impersonated session must not move money status, accept terms,
+// acknowledge checkout, resolve a deposit, or attest as the user.
 // PAYMENT METHODS (Option C)
 // NOTE: static paths must be registered before /:toolId/* and /:id or
 // Express matches them as tool IDs and these routes are never reached.
 router.get('/payment-method', authenticate, paymentMethodController.getPaymentMethod);
-router.post('/payment-method', authenticate, paymentMethodController.setPaymentMethod);
-router.delete('/payment-method', authenticate, paymentMethodController.deletePaymentMethod);
+router.post('/payment-method', authenticate, rejectImpersonated, paymentMethodController.setPaymentMethod);
+router.delete('/payment-method', authenticate, rejectImpersonated, paymentMethodController.deletePaymentMethod);
 
 // POST /api/tool-rentals
-router.post('/', authenticate, toolOwnerCapabilityGate, upload.single('image'), validateFileUpload, async (req, res) => {
+router.post('/', authenticate, rejectImpersonated, toolOwnerCapabilityGate, upload.single('image'), validateFileUpload, async (req, res) => {
   let uploadedKey = null;
   try {
     const { payload, errors } = normalizeToolPayload(req.body);
@@ -1284,7 +1345,7 @@ router.post('/', authenticate, toolOwnerCapabilityGate, upload.single('image'), 
 });
 
 // PUT /api/tool-rentals/:id
-router.put('/:id', authenticate, toolOwnerCapabilityGate, upload.single('image'), validateFileUpload, async (req, res) => {
+router.put('/:id', authenticate, rejectImpersonated, toolOwnerCapabilityGate, upload.single('image'), validateFileUpload, async (req, res) => {
   let uploadedKey = null;
   try {
     const { id } = req.params;
@@ -1498,7 +1559,7 @@ router.put('/:id', authenticate, toolOwnerCapabilityGate, upload.single('image')
 // (the live booking-status CHECK); completed / cancelled bookings do
 // not block. Deliberately no toolOwnerCapabilityGate here: a revoked
 // owner must still be able to remove their own listings.
-router.delete('/:id', authenticate, async (req, res) => {
+router.delete('/:id', authenticate, rejectImpersonated, async (req, res) => {
   try {
     const { rows: live } = await pool.query(
       `SELECT COUNT(*)::int AS count FROM tool_rentals_bookings
@@ -1529,59 +1590,59 @@ router.delete('/:id', authenticate, async (req, res) => {
 
 // FAVORITES
 router.get('/favorites', authenticate, toolFavoritesController.getFavorites);
-router.post('/:toolId/favorite', authenticate, toolFavoritesController.toggleFavorite);
+router.post('/:toolId/favorite', authenticate, rejectImpersonated, toolFavoritesController.toggleFavorite);
 router.get('/:toolId/is-favorited', authenticate, toolFavoritesController.isFavorited);
 
 // REVIEWS
 router.get('/:toolId/reviews', toolReviewsController.getToolReviews);
-router.post('/:toolId/review', authenticate, toolReviewsController.submitReview);
+router.post('/:toolId/review', authenticate, rejectImpersonated, toolReviewsController.submitReview);
 
 // BOOKINGS
-router.post('/bookings', authenticate, toolBookingsController.createBooking);
+router.post('/bookings', authenticate, rejectImpersonated, toolBookingsController.createBooking);
 router.get('/bookings/my', authenticate, toolBookingsController.getMyBookings);
 router.get('/bookings/owner', authenticate, toolBookingsController.getBookingsByOwner);
-router.post('/bookings/:bookingId/approve', authenticate, toolBookingsController.approveBooking);
-router.post('/bookings/:bookingId/decline', authenticate, toolBookingsController.declineBooking);
-router.post('/bookings/:bookingId/checkout-acknowledge', authenticate, toolBookingsController.acknowledgeCheckout);
+router.post('/bookings/:bookingId/approve', authenticate, rejectImpersonated, toolBookingsController.approveBooking);
+router.post('/bookings/:bookingId/decline', authenticate, rejectImpersonated, toolBookingsController.declineBooking);
+router.post('/bookings/:bookingId/checkout-acknowledge', authenticate, rejectImpersonated, toolBookingsController.acknowledgeCheckout);
 // Group 11 item 576: return reschedule (renter proposes, owner decides).
-router.post('/bookings/:bookingId/return-reschedule', authenticate, toolBookingsController.proposeReturnReschedule);
-router.post('/bookings/:bookingId/return-reschedule/approve', authenticate, toolBookingsController.approveReturnReschedule);
-router.post('/bookings/:bookingId/return-reschedule/decline', authenticate, toolBookingsController.declineReturnReschedule);
+router.post('/bookings/:bookingId/return-reschedule', authenticate, rejectImpersonated, toolBookingsController.proposeReturnReschedule);
+router.post('/bookings/:bookingId/return-reschedule/approve', authenticate, rejectImpersonated, toolBookingsController.approveReturnReschedule);
+router.post('/bookings/:bookingId/return-reschedule/decline', authenticate, rejectImpersonated, toolBookingsController.declineReturnReschedule);
 // Group 11 item 583: cancellation recovery (record-only refund agreement).
 router.get('/bookings/:bookingId/recovery', authenticate, toolBookingsController.getCancellationRecovery);
-router.post('/bookings/:bookingId/recovery/refund', authenticate, toolBookingsController.proposeRefundSettlement);
-router.post('/bookings/:bookingId/recovery/confirm', authenticate, toolBookingsController.confirmRefundSettlement);
-router.post('/bookings/:bookingId/recovery/settle', authenticate, toolBookingsController.settleRefundSettlement);
+router.post('/bookings/:bookingId/recovery/refund', authenticate, rejectImpersonated, toolBookingsController.proposeRefundSettlement);
+router.post('/bookings/:bookingId/recovery/confirm', authenticate, rejectImpersonated, toolBookingsController.confirmRefundSettlement);
+router.post('/bookings/:bookingId/recovery/settle', authenticate, rejectImpersonated, toolBookingsController.settleRefundSettlement);
 // Group 11 item 586/590: dedicated damage claim (record-only, D-257).
 router.get('/bookings/:bookingId/damage-claims', authenticate, toolRentalDisputesController.listDamageClaims);
-router.post('/bookings/:bookingId/damage-claims', authenticate, toolRentalDisputesController.fileDamageClaim);
-router.post('/bookings/:bookingId/damage-claims/:claimId/resolve', authenticate, toolRentalDisputesController.resolveDamageClaim);
-router.post('/bookings/:bookingId/damage-claims/:claimId/acknowledge', authenticate, toolRentalDisputesController.acknowledgeDamageClaim);
+router.post('/bookings/:bookingId/damage-claims', authenticate, rejectImpersonated, toolRentalDisputesController.fileDamageClaim);
+router.post('/bookings/:bookingId/damage-claims/:claimId/resolve', authenticate, rejectImpersonated, toolRentalDisputesController.resolveDamageClaim);
+router.post('/bookings/:bookingId/damage-claims/:claimId/acknowledge', authenticate, rejectImpersonated, toolRentalDisputesController.acknowledgeDamageClaim);
 // Group 11 item 589: rental-specific escalation thread.
 router.get('/bookings/:bookingId/escalations', authenticate, toolRentalDisputesController.listEscalations);
-router.post('/bookings/:bookingId/escalations', authenticate, toolRentalDisputesController.openEscalation);
-router.post('/escalations/:escalationId/messages', authenticate, toolRentalDisputesController.postEscalationMessage);
+router.post('/bookings/:bookingId/escalations', authenticate, rejectImpersonated, toolRentalDisputesController.openEscalation);
+router.post('/escalations/:escalationId/messages', authenticate, rejectImpersonated, toolRentalDisputesController.postEscalationMessage);
 // Wave 3 (589, D-569): either party accepts or disputes an admin-closed
 // escalation; a dispute reopens the thread.
-router.post('/escalations/:escalationId/acknowledge', authenticate, toolRentalDisputesController.acknowledgeEscalation);
+router.post('/escalations/:escalationId/acknowledge', authenticate, rejectImpersonated, toolRentalDisputesController.acknowledgeEscalation);
 router.get('/admin/escalations', authenticate, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminListEscalations);
 router.get('/admin/escalations/:escalationId', authenticate, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminGetEscalation);
-router.post('/admin/escalations/:escalationId/messages', authenticate, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminPostEscalationMessage);
-router.post('/admin/escalations/:escalationId/status', authenticate, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminSetEscalationStatus);
+router.post('/admin/escalations/:escalationId/messages', authenticate, rejectImpersonated, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminPostEscalationMessage);
+router.post('/admin/escalations/:escalationId/status', authenticate, rejectImpersonated, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminSetEscalationStatus);
 // Group 11 item 590: explicit acknowledgment of the missing-accessory (578)
 // and deposit (588) resolutions.
-router.post('/bookings/:bookingId/missing/:reportId/acknowledge', authenticate, toolRentalDisputesController.acknowledgeMissingResolution);
-router.post('/bookings/:bookingId/deposit/acknowledge', authenticate, toolRentalDisputesController.acknowledgeDepositResolution);
+router.post('/bookings/:bookingId/missing/:reportId/acknowledge', authenticate, rejectImpersonated, toolRentalDisputesController.acknowledgeMissingResolution);
+router.post('/bookings/:bookingId/deposit/acknowledge', authenticate, rejectImpersonated, toolRentalDisputesController.acknowledgeDepositResolution);
 // Group 11 item 591: maintenance calendar per tool.
 router.get('/:toolId/maintenance', authenticate, toolRentalDisputesController.listMaintenanceEvents);
-router.post('/:toolId/maintenance', authenticate, toolRentalDisputesController.createMaintenanceEvent);
-router.post('/:toolId/maintenance/:eventId/complete', authenticate, toolRentalDisputesController.completeMaintenanceEvent);
-router.post('/:toolId/maintenance/:eventId/cancel', authenticate, toolRentalDisputesController.cancelMaintenanceEvent);
+router.post('/:toolId/maintenance', authenticate, rejectImpersonated, toolRentalDisputesController.createMaintenanceEvent);
+router.post('/:toolId/maintenance/:eventId/complete', authenticate, rejectImpersonated, toolRentalDisputesController.completeMaintenanceEvent);
+router.post('/:toolId/maintenance/:eventId/cancel', authenticate, rejectImpersonated, toolRentalDisputesController.cancelMaintenanceEvent);
 // Group 11 item 594: safety documents per listing.
 router.get('/:toolId/safety-documents', authenticate, toolRentalDisputesController.listSafetyDocuments);
 router.get('/:toolId/safety-documents/public', toolRentalDisputesController.listPublicSafetyDocuments);
-router.post('/:toolId/safety-documents', authenticate, upload.single('document'), validateFileUpload, toolRentalDisputesController.uploadSafetyDocument);
-router.delete('/:toolId/safety-documents/:docId', authenticate, toolRentalDisputesController.deleteSafetyDocument);
+router.post('/:toolId/safety-documents', authenticate, rejectImpersonated, upload.single('document'), validateFileUpload, toolRentalDisputesController.uploadSafetyDocument);
+router.delete('/:toolId/safety-documents/:docId', authenticate, rejectImpersonated, toolRentalDisputesController.deleteSafetyDocument);
 router.get('/admin/tool-rentals/:toolId/safety-documents', authenticate, requireAdmin, requirePermission('moderate_content'), toolRentalDisputesController.adminListSafetyDocuments);
 // Group 11 item 559: multi-photo gallery management (D-290). Owner-only,
 // server-enforced via loadOwnedToolGallery (stranger 404). Photos are
@@ -1589,7 +1650,7 @@ router.get('/admin/tool-rentals/:toolId/safety-documents', authenticate, require
 // (resolveGalleryImageFile: uploadFile/getPublicUrl, data-URL fallback
 // when no storage is configured). The first photo is the cover
 // (image_url); reorder moves the cover, removing it promotes the next.
-router.post('/:toolId/gallery', authenticate, upload.array('images', MAX_GALLERY_PHOTOS), validateFileUpload, async (req, res) => {
+router.post('/:toolId/gallery', authenticate, rejectImpersonated, upload.array('images', MAX_GALLERY_PHOTOS), validateFileUpload, async (req, res) => {
   const uploadedKeys = [];
   try {
     const { hasImageGallery } = await getToolFields();
@@ -1620,7 +1681,7 @@ router.post('/:toolId/gallery', authenticate, upload.array('images', MAX_GALLERY
     return res.status(err.status || 500).json({ error: err.status ? err.message : 'Failed to add photos' });
   }
 });
-router.put('/:toolId/gallery', authenticate, async (req, res) => {
+router.put('/:toolId/gallery', authenticate, rejectImpersonated, async (req, res) => {
   try {
     const { hasImageGallery } = await getToolFields();
     if (!hasImageGallery) return res.status(503).json({ error: 'Photo gallery is unavailable', code: 'unavailable' });
@@ -1636,7 +1697,7 @@ router.put('/:toolId/gallery', authenticate, async (req, res) => {
     return res.status(500).json({ error: 'Failed to update photos' });
   }
 });
-router.delete('/:toolId/gallery/:index', authenticate, async (req, res) => {
+router.delete('/:toolId/gallery/:index', authenticate, rejectImpersonated, async (req, res) => {
   try {
     const { hasImageGallery } = await getToolFields();
     if (!hasImageGallery) return res.status(503).json({ error: 'Photo gallery is unavailable', code: 'unavailable' });
@@ -1660,13 +1721,13 @@ router.delete('/:toolId/gallery/:index', authenticate, async (req, res) => {
 router.get('/:toolId/availability-checklist', authenticate, toolRentalDisputesController.getAvailabilityChecklist);
 // Group 11 item 600: repeat renters + follow-up notes.
 router.get('/renters/repeat', authenticate, toolRentalDisputesController.listRepeatRenters);
-router.post('/renters/followups', authenticate, toolRentalDisputesController.recordFollowup);
+router.post('/renters/followups', authenticate, rejectImpersonated, toolRentalDisputesController.recordFollowup);
 router.get('/bookings/:bookingId/receipt', authenticate, toolBookingsController.getBookingReceipt);
 router.get('/:toolId/availability', toolBookingsController.checkAvailability);
-router.put('/bookings/:bookingId', authenticate, toolBookingsController.updateBookingStatus);
+router.put('/bookings/:bookingId', authenticate, rejectImpersonated, toolBookingsController.updateBookingStatus);
 
 // ANALYTICS
-router.post('/analytics/track', authenticate, generalLimiter, toolAnalyticsController.trackEvent);
+router.post('/analytics/track', authenticate, rejectImpersonated, generalLimiter, toolAnalyticsController.trackEvent);
 router.get('/analytics/utilization', authenticate, toolAnalyticsController.getUtilization);
 router.get('/:toolId/analytics', toolAnalyticsController.getAnalytics);
 router.get('/analytics/top', toolAnalyticsController.getTopTools);
@@ -1674,26 +1735,26 @@ router.get('/analytics/dashboard', authenticate, toolAnalyticsController.getOwne
 
 // NOTIFICATIONS
 router.get('/notifications/prefs', authenticate, toolNotificationsController.getNotificationPrefs);
-router.put('/notifications/prefs', authenticate, toolNotificationsController.updateNotificationPrefs);
+router.put('/notifications/prefs', authenticate, rejectImpersonated, toolNotificationsController.updateNotificationPrefs);
 
 // INVOICES (Option C)
-router.post('/invoices', authenticate, invoiceLimiter, invoiceController.createInvoice);
+router.post('/invoices', authenticate, rejectImpersonated, invoiceLimiter, invoiceController.createInvoice);
 router.get('/invoices/:invoiceId', authenticate, invoiceController.getInvoice);
 router.get('/invoices/:invoiceId/pdf', authenticate, invoiceController.generateInvoicePDF);
-router.post('/invoices/:invoiceId/confirm-payment', authenticate, invoiceLimiter, invoiceController.confirmPayment);
-router.post('/invoices/:invoiceId/record-payment', authenticate, invoiceLimiter, invoiceController.recordPayment);
-router.post('/bookings/:bookingId/deposit/resolve', authenticate, invoiceLimiter, invoiceController.resolveDeposit);
+router.post('/invoices/:invoiceId/confirm-payment', authenticate, rejectImpersonated, invoiceLimiter, invoiceController.confirmPayment);
+router.post('/invoices/:invoiceId/record-payment', authenticate, rejectImpersonated, invoiceLimiter, invoiceController.recordPayment);
+router.post('/bookings/:bookingId/deposit/resolve', authenticate, rejectImpersonated, invoiceLimiter, invoiceController.resolveDeposit);
 
 // USER REPORTS (Option C)
-router.post('/reports', authenticate, reportLimiter, userReportController.submitReport);
+router.post('/reports', authenticate, rejectImpersonated, reportLimiter, userReportController.submitReport);
 router.get('/reports/me/submitted', authenticate, userReportController.getMyReports);
 router.get('/reports/me/against', authenticate, userReportController.getReportsAgainstMe);
 router.get('/admin/reports', authenticate, requireAdmin, requirePermission('moderate_content'), userReportController.adminGetReports);
-router.put('/admin/reports/:reportId', authenticate, requireAdmin, requirePermission('moderate_content'), userReportController.adminUpdateReportStatus);
+router.put('/admin/reports/:reportId', authenticate, rejectImpersonated, requireAdmin, requirePermission('moderate_content'), userReportController.adminUpdateReportStatus);
 
 // TERMS & CONDITIONS (Option C)
 router.get('/terms', termsController.getTerms);
-router.post('/terms/accept', authenticate, termsLimiter, termsController.acceptTerms);
+router.post('/terms/accept', authenticate, rejectImpersonated, termsLimiter, termsController.acceptTerms);
 router.get('/bookings/:bookingId/terms-status', authenticate, termsController.getBookingTermsStatus);
 
 module.exports = router;

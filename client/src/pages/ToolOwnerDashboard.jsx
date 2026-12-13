@@ -24,7 +24,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
 import { deriveToolOwnerStats, upcomingToolOwnerHandoffs } from '../utils/toolOwnerDashboard';
-import { activationStatus, activationStatusLabelKey, activationStatusTone } from '../utils/toolListingStatus';
+import { activationStatus, activationStatusLabelKey, activationStatusTone, activationReasonLabelKey } from '../utils/toolListingStatus';
 import {
   Wrench, Package, Clock, DollarSign, Star, TrendingUp,
   CheckCircle2, AlertCircle, Plus, ArrowRight,
@@ -51,6 +51,7 @@ const READINESS_CHECK_LABELS = Object.freeze({
   specs: 'toolRentals.readinessSpecs',
   pricing: 'toolRentals.readinessPricing',
   fulfillment: 'toolRentals.readinessFulfillment',
+  paymentMethod: 'toolRentals.readinessPaymentMethod',
 });
 
 function StatTile({ icon, label, value, hint, accent = false }) {
@@ -321,6 +322,21 @@ function ToolOwnerDashboardContent() {
                       />
                       <span>{t(activationStatusLabelKey(activationStatus(l)))}</span>
                     </div>
+                    {/* G11R-A7: the exact reason browse hides it. */}
+                    {activationReasonLabelKey(l.activation_reason) && (
+                      <p className="mt-0.5 text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+                        {t(activationReasonLabelKey(l.activation_reason))}
+                      </p>
+                    )}
+                    {/* G11R-A4: no payment method means not bookable. */}
+                    {l.owner_payment_configured === false && (
+                      <p className="mt-1 text-[11px]">
+                        {t('toolRentals.paymentMethodSetupPrompt')}{' '}
+                        <Link to="/settings?tab=toolRentals" className="text-orange-400 hover:text-orange-300">
+                          {t('toolRentals.paymentMethodSetupLink')}
+                        </Link>
+                      </p>
+                    )}
                     {/* 552: readiness checklist — distinct from activation status. */}
                     {l.readiness && (
                       <div className="mt-2 border-t pt-2" style={{ borderColor: 'var(--color-border)' }}>

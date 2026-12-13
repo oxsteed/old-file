@@ -41,6 +41,11 @@ exports.toolRentalNotifications = {
     title: t('A rental booking was cancelled', 'Se canceló una reserva de alquiler', 'Une réservation de location a été annulée', 'Yon rezervasyon lokasyon anile', 'تم إلغاء حجز إيجار'),
     body: t('The other party cancelled a rental booking. Open the booking to review it.', 'La otra parte canceló una reserva de alquiler. Abre la reserva para revisarla.', 'L’autre partie a annulé une réservation de location. Ouvrez la réservation pour la vérifier.', 'Lòt pati a anile yon rezervasyon lokasyon. Louvri rezervasyon an pou revize li.', 'ألغى الطرف الآخر حجز إيجار. افتح الحجز لمراجعته.'),
   },
+  // G11R-A5: a pending request expired without owner approval.
+  tool_rental_booking_expired: {
+    title: t('A rental request expired', 'Una solicitud de alquiler expiró', 'Une demande de location a expiré', 'Yon demann lokasyon ekspire', 'انتهت صلاحية طلب إيجار'),
+    body: t('A pending rental request expired because it was not approved in time. The dates are open again.', 'Una solicitud de alquiler pendiente expiró porque no se aprobó a tiempo. Las fechas están disponibles de nuevo.', 'Une demande de location en attente a expiré car elle n’a pas été approuvée à temps. Les dates sont à nouveau disponibles.', 'Yon demann lokasyon ki te annatant ekspire paske yo pa t apwouve l alè. Dat yo disponib ankò.', 'انتهت صلاحية طلب إيجار معلق لأنه لم تتم الموافقة عليه في الوقت المناسب. التواريخ متاحة من جديد.'),
+  },
   // G11-B2 (D-609): the tool was marked returned.
   tool_rental_return_marked: {
     title: t('A rental tool was marked returned', 'Se marcó una herramienta de alquiler como devuelta', 'Un outil de location a été marqué comme rendu', 'Yo make yon zouti lokasyon kòm retounen', 'تم وضع علامة على أداة إيجار بأنها مُعادة'),

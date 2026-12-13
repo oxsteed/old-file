@@ -15,6 +15,7 @@ function app(){const express=require('express'),a=express();a.use(express.json()
 describeDb('equipment inventory, conditions, extensions and repair workflows',()=>{
  beforeAll(async()=>{
   for(const id of [owner,renter,other])await db.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified) VALUES($1,$2,'x','Equipment','Fixture','customer',TRUE,TRUE)",[id,`equipment-${id}@example.invalid`]);
+  await db.query("INSERT INTO owner_payment_methods(owner_id,payment_type,payment_identifier) VALUES($1,'venmo','@owner') ON CONFLICT(owner_id) DO NOTHING",[owner]);
   await db.query("INSERT INTO access_grants(user_id,capability,subject_type,subject_key,status,provenance,policy_version) VALUES($1,'tool_owner.list_equipment','self','self','active','legacy_backfill','tool-owner-policy-1')",[owner]);
  });
  afterAll(async()=>{await db.query('DELETE FROM tool_rentals WHERE id=ANY($1::int[])',[tools]);await db.query('DELETE FROM access_grants WHERE user_id=$1',[owner]);await db.end();});
@@ -27,7 +28,7 @@ describeDb('equipment inventory, conditions, extensions and repair workflows',()
   await expect(service.readBooking(booking.id,other)).rejects.toMatchObject({statusCode:404});
  });
  test('condition reports are party-scoped, versioned and preserve missing accessory evidence',async()=>{
-  const tool=await listing();await service.saveTool(tool.id,owner,policy(1));const booking=await booked(tool.id);
+  const tool=await listing();await service.saveTool(tool.id,owner,policy(1));const today=new Date().toISOString().slice(0,10);const booking=await booked(tool.id,today,new Date(Date.now()+2*86400000).toISOString().slice(0,10));
   const input={phase:'pickup',counts:[2],checklist:[true],notes:'Two batteries handed over',expectedVersion:0};
   await service.report(booking.id,owner,input);await expect(service.report(booking.id,owner,input)).rejects.toMatchObject({statusCode:409});
   const returned=await service.report(booking.id,renter,{...input,phase:'return',counts:[1],checklist:[false],notes:'One battery returned'});

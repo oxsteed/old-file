@@ -197,14 +197,16 @@ const getOwnerDashboard = async (req, res) => {
     });
 
     // Get booking statistics. Wave 3 (599, D-574): revenue is permitted
-    // earnings only — payment_confirmed or completed. An invoice_sent
+    // earnings only. G11R-B5: 'returned' is post-payment by construction,
+    // so it stays in revenue instead of vanishing until completion.
+    // An invoice_sent
     // booking is money the renter has not paid yet, so it counts as
     // invoiced, not revenue, and is reported separately.
     const bookingsResult = await db.query(
       `SELECT
          COUNT(*) as total,
          SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed,
-         SUM(CASE WHEN status IN ('payment_confirmed', 'completed') THEN total_price ELSE 0 END) as revenue,
+         SUM(CASE WHEN status IN ('payment_confirmed', 'returned', 'completed') THEN total_price ELSE 0 END) as revenue,
          SUM(CASE WHEN status = 'invoice_sent' THEN total_price ELSE 0 END) as invoiced
        FROM tool_rentals_bookings
        WHERE tool_id = ANY($1)`,
@@ -220,16 +222,15 @@ const getOwnerDashboard = async (req, res) => {
     // back to created_at so it stays in the series instead of
     // vanishing. invoice_sent rows have no stamp and keep their
     // creation month, which is where the invoiced amount belongs.
-    // What counts as revenue is unchanged (D-574): only
-    // payment_confirmed/completed; this is bucketing only.
+    // Revenue counts payment_confirmed/returned/completed (G11R-B5).
     const monthlyResult = await db.query(
       `SELECT
          DATE_TRUNC('month', COALESCE(payment_confirmed_at, created_at))::date as month,
-         SUM(CASE WHEN status IN ('payment_confirmed', 'completed') THEN total_price ELSE 0 END) as revenue,
+         SUM(CASE WHEN status IN ('payment_confirmed', 'returned', 'completed') THEN total_price ELSE 0 END) as revenue,
          SUM(CASE WHEN status = 'invoice_sent' THEN total_price ELSE 0 END) as invoiced,
          COUNT(*) as bookings
        FROM tool_rentals_bookings
-       WHERE tool_id = ANY($1) AND status IN ('invoice_sent', 'payment_confirmed', 'completed')
+       WHERE tool_id = ANY($1) AND status IN ('invoice_sent', 'payment_confirmed', 'returned', 'completed')
        GROUP BY DATE_TRUNC('month', COALESCE(payment_confirmed_at, created_at))
        ORDER BY month DESC
        LIMIT 12`,
@@ -251,7 +252,7 @@ const getOwnerDashboard = async (req, res) => {
          SELECT tool_id,
                 COUNT(*) AS inquiries,
                 COUNT(*) FILTER (WHERE status = 'completed') AS completed_bookings,
-                COALESCE(SUM(total_price) FILTER (WHERE status IN ('payment_confirmed', 'completed')), 0) AS total_revenue,
+                COALESCE(SUM(total_price) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed')), 0) AS total_revenue,
                 COALESCE(SUM(total_price) FILTER (WHERE status = 'invoice_sent'), 0) AS total_invoiced
            FROM tool_rentals_bookings
           WHERE tool_id = ANY($1)

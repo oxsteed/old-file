@@ -1,6 +1,7 @@
 'use strict';
 const pool=require('../db'),access=require('./access/accessService'),{withTransaction}=require('../utils/transaction'),AppError=require('../utils/appError');
 const {parseDateOnlyUTC}=require('../utils/dateOnly');
+const {checkoutWindowOpen}=require('../utils/toolRentalRules');
 const fail=(status,code)=>{throw new AppError(code,status,code);};
 const uuid=value=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value||'');
 function id(value){if(!/^[1-9]\d*$/.test(String(value))||!Number.isSafeInteger(Number(value)))fail(400,'validation_failed');return String(value);}
@@ -72,10 +73,16 @@ async function report(bookingId,userId,body){
  return withTransaction(pool,async db=>{
   const {row}=await booking(db,bookingId,userId,true);
   if(!['payment_confirmed','returned','completed'].includes(row.status)||(body.phase==='pickup'&&row.status!=='payment_confirmed'))fail(409,'equipment_state_conflict');
+  // G11R-A6: a pickup condition report is windowed to the rental dates
+  // (one day of grace each side); it cannot predate pickup by weeks.
+  if(body.phase==='pickup'&&!checkoutWindowOpen(row))fail(409,'checkout_window_closed');
   const snapshot=row.equipment_snapshot||{accessories:[],checklist:[]},inventory=snapshot.accessories||[],checks=snapshot.checklist||[];
   if(body.counts.length!==inventory.length||body.checklist.length!==checks.length)fail(409,'equipment_changed');
   const counts=inventory.map((item,index)=>{const value=body.counts[index];if(!Number.isInteger(value)||value<0||value>999)fail(400,'validation_failed');return {name:item.name,quantity:value};});
   const checklist=checks.map((label,index)=>{if(typeof body.checklist[index]!=='boolean')fail(400,'validation_failed');return {label,checked:body.checklist[index]};});
+  // G11R-A6: an all-unchecked pickup checklist is not an inspection.
+  // (A return report may legitimately be all-unchecked: damage.)
+  if(body.phase==='pickup'&&checklist.length&&checklist.every(item=>!item.checked))fail(400,'checklist_unchecked');
   const {rows:[version]}=await db.query('SELECT COALESCE(MAX(version),0)::int AS n FROM equipment_reports WHERE booking_id=$1 AND actor_id=$2 AND phase=$3',[bookingId,userId,body.phase]);
   if(version.n!==body.expectedVersion)fail(409,'equipment_changed');if(version.n>=20)fail(409,'record_limit');
   const {rows:[saved]}=await db.query('INSERT INTO equipment_reports(booking_id,actor_id,phase,version,counts,checklist,notes) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[bookingId,userId,body.phase,version.n+1,JSON.stringify(counts),JSON.stringify(checklist),notes]);

@@ -314,8 +314,8 @@ export interface ToolCardData {
   pickup_only?: boolean;
   location_city?: string | null;
   location_state?: string | null;
-  location_lat?: number | null;
-  location_lng?: number | null;
+  // G11R-A1: exact pickup coordinates are never in public payloads;
+  // distance_miles is the only location precision before booking.
   distance_miles?: number | string | null;
   capacity_value?: number | string | null;
   capacity_unit?: string | null;

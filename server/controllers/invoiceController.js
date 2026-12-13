@@ -197,13 +197,13 @@ const createInvoice = async (req, res) => {
     // Get owner's payment method
     const paymentResult = await client.query(
       `SELECT id, payment_type, payment_identifier, payment_identifier_encrypted
-       FROM owner_payment_methods WHERE owner_id = $1`,
+       FROM owner_payment_methods WHERE owner_id = $1 AND is_active = TRUE`,
       [ownerId]
     );
 
     if (!paymentResult.rows[0]) {
       client.release();
-      return res.status(400).json({ error: 'Payment method not configured' });
+      return res.status(400).json({ error: 'Payment method not configured. Add one in Settings under Tool rentals before invoicing.', code: 'owner_payment_not_configured' });
     }
 
     const paymentRow = paymentResult.rows[0];
