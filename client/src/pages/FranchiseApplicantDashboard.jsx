@@ -377,7 +377,7 @@ export default function FranchiseApplicantDashboard() {
                           } catch (err) {
                             window.alert(err?.response?.data?.error || copy('handoffAcceptFailed'));
                           }
-                        }}
+                        }} data-track="ui.6f6d4e68c6.2"
                       >
                         {copy('handoffAccept')}
                       </button>
