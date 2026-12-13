@@ -452,6 +452,23 @@ async function addGuidePrerequisite(req, res, next) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // G16-A17: serialize prerequisite inserts on one graph lock
+    // inside the transaction, before the cycle check. Without it two
+    // concurrent opposite inserts (A requires B, B requires A) each
+    // pass the check against a snapshot missing the other's edge and
+    // commit a cycle. Prerequisite edits are rare admin writes, so a
+    // single graph-wide lock costs nothing that matters.
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtext('learn-guide-prerequisites'))`,
+    );
+    // A17 lock order (2026-12-13): the published check runs inside the
+    // graph lock, and both guide rows are then share-locked and
+    // re-checked, so a concurrent unpublish cannot slip between the
+    // check and the insert and leave an edge to a draft guide. The
+    // share lock waits out an in-flight unpublish and then sees its
+    // committed status; an unpublish starting after this transaction
+    // waits for the insert, which is the ordinary published-then-
+    // unpublished order existing edges already tolerate.
     const guides = await learner.loadPublishedGuides(client);
     const known = new Set(guides.map((g) => g.id));
     if (!known.has(guideId)) {
@@ -462,15 +479,19 @@ async function addGuidePrerequisite(req, res, next) {
       await client.query('ROLLBACK');
       return validationFailed(res, 'prerequisite_guide_id is not a published guide');
     }
-    // G16-A17: serialize prerequisite inserts on one graph lock
-    // inside the transaction, before the cycle check. Without it two
-    // concurrent opposite inserts (A requires B, B requires A) each
-    // pass the check against a snapshot missing the other's edge and
-    // commit a cycle. Prerequisite edits are rare admin writes, so a
-    // single graph-wide lock costs nothing that matters.
-    await client.query(
-      `SELECT pg_advisory_xact_lock(hashtext('learn-guide-prerequisites'))`,
+    const { rows: guideRows } = await client.query(
+      `SELECT id, status FROM learn_guides WHERE id = ANY($1::text[]) ORDER BY id FOR SHARE`,
+      [[guideId, prerequisiteId]],
     );
+    const statusById = new Map(guideRows.map((r) => [r.id, r.status]));
+    if (statusById.has(guideId) && statusById.get(guideId) !== 'published') {
+      await client.query('ROLLBACK');
+      return next(new AppError('Guide not found', 404, 'guide_not_found'));
+    }
+    if (statusById.has(prerequisiteId) && statusById.get(prerequisiteId) !== 'published') {
+      await client.query('ROLLBACK');
+      return validationFailed(res, 'prerequisite_guide_id is not a published guide');
+    }
     if (await learner.wouldCreateCycle(client, guideId, prerequisiteId)) {
       await client.query('ROLLBACK');
       return res.status(409).json({
