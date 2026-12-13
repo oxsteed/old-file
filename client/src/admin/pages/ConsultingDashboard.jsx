@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import axios from '../../api/axios';
+import { useAuth } from '../../hooks/useAuth';
 import toast from 'react-hot-toast';
 import { useAbortableFetch } from '../lib/useAbortableFetch';
 import AdminErrorState from '../lib/AdminErrorState';
@@ -92,6 +93,7 @@ function Badge({ status }) {
 // consultant sees on their dashboard.
 function ProfileApprovals() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [status, setStatus] = useState('pending');
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -124,7 +126,11 @@ function ProfileApprovals() {
     setDeciding(`${userId}:${action}`);
     try {
       await axios.post(`/consulting/contractor/admin/profiles/${userId}/decision`, { action, note: (notes[userId] || '').trim() || null });
-      toast.success(t(action === 'approve' ? 'adminConsultingDashboard.profileApprovals.approved' : 'adminConsultingDashboard.profileApprovals.declined'));
+      toast.success(t(action === 'approve'
+        ? 'adminConsultingDashboard.profileApprovals.approved'
+        : action === 'revoke'
+          ? 'adminConsultingDashboard.profileApprovals.revoked'
+          : 'adminConsultingDashboard.profileApprovals.declined'));
       setNotes((prev) => { const next = { ...prev }; delete next[userId]; return next; });
       setRefresh((value) => value + 1);
     } catch (err) {
@@ -185,7 +191,12 @@ function ProfileApprovals() {
                   {profile.approval_status}
                 </span>
               </div>
-              {profile.approval_status === 'pending' && (
+              {user?.id && String(user.id) === String(profile.user_id)
+                && (profile.approval_status === 'pending' || profile.approval_status === 'approved') ? (
+                <p className="cpa-meta" role="status">
+                  {t('adminConsultingDashboard.profileApprovals.ownProfile')}
+                </p>
+              ) : profile.approval_status === 'pending' ? (
                 <div className="cpa-decide">
                   <input
                     className="cpa-input cpa-note-input"
@@ -211,7 +222,25 @@ function ProfileApprovals() {
                     {t('adminConsultingDashboard.profileApprovals.decline')}
                   </button>
                 </div>
-              )}
+              ) : profile.approval_status === 'approved' ? (
+                <div className="cpa-decide">
+                  <input
+                    className="cpa-input cpa-note-input"
+                    value={notes[profile.user_id] || ''}
+                    onChange={(e) => setNotes((prev) => ({ ...prev, [profile.user_id]: e.target.value }))}
+                    placeholder={t('adminConsultingDashboard.profileApprovals.revokeNotePlaceholder')}
+                    maxLength={1000}
+                  />
+                  <button
+                    type="button"
+                    disabled={Boolean(deciding) || !(notes[profile.user_id] || '').trim()}
+                    onClick={() => decide(profile.user_id, 'revoke')}
+                    className="cpa-btn cpa-btn--decline"
+                  >
+                    {t('adminConsultingDashboard.profileApprovals.revoke')}
+                  </button>
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
