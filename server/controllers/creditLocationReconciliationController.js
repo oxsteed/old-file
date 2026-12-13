@@ -14,6 +14,7 @@
 const pool = require('../db');
 const { scopedRestaurantId } = require('../middleware/scopeGates');
 const recon = require('../services/creditLocationReconciliation');
+const { resolveCashierStaff } = require('./creditKioskCashierController');
 
 function periodParams(source) {
   return {
@@ -29,8 +30,8 @@ function locationParam(source) {
 
 // Device door: the location defaults to the paired location when the
 // caller does not name one (the device IS the location context).
-async function deviceScope(req, source) {
-  return recon.resolveDeviceScope(pool, req.cashierKioskDevice, locationParam(source));
+async function deviceScope(req, source, staffUserId = null) {
+  return recon.resolveDeviceScope(pool, req.cashierKioskDevice, locationParam(source), staffUserId);
 }
 
 // User door: the location is required explicitly — HQ names the location
@@ -65,13 +66,28 @@ function withUserScope(handler) {
   };
 }
 
-function withDeviceBodyScope(handler) {
+function withDeviceBodyScope(handler, { requireStaff = false } = {}) {
   return async (req, res, next) => {
     try {
+      // G13R-B3 (D-2089): cashier-door writes name the person, like
+      // shift open/close. Reads stay device-scoped.
+      const staffUserId = requireStaff ? await resolveCashierStaff(req) : null;
       // POSTs carry the location in the body; accept it from the query
       // too (body wins) so the annotation and review calls read the same
       // way as the GETs.
-      const scope = await deviceScope(req, { ...(req.query || {}), ...(req.body || {}) });
+      const scope = await deviceScope(req, { ...(req.query || {}), ...(req.body || {}) }, staffUserId);
+      await handler(req, res, scope);
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+function withDeviceStaffScope(handler) {
+  return async (req, res, next) => {
+    try {
+      const staffUserId = await resolveCashierStaff(req);
+      const scope = await deviceScope(req, req.query, staffUserId);
       await handler(req, res, scope);
     } catch (error) {
       next(error);
@@ -176,10 +192,10 @@ module.exports = {
   deviceGetSummary: withDeviceScope(getSummary),
   deviceListExceptions: withDeviceScope(listExceptions),
   deviceListAnnotations: withDeviceScope(listAnnotations),
-  deviceAddAnnotation: withDeviceBodyScope(addAnnotation),
+  deviceAddAnnotation: withDeviceBodyScope(addAnnotation, { requireStaff: true }),
   deviceGetPeriodClose: withDeviceScope(getPeriodClose),
-  deviceRecordPeriodClose: withDeviceBodyScope(recordPeriodClose),
-  deviceExportCsv: withDeviceScope(exportCsv),
+  deviceRecordPeriodClose: withDeviceBodyScope(recordPeriodClose, { requireStaff: true }),
+  deviceExportCsv: withDeviceStaffScope(exportCsv),
   // User-door handlers (credit-reconciliation router mounts these behind
   // authenticate + requireRestaurantAccess).
   userGetSummary: withUserScope(getSummary),

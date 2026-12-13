@@ -481,10 +481,13 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
               {viewingTopup.fundingState && <p className="ox-credit-panel-copy">{t(`walletTopup.fundingState_${viewingTopup.fundingState}`)}</p>}
             </>
           )}
+          {viewingTopup.journalTransactionId && (
+            <p className="ox-credit-panel-copy">{t('walletTopup.journalTransaction', { id: viewingTopup.journalTransactionId })}</p>
+          )}
           {viewingTopup.retriedFromTopupId && (
             <p className="ox-credit-panel-copy">{t('walletTopup.retriedFrom')} <button type="button" className="ox-credit-detail-link" onClick={() => loadRecord(viewingTopup.retriedFromTopupId)} data-track-private>{t('walletTopup.viewOriginal')}</button></p>
           )}
-          {viewingTopup.status === 'failed' && (
+          {viewingTopup.status === 'failed' && viewingTopup.failureCode !== 'paid_but_expired' && (
             viewingTopup.retryTopupId ? (
               <p className="ox-credit-panel-copy">{t('walletTopup.retryExists')} <button type="button" className="ox-credit-detail-link" onClick={() => loadRecord(viewingTopup.retryTopupId)} data-track-private>{t('walletTopup.viewRetry')}</button></p>
             ) : (

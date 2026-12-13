@@ -231,6 +231,7 @@ function formatCard(row, { includeIssuedCredential = null, includeIssuedSecurity
     id: row.id,
     customerId: row.customer_id,
     accountId: String(row.account_id),
+    currencyCode: row.account_currency_code || row.currency_code || null,
     cardType: row.card_type,
     status: row.status,
     fulfillmentStatus: row.fulfillment_status,
@@ -280,12 +281,79 @@ function assertCardMutable(card) {
 // Issuance
 // ---------------------------------------------------------------------------
 
-async function issueVirtualCard({ customerId, currencyCode = CREDIT_CURRENCY, nickname, idempotencyKey, actorUserId, correlationId, requestIp, metadata = {}, isAdmin = false, issuanceReason }) {
+// G13R-A1 (D-2087): self-service issuance draws on a funded wallet
+// only. The card currency is the participant's funded account
+// currency (picker choice validated against the funded set; with no
+// choice, the verified-country currency when funded, else the sole
+// funded account). Issuance never mints an empty wallet in a
+// default currency: with no funded account in the chosen currency
+// it refuses and names the currency to top up first. Admin issuance
+// keeps its explicit-currency path.
+async function resolveCardAccount(client, { customerId, currencyCode, isAdmin }) {
+  if (isAdmin) {
+    const currency = assertSupportedCreditCurrency(currencyCode || CREDIT_CURRENCY);
+    return ensureAccount(client, { accountType: 'customer_wallet', customerId, currencyCode: currency });
+  }
+  const requested = currencyCode ? assertSupportedCreditCurrency(currencyCode) : null;
+  const { rows: funded } = await client.query(
+    `SELECT a.* FROM oxsteed_credit_accounts a
+       JOIN users owner ON owner.id = a.customer_id
+        AND owner.role = 'customer' AND owner.is_active = TRUE AND owner.deleted_at IS NULL
+      WHERE a.account_type = 'customer_wallet' AND a.customer_id = $1
+        AND a.status = 'active' AND a.balance_cents > 0
+      ORDER BY a.balance_cents DESC, a.currency_code ASC`,
+    [customerId]
+  );
+  let account = requested
+    ? funded.find((row) => row.currency_code === requested) || null
+    : null;
+  if (!requested && funded.length) {
+    let homeCurrency = null;
+    try {
+      const { verifiedCountry } = require('./access/featureRegistry');
+      const { currencyForCountry } = require('./creditCurrencyResolver');
+      const verified = await verifiedCountry(customerId);
+      homeCurrency = currencyForCountry(verified?.country);
+    } catch { homeCurrency = null; }
+    account = funded.find((row) => row.currency_code === homeCurrency)
+      || (funded.length === 1 ? funded[0] : null);
+    if (!account) {
+      throw new AppError(
+        'Choose which funded balance this card should draw on.',
+        409,
+        'credit_card_currency_choice_required',
+        { fundedCurrencies: funded.map((row) => row.currency_code) },
+      );
+    }
+  }
+  if (!account) {
+    let wanted = requested;
+    if (!wanted) {
+      try {
+        const { verifiedCountry } = require('./access/featureRegistry');
+        const { currencyForCountry } = require('./creditCurrencyResolver');
+        const verified = await verifiedCountry(customerId);
+        wanted = currencyForCountry(verified?.country);
+      } catch { wanted = null; }
+    }
+    throw new AppError(
+      wanted
+        ? `Add funds to your ${wanted} balance before issuing a card. Cards draw on a funded balance.`
+        : 'Add funds to your balance before issuing a card. Cards draw on a funded balance.',
+      409,
+      'credit_card_no_funded_account',
+      { currencyCode: wanted, fundedCurrencies: funded.map((row) => row.currency_code) },
+    );
+  }
+  return account;
+}
+
+async function issueVirtualCard({ customerId, currencyCode, nickname, idempotencyKey, actorUserId, correlationId, requestIp, metadata = {}, isAdmin = false, issuanceReason }) {
   if (isAdmin) requireAdministrativeActor(actorUserId);
   else requireCardOwner(actorUserId, customerId);
   const normalizedIdempotencyKey = normalizeString(idempotencyKey, 160);
   if (!normalizedIdempotencyKey) throw new AppError('Idempotency-Key is required to issue a card', 400, 'credit_idempotency_key_required');
-  const currency = assertSupportedCreditCurrency(currencyCode);
+  // Currency resolves against the funded set in resolveCardAccount.
 
   return withTransaction(pool, async (client) => {
     const { rows: existingRows } = await client.query(
@@ -300,7 +368,7 @@ async function issueVirtualCard({ customerId, currencyCode = CREDIT_CURRENCY, ni
     }
 
     await assertCreditRailEnabled(client);
-    const account = await ensureAccount(client, { accountType: 'customer_wallet', customerId, currencyCode: currency });
+    const account = await resolveCardAccount(client, { customerId, currencyCode, isAdmin });
     if (account.status !== 'active') {
       throw new AppError('OxSteed Credit account is not active', 409, 'credit_account_inactive');
     }
@@ -343,12 +411,12 @@ function adminIssueVirtualCard({ customerId, currencyCode, nickname, idempotency
   return issueVirtualCard({ customerId, currencyCode, nickname, idempotencyKey, actorUserId, correlationId, requestIp, metadata, isAdmin: true, issuanceReason: reason });
 }
 
-async function requestPhysicalCard({ customerId, currencyCode = CREDIT_CURRENCY, nickname, shippingAddress, idempotencyKey, actorUserId, correlationId, requestIp, metadata = {}, isAdmin = false, issuanceReason }) {
+async function requestPhysicalCard({ customerId, currencyCode, nickname, shippingAddress, idempotencyKey, actorUserId, correlationId, requestIp, metadata = {}, isAdmin = false, issuanceReason }) {
   if (isAdmin) requireAdministrativeActor(actorUserId);
   else requireCardOwner(actorUserId, customerId);
   const normalizedIdempotencyKey = normalizeString(idempotencyKey, 160);
   if (!normalizedIdempotencyKey) throw new AppError('Idempotency-Key is required to request a card', 400, 'credit_idempotency_key_required');
-  const currency = assertSupportedCreditCurrency(currencyCode);
+  // Currency resolves against the funded set in resolveCardAccount.
   if (!shippingAddress || typeof shippingAddress !== 'object' || Array.isArray(shippingAddress)) {
     throw new AppError('A shipping address is required for a physical card', 400, 'credit_card_shipping_address_required');
   }
@@ -366,7 +434,7 @@ async function requestPhysicalCard({ customerId, currencyCode = CREDIT_CURRENCY,
     }
 
     await assertCreditRailEnabled(client);
-    const account = await ensureAccount(client, { accountType: 'customer_wallet', customerId, currencyCode: currency });
+    const account = await resolveCardAccount(client, { customerId, currencyCode, isAdmin });
     if (account.status !== 'active') {
       throw new AppError('OxSteed Credit account is not active', 409, 'credit_account_inactive');
     }
@@ -991,8 +1059,10 @@ async function assertCardOwnerIsActive(client, customerId) {
 
 async function listCustomerCards(customerId) {
   const { rows } = await pool.query(
-    `SELECT c.*, r.status AS replacement_status, r.last_error_code AS replacement_error_code
-      FROM oxsteed_credit_cards c LEFT JOIN oxsteed_credit_card_replacement_requests r ON r.retired_card_id = c.id
+    `SELECT c.*, a.currency_code AS account_currency_code, r.status AS replacement_status, r.last_error_code AS replacement_error_code
+      FROM oxsteed_credit_cards c
+      LEFT JOIN oxsteed_credit_accounts a ON a.id = c.account_id
+      LEFT JOIN oxsteed_credit_card_replacement_requests r ON r.retired_card_id = c.id
       WHERE c.customer_id = $1 ORDER BY c.created_at DESC`,
     [customerId]
   );

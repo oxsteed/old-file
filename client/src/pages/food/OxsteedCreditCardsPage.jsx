@@ -25,6 +25,7 @@ import {
   reportOxsteedCreditCardLost,
   setOxsteedCreditCardPin,
   getCreditCardHistory, markCreditCardFound, requestCreditCardReplacement,
+  listOxsteedCreditAccounts, getTopupCurrency,
 } from '../../api/oxsteedCredit';
 import CardSecurityDialog from '../../components/credit/CardSecurityDialog';
 import CardHistory from '../../components/credit/CardHistory';
@@ -53,12 +54,12 @@ function fulfillmentLabel(status, t) {
 const emptyForm = {
   cardType: 'virtual',
   nickname: '',
-  currencyCode: 'USD',
+  currencyCode: '',
   addressLine1: '',
   city: '',
   state: '',
   postalCode: '',
-  country: 'US',
+  country: '',
 };
 
 export default function OxsteedCreditCardsPage() {
@@ -75,6 +76,7 @@ export default function OxsteedCreditCardsPage() {
   const [pinInputs, setPinInputs] = useState({});
   const [pinFormCardId, setPinFormCardId] = useState(null);
   const [securityOperation, setSecurityOperation] = useState(null);
+  const [fundedAccounts, setFundedAccounts] = useState(null);
 
   const beginVerified = (card, action, payload = {}) => {
     setSecurityOperation({ card, action, payload, requestKey: requestId() });
@@ -93,8 +95,27 @@ export default function OxsteedCreditCardsPage() {
     else setLoading(true);
     setLoadError(null);
     try {
-      const result = await listOxsteedCreditCards();
+      const [result, accounts, home] = await Promise.all([
+        listOxsteedCreditCards(),
+        listOxsteedCreditAccounts().catch(() => []),
+        getTopupCurrency().catch(() => null),
+      ]);
       setCards(Array.isArray(result) ? result : []);
+      // G13R-A1: a card draws on a funded balance. The picker offers
+      // funded accounts only; the default is the verified-country
+      // currency when funded, else the first funded account. The
+      // shipping country defaults to the verified country.
+      const funded = (Array.isArray(accounts) ? accounts : [])
+        .filter((account) => account.status === 'active' && Number(account.balanceCents) > 0);
+      setFundedAccounts(funded);
+      setForm((current) => ({
+        ...current,
+        currencyCode: current.currencyCode
+          || funded.find((account) => account.currencyCode === home?.currencyCode)?.currencyCode
+          || funded[0]?.currencyCode
+          || '',
+        country: current.country || home?.country || '',
+      }));
     } catch (error) {
       setLoadError(safeCreditErrorMessage(error, t('cards.errors.load')));
     } finally {
@@ -123,7 +144,7 @@ export default function OxsteedCreditCardsPage() {
           city: form.city.trim() || undefined,
           state: form.state.trim() || undefined,
           postalCode: form.postalCode.trim() || undefined,
-          country: form.country.trim() || 'US',
+          country: form.country.trim() || undefined,
         },
       } : basePayload;
       const result = isPhysical
@@ -133,7 +154,7 @@ export default function OxsteedCreditCardsPage() {
         setRevealedSecret({ cardId: result.card.id, value: result.card.credential });
       }
       toast.success(isPhysical ? t('cards.success.physicalRequested') : t('cards.success.virtualIssued'));
-      setForm(emptyForm);
+      setForm((current) => ({ ...emptyForm, currencyCode: current.currencyCode, country: current.country }));
       await load({ quiet: true });
     } catch (error) {
       toast.error(safeCreditErrorMessage(error, t('cards.errors.issue')));
@@ -248,7 +269,24 @@ export default function OxsteedCreditCardsPage() {
                   <CreditCard size={20} />
                 </div>
                 <p className="ox-credit-panel-copy">{t('cards.issueDescription')}</p>
+                {fundedAccounts && fundedAccounts.length === 0 ? (
+                  <div className="ox-credit-empty">
+                    <CreditCard size={27} />
+                    <strong>{t('cards.noFundedBalance')}</strong>
+                    <span>{t('cards.noFundedBalanceDescription')}</span>
+                    <Link to="/oxsteed-credit" className="ox-credit-refresh">{t('cards.topUpFirst')}</Link>
+                  </div>
+                ) : (
                 <form className="ox-card-form" onSubmit={submitIssue}>
+                  <label>{t('cards.fundedBalance')}
+                    <select value={form.currencyCode} onChange={(event) => setForm({ ...form, currencyCode: event.target.value })} required>
+                      {(fundedAccounts || []).map((account) => (
+                        <option key={account.currencyCode} value={account.currencyCode}>
+                          {t('cards.fundedBalanceOption', { currency: account.currencyCode })}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <label>{t('cards.cardType')}
                     <select value={form.cardType} onChange={(event) => setForm({ ...form, cardType: event.target.value })}>
                       <option value="virtual">{t('cards.virtualUseNow')}</option>
@@ -281,8 +319,9 @@ export default function OxsteedCreditCardsPage() {
                     <label>{t('cards.postalCode')}<input value={form.postalCode} onChange={(event) => setForm({ ...form, postalCode: event.target.value })} /></label>
                     <label>{t('cards.country')}<input value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value })} /></label>
                   </>}
-                  <button type="submit" disabled={issuing}>{issuing ? t('cards.submitting') : form.cardType === 'physical' ? t('cards.requestPhysical') : t('cards.issueVirtual')}</button>
+                  <button type="submit" disabled={issuing || !form.currencyCode}>{issuing ? t('cards.submitting') : form.cardType === 'physical' ? t('cards.requestPhysical') : t('cards.issueVirtual')}</button>
                 </form>
+                )}
               </section>
 
               <section className="ox-credit-panel ox-card-list-panel" aria-labelledby="my-cards-heading">
@@ -311,6 +350,7 @@ export default function OxsteedCreditCardsPage() {
                           </div>
                           <div className="ox-card-tile-meta">
                             <span>{card.cardType === 'physical' ? t('cards.fulfillmentLabel', { status: fulfillmentLabel(card.fulfillmentStatus, t) }) : t('cards.virtualCard')}</span>
+                            {card.currencyCode && <span>{t('cards.drawsOn', { currency: card.currencyCode })}</span>}
                             <span>{t('cards.issued', { date: dateTime(card.issuedAt, t) })}</span>
                             {card.hasPin && <span>{t('cards.pinSet')}</span>}
                           </div>

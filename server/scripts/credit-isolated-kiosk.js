@@ -62,7 +62,7 @@ async function run() {
     (customer_id,account_id,card_type,status,fulfillment_status,credential_hash,credential_last4,pin_hash,pin_salt,activated_at)
     VALUES ($1,12001,'physical','active','delivered',$2,$3,$4,$5,NOW()) RETURNING id`,
   [customer, cards.sha256Hex(credential), credential.slice(-4), await cards.hashCardPinScrypt(pin, salt), salt]);
-  const balance = async () => Number((await credit.getCustomerCreditAccount(customer, 'USD')).balanceCents);
+  const balance = async () => Number((await credit.getCustomerCreditAccount(customer, 'USD', { createIfMissing: true })).balanceCents);
   await credit.setCreditRailStatus({ enabled: true, actorUserId: admin, reason: 'Disposable kiosk verification' });
   await credit.loadCustomerCredit({
     customerId: customer, amountCents: 1000, actorUserId: admin,

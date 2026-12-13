@@ -280,10 +280,32 @@ function formatCustomerCreditMutationResult(result) {
   return safeResult;
 }
 
+async function resolveHomeCurrency(userId) {
+  try {
+    const { verifiedCountry } = require('../services/access/featureRegistry');
+    const { currencyForCountry } = require('../services/creditCurrencyResolver');
+    const verified = await verifiedCountry(userId);
+    return { currencyCode: currencyForCountry(verified?.country), country: verified?.country || null, source: verified?.source || null };
+  } catch {
+    return { currencyCode: null, country: null, source: null };
+  }
+}
+
 async function getMyAccount(req, res, next) {
   try {
-    const account = await getCustomerCreditAccount(req.user.id, normalizeString(req.query.currencyCode || req.query.currency_code, 8) || 'USD');
-    res.json({ name: 'OxSteed Credit', account });
+    // G13R-A2 (D-2088): no USD default and no mint on read. An
+    // explicit currency reads that wallet or null; no currency
+    // reads the existing wallet and reports the verified-country
+    // currency so a first view can offer the right top-up.
+    const requested = normalizeString(req.query.currencyCode || req.query.currency_code, 8);
+    const home = requested ? null : await resolveHomeCurrency(req.user.id);
+    const account = await getCustomerCreditAccount(req.user.id, requested || null);
+    res.json({
+      name: 'OxSteed Credit',
+      account,
+      currencyCode: account?.currencyCode || requested || home?.currencyCode || null,
+      country: home?.country || null,
+    });
   } catch (error) {
     next(error);
   }
@@ -309,9 +331,12 @@ async function convertMyCredit(req, res, next) {
 
 async function getMyCreditLimits(req, res, next) {
   try {
+    const requestedLimitsCurrency = normalizeString(req.query.currencyCode || req.query.currency_code, 8);
+    const limitsAccount = requestedLimitsCurrency ? null : await getCustomerCreditAccount(req.user.id);
+    const limitsHome = requestedLimitsCurrency || limitsAccount ? null : await resolveHomeCurrency(req.user.id);
     const limits = await getCustomerCreditLimitSummary(
       req.user.id,
-      normalizeString(req.query.currencyCode || req.query.currency_code, 8) || 'USD',
+      requestedLimitsCurrency || limitsAccount?.currencyCode || limitsHome?.currencyCode || 'USD',
     );
     res.json({ limits });
   } catch (error) {

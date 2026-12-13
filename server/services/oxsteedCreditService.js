@@ -57,6 +57,22 @@ const MAX_TOTAL_ISSUANCE_CENTS = positiveEnv('OXSTEED_CREDIT_MAX_TOTAL_ISSUANCE_
 const MAX_DAILY_CUSTOMER_ISSUANCE_CENTS = positiveEnv('OXSTEED_CREDIT_MAX_DAILY_CUSTOMER_ISSUANCE_CENTS', MAX_CUSTOMER_BALANCE_CENTS);
 const MAX_DAILY_CUSTOMER_TRANSFER_CENTS = positiveEnv('OXSTEED_CREDIT_MAX_DAILY_CUSTOMER_TRANSFER_CENTS', MAX_CUSTOMER_BALANCE_CENTS);
 const MAX_DAILY_CUSTOMER_TRANSFER_COUNT = positiveEnv('OXSTEED_CREDIT_MAX_DAILY_CUSTOMER_TRANSFER_COUNT', 20);
+// G13R-B2 (D-2086): one shared definition of what counts toward the
+// daily transfer limit, used by enforcement and by the limit summary
+// so the page can never show capacity enforcement would refuse.
+const DAILY_TRANSFER_USAGE_PREDICATE = `(
+          t.transaction_type = 'transfer'
+          OR (t.transaction_type = 'media_creator_settlement' AND t.reference_type IN (
+            'media_creator_gig', 'media_creator_sponsorship',
+            'media_creator_tip', 'media_post_boost'
+          ))
+        )`;
+async function dailyTransferLimitCents(client, customerId, currency) {
+  const starterLimits = require('./creditCompliance/starterLimits');
+  const { limit } = await starterLimits.personalLimitMinor(
+    client, customerId, 'daily_customer_transfer', { currency });
+  return limit;
+}
 const MAX_DAILY_CUSTOMER_SPEND_CENTS = positiveEnv('OXSTEED_CREDIT_MAX_DAILY_CUSTOMER_SPEND_CENTS', MAX_CUSTOMER_BALANCE_CENTS);
 const MAX_DAILY_CUSTOMER_SPEND_COUNT = positiveEnv('OXSTEED_CREDIT_MAX_DAILY_CUSTOMER_SPEND_COUNT', 50);
 // Cash-out is treated as a materially higher-risk movement than in-network
@@ -1090,13 +1106,7 @@ async function assertCustomerTransferCapacity(client, { customerId, amountCents,
        JOIN oxsteed_credit_accounts debit_account ON debit_account.id = t.debit_account_id
        CROSS JOIN lock
       WHERE t.status = 'posted'
-        AND (
-          t.transaction_type = 'transfer'
-          OR (t.transaction_type = 'media_creator_settlement' AND t.reference_type IN (
-            'media_creator_gig', 'media_creator_sponsorship',
-            'media_creator_tip', 'media_post_boost'
-          ))
-        )
+        AND ${DAILY_TRANSFER_USAGE_PREDICATE}
         AND t.created_at >= CURRENT_DATE
         AND t.currency_code = $1
         AND debit_account.account_type = 'customer_wallet'
@@ -1106,11 +1116,7 @@ async function assertCustomerTransferCapacity(client, { customerId, amountCents,
   const transferCount = Number(rows[0]?.transfer_count || 0);
   const transferredCents = Number(rows[0]?.total_cents || 0);
   // #73 (D-1564): the daily transfer limit grows with tenure/verification.
-  const starterLimits = require('./creditCompliance/starterLimits');
-  const maxDailyTransfer = starterLimits.scaleLimit(
-    resolveLimitMinor('daily_customer_transfer', { currency }),
-    await starterLimits.tierFor(client, customerId),
-  );
+  const maxDailyTransfer = await dailyTransferLimitCents(client, customerId, currency);
   if (transferCount >= MAX_DAILY_CUSTOMER_TRANSFER_COUNT
     || transferredCents + amountCents > maxDailyTransfer) {
     throw new AppError('Daily OxSteed Credit transfer limit reached for this customer', 409, 'credit_daily_transfer_limit', {
@@ -2084,7 +2090,18 @@ async function listEligiblePartners({ customerId, currencyCode = CREDIT_CURRENCY
   };
 }
 
-async function getCustomerCreditAccount(customerId, currencyCode = CREDIT_CURRENCY) {
+async function getCustomerCreditAccount(customerId, currencyCode = null, { createIfMissing = false } = {}) {
+  // G13R-A2 (D-2088): a read never mints a wallet. With no currency
+  // named, the caller's existing funded-first account answers; with
+  // none, null. Only explicit opt-in callers (isolated test scripts)
+  // may create on read. Funding paths create the wallet when money
+  // actually lands.
+  if (!currencyCode) {
+    const accounts = await listCustomerCreditAccounts(customerId);
+    if (!accounts.length) return null;
+    const sorted = [...accounts].sort((a, b) => (b.balanceCents || 0) - (a.balanceCents || 0));
+    return getCustomerCreditAccount(customerId, sorted[0].currencyCode);
+  }
   const currency = assertSupportedCreditCurrency(currencyCode);
   // Established wallets are read-only. Keep the active-customer guard on the
   // fast path, and retain the transaction for the first-access creation race.
@@ -2119,6 +2136,7 @@ async function getCustomerCreditAccount(customerId, currencyCode = CREDIT_CURREN
     }
     return account;
   }
+  if (!createIfMissing) return null;
   return withTransaction(pool, async (client) => {
     const account = await ensureAccount(client, { accountType: 'customer_wallet', customerId, currencyCode: currency });
     const formatted = formatAccount(account);
@@ -2166,7 +2184,7 @@ async function getCustomerCreditLimitSummary(customerId, currencyCode = CREDIT_C
          FROM oxsteed_credit_transactions t
          JOIN oxsteed_credit_accounts debit_account ON debit_account.id = t.debit_account_id
         WHERE t.status = 'posted'
-          AND t.transaction_type = 'transfer'
+          AND ${DAILY_TRANSFER_USAGE_PREDICATE}
           AND t.created_at >= CURRENT_DATE
           AND t.currency_code = $2
           AND debit_account.account_type = 'customer_wallet'
@@ -2194,7 +2212,7 @@ async function getCustomerCreditLimitSummary(customerId, currencyCode = CREDIT_C
   const transferCount = Number(row.transfer_count || 0);
   const transferCents = Number(row.transfer_cents || 0);
   const spendLimitCents = resolveLimitMinor('daily_customer_spend', { currency });
-  const transferLimitCents = resolveLimitMinor('daily_customer_transfer', { currency });
+  const transferLimitCents = await dailyTransferLimitCents(pool, customerId, currency);
   return {
     currencyCode: currency,
     resetsAt: row.resets_at || null,
