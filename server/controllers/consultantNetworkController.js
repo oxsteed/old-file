@@ -1355,7 +1355,7 @@ exports.updateMyReferral = async (req, res) => {
         `UPDATE consulting_requests
          SET consultant_assignment_status = $1::varchar,
              consultant_status_notes = $2,
-             consultant_follow_up_at = CASE WHEN $7::boolean THEN NULL ELSE $3 END,
+             consultant_follow_up_at = CASE WHEN $7::boolean THEN NULL ELSE $3::timestamptz END,
              consultant_last_contacted_at = CASE WHEN $4::boolean THEN NOW() ELSE consultant_last_contacted_at END,
              consultant_intro_sent_at = CASE
                WHEN $7::boolean THEN NULL
