@@ -43,6 +43,8 @@ const PROPOSER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const RUN_ID = '11111111-1111-4111-8111-111111111111';
 const JOB_ID = '22222222-2222-4222-8222-222222222222';
 const PROPOSAL_ID = '33333333-3333-4333-8333-333333333333';
+const REPORT_ID = '44444444-4444-4444-8444-444444444444';
+const REPORTER_ID = '55555555-5555-4555-8555-555555555555';
 
 function userRow(id) {
   return {
@@ -64,6 +66,10 @@ const scenario = {
   proposal: null,
   auditRows: [],
   auditTotal: 0,
+  reportRows: [],
+  reportTotal: 0,
+  reportStatusRows: [],
+  reportQueries: [],
 };
 
 function bearer(id, role = 'admin') {
@@ -90,6 +96,10 @@ beforeEach(() => {
   scenario.proposal = null;
   scenario.auditRows = [];
   scenario.auditTotal = 0;
+  scenario.reportRows = [];
+  scenario.reportTotal = 0;
+  scenario.reportStatusRows = [];
+  scenario.reportQueries = [];
 
   mockQuery.mockImplementation(async (sql, params = []) => {
     const s = String(sql);
@@ -155,6 +165,16 @@ beforeEach(() => {
     if (s.includes('FROM statement_amendment_proposals') && s.includes('WHERE status = $1')) {
       return { rows: scenario.proposal ? [scenario.proposal] : [] };
     }
+    // Statement reports queue (D-2097).
+    if (s.includes('FROM statement_reports')) {
+      scenario.reportQueries.push({ sql: s, params });
+      if (s.includes('GROUP BY status')) return { rows: scenario.reportStatusRows };
+      if (s.includes('COUNT(*)::int AS total')) return { rows: [{ total: scenario.reportTotal }] };
+      return { rows: scenario.reportRows };
+    }
+    if (s.includes('FROM users WHERE id = ANY')) {
+      return { rows: [{ id: REPORTER_ID, first_name: 'Rae', last_name: 'Reporter', email: 'rae@example.invalid' }] };
+    }
     // Audit viewer.
     if (s.includes('FROM admin_audit_log l')) {
       if (s.includes('COUNT(*)::int AS total')) return { rows: [{ total: scenario.auditTotal }] };
@@ -174,6 +194,7 @@ const READ_PATHS = [
   '/api/admin/statements/ops/runs/11111111-1111-4111-8111-111111111111',
   '/api/admin/statements/ops/failures',
   '/api/admin/statements/ops/amendments',
+  '/api/admin/statements/ops/reports',
   '/api/admin/statements/ops/alerts',
   '/api/admin/statements/audit',
 ];
@@ -437,5 +458,68 @@ describe('endpoint contracts', () => {
     expect(res.body.meta.thresholds.agedQueueHours).toBe(6);
     const text = JSON.stringify(res.body);
     expect(text).not.toContain('@');
+  });
+});
+
+describe('statement reports queue (D-2097)', () => {
+  function seedReport() {
+    scenario.reportRows = [{
+      id: REPORT_ID, user_id: REPORTER_ID, product: 'oxsteed',
+      document_id: RUN_ID, report_type: 'missing_transaction',
+      description: 'A deposit is missing from this period.',
+      status: 'open',
+      created_at: new Date('2026-12-01T12:00:00Z'),
+      updated_at: new Date('2026-12-01T12:00:00Z'),
+    }];
+    scenario.reportTotal = 1;
+    scenario.reportStatusRows = [{ status: 'open', count: 1 }, { status: 'closed', count: 2 }];
+  }
+
+  test('viewer reads the open queue by default, newest first, with reporter and counts', async () => {
+    seedReport();
+    const app = buildApp();
+    const res = await request(app).get('/api/admin/statements/ops/reports')
+      .set('Authorization', bearer(VIEWER)).expect(200);
+    expect(res.body.total).toBe(1);
+    expect(res.body.items[0]).toMatchObject({
+      reportId: REPORT_ID, reporterId: REPORTER_ID, reporterName: 'Rae Reporter',
+      product: 'oxsteed', documentId: RUN_ID, reportType: 'missing_transaction',
+      status: 'open', createdAt: '2026-12-01T12:00:00.000Z',
+    });
+    expect(res.body.meta.statusCounts).toEqual({ open: 1, closed: 2 });
+    expect(res.body.meta.note).toMatch(/Read-only/);
+    const listQuery = scenario.reportQueries.find((q) => q.sql.includes('ORDER BY created_at DESC, id DESC'));
+    expect(listQuery).toBeDefined();
+    expect(listQuery.params).toEqual(['open', 50, 0]);
+  });
+
+  test('status=all and product filters reach the query; limit is bounded', async () => {
+    seedReport();
+    const app = buildApp();
+    await request(app).get('/api/admin/statements/ops/reports?status=all&product=restaurant&limit=9999&page=2')
+      .set('Authorization', bearer(VIEWER)).expect(200);
+    const listQuery = scenario.reportQueries.find((q) => q.sql.includes('ORDER BY created_at DESC, id DESC'));
+    expect(listQuery.params).toEqual(['restaurant', 200, 200]);
+    expect(listQuery.sql).not.toContain('status =');
+  });
+
+  test('unknown status or product filter fails closed with 400', async () => {
+    const app = buildApp();
+    const badStatus = await request(app).get('/api/admin/statements/ops/reports?status=pending')
+      .set('Authorization', bearer(VIEWER));
+    expect(badStatus.status).toBe(400);
+    expect(badStatus.body.code).toBe('statement_admin_invalid_filter');
+    const badProduct = await request(app).get('/api/admin/statements/ops/reports?product=nope')
+      .set('Authorization', bearer(VIEWER));
+    expect(badProduct.status).toBe(400);
+    expect(scenario.reportQueries).toEqual([]);
+  });
+
+  test('empty queue is an honest empty list, not an error', async () => {
+    const app = buildApp();
+    const res = await request(app).get('/api/admin/statements/ops/reports?status=under_review')
+      .set('Authorization', bearer(VIEWER)).expect(200);
+    expect(res.body.items).toEqual([]);
+    expect(res.body.total).toBe(0);
   });
 });
