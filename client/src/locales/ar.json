@@ -16953,7 +16953,8 @@
         "subtitle": "تصفح المستشارين المعتمدين وافتح ملفاتهم العامة، أو ابدأ طلبك مع أحدهم.",
         "viewProfile": "عرض الملف",
         "startWith": "ابدأ مع {{name}}",
-        "minimumPrice": "ابتداءً من {{amount}}"
+        "minimumPrice": "ابتداءً من {{amount}}",
+        "notAccepting": "لا يقبل إحالات جديدة"
       }
     },
     "email": "بريد إلكتروني",
@@ -17254,7 +17255,9 @@
     "next_completed_3": "يمكنك التواصل في أي وقت إذا كانت لديك أسئلة متابعة",
     "next_cancelled_1": "تم إلغاء هذا الطلب",
     "next_cancelled_2": "أرسل استمارة جديدة في أي وقت لتبدأ العملية من جديد",
-    "activeLaunch": "إطلاق نشط"
+    "activeLaunch": "إطلاق نشط",
+    "contactSupportInApp": "أسئلة؟ راسل فريق الدعم لدينا في التطبيق.",
+    "openSupport": "فتح الدعم"
   },
   "portal": {
     "myConsultingSessions": "جلساتي الاستشارية",
@@ -24922,7 +24925,9 @@
       "scheduled": "المقرر",
       "completed": "مكتمل",
       "cancelled": "تم الإلغاء",
-      "noShow": "لا تظهر"
+      "noShow": "لا تظهر",
+      "contacted": "تم التواصل",
+      "inProgress": "قيد التنفيذ"
     },
     "tiers": {
       "initial": "الأولي (100 دولار)",
@@ -29729,7 +29734,8 @@
         "availabilitySet": "تم تحديد التوفر ليوم واحد على الأقل",
         "pricingSet": "تم تحديد الحد الأدنى لسعر الحزمة",
         "profileApproved": "تمت الموافقة على الملف من مسؤول"
-      }
+      },
+      "declinedReapply": "حدّث ملفك الشخصي بتغييرات جوهرية واحفظه للتقديم مرة أخرى."
     },
     "pricing": {
       "label": "أسعارك",
@@ -29871,7 +29877,10 @@
       "messagesTitle": "سجل الرسائل",
       "messagesEmpty": "لا توجد رسائل بعد.",
       "messageFromConsultant": "منك",
-      "messageFromTeam": "من فريق OxSteed"
+      "messageFromTeam": "من فريق OxSteed",
+      "conflictClearanceReason": "لماذا تمت تسوية هذا التضارب؟",
+      "conflictClearanceReasonPlaceholder": "على سبيل المثال، انتهى الارتباط المنافس. يتم تسجيل هذا السبب.",
+      "conflictRequired": "يلزم تقديم إقرار بشأن تضارب المصالح قبل قبول هذه الإحالة أو المضي بها قدمًا. احفظ واحدًا هنا أولًا."
     },
     "profile": {
       "fields": {
@@ -30181,7 +30190,13 @@
     "withdraw": "سحب الطلب",
     "history": "سجل التغييرات",
     "loadError": "تعذّر تحميل التغييرات.",
-    "reasonRequired": "يلزم تقديم سبب لا يقل عن 10 أحرف."
+    "reasonRequired": "يلزم تقديم سبب لا يقل عن 10 أحرف.",
+    "amountPlaceholderCurrency": "رسوم إضافية بـ {{currency}}",
+    "feeInvoiceDraft": "الفاتورة {{invoiceNumber}} مسودة حتى يتم جدولة التعاقد؛ ويمكن للمسؤول إرسالها بعد ذلك.",
+    "feeInvoiceOverdue": "الفاتورة {{invoiceNumber}} متأخرة.",
+    "feeInvoicePaid": "تم دفع الفاتورة {{invoiceNumber}}.",
+    "feeInvoiceRecorded": "تم تسجيل الفاتورة {{invoiceNumber}}.",
+    "feeInvoiceSent": "تم إرسال الفاتورة {{invoiceNumber}} إلى العميل. تُسوّى عند تسجيل الدفع."
   },
   "consultantCloseout": {
     "archive": "أرشفة المهمة",
@@ -42318,7 +42333,11 @@
       "specialties": "التخصصات",
       "experience": "{{count}} سنة من الخبرة",
       "note": "ملاحظة المراجع",
-      "notePlaceholder": "ملاحظة للمستشار (اختياري)"
+      "notePlaceholder": "ملاحظة للمستشار (اختياري)",
+      "ownProfile": "هذا هو ملفك الشخصي كمستشار. يجب أن يراجعه مسؤول آخر.",
+      "revoke": "إلغاء الموافقة",
+      "revokeNotePlaceholder": "سبب الإلغاء (مطلوب، يُرسل إلى المستشار)",
+      "revoked": "تم إلغاء الموافقة على الملف الشخصي."
     },
     "cutRequests": {
       "title": "طلبات العمولة دون الحد الأدنى",
@@ -43814,7 +43833,23 @@
     "blockedForReview": "محتجز للمراجعة",
     "chargeFallback_currency_not_supported": "تمت المحاسبة بالدولار الأمريكي: لا يمكن المحاسبة بعملة المستشار",
     "chargeFallback_no_price_in_currency": "تمت المحاسبة بالدولار الأمريكي: لا يوجد سعر للباقة بعملة المستشار",
-    "chargeFallback_stripe_rejected_currency": "تمت المحاسبة بالدولار الأمريكي: رفض معالج البطاقات عملة المستشار"
+    "chargeFallback_stripe_rejected_currency": "تمت المحاسبة بالدولار الأمريكي: رفض معالج البطاقات عملة المستشار",
+    "feeInvoiceAwaitingSchedule": "بانتظار الجدولة",
+    "sendInvoice": "إرسال الفاتورة",
+    "sendInvoiceDone": "تم إرسال الفاتورة",
+    "sendInvoiceFailed": "تعذر إرسال الفاتورة",
+    "clearRefundReview": "إغلاق مراجعة الاسترداد",
+    "clearRefundReviewDone": "تم إغلاق مراجعة الاسترداد.",
+    "clearRefundReviewFailed": "تعذر إغلاق مراجعة الاسترداد تلك.",
+    "clearRefundReviewReason": "نتيجة المراجعة",
+    "refundReviewFlag": "مراجعة الاسترداد مطلوبة",
+    "refundReviewHold": "محتجزة لمراجعة الاسترداد",
+    "voidPayout": "إلغاء الدفعة",
+    "voidPayoutConfirm": "تأكيد الإلغاء",
+    "voidPayoutDone": "تم إلغاء الدفعة.",
+    "voidPayoutFailed": "تعذر إلغاء تلك الدفعة.",
+    "voidPayoutReason": "سبب الإلغاء",
+    "voidReasonLabel": "سبب الإلغاء"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "تم تحديث المطالبة",

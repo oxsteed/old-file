@@ -103,6 +103,13 @@ describeDb('Group 10 Slice D: agree on work', () => {
        VALUES ($1, 'approved', TRUE, 2000, 'America/New_York')`,
       [id],
     );
+    // Proposal send/approve run the shared eligibility gate (F1b):
+    // approved profile plus the paying-client grant in enforce mode.
+    await db.query(
+      `INSERT INTO access_grants (user_id, capability, subject_type, subject_key, status, provenance, policy_version)
+       VALUES ($1, 'consultant.accept_paying_clients', 'self', 'self', 'active', 'legacy_backfill', 'consultant-policy-1')`,
+      [id],
+    );
     return id;
   }
 
@@ -114,6 +121,12 @@ describeDb('Group 10 Slice D: agree on work', () => {
        VALUES ($1, $2, 'Casey', 'Client', '555-0100', 'Launch a bakery', 'Local customers', $3, $4)
        RETURNING id`,
       [client, `g10d-client-${client}@example.invalid`, consultant, status],
+    );
+    // D-2065: forward progress requires a conflict declaration on file.
+    await db.query(
+      `INSERT INTO consulting_request_conflicts (request_id, consultant_id, has_conflict)
+       VALUES ($1, $2, FALSE)`,
+      [row.id, consultant],
     );
     return row.id;
   }
@@ -336,8 +349,9 @@ describeDb('Group 10 Slice D: agree on work', () => {
     const consultant = await addApprovedConsultant();
     const referralId = await addReferral(client, consultant);
     await db.query(
-      `INSERT INTO consulting_request_conflicts (request_id, consultant_id, has_conflict, description)
-       VALUES ($1, $2, TRUE, 'The client is a direct competitor of an existing client.')`,
+      `UPDATE consulting_request_conflicts
+          SET has_conflict = TRUE, description = 'The client is a direct competitor of an existing client.'
+        WHERE request_id = $1 AND consultant_id = $2`,
       [referralId, consultant],
     );
     const draft = await request(app)

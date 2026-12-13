@@ -2,6 +2,11 @@ const db = require('../db');
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const logger = require('../utils/logger');
 const { processExternalRefund } = require('../services/externalRefundService');
+// D-2066: a refund voids or holds the unpaid session payable in the
+// same transaction as the payment flip; a paid payable is flagged for
+// admin review, never clawed back automatically.
+const { applyRefundToSessionPayout } = require('../services/consultantSessionPayoutService');
+const { withTransaction } = require('../utils/transaction');
 const { completeConsultingPaymentFromIntent } = require('../services/consultingPaymentService');
 const { logAdminAction } = require('../services/auditService');
 const { consultantEnforcement } = require('../services/access/flags');
@@ -454,7 +459,7 @@ exports.refundPayment = async (req, res) => {
     }
 
     const { rows: paymentRows } = await db.query(
-      `SELECT cp.id, cp.status, cp.amount_cents, cp.currency, cp.stripe_payment_intent_id, cs.user_id AS payer_user_id
+      `SELECT cp.id, cp.status, cp.amount_cents, cp.currency, cp.stripe_payment_intent_id, cs.user_id AS payer_user_id, cs.id AS session_id
          FROM consulting_payments cp
          LEFT JOIN consulting_sessions_scheduled css ON css.id = cp.session_scheduled_id
          LEFT JOIN consulting_sessions cs ON cs.id = css.session_id
@@ -505,44 +510,65 @@ exports.refundPayment = async (req, res) => {
       });
     }
 
-    // Conditional UPDATE: only refund if still 'completed' (prevents concurrent refund races).
-    const { rows } = await db.query(
-      `UPDATE consulting_payments
-       SET status = 'refunded', refund_reason = $1, refunded_at = NOW(), updated_at = NOW()
-       WHERE id = $2 AND status = 'completed'
-       RETURNING id, status, refund_reason, refunded_at`,
-      [reason || null, paymentId]
-    );
+    // Conditional UPDATE: only refund if still 'completed' (prevents
+    // concurrent refund races). D-2066: the payment flip, the session
+    // payable void/hold/flag, and the audit row commit together, so a
+    // refunded payment can never leave a mark-paid-able payable behind.
+    let outcome;
+    try {
+      outcome = await withTransaction(db, async (client) => {
+        const { rows } = await client.query(
+          `UPDATE consulting_payments
+           SET status = 'refunded', refund_reason = $1, refunded_at = NOW(), updated_at = NOW()
+           WHERE id = $2 AND status = 'completed'
+           RETURNING id, status, refund_reason, refunded_at`,
+          [reason || null, paymentId]
+        );
+        if (rows.length === 0) return { concurrent: true };
+        const payoutOutcome = await applyRefundToSessionPayout(client, {
+          sessionId: payment.session_id || null,
+          actorUserId: req.user.id,
+          reason: reason || 'payment_refunded',
+        });
+        // P3-11-F10: audit the admin-issued refund (real money out).
+        // Inside the transaction, so a failed audit rolls the local
+        // flip back and the refund stays reconcilable, never silent.
+        await logAdminAction({
+          adminId: req.user.id,
+          action: 'consulting_payment_refunded',
+          targetType: 'consulting_payment',
+          targetId: String(paymentId),
+          description: `Consulting payment ${paymentId} refunded (${payment.amount_cents} ${payment.currency || BASE_CURRENCY}): ${reason || 'requested_by_customer'}`,
+          before: { status: 'completed', amount_cents: Number(payment.amount_cents) },
+          after: {
+            status: 'refunded',
+            amount_cents: Number(payment.amount_cents),
+            currency: payment.currency || BASE_CURRENCY,
+            refund_reason: reason || 'requested_by_customer',
+            session_payout_action: payoutOutcome.action,
+            session_payout_id: payoutOutcome.payout?.id || null,
+          },
+          req,
+          client,
+        });
+        return { row: rows[0], payoutOutcome };
+      }, 'refund_consulting_payment');
+    } catch (auditErr) {
+      logger.error('Consulting refund audit write failed', { paymentId, error: auditErr.message });
+      return res.status(500).json({ error: 'Refund was issued but could not be audited; contact support', code: 'consulting_payment_audit_failed' });
+    }
 
-    if (rows.length === 0) {
+    if (outcome.concurrent) {
       // Another concurrent refund won - but Stripe call already succeeded.
       // Stripe itself enforces idempotency on the refund; surface as no-op success.
       return res.json({ id: paymentId, status: 'refunded', note: 'concurrent refund detected' });
     }
 
-    logger.info('Consulting payment refunded', { paymentId, adminId: req.user.id, reason });
-    // P3-11-F10: audit the admin-issued refund (real money out). Fail closed.
-    try {
-      await logAdminAction({
-        adminId: req.user.id,
-        action: 'consulting_payment_refunded',
-        targetType: 'consulting_payment',
-        targetId: String(paymentId),
-        description: `Consulting payment ${paymentId} refunded (${payment.amount_cents} ${payment.currency || BASE_CURRENCY}): ${reason || 'requested_by_customer'}`,
-        before: { status: 'completed', amount_cents: Number(payment.amount_cents) },
-        after: {
-          status: 'refunded',
-          amount_cents: Number(payment.amount_cents),
-          currency: payment.currency || BASE_CURRENCY,
-          refund_reason: reason || 'requested_by_customer',
-        },
-        throwOnError: true,
-      });
-    } catch (auditErr) {
-      logger.error('Consulting refund audit write failed', { paymentId, error: auditErr.message });
-      return res.status(500).json({ error: 'Refund was issued but could not be audited; contact support', code: 'consulting_payment_audit_failed' });
-    }
-    res.json(rows[0]);
+    logger.info('Consulting payment refunded', {
+      paymentId, adminId: req.user.id, reason,
+      sessionPayoutAction: outcome.payoutOutcome.action,
+    });
+    res.json({ ...outcome.row, session_payout_action: outcome.payoutOutcome.action });
   } catch (err) {
     logger.error('Failed to refund payment', { error: err.message });
     res.status(500).json({ error: 'Failed to refund payment' });

@@ -1,6 +1,9 @@
 
         .ox-navbar { top: var(--ox-impersonation-banner-height, 0px); }
-        .ox-navbar-container { max-width: 1600px; }
+        /* Relative so the hamburger panel can anchor to the bar (not the
+           page) at desktop widths in hamburger mode; see the anchored
+           panel rules near the account sheet rules below. */
+        .ox-navbar-container { max-width: 1600px; position: relative; }
         .ox-navbar-container .ox-nav-desktop { gap: 2px !important; }
         .ox-nav-brand-text { display: flex; flex-direction: column; min-width: 0; }
         .ox-nav-mobile-menu { display: none; }
@@ -247,7 +250,6 @@
    organization list scroll inside the dropdown instead of clipping at
    the panel's rounded bottom edge. */
 .ox-acct-panel:has(.ox-biz-switcher__menu) { min-height: min(34rem, calc(100dvh - 5rem)); }
-.ox-acct-panel--sheet:has(.ox-biz-switcher__menu) { min-height: min(34rem, 88dvh); }
 .ox-acct-head .ox-biz-switcher__menu { max-height: calc(100dvh - 14rem); overflow-y: auto; }
 .ox-acct-body {
   flex: 1 1 auto;
@@ -434,24 +436,72 @@
   z-index: 40;
   cursor: default;
 }
-.ox-acct-scrim--sheet { z-index: 70; }
-/* Mobile: the same menu as a bottom sheet with a drag handle instead of
-   a desktop dropdown squeezed onto a small screen. The sheet is portaled
-   to the body, so fixed positioning is against the viewport. The legacy
-   --drawer class is kept alongside --sheet for existing selectors. */
-.ox-nav-account-panel.ox-acct-panel--sheet {
-  position: fixed;
-  top: auto;
-  bottom: 0;
-  inset-inline-start: 0;
-  inset-inline-end: 0;
-  width: auto;
-  max-height: 88dvh;
-  border-radius: 22px 22px 0 0;
-  padding-bottom: env(safe-area-inset-bottom);
-  z-index: 80;
+/* The --sheet class only means "opened from the hamburger-mode avatar"
+   (the mobile prop in Navbar.jsx); it is not a viewport check. The
+   hamburger threshold is 1500px (nav density), so that avatar is the
+   visible one on plenty of desktop windows, and a panel opened there
+   stays mounted if the window widens past 1500px because it is portaled
+   to the body. Sheet presentation must therefore be gated on the shared
+   mobile breakpoint (1024px, useIsMobile) in CSS, never on the class
+   alone: ungated, PR #965 rendered a full-viewport bottom sheet on
+   desktop (Emile, 2026-12-12). The legacy --drawer class is kept
+   alongside --sheet for existing selectors. */
+@media (max-width: 1023px) {
+  .ox-acct-scrim--sheet { z-index: 70; }
+  /* Mobile: the same menu as a bottom sheet with a drag handle instead
+     of a desktop dropdown squeezed onto a small screen. The sheet is
+     portaled to the body, so fixed positioning is against the
+     viewport. */
+  .ox-nav-account-panel.ox-acct-panel--sheet {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
+    width: auto;
+    max-height: 88dvh;
+    border-radius: 22px 22px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    z-index: 80;
+  }
+  .ox-acct-panel--sheet:has(.ox-biz-switcher__menu) { min-height: min(34rem, 88dvh); }
+  .ox-acct-panel--sheet .ox-acct-grab { display: block; }
 }
-.ox-acct-panel--sheet .ox-acct-grab { display: block; }
+@media (min-width: 1024px) {
+  /* Desktop in hamburger mode (1024-1500px), or a sheet left open while
+     the window widened past 1500px: the portaled panel anchors under
+     the bar end as a narrow dropdown, same width and cap as the desktop
+     avatar panel. The inline-end offset tracks the 1600px container
+     edge once the viewport is wider than the container. */
+  .ox-nav-account-panel.ox-acct-panel--sheet {
+    position: fixed;
+    top: calc(3.75rem + var(--ox-impersonation-banner-height, 0px) + 6px);
+    bottom: auto;
+    inset-inline-start: auto;
+    inset-inline-end: max(var(--space-8), calc((100vw - 1600px) / 2 + var(--space-8)));
+    width: min(360px, calc(100vw - 2rem));
+    max-height: calc(100dvh - 5rem);
+    border-radius: 18px;
+    z-index: 80;
+  }
+  /* The hamburger menu gets the same treatment: an anchored narrow
+     panel under the bar instead of the full-width in-flow sheet it
+     uses on mobile. Above 1500px the base rule hides it entirely. */
+  .ox-nav-mobile-menu {
+    position: absolute;
+    top: calc(3.75rem + 6px);
+    inset-inline-end: var(--space-8);
+    width: min(360px, calc(100vw - 2rem));
+    max-height: calc(100dvh - 5rem);
+    margin-top: 0;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    background: var(--color-surface);
+    box-shadow: 0 24px 64px rgba(20, 12, 4, 0.28), 0 2px 8px rgba(20, 12, 4, 0.12);
+    z-index: 60;
+  }
+}
 
 /* D-1812: dense desktop bar (1501-1830px). The French guest bar
    measures ~1510px of content against a 1200px container, so it spills

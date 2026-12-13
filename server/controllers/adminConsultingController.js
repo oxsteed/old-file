@@ -24,6 +24,8 @@ const {
   getSettlementTotals,
   listSessionPayouts,
   notifyConsultantPaid,
+  applyCancellationToSessionPayout,
+  payoutPayabilityBlock,
 } = require('../services/consultantSessionPayoutService');
 const { withTransaction } = require('../utils/transaction');
 const {
@@ -33,12 +35,73 @@ const {
   isChargeableCurrency,
   formatConsultingMoney,
 } = require('../services/consultingCurrency');
-// G10-3 (Dec 6 slice A, D-1398): legacy assignment routes through
-// contractor-profile eligibility (approval + paying-client grant).
-const { consultantEnforcement } = require('../services/access/flags');
-const { checkPayingAccess } = require('../services/access/consultantGate');
+// G10-3 (Dec 6 slice A, D-1398) + F1b (2026-12-12 audit): every
+// assignment write in this controller runs the one shared eligibility
+// gate (approved + active profile, paying-client grant in enforce mode).
+const {
+  checkConsultantEligibility,
+  checkLegacyConsultantEligibility,
+  isUuid,
+} = require('../services/consultantEligibility');
 
 const VALID_CONSULTING_STATUSES = ['pending', 'contacted', 'scheduled', 'in_progress', 'completed', 'cancelled', 'archived'];
+
+// Audit 2026-12-12 Group 10 F9: the generic admin status PATCHes used
+// to accept any status from any state, so 'completed' skipped the
+// deliverable gate, the start-time check, and the payout leg,
+// 'archived' skipped closeout, and a cancelled session could be
+// un-cancelled into a phantom booking. The PATCHes now move a session
+// only along this allowlist of working states. Every state with a
+// gate or a money leg moves only through its dedicated endpoint,
+// which the refusal names. This also retires the D-145 dropdown
+// archive override: archiving runs the closeout checklist or it does
+// not happen.
+const SESSION_STATUS_TRANSITIONS = {
+  pending: ['contacted', 'scheduled'],
+  contacted: ['pending', 'scheduled', 'in_progress'],
+  scheduled: ['contacted', 'in_progress'],
+  in_progress: ['scheduled'],
+};
+const SESSION_DEDICATED_STATUS_ENDPOINTS = {
+  completed: 'PATCH /consulting/admin/sessions/:id/complete',
+  cancelled: 'POST /consulting/admin/sessions/:id/cancel',
+  archived: 'POST /consulting/admin/sessions/:id/archive',
+  no_show: 'PATCH /consulting/admin/sessions/:id/no-show',
+  paused: 'POST /consulting/admin/sessions/:id/pause',
+};
+// Statuses completeSession may complete from. Paused keeps its own
+// refusal; cancelled, archived, no-show, and already-completed are
+// terminal for completion and must never mint a payable.
+const COMPLETABLE_SESSION_STATUSES = ['pending', 'contacted', 'scheduled', 'in_progress'];
+
+// Returns { status, body } when the PATCH status move is refused, or
+// null when it may proceed (including a same-status no-op).
+function sessionStatusPatchRefusal(currentStatus, nextStatus) {
+  if (!nextStatus || nextStatus === currentStatus) return null;
+  const dedicated = SESSION_DEDICATED_STATUS_ENDPOINTS[nextStatus];
+  if (dedicated) {
+    return {
+      status: 409,
+      body: {
+        error: `A session cannot be set to ${nextStatus} here. Use ${dedicated} so its checks run.`,
+        code: 'status_dedicated_endpoint_only',
+        dedicated_endpoint: dedicated,
+      },
+    };
+  }
+  const allowed = SESSION_STATUS_TRANSITIONS[currentStatus] || [];
+  if (!allowed.includes(nextStatus)) {
+    return {
+      status: 409,
+      body: {
+        error: `A ${currentStatus} session cannot move to ${nextStatus}.`,
+        code: 'invalid_status_transition',
+        allowed_transitions: allowed,
+      },
+    };
+  }
+  return null;
+}
 
 // Branded, failure-loud consulting notification email. Review P3-844: sendEmail
 // resolves { success: false } instead of throwing, so the result is checked
@@ -136,25 +199,14 @@ exports.assignConsultantToRequest = async (req, res) => {
     // D-104), and in enforce mode the paying-client grant must allow
     // new referrals (same code as the business-launch assignment).
     const consultantUserId = consultant.rows[0].user_id;
-    const { rows: [profile] } = await db.query(
-      `SELECT user_id FROM consultant_contractor_profiles
-        WHERE user_id = $1 AND approval_status = 'approved' AND is_active = TRUE`,
-      [consultantUserId]
-    );
-    if (!profile) {
+    const eligibility = await checkConsultantEligibility(db, consultantUserId);
+    if (!eligibility.eligible) {
       return res.status(409).json({
-        error: 'This consultant does not have an approved profile and cannot be assigned.',
-        code: 'consultant_profile_not_approved',
+        error: eligibility.code === 'consultant_profile_not_approved'
+          ? 'This consultant does not have an approved profile and cannot be assigned.'
+          : 'This consultant is not eligible for a new referral.',
+        code: eligibility.code,
       });
-    }
-    if (consultantEnforcement() === 'enforce') {
-      const decision = await checkPayingAccess(consultantUserId);
-      if (!decision.allowed) {
-        return res.status(409).json({
-          error: 'This consultant is not eligible for a new referral.',
-          code: 'consultant_access_inactive',
-        });
-      }
     }
 
     const result = await db.query(
@@ -175,20 +227,10 @@ exports.assignConsultantToRequest = async (req, res) => {
   }
 };
 
-exports.updateRequestStatus = async (req, res) => {
-  const { session_id, status } = req.body;
-  try {
-    const result = await db.query(
-      `UPDATE consulting_sessions SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
-      [status, session_id]
-    );
-    logger.info('Consulting request status updated', { session_id, status });
-    res.json(result.rows[0]);
-  } catch (err) {
-    logger.error('Error updating request status', { error: err.message });
-    res.status(500).json({ error: 'Failed to update status' });
-  }
-};
+// F9: the unrouted updateRequestStatus handler that wrote any status
+// with no validation is deleted. Status moves go through
+// updateSessionDetails / updateRequestStatusById (allowlisted working
+// states) or a dedicated endpoint.
 
 exports.getAvailableConsultants = async (req, res) => {
   const { role } = req.query;
@@ -202,7 +244,22 @@ exports.getAvailableConsultants = async (req, res) => {
                    AND u.deleted_at IS NULL
                    AND u.is_active = TRUE
                    AND u.email_verified = TRUE
-                   AND u.onboarding_completed = TRUE`;
+                   AND u.onboarding_completed = TRUE
+                   AND NOT COALESCE(u.is_banned, FALSE)
+                   AND EXISTS (
+                     SELECT 1 FROM consultant_contractor_profiles p
+                      WHERE p.user_id = c.user_id
+                        AND p.approval_status = 'approved'
+                        AND p.is_active = TRUE
+                        AND p.accepts_new_referrals = TRUE
+                   )
+                   AND EXISTS (
+                     SELECT 1 FROM access_grants ag
+                      WHERE ag.user_id = c.user_id
+                        AND ag.capability = 'consultant.accept_paying_clients'
+                        AND ag.subject_key = 'self' AND ag.status = 'active'
+                        AND (ag.expires_at IS NULL OR ag.expires_at > NOW())
+                   )`;
     const params = [];
 
     if (role) {
@@ -435,36 +492,47 @@ exports.updateSessionDetails = async (req, res) => {
     const values = [];
     let paramIndex = 1;
 
-    if (status) {
+    // F9: only working-state moves along the allowlist land here.
+    // Completed, cancelled, archived, no-show, and paused each have a
+    // dedicated endpoint with its gate; the refusal names it. The old
+    // dropdown archive override (D-145) and cancel mirror are retired
+    // with this: cancelSession below carries the mirror, the notices,
+    // and the D-2066 payable void.
+    const currentStatus = sessionCheck.rows[0].status;
+    const statusRefusal = sessionStatusPatchRefusal(currentStatus, status);
+    if (statusRefusal) {
+      return res.status(statusRefusal.status).json(statusRefusal.body);
+    }
+    const statusChanged = Boolean(status) && status !== currentStatus;
+    if (statusChanged) {
       updates.push(`status = $${paramIndex}`);
       values.push(status);
       paramIndex++;
-      // Group 10 item 545: archiving from the admin status dropdown
-      // stamps the same bookkeeping as the archive endpoint (the
-      // item-519 cancelled mirror), so the two paths cannot diverge.
-      // Leaving 'archived' clears it. The dropdown is an admin
-      // override and does not enforce the closeout gate; the
-      // canonical archive path is the archive endpoint.
-      const currentStatus = sessionCheck.rows[0].status;
-      if (status === 'archived' && currentStatus !== 'archived') {
-        updates.push(`archived_at = NOW()`);
-        updates.push(`archived_by = $${paramIndex}`);
-        values.push(req.user.id);
-        paramIndex++;
-        updates.push(`status_before_archive = $${paramIndex}`);
-        values.push(currentStatus);
-        paramIndex++;
-      }
-      if (status !== 'archived' && currentStatus === 'archived') {
-        updates.push(`archived_at = NULL`);
-        updates.push(`archived_by = NULL`);
-        updates.push(`status_before_archive = NULL`);
-      }
     }
 
     if (consultant_assigned_id !== undefined) {
+      // F1b (2026-12-12 audit): this accepted any consultant_assigned_id
+      // with no eligibility check (and the UI fed it the legacy BIGINT
+      // consultants.id, which 500s against the UUID column). Clearing
+      // the assignment stays allowed; a new assignee must be a UUID
+      // user id passing the shared eligibility gate.
+      if (consultant_assigned_id !== null && consultant_assigned_id !== '') {
+        if (!isUuid(consultant_assigned_id)) {
+          return res.status(400).json({
+            error: 'consultant_assigned_id must be the consultant user id.',
+            code: 'invalid_consultant_assigned_id',
+          });
+        }
+        const eligibility = await checkConsultantEligibility(db, consultant_assigned_id);
+        if (!eligibility.eligible) {
+          return res.status(409).json({
+            error: 'This consultant is not eligible for a new assignment.',
+            code: eligibility.code,
+          });
+        }
+      }
       updates.push(`consultant_assigned_id = $${paramIndex}`);
-      values.push(consultant_assigned_id);
+      values.push(consultant_assigned_id || null);
       paramIndex++;
 
       // Fetch consultant user data for email
@@ -517,84 +585,20 @@ exports.updateSessionDetails = async (req, res) => {
 
     const result = await db.query(query, values);
 
-    // Group 10 item 519: cancelling from the admin status dropdown must
-    // move the scheduled row too, or the portal keeps showing a phantom
-    // confirmed booking (audit G10-4). The dedicated cancel endpoint
-    // records the reason and refund request; this mirror keeps the two
-    // statuses from diverging when an admin uses the dropdown instead.
-    //
-    // G10-4 residual (Dec 6 Slice C): the mirror used to be silent — no
-    // notification and no refund_requested on record. It now records the
-    // reason + refund request on the scheduled row and notifies both
-    // parties (in-app + email), exactly as the unified cancel endpoint
-    // does. The unified endpoint stays the preferred path when a
-    // scheduled row exists (the admin UI routes there); this mirror is
-    // the fallback for sessions with no appointment row. Notifications
-    // are best-effort and never fail the status write.
-    if (status === 'cancelled' && sessionCheck.rows[0].status !== 'cancelled') {
-      const { reason, refund_requested } = req.body || {};
-      const mirror = await db.query(
-        `UPDATE consulting_sessions_scheduled
-            SET status = 'cancelled', cancellation_reason = $1, refund_requested = $2,
-                cancelled_by = $3, cancelled_at = NOW(), updated_at = NOW()
-          WHERE session_id = $4 AND status IN ('pending_confirmation', 'confirmed')
-          RETURNING id`,
-        [reason?.trim() || null, refund_requested === true, req.user.id, id],
-      );
-      const scheduledId = mirror.rows[0]?.id || null;
-      const prev = sessionCheck.rows[0];
-      const cancelData = {
-        session_id: id,
-        scheduled_session_id: scheduledId,
-        refund_requested: refund_requested === true,
-      };
-      const cancelKey = scheduledId || `session-${id}`;
-      try {
-        if (prev.user_id) {
-          await sendNotification({
-            userId: prev.user_id,
-            type: 'consulting_session_cancelled',
-            data: cancelData,
-            action_url: '/consulting/portal',
-            idempotencyKey: `consulting-session-cancelled:${cancelKey}:client`,
-          });
-        }
-        if (prev.consultant_assigned_id) {
-          await sendNotification({
-            userId: prev.consultant_assigned_id,
-            type: 'consulting_session_cancelled',
-            data: cancelData,
-            action_url: '/consulting/contractor-dashboard',
-            idempotencyKey: `consulting-session-cancelled:${cancelKey}:consultant`,
-          });
-        }
-      } catch (notifyErr) {
-        logger.warn('Failed to notify consulting session cancellation', { sessionId: id, error: notifyErr.message });
-      }
-      if (prev.email) {
-        await sendConsultingNotification({
-          to: prev.email,
-          subject: 'Your consulting session was cancelled',
-          title: 'Your consulting session was cancelled',
-          intro: `Hi ${prev.first_name || 'there'}, your consulting session was cancelled by an administrator.${refund_requested === true ? ' A refund was requested and will be reviewed.' : ' If you paid for this session, contact support about a refund.'}`,
-          logContext: { kind: 'consultant_session_cancelled', session_id: id },
-        });
-      }
-      if (prev.consultant_assigned_id) {
-        const consultantUser = await db.query(
-          'SELECT email, first_name FROM users WHERE id = $1',
-          [prev.consultant_assigned_id],
-        );
-        if (consultantUser.rows.length && consultantUser.rows[0].email) {
-          await sendConsultingNotification({
-            to: consultantUser.rows[0].email,
-            subject: 'A consulting session was cancelled',
-            title: 'A consulting session was cancelled',
-            intro: `Hi ${consultantUser.rows[0].first_name || 'there'}, a consulting session assigned to you was cancelled by an administrator.`,
-            logContext: { kind: 'consultant_session_cancelled', session_id: id },
-          });
-        }
-      }
+    // F9: every status move through this PATCH is audited with its
+    // before and after, so a working-state change is never silent.
+    if (statusChanged) {
+      await logAdminAction({
+        adminId: req.user?.id,
+        action: 'consulting_session_status_updated',
+        targetType: 'consulting_session',
+        targetId: String(id),
+        description: `Consulting session ${id} status ${currentStatus} to ${status}`,
+        before: { status: currentStatus },
+        after: { status },
+        req,
+        throwOnError: true,
+      });
     }
 
     logger.info('Consulting session updated', {
@@ -611,6 +615,162 @@ exports.updateSessionDetails = async (req, res) => {
 };
 
 /**
+ * Cancel a consulting session as an admin.
+ * POST /api/consulting/admin/sessions/:id/cancel
+ *
+ * F9/D-2066: the dedicated cancellation path the status PATCH now
+ * refuses to impersonate. One transaction locks the session, moves
+ * both rows, withdraws open reschedule proposals, voids or flags the
+ * session payable, and writes the audit row. A completed session may
+ * be cancelled as a correction, which is exactly when the payable
+ * void matters; cancelled, archived, and no-show sessions refuse.
+ * The unified scheduling cancel stays the party-facing path when an
+ * appointment row exists; this endpoint also covers sessions with no
+ * appointment row, which previously fell back to the status PATCH.
+ */
+exports.cancelSession = async (req, res) => {
+  const { id } = req.params;
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) : null;
+  const refundRequested = req.body?.refund_requested === true;
+  try {
+    const outcome = await withTransaction(db, async (client) => {
+      const { rows } = await client.query(
+        `SELECT id, status, user_id, email, first_name, consultant_assigned_id
+           FROM consulting_sessions WHERE id = $1 FOR UPDATE`,
+        [id]
+      );
+      const session = rows[0];
+      if (!session) return { status: 404, body: { error: 'Session not found' } };
+      if (session.status === 'cancelled') {
+        return { status: 409, body: { error: 'The session is already cancelled', code: 'already_cancelled' } };
+      }
+      if (session.status === 'archived') {
+        return { status: 409, body: { error: 'The engagement is archived. Unarchive it before cancelling.', code: 'engagement_archived' } };
+      }
+      if (session.status === 'no_show') {
+        return { status: 409, body: { error: 'A no-show session cannot be cancelled.', code: 'invalid_status_transition' } };
+      }
+      const { rows: updatedRows } = await client.query(
+        `UPDATE consulting_sessions
+            SET status = 'cancelled', paused_at = NULL, paused_by = NULL,
+                pause_reason = NULL, status_before_pause = NULL, updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [id]
+      );
+      const mirror = await client.query(
+        `UPDATE consulting_sessions_scheduled
+            SET status = 'cancelled', cancellation_reason = $1, refund_requested = $2,
+                cancelled_by = $3, cancelled_at = NOW(), updated_at = NOW()
+          WHERE session_id = $4 AND status <> 'cancelled'
+          RETURNING id`,
+        [reason, refundRequested, req.user.id, id]
+      );
+      await client.query(
+        `UPDATE consulting_session_reschedules
+            SET status = 'withdrawn', decided_by = $1, decided_at = NOW(),
+                decision_reason = 'Session cancelled', updated_at = NOW()
+          WHERE scheduled_session_id IN (
+                  SELECT id FROM consulting_sessions_scheduled WHERE session_id = $2)
+            AND status = 'proposed'`,
+        [req.user.id, id]
+      );
+      const payoutOutcome = await applyCancellationToSessionPayout(client, {
+        sessionId: id,
+        actorUserId: req.user.id,
+        reason: reason || 'session_cancelled',
+      });
+      await logAdminAction({
+        adminId: req.user?.id,
+        action: 'consulting_session_cancelled',
+        targetType: 'consulting_session',
+        targetId: String(id),
+        description: `Consulting session ${id} cancelled from ${session.status}`,
+        before: { status: session.status },
+        after: {
+          status: 'cancelled',
+          reason,
+          refund_requested: refundRequested,
+          session_payout_action: payoutOutcome.action,
+          session_payout_id: payoutOutcome.payout?.id || null,
+        },
+        req,
+        client,
+      });
+      return {
+        status: 200,
+        body: {
+          ...updatedRows[0],
+          scheduled_session_id: mirror.rows[0]?.id || null,
+          session_payout_action: payoutOutcome.action,
+        },
+        session,
+        scheduledId: mirror.rows[0]?.id || null,
+      };
+    }, 'admin_cancel_consulting_session');
+    if (outcome.status !== 200) return res.status(outcome.status).json(outcome.body);
+
+    // Notices are best-effort after commit and never unwind the cancel.
+    const prev = outcome.session;
+    const cancelData = {
+      session_id: id,
+      scheduled_session_id: outcome.scheduledId,
+      refund_requested: refundRequested,
+    };
+    const cancelKey = outcome.scheduledId || `session-${id}`;
+    try {
+      if (prev.user_id) {
+        await sendNotification({
+          userId: prev.user_id,
+          type: 'consulting_session_cancelled',
+          data: cancelData,
+          action_url: '/consulting/portal',
+          idempotencyKey: `consulting-session-cancelled:${cancelKey}:client`,
+        });
+      }
+      if (prev.consultant_assigned_id) {
+        await sendNotification({
+          userId: prev.consultant_assigned_id,
+          type: 'consulting_session_cancelled',
+          data: cancelData,
+          action_url: '/consulting/contractor-dashboard',
+          idempotencyKey: `consulting-session-cancelled:${cancelKey}:consultant`,
+        });
+      }
+    } catch (notifyErr) {
+      logger.warn('Failed to notify consulting session cancellation', { sessionId: id, error: notifyErr.message });
+    }
+    if (prev.email) {
+      await sendConsultingNotification({
+        to: prev.email,
+        subject: 'Your consulting session was cancelled',
+        title: 'Your consulting session was cancelled',
+        intro: `Hi ${prev.first_name || 'there'}, your consulting session was cancelled by an administrator.${refundRequested ? ' A refund was requested and will be reviewed.' : ' If you paid for this session, contact support about a refund.'}`,
+        logContext: { kind: 'consultant_session_cancelled', session_id: id },
+      });
+    }
+    if (prev.consultant_assigned_id) {
+      const consultantUser = await db.query(
+        'SELECT email, first_name FROM users WHERE id = $1',
+        [prev.consultant_assigned_id],
+      );
+      if (consultantUser.rows.length && consultantUser.rows[0].email) {
+        await sendConsultingNotification({
+          to: consultantUser.rows[0].email,
+          subject: 'A consulting session was cancelled',
+          title: 'A consulting session was cancelled',
+          intro: `Hi ${consultantUser.rows[0].first_name || 'there'}, a consulting session assigned to you was cancelled by an administrator.`,
+          logContext: { kind: 'consultant_session_cancelled', session_id: id },
+        });
+      }
+    }
+    return res.json(outcome.body);
+  } catch (err) {
+    logger.error('Error cancelling consulting session', { sessionId: id, err });
+    return res.status(500).json({ error: 'Failed to cancel session' });
+  }
+};
+
+/**
  * Mark a scheduled consulting session as completed
  * PATCH /api/consulting/admin/sessions/:sessionId/complete
  */
@@ -618,97 +778,120 @@ exports.completeSession = async (req, res) => {
   const { sessionId } = req.params;
 
   try {
-    // ADM-012/013: the canonical status lives on consulting_sessions. A
-    // consulting_sessions_scheduled row only exists for scheduler-created
-    // sessions, so it cannot be a precondition — and the mirror table must
-    // not be the only thing updated.
-    const existing = await db.query(
-      'SELECT id, status, consultant_assigned_id FROM consulting_sessions WHERE id = $1',
-      [sessionId]
-    );
-    if (existing.rows.length === 0) {
-      return res.status(404).json({ error: 'Session not found' });
-    }
-
-    // Group 10 item 535: a paused engagement cannot be completed without
-    // resuming first; resume restores the pre-pause status.
-    if (existing.rows[0].status === 'paused') {
-      return res.status(409).json({ error: 'engagement_paused', message: 'The engagement is paused. Resume it before completing.' });
-    }
-
-    // Group 10 item 520: an admin cannot complete a session whose
-    // scheduled start is still in the future. A session with no scheduled
-    // row keeps the previous behavior, and the pending_confirmation
-    // sentinel (1970-01-01) is always in the past, so it never blocks.
-    const scheduled = await db.query(
-      `SELECT scheduled_date, scheduled_time, timezone, status
-         FROM consulting_sessions_scheduled WHERE session_id = $1`,
-      [sessionId],
-    );
-    if (scheduled.rows.length > 0 && scheduled.rows[0].status === 'confirmed') {
-      const row = scheduled.rows[0];
-      const start = sessionStartInstant(
-        row.scheduled_date instanceof Date ? row.scheduled_date.toISOString().slice(0, 10) : row.scheduled_date,
-        row.scheduled_time,
-        row.timezone,
+    // F9/B-3: the whole completion runs in one transaction under the
+    // session row lock. The status guard, the start-time check, and
+    // the deliverable checklist are all re-read inside it, so a
+    // concurrent cancel, archive, or new milestone cannot slip between
+    // the check and the write, and a cancelled, archived, no-show, or
+    // already-completed session can never be resurrected into a
+    // payable. ADM-012/013: the canonical status lives on
+    // consulting_sessions; a scheduled row only exists for
+    // scheduler-created sessions, so it cannot be a precondition.
+    const outcome = await withTransaction(db, async (client) => {
+      const existing = await client.query(
+        'SELECT id, status, consultant_assigned_id FROM consulting_sessions WHERE id = $1 FOR UPDATE',
+        [sessionId]
       );
-      if (start > new Date()) {
-        return res.status(409).json({ error: 'session_not_started', message: 'The session has not started yet.' });
+      if (existing.rows.length === 0) {
+        return { status: 404, body: { error: 'Session not found' } };
       }
-    }
+      const currentStatus = existing.rows[0].status;
 
-    // Group 10 item 541/542 (G10-16): closeout confirmation is gated on
-    // the final deliverable checklist, but admin completeSession was not —
-    // one click marked the session completed with work still outstanding,
-    // and the feedback cron then asked the client to rate work never
-    // delivered. Mirror the checklist's two deliverable keys here
-    // (all_drafts_delivered + all_milestones_accepted, computed exactly
-    // as computeChecklist does in consultantCloseoutController): a
-    // pending/in_progress milestone is undelivered, and only 'accepted'
-    // counts as accepted. A session with no milestones passes vacuously,
-    // the same as the checklist.
-    const { rows: deliverables } = await db.query(
-      'SELECT status FROM consulting_deliverables WHERE session_id = $1',
-      [sessionId],
-    );
-    const total = deliverables.length;
-    const undelivered = deliverables.filter(
-      (d) => d.status === 'pending' || d.status === 'in_progress',
-    ).length;
-    const accepted = deliverables.filter((d) => d.status === 'accepted').length;
-    const unmet = [];
-    if (undelivered !== 0) unmet.push('all_drafts_delivered');
-    if (accepted !== total) unmet.push('all_milestones_accepted');
-    if (unmet.length > 0) {
-      return res.status(409).json({
-        error: 'The final deliverable checklist is not complete',
-        code: 'checklist_incomplete',
-        unmet,
-      });
-    }
+      // Group 10 item 535: a paused engagement cannot be completed
+      // without resuming first; resume restores the pre-pause status.
+      if (currentStatus === 'paused') {
+        return { status: 409, body: { error: 'engagement_paused', message: 'The engagement is paused. Resume it before completing.' } };
+      }
+      if (!COMPLETABLE_SESSION_STATUSES.includes(currentStatus)) {
+        return {
+          status: 409,
+          body: {
+            error: `A ${currentStatus} session cannot be completed.`,
+            code: 'session_not_completable',
+            status: currentStatus,
+          },
+        };
+      }
 
-    // G10-1 manual settlement leg (D-1449): completion and the payable
-    // commit atomically. The session is never completed without its leg
-    // and a leg is never created without the completion; the payable
-    // itself moves nothing (no sweeper, no rail attempt) until an admin
-    // marks it paid under the two-approver discipline. createPayout
-    // returns null when there is nothing to pay (no consultant assigned,
-    // no completed payment, non-positive share) — fail closed, no row.
-    const { session, sessionPayout } = await withTransaction(db, async (client) => {
-      // Mark session as completed
+      // Group 10 item 520: an admin cannot complete a session whose
+      // scheduled start is still in the future. A session with no
+      // scheduled row keeps the previous behavior, and the
+      // pending_confirmation sentinel (1970-01-01) is always in the
+      // past, so it never blocks.
+      const scheduled = await client.query(
+        `SELECT scheduled_date, scheduled_time, timezone, status
+           FROM consulting_sessions_scheduled WHERE session_id = $1`,
+        [sessionId],
+      );
+      if (scheduled.rows.length > 0 && scheduled.rows[0].status === 'confirmed') {
+        const row = scheduled.rows[0];
+        const start = sessionStartInstant(
+          row.scheduled_date instanceof Date ? row.scheduled_date.toISOString().slice(0, 10) : row.scheduled_date,
+          row.scheduled_time,
+          row.timezone,
+        );
+        if (start > new Date()) {
+          return { status: 409, body: { error: 'session_not_started', message: 'The session has not started yet.' } };
+        }
+      }
+
+      // Group 10 item 541/542 (G10-16): mirror the closeout checklist's
+      // two deliverable keys (all_drafts_delivered +
+      // all_milestones_accepted, computed exactly as computeChecklist
+      // does in consultantCloseoutController): a pending/in_progress
+      // milestone is undelivered, and only 'accepted' counts as
+      // accepted. A session with no milestones passes, the same as
+      // the checklist, whose detail reads "No milestones on this
+      // engagement" with both keys met; that is the decided checklist
+      // semantics, not a gap to invent policy over.
+      const { rows: deliverables } = await client.query(
+        'SELECT status FROM consulting_deliverables WHERE session_id = $1',
+        [sessionId],
+      );
+      const total = deliverables.length;
+      const undelivered = deliverables.filter(
+        (d) => d.status === 'pending' || d.status === 'in_progress',
+      ).length;
+      const accepted = deliverables.filter((d) => d.status === 'accepted').length;
+      const unmet = [];
+      if (undelivered !== 0) unmet.push('all_drafts_delivered');
+      if (accepted !== total) unmet.push('all_milestones_accepted');
+      if (unmet.length > 0) {
+        return {
+          status: 409,
+          body: {
+            error: 'The final deliverable checklist is not complete',
+            code: 'checklist_incomplete',
+            unmet,
+          },
+        };
+      }
+
+      // G10-1 manual settlement leg (D-1449): completion and the
+      // payable commit atomically. The payable itself moves nothing
+      // until an admin marks it paid under the two-approver
+      // discipline. createPayout returns null when there is nothing
+      // to pay (no consultant assigned, no completed payment,
+      // non-positive share): fail closed, no row.
       const result = await client.query(
         `UPDATE consulting_sessions
          SET status = 'completed', updated_at = NOW()
-         WHERE id = $1
+         WHERE id = $1 AND status = $2
          RETURNING *`,
-        [sessionId]
+        [sessionId, currentStatus]
       );
+      if (result.rows.length === 0) {
+        return {
+          status: 409,
+          body: { error: 'The session changed state while completing. Reload and retry.', code: 'session_not_completable' },
+        };
+      }
 
       // Keep the scheduler mirror row consistent when one exists.
       await client.query(
         `UPDATE consulting_sessions_scheduled
          SET status = 'completed', updated_at = NOW()
-         WHERE session_id = $1`,
+         WHERE session_id = $1 AND status IN ('pending_confirmation', 'confirmed')`,
         [sessionId]
       );
 
@@ -716,8 +899,11 @@ exports.completeSession = async (req, res) => {
         session: existing.rows[0],
         adminUserId: req.user?.id || null,
       });
-      return { session: result.rows[0], sessionPayout: payout };
-    });
+      return { status: 200, session: result.rows[0], sessionPayout: payout };
+    }, 'complete_consulting_session');
+
+    if (outcome.status !== 200) return res.status(outcome.status).json(outcome.body);
+    const { session, sessionPayout } = outcome;
 
     logger.info('Consulting session marked as completed', {
       adminId: req.user?.id,
@@ -759,23 +945,47 @@ exports.markNoShow = async (req, res) => {
     if (existing.rows[0].status === 'paused') {
       return res.status(409).json({ error: 'engagement_paused', message: 'The engagement is paused. Resume it before marking a no-show.' });
     }
+    // F9: no-show is terminal, so only a working-state session can
+    // land there. A completed session keeps its payout leg; a
+    // cancelled or archived one stays as recorded.
+    if (!COMPLETABLE_SESSION_STATUSES.includes(existing.rows[0].status)) {
+      return res.status(409).json({
+        error: `A ${existing.rows[0].status} session cannot be marked no-show.`,
+        code: 'invalid_status_transition',
+        status: existing.rows[0].status,
+      });
+    }
 
     // Mark session as no-show
     const result = await db.query(
       `UPDATE consulting_sessions
        SET status = 'no_show', updated_at = NOW()
-       WHERE id = $1
+       WHERE id = $1 AND status = $2
        RETURNING *`,
-      [sessionId]
+      [sessionId, existing.rows[0].status]
     );
+    if (result.rows.length === 0) {
+      return res.status(409).json({ error: 'The session changed state. Reload and retry.', code: 'invalid_status_transition' });
+    }
 
     // Keep the scheduler mirror row consistent when one exists.
     await db.query(
       `UPDATE consulting_sessions_scheduled
        SET status = 'no_show', updated_at = NOW()
-       WHERE session_id = $1`,
+       WHERE session_id = $1 AND status IN ('pending_confirmation', 'confirmed')`,
       [sessionId]
     );
+
+    await logAdminAction({
+      adminId: req.user?.id,
+      action: 'consulting_session_no_show',
+      targetType: 'consulting_session',
+      targetId: String(sessionId),
+      before: { status: existing.rows[0].status },
+      after: { status: 'no_show' },
+      req,
+      throwOnError: true,
+    });
 
     logger.info('Consulting session marked as no-show', {
       adminId: req.user?.id,
@@ -813,20 +1023,17 @@ exports.createSessionManually = async (req, res) => {
     // BIGINT consulting_sessions.consultant_id column, not the UUID
     // consultant_assigned_id).
     if (consultant_id) {
-      const consultantRow = await db.query(
-        `SELECT c.id
-           FROM consultants c
-           JOIN users u ON u.id = c.user_id
-          WHERE c.id = $1
-            AND c.status = 'active'
-            AND u.deleted_at IS NULL
-            AND u.is_active = TRUE
-            AND u.email_verified = TRUE
-            AND u.onboarding_completed = TRUE`,
-        [consultant_id]
-      );
-      if (!consultantRow.rows.length) {
-        return res.status(400).json({ error: 'Invalid consultant_id: no such consultant.' });
+      // F1b: the legacy row alone is not eligibility; the consultant
+      // must pass the shared gate before a session is created for them.
+      const eligibility = await checkLegacyConsultantEligibility(db, consultant_id);
+      if (!eligibility.eligible) {
+        if (eligibility.code === 'consultant_not_found') {
+          return res.status(400).json({ error: 'Invalid consultant_id: no such consultant.' });
+        }
+        return res.status(409).json({
+          error: 'This consultant is not eligible for a new assignment.',
+          code: eligibility.code,
+        });
       }
     }
     const result = await db.query(
@@ -878,6 +1085,13 @@ exports.updateRequestStatusById = async (req, res) => {
       return res.status(404).json({ error: 'Request not found' });
     }
     const previousStatus = existing[0].status;
+    // F9: same allowlist as updateSessionDetails. Completed,
+    // cancelled, and archived used to land here with no gate at all;
+    // they move only through their dedicated endpoints now.
+    const statusRefusal = sessionStatusPatchRefusal(previousStatus, status);
+    if (statusRefusal) {
+      return res.status(statusRefusal.status).json(statusRefusal.body);
+    }
     const scheduledDate = scheduled_at ? new Date(scheduled_at) : null;
     if (scheduled_at && Number.isNaN(scheduledDate.getTime())) {
       return res.status(400).json({ error: 'scheduled_at must be a valid date' });
@@ -892,25 +1106,22 @@ exports.updateRequestStatusById = async (req, res) => {
     // ADM-011: body consultant_id is the consultants-table BIGINT id — it must
     // go into the BIGINT consultant_id column, not the UUID consultant_assigned_id.
     if (consultant_id) {
-      const consultantRow = await db.query(
-        `SELECT c.id, c.user_id
-           FROM consultants c
-           JOIN users u ON u.id = c.user_id
-          WHERE c.id = $1
-            AND c.status = 'active'
-            AND u.deleted_at IS NULL
-            AND u.is_active = TRUE
-            AND u.email_verified = TRUE
-            AND u.onboarding_completed = TRUE`,
-        [consultant_id]
-      );
-      if (!consultantRow.rows.length) {
-        return res.status(400).json({ error: 'Invalid consultant_id: no such consultant.' });
+      // F1b: same shared eligibility gate as every assignment write;
+      // the legacy row alone never assigns.
+      const eligibility = await checkLegacyConsultantEligibility(db, consultant_id);
+      if (!eligibility.eligible) {
+        if (eligibility.code === 'consultant_not_found') {
+          return res.status(400).json({ error: 'Invalid consultant_id: no such consultant.' });
+        }
+        return res.status(409).json({
+          error: 'This consultant is not eligible for a new assignment.',
+          code: eligibility.code,
+        });
       }
       updates.push(`consultant_id = $${idx++}`); values.push(consultant_id);
       // consulting_sessions keeps the legacy BIGINT consultant_id while the
       // scheduler mirror uses the assigned consultant's UUID.
-      existing[0].consultant_assigned_id = consultantRow.rows[0].user_id || null;
+      existing[0].consultant_assigned_id = eligibility.legacy.user_id || null;
     }
 
     values.push(id);
@@ -1111,6 +1322,23 @@ exports.listPayments = async (req, res) => {
 // audit rolls the mark-paid back instead of being warned away.
 const INVOICE_PAID_METHODS = new Set(['bank_transfer', 'check', 'cash', 'card_terminal', 'other']);
 
+// D-2066: nobody approves or marks paid money that pays themselves.
+// For an invoice, the interested party is the consultant assigned to
+// its session: marking the invoice paid conjures the completed payment
+// their session payout is computed from. Returns that consultant's
+// user id, or null when the invoice has no session consultant.
+async function invoiceSessionConsultantId(client, invoice) {
+  if (!invoice?.session_scheduled_id) return null;
+  const { rows } = await client.query(
+    `SELECT COALESCE(css.consultant_assigned_id, cs.consultant_assigned_id) AS consultant_assigned_id
+       FROM consulting_sessions_scheduled css
+       LEFT JOIN consulting_sessions cs ON cs.id = css.session_id
+      WHERE css.id = $1`,
+    [invoice.session_scheduled_id]
+  );
+  return rows[0]?.consultant_assigned_id || null;
+}
+
 /**
  * Record one admin's approval of a mark-paid. The first call records the
  * first approver; the second must be a different admin and completes the
@@ -1127,7 +1355,7 @@ exports.approveMarkPaid = async (req, res) => {
     client = await db.connect();
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `SELECT id, status, mark_paid_first_approver, mark_paid_second_approver
+      `SELECT id, status, mark_paid_first_approver, mark_paid_second_approver, session_scheduled_id
        FROM consulting_invoices WHERE id = $1 FOR UPDATE`,
       [invoiceId]
     );
@@ -1136,6 +1364,10 @@ exports.approveMarkPaid = async (req, res) => {
       return res.status(404).json({ error: 'Invoice not found' });
     }
     const invoice = rows[0];
+    if (String(await invoiceSessionConsultantId(client, invoice)) === String(adminId)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'You cannot approve a mark-paid for your own session.', code: 'self_approval_forbidden' });
+    }
     if (!['sent', 'overdue'].includes(invoice.status)) {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: `Invoice is ${invoice.status}`, code: 'invalid_invoice_status', status: invoice.status });
@@ -1199,13 +1431,25 @@ exports.markInvoicePaid = async (req, res) => {
          AND mark_paid_first_approver IS NOT NULL
          AND mark_paid_second_approver IS NOT NULL
          AND mark_paid_first_approver <> mark_paid_second_approver
+         AND NOT EXISTS (
+           SELECT 1 FROM consulting_sessions_scheduled css
+           LEFT JOIN consulting_sessions cs ON cs.id = css.session_id
+           WHERE css.id = consulting_invoices.session_scheduled_id
+             AND COALESCE(css.consultant_assigned_id, cs.consultant_assigned_id)
+                 IN ($4, mark_paid_first_approver, mark_paid_second_approver)
+         )
        RETURNING *`,
       [invoiceId, method, reference, req.user?.id || null]
     );
     if (!rows.length) {
       await client.query('ROLLBACK');
-      const { rows: cur } = await db.query('SELECT status, mark_paid_first_approver, mark_paid_second_approver FROM consulting_invoices WHERE id = $1', [invoiceId]);
+      const { rows: cur } = await db.query('SELECT status, mark_paid_first_approver, mark_paid_second_approver, session_scheduled_id FROM consulting_invoices WHERE id = $1', [invoiceId]);
       if (!cur.length) return res.status(404).json({ error: 'Invoice not found' });
+      const invoiceConsultantId = await invoiceSessionConsultantId(db, cur[0]);
+      if (invoiceConsultantId && [req.user?.id, cur[0].mark_paid_first_approver, cur[0].mark_paid_second_approver]
+        .some((actorId) => String(actorId) === String(invoiceConsultantId))) {
+        return res.status(409).json({ error: 'You cannot mark paid an invoice for your own session, and neither approver may be the session consultant.', code: 'self_approval_forbidden' });
+      }
       if (['sent', 'overdue'].includes(cur[0].status)) {
         const approvals = (cur[0].mark_paid_first_approver ? 1 : 0) + (cur[0].mark_paid_second_approver ? 1 : 0);
         return res.status(409).json({ error: 'Two distinct admins must approve this mark-paid first', code: 'mark_paid_not_approved', approvals });
@@ -1350,8 +1594,7 @@ exports.approveSessionPayoutMarkPaid = async (req, res) => {
     client = await db.connect();
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `SELECT id, status, mark_paid_first_approver, mark_paid_second_approver
-       FROM consulting_session_payouts WHERE id = $1 FOR UPDATE`,
+      `SELECT * FROM consulting_session_payouts WHERE id = $1 FOR UPDATE`,
       [payoutId]
     );
     if (!rows.length) {
@@ -1362,6 +1605,18 @@ exports.approveSessionPayoutMarkPaid = async (req, res) => {
     if (payout.status !== 'pending') {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: `Session payout is ${payout.status}`, code: 'invalid_payout_status', status: payout.status });
+    }
+    // D-2066: the recipient never approves their own payout, and the
+    // session, payment, and refund-review state are rechecked here so
+    // an approval cannot be banked against a refunded payment.
+    if (String(payout.consultant_user_id) === String(adminId)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'You cannot approve your own payout.', code: 'self_approval_forbidden' });
+    }
+    const approveBlock = await payoutPayabilityBlock(client, payout);
+    if (approveBlock) {
+      await client.query('ROLLBACK');
+      return res.status(409).json(approveBlock);
     }
     if (payout.mark_paid_first_approver && payout.mark_paid_second_approver) {
       await client.query('ROLLBACK');
@@ -1424,6 +1679,34 @@ exports.markSessionPayoutPaid = async (req, res) => {
   try {
     client = await db.connect();
     await client.query('BEGIN');
+    // D-2066: lock and recheck before settling. The recipient cannot
+    // mark their own payout paid, neither approver may be the
+    // recipient (approvals banked before this rule do not count), and
+    // the session, linked payment, and refund-review state must still
+    // allow settlement. The UPDATE predicate repeats the approver
+    // rules so the write itself fails closed.
+    const { rows: lockedRows } = await client.query(
+      `SELECT * FROM consulting_session_payouts WHERE id = $1 FOR UPDATE`,
+      [payoutId]
+    );
+    if (!lockedRows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Session payout not found' });
+    }
+    const locked = lockedRows[0];
+    if (locked.status === 'pending') {
+      if (String(locked.consultant_user_id) === String(req.user?.id)
+        || String(locked.mark_paid_first_approver) === String(locked.consultant_user_id)
+        || String(locked.mark_paid_second_approver) === String(locked.consultant_user_id)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'You cannot mark your own payout paid, and neither approver may be the recipient.', code: 'self_approval_forbidden' });
+      }
+      const markBlock = await payoutPayabilityBlock(client, locked);
+      if (markBlock) {
+        await client.query('ROLLBACK');
+        return res.status(409).json(markBlock);
+      }
+    }
     const { rows } = await client.query(
       `UPDATE consulting_session_payouts
        SET status = 'paid', paid_at = NOW(), paid_method = $2, paid_reference = $3, paid_by = $4, updated_at = NOW()
@@ -1431,6 +1714,10 @@ exports.markSessionPayoutPaid = async (req, res) => {
          AND mark_paid_first_approver IS NOT NULL
          AND mark_paid_second_approver IS NOT NULL
          AND mark_paid_first_approver <> mark_paid_second_approver
+         AND mark_paid_first_approver <> consultant_user_id
+         AND mark_paid_second_approver <> consultant_user_id
+         AND $4 <> consultant_user_id
+         AND refund_review_required_at IS NULL
        RETURNING *`,
       [payoutId, method, reference, req.user?.id || null]
     );
@@ -1465,6 +1752,220 @@ exports.markSessionPayoutPaid = async (req, res) => {
   }
 };
 
+/**
+ * Send a draft invoice (B-1). An additional-fee draft is linked to its
+ * engagement's scheduled row and restored to the fee's agreed currency
+ * (legacy drafts were labelled with the column default) in the same
+ * transaction, so the two-approver mark-paid settles it into
+ * consulting_payments. A fee invoice whose engagement has no scheduled
+ * row fails closed: sending it unlinked would collect money that can
+ * never enter earnings. Non-fee drafts simply send.
+ * POST /api/consulting/admin/invoices/:invoiceId/send
+ */
+exports.sendDraftInvoice = async (req, res) => {
+  const invoiceId = Number(req.params.invoiceId);
+  if (!Number.isInteger(invoiceId) || invoiceId <= 0) return res.status(400).json({ error: 'Invalid invoice id' });
+  let client;
+  try {
+    client = await db.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT * FROM consulting_invoices WHERE id = $1 FOR UPDATE`,
+      [invoiceId]
+    );
+    if (!rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+    const invoice = rows[0];
+    if (invoice.status !== 'draft') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: `Invoice is ${invoice.status}`, code: 'invalid_invoice_status', status: invoice.status });
+    }
+    const { rows: feeRows } = await client.query(
+      `SELECT cr.session_id, cr.currency, css.id AS scheduled_id
+         FROM consulting_change_requests cr
+         LEFT JOIN consulting_sessions_scheduled css ON css.session_id = cr.session_id
+        WHERE cr.invoice_id = $1 AND cr.request_type = 'additional_fee'
+        LIMIT 1`,
+      [invoiceId]
+    );
+    const fee = feeRows[0] || null;
+    let scheduledId = invoice.session_scheduled_id || null;
+    let currency = String(invoice.currency || BASE_CURRENCY).trim().toUpperCase();
+    if (fee) {
+      if (!fee.scheduled_id && !scheduledId) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'This additional-fee invoice cannot be sent until the engagement is scheduled, so the payment can settle to the consultant.',
+          code: 'invoice_session_not_scheduled',
+          sessionId: fee.session_id == null ? null : String(fee.session_id),
+        });
+      }
+      scheduledId = scheduledId || fee.scheduled_id;
+      currency = String(fee.currency || currency).trim().toUpperCase();
+      if (!isChargeableCurrency(currency) || chargeAmountError(invoice.amount_cents, currency)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'This fee cannot be invoiced in its currency', code: 'invalid_currency' });
+      }
+    }
+    const { rows: updated } = await client.query(
+      `UPDATE consulting_invoices
+          SET status = 'sent', session_scheduled_id = $2, currency = $3, updated_at = NOW()
+        WHERE id = $1 AND status = 'draft'
+        RETURNING *`,
+      [invoiceId, scheduledId, currency]
+    );
+    if (!updated.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Invoice is no longer a draft', code: 'invalid_invoice_status' });
+    }
+    await logAdminAction({
+      adminId: req.user?.id,
+      action: 'consulting_invoice_sent',
+      targetType: 'consulting_invoice',
+      targetId: String(invoiceId),
+      req, client,
+      before: { status: 'draft', currency: invoice.currency, session_scheduled_id: invoice.session_scheduled_id || null },
+      after: { status: 'sent', currency, session_scheduled_id: scheduledId },
+    });
+    await client.query('COMMIT');
+    return res.json(updated[0]);
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    logger.error('sendDraftInvoice error', { error: err.message });
+    return res.status(500).json({ error: 'Failed to send invoice' });
+  } finally {
+    if (client) client.release();
+  }
+};
+
+/**
+ * Void a pending session payout.
+ * POST /api/consulting/admin/session-payouts/:payoutId/void
+ *
+ * D-2066: the manual leg of the refund/cancel policy. A pending
+ * payable that should never settle (refunded client, cancelled
+ * session, wrong amount) is voided with a required reason and an
+ * audit row in the same transaction. A paid payable cannot be
+ * voided: settled money is flagged for review, never clawed back by
+ * a status flip. The recipient cannot void their own payable, so a
+ * consultant-admin cannot quietly erase the record.
+ */
+exports.voidSessionPayout = async (req, res) => {
+  const payoutId = String(req.params.payoutId || '');
+  const adminId = req.user?.id || null;
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) : '';
+  if (!payoutId) return res.status(400).json({ error: 'Invalid payout id' });
+  if (!adminId) return res.status(401).json({ error: 'Authentication required' });
+  if (!reason) return res.status(400).json({ error: 'A reason is required to void a payout', code: 'reason_required' });
+  try {
+    const outcome = await withTransaction(db, async (client) => {
+      const { rows } = await client.query(
+        `SELECT * FROM consulting_session_payouts WHERE id = $1 FOR UPDATE`,
+        [payoutId]
+      );
+      const payout = rows[0];
+      if (!payout) return { status: 404, body: { error: 'Session payout not found' } };
+      if (String(payout.consultant_user_id) === String(adminId)) {
+        return { status: 409, body: { error: 'You cannot void your own payout.', code: 'self_approval_forbidden' } };
+      }
+      if (payout.status !== 'pending') {
+        return {
+          status: 409,
+          body: {
+            error: `A ${payout.status} payout cannot be voided.`,
+            code: 'invalid_payout_status',
+            status: payout.status,
+          },
+        };
+      }
+      const { rows: voidedRows } = await client.query(
+        `UPDATE consulting_session_payouts
+            SET status = 'void', voided_by = $3, voided_at = NOW(),
+                void_reason = $2, refund_review_required_at = NULL,
+                refund_review_reason = NULL, updated_at = NOW()
+          WHERE id = $1 AND status = 'pending' RETURNING *`,
+        [payoutId, reason, adminId]
+      );
+      await logAdminAction({
+        adminId,
+        action: 'consulting_session_payout_voided',
+        targetType: 'consulting_session_payout',
+        targetId: String(payoutId),
+        description: `Voided session payout ${payoutId}: ${reason}`,
+        before: { status: 'pending', consultant_share_cents: payout.consultant_share_cents, currency_code: payout.currency_code },
+        after: { status: 'void', reason },
+        req,
+        client,
+      });
+      return { status: 200, body: voidedRows[0] };
+    }, 'void_consulting_session_payout');
+    return res.status(outcome.status).json(outcome.body);
+  } catch (err) {
+    logger.error('voidSessionPayout error', { error: err.message });
+    return res.status(500).json({ error: 'Failed to void session payout' });
+  }
+};
+
+/**
+ * Clear a refund-review hold or flag after admin review.
+ * POST /api/consulting/admin/session-payouts/:payoutId/clear-refund-review
+ *
+ * D-2066: a partial refund holds a pending payable and any refund
+ * flags a paid one. Clearing is the reviewed decision that the
+ * payable may settle (pending) or that the paid flag needs no further
+ * action; it takes a required reason, is audited, and the recipient
+ * cannot clear their own hold.
+ */
+exports.clearSessionPayoutRefundReview = async (req, res) => {
+  const payoutId = String(req.params.payoutId || '');
+  const adminId = req.user?.id || null;
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) : '';
+  if (!payoutId) return res.status(400).json({ error: 'Invalid payout id' });
+  if (!adminId) return res.status(401).json({ error: 'Authentication required' });
+  if (!reason) return res.status(400).json({ error: 'A reason is required to clear a refund review', code: 'reason_required' });
+  try {
+    const outcome = await withTransaction(db, async (client) => {
+      const { rows } = await client.query(
+        `SELECT * FROM consulting_session_payouts WHERE id = $1 FOR UPDATE`,
+        [payoutId]
+      );
+      const payout = rows[0];
+      if (!payout) return { status: 404, body: { error: 'Session payout not found' } };
+      if (String(payout.consultant_user_id) === String(adminId)) {
+        return { status: 409, body: { error: 'You cannot clear the refund review on your own payout.', code: 'self_approval_forbidden' } };
+      }
+      if (!payout.refund_review_required_at) {
+        return { status: 409, body: { error: 'This payout has no refund review outstanding.', code: 'no_refund_review' } };
+      }
+      const { rows: clearedRows } = await client.query(
+        `UPDATE consulting_session_payouts
+            SET refund_review_required_at = NULL, refund_review_reason = NULL,
+                updated_at = NOW()
+          WHERE id = $1 AND refund_review_required_at IS NOT NULL RETURNING *`,
+        [payoutId]
+      );
+      await logAdminAction({
+        adminId,
+        action: 'consulting_session_payout_refund_review_cleared',
+        targetType: 'consulting_session_payout',
+        targetId: String(payoutId),
+        description: `Cleared refund review on session payout ${payoutId}: ${reason}`,
+        before: { refund_review_reason: payout.refund_review_reason || null, status: payout.status },
+        after: { refund_review_required_at: null, reason },
+        req,
+        client,
+      });
+      return { status: 200, body: clearedRows[0] };
+    }, 'clear_consulting_session_payout_refund_review');
+    return res.status(outcome.status).json(outcome.body);
+  } catch (err) {
+    logger.error('clearSessionPayoutRefundReview error', { error: err.message });
+    return res.status(500).json({ error: 'Failed to clear refund review' });
+  }
+};
+
 exports.listInvoices = async (req, res) => {
   try {
     const result = await db.query(`
@@ -1472,11 +1973,17 @@ exports.listInvoices = async (req, res) => {
              COALESCE(ci.customer_name, TRIM(CONCAT(u.first_name, ' ', u.last_name))) AS client_name,
              COALESCE(ci.customer_email, u.email) AS client_email,
              pkg.name AS package_name,
-             COALESCE(ci.service_tier, pkg.tier) AS service_tier
+             COALESCE(ci.service_tier, pkg.tier) AS service_tier,
+             fee_cr.session_id AS fee_session_id,
+             (fee_sched.id IS NOT NULL) AS fee_session_scheduled
       FROM consulting_invoices ci
       LEFT JOIN consulting_purchases cp ON ci.purchase_id = cp.id
       LEFT JOIN users u ON ci.user_id = u.id
       LEFT JOIN consulting_packages pkg ON cp.package_id = pkg.id
+      LEFT JOIN consulting_change_requests fee_cr
+        ON fee_cr.invoice_id = ci.id AND fee_cr.request_type = 'additional_fee'
+      LEFT JOIN consulting_sessions_scheduled fee_sched
+        ON fee_sched.session_id = fee_cr.session_id
       ORDER BY ci.issued_date DESC, ci.id DESC
       LIMIT 200
     `);

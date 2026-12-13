@@ -284,6 +284,66 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     assert.equal(await page.locator('.ox-nav-mobile-mode').count(), 0);
     await waitExpanded(mobileToggle, 'false');
     assert.equal(await mobileToggle.getAttribute('aria-expanded'), 'false');
+    // Regression (Emile live, 2026-12-12): the account bottom sheet and
+    // the hamburger menu rendered full-viewport on desktop. The sheet
+    // class comes from the hamburger-mode avatar (1500px threshold), so
+    // sheet presentation is gated on the shared 1024px mobile breakpoint
+    // in CSS. At desktop widths both panels anchor narrow under the bar,
+    // including a sheet left open while the window widens to 1860px.
+    const shot = async name => {
+      if (!process.env.NAVBAR_SCREENSHOT_DIR) return;
+      fs.mkdirSync(process.env.NAVBAR_SCREENSHOT_DIR, { recursive: true });
+      await page.screenshot({ path: path.join(process.env.NAVBAR_SCREENSHOT_DIR, name) });
+    };
+    await page.evaluate(projection => window.configure({ scenario: 'customer', projection, language: 'en', theme: 'dark', userId: 7 }), projections.customer);
+    await page.setViewportSize({ width: 390, height: 850 });
+    await page.locator('.ox-nav-mobile-controls .ox-nav-avatar-btn').click();
+    await page.locator('.ox-acct-panel--sheet').waitFor();
+    await shot('account-sheet-390.png');
+    await page.setViewportSize({ width: 1860, height: 900 });
+    const widenedBox = await page.locator('.ox-acct-panel--sheet').boundingBox();
+    assert.ok(widenedBox.width <= 361, `sheet left open anchors narrow at 1860px, got ${widenedBox.width}`);
+    assert.ok(widenedBox.y < 200, 'widened panel anchors under the bar, not the viewport bottom');
+    assert.equal(await page.locator('.ox-acct-panel--sheet .ox-acct-grab').isVisible(), false, 'no drag handle on desktop');
+    await shot('account-anchored-1860.png');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.ox-nav-account-panel'));
+    // Desktop bar at 1860px: hamburger controls hidden, avatar panel narrow.
+    assert.equal(await page.locator('.ox-nav-mobile-controls').isVisible(), false, 'hamburger controls hidden at 1860px');
+    await page.locator('.ox-nav-desktop .ox-nav-avatar-btn').click();
+    await page.locator('.ox-nav-account-panel').waitFor();
+    const desktopBox = await page.locator('.ox-nav-account-panel').boundingBox();
+    assert.ok(desktopBox.width <= 361 && desktopBox.y < 200, 'desktop account panel is a narrow anchored dropdown');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.ox-nav-account-panel'));
+    // Hamburger mode on a desktop-width window (1240px, light theme):
+    // both the hamburger menu and the account panel anchor narrow.
+    await page.evaluate(projection => window.configure({ scenario: 'customer', projection, language: 'en', theme: 'light', userId: 8 }), projections.customer);
+    await page.setViewportSize({ width: 1240, height: 850 });
+    const hamburger = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
+    await hamburger.click(); await waitExpanded(hamburger, 'true');
+    const hamburgerBox = await page.locator('.ox-nav-mobile-menu').boundingBox();
+    assert.ok(hamburgerBox.width <= 361, `hamburger menu anchors narrow at 1240px, got ${hamburgerBox.width}`);
+    assert.ok(hamburgerBox.x + hamburgerBox.width <= 1240 && hamburgerBox.y < 200, 'hamburger panel under the bar end');
+    assert.ok(hamburgerBox.height < 850, 'hamburger panel is not full-viewport height');
+    assert.equal(await page.locator('.ox-acct-scrim').count(), 0, 'no account scrim behind the hamburger menu');
+    await shot('hamburger-anchored-1240-light.png');
+    await hamburger.click(); await waitExpanded(hamburger, 'false');
+    await page.locator('.ox-nav-mobile-controls .ox-nav-avatar-btn').click();
+    await page.locator('.ox-acct-panel--sheet').waitFor();
+    const anchoredBox = await page.locator('.ox-acct-panel--sheet').boundingBox();
+    assert.ok(anchoredBox.width <= 361 && anchoredBox.y < 200, 'account panel anchors narrow at 1240px');
+    assert.equal(await page.locator('.ox-acct-panel--sheet .ox-acct-grab').isVisible(), false, 'no drag handle at 1240px');
+    await shot('account-anchored-1240-light.png');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.ox-nav-account-panel'));
+    // True mobile keeps the full-width hamburger menu.
+    await page.setViewportSize({ width: 390, height: 850 });
+    await hamburger.click(); await waitExpanded(hamburger, 'true');
+    const mobileMenuBox = await page.locator('.ox-nav-mobile-menu').boundingBox();
+    assert.ok(mobileMenuBox.width > 340, 'mobile hamburger menu stays full width');
+    await shot('hamburger-mobile-390.png');
+    await hamburger.click(); await waitExpanded(hamburger, 'false');
     assert.deepEqual(errors, []);
     console.log('Verified 120 layout combinations plus menu, unread, workspace, and sign-out behavior.');
   } finally {

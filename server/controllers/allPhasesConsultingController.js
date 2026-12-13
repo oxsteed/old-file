@@ -3,6 +3,7 @@ const { sendEmail } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { AppError } = require('../utils/apiError');
 const db = require('../db');
+const { checkLegacyConsultantEligibility } = require('../services/consultantEligibility');
 
 function requireConsultingPaymentIntent(intent) {
   const id = typeof intent?.id === 'string' ? intent.id.trim() : '';
@@ -85,10 +86,23 @@ exports.setConsultantAvailability = async (req, res) => {
 exports.assignConsultant = async (req, res) => {
   const { session_id, consultant_id } = req.body;
   try {
+    // F1b (2026-12-12 audit): this door assigned any legacy consultant
+    // row with no eligibility check at all. The shared gate requires an
+    // approved, active profile plus the paying-client grant in enforce
+    // mode, same as every other assignment write.
+    const eligibility = await checkLegacyConsultantEligibility(db, consultant_id);
+    if (!eligibility.eligible) {
+      const status = eligibility.code === 'consultant_not_found' ? 404 : 409;
+      return res.status(status).json({
+        error: 'This consultant is not eligible for a new assignment.',
+        code: eligibility.code,
+      });
+    }
     const result = await db.query(
       `UPDATE consulting_sessions SET consultant_id=$1, assigned_at=NOW() WHERE id=$2 RETURNING *`,
       [consultant_id, session_id]
     );
+    if (!result.rows.length) return res.status(404).json({ error: 'Session not found' });
     logger.info('Consultant assigned', { session_id, consultant_id });
     res.json(result.rows[0]);
   } catch (err) {

@@ -608,7 +608,11 @@ async function listParticipatingSessions(req, res) {
 // bytes), feedback, change requests, history, the approved proposal
 // summary, and draft fee invoices. Documents are filtered to the
 // caller's visibility; invoices are money records, so participants
-// get no invoice section. Every export writes a record_exported
+// get no invoice section, and a participant export is scoped to the
+// engagement record itself: no client or participant emails, no
+// participant notes, no feedback text, and no change-request fee
+// amounts or proposal price (B-5). Parties and admins keep the full
+// record. Every export writes a record_exported
 // event, so the history shows who took the record and when.
 async function exportEngagementRecord(req, res) {
   const sessionId = req.params.sessionId;
@@ -618,6 +622,7 @@ async function exportEngagementRecord(req, res) {
     if (!session) return res.status(404).json({ error: 'Session not found' });
     const { type } = await resolveSessionActor(db, req, session);
     if (!type) return res.status(403).json({ error: 'Only the session client, consultant, participants, or an administrator can export the record' });
+    const scoped = type === 'participant';
 
     const { rows: deliverableRows } = await db.query(
       `SELECT * FROM consulting_deliverables WHERE session_id = $1 ORDER BY due_date ASC NULLS LAST, id ASC`,
@@ -678,8 +683,8 @@ async function exportEngagementRecord(req, res) {
           version: approved.version,
           title: approved.title,
           scopeSummary: approved.scope_summary,
-          priceCents: approved.price_cents,
-          currency: approved.currency,
+          priceCents: scoped ? null : approved.price_cents,
+          currency: scoped ? null : approved.currency,
           status: approved.status,
           decidedBy: approved.decided_by ? String(approved.decided_by) : null,
           decidedAt: approved.decided_at,
@@ -699,6 +704,7 @@ async function exportEngagementRecord(req, res) {
         id: String(row.id),
         invoiceNumber: row.invoice_number,
         amountCents: row.amount_cents,
+        currency: row.currency || null,
         status: row.status,
         issuedDate: row.issued_date ? String(row.issued_date).slice(0, 10) : null,
         dueDate: row.due_date ? String(row.due_date).slice(0, 10) : null,
@@ -713,7 +719,7 @@ async function exportEngagementRecord(req, res) {
         id: String(session.id),
         clientId: session.user_id ? String(session.user_id) : null,
         clientName: [session.first_name, session.last_name].filter(Boolean).join(' ') || null,
-        clientEmail: session.email,
+        clientEmail: scoped ? null : session.email,
         businessName: session.business_name,
         consultantId: session.consultant_assigned_id ? String(session.consultant_assigned_id) : null,
         status: session.status,
@@ -721,7 +727,10 @@ async function exportEngagementRecord(req, res) {
         createdAt: session.created_at,
         updatedAt: session.updated_at,
       },
-      participants: participantRows.map(presentParticipant),
+      participants: participantRows.map((row) => {
+        const presented = presentParticipant(row);
+        return scoped ? { ...presented, email: null, note: null } : presented;
+      }),
       confidentiality: {
         termsVersion: TERMS_VERSION,
         acknowledgments: ackRows.map((row) => ({
@@ -733,7 +742,7 @@ async function exportEngagementRecord(req, res) {
       },
       approvedProposal: proposal,
       deliverables,
-      feedback: feedbackRows.map((row) => ({
+      feedback: scoped ? [] : feedbackRows.map((row) => ({
         id: String(row.id),
         userId: String(row.user_id),
         rating: row.session_quality_rating,
@@ -750,8 +759,8 @@ async function exportEngagementRecord(req, res) {
         newTitle: row.new_title,
         newDescription: row.new_description,
         newDueDate: row.new_due_date ? String(row.new_due_date).slice(0, 10) : null,
-        amountCents: row.amount_cents,
-        currency: row.currency,
+        amountCents: scoped ? null : row.amount_cents,
+        currency: scoped ? null : row.currency,
         decidedBy: row.decided_by ? String(row.decided_by) : null,
         decidedAt: row.decided_at,
         decisionReason: row.decision_reason,

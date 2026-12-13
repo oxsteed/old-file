@@ -151,7 +151,8 @@ describe('placeholder row unblocks the rest of the chain', () => {
         return { rows: [{ id: 99, session_id: 1, user_id: OWNER_ID, email: 'owner@example.com', first_name: 'Owner' }] };
       }
       if (/FROM consulting_payments\s+WHERE session_scheduled_id/.test(sql)) return { rows: [{ 1: 1 }] };
-      if (/SELECT id FROM users\s+WHERE id = \$1 AND is_active = TRUE AND deleted_at IS NULL/.test(sql)) return { rows: [{ id: CONSULTANT_ID }] };
+      // F1b: booking runs the shared eligibility gate (approved profile).
+      if (/FROM consultant_contractor_profiles p/.test(sql)) return { rows: [{ user_id: CONSULTANT_ID, approval_status: 'approved', is_active: true }] };
       if (/FROM get_consultant_available_slots/.test(sql)) return { rows: [{ 1: 1 }] };
       if (/UPDATE consulting_sessions_scheduled css_target/.test(sql)) {
         return { rows: [{ id: 99, session_id: 1, scheduled_date: future, scheduled_time: '10:00', status: 'confirmed' }] };

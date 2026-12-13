@@ -265,13 +265,13 @@ describe('item 20: earnings carry the payment currency', () => {
       }
       if (text.includes('completed_payments')) {
         return { rows: [{
-          completed_payments: 1, gross_cents: '10000', consultant_share_cents: '8000',
-          oxsteed_share_cents: '2000', refunded_count: 0, refunded_cents: '0', currencies: ['EUR'],
+          currency: 'EUR', completed_payments: 1, gross_cents: '10000', consultant_share_cents: '8000',
+          oxsteed_share_cents: '2000', refunded_count: 0, refunded_cents: '0',
         }] };
       }
       if (text.includes('GROUP BY cp.status')) return { rows: [{ status: 'completed', count: 1 }] };
       if (text.includes("TO_CHAR(DATE_TRUNC('month'")) {
-        return { rows: [{ month: '2026-11', payments: 1, gross_cents: '10000', consultant_share_cents: '8000', oxsteed_share_cents: '2000', currencies: ['EUR'] }] };
+        return { rows: [{ month: '2026-11', currency: 'EUR', payments: 1, gross_cents: '10000', consultant_share_cents: '8000', oxsteed_share_cents: '2000' }] };
       }
       if (text.includes('cp.id, cp.amount_cents')) {
         return { rows: [{

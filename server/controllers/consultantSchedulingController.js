@@ -6,8 +6,16 @@ const { sendNotification } = require('../services/notificationService');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('../services/auditService');
+// D-2066: cancelling voids or flags the session payable in the same
+// transaction, so a payable never survives its session.
+const { applyCancellationToSessionPayout } = require('../services/consultantSessionPayoutService');
 const { consultantEnforcement } = require('../services/access/flags');
 const { checkPayingAccess, bookingDenial } = require('../services/access/consultantGate');
+// F1b (2026-12-12 audit): book/create-scheduled checked the grant only,
+// never profile approval. The shared eligibility gate supplies the
+// approval leg; the grant leg keeps its existing shape below
+// (non-admin check, audited admin bypass D-1404).
+const { checkConsultantEligibility } = require('../services/consultantEligibility');
 // Group 10 item 517: canonical zone is the consultant's profile timezone;
 // slots are generated in that zone and converted to the client's zone for
 // display only. Booking still posts the canonical date/time.
@@ -50,6 +58,20 @@ function canManageConsultant(req, consultantId) {
   if (!req?.user) return false;
   const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
   return isAdmin || String(req.user.id) === String(consultantId);
+}
+
+// F7 sibling (2026-12-12 audit): a conflict discovered after a write
+// inside withTransaction must throw, not return. Returning a 409 body
+// from the callback COMMITs the writes already made, so the caller was
+// told the move failed while the session had already moved. Throwing
+// this sentinel rolls the transaction back; the handler catches it and
+// returns the honest status/body.
+class TxnConflict extends Error {
+  constructor(status, body) {
+    super(body?.error || 'Transaction conflict');
+    this.status = status;
+    this.body = body;
+  }
 }
 
 // Get consultant's recurring availability (day of week schedule)
@@ -351,12 +373,8 @@ exports.createScheduledSession = async (req, res) => {
       if (!isAdmin && session.consultant_assigned_id && session.consultant_assigned_id !== consultantId) {
         return res.status(409).json({ error: 'Consultant does not match the assigned consultant' });
       }
-      const { rows: consultantRows } = await db.query(
-        `SELECT id FROM users
-          WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
-        [consultantId]
-      );
-      if (consultantRows.length === 0) {
+      const eligibility = await checkConsultantEligibility(db, consultantId, { requireGrant: false });
+      if (!eligibility.eligible) {
         return res.status(404).json({ error: 'Consultant not found' });
       }
     }
@@ -380,6 +398,14 @@ exports.createScheduledSession = async (req, res) => {
     }
 
     const assignedConsultant = consultantId || session.consultant_assigned_id || null;
+    if (assignedConsultant && !consultantId) {
+      // The consultant came from the session row, not this request, so
+      // the approval leg above never ran for them.
+      const eligibility = await checkConsultantEligibility(db, assignedConsultant, { requireGrant: false });
+      if (!eligibility.eligible) {
+        return res.status(404).json({ error: 'Consultant not found' });
+      }
+    }
     if (!isAdmin && assignedConsultant && consultantEnforcement() === 'enforce') {
       const decision = await checkPayingAccess(assignedConsultant);
       if (!decision.allowed) return res.status(409).json(bookingDenial(decision));
@@ -540,16 +566,13 @@ exports.bookTimeSlot = async (req, res) => {
       return res.status(409).json({ error: 'Consultant does not match the assigned consultant' });
     }
 
-    // Do not pin paid bookings to an inactive or soft-deleted consultant.
-    // Availability rows can outlive the user lifecycle, so checking the
-    // consultant identity here keeps the scheduling and account systems in
-    // sync at the final write boundary.
-    const { rows: activeConsultantRows } = await db.query(
-      `SELECT id FROM users
-       WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
-      [consultantId]
-    );
-    if (activeConsultantRows.length === 0) {
+    // Do not pin paid bookings to an inactive, soft-deleted, or
+    // never-approved consultant. Availability rows can outlive the user
+    // lifecycle and the grant alone never proved approval (F1b), so the
+    // shared eligibility gate runs at this final write boundary. The
+    // grant leg keeps its existing shape below.
+    const eligibility = await checkConsultantEligibility(db, consultantId, { requireGrant: false });
+    if (!eligibility.eligible) {
       return res.status(404).json({ error: 'Consultant not found' });
     }
 
@@ -1202,7 +1225,7 @@ exports.acceptReschedule = async (req, res) => {
         [proposedDate, proposal.proposed_time, proposal.proposed_duration_minutes, scheduledId],
       );
       if (updatedRows.length === 0) {
-        return { status: 409, body: { error: 'Session changed. Please retry.' } };
+        throw new TxnConflict(409, { error: 'Session changed. Please retry.' });
       }
       const { rows: decidedRows } = await client.query(
         `UPDATE consulting_session_reschedules
@@ -1212,7 +1235,9 @@ exports.acceptReschedule = async (req, res) => {
         [req.user.id, proposalId],
       );
       if (decidedRows.length === 0) {
-        return { status: 409, body: { error: 'Proposal is no longer open' } };
+        // The session row above already moved in this transaction;
+        // throwing rolls that move back with the 409.
+        throw new TxnConflict(409, { error: 'Proposal is no longer open' });
       }
       return { status: 200, body: { scheduled: updatedRows[0], proposal: decidedRows[0] } };
     }, 'accept_consulting_reschedule');
@@ -1230,6 +1255,7 @@ exports.acceptReschedule = async (req, res) => {
 
     return res.json(outcome.body);
   } catch (err) {
+    if (err instanceof TxnConflict) return res.status(err.status).json(err.body);
     logger.error('Failed to accept reschedule', { error: err.message });
     return res.status(500).json({ error: 'Failed to accept reschedule' });
   }
@@ -1371,7 +1397,15 @@ exports.cancelScheduledSession = async (req, res) => {
           WHERE scheduled_session_id = $2 AND status = 'proposed'`,
         [req.user.id, scheduledId],
       );
-      return { status: 200, body: cancelledRows[0] };
+      const payoutOutcome = await applyCancellationToSessionPayout(client, {
+        sessionId: row.session_id,
+        actorUserId: req.user.id,
+        reason: reason?.trim() || 'session_cancelled',
+      });
+      return {
+        status: 200,
+        body: { ...cancelledRows[0], session_payout_action: payoutOutcome.action },
+      };
     }, 'cancel_consulting_session');
 
     if (outcome.status !== 200) return res.status(outcome.status).json(outcome.body);
