@@ -312,7 +312,7 @@ describe('proposal draft leak and approval gates', () => {
       }
       if (text.includes('consulting_proposal_deliverables')) return { rows: [{ id: 1, title: 'Plan' }] };
       if (text.includes('consulting_proposal_exclusions')) return { rows: [] };
-      if (text.includes('FROM consulting_request_conflicts')) return { rows: conflict ? [{ 1: 1 }] : [] };
+      if (text.includes('FROM consulting_request_conflicts')) return { rows: [{ has_conflict: conflict }] };
       if (text.includes('FROM consultant_contractor_profiles')) return { rows: [approvedProfile] };
       if (text.includes("SET status = 'approved'")) return { rows: [{ ...sent, status: 'approved' }] };
       if (text.includes("consultant_assignment_status = 'engaged'")) {

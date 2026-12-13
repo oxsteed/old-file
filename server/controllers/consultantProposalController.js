@@ -6,7 +6,7 @@ const { sendEmail } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { sendNotification } = require('../services/notificationService');
 const { withTransaction } = require('../utils/transaction');
-const { hasOpenConflict } = require('./consultantScreeningController');
+const { requireClearConflictDeclaration } = require('./consultantScreeningController');
 // F12/F13 (2026-12-12 audit): an admin approving as the client needs
 // the manage_operations grant and a non-impersonated session; sending
 // rechecks consultant approval + grant through the shared gate.
@@ -533,8 +533,11 @@ exports.sendProposal = async (req, res) => {
     if (!PROPOSABLE_STATUSES.has(referral.consultant_assignment_status)) {
       return res.status(409).json({ error: 'Referral is closed to new proposals.' });
     }
-    if (await hasOpenConflict(db, requestId, req.user.id)) {
-      return res.status(409).json({ error: 'conflict_declared', message: 'An open conflict blocks sending a proposal until it is cleared or the referral is declined.' });
+    // D-2065: a conflict declaration is mandatory before forward
+    // progress; no declaration blocks exactly like an open conflict.
+    const conflictGate = await requireClearConflictDeclaration(db, requestId, req.user.id);
+    if (!conflictGate.ok) {
+      return res.status(409).json({ error: conflictGate.code, message: conflictGate.error });
     }
     // F13: sending is a forward, money-facing move, so approval and
     // the paying-client grant are rechecked here like booking does. A
@@ -646,12 +649,11 @@ exports.approveProposal = async (req, res) => {
     // A conflict declared after the proposal was sent blocks approval:
     // engaging the referral is the forward move the conflict gate
     // exists to stop. Fail closed on the declared state.
-    if (referral.consultant_assigned_id
-      && await hasOpenConflict(db, requestId, referral.consultant_assigned_id)) {
-      return res.status(409).json({
-        error: 'conflict_declared',
-        message: 'The consultant declared a conflict on this referral. Approval is blocked until it is cleared or the referral is declined.',
-      });
+    if (referral.consultant_assigned_id) {
+      const conflictGate = await requireClearConflictDeclaration(db, requestId, referral.consultant_assigned_id);
+      if (!conflictGate.ok) {
+        return res.status(409).json({ error: conflictGate.code, message: conflictGate.error });
+      }
     }
 
     const approved = await withTransaction(db, async (client) => {

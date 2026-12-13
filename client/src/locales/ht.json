@@ -16953,7 +16953,8 @@
         "subtitle": "Gade konsiltan yo apwouve epi ouvri pwofil piblik yo, oswa kòmanse demann ou ak youn ladan yo.",
         "viewProfile": "Wè pwofil",
         "startWith": "Kòmanse ak {{name}}",
-        "minimumPrice": "Apati {{amount}}"
+        "minimumPrice": "Apati {{amount}}",
+        "notAccepting": "Li pa aksepte nouvo referans"
       }
     },
     "email": "Imel",
@@ -17254,7 +17255,9 @@
     "next_completed_3": "Kontakte nou nenpòt ki lè si ou gen kesyon swivi",
     "next_cancelled_1": "Demann sa a anile",
     "next_cancelled_2": "Soumèt yon nouvo fòm nenpòt ki lè pou rekòmanse pwosesis la",
-    "activeLaunch": "Lansman aktif"
+    "activeLaunch": "Lansman aktif",
+    "contactSupportInApp": "Kesyon? Ekri ekip sipò nou an nan aplikasyon an.",
+    "openSupport": "Louvri sipò"
   },
   "portal": {
     "myConsultingSessions": "Sesyon Konsèy Mwen",
@@ -24911,7 +24914,9 @@
       "scheduled": "Pwograme",
       "completed": "Fini",
       "cancelled": "Anile",
-      "noShow": "Pa vini"
+      "noShow": "Pa vini",
+      "contacted": "Kontakte",
+      "inProgress": "An kou"
     },
     "tiers": {
       "initial": "Inisyal ($100)",
@@ -29718,7 +29723,8 @@
         "availabilitySet": "Disponibilite defini pou omwen yon jou",
         "pricingSet": "Pri minimòm pakè a defini",
         "profileApproved": "Pwofil apwouve pa yon administratè"
-      }
+      },
+      "declinedReapply": "Mete pwofil ou ajou ak chanjman enpòtan epi sove pou w aplike ankò."
     },
     "pricing": {
       "label": "Pri ou yo",
@@ -29860,7 +29866,10 @@
       "messagesTitle": "Istorik mesaj",
       "messagesEmpty": "Pa gen mesaj ankò.",
       "messageFromConsultant": "Soti nan ou",
-      "messageFromTeam": "Soti nan ekip OxSteed la"
+      "messageFromTeam": "Soti nan ekip OxSteed la",
+      "conflictClearanceReason": "Poukisa konfli sa a rezoud?",
+      "conflictClearanceReasonPlaceholder": "Pa egzanp, angajman konpetitè a fini. Rezon sa a anrejistre.",
+      "conflictRequired": "Ou dwe fè yon deklarasyon konfli enterè anvan ou aksepte oswa avanse referans sa a. Sove youn isit la anvan."
     },
     "profile": {
       "fields": {
@@ -30170,7 +30179,13 @@
     "withdraw": "Retire demann lan",
     "history": "Istorik chanjman yo",
     "loadError": "Pa t kapab chaje chanjman yo.",
-    "reasonRequired": "Ou dwe bay yon rezon ki gen omwen 10 karaktè."
+    "reasonRequired": "Ou dwe bay yon rezon ki gen omwen 10 karaktè.",
+    "amountPlaceholderCurrency": "Frè anplis an {{currency}}",
+    "feeInvoiceDraft": "Fakti {{invoiceNumber}} rete yon bouyon jiskaske angajman an pwograme; yon administratè ka voye l apre sa.",
+    "feeInvoiceOverdue": "Fakti {{invoiceNumber}} an reta.",
+    "feeInvoicePaid": "Fakti {{invoiceNumber}} peye.",
+    "feeInvoiceRecorded": "Fakti {{invoiceNumber}} anrejistre.",
+    "feeInvoiceSent": "Fakti {{invoiceNumber}} voye bay kliyan an. Li regle lè peman an anrejistre."
   },
   "consultantCloseout": {
     "archive": "Achive misyon an",
@@ -42191,7 +42206,11 @@
       "specialties": "Espesyalite",
       "experience": "{{count}} ane eksperyans",
       "note": "Nòt revizè a",
-      "notePlaceholder": "Nòt pou konsiltan an (opsyonèl)"
+      "notePlaceholder": "Nòt pou konsiltan an (opsyonèl)",
+      "ownProfile": "Sa a se pwòp pwofil konsiltan ou. Yon lòt admin dwe revize li.",
+      "revoke": "Retire apwobasyon an",
+      "revokeNotePlaceholder": "Rezon pou retire apwobasyon an (obligatwa, yo voye l bay konsiltan an)",
+      "revoked": "Apwobasyon pwofil la retire."
     },
     "cutRequests": {
       "title": "Demann komisyon anba planche a",
@@ -43684,7 +43703,23 @@
     "blockedForReview": "Kenbe pou revizyon",
     "chargeFallback_currency_not_supported": "Chaje an USD: nou pa ka chaje nan lajan konsiltan an",
     "chargeFallback_no_price_in_currency": "Chaje an USD: pakè a pa gen pri nan lajan konsiltan an",
-    "chargeFallback_stripe_rejected_currency": "Chaje an USD: processeur kat la refize lajan konsiltan an"
+    "chargeFallback_stripe_rejected_currency": "Chaje an USD: processeur kat la refize lajan konsiltan an",
+    "feeInvoiceAwaitingSchedule": "Ap tann pwogramasyon",
+    "sendInvoice": "Voye fakti",
+    "sendInvoiceDone": "Fakti voye",
+    "sendInvoiceFailed": "Pa t ka voye fakti a",
+    "clearRefundReview": "Fèmen revizyon ranbousman",
+    "clearRefundReviewDone": "Revizyon ranbousman fèmen.",
+    "clearRefundReviewFailed": "Nou pa t ka fèmen revizyon sa a.",
+    "clearRefundReviewReason": "Rezilta revizyon",
+    "refundReviewFlag": "Revizyon ranbousman obligatwa",
+    "refundReviewHold": "Kenbe pou revizyon ranbousman",
+    "voidPayout": "Anile peman",
+    "voidPayoutConfirm": "Konfime anilasyon",
+    "voidPayoutDone": "Peman anile.",
+    "voidPayoutFailed": "Nou pa t ka anile peman sa a.",
+    "voidPayoutReason": "Rezon anilasyon",
+    "voidReasonLabel": "Rezon anilasyon"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Reklamasyon an mete ajou",

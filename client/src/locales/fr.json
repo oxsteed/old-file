@@ -16953,7 +16953,8 @@
         "subtitle": "Parcourez les consultants approuvés, ouvrez leur profil public ou démarrez votre demande avec l'un d'eux.",
         "viewProfile": "Voir le profil",
         "startWith": "Commencer avec {{name}}",
-        "minimumPrice": "À partir de {{amount}}"
+        "minimumPrice": "À partir de {{amount}}",
+        "notAccepting": "N'accepte pas de nouvelles références"
       }
     },
     "email": "E-mail",
@@ -17254,7 +17255,9 @@
     "next_completed_3": "Contactez-nous à tout moment si vous avez des questions de suivi",
     "next_cancelled_1": "Cette demande a été annulée",
     "next_cancelled_2": "Soumettez un nouveau formulaire à tout moment pour redémarrer le processus",
-    "activeLaunch": "Lancement actif"
+    "activeLaunch": "Lancement actif",
+    "contactSupportInApp": "Des questions ? Écrivez à notre équipe d'assistance dans l'application.",
+    "openSupport": "Ouvrir l'assistance"
   },
   "portal": {
     "myConsultingSessions": "Mes sessions de consultation",
@@ -24911,7 +24914,9 @@
       "scheduled": "Planifiée",
       "completed": "Terminée",
       "cancelled": "Annulée",
-      "noShow": "Absence"
+      "noShow": "Absence",
+      "contacted": "Contactée",
+      "inProgress": "En cours"
     },
     "tiers": {
       "initial": "Initial (100 $)",
@@ -29718,7 +29723,8 @@
         "availabilitySet": "Disponibilité définie pour au moins un jour",
         "pricingSet": "Prix minimum du forfait défini",
         "profileApproved": "Profil approuvé par un administrateur"
-      }
+      },
+      "declinedReapply": "Mettez à jour votre profil avec des changements importants et enregistrez pour postuler à nouveau."
     },
     "pricing": {
       "label": "Vos tarifs",
@@ -29860,7 +29866,10 @@
       "messagesTitle": "Historique des messages",
       "messagesEmpty": "Aucun message pour le moment.",
       "messageFromConsultant": "De vous",
-      "messageFromTeam": "De l'équipe OxSteed"
+      "messageFromTeam": "De l'équipe OxSteed",
+      "conflictClearanceReason": "Pourquoi ce conflit est-il levé ?",
+      "conflictClearanceReasonPlaceholder": "Par exemple, la mission concurrente a pris fin. Cette raison est enregistrée.",
+      "conflictRequired": "Une déclaration de conflit d'intérêts est requise avant d'accepter ou de faire avancer cette référence. Enregistrez-en une ici d'abord."
     },
     "profile": {
       "fields": {
@@ -30170,7 +30179,13 @@
     "withdraw": "Retirer la demande",
     "history": "Historique des modifications",
     "loadError": "Impossible de charger les modifications.",
-    "reasonRequired": "Un motif d'au moins 10 caractères est requis."
+    "reasonRequired": "Un motif d'au moins 10 caractères est requis.",
+    "amountPlaceholderCurrency": "Frais supplémentaires en {{currency}}",
+    "feeInvoiceDraft": "La facture {{invoiceNumber}} reste un brouillon jusqu'à la planification de la mission ; un administrateur pourra alors l'envoyer.",
+    "feeInvoiceOverdue": "La facture {{invoiceNumber}} est en retard.",
+    "feeInvoicePaid": "Facture {{invoiceNumber}} payée.",
+    "feeInvoiceRecorded": "Facture {{invoiceNumber}} enregistrée.",
+    "feeInvoiceSent": "Facture {{invoiceNumber}} envoyée au client. Elle est réglée une fois le paiement enregistré."
   },
   "consultantCloseout": {
     "archive": "Archiver la mission",
@@ -42191,7 +42206,11 @@
       "specialties": "Spécialités",
       "experience": "{{count}} ans d'expérience",
       "note": "Note du réviseur",
-      "notePlaceholder": "Note pour le consultant (facultatif)"
+      "notePlaceholder": "Note pour le consultant (facultatif)",
+      "ownProfile": "Ceci est votre propre profil de consultant. Un autre administrateur doit l'examiner.",
+      "revoke": "Révoquer l'approbation",
+      "revokeNotePlaceholder": "Motif de la révocation (obligatoire, envoyé au consultant)",
+      "revoked": "Approbation du profil révoquée."
     },
     "cutRequests": {
       "title": "Demandes de commission sous le plancher",
@@ -43684,7 +43703,23 @@
     "blockedForReview": "Retenu pour vérification",
     "chargeFallback_currency_not_supported": "Facturé en USD : la devise du consultant ne peut pas être facturée",
     "chargeFallback_no_price_in_currency": "Facturé en USD : aucun prix du forfait dans la devise du consultant",
-    "chargeFallback_stripe_rejected_currency": "Facturé en USD : le processeur de carte a refusé la devise du consultant"
+    "chargeFallback_stripe_rejected_currency": "Facturé en USD : le processeur de carte a refusé la devise du consultant",
+    "feeInvoiceAwaitingSchedule": "En attente de planification",
+    "sendInvoice": "Envoyer la facture",
+    "sendInvoiceDone": "Facture envoyée",
+    "sendInvoiceFailed": "Impossible d'envoyer la facture",
+    "clearRefundReview": "Clore l'examen du remboursement",
+    "clearRefundReviewDone": "Examen du remboursement clos.",
+    "clearRefundReviewFailed": "Impossible de clore cet examen.",
+    "clearRefundReviewReason": "Résultat de l'examen",
+    "refundReviewFlag": "Examen du remboursement requis",
+    "refundReviewHold": "Retenu pour examen du remboursement",
+    "voidPayout": "Annuler le versement",
+    "voidPayoutConfirm": "Confirmer l'annulation",
+    "voidPayoutDone": "Versement annulé.",
+    "voidPayoutFailed": "Impossible d'annuler ce versement.",
+    "voidPayoutReason": "Motif d'annulation",
+    "voidReasonLabel": "Motif d'annulation"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Réclamation mise à jour",
