@@ -69,6 +69,13 @@
     "staffLock": "Bloquear",
     "staffSignInRequired": "Inicia sesión con tu PIN de personal para abrir o cerrar un turno.",
     "staffInvalidPin": "Ese PIN no coincide. Inténtalo de nuevo.",
+    "staffPinPromptTitle": "Ingresa tu PIN de personal",
+    "staffPinPromptBody": "Esta acción necesita un cajero con sesión iniciada. Ingresa tu PIN de personal para continuar.",
+    "staffPinPromptCancel": "Cancelar",
+    "staffPinPromptSubmit": "Iniciar sesión y continuar",
+    "staffSessionRequired": "Inicia sesión con tu PIN de personal e inténtalo de nuevo.",
+    "staffPinLocked": "Demasiados intentos de PIN. Espera unos minutos e inténtalo de nuevo.",
+    "staffPinNotMember": "Este PIN ya no pertenece a un miembro activo del equipo.",
     "shiftOpenedBy": "Abierto por {{name}}",
     "shiftClosedBy": "Cerrado por {{name}}"
   },

@@ -302,14 +302,15 @@ const REQUEST_COUNTS = `
 
 // An auditor's standing on a request is a live, active grant — re-read on
 // every call so expiry or revocation closes access immediately.
-async function hasActiveGrant(client, requestId, userId) {
+async function getActiveGrant(client, requestId, userId) {
   const { rows } = await client.query(
-    `SELECT 1 FROM audit_request_shares
+    `SELECT expires_at FROM audit_request_shares
       WHERE audit_request_id = $1 AND auditor_user_id = $2
-        AND revoked_at IS NULL AND expires_at > NOW() LIMIT 1`,
+        AND revoked_at IS NULL AND expires_at > NOW()
+      ORDER BY expires_at DESC LIMIT 1`,
     [requestId, userId],
   );
-  return rows.length > 0;
+  return rows[0] || null;
 }
 
 // Load the request and enforce viewer standing. 404 for unknown, malformed,
@@ -323,7 +324,8 @@ async function loadRequestForViewer(requestId, user) {
   if (!row) notFound();
   if (isAdminRole(user.role)) return { request: row, access: 'admin' };
   if (String(row.requested_by) === String(user.id)) return { request: row, access: 'owner' };
-  if (await hasActiveGrant(pool, row.id, user.id)) return { request: row, access: 'auditor' };
+  const grant = await getActiveGrant(pool, row.id, user.id);
+  if (grant) return { request: row, access: 'auditor', grantExpiresAt: grant.expires_at };
   notFound();
   return null;
 }
@@ -1033,12 +1035,18 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
   // approved document. The caller must be the owner, an admin, or an
   // auditor holding an active grant; the document must be approved
   // evidence on this request; only a ready original artifact is served.
-  // The link TTL is the archive primitive's 60..3600s, independent of the
-  // grant expiry — a link minted after the grant expires or is revoked
-  // is refused here, and the signed URL itself still expires on its own.
+  // G14-A6 (D-2095): for an auditor the link TTL is capped at the grant's
+  // remaining life, so a minted link never outlives the grant that
+  // authorized it; an expired or revoked grant mints nothing (the grant
+  // is re-read on this call, and the cap is re-checked at signing).
+  // Owner/admin standing is not grant-bound and keeps the plain TTL.
   router.get('/:id/evidence/:documentId/link', async (req, res, next) => {
     try {
-      const { request } = await loadRequestForViewer(req.params.id, req.user);
+      const { request, access, grantExpiresAt } = await loadRequestForViewer(req.params.id, req.user);
+      if (access === 'auditor'
+        && !(grantExpiresAt && new Date(grantExpiresAt).getTime() > Date.now())) {
+        notFound();
+      }
       if (!UUID_RE.test(String(req.params.documentId || ''))) {
         throw new AppError('Statement document not found', 404, 'statement_document_not_found');
       }
@@ -1068,6 +1076,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
         artifactId: artifact.id,
         actor: req.user,
         ...(requestedTtl === undefined ? {} : { ttlSeconds: requestedTtl }),
+        ...(access === 'auditor' ? { maxExpiresAt: grantExpiresAt } : {}),
         storage,
       });
       res.json({

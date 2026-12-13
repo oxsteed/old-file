@@ -334,10 +334,18 @@ async function getMyCreditLimits(req, res, next) {
     const requestedLimitsCurrency = normalizeString(req.query.currencyCode || req.query.currency_code, 8);
     const limitsAccount = requestedLimitsCurrency ? null : await getCustomerCreditAccount(req.user.id);
     const limitsHome = requestedLimitsCurrency || limitsAccount ? null : await resolveHomeCurrency(req.user.id);
-    const limits = await getCustomerCreditLimitSummary(
-      req.user.id,
-      requestedLimitsCurrency || limitsAccount?.currencyCode || limitsHome?.currencyCode || 'USD',
-    );
+    // SWEEP14C-1 (D-2096): no USD fallback. Requested, then the existing
+    // wallet, then the verified-country currency; none known fails
+    // closed asking for an explicit currencyCode.
+    const limitsCurrency = requestedLimitsCurrency || limitsAccount?.currencyCode || limitsHome?.currencyCode || null;
+    if (!limitsCurrency) {
+      throw new AppError(
+        'A currencyCode is required: no existing OxSteed Credit account names one',
+        400,
+        'credit_currency_required',
+      );
+    }
+    const limits = await getCustomerCreditLimitSummary(req.user.id, limitsCurrency);
     res.json({ limits });
   } catch (error) {
     next(error);
@@ -543,8 +551,22 @@ async function getMyStatementPeriods(req, res, next) {
 
 async function getMyAccountDetails(req, res, next) {
   try {
+    // SWEEP14C-1 (D-2096): same derivation as limits/account reads, no
+    // USD default on a bare call. Requested, then the existing wallet,
+    // then the verified-country currency; none known fails closed.
+    const requestedDetailsCurrency = normalizeString(req.query.currencyCode || req.query.currency_code, 8);
+    const detailsAccount = requestedDetailsCurrency ? null : await getCustomerCreditAccount(req.user.id);
+    const detailsHome = requestedDetailsCurrency || detailsAccount ? null : await resolveHomeCurrency(req.user.id);
+    const detailsCurrency = requestedDetailsCurrency || detailsAccount?.currencyCode || detailsHome?.currencyCode || null;
+    if (!detailsCurrency) {
+      throw new AppError(
+        'A currencyCode is required: no existing OxSteed Credit account names one',
+        400,
+        'credit_currency_required',
+      );
+    }
     const details = await getCustomerCreditAccountDetails(req.user.id, {
-      currencyCode: req.query.currencyCode || req.query.currency_code,
+      currencyCode: detailsCurrency,
     });
     res.json({ details });
   } catch (error) {

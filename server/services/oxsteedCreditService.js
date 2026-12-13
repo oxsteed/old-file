@@ -180,6 +180,38 @@ function assertSupportedCreditCurrency(value) {
   return currency;
 }
 
+// SWEEP14C-1 (D-2096): account-details and limits never assume a
+// currency. An explicit currency wins; otherwise the customer's existing
+// funded-first wallet names it (same derivation as the wallet read,
+// D-2088); with neither, fail closed instead of silently answering in
+// USD for a customer who may hold no USD at all.
+function pickPrimaryWalletAccount(accounts) {
+  // Funded-first; the oldest wallet breaks a balance tie so a bare read
+  // is deterministic and keeps answering from the first-opened wallet
+  // instead of whichever currency sorts first alphabetically.
+  return [...accounts].sort((a, b) => {
+    const byBalance = (b.balanceCents || 0) - (a.balanceCents || 0);
+    if (byBalance) return byBalance;
+    const aCreated = a.createdAt ? new Date(a.createdAt).getTime() : Number.POSITIVE_INFINITY;
+    const bCreated = b.createdAt ? new Date(b.createdAt).getTime() : Number.POSITIVE_INFINITY;
+    if (aCreated !== bCreated) return aCreated - bCreated;
+    return String(a.currencyCode).localeCompare(String(b.currencyCode));
+  })[0] || null;
+}
+
+async function resolveCustomerReadCurrency(customerId, currencyCode) {
+  if (normalizeString(currencyCode, 8)) return assertSupportedCreditCurrency(currencyCode);
+  const accounts = await listCustomerCreditAccounts(customerId);
+  if (accounts.length) {
+    return assertSupportedCreditCurrency(pickPrimaryWalletAccount(accounts).currencyCode);
+  }
+  throw new AppError(
+    'A currencyCode is required: no existing OxSteed Credit account names one',
+    400,
+    'credit_currency_required',
+  );
+}
+
 function normalizeMetadata(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 }
@@ -757,6 +789,7 @@ function formatAccount(row) {
     ledgerVersion: Number(row.ledger_version || 0),
     lastEntryHash: row.last_entry_hash || null,
     lastPostedAt: row.last_posted_at || null,
+    createdAt: row.created_at || null,
     updatedAt: row.updated_at || null,
   };
 }
@@ -2116,8 +2149,7 @@ async function getCustomerCreditAccount(customerId, currencyCode = null, { creat
       await assertCustomerWalletOwner(customerId);
       return null;
     }
-    const sorted = [...accounts].sort((a, b) => (b.balanceCents || 0) - (a.balanceCents || 0));
-    return getCustomerCreditAccount(customerId, sorted[0].currencyCode);
+    return getCustomerCreditAccount(customerId, pickPrimaryWalletAccount(accounts).currencyCode);
   }
   const currency = assertSupportedCreditCurrency(currencyCode);
   // Established wallets are read-only. Keep the active-customer guard on the
@@ -2184,8 +2216,8 @@ async function getAccountStatusChange({ accountId, customerId }) {
   return rows[0] || null;
 }
 
-async function getCustomerCreditLimitSummary(customerId, currencyCode = CREDIT_CURRENCY) {
-  const currency = assertSupportedCreditCurrency(currencyCode);
+async function getCustomerCreditLimitSummary(customerId, currencyCode = null) {
+  const currency = await resolveCustomerReadCurrency(customerId, currencyCode);
   const { rows } = await pool.query(
     `WITH purchase_usage AS (
        SELECT COUNT(*)::int AS purchase_count,
@@ -4213,8 +4245,8 @@ async function getIssuedLastStatement(customerId, accountId, currency) {
 // Account-details depth for the Wallet overview: last closed statement,
 // pending and last deposits (top-ups), and pending withdrawals. All reads
 // over the customer's own records.
-async function getCustomerCreditAccountDetails(customerId, { currencyCode = CREDIT_CURRENCY } = {}) {
-  const currency = assertSupportedCreditCurrency(currencyCode);
+async function getCustomerCreditAccountDetails(customerId, { currencyCode = null } = {}) {
+  const currency = await resolveCustomerReadCurrency(customerId, currencyCode);
   const { rows: accountRows } = await pool.query(
     `SELECT id, account_number
        FROM oxsteed_credit_accounts

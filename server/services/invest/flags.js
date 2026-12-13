@@ -8,20 +8,19 @@
  *                               ~07:58 EST by Emile: "EVERYTHING SHOULD BE
  *                               BUILT AS DEFAULT ON"). Every Invest surface,
  *                               flow, and capability ships default-on.
- *   INVEST_COMMITMENTS_ENABLED  separate pilot gate for commitment
+ *   INVEST_COMMITMENTS_ENABLED  separate gate for commitment
  *                               creation, closing, proceeds release, and
- *                               distributions; default OFF. This is the ONE
- *                               deliberate exception, held per Emile's
- *                               locked decision (~07:18 EST) and spec
- *                               section 13.12: no live commitment is
- *                               possible while it is off, until counsel +
- *                               partner approve a pilot.
+ *                               distributions; default ON like every other
+ *                               flag (the earlier default-off exception was
+ *                               lifted by Emile's 2026-11-27/28 default-ON
+ *                               order, D-752). Turning it off (env var or
+ *                               access registry) blocks live commitments.
  *   INVEST_PILOT_USER_IDS       comma-separated user UUIDs that may use
  *                               the commitment surface while the
  *                               commitments gate is off
  *                               (mirrors ACCESS_PILOT_USER_IDS).
  *
- * The commitment flows are built COMPLETE but inert behind
+ * The commitment flows are built COMPLETE and gated by
  * INVEST_COMMITMENTS_ENABLED. These flags are checked server-side on
  * every participation write path, never only in UI gating.
  *

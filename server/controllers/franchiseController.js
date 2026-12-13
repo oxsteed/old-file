@@ -6898,7 +6898,7 @@ async function linkTerritoryTicket(client, applicationId, ticketId, locationId, 
   if (!ticket) {
     return { error: { status: 404, body: { error: 'Support ticket not found.', code: 'ticket_not_found' } } };
   }
-  // SWEEP13-1 (D-2085): the linked-elsewhere 409 must not fire before
+  // SWEEP13-1 (D-2090): the linked-elsewhere 409 must not fire before
   // the filer-linkage check, or an operator enumerating ticket numbers
   // learns a stranger ticket exists and is linked elsewhere. Admin
   // keeps the 409 (no filer gate); operators get it only after linkage

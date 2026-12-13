@@ -167,24 +167,34 @@ function AreaChart({ rows = [], height = 120, noDataLabel, series }) {
   );
 }
 
-// Pipeline stage row
+// Pipeline stage row. The statuses are the franchise_applications
+// status values the franchise pipeline endpoint groups by (see
+// APPLICATION_STATUSES in server/controllers/franchiseController.js);
+// every one has a localized label. A status outside that set renders
+// the generic localized "other stage" label, never the raw slug
+// (D-2098).
 function PipelineRow({ status, count, total, labels }) {
   const cfg = {
-    pending: { labelKey: 'pending', color: 'bg-yellow-500', icon: Clock },
-    reviewing: { labelKey: 'reviewing', color: 'bg-blue-500', icon: Activity },
-    approved: { labelKey: 'approved', color: 'bg-emerald-500', icon: CheckCircle },
-    activated: { labelKey: 'activated', color: 'bg-purple-500', icon: Zap },
-    rejected: { labelKey: 'rejected', color: 'bg-red-500', icon: XCircle },
+    inquiry: { color: 'bg-yellow-500', icon: Clock },
+    screening: { color: 'bg-blue-500', icon: Activity },
+    application_review: { color: 'bg-sky-500', icon: Activity },
+    diligence: { color: 'bg-amber-500', icon: Briefcase },
+    agreement_pending: { color: 'bg-orange-500', icon: Clock },
+    approved: { color: 'bg-emerald-500', icon: CheckCircle },
+    launched: { color: 'bg-purple-500', icon: Zap },
+    rejected: { color: 'bg-red-500', icon: XCircle },
+    archived: { color: 'bg-gray-500', icon: GitBranch },
   };
-  const c = cfg[status] ?? { labelKey: status, color: 'bg-gray-600', icon: GitBranch };
+  const known = Object.prototype.hasOwnProperty.call(cfg, status);
+  const c = known ? cfg[status] : { color: 'bg-gray-600', icon: GitBranch };
   const Icon = c.icon;
   const barW = total > 0 ? Math.round((count / total) * 100) : 0;
-  const label = labels[c.labelKey] || c.labelKey;
+  const label = (known && labels[status]) || labels.unknown;
 
   return (
     <div className="flex items-center gap-3">
       <Icon size={14} className="text-gray-400 shrink-0" />
-      <p className="text-sm text-gray-300 w-24 shrink-0">{label}</p>
+      <p className="text-sm leading-tight text-gray-300 w-32 shrink-0">{label}</p>
       <div className="flex-1 h-1.5 rounded-full bg-gray-800">
         <div className={`h-full rounded-full ${c.color}`} style={{ width: `${barW}%` }} />
       </div>
@@ -322,11 +332,16 @@ export default function InvestorDashboardPage() {
   ];
 
   const pipelineLabels = {
-    pending: t('investorDashboard.pipelineStatuses.pending'),
-    reviewing: t('investorDashboard.pipelineStatuses.reviewing'),
+    inquiry: t('investorDashboard.pipelineStatuses.inquiry'),
+    screening: t('investorDashboard.pipelineStatuses.screening'),
+    application_review: t('investorDashboard.pipelineStatuses.application_review'),
+    diligence: t('investorDashboard.pipelineStatuses.diligence'),
+    agreement_pending: t('investorDashboard.pipelineStatuses.agreement_pending'),
     approved: t('investorDashboard.pipelineStatuses.approved'),
-    activated: t('investorDashboard.pipelineStatuses.activated'),
+    launched: t('investorDashboard.pipelineStatuses.launched'),
     rejected: t('investorDashboard.pipelineStatuses.rejected'),
+    archived: t('investorDashboard.pipelineStatuses.archived'),
+    unknown: t('investorDashboard.pipelineStatuses.unknown'),
   };
 
   // Supply/demand weekly bar data

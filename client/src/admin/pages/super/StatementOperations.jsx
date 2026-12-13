@@ -13,7 +13,7 @@ import './StatementOperations.css';
 const BASE = '/admin/statements';
 const PAGE_LIMIT = 25;
 
-const TABS = ['runs', 'failures', 'amendments', 'snapshots', 'audit', 'alerts'];
+const TABS = ['runs', 'failures', 'amendments', 'snapshots', 'reports', 'audit', 'alerts'];
 
 function shortId(id) {
   return typeof id === 'string' && id.length > 8 ? id.slice(0, 8) : id;
@@ -119,6 +119,9 @@ export default function StatementOperations() {
       )}
       {tab === 'snapshots' && (
         <SnapshotsTab key={`snapshots-${refreshTick}`} t={t} canDecide={canDecide} onLoaded={setLastLoadedAt} />
+      )}
+      {tab === 'reports' && (
+        <ReportsTab key={`reports-${refreshTick}`} t={t} onLoaded={setLastLoadedAt} />
       )}
       {tab === 'audit' && (
         <AuditTab key={`audit-${refreshTick}`} t={t} onLoaded={setLastLoadedAt} />
@@ -780,6 +783,133 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
           onConfirm={(reason) => decide(confirm.id, confirm.verb, reason)}
         />
       )}
+    </div>
+  );
+}
+
+const REPORT_STATUS_LABEL_KEYS = {
+  open: 'statementOps.reportStatus_open',
+  under_review: 'statementOps.reportStatus_under_review',
+  resolved: 'statementOps.reportStatus_resolved',
+  closed: 'statementOps.reportStatus_closed',
+};
+const REPORT_TYPE_LABEL_KEYS = {
+  missing_transaction: 'statementOps.reportType_missing_transaction',
+  wrong_opening_balance: 'statementOps.reportType_wrong_opening_balance',
+  incomplete_period: 'statementOps.reportType_incomplete_period',
+  other_statement_problem: 'statementOps.reportType_other_statement_problem',
+};
+const REPORT_STATUS_PILL = {
+  open: 'stmtops-pill stmtops-pill-amber',
+  under_review: 'stmtops-pill stmtops-pill-blue',
+  resolved: 'stmtops-pill stmtops-pill-green',
+  closed: 'stmtops-pill stmtops-pill-gray',
+};
+
+function ReportsTab({ t, onLoaded }) {
+  const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [statusCounts, setStatusCounts] = useState({});
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState('open');
+  const [product, setProduct] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await adminApi.get(`${BASE}/ops/reports`, {
+        params: { page, limit: PAGE_LIMIT, status: status || 'all', product: product || undefined },
+      });
+      setItems(data.items || []);
+      setTotal(data.total || 0);
+      setStatusCounts(data.meta?.statusCounts || {});
+      onLoaded(new Date());
+    } catch (err) {
+      setError(err.response?.data?.error || t('statementOps.errorLoad'));
+    } finally {
+      setLoading(false);
+    }
+  }, [page, status, product, t, onLoaded]);
+
+  useEffect(() => { load(); }, [load]);
+
+  return (
+    <div>
+      <p className="mb-4 text-xs text-gray-500">{t('statementOps.reportsNote')}</p>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap gap-2">
+          {['open', 'under_review', 'resolved', 'closed', ''].map((s) => (
+            <button key={s || 'all'} type="button"
+              onClick={() => { setPage(1); setStatus(s); }}
+              className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-orange-500/50 bg-orange-500/10 text-orange-300' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+              {s === '' ? t('statementOps.all') : t(REPORT_STATUS_LABEL_KEYS[s])}
+              {s !== '' && statusCounts[s] != null ? ` (${statusCounts[s]})` : ''}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+          {t('statementOps.filterProduct')}
+          <select value={product} onChange={(e) => { setPage(1); setProduct(e.target.value); }}
+            className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-2 py-1.5 text-sm text-gray-700 dark:text-gray-200">
+            <option value="">{t('statementOps.all')}</option>
+            {['oxsteed', 'restaurant', 'restaurant_settlement', 'helper_earnings', 'business'].map((v) => (
+              <option key={v} value={v}>{v}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <ErrorNote message={error} />
+      {loading ? (
+        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
+      ) : items.length === 0 ? (
+        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.reportsEmpty')}</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table className="min-w-full text-sm">
+            <thead>
+              <tr className="bg-white dark:bg-gray-900 text-left text-gray-600 dark:text-gray-400">
+                <th className="px-4 py-3 font-medium">{t('statementOps.colReport')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colReporter')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colProduct')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colDocument')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colReportType')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colDescription')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colStatus')}</th>
+                <th className="px-4 py-3 font-medium">{t('statementOps.colFiledAt')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((r) => (
+                <tr key={r.reportId} className="border-t border-gray-200 dark:border-gray-800 hover:bg-white/50 dark:hover:bg-gray-900/50">
+                  <td className="px-4 py-3 font-mono text-orange-300" title={r.reportId}>{shortId(r.reportId)}</td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-xs truncate" title={r.reporterId || ''}>
+                    {r.reporterName || (r.reporterId ? shortId(r.reporterId) : '-')}
+                  </td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{r.product}</td>
+                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={r.documentId || ''}>
+                    {r.documentId ? shortId(r.documentId) : '-'}
+                  </td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
+                    {REPORT_TYPE_LABEL_KEYS[r.reportType] ? t(REPORT_TYPE_LABEL_KEYS[r.reportType]) : r.reportType}
+                  </td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-md break-words">{r.description}</td>
+                  <td className="px-4 py-3">
+                    <span className={REPORT_STATUS_PILL[r.status] || 'stmtops-pill stmtops-pill-gray'}>
+                      {REPORT_STATUS_LABEL_KEYS[r.status] ? t(REPORT_STATUS_LABEL_KEYS[r.status]) : r.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{r.createdAt ? adminDate(r.createdAt) : '-'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pager page={page} total={total} limit={PAGE_LIMIT} onPage={setPage} t={t} />
     </div>
   );
 }
