@@ -6898,21 +6898,11 @@ async function linkTerritoryTicket(client, applicationId, ticketId, locationId, 
   if (!ticket) {
     return { error: { status: 404, body: { error: 'Support ticket not found.', code: 'ticket_not_found' } } };
   }
-  let locationOk = false;
-  if (locationId) {
-    const locationResult = await client.query(
-      `SELECT id FROM franchise_locations WHERE id = $1 AND application_id = $2`,
-      [locationId, applicationId]
-    );
-    if (!locationResult.rows.length) {
-      return { error: { status: 404, body: { error: 'Location not found in this territory.', code: 'location_not_found' } } };
-    }
-    locationOk = true; // validated for territory membership only (G12R-B1)
-  }
-  if (ticket.franchise_application_id
-    && String(ticket.franchise_application_id) !== String(applicationId)) {
-    return { error: { status: 409, body: { error: 'That ticket is already linked to another territory. Unlink it there first.', code: 'ticket_linked_elsewhere' } } };
-  }
+  // SWEEP13-1 (D-2085): the linked-elsewhere 409 must not fire before
+  // the filer-linkage check, or an operator enumerating ticket numbers
+  // learns a stranger ticket exists and is linked elsewhere. Admin
+  // keeps the 409 (no filer gate); operators get it only after linkage
+  // passes, below.
   if (!asAdmin) {
     const linkedHere = String(ticket.franchise_application_id) === String(applicationId);
     const filerIsMember = await isTerritoryMember(client, applicationId, ticket.user_id);
@@ -6926,6 +6916,20 @@ async function linkTerritoryTicket(client, applicationId, ticketId, locationId, 
     if (!linkedHere && !filerIsMember && !filerIsApplicant) {
       return { error: { status: 404, body: { error: 'Support ticket not found.', code: 'ticket_not_found' } } };
     }
+  }
+  if (locationId) {
+    const locationResult = await client.query(
+      `SELECT id FROM franchise_locations WHERE id = $1 AND application_id = $2`,
+      [locationId, applicationId]
+    );
+    if (!locationResult.rows.length) {
+      return { error: { status: 404, body: { error: 'Location not found in this territory.', code: 'location_not_found' } } };
+    }
+    // validated for territory membership only (G12R-B1)
+  }
+  if (ticket.franchise_application_id
+    && String(ticket.franchise_application_id) !== String(applicationId)) {
+    return { error: { status: 409, body: { error: 'That ticket is already linked to another territory. Unlink it there first.', code: 'ticket_linked_elsewhere' } } };
   }
   const { rows } = await client.query(
     `UPDATE support_tickets

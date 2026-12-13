@@ -22,6 +22,7 @@ import {
 } from "../../restaurantScreens/storage";
 import { subscribeRestaurantDisplay } from "../../api/restaurantDisplaySocket";
 import DisplayFullscreenToggle from "../../components/DisplayFullscreenToggle";
+import { registerStickyBar } from "../../utils/stickyBarRegistry";
 import DisplayOfflineBanner from "../../components/DisplayOfflineBanner";
 import DisplayInstallPrompt from "../../components/DisplayInstallPrompt";
 import DisplayPairingCode from "../../components/DisplayPairingCode";
@@ -90,6 +91,8 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
   const [step, setStep] = useState("start"); // start | mode | menu | review | done
   const [fulfillment, setFulfillment] = useState("dine_in");
   const [cart, setCart] = useState([]);
+  // One sticky bar at a time: the persona bar yields to the cart bar.
+  useEffect(() => (step === "menu" && cart.length > 0 ? registerStickyBar("food-cart-bar") : undefined), [step, cart.length]);
   const [activeItem, setActiveItem] = useState(null);
   const [guestName, setGuestName] = useState("");
   const [placing, setPlacing] = useState(false);

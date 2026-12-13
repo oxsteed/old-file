@@ -36,6 +36,36 @@ const { createLot } = require('./invest/creditLots');
 const { BANK_DEBIT_TYPES, intentMethodParams, methodTypeFromIntent } = require('./stripePaymentMethodTypes');
 
 const MIN_TOPUP_CENTS = 100;
+// G13R-B1 (D-2085): a top-up Stripe paid but that expired before the
+// credit posted. Parked as requires_attention with this failure code;
+// never retryable, because a retry is a second charge for money
+// already taken. No automatic crediting beyond the existing verified
+// webhook completion machinery (a redelivery for the parked row runs
+// the same compliance re-check and idempotent journal post).
+const PAID_BUT_EXPIRED_FAILURE_CODE = 'paid_but_expired';
+
+async function notifyTopupRequiresAttention({ customerId, topupId, paymentIntentId, amountCents, currencyCode }) {
+  if (!customerId) return;
+  try {
+    await sendNotification({
+      userId: customerId,
+      type: 'credit_topup_requires_attention',
+      data: {
+        credit_topup_id: String(topupId),
+        payment_intent_id: paymentIntentId || null,
+        amount: (Number(amountCents) / 100).toFixed(2),
+        currency: currencyCode,
+      },
+      action_url: '/oxsteed-credit',
+      idempotencyKey: `credit-topup-requires-attention:${topupId}`,
+    });
+  } catch (err) {
+    logger.warn('[oxsteed-credit] Failed to send top-up attention notification', {
+      topupId: String(topupId),
+      error: err.message,
+    });
+  }
+}
 const STRIPE_INTENT_IDEMPOTENCY_PREFIX = 'stripe-topup-intent:';
 const JOURNAL_IDEMPOTENCY_PREFIX = 'credit-topup:';
 
@@ -153,7 +183,8 @@ async function cancelTopupIntentBestEffort({ topup, getStripe }) {
 async function expireCreditTopups({ limit = 500, getStripe = defaultGetStripe, actorUserId = null } = {}) {
   await assertCreditRailEnabled(pool);
   const batchSize = Math.max(1, Math.min(Number.parseInt(String(limit), 10) || 500, 500));
-  return withTransaction(pool, async (client) => {
+  const parkedPaidButExpired = [];
+  const result = await withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       `SELECT *
          FROM oxsteed_credit_topups
@@ -191,12 +222,14 @@ async function expireCreditTopups({ limit = 500, getStripe = defaultGetStripe, a
             });
           }
         }
+        const paidButExpired = stripeCancelOutcome === 'already_succeeded';
         const { rows: updatedRows } = await client.query(
           `UPDATE oxsteed_credit_topups
-              SET status = 'failed', updated_at = NOW()
+              SET status = $2, failure_code = $3, updated_at = NOW()
             WHERE id = $1 AND status = 'pending'
             RETURNING *`,
-          [topup.id]
+          [topup.id, paidButExpired ? 'requires_attention' : 'failed',
+            paidButExpired ? PAID_BUT_EXPIRED_FAILURE_CODE : topup.failure_code || null]
         );
         if (!updatedRows[0]) {
           await client.query('RELEASE SAVEPOINT credit_expire_topup');
@@ -212,13 +245,23 @@ async function expireCreditTopups({ limit = 500, getStripe = defaultGetStripe, a
             String(topup.id),
             JSON.stringify({
               stripeCancelOutcome,
+              failureCode: paidButExpired ? PAID_BUT_EXPIRED_FAILURE_CODE : null,
               amountCents: Number(topup.amount_cents),
               currencyCode: topup.currency_code,
             }),
           ]
         );
         await client.query('RELEASE SAVEPOINT credit_expire_topup');
-        expired.push({ id: String(updatedRows[0].id), stripeCancelOutcome });
+        if (paidButExpired) {
+          parkedPaidButExpired.push({
+            customerId: topup.customer_id,
+            topupId: topup.id,
+            paymentIntentId: topup.stripe_payment_intent_id,
+            amountCents: topup.amount_cents,
+            currencyCode: topup.currency_code,
+          });
+        }
+        expired.push({ id: String(updatedRows[0].id), stripeCancelOutcome, requiresAttention: paidButExpired });
       } catch (topupError) {
         await client.query('ROLLBACK TO SAVEPOINT credit_expire_topup');
         logger.warn('[oxsteed-credit] Scheduled top-up expiry failed for a single top-up; continuing with the batch', {
@@ -230,6 +273,12 @@ async function expireCreditTopups({ limit = 500, getStripe = defaultGetStripe, a
     }
     return { expired, count: expired.length, failed, failedCount: failed.length };
   }, 'credit_expire_topups');
+  // G13R-B1: tell the customer after commit, through the same
+  // idempotent notice the journal-failure park uses.
+  for (const parked of parkedPaidButExpired) {
+    await notifyTopupRequiresAttention(parked);
+  }
+  return result;
 }
 
 function savedIntentParams({ currency, countryCode, savedMethod, returnUrl }) {
@@ -541,15 +590,20 @@ async function listBusinessTopups({ businessId, limit = 20, offset = 0 }) {
 // second top-up system. A customer sees only rows whose customer_id is
 // their own (self-service and business-funded top-ups alike: settlement
 // credits topup.customer_id either way).
-async function listCustomerTopups({ customerId, status = null, limit = 20, offset = 0 }) {
-  if (!customerId) return [];
+async function listCustomerTopups({ customerId, status = null, limit = 20, offset = 0, includePagination = false }) {
+  if (!customerId) return includePagination ? { rows: [], pagination: { limit: 0, offset: 0, hasMore: false, nextOffset: null } } : [];
   const values = [customerId];
   let where = 't.customer_id = $1';
   if (status) {
     values.push(status);
     where += ` AND t.status = $${values.length}`;
   }
-  values.push(Math.min(Math.max(Number(limit) || 20, 1), 100), Math.max(Number(offset) || 0, 0));
+  const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 100);
+  const safeOffset = Math.max(Number(offset) || 0, 0);
+  // Repeat (attention cap): fetch one sentinel row so callers can
+  // report overflow honestly instead of presenting a capped list as
+  // complete.
+  values.push(includePagination ? safeLimit + 1 : safeLimit, safeOffset);
   const { rows } = await pool.query(
     `SELECT ${TOPUP_WITH_FUNDING_COLUMNS} FROM ${TOPUP_WITH_FUNDING_JOINS}
       WHERE ${where}
@@ -557,7 +611,12 @@ async function listCustomerTopups({ customerId, status = null, limit = 20, offse
       LIMIT $${values.length - 1} OFFSET $${values.length}`,
     values
   );
-  return rows;
+  if (!includePagination) return rows;
+  const hasMore = rows.length > safeLimit;
+  return {
+    rows: hasMore ? rows.slice(0, safeLimit) : rows,
+    pagination: { limit: safeLimit, offset: safeOffset, hasMore, nextOffset: hasMore ? safeOffset + safeLimit : null },
+  };
 }
 
 async function getCustomerTopup({ customerId, topupId }) {
@@ -668,6 +727,9 @@ async function retryTopup({ customerId, topupId, idempotencyKey, countryCode = n
   if (original.funded_by_business_id) {
     fail('A business-funded top-up can only be retried by the business that funded it', 'credit_topup_retry_funder_required', 403);
   }
+  if (original.failure_code === PAID_BUT_EXPIRED_FAILURE_CODE) {
+    fail('This top-up payment was received and is held for review; it cannot be retried', 'credit_topup_paid_but_expired', 409);
+  }
   if (original.status !== 'failed') {
     fail('Only a failed top-up can be retried', 'credit_topup_state_invalid', 409);
   }
@@ -709,6 +771,9 @@ async function retryBusinessTopup({ businessId, funderId, topupId, idempotencyKe
   const original = await getBusinessTopup({ businessId, topupId });
   if (!original) {
     fail('Credit top-up not found', 'credit_topup_not_found', 404);
+  }
+  if (original.failure_code === PAID_BUT_EXPIRED_FAILURE_CODE) {
+    fail('This top-up payment was received and is held for review; it cannot be retried', 'credit_topup_paid_but_expired', 409);
   }
   if (original.status !== 'failed') {
     fail('Only a failed top-up can be retried', 'credit_topup_state_invalid', 409);
@@ -825,6 +890,29 @@ async function completeCreditTopupFromWebhook({ paymentIntentId, providerEvidenc
     if (topup.status === 'completed') return { outcome: 'duplicate', topupId };
     // D-1568: a bank debit sits in 'processing' for days; it completes
     // from that state and is exempt from the 30-minute pending expiry.
+    if (topup.status === 'failed' && !topup.journal_transaction_id) {
+      // G13R-B1: a succeeded event for a row the sweeper already
+      // failed means Stripe took the money and no credit posted.
+      // Park it for review instead of ignoring it; never credit here
+      // beyond the existing verified completion path, and the parked
+      // status blocks any retry double-charge.
+      await client.query(
+        `UPDATE oxsteed_credit_topups
+            SET status = 'requires_attention', failure_code = $2, updated_at = NOW()
+          WHERE id = $1 AND status = 'failed'`,
+        [topup.id, PAID_BUT_EXPIRED_FAILURE_CODE]
+      );
+      await client.query(
+        `INSERT INTO oxsteed_credit_audit_events
+           (action_type, actor_user_id, customer_id, resource_type, resource_id, reason, after_state)
+         VALUES ('credit.topup.paid_but_expired_at_webhook', NULL, $1, 'credit_topup', $2, 'Paid top-up found failed at webhook; parked for review', $3::jsonb)`,
+        [topup.customer_id, String(topup.id), JSON.stringify({ paymentIntentId, failureCode: PAID_BUT_EXPIRED_FAILURE_CODE })]
+      );
+      return {
+        outcome: 'expired', topupId, customerId: topup.customer_id,
+        amountCents: Number(topup.amount_cents), currencyCode: topup.currency_code,
+      };
+    }
     if (topup.status !== 'pending' && topup.status !== 'processing' && topup.status !== 'requires_attention') {
       return { outcome: 'ignored', reason: `status_${topup.status}`, topupId };
     }
@@ -840,17 +928,20 @@ async function completeCreditTopupFromWebhook({ paymentIntentId, providerEvidenc
     if (topup.status === 'pending' && topup.expires_at && new Date(topup.expires_at).getTime() <= Date.now()) {
       await client.query(
         `UPDATE oxsteed_credit_topups
-            SET status = 'failed', updated_at = NOW()
+            SET status = 'requires_attention', failure_code = $2, updated_at = NOW()
           WHERE id = $1 AND status = 'pending'`,
-        [topup.id]
+        [topup.id, PAID_BUT_EXPIRED_FAILURE_CODE]
       );
       await client.query(
         `INSERT INTO oxsteed_credit_audit_events
            (action_type, actor_user_id, customer_id, resource_type, resource_id, reason, after_state)
          VALUES ('credit.topup.expired_at_webhook', NULL, $1, 'credit_topup', $2, 'Expired top-up completion blocked', $3::jsonb)`,
-        [topup.customer_id, String(topup.id), JSON.stringify({ paymentIntentId, expiredAt: topup.expires_at })]
+        [topup.customer_id, String(topup.id), JSON.stringify({ paymentIntentId, expiredAt: topup.expires_at, failureCode: PAID_BUT_EXPIRED_FAILURE_CODE })]
       );
-      return { outcome: 'expired', topupId };
+      return {
+        outcome: 'expired', topupId, customerId: topup.customer_id,
+        amountCents: Number(topup.amount_cents), currencyCode: topup.currency_code,
+      };
     }
 
     const amount = Number(topup.amount_cents);
@@ -1097,6 +1188,13 @@ async function completeCreditTopupFromWebhook({ paymentIntentId, providerEvidenc
         error: incidentErr.message,
       });
     }
+    await notifyTopupRequiresAttention({
+      customerId: result.customerId,
+      topupId: result.topupId,
+      paymentIntentId,
+      amountCents: result.amountCents,
+      currencyCode: result.currencyCode,
+    });
   }
   if (result.outcome === 'completed') {
     // Live balance nudge (D-445): post-commit only; best-effort, and never

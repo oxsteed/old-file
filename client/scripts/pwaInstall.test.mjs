@@ -27,13 +27,13 @@ test('M11: manifest scope is explicit so a start_url change cannot narrow it', (
   assert.equal(manifest.scope, '/');
 });
 
-test('Nov 10 #23: manifest theme_color matches the dark default theme', () => {
-  // The app defaults to dark (ThemeContext: no saved theme means dark),
-  // index.html declares #16213e for dark, and background_color is #16213e.
-  // The manifest is a single static value, so it aligns to the dark
-  // default; the light theme-color stays only in index.html.
-  assert.equal(manifest.theme_color, '#16213e');
-  assert.equal(manifest.background_color, '#16213e');
+test('manifest theme_color matches the light default theme (D-2091)', () => {
+  // The app defaults to light (ThemeContext: no saved theme means
+  // light); a stored explicit choice is respected in the app. The
+  // manifest is a single static value, so it aligns to the light
+  // default and its background.
+  assert.equal(manifest.theme_color, '#f97316');
+  assert.equal(manifest.background_color, '#f8fafc');
 });
 
 test('manifest description names all three surfaces and stays short', () => {

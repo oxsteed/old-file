@@ -527,10 +527,10 @@ export default function CashierPanel({
             fetchers={{
               getSummary: (params) => getCashierReconciliationSummary(restaurantId, device, params),
               listExceptions: (params) => listCashierReconciliationExceptions(restaurantId, device, params),
-              addAnnotation: (exceptionId, body) => addCashierReconciliationAnnotation(restaurantId, device, exceptionId, body),
+              addAnnotation: (exceptionId, body) => addCashierReconciliationAnnotation(restaurantId, device, exceptionId, body, { staffSessionToken: staffSession?.token }),
               getPeriodClose: (params) => getCashierPeriodClose(restaurantId, device, params),
-              recordPeriodClose: (params) => recordCashierPeriodClose(restaurantId, device, params),
-              downloadExport: (params) => downloadCashierReconciliationExport(restaurantId, device, params),
+              recordPeriodClose: (params) => recordCashierPeriodClose(restaurantId, device, params, { staffSessionToken: staffSession?.token }),
+              downloadExport: (params) => downloadCashierReconciliationExport(restaurantId, device, params, { staffSessionToken: staffSession?.token }),
             }}
             track={{
               refresh: "ui.e23c624842.21",

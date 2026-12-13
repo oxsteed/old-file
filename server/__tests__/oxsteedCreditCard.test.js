@@ -154,8 +154,7 @@ describe('issueVirtualCard', () => {
       .mockResolvedValueOnce({ rows: [] }) // lockCreditRail advisory lock
       .mockResolvedValueOnce({ rows: [{ is_enabled: true }] }) // isCreditRailEnabled
       .mockResolvedValueOnce({ rows: [] }) // assertCreditRailNotFrozen: no open freeze (Phase 4)
-      .mockResolvedValueOnce({ rows: [] }) // ensureAccount insert ON CONFLICT DO NOTHING
-      .mockResolvedValueOnce({ rows: [{ id: 501, account_type: 'customer_wallet', customer_id: CUSTOMER_ID, currency_code: 'USD', status: 'active', balance_cents: 0, reserved_cents: 0 }] }) // ensureAccount select
+      .mockResolvedValueOnce({ rows: [{ id: 501, account_type: 'customer_wallet', customer_id: CUSTOMER_ID, currency_code: 'USD', status: 'active', balance_cents: 5000, reserved_cents: 0 }] }) // funded accounts (G13R-A1)
       .mockResolvedValueOnce({ rows: [{ id: CARD_ID, customer_id: CUSTOMER_ID, account_id: 501, card_type: 'virtual', status: 'active', fulfillment_status: 'not_applicable', credential_hash: 'x'.repeat(64), credential_last4: 'AB12', issued_at: new Date() }] }) // card insert
       .mockResolvedValueOnce({ rows: [] }); // audit event insert
 
@@ -179,6 +178,25 @@ describe('issueVirtualCard', () => {
     expect(typeof res.body.card.credentialLast4).toBe('string');
     // The stored hash must never be echoed back to the client.
     expect(JSON.stringify(res.body)).not.toContain('x'.repeat(64));
+  });
+
+  it('refuses issuance with no funded account in the chosen currency and mints no wallet (G13R-A1)', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // idempotency lookup
+      .mockResolvedValueOnce({ rows: [] }) // rail lock
+      .mockResolvedValueOnce({ rows: [{ is_enabled: true }] })
+      .mockResolvedValueOnce({ rows: [] }) // no freeze
+      .mockResolvedValueOnce({ rows: [{ id: 502, account_type: 'customer_wallet', customer_id: CUSTOMER_ID, currency_code: 'HTG', status: 'active', balance_cents: 5000, reserved_cents: 0 }] }); // funded HTG only
+    const app = createCustomerApp();
+    const res = await request(app)
+      .post('/cards/virtual')
+      .set('Idempotency-Key', 'issue-virtual-unfunded')
+      .send({ currencyCode: 'USD' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('credit_card_no_funded_account');
+    const sql = mockQuery.mock.calls.map(([q]) => String(q)).join('\n');
+    expect(sql).not.toContain('INSERT INTO oxsteed_credit_accounts');
+    expect(sql).not.toContain('INSERT INTO oxsteed_credit_cards');
   });
 
   it('replays idempotently without minting a second card', async () => {

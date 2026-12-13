@@ -51,7 +51,8 @@ import {
   createOxsteedCreditTransfer,
   getOxsteedCreditTransferRecipient,
   resolveOxsteedCreditTransferRecipient,
-  listOxsteedCreditTopups,
+  listOxsteedCreditTopupPage,
+  getTopupCurrency,
   listOxsteedCreditCards,
   getConsentHistory,
   createOxsteedCreditRestaurantConversion,
@@ -235,6 +236,7 @@ export default function OxsteedCreditPage() {
   // currency instead of defaulting to the first account's.
   const [account, setAccount] = useState(null);
   const [limitSummary, setLimitSummary] = useState(null);
+  const [limitSummaryError, setLimitSummaryError] = useState(false);
   const [accounts, setAccounts] = useState([]);
   const [selectedCurrency, setSelectedCurrency] = useState(() => readCreditUiState(globalThis.localStorage).currency);
   const [partners, setPartners] = useState([]);
@@ -296,15 +298,18 @@ export default function OxsteedCreditPage() {
   // Phase 6 money-out state.
   // Group 13 Slice 4b (657): pending top-ups on the pending-activity list.
   const [pendingTopups, setPendingTopups] = useState([]);
+  const [pendingTopupsHasMore, setPendingTopupsHasMore] = useState(false);
   // Group 13 Slice 4f (680): failed top-ups are listed beside the pending
   // ones so the failed record — and its retry — is reachable; the record
   // itself opens on the Wallet page panel, like a pending top-up.
   const [failedTopups, setFailedTopups] = useState([]);
+  const [failedTopupsHasMore, setFailedTopupsHasMore] = useState(false);
   // G13-N1: top-ups parked as requires_attention (Stripe paid, journal
   // post failed) are listed beside pending/failed so the customer sees
   // the held payment and its explanation instead of nothing. No retry:
   // retrying could double-charge while the post is failing.
   const [attentionTopups, setAttentionTopups] = useState([]);
+  const [attentionTopupsHasMore, setAttentionTopupsHasMore] = useState(false);
   // Customer-to-customer transfer state.
   const [transferRecipientId, setTransferRecipientId] = useState('');
   const [transferAmount, setTransferAmount] = useState('');
@@ -373,18 +378,29 @@ export default function OxsteedCreditPage() {
     if (isCurrentRequest()) setLoadError(null);
     try {
       const existingAccounts = await listOxsteedCreditAccounts();
-      const preferredCurrency = currencyCode || existingAccounts[0]?.currencyCode || 'USD';
-      // Eligible-partner discovery requires an active wallet. Create/load the
-      // selected wallet first so a new currency cannot race the directory and
-      // render a false empty state.
-      const accountResult = await getOxsteedCreditAccount({ currencyCode: preferredCurrency });
+      // G13R-A2 (D-2088): derive the first currency, never assume
+      // USD. An explicit pick wins; a stored pick only when that
+      // wallet exists; otherwise the first existing wallet, then
+      // the verified-country currency. A read never mints a wallet.
+      const accountCurrencies = (Array.isArray(existingAccounts) ? existingAccounts : [])
+        .map((item) => item.currencyCode).filter(Boolean);
+      let preferredCurrency = currencyCode && accountCurrencies.includes(currencyCode)
+        ? currencyCode
+        : accountCurrencies[0] || currencyCode || null;
+      if (!preferredCurrency) {
+        const home = await getTopupCurrency().catch(() => null);
+        preferredCurrency = home?.currencyCode || null;
+      }
+      const accountResult = preferredCurrency
+        ? await getOxsteedCreditAccount({ currencyCode: preferredCurrency })
+        : null;
       const [partnerResult, holdResult, railResult, statementResult, disputeResult, limitResult, eligibilityResult, periodsResult, consentResult] = await Promise.all([
-        getOxsteedCreditEligiblePartnerPage({ currencyCode: preferredCurrency, limit: 50, offset: 0 }),
+        preferredCurrency ? getOxsteedCreditEligiblePartnerPage({ currencyCode: preferredCurrency, limit: 50, offset: 0 }).catch(() => null) : Promise.resolve(null),
         listOxsteedCreditHolds({ currencyCode: preferredCurrency, status: 'all', limit: 50, offset: 0 }).catch(() => null),
         getOxsteedCreditStatus().catch(() => null),
         getOxsteedCreditStatement({ limit: 50, currencyCode: preferredCurrency }).catch(() => null),
         getOxsteedCreditDisputePage({ limit: 50, offset: 0 }).catch(() => null),
-        getOxsteedCreditLimitSummary({ currencyCode: preferredCurrency }).catch(() => null),
+        getOxsteedCreditLimitSummary({ currencyCode: preferredCurrency }).then((value) => ({ value, error: !value })).catch(() => ({ value: null, error: true })),
         // The from_restaurant conversion allowlist; a fetch failure leaves
         // the dropdown unfiltered and the server gate still enforces.
         getRestaurantConversionEligibility().catch(() => null),
@@ -401,7 +417,8 @@ export default function OxsteedCreditPage() {
       setHolds(Array.isArray(holdResult?.holds) ? holdResult.holds : []);
       if (holdRequestId === holdPageRequestRef.current) setHoldPagination(holdResult?.pagination || null);
       setRailStatus(railResult);
-      setLimitSummary(limitResult);
+      setLimitSummary(limitResult?.value || null);
+      setLimitSummaryError(Boolean(limitResult?.error));
       if (isCurrentRequest()) {
         const ids = Array.isArray(eligibilityResult?.enabledRestaurantIds)
           ? eligibilityResult.enabledRestaurantIds
@@ -419,7 +436,7 @@ export default function OxsteedCreditPage() {
         setStatement(statementResult);
         setTransactions(Array.isArray(statementResult.transactions) ? statementResult.transactions : []);
       } else {
-        const transactionResult = await getOxsteedCreditTransactionPage({ limit: 50, currencyCode: preferredCurrency });
+        const transactionResult = preferredCurrency ? await getOxsteedCreditTransactionPage({ limit: 50, currencyCode: preferredCurrency }) : null;
         if (!isCurrentRequest()) return;
         setStatement(null);
         setTransactions(Array.isArray(transactionResult?.transactions) ? transactionResult.transactions : []);
@@ -998,8 +1015,9 @@ export default function OxsteedCreditPage() {
   // reachable from this page.
   const loadPendingTopups = useCallback(async () => {
     try {
-      const rows = await listOxsteedCreditTopups({ status: 'pending', limit: 25, offset: 0 });
-      setPendingTopups(Array.isArray(rows) ? rows : []);
+      const page = await listOxsteedCreditTopupPage({ status: 'pending', limit: 25, offset: 0 });
+      setPendingTopups(Array.isArray(page.topups) ? page.topups : []);
+      setPendingTopupsHasMore(Boolean(page.pagination?.hasMore));
     } catch {
       // Pending top-ups are non-critical; the page stays usable.
     }
@@ -1007,8 +1025,9 @@ export default function OxsteedCreditPage() {
 
   const loadFailedTopups = useCallback(async () => {
     try {
-      const rows = await listOxsteedCreditTopups({ status: 'failed', limit: 25, offset: 0 });
-      setFailedTopups(Array.isArray(rows) ? rows : []);
+      const page = await listOxsteedCreditTopupPage({ status: 'failed', limit: 25, offset: 0 });
+      setFailedTopups(Array.isArray(page.topups) ? page.topups : []);
+      setFailedTopupsHasMore(Boolean(page.pagination?.hasMore));
     } catch {
       // Failed top-ups are non-critical; the page stays usable.
     }
@@ -1016,8 +1035,9 @@ export default function OxsteedCreditPage() {
 
   const loadAttentionTopups = useCallback(async () => {
     try {
-      const rows = await listOxsteedCreditTopups({ status: 'requires_attention', limit: 25, offset: 0 });
-      setAttentionTopups(Array.isArray(rows) ? rows : []);
+      const page = await listOxsteedCreditTopupPage({ status: 'requires_attention', limit: 25, offset: 0 });
+      setAttentionTopups(Array.isArray(page.topups) ? page.topups : []);
+      setAttentionTopupsHasMore(Boolean(page.pagination?.hasMore));
     } catch {
       // Held top-ups are non-critical; the page stays usable.
     }
@@ -1247,7 +1267,7 @@ export default function OxsteedCreditPage() {
     }
   };
 
-  const currency = account?.currencyCode || 'USD';
+  const currency = account?.currencyCode || selectedCurrency || accounts[0]?.currencyCode || null;
   const accountStatus = account?.status || 'active';
   const balanceCents = Number(account?.balanceCents || 0);
   const reservedCents = Number(account?.reservedCents || 0);
@@ -1327,7 +1347,7 @@ export default function OxsteedCreditPage() {
               <p>{t('creditDescription')}</p>
             </div>
             <div className="ox-credit-hero-actions">
-              <label className="ox-credit-currency-picker">{t('currency')}<select value={selectedCurrency} onChange={changeCurrency} disabled={loading || refreshing}>{[...new Set(['USD', ...(railStatus?.supportedCurrencies || []), ...accounts.map((item) => item.currencyCode).filter(Boolean)])].sort().map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
+              <label className="ox-credit-currency-picker">{t('currency')}<select value={selectedCurrency || ''} onChange={changeCurrency} disabled={loading || refreshing}>{[...new Set([...(railStatus?.supportedCurrencies || []), ...accounts.map((item) => item.currencyCode).filter(Boolean), ...(selectedCurrency ? [selectedCurrency] : [])])].sort().map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
               <button type="button" className="ox-credit-refresh" onClick={() => load({ quiet: true, currencyCode: selectedCurrency })} disabled={loading || refreshing}>
                 <RefreshCw size={16} className={refreshing ? 'ox-credit-spin' : ''} /> {t('refresh')}
               </button>
@@ -1406,6 +1426,7 @@ export default function OxsteedCreditPage() {
 
           {loading ? <div className="ox-credit-loading" role="status" aria-live="polite">{t('loadingAccount')}</div> : loadError && !account ? null : (
             <>
+              {!limitSummary && limitSummaryError && <section className="ox-credit-panel ox-credit-limits-panel" aria-labelledby="credit-limits-heading"><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('dailyControls')}</p><h2 id="credit-limits-heading">{t('spendingGuardrails')}</h2></div></div><p className="ox-credit-panel-copy" role="alert">{t('guardrailsLoadError')}</p><button type="button" className="ox-credit-refresh" onClick={() => load({ quiet: true, currencyCode: selectedCurrency })}>{t('retry')}</button></section>}
               {limitSummary && <section className="ox-credit-panel ox-credit-limits-panel" aria-labelledby="credit-limits-heading"><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('dailyControls')}</p><h2 id="credit-limits-heading">{t('spendingGuardrails')}</h2></div><span className="ox-credit-count">{t('resets', { date: dateTime(limitSummary.resetsAt, t) })}</span></div><p className="ox-credit-panel-copy">{t('guardrailsCopy')}</p><div className="ox-credit-limit-grid"><div><span>{t('spendAmountRemaining')}</span><strong>{money(limitSummary.spending.centsRemaining, currency)}</strong><small>{t('centsCommittedToday', { used: limitSummary.spending.centsUsed.toLocaleString(), limit: limitSummary.spending.centsLimit.toLocaleString() })}</small></div><div><span>{t('spendMovementsRemaining')}</span><strong>{limitSummary.spending.countRemaining}</strong><small>{t('purchasesReservationsToday', { used: limitSummary.spending.countUsed, limit: limitSummary.spending.countLimit })}</small></div>{limitSummary.transfers.enabled && <><div><span>{t('transferAmountRemaining')}</span><strong>{money(limitSummary.transfers.centsRemaining, currency)}</strong><small>{t('centsTransferredToday', { used: limitSummary.transfers.centsUsed.toLocaleString(), limit: limitSummary.transfers.centsLimit.toLocaleString() })}</small></div><div><span>{t('transfersRemaining')}</span><strong>{limitSummary.transfers.countRemaining}</strong><small>{t('transfersToday', { used: limitSummary.transfers.countUsed, limit: limitSummary.transfers.countLimit })}</small></div></>}</div></section>}
 
               
@@ -1415,13 +1436,13 @@ export default function OxsteedCreditPage() {
                 <p className="ox-credit-panel-copy">{t('redesign.attentionCopy')}</p>
                 <div className="ox-credit-hold-list">
                   {pendingTopups.length > 0 && (
-                    <article><div><strong>{t('redesign.attentionPendingTopups', { count: pendingTopups.length })}</strong><span>{money(pendingTopups[0].amountCents, pendingTopups[0].currencyCode || currency)}</span><small>{t('redesign.attentionPendingTopupsCopy')}</small></div><div className="ox-credit-hold-end"><button type="button" className="ox-credit-hold-action" onClick={() => setActivityTab('pending')}>{t('redesign.viewActivity')}</button></div></article>
+                    <article><div><strong>{t('redesign.attentionPendingTopups', { count: `${pendingTopups.length}${pendingTopupsHasMore ? '+' : ''}` })}</strong><span>{money(pendingTopups[0].amountCents, pendingTopups[0].currencyCode || currency)}</span><small>{t('redesign.attentionPendingTopupsCopy')}</small></div><div className="ox-credit-hold-end"><button type="button" className="ox-credit-hold-action" onClick={() => setActivityTab('pending')}>{t('redesign.viewActivity')}</button></div></article>
                   )}
                   {failedTopups.length > 0 && (
-                    <article><div><strong>{t('redesign.attentionFailedTopups', { count: failedTopups.length })}</strong><span>{money(failedTopups[0].amountCents, failedTopups[0].currencyCode || currency)}</span><small>{t('redesign.attentionFailedTopupsCopy')}</small></div><div className="ox-credit-hold-end"><button type="button" className="ox-credit-hold-action" onClick={() => openTopupDrawer(failedTopups[0].id)}>{t('viewTopup')}</button></div></article>
+                    <article><div><strong>{t('redesign.attentionFailedTopups', { count: `${failedTopups.length}${failedTopupsHasMore ? '+' : ''}` })}</strong><span>{money(failedTopups[0].amountCents, failedTopups[0].currencyCode || currency)}</span><small>{t('redesign.attentionFailedTopupsCopy')}</small></div><div className="ox-credit-hold-end"><button type="button" className="ox-credit-hold-action" onClick={() => openTopupDrawer(failedTopups[0].id)}>{t('viewTopup')}</button></div></article>
                   )}
                   {attentionTopups.length > 0 && (
-                    <article><div><strong>{t('redesign.attentionAttentionTopups', { count: attentionTopups.length })}</strong><span>{money(attentionTopups[0].amountCents, attentionTopups[0].currencyCode || currency)}</span><small>{t('redesign.attentionAttentionTopupsCopy')}</small></div><div className="ox-credit-hold-end"><button type="button" className="ox-credit-hold-action" onClick={() => openTopupDrawer(attentionTopups[0].id)}>{t('viewTopup')}</button></div></article>
+                    <article><div><strong>{t('redesign.attentionAttentionTopups', { count: `${attentionTopups.length}${attentionTopupsHasMore ? '+' : ''}` })}</strong><span>{money(attentionTopups[0].amountCents, attentionTopups[0].currencyCode || currency)}</span><small>{t('redesign.attentionAttentionTopupsCopy')}</small></div><div className="ox-credit-hold-end"><button type="button" className="ox-credit-hold-action" onClick={() => openTopupDrawer(attentionTopups[0].id)}>{t('viewTopup')}</button></div></article>
                   )}
                   {releasableHolds.length > 0 && (
                     <article><div><strong>{t('redesign.attentionReleasableHolds', { count: releasableHolds.length })}</strong><span>{money(releasableHolds[0].amountCents, releasableHolds[0].currencyCode || currency)}</span><small>{t('redesign.attentionReleasableHoldsCopy')}</small></div><div className="ox-credit-hold-end"><button type="button" className="ox-credit-hold-action" onClick={() => setActivityTab('holds')}>{t('redesign.viewActivity')}</button></div></article>
@@ -1468,9 +1489,9 @@ export default function OxsteedCreditPage() {
                 {activityTab === 'pending' && (
                   pendingTopups.length || failedTopups.length || attentionTopups.length ? (
                     <>
-<div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('pendingActivity')}</p><h2 id="credit-pending-topups-heading">{t('pendingTopups')}</h2></div><span className="ox-credit-count">{pendingTopups.length}</span></div><p className="ox-credit-panel-copy">{t('pendingTopupsCopy')}</p><div className="ox-credit-hold-list">{pendingTopups.map((topup) => <article key={topup.id}><div><strong>{money(topup.amountCents, topup.currencyCode || currency)}</strong><span>{topupStatusLabel(topup.status, t)}</span><small>{t('requestedAt', { date: dateTime(topup.createdAt, t) })}{topup.expiresAt ? ` · ${t('expiresAt', { date: dateTime(topup.expiresAt, t) })}` : ''}{topup.fundedByBusinessId && topup.fundingState ? ` · ${t(`walletTopup.fundingState_${topup.fundingState}`)}` : ''}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${topup.status}`}>{topupStatusLabel(topup.status, t)}</span><button type="button" className="ox-credit-detail-link" onClick={() => openTopupDrawer(topup.id)}>{t('viewTopup')}</button></div></article>)}</div>
-{attentionTopups.length > 0 && (<><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('pendingActivity')}</p><h2 id="credit-attention-topups-heading">{t('attentionTopups')}</h2></div><span className="ox-credit-count">{attentionTopups.length}</span></div><p className="ox-credit-panel-copy">{t('attentionTopupsCopy')}</p><div className="ox-credit-hold-list">{attentionTopups.map((topup) => <article key={topup.id}><div><strong>{money(topup.amountCents, topup.currencyCode || currency)}</strong><span>{topupStatusLabel(topup.status, t)}</span><small>{t('requestedAt', { date: dateTime(topup.createdAt, t) })}{topup.expiresAt ? ` · ${t('expiresAt', { date: dateTime(topup.expiresAt, t) })}` : ''}{topup.fundedByBusinessId && topup.fundingState ? ` · ${t(`walletTopup.fundingState_${topup.fundingState}`)}` : ''}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${topup.status}`}>{topupStatusLabel(topup.status, t)}</span><button type="button" className="ox-credit-detail-link" onClick={() => openTopupDrawer(topup.id)}>{t('viewTopup')}</button></div></article>)}</div></>)}
-<div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('pendingActivity')}</p><h2 id="credit-failed-topups-heading">{t('failedTopups')}</h2></div><span className="ox-credit-count">{failedTopups.length}</span></div><p className="ox-credit-panel-copy">{t('failedTopupsCopy')}</p><div className="ox-credit-hold-list">{failedTopups.map((topup) => <article key={topup.id}><div><strong>{money(topup.amountCents, topup.currencyCode || currency)}</strong><span>{topupStatusLabel(topup.status, t)}</span><small>{t('requestedAt', { date: dateTime(topup.createdAt, t) })}{topup.fundedByBusinessId && topup.fundingState ? ` · ${t(`walletTopup.fundingState_${topup.fundingState}`)}` : ''}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${topup.status}`}>{topupStatusLabel(topup.status, t)}</span><button type="button" className="ox-credit-detail-link" onClick={() => openTopupDrawer(topup.id)}>{t('viewTopup')}</button></div></article>)}</div>
+<div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('pendingActivity')}</p><h2 id="credit-pending-topups-heading">{t('pendingTopups')}</h2></div><span className="ox-credit-count">{pendingTopups.length}{pendingTopupsHasMore ? '+' : ''}</span></div><p className="ox-credit-panel-copy">{t('pendingTopupsCopy')}</p><div className="ox-credit-hold-list">{pendingTopups.map((topup) => <article key={topup.id}><div><strong>{money(topup.amountCents, topup.currencyCode || currency)}</strong><span>{topupStatusLabel(topup.status, t)}</span><small>{t('requestedAt', { date: dateTime(topup.createdAt, t) })}{topup.expiresAt ? ` · ${t('expiresAt', { date: dateTime(topup.expiresAt, t) })}` : ''}{topup.fundedByBusinessId && topup.fundingState ? ` · ${t(`walletTopup.fundingState_${topup.fundingState}`)}` : ''}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${topup.status}`}>{topupStatusLabel(topup.status, t)}</span><button type="button" className="ox-credit-detail-link" onClick={() => openTopupDrawer(topup.id)}>{t('viewTopup')}</button></div></article>)}</div>
+{attentionTopups.length > 0 && (<><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('pendingActivity')}</p><h2 id="credit-attention-topups-heading">{t('attentionTopups')}</h2></div><span className="ox-credit-count">{attentionTopups.length}{attentionTopupsHasMore ? '+' : ''}</span></div><p className="ox-credit-panel-copy">{t('attentionTopupsCopy')}</p><div className="ox-credit-hold-list">{attentionTopups.map((topup) => <article key={topup.id}><div><strong>{money(topup.amountCents, topup.currencyCode || currency)}</strong><span>{topupStatusLabel(topup.status, t)}</span><small>{t('requestedAt', { date: dateTime(topup.createdAt, t) })}{topup.expiresAt ? ` · ${t('expiresAt', { date: dateTime(topup.expiresAt, t) })}` : ''}{topup.fundedByBusinessId && topup.fundingState ? ` · ${t(`walletTopup.fundingState_${topup.fundingState}`)}` : ''}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${topup.status}`}>{topupStatusLabel(topup.status, t)}</span><button type="button" className="ox-credit-detail-link" onClick={() => openTopupDrawer(topup.id)}>{t('viewTopup')}</button></div></article>)}</div></>)}
+<div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('pendingActivity')}</p><h2 id="credit-failed-topups-heading">{t('failedTopups')}</h2></div><span className="ox-credit-count">{failedTopups.length}{failedTopupsHasMore ? '+' : ''}</span></div><p className="ox-credit-panel-copy">{t('failedTopupsCopy')}</p><div className="ox-credit-hold-list">{failedTopups.map((topup) => <article key={topup.id}><div><strong>{money(topup.amountCents, topup.currencyCode || currency)}</strong><span>{topupStatusLabel(topup.status, t)}</span><small>{t('requestedAt', { date: dateTime(topup.createdAt, t) })}{topup.fundedByBusinessId && topup.fundingState ? ` · ${t(`walletTopup.fundingState_${topup.fundingState}`)}` : ''}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${topup.status}`}>{topupStatusLabel(topup.status, t)}</span><button type="button" className="ox-credit-detail-link" onClick={() => openTopupDrawer(topup.id)}>{t('viewTopup')}</button></div></article>)}</div>
                     </>
                   ) : (
                     <div className="ox-credit-empty"><Clock3 size={27} /><strong>{t('redesign.noPendingActivity')}</strong><span>{t('redesign.noPendingActivityCopy')}</span></div>
