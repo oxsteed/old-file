@@ -7167,6 +7167,7 @@ async function escalateTerritoryTicket(client, applicationId, ticketId, actorId,
   if (['resolved', 'closed'].includes(ticket.status)) {
     return { error: { status: 409, body: { error: 'A resolved or closed exception cannot be escalated.', code: 'exception_closed' } } };
   }
+  await client.query('SELECT id FROM support_tickets WHERE id = $1 FOR UPDATE', [ticket.id]);
   const { rows: existing } = await client.query(
     `SELECT id, created_at FROM franchise_ticket_escalations
       WHERE ticket_id = $1 ORDER BY created_at DESC LIMIT 1`,
@@ -8910,6 +8911,7 @@ async function bookOpsSlot(req, res) {
           code: 'franchise_operator_only',
         });
       }
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`franchise-ops-booking:${id}:${req.user?.id}`]);
       const slot = await loadOpsSlot(client, id, slotId);
       if (!slot) {
         await client.query('ROLLBACK');
@@ -9071,6 +9073,11 @@ async function updateOpsSlotAsAdmin(req, res, transition) {
         eventType = 'ops_appointment_confirmed';
         eventSummary = 'Operations appointment confirmed by headquarters.';
       } else if (transition === 'complete') {
+        // G12R-B9: a future appointment cannot be completed today.
+        if (new Date(slot.starts_at).getTime() > Date.now()) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'A future operations appointment cannot be completed yet.', code: 'ops_slot_not_started' });
+        }
         if (slot.status !== 'confirmed') {
           await client.query('ROLLBACK');
           return res.status(409).json({ error: 'Only a confirmed operations appointment can be completed.', code: 'ops_slot_not_confirmed' });
@@ -12750,6 +12757,16 @@ async function createHandoff(req, res) {
         'Operator initiated a handoff; awaiting HQ review. Nothing has moved yet.',
         { handoff_id: rows[0].id, incoming_operator_id: incomingOperatorId });
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: incomingOperatorId, type: 'franchise_handoff_initiated',
+        params: {}, actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-handoff-initiated:${rows[0].id}:${incomingOperatorId}`,
+      });
+      await notifyFranchiseAdmins({
+        applicationId: id, type: 'franchise_handoff_initiated', params: {},
+        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-handoff-initiated:${rows[0].id}:admin`,
+      });
       const handoffs = await buildHandoffs(id);
       const handoff = handoffs.handoffs.find((row) => row.id === rows[0].id) || rows[0];
       return res.status(201).json({ handoff, handoffs });
@@ -12897,6 +12914,11 @@ async function cancelHandoff(req, res, { asAdmin = false } = {}) {
         'A pending handoff was cancelled; the territory stays with its operator.',
         { handoff_id: handoffId });
       await client.query('COMMIT');
+      await deliverFranchiseNotice({
+        applicationId: id, userId: row.incoming_operator_id, type: 'franchise_handoff_cancelled',
+        params: {}, actionUrl: '/franchise/status',
+        idempotencyKey: `franchise-handoff-cancelled:${handoffId}:${row.incoming_operator_id}`,
+      });
       return res.json({ handoffs: await buildHandoffs(id) });
     } catch (err) {
       await client.query('ROLLBACK');
@@ -13034,6 +13056,68 @@ async function fetchHandoffTransfers(applicationId, handoffId) {
   }));
 }
 
+// G12R-B2 (flippable decision): the incoming operator must consent and
+// pass a fresh identity check before HQ approval can execute. Until
+// then the handoff stays pending and grants nothing.
+async function acceptHandoff(req, res) {
+  const { id, handoffId } = req.params;
+  if (!UUID_RE.test(handoffId)) {
+    return res.status(404).json({ error: 'Handoff not found.', code: 'handoff_not_found' });
+  }
+  try {
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        'SELECT * FROM franchise_handoffs WHERE id = $1 AND application_id = $2 FOR UPDATE',
+        [handoffId, id]);
+      const handoff = rows[0] || null;
+      if (!handoff || String(handoff.incoming_operator_id) !== String(req.user?.id)) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Handoff not found.', code: 'handoff_not_found' });
+      }
+      if (handoff.status !== 'pending') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Only a pending handoff can be accepted.', code: 'handoff_not_pending' });
+      }
+      const { rows: [me] } = await client.query(
+        'SELECT id, didit_status, didit_verified_at FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL',
+        [req.user?.id]);
+      if (!me || !isFreshDidit(me)) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({
+          error: 'Complete identity verification (Didit) before accepting a franchise handoff.',
+          code: 'identity_not_verified',
+        });
+      }
+      const { rows: updated } = await client.query(
+        `UPDATE franchise_handoffs
+            SET incoming_accepted_at = NOW(), incoming_accepted_by = $2, updated_at = NOW()
+          WHERE id = $1 AND status = 'pending'
+          RETURNING *`,
+        [handoffId, req.user?.id]);
+      await logActivity(client, id, req.user?.id || null, 'handoff_accepted_by_incoming',
+        'Incoming operator consented to the handoff; awaiting HQ review.',
+        { handoff_id: handoffId });
+      await client.query('COMMIT');
+      await notifyFranchiseAdmins({
+        applicationId: id, type: 'franchise_handoff_initiated', params: {},
+        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        idempotencyKey: `franchise-handoff-accepted:${handoffId}:admin`,
+      });
+      return res.json({ handoff: updated[0] });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    logger.error('Error accepting franchise handoff', { id, handoffId, err: err.message });
+    return res.status(500).json({ error: 'Failed to accept handoff.' });
+  }
+}
+
 // 641/642/644/645: HQ reviews a pending handoff. Approval executes the
 // whole transition in one transaction — owner change, grant sync (the
 // outgoing operator's per-territory grant is revoked here and only here),
@@ -13113,13 +13197,29 @@ async function reviewHandoffAsAdmin(req, res) {
           actionUrl: '/franchise/status',
           idempotencyKey: `franchise-handoff-decided:${handoffId}:rejected:${handoff.outgoing_operator_id}`,
         });
+        await deliverFranchiseNotice({
+          applicationId: id, userId: handoff.incoming_operator_id,
+          type: 'franchise_handoff_decided', params: { decision: 'rejected' },
+          actionUrl: '/franchise/status',
+          idempotencyKey: `franchise-handoff-decided:${handoffId}:rejected:${handoff.incoming_operator_id}`,
+        });
         return res.json({ handoffs: await buildHandoffs(id) });
       }
 
       // Approval: re-check the incoming operator is still an active
       // account at decision time, not just at initiation time.
+      // G12R-B2: no consent, no approval. The incoming operator must
+      // have accepted and still hold a fresh identity check.
+      if (!handoff.incoming_accepted_at
+        || String(handoff.incoming_accepted_by || '') !== String(handoff.incoming_operator_id)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'The incoming operator has not accepted this handoff yet.',
+          code: 'handoff_incoming_not_consented',
+        });
+      }
       const { rows: incomingRows } = await client.query(
-        'SELECT id FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL',
+        'SELECT id, didit_status, didit_verified_at FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL',
         [handoff.incoming_operator_id]
       );
       if (!incomingRows.length) {
@@ -13127,6 +13227,13 @@ async function reviewHandoffAsAdmin(req, res) {
         return res.status(409).json({
           error: 'The incoming operator is no longer an active account.',
           code: 'handoff_incoming_unavailable',
+        });
+      }
+      if (!isFreshDidit(incomingRows[0])) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({
+          error: 'The incoming operator must complete identity verification (Didit) before the handoff can be approved.',
+          code: 'identity_not_verified',
         });
       }
       if (!HANDOFF_ACTIVE_STATUSES.has(application.status)) {
@@ -13146,9 +13253,40 @@ async function reviewHandoffAsAdmin(req, res) {
         incomingId: handoff.incoming_operator_id,
         actorId: req.user?.id || null,
       });
+      // G12R-B2 residue: the outgoing operator keeps no membership leg
+      // into the territory after approval (invitee, opening team,
+      // manager, directory listing, open training). The agreement row
+      // and linked business stay with the territory; business ownership
+      // itself is never silently transferred (flippable decision).
+      const { rows: [outgoingUser] } = await client.query(
+        'SELECT email FROM users WHERE id = $1', [handoff.outgoing_operator_id]);
+      await client.query(
+        `UPDATE franchise_territory_invitations
+            SET status = 'cancelled', updated_at = NOW()
+          WHERE application_id = $1 AND lower(email) = lower($2)
+            AND status IN ('accepted', 'invited')`,
+        [id, outgoingUser?.email || '']);
+      await client.query(
+        'DELETE FROM franchise_opening_team_members WHERE application_id = $1 AND helper_user_id = $2',
+        [id, handoff.outgoing_operator_id]);
+      await client.query(
+        'DELETE FROM franchise_location_managers WHERE application_id = $1 AND manager_user_id = $2',
+        [id, handoff.outgoing_operator_id]);
+      await client.query(
+        'DELETE FROM franchise_contact_directory WHERE application_id = $1 AND contact_user_id = $2',
+        [id, handoff.outgoing_operator_id]);
+      await client.query(
+        `DELETE FROM franchise_training_assignments
+          WHERE application_id = $1 AND assignee_user_id = $2
+            AND status IN ('assigned', 'in_progress')`,
+        [id, handoff.outgoing_operator_id]);
       await client.query(
         `UPDATE franchise_applications
-            SET owner_user_id = $2, updated_at = NOW()
+            SET owner_user_id = $2,
+                acceptance_status = 'accepted',
+                acceptance_decided_by = $2,
+                acceptance_decided_at = NOW(),
+                updated_at = NOW()
           WHERE id = $1`,
         [id, handoff.incoming_operator_id]
       );
@@ -13973,6 +14111,7 @@ module.exports = {
   deleteFranchiseBrandAssetWide,
   listMyHandoffs,
   createHandoff,
+  acceptHandoff,
   getHandoffs,
   getHandoffsAsAdmin,
   getHandoff,
