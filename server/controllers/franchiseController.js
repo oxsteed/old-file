@@ -588,7 +588,7 @@ async function fetchFranchiseApplicationBundle(applicationId) {
   const openingTeam = await fetchTerritoryOpeningTeam(applicationId);
   // Group 12 Slice 3d (616/618/620): territory invitations, training
   // distribution, and the HQ announcement feed (HQ sees read counts).
-  const territoryInvitations = await fetchTerritoryInvitations(applicationId);
+  const territoryInvitations = await fetchTerritoryInvitations(applicationId, { includeInviteLink: true });
   const trainingAssignments = await fetchTrainingAssignments(applicationId);
   const announcements = await fetchAnnouncements(applicationId, { includeReadCounts: true });
   // Group 12 Slice 3e (621): the franchise standards library — the
@@ -830,7 +830,7 @@ async function fetchTerritoryOpeningTeam(applicationId) {
 // only for outstanding ('invited', unexpired) invites, and only to the
 // operator/HQ viewers of this list; the token is useless to anyone but
 // the invitee, whose account email must match at accept.
-async function fetchTerritoryInvitations(applicationId) {
+async function fetchTerritoryInvitations(applicationId, { includeInviteLink = false } = {}) {
   const { rows } = await db.query(
     `SELECT i.id, i.application_id, i.email, i.role, i.status,
             i.invited_by, i.expires_at, i.responded_at, i.created_at,
@@ -848,7 +848,9 @@ async function fetchTerritoryInvitations(applicationId) {
     const { invite_token, ...rest } = row;
     const outstanding = row.status === 'invited'
       && (!row.expires_at || new Date(row.expires_at).getTime() > Date.now());
-    return outstanding && invite_token
+    // G12R-A3: the accept link goes only to operator/HQ viewers, never
+    // to a pre-approval applicant reading their own status bundle.
+    return includeInviteLink && outstanding && invite_token
       ? { ...rest, invite_link: `/franchise/invitations/${invite_token}` }
       : rest;
   });
@@ -1072,6 +1074,10 @@ async function isTerritoryMember(client, applicationId, userId) {
      UNION
      SELECT 1 FROM franchise_opening_team_members
       WHERE application_id = $1 AND helper_user_id = $2
+     UNION
+     -- G12R-B7 (flippable): a location manager of record is a member.
+     SELECT 1 FROM franchise_location_managers
+      WHERE application_id = $1 AND manager_user_id = $2
      LIMIT 1`,
     [applicationId, userId]
   );
@@ -1395,7 +1401,7 @@ async function fetchApplicantApplicationDetail(applicationId, userId) {
     // Group 12 Slice 3d (616/618/620): territory invitations, training
     // distribution, and the HQ announcement feed (operator view: expired
     // hidden, `read_by_me` carried).
-    fetchTerritoryInvitations(applicationId),
+    fetchTerritoryInvitations(applicationId, { includeInviteLink: Boolean(applicationResult.rows[0].is_operator) }),
     fetchTrainingAssignments(applicationId),
     fetchAnnouncements(applicationId, { userId }),
   ]);
@@ -2242,6 +2248,60 @@ async function updateFranchiseApplication(req, res) {
             code: 'launch_requires_readiness',
           });
         }
+        // G12R-A1: PATCH launch enforces the same approved, fee,
+        // training, and checklist gates as activate-store, so the two
+        // launch paths cannot diverge (money gate fails closed).
+        if (beforeRow.status !== 'approved') {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'The franchise application must be approved before launch.',
+            code: 'franchise_not_approved',
+          });
+        }
+        const launchFee = await client.query(
+          `SELECT initial_fee_cents,
+                  COALESCE(initial_fee_collected_cents, 0) AS collected_cents,
+                  COALESCE(initial_fee_waived, FALSE) AS waived
+             FROM franchise_agreements WHERE application_id = $1`,
+          [applicationId]
+        );
+        const launchFeeRow = launchFee.rows[0];
+        const launchFeeCents = Number(launchFeeRow?.initial_fee_cents || 0);
+        if (launchFeeRow && launchFeeCents > 0 && !launchFeeRow.waived
+          && Number(launchFeeRow.collected_cents) < launchFeeCents) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'The franchise initial fee has not been collected. Record the collection (or waive it) before launch.',
+            code: 'franchise_initial_fee_uncollected',
+            initial_fee_cents: launchFeeCents,
+            initial_fee_collected_cents: Number(launchFeeRow.collected_cents),
+          });
+        }
+        const effectiveTraining = body.training_status !== undefined
+          ? body.training_status : beforeRow.training_status;
+        if (effectiveTraining !== 'completed') {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'Franchise training must be completed before launch.',
+            code: 'franchise_training_incomplete',
+          });
+        }
+        const launchChecklist = await client.query(
+          `SELECT code, status FROM franchise_application_checklist_items
+            WHERE application_id = $1`,
+          [applicationId]
+        );
+        const incompleteLaunchItems = launchChecklist.rows.filter(
+          (item) => !['completed', 'waived'].includes(item.status)
+        );
+        if (incompleteLaunchItems.length) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'All franchise launch checklist items must be completed or waived before launch.',
+            code: 'franchise_checklist_incomplete',
+            incomplete_items: incompleteLaunchItems.map((item) => item.code),
+          });
+        }
         // Blocked milestones come from the read-only launch-dependency
         // overview instead of a second copy of its logic (D-1623). The
         // agreement check above uses the effective (same-request) value so
@@ -2854,6 +2914,23 @@ async function recordFranchiseFeeCollection(req, res) {
         [id]
       );
       const agreement = rows[0];
+      // G12R-A6: no fee record changes on a dead application, and the
+      // settled state is exclusive: no waive after collection, no
+      // collection after waiver.
+      const { rows: [feeApp] } = await client.query(
+        'SELECT status FROM franchise_applications WHERE id = $1 FOR UPDATE', [id]);
+      if (feeApp && ['rejected', 'archived'].includes(feeApp.status)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'The initial fee cannot change on a rejected or archived application.', code: 'fee_application_closed' });
+      }
+      if (agreement && waived && Number(agreement.collected_cents) > 0) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'The initial fee was already collected and cannot be waived.', code: 'fee_already_collected' });
+      }
+      if (agreement && !waived && agreement.waived) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'The initial fee was waived and cannot be collected.', code: 'fee_already_waived' });
+      }
       if (!agreement) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'No agreement found for this application.' });
@@ -4105,7 +4182,7 @@ function parseDueDate(value) {
   if (value === null || value === undefined || value === '') return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return undefined;
   const date = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime())) return undefined;
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== String(value)) return undefined;
   return String(value);
 }
 
@@ -4127,6 +4204,9 @@ async function addLaunchPlanStep(req, res) {
   const dueDate = parseDueDate(req.body?.due_date);
   if (dueDate === undefined) {
     return res.status(400).json({ error: 'due_date must be a YYYY-MM-DD date.', code: 'invalid_launch_plan_due_date' });
+  }
+  if (dueDate && dueDate < new Date().toISOString().slice(0, 10)) {
+    return res.status(400).json({ error: 'due_date cannot be in the past.', code: 'invalid_launch_plan_due_date' });
   }
   const { id } = req.params;
   try {
@@ -4472,6 +4552,9 @@ async function addLocationMilestone(req, res) {
   const dueDate = parseDueDate(req.body?.due_date);
   if (dueDate === undefined) {
     return res.status(400).json({ error: 'due_date must be a YYYY-MM-DD date.', code: 'invalid_milestone_due_date' });
+  }
+  if (dueDate && dueDate < new Date().toISOString().slice(0, 10)) {
+    return res.status(400).json({ error: 'due_date cannot be in the past.', code: 'invalid_milestone_due_date' });
   }
   const stepId = asTrimmed(req.body?.launch_plan_step_id);
   const { id, locationId } = req.params;
@@ -5390,6 +5473,13 @@ async function confirmOpening(req, res) {
       code: 'invalid_opened_date',
     });
   }
+  // G12R-A5: an opening cannot be confirmed in the future.
+  if (body.opened_date > new Date().toISOString().slice(0, 10)) {
+    return res.status(400).json({
+      error: 'opened_date cannot be in the future.',
+      code: 'opened_date_in_future',
+    });
+  }
   try {
     const client = await db.connect();
     try {
@@ -5532,6 +5622,8 @@ function parseExpiry(value) {
   if (value === undefined || value === null || value === '') return { ok: true, value: null };
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return { ok: false, value: null };
+  // G12R-A5: a past expiry posts an announcement nobody can see.
+  if (parsed.getTime() <= Date.now()) return { ok: false, value: null, past: true };
   return { ok: true, value: parsed.toISOString() };
 }
 
@@ -5931,6 +6023,13 @@ async function respondToTerritoryInvitation(req, res) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'This invite has already been answered.', code: 'territory_invite_not_pending' });
       }
+      // G12R-A4: an invite to a dead territory cannot be answered.
+      const { rows: [inviteApp] } = await client.query(
+        'SELECT status FROM franchise_applications WHERE id = $1', [invite.application_id]);
+      if (inviteApp && ['rejected', 'archived'].includes(inviteApp.status)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'This territory is no longer active.', code: 'territory_invite_application_closed' });
+      }
       if (invite.expires_at && new Date(invite.expires_at).getTime() <= Date.now()) {
         await client.query(
           `UPDATE franchise_territory_invitations SET status = 'expired', updated_at = NOW() WHERE id = $1`,
@@ -5942,7 +6041,7 @@ async function respondToTerritoryInvitation(req, res) {
       const { rows: updated } = await client.query(
         `UPDATE franchise_territory_invitations
             SET status = $1, responded_at = NOW(), updated_at = NOW()
-          WHERE id = $2
+          WHERE id = $2 AND status = 'invited'
           RETURNING id, application_id, email, role, status, invited_by, expires_at, responded_at, created_at`,
         [response, invite.id]
       );
@@ -6177,6 +6276,9 @@ async function assignTrainingCore(client, { applicationId, locationId, assigneeU
   }
   if (dueDate && !isValidDateString(dueDate)) {
     return { error: { status: 400, body: { error: 'due_date must be a valid YYYY-MM-DD date.', code: 'invalid_training_due_date' } } };
+  }
+  if (dueDate && dueDate < new Date().toISOString().slice(0, 10)) {
+    return { error: { status: 400, body: { error: 'due_date cannot be in the past.', code: 'training_due_date_in_past' } } };
   }
   const { rows: existing } = await client.query(
     `SELECT id FROM franchise_training_assignments
@@ -6727,7 +6829,11 @@ async function linkTerritoryTicket(client, applicationId, ticketId, locationId, 
     if (!locationResult.rows.length) {
       return { error: { status: 404, body: { error: 'Location not found in this territory.', code: 'location_not_found' } } };
     }
-    locationOk = true;
+    locationOk = true; // validated for territory membership only (G12R-B1)
+  }
+  if (ticket.franchise_application_id
+    && String(ticket.franchise_application_id) !== String(applicationId)) {
+    return { error: { status: 409, body: { error: 'That ticket is already linked to another territory. Unlink it there first.', code: 'ticket_linked_elsewhere' } } };
   }
   if (!asAdmin) {
     const linkedHere = String(ticket.franchise_application_id) === String(applicationId);
@@ -6737,7 +6843,9 @@ async function linkTerritoryTicket(client, applicationId, ticketId, locationId, 
     const { rows: [appRow] } = await client.query(
       'SELECT applicant_user_id FROM franchise_applications WHERE id = $1', [applicationId]);
     const filerIsApplicant = appRow && String(appRow.applicant_user_id) === String(ticket.user_id);
-    if (!linkedHere && !filerIsMember && !filerIsApplicant && !locationOk) {
+    // G12R-B1: owning the named location proves nothing about the
+    // ticket; only filer linkage or already-linked here passes.
+    if (!linkedHere && !filerIsMember && !filerIsApplicant) {
       return { error: { status: 404, body: { error: 'Support ticket not found.', code: 'ticket_not_found' } } };
     }
   }
@@ -7208,10 +7316,21 @@ async function fetchTerritoryMembers(applicationId) {
        FROM franchise_opening_team_members m
        JOIN users hu ON hu.id = m.helper_user_id
       WHERE m.application_id = $1
+     UNION
+     SELECT mu.id, mu.first_name, mu.last_name, mu.email, 'manager' AS kind
+       FROM franchise_location_managers lm
+       JOIN users mu ON mu.id = lm.manager_user_id
+      WHERE lm.application_id = $1
       ORDER BY kind, last_name, first_name`,
     [applicationId]
   );
-  return rows.map((row) => ({
+  const kindRank = { operator: 0, manager: 1, invitee: 2, helper: 3 };
+  const byUser = new Map();
+  for (const row of rows) {
+    const key = String(row.user_id);
+    if (!byUser.has(key) || kindRank[row.kind] < kindRank[byUser.get(key).kind]) byUser.set(key, row);
+  }
+  return [...byUser.values()].map((row) => ({
     ...row,
     name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.email,
   }));
@@ -7643,17 +7762,9 @@ async function listCorrectiveActions(req, res, { asAdmin = false } = {}) {
     return res.status(404).json({ error: 'Support ticket not found.', code: 'ticket_not_found' });
   }
   try {
+    // G12R-B12: authorize the viewer before resolving the ticket, so a
+    // stranger cannot use error codes as a ticket-existence oracle.
     let ticketUuid = null;
-    if (ticketId) {
-      const client = await db.connect();
-      try {
-        const resolved = await loadTerritoryTicket(client, id, ticketId);
-        if (resolved.error) return res.status(resolved.error.status).json(resolved.error.body);
-        ticketUuid = resolved.ticket.id;
-      } finally {
-        client.release();
-      }
-    }
     if (!asAdmin) {
       const client = await db.connect();
       try {
@@ -7667,6 +7778,16 @@ async function listCorrectiveActions(req, res, { asAdmin = false } = {}) {
       const { rows } = await db.query('SELECT id FROM franchise_applications WHERE id = $1', [id]);
       if (!rows.length) {
         return res.status(404).json({ error: 'Franchise application not found.' });
+      }
+    }
+    if (ticketId) {
+      const client = await db.connect();
+      try {
+        const resolved = await loadTerritoryTicket(client, id, ticketId);
+        if (resolved.error) return res.status(resolved.error.status).json(resolved.error.body);
+        ticketUuid = resolved.ticket.id;
+      } finally {
+        client.release();
       }
     }
     const actions = await fetchCorrectiveActions(id, {
@@ -7694,7 +7815,8 @@ async function updateCorrectiveActionStatusCore(client, { applicationId, actionI
     `SELECT a.*, r.owner_user_id AS remediation_owner_id
        FROM franchise_corrective_actions a
        LEFT JOIN franchise_remediations r ON r.id = a.remediation_id
-      WHERE a.id = $1 AND a.application_id = $2`,
+      WHERE a.id = $1 AND a.application_id = $2
+      FOR UPDATE OF a`,
     [actionId, applicationId]
   );
   const action = rows[0] || null;
@@ -7723,6 +7845,14 @@ async function updateCorrectiveActionStatusCore(client, { applicationId, actionI
   if (!asAdmin && !isOperator && !action.remediation_owner_id
     && String(action.created_by) !== String(actorId)) {
     return { error: { status: 403, body: { error: 'Only the assigned operator can update this corrective action.', code: 'corrective_action_not_assignee' } } };
+  }
+  // G12R-B6: resolved/verified requires at least one evidence item.
+  if (['resolved', 'verified'].includes(status)) {
+    const { rows: [ev] } = await client.query(
+      'SELECT COUNT(*)::int AS count FROM franchise_action_evidence WHERE action_id = $1', [actionId]);
+    if (!ev.count) {
+      return { error: { status: 409, body: { error: 'Attach evidence before resolving or verifying this corrective action.', code: 'corrective_action_evidence_required' } } };
+    }
   }
   const { rows: updated } = await client.query(
     `UPDATE franchise_corrective_actions
@@ -7871,7 +8001,17 @@ async function uploadActionEvidence(req, res, { asAdmin = false } = {}) {
       if (!action) {
         return res.status(404).json({ error: 'Corrective action not found.', code: 'corrective_action_not_found' });
       }
-      if (!asAdmin && !isOperator
+      // G12R-B6: the remediation-less creator who may advance the
+      // action may also attach its evidence; verified actions are frozen.
+      if (action.status === 'verified') {
+        return res.status(409).json({
+          error: 'Evidence cannot be added to a verified corrective action.',
+          code: 'evidence_action_verified',
+        });
+      }
+      const isCreator = !action.remediation_owner_id
+        && String(action.created_by || '') === String(req.user?.id);
+      if (!asAdmin && !isOperator && !isCreator
         && String(action.remediation_owner_id || '') !== String(req.user?.id)) {
         return res.status(403).json({
           error: 'Only the assigned remediation owner or the operator can submit evidence for this corrective action.',
@@ -8070,6 +8210,14 @@ async function reviewCorrectiveActionAsAdmin(req, res) {
           code: 'corrective_action_not_resolved',
         });
       }
+      if (decision === 'accept') {
+        const { rows: [ev] } = await client.query(
+          'SELECT COUNT(*)::int AS count FROM franchise_action_evidence WHERE action_id = $1', [actionId]);
+        if (!ev.count) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'Attach evidence before verifying this corrective action.', code: 'corrective_action_evidence_required' });
+        }
+      }
       const nextStatus = decision === 'accept' ? 'verified' : 'in_progress';
       const { rows } = await client.query(
         `UPDATE franchise_corrective_actions
@@ -8079,7 +8227,7 @@ async function reviewCorrectiveActionAsAdmin(req, res) {
                 reviewed_at = NOW(),
                 resolved_at = CASE WHEN $2::text = 'in_progress' THEN NULL ELSE resolved_at END,
                 updated_at = NOW()
-          WHERE id = $1
+          WHERE id = $1 AND status = 'resolved'
           RETURNING *`,
         [actionId, nextStatus, reason || null, req.user?.id || null]
       );
@@ -10055,7 +10203,7 @@ async function postAnnouncementAsAdmin(req, res) {
   }
   const expiry = parseExpiry(req.body?.expires_at);
   if (!expiry.ok) {
-    return res.status(400).json({ error: 'expires_at must be a valid date.', code: 'invalid_announcement_expiry' });
+    return res.status(400).json({ error: expiry.past ? 'expires_at must be in the future.' : 'expires_at must be a valid date.', code: 'invalid_announcement_expiry' });
   }
   try {
     const client = await db.connect();
@@ -11492,7 +11640,7 @@ async function buildTrainingPlanner(applicationId) {
       learn_programs: assignment.category ? (programsByCategory.get(assignment.category) || []) : [],
       due_date: dueDate,
       status: assignment.status,
-      overdue: Boolean(dueDate) && dueDate < today && assignment.status !== 'completed',
+      overdue: Boolean(dueDate) && dueDate < today && !['completed', 'cancelled'].includes(assignment.status),
       completed_at: assignment.completed_at || null,
     };
   };
@@ -11505,7 +11653,7 @@ async function buildTrainingPlanner(applicationId) {
   }
   const memberPlans = members.map((member) => {
     const mine = byMember.get(String(member.user_id)) || [];
-    const dueDates = mine.filter((a) => a.due_date).map((a) => a.due_date).sort();
+    const dueDates = mine.filter((a) => a.due_date && ['assigned', 'in_progress'].includes(a.status)).map((a) => a.due_date).sort();
     return {
       user_id: member.user_id,
       name: member.name,
@@ -11529,7 +11677,7 @@ async function buildTrainingPlanner(applicationId) {
       })),
     ];
     if (location.manager) {
-      team.push({ user_id: location.manager.manager_user_id, name: location.manager.name, role: 'manager' });
+      team.push({ user_id: location.manager.manager_user_id, name: [location.manager.manager_first_name, location.manager.manager_last_name].filter(Boolean).join(' ') || location.manager.manager_email || null, role: 'manager' });
     }
     const teamIds = new Set(team.map((row) => String(row.user_id)));
     const forLocation = presented.filter((a) => String(a.location_id) === String(location.id));
@@ -13300,22 +13448,31 @@ async function removeTerritoryAccessAsAdmin(req, res) {
           WHERE application_id = $1 AND helper_user_id = $2`,
         [id, userId]
       );
-      if (!inviteRows.length && !teamRows.length) {
+      // G12R-B3: a manager of record is removable even with no invite
+      // or opening-team row.
+      const { rows: managerRows } = await client.query(
+        `SELECT id FROM franchise_location_managers
+          WHERE application_id = $1 AND manager_user_id = $2`,
+        [id, userId]
+      );
+      if (!inviteRows.length && !teamRows.length && !managerRows.length) {
         await client.query('ROLLBACK');
         return res.status(404).json({
           error: 'That user is not a member of this territory.',
           code: 'access_removal_not_member',
         });
       }
-      const membershipKind = inviteRows.length ? 'invitee' : 'helper';
-      if (inviteRows.length) {
-        await client.query(
-          `UPDATE franchise_territory_invitations
-              SET status = 'cancelled', updated_at = NOW()
-            WHERE application_id = $1 AND lower(email) = lower($2) AND status = 'accepted'`,
-          [id, email || '']
-        );
-      }
+      const membershipKind = inviteRows.length ? 'invitee' : (teamRows.length ? 'helper' : 'manager');
+      // G12R-B3: pending invites to the removed member are revoked in
+      // the same transaction, so removal cannot be undone by accepting
+      // a second outstanding invite.
+      await client.query(
+        `UPDATE franchise_territory_invitations
+            SET status = 'cancelled', updated_at = NOW()
+          WHERE application_id = $1 AND lower(email) = lower($2)
+            AND status IN ('accepted', 'invited')`,
+        [id, email || '']
+      );
       if (teamRows.length) {
         await client.query(
           `DELETE FROM franchise_opening_team_members
