@@ -33,10 +33,14 @@ const {
   isChargeableCurrency,
   formatConsultingMoney,
 } = require('../services/consultingCurrency');
-// G10-3 (Dec 6 slice A, D-1398): legacy assignment routes through
-// contractor-profile eligibility (approval + paying-client grant).
-const { consultantEnforcement } = require('../services/access/flags');
-const { checkPayingAccess } = require('../services/access/consultantGate');
+// G10-3 (Dec 6 slice A, D-1398) + F1b (2026-12-12 audit): every
+// assignment write in this controller runs the one shared eligibility
+// gate (approved + active profile, paying-client grant in enforce mode).
+const {
+  checkConsultantEligibility,
+  checkLegacyConsultantEligibility,
+  isUuid,
+} = require('../services/consultantEligibility');
 
 const VALID_CONSULTING_STATUSES = ['pending', 'contacted', 'scheduled', 'in_progress', 'completed', 'cancelled', 'archived'];
 
@@ -136,25 +140,14 @@ exports.assignConsultantToRequest = async (req, res) => {
     // D-104), and in enforce mode the paying-client grant must allow
     // new referrals (same code as the business-launch assignment).
     const consultantUserId = consultant.rows[0].user_id;
-    const { rows: [profile] } = await db.query(
-      `SELECT user_id FROM consultant_contractor_profiles
-        WHERE user_id = $1 AND approval_status = 'approved' AND is_active = TRUE`,
-      [consultantUserId]
-    );
-    if (!profile) {
+    const eligibility = await checkConsultantEligibility(db, consultantUserId);
+    if (!eligibility.eligible) {
       return res.status(409).json({
-        error: 'This consultant does not have an approved profile and cannot be assigned.',
-        code: 'consultant_profile_not_approved',
+        error: eligibility.code === 'consultant_profile_not_approved'
+          ? 'This consultant does not have an approved profile and cannot be assigned.'
+          : 'This consultant is not eligible for a new referral.',
+        code: eligibility.code,
       });
-    }
-    if (consultantEnforcement() === 'enforce') {
-      const decision = await checkPayingAccess(consultantUserId);
-      if (!decision.allowed) {
-        return res.status(409).json({
-          error: 'This consultant is not eligible for a new referral.',
-          code: 'consultant_access_inactive',
-        });
-      }
     }
 
     const result = await db.query(
@@ -202,7 +195,22 @@ exports.getAvailableConsultants = async (req, res) => {
                    AND u.deleted_at IS NULL
                    AND u.is_active = TRUE
                    AND u.email_verified = TRUE
-                   AND u.onboarding_completed = TRUE`;
+                   AND u.onboarding_completed = TRUE
+                   AND NOT COALESCE(u.is_banned, FALSE)
+                   AND EXISTS (
+                     SELECT 1 FROM consultant_contractor_profiles p
+                      WHERE p.user_id = c.user_id
+                        AND p.approval_status = 'approved'
+                        AND p.is_active = TRUE
+                        AND p.accepts_new_referrals = TRUE
+                   )
+                   AND EXISTS (
+                     SELECT 1 FROM access_grants ag
+                      WHERE ag.user_id = c.user_id
+                        AND ag.capability = 'consultant.accept_paying_clients'
+                        AND ag.subject_key = 'self' AND ag.status = 'active'
+                        AND (ag.expires_at IS NULL OR ag.expires_at > NOW())
+                   )`;
     const params = [];
 
     if (role) {
@@ -463,8 +471,28 @@ exports.updateSessionDetails = async (req, res) => {
     }
 
     if (consultant_assigned_id !== undefined) {
+      // F1b (2026-12-12 audit): this accepted any consultant_assigned_id
+      // with no eligibility check (and the UI fed it the legacy BIGINT
+      // consultants.id, which 500s against the UUID column). Clearing
+      // the assignment stays allowed; a new assignee must be a UUID
+      // user id passing the shared eligibility gate.
+      if (consultant_assigned_id !== null && consultant_assigned_id !== '') {
+        if (!isUuid(consultant_assigned_id)) {
+          return res.status(400).json({
+            error: 'consultant_assigned_id must be the consultant user id.',
+            code: 'invalid_consultant_assigned_id',
+          });
+        }
+        const eligibility = await checkConsultantEligibility(db, consultant_assigned_id);
+        if (!eligibility.eligible) {
+          return res.status(409).json({
+            error: 'This consultant is not eligible for a new assignment.',
+            code: eligibility.code,
+          });
+        }
+      }
       updates.push(`consultant_assigned_id = $${paramIndex}`);
-      values.push(consultant_assigned_id);
+      values.push(consultant_assigned_id || null);
       paramIndex++;
 
       // Fetch consultant user data for email
@@ -813,20 +841,17 @@ exports.createSessionManually = async (req, res) => {
     // BIGINT consulting_sessions.consultant_id column, not the UUID
     // consultant_assigned_id).
     if (consultant_id) {
-      const consultantRow = await db.query(
-        `SELECT c.id
-           FROM consultants c
-           JOIN users u ON u.id = c.user_id
-          WHERE c.id = $1
-            AND c.status = 'active'
-            AND u.deleted_at IS NULL
-            AND u.is_active = TRUE
-            AND u.email_verified = TRUE
-            AND u.onboarding_completed = TRUE`,
-        [consultant_id]
-      );
-      if (!consultantRow.rows.length) {
-        return res.status(400).json({ error: 'Invalid consultant_id: no such consultant.' });
+      // F1b: the legacy row alone is not eligibility; the consultant
+      // must pass the shared gate before a session is created for them.
+      const eligibility = await checkLegacyConsultantEligibility(db, consultant_id);
+      if (!eligibility.eligible) {
+        if (eligibility.code === 'consultant_not_found') {
+          return res.status(400).json({ error: 'Invalid consultant_id: no such consultant.' });
+        }
+        return res.status(409).json({
+          error: 'This consultant is not eligible for a new assignment.',
+          code: eligibility.code,
+        });
       }
     }
     const result = await db.query(
@@ -892,25 +917,22 @@ exports.updateRequestStatusById = async (req, res) => {
     // ADM-011: body consultant_id is the consultants-table BIGINT id — it must
     // go into the BIGINT consultant_id column, not the UUID consultant_assigned_id.
     if (consultant_id) {
-      const consultantRow = await db.query(
-        `SELECT c.id, c.user_id
-           FROM consultants c
-           JOIN users u ON u.id = c.user_id
-          WHERE c.id = $1
-            AND c.status = 'active'
-            AND u.deleted_at IS NULL
-            AND u.is_active = TRUE
-            AND u.email_verified = TRUE
-            AND u.onboarding_completed = TRUE`,
-        [consultant_id]
-      );
-      if (!consultantRow.rows.length) {
-        return res.status(400).json({ error: 'Invalid consultant_id: no such consultant.' });
+      // F1b: same shared eligibility gate as every assignment write;
+      // the legacy row alone never assigns.
+      const eligibility = await checkLegacyConsultantEligibility(db, consultant_id);
+      if (!eligibility.eligible) {
+        if (eligibility.code === 'consultant_not_found') {
+          return res.status(400).json({ error: 'Invalid consultant_id: no such consultant.' });
+        }
+        return res.status(409).json({
+          error: 'This consultant is not eligible for a new assignment.',
+          code: eligibility.code,
+        });
       }
       updates.push(`consultant_id = $${idx++}`); values.push(consultant_id);
       // consulting_sessions keeps the legacy BIGINT consultant_id while the
       // scheduler mirror uses the assigned consultant's UUID.
-      existing[0].consultant_assigned_id = consultantRow.rows[0].user_id || null;
+      existing[0].consultant_assigned_id = eligibility.legacy.user_id || null;
     }
 
     values.push(id);

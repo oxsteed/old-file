@@ -16,7 +16,8 @@
 //     stored cut equals the admin-approved below-floor value, so a
 //     grandfathered 0 cut pays the floor and an approved exception pays
 //     what was approved. An explicit admin-assigned cut on a referral is
-//     an audited admin action (referral log) and stands as written.
+//     floored the same way (2026-12-12 audit F1b): it used to stand as
+//     written, so an explicit 0 bps cut paid OxSteed nothing.
 
 const { readSettingRaw } = require('./platformSettingsCache');
 

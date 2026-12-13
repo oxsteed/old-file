@@ -7,6 +7,12 @@ const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { sendNotification } = require('../services/notificationService');
 const { withTransaction } = require('../utils/transaction');
 const { hasOpenConflict } = require('./consultantScreeningController');
+// F12/F13 (2026-12-12 audit): an admin approving as the client needs
+// the manage_operations grant and a non-impersonated session; sending
+// rechecks consultant approval + grant through the shared gate.
+const { hasGlobalGrant } = require('../middleware/adminAuth');
+const { isImpersonatedRequest } = require('../middleware/rejectImpersonated');
+const { checkConsultantEligibility } = require('../services/consultantEligibility');
 
 // Group 10 Slice D (items 521-525): agree on work.
 // Engagement proposals on the business-launch referral
@@ -59,6 +65,90 @@ function isAssignedConsultant(req, referral) {
   if (isAdmin(req)) return true;
   return referral.consultant_assigned_id
     && String(referral.consultant_assigned_id) === String(req.user.id);
+}
+
+// The actual client owner, without the admin pass isClientOwner grants.
+// Approval authority is decided from this, not from role alone.
+function isActualClientOwner(req, referral) {
+  if (!req?.user || !referral) return false;
+  if (referral.user_id && String(referral.user_id) === String(req.user.id)) return true;
+  if (!referral.user_id && req.user.email_verified && referral.email
+    && String(referral.email).toLowerCase() === String(req.user.email || '').toLowerCase()) return true;
+  return false;
+}
+
+// F5: drafts are the consultant's working terms. Only the assigned
+// consultant (and an admin doing oversight) may see them; the client
+// sees sent terms and history, never an unsent draft.
+function canSeeDrafts(req, referral) {
+  if (!req?.user || !referral) return false;
+  if (isAdmin(req)) return true;
+  return Boolean(referral.consultant_assigned_id
+    && String(referral.consultant_assigned_id) === String(req.user.id));
+}
+
+// F7: a conflict discovered after a write inside withTransaction must
+// throw, not return. Returning a 409 from the callback COMMITs the
+// writes already made (the approval landed while the client was told
+// 409 and could never retry). Throwing rolls back; handlers catch this
+// sentinel and return the honest status/body, so a retry is safe.
+class TxnConflict extends Error {
+  constructor(status, body) {
+    super(body?.error || 'Transaction conflict');
+    this.status = status;
+    this.body = body;
+  }
+}
+
+// Who may approve or reject the sent version. The client owner decides
+// their own proposal. The assigned consultant never decides their own
+// proposal, even when they also own the request. An admin deciding for
+// a client they do not own needs manage_operations (super-admins pass,
+// mirroring requirePermission) and a non-impersonated session.
+// Returns true when allowed; otherwise sends the refusal and returns
+// false.
+async function authorizeClientDecision(req, res, referral, verb) {
+  if (referral.consultant_assigned_id
+    && String(referral.consultant_assigned_id) === String(req.user.id)) {
+    res.status(403).json({
+      error: `The assigned consultant cannot ${verb} their own proposal.`,
+      code: 'proposal_self_decision',
+    });
+    return false;
+  }
+  if (isActualClientOwner(req, referral)) return true;
+  if (isAdmin(req)) {
+    if (isImpersonatedRequest(req)) {
+      res.status(403).json({
+        error: 'Impersonated sessions cannot perform this action.',
+        code: 'impersonation_blocked',
+      });
+      return false;
+    }
+    if (req.user.role === 'super_admin') return true;
+    if (await hasGlobalGrant(req.user.id, 'manage_operations')) return true;
+    res.status(403).json({
+      error: "Permission 'manage_operations' required to decide a proposal for a client.",
+      code: 'manage_operations_required',
+    });
+    return false;
+  }
+  res.status(403).json({ error: `Only the client ${verb}s a proposal.` });
+  return false;
+}
+
+// F5: approval binds the exact sent version the client saw. The UI
+// posts the version (and id) it rendered; a mismatch means a newer
+// version was sent in between and the client must reload, not approve
+// terms that were not on screen.
+function versionMismatch(req, proposal) {
+  const expectedVersion = req.body?.version;
+  if (expectedVersion !== undefined && expectedVersion !== null
+    && Number(expectedVersion) !== Number(proposal.version)) return true;
+  const expectedId = req.body?.proposal_id;
+  if (expectedId !== undefined && expectedId !== null
+    && Number(expectedId) !== Number(proposal.id)) return true;
+  return false;
 }
 
 async function loadReferral(client, requestId) {
@@ -223,10 +313,14 @@ exports.listProposals = async (req, res) => {
     if (!isAssignedConsultant(req, referral) && !isClientOwner(req, referral)) {
       return res.status(403).json({ error: 'Not authorized for this referral' });
     }
+    // F5: drafts never reach the client. The filter is in the query so
+    // a draft's terms, price, and deliverables never leave the server
+    // on a client read.
     const { rows } = await db.query(
       `SELECT * FROM consulting_engagement_proposals
-        WHERE request_id = $1 ORDER BY version DESC`,
-      [requestId],
+        WHERE request_id = $1 AND ($2::boolean OR status <> 'draft')
+        ORDER BY version DESC`,
+      [requestId, canSeeDrafts(req, referral)],
     );
     const proposals = [];
     for (const proposal of rows) {
@@ -254,6 +348,9 @@ exports.getProposal = async (req, res) => {
     }
     const proposal = await loadProposalWithItems(db, proposalId, requestId);
     if (!proposal) return res.status(404).json({ error: 'Proposal not found.' });
+    if (proposal.status === 'draft' && !canSeeDrafts(req, referral)) {
+      return res.status(404).json({ error: 'Proposal not found.' });
+    }
     return res.json({ proposal });
   } catch (err) {
     logger.error('getProposal error', { err });
@@ -439,6 +536,17 @@ exports.sendProposal = async (req, res) => {
     if (await hasOpenConflict(db, requestId, req.user.id)) {
       return res.status(409).json({ error: 'conflict_declared', message: 'An open conflict blocks sending a proposal until it is cleared or the referral is declined.' });
     }
+    // F13: sending is a forward, money-facing move, so approval and
+    // the paying-client grant are rechecked here like booking does. A
+    // consultant whose approval or grant was revoked after assignment
+    // cannot put new terms in front of the client.
+    const eligibility = await checkConsultantEligibility(db, req.user.id);
+    if (!eligibility.eligible) {
+      return res.status(409).json({
+        error: 'This consultant is not eligible to send a proposal.',
+        code: eligibility.code,
+      });
+    }
     const existing = await loadProposalWithItems(db, proposalId, requestId);
     if (!existing) return res.status(404).json({ error: 'Proposal not found.' });
     if (existing.status !== 'draft') {
@@ -468,7 +576,11 @@ exports.sendProposal = async (req, res) => {
           RETURNING *`,
         [proposalId],
       );
-      if (!updated) return null;
+      if (!updated) {
+        // The supersede above already ran in this transaction; throwing
+        // rolls it back instead of committing a supersede with no send.
+        throw new TxnConflict(409, { error: 'Proposal is no longer a draft.' });
+      }
       await client.query(
         `UPDATE consulting_requests
             SET consultant_assignment_status = 'proposal_sent', updated_at = NOW()
@@ -477,7 +589,6 @@ exports.sendProposal = async (req, res) => {
       );
       return updated;
     }, 'send_consulting_proposal');
-    if (!sent) return res.status(409).json({ error: 'Proposal is no longer a draft.' });
 
     const full = await loadProposalWithItems(db, proposalId, requestId);
     await notifyProposalParty({
@@ -499,6 +610,7 @@ exports.sendProposal = async (req, res) => {
     );
     return res.json({ proposal: full });
   } catch (err) {
+    if (err instanceof TxnConflict) return res.status(err.status).json(err.body);
     logger.error('sendProposal error', { err });
     return res.status(500).json({ error: 'Failed to send proposal.' });
   }
@@ -519,13 +631,27 @@ exports.approveProposal = async (req, res) => {
     if (!req.user) return res.status(401).json({ error: 'Authentication required' });
     const referral = await loadReferral(db, requestId);
     if (!referral) return res.status(404).json({ error: 'Referral not found.' });
-    if (!isClientOwner(req, referral)) {
-      return res.status(403).json({ error: 'Only the client approves a proposal.' });
-    }
+    if (!(await authorizeClientDecision(req, res, referral, 'approve'))) return undefined;
     const existing = await loadProposalWithItems(db, proposalId, requestId);
     if (!existing) return res.status(404).json({ error: 'Proposal not found.' });
     if (existing.status !== 'sent') {
       return res.status(409).json({ error: 'Only a sent proposal can be approved.' });
+    }
+    if (versionMismatch(req, existing)) {
+      return res.status(409).json({
+        error: 'This proposal changed since you loaded it. Please reload and review the current version.',
+        code: 'proposal_version_mismatch',
+      });
+    }
+    // A conflict declared after the proposal was sent blocks approval:
+    // engaging the referral is the forward move the conflict gate
+    // exists to stop. Fail closed on the declared state.
+    if (referral.consultant_assigned_id
+      && await hasOpenConflict(db, requestId, referral.consultant_assigned_id)) {
+      return res.status(409).json({
+        error: 'conflict_declared',
+        message: 'The consultant declared a conflict on this referral. Approval is blocked until it is cleared or the referral is declined.',
+      });
     }
 
     const approved = await withTransaction(db, async (client) => {
@@ -533,11 +659,13 @@ exports.approveProposal = async (req, res) => {
         `UPDATE consulting_engagement_proposals
             SET status = 'approved', decided_by = $1, decided_at = NOW(),
                 decision_reason = $2, updated_at = NOW()
-          WHERE id = $3 AND status = 'sent'
+          WHERE id = $3 AND status = 'sent' AND version = $4
           RETURNING *`,
-        [req.user.id, (req.body?.reason || '').trim() || null, proposalId],
+        [req.user.id, (req.body?.reason || '').trim() || null, proposalId, existing.version],
       );
-      if (!updated) return null;
+      if (!updated) {
+        throw new TxnConflict(409, { error: 'Proposal is no longer open.' });
+      }
       const { rows: moved } = await client.query(
         `UPDATE consulting_requests
             SET consultant_assignment_status = 'engaged', updated_at = NOW()
@@ -545,11 +673,14 @@ exports.approveProposal = async (req, res) => {
           RETURNING id`,
         [requestId],
       );
-      if (moved.length === 0) return { conflict: true };
+      if (moved.length === 0) {
+        // The approval above already ran in this transaction. Throwing
+        // rolls it back, so the 409 is honest and the client can retry
+        // once the referral state is sorted out.
+        throw new TxnConflict(409, { error: 'Referral changed. Please reload.' });
+      }
       return updated;
     }, 'approve_consulting_proposal');
-    if (!approved) return res.status(409).json({ error: 'Proposal is no longer open.' });
-    if (approved.conflict) return res.status(409).json({ error: 'Referral changed. Please reload.' });
 
     const full = await loadProposalWithItems(db, proposalId, requestId);
     await notifyProposalParty({
@@ -561,6 +692,7 @@ exports.approveProposal = async (req, res) => {
     });
     return res.json({ proposal: full });
   } catch (err) {
+    if (err instanceof TxnConflict) return res.status(err.status).json(err.body);
     logger.error('approveProposal error', { err });
     return res.status(500).json({ error: 'Failed to approve proposal.' });
   }
@@ -583,13 +715,17 @@ exports.rejectProposal = async (req, res) => {
     if (!req.user) return res.status(401).json({ error: 'Authentication required' });
     const referral = await loadReferral(db, requestId);
     if (!referral) return res.status(404).json({ error: 'Referral not found.' });
-    if (!isClientOwner(req, referral)) {
-      return res.status(403).json({ error: 'Only the client rejects a proposal.' });
-    }
+    if (!(await authorizeClientDecision(req, res, referral, 'reject'))) return undefined;
     const existing = await loadProposalWithItems(db, proposalId, requestId);
     if (!existing) return res.status(404).json({ error: 'Proposal not found.' });
     if (existing.status !== 'sent') {
       return res.status(409).json({ error: 'Only a sent proposal can be rejected.' });
+    }
+    if (versionMismatch(req, existing)) {
+      return res.status(409).json({
+        error: 'This proposal changed since you loaded it. Please reload and review the current version.',
+        code: 'proposal_version_mismatch',
+      });
     }
 
     const { rows: [rejected] } = await db.query(

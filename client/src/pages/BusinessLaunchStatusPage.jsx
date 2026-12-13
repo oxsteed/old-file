@@ -440,8 +440,14 @@ function ProposalReview({ requestId }) {
     load();
   }, [load]);
 
-  const sent = proposals.find((proposal) => proposal.status === 'sent') || null;
-  const latest = proposals[0] || null;
+  // F5: the client only ever sees sent terms. The server already
+  // filters drafts out of this list; filtering here too keeps an unsent
+  // draft from rendering as the primary card with the approve button
+  // acting on the older sent version underneath it.
+  const visibleProposals = proposals.filter((proposal) => proposal.status !== 'draft');
+  const sent = visibleProposals.find((proposal) => proposal.status === 'sent') || null;
+  const latest = sent || visibleProposals[0] || null;
+  const history = visibleProposals.filter((proposal) => proposal.id !== latest?.id);
 
   async function decide(action) {
     if (!sent) return;
@@ -453,9 +459,13 @@ function ProposalReview({ requestId }) {
       setBusy(true);
       setError('');
       setNotice('');
+      // Bind the decision to the exact sent version on screen; the
+      // server 409s if a newer version was sent in between.
       await api.post(
         `/consulting/business-launch/requests/${encodeURIComponent(requestId)}/proposals/${sent.id}/${action}`,
-        action === 'reject' ? { reason: rejectReason.trim() } : {},
+        action === 'reject'
+          ? { reason: rejectReason.trim(), version: sent.version, proposal_id: sent.id }
+          : { version: sent.version, proposal_id: sent.id },
       );
       setNotice(action === 'approve'
         ? t('consultantProposal.approved', { defaultValue: 'Proposal approved. The engagement is agreed.' })
@@ -481,7 +491,7 @@ function ProposalReview({ requestId }) {
         <p className="bl-proposal__note">
           {t('consultantProposal.clientOnly', { defaultValue: 'Proposals are visible to the request owner.' })}
         </p>
-      ) : !proposals.length ? (
+      ) : !visibleProposals.length ? (
         <p className="bl-proposal__note">
           {t('consultantProposal.clientEmpty', { defaultValue: 'No proposal yet. Your consultant will send one here once the scope is agreed.' })}
         </p>
@@ -587,13 +597,13 @@ function ProposalReview({ requestId }) {
               )}
             </div>
           )}
-          {proposals.length > 1 && (
+          {history.length > 0 && (
             <div>
               <div className="bl-proposal__history-label">
                 {t('consultantProposal.historyTitle', { defaultValue: 'Version history' })}
               </div>
               <ul className="bl-proposal__history-list">
-                {proposals.slice(1).map((proposal) => (
+                {history.map((proposal) => (
                   <li key={proposal.id} className="bl-proposal__history-item">
                     <button type="button" onClick={() => setExpandedId((prev) => (prev === proposal.id ? null : proposal.id))} className="bl-proposal__history-button" data-track="ui.478f2e3593.13">
                       {t('consultantProposal.versionLabel', { defaultValue: 'Version {{version}}', version: proposal.version })} • {proposal.title} • {fmtProposalPrice(proposal.price_cents, proposal.currency)} • {t(`consultantProposal.status.${proposal.status}`, { defaultValue: proposal.status.replace(/_/g, ' ') })}

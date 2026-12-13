@@ -950,8 +950,13 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                   disabled={assigningConsultant}
                 >
                   <option value="">Select a consultant...</option>
+                  {/* F1b: consultant_assigned_id is a UUID user id. The
+                      legacy BIGINT consultants.id used to be fed into
+                      it and the assign 500d. The list itself is now
+                      approved, accepting, grant-holding consultants
+                      only, so every option can actually be assigned. */}
                   {consultants.map(consultant => (
-                    <option key={consultant.id} value={consultant.id}>
+                    <option key={consultant.user_id} value={consultant.user_id}>
                       {consultant.first_name} {consultant.last_name} ({consultant.role}) - {consultant.active_sessions} active
                     </option>
                   ))}
@@ -970,7 +975,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                 </button>
                 {session.consultant_assigned_id && consultants.length > 0 && (
                   <p style={{ color: 'var(--color-text-muted)', marginTop: '0.5rem', fontSize: '0.9rem' }}>
-                    Currently assigned to: {consultants.find(c => c.id === session.consultant_assigned_id)?.first_name || 'Unknown'}
+                    Currently assigned to: {consultants.find(c => c.user_id === session.consultant_assigned_id)?.first_name || 'Unknown'}
                   </p>
                 )}
               </>
