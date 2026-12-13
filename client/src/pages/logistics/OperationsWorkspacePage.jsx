@@ -50,11 +50,11 @@ function DriverPayoutsSection() {
   const [notes, setNotes] = useState({});
   // ADMIN-B3: per-payout external evidence form (method/destination/reference).
   const [evidenceForms, setEvidenceForms] = useState({});
-  const evidenceForm = (payoutId) => evidenceForms[payoutId] || { method: 'bank', destination: '', reference: '' };
+  const evidenceForm = (payoutId) => evidenceForms[payoutId] || { method: 'bank', destination: '', reference: '', amount: '' };
   const setEvidenceField = (payoutId, field, value) => {
     setEvidenceForms((prev) => ({
       ...prev,
-      [payoutId]: { ...(prev[payoutId] || { method: 'bank', destination: '', reference: '' }), [field]: value },
+      [payoutId]: { ...(prev[payoutId] || { method: 'bank', destination: '', reference: '', amount: '' }), [field]: value },
     }));
   };
 
@@ -118,8 +118,13 @@ function DriverPayoutsSection() {
   // same-person attestation and recorder-equals-approver; errors surface.
   const runEvidenceAction = async (payout, action) => {
     const form = evidenceForm(payout.id);
-    if (action === 'record' && (!form.destination.trim() || !form.reference.trim())) {
+    const amountCents = Math.round(Number(form.amount) * 100);
+    if (action === 'record' && (!form.destination.trim() || !form.reference.trim() || !Number.isInteger(amountCents) || amountCents <= 0)) {
       setError(t('logistics.operations.driverPayouts.evidenceRequired'));
+      return;
+    }
+    if (action === 'record' && amountCents !== Number(payout.payout_cents)) {
+      setError(t('logistics.operations.driverPayouts.evidenceAmountMismatch', { amount: payoutMoney(payout.payout_cents) }));
       return;
     }
     if (action === 'attest' && !window.confirm(t('logistics.operations.driverPayouts.confirmAttest'))) return;
@@ -133,6 +138,7 @@ function DriverPayoutsSection() {
           method: form.method,
           destination: form.destination.trim(),
           reference: form.reference.trim(),
+          amountCents,
           note: (notes[payout.id] || '').trim() || undefined,
         });
         setNotice(t('logistics.operations.driverPayouts.recordEvidenceDone'));
@@ -221,6 +227,9 @@ function DriverPayoutsSection() {
                             method: t(`logistics.operations.driverPayouts.method${payout.external_evidence.method[0].toUpperCase()}${payout.external_evidence.method.slice(1)}`),
                             destination: payout.external_evidence.destination,
                             reference: payout.external_evidence.reference,
+                            amount: payout.external_evidence.amount_cents != null
+                              ? payoutMoney(payout.external_evidence.amount_cents)
+                              : t('logistics.operations.driverPayouts.evidenceAmountMissing'),
                           })}
                         </p>
                         <p className="lx-t-small lx-t-muted">
@@ -272,6 +281,18 @@ function DriverPayoutsSection() {
                             value={evidenceForm(payout.id).reference}
                             onChange={(event) => setEvidenceField(payout.id, 'reference', event.target.value)}
                             placeholder={t('logistics.operations.driverPayouts.externalReferencePlaceholder')}
+                            className="lx-driver-payout-input"
+                          />
+                        </label>
+                        <label className="lx-t-small lx-driver-payout-field">
+                          {t('logistics.operations.driverPayouts.evidenceAmountLabel')}
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            value={evidenceForm(payout.id).amount}
+                            onChange={(event) => setEvidenceField(payout.id, 'amount', event.target.value)}
+                            placeholder={t('logistics.operations.driverPayouts.evidenceAmountPlaceholder', { amount: payoutMoney(payout.payout_cents) })}
                             className="lx-driver-payout-input"
                           />
                         </label>

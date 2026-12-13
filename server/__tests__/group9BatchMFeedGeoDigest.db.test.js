@@ -108,6 +108,22 @@ ddescribe('Group 9 Batch M: feed, geo, availability, offers (454/456/459/460)', 
     return { id, role: 'admin' };
   }
 
+
+  // D-2062: a claim binds the driver's active vehicle, so fixtures
+  // carry one (owned, active, capable) like a real claiming driver.
+  async function ensureActiveVehicle(driverId) {
+    const { rows: [profile] } = await pool.query(
+      'SELECT active_vehicle_id FROM delivery_driver_profiles WHERE user_id = $1', [driverId]);
+    if (profile?.active_vehicle_id) return;
+    const { rows: [vehicle] } = await pool.query(
+      `INSERT INTO delivery_vehicles (label, vehicle_type, max_payload_lbs, cargo_length_in, cargo_width_in, cargo_height_in,
+          equipment, max_pieces, fragile_supported, perishable_supported, insurance_acknowledged, service_area, owner_user_id)
+       VALUES ('Fixture Van', 'van', 500, 40, 40, 40, '{}', 10, TRUE, TRUE, TRUE, '{}', $1) RETURNING id`,
+      [driverId],
+    );
+    await pool.query('UPDATE delivery_driver_profiles SET active_vehicle_id = $2 WHERE user_id = $1', [driverId, vehicle.id]);
+  }
+
   async function makeProfile(driverId, { serviceArea = { states: ['OH'] }, available = true } = {}) {
     await pool.query(
       `INSERT INTO delivery_driver_profiles
@@ -117,6 +133,7 @@ ddescribe('Group 9 Batch M: feed, geo, availability, offers (454/456/459/460)', 
        ON CONFLICT (user_id) DO UPDATE SET approved = TRUE, active = TRUE, service_area = EXCLUDED.service_area, available = EXCLUDED.available`,
       [driverId, JSON.stringify(serviceArea), available],
     );
+    await ensureActiveVehicle(driverId);
   }
 
   async function makeVehicle(label = 'Van M') {

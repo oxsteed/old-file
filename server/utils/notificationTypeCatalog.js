@@ -289,6 +289,7 @@ const NOTIFICATION_TYPES = [
   // Group 9 partials Wave 2 Batch L (451, G9-A8): the driver hears when
   // ops approves their profile and when a payout is approved or paid.
   { type: 'driver_approved', group: 'work' },
+  { type: 'driver_approval_reset', group: 'work' },
   { type: 'driver_payout_approved', group: 'payments' },
   { type: 'driver_payout_paid', group: 'payments' },
   // N16 remainder (G12 batch, D-651): the driver hears when a payout is voided.
@@ -316,6 +317,7 @@ const NOTIFICATION_TYPES = [
   { type: 'delivery:delivery_in_transit', group: 'orders' },
   { type: 'delivery:delivery_picked_up', group: 'orders' },
   { type: 'delivery:delivery_posted', group: 'orders' },
+  { type: 'delivery:delivery_stop_skipped', group: 'orders' },
   { type: 'delivery:delivery_reschedule_approved', group: 'orders' },
   { type: 'delivery:delivery_reschedule_rejected', group: 'orders' },
   { type: 'delivery:delivery_reschedule_requested', group: 'orders' },
