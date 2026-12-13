@@ -5,9 +5,11 @@ export const ThemeContext = createContext();
 function readTheme() {
   try {
     const saved = localStorage.getItem('theme');
-    return saved ? saved === 'dark' : true; // default dark
+    // Design system phase 1 (D-2091): default light. A stored
+    // explicit choice is always respected.
+    return saved ? saved === 'dark' : false;
   } catch {
-    return true; // incognito / SecurityError - fall back to dark
+    return false; // incognito / SecurityError - fall back to light
   }
 }
 

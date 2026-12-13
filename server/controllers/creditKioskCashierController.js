@@ -25,7 +25,7 @@ async function resolveCashierStaff(req) {
   const session = await resolveStaffSession(req, req.cashierKioskRestaurantId);
   if (!session) {
     throw new AppError(
-      'Sign in with your staff PIN before opening or closing a cashier shift',
+      'Sign in with your staff PIN first',
       401,
       'credit_kiosk_staff_session_required',
     );
@@ -259,4 +259,5 @@ async function updateCurrentShiftLocation(req, res, next) {
 module.exports = {
   authenticateCashierKiosk, getLocations, listTransactions, getTransaction,
   openShift, getCurrentShift, getShift, updateCurrentShiftLocation, closeShift,
+  resolveCashierStaff,
 };

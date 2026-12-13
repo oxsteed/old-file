@@ -308,6 +308,14 @@ export const retryOxsteedCreditTopup = (topupId, idempotencyKey) =>
 export const listOxsteedCreditTopups = (params = {}) =>
   api.get('/oxsteed-credit/topups', { params }).then((response) => response.data?.topups || []);
 
+// Repeat (attention cap): the paged envelope, so capped lists can
+// report overflow instead of presenting 25 as the whole count.
+export const listOxsteedCreditTopupPage = (params = {}) =>
+  api.get('/oxsteed-credit/topups', { params }).then((response) => ({
+    topups: response.data?.topups || [],
+    pagination: response.data?.pagination || null,
+  }));
+
 // Group 13 Slice 4j (697): the customer's own consent history — every
 // recorded terms/privacy acceptance plus the per-item disclosure
 // acceptances, newest first. Read-only; the server scopes it to the caller.

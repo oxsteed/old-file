@@ -81,13 +81,12 @@ test('mobile menu is a bottom sheet with a drag handle', () => {
   assert.match(css, /\.ox-acct-panel--sheet \.ox-acct-grab \{ display: block; \}/);
 });
 
-// Regression (Emile live, 2026-12-12): the --sheet class means "opened
-// from the hamburger-mode avatar", and the hamburger threshold is 1500px,
-// so ungated sheet CSS rendered a full-viewport bottom sheet on desktop
-// windows (and stayed sheet after widening past 1500px, since the panel
-// is portaled to the body). Sheet presentation is gated on the shared
-// 1024px mobile breakpoint; at desktop widths both the account panel and
-// the hamburger menu anchor as narrow panels under the bar.
+// Regression (Emile live, 2026-12-12): ungated sheet CSS rendered a
+// full-viewport bottom sheet on desktop windows (and stayed sheet
+// after widening past 1024px, since the panel is portaled to the
+// body). Sheet presentation is gated on the shared 1024px mobile
+// breakpoint; at desktop widths the account panel anchors as a narrow
+// panel under the bar and the hamburger is mobile-only (D-2092).
 test('bottom sheet styles apply only under the 1024px mobile breakpoint', () => {
   const sheetAt = css.indexOf('@media (max-width: 1023px)');
   assert.ok(sheetAt > -1, 'sheet media query present');
@@ -98,29 +97,24 @@ test('bottom sheet styles apply only under the 1024px mobile breakpoint', () => 
   // No sheet rule may live outside the two breakpoint blocks: strip both
   // blocks and confirm the sheet selectors are gone.
   const desktopAt = css.indexOf('@media (min-width: 1024px)', sheetAt);
-  const desktopEnd = css.indexOf('\n}\n', css.indexOf('.ox-nav-mobile-menu {', desktopAt));
+  const desktopEnd = css.indexOf('/* Design system phase 1 (D-2091/D-2092): navbar search pill', desktopAt);
   const outside = css.slice(0, sheetAt) + css.slice(desktopEnd);
   assert.doesNotMatch(outside, /ox-acct-panel--sheet|ox-acct-scrim--sheet/);
 });
 
-test('desktop widths anchor the account panel and hamburger menu as narrow panels', () => {
+test('desktop widths anchor the account panel as a narrow panel', () => {
   const desktopAt = css.indexOf('@media (min-width: 1024px)');
   assert.ok(desktopAt > -1, 'desktop anchor media query present');
-  const desktopBlock = css.slice(desktopAt, css.indexOf('/* D-1812', desktopAt));
+  const desktopBlock = css.slice(desktopAt, css.indexOf('/* Design system phase 1 (D-2091/D-2092): navbar search pill', desktopAt));
   // Account panel: fixed under the bar end, narrow, capped, not bottom
   // anchored and not full width.
   assert.match(
     desktopBlock,
     /\.ox-nav-account-panel\.ox-acct-panel--sheet \{[^}]*position: fixed;[^}]*top: calc\(3\.75rem[^}]*bottom: auto;[^}]*width: min\(360px, calc\(100vw - 2rem\)\);[^}]*max-height: calc\(100dvh - 5rem\);/s,
   );
-  // Hamburger menu: absolute narrow panel under the bar. Display stays
-  // governed by the 1500px rule, so it remains hidden above 1500px.
-  assert.match(
-    desktopBlock,
-    /\.ox-nav-mobile-menu \{[^}]*position: absolute;[^}]*top: calc\(3\.75rem \+ 6px\);[^}]*width: min\(360px, calc\(100vw - 2rem\)\);[^}]*background: var\(--color-surface\);/s,
-  );
-  assert.doesNotMatch(desktopBlock, /\.ox-nav-mobile-menu \{[^}]*display:/s);
-  // The container is the anchor for the hamburger panel.
+  // Hamburger is mobile-only (D-2092): no desktop hamburger panel rule.
+  assert.doesNotMatch(desktopBlock, /\.ox-nav-mobile-menu \{/s);
+  // The container is the anchor for the account panel.
   assert.match(css, /\.ox-navbar-container \{ max-width: 1600px; position: relative; \}/);
 });
 

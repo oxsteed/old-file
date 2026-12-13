@@ -188,8 +188,8 @@ async function run() {
     'credit_partner_not_eligible'
   );
 
-  const accountOne = await getCustomerCreditAccount(CUSTOMER_ONE, 'USD');
-  const accountTwo = await getCustomerCreditAccount(CUSTOMER_TWO, 'USD');
+  const accountOne = await getCustomerCreditAccount(CUSTOMER_ONE, 'USD', { createIfMissing: true });
+  const accountTwo = await getCustomerCreditAccount(CUSTOMER_TWO, 'USD', { createIfMissing: true });
   const ledger = await getPartnerLedger({ partnerId: PARTNER_ONE, currencyCode: 'USD' });
   const { rows: separation } = await query(
     `SELECT c.account_type AS credit_account_type, c.balance_cents AS credit_balance,

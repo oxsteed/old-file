@@ -24,10 +24,10 @@ function memoryStorage(initial = {}) {
 }
 
 test('readCreditUiState returns defaults on an empty or broken store', () => {
-  assert.deepEqual(readCreditUiState(memoryStorage()), { currency: 'USD', activityTab: 'all' });
-  assert.deepEqual(readCreditUiState(memoryStorage({ [CREDIT_UI_STORAGE_KEY]: 'not json{' })), { currency: 'USD', activityTab: 'all' });
-  assert.deepEqual(readCreditUiState(memoryStorage({ [CREDIT_UI_STORAGE_KEY]: JSON.stringify({ currency: 'usd', activityTab: 'nope' }) })), { currency: 'USD', activityTab: 'all' });
-  assert.deepEqual(readCreditUiState(null), { currency: 'USD', activityTab: 'all' });
+  assert.deepEqual(readCreditUiState(memoryStorage()), { currency: null, activityTab: 'all' });
+  assert.deepEqual(readCreditUiState(memoryStorage({ [CREDIT_UI_STORAGE_KEY]: 'not json{' })), { currency: null, activityTab: 'all' });
+  assert.deepEqual(readCreditUiState(memoryStorage({ [CREDIT_UI_STORAGE_KEY]: JSON.stringify({ currency: 'usd', activityTab: 'nope' }) })), { currency: null, activityTab: 'all' });
+  assert.deepEqual(readCreditUiState(null), { currency: null, activityTab: 'all' });
 });
 
 test('readCreditUiState keeps only a valid currency and a known tab', () => {
@@ -40,9 +40,9 @@ test('writeCreditUiState round-trips and never throws on a dead store', () => {
   writeCreditUiState(storage, { currency: 'HTG', activityTab: 'holds' });
   assert.deepEqual(readCreditUiState(storage), { currency: 'HTG', activityTab: 'holds' });
   writeCreditUiState(storage, { currency: 'bad', activityTab: 'bad' });
-  assert.deepEqual(readCreditUiState(storage), { currency: 'USD', activityTab: 'all' });
-  assert.doesNotThrow(() => writeCreditUiState({ setItem: () => { throw new Error('full'); } }, { currency: 'USD', activityTab: 'all' }));
-  assert.doesNotThrow(() => writeCreditUiState(null, { currency: 'USD', activityTab: 'all' }));
+  assert.deepEqual(readCreditUiState(storage), { currency: null, activityTab: 'all' });
+  assert.doesNotThrow(() => writeCreditUiState({ setItem: () => { throw new Error('full'); } }, { currency: null, activityTab: 'all' }));
+  assert.doesNotThrow(() => writeCreditUiState(null, { currency: null, activityTab: 'all' }));
 });
 
 test('moneyOutBlockReason blocks on a paused rail or a non-active account', () => {

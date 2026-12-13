@@ -20,6 +20,7 @@ import {
   getOxsteedCreditAccountDetails,
   getOxsteedCreditStatus,
   listOxsteedCreditAccounts,
+  getTopupCurrency,
 } from '../../api/oxsteedCredit';
 import toast from 'react-hot-toast';
 import './OxsteedCreditPage.css';
@@ -50,7 +51,7 @@ export default function WalletPage() {
   const initialTopupId = searchParams.get('topupId') || null;
   const [account, setAccount] = useState(null);
   const [accounts, setAccounts] = useState([]);
-  const [selectedCurrency, setSelectedCurrency] = useState('USD');
+  const [selectedCurrency, setSelectedCurrency] = useState(null);
   const [accountDetails, setAccountDetails] = useState(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [railStatus, setRailStatus] = useState(null);
@@ -68,12 +69,16 @@ export default function WalletPage() {
     if (isCurrentRequest()) setLoadError(null);
     try {
       const existingAccounts = await listOxsteedCreditAccounts().catch(() => []);
-      const preferredCurrency = currencyCode
+      let preferredCurrency = currencyCode
         || existingAccounts.find((item) => item.currencyCode === selectedCurrency)?.currencyCode
         || existingAccounts[0]?.currencyCode
-        || 'USD';
+        || null;
+      if (!preferredCurrency) {
+        const home = await getTopupCurrency().catch(() => null);
+        preferredCurrency = home?.currencyCode || null;
+      }
       const [accountResult, railResult] = await Promise.all([
-        getOxsteedCreditAccount({ currencyCode: preferredCurrency }).catch(() => null),
+        preferredCurrency ? getOxsteedCreditAccount({ currencyCode: preferredCurrency }).catch(() => null) : Promise.resolve(null),
         getOxsteedCreditStatus().catch(() => null),
       ]);
       if (!isCurrentRequest()) return;
@@ -81,7 +86,7 @@ export default function WalletPage() {
       setSelectedCurrency(accountResult?.currencyCode || preferredCurrency);
       setAccount(accountResult);
       setRailStatus(railResult);
-      getOxsteedCreditAccountDetails({ currencyCode: preferredCurrency }).then((details) => {
+      if (preferredCurrency) getOxsteedCreditAccountDetails({ currencyCode: preferredCurrency }).then((details) => {
         if (isCurrentRequest()) setAccountDetails(details);
       }).catch(() => { /* details are non-critical */ });
     } catch (error) {
@@ -111,7 +116,7 @@ export default function WalletPage() {
     load({ quiet: true, currencyCode });
   };
 
-  const currency = account?.currencyCode || 'USD';
+  const currency = account?.currencyCode || selectedCurrency || accounts[0]?.currencyCode || null;
   const accountStatus = account?.status || 'active';
   const balanceCents = Number(account?.balanceCents || 0);
   const reservedCents = Number(account?.reservedCents || 0);
@@ -134,7 +139,7 @@ export default function WalletPage() {
             </div>
             <div className="ox-credit-hero-actions">
               {accounts.length > 1 && (
-                <label className="ox-credit-currency-picker">{t('currency')}<select value={selectedCurrency} onChange={changeCurrency} disabled={loading || refreshing}>{[...new Set(accounts.map((item) => item.currencyCode).filter(Boolean))].sort().map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
+                <label className="ox-credit-currency-picker">{t('currency')}<select value={selectedCurrency || ''} onChange={changeCurrency} disabled={loading || refreshing}>{[...new Set(accounts.map((item) => item.currencyCode).filter(Boolean))].sort().map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
               )}
               <button type="button" className="ox-credit-refresh" onClick={() => load({ quiet: true })} disabled={loading || refreshing}>
                 <RefreshCw size={16} className={refreshing ? 'ox-credit-spin' : ''} /> {t('refresh')}

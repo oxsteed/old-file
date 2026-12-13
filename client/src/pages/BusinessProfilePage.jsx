@@ -20,6 +20,7 @@ import UserReputationCard from '../components/UserReputationCard';
 import ReportModal from '../components/ReportModal';
 
 import Navbar from '../components/Navbar';
+import { registerStickyBar } from '../utils/stickyBarRegistry';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
 import ProfileJsonLd from '../components/ProfileJsonLd';
@@ -762,6 +763,8 @@ export default function BusinessProfilePage() {
   // breakpoint (useIsMobile), not via the lg:hidden class, so it agrees with
   // the FAB colour and the chat fullscreen logic on tablets.
   const isMobile = useIsMobile();
+  // One sticky bar at a time: the persona bar yields to this Book bar.
+  useEffect(() => (isMobile ? registerStickyBar('business-book-bar') : undefined), [isMobile]);
 
   const [profileData,     setProfileData]     = useState(null);
   usePromotionVisitBeacon('business', profileData?.bizId);
