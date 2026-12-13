@@ -31,6 +31,17 @@ const STATUS_I18N_KEYS = {
   archived: 'status.archived',
 };
 
+// Mirrors the server allowlist in adminConsultingController: the
+// generic status PATCH moves only working states. Completed,
+// cancelled, and archived move through their dedicated endpoints and
+// never render as buttons here.
+const STATUS_TRANSITIONS = {
+  pending: ['contacted', 'scheduled'],
+  contacted: ['pending', 'scheduled', 'in_progress'],
+  scheduled: ['contacted', 'in_progress'],
+  in_progress: ['scheduled'],
+};
+
 const TIER_I18N_KEYS = {
   initial: 'create.tier.initial',
   foundation: 'create.tier.foundation',
@@ -598,7 +609,9 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
         <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '1.25rem', marginBottom: '1.25rem' }}>
           <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)' }}>{t('adminConsultingDashboard.detail.updateStatus')}</h4>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-            {Object.entries(STATUS_I18N_KEYS).map(([s, key]) => (
+            {Object.entries(STATUS_I18N_KEYS)
+              .filter(([s]) => s === status || (STATUS_TRANSITIONS[status] || []).includes(s))
+              .map(([s, key]) => (
               <button key={s} disabled={updating || s === status} onClick={() => setPendingStatus(s)} style={{
                 padding: '0.4rem 0.9rem', borderRadius: '8px', border: `2px solid ${STATUS_COLORS[s] || '#6B7280'}`,
                 background: s === status ? STATUS_COLORS[s] : 'transparent',
@@ -712,7 +725,9 @@ export default function ConsultingDashboard() {
   // open and shows the error if the PATCH fails.
   async function confirmArchive() {
     if (!archiveTarget) return;
-    await axios.patch(`/consulting/admin/requests/${archiveTarget.id}/status`, { status: 'archived' });
+    // Archiving runs the closeout checklist on the dedicated
+    // endpoint; the generic status PATCH refuses 'archived'.
+    await axios.post(`/consulting/admin/sessions/${archiveTarget.id}/archive`, {});
     toast.success(t('adminConsultingDashboard.toast.archived'));
     reload();
   }

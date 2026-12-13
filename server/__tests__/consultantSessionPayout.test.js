@@ -225,6 +225,14 @@ function routeMarkPaid({ payoutRow }) {
     if (t.includes('SELECT * FROM consulting_session_payouts WHERE id = $1')) {
       return { rows: payoutRow ? [payoutRow] : [] };
     }
+    // D-2066 payability recheck: the session is completed and the
+    // linked payment (when one is set) is still completed.
+    if (t.includes('FROM consulting_sessions WHERE id = $1')) {
+      return { rows: [{ id: 55, status: 'completed', status_before_archive: null }] };
+    }
+    if (t.includes('FROM consulting_payments WHERE id = $1')) {
+      return { rows: [{ id: 7, status: 'completed' }] };
+    }
     return { rows: [] };
   });
 }

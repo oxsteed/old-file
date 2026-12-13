@@ -6,6 +6,9 @@ const { sendNotification } = require('../services/notificationService');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('../services/auditService');
+// D-2066: cancelling voids or flags the session payable in the same
+// transaction, so a payable never survives its session.
+const { applyCancellationToSessionPayout } = require('../services/consultantSessionPayoutService');
 const { consultantEnforcement } = require('../services/access/flags');
 const { checkPayingAccess, bookingDenial } = require('../services/access/consultantGate');
 // F1b (2026-12-12 audit): book/create-scheduled checked the grant only,
@@ -1394,7 +1397,15 @@ exports.cancelScheduledSession = async (req, res) => {
           WHERE scheduled_session_id = $2 AND status = 'proposed'`,
         [req.user.id, scheduledId],
       );
-      return { status: 200, body: cancelledRows[0] };
+      const payoutOutcome = await applyCancellationToSessionPayout(client, {
+        sessionId: row.session_id,
+        actorUserId: req.user.id,
+        reason: reason?.trim() || 'session_cancelled',
+      });
+      return {
+        status: 200,
+        body: { ...cancelledRows[0], session_payout_action: payoutOutcome.action },
+      };
     }, 'cancel_consulting_session');
 
     if (outcome.status !== 200) return res.status(outcome.status).json(outcome.body);

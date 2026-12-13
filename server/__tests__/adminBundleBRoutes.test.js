@@ -80,7 +80,8 @@ jest.mock('../controllers/adminConsultingController', () => {
    'listInvoices','listPurchases','listPayments','updatePackage','listSessions','getSessionDetail',
    'updateSessionDetails','completeSession','markNoShow','sendSessionReminder',
    'sendSessionFollowUp','listSessionPayouts','approveSessionPayoutMarkPaid','markSessionPayoutPaid',
-   'listMissingSessionPayouts','backfillSessionPayout'].forEach((n) => { h[n] = (req, res) => res.json({ ok: n }); });
+   'listMissingSessionPayouts','backfillSessionPayout','voidSessionPayout',
+   'clearSessionPayoutRefundReview','cancelSession'].forEach((n) => { h[n] = (req, res) => res.json({ ok: n }); });
   return h;
 });
 

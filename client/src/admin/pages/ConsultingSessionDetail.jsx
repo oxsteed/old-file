@@ -318,16 +318,22 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
 
   async function confirmCancelSession(reason) {
     const scheduledId = scheduledDetail?.scheduled?.id;
-    if (!scheduledId) {
-      toast.error(t('adminConsultingSessionDetail.toast.cancelFailed'));
-      throw new Error('no scheduled appointment');
-    }
     try {
       setUpdateLoading(true);
-      await axios.post(`/scheduling/sessions/${scheduledId}/cancel`, {
-        reason: reason || null,
-        refund_requested: false,
-      });
+      if (scheduledId) {
+        await axios.post(`/scheduling/sessions/${scheduledId}/cancel`, {
+          reason: reason || null,
+          refund_requested: false,
+        });
+      } else {
+        // No appointment row: the dedicated admin cancel endpoint
+        // carries the mirror, notices, payable void, and audit. The
+        // generic status PATCH refuses 'cancelled'.
+        await axios.post(`/consulting/admin/sessions/${session.id}/cancel`, {
+          reason: reason || null,
+          refund_requested: false,
+        });
+      }
       toast.success(t('adminConsultingSessionDetail.toast.cancelled'));
       onStatusUpdate();
       onClose();
@@ -889,12 +895,11 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                   requestComplete();
                   return;
                 }
-                // G10-4 residual: cancellation goes through the unified
-                // cancel endpoint (reason dialog, both rows, both parties
-                // notified) when an appointment row exists; sessions with
-                // no appointment row use the status PATCH, whose mirror
-                // now notifies and records the refund request as well.
-                if (e.target.value === 'cancelled' && scheduledDetail?.scheduled?.id) {
+                // Cancellation always goes through the reason dialog
+                // and a dedicated cancel endpoint (unified scheduling
+                // cancel, or the admin cancel when there is no
+                // appointment row). The status PATCH refuses it.
+                if (e.target.value === 'cancelled') {
                   requestCancel();
                   return;
                 }
@@ -902,11 +907,42 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
               }}
               disabled={updateLoading}
             >
-              <option value="pending">Pending</option>
-              <option value="scheduled">Scheduled</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-              <option value="archived">Archived</option>
+              {/* Only completable moves render: working states the
+                  PATCH allowlist accepts from here, plus completed and
+                  cancelled, which route to their dedicated dialogs.
+                  Archived is absent: it runs the closeout checklist on
+                  the archive endpoint, never this dropdown. A current
+                  status outside this list renders disabled so the
+                  select still tells the truth. */}
+              {(() => {
+                // Mirrors the server allowlist in
+                // adminConsultingController: working-state moves plus
+                // the two dedicated-dialog states. Terminal, paused,
+                // and archived sessions offer no move here.
+                const transitions = {
+                  pending: ['contacted', 'scheduled'],
+                  contacted: ['pending', 'scheduled', 'in_progress'],
+                  scheduled: ['contacted', 'in_progress'],
+                  in_progress: ['scheduled'],
+                };
+                const working = transitions[session.status] || [];
+                const options = working.length
+                  ? [session.status, ...working, 'completed', 'cancelled']
+                  : [session.status];
+                const labels = {
+                  pending: 'adminConsultingSessions.status.pending',
+                  contacted: 'adminConsultingSessions.status.contacted',
+                  scheduled: 'adminConsultingSessions.status.scheduled',
+                  in_progress: 'adminConsultingSessions.status.inProgress',
+                  completed: 'adminConsultingSessions.status.completed',
+                  cancelled: 'adminConsultingSessions.status.cancelled',
+                };
+                return options.map((value) => (
+                  <option key={value} value={value} disabled={value === session.status && !working.length}>
+                    {labels[value] ? t(labels[value]) : value}
+                  </option>
+                ));
+              })()}
             </select>
           </div>
 

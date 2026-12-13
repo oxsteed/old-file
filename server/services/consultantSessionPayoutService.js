@@ -55,6 +55,11 @@ function formatSessionPayout(row) {
     paid_reference: row.paid_reference || null,
     paid_by: row.paid_by || null,
     paid_at: row.paid_at || null,
+    voided_by: row.voided_by || null,
+    voided_at: row.voided_at || null,
+    void_reason: row.void_reason || null,
+    refund_review_required_at: row.refund_review_required_at || null,
+    refund_review_reason: row.refund_review_reason || null,
     created_by: row.created_by || null,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -377,6 +382,143 @@ function formatPayoutAmount(cents, currencyCode, language = 'en') {
   return formatConsultingMoney(cents, String(currencyCode || 'USD').toUpperCase(), language);
 }
 
+/**
+ * D-2066: what a refund does to the session payable, inside the refund
+ * transaction. Fail closed, never a clawback:
+ * - pending payable and no completed payment remains for the session:
+ *   the payable is voided, so it can never be marked paid.
+ * - pending payable but other completed payments remain: the payable
+ *   amount may overstate the share, so it is held for admin review
+ *   (approve and mark-paid refuse while the flag stands). An admin
+ *   voids it or clears the hold with a reason.
+ * - paid payable: flagged for admin review only. Money already settled
+ *   off-platform is never reversed automatically.
+ * Returns { action: 'none' | 'voided' | 'held' | 'flagged_paid', payout }.
+ */
+async function applyRefundToSessionPayout(client, { sessionId, actorUserId, reason }) {
+  if (!sessionId) return { action: 'none', payout: null };
+  const { rows } = await client.query(
+    `SELECT * FROM consulting_session_payouts WHERE session_id = $1 FOR UPDATE`,
+    [sessionId]
+  );
+  const payout = rows[0];
+  if (!payout || payout.status === 'void') return { action: 'none', payout: formatSessionPayout(payout) };
+  const reviewReason = String(reason || 'payment_refunded').slice(0, 500);
+  if (payout.status === 'paid') {
+    const { rows: flagged } = await client.query(
+      `UPDATE consulting_session_payouts
+          SET refund_review_required_at = NOW(), refund_review_reason = $2, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [payout.id, reviewReason]
+    );
+    return { action: 'flagged_paid', payout: formatSessionPayout(flagged[0]) };
+  }
+  const { rows: remainingRows } = await client.query(
+    `SELECT COALESCE(SUM(cp.amount_cents), 0)::bigint AS remaining_cents
+       FROM consulting_payments cp
+       JOIN consulting_sessions_scheduled css ON css.id = cp.session_scheduled_id
+      WHERE css.session_id = $1 AND cp.status = 'completed'`,
+    [sessionId]
+  );
+  const remainingCents = Number(remainingRows[0]?.remaining_cents) || 0;
+  if (remainingCents > 0) {
+    const { rows: held } = await client.query(
+      `UPDATE consulting_session_payouts
+          SET refund_review_required_at = NOW(), refund_review_reason = $2, updated_at = NOW()
+        WHERE id = $1 AND status = 'pending' RETURNING *`,
+      [payout.id, reviewReason]
+    );
+    return { action: 'held', payout: formatSessionPayout(held[0] || payout) };
+  }
+  const { rows: voided } = await client.query(
+    `UPDATE consulting_session_payouts
+        SET status = 'void', voided_by = $2, voided_at = NOW(),
+            void_reason = $3, refund_review_required_at = NULL,
+            refund_review_reason = NULL, updated_at = NOW()
+      WHERE id = $1 AND status = 'pending' RETURNING *`,
+    [payout.id, actorUserId || null, reviewReason]
+  );
+  return { action: 'voided', payout: formatSessionPayout(voided[0] || payout) };
+}
+
+/**
+ * D-2066: what a cancellation does to the session payable, inside the
+ * cancellation transaction. A pending payable is voided (the session
+ * will not happen, so the share is not owed); a paid payable is flagged
+ * for admin review, never clawed back automatically.
+ */
+async function applyCancellationToSessionPayout(client, { sessionId, actorUserId, reason }) {
+  if (!sessionId) return { action: 'none', payout: null };
+  const { rows } = await client.query(
+    `SELECT * FROM consulting_session_payouts WHERE session_id = $1 FOR UPDATE`,
+    [sessionId]
+  );
+  const payout = rows[0];
+  if (!payout || payout.status === 'void') return { action: 'none', payout: formatSessionPayout(payout) };
+  const reviewReason = String(reason || 'session_cancelled').slice(0, 500);
+  if (payout.status === 'paid') {
+    const { rows: flagged } = await client.query(
+      `UPDATE consulting_session_payouts
+          SET refund_review_required_at = NOW(), refund_review_reason = $2, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [payout.id, reviewReason]
+    );
+    return { action: 'flagged_paid', payout: formatSessionPayout(flagged[0]) };
+  }
+  const { rows: voided } = await client.query(
+    `UPDATE consulting_session_payouts
+        SET status = 'void', voided_by = $2, voided_at = NOW(),
+            void_reason = $3, refund_review_required_at = NULL,
+            refund_review_reason = NULL, updated_at = NOW()
+      WHERE id = $1 AND status = 'pending' RETURNING *`,
+    [payout.id, actorUserId || null, reviewReason]
+  );
+  return { action: 'voided', payout: formatSessionPayout(voided[0] || payout) };
+}
+
+/**
+ * D-2066 recheck before an approve or mark-paid: the session must still
+ * be completed (an archived engagement that completed first still
+ * counts), the linked payment must still be completed, and no refund
+ * review may be outstanding. Returns { code, error } or null.
+ */
+async function payoutPayabilityBlock(client, payout) {
+  if (payout.refund_review_required_at) {
+    return {
+      code: 'payout_refund_review_required',
+      error: 'This payout is held for refund review. Void it or clear the hold before settling.',
+    };
+  }
+  const { rows: sessionRows } = await client.query(
+    `SELECT id, status, status_before_archive FROM consulting_sessions WHERE id = $1`,
+    [payout.session_id]
+  );
+  const session = sessionRows[0];
+  const sessionCompleted = session && (
+    session.status === 'completed'
+    || (session.status === 'archived' && session.status_before_archive === 'completed')
+  );
+  if (!sessionCompleted) {
+    return {
+      code: 'payout_session_not_completed',
+      error: 'The session is not completed, so this payout cannot be settled.',
+    };
+  }
+  if (payout.consulting_payment_id) {
+    const { rows: paymentRows } = await client.query(
+      `SELECT id, status FROM consulting_payments WHERE id = $1`,
+      [payout.consulting_payment_id]
+    );
+    if (!paymentRows[0] || paymentRows[0].status !== 'completed') {
+      return {
+        code: 'payout_payment_not_completed',
+        error: 'The payment behind this payout is not completed, so it cannot be settled.',
+      };
+    }
+  }
+  return null;
+}
+
 async function notifyConsultantPaid(payout) {
   let language = 'en';
   try {
@@ -425,4 +567,7 @@ module.exports = {
   getSettlementTotals,
   formatPayoutAmount,
   notifyConsultantPaid,
+  applyRefundToSessionPayout,
+  applyCancellationToSessionPayout,
+  payoutPayabilityBlock,
 };
