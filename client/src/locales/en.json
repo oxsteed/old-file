@@ -29308,11 +29308,16 @@
       "empty": "No pipeline data yet."
     },
     "pipelineStatuses": {
-      "pending": "Pending",
-      "reviewing": "Reviewing",
+      "inquiry": "Inquiry",
+      "screening": "Screening",
+      "application_review": "Application Review",
+      "diligence": "Diligence",
+      "agreement_pending": "Agreement Pending",
       "approved": "Approved",
-      "activated": "Activated",
-      "rejected": "Rejected"
+      "launched": "Launched",
+      "rejected": "Rejected",
+      "archived": "Archived",
+      "unknown": "Other stage"
     },
     "trends": {
       "weekly": "Weekly Supply Trend",

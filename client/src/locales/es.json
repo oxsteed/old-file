@@ -29308,11 +29308,16 @@
       "empty": "Aún no hay datos de la canalización."
     },
     "pipelineStatuses": {
-      "pending": "Pendiente",
-      "reviewing": "En revisión",
-      "approved": "Aprobado",
-      "activated": "Activado",
-      "rejected": "Rechazado"
+      "inquiry": "Consulta",
+      "screening": "Preselección",
+      "application_review": "Revisión de solicitud",
+      "diligence": "Diligencia",
+      "agreement_pending": "Acuerdo pendiente",
+      "approved": "Aprobada",
+      "launched": "Lanzada",
+      "rejected": "Rechazada",
+      "archived": "Archivada",
+      "unknown": "Otra etapa"
     },
     "trends": {
       "weekly": "Tendencia semanal de suministro",

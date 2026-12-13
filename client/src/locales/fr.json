@@ -29308,11 +29308,16 @@
       "empty": "Aucune donnée de pipeline pour le moment."
     },
     "pipelineStatuses": {
-      "pending": "En attente",
-      "reviewing": "En revue",
-      "approved": "Approuvé",
-      "activated": "Activé",
-      "rejected": "Rejeté"
+      "inquiry": "Demande",
+      "screening": "Pré-sélection",
+      "application_review": "Examen de candidature",
+      "diligence": "Diligence",
+      "agreement_pending": "Accord en attente",
+      "approved": "Approuvée",
+      "launched": "Lancée",
+      "rejected": "Rejetée",
+      "archived": "Archivée",
+      "unknown": "Autre étape"
     },
     "trends": {
       "weekly": "Tendance hebdomadaire de l'offre",

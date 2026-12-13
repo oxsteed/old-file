@@ -29308,11 +29308,16 @@
       "empty": "Pa gen done kous ankò."
     },
     "pipelineStatuses": {
-      "pending": "An atant",
-      "reviewing": "An revizyon",
-      "approved": "Akeyi",
-      "activated": "Aktive",
-      "rejected": "Rejte"
+      "inquiry": "Demann enfòmasyon",
+      "screening": "Pre-seleksyon",
+      "application_review": "Revizyon demann",
+      "diligence": "Dilijans",
+      "agreement_pending": "Akò annatant",
+      "approved": "Apwouve",
+      "launched": "Lanse",
+      "rejected": "Rejte",
+      "archived": "Achive",
+      "unknown": "Lòt etap"
     },
     "trends": {
       "weekly": "Tandans chak semèn",

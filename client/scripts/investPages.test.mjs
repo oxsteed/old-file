@@ -817,3 +817,37 @@ test('G14 (721/722): the investor KPI surface carries a freshness stamp and a mi
     assert.doesNotMatch(JSON.stringify(freshness), /—/, `${lang} em dash`);
   }
 });
+
+test('franchise pipeline rows localize every server status and never render a raw slug', async () => {
+  const src = await read('src/pages/InvestorDashboardPage.jsx');
+  // The status set is the server contract: APPLICATION_STATUSES in the
+  // franchise controller is what the pipeline endpoint can group by.
+  const franchise = await read('../server/controllers/franchiseController.js');
+  const setMatch = franchise.match(/const APPLICATION_STATUSES = new Set\(\[([\s\S]*?)\]\);/);
+  assert.ok(setMatch, 'APPLICATION_STATUSES set found');
+  const statuses = [...setMatch[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+  assert.ok(statuses.length > 0, 'server statuses parsed');
+  for (const status of statuses) {
+    assert.match(src, new RegExp(`investorDashboard\\.pipelineStatuses\\.${status}'`), status);
+  }
+  assert.match(src, /investorDashboard\.pipelineStatuses\.unknown'/);
+  // No raw-slug fallback: an unmapped status takes the generic label.
+  assert.doesNotMatch(src, /labelKey: status/);
+  assert.doesNotMatch(src, /\|\| c\.labelKey/);
+  assert.match(src, /labels\.unknown/);
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(await read(`src/locales/${lang}.json`));
+    const labels = catalog.investorDashboard.pipelineStatuses;
+    assert.deepEqual(
+      Object.keys(labels).sort(),
+      [...statuses, 'unknown'].sort(),
+      `${lang} pipelineStatuses keys`,
+    );
+    for (const [key, value] of Object.entries(labels)) {
+      assert.equal(typeof value, 'string', `${lang} ${key}`);
+      assert.ok(value.trim().length > 0, `${lang} ${key} non-empty`);
+      assert.notEqual(value, key, `${lang} ${key} is not the raw slug`);
+    }
+    assert.doesNotMatch(JSON.stringify(labels), /—/, `${lang} em dash`);
+  }
+});

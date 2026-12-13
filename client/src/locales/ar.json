@@ -29319,11 +29319,16 @@
       "empty": "لا توجد بيانات للمسار بعد."
     },
     "pipelineStatuses": {
-      "pending": "معلق",
-      "reviewing": "قيد المراجعة",
-      "approved": "مقبول",
-      "activated": "مفعل",
-      "rejected": "مرفوض"
+      "inquiry": "استفسار",
+      "screening": "فرز أولي",
+      "application_review": "مراجعة الطلب",
+      "diligence": "العناية الواجبة",
+      "agreement_pending": "الاتفاقية معلقة",
+      "approved": "معتمد",
+      "launched": "مُطلَق",
+      "rejected": "مرفوض",
+      "archived": "مؤرشف",
+      "unknown": "مرحلة أخرى"
     },
     "trends": {
       "weekly": "اتجاه الإمداد الأسبوعي",
