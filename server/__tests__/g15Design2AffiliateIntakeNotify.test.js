@@ -22,8 +22,8 @@ jest.mock('../services/sanctionsScreeningService', () => ({
 jest.mock('../services/notificationService', () => ({
   sendNotification: jest.fn().mockResolvedValue({ success: true }),
 }));
-jest.mock('../middleware/adminAuth', () => ({
-  hasGlobalGrant: jest.fn(),
+jest.mock('../services/adminGrantFanout', () => ({
+  listAdminsWithGlobalGrant: jest.fn(),
 }));
 jest.mock('../services/affiliateSupplierOrders', () => ({
   SUPPLIER_ORDER_STATUSES: [],
@@ -42,7 +42,7 @@ jest.mock('../services/affiliateSupplierOrders', () => ({
 }));
 
 const { sendNotification } = require('../services/notificationService');
-const { hasGlobalGrant } = require('../middleware/adminAuth');
+const { listAdminsWithGlobalGrant } = require('../services/adminGrantFanout');
 const supplierOrders = require('../services/affiliateSupplierOrders');
 const controller = require('../controllers/affiliatePayoutsController');
 
@@ -89,8 +89,10 @@ beforeEach(() => {
   resetMocks();
   jest.clearAllMocks();
   sendNotification.mockResolvedValue({ success: true });
-  hasGlobalGrant.mockImplementation(async (userId, permission) => (
-    (GRANTS[userId] || []).includes(permission)
+  // The fan-out helper resolves super_admin + manage_financials in SQL;
+  // here it returns exactly that audience from the fixture grants.
+  listAdminsWithGlobalGrant.mockImplementation(async (permission) => (
+    ADMINS.filter((a) => a.role === 'super_admin' || (GRANTS[a.id] || []).includes(permission))
   ));
 });
 

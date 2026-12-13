@@ -4,7 +4,7 @@ const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError } = require('../utils/apiError');
 const { AppError } = require('../middleware/errorHandler');
-const { hasGlobalGrant } = require('../middleware/adminAuth');
+const { listAdminsWithGlobalGrant } = require('../services/adminGrantFanout');
 const { logAdminAction } = require('../services/auditService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 const { assertSanctionsClear } = require('../services/sanctionsScreeningService');
@@ -100,19 +100,10 @@ const {
 // never fails the intake that already succeeded.
 async function notifyAffiliateQueueResolvers({ type, title, body, data, idempotencyKeyPrefix, logLabel }) {
   try {
-    const { rows: adminRows } = await pool.query(
-      `SELECT id, role FROM users
-        WHERE role IN ('admin', 'super_admin')
-          AND is_active = true
-          AND deleted_at IS NULL`
-    );
-    const eligibleAdmins = (await Promise.all(
-      adminRows.map(async (admin) => (
-        admin.role === 'super_admin' || await hasGlobalGrant(admin.id, 'manage_financials')
-          ? admin
-          : null
-      ))
-    )).filter(Boolean);
+    // One capped query with the grant predicate in SQL (D-1952
+    // fan-out helper): per-admin grant lookups over every admin row
+    // made intake hang as the admin table grew.
+    const eligibleAdmins = await listAdminsWithGlobalGrant('manage_financials', { runner: pool });
     await Promise.allSettled(eligibleAdmins.map((admin) => sendNotification({
       userId: admin.id,
       type,
