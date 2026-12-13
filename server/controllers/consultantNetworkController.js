@@ -43,6 +43,28 @@ const REFERRAL_STATUSES = [
 ];
 
 const PAYING_STATUSES = new Set(['engaged', 'won']);
+
+// 2026-12-12 Group 10 audit finding 1: the consultant-driven referral
+// status graph. Only these moves are legal through updateMyReferral;
+// anything else is a 409. 'proposal_sent' and 'engaged' are deliberately
+// absent as targets: a proposal reaches proposal_sent only by being
+// sent, and engaged only by the client's approval, so neither can be
+// self-declared. 'paused' resumes only to the stage it paused from
+// (read back from the referral log), and terminal states have no exits.
+// Saving notes or a follow-up at the same status is always allowed.
+const REFERRAL_TRANSITIONS = {
+  assigned: ['intro_pending', 'declined', 'paused', 'lost'],
+  intro_pending: ['intro_sent', 'paused', 'lost'],
+  intro_sent: ['discovery_scheduled', 'paused', 'lost'],
+  discovery_scheduled: ['intro_sent', 'paused', 'lost'],
+  proposal_sent: ['paused', 'lost'],
+  engaged: ['won', 'completed', 'paused', 'lost'],
+  won: ['completed', 'paused'],
+  paused: ['lost'],
+  lost: [],
+  completed: [],
+  declined: [],
+};
 const isAdmin = (user) => ['admin', 'super_admin'].includes(user.role);
 
 // G10-19 / G10-A2 (Dec 6 Group 10 audit): a consultant decision notice is
@@ -245,6 +267,30 @@ exports.upsertMyConsultantProfile = async (req, res) => {
     const normalizedLanguages = splitList(languages);
     const normalizedSpecialties = splitList(specialties);
 
+    // 2026-12-12 Group 10 audit finding 7: a declined profile can
+    // reapply. The decline email already promises "update your profile
+    // and apply again"; a material edit (the substance an admin
+    // reviews) returns a declined profile to pending for a fresh
+    // decision. A no-change save, or a cut/price/toggle-only save, does
+    // not reapply, and approved or pending profiles never move here.
+    const sameList = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
+    const materialProfileChange = Boolean(previousProfile) && (
+      (headline?.trim() || null) !== (previousProfile.headline || null)
+      || (bio?.trim() || null) !== (previousProfile.bio || null)
+      || sanitizeCountry(home_country) !== (previousProfile.home_country || null)
+      || (home_region?.trim() || null) !== (previousProfile.home_region || null)
+      || (home_city?.trim() || null) !== (previousProfile.home_city || null)
+      || !sameList(normalizedCoverageCountries, previousProfile.coverage_countries)
+      || !sameList(normalizedCoverageRegions, previousProfile.coverage_regions)
+      || !sameList(normalizedLanguages, previousProfile.languages)
+      || !sameList(normalizedSpecialties, previousProfile.specialties)
+      || years !== (previousProfile.years_experience ?? null)
+      || meetingLink !== (previousProfile.default_meeting_link || null)
+      || (timezone?.trim() || null) !== (previousProfile.timezone || null)
+    );
+    const reapplyAfterDecline = previousProfile?.approval_status === 'declined'
+      && materialProfileChange;
+
     // The profile write, the below-floor request, and the audit row
     // commit together: a cut change is never stored without its audit.
     const saved = await withTransaction(db, async (client) => {
@@ -295,11 +341,32 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          accepts_virtual_consulting = EXCLUDED.accepts_virtual_consulting,
          is_active = EXCLUDED.is_active,
          timezone = EXCLUDED.timezone,
-         -- Group 10 item 504: profile edits never move the approval state.
-         -- Only an admin decision changes approval_status; a consultant
-         -- cannot approve (or quietly re-approve) their own profile by
-         -- saving it, and an approved consultant is not hidden by editing.
-         approval_status = consultant_contractor_profiles.approval_status,
+         -- Group 10 item 504: profile edits never approve a profile.
+         -- The one move an edit may make (finding 7) is declined back
+         -- to pending on a material change, which is a reapplication
+         -- for a fresh admin decision, never a self-approval. The old
+         -- decision fields clear with it so the queue shows a clean
+         -- pending profile.
+         approval_status = CASE
+           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $21::boolean
+             THEN 'pending'
+           ELSE consultant_contractor_profiles.approval_status
+         END,
+         approval_decided_at = CASE
+           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $21::boolean
+             THEN NULL
+           ELSE consultant_contractor_profiles.approval_decided_at
+         END,
+         approval_decided_by = CASE
+           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $21::boolean
+             THEN NULL
+           ELSE consultant_contractor_profiles.approval_decided_by
+         END,
+         approval_note = CASE
+           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $21::boolean
+             THEN NULL
+           ELSE consultant_contractor_profiles.approval_note
+         END,
          updated_at = NOW()
        RETURNING *`,
       [
@@ -323,6 +390,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
         accepts_virtual_consulting !== false,
         is_active !== false,
         timezone?.trim() || null,
+        reapplyAfterDecline,
       ]
     );
 
@@ -419,7 +487,12 @@ exports.getMyConsultantDashboard = async (req, res) => {
            cr.estimated_total_price_cents,
            cr.estimated_oxsteed_share_cents,
            cr.estimated_consultant_share_cents,
-           cr.updated_at
+           cr.updated_at,
+           (SELECT log.metadata->>'previous_status'
+              FROM consulting_request_referral_log log
+             WHERE log.request_id = cr.id
+               AND log.metadata->>'new_status' = 'paused'
+             ORDER BY log.created_at DESC LIMIT 1) AS paused_from_status
          FROM consulting_requests cr
          WHERE cr.consultant_assigned_id = $1
          ORDER BY COALESCE(cr.consultant_follow_up_at, cr.updated_at) ASC, cr.created_at DESC`,
@@ -472,6 +545,7 @@ exports.getMyConsultantDashboard = async (req, res) => {
       payouts,
       sessionPayouts,
       referralStatuses: REFERRAL_STATUSES,
+      referralTransitions: REFERRAL_TRANSITIONS,
       ...(payingReferralAccess && { payingReferralAccess }),
     });
   } catch (err) {
@@ -692,9 +766,10 @@ exports.deletePortfolioItem = async (req, res) => {
 // G10-40 (item 22, D-1424): public consultant directory for the
 // consulting intake page. Same gate as the single public profile:
 // approved + active profiles only, unapproved/inactive never listed, and
-// email + the OxSteed cut never leave the server. The grant-revocation
-// gap (G10-10) applies here exactly as it does to the single profile;
-// closing it belongs to the G10-10 fix, not to this listing.
+// email + the OxSteed cut never leave the server. G10-10 (2026-12-12
+// audit finding 8): the paying-client grant predicate is copied from
+// the single-profile path, so a grant-revoked consultant is never
+// listed here linking to a profile that 404s.
 exports.listPublicConsultants = async (req, res) => {
   try {
     const limit = Math.min(Math.max(parseInt(req.query?.limit, 10) || 50, 1), 100);
@@ -721,6 +796,13 @@ exports.listPublicConsultants = async (req, res) => {
          AND p.is_active = TRUE
          AND u.is_active = TRUE
          AND u.deleted_at IS NULL
+         AND EXISTS (
+           SELECT 1 FROM access_grants ag
+           WHERE ag.user_id = p.user_id
+             AND ag.capability = 'consultant.accept_paying_clients'
+             AND ag.subject_key = 'self' AND ag.status = 'active'
+             AND (ag.expires_at IS NULL OR ag.expires_at > NOW())
+         )
        ORDER BY p.updated_at DESC NULLS LAST, u.first_name ASC, u.last_name ASC
        LIMIT $1`,
       [limit]
@@ -862,24 +944,55 @@ exports.decideConsultantProfileApproval = async (req, res) => {
   try {
     if (!isUuid(req.params.userId)) return res.status(404).json({ error: 'Consultant profile not found.' });
     const action = String(req.body?.action || '').trim();
-    if (!['approve', 'decline'].includes(action)) {
-      return res.status(400).json({ error: 'Action must be approve or decline.' });
+    if (!['approve', 'decline', 'revoke'].includes(action)) {
+      return res.status(400).json({ error: 'Action must be approve, decline, or revoke.' });
     }
     const note = req.body?.note == null ? null : String(req.body.note).trim().slice(0, 1000) || null;
     const status = action === 'approve' ? 'approved' : 'declined';
+    // Finding 7: revoking a live approval is a serious step, so it
+    // always carries the reason the consultant is told.
+    if (action === 'revoke' && !note) {
+      return res.status(400).json({
+        error: 'Revoking an approved consultant profile needs a reason.',
+        code: 'revoke_reason_required',
+      });
+    }
+    // Finding 4: an admin who is also a consultant never decides their
+    // own profile, in any direction. Mirrors the cut self-decision
+    // block (G10-A1); there is no lone-admin bypass here.
+    if (String(req.user.id) === String(req.params.userId)) {
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'consultant_profile_self_decision_blocked',
+        targetType: 'consultant',
+        targetId: req.params.userId,
+        description: `Admin ${req.user.id} attempted to ${action} their own consultant profile`,
+        before: {},
+        after: { blocked: 'self_decision', attempted_action: action },
+        req,
+      });
+      return res.status(409).json({
+        error: 'You cannot decide your own consultant profile. Another admin must review it.',
+        code: 'consultant_profile_self_decision',
+      });
+    }
 
-    // G10-19 (Dec 6 Group 10 audit): decisions are locked to pending
-    // profiles (D-1405), and the decision plus its audit row commit
-    // together — an unaudited approval is a 500, never a silent state
-    // change. The row is locked so two admins cannot decide the same
-    // profile concurrently.
+    // G10-19 (Dec 6 Group 10 audit): the decision plus its audit row
+    // commit together, so an unaudited approval is a 500, never a
+    // silent state change. The row is locked so two admins cannot
+    // decide the same profile concurrently. Finding 7: approve and
+    // decline decide a pending profile; revoke takes an approved
+    // profile back to declined (the schema has no separate revoked
+    // state), with audit and notice. A declined profile returns only
+    // through the consultant reapplying with a material edit.
+    const requiredStatus = action === 'revoke' ? 'approved' : 'pending';
     const outcome = await withTransaction(db, async (client) => {
       const { rows: [current] } = await client.query(
         `SELECT approval_status FROM consultant_contractor_profiles WHERE user_id = $1 FOR UPDATE`,
         [req.params.userId]
       );
       if (!current) return { notFound: true };
-      if (current.approval_status !== 'pending') {
+      if (current.approval_status !== requiredStatus) {
         return { conflict: true, status: current.approval_status };
       }
       const { rows } = await client.query(
@@ -895,13 +1008,19 @@ exports.decideConsultantProfileApproval = async (req, res) => {
       );
       await logAdminAction({
         adminId: req.user.id,
-        action: action === 'approve' ? 'consultant_profile_approved' : 'consultant_profile_declined',
+        action: action === 'approve'
+          ? 'consultant_profile_approved'
+          : action === 'revoke'
+            ? 'consultant_profile_revoked'
+            : 'consultant_profile_declined',
         targetType: 'consultant',
         targetId: req.params.userId,
         description: action === 'approve'
           ? `Approved consultant profile for ${req.params.userId}`
-          : `Declined consultant profile for ${req.params.userId}`,
-        before: { approval_status: 'pending' },
+          : action === 'revoke'
+            ? `Revoked consultant profile approval for ${req.params.userId}`
+            : `Declined consultant profile for ${req.params.userId}`,
+        before: { approval_status: requiredStatus },
         after: { approval_status: status, note },
         req,
         client,
@@ -915,26 +1034,39 @@ exports.decideConsultantProfileApproval = async (req, res) => {
 
     // Notify after the transaction commits: the consultant hears the
     // decision in-app and by email, with the admin's note when present.
+    // The decided-at stamp scopes the idempotency key to this decision,
+    // so a later decision after a reapply is not deduped away.
     const contact = await loadConsultantContact(req.params.userId);
     const type = action === 'approve' ? 'consultant_profile_approved' : 'consultant_profile_declined';
+    const decidedAt = outcome.profile?.approval_decided_at
+      ? `:${new Date(outcome.profile.approval_decided_at).toISOString()}`
+      : '';
     await notifyConsultantOfDecision({
       userId: req.params.userId,
       type,
-      data: { approval_status: status, ...(note ? { decision_note: note } : {}) },
+      data: {
+        approval_status: status,
+        ...(action === 'revoke' ? { revoked: true } : {}),
+        ...(note ? { decision_note: note } : {}),
+      },
       actionUrl: consultantDashboardUrl(),
-      idempotencyKey: `consultant-profile-${action}:${req.params.userId}`,
+      idempotencyKey: `consultant-profile-${action}:${req.params.userId}${decidedAt}`,
     });
     await emailConsultantOfDecision({
       email: contact?.email,
       firstName: contact?.first_name,
       subject: action === 'approve'
         ? 'Your consultant profile was approved'
-        : 'Your consultant profile was declined',
+        : action === 'revoke'
+          ? 'Your consultant profile approval was revoked'
+          : 'Your consultant profile was declined',
       intro: action === 'approve'
         ? `Hi ${contact?.first_name || 'there'}, your OxSteed consultant profile was approved. You can now be matched to paying referrals.`
-        : `Hi ${contact?.first_name || 'there'}, your OxSteed consultant profile was declined. See the note below for what to change, then update your profile and apply again.`,
+        : action === 'revoke'
+          ? `Hi ${contact?.first_name || 'there'}, your OxSteed consultant profile approval was revoked, so you are no longer matched to paying referrals. See the note below, then update your profile and apply again if you want to return.`
+          : `Hi ${contact?.first_name || 'there'}, your OxSteed consultant profile was declined. See the note below for what to change, then update your profile and apply again.`,
       lines: [
-        { label: 'Decision', value: action === 'approve' ? 'Approved' : 'Declined' },
+        { label: 'Decision', value: action === 'approve' ? 'Approved' : action === 'revoke' ? 'Approval revoked' : 'Declined' },
         ...(note ? [{ label: 'Note from OxSteed', value: note }] : []),
       ],
     });
@@ -1142,25 +1274,52 @@ exports.updateMyReferral = async (req, res) => {
       );
       if (!existing) return { status: 404, body: { error: 'Referral not found.' } };
 
-      // Group 10 Slice B (514, D-106): declining is the consultant's
-      // explicit refusal of the handoff, only while the referral is still
-      // unaccepted ('assigned'). Once accepted, the consultant uses the
-      // other statuses; a decline then would strand an introduced client.
-      if (consultant_assignment_status === 'declined' && existing.consultant_assignment_status !== 'assigned') {
-        return { status: 409, body: { error: 'Only an unaccepted referral can be declined.' } };
+      const currentStatus = existing.consultant_assignment_status;
+      const nextStatus = consultant_assignment_status;
+
+      // Finding 1: the transition allowlist. Declining stays an
+      // assigned-only refusal (D-106); proposal_sent and engaged are
+      // reached only through proposal send and client approval, never
+      // by the consultant editing the status; terminal states are
+      // final. Same-status saves (notes, follow-up) always pass.
+      if (nextStatus !== currentStatus) {
+        let allowed = REFERRAL_TRANSITIONS[currentStatus] || [];
+        if (currentStatus === 'paused') {
+          // Resume only to the stage the referral paused from, read
+          // back from the referral log, so pause cannot launder a
+          // skip to a later stage.
+          const { rows: [pausedFrom] } = await client.query(
+            `SELECT metadata->>'previous_status' AS previous_status
+               FROM consulting_request_referral_log
+              WHERE request_id = $1 AND metadata->>'new_status' = 'paused'
+              ORDER BY created_at DESC LIMIT 1`,
+            [requestId],
+          );
+          const resumeTo = pausedFrom?.previous_status;
+          allowed = [...allowed, ...(resumeTo && resumeTo !== 'paused' ? [resumeTo] : ['intro_pending'])];
+        }
+        if (!allowed.includes(nextStatus)) {
+          return { status: 409, body: {
+            error: nextStatus === 'declined'
+              ? 'Only an unaccepted referral can be declined.'
+              : `A referral cannot move from ${currentStatus} to ${nextStatus}.`,
+            code: 'invalid_referral_transition',
+            current_status: currentStatus,
+            allowed_statuses: [...new Set([currentStatus, ...allowed])],
+          } };
+        }
       }
 
-      // Group 10 Slice B (513, D-105): an open conflict declaration blocks
-      // forward moves on the referral until the consultant clears it or
-      // declines. Declining and pausing are exits, not forward moves.
-      if (consultant_assignment_status !== 'declined' && consultant_assignment_status !== 'paused') {
-        const { hasOpenConflict, FORWARD_STATUSES } = require('./consultantScreeningController');
-        if (FORWARD_STATUSES.has(consultant_assignment_status)
-          && await hasOpenConflict(client, requestId, req.user.id)) {
-          return { status: 409, body: {
-            error: 'You declared a conflict of interest for this referral. Clear the declaration or decline the referral before moving it forward.',
-            code: 'conflict_declared',
-          } };
+      // D-2065 (finding 5): forward moves need a conflict declaration
+      // on file with no open conflict, fail-closed. Declining,
+      // pausing, losing, and same-status saves are not forward moves.
+      if (nextStatus !== currentStatus) {
+        const { requireClearConflictDeclaration, FORWARD_STATUSES } = require('./consultantScreeningController');
+        if (FORWARD_STATUSES.has(nextStatus)) {
+          const gate = await requireClearConflictDeclaration(client, requestId, req.user.id);
+          if (!gate.ok) {
+            return { status: gate.status, body: { error: gate.error, code: gate.code } };
+          }
         }
       }
 
@@ -1185,21 +1344,36 @@ exports.updateMyReferral = async (req, res) => {
 
       const note = consultant_status_notes?.trim() || null;
       const followUpAt = consultant_follow_up_at || null;
+      // Finding 1: a decline fully releases the referral in the same
+      // write. The assignment, the estimated shares, and the assigned
+      // cuts clear, so nothing downstream still prices or counts this
+      // consultant on a referral they refused, and re-routing starts
+      // from a clean row.
+      const declining = consultant_assignment_status === 'declined'
+        && existing.consultant_assignment_status !== 'declined';
       const { rows: [referral] } = await client.query(
         `UPDATE consulting_requests
          SET consultant_assignment_status = $1::varchar,
              consultant_status_notes = $2,
-             consultant_follow_up_at = $3,
+             consultant_follow_up_at = CASE WHEN $7::boolean THEN NULL ELSE $3 END,
              consultant_last_contacted_at = CASE WHEN $4::boolean THEN NOW() ELSE consultant_last_contacted_at END,
              consultant_intro_sent_at = CASE
+               WHEN $7::boolean THEN NULL
                WHEN $1::varchar IN ('intro_pending', 'intro_sent') AND consultant_intro_sent_at IS NULL THEN NOW()
                ELSE consultant_intro_sent_at
              END,
+             consultant_assigned_id = CASE WHEN $7::boolean THEN NULL ELSE consultant_assigned_id END,
+             consultant_assigned_at = CASE WHEN $7::boolean THEN NULL ELSE consultant_assigned_at END,
+             assigned_oxsteed_cut_bps = CASE WHEN $7::boolean THEN 0 ELSE assigned_oxsteed_cut_bps END,
+             assigned_consultant_cut_bps = CASE WHEN $7::boolean THEN 10000 ELSE assigned_consultant_cut_bps END,
+             estimated_total_price_cents = CASE WHEN $7::boolean THEN NULL ELSE estimated_total_price_cents END,
+             estimated_oxsteed_share_cents = CASE WHEN $7::boolean THEN NULL ELSE estimated_oxsteed_share_cents END,
+             estimated_consultant_share_cents = CASE WHEN $7::boolean THEN NULL ELSE estimated_consultant_share_cents END,
              updated_at = NOW()
          WHERE id = $5 AND consultant_assigned_id = $6
          RETURNING id, consultant_assigned_id, consultant_assignment_status, consultant_status_notes,
                    consultant_follow_up_at, consultant_last_contacted_at, consultant_intro_sent_at, updated_at`,
-        [consultant_assignment_status, note, followUpAt, mark_contacted === true, requestId, req.user.id],
+        [consultant_assignment_status, note, followUpAt, mark_contacted === true, requestId, req.user.id, declining],
       );
 
       await logReferralEvent(client, {
@@ -1222,6 +1396,14 @@ exports.updateMyReferral = async (req, res) => {
       // out of the transaction and the email is sent after COMMIT, never
       // inside it.
       let intro = null;
+      let declineClient = null;
+      if (declining) {
+        const { rows: [request] } = await client.query(
+          `SELECT email, first_name, last_name FROM consulting_requests WHERE id = $1`,
+          [requestId],
+        );
+        if (request?.email) declineClient = request;
+      }
       if (consultant_assignment_status === 'intro_pending'
         && existing.consultant_assignment_status === 'assigned') {
         const { rows: [request] } = await client.query(
@@ -1237,12 +1419,31 @@ exports.updateMyReferral = async (req, res) => {
         );
         if (request?.email && profile) intro = { request, profile };
       }
-      return { status: 200, body: { referral, intro } };
+      return { status: 200, body: { referral, intro, declineClient } };
     }, 'consultant_referral_update');
     // Group 10 Slice B (514): a decline frees the referral for
     // reassignment and tells support staff, who re-route it. After the
     // transaction commits, never inside it.
     if (outcome.status === 200 && consultant_assignment_status === 'declined') {
+      // The client is told OxSteed is re-matching them. The declining
+      // consultant is never named: the intro had not happened yet.
+      const declineClient = outcome.body.declineClient;
+      delete outcome.body.declineClient;
+      if (declineClient?.email) {
+        try {
+          await sendEmail({
+            to: declineClient.email,
+            subject: 'We are matching you with a consultant',
+            html: `
+              <p>Hi ${escapeHtml(declineClient.first_name)},</p>
+              <p>Thanks for your business-launch request. The consultant we first lined up is not available, so we are matching you with another consultant and will introduce them shortly.</p>
+              <p>You do not need to do anything. Your request stays open with OxSteed.</p>
+            `,
+          });
+        } catch (e) {
+          logger.warn('Failed to email client about referral decline', { requestId, error: e.message });
+        }
+      }
       try {
         await notifySupportStaff({
           type: 'consulting_referral_declined',
@@ -1256,6 +1457,7 @@ exports.updateMyReferral = async (req, res) => {
         logger.warn('Failed to notify staff of referral decline', { requestId, error: e.message });
       }
     }
+    if (outcome.body) delete outcome.body.declineClient;
     // Group 10 Slice E (G10-31 residual, D-1428): the client intro email
     // goes out on acceptance (assigned -> intro_pending), after the
     // transaction commits, never inside it. A failure to send is logged

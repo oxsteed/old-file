@@ -5,6 +5,7 @@ const logger = require('../utils/logger');
 const { sendEmail } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { maskEmail } = require('../utils/directQuote');
+const { withTransaction } = require('../utils/transaction');
 
 // Group 10 Slice B (items 511-515): screen inquiries.
 // Fit assessments (512), conflict declarations (513), and inquiry
@@ -82,6 +83,44 @@ async function hasOpenConflict(client, requestId, consultantId) {
   return Boolean(row);
 }
 
+async function getConflictDeclaration(client, requestId, consultantId) {
+  const { rows: [row] } = await client.query(
+    `SELECT has_conflict, description, updated_at
+       FROM consulting_request_conflicts
+      WHERE request_id = $1 AND consultant_id = $2`,
+    [requestId, consultantId],
+  );
+  return row || null;
+}
+
+// D-2065 (2026-12-12 Group 10 audit, finding 5): a conflict declaration
+// is mandatory and fail-closed. Forward progress (accepting a referral,
+// sending or approving a proposal, engaging) requires a declaration on
+// file with no open conflict; no declaration at all blocks exactly like
+// an open one. Shared so every forward path enforces the same rule:
+// updateMyReferral calls this today, and the proposal send/approve paths
+// must call it with the assigned consultant id before moving forward.
+async function requireClearConflictDeclaration(client, requestId, consultantId) {
+  const declaration = await getConflictDeclaration(client, requestId, consultantId);
+  if (!declaration) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'conflict_declaration_required',
+      error: 'Declare whether you have a conflict of interest for this referral before moving it forward.',
+    };
+  }
+  if (declaration.has_conflict) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'conflict_declared',
+      error: 'You declared a conflict of interest for this referral. Clear the declaration with a reason or decline the referral before moving it forward.',
+    };
+  }
+  return { ok: true, declaration };
+}
+
 exports.listInquiryTemplates = async (req, res) => {
   return res.json({ templates: INQUIRY_TEMPLATES });
 };
@@ -152,7 +191,7 @@ exports.upsertFitAssessment = async (req, res) => {
 exports.upsertConflictDeclaration = async (req, res) => {
   const requestId = req.params.requestId;
   if (!validRequestId(requestId)) return res.status(404).json({ error: 'Referral not found.' });
-  const { has_conflict, description } = req.body || {};
+  const { has_conflict, description, clearance_reason } = req.body || {};
   if (typeof has_conflict !== 'boolean') {
     return res.status(400).json({ error: 'has_conflict is required.' });
   }
@@ -162,20 +201,60 @@ exports.upsertConflictDeclaration = async (req, res) => {
   if (description !== undefined && description !== null && (typeof description !== 'string' || description.length > 2000)) {
     return res.status(400).json({ error: 'Description must be 2000 characters or fewer.' });
   }
+  if (clearance_reason !== undefined && clearance_reason !== null
+    && (typeof clearance_reason !== 'string' || clearance_reason.length > 2000)) {
+    return res.status(400).json({ error: 'Clearance reason must be 2000 characters or fewer.' });
+  }
   try {
     const loaded = await loadAssignedReferral(db, requestId, req.user.id);
     if (loaded.status) return res.status(loaded.status).json(loaded.body);
-    const { rows: [saved] } = await db.query(
-      `INSERT INTO consulting_request_conflicts
-         (request_id, consultant_id, has_conflict, description)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (request_id, consultant_id) DO UPDATE SET
-         has_conflict = EXCLUDED.has_conflict, description = EXCLUDED.description,
-         updated_at = NOW()
-       RETURNING has_conflict, description, updated_at`,
-      [requestId, req.user.id, has_conflict, description?.trim() || null],
-    );
-    return res.json({ conflict: saved });
+    // D-2065: clearing an open conflict is a recorded decision, never a
+    // silent toggle. It needs a reason, and every declaration change
+    // appends to consulting_request_conflict_history (who, from what, to
+    // what, why) in the same transaction as the current-state row, so
+    // the history can never disagree with the gate.
+    const outcome = await withTransaction(db, async (client) => {
+      const { rows: [existing] } = await client.query(
+        `SELECT has_conflict, description FROM consulting_request_conflicts
+          WHERE request_id = $1 AND consultant_id = $2 FOR UPDATE`,
+        [requestId, req.user.id],
+      );
+      const clearing = existing?.has_conflict === true && has_conflict === false;
+      const reason = typeof clearance_reason === 'string' ? clearance_reason.trim() : '';
+      if (clearing && reason.length < 10) {
+        return { status: 400, body: {
+          error: 'Clearing a declared conflict needs a reason of at least 10 characters.',
+          code: 'conflict_clearance_reason_required',
+        } };
+      }
+      const { rows: [saved] } = await client.query(
+        `INSERT INTO consulting_request_conflicts
+           (request_id, consultant_id, has_conflict, description)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (request_id, consultant_id) DO UPDATE SET
+           has_conflict = EXCLUDED.has_conflict, description = EXCLUDED.description,
+           updated_at = NOW()
+         RETURNING has_conflict, description, updated_at`,
+        [requestId, req.user.id, has_conflict, description?.trim() || null],
+      );
+      await client.query(
+        `INSERT INTO consulting_request_conflict_history
+           (request_id, consultant_id, actor_id, previous_has_conflict,
+            has_conflict, description, clearance_reason)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          requestId,
+          req.user.id,
+          req.user.id,
+          existing ? existing.has_conflict : null,
+          has_conflict,
+          description?.trim() || null,
+          clearing ? reason : null,
+        ],
+      );
+      return { status: 200, body: { conflict: saved } };
+    }, 'consultant_conflict_declaration');
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) {
     logger.error('upsertConflictDeclaration error', { err });
     return res.status(500).json({ error: 'Failed to save conflict declaration.' });
@@ -257,5 +336,7 @@ exports.replyToReferral = async (req, res) => {
 // Shared by updateMyReferral (D-105): an open conflict blocks forward
 // moves on the referral until the consultant clears it or declines.
 exports.hasOpenConflict = hasOpenConflict;
+exports.getConflictDeclaration = getConflictDeclaration;
+exports.requireClearConflictDeclaration = requireClearConflictDeclaration;
 exports.FORWARD_STATUSES = FORWARD_STATUSES;
 exports.INQUIRY_TEMPLATES = INQUIRY_TEMPLATES;
