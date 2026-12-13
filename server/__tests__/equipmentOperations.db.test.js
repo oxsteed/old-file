@@ -55,11 +55,11 @@ describeDb('equipment inventory, conditions, extensions and repair workflows',()
  test('calendar writes serialize even through older booking APIs',async()=>{
   const tool=await listing();const results=await Promise.allSettled([booked(tool.id),booked(tool.id)]);expect(results.filter(row=>row.status==='fulfilled')).toHaveLength(1);expect(results.find(row=>row.status==='rejected').reason.constraint).toBe('equipment_calendar_conflict');
  });
- test('repairs and late-return follow-ups are scoped; renters see follow-up without private repair records',async()=>{
+ test('repairs and late-return follow-ups are scoped; follow-ups are owner-only like private repair records (G11R-B13)',async()=>{
   const tool=await listing(),booking=await booked(tool.id,'2020-06-01','2020-06-03');
   await service.record(tool.id,owner,{kind:'repair',occurred_on:'2020-05-01',notes:'Replaced drive bearing'});
   await service.record(tool.id,owner,{kind:'late_return_followup',booking_id:booking.id,occurred_on:'2020-06-04',notes:'Please confirm the return appointment'});
-  expect((await service.readTool(tool.id,owner)).overdue).toHaveLength(1);expect((await service.readBooking(booking.id,renter)).followups[0].notes).toContain('return appointment');
+  expect((await service.readTool(tool.id,owner)).overdue).toHaveLength(1);expect((await service.readBooking(booking.id,owner)).followups[0].notes).toContain('return appointment');expect((await service.readBooking(booking.id,renter)).followups).toEqual([]);
   await expect(service.readTool(tool.id,renter)).rejects.toMatchObject({statusCode:404});
   await expect(service.record(tool.id,other,{kind:'repair',occurred_on:'2020-01-01',notes:'Unauthorized'})).rejects.toMatchObject({statusCode:404});
  });
