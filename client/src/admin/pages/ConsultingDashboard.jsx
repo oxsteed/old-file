@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import axios from '../../api/axios';
+import { useAuth } from '../../hooks/useAuth';
 import toast from 'react-hot-toast';
 import { useAbortableFetch } from '../lib/useAbortableFetch';
 import AdminErrorState from '../lib/AdminErrorState';
@@ -28,6 +29,17 @@ const STATUS_I18N_KEYS = {
   completed: 'status.completed',
   cancelled: 'status.cancelled',
   archived: 'status.archived',
+};
+
+// Mirrors the server allowlist in adminConsultingController: the
+// generic status PATCH moves only working states. Completed,
+// cancelled, and archived move through their dedicated endpoints and
+// never render as buttons here.
+const STATUS_TRANSITIONS = {
+  pending: ['contacted', 'scheduled'],
+  contacted: ['pending', 'scheduled', 'in_progress'],
+  scheduled: ['contacted', 'in_progress'],
+  in_progress: ['scheduled'],
 };
 
 const TIER_I18N_KEYS = {
@@ -92,6 +104,7 @@ function Badge({ status }) {
 // consultant sees on their dashboard.
 function ProfileApprovals() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [status, setStatus] = useState('pending');
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -124,7 +137,11 @@ function ProfileApprovals() {
     setDeciding(`${userId}:${action}`);
     try {
       await axios.post(`/consulting/contractor/admin/profiles/${userId}/decision`, { action, note: (notes[userId] || '').trim() || null });
-      toast.success(t(action === 'approve' ? 'adminConsultingDashboard.profileApprovals.approved' : 'adminConsultingDashboard.profileApprovals.declined'));
+      toast.success(t(action === 'approve'
+        ? 'adminConsultingDashboard.profileApprovals.approved'
+        : action === 'revoke'
+          ? 'adminConsultingDashboard.profileApprovals.revoked'
+          : 'adminConsultingDashboard.profileApprovals.declined'));
       setNotes((prev) => { const next = { ...prev }; delete next[userId]; return next; });
       setRefresh((value) => value + 1);
     } catch (err) {
@@ -185,7 +202,12 @@ function ProfileApprovals() {
                   {profile.approval_status}
                 </span>
               </div>
-              {profile.approval_status === 'pending' && (
+              {user?.id && String(user.id) === String(profile.user_id)
+                && (profile.approval_status === 'pending' || profile.approval_status === 'approved') ? (
+                <p className="cpa-meta" role="status">
+                  {t('adminConsultingDashboard.profileApprovals.ownProfile')}
+                </p>
+              ) : profile.approval_status === 'pending' ? (
                 <div className="cpa-decide">
                   <input
                     className="cpa-input cpa-note-input"
@@ -211,7 +233,25 @@ function ProfileApprovals() {
                     {t('adminConsultingDashboard.profileApprovals.decline')}
                   </button>
                 </div>
-              )}
+              ) : profile.approval_status === 'approved' ? (
+                <div className="cpa-decide">
+                  <input
+                    className="cpa-input cpa-note-input"
+                    value={notes[profile.user_id] || ''}
+                    onChange={(e) => setNotes((prev) => ({ ...prev, [profile.user_id]: e.target.value }))}
+                    placeholder={t('adminConsultingDashboard.profileApprovals.revokeNotePlaceholder')}
+                    maxLength={1000}
+                  />
+                  <button
+                    type="button"
+                    disabled={Boolean(deciding) || !(notes[profile.user_id] || '').trim()}
+                    onClick={() => decide(profile.user_id, 'revoke')}
+                    className="cpa-btn cpa-btn--decline"
+                  >
+                    {t('adminConsultingDashboard.profileApprovals.revoke')}
+                  </button>
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
@@ -569,7 +609,9 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
         <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '1.25rem', marginBottom: '1.25rem' }}>
           <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)' }}>{t('adminConsultingDashboard.detail.updateStatus')}</h4>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-            {Object.entries(STATUS_I18N_KEYS).map(([s, key]) => (
+            {Object.entries(STATUS_I18N_KEYS)
+              .filter(([s]) => s === status || (STATUS_TRANSITIONS[status] || []).includes(s))
+              .map(([s, key]) => (
               <button key={s} disabled={updating || s === status} onClick={() => setPendingStatus(s)} style={{
                 padding: '0.4rem 0.9rem', borderRadius: '8px', border: `2px solid ${STATUS_COLORS[s] || '#6B7280'}`,
                 background: s === status ? STATUS_COLORS[s] : 'transparent',
@@ -683,7 +725,9 @@ export default function ConsultingDashboard() {
   // open and shows the error if the PATCH fails.
   async function confirmArchive() {
     if (!archiveTarget) return;
-    await axios.patch(`/consulting/admin/requests/${archiveTarget.id}/status`, { status: 'archived' });
+    // Archiving runs the closeout checklist on the dedicated
+    // endpoint; the generic status PATCH refuses 'archived'.
+    await axios.post(`/consulting/admin/sessions/${archiveTarget.id}/archive`, {});
     toast.success(t('adminConsultingDashboard.toast.archived'));
     reload();
   }

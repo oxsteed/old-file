@@ -6,11 +6,13 @@ import { deliverablesApi } from '../api/consultantDeliverables';
 import { changesApi } from '../api/consultantChanges';
 import { confidentialityApi, downloadEngagementRecord } from '../api/consultantConfidentiality';
 import { closeoutApi } from '../api/consultantCloseout';
+import { moneyMinor } from '../lib/moneyExact';
+import { feeAmountMinor, feeAmountStep, feeInvoiceStateKey } from '../lib/consultingFee';
 
 // Group 10 Slice F (531-535): the change-request, history, and pause
 // UI for one engagement. Either party files a request; the other party
 // decides it. Approval applies the change (scope text, due date, or a
-// draft invoice for an additional fee) and re-opens an accepted
+// sent invoice for an additional fee, in the fee currency) and re-opens an accepted
 // milestone when its scope or deadline changes.
 function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }) {
   const { t } = useTranslation();
@@ -28,6 +30,7 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
   const [rejectReasons, setRejectReasons] = useState({});
   const [pauseReason, setPauseReason] = useState('');
   const [busy, setBusy] = useState('');
+  const [feeCurrency, setFeeCurrency] = useState(null);
 
   const load = async () => {
     try {
@@ -35,6 +38,7 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
         changesApi.listContractorChangeRequests(sessionId),
         changesApi.getContractorHistory(sessionId),
       ]);
+      setFeeCurrency(reqRes.data?.feeCurrency || histRes.data?.feeCurrency || null);
       setRequests(Array.isArray(reqRes.data?.changeRequests) ? reqRes.data.changeRequests : []);
       setEvents(Array.isArray(histRes.data?.events) ? histRes.data.events : []);
     } catch {
@@ -69,8 +73,8 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
       new_title: formTitle.trim() || null,
       new_description: formDescription.trim() || null,
       new_due_date: formDueDate || null,
-      amount_cents: formType === 'additional_fee' ? Math.round(Number(formAmount) * 100) : null,
-      currency: 'USD',
+      amount_cents: formType === 'additional_fee' ? feeAmountMinor(formAmount, feeCurrency) : null,
+      currency: feeCurrency,
     };
     return runAction('submit-request', () => changesApi.createContractorChangeRequest(sessionId, payload), 'consultantChange.requested').then(() => {
       setShowForm(false);
@@ -191,10 +195,10 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
             <input
               type="number"
               min="0"
-              step="0.01"
+              step={feeAmountStep(feeCurrency)}
               value={formAmount}
               onChange={(event) => setFormAmount(event.target.value)}
-              placeholder={tx('consultantChange.amountPlaceholder', 'Additional fee in dollars')}
+              placeholder={t('consultantChange.amountPlaceholderCurrency', { currency: feeCurrency || '' })}
               className="w-full rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
             />
           )}
@@ -208,7 +212,8 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
           <button
             type="button"
             onClick={submitRequest}
-            disabled={busy === 'submit-request' || formReason.trim().length < 10}
+            disabled={busy === 'submit-request' || formReason.trim().length < 10
+              || (formType === 'additional_fee' && feeAmountMinor(formAmount, feeCurrency) == null)}
             className="rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
             data-track="ui.d91e4e0189.7"
           >
@@ -229,9 +234,14 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
             {tx(`consultantChange.status.${request.status}`, request.status)}
             {' • '}
             {tx('consultantChange.requestedBy', 'Requested by {{role}}', { role: tx(`consultantChange.roles.${request.requestedByRole}`, request.requestedByRole) })}
-            {request.amountCents != null ? ` • $${(request.amountCents / 100).toFixed(2)}` : ''}
+            {request.amountCents != null ? ` • ${moneyMinor(request.amountCents, request.currency || feeCurrency)}` : ''}
             {request.newDueDate ? ` • ${tx('consultantDeliverable.dueLabel', 'due {{date}}', { date: request.newDueDate })}` : ''}
           </p>
+          {feeInvoiceStateKey(request) && (
+            <p className="mt-1 text-xs leading-5 text-gray-400">
+              {t(feeInvoiceStateKey(request), { invoiceNumber: request.invoiceNumber || '' })}
+            </p>
+          )}
           {request.reason && <p className="mt-1 text-xs leading-5 text-gray-400">{request.reason}</p>}
           {request.decisionReason && (
             <p className="mt-1 text-xs leading-5 text-gray-400">

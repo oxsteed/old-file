@@ -468,13 +468,26 @@ describeDb('Group 10 Slice H: close the engagement', () => {
     expect(moveAgain.status).toBe(200);
   });
 
-  test('545: the admin status dropdown stamps and clears the archive bookkeeping', async () => {
-    const { admin, sessionId } = await setupClosed();
-    const archived = await request(app)
+  test('545/F9: archiving runs the dedicated endpoint; the status PATCH refuses it', async () => {
+    const { admin, consultant, sessionId } = await setupClosed();
+    // Both closeout confirmations, so the archive checklist is met.
+    await request(app)
+      .post(`/api/consulting/admin/sessions/${sessionId}/closeout/confirm`)
+      .set(auth(admin)).send({});
+    await request(app)
+      .post(`/api/consulting/contractor/sessions/${sessionId}/closeout/confirm`)
+      .set(auth(consultant)).send({});
+    const refused = await request(app)
       .patch(`/api/consulting/admin/sessions/${sessionId}`)
       .set(auth(admin)).send({ status: 'archived' });
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe('status_dedicated_endpoint_only');
+
+    const archived = await request(app)
+      .post(`/api/consulting/admin/sessions/${sessionId}/archive`)
+      .set(auth(admin)).send({});
     expect(archived.status).toBe(200);
-    expect(archived.body.status).toBe('archived');
+    expect(archived.body.session.status).toBe('archived');
     const { rows: [row] } = await db.query(
       'SELECT archived_at, status_before_archive FROM consulting_sessions WHERE id = $1',
       [sessionId],
@@ -482,10 +495,17 @@ describeDb('Group 10 Slice H: close the engagement', () => {
     expect(row.archived_at).toBeTruthy();
     expect(row.status_before_archive).toBe('completed');
 
-    const restored = await request(app)
+    const refusedRestore = await request(app)
       .patch(`/api/consulting/admin/sessions/${sessionId}`)
       .set(auth(admin)).send({ status: 'completed' });
+    expect(refusedRestore.status).toBe(409);
+    expect(refusedRestore.body.code).toBe('status_dedicated_endpoint_only');
+
+    const restored = await request(app)
+      .post(`/api/consulting/admin/sessions/${sessionId}/unarchive`)
+      .set(auth(admin)).send({});
     expect(restored.status).toBe(200);
+    expect(restored.body.session.status).toBe('completed');
     const { rows: [cleared] } = await db.query(
       'SELECT archived_at, status_before_archive FROM consulting_sessions WHERE id = $1',
       [sessionId],

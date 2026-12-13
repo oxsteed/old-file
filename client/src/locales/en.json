@@ -16953,7 +16953,8 @@
         "subtitle": "Browse approved consultants and open their public profile, or start your intake with one of them.",
         "viewProfile": "View profile",
         "startWith": "Start with {{name}}",
-        "minimumPrice": "From {{amount}}"
+        "minimumPrice": "From {{amount}}",
+        "notAccepting": "Not accepting new referrals"
       }
     },
     "email": "Email",
@@ -17254,7 +17255,9 @@
     "next_completed_3": "Reach out any time if you have follow-up questions",
     "next_cancelled_1": "This request has been cancelled",
     "next_cancelled_2": "Submit a new intake form any time to restart the process",
-    "activeLaunch": "Active launch"
+    "activeLaunch": "Active launch",
+    "contactSupportInApp": "Questions? Message our support team in the app.",
+    "openSupport": "Open support"
   },
   "portal": {
     "myConsultingSessions": "My Consulting Sessions",
@@ -24911,7 +24914,9 @@
       "scheduled": "Scheduled",
       "completed": "Completed",
       "cancelled": "Cancelled",
-      "noShow": "No Show"
+      "noShow": "No Show",
+      "contacted": "Contacted",
+      "inProgress": "In progress"
     },
     "tiers": {
       "initial": "Initial ($100)",
@@ -29718,7 +29723,8 @@
         "availabilitySet": "Availability set for at least one day",
         "pricingSet": "Minimum package price set",
         "profileApproved": "Profile approved by an admin"
-      }
+      },
+      "declinedReapply": "Update your profile with material changes and save to apply again."
     },
     "pricing": {
       "label": "Your pricing",
@@ -29860,7 +29866,10 @@
       "messagesTitle": "Message history",
       "messagesEmpty": "No messages yet.",
       "messageFromConsultant": "From you",
-      "messageFromTeam": "From the OxSteed team"
+      "messageFromTeam": "From the OxSteed team",
+      "conflictClearanceReason": "Why is this conflict cleared?",
+      "conflictClearanceReasonPlaceholder": "For example, the competing engagement ended. This reason is recorded.",
+      "conflictRequired": "A conflict declaration is required before you can accept or move this referral forward. Save one here first."
     },
     "profile": {
       "fields": {
@@ -30170,7 +30179,13 @@
     "withdraw": "Withdraw request",
     "history": "Change history",
     "loadError": "Could not load the changes.",
-    "reasonRequired": "A reason of at least 10 characters is required."
+    "reasonRequired": "A reason of at least 10 characters is required.",
+    "amountPlaceholderCurrency": "Additional fee in {{currency}}",
+    "feeInvoiceDraft": "Invoice {{invoiceNumber}} is a draft until the engagement is scheduled; an admin can then send it.",
+    "feeInvoiceOverdue": "Invoice {{invoiceNumber}} is overdue.",
+    "feeInvoicePaid": "Invoice {{invoiceNumber}} paid.",
+    "feeInvoiceRecorded": "Invoice {{invoiceNumber}} recorded.",
+    "feeInvoiceSent": "Invoice {{invoiceNumber}} sent to the client. It settles once payment is recorded."
   },
   "consultantCloseout": {
     "archive": "Archive engagement",
@@ -42191,7 +42206,11 @@
       "specialties": "Specialties",
       "experience": "{{count}} years of experience",
       "note": "Reviewer note",
-      "notePlaceholder": "Note for the consultant (optional)"
+      "notePlaceholder": "Note for the consultant (optional)",
+      "ownProfile": "This is your own consultant profile. Another admin must review it.",
+      "revoke": "Revoke approval",
+      "revokeNotePlaceholder": "Reason for revoking (required, sent to the consultant)",
+      "revoked": "Profile approval revoked."
     },
     "cutRequests": {
       "title": "Below-floor cut requests",
@@ -43684,7 +43703,23 @@
     "blockedForReview": "Held for review",
     "chargeFallback_currency_not_supported": "Charged in USD: the consultant’s currency cannot be charged",
     "chargeFallback_no_price_in_currency": "Charged in USD: no package price in the consultant’s currency",
-    "chargeFallback_stripe_rejected_currency": "Charged in USD: the card processor refused the consultant’s currency"
+    "chargeFallback_stripe_rejected_currency": "Charged in USD: the card processor refused the consultant’s currency",
+    "feeInvoiceAwaitingSchedule": "Awaiting scheduling",
+    "sendInvoice": "Send invoice",
+    "sendInvoiceDone": "Invoice sent",
+    "sendInvoiceFailed": "Could not send invoice",
+    "clearRefundReview": "Clear refund review",
+    "clearRefundReviewDone": "Refund review cleared.",
+    "clearRefundReviewFailed": "Could not clear that refund review.",
+    "clearRefundReviewReason": "Review outcome",
+    "refundReviewFlag": "Refund review required",
+    "refundReviewHold": "Held for refund review",
+    "voidPayout": "Void payout",
+    "voidPayoutConfirm": "Confirm void",
+    "voidPayoutDone": "Payout voided.",
+    "voidPayoutFailed": "Could not void that payout.",
+    "voidPayoutReason": "Reason for voiding",
+    "voidReasonLabel": "Void reason"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Claim updated",

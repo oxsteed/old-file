@@ -43,10 +43,10 @@ function routeComplete(deliverables, sessionStatus = 'scheduled') {
     if (t.includes('SELECT status FROM consulting_deliverables')) {
       return { rows: deliverables };
     }
-    if (t.includes("UPDATE consulting_sessions\n       SET status = 'completed'")) {
+    if (t.includes("UPDATE consulting_sessions") && t.includes("SET status = 'completed'")) {
       return { rows: [{ id: 55, status: 'completed' }] };
     }
-    if (t.includes("UPDATE consulting_sessions_scheduled\n       SET status = 'completed'")) {
+    if (t.includes("UPDATE consulting_sessions_scheduled") && t.includes("SET status = 'completed'")) {
       return { rows: [] };
     }
     return { rows: [] };

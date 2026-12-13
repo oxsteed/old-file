@@ -6,10 +6,12 @@ const escapeHtml = require('../utils/escapeHtml');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { logAdminAction } = require('../services/auditService');
 const { csvCell } = require('../utils/csv');
-const { consultantEnforcement } = require('../services/access/flags');
-const { checkPayingAccess } = require('../services/access/consultantGate');
 const { getCutFloorBps, effectiveCutBps, clampCutBps } = require('../services/consultantCutService');
-const { checkConsultantCapacity } = require('../utils/consultingCapacity');
+// F1b/F10 (2026-12-12 audit): addressed intake and admin assignment run
+// the one shared eligibility gate, and the intake price comes from the
+// server catalog, never the posted package_price.
+const { checkConsultantEligibility, isUuid } = require('../services/consultantEligibility');
+const { lookupIntakePackage } = require('../services/consultingIntakePackages');
 const {
   createPayoutForCompletedRequest,
   attemptPayout,
@@ -46,7 +48,6 @@ async function submitBusinessLaunchRequest(req, res) {
     additional_notes,
     urgency,
     package_selected,
-    package_price,
     access_request_id,
     consultant_id,
   } = req.body;
@@ -59,6 +60,13 @@ async function submitBusinessLaunchRequest(req, res) {
   if (!skill_description || !target_market || !operating_country || !operating_state || !package_selected) {
     return res.status(400).json({ error: 'Missing required fields (country and state/city required)' });
   }
+  // F10: the price is server-owned. The posted package_price is ignored
+  // outright; an unknown package cannot be priced, so it cannot submit.
+  const serverPackage = lookupIntakePackage(package_selected);
+  if (!serverPackage) {
+    return res.status(400).json({ error: 'Select a valid package.', code: 'invalid_package' });
+  }
+  const serverPackagePrice = serverPackage.priceDollars;
   const setupItems = Array.isArray(setup_items_selected) ? setup_items_selected : [];
   const applicationId = access_request_id == null ? null : String(access_request_id);
   if (applicationId !== null && (!req.user?.id || !/^[1-9]\d{0,17}$/.test(applicationId))) {
@@ -84,30 +92,58 @@ async function submitBusinessLaunchRequest(req, res) {
         }
       }
 
-      // Group 10 Slice B (511, D-104): the intake may address a consultant
-      // directly (from their public profile). Only an approved, active
-      // consultant can be addressed; the access grant is not required at
-      // intake because no money moves yet. The consultant's default cut
-      // prices the referral the same way admin assignment does.
+      // Group 10 Slice B (511, D-104) + F1b (2026-12-12 audit): the
+      // intake may address a consultant directly (from their public
+      // profile), but addressing is an assignment write, so it runs the
+      // same shared eligibility gate as admin assignment: approved and
+      // active profile, paying-client grant in enforce mode, accepting
+      // new referrals, and capacity (referral limit, minimum package,
+      // bookable availability). Self-addressing is refused. The
+      // consultant's default cut prices the referral the same way admin
+      // assignment does, from the server catalog price.
       let addressedConsultantId = null;
       let assignedCut = null;
       if (consultant_id !== undefined && consultant_id !== null && consultant_id !== '') {
-        const { rows: [profile] } = await client.query(
-          `SELECT user_id, default_oxsteed_cut_bps, cut_below_floor_approved_bps FROM consultant_contractor_profiles
-            WHERE user_id = $1 AND approval_status = 'approved' AND is_active = TRUE`,
-          [consultant_id],
-        );
-        if (!profile) {
+        if (req.user?.id && String(req.user.id) === String(consultant_id)) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({
+            error: 'You cannot address an inquiry to yourself.',
+            code: 'self_addressed_consultant',
+          });
+        }
+        if (!isUuid(consultant_id)) {
           await client.query('ROLLBACK');
           return res.status(400).json({ error: 'The selected consultant is not available.' });
         }
+        const eligibility = await checkConsultantEligibility(client, consultant_id, {
+          requireAccepting: true,
+          requireCapacity: true,
+          packagePriceCents: serverPackage.priceCents,
+          lockProfile: true,
+          lockGrant: true,
+        });
+        if (!eligibility.eligible) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({
+            error: 'The selected consultant is not available.',
+            code: eligibility.code,
+          });
+        }
+        const profile = eligibility.profile;
+        if (profile.email && String(email).trim().toLowerCase() === String(profile.email).trim().toLowerCase()) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({
+            error: 'You cannot address an inquiry to yourself.',
+            code: 'self_addressed_consultant',
+          });
+        }
         addressedConsultantId = profile.user_id;
         // G10-8 (D-938, D-963): the intake prices from the consultant's
-        // default cut, floored — a grandfathered below-floor cut pays
+        // default cut, floored. A grandfathered below-floor cut pays
         // the floor unless an admin approved that exact value.
         const floorBps = await getCutFloorBps();
         const oxsteedCutBps = effectiveCutBps(profile.default_oxsteed_cut_bps ?? 0, floorBps, profile.cut_below_floor_approved_bps);
-        const totalPriceCents = Math.round(Number(package_price || 0) * 100);
+        const totalPriceCents = serverPackage.priceCents;
         assignedCut = {
           oxsteed_cut_bps: oxsteedCutBps,
           consultant_cut_bps: Math.max(0, 10000 - oxsteedCutBps),
@@ -155,7 +191,7 @@ async function submitBusinessLaunchRequest(req, res) {
           additional_notes || null,
           urgency,
           package_selected,
-          package_price,
+          serverPackagePrice,
           applicationId,
           addressedConsultantId,
           assignedCut?.oxsteed_cut_bps ?? 0,
@@ -195,7 +231,7 @@ async function submitBusinessLaunchRequest(req, res) {
         email,
         first_name,
         package_selected,
-        package_price,
+        serverPackagePrice,
         setupItems,
         select_all_chosen
       ).catch(err => {
@@ -581,82 +617,67 @@ async function assignConsultant(req, res) {
       }
 
       const launchRequest = requestResult.rows[0];
-      const consultantResult = await client.query(
-        `SELECT
-           p.*,
-           u.first_name,
-           u.last_name,
-           u.email
-         FROM consultant_contractor_profiles p
-         JOIN users u ON u.id = p.user_id
-         WHERE p.user_id = $1
-           AND p.is_active = TRUE
-           AND p.approval_status = 'approved'
-           AND p.accepts_new_referrals = TRUE
-         FOR UPDATE OF p`,
-        [consultant_user_id]
-      );
 
-      if (!consultantResult.rows.length) {
-        await client.query('ROLLBACK');
-        return res.status(404).json({ error: 'Consultant profile not found or inactive.' });
-      }
-
-      const consultant = consultantResult.rows[0];
-      if (consultantEnforcement() === 'enforce') {
-        const decision = await checkPayingAccess(consultant_user_id, { client, lockGrant: true });
-        if (!decision.allowed) {
-          await client.query('ROLLBACK');
-          return res.status(409).json({ error: 'This consultant is not eligible for a new referral.', code: 'consultant_access_inactive' });
-        }
-      }
-      const totalPriceCents = Math.max(0, Math.round(Number(launchRequest.package_price || 0) * 100));
-
-      const activeReferralCountResult = await client.query(
-        `SELECT COUNT(*)::int AS active_referrals
-         FROM consulting_requests
-         WHERE consultant_assigned_id = $1
-           AND id <> $2
-           AND consultant_assignment_status NOT IN ('unassigned', 'lost', 'completed', 'declined')`,
-        [consultant_user_id, id]
-      );
-
-      if (consultant.active_referral_limit >= 0 && activeReferralCountResult.rows[0].active_referrals >= consultant.active_referral_limit) {
-        await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'Consultant is already at their active referral limit.' });
-      }
-
-      if (consultant.minimum_package_price_cents > totalPriceCents) {
-        await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'Consultant minimum package requirement is higher than this launch package.' });
-      }
-
-      // Group 10 Slice E (G10-31 residual, D-1429): the referral-limit
-      // count is not a capacity check. The consultant must also have
-      // bookable time: an active recurring-availability row with at
-      // least one unblocked day inside the next 14 days. A consultant
-      // with no availability configured (or fully blocked) cannot be
-      // assigned, or the client is matched with someone they can never
-      // book. Fail closed: an unavailable consultant is a 409, and the
-      // admin picks someone with open time.
-      const capacity = await checkConsultantCapacity(client, consultant_user_id);
-      if (!capacity.available) {
+      // F1b (2026-12-12 audit): self-assignment is refused outright. An
+      // admin who is also a consultant assigning a referral to
+      // themselves at an explicit 0 bps cut was the self-dealing door;
+      // a second person must make this assignment.
+      if (req.user?.id && String(req.user.id) === String(consultant_user_id)) {
         await client.query('ROLLBACK');
         return res.status(409).json({
-          error: 'This consultant has no bookable availability in the next 14 days.',
-          code: 'consultant_no_availability',
+          error: 'You cannot assign a referral to yourself. Another admin must make this assignment.',
+          code: 'consultant_self_assignment',
         });
       }
 
-      // G10-8 (D-938, D-963): an explicit admin-assigned cut is an
-      // audited admin action (referral log below) and stands as written;
-      // the fallback to the consultant's default is floored unless an
-      // admin approved that exact below-floor value.
+      const totalPriceCents = Math.max(0, Math.round(Number(launchRequest.package_price || 0) * 100));
+
+      // The one shared eligibility gate: approved and active profile,
+      // accepting new referrals, paying-client grant in enforce mode,
+      // and capacity (active-referral limit, minimum package price,
+      // and bookable availability inside the next 14 days, D-1429).
+      const eligibility = await checkConsultantEligibility(client, consultant_user_id, {
+        requireAccepting: true,
+        requireCapacity: true,
+        excludeRequestId: id,
+        packagePriceCents: totalPriceCents,
+        lockProfile: true,
+        lockGrant: true,
+      });
+      if (!eligibility.eligible) {
+        await client.query('ROLLBACK');
+        if (eligibility.code === 'consultant_profile_not_approved'
+          || eligibility.code === 'consultant_not_accepting') {
+          return res.status(404).json({ error: 'Consultant profile not found or inactive.' });
+        }
+        if (eligibility.code === 'consultant_at_capacity') {
+          return res.status(409).json({ error: 'Consultant is already at their active referral limit.' });
+        }
+        if (eligibility.code === 'consultant_minimum_package') {
+          return res.status(409).json({ error: 'Consultant minimum package requirement is higher than this launch package.' });
+        }
+        if (eligibility.code === 'consultant_no_availability') {
+          return res.status(409).json({
+            error: 'This consultant has no bookable availability in the next 14 days.',
+            code: 'consultant_no_availability',
+          });
+        }
+        return res.status(409).json({ error: 'This consultant is not eligible for a new referral.', code: eligibility.code });
+      }
+      const consultant = eligibility.profile;
+
+      // G10-8 (D-938, D-963) + F1b: an explicit admin-assigned cut is
+      // floored exactly like the consultant's default. It used to stand
+      // as written, so an explicit 0 bps cut paid OxSteed nothing; now
+      // a below-floor cut pays the floor unless an admin approved that
+      // exact below-floor value through the cut-request flow.
       const explicitCut = assigned_oxsteed_cut_bps == null ? null : clampCutBps(assigned_oxsteed_cut_bps);
       const floorBps = await getCutFloorBps();
-      const oxsteedCutBps = explicitCut != null
-        ? explicitCut
-        : effectiveCutBps(consultant.default_oxsteed_cut_bps ?? 0, floorBps, consultant.cut_below_floor_approved_bps);
+      const oxsteedCutBps = effectiveCutBps(
+        explicitCut != null ? explicitCut : (consultant.default_oxsteed_cut_bps ?? 0),
+        floorBps,
+        consultant.cut_below_floor_approved_bps,
+      );
       const oxsteedShareCents = Math.round(totalPriceCents * (oxsteedCutBps / 10000));
       const consultantShareCents = Math.max(0, totalPriceCents - oxsteedShareCents);
 

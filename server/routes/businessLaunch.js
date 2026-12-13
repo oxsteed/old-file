@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { authenticate, authenticateIfPresent } = require('../middleware/auth');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { generalLimiter, strictLimiter } = require('../middleware/rateLimiter');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
@@ -116,14 +117,20 @@ router.get(
   authenticate,
   proposalController.getProposal
 );
+// F12/F13 (2026-12-12 audit): deciding a proposal is a money-facing
+// commitment, so an impersonated session never decides. The controller
+// additionally requires manage_operations when an admin decides for a
+// client they do not own, and refuses consultant self-decision.
 router.post(
   '/requests/:id/proposals/:proposalId/approve',
   authenticate,
+  rejectImpersonated,
   proposalController.approveProposal
 );
 router.post(
   '/requests/:id/proposals/:proposalId/reject',
   authenticate,
+  rejectImpersonated,
   proposalController.rejectProposal
 );
 

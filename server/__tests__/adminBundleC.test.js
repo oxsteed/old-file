@@ -10,6 +10,13 @@
 
 const { mockQuery, resetMocks } = require('./setup');
 
+// F1b: legacy consultant assignment runs the shared eligibility gate;
+// the grant leg is mocked allowed so these tests stay about ADM-011.
+jest.mock('../services/access/consultantGate', () => ({
+  checkPayingAccess: jest.fn().mockResolvedValue({ allowed: true }),
+  bookingDenial: jest.fn((decision) => ({ error: 'denied', decision })),
+}));
+
 const adminController = require('../controllers/adminController');
 const { getOrder } = require('../controllers/adminOrdersController');
 const consultingController = require('../controllers/adminConsultingController');
@@ -146,7 +153,8 @@ describe('ADM-011: consultant BIGINT id goes into consultant_id, not UUID consul
 
   test('createSessionManually inserts into consultant_id column', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 42 }] }) // consultant exists
+      .mockResolvedValueOnce({ rows: [{ id: 42, user_id: 'consultant-user-1' }] }) // consultant exists
+      .mockResolvedValueOnce({ rows: [{ user_id: 'consultant-user-1', approval_status: 'approved', is_active: true }] }) // eligible profile
       .mockResolvedValueOnce({ rows: [{ id: 100 }] }); // INSERT
 
     const res = makeRes();
@@ -155,10 +163,10 @@ describe('ADM-011: consultant BIGINT id goes into consultant_id, not UUID consul
       res
     );
 
-    const insertSql = mockQuery.mock.calls[1][0];
+    const insertSql = mockQuery.mock.calls[2][0];
     expect(insertSql).toContain('consultant_id');
     expect(insertSql).not.toContain('consultant_assigned_id');
-    expect(mockQuery.mock.calls[1][1]).toContain(42);
+    expect(mockQuery.mock.calls[2][1]).toContain(42);
     expect(res.status).toHaveBeenCalledWith(201);
   });
 
@@ -180,7 +188,8 @@ describe('ADM-011: consultant BIGINT id goes into consultant_id, not UUID consul
   test('updateRequestStatusById updates consultant_id column', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ status: 'pending' }] }) // existing session
-      .mockResolvedValueOnce({ rows: [{ id: 42 }] }) // consultant exists
+      .mockResolvedValueOnce({ rows: [{ id: 42, user_id: 'consultant-user-1' }] }) // consultant exists
+      .mockResolvedValueOnce({ rows: [{ user_id: 'consultant-user-1', approval_status: 'approved', is_active: true }] }) // eligible profile
       .mockResolvedValueOnce({ rows: [{ id: 5, status: 'scheduled' }] }); // UPDATE
 
     const res = makeRes();
@@ -189,7 +198,7 @@ describe('ADM-011: consultant BIGINT id goes into consultant_id, not UUID consul
       res
     );
 
-    const updateSql = mockQuery.mock.calls[2][0];
+    const updateSql = mockQuery.mock.calls[3][0];
     expect(updateSql).toContain('consultant_id = $');
     expect(updateSql).not.toContain('consultant_assigned_id');
   });
@@ -198,6 +207,7 @@ describe('ADM-011: consultant BIGINT id goes into consultant_id, not UUID consul
     mockQuery
       .mockResolvedValueOnce({ rows: [{ status: 'pending', consultant_assigned_id: null }] })
       .mockResolvedValueOnce({ rows: [{ id: 42, user_id: 'consultant-user-1' }] })
+      .mockResolvedValueOnce({ rows: [{ user_id: 'consultant-user-1', approval_status: 'approved', is_active: true }] }) // eligible profile
       .mockResolvedValueOnce({ rows: [{ id: 5, status: 'scheduled' }] })
       .mockResolvedValueOnce({ rows: [{ id: 8, session_id: 5, status: 'confirmed' }] });
 
@@ -216,10 +226,10 @@ describe('ADM-011: consultant BIGINT id goes into consultant_id, not UUID consul
       res
     );
 
-    const mirrorSql = mockQuery.mock.calls[3][0];
+    const mirrorSql = mockQuery.mock.calls[4][0];
     expect(mirrorSql).toContain('INSERT INTO consulting_sessions_scheduled');
     expect(mirrorSql).toContain('ON CONFLICT (session_id) DO UPDATE');
-    expect(mockQuery.mock.calls[3][1]).toEqual([
+    expect(mockQuery.mock.calls[4][1]).toEqual([
       '5', '2026-11-20', '15:30:00', 'consultant-user-1',
       'https://meet.example/session-5', 'confirmed',
     ]);

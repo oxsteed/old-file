@@ -49,19 +49,37 @@ async function recipientsFor(db, event) {
 }
 
 async function dispatchPendingCaseNotifications({ limit = 50 } = {}) {
+  // The attempt cap binds reclaim too, not just the unclaim path: a
+  // poison row whose sender keeps dying mid-send is reclaimed stale
+  // forever, incrementing attempts past the cap without ever landing
+  // in 'failed'. Dead-letter capped rows first, with the reason on
+  // the row, then claim only rows still under the cap.
+  const { rows: deadLetteredRows } = await pool.query(
+    `UPDATE restaurant_support_notification_events
+        SET delivery_status = 'failed', claimed_at = NULL,
+            last_error = 'attempts_exhausted'
+      WHERE attempts >= $1
+        AND (delivery_status = 'pending'
+             OR (delivery_status = 'processing'
+                 AND claimed_at IS NOT NULL
+                 AND claimed_at < NOW() - ($2::int * INTERVAL '1 minute')))
+      RETURNING id`,
+    [MAX_ATTEMPTS, CLAIM_STALE_MINUTES]
+  );
   const { rows: events } = await pool.query(
     `UPDATE restaurant_support_notification_events e
         SET delivery_status = 'processing',
             attempts = e.attempts + 1,
             claimed_at = NOW()
       WHERE e.id IN (SELECT id FROM restaurant_support_notification_events
-                      WHERE delivery_status = 'pending'
+                      WHERE attempts < $3
+                        AND (delivery_status = 'pending'
                          OR (delivery_status = 'processing'
                              AND claimed_at IS NOT NULL
-                             AND claimed_at < NOW() - ($2::int * INTERVAL '1 minute'))
+                             AND claimed_at < NOW() - ($2::int * INTERVAL '1 minute')))
                       ORDER BY created_at LIMIT $1 FOR UPDATE SKIP LOCKED)
       RETURNING e.*`,
-    [limit, CLAIM_STALE_MINUTES]
+    [limit, CLAIM_STALE_MINUTES, MAX_ATTEMPTS]
   );
   let sent = 0;
   for (const event of events) {
@@ -100,7 +118,7 @@ async function dispatchPendingCaseNotifications({ limit = 50 } = {}) {
       await unclaim(event, 'dispatch_error').catch(() => {});
     }
   }
-  return { claimed: events.length, sent };
+  return { claimed: events.length, sent, deadLettered: deadLetteredRows.length };
 }
 
 // Return a claimed row for retry, or land it in 'failed' once the

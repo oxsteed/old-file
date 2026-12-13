@@ -81,6 +81,49 @@ test('mobile menu is a bottom sheet with a drag handle', () => {
   assert.match(css, /\.ox-acct-panel--sheet \.ox-acct-grab \{ display: block; \}/);
 });
 
+// Regression (Emile live, 2026-12-12): the --sheet class means "opened
+// from the hamburger-mode avatar", and the hamburger threshold is 1500px,
+// so ungated sheet CSS rendered a full-viewport bottom sheet on desktop
+// windows (and stayed sheet after widening past 1500px, since the panel
+// is portaled to the body). Sheet presentation is gated on the shared
+// 1024px mobile breakpoint; at desktop widths both the account panel and
+// the hamburger menu anchor as narrow panels under the bar.
+test('bottom sheet styles apply only under the 1024px mobile breakpoint', () => {
+  const sheetAt = css.indexOf('@media (max-width: 1023px)');
+  assert.ok(sheetAt > -1, 'sheet media query present');
+  const sheetBlock = css.slice(sheetAt, css.indexOf('@media (min-width: 1024px)', sheetAt));
+  assert.match(sheetBlock, /\.ox-nav-account-panel\.ox-acct-panel--sheet \{[^}]*bottom: 0;/s);
+  assert.match(sheetBlock, /\.ox-acct-panel--sheet \.ox-acct-grab \{ display: block; \}/);
+  assert.match(sheetBlock, /\.ox-acct-scrim--sheet \{ z-index: 70; \}/);
+  // No sheet rule may live outside the two breakpoint blocks: strip both
+  // blocks and confirm the sheet selectors are gone.
+  const desktopAt = css.indexOf('@media (min-width: 1024px)', sheetAt);
+  const desktopEnd = css.indexOf('\n}\n', css.indexOf('.ox-nav-mobile-menu {', desktopAt));
+  const outside = css.slice(0, sheetAt) + css.slice(desktopEnd);
+  assert.doesNotMatch(outside, /ox-acct-panel--sheet|ox-acct-scrim--sheet/);
+});
+
+test('desktop widths anchor the account panel and hamburger menu as narrow panels', () => {
+  const desktopAt = css.indexOf('@media (min-width: 1024px)');
+  assert.ok(desktopAt > -1, 'desktop anchor media query present');
+  const desktopBlock = css.slice(desktopAt, css.indexOf('/* D-1812', desktopAt));
+  // Account panel: fixed under the bar end, narrow, capped, not bottom
+  // anchored and not full width.
+  assert.match(
+    desktopBlock,
+    /\.ox-nav-account-panel\.ox-acct-panel--sheet \{[^}]*position: fixed;[^}]*top: calc\(3\.75rem[^}]*bottom: auto;[^}]*width: min\(360px, calc\(100vw - 2rem\)\);[^}]*max-height: calc\(100dvh - 5rem\);/s,
+  );
+  // Hamburger menu: absolute narrow panel under the bar. Display stays
+  // governed by the 1500px rule, so it remains hidden above 1500px.
+  assert.match(
+    desktopBlock,
+    /\.ox-nav-mobile-menu \{[^}]*position: absolute;[^}]*top: calc\(3\.75rem \+ 6px\);[^}]*width: min\(360px, calc\(100vw - 2rem\)\);[^}]*background: var\(--color-surface\);/s,
+  );
+  assert.doesNotMatch(desktopBlock, /\.ox-nav-mobile-menu \{[^}]*display:/s);
+  // The container is the anchor for the hamburger panel.
+  assert.match(css, /\.ox-navbar-container \{ max-width: 1600px; position: relative; \}/);
+});
+
 test('every prior menu item is still present, in the same order', () => {
   const order = [
     "section('profile'",

@@ -45,6 +45,25 @@ const STATUS_OPTIONS = [
 ];
 const PAYING_STATUSES = new Set(['engaged', 'won']);
 
+// 2026-12-12 Group 10 audit finding 1: only completable transitions are
+// offered. The server sends the allowlist with the dashboard payload;
+// this mirror is only a fallback for an older payload. proposal_sent
+// and engaged are never manual targets: they happen through proposal
+// send and client approval.
+const REFERRAL_TRANSITIONS_FALLBACK = {
+  assigned: ['intro_pending', 'paused', 'lost'],
+  intro_pending: ['intro_sent', 'paused', 'lost'],
+  intro_sent: ['discovery_scheduled', 'paused', 'lost'],
+  discovery_scheduled: ['intro_sent', 'paused', 'lost'],
+  proposal_sent: ['paused', 'lost'],
+  engaged: ['won', 'completed', 'paused', 'lost'],
+  won: ['completed', 'paused'],
+  paused: ['lost'],
+  lost: [],
+  completed: [],
+  declined: [],
+};
+
 // G10-1: payout status labels, keyed statically like STATUS_OPTIONS so the
 // i18n gate can see every key.
 const PAYOUT_STATUS_LABELS = {
@@ -397,6 +416,8 @@ function ReferralScreening({ referralId, tx }) {
   const [templates, setTemplates] = useState([]);
   const [fit, setFit] = useState({ budget_fit: '', scope_fit: '', timing_fit: '', overall_fit: '', decision: 'fit', notes: '' });
   const [conflict, setConflict] = useState({ has_conflict: false, description: '' });
+  const [savedConflict, setSavedConflict] = useState(null);
+  const [clearanceReason, setClearanceReason] = useState('');
   const [messages, setMessages] = useState([]);
   const [replyTemplateId, setReplyTemplateId] = useState('');
   const [replySubject, setReplySubject] = useState('');
@@ -429,6 +450,12 @@ function ReferralScreening({ referralId, tx }) {
           has_conflict: Boolean(screen.conflict.has_conflict),
           description: screen.conflict.description || '',
         });
+        setSavedConflict({
+          has_conflict: Boolean(screen.conflict.has_conflict),
+          description: screen.conflict.description || '',
+        });
+      } else {
+        setSavedConflict(null);
       }
       setMessages(screen.messages || []);
       setTemplates(templateList.templates || []);
@@ -467,6 +494,8 @@ function ReferralScreening({ referralId, tx }) {
     }
   }
 
+  const clearingConflict = savedConflict?.has_conflict === true && conflict.has_conflict === false;
+
   async function saveConflict() {
     try {
       setSavingConflict(true);
@@ -474,8 +503,11 @@ function ReferralScreening({ referralId, tx }) {
       const { data } = await api.post(`/consulting/contractor/referrals/${referralId}/conflict`, {
         has_conflict: conflict.has_conflict,
         description: conflict.description,
+        clearance_reason: clearingConflict ? clearanceReason.trim() : undefined,
       });
       setConflict({ has_conflict: Boolean(data.conflict.has_conflict), description: data.conflict.description || '' });
+      setSavedConflict({ has_conflict: Boolean(data.conflict.has_conflict), description: data.conflict.description || '' });
+      setClearanceReason('');
       setSavedNote(tx('consultantContractorDashboard.screening.conflictSaved', 'Conflict declaration saved.'));
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantContractorDashboard.screening.saveError', 'Failed to save.'));
@@ -577,6 +609,11 @@ function ReferralScreening({ referralId, tx }) {
                     {tx('consultantContractorDashboard.screening.conflictBlocks', 'An open conflict blocks moving this referral forward until you clear it or decline the referral.')}
                   </p>
                 )}
+                {!savedConflict && (
+                  <p role="status" className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-200">
+                    {tx('consultantContractorDashboard.screening.conflictRequired', 'A conflict declaration is required before you can accept or move this referral forward. Save one here first.')}
+                  </p>
+                )}
                 <label className="flex items-start gap-2 text-sm text-gray-300">
                   <input type="checkbox" checked={conflict.has_conflict} onChange={(event) => setConflict((prev) => ({ ...prev, has_conflict: event.target.checked }))} className="mt-1 h-4 w-4 accent-orange-500" data-track="ui.c62ffb2364.16" />
                   {tx('consultantContractorDashboard.screening.conflictHas', 'I have a conflict of interest with this inquiry')}
@@ -585,7 +622,13 @@ function ReferralScreening({ referralId, tx }) {
                   <label className={labelClass} htmlFor={`${referralId}-conflict-desc`}>{tx('consultantContractorDashboard.screening.conflictDescription', 'Description')}</label>
                   <textarea id={`${referralId}-conflict-desc`} value={conflict.description} onChange={(event) => setConflict((prev) => ({ ...prev, description: event.target.value }))} className="min-h-[80px] w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-3 text-sm text-white outline-none transition focus:border-orange-500" placeholder={tx('consultantContractorDashboard.screening.conflictDescriptionPlaceholder', 'Describe the conflict, for example a competing client or a personal relationship.')} />
                 </div>
-                <button type="button" onClick={saveConflict} disabled={savingConflict} className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50" data-track="ui.c62ffb2364.17">
+                {clearingConflict && (
+                  <div className="mt-3">
+                    <label className={labelClass} htmlFor={`${referralId}-conflict-clearance`}>{tx('consultantContractorDashboard.screening.conflictClearanceReason', 'Why is this conflict cleared?')}</label>
+                    <textarea id={`${referralId}-conflict-clearance`} value={clearanceReason} onChange={(event) => setClearanceReason(event.target.value)} className="min-h-[80px] w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-3 text-sm text-white outline-none transition focus:border-orange-500" placeholder={tx('consultantContractorDashboard.screening.conflictClearanceReasonPlaceholder', 'For example, the competing engagement ended. This reason is recorded.')} />
+                  </div>
+                )}
+                <button type="button" onClick={saveConflict} disabled={savingConflict || (clearingConflict && clearanceReason.trim().length < 10)} className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50" data-track="ui.c62ffb2364.17">
                   {savingConflict ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {tx('consultantContractorDashboard.screening.conflictSave', 'Save declaration')}
                 </button>
@@ -1089,7 +1132,7 @@ function EngagementStart({ referral, tx, onProposalChanged }) {
   );
 }
 
-function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, onProposalChanged }) {
+function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, onProposalChanged, transitions }) {
   const [draft, setDraft] = useState({
     consultant_assignment_status: referral.consultant_assignment_status || 'assigned',
     consultant_status_notes: referral.consultant_status_notes || '',
@@ -1108,6 +1151,16 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
   }, [referral]);
 
   const blockPayingStatus = (status) => !payingAllowed && PAYING_STATUSES.has(status);
+  const currentStatus = referral.consultant_assignment_status || 'assigned';
+  const transitionMap = transitions || REFERRAL_TRANSITIONS_FALLBACK;
+  const allowedStatuses = new Set([
+    currentStatus,
+    ...(transitionMap[currentStatus] || []),
+    ...(currentStatus === 'paused' && referral.paused_from_status ? [referral.paused_from_status] : []),
+  ]);
+  // Declining has its own confirm button below, so it stays out of the
+  // status select even though the server allows it from assigned.
+  allowedStatuses.delete('declined');
 
   return (
     <article className="rounded-[28px] border border-gray-800 bg-[#111318] p-5">
@@ -1160,7 +1213,7 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
             onChange={(event) => setDraft((prev) => ({ ...prev, consultant_assignment_status: event.target.value }))}
             className="w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
           >
-            {STATUS_OPTIONS.map(([optionValue, optionLabelKey, optionLabelFallback]) => (
+            {STATUS_OPTIONS.filter(([optionValue]) => allowedStatuses.has(optionValue)).map(([optionValue, optionLabelKey, optionLabelFallback]) => (
               <option key={optionValue} value={optionValue} disabled={blockPayingStatus(optionValue)}>
                 {tx(optionLabelKey, optionLabelFallback)}
               </option>
@@ -1497,7 +1550,8 @@ export default function ConsultantContractorDashboard() {
               )}
               {profile.approval_status === 'declined' && (
                 <p role="status" className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-                  {t('consultantContractorDashboard.readiness.declined', { note: profile.approval_note || '' })}
+                  {t('consultantContractorDashboard.readiness.declined', { note: profile.approval_note || '' })}{' '}
+                  {t('consultantContractorDashboard.readiness.declinedReapply')}
                 </p>
               )}
               <ul className="grid gap-2 md:grid-cols-2">
@@ -1681,6 +1735,7 @@ export default function ConsultantContractorDashboard() {
                       tx={tx}
                       userId={user?.id}
                       onProposalChanged={loadDashboard}
+                      transitions={dashboard?.referralTransitions}
                     />
                   ))}
                 </div>

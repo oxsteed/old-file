@@ -53,10 +53,14 @@ function routeBookSlot(date, profileZone) {
         user_id: 'client-1', email: 'client@example.invalid', first_name: 'Clara',
       }] };
     }
+    // F1b: the eligibility gate query carries approval_status; the
+    // guard-zone lookup does not.
+    if (t.includes('approval_status')) {
+      return { rows: [{ user_id: 'consultant-1', approval_status: 'approved', is_active: true }] };
+    }
     if (t.includes('FROM consultant_contractor_profiles')) {
       return { rows: profileZone ? [{ timezone: profileZone }] : [] };
     }
-    if (t.includes('SELECT id FROM users')) return { rows: [{ id: 'consultant-1' }] };
     if (t.includes('get_consultant_available_slots')) return { rows: [{ '1': 1 }] };
     if (t.includes('UPDATE consulting_sessions_scheduled css_target')) {
       return { rows: [{ id: 'sched-1', session_id: 55, scheduled_date: date, scheduled_time: '09:00', status: 'confirmed' }] };
