@@ -108,6 +108,25 @@ describeDb('progressive consultant and business launch access', () => {
     return rows[0].id;
   }
 
+  // D-2065: forward referral moves need a clear conflict declaration.
+  async function declareNoConflict(requestId, consultant) {
+    await db.query(
+      `INSERT INTO consulting_request_conflicts (request_id, consultant_id, has_conflict)
+       VALUES ($1, $2, FALSE)`,
+      [requestId, consultant],
+    );
+  }
+
+  // 'engaged' is reached only through client proposal approval, never
+  // by the consultant editing the status, so fixtures stage it in the
+  // DB the way an approved proposal would leave it.
+  async function stageEngaged(requestId) {
+    await db.query(
+      `UPDATE consulting_requests SET consultant_assignment_status = 'engaged' WHERE id = $1`,
+      [requestId],
+    );
+  }
+
   async function enableConsultantPayouts(consultant) {
     await db.query(
       `INSERT INTO connect_accounts (user_id, stripe_account_id, charges_enabled, payouts_enabled, onboarding_complete)
@@ -178,16 +197,23 @@ describeDb('progressive consultant and business launch access', () => {
     expect(before.body.profile).toMatchObject({ coverage_regions: ['OH'], languages: ['English'], specialties: ['Operations'] });
     expect(before.body.referrals.map((entry) => entry.id)).toEqual([mine]);
     expect(before.body.payingReferralAccess).toEqual({ allowed: false, canApply: true });
-    await change(consultant, foreign, 'engaged').expect(404);
-    const denied = await change(consultant, mine, 'engaged').expect(403);
-    expect(denied.body).toMatchObject({ code: 'access_required', capability, canApply: true });
+    await change(consultant, foreign, 'won').expect(404);
+    // Non-paying forward moves stay open while the application is
+    // pending, through the legal assigned -> intro_pending ->
+    // intro_sent sequence.
+    await declareNoConflict(mine, consultant);
+    await change(consultant, mine, 'intro_pending').expect(200);
     await change(consultant, mine, 'intro_sent').expect(200);
+    // The paying move reachable from here is engaged -> won.
+    await stageEngaged(mine);
+    const denied = await change(consultant, mine, 'won').expect(403);
+    expect(denied.body).toMatchObject({ code: 'access_required', capability, canApply: true });
 
     const grantId = await approve(consultant, reviewer);
     const approved = await dashboard(consultant).expect(200);
     expect(approved.body.payingReferralAccess.allowed).toBe(true);
-    const paid = await change(consultant, mine, 'engaged').expect(200);
-    expect(paid.body.referral).toMatchObject({ id: mine, consultant_assignment_status: 'engaged' });
+    const paid = await change(consultant, mine, 'won').expect(200);
+    expect(paid.body.referral).toMatchObject({ id: mine, consultant_assignment_status: 'won' });
     expect(paid.body.referral).not.toHaveProperty('additional_notes');
     await change(consultant, foreign, 'won').expect(404);
     const customer = await request(app).get('/api/consulting/business-launch/my-requests').set('x-test-user', applicant).expect(200);
@@ -196,17 +222,25 @@ describeDb('progressive consultant and business launch access', () => {
     expect(customer.body[0]).not.toHaveProperty('consultant_status_notes');
     expect(customer.body[0]).not.toHaveProperty('estimated_consultant_share_cents');
 
+    // A second engaged referral proves revocation blocks new paid
+    // updates; completing the won referral is not a paid move.
+    const mine2 = await addReferral(consultant);
+    await declareNoConflict(mine2, consultant);
+    await stageEngaged(mine2);
     await require('../services/access/reviewService').changeGrant({ id: reviewer }, grantId, {
       action: 'revoke', expectedVersion: 1, reasonCode: 'policy_not_met',
     });
-    await change(consultant, mine, 'won').expect(403);
+    await change(consultant, mine2, 'won').expect(403);
     await change(consultant, mine, 'completed').expect(200);
 
-    await db.query('UPDATE consulting_requests SET consultant_assigned_id = $1 WHERE id = $2', [otherConsultant, mine]);
+    await db.query(
+      'UPDATE consulting_requests SET consultant_assigned_id = $1 WHERE id = ANY($2::uuid[])',
+      [otherConsultant, [mine, mine2]],
+    );
     const reassigned = await dashboard(consultant).expect(200);
     expect(reassigned.body).toMatchObject({ referrals: [], activity: [] });
     const audit = await db.query('SELECT metadata FROM consulting_request_referral_log WHERE request_id = $1 ORDER BY created_at', [mine]);
-    expect(audit.rows.map(({ metadata }) => metadata.new_status)).toEqual(['intro_sent', 'engaged', 'completed']);
+    expect(audit.rows.map(({ metadata }) => metadata.new_status)).toEqual(['intro_pending', 'intro_sent', 'won', 'completed']);
   });
 
   test('off and shadow preserve the legacy paid-action result', async () => {
@@ -215,15 +249,19 @@ describeDb('progressive consultant and business launch access', () => {
     const reviewer = await addUser('super_admin');
     const mine = await addReferral(consultant);
     await approve(consultant, reviewer);
+    // The reachable paying move is engaged -> won; engaged itself is
+    // never a manual status.
+    await declareNoConflict(mine, consultant);
+    await stageEngaged(mine);
 
-    const off = await change(consultant, mine, 'engaged').expect(403);
+    const off = await change(consultant, mine, 'won').expect(403);
     expect(off.body.error).toBe('platform_approval_required');
     expect((await dashboard(consultant).expect(200)).body).not.toHaveProperty('payingReferralAccess');
 
     process.env.ACCESS_CONSULTANT_ENFORCEMENT = 'shadow';
     const warning = jest.spyOn(require('../utils/logger'), 'warn').mockImplementation(() => {});
     try {
-      await change(consultant, mine, 'engaged').expect(403);
+      await change(consultant, mine, 'won').expect(403);
       expect(warning).toHaveBeenCalledWith('access.shadow_mismatch', expect.objectContaining({
         capability, legacyAllowed: false, capabilityAllowed: true,
       }));
@@ -322,6 +360,10 @@ describeDb('progressive consultant and business launch access', () => {
     expect((await shortlist().expect(200)).body.consultants.map(({ user_id }) => user_id)).toContain(advisor);
     await assign(advisor, 'Private match notes').expect(200);
     expect((await dashboard(advisor).expect(200)).body.referrals.map(({ id }) => id)).toEqual([requestId]);
+    // Legal sequence with the mandatory conflict declaration (D-2065):
+    // assigned -> intro_pending -> intro_sent.
+    await declareNoConflict(requestId, advisor);
+    await change(advisor, requestId, 'intro_pending').expect(200);
     await change(advisor, requestId, 'intro_sent').expect(200);
     await approve(nextAdvisor, reviewer);
     const reassigned = await assign(nextAdvisor).expect(200);
@@ -395,7 +437,11 @@ describeDb('progressive consultant and business launch access', () => {
       .set('x-test-user', consultant)
       .send({ dayOfWeek: slotDate.getUTCDay(), startTime: '09:00', endTime: '13:00' }).expect(200);
     await slots().expect(404);
-    await schedule(firstId).expect(409);
+    // No approved profile yet: the shared eligibility gate makes the
+    // consultant unseen, so scheduling is a 404, not a grant 409.
+    const unseen = await schedule(firstId);
+    expect(unseen.status).toBe(404);
+    expect(unseen.body.error).toBe('Consultant not found');
     // G10-17 (Dec 6 slice A, D-1400): the slot endpoints now require an
     // approved contractor profile as well as the grant, so the fixture
     // creates one; approve() approves it alongside the grant.

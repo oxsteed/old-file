@@ -91,14 +91,26 @@ describeDb('Group 10 Slice B: screen inquiries', () => {
     return id;
   }
 
-  // Approved + active contractor profile (D-104 gate). No access grant is
-  // created on purpose: intake must not require one.
+  // Approved + active contractor profile with the paying-client grant
+  // and bookable availability: addressed intake is an assignment write
+  // and runs the shared eligibility gate (F1b), so the fixture is a
+  // fully eligible consultant.
   async function addApprovedConsultant({ active = true } = {}) {
     const id = await addUser();
     await db.query(
       `INSERT INTO consultant_contractor_profiles (user_id, approval_status, is_active, default_oxsteed_cut_bps)
        VALUES ($1, 'approved', $2, 2000)`,
       [id, active],
+    );
+    await db.query(
+      `INSERT INTO access_grants (user_id, capability, subject_type, subject_key, status, provenance, policy_version)
+       VALUES ($1, 'consultant.accept_paying_clients', 'self', 'self', 'active', 'legacy_backfill', 'consultant-policy-1')`,
+      [id],
+    );
+    await db.query(
+      `INSERT INTO consultant_availability (consultant_id, day_of_week, start_time, end_time, is_active)
+       SELECT $1, day, '09:00', '17:00', TRUE FROM generate_series(0, 6) AS day`,
+      [id],
     );
     return id;
   }
@@ -157,10 +169,15 @@ describeDb('Group 10 Slice B: screen inquiries', () => {
       .expect(201);
     expect(addressed.body.consultant_assigned_id).toBe(consultant);
     const stored = await db.query(
-      'SELECT consultant_assignment_status, assigned_oxsteed_cut_bps FROM consulting_requests WHERE id = $1',
+      'SELECT consultant_assignment_status, assigned_oxsteed_cut_bps, package_price FROM consulting_requests WHERE id = $1',
       [addressed.body.requestId],
     );
-    expect(stored.rows[0]).toMatchObject({ consultant_assignment_status: 'assigned', assigned_oxsteed_cut_bps: 2000 });
+    // The posted package_price (1000) is ignored: the server catalog
+    // prices the launch package at 1500 (F10).
+    expect(stored.rows[0]).toMatchObject({
+      consultant_assignment_status: 'assigned', assigned_oxsteed_cut_bps: 2000,
+    });
+    expect(Number(stored.rows[0].package_price)).toBe(1500);
 
     await request(app)
       .post('/api/consulting/business-launch/submit')
@@ -265,10 +282,22 @@ describeDb('Group 10 Slice B: screen inquiries', () => {
       .send({ has_conflict: true, description: 'The client is a direct competitor of an existing client of mine.' })
       .expect(200);
     await patchReferral(consultant, requestId2, { consultant_assignment_status: 'intro_pending' }).expect(409);
+    // D-2065: clearing an open conflict is a recorded decision and
+    // needs a clearance reason; a silent toggle is refused.
+    const silentClear = await request(app)
+      .post(`/api/consulting/contractor/referrals/${requestId2}/conflict`)
+      .set('x-test-user', consultant)
+      .send({ has_conflict: false, description: null });
+    expect(silentClear.status).toBe(400);
+    expect(silentClear.body.code).toBe('conflict_clearance_reason_required');
     await request(app)
       .post(`/api/consulting/contractor/referrals/${requestId2}/conflict`)
       .set('x-test-user', consultant)
-      .send({ has_conflict: false, description: null })
+      .send({
+        has_conflict: false,
+        description: null,
+        clearance_reason: 'The competing engagement ended, so the conflict no longer applies.',
+      })
       .expect(200);
     await patchReferral(consultant, requestId2, { consultant_assignment_status: 'intro_pending' }).expect(200);
   });
@@ -277,6 +306,13 @@ describeDb('Group 10 Slice B: screen inquiries', () => {
     const consultant = await addApprovedConsultant();
     const requestId = await addAssignedReferral(consultant);
 
+    // D-2065: accepting is a forward move and needs a conflict
+    // declaration on file first.
+    await request(app)
+      .post(`/api/consulting/contractor/referrals/${requestId}/conflict`)
+      .set('x-test-user', consultant)
+      .send({ has_conflict: false, description: null })
+      .expect(200);
     await patchReferral(consultant, requestId, { consultant_assignment_status: 'intro_pending' }).expect(200);
     const late = await patchReferral(consultant, requestId, { consultant_assignment_status: 'declined' });
     expect(late.status).toBe(409);

@@ -171,7 +171,11 @@ describeDb('G10-1 manual session settlement leg (D-1449)', () => {
     const { sessionId } = await addCompletedSessionWithPayment(client, consultant);
 
     await request(app).patch(`/api/consulting/admin/sessions/${sessionId}/complete`).set('x-test-user', admin).expect(200);
-    await request(app).patch(`/api/consulting/admin/sessions/${sessionId}/complete`).set('x-test-user', admin).expect(200);
+    // D-2066: re-completing an already-completed session is an honest
+    // 409, and it must not mint a second payable.
+    const again = await request(app).patch(`/api/consulting/admin/sessions/${sessionId}/complete`).set('x-test-user', admin);
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe('session_not_completable');
 
     const { rows } = await db.query(
       'SELECT * FROM consulting_session_payouts WHERE session_id = $1', [sessionId],

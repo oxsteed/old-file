@@ -103,6 +103,13 @@ describeDb('Group 10 Slice D: agree on work', () => {
        VALUES ($1, 'approved', TRUE, 2000, 'America/New_York')`,
       [id],
     );
+    // Proposal send/approve run the shared eligibility gate (F1b):
+    // approved profile plus the paying-client grant in enforce mode.
+    await db.query(
+      `INSERT INTO access_grants (user_id, capability, subject_type, subject_key, status, provenance, policy_version)
+       VALUES ($1, 'consultant.accept_paying_clients', 'self', 'self', 'active', 'legacy_backfill', 'consultant-policy-1')`,
+      [id],
+    );
     return id;
   }
 
