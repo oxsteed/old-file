@@ -2163,7 +2163,7 @@ async function updateFranchiseApplication(req, res) {
       const before = await client.query(
         `SELECT id, status, applicant_user_id, owner_user_id, linked_business_id, acceptance_status,
                 acceptance_decided_by, agreement_status, email,
-                launch_readiness_status, launch_requested_by, launch_requested_at
+                launch_readiness_status, launch_requested_by, launch_requested_at, training_status
            FROM franchise_applications
           WHERE id = $1`,
         [applicationId],
