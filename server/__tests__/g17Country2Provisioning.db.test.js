@@ -203,6 +203,16 @@ ddescribe('G17-B21/B22 provisioning attestation gate + tracker totals (real data
     expect(tracker.body.exceptionsTruncated).toBe(true);
     expect(tracker.body.stalledTotal).toBeGreaterThanOrEqual(1);
     expect(tracker.body.stalledTruncated).toBe(tracker.body.stalledTotal > tracker.body.stalled.length);
+
+    // Leave the shared tracker as found: 101 seeded exceptions would
+    // push other suites' rows out of the oldest-first page.
+    await pool.query('DELETE FROM provisioning_exceptions WHERE request_id = $1', [id]);
+    await pool.query(
+      `UPDATE signup_provisioning_requests
+          SET issuance_status = 'not_started', handoff_at = NULL
+        WHERE id = $1`,
+      [id],
+    );
   });
 
   test('G17-A16: queue priority filter and sort run server-side with a stable cursor', async () => {
@@ -262,5 +272,11 @@ ddescribe('G17-B21/B22 provisioning attestation gate + tracker totals (real data
     expect(badSort.status).toBe(400);
     const badCursor = await as(superAdmin).get('/api/admin/access-requests?status=open&sort=priority&after=not-a-cursor');
     expect(badCursor.status).toBe(400);
+
+    // Leave the shared queue as found for other suites.
+    await pool.query(
+      'DELETE FROM access_requests WHERE id = ANY($1::bigint[])',
+      [[urgent, standard, waiting]],
+    );
   });
 });
