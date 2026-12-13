@@ -76,7 +76,7 @@ export default function LearnCohortsAdmin() {
     setDetailError('');
     try {
       const [enrollmentsRes, sessionsRes, announcementsRes, rosterRes] = await Promise.all([
-        adminApi.get(`/learn/admin/cohorts/${cohortId}/enrollments`),
+        adminApi.get(`/learn/admin/cohorts/${cohortId}/enrollments?status=all`),
         adminApi.get(`/learn/admin/cohorts/${cohortId}/sessions`),
         adminApi.get(`/learn/admin/cohorts/${cohortId}/announcements`),
         adminApi.get(`/learn/admin/cohorts/${cohortId}/roster`),
@@ -191,7 +191,7 @@ export default function LearnCohortsAdmin() {
       const { data } = await adminApi.get(`/learn/admin/cohorts/sessions/${sessionId}/attendance`);
       setAttendanceRows(data?.attendance ?? []);
       const marks = {};
-      for (const enrollment of enrollments) {
+      for (const enrollment of enrollments.filter((e) => e.status === 'enrolled')) {
         const existing = (data?.attendance ?? []).find((a) => a.learnerId === enrollment.learnerId);
         marks[enrollment.learnerId] = existing ? existing.status : 'present';
       }
@@ -208,7 +208,7 @@ export default function LearnCohortsAdmin() {
     setAttendanceBusy(true);
     setDetailError('');
     try {
-      const marks = enrollments.map((enrollment) => ({
+      const marks = enrollments.filter((e) => e.status === 'enrolled').map((enrollment) => ({
         learner_id: enrollment.learnerId,
         status: attendanceMarks[enrollment.learnerId] || 'present',
       }));
@@ -255,6 +255,9 @@ export default function LearnCohortsAdmin() {
   };
 
   const selected = cohorts.find((c) => c.id === selectedId) || null;
+  // G16-B16(i): the enrollments list shows withdrawn learners too;
+  // attendance still marks only currently enrolled learners.
+  const activeEnrollments = enrollments.filter((e) => e.status === 'enrolled');
 
   return (
     <div className="admin-page">
@@ -331,7 +334,13 @@ export default function LearnCohortsAdmin() {
           {enrollments.length === 0 && <p>{t('adminLearnCohorts.noEnrollments')}</p>}
           <ul className="admin-list">
             {enrollments.map((enrollment) => (
-              <li key={enrollment.id}>{enrollment.learnerName} — {new Date(enrollment.enrolledAt).toLocaleDateString()}</li>
+              <li key={enrollment.id}>
+                {enrollment.learnerName} — {new Date(enrollment.enrolledAt).toLocaleDateString()} ·{' '}
+                {t(`adminLearnCohorts.enrollmentStatus_${enrollment.status}`)}
+                {enrollment.status === 'withdrawn' && enrollment.withdrawnAt
+                  ? ` · ${t('adminLearnCohorts.withdrawnOn', { date: new Date(enrollment.withdrawnAt).toLocaleDateString() })}`
+                  : ''}
+              </li>
             ))}
           </ul>
 
@@ -413,7 +422,7 @@ export default function LearnCohortsAdmin() {
             <div>
               <h3>{t('adminLearnCohorts.attendanceTitle')}</h3>
               {attendanceBusy && <p>{t('common.loading')}</p>}
-              {enrollments.map((enrollment) => {
+              {activeEnrollments.map((enrollment) => {
                 const existing = attendanceRows.find((a) => a.learnerId === enrollment.learnerId);
                 return (
                   <label key={enrollment.id}>

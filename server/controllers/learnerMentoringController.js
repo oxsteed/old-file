@@ -236,6 +236,15 @@ async function adminReviewMentorProfile(req, res, next) {
   if (note.length > 500) {
     return validationFailed(res, 'note must be 500 characters or fewer');
   }
+  // G16-A15: an admin cannot approve or reject their own mentor
+  // profile; another admin must review it. There is no lone-admin
+  // exception on this surface, so the refusal fails closed.
+  if (mentorId === req.user.id) {
+    return res.status(409).json({
+      error: 'You cannot review your own mentor profile; another admin must approve or reject it',
+      code: 'mentor_profile_self_review',
+    });
+  }
   try {
     const row = await mentoring.reviewMentorProfile(pool, mentorId, req.user.id, decision, note || null);
     if (!row) {
@@ -686,12 +695,20 @@ async function completeSession(req, res, next) {
         code: 'session_not_yet_due',
       });
     }
+    // G16-A16: status-guarded update; a concurrent cancel that won
+    // the row leaves zero rows here and the loser 409s.
     const { rows } = await pool.query(
       `UPDATE learner_mentor_sessions
           SET status = 'completed', completed_at = NOW(), updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
+        WHERE id = $1 AND status = 'scheduled' RETURNING *`,
       [sessionId],
     );
+    if (!rows.length) {
+      return res.status(409).json({
+        error: 'Only a scheduled session can be completed',
+        code: 'session_not_scheduled',
+      });
+    }
     return res.json({ session: mentoring.serializeSession(rows[0]) });
   } catch (err) {
     logger.error('Error completing mentor session', { error: err });
@@ -716,12 +733,21 @@ async function cancelSession(req, res, next) {
         code: 'session_not_scheduled',
       });
     }
+    // G16-A16: status-guarded update; a concurrent complete that won
+    // the row leaves zero rows here, and the loser 409s without
+    // sending a cancellation notice for a session that was held.
     const { rows } = await pool.query(
       `UPDATE learner_mentor_sessions
           SET status = 'cancelled', cancelled_reason = $2, cancelled_at = NOW(), updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
+        WHERE id = $1 AND status = 'scheduled' RETURNING *`,
       [sessionId, reason],
     );
+    if (!rows.length) {
+      return res.status(409).json({
+        error: 'Only a scheduled session can be cancelled',
+        code: 'session_not_scheduled',
+      });
+    }
     // G16-A1: the other party learns the session was cancelled,
     // best-effort; a failed send never fails the cancellation.
     const otherPartyId = session.learner_id === req.user.id ? session.mentor_id : session.learner_id;
@@ -825,6 +851,20 @@ async function createFeedback(req, res, next) {
         return res.status(409).json({
           error: 'The learner has not granted an active consent to share learning data',
           code: 'consent_required',
+        });
+      }
+      // G16-A18: feedback is about a session that was held. Held
+      // follows completeSession's semantics: completed, or scheduled
+      // with its time already past (held but not yet marked). A
+      // future or cancelled session refuses honestly.
+      const held = session.status === 'completed'
+        || (session.status === 'scheduled'
+          && new Date(session.scheduled_at).getTime() <= Date.now());
+      if (!held) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'Feedback can only be given on a session that has been held',
+          code: 'session_not_held',
         });
       }
       if (learnerId && learnerId !== session.learner_id) {

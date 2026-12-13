@@ -1089,7 +1089,10 @@ exports.adminListGuides = async (_req, res, next) => {
     const { rows } = await pool.query(
       `SELECT ${GUIDE_COLUMNS} FROM learn_guides ORDER BY created_at DESC`
     );
-    res.json({ guides: rows.map(dbRowToGuide) });
+    // G16-A17: the admin list carries each guide's status (the
+    // public mapper drops it) so admin pickers that may only offer
+    // published guides, like the prerequisite editor, can filter.
+    res.json({ guides: rows.map((row) => ({ ...dbRowToGuide(row), status: row.status })) });
   } catch (err) {
     next(new AppError('Failed to list guides', 500, 'list_guides_failed'));
   }

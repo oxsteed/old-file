@@ -330,6 +330,16 @@ app.use(cors({
   credentials: true,
 }));
 
+// ── COUNTRY ALLOWLIST GATE (item 28, Emile 2026-12-13) ───────
+// Only admin-opened countries (US + HT seeded) may reach OxSteed; every
+// other country is blocked for everyone, admins included, with no
+// exemptions beyond GET/HEAD /health and /api/health. Mounted before
+// webhooks, rate limiters, auth, and all routes so nothing slips past.
+// Fails open when the CF-IPCountry edge header is absent/invalid/unknown
+// (local/dev/direct origin) or the allowlist is unreadable with no cached
+// copy. No env bypass. See middleware/countryAccessGate.js.
+app.use(require('./middleware/countryAccessGate').countryAccessGate);
+
 // ── WEBHOOK ROUTES (before global rate limiters AND body parsing) ───
 // Stripe needs raw body for signature verification.
 // These routes skip the global API limiters, but each gets the dedicated
@@ -466,13 +476,15 @@ app.get(['/ready', '/api/ready'], async (req, res) => {
   res.status(result.status === 'ready' ? 200 : 503).json(result);
 });
 
+// Item 28: /api/health is exempt from the country allowlist gate, so it
+// carries status only, no timestamps or diagnostics.
 app.get('/api/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    res.json({ status: 'ok' });
   } catch (err) {
     logger.error('Health DB check failed', { message: err.message });
-    res.status(503).json({ status: 'degraded', error: 'database unreachable' });
+    res.status(503).json({ status: 'degraded' });
   }
 });
 
@@ -536,11 +548,9 @@ app.get('/api/health/deep', async (req, res) => {
 
 // Lightweight liveness endpoint for process monitors. Container traffic gates
 // use /ready so an alive-but-unprepared process never receives requests.
+// Item 28: exempt from the country allowlist gate, so status only.
 app.get('/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    uptimeSeconds: Math.floor(process.uptime()),
-  });
+  res.json({ status: 'ok' });
 });
 
 // Review P3-7-F09: public launch-state snapshot. The client used to hardcode
@@ -609,6 +619,7 @@ app.post('/api/consent/tracking', require('./middleware/rateLimiter').strictLimi
 app.use('/api/admin/growth', require('./routes/growthInsights'));
 app.use('/api/admin/operational-notices', require('./routes/adminOperationalNotices'));
 app.use('/api/admin/access-control', require('./routes/adminAccessControl'));
+app.use('/api/admin/country-access', require('./routes/adminCountryAccess'));
 app.use('/api/feature-access', require('./routes/featureAccess'));
 app.use('/api/privacy', privacyRoutes);
 app.use('/api/config', configRoutes);

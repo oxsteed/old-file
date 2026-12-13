@@ -500,16 +500,29 @@ async function recordDecision(req, res, next) {
       await client.query('ROLLBACK');
       return validationFailed(res, 'levels must give one valid level for every rubric criterion');
     }
+    // G16-A16: claim the transition atomically. The status-guarded
+    // UPDATE takes the row lock; a concurrent decide/decline/withdraw
+    // blocks on it and then matches zero rows once the winner commits,
+    // so the loser 409s below and never inserts a decision row or
+    // sends a losing-outcome notice.
+    const claimed = await client.query(
+      `UPDATE learner_skill_assessments
+          SET status = 'decided', decided_at = NOW(), updated_at = NOW()
+        WHERE id = $1 AND status = 'requested'
+        RETURNING id`,
+      [assessmentId],
+    );
+    if (!claimed.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Only a requested assessment can be decided; a decided assessment changes through an appeal',
+        code: 'assessment_not_decidable',
+      });
+    }
     const { rows } = await client.query(
       `INSERT INTO learner_assessment_decisions (assessment_id, assessor_id, outcome, levels, note)
        VALUES ($1, $2, $3, $4, $5) RETURNING *`,
       [assessmentId, req.user.id, outcome, JSON.stringify(req.body.levels), note],
-    );
-    await client.query(
-      `UPDATE learner_skill_assessments
-          SET status = 'decided', decided_at = NOW(), updated_at = NOW()
-        WHERE id = $1`,
-      [assessmentId],
     );
     await client.query('COMMIT');
     const updated = await assessment.loadAssessment(pool, assessmentId);
@@ -559,12 +572,21 @@ async function declineAssessment(req, res, next) {
         code: 'assessment_not_decidable',
       });
     }
+    // G16-A16: status-guarded update; a concurrent transition that
+    // won the row leaves zero rows here, and the loser 409s without
+    // sending a decline notice for an outcome that did not happen.
     const { rows } = await pool.query(
       `UPDATE learner_skill_assessments
           SET status = 'declined', decline_reason = $2, declined_at = NOW(), updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
+        WHERE id = $1 AND status = 'requested' RETURNING *`,
       [assessmentId, reason],
     );
+    if (!rows.length) {
+      return res.status(409).json({
+        error: 'Only a requested assessment can be declined',
+        code: 'assessment_not_decidable',
+      });
+    }
     const updated = await assessment.loadAssessment(pool, rows[0].id);
     // G16-A1: the learner learns their assessment was declined,
     // best-effort; a failed send never fails the decline.
@@ -602,12 +624,19 @@ async function withdrawAssessment(req, res, next) {
         code: 'assessment_not_withdrawable',
       });
     }
+    // G16-A16: status-guarded update, same race rule as decline.
     const { rows } = await pool.query(
       `UPDATE learner_skill_assessments
           SET status = 'withdrawn', updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
+        WHERE id = $1 AND status = 'requested' RETURNING *`,
       [assessmentId],
     );
+    if (!rows.length) {
+      return res.status(409).json({
+        error: 'Only a requested assessment can be withdrawn',
+        code: 'assessment_not_withdrawable',
+      });
+    }
     const updated = await assessment.loadAssessment(pool, rows[0].id);
     return res.json({ assessment: assessment.serializeAssessment(updated) });
   } catch (err) {
@@ -693,12 +722,22 @@ async function reRequestAssessment(req, res, next) {
         assessmentId: String(open.id),
       });
     }
+    // G16-A16 (same race class, inside the A14 function): withdraw
+    // only a still-requested row, so a concurrent decide/decline
+    // cannot be overwritten into withdrawn under a fresh request.
     const { rows: withdrawnRows } = await client.query(
       `UPDATE learner_skill_assessments
           SET status = 'withdrawn', updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
+        WHERE id = $1 AND status = 'requested' RETURNING *`,
       [assessmentId],
     );
+    if (!withdrawnRows.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Only a requested assessment can be re-requested',
+        code: 'assessment_not_withdrawable',
+      });
+    }
     const { rows } = await client.query(
       `INSERT INTO learner_skill_assessments (learner_id, assessor_id, match_id, skill_name, rubric_id)
        VALUES ($1, $2, $3, $4, $5) RETURNING id`,
@@ -707,6 +746,20 @@ async function reRequestAssessment(req, res, next) {
     await client.query('COMMIT');
     const withdrawn = await assessment.loadAssessment(pool, withdrawnRows[0].id);
     const created = await assessment.loadAssessment(pool, rows[0].id);
+    // G16-A14: the new assessor learns a learner asked for an
+    // assessment, with the same notice and idempotency shape as a
+    // first request (requestAssessment), best-effort after commit.
+    try {
+      await sendNotification({
+        userId: assessorId,
+        type: 'learn_assessment_requested',
+        data: { learner_id: req.user.id, assessor_id: assessorId, assessment_id: rows[0].id, skill_name: row.skill_name },
+        action_url: '/learn',
+        idempotencyKey: `learn-assessment-requested:${rows[0].id}`,
+      });
+    } catch (notifyErr) {
+      logger.warn('Assessment re-requested notice failed (non-fatal)', { error: notifyErr.message });
+    }
     return res.status(201).json({
       withdrawnAssessment: assessment.serializeAssessment(withdrawn),
       assessment: assessment.serializeAssessment(created),
@@ -902,27 +955,45 @@ async function decideAppeal(req, res, next) {
         code: 'appeal_assessor_conflict',
       });
     }
+    // G16-A16: claim both transitions atomically. The guarded appeal
+    // UPDATE takes the row lock; a concurrent appeal decision blocks
+    // on it and then matches zero rows, so the loser 409s and the
+    // learner only ever gets the winning outcome's notice. The
+    // guarded assessment UPDATE is the second leg: if it matches
+    // zero rows the whole transaction rolls back, appeal included.
     const { rows } = await client.query(
       `UPDATE learner_assessment_appeals
           SET status = 'resolved', decision = $2, decision_note = $3,
               decided_by = $4, decided_at = NOW(), updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
+        WHERE id = $1 AND status = 'open' RETURNING *`,
       [appealId, decision, note, req.user.id],
     );
-    if (decision === 'upheld') {
-      await client.query(
+    if (!rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Only an open appeal can be decided',
+        code: 'appeal_not_open',
+      });
+    }
+    const transitioned = decision === 'upheld'
+      ? await client.query(
         `UPDATE learner_skill_assessments
             SET status = 'decided', updated_at = NOW()
-          WHERE id = $1`,
+          WHERE id = $1 AND status = 'appealed' RETURNING id`,
         [row.id],
-      );
-    } else {
-      await client.query(
+      )
+      : await client.query(
         `UPDATE learner_skill_assessments
             SET status = 'requested', decided_at = NULL, updated_at = NOW()
-          WHERE id = $1`,
+          WHERE id = $1 AND status = 'appealed' RETURNING id`,
         [row.id],
       );
+    if (!transitioned.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'The assessment for this appeal is not awaiting an appeal decision',
+        code: 'assessment_not_appealed',
+      });
     }
     await client.query('COMMIT');
     const decided = await assessment.loadAppealById(pool, rows[0].id);

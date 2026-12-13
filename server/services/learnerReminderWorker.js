@@ -107,151 +107,217 @@ async function deliverApplyLaterReminders(client, now) {
 
 async function deliverContinueNudges(client, now) {
   const inactivityCutoff = new Date(now.getTime() - CONTINUE_INACTIVITY_DAYS * 24 * 3600 * 1000);
-  const { rows } = await client.query(
-    `SELECT u.id, u.created_at,
-            COALESCE(s.enabled, TRUE) AS reminders_enabled,
-            COALESCE(s.cadence, 'daily') AS cadence,
-            COALESCE(s.continue_nudges, TRUE) AS continue_nudges,
-            (SELECT MAX(c.completed_at) FROM user_guide_completions c WHERE c.user_id = u.id) AS last_completion_at
-       FROM users u
-       LEFT JOIN learner_reminder_settings s ON s.user_id = u.id
-      WHERE u.deleted_at IS NULL
-        AND COALESCE(s.enabled, TRUE) = TRUE
-        AND COALESCE(s.continue_nudges, TRUE) = TRUE
-        AND (EXISTS (SELECT 1 FROM learner_goals g WHERE g.user_id = u.id AND g.status = 'active')
-          OR EXISTS (SELECT 1 FROM learn_enrollments e WHERE e.user_id = u.id AND e.status = 'enrolled'))
-      ORDER BY u.id ASC
-      LIMIT ${BATCH_SIZE}`,
-    [],
-  );
+  const dailyPeriodKey = periodKeyFor('daily', now);
+  const weeklyPeriodKey = periodKeyFor('weekly', now);
+  // G16-A13: the inactivity and not-yet-delivered predicates live in
+  // SQL, and the scan keyset-paginates by user id until the delivery
+  // cap is reached or the eligible set is exhausted. The old shape
+  // took the first BATCH_SIZE active learners by id and filtered in
+  // JS, so once the first batch was delivered (or recently active)
+  // every later learner was rescanned past forever and never nudged.
+  // The JS checks below stay as the authoritative re-check at send
+  // time; the SQL predicates only decide who enters a page.
   let delivered = 0;
-  for (const learner of rows) {
-    try {
-      const lastActivity = learner.last_completion_at
-        ? new Date(learner.last_completion_at)
-        : new Date(learner.created_at);
-      if (Number.isNaN(lastActivity.getTime()) || lastActivity >= inactivityCutoff) continue;
-      const cadence = learner.cadence === 'weekly' ? 'weekly' : 'daily';
-      const periodKey = periodKeyFor(cadence, now);
-      const already = await client.query(
-        `SELECT 1 FROM learner_reminder_deliveries
-          WHERE user_id = $1 AND kind = 'continue' AND period_key = $2 LIMIT 1`,
-        [learner.id, periodKey],
-      );
-      if (already.rows.length) continue;
-      await sendNotification({
-        userId: learner.id,
-        type: 'learn_reminder_due',
-        data: { kind: 'continue', period_key: periodKey },
-        action_url: '/learn',
-        idempotencyKey: `learn-reminder-due:continue:${learner.id}:${periodKey}`,
-      });
-      const logged = await client.query(
-        `INSERT INTO learner_reminder_deliveries (user_id, kind, period_key)
-         VALUES ($1, 'continue', $2)
-         ON CONFLICT (user_id, kind, period_key) DO NOTHING
-         RETURNING id`,
-        [learner.id, periodKey],
-      );
-      if (logged.rows.length) delivered += 1;
-    } catch (error) {
-      logger.warn('Learner continue nudge failed', {
-        learnerId: String(learner.id),
-        error: error.message,
-      });
+  let lastId = null;
+  while (delivered < BATCH_SIZE) {
+    const { rows } = await client.query(
+      `SELECT u.id, u.created_at,
+              COALESCE(s.enabled, TRUE) AS reminders_enabled,
+              COALESCE(s.cadence, 'daily') AS cadence,
+              COALESCE(s.continue_nudges, TRUE) AS continue_nudges,
+              (SELECT MAX(c.completed_at) FROM user_guide_completions c WHERE c.user_id = u.id) AS last_completion_at
+         FROM users u
+         LEFT JOIN learner_reminder_settings s ON s.user_id = u.id
+        WHERE u.deleted_at IS NULL
+          AND ($4::uuid IS NULL OR u.id > $4)
+          AND COALESCE(s.enabled, TRUE) = TRUE
+          AND COALESCE(s.continue_nudges, TRUE) = TRUE
+          AND (EXISTS (SELECT 1 FROM learner_goals g WHERE g.user_id = u.id AND g.status = 'active')
+            OR EXISTS (SELECT 1 FROM learn_enrollments e WHERE e.user_id = u.id AND e.status = 'enrolled'))
+          AND COALESCE(
+                (SELECT MAX(c.completed_at) FROM user_guide_completions c WHERE c.user_id = u.id),
+                u.created_at
+              ) < $1
+          AND NOT EXISTS (
+                SELECT 1 FROM learner_reminder_deliveries d
+                 WHERE d.user_id = u.id AND d.kind = 'continue'
+                   AND d.period_key = CASE WHEN COALESCE(s.cadence, 'daily') = 'weekly'
+                                            THEN $3 ELSE $2 END
+              )
+        ORDER BY u.id ASC
+        LIMIT ${BATCH_SIZE}`,
+      [inactivityCutoff.toISOString(), dailyPeriodKey, weeklyPeriodKey, lastId],
+    );
+    if (!rows.length) break;
+    lastId = rows[rows.length - 1].id;
+    for (const learner of rows) {
+      if (delivered >= BATCH_SIZE) break;
+      try {
+        const lastActivity = learner.last_completion_at
+          ? new Date(learner.last_completion_at)
+          : new Date(learner.created_at);
+        if (Number.isNaN(lastActivity.getTime()) || lastActivity >= inactivityCutoff) continue;
+        const cadence = learner.cadence === 'weekly' ? 'weekly' : 'daily';
+        const periodKey = periodKeyFor(cadence, now);
+        const already = await client.query(
+          `SELECT 1 FROM learner_reminder_deliveries
+            WHERE user_id = $1 AND kind = 'continue' AND period_key = $2 LIMIT 1`,
+          [learner.id, periodKey],
+        );
+        if (already.rows.length) continue;
+        await sendNotification({
+          userId: learner.id,
+          type: 'learn_reminder_due',
+          data: { kind: 'continue', period_key: periodKey },
+          action_url: '/learn',
+          idempotencyKey: `learn-reminder-due:continue:${learner.id}:${periodKey}`,
+        });
+        const logged = await client.query(
+          `INSERT INTO learner_reminder_deliveries (user_id, kind, period_key)
+           VALUES ($1, 'continue', $2)
+           ON CONFLICT (user_id, kind, period_key) DO NOTHING
+           RETURNING id`,
+          [learner.id, periodKey],
+        );
+        if (logged.rows.length) delivered += 1;
+      } catch (error) {
+        logger.warn('Learner continue nudge failed', {
+          learnerId: String(learner.id),
+          error: error.message,
+        });
+      }
     }
+    if (rows.length < BATCH_SIZE) break;
   }
   return delivered;
 }
 
 async function deliverMilestoneReminders(client, now) {
-  // Candidates: any learner with a milestone-source event in the last
-  // 7 days (the widest cadence window). The per-learner facts check
-  // below is authoritative; this is only the candidate funnel.
-  const windowStart = new Date(now.getTime() - 7 * 24 * 3600 * 1000).toISOString();
-  const { rows } = await client.query(
-    `SELECT DISTINCT user_id FROM (
-        SELECT user_id FROM user_guide_completions WHERE completed_at >= $1
-        UNION SELECT user_id FROM skill_badges WHERE awarded_at >= $1
-        UNION SELECT a.learner_id FROM learner_assessment_decisions d
-                JOIN learner_skill_assessments a ON a.id = d.assessment_id
-               WHERE d.created_at >= $1
-        UNION SELECT learner_id FROM learner_mentor_sessions
-               WHERE status = 'completed' AND completed_at >= $1
-        UNION SELECT user_id FROM learn_enrollments
-               WHERE status = 'completed' AND completed_at >= $1
-        UNION SELECT learner_id FROM learner_work_samples WHERE created_at >= $1
-        UNION SELECT learner_id FROM learner_portfolios
-               WHERE status = 'published' AND updated_at >= $1
-        UNION SELECT p.learner_id FROM learner_portfolio_shares s
-                JOIN learner_portfolios p ON p.id = s.portfolio_id
-               WHERE s.created_at >= $1
-        UNION SELECT p.learner_id FROM learner_portfolio_links l
-                JOIN learner_portfolios p ON p.id = l.portfolio_id
-               WHERE l.created_at >= $1
-        UNION SELECT learner_id FROM learner_opportunity_shortlist WHERE created_at >= $1
-        UNION SELECT learner_id FROM learner_opportunity_reminders
-               WHERE status = 'done' AND updated_at >= $1
-      ) candidates
-      ORDER BY user_id ASC
-      LIMIT ${BATCH_SIZE}`,
-    [windowStart],
-  );
+  // Candidates: any learner with a milestone-source event inside
+  // their own cadence window (24h daily, 7d weekly). The per-learner
+  // facts check below is authoritative; this is only the candidate
+  // funnel. G16-A13: the funnel also carries the settings toggles
+  // and the not-every-milestone-already-delivered predicate in SQL,
+  // and the scan keyset-paginates by user id until the delivery cap
+  // is reached or the candidate set is exhausted. The old shape took
+  // the first BATCH_SIZE candidates by id and filtered in JS, so a
+  // learner past the first batch whose predecessors were all already
+  // reminded (or had reminders off) was never reached.
+  const dailyWindowStart = new Date(now.getTime() - cadenceWindowMs('daily')).toISOString();
+  const weeklyWindowStart = new Date(now.getTime() - cadenceWindowMs('weekly')).toISOString();
+  const milestoneKeys = growth.MILESTONE_DEFS.map((def) => def.key);
   let delivered = 0;
-  for (const { user_id: learnerId } of rows) {
-    try {
-      const { rows: settingsRows } = await client.query(
-        `SELECT COALESCE(enabled, TRUE) AS enabled,
-                COALESCE(cadence, 'daily') AS cadence,
-                COALESCE(milestone_reminders, TRUE) AS milestone_reminders
-           FROM learner_reminder_settings WHERE user_id = $1`,
-        [learnerId],
-      );
-      const settings = settingsRows[0] || { enabled: true, cadence: 'daily', milestone_reminders: true };
-      if (!settings.enabled || !settings.milestone_reminders) continue;
-      const cadence = settings.cadence === 'weekly' ? 'weekly' : 'daily';
-      const windowStartMs = now.getTime() - cadenceWindowMs(cadence);
-      const facts = await growth.loadMilestoneFacts(client, learnerId);
-      const milestones = growth.buildMilestones(facts);
-      const fresh = milestones.filter((m) => {
-        if (!m.achieved || !m.achievedAt) return false;
-        return new Date(m.achievedAt).getTime() >= windowStartMs;
-      });
-      if (!fresh.length) continue;
-      const { rows: loggedRows } = await client.query(
-        `SELECT period_key FROM learner_reminder_deliveries
-          WHERE user_id = $1 AND kind = 'milestone'`,
-        [learnerId],
-      );
-      const loggedKeys = new Set(loggedRows.map((r) => r.period_key));
-      const freshKeys = fresh.map((m) => m.key).filter((k) => !loggedKeys.has(k));
-      if (!freshKeys.length) continue;
-      const keyList = [...freshKeys].sort().join('+');
-      await sendNotification({
-        userId: learnerId,
-        type: 'learn_reminder_due',
-        data: { kind: 'milestone', milestone_keys: freshKeys },
-        action_url: '/learn',
-        idempotencyKey: `learn-reminder-due:milestone:${learnerId}:${keyList}`,
-      });
-      let inserted = 0;
-      for (const key of freshKeys) {
-        const logged = await client.query(
-          `INSERT INTO learner_reminder_deliveries (user_id, kind, period_key)
-           VALUES ($1, 'milestone', $2)
-           ON CONFLICT (user_id, kind, period_key) DO NOTHING
-           RETURNING id`,
-          [learnerId, key],
+  let lastId = null;
+  while (delivered < BATCH_SIZE) {
+    const { rows } = await client.query(
+      `SELECT candidates.user_id
+         FROM (
+            SELECT user_id, MAX(occurred_at) AS latest_event_at FROM (
+                SELECT user_id, completed_at AS occurred_at FROM user_guide_completions
+                 WHERE completed_at >= $2
+                UNION ALL SELECT user_id, awarded_at FROM skill_badges
+                 WHERE awarded_at >= $2
+                UNION ALL SELECT a.learner_id, d.created_at FROM learner_assessment_decisions d
+                        JOIN learner_skill_assessments a ON a.id = d.assessment_id
+                       WHERE d.created_at >= $2
+                UNION ALL SELECT learner_id, decided_at FROM learner_skill_assessments
+                       WHERE decided_at >= $2
+                UNION ALL SELECT learner_id, completed_at FROM learner_mentor_sessions
+                       WHERE status = 'completed' AND completed_at >= $2
+                UNION ALL SELECT user_id, completed_at FROM learn_enrollments
+                       WHERE status = 'completed' AND completed_at >= $2
+                UNION ALL SELECT learner_id, created_at FROM learner_work_samples
+                       WHERE created_at >= $2
+                UNION ALL SELECT learner_id, COALESCE(published_at, updated_at)
+                        FROM learner_portfolios
+                       WHERE status = 'published'
+                         AND COALESCE(published_at, updated_at) >= $2
+                UNION ALL SELECT p.learner_id, s.created_at FROM learner_portfolio_shares s
+                        JOIN learner_portfolios p ON p.id = s.portfolio_id
+                       WHERE s.created_at >= $2
+                UNION ALL SELECT p.learner_id, l.created_at FROM learner_portfolio_links l
+                        JOIN learner_portfolios p ON p.id = l.portfolio_id
+                       WHERE l.created_at >= $2
+                UNION ALL SELECT learner_id, created_at FROM learner_opportunity_shortlist
+                       WHERE created_at >= $2
+                UNION ALL SELECT learner_id, updated_at FROM learner_opportunity_reminders
+                       WHERE status = 'done' AND updated_at >= $2
+              ) events
+              GROUP BY user_id
+          ) candidates
+          LEFT JOIN learner_reminder_settings s ON s.user_id = candidates.user_id
+        WHERE ($5::uuid IS NULL OR candidates.user_id > $5)
+          AND COALESCE(s.enabled, TRUE) = TRUE
+          AND COALESCE(s.milestone_reminders, TRUE) = TRUE
+          AND candidates.latest_event_at >= CASE
+                WHEN COALESCE(s.cadence, 'daily') = 'weekly' THEN $2::timestamptz
+                ELSE $1::timestamptz END
+          AND (SELECT COUNT(DISTINCT d.period_key) FROM learner_reminder_deliveries d
+                WHERE d.user_id = candidates.user_id AND d.kind = 'milestone'
+                  AND d.period_key = ANY($3::text[])) < $4
+        ORDER BY candidates.user_id ASC
+        LIMIT ${BATCH_SIZE}`,
+      [dailyWindowStart, weeklyWindowStart, milestoneKeys, milestoneKeys.length, lastId],
+    );
+    if (!rows.length) break;
+    lastId = rows[rows.length - 1].user_id;
+    for (const { user_id: learnerId } of rows) {
+      if (delivered >= BATCH_SIZE) break;
+      try {
+        const { rows: settingsRows } = await client.query(
+          `SELECT COALESCE(enabled, TRUE) AS enabled,
+                  COALESCE(cadence, 'daily') AS cadence,
+                  COALESCE(milestone_reminders, TRUE) AS milestone_reminders
+             FROM learner_reminder_settings WHERE user_id = $1`,
+          [learnerId],
         );
-        if (logged.rows.length) inserted += 1;
+        const settings = settingsRows[0] || { enabled: true, cadence: 'daily', milestone_reminders: true };
+        if (!settings.enabled || !settings.milestone_reminders) continue;
+        const cadence = settings.cadence === 'weekly' ? 'weekly' : 'daily';
+        const windowStartMs = now.getTime() - cadenceWindowMs(cadence);
+        const facts = await growth.loadMilestoneFacts(client, learnerId);
+        const milestones = growth.buildMilestones(facts);
+        const fresh = milestones.filter((m) => {
+          if (!m.achieved || !m.achievedAt) return false;
+          return new Date(m.achievedAt).getTime() >= windowStartMs;
+        });
+        if (!fresh.length) continue;
+        const { rows: loggedRows } = await client.query(
+          `SELECT period_key FROM learner_reminder_deliveries
+            WHERE user_id = $1 AND kind = 'milestone'`,
+          [learnerId],
+        );
+        const loggedKeys = new Set(loggedRows.map((r) => r.period_key));
+        const freshKeys = fresh.map((m) => m.key).filter((k) => !loggedKeys.has(k));
+        if (!freshKeys.length) continue;
+        const keyList = [...freshKeys].sort().join('+');
+        await sendNotification({
+          userId: learnerId,
+          type: 'learn_reminder_due',
+          data: { kind: 'milestone', milestone_keys: freshKeys },
+          action_url: '/learn',
+          idempotencyKey: `learn-reminder-due:milestone:${learnerId}:${keyList}`,
+        });
+        let inserted = 0;
+        for (const key of freshKeys) {
+          const logged = await client.query(
+            `INSERT INTO learner_reminder_deliveries (user_id, kind, period_key)
+             VALUES ($1, 'milestone', $2)
+             ON CONFLICT (user_id, kind, period_key) DO NOTHING
+             RETURNING id`,
+            [learnerId, key],
+          );
+          if (logged.rows.length) inserted += 1;
+        }
+        if (inserted) delivered += 1;
+      } catch (error) {
+        logger.warn('Learner milestone reminder failed', {
+          learnerId: String(learnerId),
+          error: error.message,
+        });
       }
-      if (inserted) delivered += 1;
-    } catch (error) {
-      logger.warn('Learner milestone reminder failed', {
-        learnerId: String(learnerId),
-        error: error.message,
-      });
     }
+    if (rows.length < BATCH_SIZE) break;
   }
   return delivered;
 }

@@ -8595,24 +8595,33 @@ export default function LearnModePage() {
                           </button>
                         </>
                       )}
-                      <label className="lrn-label" htmlFor={`lrn-feedback-session-${session.id}`}>{t('learn.getMentoring.feedbackLabel')}</label>
-                      <textarea
-                        id={`lrn-feedback-session-${session.id}`}
-                        className="lrn-learn-search lrn-train-textarea"
-                        rows={2}
-                        maxLength={2000}
-                        value={feedbackBody[`sess-${session.id}`] || ''}
-                        onChange={(e) => setFeedbackBody((prev) => ({ ...prev, [`sess-${session.id}`]: e.target.value }))}
-                        placeholder={t('learn.getMentoring.feedbackPlaceholder')}
-                      />
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        disabled={feedbackBusy === `sess-${session.id}` || !(feedbackBody[`sess-${session.id}`] || '').trim()}
-                        onClick={() => handleFeedbackGive(`sess-${session.id}`, { session_id: session.id })} data-track="ui.97d473d449.82"
-                      >
-                        {t('learn.getMentoring.feedbackSend')}
-                      </button>
+                      {/* G16-A18: feedback only on a held session (completed,
+                          or scheduled with its time past); the server
+                          refuses future/cancelled with session_not_held. */}
+                      {(session.status === 'completed'
+                        || (session.status === 'scheduled'
+                          && new Date(session.scheduledAt).getTime() <= Date.now())) && (
+                        <>
+                          <label className="lrn-label" htmlFor={`lrn-feedback-session-${session.id}`}>{t('learn.getMentoring.feedbackLabel')}</label>
+                          <textarea
+                            id={`lrn-feedback-session-${session.id}`}
+                            className="lrn-learn-search lrn-train-textarea"
+                            rows={2}
+                            maxLength={2000}
+                            value={feedbackBody[`sess-${session.id}`] || ''}
+                            onChange={(e) => setFeedbackBody((prev) => ({ ...prev, [`sess-${session.id}`]: e.target.value }))}
+                            placeholder={t('learn.getMentoring.feedbackPlaceholder')}
+                          />
+                          <button
+                            type="button"
+                            className="lrn-complete-btn"
+                            disabled={feedbackBusy === `sess-${session.id}` || !(feedbackBody[`sess-${session.id}`] || '').trim()}
+                            onClick={() => handleFeedbackGive(`sess-${session.id}`, { session_id: session.id })} data-track="ui.97d473d449.82"
+                          >
+                            {t('learn.getMentoring.feedbackSend')}
+                          </button>
+                        </>
+                      )}
                     </div>
                   ))}
                 </li>
@@ -9426,6 +9435,16 @@ export default function LearnModePage() {
           {/* 826/828: Matched openings with gaps */}
           <div className="lrn-learn-block">
             <p className="lrn-learn-subhead">{t('learn.findOpportunities.matchedTitle')}</p>
+            {/* G16-B23: when the candidate walk was capped, say so
+                instead of presenting a partial match as complete. */}
+            {opps?.truncated && (
+              <p className="lrn-program-intro">
+                {t('learn.findOpportunities.matchedTruncated', {
+                  scanned: opps.candidatesScanned,
+                  total: opps.candidatesTotal,
+                })}
+              </p>
+            )}
             {/* G16-B7: the empty state reads the scored total, not
                 the current page, so a non-empty list never renders
                 empty on a later page. */}

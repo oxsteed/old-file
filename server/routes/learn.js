@@ -489,7 +489,19 @@ router.post('/learner/portfolio/links/:id/revoke',   authenticate, revokeLink);
 // facts. Static segments (filters, shortlist, reminders) precede
 // :id so they are never read as an id. No money moves here, and
 // reminders are in-app records only — nothing is sent anywhere.
-router.get('/learner/opportunities',                 authenticate, listOpportunities);
+// G16-B23: the matched list walks and scores the public listing, so
+// it carries its own per-account bucket (300/hour: paging and
+// reloads stay comfortable, scripted hammering does not).
+const opportunitiesLimiter = rateLimit({
+  ...createTrackStoreOption('rl:learn_opportunities:'),
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 300,
+  keyGenerator: (req) => (req.user ? `u:${req.user.id}` : req.ip),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please try again later.', retryAfter: '1 hour' },
+});
+router.get('/learner/opportunities',                 authenticate, opportunitiesLimiter, listOpportunities);
 router.get('/learner/opportunity-filters',           authenticate, getOpportunityFilters);
 router.put('/learner/opportunity-filters',           authenticate, putOpportunityFilters);
 router.get('/learner/opportunity-shortlist',         authenticate, listShortlist);
