@@ -180,7 +180,7 @@ export default function FranchiseTerritoryInvitations({
               {/* G12-C3 (D-1923): a pending invite keeps its accept link
                   on the row, so the inviter can recover it after
                   navigating away instead of cancel-and-reinvite. */}
-              {invite.status === 'invited' && invite.invite_link && (
+              {canInvite && invite.status === 'invited' && invite.invite_link && (
                 <div className="fr-invite-link-row">
                   <p className="fr-detail-list-label">{copy('territoryInvitesLinkTitle', { email: invite.email })}</p>
                   <p className="fr-invite-link-url">{`${window.location.origin}${invite.invite_link}`}</p>

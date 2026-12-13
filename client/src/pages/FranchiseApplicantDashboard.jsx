@@ -362,6 +362,27 @@ export default function FranchiseApplicantDashboard() {
                     </div>
                   </div>
                   <span className="text-sm font-semibold">{copy(`handoffStatus_${handoff.status}`)}</span>
+                  {handoff.status === 'pending' && handoff.incoming_operator_id === user?.id && (
+                    handoff.incoming_accepted_at ? (
+                      <span className="text-sm text-[var(--color-text-muted)]">{copy('handoffAccepted')}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition"
+                        onClick={async () => {
+                          try {
+                            await api.post(`/franchise/my-applications/${handoff.application_id}/handoffs/${handoff.id}/accept`);
+                            setMyHandoffs((prev) => prev.map((row) => (row.id === handoff.id
+                              ? { ...row, incoming_accepted_at: new Date().toISOString() } : row)));
+                          } catch (err) {
+                            window.alert(err?.response?.data?.error || copy('handoffAcceptFailed'));
+                          }
+                        }} data-track="ui.6f6d4e68c6.2"
+                      >
+                        {copy('handoffAccept')}
+                      </button>
+                    )
+                  )}
                 </div>
               ))}
             </div>

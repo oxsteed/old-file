@@ -66,6 +66,7 @@ export default function FranchiseOpeningConfirmation({
         <input
           id={`fr-opening-date-${location.id}`}
           type="date"
+          max={new Date().toLocaleDateString('en-CA')}
           className="fr-followup-input"
           value={openedDate}
           disabled={disabled || saving}

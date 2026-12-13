@@ -133,9 +133,9 @@ ddescribe('G-26 multi-territory franchise', () => {
         `INSERT INTO franchise_applications
            (program_id, applicant_user_id, owner_user_id, first_name, last_name, email,
             desired_country, desired_region, desired_city, status, linked_business_id, submitted_at,
-            acceptance_status, acceptance_decided_by, agreement_status, launch_readiness_status)
+            acceptance_status, acceptance_decided_by, agreement_status, launch_readiness_status, training_status)
          VALUES ($1, $2, $2, 'Test', 'Owner', $3, 'US', $4, $5, 'approved', $6, $7,
-            'accepted', $2, 'signed', 'ready')
+            'accepted', $2, 'signed', 'ready', 'completed')
          RETURNING id`,
         [program.id, ownerId, `g26-${Date.now()}-${city}@example.com`, region, city, businessId, submittedAt]
       );
