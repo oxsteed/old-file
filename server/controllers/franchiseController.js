@@ -1584,7 +1584,7 @@ async function listApplicationActivity(req, res) {
 // leaks across applicants.
 async function loadOwnedApplication(client, applicationId, userId) {
   const { rows } = await client.query(
-    `SELECT id, applicant_user_id, owner_user_id
+    `SELECT id, applicant_user_id, owner_user_id, status
        FROM franchise_applications
       WHERE id = $1`,
     [applicationId]
@@ -1611,7 +1611,9 @@ async function loadOperatorApplication(client, applicationId, userId) {
   );
   const application = rows[0] || null;
   if (!application) return { application: null, isOperator: false, isAssociated: false };
-  const isOperator = String(application.owner_user_id) === String(userId);
+  // G12R-B11: a rejected/archived territory grants no operator access.
+  const isOperator = String(application.owner_user_id) === String(userId)
+    && !['rejected', 'archived'].includes(application.status);
   const isAssociated = isOperator
     || String(application.applicant_user_id) === String(userId);
   return { application, isOperator, isAssociated };
@@ -8254,9 +8256,12 @@ async function buildExceptionResolution(applicationId) {
         : null,
     };
   });
+  const trueTotal = await countTerritoryTickets(applicationId, { status: 'all' });
   return {
     application_id: applicationId,
-    total: items.length,
+    total: trueTotal,
+    shown: items.length,
+    truncated: trueTotal > items.length,
     open: items.filter((item) => item.exception_state === 'open').length,
     awaiting_verification: items.filter((item) => item.exception_state === 'awaiting_verification').length,
     resolved: items.filter((item) => item.exception_state === 'resolved').length,
@@ -8603,8 +8608,8 @@ async function listTerritoryTicketsAsAdmin(req, res) {
 const POLICY_QUESTION_CATEGORY = 'policy_question';
 const POLICY_QUESTION_PRIORITIES = new Set(['low', 'normal', 'high', 'urgent']);
 
-async function fetchPolicyQuestions(applicationId) {
-  return fetchTerritoryTickets(applicationId, { status: 'all', category: POLICY_QUESTION_CATEGORY, limit: 100 });
+async function fetchPolicyQuestions(applicationId, { limit = 100, before = null } = {}) {
+  return fetchTerritoryTickets(applicationId, { status: 'all', category: POLICY_QUESTION_CATEGORY, limit, before });
 }
 
 async function createPolicyQuestionCore(client, applicationId, actorId, {
@@ -8725,7 +8730,8 @@ async function createPolicyQuestion(req, res) {
         idempotencyKey: `franchise-policy-question:${ticket.id}`,
       });
       const policyQuestions = await fetchPolicyQuestions(id);
-      return res.status(201).json({ ticket, policy_questions: policyQuestions, total: policyQuestions.length });
+      const pqTotal = await countTerritoryTickets(id, { status: 'all', category: POLICY_QUESTION_CATEGORY });
+      return res.status(201).json({ ticket, policy_questions: policyQuestions, total: pqTotal });
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
@@ -8767,8 +8773,19 @@ async function listPolicyQuestions(req, res, { asAdmin = false } = {}) {
         return res.status(404).json({ error: 'Franchise application not found.' });
       }
     }
-    const policyQuestions = await fetchPolicyQuestions(id);
-    return res.json({ application_id: id, policy_questions: policyQuestions, total: policyQuestions.length });
+    const pqLimit = Math.min(Math.max(parseInt(req.query?.limit, 10) || 100, 1), 100);
+    const pqBefore = typeof req.query?.before === 'string' && req.query.before ? req.query.before : null;
+    if (pqBefore && !UUID_RE.test(pqBefore)) {
+      return res.status(400).json({ error: 'before must be a ticket id.', code: 'invalid_ticket_cursor' });
+    }
+    const [policyQuestions, pqTotal] = await Promise.all([
+      fetchPolicyQuestions(id, { limit: pqLimit, before: pqBefore }),
+      countTerritoryTickets(id, { status: 'all', category: POLICY_QUESTION_CATEGORY }),
+    ]);
+    return res.json({
+      application_id: id, policy_questions: policyQuestions, total: pqTotal,
+      next_before: policyQuestions.length === pqLimit ? String(policyQuestions[policyQuestions.length - 1].id) : null,
+    });
   } catch (err) {
     logger.error('Error listing franchise policy questions', { id, err: err.message });
     return res.status(500).json({ error: 'Failed to load policy questions.' });
@@ -9554,10 +9571,11 @@ async function resolveTrainingEscalationAsAdmin(req, res) {
 // are the same rows the queue returns, so a case never disagrees with
 // its queue entry. Handoffs carry no location: a concrete location
 // filter excludes them, `unassigned` includes them as territory-wide.
-const CASE_TYPES = new Set(['ticket', 'policy_question', 'training_escalation', 'handoff']);
+const CASE_TYPES = new Set(['ticket', 'policy_question', 'training_escalation', 'handoff', 'ops_appointment', 'ticket_escalation', 'corrective_action']);
 const CASE_STATUSES = new Set([
   'open', 'assigned', 'in_progress', 'waiting_user', 'resolved', 'closed',
   'pending', 'approved', 'rejected', 'cancelled',
+  'proposed', 'booked', 'confirmed', 'completed', 'verified',
 ]);
 
 function parseCaseListQuery(req) {
@@ -9571,7 +9589,7 @@ function parseCaseListQuery(req) {
     ? req.query.type
     : 'all';
   if (type !== 'all' && !CASE_TYPES.has(type)) {
-    return { error: { status: 400, body: { error: 'type must be all, ticket, policy_question, training_escalation, or handoff.', code: 'invalid_case_type' } } };
+    return { error: { status: 400, body: { error: 'type must be all, ticket, policy_question, training_escalation, handoff, ops_appointment, ticket_escalation, or corrective_action.', code: 'invalid_case_type' } } };
   }
   const locationId = typeof req.query?.location_id === 'string' && req.query.location_id
     ? req.query.location_id
@@ -9643,7 +9661,56 @@ function territoryCasesUnionSql() {
          FROM franchise_handoffs h
          LEFT JOIN users inc ON inc.id = h.incoming_operator_id
          LEFT JOIN users out ON out.id = h.outgoing_operator_id
-        WHERE h.application_id = $1`;
+        WHERE h.application_id = $1
+       UNION ALL
+       SELECT 'ops_appointment' AS kind,
+         s.id AS id,
+         COALESCE(s.title, 'Operations appointment') AS title,
+         s.cancel_reason AS summary,
+         s.status AS status,
+         s.created_at AS created_at,
+         NULL::uuid AS location_id,
+         NULL AS location_name,
+         NULL::int AS ticket_number,
+         NULL AS priority,
+         COALESCE(NULLIF(CONCAT_WS(' ', bu.first_name, bu.last_name), ''), bu.email) AS actor_name
+         FROM franchise_ops_appointment_slots s
+         LEFT JOIN users bu ON bu.id = s.booked_by
+        WHERE s.application_id = $1
+       UNION ALL
+       SELECT 'ticket_escalation' AS kind,
+         e.id AS id,
+         t.subject AS title,
+         e.reason AS summary,
+         CASE WHEN t.status IN ('resolved', 'closed') THEN 'closed' ELSE 'open' END AS status,
+         e.created_at AS created_at,
+         t.franchise_location_id AS location_id,
+         l.name AS location_name,
+         t.ticket_number AS ticket_number,
+         t.priority AS priority,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name
+         FROM franchise_ticket_escalations e
+         JOIN support_tickets t ON t.id = e.ticket_id
+         LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
+         LEFT JOIN users u ON u.id = e.escalated_by
+        WHERE e.application_id = $1
+       UNION ALL
+       SELECT 'corrective_action' AS kind,
+         a.id AS id,
+         a.title AS title,
+         a.description AS summary,
+         a.status AS status,
+         a.created_at AS created_at,
+         t.franchise_location_id AS location_id,
+         l.name AS location_name,
+         t.ticket_number AS ticket_number,
+         t.priority AS priority,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name
+         FROM franchise_corrective_actions a
+         JOIN support_tickets t ON t.id = a.ticket_id
+         LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
+         LEFT JOIN users u ON u.id = a.created_by
+        WHERE a.application_id = $1`;
 }
 
 // G12-B6 (D-660): the case filter builder, shared by the page and
@@ -9658,7 +9725,10 @@ function buildCaseConditions(applicationId, { status = 'all', type = 'all', loca
   if (status === 'open') {
     conditions.push(`((kind IN ('ticket', 'policy_question') AND status IN ${EXCEPTION_OPEN_SQL})
       OR (kind = 'training_escalation' AND status IN ('open', 'in_progress'))
-      OR (kind = 'handoff' AND status = 'pending'))`);
+      OR (kind = 'handoff' AND status = 'pending')
+      OR (kind = 'ops_appointment' AND status IN ('proposed', 'booked', 'confirmed'))
+      OR (kind = 'ticket_escalation' AND status = 'open')
+      OR (kind = 'corrective_action' AND status IN ('open', 'in_progress', 'resolved')))`);
   } else if (status !== 'all') {
     params.push(status);
     conditions.push(`status = $${params.length}`);
@@ -9683,6 +9753,9 @@ async function buildTerritoryCases(applicationId, { status = 'all', type = 'all'
          SELECT id, created_at FROM support_tickets WHERE franchise_application_id = $1
          UNION ALL SELECT id, created_at FROM franchise_training_escalations WHERE application_id = $1
          UNION ALL SELECT id, created_at FROM franchise_handoffs WHERE application_id = $1
+         UNION ALL SELECT id, created_at FROM franchise_ops_appointment_slots WHERE application_id = $1
+         UNION ALL SELECT id, created_at FROM franchise_ticket_escalations WHERE application_id = $1
+         UNION ALL SELECT id, created_at FROM franchise_corrective_actions WHERE application_id = $1
        ) c WHERE id = $2`,
       [applicationId, before]
     );
@@ -9939,7 +10012,91 @@ function supportHistoryUnionSql() {
          FROM franchise_corrective_actions a
          JOIN support_tickets t ON t.id = a.ticket_id
          LEFT JOIN users u ON u.id = a.reviewed_by
-        WHERE a.application_id = $1 AND a.status = 'verified' AND a.reviewed_at IS NOT NULL`;
+        WHERE a.application_id = $1 AND a.status = 'verified' AND a.reviewed_at IS NOT NULL
+       UNION ALL
+       SELECT 'corrective_action_sent_back' AS kind,
+         a.reviewed_at AS at,
+         a.title AS title,
+         a.review_reason AS summary,
+         a.id AS ref_id, t.ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_corrective_actions a
+         JOIN support_tickets t ON t.id = a.ticket_id
+         LEFT JOIN users u ON u.id = a.reviewed_by
+        WHERE a.application_id = $1 AND a.status = 'in_progress'
+          AND a.reviewed_at IS NOT NULL AND a.review_reason IS NOT NULL
+       UNION ALL
+       SELECT 'remediation_assigned' AS kind,
+         r.created_at AS at,
+         ('#' || t.ticket_number || ' — ' || t.subject) AS title,
+         NULL AS summary,
+         r.id AS ref_id, t.ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_remediations r
+         JOIN support_tickets t ON t.id = r.ticket_id
+         LEFT JOIN users u ON u.id = r.owner_user_id
+        WHERE r.application_id = $1
+       UNION ALL
+       SELECT 'evidence_added' AS kind,
+         e.created_at AS at,
+         COALESCE(e.file_name, 'Evidence') AS title,
+         e.note AS summary,
+         e.id AS ref_id, t.ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_action_evidence e
+         JOIN support_tickets t ON t.id = e.ticket_id
+         LEFT JOIN users u ON u.id = e.uploaded_by
+        WHERE e.application_id = $1
+       UNION ALL
+       SELECT 'handoff_initiated' AS kind,
+         h.created_at AS at,
+         'Operator handoff initiated' AS title,
+         h.reason AS summary,
+         h.id AS ref_id, NULL::int AS ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_handoffs h
+         LEFT JOIN users u ON u.id = h.outgoing_operator_id
+        WHERE h.application_id = $1
+       UNION ALL
+       SELECT CASE WHEN h.status = 'approved' THEN 'handoff_approved'
+                   WHEN h.status = 'rejected' THEN 'handoff_rejected'
+                   ELSE 'handoff_cancelled' END AS kind,
+         h.decided_at AS at,
+         'Operator handoff decided' AS title,
+         h.decision_reason AS summary,
+         h.id AS ref_id, NULL::int AS ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_handoffs h
+         LEFT JOIN users u ON u.id = h.decided_by
+        WHERE h.application_id = $1 AND h.status IN ('approved', 'rejected', 'cancelled')
+          AND h.decided_at IS NOT NULL
+       UNION ALL
+       SELECT 'access_removed' AS kind,
+         r.created_at AS at,
+         'Territory access removed' AS title,
+         r.reason AS summary,
+         r.id AS ref_id, NULL::int AS ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_access_removals r
+         LEFT JOIN users u ON u.id = r.removed_by
+        WHERE r.application_id = $1
+       UNION ALL
+       SELECT CASE WHEN al.event_type = 'ticket_linked' THEN 'ticket_linked' ELSE 'ticket_unlinked' END AS kind,
+         al.created_at AS at,
+         al.event_summary AS title,
+         NULL AS summary,
+         md5(al.id::text)::uuid AS ref_id, NULL::int AS ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         NULL::timestamptz AS starts_at
+         FROM franchise_activity_log al
+         LEFT JOIN users u ON u.id = al.actor_id
+        WHERE al.application_id = $1 AND al.event_type IN ('ticket_linked', 'ticket_unlinked')`;
 }
 
 const SUPPORT_HISTORY_KINDS = new Set([
@@ -9947,7 +10104,10 @@ const SUPPORT_HISTORY_KINDS = new Set([
   'escalation', 'policy_question_asked', 'training_escalation',
   'training_escalation_resolved', 'appointment_booked',
   'appointment_confirmed', 'appointment_cancelled', 'appointment_completed',
-  'corrective_action_verified',
+  'corrective_action_verified', 'corrective_action_sent_back',
+  'remediation_assigned', 'evidence_added', 'handoff_initiated',
+  'handoff_approved', 'handoff_rejected', 'handoff_cancelled',
+  'access_removed', 'ticket_linked', 'ticket_unlinked',
 ]);
 
 // G12-B6 (D-660): parse the opaque history cursor —
@@ -10008,7 +10168,7 @@ async function buildSupportHistory(applicationId, { limit = 100, before = null }
        UNION ALL
        SELECT 'training_escalation' FROM franchise_training_escalations WHERE application_id = $1
        UNION ALL
-       SELECT 'appointment' FROM franchise_ops_appointment_slots WHERE application_id = $1
+       SELECT 'appointment' FROM franchise_ops_appointment_slots WHERE application_id = $1 AND booked_at IS NOT NULL
      ) kinds GROUP BY kind ORDER BY kind`,
     [applicationId]
   );
@@ -10163,10 +10323,13 @@ async function getMyLocations(req, res) {
       }
       for (const location of health.locations) {
         if (!locationIds.includes(String(location.id))) continue;
+        const shownTickets = ticketsByLocation.get(String(location.id)) || [];
         locations.push({
           ...location,
           application_id: applicationId,
-          open_tickets: ticketsByLocation.get(String(location.id)) || [],
+          open_tickets: shownTickets,
+          open_tickets_total: location.exceptions?.open ?? shownTickets.length,
+          open_tickets_truncated: (location.exceptions?.open ?? shownTickets.length) > shownTickets.length,
         });
       }
     }
@@ -10194,7 +10357,9 @@ function parseCoverageTrendRange(query) {
   const defaultTo = today.toISOString().slice(0, 10);
   const from = typeof query?.from === 'string' && query.from ? query.from : defaultFrom;
   const to = typeof query?.to === 'string' && query.to ? query.to : defaultTo;
-  if (!DATE_ONLY_RE_630.test(from) || !DATE_ONLY_RE_630.test(to) || to < from) {
+  const realDate = (value) => DATE_ONLY_RE_630.test(value)
+    && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  if (!realDate(from) || !realDate(to) || to < from || to > defaultTo) {
     return { error: { status: 400, body: { error: 'from and to are required as YYYY-MM-DD with to on or after from.', code: 'invalid_coverage_trend_range' } } };
   }
   const rangeDays = Math.round(
@@ -10265,6 +10430,10 @@ async function buildCoverageTrend(applicationId, { from, to, rangeDays }) {
     days,
     weeks,
     coverage_pct: Math.round((coveredDays / days.length) * 100),
+    // G12R-B10 honesty: business-wide staff shifts, a day counts as
+    // covered with at least one shift; not per-location coverage.
+    scope: 'linked_business_staff',
+    covered_definition: 'at_least_one_shift',
   };
 }
 
@@ -11560,6 +11729,9 @@ function matchAreaId(area, place) {
   const city = norm(place.city);
   const region = norm(place.region);
   const country = norm(place.country);
+  // G12R-B10: a same-name city in another region/country is not a match.
+  if (country && area.country && norm(area.country) !== country) return 0;
+  if (region && area.region && norm(area.region) !== region) return 0;
   if (city && norm(area.city) === city) return 3;
   if (region && !area.city && norm(area.region) === region) return 2;
   if (country && !area.city && !area.region && norm(area.country) === country) return 1;
@@ -11661,7 +11833,7 @@ async function buildTerritoryCapacity(applicationId) {
     }
   }
   const finishView = (view) => {
-    const committed = view.open_locations + view.candidates.approved;
+    const committed = view.open_locations + view.planned_locations + view.candidates.approved;
     view.utilization_pct = view.target_locations
       ? Math.round((committed / view.target_locations) * 100)
       : null;
@@ -11669,7 +11841,7 @@ async function buildTerritoryCapacity(applicationId) {
   };
   const views = [...areaViews.map(finishView), finishView(unassigned)];
   const sum = (pick) => views.reduce((total, view) => total + pick(view), 0);
-  const targetTotal = areaViews.reduce((total, view) => total + (view.target_locations || 0), 0);
+  const targetTotal = areaViews.filter((view) => view.area_type === 'included').reduce((total, view) => total + (view.target_locations || 0), 0);
   const openTotal = sum((view) => view.open_locations);
   const approvedTotal = sum((view) => view.candidates.approved);
   return {
@@ -11766,6 +11938,10 @@ async function setCapacityTargetAsAdmin(req, res) {
       if (!areaRows.length) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Territory area not found.', code: 'area_not_found' });
+      }
+      if (areaRows[0].area_type === 'excluded') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'An excluded area cannot hold a capacity target.', code: 'capacity_target_excluded_area' });
       }
       const { rows } = await client.query(
         `INSERT INTO franchise_capacity_targets
@@ -12015,7 +12191,8 @@ async function getTrainingPlannerAsAdmin(req, res) {
 // is satisfied.
 async function buildLaunchDependencies(applicationId) {
   const { rows: [application] } = await db.query(
-    `SELECT agreement_status, launch_readiness_status
+    `SELECT agreement_status, launch_readiness_status, status,
+            acceptance_status, training_status
        FROM franchise_applications WHERE id = $1`,
     [applicationId]
   );
@@ -12045,7 +12222,7 @@ async function buildLaunchDependencies(applicationId) {
     const trainingDone = training.length > 0 && training.every((a) => a.status === 'completed');
     const trainingPending = training.length > 0 && !trainingDone;
     const milestonesBlocked = milestones.filter((m) => m.status === 'blocked').length;
-    const milestonesDone = milestones.length > 0 && milestones.every((m) => m.status === 'completed');
+    const milestonesDone = milestones.length > 0 && milestones.every((m) => ['completed', 'waived'].includes(m.status));
     const servicesAvailable = services.filter((s) => s.available).length;
 
     const dependencies = [
@@ -12167,8 +12344,16 @@ async function buildLaunchDependencies(applicationId) {
       location_name: location.name,
       location_status: location.status,
       launch_complete: location.launch_complete,
-      overall,
-      ready_to_launch: overall === 'ready',
+      overall: location.status === 'launched' ? 'launched' : overall,
+      ready_to_launch: location.status !== 'launched' && overall === 'ready'
+        && application?.status === 'approved'
+        && application?.acceptance_status === 'accepted'
+        && application?.training_status === 'completed',
+      territory_gates: {
+        application_status: application?.status || null,
+        acceptance_status: application?.acceptance_status || null,
+        training_status: application?.training_status || null,
+      },
       blocked_dependencies: blocked,
       pending_dependencies: pending,
       dependencies,
@@ -12473,7 +12658,7 @@ async function buildHandoffChecklist(applicationId) {
     fetchFranchiseStandards(applicationId),
     db.query(
       `SELECT COUNT(*)::int AS total,
-              COUNT(*) FILTER (WHERE status <> 'completed')::int AS pending
+              COUNT(*) FILTER (WHERE status IN ('assigned', 'in_progress'))::int AS pending
          FROM franchise_training_assignments WHERE application_id = $1`,
       [applicationId]
     ),
@@ -12525,6 +12710,7 @@ async function buildHandoffChecklist(applicationId) {
     {
       code: 'open_locations',
       count: locations.planned || 0,
+      planned_locations: locations.planned || 0,
       total: locations.total || 0,
     },
   ];
@@ -12576,6 +12762,7 @@ function presentHandoff(row) {
     decided_by_name: [row.decided_first_name, row.decided_last_name].filter(Boolean).join(' ') || row.decided_email || null,
     decided_at: row.decided_at,
     decision_reason: row.decision_reason,
+    incoming_accepted_at: row.incoming_accepted_at || null,
     completed_at: row.completed_at,
     created_by: row.created_by,
     created_at: row.created_at,
@@ -13460,15 +13647,24 @@ async function fetchContactDirectoryEntries(applicationId) {
   return rows.map(presentDirectoryEntry);
 }
 
-async function buildContactDirectory(applicationId) {
+async function buildContactDirectory(applicationId, { includeContactDetails = true } = {}) {
   const entries = await fetchContactDirectoryEntries(applicationId);
   const roster = await fetchTerritoryMembers(applicationId);
   const listedUserIds = new Set(entries.filter((e) => e.contact_user_id).map((e) => String(e.contact_user_id)));
+  // G12R-B12: member-scoped reads do not spread other people's
+  // emails, phones, or notes; operator/HQ keep the full directory.
+  const presentedEntries = includeContactDetails ? entries : entries.map((entry) => ({
+    ...entry, email: null, phone: null, notes: null,
+  }));
+  const presentedRoster = roster.map((member) => ({
+    ...(includeContactDetails ? member : { ...member, email: null }),
+    listed: listedUserIds.has(String(member.user_id)),
+  }));
   return {
     application_id: applicationId,
     total: entries.length,
-    entries,
-    roster: roster.map((member) => ({ ...member, listed: listedUserIds.has(String(member.user_id)) })),
+    entries: presentedEntries,
+    roster: presentedRoster,
   };
 }
 
@@ -13578,12 +13774,14 @@ async function createContactDirectoryEntry(req, res) {
 async function getContactDirectory(req, res, { asAdmin = false } = {}) {
   const { id } = req.params;
   try {
+    let includeContactDetails = asAdmin;
     if (!asAdmin) {
       const client = await db.connect();
       try {
         const viewer = await loadTerritoryViewer(client, id, req.user?.id);
         const blocked = territoryReadScope(viewer);
         if (blocked) return res.status(blocked.status).json(blocked.body);
+        includeContactDetails = Boolean(viewer.isOperator);
       } finally {
         client.release();
       }
@@ -13593,7 +13791,7 @@ async function getContactDirectory(req, res, { asAdmin = false } = {}) {
         return res.status(404).json({ error: 'Franchise application not found.' });
       }
     }
-    return res.json(await buildContactDirectory(id));
+    return res.json(await buildContactDirectory(id, { includeContactDetails }));
   } catch (err) {
     logger.error('Error loading franchise contact directory', { id, err: err.message });
     return res.status(500).json({ error: 'Failed to load contact directory.' });
