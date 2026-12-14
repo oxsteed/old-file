@@ -18727,7 +18727,7 @@
     "approvalsTitle": "Spending approvals",
     "approvalsNote": "A delegate asks, the owner decides. Approving never charges anything.",
     "thresholdTitle": "Booking spending limit",
-    "thresholdNote": "Bookings above this amount need your approval before they can be made. Leave empty for no limit.",
+    "thresholdNote": "Bookings above this amount need your approval before they can be made. Use Remove limit to clear it.",
     "thresholdAmountLabel": "Limit amount",
     "thresholdCurrencyLabel": "Currency",
     "thresholdSave": "Save limit",
@@ -18751,7 +18751,7 @@
       "prepare": "Prepare visits",
       "coordinate": "Coordinate people",
       "view_records": "Read records",
-      "manage_addresses": "Manage addresses",
+      "manage_addresses": "Use shared addresses",
       "manage_tasks": "Manage plans",
       "view_calendar": "View calendar only"
     },
@@ -18788,8 +18788,8 @@
         "Read visit summaries and receipts"
       ],
       "manage_addresses": [
-        "Manage shared service addresses",
-        "Set entry instructions for helpers"
+        "Use shared service addresses when booking",
+        "View entry instructions for helpers"
       ],
       "manage_tasks": [
         "Manage maintenance plans and tasks",
@@ -18896,7 +18896,6 @@
     "approvalsOwnerNote": "Delegates with booking permission send these requests. You review and decide them below.",
     "recurrenceLabel": "Recurs every (days)",
     "notesLabel": "Notes",
-    "amountDollarsLabel": "Amount (dollars)",
     "amountInvalid": "Enter an amount greater than zero.",
     "bookingLabel": "Booking",
     "noBooking": "No booking",
@@ -18920,7 +18919,50 @@
     "partialLoadFailed": "Some household sections failed to load.",
     "prepLoadFailed": "Could not load this visit's preparation.",
     "retry": "Retry",
-    "remindSupplies": "Remind about supplies"
+    "remindSupplies": "Remind about supplies",
+    "removeCoordinator": "Remove coordinator",
+    "amountInCurrencyLabel": "Amount ({{currency}})",
+    "amountPlainLabel": "Amount",
+    "documentBookingRecipientWarning": "This document is linked to a visit, so the visit recipient can read it.",
+    "documentBookingSummaryWarning": "Visit summaries linked to a visit are also visible to the site contact for that visit.",
+    "archivedContactsTitle": "Archived contacts",
+    "noArchivedContacts": "No archived contacts.",
+    "deleteContactConfirm": "Delete {{name}} permanently? This cannot be undone.",
+    "disruptionTitle": "Latest disruption",
+    "followUpTitle": "Missed visit follow-up",
+    "disruptionHistoryCount": "{{count}} earlier disruption records",
+    "coordinatorScopesMissing": "This person cannot coordinate yet. They are missing these permissions: {{scopes}}. Add them to the delegation first.",
+    "coordinatorScopesMissingGeneric": "This person cannot coordinate yet because their delegation is missing the calendar and coordination permissions.",
+    "coordinatorScopesWarning": "This delegate is missing {{scopes}}, so they cannot be made coordinator or substitute until those permissions are added.",
+    "missingCoordinatorScopes": "missing coordinator permissions",
+    "approvalStatus": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "denied": "Denied"
+    },
+    "documentKinds": {
+      "document": "Document",
+      "receipt": "Receipt",
+      "visit_summary": "Visit summary"
+    },
+    "missedActions": {
+      "reschedule": "Reschedule",
+      "replacement": "Request replacement",
+      "note": "Note only"
+    },
+    "disruptionTypes": {
+      "replacement_request": "Replacement requested",
+      "recipient_unavailable": "Recipient unavailable",
+      "emergency_fallback": "Emergency contact fallback"
+    },
+    "disruptionStatus": {
+      "requested": "Requested",
+      "noted": "Noted",
+      "notified": "Notified",
+      "contacted_confirmed": "Contact confirmed",
+      "fallback_recorded": "Recorded"
+    },
+    "unarchiveContact": "Unarchive"
   },
   "verifyEmail": {
     "title": "Verify your email",
@@ -26286,9 +26328,9 @@
         "backHome": "Back to OxSteed home",
         "documentsTitle": "Delivery documents",
         "documentsEmpty": "No documents shared for this delivery.",
-      "exceptionTitle": "Delivery issue",
-      "exceptionBody": "There is an open issue with this delivery: {{issue}}. We are working on it.",
-      "exceptionReturned": "The package is on its way back to the sender."
+        "exceptionTitle": "Delivery issue",
+        "exceptionBody": "There is an open issue with this delivery: {{issue}}. We are working on it.",
+        "exceptionReturned": "The package is on its way back to the sender."
       },
       "milestones": {
         "placed": "Delivery requested",
@@ -37300,9 +37342,7 @@
       "upload_failed": "The upload failed. Please try again.",
       "verifyLink": "Verify identity",
       "ageLink": "Confirm age",
-      "joinLink": "Create an account",
-      "age_confirmation_required": "Please confirm you are 18 or older first.",
-      "quick_apply_unavailable": "This role needs a full application."
+      "joinLink": "Create an account"
     },
     "admin": {
       "title": "Careers",
@@ -37407,46 +37447,46 @@
       }
     },
     "hub": {
-      "roleLabel": "Role or keyword",
-      "postalLabel": "Postal code",
-      "distanceLabel": "Distance",
-      "resultsNear_one": "{{count}} job near {{postal}} · pay is shown on every role",
-      "resultsNear_other": "{{count}} jobs near {{postal}} · pay is shown on every role",
-      "hiringNear": "Hiring near {{postal}}",
-      "hiringNow": "Hiring now",
-      "hiringNearSub": "From employers in this result set",
-      "openRoles_one": "{{count}} open role",
-      "openRoles_other": "{{count}} open roles",
-      "hybridRemote": "hybrid / remote",
-      "promotedSub": "Paid boosts are labeled Promoted and never change the ranking of the jobs below.",
       "allRoles": "All open roles",
       "allRolesSub": "Sorted by {{sort}}. Promoted roles may also appear here in the same organic order.",
-      "emptyHint": "Try a wider distance, clear a filter, or save this search as an alert.",
-      "loading": "Loading roles",
-      "legal": "You must be 18 or older to apply. When a role needs a background check, it runs only after a conditional offer, with your written consent. Some employers review applications without names or photos until an offer.",
-      "km": "{{km}} km",
-      "posted": "Posted {{when}}",
+      "appliedCheck": "Applied ✓",
       "bestMatch": "Best match",
-      "guestApply": "Guest apply",
       "bgAfterOffer": "Background check after offer",
       "blindReview": "Reviews without names or photos",
-      "quickApply": "Quick apply",
-      "appliedCheck": "Applied ✓",
-      "yes": "Yes",
-      "no": "No",
-      "confirmAge": "I confirm I am 18 or older.",
       "cancel": "Cancel",
+      "confirmAge": "I confirm I am 18 or older.",
+      "distanceLabel": "Distance",
+      "emptyHint": "Try a wider distance, clear a filter, or save this search as an alert.",
+      "guestApply": "Guest apply",
+      "hiringNear": "Hiring near {{postal}}",
+      "hiringNearSub": "From employers in this result set",
+      "hiringNow": "Hiring now",
+      "hybridRemote": "hybrid / remote",
+      "km": "{{km}} km",
+      "legal": "You must be 18 or older to apply. When a role needs a background check, it runs only after a conditional offer, with your written consent. Some employers review applications without names or photos until an offer.",
+      "loading": "Loading roles",
       "needsFull": "This role needs a few more details, so it opens as a full application.",
+      "no": "No",
+      "openRoles_one": "{{count}} open role",
+      "openRoles_other": "{{count}} open roles",
+      "postalLabel": "Postal code",
+      "posted": "Posted {{when}}",
       "profile": {
-        "title": "Your verified work profile is helping you get hired",
         "body": "Employers already see completed jobs, ratings, and certificates you chose to share. Keep it current so you can apply faster.",
-        "open": "Open my profile",
         "completedJobs_one": "{{count}} completed job",
         "completedJobs_other": "{{count}} completed jobs",
-        "rating": "{{avg}} rating",
+        "idVerified": "ID verified",
         "onTime": "{{pct}}% on-time",
-        "idVerified": "ID verified"
-      }
+        "open": "Open my profile",
+        "rating": "{{avg}} rating",
+        "title": "Your verified work profile is helping you get hired"
+      },
+      "promotedSub": "Paid boosts are labeled Promoted and never change the ranking of the jobs below.",
+      "quickApply": "Quick apply",
+      "resultsNear_one": "{{count}} job near {{postal}} · pay is shown on every role",
+      "resultsNear_other": "{{count}} jobs near {{postal}} · pay is shown on every role",
+      "roleLabel": "Role or keyword",
+      "yes": "Yes"
     },
     "mk": {
       "common": {
@@ -38358,48 +38398,6 @@
         "void": "Void",
         "voidReason": "Why void this commission?"
       }
-    },
-    "hub": {
-      "allRoles": "All open roles",
-      "allRolesSub": "Sorted by {{sort}}. Promoted roles may also appear here in the same organic order.",
-      "appliedCheck": "Applied ✓",
-      "bestMatch": "Best match",
-      "bgAfterOffer": "Background check after offer",
-      "blindReview": "Reviews without names or photos",
-      "cancel": "Cancel",
-      "confirmAge": "I confirm I am 18 or older.",
-      "distanceLabel": "Distance",
-      "emptyHint": "Try a wider distance, clear a filter, or save this search as an alert.",
-      "guestApply": "Guest apply",
-      "hiringNear": "Hiring near {{postal}}",
-      "hiringNearSub": "From employers in this result set",
-      "hiringNow": "Hiring now",
-      "hybridRemote": "hybrid / remote",
-      "km": "{{km}} km",
-      "legal": "You must be 18 or older to apply. When a role needs a background check, it runs only after a conditional offer, with your written consent. Some employers review applications without names or photos until an offer.",
-      "loading": "Loading roles",
-      "needsFull": "This role needs a few more details, so it opens as a full application.",
-      "no": "No",
-      "openRoles_one": "{{count}} open role",
-      "openRoles_other": "{{count}} open roles",
-      "postalLabel": "Postal code",
-      "posted": "Posted {{when}}",
-      "profile": {
-        "body": "Employers already see completed jobs, ratings, and certificates you chose to share. Keep it current so you can apply faster.",
-        "completedJobs_one": "{{count}} completed job",
-        "completedJobs_other": "{{count}} completed jobs",
-        "idVerified": "ID verified",
-        "onTime": "{{pct}}% on-time",
-        "open": "Open my profile",
-        "rating": "{{avg}} rating",
-        "title": "Your verified work profile is helping you get hired"
-      },
-      "promotedSub": "Paid boosts are labeled Promoted and never change the ranking of the jobs below.",
-      "quickApply": "Quick apply",
-      "resultsNear_one": "{{count}} job near {{postal}} · pay is shown on every role",
-      "resultsNear_other": "{{count}} jobs near {{postal}} · pay is shown on every role",
-      "roleLabel": "Role or keyword",
-      "yes": "Yes"
     }
   },
   "profileStudio": {
@@ -53753,30 +53751,30 @@
     "kicker": "OxSteed",
     "lead": "Open an area that is ready, finish what you started, or apply for an area that needs a few more details.",
     "leadGuest": "Sign in to see the areas you can use and any invites tied to your email.",
-      "settings": {
-        "identityNotVerified": "Identity not verified yet.",
-        "verifyIdentity": "Verify your identity",
-        "badgeNote_one": "The {{count}} here is the same {{count}} on the badge in your account menu. Drafts and applications in review are listed below, but only a reviewer request or an invitation counts toward that number.",
-        "badgeNote_other": "The {{count}} here is the same {{count}} on the badge in your account menu. Drafts and applications in review are listed below, but only a reviewer request or an invitation counts toward that number.",
-        "attentionEmpty": "Nothing needs your attention right now.",
-        "almostReadyTitle": "Almost ready",
-        "partialLoadError": "Some of your access details could not be loaded, so a few sections may be missing. Please try again.",
-        "almostReadyLead": "Approved, but a setup step stands between you and using it.",
-        "almostReadyBadge": "Almost ready",
-        "whatNeeded": "What is needed: {{step}}.",
-        "ownershipHolds_one": "You own {{count}} business. Ownership holds this access, no application needed.",
-        "ownershipHolds_other": "You own {{count}} businesses. Ownership holds this access, no application needed.",
-        "approvedOn": "Approved {{date}}. Setup complete, nothing outstanding.",
-        "viewInvitation": "View invitation",
-        "nextStepOn": "{{step}} Started {{date}}.",
-        "nextStepDue": "{{step}} Due {{date}}.",
-        "nextStep": {
-          "draft": "Continue your application.",
-          "needsInfo": "Send what the reviewer asked for.",
-          "invited": "Accept or decline this invitation.",
-          "inReview": "In review. We will email you when there is a decision."
-        }
-      },
+    "settings": {
+      "identityNotVerified": "Identity not verified yet.",
+      "verifyIdentity": "Verify your identity",
+      "badgeNote_one": "The {{count}} here is the same {{count}} on the badge in your account menu. Drafts and applications in review are listed below, but only a reviewer request or an invitation counts toward that number.",
+      "badgeNote_other": "The {{count}} here is the same {{count}} on the badge in your account menu. Drafts and applications in review are listed below, but only a reviewer request or an invitation counts toward that number.",
+      "attentionEmpty": "Nothing needs your attention right now.",
+      "almostReadyTitle": "Almost ready",
+      "partialLoadError": "Some of your access details could not be loaded, so a few sections may be missing. Please try again.",
+      "almostReadyLead": "Approved, but a setup step stands between you and using it.",
+      "almostReadyBadge": "Almost ready",
+      "whatNeeded": "What is needed: {{step}}.",
+      "ownershipHolds_one": "You own {{count}} business. Ownership holds this access, no application needed.",
+      "ownershipHolds_other": "You own {{count}} businesses. Ownership holds this access, no application needed.",
+      "approvedOn": "Approved {{date}}. Setup complete, nothing outstanding.",
+      "viewInvitation": "View invitation",
+      "nextStepOn": "{{step}} Started {{date}}.",
+      "nextStepDue": "{{step}} Due {{date}}.",
+      "nextStep": {
+        "draft": "Continue your application.",
+        "needsInfo": "Send what the reviewer asked for.",
+        "invited": "Accept or decline this invitation.",
+        "inReview": "In review. We will email you when there is a decision."
+      }
+    },
     "signIn": "Sign in",
     "createAccount": "Create an account",
     "invitedKicker": "You're invited",

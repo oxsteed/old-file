@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
+import { currencyExponent, fromMinor, toMinor } from '../shared/money.js';
 
 /**
  * Group 2 (Household delegate, items 51-100): the household page.
@@ -30,6 +31,42 @@ const TEMPLATE_PREFILL_KEY = 'oxs:household-template-prefill';
 function scopeGrants(scope, t) {
   const grants = t(`household.scopeGrants.${scope}`, { returnObjects: true });
   return Array.isArray(grants) ? grants : [];
+}
+
+// G2R2-N7: amounts are minor units; format and parse through the shared
+// money module so zero-decimal currencies (JPY, KRW) stay correct.
+function formatMinorAmount(minor, currency) {
+  return fromMinor(Number(minor), currency || 'USD') ?? '';
+}
+function amountStep(currency) {
+  const exp = currencyExponent(currency || 'USD');
+  return exp === 0 ? '1' : `0.${'0'.repeat(exp - 1)}1`;
+}
+const APPROVAL_STATUSES = ['pending', 'approved', 'denied'];
+const DOCUMENT_KINDS = ['document', 'receipt', 'visit_summary'];
+const MISSED_ACTIONS = ['reschedule', 'replacement', 'note'];
+const DISRUPTION_TYPES = ['replacement_request', 'recipient_unavailable', 'emergency_fallback'];
+const DISRUPTION_STATUSES = ['requested', 'noted', 'notified', 'contacted_confirmed', 'fallback_recorded'];
+function enumLabel(t, group, value, known) {
+  return known.includes(value) ? t(`household.${group}.${value}`) : value;
+}
+// G2R2-A1: assignment refusals name the missing scopes when the server
+// sends them; otherwise a localized generic message, never raw English.
+function householdError(e, t) {
+  const data = e?.response?.data || {};
+  if (data.code === 'COORDINATOR_SCOPES_MISSING') {
+    const missing = data.missingScopes || data.missing || data.details?.missingScopes || [];
+    if (Array.isArray(missing) && missing.length > 0) {
+      const labels = missing.map((scope) => (SCOPES.includes(scope) ? t(`household.scopes.${scope}`) : scope));
+      return t('household.coordinatorScopesMissing', { scopes: labels.join(', ') });
+    }
+    return t('household.coordinatorScopesMissingGeneric');
+  }
+  return data.error || t('household.actionFailed');
+}
+function missingCoordinatorScopes(scopes) {
+  if (!Array.isArray(scopes)) return [];
+  return ['view_calendar', 'coordinate'].filter((scope) => !scopes.includes(scope));
 }
 
 /**
@@ -95,7 +132,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError, canEditPrep, isOwne
         setAssignee(row.assignedDelegateUserId || '');
       }
     } catch (e) {
-      onError(e?.response?.data?.error || t('household.actionFailed'));
+      onError(householdError(e, t));
     }
   }
 
@@ -106,7 +143,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError, canEditPrep, isOwne
       if (onOk) onOk(r.data);
       load();
     } catch (e) {
-      onError(e?.response?.data?.error || t('household.actionFailed'));
+      onError(householdError(e, t));
     }
   }
 
@@ -343,8 +380,8 @@ function PrepPanel({ bookingId, delegates, ownerId, onError, canEditPrep, isOwne
           <p className="text-sm text-muted">{t('household.missedFollowupLabel')}</p>
           <div className="mt-1 flex gap-2">
             <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={missedAction} onChange={(e) => setMissedAction(e.target.value)} aria-label={t('household.missedActionLabel')}>
-              {['reschedule', 'replacement', 'note'].map((a) => (
-                <option key={a} value={a}>{a}</option>
+              {MISSED_ACTIONS.map((a) => (
+                <option key={a} value={a}>{t(`household.missedActions.${a}`)}</option>
               ))}
             </select>
             <input className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={missedNote} placeholder={t('household.missedNoteLabel')} onChange={(e) => setMissedNote(e.target.value)} />
@@ -354,6 +391,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError, canEditPrep, isOwne
           </div>
         </div>
         )}
+        {canEditPrep && (
         <div>
           <p className="text-sm text-muted">{t('household.unavailableLabel')}</p>
           <div className="mt-1 flex gap-2">
@@ -363,6 +401,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError, canEditPrep, isOwne
             </button>
           </div>
         </div>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -377,7 +416,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError, canEditPrep, isOwne
             const r = await api.get(`/household/visits/${bookingId}/cancellation-preview`);
             setCancellation(r.data);
           } catch (e) {
-            onError(e?.response?.data?.error || t('household.actionFailed'));
+            onError(householdError(e, t));
           }
         }}>
           {t('household.cancellationPreviewButton')}
@@ -432,6 +471,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError, canEditPrep, isOwne
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <p className="text-sm text-muted">{t('household.handoffPrepTitle')}</p>
+          {canEditPrep && (
           <div className="mt-1 flex gap-2">
             <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={handoffTo} onChange={(e) => setHandoffTo(e.target.value)} aria-label={t('household.handoffPrepTo')}>
               <option value="">{t('household.handoffPrepTo')}</option>
@@ -444,6 +484,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError, canEditPrep, isOwne
               {t('household.handoffPrepButton')}
             </button>
           </div>
+          )}
           {prep?.handoffNote && !prep?.handoffAcknowledgedAt && (
             <button type="button" className="mt-2 rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => post(`/household/visits/${bookingId}/prep/handoff-acknowledge`, {})}>
               {t('household.acknowledgeHandoff')}
@@ -468,6 +509,39 @@ function PrepPanel({ bookingId, delegates, ownerId, onError, canEditPrep, isOwne
         </div>
         )}
       </div>
+
+      {(prep?.disruption || prep?.followUp) && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          {prep?.disruption && (
+            <div className="text-sm">
+              <p className="font-medium">{t('household.disruptionTitle')}</p>
+              <p className="mt-1 text-muted">
+                {enumLabel(t, 'disruptionTypes', prep.disruption.type, DISRUPTION_TYPES)}
+                {prep.disruption.status ? ` · ${enumLabel(t, 'disruptionStatus', prep.disruption.status, DISRUPTION_STATUSES)}` : ''}
+                {(prep.disruption.requestedAt || prep.disruption.notedAt || prep.disruption.usedAt)
+                  ? ` · ${new Date(prep.disruption.requestedAt || prep.disruption.notedAt || prep.disruption.usedAt).toLocaleString()}`
+                  : ''}
+              </p>
+              {(prep.disruption.reason || prep.disruption.contactName) && (
+                <p className="mt-1">{prep.disruption.reason || prep.disruption.contactName}</p>
+              )}
+              {Array.isArray(prep.disruption.history) && prep.disruption.history.length > 0 && (
+                <p className="mt-1 text-muted">{t('household.disruptionHistoryCount', { count: prep.disruption.history.length })}</p>
+              )}
+            </div>
+          )}
+          {prep?.followUp && (
+            <div className="text-sm">
+              <p className="font-medium">{t('household.followUpTitle')}</p>
+              <p className="mt-1 text-muted">
+                {enumLabel(t, 'missedActions', prep.followUp.action, MISSED_ACTIONS)}
+                {prep.followUp.at ? ` · ${new Date(prep.followUp.at).toLocaleString()}` : ''}
+              </p>
+              {prep.followUp.note && <p className="mt-1">{prep.followUp.note}</p>}
+            </div>
+          )}
+        </div>
+      )}
 
       {message && <p className="text-sm text-muted">{message}</p>}
     </div>
@@ -494,6 +568,7 @@ export default function HouseholdPage() {
   const [visits, setVisits] = useState([]);
   const [addresses, setAddresses] = useState([]);
   const [contacts, setContacts] = useState([]);
+  const [archivedContacts, setArchivedContacts] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [triage, setTriage] = useState(null);
   const [approvals, setApprovals] = useState([]);
@@ -528,7 +603,7 @@ export default function HouseholdPage() {
   // viewer's own delegates; the owner view keeps its own delegations.
   const pickerDelegates = isOwnerView
     ? acceptedDelegations
-    : members.map((m) => ({ id: m.id, delegateUserId: m.delegateUserId, delegateName: m.name, delegateEmail: null, isCoordinator: m.isCoordinator }));
+    : members.map((m) => ({ id: m.id, delegateUserId: m.delegateUserId, delegateName: m.name, delegateEmail: null, isCoordinator: m.isCoordinator, scopes: m.scopes }));
   const prepDelegates = pickerDelegates.filter((d) => d.delegateUserId);
   // D-1994 (G2R-B5): document create/forward belong to the owner and to
   // view_records delegates; other delegates get an explanation, not a
@@ -545,6 +620,16 @@ export default function HouseholdPage() {
   const canManageTasks = canScope('manage_tasks');
   const canWriteTemplates = canScope('schedule', 'book');
   const canRequestApproval = !isOwnerView && heldScopes.includes('book');
+  // G2R2-A4: only owner/book can complete a template booking; coordinate
+  // keeps list/read without the dead-end Use button.
+  const canUseTemplate = isOwnerView || heldScopes.includes('book');
+  // G2-B7/N5: share/forward targets must hold view_records. Owner rows
+  // carry scopes; member rows may not yet, so unknown-scope rows stay
+  // listed until the members payload carries scopes (reported gap).
+  const documentTargets = pickerDelegates.filter(
+    (d) => !Array.isArray(d.scopes) || d.scopes.includes('view_records'),
+  );
+  const approvalCurrency = selectedHeld?.spendingThresholdCurrency || '';
 
   const load = useCallback(() => {
     setLoading(true);
@@ -563,6 +648,9 @@ export default function HouseholdPage() {
       ['held', api.get('/household/delegations', { params: { role: 'delegate' } })],
       ['members', api.get('/household/members', { params })],
       ['recipientDocuments', api.get('/household/recipient-documents')],
+      ...(context === ''
+        ? [['archivedContacts', api.get('/household/contacts', { params: { includeArchived: 'true' } })]]
+        : []),
     ];
     // R64: one failing section no longer blanks the page; each result
     // lands on its own, and failures are reported with a retry.
@@ -578,6 +666,9 @@ export default function HouseholdPage() {
           if (key === 'calendar') setVisits(Array.isArray(data.visits) ? data.visits : []);
           if (key === 'addresses') setAddresses(Array.isArray(data.addresses) ? data.addresses : []);
           if (key === 'contacts') setContacts(Array.isArray(data.contacts) ? data.contacts : []);
+          if (key === 'archivedContacts') {
+            setArchivedContacts((Array.isArray(data.contacts) ? data.contacts : []).filter((c) => c.is_archived));
+          }
           if (key === 'templates') setTemplates(Array.isArray(data.templates) ? data.templates : []);
           if (key === 'triage') setTriage(data || null);
           if (key === 'approvals') setApprovals(Array.isArray(data.approvals) ? data.approvals : []);
@@ -610,7 +701,7 @@ export default function HouseholdPage() {
   function switchContext(next) {
     setContext(next);
     // Drop the previous household's rows so they never flash as the new one.
-    setVisits([]); setAddresses([]); setContacts([]); setTemplates([]);
+    setVisits([]); setAddresses([]); setContacts([]); setArchivedContacts([]); setTemplates([]);
     setTriage(null); setApprovals([]); setDocuments([]); setMembers([]); setOpenPrep(null); setVehicles([]);
     setDocumentForm({ kind: 'document', title: '', body: '', bookingId: '', sharedWithDelegationIds: [] });
     setForwardTargets({});
@@ -625,7 +716,7 @@ export default function HouseholdPage() {
       if (onDone) onDone();
       load();
     } catch (e) {
-      setError(e?.response?.data?.error || t('household.actionFailed'));
+      setError(householdError(e, t));
     }
   }
 
@@ -863,7 +954,7 @@ export default function HouseholdPage() {
                 {selectedHeld.spendingThresholdCents != null && (
                   <p className="mt-2 text-sm text-muted">
                     {t('household.thresholdDelegateNote', {
-                      amount: (selectedHeld.spendingThresholdCents / 100).toFixed(2),
+                      amount: formatMinorAmount(selectedHeld.spendingThresholdCents, selectedHeld.spendingThresholdCurrency),
                       currency: selectedHeld.spendingThresholdCurrency || '',
                     })}
                   </p>
@@ -927,7 +1018,7 @@ export default function HouseholdPage() {
                         <p className="text-sm font-medium">{d.delegateName || d.delegateEmail}</p>
                         <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted">
                           {d.status}
-                          {d.isCoordinator ? ` · ${t('household.coordinatorBadge')}` : ''}
+                          {d.status === 'accepted' && d.isCoordinator ? ` · ${t('household.coordinatorBadge')}` : ''}
                         </span>
                       </div>
                       <p className="mt-1 text-sm text-muted">
@@ -988,9 +1079,16 @@ export default function HouseholdPage() {
                             <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => remindDelegationRow(d.id)}>
                               {t('household.remindDelegation')}
                             </button>
-                            <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/delegations/${d.id}/coordinator`, { isCoordinator: true }))}>
-                              {t('household.makeCoordinator')}
-                            </button>
+                            {!d.isCoordinator && (
+                              <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/delegations/${d.id}/coordinator`, { isCoordinator: true }))}>
+                                {t('household.makeCoordinator')}
+                              </button>
+                            )}
+                            {d.isCoordinator && (
+                              <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/delegations/${d.id}/coordinator`, { isCoordinator: false }))}>
+                                {t('household.removeCoordinator')}
+                              </button>
+                            )}
                             <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/delegations/${d.id}/revoke`, { reason: t('household.revokeReason') }))}>
                               {t('household.revoke')}
                             </button>
@@ -1010,6 +1108,13 @@ export default function HouseholdPage() {
                           </>
                         )}
                       </div>
+                      {d.status === 'accepted' && missingCoordinatorScopes(d.scopes).length > 0 && (
+                        <p className="mt-2 text-sm text-muted">
+                          {t('household.coordinatorScopesWarning', {
+                            scopes: missingCoordinatorScopes(d.scopes).map((scope) => t(`household.scopes.${scope}`)).join(', '),
+                          })}
+                        </p>
+                      )}
                       {d.status === 'accepted' && (
                         <div className="mt-3 space-y-3 border-t border-border pt-3">
                           {(d.scopes || []).includes('book') && (
@@ -1019,7 +1124,7 @@ export default function HouseholdPage() {
                               <p className="mt-1 text-sm">
                                 {d.spendingThresholdCents != null
                                   ? t('household.thresholdCurrent', {
-                                    amount: (d.spendingThresholdCents / 100).toFixed(2),
+                                    amount: formatMinorAmount(d.spendingThresholdCents, d.spendingThresholdCurrency),
                                     currency: d.spendingThresholdCurrency || '',
                                   })
                                   : t('household.thresholdNone')}
@@ -1028,7 +1133,7 @@ export default function HouseholdPage() {
                                 <input
                                   type="number"
                                   min="0"
-                                  step="0.01"
+                                  step={amountStep(thresholdForm[d.id]?.currency || d.spendingThresholdCurrency)}
                                   className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                                   value={thresholdForm[d.id]?.amount ?? ''}
                                   onChange={(e) => setThresholdForm((prev) => ({ ...prev, [d.id]: { ...prev[d.id], amount: e.target.value } }))}
@@ -1044,8 +1149,9 @@ export default function HouseholdPage() {
                                   placeholder={t('household.thresholdCurrencyLabel')}
                                 />
                                 <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => {
-                                  const cents = Math.round(Number(thresholdForm[d.id]?.amount) * 100);
-                                  if (!Number.isFinite(cents) || cents < 0) { setError(t('household.amountInvalid')); return; }
+                                  const rawAmount = String(thresholdForm[d.id]?.amount ?? '').trim();
+                                  const cents = rawAmount === '' ? null : toMinor(rawAmount, thresholdForm[d.id]?.currency || d.spendingThresholdCurrency || 'USD');
+                                  if (cents === null) { setError(t('household.amountInvalid')); return; }
                                   act(api.put(`/household/delegations/${d.id}/spending-threshold`, {
                                     thresholdCents: cents,
                                     currency: thresholdForm[d.id]?.currency || d.spendingThresholdCurrency || undefined,
@@ -1093,7 +1199,10 @@ export default function HouseholdPage() {
                               >
                                 <option value="">{t('household.handoffToLabel')}</option>
                                 {acceptedDelegations.filter((x) => x.id !== d.id).map((x) => (
-                                  <option key={x.id} value={x.id}>{x.delegateName || x.delegateEmail}</option>
+                                  <option key={x.id} value={x.id}>
+                          {x.delegateName || x.delegateEmail}
+                          {missingCoordinatorScopes(x.scopes).length > 0 ? ` · ${t('household.missingCoordinatorScopes')}` : ''}
+                        </option>
                                 ))}
                               </select>
                               <input
@@ -1124,7 +1233,10 @@ export default function HouseholdPage() {
                     <select className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={calHandoff.fromDelegationId} onChange={(e) => setCalHandoff((p) => ({ ...p, fromDelegationId: e.target.value }))}>
                       <option value="">{t('household.handoffCalendarFrom')}</option>
                       {acceptedDelegations.map((x) => (
-                        <option key={x.id} value={x.id}>{x.delegateName || x.delegateEmail}</option>
+                        <option key={x.id} value={x.id}>
+                          {x.delegateName || x.delegateEmail}
+                          {missingCoordinatorScopes(x.scopes).length > 0 ? ` · ${t('household.missingCoordinatorScopes')}` : ''}
+                        </option>
                       ))}
                     </select>
                   </label>
@@ -1133,7 +1245,10 @@ export default function HouseholdPage() {
                     <select className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={calHandoff.toDelegationId} onChange={(e) => setCalHandoff((p) => ({ ...p, toDelegationId: e.target.value }))}>
                       <option value="">{t('household.handoffCalendarTo')}</option>
                       {acceptedDelegations.map((x) => (
-                        <option key={x.id} value={x.id}>{x.delegateName || x.delegateEmail}</option>
+                        <option key={x.id} value={x.id}>
+                          {x.delegateName || x.delegateEmail}
+                          {missingCoordinatorScopes(x.scopes).length > 0 ? ` · ${t('household.missingCoordinatorScopes')}` : ''}
+                        </option>
                       ))}
                     </select>
                   </label>
@@ -1173,9 +1288,11 @@ export default function HouseholdPage() {
                     {v.readinessConfirmedAt ? ` · ${t('household.readinessConfirmed')}` : ''}
                   </p>
                   <div className="mt-2 flex gap-2">
+                    {canVisitAction && (
                     <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => setOpenPrep((cur) => (cur === v.bookingId ? null : v.bookingId))}>
                       {t('household.prepareButton')}
                     </button>
+                    )}
                     {canVisitAction && !v.readinessConfirmedAt && (
                       <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/visits/${v.bookingId}/prep/confirm-readiness`))}>
                         {t('household.confirmReadiness')}
@@ -1267,14 +1384,51 @@ export default function HouseholdPage() {
                       {c.is_emergency ? ` · ${t('household.emergencyBadge')}` : ''}
                     </p>
                     {isOwnerView && (
-                      <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/contacts/${c.id}/archive`))}>
-                        {t('household.archive')}
-                      </button>
+                      <span className="flex gap-2">
+                        <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/contacts/${c.id}/archive`))}>
+                          {t('household.archive')}
+                        </button>
+                        <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => {
+                          if (!window.confirm(t('household.deleteContactConfirm', { name: c.name }))) return;
+                          act(api.delete(`/household/contacts/${c.id}`));
+                        }}>
+                          {t('household.delete')}
+                        </button>
+                      </span>
                     )}
                   </li>
                 ))}
               </ul>
             </div>
+            {isOwnerView && (
+              <div className="rounded-lg border border-border bg-surface p-4">
+                <h2 className="text-lg font-medium">{t('household.archivedContactsTitle')}</h2>
+                {archivedContacts.length === 0 && <p className="mt-2 text-sm text-muted">{t('household.noArchivedContacts')}</p>}
+                <ul className="mt-3 space-y-3">
+                  {archivedContacts.map((c) => (
+                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
+                      <p className="text-sm">
+                        <span className="font-medium">{c.name}</span>
+                        {c.phone ? ` · ${c.phone}` : ''}
+                        {c.email ? ` · ${c.email}` : ''}
+                        {c.relationship ? ` · ${c.relationship}` : ''}
+                      </p>
+                      <span className="flex gap-2">
+                        <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/contacts/${c.id}/unarchive`))}>
+                          {t('household.unarchiveContact')}
+                        </button>
+                        <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => {
+                          if (!window.confirm(t('household.deleteContactConfirm', { name: c.name }))) return;
+                          act(api.delete(`/household/contacts/${c.id}`));
+                        }}>
+                          {t('household.delete')}
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
         )}
 
@@ -1315,9 +1469,11 @@ export default function HouseholdPage() {
                   <li key={tpl.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
                     <p className="text-sm"><span className="font-medium">{tpl.name}</span> · {tpl.service_name} · {tpl.frequency}</p>
                     <div className="flex gap-2">
-                      <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => useTemplate(tpl)}>
-                        {t('household.useTemplate')}
-                      </button>
+                      {canUseTemplate && (
+                        <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => useTemplate(tpl)}>
+                          {t('household.useTemplate')}
+                        </button>
+                      )}
                       {canWriteTemplates && (
                         <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.delete(`/household/templates/${tpl.id}`))}>
                           {t('household.delete')}
@@ -1463,8 +1619,12 @@ export default function HouseholdPage() {
               <p className="mt-1 text-sm text-muted">{t('household.approvalsNote')}</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 <label className="block text-sm">
-                  <span className="text-muted">{t('household.amountDollarsLabel')}</span>
-                  <input type="number" min="0" step="0.01" className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={approvalForm.amountDollars} placeholder="75.00" onChange={(e) => setApprovalForm((p) => ({ ...p, amountDollars: e.target.value }))} />
+                  <span className="text-muted">
+                    {approvalCurrency
+                      ? t('household.amountInCurrencyLabel', { currency: approvalCurrency })
+                      : t('household.amountPlainLabel')}
+                  </span>
+                  <input type="number" min="0" step={amountStep(approvalCurrency)} className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={approvalForm.amountDollars} onChange={(e) => setApprovalForm((p) => ({ ...p, amountDollars: e.target.value }))} />
                 </label>
                 <label className="block text-sm">
                   <span className="text-muted">{t('household.bookingLabel')}</span>
@@ -1481,10 +1641,11 @@ export default function HouseholdPage() {
                 </label>
               </div>
               <button type="button" className="mt-4 rounded-md bg-accent px-4 py-2 text-sm text-on-accent" onClick={() => {
-                const cents = Math.round(Number(approvalForm.amountDollars) * 100);
-                if (!Number.isFinite(cents) || cents <= 0) { setError(t('household.amountInvalid')); return; }
+                const cents = toMinor(String(approvalForm.amountDollars).trim(), approvalCurrency || 'USD');
+                if (cents === null || cents <= 0) { setError(t('household.amountInvalid')); return; }
                 act(api.post('/household/spending-approvals', {
                   amountCents: cents,
+                  currency: approvalCurrency || undefined,
                   reason: approvalForm.reason,
                   bookingId: approvalForm.bookingId || undefined,
                   ownerId: context || undefined,
@@ -1499,7 +1660,7 @@ export default function HouseholdPage() {
               <ul className="space-y-3">
                 {approvals.map((a) => (
                   <li key={a.id} className="rounded-md border border-border p-3">
-                    <p className="text-sm">{a.reason} · {(a.amount_cents / 100).toFixed(2)} {a.currency} · {a.status}</p>
+                    <p className="text-sm">{a.reason} · {formatMinorAmount(a.amount_cents, a.currency)} {a.currency} · {enumLabel(t, 'approvalStatus', a.status, APPROVAL_STATUSES)}</p>
                     {a.status === 'pending' && isOwnerView && (
                       <div className="mt-2 flex gap-2">
                         <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => act(api.post(`/household/spending-approvals/${a.id}/decide`, { decision: 'approved' }))}>
@@ -1536,8 +1697,8 @@ export default function HouseholdPage() {
                 <label className="block text-sm">
                   <span className="text-muted">{t('household.kindLabel')}</span>
                   <select className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={documentForm.kind} onChange={(e) => setDocumentForm((p) => ({ ...p, kind: e.target.value }))}>
-                    {['document', 'receipt', 'visit_summary'].map((k) => (
-                      <option key={k} value={k}>{k}</option>
+                    {DOCUMENT_KINDS.map((k) => (
+                      <option key={k} value={k}>{t(`household.documentKinds.${k}`)}</option>
                     ))}
                   </select>
                 </label>
@@ -1555,11 +1716,19 @@ export default function HouseholdPage() {
                   ))}
                 </select>
               </label>
-              {pickerDelegates.length > 0 && (
+              {documentForm.bookingId && (
+                <div className="mt-3 rounded-md border border-border bg-surface p-3 text-sm">
+                  <p>{t('household.documentBookingRecipientWarning')}</p>
+                  {documentForm.kind === 'visit_summary' && (
+                    <p className="mt-1">{t('household.documentBookingSummaryWarning')}</p>
+                  )}
+                </div>
+              )}
+              {documentTargets.length > 0 && (
                 <div className="mt-3">
                   <p className="text-sm text-muted">{t('household.shareWithLabel')}</p>
                   <div className="mt-1 flex flex-wrap gap-2">
-                    {pickerDelegates.map((d) => (
+                    {documentTargets.map((d) => (
                       <label key={d.id} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm">
                         <input
                           type="checkbox"
@@ -1577,7 +1746,7 @@ export default function HouseholdPage() {
                   </div>
                 </div>
               )}
-              <button type="button" className="mt-4 rounded-md bg-accent px-4 py-2 text-sm text-on-accent" onClick={() => act(api.post('/household/documents', { kind: documentForm.kind, title: documentForm.title, body: documentForm.body, bookingId: documentForm.bookingId || undefined, sharedWithDelegationIds: documentForm.sharedWithDelegationIds, ownerId: context || undefined }), () => setDocumentForm({ kind: 'document', title: '', body: '', bookingId: '', sharedWithDelegationIds: [] }))}>
+              <button type="button" className="mt-4 rounded-md bg-accent px-4 py-2 text-sm text-on-accent" onClick={() => act(api.post('/household/documents', { kind: documentForm.kind, title: documentForm.title, body: documentForm.body, bookingId: documentForm.bookingId || undefined, sharedWithDelegationIds: documentForm.sharedWithDelegationIds.filter((id) => documentTargets.some((d) => d.id === id)), ownerId: context || undefined }), () => setDocumentForm({ kind: 'document', title: '', body: '', bookingId: '', sharedWithDelegationIds: [] }))}>
                 {t('household.addDocument')}
               </button>
             </div>
@@ -1589,17 +1758,17 @@ export default function HouseholdPage() {
                 {documents.map((doc) => (
                   <li key={doc.id} className="rounded-md border border-border p-3">
                     <p className="text-sm font-medium">{doc.title}</p>
-                    <p className="mt-1 text-sm text-muted">{doc.kind}</p>
+                    <p className="mt-1 text-sm text-muted">{enumLabel(t, 'documentKinds', doc.kind, DOCUMENT_KINDS)}</p>
                     {doc.body && <p className="mt-1 text-sm">{doc.body}</p>}
                     {doc.forwardedFrom && <p className="mt-1 text-sm text-muted">{t('household.forwardedFrom')}</p>}
                     {(doc.sharedWithDelegationIds || []).length > 0 && (
                       <p className="mt-1 text-sm text-muted">{t('household.sharedWith', { count: doc.sharedWithDelegationIds.length })}</p>
                     )}
-                    {canUseDocuments && pickerDelegates.length > 0 && (
+                    {canUseDocuments && documentTargets.length > 0 && (
                       <div className="mt-2">
                         <p className="text-sm text-muted">{t('household.forwardTitle')}</p>
                         <div className="mt-1 flex flex-wrap gap-2">
-                          {pickerDelegates.map((d) => (
+                          {documentTargets.map((d) => (
                             <label key={d.id} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm">
                               <input
                                 type="checkbox"
