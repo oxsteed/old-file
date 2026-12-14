@@ -26,7 +26,8 @@ const PARTY_ONLY = Object.freeze([
   'site_access', 'notes',
   // G1R2-B2: timeline event timestamps for parties only. A refund or a
   // change order on someone else's job is not public information.
-  'no_show_at', 'change_order_proposed_at', 'change_order_approved_at',
+  'no_show_at', 'no_show_by', 'no_show_subject_id', 'no_show_reason',
+  'change_order_proposed_at', 'change_order_approved_at',
   'refund_requested_at', 'refund_issued_at',
   // G1R3-B4/B6: the rest of the party timeline. Accepted, started,
   // attendance, completion requested (and its derived auto-confirm
