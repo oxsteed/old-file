@@ -86,6 +86,38 @@ async function cancelJobTransaction({ jobId, actorId, actorKind = 'auto', reason
       // Review P1-131: 'system' is the accepted-job expiry sweep. It never
       // charges a fee, only cancels jobs still in 'accepted', and refuses
       // when a live payment hold exists (an operator must release it first).
+      // G1R3-B2 (D-2117): 'system_posting_expiry' is the planned-need
+      // posting expiry sweep. It only ends an open posting whose
+      // expiry has passed, with no helper assigned and a still
+      // published planned need behind it; anything else is a race the
+      // sweep treats as benign. The live-payment block below applies
+      // exactly as for a customer cancel.
+      const isPostingExpiry = kind === 'system_posting_expiry';
+      if (isPostingExpiry) {
+        const expiresMs = job.expires_at ? Date.parse(job.expires_at) : NaN;
+        if (!['published', 'matched', 'negotiating'].includes(job.status)
+          || job.assigned_helper_id
+          || job.deleted_at
+          || !Number.isFinite(expiresMs)
+          || expiresMs > Date.now()) {
+          throw new AppError('Job posting is no longer expirable', 409, 'state_conflict');
+        }
+        const { rows: needs } = await client.query(
+          `SELECT id FROM planned_needs
+            WHERE published_job_id = $1 AND status = 'published'`,
+          [jobId]
+        );
+        if (!needs.length) {
+          throw new AppError('Job posting is no longer expirable', 409, 'state_conflict');
+        }
+        const { rows: acceptedBids } = await client.query(
+          `SELECT id FROM bids WHERE job_id = $1 AND status = 'accepted'`,
+          [jobId]
+        );
+        if (acceptedBids.length) {
+          throw new AppError('Job posting is no longer expirable', 409, 'state_conflict');
+        }
+      }
       if (kind === 'system') {
         if (job.status !== 'accepted') {
           throw new AppError('Job is no longer awaiting start', 409, 'state_conflict');
@@ -127,13 +159,28 @@ async function cancelJobTransaction({ jobId, actorId, actorKind = 'auto', reason
         }
 
         // Guarded UPDATE: a concurrent cancel wins the row, we see zero rows and 409.
-        const { rows: updated } = await client.query(
-          `UPDATE jobs SET status = 'cancelled', deleted_at = now(), updated_at = now()
-             ${isAdmin ? `, cancellation_reason = $2` : ''}
-           WHERE id = $1 AND status IN ('draft','published','matched','negotiating')
-           RETURNING *`,
-          isAdmin ? [jobId, reason || null] : [jobId]
-        );
+        // A posting expiry keeps the row readable (no deleted_at) with
+        // cancelled_at and the expiry reason recorded, so the owner
+        // keeps the expired-posting surface and its Repost path; a
+        // customer or admin cancel keeps the soft-delete shape.
+        const { rows: updated } = isPostingExpiry
+          ? await client.query(
+            `UPDATE jobs SET status = 'cancelled', cancelled_at = now(),
+                    cancellation_reason = $2, updated_at = now()
+              WHERE id = $1
+                AND status IN ('published','matched','negotiating')
+                AND expires_at IS NOT NULL AND expires_at <= NOW()
+                AND assigned_helper_id IS NULL AND deleted_at IS NULL
+              RETURNING *`,
+            [jobId, reason || 'posting_expired']
+          )
+          : await client.query(
+            `UPDATE jobs SET status = 'cancelled', deleted_at = now(), updated_at = now()
+               ${isAdmin ? `, cancellation_reason = $2` : ''}
+             WHERE id = $1 AND status IN ('draft','published','matched','negotiating')
+             RETURNING *`,
+            isAdmin ? [jobId, reason || null] : [jobId]
+          );
         if (!updated.length) throw new AppError('Job state changed during cancellation', 409, 'state_conflict');
 
         const { rows: rejectedBids } = await client.query(`
@@ -147,7 +194,7 @@ async function cancelJobTransaction({ jobId, actorId, actorKind = 'auto', reason
              SET status = 'cancelled', cancelled_by = $2,
                  cancelled_at = now(), updated_at = now()
            WHERE job_id = $1 AND status NOT IN ('completed','cancelled')
-        `, [jobId, kind]);
+        `, [jobId, isPostingExpiry ? null : kind]);
 
         // G1R2-B1 (D-1984): a planned need that published this job holds
         // real Credit against it. Cancelling the job before a hire

@@ -262,9 +262,18 @@ describeDb('Group 1 checkpoint 6: job status timeline payload (G1-A4)', () => {
     expect(asHelper.accepted_at).toBe('2026-11-02T10:00:00.000Z');
     expect(asHelper.started_at).toBe('2026-11-03T10:00:00.000Z');
     expect(asHelper.completed_at).toBe('2026-11-04T10:00:00.000Z');
-    const asStranger = await getJobAs(jobCompleted.id, stranger);
+    // D-1432: a stranger may read a job only while it is publicly
+    // listed; a completed job is a 404 to them. On the published job
+    // they get the redacted public shape: no private notes and none
+    // of the party timeline timestamps (G1R3-B6).
+    const strangerCompleted = await request(app).get(`/api/jobs/${jobCompleted.id}`).use(as(stranger));
+    expect(strangerCompleted.status).toBe(404);
+    const asStranger = await getJobAs(jobPosted.id, stranger);
     expect(asStranger.private_notes).toBeUndefined();
     expect(asStranger.created_at).toBe('2026-11-01T10:00:00.000Z');
+    expect(asStranger.accepted_at).toBeUndefined();
+    expect(asStranger.started_at).toBeUndefined();
+    expect(asStranger.completion_requested_at).toBeUndefined();
     // Admins keep the moderation read (D-665): private notes are visible
     // to the admin viewer, never to helpers or strangers.
     const asAdmin = await getJobAs(jobCompleted.id, admin, 'admin');

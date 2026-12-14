@@ -2520,6 +2520,10 @@
     "timelineNoShow": "تم الإبلاغ عن عدم الحضور",
     "timelineRefundRequested": "تم طلب استرداد",
     "timelineRefundIssued": "تم إصدار الاسترداد",
+    "timelineAttendanceConfirmed": "تم تأكيد الحضور",
+    "timelineChangeOrderRejected": "تم رفض أمر التغيير",
+    "timelineRescheduled": "تمت إعادة الجدولة",
+    "timelineDisputeOpened": "تم فتح نزاع",
     "timelineCancelled": "ملغاة",
     "warrantyTitle": "الضمان",
     "warrantyMonths": "الضمان (بالأشهر)",
@@ -7508,8 +7512,6 @@
     "menu": {
       "storeScoped": "يدير القائمة المشتركة من لديهم وصول إلى كل الفروع. استخدم قائمة فرعك لتغيير التوفر أو الأسعار فيه."
     },
-    "pastGrantsTitle": "الوصول السابق",
-    "pastGrantsDescription": "الوصول الذي تم إلغاؤه أو تعليقه أو انتهت صلاحيته، مع سبب التغيير.",
     "grantStatus": {
       "active": "نشط",
       "suspended": "معلّق",
