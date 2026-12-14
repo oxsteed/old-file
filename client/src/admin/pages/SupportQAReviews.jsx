@@ -25,6 +25,8 @@ function ReviewCard({ review, onSaved }) {
   // G18-B7: the transcript being scored, loaded on demand through the
   // QA-gated conversation leg.
   const [transcript, setTranscript] = useState(null);
+  const [messagesTotal, setMessagesTotal] = useState(null);
+  const [messagesTruncated, setMessagesTruncated] = useState(false);
   const [reviewHistory, setReviewHistory] = useState([]);
   const [reviewHistoryTotal, setReviewHistoryTotal] = useState(null);
   const [reviewHistoryTruncated, setReviewHistoryTruncated] = useState(false);
@@ -43,12 +45,16 @@ function ReviewCard({ review, onSaved }) {
     try {
       const response = await adminApi.get(`/support/qa/reviews/${review.conversation_id}/conversation`);
       setTranscript(response.data.messages || []);
+      setMessagesTotal(response.data.messagesTotal ?? null);
+      setMessagesTruncated(response.data.messagesTruncated === true);
       setReviewHistory(response.data.reviewHistory || []);
       setReviewHistoryTotal(response.data.reviewHistoryTotal ?? null);
       setReviewHistoryTruncated(response.data.reviewHistoryTruncated === true);
     } catch (error) {
       toast.error(error?.response?.data?.error || t('adminSupportQA.conversationLoadFailed'));
       setTranscript([]);
+      setMessagesTotal(null);
+      setMessagesTruncated(false);
       setReviewHistory([]);
       setReviewHistoryTotal(null);
       setReviewHistoryTruncated(false);
@@ -104,6 +110,14 @@ function ReviewCard({ review, onSaved }) {
         </button>
         {transcriptOpen && (
           <div className="mt-3 max-h-80 space-y-3 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-4">
+            {messagesTruncated && (
+              <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+                {t('adminSupportQA.transcriptTruncated', {
+                  shown: transcript?.length ?? 0,
+                  total: messagesTotal ?? transcript?.length ?? 0,
+                })}
+              </p>
+            )}
             {transcriptLoading ? (
               <p className="text-sm text-gray-500">{t('adminSupportQA.conversationLoading')}</p>
             ) : !transcript || transcript.length === 0 ? (

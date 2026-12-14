@@ -41296,7 +41296,8 @@
     "superAdmin": "Superadministrador",
     "title": "Mensajes de administración",
     "yesterday": "Ayer",
-    "sendFailed": "No se pudo enviar el mensaje. Inténtalo de nuevo."
+    "sendFailed": "No se pudo enviar el mensaje. Inténtalo de nuevo.",
+    "recipientIneligible": "Este administrador no puede abrir la bandeja de entrada de administración, así que no puede recibir mensajes de administración."
   },
   "superAuditLog": {
     "allTypes": "Todos los tipos",
@@ -45215,7 +45216,8 @@
     "toastLoadFailed": "No se pudo cargar la cola de QA",
     "historyTitle": "Historial de revisiones",
     "historyEntry": "Puntuación {{score}} de {{reviewer}} el {{date}}",
-    "historyTruncated": "Mostrando las {{shown}} entradas de historial más recientes de {{total}}. Las entradas más antiguas no se muestran."
+    "historyTruncated": "Mostrando las {{shown}} entradas de historial más recientes de {{total}}. Las entradas más antiguas no se muestran.",
+    "transcriptTruncated": "Mostrando los primeros {{shown}} mensajes de {{total}}. Los mensajes más recientes no se muestran."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planificación de cobertura",

@@ -689,11 +689,22 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
     // USD cents, not reversed).
     await pool.query(`UPDATE feature_flags SET is_enabled = true WHERE key = 'oxsteed_credit_enabled'`);
     await pool.query(`INSERT INTO feature_flags (key, is_enabled) SELECT 'oxsteed_credit_enabled', true WHERE NOT EXISTS (SELECT 1 FROM feature_flags WHERE key = 'oxsteed_credit_enabled')`);
-    mockTransfersRetrieve.mockResolvedValue({ id: 'tr_test1234567890abcdef', amount: 700, currency: 'usd', reversed: false });
+    // D-2115: mark-paid fails closed without a recorded destination, so
+    // the driver carries a recorded connect account and the mock
+    // transfer names it. Unique ids per run: stripe_account_id is
+    // UNIQUE and the shared disposable DB keeps rows from earlier runs.
+    const destinationAccountId = `acct_g9a_${crypto.randomUUID().replace(/-/g, '')}`;
+    await pool.query(
+      `INSERT INTO connect_accounts (user_id, stripe_account_id, payouts_enabled, charges_enabled)
+       VALUES ($1, $2, TRUE, TRUE)`,
+      [driverId, destinationAccountId],
+    );
+    const transferId = `tr_test${crypto.randomUUID().replace(/-/g, '')}`;
+    mockTransfersRetrieve.mockResolvedValue({ id: transferId, amount: 700, currency: 'usd', reversed: false, destination: destinationAccountId });
     const paid = await call(localDelivery.markDriverPayoutPaid, {
       user: { id: payerId, role: 'admin' },
       params: { payoutId: String(payout.id) },
-      body: { paymentReference: 'tr_test1234567890abcdef' },
+      body: { paymentReference: transferId },
     });
     expect(paid.next).not.toHaveBeenCalled();
     expect(paid.res.payload.payout.status).toBe('paid');

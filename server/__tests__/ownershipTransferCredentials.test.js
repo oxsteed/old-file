@@ -33,6 +33,11 @@ function setupRoutes(transferOverrides = {}) {
     [/SET auth_token = NULL/, { rows: [{ id: 21, integration_type: 'slack' }] }],
     [/SELECT id, webhook_url FROM business_webhooks/, { rows: [{ id: 31, webhook_url: 'https://example.com/hook' }] }],
     [/UPDATE business_webhooks/, { rows: [{ secret_last4: 'wxyz' }] }],
+    // Ownership graph: every entity already has a minted public ID, the
+    // former owner's owns link closes, and the successor's is inserted.
+    [/SELECT public_id FROM entity_ids/, (sql, params) => ({ rows: [{ public_id: `OX-X-${params[0]}-${params[1]}` }] })],
+    [/UPDATE entity_links SET valid_to/, { rows: [{ id: 41 }] }],
+    [/INSERT INTO entity_links/, (sql, params) => ({ rows: [{ id: 42, subject_id: params[0], object_id: params[1], relation: params[2] }] })],
     [/UPDATE business_ownership_transfers SET status='declined'/, { rows: [{ ...transfer, status: 'declined' }] }],
     [/UPDATE business_ownership_transfers SET status='completed'/, { rows: [{ ...transfer, status: 'completed' }] }],
   ]);
@@ -66,6 +71,19 @@ describe('ownership transfer credential rotation (D-1436/D-1437, BO-B2)', () => 
     expect(restaurantUpdate[1]).toEqual([BUSINESS_ID, TO_ID]);
     const productionOwnerUpdate = mockQuery.mock.calls.find(([sql]) => /production_owner_id=\$2, production_owner_role='owner'/.test(sql));
     expect(productionOwnerUpdate[1]).toEqual([BUSINESS_ID, TO_ID, FROM_ID]);
+    // Residuals: the brand owner flips only for former-owned brands
+    // whose restaurants all belong to this business, and the
+    // entity_links owns graph moves from former owner to successor.
+    const brandUpdate = mockQuery.mock.calls.find(([sql]) => /UPDATE restaurant_brands/.test(sql));
+    expect(brandUpdate[1]).toEqual([BUSINESS_ID, TO_ID, FROM_ID]);
+    expect(brandUpdate[0]).toContain('business_id IS DISTINCT FROM $1');
+    expect(result.owner_rows_reassigned).toEqual({
+      food_restaurants: 0,
+      production_owners: 0,
+      restaurant_brands: 0,
+      entity_links_closed: 1,
+      entity_links_granted: 1,
+    });
     expect(result.rotated_webhook_secrets).toHaveLength(1);
     expect(result.rotated_webhook_secrets[0]).toEqual(expect.objectContaining({
       webhook_id: '31', webhook_url: 'https://example.com/hook',
@@ -94,5 +112,7 @@ describe('ownership transfer credential rotation (D-1436/D-1437, BO-B2)', () => 
     expect(sqlSeen(/business_webhooks/)).toBe(false);
     expect(sqlSeen(/UPDATE food_restaurants SET owner_user_id/)).toBe(false);
     expect(sqlSeen(/production_owner_role='owner'/)).toBe(false);
+    expect(sqlSeen(/UPDATE restaurant_brands/)).toBe(false);
+    expect(sqlSeen(/entity_links/)).toBe(false);
   });
 });
