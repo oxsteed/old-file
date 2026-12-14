@@ -99,7 +99,7 @@ export default function HelperPayoutTimeline() {
       </form>
       {data.requests.length === 0 ? <p>{c('empty')}</p> : <ol className="helper-payout-timeline-list">
         {data.requests.map((r) => <li key={r.id} data-status={r.status}>
-          <header><strong>{money(r.amountCents, r.currencyCode)}</strong> <span>{c(`status.${r.status}`, { defaultValue: r.status })}</span></header>
+          <header><strong>{money(r.amountCents, r.currencyCode)}</strong> <span>{['pending','processing','completed','paid','failed','cancelled'].includes(r.status) ? c(`status.${r.status}`) : r.status}</span></header>
           <ol className="helper-payout-timeline-steps">
             <li><span>{c('requested')}</span> <time dateTime={r.requestedAt}>{date(r.requestedAt)}</time></li>
             {r.processedAt && <li><span>{c('processed')}</span> <time dateTime={r.processedAt}>{date(r.processedAt)}</time></li>}

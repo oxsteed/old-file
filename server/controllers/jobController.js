@@ -695,6 +695,19 @@ exports.getJob = async (req, res, next) => {
     }
     const result = serializeJob(job, { role });
     result.can_message_job = canMessage;
+    // G4R2-B6: the other party needs the pending self-report to confirm
+    // or reject it; party-only, absent when none is pending.
+    if (role === 'owner' || role === 'helper' || role === 'admin') {
+      try {
+        const { rows: reportRows } = await pool.query(
+          `SELECT id AS report_id, reporter_id, subject_id, reason, created_at
+             FROM job_no_show_reports
+            WHERE job_id = $1 AND status = 'pending'
+            ORDER BY created_at DESC LIMIT 1`, [id]);
+        result.no_show_pending_report = reportRows[0]
+          ? { ...reportRows[0], status: 'pending' } : null;
+      } catch { result.no_show_pending_report = null; }
+    }
     if (role === 'owner' || role === 'admin') {
       const etag = jobEtag(job);
       if (etag) res.set('ETag', etag);
