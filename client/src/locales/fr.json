@@ -12241,6 +12241,7 @@
       "confirmDelete": "Supprimer cette dépense ?",
       "deleteFailed": "Impossible de supprimer la dépense",
       "empty": "Aucune dépense enregistrée. Commencez à suivre les coûts de votre entreprise.",
+      "approvedOnlyNote": "Les totaux comptent uniquement les dépenses approuvées. Les dépenses en attente ou refusées sont listées mais non incluses.",
       "categories": {
         "materials": "Matériaux",
         "labor": "Main-d'œuvre",
@@ -28452,7 +28453,8 @@
       "approved": "Approuvé",
       "declined": "Refusé",
       "expired": "Expiré",
-      "converted": "Converti"
+      "converted": "Converti",
+      "declinedInternally": "Refusée en interne"
     },
     "form": {
       "clientName": "Nom du client",
@@ -52108,9 +52110,11 @@
         "in_progress": "En cours de configuration",
         "ready_to_publish": "Prêt à publier",
         "live": "En ligne",
+        "live_with_blockers": "En ligne, mais pas encore réservable",
         "hidden": "Masqué par la vérification OxSteed"
       },
       "hiddenReason": "Motif",
+      "blockersNote": "Votre page est publiée, mais les clients ne peuvent pas réserver tant que les points ci-dessous ne sont pas corrigés. Mettre un service en pause ne dépublie pas votre page.",
       "optional": "(facultatif)",
       "verificationTitle": "Liste de vérification de l’entreprise",
       "check": {
@@ -52231,7 +52235,8 @@
         "offboarded": "A quitté l’équipe",
         "swap_approved": "Échange de poste approuvé",
         "ownership_transferred": "Propriété transférée",
-        "deputy_designated": "Adjoint désigné"
+        "deputy_designated": "Adjoint désigné",
+        "deputy_ended": "Adjoint terminé"
       },
       "repeatTitle": "Clients réguliers",
       "repeatNone": "Aucun client n’a encore deux visites terminées.",
@@ -52496,11 +52501,15 @@
       "moveWork": "Transférer",
       "moved": "{{visits}} visites et {{tasks}} tâches transférées ; {{skipped}} laissées en place.",
       "departed": "Anciens membres de l'équipe",
-      "departedHelp": "Les anciens membres gardent un accès en lecture seule à leurs heures et visites pendant au moins {{years}} ans. Leur accès à l'entreprise prend fin à leur départ.",
+      "departedHelp": "Les anciens membres gardent un accès en lecture seule à leurs heures et visites pendant {{years}} ans par défaut. Vous pouvez raccourcir ce délai ou y mettre fin maintenant. Leur accès à l’entreprise prend fin à leur départ.",
       "left": "parti le",
       "accessUntil": "dossiers jusqu'au",
       "records": "{{entries}} pointages, {{visits}} visites",
       "extendAccess": "Prolonger l'accès",
+      "setAccess": "Définir la fin d’accès",
+      "revokeAccess": "Révoquer l’accès maintenant",
+      "revokeConfirm": "Mettre fin maintenant à l’accès de cet ancien membre à ses dossiers ? Ses dossiers restent conservés.",
+      "accessRevoked": "Accès terminé",
       "closure": "Liste de fermeture",
       "closureHelp": "Avant de fermer, terminez ou transmettez le travail en cours, réglez les sommes dues et gardez une copie de vos dossiers.",
       "closureItem": {
@@ -52555,6 +52564,7 @@
       "person": "Membre de l'équipe",
       "acceptedValue": "Valeur acceptée",
       "topReasons": "Principaux motifs de refus",
+      "internalDeclined": "Refusées en interne (non envoyées)",
       "utilization": "Taux d'occupation",
       "utilizationSummary": "{{booked}} des {{scheduled}} heures planifiées ont servi aux visites ({{rate}}).",
       "scheduled": "Heures planifiées",
@@ -55487,6 +55497,7 @@
     "title": "Visibilité du profil",
     "hiddenNotice": "OxSteed a masqué ce profil des annonces publiques. Vous pouvez contester la restriction ci-dessous.",
     "hiddenReason": "Motif indiqué : {{reason}}.",
+    "blockersNote": "Votre page est publiée, mais les clients ne peuvent pas réserver tant que les points ci-dessous ne sont pas corrigés. Mettre un service en pause ne dépublie pas votre page.",
     "notHiddenNotice": "Ce profil n'est plus soumis à une restriction administrative de visibilité.",
     "appealButton": "Contester cette restriction",
     "messageLabel": "Pourquoi la restriction devrait-elle être supprimée ?",

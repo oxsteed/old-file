@@ -12241,6 +12241,7 @@
       "confirmDelete": "Delete this expense?",
       "deleteFailed": "Failed to delete expense",
       "empty": "No expenses recorded yet. Start tracking your business costs.",
+      "approvedOnlyNote": "Totals count approved expenses only. Pending or rejected expenses are listed but not included.",
       "categories": {
         "materials": "Materials",
         "labor": "Labor",
@@ -28452,7 +28453,8 @@
       "approved": "Approved",
       "declined": "Declined",
       "expired": "Expired",
-      "converted": "Converted"
+      "converted": "Converted",
+      "declinedInternally": "Declined internally"
     },
     "form": {
       "clientName": "Client Name",
@@ -52108,9 +52110,11 @@
         "in_progress": "Setting up",
         "ready_to_publish": "Ready to publish",
         "live": "Live",
+        "live_with_blockers": "Live, but not bookable yet",
         "hidden": "Hidden by OxSteed review"
       },
       "hiddenReason": "Reason",
+      "blockersNote": "Your page is published, but customers cannot book until the items below are fixed. Pausing a service does not unpublish your page.",
       "optional": "(optional)",
       "verificationTitle": "Business verification checklist",
       "check": {
@@ -52231,7 +52235,8 @@
         "offboarded": "Left the team",
         "swap_approved": "Shift swap approved",
         "ownership_transferred": "Ownership transferred",
-        "deputy_designated": "Deputy designated"
+        "deputy_designated": "Deputy designated",
+        "deputy_ended": "Deputy ended"
       },
       "repeatTitle": "Repeat customers",
       "repeatNone": "No customer has two completed visits yet.",
@@ -52496,11 +52501,15 @@
       "moveWork": "Move work",
       "moved": "Moved {{visits}} visits and {{tasks}} tasks; {{skipped}} left in place.",
       "departed": "Former team members",
-      "departedHelp": "Former team members keep read-only access to their own hours and visits for at least {{years}} years. Their business access ends when they leave.",
+      "departedHelp": "Former team members keep read-only access to their own hours and visits for {{years}} years by default. You can shorten that time or end it now. Their business access ends when they leave.",
       "left": "left",
       "accessUntil": "records until",
       "records": "{{entries}} time entries, {{visits}} visits",
       "extendAccess": "Extend access",
+      "setAccess": "Set access end",
+      "revokeAccess": "Revoke access now",
+      "revokeConfirm": "End this former member’s record access now? Their records stay saved.",
+      "accessRevoked": "Access ended",
       "closure": "Closure checklist",
       "closureHelp": "Before closing, finish or hand off open work, settle money owed and keep a copy of your records.",
       "closureItem": {
@@ -52555,6 +52564,7 @@
       "person": "Team member",
       "acceptedValue": "Accepted value",
       "topReasons": "Top decline reasons",
+      "internalDeclined": "Declined internally (not sent)",
       "utilization": "Utilization",
       "utilizationSummary": "{{booked}} of {{scheduled}} scheduled hours were spent on visits ({{rate}}).",
       "scheduled": "Scheduled hours",
@@ -55487,6 +55497,7 @@
     "title": "Profile visibility",
     "hiddenNotice": "OxSteed has hidden this profile from public listings. You can appeal the hold below.",
     "hiddenReason": "Reason given: {{reason}}.",
+    "blockersNote": "Your page is published, but customers cannot book until the items below are fixed. Pausing a service does not unpublish your page.",
     "notHiddenNotice": "This profile is no longer under an admin visibility hold.",
     "appealButton": "Appeal this hold",
     "messageLabel": "Why should the hold be removed?",

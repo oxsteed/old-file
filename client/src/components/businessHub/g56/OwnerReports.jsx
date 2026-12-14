@@ -30,6 +30,7 @@ function Quotes({ base }) {
             <span className="g56-badge">{p.tr('expired')}: {p.data.totals.expired}</span>
             <span className="g56-badge">{p.tr('waiting')}: {p.data.totals.waiting}</span>
             <span className="g56-badge">{p.tr('avgAccepted')}: {p.data.average_accepted_cents == null ? '—' : money(p.data.average_accepted_cents)}</span>
+            {p.data.totals.internal_declined > 0 && <span className="g56-badge">{p.tr('internalDeclined')}: {p.data.totals.internal_declined}</span>}
           </div>
           {p.data.by_person.length > 0 && (
             <table className="g56-table">

@@ -72,7 +72,9 @@ export function ExpenseTracker({ businessId }) {
     setShowForm(true);
   };
 
-  const totalAmount = expenses.reduce((s, e) => s + (e.amount_cents || 0), 0);
+  // D-2159 (G5R-B6): the summary is approved-only server-side; the total
+  // card sums that, not the listed rows of every approval status.
+  const totalAmount = summary.reduce((s, e) => s + (Number(e.total_cents) || 0), 0);
 
   return (
     <div style={{ padding: '1.5rem' }}>
@@ -86,6 +88,7 @@ export function ExpenseTracker({ businessId }) {
         </button>
       </div>
 
+      <p style={{ fontSize: '0.8rem', color: 'var(--muted-text)', margin: '0 0 1rem' }}>{t('businessHub.expenseTracker.approvedOnlyNote')}</p>
       {/* Summary cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
         <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '0.75rem', padding: '1rem' }}>

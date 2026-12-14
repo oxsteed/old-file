@@ -12542,6 +12542,7 @@
       "confirmDelete": "Efase depans sa a?",
       "deleteFailed": "Echwe pou efase depans lan",
       "empty": "Pa gen depans anrejistre toujou. Kòmanse swiv pri biznis ou yo.",
+      "approvedOnlyNote": "Total yo konte sèlman depans ki apwouve. Depans k ap tann oswa refize parèt nan lis la, men yo pa ladan l.",
       "categories": {
         "materials": "Materyèl",
         "labor": "Travay",
@@ -28452,7 +28453,8 @@
       "approved": "Apwouve",
       "declined": "Rejte",
       "expired": "Ekspire",
-      "converted": "Konvèti"
+      "converted": "Konvèti",
+      "declinedInternally": "Refize anndan"
     },
     "form": {
       "clientName": "Non kliyan",
@@ -52108,9 +52110,11 @@
         "in_progress": "Ap prepare",
         "ready_to_publish": "Pare pou pibliye",
         "live": "An liy",
+        "live_with_blockers": "An liy, men yo poko ka rezève",
         "hidden": "OxSteed kache l pandan revizyon"
       },
       "hiddenReason": "Rezon",
+      "blockersNote": "Paj ou a pibliye, men kliyan yo pa ka rezève jiskaske w korije sa ki anba yo. Mete yon sèvis an poz pa retire paj ou a.",
       "optional": "(opsyonèl)",
       "verificationTitle": "Lis verifikasyon biznis",
       "check": {
@@ -52231,7 +52235,8 @@
         "offboarded": "Kite ekip la",
         "swap_approved": "Chanjman ekip apwouve",
         "ownership_transferred": "Pwopriyete transfere",
-        "deputy_designated": "Ranplasan deziyen"
+        "deputy_designated": "Ranplasan deziyen",
+        "deputy_ended": "Ranplasan fini"
       },
       "repeatTitle": "Kliyan ki retounen",
       "repeatNone": "Poko gen kliyan ki gen de vizit fini.",
@@ -52496,11 +52501,15 @@
       "moveWork": "Deplase travay",
       "moved": "Deplase {{visits}} vizit ak {{tasks}} travay; {{skipped}} rete.",
       "departed": "Ansyen manm ekip",
-      "departedHelp": "Ansyen manm yo kenbe aksè lekti sèlman nan pwòp èdtan ak vizit yo pou omwen {{years}} an. Aksè yo nan biznis la fini lè yo kite.",
+      "departedHelp": "Ansyen manm yo kenbe aksè lekti sèlman nan èdtan ak vizit yo pandan {{years}} an pa defo. Ou ka diminye tan sa a oswa fini l kounye a. Aksè yo nan biznis la fini lè yo ale.",
       "left": "kite",
       "accessUntil": "dosye jiska",
       "records": "{{entries}} antre lè, {{visits}} vizit",
       "extendAccess": "Pwolonje aksè",
+      "setAccess": "Mete dat aksè a fini",
+      "revokeAccess": "Retire aksè a kounye a",
+      "revokeConfirm": "Èske w vle fini aksè ansyen manm sa a nan dosye li kounye a? Dosye li yo ap rete sove.",
+      "accessRevoked": "Aksè fini",
       "closure": "Lis pou fèmen",
       "closureHelp": "Anvan ou fèmen, fini oswa remèt travay ouvè yo, regle lajan ou dwe epi kenbe yon kopi dosye ou.",
       "closureItem": {
@@ -52555,6 +52564,7 @@
       "person": "Manm ekip",
       "acceptedValue": "Valè aksepte",
       "topReasons": "Rezon refi ki pi komen",
+      "internalDeclined": "Refize anndan (pa voye)",
       "utilization": "Itilizasyon",
       "utilizationSummary": "{{booked}} sou {{scheduled}} èdtan pwograme te pase nan vizit ({{rate}}).",
       "scheduled": "Èdtan pwograme",
@@ -55487,6 +55497,7 @@
     "title": "Vizibilite pwofil",
     "hiddenNotice": "OxSteed kache pwofil sa a nan lis piblik yo. Ou ka fè apèl kont restriksyon an anba a.",
     "hiddenReason": "Rezon yo bay: {{reason}}.",
+    "blockersNote": "Paj ou a pibliye, men kliyan yo pa ka rezève jiskaske w korije sa ki anba yo. Mete yon sèvis an poz pa retire paj ou a.",
     "notHiddenNotice": "Pwofil sa a pa anba restriksyon administratè sou vizibilite ankò.",
     "appealButton": "Fè apèl kont restriksyon sa a",
     "messageLabel": "Poukisa yo ta dwe retire restriksyon an?",

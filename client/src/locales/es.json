@@ -12241,6 +12241,7 @@
       "confirmDelete": "¿Eliminar este gasto?",
       "deleteFailed": "No se pudo eliminar el gasto",
       "empty": "Aún no hay gastos registrados. Empieza a llevar el control de los costos del negocio.",
+      "approvedOnlyNote": "Los totales cuentan solo gastos aprobados. Los gastos pendientes o rechazados aparecen en la lista, pero no se incluyen.",
       "categories": {
         "materials": "Materiales",
         "labor": "Mano de obra",
@@ -28452,7 +28453,8 @@
       "approved": "Aprobada",
       "declined": "Rechazada",
       "expired": "Caducada",
-      "converted": "Convertida"
+      "converted": "Convertida",
+      "declinedInternally": "Rechazada internamente"
     },
     "form": {
       "clientName": "Nombre del cliente",
@@ -52108,9 +52110,11 @@
         "in_progress": "En configuración",
         "ready_to_publish": "Listo para publicar",
         "live": "Publicado",
+        "live_with_blockers": "Publicado, pero aún no se puede reservar",
         "hidden": "Oculto por revisión de OxSteed"
       },
       "hiddenReason": "Motivo",
+      "blockersNote": "Tu página está publicada, pero los clientes no pueden reservar hasta corregir lo siguiente. Pausar un servicio no despublica tu página.",
       "optional": "(opcional)",
       "verificationTitle": "Lista de verificación del negocio",
       "check": {
@@ -52231,7 +52235,8 @@
         "offboarded": "Dejó el equipo",
         "swap_approved": "Cambio de turno aprobado",
         "ownership_transferred": "Propiedad transferida",
-        "deputy_designated": "Suplente designado"
+        "deputy_designated": "Suplente designado",
+        "deputy_ended": "Suplente finalizado"
       },
       "repeatTitle": "Clientes recurrentes",
       "repeatNone": "Ningún cliente tiene dos visitas completadas todavía.",
@@ -52496,11 +52501,15 @@
       "moveWork": "Mover trabajo",
       "moved": "Se movieron {{visits}} visitas y {{tasks}} tareas; {{skipped}} sin mover.",
       "departed": "Exmiembros del equipo",
-      "departedHelp": "Los exmiembros conservan acceso de solo lectura a sus horas y visitas durante al menos {{years}} años. Su acceso al negocio termina al irse.",
+      "departedHelp": "Los exmiembros conservan acceso de solo lectura a sus horas y visitas por {{years}} años de forma predeterminada. Puedes acortar ese tiempo o terminarlo ahora. Su acceso al negocio termina al salir.",
       "left": "salió",
       "accessUntil": "registros hasta",
       "records": "{{entries}} registros de horas, {{visits}} visitas",
       "extendAccess": "Extender acceso",
+      "setAccess": "Fijar fin del acceso",
+      "revokeAccess": "Revocar acceso ahora",
+      "revokeConfirm": "¿Terminar ahora el acceso de este exmiembro a sus registros? Sus registros se conservan.",
+      "accessRevoked": "Acceso terminado",
       "closure": "Lista para cerrar el negocio",
       "closureHelp": "Antes de cerrar, termina o entrega el trabajo pendiente, salda lo adeudado y guarda una copia de tus registros.",
       "closureItem": {
@@ -52555,6 +52564,7 @@
       "person": "Miembro del equipo",
       "acceptedValue": "Valor aceptado",
       "topReasons": "Principales motivos de rechazo",
+      "internalDeclined": "Rechazadas internamente (sin enviar)",
       "utilization": "Utilización",
       "utilizationSummary": "{{booked}} de {{scheduled}} horas programadas se dedicaron a visitas ({{rate}}).",
       "scheduled": "Horas programadas",
@@ -55487,6 +55497,7 @@
     "title": "Visibilidad del perfil",
     "hiddenNotice": "OxSteed ha ocultado este perfil de los listados públicos. Puedes apelar la restricción a continuación.",
     "hiddenReason": "Motivo indicado: {{reason}}.",
+    "blockersNote": "Tu página está publicada, pero los clientes no pueden reservar hasta corregir lo siguiente. Pausar un servicio no despublica tu página.",
     "notHiddenNotice": "Este perfil ya no tiene una restricción administrativa de visibilidad.",
     "appealButton": "Apelar esta restricción",
     "messageLabel": "¿Por qué debería eliminarse la restricción?",
