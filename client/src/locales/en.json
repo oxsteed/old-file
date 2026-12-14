@@ -45351,7 +45351,7 @@
     "openCount": "{{count}} open",
     "closedCount": "{{count}} closed",
     "warningsTitle": "Read before changing anything",
-    "warnNoExemptions": "There are no exemptions. Admins and super-admins in a closed country are blocked too, including this page.",
+    "warnNoExemptions": "Admins and super-admins in a closed country are blocked too, including this page. Only the health check and signed provider webhooks are exempt.",
     "warnRecovery": "If you close the country you are in, you lock yourself out. Recovery then needs direct server access to change the database.",
     "warnTravel": "People from open countries who travel to, or live in, a closed country are blocked while they are there. This includes diaspora members visiting family.",
     "warnVpn": "Country is detected from the network edge. A VPN can make a visitor appear to be in another country, so this is an availability control, not proof of where someone is.",
@@ -45382,7 +45382,7 @@
     "confirmOpenTitle": "Open this country?",
     "confirmCloseTitle": "Close this country?",
     "confirmOpenBody": "Everyone in {{name}} ({{code}}) will be able to reach OxSteed, including sign-in, bookings, and payments. Make sure OxSteed is ready to operate there.",
-    "confirmCloseBody": "Everyone in {{name}} ({{code}}) will be blocked from OxSteed immediately, including admins, signed-in users, and provider webhooks sent from that country.",
+    "confirmCloseBody": "Everyone in {{name}} ({{code}}) will be blocked from OxSteed immediately, including admins and signed-in users. Signed provider webhooks from that country will still be delivered and signature-checked.",
     "reasonLabel": "Reason (required)",
     "reasonPlaceholder": "Why is this country being opened or closed?",
     "updated": "{{name}} updated."

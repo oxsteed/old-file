@@ -45351,7 +45351,7 @@
     "openCount": "{{count}} ouverts",
     "closedCount": "{{count}} fermés",
     "warningsTitle": "À lire avant tout changement",
-    "warnNoExemptions": "Il n'y a aucune exemption. Les administrateurs et super-administrateurs dans un pays fermé sont bloqués aussi, y compris sur cette page.",
+    "warnNoExemptions": "Les administrateurs et super-administrateurs dans un pays fermé sont bloqués aussi, y compris sur cette page. Seuls le contrôle de santé et les webhooks signés des fournisseurs sont exemptés.",
     "warnRecovery": "Si vous fermez le pays où vous vous trouvez, vous vous bloquez vous-même. La récupération exigera alors un accès direct au serveur pour modifier la base de données.",
     "warnTravel": "Les personnes des pays ouverts qui voyagent dans un pays fermé, ou y vivent, sont bloquées pendant leur séjour. Cela inclut les membres de la diaspora en visite familiale.",
     "warnVpn": "Le pays est détecté au niveau du réseau. Un VPN peut faire croire qu'un visiteur est dans un autre pays : c'est un contrôle de disponibilité, pas une preuve du lieu où se trouve quelqu'un.",
@@ -45382,7 +45382,7 @@
     "confirmOpenTitle": "Ouvrir ce pays ?",
     "confirmCloseTitle": "Fermer ce pays ?",
     "confirmOpenBody": "Tout le monde dans {{name}} ({{code}}) pourra accéder à OxSteed, y compris la connexion, les réservations et les paiements. Assurez-vous qu'OxSteed est prêt à y opérer.",
-    "confirmCloseBody": "Tout le monde dans {{name}} ({{code}}) sera bloqué d'OxSteed immédiatement, y compris les administrateurs, les utilisateurs connectés et les webhooks de fournisseurs envoyés depuis ce pays.",
+    "confirmCloseBody": "Tout le monde dans {{name}} ({{code}}) sera bloqué d'OxSteed immédiatement, y compris les administrateurs et les utilisateurs connectés. Les webhooks signés des fournisseurs depuis ce pays continueront d'être livrés et vérifiés.",
     "reasonLabel": "Motif (obligatoire)",
     "reasonPlaceholder": "Pourquoi ce pays est-il ouvert ou fermé ?",
     "updated": "{{name}} mis à jour."

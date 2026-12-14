@@ -332,8 +332,10 @@ app.use(cors({
 
 // ── COUNTRY ALLOWLIST GATE (item 28, Emile 2026-12-13) ───────
 // Only admin-opened countries (US + HT seeded) may reach OxSteed; every
-// other country is blocked for everyone, admins included, with no
-// exemptions beyond GET/HEAD /health and /api/health. Mounted before
+// other country is blocked for everyone, admins included. Exemptions:
+// GET/HEAD /health and /api/health, plus signed provider webhook routes
+// (Emile 2026-12-13 option 1; handlers verify signatures and fail
+// closed). Mounted before
 // webhooks, rate limiters, auth, and all routes so nothing slips past.
 // Fails open when the CF-IPCountry edge header is absent/invalid/unknown
 // (local/dev/direct origin) or the allowlist is unreadable with no cached

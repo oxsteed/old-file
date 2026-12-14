@@ -2,12 +2,14 @@
 
 // Item 28 (Emile, 2026-12-13): country allowlist gate. Mounted early in
 // server/index.js, before webhooks, rate limiters, auth, and every route.
-// NO exemptions: admins, auth, admin pages, static assets, provider
-// webhooks, and socket handshakes are all blocked from a closed country.
-// The sole exemption is the yes/no health surface (GET/HEAD /health and
-// /api/health) so load balancers and uptime monitors keep working; those
-// responses carry status only. /ready, /api/version, and deep health are
-// NOT exempt.
+// Admins, auth, admin pages, static assets, and socket handshakes are
+// all blocked from a closed country. Two exemptions (Emile, 2026-12-13
+// 19:02, option 1): the yes/no health surface (GET/HEAD /health and
+// /api/health, status only) and signed provider webhook routes, whose
+// handlers verify the provider signature before trusting the payload,
+// so a closed-country provider can still deliver while unsigned or
+// bad-signature traffic is rejected by the handler itself. /ready,
+// /api/version, and deep health are NOT exempt.
 //
 // Fail-open inputs (see countryAccessService, D-2107): absent or invalid
 // CF-IPCountry header, or an unreadable allowlist with no cached copy.
@@ -23,6 +25,47 @@ const { verifyOriginSecret } = require('./originLock');
 const logger = require('../utils/logger');
 
 const HEALTH_PATHS = { '/health': true, '/api/health': true };
+
+// Signed provider webhook routes exempt from the country block (Emile,
+// 2026-12-13 19:02, option 1). Every route listed here was verified
+// firsthand to check a provider signature (or timing-safe shared token)
+// before acting on the payload, and to fail closed when its secret is
+// unconfigured. POST only; exact paths, no prefix exemptions, so a
+// user route can never ride in under a webhook prefix. The gate does
+// not verify signatures itself: it lets the request reach the handler,
+// which rejects unsigned or bad-signature deliveries.
+// NOT exempt: POST /api/activity/age-verification/callback/:provider.
+// No real age provider is registered and signature verification rests
+// on a future adapter contract, so it stays blocked until a provider
+// with verified signature checks is registered and re-audited.
+const SIGNED_WEBHOOK_PATHS = new Set([
+  '/api/webhooks/stripe',
+  '/api/webhooks/stripe/connect',
+  '/api/webhooks/didit',
+  '/api/webhooks/resend',
+  '/api/careers/webhooks/checkr',
+  '/api/careers/webhooks/eor',
+  '/api/careers/webhooks/stripe',
+  '/api/verification/webhooks/checkr',
+  '/api/verification/webhooks/identity',
+  '/api/didit/webhook',
+  '/api/delivery/webhooks/phone-relay',
+]);
+
+// Parameterized signed webhook routes, one path segment per parameter.
+const SIGNED_WEBHOOK_PATTERNS = [
+  /^\/api\/support\/webhooks\/(?:email|sms|phone|social)$/,
+  /^\/api\/restaurant-marketplaces\/[^/]+\/webhook$/,
+  /^\/api\/delivery\/webhooks\/telematics\/[^/]+$/,
+  /^\/api\/partners\/[^/]+\/postback$/,
+];
+
+function isSignedWebhookRequest(req) {
+  if (req.method !== 'POST') return false;
+  const path = String(req.path || '').replace(/\/+$/, '') || '/';
+  if (SIGNED_WEBHOOK_PATHS.has(path)) return true;
+  return SIGNED_WEBHOOK_PATTERNS.some((pattern) => pattern.test(path));
+}
 
 // Server-rendered copy for the blocked page. This cannot come from the
 // client locale catalogs: the page must render with zero asset requests
@@ -144,7 +187,7 @@ function wantsJson(req) {
 function createCountryAccessGate(service = defaultService) {
   return async function countryAccessGate(req, res, next) {
     try {
-      if (isHealthRequest(req)) return next();
+      if (isHealthRequest(req) || isSignedWebhookRequest(req)) return next();
       const signal = service.countrySignalFromHeaders(req);
       if (await service.isCountrySignalOpen(signal)) return next();
       const countryCode = signal.code;
@@ -206,4 +249,5 @@ module.exports = {
   pickLocale,
   blockedHtml,
   isHealthRequest,
+  isSignedWebhookRequest,
 };

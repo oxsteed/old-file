@@ -45351,7 +45351,7 @@
     "openCount": "{{count}} abiertos",
     "closedCount": "{{count}} cerrados",
     "warningsTitle": "Lee esto antes de cambiar nada",
-    "warnNoExemptions": "No hay excepciones. Los administradores y superadministradores en un país cerrado también quedan bloqueados, incluida esta página.",
+    "warnNoExemptions": "Los administradores y superadministradores en un país cerrado también quedan bloqueados, incluida esta página. Solo están exentos la comprobación de estado y los webhooks firmados de proveedores.",
     "warnRecovery": "Si cierras el país en el que estás, te bloqueas a ti mismo. La recuperación requerirá acceso directo al servidor para cambiar la base de datos.",
     "warnTravel": "Las personas de países abiertos que viajan a un país cerrado, o viven en él, quedan bloqueadas mientras estén allí. Esto incluye a miembros de la diáspora que visitan a su familia.",
     "warnVpn": "El país se detecta desde el borde de la red. Una VPN puede hacer que un visitante parezca estar en otro país, así que esto es un control de disponibilidad, no una prueba de dónde está alguien.",
@@ -45382,7 +45382,7 @@
     "confirmOpenTitle": "¿Abrir este país?",
     "confirmCloseTitle": "¿Cerrar este país?",
     "confirmOpenBody": "Todas las personas en {{name}} ({{code}}) podrán acceder a OxSteed, incluido el inicio de sesión, las reservas y los pagos. Asegúrate de que OxSteed está listo para operar allí.",
-    "confirmCloseBody": "Todas las personas en {{name}} ({{code}}) quedarán bloqueadas de OxSteed de inmediato, incluidos administradores, usuarios con sesión iniciada y webhooks de proveedores enviados desde ese país.",
+    "confirmCloseBody": "Todas las personas en {{name}} ({{code}}) quedarán bloqueadas de OxSteed de inmediato, incluidos administradores y usuarios con sesión iniciada. Los webhooks firmados de proveedores desde ese país seguirán entregándose y verificándose.",
     "reasonLabel": "Motivo (obligatorio)",
     "reasonPlaceholder": "¿Por qué se abre o se cierra este país?",
     "updated": "{{name}} actualizado."
