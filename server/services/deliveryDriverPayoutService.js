@@ -13,7 +13,6 @@
 
 const pool = require('../db');
 const AppError = require('../utils/appError');
-const logger = require('../utils/logger');
 const { assertCreditRailEnabled } = require('./oxsteedCreditService');
 
 // G9-B8 (D-745): a Stripe transfer id is the only reference that counts
@@ -23,13 +22,17 @@ const { assertCreditRailEnabled } = require('./oxsteedCreditService');
 // not verification, and is refused. ADMIN-B4 narrows the old limit: one
 // transfer reference can now pay exactly one payout (application
 // pre-check plus a unique partial index, migration 20261211181000), and
-// when the driver has a recorded Stripe destination (connect_accounts),
-// the transfer's destination must match it and is snapshotted on the
-// payout row. Remaining limit, stated plainly: a driver with no recorded
-// connect account cannot be destination-matched, so for that driver a
-// same-amount transfer to the wrong account would still pass; mark-paid
-// is not blocked on missing onboarding data (never invented here), the
-// gap is logged, and recording the destination at onboarding closes it.
+// the transfer's destination must match the driver's recorded Stripe
+// destination (connect_accounts), snapshotted on the payout row.
+// D-2115 (ADMIN-B4 completion): a driver with no recorded connect
+// account now fails closed instead of passing match-if-known, because a
+// same-amount transfer to the wrong account is indistinguishable from
+// the right one without a recorded destination. The tradeoff: a payout
+// already sent by Stripe transfer to an unrecorded account cannot be
+// marked paid until that account is recorded for the driver (helper
+// Stripe onboarding writes connect_accounts); a driver paid outside
+// Stripe still closes through the external-evidence path below. No
+// destination is ever invented here.
 const TRANSFER_ID_RE = /^tr_[A-Za-z0-9]+$/;
 
 function defaultStripeClient() {
@@ -73,10 +76,14 @@ async function verifyDriverPayoutTransfer({ stripeClient, reference, payout, exp
   if (String(transfer.currency || '').toUpperCase() !== 'USD') {
     fail('The Stripe transfer currency does not match this payout', 'driver_payout_reference_currency_mismatch', 409);
   }
-  // ADMIN-B4 match-if-known: only enforced when a destination is recorded
-  // for this driver; a missing transfer destination then also mismatches.
-  if (expectedDestinationAccountId
-    && transferDestinationId(transfer) !== String(expectedDestinationAccountId)) {
+  // ADMIN-B4 / D-2115: destination verification is mandatory. No
+  // recorded destination means the transfer cannot be proven to have
+  // reached this driver, so it fails closed; a missing transfer
+  // destination likewise mismatches a recorded one.
+  if (!expectedDestinationAccountId) {
+    fail('This driver has no recorded Stripe payout account, so the transfer destination cannot be verified. Record the driver payout account first, or close a non-Stripe payment through external evidence.', 'driver_payout_destination_unknown', 409);
+  }
+  if (transferDestinationId(transfer) !== String(expectedDestinationAccountId)) {
     fail('The Stripe transfer destination does not match this driver payout account', 'driver_payout_destination_mismatch', 409);
   }
   return transfer;
@@ -230,9 +237,10 @@ async function markPayoutPaid(client, payoutId, payerUserId, paymentReference, n
     fail('This payment reference already paid another driver payout', 'driver_payout_reference_reused', 409);
   }
   await assertCreditRailEnabled(client);
-  // ADMIN-B4 destination match-if-known: resolve the driver's recorded
-  // Stripe destination; never invent one. No recorded account means the
-  // destination leg cannot run (logged below), not a blocked mark-paid.
+  // ADMIN-B4 / D-2115: resolve the driver's recorded Stripe
+  // destination; never invent one. No recorded account fails closed
+  // before Stripe is consulted, so an unverifiable transfer can never
+  // close the payout.
   const { rows: [connectAccount] } = await client.query(
     `SELECT stripe_account_id FROM connect_accounts WHERE user_id = $1 LIMIT 1`,
     [payout.driver_user_id]
@@ -240,21 +248,17 @@ async function markPayoutPaid(client, payoutId, payerUserId, paymentReference, n
   const recordedDestination = connectAccount?.stripe_account_id
     ? String(connectAccount.stripe_account_id)
     : null;
-  const transfer = await verifyDriverPayoutTransfer({
+  if (!recordedDestination) {
+    fail('This driver has no recorded Stripe payout account, so the transfer destination cannot be verified. Record the driver payout account first, or close a non-Stripe payment through external evidence.', 'driver_payout_destination_unknown', 409);
+  }
+  await verifyDriverPayoutTransfer({
     stripeClient: deps.stripe,
     reference,
     payout,
     expectedDestinationAccountId: recordedDestination,
   });
-  if (!recordedDestination) {
-    logger.warn('driver payout mark-paid without a recorded Stripe destination; destination match skipped', {
-      payoutId: String(payoutId),
-      driverUserId: payout.driver_user_id ? String(payout.driver_user_id) : null,
-    });
-  }
-  // Snapshot where the money actually went: the matched recorded account,
-  // or the transfer's own destination when none was recorded.
-  const destinationSnapshot = recordedDestination || transferDestinationId(transfer);
+  // Snapshot where the money actually went: the matched recorded account.
+  const destinationSnapshot = recordedDestination;
   let updated;
   try {
     ({ rows: [updated] } = await client.query(
@@ -410,15 +414,23 @@ async function getPendingEvidence(client, payoutId) {
 // Attestation is the close: only here does the payout flip to paid,
 // with the external reference as its payment_reference (so the unique
 // reference index covers this path too) and the recorder as the payer.
-// The attestor may be the approver: the two-person rule that matters
-// is recorder versus attestor, and the approver was already separated
-// from the recorder at record time.
+// The attestor may be the approver: the separations that matter are
+// recorder versus attestor and recorder versus the current approver,
+// both re-checked here (ADMIN-NEW-1).
 async function attestExternalEvidence(client, payoutId, attestorUserId) {
   const payout = await getPayout(client, payoutId, { lock: true });
   assertApprovedForEvidence(payout);
   const evidence = await getPendingEvidence(client, payoutId);
   if (String(evidence.recorded_by_user_id) === String(attestorUserId)) {
     fail('The operator who recorded this evidence cannot attest it; a second operator must attest', 'driver_payout_evidence_self_attestation', 403);
+  }
+  // ADMIN-NEW-1: re-check recorder against the CURRENT approver, not
+  // only the approver at record time. An amount adjustment resets
+  // approval (and now withdraws pending evidence), but legacy pending
+  // evidence recorded before that fix, or any approval change since
+  // recording, must not let recorder and approver be the same person.
+  if (String(evidence.recorded_by_user_id) === String(payout.approved_by_user_id)) {
+    fail('The operator who recorded this evidence is now the approving operator, so it cannot be attested. Withdraw it and record fresh evidence.', 'driver_payout_evidence_recorder_is_approver', 403);
   }
   // Fail closed on amount: evidence recorded before amount capture
   // (null) or for a different sum than the payout now carries can

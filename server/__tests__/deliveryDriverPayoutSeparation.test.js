@@ -17,7 +17,7 @@ const {
   markPayoutPaid,
 } = require('../services/deliveryDriverPayoutService');
 
-function makeClient(initialRow, { railEnabled = true, otherPayouts = [], connectAccount = null, updateError = null } = {}) {
+function makeClient(initialRow, { railEnabled = true, otherPayouts = [], connectAccount = { stripe_account_id: 'acct_driver' }, updateError = null } = {}) {
   let row = { ...initialRow };
   return {
     getRow: () => row,
@@ -103,6 +103,7 @@ function mockStripe(overrides = {}) {
     amount: 5000,
     currency: 'usd',
     reversed: false,
+    destination: 'acct_driver',
     ...overrides,
   };
   return { transfers: { retrieve: jest.fn().mockResolvedValue(transfer) } };
@@ -286,19 +287,24 @@ describe('ADMIN-B4: reference reuse and destination match', () => {
     expect(paid.stripe_destination_account_id).toBe('acct_driver');
   });
 
-  test('no recorded destination does not block mark-paid; the transfer destination is snapshotted', async () => {
+  // D-2115 (ADMIN-B4 completion): unknown destination fails closed.
+  test('no recorded destination refuses mark-paid before Stripe is consulted', async () => {
     const client = makeClient(approvedRow, { connectAccount: null });
-    const paid = await markPayoutPaid(client, 'payout-1', 'operator-b', REF, null, {
-      stripe: mockStripe({ destination: 'acct_unrecorded' }),
-    });
-    expect(paid.status).toBe('paid');
-    expect(paid.stripe_destination_account_id).toBe('acct_unrecorded');
+    const stripe = mockStripe({ destination: 'acct_unrecorded' });
+    await expect(
+      markPayoutPaid(client, 'payout-1', 'operator-b', REF, null, { stripe })
+    ).rejects.toMatchObject({ code: 'driver_payout_destination_unknown', statusCode: 409 });
+    expect(client.getRow().status).toBe('approved');
+    expect(stripe.transfers.retrieve).not.toHaveBeenCalled();
   });
 
-  test('no recorded destination and none on the transfer still marks paid (match-if-known)', async () => {
-    const client = makeClient(approvedRow, { connectAccount: null });
-    const paid = await markPayoutPaid(client, 'payout-1', 'operator-b', REF, null, { stripe: mockStripe() });
-    expect(paid.status).toBe('paid');
-    expect(paid.stripe_destination_account_id).toBeNull();
+  test('a recorded destination with none on the transfer mismatches and refuses', async () => {
+    const client = makeClient(approvedRow);
+    await expect(
+      markPayoutPaid(client, 'payout-1', 'operator-b', REF, null, {
+        stripe: mockStripe({ destination: undefined }),
+      })
+    ).rejects.toMatchObject({ code: 'driver_payout_destination_mismatch', statusCode: 409 });
+    expect(client.getRow().status).toBe('approved');
   });
 });

@@ -17,6 +17,7 @@ const pool = require('../db');
 const AppError = require('../utils/appError');
 const { withTransaction } = require('../utils/transaction');
 const { insertAudit } = require('./oxsteedCreditAdminService');
+const { hasGlobalGrant } = require('../middleware/adminAuth');
 
 const CASE_SLA_HOURS = Math.max(
   1,
@@ -156,6 +157,33 @@ async function transitionComplianceCase({ caseId, toStatus, actorUserId, reason,
         'credit_case_transition_invalid',
         { caseId: String(caseId), fromStatus: current.status, toStatus }
       );
+    }
+    // ADMIN-NEW-3: assignedTo on a transition must name an eligible
+    // owner, with the same semantics as queue reassign (ADMIN-B9):
+    // an active admin holding the global manage_financials grant,
+    // super-admins exempt from the grant check. Without this, the
+    // legacy transition route could assign a case to any existing
+    // user and manufacture the second person the resolve gate then
+    // compares against. Enforced here so every entry point is covered.
+    if (assignedTo) {
+      const { rows: assigneeRows } = await client.query(
+        'SELECT id, role, is_active FROM users WHERE id = $1 AND deleted_at IS NULL', [assignedTo]
+      );
+      if (!assigneeRows.length) {
+        throw new AppError('New owner not found.', 404, 'credit_case_assignee_not_found');
+      }
+      const assignee = assigneeRows[0];
+      let eligible = assignee.is_active === true
+        && ['admin', 'super_admin'].includes(assignee.role);
+      if (eligible && assignee.role !== 'super_admin') {
+        eligible = await hasGlobalGrant(assignedTo, 'manage_financials');
+      }
+      if (!eligible) {
+        throw new AppError(
+          'The new owner must be an active admin holding the manage_financials grant.',
+          400, 'credit_case_assignee_ineligible'
+        );
+      }
     }
     const resolving = toStatus === 'resolved';
     const { rows: updated } = await client.query(
