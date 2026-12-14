@@ -2628,7 +2628,8 @@
       "scheduleTime": "Hora (opcional)",
       "requirements": "Requisitos",
       "requiredSkills": "Habilidades requeridas",
-      "other": "Otros detalles"
+      "other": "Otros detalles",
+      "assignedHelper": "Ayudante asignado"
     },
     "sources": {
       "owner": "Edición del cliente",

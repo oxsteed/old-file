@@ -18,7 +18,7 @@ const { errorHandler } = require('../middleware/errorHandler');
 const {
   createJob, getJobs, getJob, getPublicJob, updateJob, patchJob, getJobRevisions,
   cancelJob, assignHelper, startJob, markJobArrived, markJobNoShow, requestJobChanges,
-  completeJob, closeJob, getMyJobs, confirmJobAttendance, confirmJobAttendanceByCustomer,
+  completeJob, closeJob, getMyJobs, confirmJobAttendance, confirmJobAttendanceByCustomer, confirmJobNoShow,
 } = require('../controllers/jobController');
 const {
   raiseJobException, getJobExceptions, updateJobException,
@@ -122,6 +122,8 @@ router.get('/:id/exceptions', authenticate, getJobExceptions);
 router.post('/:id/exceptions', authenticate, rejectImpersonated, raiseJobException);
 router.patch('/:id/exceptions/:exceptionId', authenticate, rejectImpersonated, updateJobException);
 router.post('/:id/no-show',  authenticate, rejectImpersonated, markJobNoShow);
+// G4R2-B6: other party confirms/rejects a pending self-reported no-show.
+router.post('/:id/no-show/confirm', authenticate, rejectImpersonated, confirmJobNoShow);
 // G-16: customer asks for changes on a completion request (rework, not a dispute).
 router.post('/:id/request-changes', authenticate, rejectImpersonated, requestJobChanges);
 router.post('/:id/complete', authenticate, rejectImpersonated, completeJob);

@@ -2,7 +2,7 @@
 
 const pool = require('../db');
 const logger = require('../utils/logger');
-const { derivedPayoutStatusSql } = require('../services/jobPayoutState');
+const { payoutDerivationJoinSql } = require('../services/jobPayoutState');
 
 const PAYOUT_MINIMUM_CENTS = 1000;
 
@@ -16,8 +16,11 @@ const PAYMENT_REQUEST_EVENT_TYPES = new Set([
   'viewed',
 ]);
 
+// Honest currency: a missing/invalid code is null, never an invented
+// USD label (G4R2-B5 adjacent fallback).
 function normalizeCurrency(value) {
-  return String(value || 'USD').trim().toUpperCase().slice(0, 3);
+  const code = String(value || '').trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : null;
 }
 
 function toIso(value) {
@@ -52,6 +55,7 @@ function serializePayoutRequest(row) {
     requestedAt: toIso(row.requested_at),
     processedAt: toIso(row.processed_at),
     cancelledAt: toIso(row.cancelled_at),
+    idempotencyKey: row.idempotency_key || null,
   };
 }
 
@@ -114,41 +118,63 @@ function serializeServicePackage(row) {
   };
 }
 
-async function getPayoutBalances(userId) {
-  // G4R-B1: earned/pending/paid derive from rail settlement records
-  // (jobPayoutState), never from the unwritten jobs.payout_status alone.
-  // A completed job already settled by Stripe/Credit/offline is paid and
-  // can never fund a manual payout request (double-pay guard); money
-  // still held on a rail is pending, not available. Currency is the
-  // helper's own job currency, with no USD literal default (G4R-B5).
-  const derived = derivedPayoutStatusSql('j');
-  const amount = 'COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0)';
-  const { rows } = await pool.query(
+// G4R-B1 + G4R2-B1/B2: per-currency balances derived from rail
+// settlement records (jobPayoutState amount splits), never summed
+// across currencies under MAX(currency_code). A completed job already
+// settled by Stripe/Credit/offline is paid and can never fund a manual
+// payout request (double-pay guard); money still held on a rail is
+// pending; a partial capture leaves only its residual earned; a
+// refunded share is neither paid nor earned. Pending payout requests
+// subtract from the available amount of their own currency only.
+async function queryPayoutBalancesByCurrency(runner, userId) {
+  const { rows } = await runner.query(
     `WITH job_earnings AS (
-       SELECT COALESCE(SUM(CASE WHEN ${derived} = 'earned' THEN ${amount} ELSE 0 END), 0)::bigint AS earned_cents,
-              COALESCE(SUM(CASE WHEN ${derived} IN ('pending', 'processing') THEN ${amount} ELSE 0 END), 0)::bigint AS job_pending_cents,
-              COALESCE(SUM(CASE WHEN ${derived} = 'paid' THEN ${amount} ELSE 0 END), 0)::bigint AS paid_cents,
-              MAX(j.currency_code) AS currency_code
+       SELECT pd.currency_code,
+              COALESCE(SUM(pd.earned_cents), 0)::bigint AS earned_cents,
+              COALESCE(SUM(pd.pending_cents), 0)::bigint AS job_pending_cents,
+              COALESCE(SUM(pd.paid_cents), 0)::bigint AS paid_cents
          FROM jobs j
+         ${payoutDerivationJoinSql('j', 'pd')}
         WHERE j.assigned_helper_id = $1
           AND j.status = 'completed'
           AND j.deleted_at IS NULL
+        GROUP BY pd.currency_code
      ),
      request_totals AS (
-       SELECT COALESCE(SUM(amount_cents) FILTER (WHERE status IN ('pending', 'processing')), 0)::bigint AS requested_cents
+       SELECT UPPER(currency_code) AS currency_code,
+              COALESCE(SUM(amount_cents) FILTER (
+                WHERE status IN ('pending', 'processing')), 0)::bigint
+                AS requested_cents
          FROM main_app_payout_requests
         WHERE user_id = $1
+        GROUP BY UPPER(currency_code)
      )
-     SELECT job_earnings.earned_cents,
-            job_earnings.job_pending_cents,
-            job_earnings.paid_cents,
-            request_totals.requested_cents,
-            GREATEST(job_earnings.earned_cents - request_totals.requested_cents, 0)::bigint AS available_cents,
-            job_earnings.currency_code
-       FROM job_earnings, request_totals`,
+     SELECT COALESCE(je.currency_code, rt.currency_code) AS currency_code,
+            COALESCE(je.earned_cents, 0)::bigint AS earned_cents,
+            COALESCE(je.job_pending_cents, 0)::bigint AS job_pending_cents,
+            COALESCE(je.paid_cents, 0)::bigint AS paid_cents,
+            COALESCE(rt.requested_cents, 0)::bigint AS requested_cents,
+            GREATEST(COALESCE(je.earned_cents, 0)
+              - COALESCE(rt.requested_cents, 0), 0)::bigint AS available_cents
+       FROM job_earnings je
+       FULL OUTER JOIN request_totals rt
+         ON rt.currency_code IS NOT DISTINCT FROM je.currency_code
+      ORDER BY available_cents DESC, currency_code NULLS LAST`,
     [userId]
   );
-  return rows[0] || {
+  return rows;
+}
+
+async function getPayoutBalancesByCurrency(userId) {
+  return queryPayoutBalancesByCurrency(pool, userId);
+}
+
+// Back-compatible single-row view: the currency with the most available
+// (amounts are that currency's only, never a cross-currency sum), plus
+// the full per-currency list under `currencies`.
+async function getPayoutBalances(userId) {
+  const currencies = await getPayoutBalancesByCurrency(userId);
+  const primary = currencies[0] || {
     earned_cents: 0,
     job_pending_cents: 0,
     paid_cents: 0,
@@ -156,25 +182,140 @@ async function getPayoutBalances(userId) {
     available_cents: 0,
     currency_code: null,
   };
+  return { ...primary, currencies };
 }
 
-async function createPayoutRequest({ userId, amountCents, currencyCode, payoutMethod, note, metadata }) {
-  const { rows } = await pool.query(
-    `INSERT INTO main_app_payout_requests
-       (user_id, amount_cents, currency_code, payout_method, status, note, metadata)
-     VALUES ($1, $2, $3, $4, 'pending', $5, $6::jsonb)
-     RETURNING id, amount_cents, currency_code, payout_method, status, note,
-               external_payout_id, ledger_entry_id, requested_at, processed_at, cancelled_at`,
-    [
-      userId,
-      amountCents,
-      normalizeCurrency(currencyCode),
-      payoutMethod || 'bank_transfer',
-      note || null,
-      JSON.stringify(metadata || {}),
-    ]
-  );
-  return rows[0];
+const PAYOUT_REQUEST_COLUMNS = `id, amount_cents, currency_code, payout_method,
+  status, note, external_payout_id, ledger_entry_id, requested_at,
+  processed_at, cancelled_at, idempotency_key`;
+
+// G4R2-B1 guard leg: payout request creation is one transaction under a
+// per-user lock (advisory lock plus the user row FOR UPDATE), so the
+// per-currency balance check and the insert cannot race a concurrent
+// request into over-committing the same available amount. The request
+// currency must be a currency the helper actually earned in (never a
+// face-value conversion); when the caller omits it, it is taken only
+// when exactly one currency has available balance. A client
+// idempotency key replays the original request instead of inserting a
+// second one. No processor is built here and no money moves: the row
+// stays pending for out-of-band settlement (Emile's parked call).
+// Returns { request, replayed } or { error: { code, ... } }.
+async function createPayoutRequestGuarded({
+  userId, amountCents, currencyCode, payoutMethod, note, metadata,
+  idempotencyKey,
+}) {
+  const requestedCurrency = currencyCode == null || currencyCode === ''
+    ? null : normalizeCurrency(currencyCode);
+  if (currencyCode != null && currencyCode !== '' && !requestedCurrency) {
+    return { error: { code: 'payout_currency_invalid' } };
+  }
+  const key = idempotencyKey == null || idempotencyKey === ''
+    ? null : String(idempotencyKey).slice(0, 160);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended('main-app-payout-request:' || $1::text, 0))",
+      [userId]
+    );
+    const { rows: userRows } = await client.query(
+      'SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    if (!userRows[0]) {
+      await client.query('ROLLBACK');
+      return { error: { code: 'payout_user_not_found' } };
+    }
+    if (key) {
+      const { rows: existing } = await client.query(
+        `SELECT ${PAYOUT_REQUEST_COLUMNS} FROM main_app_payout_requests
+          WHERE user_id = $1 AND idempotency_key = $2`,
+        [userId, key]
+      );
+      if (existing[0]) {
+        await client.query('COMMIT');
+        return { request: existing[0], replayed: true };
+      }
+    }
+    const balances = await queryPayoutBalancesByCurrency(client, userId);
+    const withAvailable = balances.filter(
+      (b) => b.currency_code && Number(b.available_cents) > 0);
+    let balance = null;
+    if (requestedCurrency) {
+      balance = balances.find((b) => b.currency_code === requestedCurrency) || null;
+      if (!balance) {
+        await client.query('ROLLBACK');
+        return {
+          error: {
+            code: 'payout_currency_mismatch',
+            currencyCode: requestedCurrency,
+            availableCents: 0,
+            currencies: balances.map((b) => b.currency_code).filter(Boolean),
+          },
+        };
+      }
+    } else if (withAvailable.length === 1) {
+      [balance] = withAvailable;
+    } else if (withAvailable.length > 1) {
+      await client.query('ROLLBACK');
+      return {
+        error: {
+          code: 'payout_currency_required',
+          currencies: withAvailable.map((b) => b.currency_code),
+        },
+      };
+    } else {
+      // No currency has available balance: report against the primary
+      // row (or the unknown-currency row) so the caller can fail closed
+      // with the honest available amount.
+      balance = balances[0] || null;
+      if (!balance || !balance.currency_code) {
+        await client.query('ROLLBACK');
+        return {
+          error: {
+            code: 'payout_currency_unknown',
+            availableCents: Number(balance?.available_cents || 0),
+          },
+        };
+      }
+    }
+    const availableCents = Number(balance.available_cents || 0);
+    if (amountCents > availableCents) {
+      await client.query('ROLLBACK');
+      return {
+        error: {
+          code: 'insufficient_withdrawable_balance',
+          currencyCode: balance.currency_code,
+          availableCents,
+          settledCents: Number(balance.paid_cents || 0),
+          pendingCents: Number(balance.job_pending_cents || 0),
+        },
+      };
+    }
+    const { rows } = await client.query(
+      `INSERT INTO main_app_payout_requests
+         (user_id, amount_cents, currency_code, payout_method, status, note,
+          metadata, idempotency_key)
+       VALUES ($1, $2, $3, $4, 'pending', $5, $6::jsonb, $7)
+       ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL
+       DO UPDATE SET updated_at = main_app_payout_requests.updated_at
+       RETURNING ${PAYOUT_REQUEST_COLUMNS}, (xmax = 0) AS was_inserted`,
+      [
+        userId,
+        amountCents,
+        balance.currency_code,
+        payoutMethod || 'bank_transfer',
+        note || null,
+        JSON.stringify(metadata || {}),
+        key,
+      ]
+    );
+    await client.query('COMMIT');
+    return { request: rows[0], replayed: rows[0]?.was_inserted === false };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 async function cancelPayoutRequest({ userId, requestId, reason }) {
@@ -189,7 +330,7 @@ async function cancelPayoutRequest({ userId, requestId, reason }) {
         AND user_id = $2
         AND status IN ('pending', 'failed')
       RETURNING id, amount_cents, currency_code, payout_method, status, note,
-                external_payout_id, ledger_entry_id, requested_at, processed_at, cancelled_at`,
+                external_payout_id, ledger_entry_id, requested_at, processed_at, cancelled_at, idempotency_key`,
     [requestId, userId, reason || null]
   );
   return rows[0] || null;
@@ -477,7 +618,8 @@ module.exports = {
   confirmPaymentRequest,
   serializeServicePackage,
   getPayoutBalances,
-  createPayoutRequest,
+  getPayoutBalancesByCurrency,
+  createPayoutRequestGuarded,
   cancelPayoutRequest,
   createPaymentRequest,
   listPaymentRequests,

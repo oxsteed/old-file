@@ -174,6 +174,20 @@ const jobLifecycleNotifications = {
       'Yon pati pa t parèt pou travay la. Louvri travay la pou re-rezève oswa swiv.',
       'لم يحضر أحد الطرفين للعمل. افتح العمل لإعادة الحجز أو المتابعة.'),
   },
+  // G4R2-B6 (D-2139): self-reported no-show awaiting the other party's
+  // confirmation; nothing has closed yet.
+  job_no_show_confirmation_requested: {
+    title: t('Confirm a no-show report',
+      'Confirma un reporte de ausencia',
+      'Confirmez un signalement d’absence',
+      'Konfime yon rapò absans',
+      'تأكيد بلاغ عدم الحضور'),
+    body: t('The other party reported they did not show up for the job. Open the job to confirm or reject the report.',
+      'La otra parte reportó que no se presentó al trabajo. Abre el trabajo para confirmar o rechazar el reporte.',
+      'L’autre partie a signalé ne pas s’être présentée pour le travail. Ouvrez le travail pour confirmer ou rejeter le signalement.',
+      'Lòt pati a rapòte li pa t parèt pou travay la. Louvri travay la pou konfime oswa rejte rapò a.',
+      'أبلغ الطرف الآخر أنه لم يحضر للعمل. افتح العمل لتأكيد البلاغ أو رفضه.'),
+  },
   job_changes_requested: {
     title: t('Customer asked for changes',
       'El cliente pidió cambios',

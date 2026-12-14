@@ -6,7 +6,7 @@
 const pool = require('../db');
 const AppError = require('../utils/appError');
 const { requireHelper } = require('./helperReputationService');
-const { derivePayoutState, deriveRail } = require('./jobPayoutState');
+const { derivePayoutAmounts, deriveRail } = require('./jobPayoutState');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const int = (v) => (v == null ? null : Math.round(Number(v)));
@@ -29,6 +29,7 @@ async function jobEarnings(userId, jobId) {
   const [{ rows: payments }, { rows: creditPayments }, { rows: offlineRows }, { rows: changeOrders }] = await Promise.all([
     pool.query(
       `SELECT id, amount, platform_fee, helper_payout, currency, status, escrow_status, charge_model, payment_hold_status,
+              capture_amount_cents, stripe_transfer_id, dispute_status, metadata,
               GREATEST(COALESCE(refunded_amount, 0), COALESCE(refund_amount, 0)) AS refunded, refund_reason,
               captured_at, released_at, refunded_at, created_at
          FROM payments
@@ -95,16 +96,34 @@ async function jobEarnings(userId, jobId) {
   // currency comes from the job or its payment records, never a USD
   // literal (null when truly unknown).
   const rail = deriveRail({ job, payments, creditPayments, offline: Boolean(offline) });
-  const currencyCode = (job.currency_code || job.settlement_currency
+  // G4R2-B5: settlement currency first, the same effective-currency
+  // order the aggregate and payout balances scope by, so all three
+  // surfaces name the same currency for this job.
+  const currencyCode = (job.settlement_currency
+    || creditPayments.find((c) => ['held', 'captured'].includes(c.status))?.settlement_currency
+    || job.currency_code
     || creditPayments[0]?.settlement_currency || creditPayments[0]?.currency
     || payments[0]?.currency || offline?.currency || null);
+  // G4R2-B2: amount splits next to the status, so a partial capture or
+  // partial refund shows settled/residual/refunded honestly.
+  const amounts = derivePayoutAmounts({
+    job, payments, creditPayments, offlineConfirmed,
+    offlineAmountCents: offline?.amount_minor ?? null,
+  });
   return {
     job: {
       id: job.id, title: job.title, status: job.status,
-      payoutStatus: derivePayoutState({ job, payments, creditPayments, offlineConfirmed }),
+      payoutStatus: amounts.status,
       rail, completedAt: job.completed_at,
     },
     rail,
+    payoutAmounts: {
+      targetCents: amounts.targetCents,
+      paidCents: amounts.paidCents,
+      pendingCents: amounts.pendingCents,
+      earnedCents: amounts.earnedCents,
+      refundedCents: amounts.refundedCents,
+    },
     currencyCode: currencyCode ? String(currencyCode).toUpperCase() : null,
     breakdown: { jobValueCents, platformFeeCents, brokerFeeCents, helperPayoutCents },
     adjustments,

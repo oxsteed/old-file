@@ -1320,7 +1320,9 @@
     "railUnknown": "Método de pago no registrado",
     "statusFailed": "Pago fallido",
     "statusReversed": "Pago revertido",
-    "statusCancelled": "Pago cancelado"
+    "statusCancelled": "Pago cancelado",
+    "statementLink": "Descargar estados de ingresos",
+    "paymentIssue": "Reportar un problema de pago de este trabajo"
   },
   "queryBuilder": {
     "title": "Constructor de consultas",
@@ -5388,11 +5390,11 @@
     "status": {
       "all": "Todo",
       "pending": "Pendiente",
-      "confirmed": "Confirmada",
       "completed": "Completada",
       "cancelled": "Cancelada",
       "no-show": "No se presentó",
-      "unknown": "Desconocido"
+      "unknown": "Desconocido",
+      "confirmed": "Confirmada"
     },
     "weekdays": {
       "sun": "Dom",
@@ -5735,7 +5737,6 @@
       "title": "Zona de Peligro",
       "subtitle": "Acciones irreversibles",
       "deleteAccount": "Eliminar Cuenta",
-      "confirmTitle": "Eliminar Tu Cuenta",
       "confirmDesc": "Esta acción no se puede deshacer. Todos tus datos serán eliminados permanentemente.",
       "yesDelete": "Sí, Eliminar Mi Cuenta",
       "currentPasswordLabel": "Contraseña actual",
@@ -5745,7 +5746,8 @@
       "reauthTotpRequired": "Ingresa el código de tu app de autenticación para confirmar.",
       "reauthInvalid": "Tu contraseña o código de verificación es incorrecto.",
       "reauthUnavailable": "Tu cuenta aún no tiene contraseña. Usa \"Olvidé mi contraseña\" para crear una y vuelve a intentarlo.",
-      "impersonationBlocked": "No se puede eliminar la cuenta mientras un agente de soporte la está viendo."
+      "impersonationBlocked": "No se puede eliminar la cuenta mientras un agente de soporte la está viendo.",
+      "confirmTitle": "Eliminar Tu Cuenta"
     },
     "tabPaymentPolicies": "Políticas de pago",
     "accountDeleteHasBalance": "Todavía tienes un saldo, una retención o un pago pendiente. Retira o usa tu saldo restante y espera a que terminen los pagos pendientes antes de eliminar tu cuenta, o escribe a support@oxsteed.com.",
@@ -13717,7 +13719,8 @@
       "providerBackOnline": "{{name}} volvió a estar en línea.",
       "connectLiveCta": "Conectar con {{name}} en vivo",
       "connectedLiveToast": "Conectado. Tu próximo mensaje irá a {{name}} en vivo.",
-      "escalationPanelAria": "Opciones de escalada a soporte"
+      "escalationPanelAria": "Opciones de escalada a soporte",
+      "rateCurrencyNotRecorded": "No se registró la moneda de esta tarifa. Confírmala con el ayudante."
     },
     "messenger": {
       "agreementOpenRecords": "Abrir el acuerdo de trabajo firmado de este trabajo",
@@ -49184,7 +49187,10 @@
       "methodDeactivated": "Método de pago desactivado.",
       "methodDeleted": "Método de pago eliminado.",
       "actionFailed": "Ese cambio de pago falló. Inténtalo de nuevo."
-    }
+    },
+    "paymentIssueTitle": "Problema de pago o estado de cuenta",
+    "paymentIssueBody": "Los problemas de pago se presentan en el trabajo al que pertenecen, para que soporte vea el registro correcto. Elige el trabajo en tus ingresos o descarga un estado.",
+    "paymentIssueCta": "Elige el trabajo en tus ingresos"
   },
   "jobEdit": {
     "editJob": "Editar trabajo",
@@ -49279,7 +49285,8 @@
       "scheduleTime": "Hora (opcional)",
       "requirements": "Requisitos",
       "requiredSkills": "Habilidades requeridas",
-      "other": "Otros detalles"
+      "other": "Otros detalles",
+      "assignedHelper": "Ayudante asignado"
     },
     "sources": {
       "owner": "Edición del cliente",
@@ -51275,7 +51282,8 @@
     "bidReminder": "Recordatorio del plazo de la oferta",
     "bidExpired": "Esta oferta ha caducado.",
     "bidExpires": "La oferta caduca el {{date}}",
-    "reviewChanges": "Revisar cambios del trabajo y reconfirmar la oferta"
+    "reviewChanges": "Revisar cambios del trabajo y reconfirmar la oferta",
+    "checklistAdvisory": "Esta lista es tu propio recordatorio. No bloquea completar el trabajo y el cliente no puede verla."
   },
   "quoteWorkspace": {
     "title": "Presupuestos detallados",
@@ -51394,10 +51402,11 @@
     "none": "No se indicaron requisitos. Confirma el alcance con el cliente.",
     "distance": "A unas {{miles}} millas de distancia.",
     "distanceUnknown": "Distancia desconocida: el trabajo o tu zona de servicio no tiene ubicación guardada.",
-    "budgetRange": "Presupuesto: ${{min}} – ${{max}}.",
-    "budgetFrom": "Presupuesto: desde ${{min}}.",
-    "budgetUpTo": "Presupuesto: hasta ${{max}}.",
-    "budgetUnknown": "No se indica un rango de presupuesto para este trabajo."
+    "budgetRange": "Presupuesto: {{min}} a {{max}}.",
+    "budgetFrom": "Presupuesto: desde {{min}}.",
+    "budgetUpTo": "Presupuesto: hasta {{max}}.",
+    "budgetUnknown": "No se indica un rango de presupuesto para este trabajo.",
+    "distanceKm": "A unos {{km}} km de distancia."
   },
   "portfolioConsent": {
     "title": "Permiso de portafolio",
@@ -51677,7 +51686,7 @@
       "available": "Disponible",
       "pending": "En camino",
       "paid": "Pagado",
-      "requested": "Solicitado",
+      "requested": "Pago solicitado.",
       "processed": "Procesado",
       "cancelled": "Cancelado",
       "status": {
@@ -51688,7 +51697,21 @@
         "failed": "Falló: contacta a soporte",
         "cancelled": "Cancelado"
       },
-      "settlementNote": "Un pago solo se completa cuando el banco o socio de pagos lo liquida."
+      "settlementNote": "Un pago solo se completa cuando el banco o socio de pagos lo liquida.",
+      "balancesTitle": "Saldos por moneda",
+      "requestTitle": "Solicitar un pago",
+      "currency": "Moneda",
+      "amount": "Importe",
+      "submit": "Solicitar pago",
+      "submitting": "Solicitando…",
+      "requestFailed": "No se pudo registrar la solicitud de pago. Revisa el importe e inténtalo de nuevo.",
+      "errorCodes": {
+        "payout_currency_mismatch": "Esa moneda no coincide con la moneda de tus ingresos registrados.",
+        "payout_currency_required": "Elige la moneda para esta solicitud de pago.",
+        "payout_currency_unknown": "No hay moneda de ingresos registrada para esta cuenta, así que no se puede registrar una solicitud de pago.",
+        "payout_currency_invalid": "Esa moneda no se reconoce. Elige una moneda de ingresos registrada.",
+        "payout_user_not_found": "No se encontró tu cuenta para esta solicitud de pago. Inicia sesión de nuevo y reintenta."
+      }
     },
     "breakdown": {
       "show": "Ver desglose",
@@ -51712,7 +51735,9 @@
       "railCredit": "Crédito OxSteed",
       "railStripe": "Pago con tarjeta",
       "railOffline": "Pagado directamente",
-      "railUnknown": "Método de pago no registrado"
+      "railUnknown": "Método de pago no registrado",
+      "recordedAt": "Registrado el {{date}}.",
+      "reference": "Referencia {{reference}}."
     },
     "jobSupport": {
       "title": "Obtén ayuda con este trabajo",
@@ -51789,7 +51814,8 @@
       "availabilityWarning": "Atención: ese horario actualmente entra en conflicto con la disponibilidad del ayudante. La propuesta se envió, pero no podrá aceptarse a menos que el horario se libere.",
       "unavailable": "El ayudante no está disponible en ese horario, así que el nuevo horario no se aceptó. Propón otro horario.",
       "dailyCapacity": "El ayudante alcanzó su límite diario de reservas para ese día, así que el nuevo horario no se aceptó.",
-      "useAppointment": "Este trabajo ahora tiene una cita en el calendario. Reprograma la cita en su lugar."
+      "useAppointment": "Este trabajo ahora tiene una cita en el calendario. Reprograma la cita en su lugar.",
+      "openCalendar": "Abre tu calendario para reprogramarla"
     },
     "handback": {
       "title": "¿No puedes hacer este trabajo?",
@@ -51813,7 +51839,9 @@
         "handback_agreement_signed": "El acuerdo de trabajo está firmado. Cancela el trabajo.",
         "handback_after_start": "La hora de inicio ya pasó. Cancela el trabajo o contacta a soporte.",
         "generic": "No se pudo devolver el trabajo. Recarga e inténtalo de nuevo."
-      }
+      },
+      "supportPath": "Si el dinero ya fue capturado en este trabajo, la devolución se rechaza por diseño para que los fondos nunca se muevan en silencio.",
+      "supportCta": "Preguntar a soporte sobre este trabajo"
     },
     "growth": {
       "title": "Convierte tu trabajo en un negocio",
@@ -51904,6 +51932,28 @@
       "counts": "Últimos 30 días: {{last30}} · Últimos 90 días: {{last90}} · Total: {{total}}",
       "empty": "Sin devoluciones.",
       "failed": "No se pudieron cargar las devoluciones."
+    },
+    "errorCodes": {
+      "no_show_too_early": "Solo puedes reportar una ausencia después del inicio programado y un breve periodo de gracia.",
+      "attendance_window_passed": "El horario programado ya terminó, así que ya no se puede registrar la asistencia.",
+      "no_show_subject_invalid": "Elige quién no se presentó y vuelve a intentarlo.",
+      "no_show_self_confirm_forbidden": "No puedes confirmar tu propio reporte de ausencia. La otra parte debe decidir.",
+      "no_show_report_not_found": "No se encontró ese reporte de ausencia. Recarga e inténtalo de nuevo.",
+      "no_show_report_closed": "Ese reporte de ausencia ya está cerrado.",
+      "business_capacity_reached": "Este negocio está al límite de capacidad para ese horario. Elige otro horario.",
+      "business_daily_limit": "Este negocio alcanzó su límite diario de reservas para ese día. Elige otro día."
+    },
+    "noShow": {
+      "whoLabel": "¿Quién no se presentó?",
+      "whoOther": "La otra parte",
+      "whoSelf": "Yo",
+      "pending": "Tu reporte de ausencia espera la confirmación de la otra parte.",
+      "confirmTitle": "Confirmar reporte de ausencia",
+      "confirmBody": "La otra parte reportó que no se presentó. Confirma o rechaza este reporte.",
+      "confirm": "Confirmar ausencia",
+      "reject": "Rechazar reporte",
+      "confirmed": "Ausencia confirmada.",
+      "rejected": "Reporte de ausencia rechazado."
     }
   },
   "bizG56": {

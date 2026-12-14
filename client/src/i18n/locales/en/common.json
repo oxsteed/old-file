@@ -2628,7 +2628,8 @@
       "scheduleTime": "Time (optional)",
       "requirements": "Requirements",
       "requiredSkills": "Required skills",
-      "other": "Other details"
+      "other": "Other details",
+      "assignedHelper": "Assigned helper"
     },
     "sources": {
       "owner": "Customer edit",
