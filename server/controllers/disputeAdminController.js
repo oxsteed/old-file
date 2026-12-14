@@ -141,7 +141,7 @@ exports.getDisputeDetail = async (req, res) => {
 // escrow. When the refund is queued for dual approval (or accepted for
 // provider reconciliation), the dispute is left unresolved and the outcome
 // carries the pending state for the caller to map to HTTP.
-async function executeDisputeResolution({ disputeId, resolution, refundCents, notes, adminId, paymentId, dualApproval, skipDualApproval, req = null }) {
+async function executeDisputeResolution({ disputeId, resolution, refundCents, notes, resolutionSummary = null, adminId, paymentId, dualApproval, skipDualApproval, req = null }) {
   const refundResolution = [DISPUTE_RESOLUTIONS.REFUND_CUSTOMER, DISPUTE_RESOLUTIONS.CUSTOMER_WINS,
     DISPUTE_RESOLUTIONS.SPLIT_RESOLUTION].includes(resolution);
 
@@ -232,13 +232,14 @@ async function executeDisputeResolution({ disputeId, resolution, refundCents, no
       SET status = $1,
           resolution = $2,
           admin_notes = $3,
+          resolution_summary = $7,
           resolved_by = $4,
           resolution_type = $2,
           refund_amount = COALESCE($6, refund_amount),
           resolved_at = NOW()
       WHERE id = $5 AND status IN ('open', 'under_review')
       RETURNING *
-    `, [DISPUTE_STATUSES.RESOLVED, resolution, notes, adminId, disputeId, processorRefundAmount]);
+    `, [DISPUTE_STATUSES.RESOLVED, resolution, notes, adminId, disputeId, processorRefundAmount, resolutionSummary]);
 
     if (!updateRows.length) {
       throw new Error('Dispute state changed during resolution');
@@ -356,7 +357,13 @@ async function executeDisputeResolution({ disputeId, resolution, refundCents, no
 exports.resolveDispute = async (req, res) => {
   try {
     const { disputeId } = req.params;
-    const { admin_notes, resolution_notes } = req.body;
+    const { admin_notes, resolution_notes, resolution_summary } = req.body;
+    // G18R2-A3: the party-facing summary is separate from private
+    // admin notes. Optional at the API for legacy callers and queued
+    // dual-approval payloads; the admin UI requires it.
+    const resolutionSummary = typeof resolution_summary === 'string' && resolution_summary.trim()
+      ? resolution_summary.trim().slice(0, 2000)
+      : null;
     const resolution = normalizeResolution(req.body.resolution);
     const requestedRefundAmount = req.body.refund_amount ?? req.body.refundAmount;
     const notes = admin_notes || resolution_notes || null; // accept both field names
@@ -440,6 +447,7 @@ exports.resolveDispute = async (req, res) => {
       resolution,
       refundCents: disputeRefundCents,
       notes,
+      resolutionSummary,
       adminId,
       paymentId: disputePaymentId,
       req,
@@ -454,6 +462,7 @@ exports.resolveDispute = async (req, res) => {
           resolution,
           refundCents: disputeRefundCents,
           notes,
+          resolutionSummary,
           makerAdminId: adminId,
           paymentId: disputePaymentId,
         },

@@ -41959,6 +41959,10 @@
     "resolve": "Rezoud diskisyon",
     "resolutionRequired": "Tanpri chwazi yon kalite rezolisyon.",
     "notesRequired": "Nòt rezolisyon yo obligatwa.",
+    "summary": "Rezime pou tou de pati yo",
+    "summaryPlaceholder": "Eksplike desizyon an nan lang senp. Tou de pati yo ap li l.",
+    "summaryHelp": "Yo montre l bay tou de pati yo sou paj dispit la. Nòt entèn yo rete prive.",
+    "summaryRequired": "Yo bezwen yon rezime pou tou de pati yo.",
     "refundRequired": "Antre montan ranbousman pasyèl la.",
     "evidenceShared": "Pataje",
     "evidenceAdminOnly": "Admin sèlman",
@@ -45208,7 +45212,9 @@
     "reviewConversation": "Revize konvèsasyon an",
     "toastSaved": "Revizyon QA anrejistre",
     "toastSaveFailed": "Pa te kapab anrejistre revizyon QA a",
-    "toastLoadFailed": "Pa te kapab chaje kiy QA a"
+    "toastLoadFailed": "Pa te kapab chaje kiy QA a",
+    "historyTitle": "Istorik revizyon yo",
+    "historyEntry": "Nòt {{score}} pa {{reviewer}} le {{date}}"
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planifikasyon kouvèti",
@@ -45351,7 +45357,7 @@
     "openCount": "{{count}} louvri",
     "closedCount": "{{count}} fèmen",
     "warningsTitle": "Li sa anvan ou chanje anyen",
-    "warnNoExemptions": "Pa gen okenn eksepsyon. Admin ak super-admin ki nan yon peyi ki fèmen bloke tou, enkli paj sa a.",
+    "warnNoExemptions": "Admin ak super-admin ki nan yon peyi ki fèmen bloke tou, enkli paj sa a. Se sèlman verifikasyon sante a ak webhook founisè ki siyen ki pa bloke.",
     "warnRecovery": "Si ou fèmen peyi ou ye a, ou bloke tèt ou deyò. Pou rekipere, w ap bezwen aksè dirèk sou sèvè a pou chanje baz done a.",
     "warnTravel": "Moun ki soti nan peyi louvri epi ki vwayaje ale nan yon peyi ki fèmen, oswa ki rete la, bloke pandan yo la. Sa enkli manm dyaspora k ap vizite fanmi yo.",
     "warnVpn": "Yo detekte peyi a depi rezo a. Yon VPN ka fè yon vizitè parèt tankou li nan yon lòt peyi, kidonk sa se yon kontwòl disponiblite, se pa yon prèv kote yon moun ye.",
@@ -45382,7 +45388,7 @@
     "confirmOpenTitle": "Louvri peyi sa a?",
     "confirmCloseTitle": "Fèmen peyi sa a?",
     "confirmOpenBody": "Tout moun nan {{name}} ({{code}}) ap ka rive sou OxSteed, enkli koneksyon, rezèvasyon, ak peman. Asire w OxSteed pare pou li opere la.",
-    "confirmCloseBody": "Tout moun nan {{name}} ({{code}}) ap bloke sou OxSteed imedyatman, enkli admin, itilizatè ki konekte, ak webhook founisè ki voye depi peyi sa a.",
+    "confirmCloseBody": "Tout moun nan {{name}} ({{code}}) ap bloke sou OxSteed imedyatman, enkli admin ak itilizatè ki konekte. Webhook founisè ki siyen ki voye depi peyi sa a ap toujou rive epi yo ap verifye siyati yo.",
     "reasonLabel": "Rezon (obligatwa)",
     "reasonPlaceholder": "Poukisa peyi sa a ap louvri oswa fèmen?",
     "updated": "{{name}} mete ajou."
@@ -54368,6 +54374,7 @@
     "markContacted": "Make kontak",
     "markCompleted": "Make konplete",
     "cancel": "Anile",
+    "truncated": "N ap montre {{shown}} pi ansyen demann rapèl sou {{total}}. Travay sou sa yo pou w wè rès la.",
     "status": {
       "pending": "An atant",
       "contacted": "Kontakte",

@@ -9,6 +9,8 @@ const { sendDisputeMessage } = require('../controllers/disputeController');
 const KEY = '00000000-0000-4000-8000-000000000001';
 function route({ replay = false, fail = false } = {}) {
   mockQuery.mockImplementation(async (sql) => {
+    // G18R2-A1: the admin fixture holds the manage_disputes grant.
+    if (/admin_permission_grants/.test(sql)) return { rows: [{ id: 'g1', region_id: null }] };
     if (/SELECT d\.\*/.test(sql)) return { rows: [{ id: 7, opened_by: 'customer', against_user: 'helper', client_id: 'customer', assigned_helper_id: 'helper' }] };
     if (/INSERT INTO dispute_messages/.test(sql)) {
       if (fail) throw new Error('synthetic insertion failure');

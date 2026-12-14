@@ -29,6 +29,29 @@ const REVIEW_PERMISSIONS = Object.freeze([...new Set(registry.listCapabilities()
 // dashboard showed it "granted" with a "no route" line.
 const INVESTOR_DATASETS = new Set(['overview', 'revenue', 'franchise', 'supply_demand', 'evidence']);
 
+// C-N1: a priority cursor timestamp must be a real calendar date and
+// time, not just timestamp-shaped. Postgres text output looks like
+// "2026-12-13 20:00:00.123456+00"; offsets are range-checked too.
+function isValidCursorTimestamp(value) {
+  if (typeof value !== 'string') return false;
+  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(\.\d{1,6})?([+-]\d{2}(:?\d{2})?|Z)?$/);
+  if (!m) return false;
+  const [, y, mo, d, h, mi, sec, , offset] = m;
+  const year = Number(y); const month = Number(mo); const day = Number(d);
+  if (Number(h) > 23 || Number(mi) > 59 || Number(sec) > 59) return false;
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
+    return false;
+  }
+  if (offset && offset !== 'Z') {
+    const digits = offset.slice(1).replace(':', '');
+    const offHours = Number(digits.slice(0, 2));
+    const offMinutes = digits.length > 2 ? Number(digits.slice(2, 4)) : 0;
+    if (offHours > 15 || offMinutes > 59) return false;
+  }
+  return true;
+}
+
 /** Load the reviewer's live authority (re-read on every call; never cached). */
 async function loadReviewer(user, db = pool) {
   const { rows } = await db.query(
@@ -282,9 +305,12 @@ async function listQueue(user, { status = 'submitted', capability = null, progra
     if (after != null) {
       let key = null;
       try { key = JSON.parse(Buffer.from(String(after), 'base64url').toString('utf8')); } catch { key = null; }
+      // C-N1: shape alone accepts impossible dates (2026-13-99
+      // 99:99:99), which then throw in the timestamptz cast as a 500.
+      // Range-check every component so a bad cursor is a 400.
+      const cursorDateOk = key && (key.a === null || isValidCursorTimestamp(key.a));
       if (!key || !Number.isInteger(key.r) || key.r < 0 || key.r > 4
-        || !(key.a === null || (typeof key.a === 'string'
-          && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}(:?\d{2})?|Z)?$/.test(key.a)))
+        || !cursorDateOk
         || !/^\d{1,18}$/.test(String(key.i))) {
         throw err(400, 'validation_failed', 'Invalid cursor.', { fields: { after: 'invalid' } });
       }
@@ -1359,4 +1385,4 @@ async function listUserGrants(user, userId) {
     .map((g) => ({ ...g, id: String(g.id) }));
 }
 
-module.exports = { listQueue, getForReview, decide, remind, listQuestionTemplates, transferCase, listEligibleReviewers, linkDuplicate, unlinkDuplicate, attachmentDownload, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey, editPublicReason, savePrivateNote, setAttachmentRestricted, getDisclosurePreview, getRetention };
+module.exports = { listQueue, getForReview, decide, remind, listQuestionTemplates, transferCase, listEligibleReviewers, linkDuplicate, unlinkDuplicate, attachmentDownload, changeGrant, listUserGrants, loadReviewer, REVIEW_PERMISSIONS, subjectKey, editPublicReason, savePrivateNote, setAttachmentRestricted, getDisclosurePreview, getRetention, _internal: { isValidCursorTimestamp } };
