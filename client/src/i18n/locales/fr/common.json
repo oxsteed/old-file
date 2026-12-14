@@ -2520,6 +2520,10 @@
     "timelineNoShow": "Absence signalée",
     "timelineRefundRequested": "Remboursement demandé",
     "timelineRefundIssued": "Remboursement émis",
+    "timelineAttendanceConfirmed": "Présence confirmée",
+    "timelineChangeOrderRejected": "Avenant rejeté",
+    "timelineRescheduled": "Reportée",
+    "timelineDisputeOpened": "Litige ouvert",
     "timelineCancelled": "Annulée",
     "warrantyTitle": "Garantie",
     "warrantyMonths": "Garantie (mois)",
@@ -7508,8 +7512,6 @@
     "menu": {
       "storeScoped": "Le menu partagé est géré par les personnes ayant accès à tous les établissements. Utilisez le menu de votre établissement pour y modifier la disponibilité ou les prix."
     },
-    "pastGrantsTitle": "Accès antérieurs",
-    "pastGrantsDescription": "Accès révoqués, suspendus ou expirés, avec la raison du changement.",
     "grantStatus": {
       "active": "Actif",
       "suspended": "Suspendu",

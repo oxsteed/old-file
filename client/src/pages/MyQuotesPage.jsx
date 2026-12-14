@@ -7,6 +7,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
 import './MyQuotesPage.css';
+import { formatMoney, normalizeCurrency, fromMinor } from '../shared/money.js';
 
 /**
  * Group 1 (Customer), items 8/9/10 — My quotes.
@@ -18,17 +19,38 @@ import './MyQuotesPage.css';
  * (services, amount, deadline, status) so the customer can compare
  * quotes instead of opening each request in turn.
  */
-function fmtMoney(cents, currency) {
-  if (cents == null || Number.isNaN(Number(cents))) return '—';
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency || 'USD',
-      maximumFractionDigits: 2,
-    }).format(Number(cents) / 100);
-  } catch {
-    return `${(Number(cents) / 100).toFixed(2)} ${currency || 'USD'}`;
-  }
+// G1R3-A3: quote amounts are minor units in quote_currency_code.
+// Render through the shared exponent-aware formatter (a zero-decimal
+// quote is not divided by 100); when the currency is unknown, show
+// the plain amount with no currency claim instead of assuming one.
+function fmtMoney(cents, currency, locale) {
+  if (cents == null || !Number.isSafeInteger(Math.round(Number(cents)))) return '—';
+  const minor = Math.round(Number(cents));
+  const code = normalizeCurrency(currency);
+  if (!code) return fromMinor(minor, null) || '—';
+  return formatMoney(minor, code, locale);
+}
+
+// G1R3-A3: every status the server can return (quoteRequestsController
+// VALID_STATUSES) has a localized label; anything else reads as a
+// generic other status, never the raw slug.
+const STATUS_KEYS = {
+  new: 'statusNew',
+  reviewing: 'statusReviewing',
+  quoted: 'statusQuoted',
+  contacted: 'statusContacted',
+  accepted: 'statusAccepted',
+  scheduled: 'statusScheduled',
+  en_route: 'statusEnRoute',
+  started: 'statusStarted',
+  waiting_customer: 'statusWaitingCustomer',
+  completed: 'statusCompleted',
+  closed: 'statusClosed',
+  cancelled: 'statusCancelled',
+};
+
+function statusLabel(t, status) {
+  return t(`myQuotes.${STATUS_KEYS[status] || 'statusUnknown'}`);
 }
 
 function fmtDate(value, locale) {
@@ -154,7 +176,7 @@ export default function MyQuotesPage() {
                     <tr className="mq-row">
                       <td className="p-3 text-muted">{t('myQuotes.amount')}</td>
                       {compared.map((r) => (
-                        <td key={r.id} className="p-3 font-semibold">{fmtMoney(r.quote_amount_cents, r.quote_currency_code)}</td>
+                        <td key={r.id} className="p-3 font-semibold">{fmtMoney(r.quote_amount_cents, r.quote_currency_code, locale)}</td>
                       ))}
                     </tr>
                     <tr className="mq-row">
@@ -169,7 +191,7 @@ export default function MyQuotesPage() {
                     <tr>
                       <td className="p-3 text-muted">{t('myQuotes.status')}</td>
                       {compared.map((r) => (
-                        <td key={r.id} className="p-3">{r.status}</td>
+                        <td key={r.id} className="p-3">{statusLabel(t, r.status)}</td>
                       ))}
                     </tr>
                   </tbody>
@@ -191,7 +213,7 @@ export default function MyQuotesPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="font-semibold">{r.service_category || t('myQuotes.untitledRequest')}</h2>
-                        <span className="text-xs px-2 py-0.5 rounded bg-gray-800 text-gray-300">{r.status}</span>
+                        <span className="text-xs px-2 py-0.5 rounded bg-gray-800 text-gray-300">{statusLabel(t, r.status)}</span>
                         {r.deadline_passed && (
                           <span className="text-xs px-2 py-0.5 rounded bg-red-900/40 text-red-300">
                             {t('myQuotes.deadlinePassed')}
@@ -207,7 +229,7 @@ export default function MyQuotesPage() {
                         </p>
                       )}
                       <p className="text-sm mt-1">
-                        {t('myQuotes.amount')}: <strong>{fmtMoney(r.quote_amount_cents, r.quote_currency_code)}</strong>
+                        {t('myQuotes.amount')}: <strong>{fmtMoney(r.quote_amount_cents, r.quote_currency_code, locale)}</strong>
                         {' · '}{t('myQuotes.deadline')}: {fmtDate(r.response_deadline, locale)}
                       </p>
                     </div>

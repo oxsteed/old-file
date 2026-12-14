@@ -2520,6 +2520,10 @@
     "timelineNoShow": "No-show reported",
     "timelineRefundRequested": "Refund requested",
     "timelineRefundIssued": "Refund issued",
+    "timelineAttendanceConfirmed": "Attendance confirmed",
+    "timelineChangeOrderRejected": "Change order rejected",
+    "timelineRescheduled": "Rescheduled",
+    "timelineDisputeOpened": "Dispute opened",
     "timelineCancelled": "Cancelled",
     "warrantyTitle": "Warranty",
     "warrantyMonths": "Warranty (months)",
@@ -7508,8 +7512,6 @@
     "menu": {
       "storeScoped": "The shared menu is managed by people with access to every store. Use your store's menu to change availability or prices there."
     },
-    "pastGrantsTitle": "Past access",
-    "pastGrantsDescription": "Access that was revoked, suspended, or expired, with the reason it changed.",
     "grantStatus": {
       "active": "Active",
       "suspended": "Suspended",
