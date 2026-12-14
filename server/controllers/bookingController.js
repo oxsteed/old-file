@@ -507,6 +507,7 @@ exports.createBookingRequest = async (req, res) => {
         ownerId: customerId,
         delegateUserId: req.user.id,
         serviceId,
+        helperId,
         serviceName,
         requestedDate,
         requestedStartTime,
@@ -517,7 +518,7 @@ exports.createBookingRequest = async (req, res) => {
       });
       if (!verdict.allowed) {
         const messages = {
-          SPENDING_APPROVAL_REQUIRED: 'This booking is above the household spending limit and needs the owner approval first. The owner has been notified.',
+          SPENDING_APPROVAL_REQUIRED: verdict.unanchored ? 'This booking has no fixed price yet, so it needs the owner approval first. The owner has been notified.' : 'This booking is above the household spending limit and needs the owner approval first. The owner has been notified.',
           SPENDING_ESTIMATE_REQUIRED: 'This household has a spending limit. Add an estimated amount so the booking can be checked against it.',
           SPENDING_CURRENCY_MISMATCH: 'The estimated amount currency does not match the household spending limit currency.',
           SPENDING_APPROVAL_INVALID: 'That spending approval does not cover this booking.',

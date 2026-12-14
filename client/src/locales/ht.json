@@ -19483,7 +19483,7 @@
     "approvalsTitle": "Apwobasyon pou depans",
     "approvalsNote": "Yon delege mande, pwopriyetè a deside. Apwouve pa janm fè okenn chaj.",
     "thresholdTitle": "Limit depans rezèvasyon",
-    "thresholdNote": "Rezèvasyon ki depase montan sa a bezwen apwobasyon ou anvan yo fèt. Kite l vid pou pa gen limit.",
+    "thresholdNote": "Rezèvasyon ki depase montan sa a bezwen apwobasyon ou anvan yo fèt. Itilize Retire limit la pou efase l.",
     "thresholdAmountLabel": "Montan limit la",
     "thresholdCurrencyLabel": "Lajan",
     "thresholdSave": "Sove limit la",
@@ -19507,7 +19507,7 @@
       "prepare": "Prepare vizit",
       "coordinate": "Kowòdone moun",
       "view_records": "Li dosye yo",
-      "manage_addresses": "Jere adrès yo",
+      "manage_addresses": "Itilize adrès pataje yo",
       "manage_tasks": "Jere plan yo",
       "view_calendar": "Gade kalandriye a sèlman"
     },
@@ -19544,8 +19544,8 @@
         "Li rezime vizit ak resi yo"
       ],
       "manage_addresses": [
-        "Jere adrès sèvis pataje yo",
-        "Mete enstriksyon pou antre pou edè yo"
+        "Itilize adrès sèvis pataje yo lè w ap rezève",
+        "Wè enstriksyon pou antre pou edè yo"
       ],
       "manage_tasks": [
         "Jere plan antretyen ak travay yo",
@@ -19652,7 +19652,6 @@
     "approvalsOwnerNote": "Delege ki gen pèmisyon rezèvasyon voye demann sa yo. Ou revize yo epi deside anba a.",
     "recurrenceLabel": "Li repete chak (jou)",
     "notesLabel": "Nòt",
-    "amountDollarsLabel": "Kantite (dola)",
     "amountInvalid": "Mete yon kantite ki pi gran pase zewo.",
     "bookingLabel": "Rezèvasyon",
     "noBooking": "Pa gen rezervasyon",
@@ -19676,7 +19675,50 @@
     "partialLoadFailed": "Gen kèk seksyon kay la ki pa t chaje.",
     "prepLoadFailed": "Li pa t posib pou chaje preparasyon vizit sa a.",
     "retry": "Eseye ankò",
-    "remindSupplies": "Fè sonje founiti yo"
+    "remindSupplies": "Fè sonje founiti yo",
+    "removeCoordinator": "Retire kowòdonatè a",
+    "amountInCurrencyLabel": "Kantite ({{currency}})",
+    "amountPlainLabel": "Kantite",
+    "documentBookingRecipientWarning": "Dokiman sa a lye ak yon vizit, kidonk moun ki resevwa vizit la ka li l.",
+    "documentBookingSummaryWarning": "Rezime vizit ki lye ak yon vizit parèt tou pou kontak sit vizit sa a.",
+    "archivedContactsTitle": "Kontak achive",
+    "noArchivedContacts": "Pa gen kontak achive.",
+    "deleteContactConfirm": "Efase {{name}} pou tout tan? Ou p ap ka defèt sa.",
+    "disruptionTitle": "Dènye pwoblèm",
+    "followUpTitle": "Swivi vizit ki rate",
+    "disruptionHistoryCount": "{{count}} ansyen dosye pwoblèm",
+    "coordinatorScopesMissing": "Moun sa a poko ka kowòdone. Li manke otorizasyon sa yo: {{scopes}}. Ajoute yo nan delegasyon an anvan.",
+    "coordinatorScopesMissingGeneric": "Moun sa a poko ka kowòdone paske delegasyon li a manke otorizasyon kalandriye ak kowòdinasyon.",
+    "coordinatorScopesWarning": "Delege sa a manke {{scopes}}, kidonk li pa ka vin kowòdonatè oswa ranplasan anvan ou ajoute otorizasyon sa yo.",
+    "missingCoordinatorScopes": "otorizasyon kowòdonatè manke",
+    "approvalStatus": {
+      "pending": "An atant",
+      "approved": "Apwouve",
+      "denied": "Refize"
+    },
+    "documentKinds": {
+      "document": "Dokiman",
+      "receipt": "Resi",
+      "visit_summary": "Rezime vizit"
+    },
+    "missedActions": {
+      "reschedule": "Chanje dat",
+      "replacement": "Mande ranplasan",
+      "note": "Nòt sèlman"
+    },
+    "disruptionTypes": {
+      "replacement_request": "Yo mande ranplasan",
+      "recipient_unavailable": "Moun k ap resevwa a pa disponib",
+      "emergency_fallback": "Kontak ijans sekou"
+    },
+    "disruptionStatus": {
+      "requested": "Yo mande l",
+      "noted": "Yo note l",
+      "notified": "Yo avèti l",
+      "contacted_confirmed": "Kontak konfime",
+      "fallback_recorded": "Yo anrejistre l"
+    },
+    "unarchiveContact": "Dezacheve"
   },
   "checkout": {
     "title": "Kesye",

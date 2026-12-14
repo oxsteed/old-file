@@ -22,13 +22,24 @@
  *   - Amount unknown (unpriced service and no delegate estimate):
  *     fail closed with SPENDING_ESTIMATE_REQUIRED. A gate that waves
  *     through unknown amounts gates nothing.
+ *   - G2R2-N1 (D-2119): an UNANCHORED amount (delegate-declared
+ *     estimate, including starting_at/quote services floored at the
+ *     listed price and helper bookings floored at the helper's listed
+ *     maximum hourly rate times the window) never satisfies the gate
+ *     by itself, at any value: declaring 1 cent must not book at any
+ *     real price. When a threshold is set, an unanchored booking
+ *     always needs a recorded owner approval, and the approval
+ *     amount is the cap the owner saw. Only a priced flat/hourly
+ *     business service anchors the amount enough to pass at or below
+ *     the threshold without approval. Quote acceptance and payment
+ *     are owner-only paths (helperQuotes requires job client), so
+ *     the owner's own accept/pay is their consent; the delegate has
+ *     no quote or payment path to re-gate. Approvals expire 30 days
+ *     after the owner decision.
  *
- * Amount source, in order: the priced business service the booking
- * targets (flat price, or hourly price times the booked window),
- * else the delegate-declared estimate. Currency comes from the
- * threshold the owner set; an estimate or approval in a different
- * currency never satisfies the gate (no invented FX). No new money
- * movement: this is a gate only.
+ * Currency comes from the threshold the owner set; an estimate or
+ * approval in a different currency never satisfies the gate (no
+ * invented FX). No new money movement: this is a gate only.
  */
 
 const logger = require('../utils/logger');
@@ -49,7 +60,7 @@ function windowHours(start, end) {
 }
 
 async function resolveBookingAmountCents(pool, {
-  serviceId, requestedStartTime, requestedEndTime, estimatedAmountCents,
+  serviceId, helperId, requestedStartTime, requestedEndTime, estimatedAmountCents,
 }) {
   const serviceNumericId = serviceId != null && /^\d+$/.test(String(serviceId).trim())
     ? Number(serviceId)
@@ -87,10 +98,32 @@ async function resolveBookingAmountCents(pool, {
       logger.warn('householdSpendingGate: service price lookup failed', { error: err.message });
     }
   }
+  // G2R2-N1: floor a helper booking at the helper's listed maximum
+  // hourly rate times the booked window, so the approval request the
+  // owner sees cannot understate a known rate range. The amount is
+  // still unanchored (a range is not a price), so it still needs
+  // owner approval under D-2119.
+  let floorCents = 0;
+  if (helperId && isUuid(helperId)) {
+    try {
+      const { rows } = await pool.query(
+        `SELECT hourly_rate_max, hourly_rate_min FROM helper_profiles WHERE user_id = $1`,
+        [helperId],
+      );
+      const rate = rows[0]
+        ? Number(rows[0].hourly_rate_max ?? rows[0].hourly_rate_min ?? 0)
+        : 0;
+      const hours = windowHours(requestedStartTime, requestedEndTime);
+      if (rate > 0 && hours) floorCents = Math.round(rate * 100 * hours);
+    } catch (err) {
+      logger.warn('householdSpendingGate: helper rate lookup failed', { error: err.message });
+    }
+  }
   const estimate = Number(estimatedAmountCents);
   if (Number.isFinite(estimate) && estimate > 0) {
-    return { amountCents: Math.round(estimate), source: 'estimate' };
+    return { amountCents: Math.max(Math.round(estimate), floorCents), source: 'estimate' };
   }
+  if (floorCents > 0) return { amountCents: floorCents, source: 'estimate' };
   return { amountCents: null, source: 'unknown' };
 }
 
@@ -102,7 +135,7 @@ async function resolveBookingAmountCents(pool, {
  *   { allowed: false, code, ... }                       fail closed
  */
 async function evaluateDelegateSpending(pool, {
-  delegation, ownerId, delegateUserId, serviceId, serviceName, requestedDate,
+  delegation, ownerId, delegateUserId, serviceId, helperId, serviceName, requestedDate,
   requestedStartTime, requestedEndTime, estimatedAmountCents,
   estimatedCurrency, spendingApprovalId,
 }) {
@@ -113,7 +146,7 @@ async function evaluateDelegateSpending(pool, {
   const currency = String(delegation.spending_threshold_currency || '').trim().toUpperCase() || null;
 
   const { amountCents, source } = await resolveBookingAmountCents(pool, {
-    serviceId, requestedStartTime, requestedEndTime, estimatedAmountCents,
+    serviceId, helperId, requestedStartTime, requestedEndTime, estimatedAmountCents,
   });
   if (amountCents === null) {
     return {
@@ -133,9 +166,16 @@ async function evaluateDelegateSpending(pool, {
       amountCents,
     };
   }
-  if (amountCents <= threshold) return { allowed: true, amountCents, currency };
+  // D-2119: only an anchored service price at or below the threshold
+  // passes without approval. An unanchored estimate always needs a
+  // recorded owner approval, whatever the delegate declared.
+  const unanchored = source !== 'service_price';
+  if (!unanchored && amountCents <= threshold) {
+    return { allowed: true, amountCents, currency };
+  }
 
-  // Above the threshold: a recorded owner approval must cover it.
+  // Above the threshold (or unanchored): a recorded owner approval
+  // must cover it.
   if (spendingApprovalId && isUuid(spendingApprovalId)) {
     const { rows } = await pool.query(
       `SELECT * FROM household_spending_approvals WHERE id = $1`,
@@ -148,6 +188,8 @@ async function evaluateDelegateSpending(pool, {
       && String(approval.delegation_id || '') === String(delegation.id)
       && approval.status === 'approved'
       && !approval.consumed_at
+      && approval.decided_at
+      && Date.now() - new Date(approval.decided_at).getTime() <= 30 * 24 * 60 * 60 * 1000
       && Number(approval.amount_cents) >= amountCents
       && (!currency || String(approval.currency || '').toUpperCase() === currency);
     if (covers) return { allowed: true, amountCents, currency, approvalId: approval.id };
@@ -163,7 +205,10 @@ async function evaluateDelegateSpending(pool, {
   // No approval presented: record the request (reusing a matching
   // pending row so retries do not spam the owner) and fail closed.
   const reason = `Booking: ${String(serviceName || 'visit').slice(0, 160)}`
-    + (requestedDate ? ` on ${requestedDate}` : '');
+    + (requestedDate ? ` on ${requestedDate}` : '')
+    + (unanchored
+      ? ' (final price not yet known; the approved amount is the cap)'
+      : '');
   const existing = await pool.query(
     `SELECT * FROM household_spending_approvals
       WHERE delegation_id = $1 AND requested_by = $2 AND status = 'pending'
@@ -189,7 +234,10 @@ async function evaluateDelegateSpending(pool, {
       userId: ownerId,
       type: 'household_spending_request',
       body: `A delegate booking needs your spending approval for `
-        + `${(amountCents / 100).toFixed(2)} ${approval.currency}.`,
+        + `${(amountCents / 100).toFixed(2)} ${approval.currency}.`
+        + (unanchored
+          ? ' The final price is not yet known; approving caps the delegate at this amount.'
+          : ''),
       data: { approvalId: approval.id },
       actionUrl: '/household',
       idempotencyKey: `household-spending:${approval.id}`,
@@ -202,6 +250,7 @@ async function evaluateDelegateSpending(pool, {
     currency,
     amountCents,
     approvalId: approval.id,
+    unanchored,
   };
 }
 

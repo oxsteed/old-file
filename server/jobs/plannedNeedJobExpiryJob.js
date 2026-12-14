@@ -91,15 +91,26 @@ async function sweepExpiredPlannedNeedJobs(db, deps = {}) {
     } catch (err) {
       if (err.code === 'pending_payments') {
         result.held += 1;
-        const recordException = deps.recordException
-          || require('../services/reconciliationExceptions').recordException;
-        await recordException({
-          domain: 'payment_refund',
-          referenceId: `expired_planned_need_job:${job.id}`,
-          severity: 'warning',
-          summary: `Planned-need job ${job.id} expired before a hire and holds a live payment. Release or refund it, then cancel the job so the need hold can release.`,
-          details: { job_id: job.id, planned_need_id: job.planned_need_id || null, expires_at: job.expires_at },
-        });
+        // Sweep LOW (2026-12-14 slice C): recording the exception must
+        // never abort the rest of the batch. A failure here is logged
+        // and the next hourly run retries the same job; no money moves
+        // either way.
+        try {
+          const recordException = deps.recordException
+            || require('../services/reconciliationExceptions').recordException;
+          await recordException({
+            domain: 'payment_refund',
+            referenceId: `expired_planned_need_job:${job.id}`,
+            severity: 'warning',
+            summary: `Planned-need job ${job.id} expired before a hire and holds a live payment. Release or refund it, then cancel the job so the need hold can release.`,
+            details: { job_id: job.id, planned_need_id: job.planned_need_id || null, expires_at: job.expires_at },
+          });
+        } catch (recordErr) {
+          result.exceptionErrors = (result.exceptionErrors || 0) + 1;
+          logger.error('Failed to record planned-need job expiry exception', {
+            jobId: job.id, error: recordErr.message,
+          });
+        }
       } else if (err.code === 'state_conflict') {
         // Hired, cancelled, or otherwise transitioned concurrently:
         // the guarded cancel refused and nothing was released twice.

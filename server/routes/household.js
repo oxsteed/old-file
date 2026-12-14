@@ -74,6 +74,7 @@ router.get('/contacts', authenticate, ctrl.listContacts);
 router.post('/contacts', authenticate, ctrl.createContact);
 router.put('/contacts/:id', authenticate, ctrl.updateContact);
 router.post('/contacts/:id/archive', authenticate, ctrl.archiveContact);
+router.post('/contacts/:id/unarchive', authenticate, ctrl.unarchiveContact);
 router.delete('/contacts/:id', authenticate, ctrl.deleteContact);
 
 router.get('/addresses', authenticate, ctrl.listSharedAddresses);
