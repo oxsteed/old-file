@@ -55388,5 +55388,11 @@
       "approved": "Apelación aprobada. Se eliminó la restricción.",
       "denied": "Apelación denegada. La restricción sigue vigente."
     }
+  },
+  "legalModal": {
+    "close": "Cerrar",
+    "openFullPage": "Abrir página completa",
+    "loading": "Abriendo la política…",
+    "loadError": "Esta política no se pudo abrir aquí. Usa Abrir página completa para leerla."
   }
 }

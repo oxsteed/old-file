@@ -55388,5 +55388,11 @@
       "approved": "Appeal approved. The hold was removed.",
       "denied": "Appeal denied. The hold remains in effect."
     }
+  },
+  "legalModal": {
+    "close": "Close",
+    "openFullPage": "Open full page",
+    "loading": "Opening policy…",
+    "loadError": "This policy could not open here. Use Open full page to read it."
   }
 }

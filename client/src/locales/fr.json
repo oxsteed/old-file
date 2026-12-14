@@ -55388,5 +55388,11 @@
       "approved": "Appel approuvé. La restriction a été supprimée.",
       "denied": "Appel refusé. La restriction reste en vigueur."
     }
+  },
+  "legalModal": {
+    "close": "Fermer",
+    "openFullPage": "Ouvrir la page complète",
+    "loading": "Ouverture de la politique…",
+    "loadError": "Cette politique n'a pas pu s'ouvrir ici. Utilisez Ouvrir la page complète pour la lire."
   }
 }

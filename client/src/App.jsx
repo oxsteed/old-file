@@ -25,6 +25,7 @@ import GrantGuard from './admin/lib/GrantGuard';
 import ErrorBoundary, { RouterAwareErrorBoundary } from './components/ErrorBoundary';
 import RouteErrorBoundary from './components/RouteErrorBoundary';
 import ScrollToTop from './components/ScrollToTop';
+import LegalModalHost from './components/LegalModalHost';
 import {
   detectDisplayStandalone,
   resolveDisplayInstallRedirect,
@@ -586,6 +587,9 @@ export default function App() {
                 <PolicyNotice />
                 <DisplayInstallRestore />
                 <ScrollToTop />
+                {/* Terms/Privacy links open in a modal over the current
+                    page site-wide (item 29); full pages stay real. */}
+                <LegalModalHost />
                 <RouteMeta />
                 <PageviewBeacon />
                 <ImpersonationBanner />

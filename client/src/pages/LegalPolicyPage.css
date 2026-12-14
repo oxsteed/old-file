@@ -1,0 +1,40 @@
+/* Collapsed table of contents for legal documents embedded in a modal.
+   The desktop aside hides below the lg breakpoint; on mobile the modal
+   sheet carries this closed-by-default details block instead, so section
+   navigation exists at every width. Token-driven for light and dark. */
+.legal-toc-collapsed {
+  display: none;
+  margin-bottom: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-2);
+}
+.legal-toc-collapsed summary {
+  padding: 13px 16px;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.legal-toc-collapsed summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.legal-toc-collapsed nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 16px 14px;
+}
+.legal-toc-collapsed nav a {
+  padding: 7px 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+.legal-toc-collapsed nav a:hover { color: var(--color-primary); }
+@media (max-width: 1023px) {
+  .legal-toc-collapsed { display: block; }
+}

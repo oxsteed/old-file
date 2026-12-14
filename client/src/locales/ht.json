@@ -55388,5 +55388,11 @@
       "approved": "Apèl la apwouve. Yo retire restriksyon an.",
       "denied": "Apèl la refize. Restriksyon an rete an vigè."
     }
+  },
+  "legalModal": {
+    "close": "Fèmen",
+    "openFullPage": "Louvri paj konplè",
+    "loading": "P ap louvri règleman an…",
+    "loadError": "Règleman sa a pa t ka louvri isit la. Itilize Louvri paj konplè pou w li l."
   }
 }

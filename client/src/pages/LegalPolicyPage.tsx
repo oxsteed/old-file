@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ComponentType } from 'react';
+import type { ComponentType, MouseEvent as ReactMouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
@@ -9,6 +9,7 @@ import { ensureLegalContentLoaded } from '../i18n';
 import { TermsBlocks } from './terms/TermsBlocks';
 import type { TermsBlock } from './terms/termsTypes';
 import { SuggestDropdown } from '../components/SuggestDropdown';
+import './LegalPolicyPage.css';
 
 export type LegalContentFile = {
   sections: Record<
@@ -190,16 +191,30 @@ export default function LegalPolicyPage({
 
   const searchInputId = `${sectionAnchorPrefix}-search`;
 
+  // Inside a modal the table of contents scrolls the dialog body instead
+  // of writing a hash entry, so Back still closes the modal in one step.
+  // The full page keeps native hash links for deep linking.
+  const handleTocClick = (event: ReactMouseEvent<HTMLAnchorElement>, id: number) => {
+    if (!embedded) return;
+    event.preventDefault();
+    event.currentTarget.closest('details')?.removeAttribute('open');
+    globalThis.document
+      .getElementById(`${sectionAnchorPrefix}-${id}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
     <PageShell hideNav={embedded} hideFooter={embedded} mainId={embedded ? 'media-legal-content' : 'main-content'}>
-      <PageMeta title={t(pk('title'))} description={metaDescription} />
+      {/* Embedded in a modal over another page, this document must not
+          claim the tab title or canonical URL of the page underneath. */}
+      {!embedded && <PageMeta title={t(pk('title'))} description={metaDescription} />}
       {/* SEO: BreadcrumbList for the legal pages rendered by this component
           (terms, privacy). The title is the page's own rendered H1 text and
           the URL is the page's real route path. */}
-      <JsonLd data={buildBreadcrumbList([
+      {!embedded && <JsonLd data={buildBreadcrumbList([
         { name: 'Home', url: `${getPublicSiteUrl()}/` },
         { name: t(pk('title')), url: `${getPublicSiteUrl()}${typeof window !== 'undefined' ? window.location.pathname : ''}` },
-      ])} />
+      ])} />}
       <div className="min-h-screen bg-gray-950 text-gray-300 flex flex-col">
         <div className="bg-gradient-to-r from-orange-600/20 via-orange-500/10 to-transparent border-b border-gray-800">
           <div className="max-w-4xl mx-auto px-4 py-10 flex items-center gap-4">
@@ -232,6 +247,7 @@ export default function LegalPolicyPage({
                   <a
                     key={id}
                     href={`#${sectionAnchorPrefix}-${id}`}
+                    onClick={(event) => handleTocClick(event, id)}
                     className="text-gray-400 hover:text-orange-400" data-track="ui.c56180cb05.1"
                   >
                     {label}
@@ -240,6 +256,22 @@ export default function LegalPolicyPage({
               </nav>
             </aside>
             <div className="flex-1 min-w-0 text-sm leading-relaxed">
+              {embedded && (
+                <details className="legal-toc-collapsed">
+                  <summary>{t(pk('onThisPage'))}</summary>
+                  <nav aria-label={t(pk('onThisPageAria'))}>
+                    {tocLinks.map(({ id, label }) => (
+                      <a
+                        key={id}
+                        href={`#${sectionAnchorPrefix}-${id}`}
+                        onClick={(event) => handleTocClick(event, id)} data-track="ui.c56180cb05.2"
+                      >
+                        {label}
+                      </a>
+                    ))}
+                  </nav>
+                </details>
+              )}
               <SuggestDropdown
                 id={searchInputId}
                 className="sd-theme-dark w-full mb-8"
