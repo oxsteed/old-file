@@ -153,7 +153,7 @@ describe('BOR-B1 ownership transfer clears payout destinations (D-2028)', () => 
     const calls = routeQueries(mockQuery, [
       [/SELECT \* FROM business_ownership_transfers WHERE id=\$1 FOR UPDATE/, { rows: [transfer] }],
       [/SELECT id, user_id FROM businesses WHERE id/, { rows: [{ id: BIZ, user_id: FROM_ID }] }],
-      [/SELECT id FROM business_members WHERE business_id/, { rows: [{ id: 7 }] }],
+      [/FROM business_members\s+WHERE business_id/, { rows: [{ id: 7, role: 'manager', access_valid: true, membership_valid: true }] }],
       [/SELECT email FROM users WHERE id/, { rows: [{ email: 'former@example.com' }] }],
       [/DELETE FROM business_payment_methods/, { rows: [{ id: 'pm1' }, { id: 'pm2' }] }],
       [/DELETE FROM restaurant_connect_accounts/, { rows: [{ restaurant_id: 3 }] }],
