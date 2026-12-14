@@ -51602,6 +51602,8 @@
     "documentTitle": "Titre du document",
     "body": "Texte du document",
     "ackHistory": "Historique des accusés de lecture",
+    "outstandingTitle": "Confirmations en attente",
+    "outstandingNone": "Tout le monde a confirmé les documents actuels.",
     "work": "Tâches et rappels de suivi",
     "reminderHelp": "Les rappels apparaissent ici à l’échéance. Le panneau s’actualise chaque minute et au retour au premier plan ; aucun envoi par courriel ou notification push n’est impliqué.",
     "workKind": "Type de travail",

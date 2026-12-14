@@ -51602,6 +51602,8 @@
     "documentTitle": "Document title",
     "body": "Document text",
     "ackHistory": "Acknowledgment history",
+    "outstandingTitle": "Acknowledgments outstanding",
+    "outstandingNone": "Everyone has acknowledged the current documents.",
     "work": "Tasks and follow-up reminders",
     "reminderHelp": "Reminders appear here when due. This panel refreshes every minute and on focus; no email or push delivery is implied.",
     "workKind": "Work type",

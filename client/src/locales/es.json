@@ -51602,6 +51602,8 @@
     "documentTitle": "Título del documento",
     "body": "Texto del documento",
     "ackHistory": "Historial de reconocimientos",
+    "outstandingTitle": "Confirmaciones pendientes",
+    "outstandingNone": "Todos han confirmado los documentos actuales.",
     "work": "Tareas y recordatorios de seguimiento",
     "reminderHelp": "Los recordatorios aparecen aquí al vencer. El panel se actualiza cada minuto y al enfocarse; no implica correo ni notificaciones push.",
     "workKind": "Tipo de trabajo",

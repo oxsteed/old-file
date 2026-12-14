@@ -51602,6 +51602,8 @@
     "documentTitle": "Tit dokiman",
     "body": "Tèks dokiman",
     "ackHistory": "Istwa konfimasyon lekti",
+    "outstandingTitle": "Konfimasyon ki poko fèt",
+    "outstandingNone": "Tout moun konfime dokiman aktyèl yo.",
     "work": "Travay ak rapèl swivi",
     "reminderHelp": "Rapèl yo parèt isit lè yo rive. Panèl la rafrechi chak minit ak lè ou retounen sou li; sa pa vle di gen imèl oswa notifikasyon push.",
     "workKind": "Kalite travay",
