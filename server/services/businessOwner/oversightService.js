@@ -46,7 +46,9 @@ async function heatmap(businessId, { range = 'upcoming', weeks = 4 } = {}) {
   return { timezone: tz, timezone_set: Boolean(b?.tz), range, weeks: w, peak, cells: cells.flat() };
 }
 
-// 220: who took over what, from authoritative rows.
+// 220: who took over what, from authoritative rows. D-2160 (BO-A7):
+// ownership transfers, deputy designations and endings, and shift
+// handovers union in alongside assignment and membership events.
 async function handoffTimeline(businessId, { limit = 100 } = {}) {
   const lim = int(limit, { min: 1, max: 200, field: 'limit' });
   const { rows } = await pool.query(`SELECT * FROM (
@@ -60,6 +62,14 @@ async function handoffTimeline(businessId, { limit = 100 } = {}) {
       SELECT r.removed_at, 'membership', 'offboarded', r.id::text, r.user_id, NULL, NULL, r.reason FROM staff_offboarding_records r WHERE r.business_id=$1
       UNION ALL
       SELECT x.decided_at, 'shift', 'swap_approved', x.shift_id::text, x.requester_user_id, x.target_user_id, x.decided_by, NULL FROM business_shift_swap_requests x WHERE x.business_id=$1 AND x.status='approved'
+      UNION ALL
+      SELECT t.completed_at, 'ownership', 'ownership_transferred', t.id::text, t.from_user_id, t.to_user_id, t.admin_id, NULL FROM business_ownership_transfers t WHERE t.business_id=$1 AND t.status='completed'
+      UNION ALL
+      SELECT d.created_at, 'deputy', 'deputy_designated', d.id::text, NULL, d.deputy_user_id, d.created_by, d.note FROM business_deputies d WHERE d.business_id=$1
+      UNION ALL
+      SELECT d.ended_at, 'deputy', 'deputy_ended', d.id::text, d.deputy_user_id, NULL, NULL, NULL FROM business_deputies d WHERE d.business_id=$1 AND d.ended_at IS NOT NULL
+      UNION ALL
+      SELECT h.created_at, 'shift', 'handover', h.id::text, h.from_user_id, h.to_user_id, NULL, LEFT(h.summary, 200) FROM business_shift_handovers h WHERE h.business_id=$1
     ) t WHERE at IS NOT NULL ORDER BY at DESC LIMIT $2`, [businessId, lim]);
   const ids = [...new Set(rows.flatMap(r => [r.from_user, r.to_user, r.actor_id]).filter(Boolean))];
   const { rows: users } = ids.length ? await pool.query("SELECT id, TRIM(CONCAT(first_name,' ',last_name)) AS name FROM users WHERE id = ANY($1::uuid[])", [ids]) : { rows: [] };

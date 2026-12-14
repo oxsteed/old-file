@@ -234,7 +234,7 @@ exports.respondToQuote = async (req, res, next) => {
       const termsHash = crypto.createHash('sha256').update(quote.standard_terms || '').digest('hex');
       const { rows: [updated] } = await client.query(
         `UPDATE business_quotes
-            SET status = $1, updated_at = NOW(),
+            SET status = $1, declined_internally = FALSE, updated_at = NOW(),
                 response_by_name = $2, responded_at = NOW(),
                 response_ip_hash = $3, terms_hash = $4
           WHERE id = $5

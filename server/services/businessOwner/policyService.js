@@ -178,7 +178,7 @@ async function declineQuote(businessId, actorId, quoteId, body) {
   return withTransaction(pool, async db => {
     const { rows: [cur] } = await db.query("SELECT id, title, total_cents FROM business_quotes WHERE id=$1 AND business_id=$2 AND status='draft' FOR UPDATE", [id, businessId]);
     if (!cur) fail(404, 'not_found');
-    const { rows: [q] } = await db.query(`UPDATE business_quotes SET status='declined', decline_reason=$3,
+    const { rows: [q] } = await db.query(`UPDATE business_quotes SET status='declined', declined_internally=TRUE, decline_reason=$3,
         approved_by=NULL, approved_at=NULL, approved_total_cents=NULL, updated_at=NOW()
       WHERE id=$1 AND business_id=$2 RETURNING id, status, decline_reason, total_cents`, [id, businessId, reason]);
     await auditDecision(db, businessId, actorId, 'business.approval.quote_declined', 'quote', id,

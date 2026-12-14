@@ -13,6 +13,7 @@ const {
 const VALID_STATUSES = new Set(['lead', 'active', 'past', 'archived', 'blocked']);
 const VALID_CONTACTS = new Set(['email', 'phone', 'sms']);
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_NAME = 160;
 const MAX_NOTES = 4000;
 const MAX_EMAIL = 255;
@@ -48,6 +49,12 @@ function validatePayload(body, { partial = false } = {}) {
   }
   if ('internal_notes' in body && body.internal_notes && String(body.internal_notes).length > MAX_NOTES) {
     fields.internal_notes = `Notes must be ${MAX_NOTES} characters or fewer`;
+  }
+  // D-2161 (BO-A12): customer_id links a real account. A malformed id
+  // used to 500 at the database and any arbitrary account could be
+  // linked without checking it exists.
+  if ('customer_id' in body && body.customer_id && !UUID_RE.test(String(body.customer_id))) {
+    fields.customer_id = 'Invalid customer';
   }
   return fields;
 }
@@ -136,6 +143,12 @@ exports.listBusinessClients = async (req, res) => {
   }
 };
 
+async function customerExists(customerId) {
+  if (!customerId) return true;
+  const { rows } = await pool.query('SELECT id FROM users WHERE id=$1', [customerId]);
+  return rows.length > 0;
+}
+
 /* ---------------------------------------------------------------------------
  * POST /api/businesses/:id/clients
  * ------------------------------------------------------------------------- */
@@ -154,6 +167,10 @@ exports.createBusinessClient = async (req, res) => {
       display_name, email, phone, address_line, city, state, postal_code, country,
       status = 'active', preferred_contact, internal_notes, customer_id, tags,
     } = req.body;
+
+    if (!(await customerExists(customer_id))) {
+      return sendError(res, 400, 'Validation failed', 'validation_failed', { fields: { customer_id: 'Customer not found' } });
+    }
 
     const { rows } = await pool.query(
       `INSERT INTO business_clients (
@@ -199,6 +216,9 @@ exports.updateBusinessClient = async (req, res) => {
     const pushSet = (col, value) => { params.push(value); updates.push(`${col} = $${params.length}`); };
 
     const body = req.body || {};
+    if ('customer_id' in body && !(await customerExists(body.customer_id))) {
+      return sendError(res, 400, 'Validation failed', 'validation_failed', { fields: { customer_id: 'Customer not found' } });
+    }
     if ('display_name' in body)   pushSet('display_name', String(body.display_name).trim());
     if ('email' in body)          pushSet('email', body.email || null);
     if ('phone' in body)          pushSet('phone', body.phone || null);
@@ -232,6 +252,9 @@ exports.updateBusinessClient = async (req, res) => {
     if (!rows[0]) return sendError(res, 404, 'Client not found', 'not_found');
     sendSuccess(res, { client: rows[0] });
   } catch (err) {
+    if (err.code === '23505') {
+      return sendError(res, 409, 'This customer is already in your client list', 'duplicate_customer');
+    }
     logger.error('updateBusinessClient failed', { error: err.message });
     sendError(res, 500, 'Failed to update client', 'client_update_failed');
   }

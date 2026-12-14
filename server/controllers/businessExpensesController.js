@@ -15,8 +15,11 @@ exports.listExpenses = async (req, res, next) => {
       [...params, parseInt(limit), parseInt(offset)]
     );
     const total = await pool.query(`SELECT COUNT(*) FROM business_expenses ${where}`, params);
+    // D-2159 (G5R-B6): approved only, matching the category rollup and
+    // cost snapshots. Pending or rejected expenses are listed but never
+    // inflate the totals.
     const summary = await pool.query(
-      `SELECT category, SUM(amount_cents) AS total_cents FROM business_expenses WHERE business_id = $1 GROUP BY category`,
+      `SELECT category, SUM(amount_cents) AS total_cents FROM business_expenses WHERE business_id = $1 AND COALESCE(approval_status,'approved')='approved' GROUP BY category`,
       [businessId]
     );
     res.json({ expenses: rows.rows, total: parseInt(total.rows[0].count), summary: summary.rows });
