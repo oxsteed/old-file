@@ -45214,7 +45214,8 @@
     "toastSaveFailed": "Could not save QA review",
     "toastLoadFailed": "Could not load QA queue",
     "historyTitle": "Review history",
-    "historyEntry": "Score {{score}} by {{reviewer}} on {{date}}"
+    "historyEntry": "Score {{score}} by {{reviewer}} on {{date}}",
+    "historyTruncated": "Showing the latest {{shown}} of {{total}} history entries. Older entries are not shown."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Coverage Planning",

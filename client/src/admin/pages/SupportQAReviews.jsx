@@ -26,6 +26,8 @@ function ReviewCard({ review, onSaved }) {
   // QA-gated conversation leg.
   const [transcript, setTranscript] = useState(null);
   const [reviewHistory, setReviewHistory] = useState([]);
+  const [reviewHistoryTotal, setReviewHistoryTotal] = useState(null);
+  const [reviewHistoryTruncated, setReviewHistoryTruncated] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [transcriptLoading, setTranscriptLoading] = useState(false);
   const completed = review.qa_review_id != null;
@@ -42,10 +44,14 @@ function ReviewCard({ review, onSaved }) {
       const response = await adminApi.get(`/support/qa/reviews/${review.conversation_id}/conversation`);
       setTranscript(response.data.messages || []);
       setReviewHistory(response.data.reviewHistory || []);
+      setReviewHistoryTotal(response.data.reviewHistoryTotal ?? null);
+      setReviewHistoryTruncated(response.data.reviewHistoryTruncated === true);
     } catch (error) {
       toast.error(error?.response?.data?.error || t('adminSupportQA.conversationLoadFailed'));
       setTranscript([]);
       setReviewHistory([]);
+      setReviewHistoryTotal(null);
+      setReviewHistoryTruncated(false);
     } finally {
       setTranscriptLoading(false);
     }
@@ -128,6 +134,14 @@ function ReviewCard({ review, onSaved }) {
           <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
             {t('adminSupportQA.historyTitle')}
           </p>
+          {reviewHistoryTruncated && (
+            <p role="status" className="mt-1 text-sm text-amber-700 dark:text-amber-300">
+              {t('adminSupportQA.historyTruncated', {
+                shown: reviewHistory.length,
+                total: reviewHistoryTotal ?? reviewHistory.length,
+              })}
+            </p>
+          )}
           <ul className="mt-2 space-y-1.5">
             {reviewHistory.map((entry) => (
               <li key={entry.id} className="text-sm text-gray-700 dark:text-gray-300">

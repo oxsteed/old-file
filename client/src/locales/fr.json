@@ -45214,7 +45214,8 @@
     "toastSaveFailed": "Impossible d'enregistrer la révision QA",
     "toastLoadFailed": "Impossible de charger la file QA",
     "historyTitle": "Historique des évaluations",
-    "historyEntry": "Note {{score}} par {{reviewer}} le {{date}}"
+    "historyEntry": "Note {{score}} par {{reviewer}} le {{date}}",
+    "historyTruncated": "Affichage des {{shown}} entrées d'historique les plus récentes sur {{total}}. Les entrées plus anciennes ne sont pas affichées."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planification de la couverture",

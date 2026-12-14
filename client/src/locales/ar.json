@@ -45344,7 +45344,8 @@
     "toastSaveFailed": "تعذر حفظ مراجعة الجودة",
     "toastLoadFailed": "تعذر تحميل قائمة الجودة",
     "historyTitle": "سجل المراجعات",
-    "historyEntry": "النتيجة {{score}} بواسطة {{reviewer}} في {{date}}"
+    "historyEntry": "النتيجة {{score}} بواسطة {{reviewer}} في {{date}}",
+    "historyTruncated": "عرض أحدث {{shown}} من {{total}} إدخال في السجل. لا تظهر الإدخالات الأقدم."
   },
   "adminSupportShifts": {
     "heroEyebrow": "تخطيط التغطية",
