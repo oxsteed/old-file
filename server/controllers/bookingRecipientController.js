@@ -397,22 +397,28 @@ async function summaryFor(booking, party) {
     );
     arrivalInstructions = prepRows[0]?.arrival_instructions || null;
   }
-  // D-596 (item 148): a token party's archive is honored on the summary.
+  // D-596 (item 148) + G3-B1: archive is keyed to the stable party
+  // (party_ref = role), so token rotation keeps it; token_hash and
+  // user_id remain legacy/account fallbacks.
   let archived = false;
+  let notificationsOptedOut = false;
   try {
-    if (isToken && party.token) {
-      const { rows: archivedRows } = await pool.query(
-        'SELECT 1 FROM booking_visit_archives WHERE booking_id = $1 AND token_hash = $2 LIMIT 1',
-        [booking.id, recipientSvc.tokenHash(party.token)]
-      );
-      archived = archivedRows.length > 0;
-    } else if (party.userId) {
-      const { rows: archivedRows } = await pool.query(
-        'SELECT 1 FROM booking_visit_archives WHERE booking_id = $1 AND user_id = $2 LIMIT 1',
-        [booking.id, party.userId]
-      );
-      archived = archivedRows.length > 0;
-    }
+    const { rows: archivedRows } = await pool.query(
+      `SELECT 1 FROM booking_visit_archives
+        WHERE booking_id = $1
+          AND (party_ref = $2
+            OR ($3::uuid IS NOT NULL AND user_id = $3)
+            OR ($4::text IS NOT NULL AND token_hash = $4))
+        LIMIT 1`,
+      [booking.id, party.role, party.userId || null,
+        party.token ? recipientSvc.tokenHash(party.token) : null]
+    );
+    archived = archivedRows.length > 0;
+    notificationsOptedOut = await recipientSvc.isMuted(booking.id, {
+      userId: party.userId || null,
+      token: party.token || null,
+      partyRef: party.role === 'sponsor' ? (party.sponsorshipId || null) : party.role,
+    });
   } catch (err) {
     logger.warn('Failed to check visit archive', { error: err.message });
   }
@@ -489,6 +495,9 @@ async function summaryFor(booking, party) {
     hasSiteContactAccount: Boolean(booking.site_contact_user_id),
     viewerRole: party.role,
     archived,
+    notificationsOptedOut,
+    // G3-B2: the recipient (account or token) can cancel an open visit.
+    canCancel: party.role === 'recipient' && ['pending', 'accepted'].includes(booking.status),
   };
 }
 
@@ -570,14 +579,18 @@ exports.getSharingPreview = async (req, res) => {
       data: {
         recipient: {
           linked: Boolean(booking.recipient_user_id || booking.recipient_name),
-          sees: ['Service', 'Date and time', 'Site address', 'Helper name', 'Your contact details'],
-          neverSees: ['Payment amounts', 'Deposit state', 'Booker payment method', 'Site-contact link'],
+          // G3R-4: the recipient sees names and the visit, never the
+          // booker's contact details or any phone number unmasked.
+          sees: ['Service', 'Date and time', 'Site address', 'Helper name once accepted', 'Site contact name', 'Who pays (names only)'],
+          neverSees: ['Payment amounts', 'Deposit state', 'Booker payment method', 'Booker contact details', 'Site-contact link'],
           canDo: ['Accept or decline', 'Cancel the booking', 'Acknowledge completion', 'Share feedback'],
         },
         siteContact: {
           linked: Boolean(booking.site_contact_user_id || booking.site_contact_name),
-          sees: ['Service', 'Date and time', 'Site address', 'Helper name once accepted'],
-          neverSees: ['Payment amounts', 'Recipient details', 'Booker payment method'],
+          // G3R-4: the site contact does see who the visit is for
+          // (recipient name), never their contact details.
+          sees: ['Service', 'Date and time', 'Site address', 'Helper name once accepted', 'Recipient name', 'Who pays (names only)'],
+          neverSees: ['Payment amounts', 'Recipient contact details', 'Booker contact details', 'Booker payment method'],
           canDo: ['Coordinate site access', 'Confirm handoff', 'Message in the booking chat'],
         },
         sponsor: {
@@ -675,13 +688,21 @@ async function doSiteAction(booking, party, actionType, details) {
   // G3R-1: entry, callback, and window actions change what the provider
   // must do on site, so the provider is notified too, not only the
   // booker. Acknowledgments and handoff stay booker-facing.
-  if (['report_entry_problem', 'request_callback', 'suggest_window'].includes(actionType)
-    && booking.helper_id
-    && String(booking.helper_id) !== String(party.userId || '')) {
-    await recipientSvc.notifyHelperOfSiteAction(booking, {
+  if (['report_entry_problem', 'request_callback', 'suggest_window'].includes(actionType)) {
+    if (booking.helper_id && String(booking.helper_id) !== String(party.userId || '')) {
+      await recipientSvc.notifyHelperOfSiteAction(booking, {
+        actionLabel: SITE_ACTION_LABELS[actionType] || actionType,
+        detail: detailText,
+        idempotencyKey: `booking-site-action:${booking.id}:${row.id}`,
+      });
+    }
+    // G3S-1: a business booking's door people are the appointment
+    // assignee and crew, who may exist with no booking.helper_id.
+    await recipientSvc.notifyBusinessCrewOfSiteAction(booking, {
       actionLabel: SITE_ACTION_LABELS[actionType] || actionType,
       detail: detailText,
       idempotencyKey: `booking-site-action:${booking.id}:${row.id}`,
+      excludeUserId: party.userId || null,
     });
   }
   if (actionType === 'request_callback') {
@@ -1324,20 +1345,35 @@ exports.deliverLinkToAlternate = async (req, res) => {
 
 // ─── update email, opt-out, archive (items 118, 146, 148) ────────────────
 
+// G3-B3: one core for the token leg and the account leg; the account
+// wrappers in client/src/api/bookings.js POST /bookings/:id/update-email
+// and 404ed because only the token routes existed.
+async function doRegisterUpdateEmail(booking, party, rawEmail) {
+  const email = String(rawEmail || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  await pool.query(
+    `INSERT INTO booking_link_update_emails (booking_id, link_kind, email)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (booking_id, link_kind, email) DO NOTHING`,
+    [booking.id, party.role, email]
+  );
+  return email;
+}
+
+async function doRemoveUpdateEmail(booking, party, rawEmail) {
+  const email = String(rawEmail || '').trim().toLowerCase();
+  await pool.query(
+    `DELETE FROM booking_link_update_emails WHERE booking_id = $1 AND link_kind = $2 AND email = $3`,
+    [booking.id, party.role, email]
+  );
+}
+
 exports.registerUpdateEmail = async (req, res) => {
   try {
     const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact']);
     if (!loaded) return;
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return sendValidationError(res, { email: 'A valid email address is required' });
-    }
-    await pool.query(
-      `INSERT INTO booking_link_update_emails (booking_id, link_kind, email)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (booking_id, link_kind, email) DO NOTHING`,
-      [loaded.booking.id, loaded.party.role, email]
-    );
+    const email = await doRegisterUpdateEmail(loaded.booking, loaded.party, req.body?.email);
+    if (!email) return sendValidationError(res, { email: 'A valid email address is required' });
     return res.json({ success: true, data: { email, kind: loaded.party.role } });
   } catch (err) {
     logger.error('Error registering update email', { error: err.message });
@@ -1349,11 +1385,7 @@ exports.removeUpdateEmail = async (req, res) => {
   try {
     const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact']);
     if (!loaded) return;
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    await pool.query(
-      `DELETE FROM booking_link_update_emails WHERE booking_id = $1 AND link_kind = $2 AND email = $3`,
-      [loaded.booking.id, loaded.party.role, email]
-    );
+    await doRemoveUpdateEmail(loaded.booking, loaded.party, req.body?.email);
     return res.json({ success: true, data: { removed: true } });
   } catch (err) {
     logger.error('Error removing update email', { error: err.message });
@@ -1361,15 +1393,68 @@ exports.removeUpdateEmail = async (req, res) => {
   }
 };
 
+// G3-B3: account leg, same ownership rule as the token leg (the caller
+// must resolve to the recipient or site-contact party on this booking).
+exports.registerAccountUpdateEmail = async (req, res) => {
+  try {
+    const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact']);
+    if (!loaded) return;
+    const email = await doRegisterUpdateEmail(loaded.booking, loaded.party, req.body?.email);
+    if (!email) return sendValidationError(res, { email: 'A valid email address is required' });
+    return res.json({ success: true, data: { email, kind: loaded.party.role } });
+  } catch (err) {
+    logger.error('Error registering account update email', { error: err.message });
+    sendError(res, 500, 'Failed to register update email');
+  }
+};
+
+exports.removeAccountUpdateEmail = async (req, res) => {
+  try {
+    const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact']);
+    if (!loaded) return;
+    await doRemoveUpdateEmail(loaded.booking, loaded.party, req.body?.email);
+    return res.json({ success: true, data: { removed: true } });
+  } catch (err) {
+    logger.error('Error removing account update email', { error: err.message });
+    sendError(res, 500, 'Failed to remove update email');
+  }
+};
+
+// G3-B1: opt-out/opt-in/archive key to the stable party identity
+// (party_ref: role for recipient/site_contact, sponsorship id for a
+// sponsor) so token rotation preserves them. token_hash is still
+// written on the token leg and cleared on opt-in for legacy rows.
+function partyRefFor(party) {
+  return party.role === 'sponsor' ? (party.sponsorshipId || null) : party.role;
+}
+
+async function doOptOut(booking, party, userId) {
+  await pool.query(
+    `INSERT INTO booking_notification_opt_outs (booking_id, user_id, token_hash, party_role, party_ref)
+     VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+    [booking.id, userId || null,
+      party.token ? recipientSvc.tokenHash(party.token) : null,
+      party.role, partyRefFor(party)]
+  );
+}
+
+async function doOptIn(booking, party, userId) {
+  await pool.query(
+    `DELETE FROM booking_notification_opt_outs
+      WHERE booking_id = $1
+        AND (($2::uuid IS NOT NULL AND user_id = $2)
+          OR ($3::text IS NOT NULL AND party_ref = $3)
+          OR ($4::text IS NOT NULL AND token_hash = $4))`,
+    [booking.id, userId || null, partyRefFor(party),
+      party.token ? recipientSvc.tokenHash(party.token) : null]
+  );
+}
+
 exports.optOutNotifications = async (req, res) => {
   try {
     const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact', 'sponsor']);
     if (!loaded) return;
-    await pool.query(
-      `INSERT INTO booking_notification_opt_outs (booking_id, user_id)
-       VALUES ($1, $2) ON CONFLICT (booking_id, user_id) DO NOTHING`,
-      [loaded.booking.id, req.user.id]
-    );
+    await doOptOut(loaded.booking, loaded.party, req.user.id);
     return res.json({ success: true, data: { optedOut: true } });
   } catch (err) {
     logger.error('Error opting out of booking notifications', { error: err.message });
@@ -1381,10 +1466,7 @@ exports.optInNotifications = async (req, res) => {
   try {
     const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact', 'sponsor']);
     if (!loaded) return;
-    await pool.query(
-      `DELETE FROM booking_notification_opt_outs WHERE booking_id = $1 AND user_id = $2`,
-      [loaded.booking.id, req.user.id]
-    );
+    await doOptIn(loaded.booking, loaded.party, req.user.id);
     return res.json({ success: true, data: { optedOut: false } });
   } catch (err) {
     logger.error('Error opting into booking notifications', { error: err.message });
@@ -1394,13 +1476,9 @@ exports.optInNotifications = async (req, res) => {
 
 exports.optOutTokenNotifications = async (req, res) => {
   try {
-    const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact']);
+    const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact', 'sponsor']);
     if (!loaded) return;
-    await pool.query(
-      `INSERT INTO booking_notification_opt_outs (booking_id, token_hash)
-       VALUES ($1, $2) ON CONFLICT (booking_id, token_hash) DO NOTHING`,
-      [loaded.booking.id, recipientSvc.tokenHash(loaded.token)]
-    );
+    await doOptOut(loaded.booking, loaded.party, null);
     return res.json({ success: true, data: { optedOut: true } });
   } catch (err) {
     logger.error('Error opting out token notifications', { error: err.message });
@@ -1408,15 +1486,47 @@ exports.optOutTokenNotifications = async (req, res) => {
   }
 };
 
+// G3-B1: token parties can opt back in; before this the only opt-in
+// was account-only, so a token opt-out was one-way.
+exports.optInTokenNotifications = async (req, res) => {
+  try {
+    const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact', 'sponsor']);
+    if (!loaded) return;
+    await doOptIn(loaded.booking, loaded.party, null);
+    return res.json({ success: true, data: { optedOut: false } });
+  } catch (err) {
+    logger.error('Error opting in token notifications', { error: err.message });
+    sendError(res, 500, 'Failed to opt in');
+  }
+};
+
+async function doArchive(booking, party, userId) {
+  await pool.query(
+    `INSERT INTO booking_visit_archives (booking_id, user_id, token_hash, role, party_ref)
+     VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+    [booking.id, userId || null,
+      party.token ? recipientSvc.tokenHash(party.token) : null,
+      party.role, party.role]
+  );
+}
+
+async function doUnarchive(booking, party, userId) {
+  await pool.query(
+    `DELETE FROM booking_visit_archives
+      WHERE booking_id = $1
+        AND (($2::uuid IS NOT NULL AND user_id = $2)
+          OR party_ref = $3
+          OR ($4::text IS NOT NULL AND token_hash = $4))`,
+    [booking.id, userId || null, party.role,
+      party.token ? recipientSvc.tokenHash(party.token) : null]
+  );
+}
+
 exports.archiveVisit = async (req, res) => {
   try {
     const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact']);
     if (!loaded) return;
-    await pool.query(
-      `INSERT INTO booking_visit_archives (booking_id, user_id, role)
-       VALUES ($1, $2, $3) ON CONFLICT (booking_id, user_id) DO NOTHING`,
-      [loaded.booking.id, req.user.id, loaded.party.role]
-    );
+    await doArchive(loaded.booking, loaded.party, req.user.id);
     return res.json({ success: true, data: { archived: true } });
   } catch (err) {
     logger.error('Error archiving visit', { error: err.message });
@@ -1428,10 +1538,7 @@ exports.unarchiveVisit = async (req, res) => {
   try {
     const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact']);
     if (!loaded) return;
-    await pool.query(
-      `DELETE FROM booking_visit_archives WHERE booking_id = $1 AND user_id = $2`,
-      [loaded.booking.id, req.user.id]
-    );
+    await doUnarchive(loaded.booking, loaded.party, req.user.id);
     return res.json({ success: true, data: { archived: false } });
   } catch (err) {
     logger.error('Error unarchiving visit', { error: err.message });
@@ -1443,15 +1550,92 @@ exports.archiveTokenVisit = async (req, res) => {
   try {
     const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact']);
     if (!loaded) return;
-    await pool.query(
-      `INSERT INTO booking_visit_archives (booking_id, token_hash, role)
-       VALUES ($1, $2, $3) ON CONFLICT (booking_id, token_hash) DO NOTHING`,
-      [loaded.booking.id, recipientSvc.tokenHash(loaded.token), loaded.party.role]
-    );
+    await doArchive(loaded.booking, loaded.party, null);
     return res.json({ success: true, data: { archived: true } });
   } catch (err) {
     logger.error('Error archiving token visit', { error: err.message });
     sendError(res, 500, 'Failed to archive visit');
+  }
+};
+
+exports.unarchiveTokenVisit = async (req, res) => {
+  try {
+    const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact']);
+    if (!loaded) return;
+    await doUnarchive(loaded.booking, loaded.party, null);
+    return res.json({ success: true, data: { archived: false } });
+  } catch (err) {
+    logger.error('Error unarchiving token visit', { error: err.message });
+    sendError(res, 500, 'Failed to unarchive visit');
+  }
+};
+
+// G3-B2: the recipient can cancel through their token link, the same
+// transitions and settlement as the account cancel
+// (bookingController.cancelBookingRequest): pending -> cancelled,
+// accepted -> accepted_cancelled with the linked appointment cancelled,
+// terminal settlement for deposits/sponsorships, helper and booker
+// notified. Only the recipient role; the site contact and sponsor
+// cannot cancel someone else's booking.
+exports.cancelTokenBooking = async (req, res) => {
+  try {
+    const loaded = await loadTokenBooking(req, res, ['recipient']);
+    if (!loaded) return;
+    const { booking, party } = loaded;
+    const target = booking.status === 'pending'
+      ? 'cancelled'
+      : booking.status === 'accepted' ? 'accepted_cancelled' : null;
+    if (!target) {
+      return sendError(res, 400, `Cannot cancel a ${booking.status} booking request`, 'booking_not_cancellable');
+    }
+    const { rows } = await pool.query(
+      `UPDATE booking_requests SET status = $2, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1 AND status = $3 RETURNING *`,
+      [booking.id, target, booking.status]
+    );
+    if (!rows.length) {
+      return sendError(res, 400, 'Booking cannot be cancelled', 'booking_not_cancellable');
+    }
+    const updated = rows[0];
+    if (target === 'accepted_cancelled') {
+      try {
+        // eslint-disable-next-line global-require
+        const bookingLifecycle = require('../services/bookingRequestLifecycle');
+        await bookingLifecycle.cancelLinkedAppointment(updated, updated.helper_id);
+      } catch (e) {
+        logger.warn('Failed to cancel linked appointment on token recipient cancel', { error: e.message });
+      }
+    }
+    await logBookingAudit(booking.id, target, party.userId || null, 'recipient', booking.status, target);
+    try {
+      // eslint-disable-next-line global-require
+      require('../services/bookingDepositService').settleTerminalBookingSoon(booking.id, 'recipient_cancelled');
+    } catch (e) {
+      logger.warn('Failed to schedule settlement on token recipient cancel', { error: e.message });
+    }
+    if (updated.helper_id) {
+      await recipientSvc.notifyAccountParty({
+        booking: updated,
+        userId: updated.helper_id,
+        type: 'booking_cancelled',
+        body: `${updated.service_name}, ${updated.requested_date}`,
+        actionUrl: '/calendar?tab=bookingRequests',
+        idempotencyKey: `booking-token-cancel:${booking.id}:helper`,
+      });
+    }
+    await recipientSvc.notifyAccountParty({
+      booking: updated,
+      userId: updated.customer_id,
+      type: 'booking_cancelled',
+      body: `${updated.service_name}, ${updated.requested_date}`,
+      data: { cancelledBy: 'recipient' },
+      actionUrl: '/my-bookings',
+      idempotencyKey: `booking-token-cancel:${booking.id}:booker`,
+    });
+    return res.json({ success: true, data: { status: updated.status, cancelled: true } });
+  } catch (err) {
+    logger.error('Error cancelling booking by recipient token', { error: err.message });
+    sendError(res, 500, 'Failed to cancel booking');
   }
 };
 
@@ -1627,6 +1811,9 @@ async function notifySponsorUpdate(booking, sponsorship, note) {
       idempotencyKey: `booking-sponsor-update:${sponsorship.id}:${noteKey}`,
     });
   }
+  // N3: a token-only sponsor has no account notice; email the invite
+  // address (opt-out honored inside emailSponsorUpdate).
+  await recipientSvc.emailSponsorUpdate(booking, sponsorship, note);
   await recipientSvc.notifyAccountParty({
     booking,
     userId: booking.customer_id,
@@ -3332,9 +3519,20 @@ exports.listCallbacks = async (req, res) => {
   try {
     const loaded = await loadAccountBooking(req, res, ['booker', 'recipient', 'site_contact']);
     if (!loaded) return;
+    // N4: only the booker (the callback target) sees every request;
+    // recipient and site contact see their own, matching the token leg.
+    // Projection is the fields the UI renders, never SELECT *.
+    const ownOnly = loaded.party.role !== 'booker';
     const { rows } = await pool.query(
-      `SELECT * FROM booking_callbacks WHERE booking_id = $1 ORDER BY created_at DESC LIMIT 50`,
-      [loaded.booking.id]
+      ownOnly
+        ? `SELECT id, requested_by_type, target, preferred_window, status, created_at
+             FROM booking_callbacks
+            WHERE booking_id = $1 AND requested_by_type = $2 AND requested_by_user_id = $3
+            ORDER BY created_at DESC LIMIT 50`
+        : `SELECT id, requested_by_type, target, preferred_window, status, created_at
+             FROM booking_callbacks WHERE booking_id = $1
+            ORDER BY created_at DESC LIMIT 50`,
+      ownOnly ? [loaded.booking.id, loaded.party.role, req.user.id] : [loaded.booking.id]
     );
     return res.json({
       success: true,
@@ -3360,7 +3558,8 @@ exports.listTokenCallbacks = async (req, res) => {
     const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact', 'sponsor']);
     if (!loaded) return;
     const { rows } = await pool.query(
-      `SELECT * FROM booking_callbacks
+      `SELECT id, requested_by_type, target, preferred_window, status, created_at
+         FROM booking_callbacks
         WHERE booking_id = $1 AND requested_by_type = $2
         ORDER BY created_at DESC LIMIT 50`,
       [loaded.booking.id, loaded.party.role]

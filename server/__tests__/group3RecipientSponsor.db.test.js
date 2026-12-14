@@ -2245,4 +2245,215 @@ describe('Group 3 recipient and sponsor', () => {
     mockStripe.refunds.create.mockReset();
   });
 
+  test('G3-B1: token opt-out and archive survive rotation; token opt-in and unarchive work', async () => {
+    const booking = await createLinkedBooking();
+    const optOut = mockRes();
+    await recipientController.optOutTokenNotifications({ params: { token: booking.recipientToken } }, optOut);
+    expect(optOut.statusCode).toBe(200);
+    const arch = mockRes();
+    await recipientController.archiveTokenVisit({ params: { token: booking.statusToken } }, arch);
+    expect(arch.statusCode).toBe(200);
+
+    // Rotate both tokens, as link renewal does.
+    const newRecipientToken = crypto.randomBytes(32).toString('hex');
+    const newStatusToken = crypto.randomBytes(32).toString('hex');
+    await pool.query(
+      'UPDATE booking_requests SET recipient_token = $2, status_token = $3 WHERE id = $1',
+      [booking.id, newRecipientToken, newStatusToken],
+    );
+    expect(await recipientService.isMuted(booking.id, { partyRef: 'recipient' })).toBe(true);
+    const summary = mockRes();
+    await recipientController.getTokenParticipantSummary({ params: { token: newRecipientToken } }, summary);
+    expect(summary.statusCode).toBe(200);
+    expect(summary.payload.data.notificationsOptedOut).toBe(true);
+    const pub = mockRes();
+    await bookingController.getPublicBookingStatus({ params: { token: newStatusToken } }, pub);
+    expect(pub.statusCode).toBe(200);
+    expect(pub.payload.data.archived).toBe(true);
+
+    const optIn = mockRes();
+    await recipientController.optInTokenNotifications({ params: { token: newRecipientToken } }, optIn);
+    expect(optIn.statusCode).toBe(200);
+    expect(await recipientService.isMuted(booking.id, { partyRef: 'recipient' })).toBe(false);
+    const unarch = mockRes();
+    await recipientController.unarchiveTokenVisit({ params: { token: newStatusToken } }, unarch);
+    expect(unarch.statusCode).toBe(200);
+    const pub2 = mockRes();
+    await bookingController.getPublicBookingStatus({ params: { token: newStatusToken } }, pub2);
+    expect(pub2.payload.data.archived).toBe(false);
+  });
+
+  test('G3-B2: recipient token cancels an accepted booking; site contact cannot', async () => {
+    const booking = await createLinkedBooking();
+    await pool.query("UPDATE booking_requests SET status = 'accepted' WHERE id = $1", [booking.id]);
+    const denied = mockRes();
+    await recipientController.cancelTokenBooking({ params: { token: booking.statusToken } }, denied);
+    expect(denied.statusCode).toBe(403);
+    notificationService.sendNotification.mockClear();
+    const cancelled = mockRes();
+    await recipientController.cancelTokenBooking({ params: { token: booking.recipientToken } }, cancelled);
+    expect(cancelled.statusCode).toBe(200);
+    expect(cancelled.payload.data.status).toBe('accepted_cancelled');
+    const { rows } = await pool.query('SELECT status FROM booking_requests WHERE id = $1', [booking.id]);
+    expect(rows[0].status).toBe('accepted_cancelled');
+    expect(notifiedTypes(booker)).toContain('booking_cancelled');
+    expect(notifiedTypes(helper)).toContain('booking_cancelled');
+    const again = mockRes();
+    await recipientController.cancelTokenBooking({ params: { token: booking.recipientToken } }, again);
+    expect(again.statusCode).toBe(400);
+  });
+
+  test('G3-B3: account update-email register and remove mirror the token leg', async () => {
+    const booking = await createLinkedBooking();
+    const reg = mockRes();
+    await recipientController.registerAccountUpdateEmail(
+      { params: { bookingId: booking.id }, user: { id: recipient }, body: { email: 'Acct-Updates@example.invalid' } }, reg,
+    );
+    expect(reg.statusCode).toBe(200);
+    expect(reg.payload.data).toEqual({ email: 'acct-updates@example.invalid', kind: 'recipient' });
+    const strangerRes = mockRes();
+    await recipientController.registerAccountUpdateEmail(
+      { params: { bookingId: booking.id }, user: { id: stranger }, body: { email: 'x@example.invalid' } }, strangerRes,
+    );
+    expect(strangerRes.statusCode).toBe(403);
+    const bookerRes = mockRes();
+    await recipientController.registerAccountUpdateEmail(
+      { params: { bookingId: booking.id }, user: { id: booker }, body: { email: 'x@example.invalid' } }, bookerRes,
+    );
+    expect(bookerRes.statusCode).toBe(403);
+    const rem = mockRes();
+    await recipientController.removeAccountUpdateEmail(
+      { params: { bookingId: booking.id }, user: { id: recipient }, body: { email: 'acct-updates@example.invalid' } }, rem,
+    );
+    expect(rem.statusCode).toBe(200);
+    const { rows } = await pool.query(
+      'SELECT 1 FROM booking_link_update_emails WHERE booking_id = $1 AND email = $2',
+      [booking.id, 'acct-updates@example.invalid'],
+    );
+    expect(rows.length).toBe(0);
+  });
+
+  test('N3: sponsor adjustment email reaches sponsor_email and respects opt-out', async () => {
+    const emailMock = require('../utils/email');
+    const booking = await createLinkedBooking();
+    const inviteRes = mockRes();
+    await recipientController.createSponsorship(
+      { params: { bookingId: booking.id }, user: { id: booker },
+        body: { sponsorEmail: 'token-sponsor@example.invalid', sponsorName: 'Token Sponsor', amountCents: 5000 } },
+      inviteRes,
+    );
+    expect(inviteRes.statusCode).toBe(201);
+    const invite = inviteRes.payload.data;
+    await acceptSponsorship(booking.id, invite.id, invite.inviteToken);
+    emailMock.sendEmail.mockClear();
+    const chargeRes = mockRes();
+    await recipientController.requestAdditionalCharge(
+      { params: { bookingId: booking.id, sponsorshipId: invite.id }, user: { id: helper },
+        body: { amountCents: 1500, reason: 'Extra part' } },
+      chargeRes,
+    );
+    expect(chargeRes.statusCode).toBe(201);
+    expect(emailMock.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'token-sponsor@example.invalid' }),
+    );
+    // Opt out through the sponsor token: further sponsor email stops.
+    const optOut = mockRes();
+    await recipientController.optOutTokenNotifications({ params: { token: invite.inviteToken } }, optOut);
+    expect(optOut.statusCode).toBe(200);
+    emailMock.sendEmail.mockClear();
+    const { rows: [sponsorship] } = await pool.query('SELECT * FROM booking_sponsorships WHERE id = $1', [invite.id]);
+    const { rows: [bookingRow] } = await pool.query('SELECT * FROM booking_requests WHERE id = $1', [booking.id]);
+    expect(await recipientService.emailSponsorUpdate(bookingRow, sponsorship, 'a refund was issued')).toBe(false);
+    expect(emailMock.sendEmail).not.toHaveBeenCalled();
+  });
+
+  test('N4: callback list is own-only for recipient and site contact, full for booker', async () => {
+    const booking = await createLinkedBooking();
+    await pool.query(
+      `INSERT INTO booking_callbacks (booking_id, requested_by_type, requested_by_user_id, target, preferred_window)
+       VALUES ($1, 'recipient', $2, 'booker', 'recipient window'), ($1, 'site_contact', $3, 'booker', 'site window')`,
+      [booking.id, recipient, siteContact],
+    );
+    const mine = mockRes();
+    await recipientController.listCallbacks({ params: { bookingId: booking.id }, user: { id: recipient } }, mine);
+    expect(mine.statusCode).toBe(200);
+    expect(mine.payload.data).toHaveLength(1);
+    expect(mine.payload.data[0].preferredWindow).toBe('recipient window');
+    expect(mine.payload.data[0]).not.toHaveProperty('requestedByUserId');
+    const bookerList = mockRes();
+    await recipientController.listCallbacks({ params: { bookingId: booking.id }, user: { id: booker } }, bookerList);
+    expect(bookerList.payload.data).toHaveLength(2);
+  });
+
+  test('G3S-1: site action notifies business assignee and crew with no helper_id', async () => {
+    const booking = await createLinkedBooking();
+    const { rows: [{ id: bizId }] } = await pool.query(
+      "INSERT INTO businesses (user_id, business_name, business_kind, is_active, timezone) VALUES ($1, 'Crew Co', 'service', TRUE, 'UTC') RETURNING id",
+      [booker],
+    );
+    const { rows: [{ id: serviceId }] } = await pool.query(
+      "INSERT INTO business_services (business_id, name, base_price_cents, duration_minutes, is_active) VALUES ($1, 'Clean', 10000, 60, TRUE) RETURNING id",
+      [bizId],
+    );
+    const { rows: [{ id: apptId }] } = await pool.query(
+      "INSERT INTO business_appointments (business_id, service_id, staff_id, start_time, end_time, status) VALUES ($1, $2, $3, NOW() + INTERVAL '1 hour', NOW() + INTERVAL '2 hours', 'confirmed') RETURNING id",
+      [bizId, serviceId, stranger],
+    );
+    await pool.query(
+      "INSERT INTO business_appointment_crew (appointment_id, user_id, business_id, role) VALUES ($1, $2, $3, 'member')",
+      [apptId, sponsor, bizId],
+    );
+    await pool.query(
+      'UPDATE booking_requests SET business_id = $2, business_appointment_id = $3, helper_id = NULL WHERE id = $1',
+      [booking.id, bizId, apptId],
+    );
+    notificationService.sendNotification.mockClear();
+    const action = mockRes();
+    await recipientController.recordTokenSiteAction(
+      { params: { token: booking.statusToken }, body: { actionType: 'report_entry_problem', details: { problem: 'Gate locked' } } },
+      action,
+    );
+    expect(action.statusCode).toBe(201);
+    expect(notifiedTypes(stranger)).toContain('booking_site_action');
+    expect(notifiedTypes(sponsor)).toContain('booking_site_action');
+  });
+
+  test('G3R-3/G3R-4: completion email honors token opt-out after rotation; preview copy is true', async () => {
+    const emailMock = require('../utils/email');
+    const booking = await createLinkedBooking();
+    const reg = mockRes();
+    await recipientController.registerUpdateEmail(
+      { params: { token: booking.recipientToken }, body: { email: 'done-updates@example.invalid' } }, reg,
+    );
+    expect(reg.statusCode).toBe(200);
+    const optOut = mockRes();
+    await recipientController.optOutTokenNotifications({ params: { token: booking.recipientToken } }, optOut);
+    expect(optOut.statusCode).toBe(200);
+    await pool.query(
+      'UPDATE booking_requests SET recipient_token = $2, status_token = $3 WHERE id = $1',
+      [booking.id, crypto.randomBytes(32).toString('hex'), crypto.randomBytes(32).toString('hex')],
+    );
+    const { rows: [row] } = await pool.query(
+      `SELECT id, customer_id, helper_id, service_name, requested_date,
+              recipient_user_id, site_contact_user_id, recipient_token, status_token
+         FROM booking_requests WHERE id = $1`,
+      [booking.id],
+    );
+    emailMock.sendEmail.mockClear();
+    await recipientService.notifyVisitCompleted(row);
+    expect(emailMock.sendEmail).not.toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'done-updates@example.invalid' }),
+    );
+
+    const preview = mockRes();
+    await recipientController.getSharingPreview({ params: { bookingId: booking.id }, user: { id: booker } }, preview);
+    expect(preview.statusCode).toBe(200);
+    expect(preview.payload.data.recipient.sees).not.toContain('Your contact details');
+    expect(preview.payload.data.recipient.neverSees).toContain('Booker contact details');
+    expect(preview.payload.data.siteContact.sees).toContain('Recipient name');
+    expect(preview.payload.data.siteContact.neverSees).not.toContain('Recipient details');
+    expect(preview.payload.data.recipient.canDo).toContain('Cancel the booking');
+  });
+
+
 });

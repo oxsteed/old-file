@@ -255,6 +255,11 @@ async function refundSponsorshipPayments(booking, entries, reason) {
             actionUrl: '/my-bookings',
             idempotencyKey: `booking-sponsor-refunded:${sponsorship.id}`,
           });
+          // N3: token-only sponsors get the refund notice by email too.
+          await recipientSvc.emailSponsorUpdate(
+            fresh, sponsorship,
+            'the sponsored payment was refunded to the original payment method',
+          );
         }
       } catch (notifyErr) {
         logger.warn('Failed to notify sponsor of refund', { error: notifyErr.message });

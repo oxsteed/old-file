@@ -22,7 +22,10 @@ import {
   registerTokenUpdateEmail,
   removeTokenUpdateEmail,
   optOutTokenNotifications,
+  optInTokenNotifications,
   archiveTokenVisit,
+  unarchiveTokenVisit,
+  cancelTokenBooking,
   requestTokenLinkRenewal,
   submitTokenContactCorrection,
   sendTokenRelayMessage,
@@ -510,6 +513,22 @@ export default function PublicBookingStatusPage() {
               </button>
             </div>
           )}
+          {status.canCancelAsRecipient && (
+            <div className="token-button-row">
+              <p>{t('booking.token.cancelExplain')}</p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(async () => {
+                  const result = await cancelTokenBooking(token);
+                  setStatus((prev) => (prev ? { ...prev, status: result.status, canCancelAsRecipient: false, canRespondAsRecipient: false } : prev));
+                }, 'booking.token.cancelDone', 'booking.token.cancelFailed')}
+                data-track="ui.474702b501.27"
+              >
+                {t('booking.token.cancelButton')}
+              </button>
+            </div>
+          )}
           {status.statusTokenExpiresAt && (
             <p className="token-note">
               {t('booking.publicStatusExpires', { date: new Date(status.statusTokenExpiresAt).toLocaleDateString() })}
@@ -786,12 +805,24 @@ export default function PublicBookingStatusPage() {
                   <button type="button" disabled={busy} onClick={() => run(async () => { await requestTokenLinkRenewal(token, {}); }, 'booking.token.renewalRequested', 'booking.token.renewalFailed')} data-track="ui.474702b501.22">
                     {t('booking.token.renewalRequest')}
                   </button>
-                  <button type="button" disabled={busy} onClick={() => run(async () => { await optOutTokenNotifications(token, {}); }, 'booking.token.optOutDone', 'booking.token.optOutFailed')} data-track="ui.474702b501.23">
-                    {t('booking.token.optOutLabel')}
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => run(async () => { await archiveTokenVisit(token); }, 'booking.token.archived', 'booking.token.archiveFailed')} data-track="ui.474702b501.24">
-                    {t('booking.token.archiveButton')}
-                  </button>
+                  {status.notificationsOptedOut ? (
+                    <button type="button" disabled={busy} onClick={() => run(async () => { await optInTokenNotifications(token, {}); setStatus((prev) => (prev ? { ...prev, notificationsOptedOut: false } : prev)); }, 'booking.token.optInDone', 'booking.token.optInFailed')} data-track="ui.474702b501.28">
+                      {t('booking.token.optInLabel')}
+                    </button>
+                  ) : (
+                    <button type="button" disabled={busy} onClick={() => run(async () => { await optOutTokenNotifications(token, {}); setStatus((prev) => (prev ? { ...prev, notificationsOptedOut: true } : prev)); }, 'booking.token.optOutDone', 'booking.token.optOutFailed')} data-track="ui.474702b501.23">
+                      {t('booking.token.optOutLabel')}
+                    </button>
+                  )}
+                  {status.archived ? (
+                    <button type="button" disabled={busy} onClick={() => run(async () => { await unarchiveTokenVisit(token); setStatus((prev) => (prev ? { ...prev, archived: false } : prev)); }, 'booking.token.unarchived', 'booking.token.archiveFailed')} data-track="ui.474702b501.29">
+                      {t('booking.token.unarchiveButton')}
+                    </button>
+                  ) : (
+                    <button type="button" disabled={busy} onClick={() => run(async () => { await archiveTokenVisit(token); setStatus((prev) => (prev ? { ...prev, archived: true } : prev)); }, 'booking.token.archived', 'booking.token.archiveFailed')} data-track="ui.474702b501.24">
+                      {t('booking.token.archiveButton')}
+                    </button>
+                  )}
                 </div>
               </Section>
 
