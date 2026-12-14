@@ -1,6 +1,7 @@
 /* ── Learn page — full rewrite ──────────────────────────────────────────────── */
 
 .lrn-page {
+  background: var(--color-bg);
   max-width: 1180px;
   margin: 0 auto;
   padding: 1.5rem 1rem 5rem;

@@ -25,10 +25,12 @@ export default function SupportCallbacks() {
     const { data: payload } = await adminApi.get('/admin/support/callbacks', {
       params: { status: tab }, signal,
     });
-    return { callbacks: payload.callbacks || [] };
+    return { callbacks: payload.callbacks || [], total: payload.total ?? null, truncated: payload.truncated === true };
   }, [tab]);
 
   const callbacks = data?.callbacks ?? [];
+  const truncated = data?.truncated === true;
+  const total = data?.total ?? callbacks.length;
 
   const handleUpdate = async (callbackId, status) => {
     setActing(callbackId);
@@ -67,6 +69,12 @@ export default function SupportCallbacks() {
           </button>
         ))}
       </div>
+
+      {truncated && (
+        <p role="status" className="mb-4 text-sm text-amber-300">
+          {t('adminSupportCallbacks.truncated', { shown: callbacks.length, total })}
+        </p>
+      )}
 
       {error ? (
         <AdminErrorState onRetry={reload} />

@@ -5,6 +5,7 @@ const { sendError, sendValidationError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { logAdminAction } = require('../services/auditService');
 const supportEmployerService = require('../services/supportEmployerService');
+const { withTransaction } = require('../utils/transaction');
 
 const MAX_LIMIT = 100;
 
@@ -122,18 +123,30 @@ async function saveReview(req, res) {
       return sendError(res, 409, 'You cannot QA review your own conversation');
     }
 
-    const result = await db.query(
-      `INSERT INTO support_conversation_qa_reviews
-         (conversation_id, reviewer_id, score, notes)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (conversation_id) DO UPDATE SET
-         reviewer_id = EXCLUDED.reviewer_id,
-         score = EXCLUDED.score,
-         notes = EXCLUDED.notes,
-         updated_at = NOW()
-       RETURNING id, conversation_id, reviewer_id, score, notes, created_at, updated_at`,
-      [conversationId, req.user.id, score, notes || null]
-    );
+    // G18R2-B2: every save appends a history row in the same
+    // transaction as the current-verdict upsert, so a re-review never
+    // silently erases the prior score or reviewer.
+    const result = await withTransaction(db, async (client) => {
+      const upserted = await client.query(
+        `INSERT INTO support_conversation_qa_reviews
+           (conversation_id, reviewer_id, score, notes)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (conversation_id) DO UPDATE SET
+           reviewer_id = EXCLUDED.reviewer_id,
+           score = EXCLUDED.score,
+           notes = EXCLUDED.notes,
+           updated_at = NOW()
+         RETURNING id, conversation_id, reviewer_id, score, notes, created_at, updated_at`,
+        [conversationId, req.user.id, score, notes || null]
+      );
+      await client.query(
+        `INSERT INTO support_conversation_qa_review_history
+           (conversation_id, reviewer_id, score, notes)
+         VALUES ($1, $2, $3, $4)`,
+        [conversationId, req.user.id, score, notes || null]
+      );
+      return upserted;
+    }, 'support_qa_review_save');
 
     await logAdminAction({
       adminId: req.user.id,
@@ -182,8 +195,19 @@ async function getReviewConversation(req, res) {
        LIMIT 500`,
       [conversationId]
     );
+    const historyResult = await db.query(
+      `SELECT h.id, h.score, h.notes, h.created_at, h.reviewer_id,
+              NULLIF(BTRIM(CONCAT_WS(' ', ru.first_name, ru.last_name)), '') AS reviewer_name
+         FROM support_conversation_qa_review_history h
+         LEFT JOIN users ru ON ru.id = h.reviewer_id
+        WHERE h.conversation_id = $1
+        ORDER BY h.created_at DESC, h.id DESC
+        LIMIT 50`,
+      [conversationId]
+    );
     return res.json({
       success: true,
+      reviewHistory: historyResult.rows,
       conversation: {
         id: conversation.id,
         subject: conversation.subject,

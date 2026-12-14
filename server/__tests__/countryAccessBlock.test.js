@@ -266,7 +266,7 @@ describe('countryAccessGate middleware', () => {
     }
   });
 
-  test('health endpoints are the sole exemption', async () => {
+  test('health endpoints are exempt', async () => {
     for (const path of ['/health', '/api/health']) {
       const { nextCalled } = await runGate(reqDouble({
         path,
@@ -290,6 +290,101 @@ describe('countryAccessGate middleware', () => {
       headers: { 'cf-ipcountry': 'DO' },
     }));
     expect(post.nextCalled).toBe(false);
+  });
+
+  // Emile 2026-12-13 19:02 option 1: signed provider webhook routes are
+  // exempt so providers in closed countries can deliver; each handler
+  // verifies its signature and fails closed on its own.
+  test('signed provider webhook routes pass from a blocked country', async () => {
+    const paths = [
+      '/api/webhooks/stripe',
+      '/api/webhooks/stripe/connect',
+      '/api/webhooks/didit',
+      '/api/webhooks/resend',
+      '/api/careers/webhooks/checkr',
+      '/api/careers/webhooks/eor',
+      '/api/careers/webhooks/stripe',
+      '/api/verification/webhooks/checkr',
+      '/api/verification/webhooks/identity',
+      '/api/didit/webhook',
+      '/api/delivery/webhooks/phone-relay',
+      '/api/support/webhooks/email',
+      '/api/support/webhooks/sms',
+      '/api/support/webhooks/phone',
+      '/api/support/webhooks/social',
+      '/api/restaurant-marketplaces/42/webhook',
+      '/api/delivery/webhooks/telematics/geotab',
+      '/api/partners/acme/postback',
+    ];
+    for (const path of paths) {
+      const { nextCalled } = await runGate(reqDouble({
+        method: 'POST',
+        path,
+        headers: { 'cf-ipcountry': 'DO', accept: 'application/json' },
+      }));
+      expect([path, nextCalled]).toEqual([path, true]);
+    }
+  });
+
+  test('webhook exemption is POST-only and exact-path only', async () => {
+    const blocked = [
+      ['GET', '/api/webhooks/stripe'],
+      ['PUT', '/api/webhooks/stripe'],
+      ['POST', '/api/webhooks/unknown'],
+      ['POST', '/api/webhooks/stripe/extra'],
+      ['POST', '/api/webhooks'],
+      ['POST', '/api/support/webhooks/unknown-channel'],
+      ['POST', '/api/support/webhooks/email/extra'],
+      ['POST', '/api/restaurant-marketplaces/42/webhook/extra'],
+      ['POST', '/api/partners/acme/postback/extra'],
+      // Age verification callback: no registered provider verifies a
+      // signature in code today, so it is not exempt.
+      ['POST', '/api/activity/age-verification/callback/none'],
+      ['POST', '/api/jobs'],
+      ['GET', '/api/admin/country-access'],
+    ];
+    for (const [method, path] of blocked) {
+      const { res, nextCalled } = await runGate(reqDouble({
+        method,
+        path,
+        headers: { 'cf-ipcountry': 'DO', accept: 'application/json' },
+      }));
+      expect([method, path, nextCalled]).toEqual([method, path, false]);
+      expect(res.payload.code).toBe('country_unavailable');
+    }
+  });
+
+  test('unsigned webhook delivery that passes the gate is rejected by its handler', async () => {
+    const { nextCalled } = await runGate(reqDouble({
+      method: 'POST',
+      path: '/api/webhooks/resend',
+      headers: { 'cf-ipcountry': 'DO', accept: 'application/json' },
+    }));
+    expect(nextCalled).toBe(true);
+
+    const { resendWebhook } = require('../services/resendWebhookService');
+    const previous = process.env.RESEND_WEBHOOK_SECRET;
+    process.env.RESEND_WEBHOOK_SECRET = 'whsec_' + Buffer.from('test-secret').toString('base64');
+    try {
+      for (const headers of [{}, { 'svix-id': 'msg_1', 'svix-timestamp': '1', 'svix-signature': 'v1,bad' }]) {
+        let status = null;
+        let payload = null;
+        const req = {
+          body: Buffer.from('{}'),
+          get: (name) => headers[name.toLowerCase()],
+        };
+        const res = {
+          status(code) { status = code; return this; },
+          json(body) { payload = body; return this; },
+        };
+        await resendWebhook(req, res, (err) => { throw err; });
+        expect(status).toBe(401);
+        expect(payload.code).toBe('webhook_signature_invalid');
+      }
+    } finally {
+      if (previous === undefined) delete process.env.RESEND_WEBHOOK_SECRET;
+      else process.env.RESEND_WEBHOOK_SECRET = previous;
+    }
   });
 
   test('newly opened country passes and closed again blocks, end to end', async () => {
