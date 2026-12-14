@@ -10,6 +10,31 @@ const {
   canManageBusinessFinance,
 } = require('../utils/businessOwnership');
 
+
+// D-2171 (BO-A4): the routes grant customers.edit_notes (representative and
+// support_agent by default); honor it for create/update instead of 403ing
+// every non-manager. Scoped: a non-manager may not link a customer_id or
+// set status (identity/lifecycle stay owner/manager), updates only reach
+// clients they can see (created by them or assigned to them, unless they
+// hold customers.view_all), and delete stays owner/manager.
+async function resolveClientWriteAccess(req, bizId) {
+  const manager = await canManageBusinessFinance(req.user.id, bizId);
+  if (manager) return { manager: true };
+  const perms = req.permissions instanceof Set ? req.permissions : new Set();
+  if (!perms.has('customers.edit_notes')) return null;
+  return { manager: false, seesAll: perms.has('customers.view_all') };
+}
+function nonManagerFieldViolation(req, access, { isUpdate = false } = {}) {
+  if (access.manager) return false;
+  const body = req.body || {};
+  // On update, sending customer_id at all (even null, to unlink) is a
+  // manager action; on create only a real link is.
+  const customerViolation = isUpdate
+    ? ('customer_id' in body && body.customer_id !== undefined)
+    : Boolean(body.customer_id);
+  return customerViolation || ('status' in body && body.status != null && body.status !== '');
+}
+
 const VALID_STATUSES = new Set(['lead', 'active', 'past', 'archived', 'blocked']);
 const VALID_CONTACTS = new Set(['email', 'phone', 'sms']);
 
@@ -142,8 +167,11 @@ exports.listBusinessClients = async (req, res) => {
 exports.createBusinessClient = async (req, res) => {
   try {
     const { id: bizId } = req.params;
-    const access = await canManageBusinessFinance(req.user.id, bizId);
+    const access = await resolveClientWriteAccess(req, bizId);
     if (!access) return sendError(res, 403, 'Access denied', 'forbidden');
+    if (nonManagerFieldViolation(req, access)) {
+      return sendError(res, 403, 'Linking a customer or setting status requires a manager', 'forbidden');
+    }
 
     const fields = validatePayload(req.body || {});
     if (Object.keys(fields).length) {
@@ -186,8 +214,11 @@ exports.createBusinessClient = async (req, res) => {
 exports.updateBusinessClient = async (req, res) => {
   try {
     const { id: bizId, clientId } = req.params;
-    const access = await canManageBusinessFinance(req.user.id, bizId);
+    const access = await resolveClientWriteAccess(req, bizId);
     if (!access) return sendError(res, 403, 'Access denied', 'forbidden');
+    if (nonManagerFieldViolation(req, access, { isUpdate: true })) {
+      return sendError(res, 403, 'Linking a customer or setting status requires a manager', 'forbidden');
+    }
 
     const fields = validatePayload(req.body || {}, { partial: true });
     if (Object.keys(fields).length) {
@@ -213,19 +244,30 @@ exports.updateBusinessClient = async (req, res) => {
     if ('tags' in body)           pushSet('tags', sanitizeTags(body.tags));
     if ('customer_id' in body)    pushSet('customer_id', body.customer_id || null);
 
+    // D-2171: non-manager updates reach only clients they can see.
+    let scopeClause = '';
+    const scopeParams = [];
+    if (!access.manager && !access.seesAll) {
+      scopeParams.push(req.user.id);
+      scopeClause = ` AND (created_by = $${params.length + 3}
+        OR EXISTS (SELECT 1 FROM business_appointments ba
+                    WHERE ba.business_id = business_clients.business_id AND ba.staff_id = $${params.length + 3}
+                      AND (ba.customer_id = business_clients.customer_id
+                           OR (business_clients.email IS NOT NULL AND LOWER(ba.customer_email) = LOWER(business_clients.email)))))`;
+    }
     if (updates.length === 0) {
       const { rows: existing } = await pool.query(
-        `SELECT * FROM business_clients WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL`,
-        [clientId, bizId]
+        `SELECT * FROM business_clients WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL${scopeClause.replace(/\$(\d+)/g, '$3')}`,
+        [clientId, bizId, ...scopeParams]
       );
       if (!existing[0]) return sendError(res, 404, 'Client not found', 'not_found');
       return sendSuccess(res, { client: existing[0] });
     }
 
-    params.push(clientId, bizId);
+    params.push(clientId, bizId, ...scopeParams);
     const { rows } = await pool.query(
       `UPDATE business_clients SET ${updates.join(', ')}
-         WHERE id = $${params.length - 1} AND business_id = $${params.length} AND deleted_at IS NULL
+         WHERE id = $${params.length - scopeParams.length - 1} AND business_id = $${params.length - scopeParams.length} AND deleted_at IS NULL${scopeClause}
          RETURNING *`,
       params
     );
