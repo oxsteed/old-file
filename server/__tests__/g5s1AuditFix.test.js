@@ -266,3 +266,67 @@ describe('G5R-A1 service update price validated, price/cents derived atomically'
     expect(calls.some((c) => /INSERT INTO business_services/.test(c.sql))).toBe(false);
   });
 });
+
+const continuity = require('../services/businessOwner/continuityService');
+
+describe('G5R-B2 transfer recipient eligibility rechecked at completion', () => {
+  const ADMIN = '00000000-0000-4000-8000-000000000103';
+  const transfer = {
+    id: 21, business_id: 3, from_user_id: OWNER, to_user_id: MANAGER,
+    status: 'pending', expires_at: new Date(Date.now() + 86400e3),
+  };
+  function route({ member, status = 'pending' }) {
+    const calls = [];
+    mockQuery.mockImplementation(async (sql, params) => {
+      calls.push({ sql, params });
+      if (/FROM business_ownership_transfers/.test(sql) && /SELECT/.test(sql)) {
+        return { rows: [{ ...transfer, status }] };
+      }
+      if (/SELECT stripe_account_id FROM businesses/.test(sql)) return { rows: [{ stripe_account_id: null }] };
+      if (/FROM businesses WHERE id=\$1 AND deleted_at IS NULL FOR UPDATE/.test(sql)) {
+        return { rows: [{ id: 3, user_id: OWNER }] };
+      }
+      if (/FROM businesses WHERE id=\$1 AND deleted_at IS NULL'/.test(sql) || /SELECT id, user_id FROM businesses/.test(sql)) {
+        return { rows: [{ id: 3, user_id: OWNER }] };
+      }
+      if (/FROM business_members/.test(sql) && /SELECT/.test(sql)) {
+        return { rows: member ? [member] : [] };
+      }
+      if (/mint_entity_id/.test(sql)) return { rows: [{ public_id: `ent_${calls.length}` }] };
+      if (/UPDATE business_ownership_transfers SET status='completed'/.test(sql)) {
+        return { rows: [{ ...transfer, status: 'completed' }] };
+      }
+      return { rows: [], rowCount: 1 };
+    });
+    return calls;
+  }
+  const eligible = { id: 5, role: 'manager', access_valid: true, membership_valid: true };
+
+  test('recipient demoted to employee cannot accept', async () => {
+    const calls = route({ member: { ...eligible, role: 'employee' } });
+    await expect(continuity.respondTransfer(3, MANAGER, 21, true))
+      .rejects.toMatchObject({ code: 'transfer_target_not_manager', statusCode: 409 });
+    expect(calls.some((c) => /UPDATE businesses SET user_id/.test(c.sql))).toBe(false);
+  });
+
+  test('recipient past access_valid_until cannot accept', async () => {
+    const calls = route({ member: { ...eligible, access_valid: false } });
+    await expect(continuity.respondTransfer(3, MANAGER, 21, true))
+      .rejects.toMatchObject({ code: 'transfer_target_not_manager', statusCode: 409 });
+    expect(calls.some((c) => /UPDATE businesses SET user_id/.test(c.sql))).toBe(false);
+  });
+
+  test('recipient membership expired cannot be admin-approved', async () => {
+    const calls = route({ member: { ...eligible, membership_valid: false }, status: 'awaiting_admin' });
+    await expect(continuity.adminDecide(ADMIN, 21, { decision: 'approve' }))
+      .rejects.toMatchObject({ code: 'transfer_target_not_manager', statusCode: 409 });
+    expect(calls.some((c) => /UPDATE businesses SET user_id/.test(c.sql))).toBe(false);
+  });
+
+  test('still-eligible manager completes the transfer', async () => {
+    const calls = route({ member: eligible });
+    const out = await continuity.respondTransfer(3, MANAGER, 21, true);
+    expect(out.status).toBe('completed');
+    expect(calls.some((c) => /UPDATE businesses SET user_id/.test(c.sql))).toBe(true);
+  });
+});
