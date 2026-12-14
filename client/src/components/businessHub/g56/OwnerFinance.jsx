@@ -43,6 +43,12 @@ function RefundTracker({ businessId }) {
   return (
     <div>
       <h4>{p.tr('refunds')}</h4>
+      {p.data.total > 0 && (
+        <p className="g56-row">
+          {Object.entries(p.data.counts || {}).map(([status, n]) => <span key={status} className="g56-badge">{p.tr(`refundStatus.${status}`)}: {n}</span>)}
+          {p.data.total > p.data.requests.length && <span>{p.tr('showingOf', { shown: p.data.requests.length, total: p.data.total })}</span>}
+        </p>
+      )}
       {!p.data.requests.length ? <p>{p.tr('refundsNone')}</p> : (
         <ul className="g56-list">
           {p.data.requests.map(r => (

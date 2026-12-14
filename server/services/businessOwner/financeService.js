@@ -40,8 +40,12 @@ async function refundTracker(businessId) {
       a.payload->>'reason' AS reason, a.payload->>'jobId' AS job_id, j.title AS job_title, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS requested_by_name
     FROM money_movement_approvals a LEFT JOIN jobs j ON j.id::text = a.payload->>'jobId' LEFT JOIN users u ON u.id=a.requested_by
     WHERE a.movement_type='job_refund' AND a.payload->>'businessId' = $1 ORDER BY a.created_at DESC LIMIT 200`, [String(businessId)]);
-  const counts = rows.reduce((m, r) => { m[r.status] = (m[r.status] || 0) + 1; return m; }, {});
-  return { requests: rows, counts };
+  // D-2159 (G5R-B5): counts and total cover every request, not only the
+  // capped 200 rows listed.
+  const { rows: countRows } = await pool.query(`SELECT a.status, COUNT(*)::int AS n FROM money_movement_approvals a
+    WHERE a.movement_type='job_refund' AND a.payload->>'businessId' = $1 GROUP BY a.status`, [String(businessId)]);
+  const counts = Object.fromEntries(countRows.map(r => [r.status, r.n]));
+  return { requests: rows, counts, total: countRows.reduce((n, r) => n + r.n, 0) };
 }
 
 // 233: card-collected payments vs recorded bank deposits.
@@ -167,7 +171,7 @@ async function deleteDeposit(businessId, actorId, depositId) {
 
 // 234: business-defined categories that roll up to the fixed base set.
 async function listCategories(businessId) {
-  const { rows } = await pool.query(`SELECT c.*, COALESCE(SUM(e.amount_cents) FILTER (WHERE e.approval_status='approved'),0)::bigint AS total_cents, COUNT(e.id)::int AS expenses
+  const { rows } = await pool.query(`SELECT c.*, COALESCE(SUM(e.amount_cents) FILTER (WHERE COALESCE(e.approval_status,'approved')='approved'),0)::bigint AS total_cents, COUNT(e.id) FILTER (WHERE COALESCE(e.approval_status,'approved')='approved')::int AS expenses
     FROM business_expense_categories c LEFT JOIN business_expenses e ON e.custom_category_id=c.id WHERE c.business_id=$1 GROUP BY c.id ORDER BY c.is_archived, LOWER(c.name)`, [businessId]);
   const { rows: [b] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
   return { categories: rows, base: BASE, currency_code: b?.currency_code || null };

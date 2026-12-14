@@ -9,29 +9,33 @@ const { fail, invalid, text } = require('./common');
 const PERIODS = { '30d': 30, '90d': 90, '365d': 365 };
 const days = q => PERIODS[q?.period || '90d'] || invalid('period');
 
-// 246
+// 246. D-2165 (G5R-B4): a quote declined internally before it was ever
+// sent (declined_internally) is not a customer decline and never enters
+// sent, declined, acceptance rate, or decline reasons; it is reported
+// separately as internal_declined.
 async function quoteAcceptance(businessId, query) {
   const n = days(query);
   const { rows: [t] } = await pool.query(`SELECT
-      COUNT(*) FILTER (WHERE status <> 'draft')::int AS sent,
+      COUNT(*) FILTER (WHERE status <> 'draft' AND NOT declined_internally)::int AS sent,
       COUNT(*) FILTER (WHERE status IN ('approved','converted'))::int AS accepted,
-      COUNT(*) FILTER (WHERE status = 'declined')::int AS declined,
+      COUNT(*) FILTER (WHERE status = 'declined' AND NOT declined_internally)::int AS declined,
+      COUNT(*) FILTER (WHERE declined_internally)::int AS internal_declined,
       COUNT(*) FILTER (WHERE status = 'expired' OR (status='sent' AND valid_until < CURRENT_DATE))::int AS expired,
       COUNT(*) FILTER (WHERE status = 'sent' AND (valid_until IS NULL OR valid_until >= CURRENT_DATE))::int AS waiting,
       COALESCE(SUM(total_cents) FILTER (WHERE status IN ('approved','converted')),0)::bigint AS accepted_cents,
-      COALESCE(SUM(total_cents) FILTER (WHERE status <> 'draft'),0)::bigint AS sent_cents
+      COALESCE(SUM(total_cents) FILTER (WHERE status <> 'draft' AND NOT declined_internally),0)::bigint AS sent_cents
     FROM business_quotes WHERE business_id=$1 AND superseded_at IS NULL AND created_at >= NOW() - make_interval(days => $2)`, [businessId, n]);
   const decided = t.accepted + t.declined + t.expired;
   const { rows: byPerson } = await pool.query(`SELECT q.created_by AS user_id, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS name,
-      COUNT(*) FILTER (WHERE q.status <> 'draft')::int AS sent, COUNT(*) FILTER (WHERE q.status IN ('approved','converted'))::int AS accepted,
+      COUNT(*) FILTER (WHERE q.status <> 'draft' AND NOT q.declined_internally)::int AS sent, COUNT(*) FILTER (WHERE q.status IN ('approved','converted'))::int AS accepted,
       COALESCE(SUM(q.total_cents) FILTER (WHERE q.status IN ('approved','converted')),0)::bigint AS accepted_cents
     FROM business_quotes q LEFT JOIN users u ON u.id=q.created_by WHERE q.business_id=$1 AND q.superseded_at IS NULL AND q.created_at >= NOW() - make_interval(days => $2)
-    GROUP BY 1,2 HAVING COUNT(*) FILTER (WHERE q.status <> 'draft') > 0 ORDER BY 4 DESC LIMIT 50`, [businessId, n]);
+    GROUP BY 1,2 HAVING COUNT(*) FILTER (WHERE q.status <> 'draft' AND NOT q.declined_internally) > 0 ORDER BY 4 DESC LIMIT 50`, [businessId, n]);
   const { rows: byMonth } = await pool.query(`SELECT to_char(date_trunc('month', created_at),'YYYY-MM') AS month,
-      COUNT(*) FILTER (WHERE status <> 'draft')::int AS sent, COUNT(*) FILTER (WHERE status IN ('approved','converted'))::int AS accepted
+      COUNT(*) FILTER (WHERE status <> 'draft' AND NOT declined_internally)::int AS sent, COUNT(*) FILTER (WHERE status IN ('approved','converted'))::int AS accepted
     FROM business_quotes WHERE business_id=$1 AND superseded_at IS NULL AND created_at >= NOW() - make_interval(days => $2) GROUP BY 1 ORDER BY 1`, [businessId, n]);
   const { rows: reasons } = await pool.query(`SELECT LEFT(TRIM(decline_reason), 80) AS reason, COUNT(*)::int AS n FROM business_quotes
-    WHERE business_id=$1 AND status='declined' AND decline_reason IS NOT NULL AND TRIM(decline_reason) <> '' AND created_at >= NOW() - make_interval(days => $2) GROUP BY 1 ORDER BY 2 DESC LIMIT 5`, [businessId, n]);
+    WHERE business_id=$1 AND status='declined' AND NOT declined_internally AND decline_reason IS NOT NULL AND TRIM(decline_reason) <> '' AND created_at >= NOW() - make_interval(days => $2) GROUP BY 1 ORDER BY 2 DESC LIMIT 5`, [businessId, n]);
   const { rows: [biz] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
   return {
     currency_code: biz?.currency_code || null,
@@ -92,7 +96,12 @@ async function qualityTrends(businessId) {
   };
 }
 
-// 249
+// 249. D-2159 (G5R-B3): invoice revenue excludes draft, void and
+// cancelled invoices (a stale paid_at on one collected nothing), and a
+// paid appointment already invoiced through its quote link
+// (business_quotes.appointment_id -> invoice_id) is not counted a second
+// time as appointment revenue, cash included. An appointment whose only
+// linked invoice is draft, void or cancelled still counts once.
 const monthStart = v => {
   if (typeof v !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) invalid('month');
   return `${v}-01`;
@@ -103,9 +112,11 @@ async function computeCosts(db, businessId, month) {
           WHEN 'month' THEN pay_rate_cents * 12 / 2080.0 WHEN 'year' THEN pay_rate_cents / 2080.0 END) AS rate
         FROM business_members WHERE business_id=$1 AND member_id IS NOT NULL ORDER BY member_id, (status='active') DESC, id DESC)
     SELECT
-      (SELECT COALESCE(SUM(ROUND(amount_paid*100)),0) FROM business_invoices, bounds WHERE business_id=$1 AND paid_at >= bounds.s AND paid_at < bounds.e)::bigint
+      (SELECT COALESCE(SUM(ROUND(amount_paid*100)),0) FROM business_invoices, bounds WHERE business_id=$1 AND status NOT IN ('draft','void','cancelled') AND paid_at >= bounds.s AND paid_at < bounds.e)::bigint
         + (SELECT COALESCE(SUM(COALESCE(final_price_cents, base_price_cents, 0)),0) FROM business_appointments a, bounds WHERE a.business_id=$1 AND a.payment_status='paid'
-            AND a.start_time >= bounds.s AND a.start_time < bounds.e AND NOT EXISTS (SELECT 1 FROM business_invoices i WHERE i.business_id=$1 AND i.stripe_payment_intent_id IS NOT NULL AND i.stripe_payment_intent_id=a.stripe_payment_intent_id))::bigint AS revenue_cents,
+            AND a.start_time >= bounds.s AND a.start_time < bounds.e
+            AND NOT EXISTS (SELECT 1 FROM business_invoices i WHERE i.business_id=$1 AND i.status NOT IN ('draft','void','cancelled') AND i.stripe_payment_intent_id IS NOT NULL AND i.stripe_payment_intent_id=a.stripe_payment_intent_id)
+            AND NOT EXISTS (SELECT 1 FROM business_quotes q JOIN business_invoices i ON i.id=q.invoice_id WHERE q.business_id=$1 AND q.appointment_id=a.id AND i.status NOT IN ('draft','void','cancelled')))::bigint AS revenue_cents,
       (SELECT COALESCE(SUM(amount_cents),0) FROM business_expenses, bounds WHERE business_id=$1 AND COALESCE(approval_status,'approved')='approved' AND expense_date >= bounds.s AND expense_date < bounds.e)::bigint AS expense_cents,
       (SELECT COALESCE(jsonb_object_agg(category, total), '{}'::jsonb) FROM (SELECT category, SUM(amount_cents) AS total FROM business_expenses, bounds
           WHERE business_id=$1 AND COALESCE(approval_status,'approved')='approved' AND expense_date >= bounds.s AND expense_date < bounds.e GROUP BY category) c) AS expenses_by_category,

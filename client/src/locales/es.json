@@ -12253,7 +12253,8 @@
         "equipment": "Equipo",
         "utilities": "Servicios",
         "other": "Otro"
-      }
+      },
+      "approvedOnlyNote": "Los totales cuentan solo gastos aprobados. Los gastos pendientes o rechazados aparecen en la lista, pero no se incluyen."
     },
     "propertyOps": {
       "badge": "Ops de propiedades",
@@ -26351,9 +26352,9 @@
         "backHome": "Volver al inicio de OxSteed",
         "documentsTitle": "Documentos de entrega",
         "documentsEmpty": "No hay documentos compartidos para esta entrega.",
-      "exceptionTitle": "Problema con la entrega",
-      "exceptionBody": "Hay un problema abierto con esta entrega: {{issue}}. Estamos trabajando en ello.",
-      "exceptionReturned": "El paquete está de regreso al remitente."
+        "exceptionTitle": "Problema con la entrega",
+        "exceptionBody": "Hay un problema abierto con esta entrega: {{issue}}. Estamos trabajando en ello.",
+        "exceptionReturned": "El paquete está de regreso al remitente."
       },
       "milestones": {
         "placed": "Entrega solicitada",
@@ -28455,7 +28456,8 @@
       "approved": "Aprobada",
       "declined": "Rechazada",
       "expired": "Caducada",
-      "converted": "Convertida"
+      "converted": "Convertida",
+      "declinedInternally": "Rechazada internamente"
     },
     "form": {
       "clientName": "Nombre del cliente",
@@ -37365,9 +37367,7 @@
       "upload_failed": "La carga falló. Inténtalo de nuevo.",
       "verifyLink": "Verificar identidad",
       "ageLink": "Confirmar edad",
-      "joinLink": "Crear una cuenta",
-      "age_confirmation_required": "Primero confirma que tienes 18 años o más.",
-      "quick_apply_unavailable": "Este puesto requiere una postulación completa."
+      "joinLink": "Crear una cuenta"
     },
     "admin": {
       "title": "Empleos",
@@ -37472,46 +37472,46 @@
       }
     },
     "hub": {
-      "roleLabel": "Puesto o palabra clave",
-      "postalLabel": "Código postal",
-      "distanceLabel": "Distancia",
-      "resultsNear_one": "{{count}} empleo cerca de {{postal}} · el sueldo se muestra en cada puesto",
-      "resultsNear_other": "{{count}} empleos cerca de {{postal}} · el sueldo se muestra en cada puesto",
-      "hiringNear": "Contratando cerca de {{postal}}",
-      "hiringNow": "Contratando ahora",
-      "hiringNearSub": "De empleadores en estos resultados",
-      "openRoles_one": "{{count}} puesto abierto",
-      "openRoles_other": "{{count}} puestos abiertos",
-      "hybridRemote": "híbrido / remoto",
-      "promotedSub": "Los impulsos pagados se marcan como Promocionado y nunca cambian el orden de los empleos de abajo.",
       "allRoles": "Todos los puestos abiertos",
       "allRolesSub": "Ordenado por {{sort}}. Los puestos promocionados también pueden aparecer aquí en el mismo orden orgánico.",
-      "emptyHint": "Prueba con una distancia mayor, quita un filtro o guarda esta búsqueda como alerta.",
-      "loading": "Cargando puestos",
-      "legal": "Debes tener 18 años o más para postularte. Cuando un puesto requiere verificación de antecedentes, solo se realiza después de una oferta condicional y con tu consentimiento por escrito. Algunos empleadores revisan las solicitudes sin nombres ni fotos hasta enviar una oferta.",
-      "km": "{{km}} km",
-      "posted": "Publicado {{when}}",
+      "appliedCheck": "Postulado ✓",
       "bestMatch": "Mejor coincidencia",
-      "guestApply": "Postulación como invitado",
       "bgAfterOffer": "Verificación de antecedentes tras la oferta",
       "blindReview": "Revisión sin nombres ni fotos",
-      "quickApply": "Postulación rápida",
-      "appliedCheck": "Postulado ✓",
-      "yes": "Sí",
-      "no": "No",
-      "confirmAge": "Confirmo que tengo 18 años o más.",
       "cancel": "Cancelar",
+      "confirmAge": "Confirmo que tengo 18 años o más.",
+      "distanceLabel": "Distancia",
+      "emptyHint": "Prueba con una distancia mayor, quita un filtro o guarda esta búsqueda como alerta.",
+      "guestApply": "Postulación como invitado",
+      "hiringNear": "Contratando cerca de {{postal}}",
+      "hiringNearSub": "De empleadores en estos resultados",
+      "hiringNow": "Contratando ahora",
+      "hybridRemote": "híbrido / remoto",
+      "km": "{{km}} km",
+      "legal": "Debes tener 18 años o más para postularte. Cuando un puesto requiere verificación de antecedentes, solo se realiza después de una oferta condicional y con tu consentimiento por escrito. Algunos empleadores revisan las solicitudes sin nombres ni fotos hasta enviar una oferta.",
+      "loading": "Cargando puestos",
       "needsFull": "Este puesto necesita algunos datos más, así que se abre como postulación completa.",
+      "no": "No",
+      "openRoles_one": "{{count}} puesto abierto",
+      "openRoles_other": "{{count}} puestos abiertos",
+      "postalLabel": "Código postal",
+      "posted": "Publicado {{when}}",
       "profile": {
-        "title": "Tu perfil de trabajo verificado te ayuda a conseguir empleo",
         "body": "Los empleadores ya ven los trabajos completados, las calificaciones y los certificados que elegiste compartir. Mantenlo al día para postularte más rápido.",
-        "open": "Abrir mi perfil",
         "completedJobs_one": "{{count}} trabajo completado",
         "completedJobs_other": "{{count}} trabajos completados",
-        "rating": "Calificación {{avg}}",
+        "idVerified": "Identidad verificada",
         "onTime": "{{pct}} % puntual",
-        "idVerified": "Identidad verificada"
-      }
+        "open": "Abrir mi perfil",
+        "rating": "Calificación {{avg}}",
+        "title": "Tu perfil de trabajo verificado te ayuda a conseguir empleo"
+      },
+      "promotedSub": "Los impulsos pagados se marcan como Promocionado y nunca cambian el orden de los empleos de abajo.",
+      "quickApply": "Postulación rápida",
+      "resultsNear_one": "{{count}} empleo cerca de {{postal}} · el sueldo se muestra en cada puesto",
+      "resultsNear_other": "{{count}} empleos cerca de {{postal}} · el sueldo se muestra en cada puesto",
+      "roleLabel": "Puesto o palabra clave",
+      "yes": "Sí"
     },
     "mk": {
       "common": {
@@ -38423,48 +38423,6 @@
         "void": "Anular",
         "voidReason": "¿Por qué anular esta comisión?"
       }
-    },
-    "hub": {
-      "allRoles": "Todos los puestos abiertos",
-      "allRolesSub": "Ordenado por {{sort}}. Los puestos promocionados también pueden aparecer aquí en el mismo orden orgánico.",
-      "appliedCheck": "Postulado ✓",
-      "bestMatch": "Mejor coincidencia",
-      "bgAfterOffer": "Verificación de antecedentes tras la oferta",
-      "blindReview": "Revisión sin nombres ni fotos",
-      "cancel": "Cancelar",
-      "confirmAge": "Confirmo que tengo 18 años o más.",
-      "distanceLabel": "Distancia",
-      "emptyHint": "Prueba con una distancia mayor, quita un filtro o guarda esta búsqueda como alerta.",
-      "guestApply": "Postulación como invitado",
-      "hiringNear": "Contratando cerca de {{postal}}",
-      "hiringNearSub": "De empleadores en estos resultados",
-      "hiringNow": "Contratando ahora",
-      "hybridRemote": "híbrido / remoto",
-      "km": "{{km}} km",
-      "legal": "Debes tener 18 años o más para postularte. Cuando un puesto requiere verificación de antecedentes, solo se realiza después de una oferta condicional y con tu consentimiento por escrito. Algunos empleadores revisan las solicitudes sin nombres ni fotos hasta enviar una oferta.",
-      "loading": "Cargando puestos",
-      "needsFull": "Este puesto necesita algunos datos más, así que se abre como postulación completa.",
-      "no": "No",
-      "openRoles_one": "{{count}} puesto abierto",
-      "openRoles_other": "{{count}} puestos abiertos",
-      "postalLabel": "Código postal",
-      "posted": "Publicado {{when}}",
-      "profile": {
-        "body": "Los empleadores ya ven los trabajos completados, las calificaciones y los certificados que elegiste compartir. Mantenlo al día para postularte más rápido.",
-        "completedJobs_one": "{{count}} trabajo completado",
-        "completedJobs_other": "{{count}} trabajos completados",
-        "idVerified": "Identidad verificada",
-        "onTime": "{{pct}} % puntual",
-        "open": "Abrir mi perfil",
-        "rating": "Calificación {{avg}}",
-        "title": "Tu perfil de trabajo verificado te ayuda a conseguir empleo"
-      },
-      "promotedSub": "Los impulsos pagados se marcan como Promocionado y nunca cambian el orden de los empleos de abajo.",
-      "quickApply": "Postulación rápida",
-      "resultsNear_one": "{{count}} empleo cerca de {{postal}} · el sueldo se muestra en cada puesto",
-      "resultsNear_other": "{{count}} empleos cerca de {{postal}} · el sueldo se muestra en cada puesto",
-      "roleLabel": "Puesto o palabra clave",
-      "yes": "Sí"
     }
   },
   "profileStudio": {
@@ -52111,7 +52069,8 @@
         "in_progress": "En configuración",
         "ready_to_publish": "Listo para publicar",
         "live": "Publicado",
-        "hidden": "Oculto por revisión de OxSteed"
+        "hidden": "Oculto por revisión de OxSteed",
+        "live_with_blockers": "Publicado, pero aún no se puede reservar"
       },
       "hiddenReason": "Motivo",
       "optional": "(opcional)",
@@ -52143,7 +52102,8 @@
         "price": "Fija un precio",
         "duration": "Fija una duración",
         "bookable_staff": "Asigna a alguien del equipo para reservas en línea"
-      }
+      },
+      "blockersNote": "Tu página está publicada, pero los clientes no pueden reservar hasta corregir lo siguiente. Pausar un servicio no despublica tu página."
     },
     "offerings": {
       "title": "Disponibilidad de servicios",
@@ -52234,7 +52194,8 @@
         "offboarded": "Dejó el equipo",
         "swap_approved": "Cambio de turno aprobado",
         "ownership_transferred": "Propiedad transferida",
-        "deputy_designated": "Suplente designado"
+        "deputy_designated": "Suplente designado",
+        "deputy_ended": "Suplente finalizado"
       },
       "repeatTitle": "Clientes recurrentes",
       "repeatNone": "Ningún cliente tiene dos visitas completadas todavía.",
@@ -52499,7 +52460,7 @@
       "moveWork": "Mover trabajo",
       "moved": "Se movieron {{visits}} visitas y {{tasks}} tareas; {{skipped}} sin mover.",
       "departed": "Exmiembros del equipo",
-      "departedHelp": "Los exmiembros conservan acceso de solo lectura a sus horas y visitas durante al menos {{years}} años. Su acceso al negocio termina al irse.",
+      "departedHelp": "Los exmiembros conservan acceso de solo lectura a sus horas y visitas por {{years}} años de forma predeterminada. Puedes acortar ese tiempo o terminarlo ahora. Su acceso al negocio termina al salir.",
       "left": "salió",
       "accessUntil": "registros hasta",
       "records": "{{entries}} registros de horas, {{visits}} visitas",
@@ -52526,7 +52487,11 @@
       "exportConfirmed": "Exporté y guardé mis registros",
       "credentialsRotated": "La propiedad cambió. Se revocaron {apiKeys} claves de API, se desconectaron {integrations} integraciones y se rotaron {webhooks} secretos de webhook. Vuelve a conectar las integraciones y emite nuevas claves de API desde la página de integraciones.",
       "newWebhookSecrets": "Nuevos secretos de webhook (se muestran una sola vez, cópialos ahora):",
-      "copySecret": "Copiar secreto"
+      "copySecret": "Copiar secreto",
+      "setAccess": "Fijar fin del acceso",
+      "revokeAccess": "Revocar acceso ahora",
+      "revokeConfirm": "¿Terminar ahora el acceso de este exmiembro a sus registros? Sus registros se conservan.",
+      "accessRevoked": "Acceso terminado"
     },
     "former": {
       "title": "Lugares de trabajo anteriores",
@@ -52584,7 +52549,8 @@
       "activePlans": "Planes activos",
       "pausedPlans": "En pausa",
       "churned": "Cancelados en 90 días",
-      "topClients": "Clientes principales"
+      "topClients": "Clientes principales",
+      "internalDeclined": "Rechazadas internamente (sin enviar)"
     },
     "work": {
       "title": "Mis responsabilidades",
@@ -53865,30 +53831,30 @@
     "kicker": "OxSteed",
     "lead": "Abre un área que ya está lista, termina lo que empezaste o solicita un área que necesita algunos detalles más.",
     "leadGuest": "Inicia sesión para ver las áreas que puedes usar y las invitaciones vinculadas a tu correo.",
-      "settings": {
-        "identityNotVerified": "Tu identidad aún no está verificada.",
-        "verifyIdentity": "Verifica tu identidad",
-        "badgeNote_one": "El {{count}} de aquí es el mismo {{count}} de la insignia en el menú de tu cuenta. Los borradores y las solicitudes en revisión aparecen abajo, pero solo una solicitud de un revisor o una invitación cuenta para ese número.",
-        "badgeNote_other": "El {{count}} de aquí es el mismo {{count}} de la insignia en el menú de tu cuenta. Los borradores y las solicitudes en revisión aparecen abajo, pero solo una solicitud de un revisor o una invitación cuenta para ese número.",
-        "attentionEmpty": "Nada necesita tu atención ahora mismo.",
-        "almostReadyTitle": "Casi listo",
-        "partialLoadError": "Algunos detalles de tu acceso no se pudieron cargar, por lo que pueden faltar algunas secciones. Inténtalo de nuevo.",
-        "almostReadyLead": "Aprobado, pero un paso de configuración te separa de poder usarlo.",
-        "almostReadyBadge": "Casi listo",
-        "whatNeeded": "Lo que se necesita: {{step}}.",
-        "ownershipHolds_one": "Eres propietario de {{count}} negocio. La propiedad mantiene este acceso, no necesitas una solicitud.",
-        "ownershipHolds_other": "Eres propietario de {{count}} negocios. La propiedad mantiene este acceso, no necesitas una solicitud.",
-        "approvedOn": "Aprobado el {{date}}. Configuración completa, nada pendiente.",
-        "viewInvitation": "Ver invitación",
-        "nextStepOn": "{{step}} Iniciado el {{date}}.",
-        "nextStepDue": "{{step}} Vence el {{date}}.",
-        "nextStep": {
-          "draft": "Continúa tu solicitud.",
-          "needsInfo": "Envía lo que pidió el revisor.",
-          "invited": "Acepta o rechaza esta invitación.",
-          "inReview": "En revisión. Te enviaremos un correo cuando haya una decisión."
-        }
-      },
+    "settings": {
+      "identityNotVerified": "Tu identidad aún no está verificada.",
+      "verifyIdentity": "Verifica tu identidad",
+      "badgeNote_one": "El {{count}} de aquí es el mismo {{count}} de la insignia en el menú de tu cuenta. Los borradores y las solicitudes en revisión aparecen abajo, pero solo una solicitud de un revisor o una invitación cuenta para ese número.",
+      "badgeNote_other": "El {{count}} de aquí es el mismo {{count}} de la insignia en el menú de tu cuenta. Los borradores y las solicitudes en revisión aparecen abajo, pero solo una solicitud de un revisor o una invitación cuenta para ese número.",
+      "attentionEmpty": "Nada necesita tu atención ahora mismo.",
+      "almostReadyTitle": "Casi listo",
+      "partialLoadError": "Algunos detalles de tu acceso no se pudieron cargar, por lo que pueden faltar algunas secciones. Inténtalo de nuevo.",
+      "almostReadyLead": "Aprobado, pero un paso de configuración te separa de poder usarlo.",
+      "almostReadyBadge": "Casi listo",
+      "whatNeeded": "Lo que se necesita: {{step}}.",
+      "ownershipHolds_one": "Eres propietario de {{count}} negocio. La propiedad mantiene este acceso, no necesitas una solicitud.",
+      "ownershipHolds_other": "Eres propietario de {{count}} negocios. La propiedad mantiene este acceso, no necesitas una solicitud.",
+      "approvedOn": "Aprobado el {{date}}. Configuración completa, nada pendiente.",
+      "viewInvitation": "Ver invitación",
+      "nextStepOn": "{{step}} Iniciado el {{date}}.",
+      "nextStepDue": "{{step}} Vence el {{date}}.",
+      "nextStep": {
+        "draft": "Continúa tu solicitud.",
+        "needsInfo": "Envía lo que pidió el revisor.",
+        "invited": "Acepta o rechaza esta invitación.",
+        "inReview": "En revisión. Te enviaremos un correo cuando haya una decisión."
+      }
+    },
     "signIn": "Iniciar sesión",
     "createAccount": "Crear una cuenta",
     "invitedKicker": "Tienes una invitación",
@@ -55518,7 +55484,8 @@
       "pending": "Apelación pendiente de revisión.",
       "approved": "Apelación aprobada. Se eliminó la restricción.",
       "denied": "Apelación denegada. La restricción sigue vigente."
-    }
+    },
+    "blockersNote": "Tu página está publicada, pero los clientes no pueden reservar hasta corregir lo siguiente. Pausar un servicio no despublica tu página."
   },
   "legalModal": {
     "close": "Cerrar",

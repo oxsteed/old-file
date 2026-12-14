@@ -12554,7 +12554,8 @@
         "equipment": "Ekipman",
         "utilities": "Sèvis piblik",
         "other": "Lòt"
-      }
+      },
+      "approvedOnlyNote": "Total yo konte sèlman depans ki apwouve. Depans k ap tann oswa refize parèt nan lis la, men yo pa ladan l."
     },
     "propertyOps": {
       "badge": "Ops pwopriyete",
@@ -26351,9 +26352,9 @@
         "backHome": "Retounen nan akèy OxSteed",
         "documentsTitle": "Dokiman livrezon",
         "documentsEmpty": "Pa gen dokiman yo pataje pou livrezon sa a.",
-      "exceptionTitle": "Pwoblèm livrezon",
-      "exceptionBody": "Gen yon pwoblèm ki louvri ak livrezon sa a: {{issue}}. N ap travay sou li.",
-      "exceptionReturned": "Pakè a sou wout li retou bay moun k ap voye li a."
+        "exceptionTitle": "Pwoblèm livrezon",
+        "exceptionBody": "Gen yon pwoblèm ki louvri ak livrezon sa a: {{issue}}. N ap travay sou li.",
+        "exceptionReturned": "Pakè a sou wout li retou bay moun k ap voye li a."
       },
       "milestones": {
         "placed": "Livrezon mande",
@@ -28455,7 +28456,8 @@
       "approved": "Apwouve",
       "declined": "Rejte",
       "expired": "Ekspire",
-      "converted": "Konvèti"
+      "converted": "Konvèti",
+      "declinedInternally": "Refize anndan"
     },
     "form": {
       "clientName": "Non kliyan",
@@ -37365,9 +37367,7 @@
       "upload_failed": "Telechajman an echwe. Eseye ankò.",
       "verifyLink": "Verifye idantite",
       "ageLink": "Konfime laj",
-      "joinLink": "Kreye yon kont",
-      "age_confirmation_required": "Konfime dabò ou gen 18 an oswa plis.",
-      "quick_apply_unavailable": "Pòs sa a mande yon aplikasyon konplè."
+      "joinLink": "Kreye yon kont"
     },
     "admin": {
       "title": "Travay",
@@ -37472,46 +37472,46 @@
       }
     },
     "hub": {
-      "roleLabel": "Pòs oswa mo kle",
-      "postalLabel": "Kòd postal",
-      "distanceLabel": "Distans",
-      "resultsNear_one": "{{count}} travay toupre {{postal}} · yo montre salè a sou chak pòs",
-      "resultsNear_other": "{{count}} travay toupre {{postal}} · yo montre salè a sou chak pòs",
-      "hiringNear": "Y ap anboche toupre {{postal}}",
-      "hiringNow": "Y ap anboche kounye a",
-      "hiringNearSub": "Soti nan anplwayè ki nan rezilta sa yo",
-      "openRoles_one": "{{count}} pòs louvri",
-      "openRoles_other": "{{count}} pòs louvri",
-      "hybridRemote": "ibrid / a distans",
-      "promotedSub": "Pwomosyon yo peye make Pwomosyon, e yo pa janm chanje klasman travay ki anba yo.",
       "allRoles": "Tout pòs ki louvri",
       "allRolesSub": "Klase pa {{sort}}. Pòs ki gen pwomosyon yo ka parèt isit la tou nan menm lòd òganik la.",
-      "emptyHint": "Eseye yon distans ki pi laj, retire yon filtè, oswa anrejistre rechèch sa a kòm alèt.",
-      "loading": "Y ap chaje pòs yo",
-      "legal": "Ou dwe gen 18 an oswa plis pou aplike. Lè yon pòs mande yon verifikasyon antesedan, li fèt sèlman apre yon òf kondisyonèl, ak konsantman ou alekri. Gen anplwayè ki revize aplikasyon san non ni foto jiskaske yo fè yon òf.",
-      "km": "{{km}} km",
-      "posted": "Afiche {{when}}",
+      "appliedCheck": "Aplike ✓",
       "bestMatch": "Pi bon matche",
-      "guestApply": "Aplike kòm envite",
       "bgAfterOffer": "Verifikasyon antesedan apre òf la",
       "blindReview": "Revizyon san non ni foto",
-      "quickApply": "Aplike rapid",
-      "appliedCheck": "Aplike ✓",
-      "yes": "Wi",
-      "no": "Non",
-      "confirmAge": "Mwen konfime mwen gen 18 an oswa plis.",
       "cancel": "Anile",
+      "confirmAge": "Mwen konfime mwen gen 18 an oswa plis.",
+      "distanceLabel": "Distans",
+      "emptyHint": "Eseye yon distans ki pi laj, retire yon filtè, oswa anrejistre rechèch sa a kòm alèt.",
+      "guestApply": "Aplike kòm envite",
+      "hiringNear": "Y ap anboche toupre {{postal}}",
+      "hiringNearSub": "Soti nan anplwayè ki nan rezilta sa yo",
+      "hiringNow": "Y ap anboche kounye a",
+      "hybridRemote": "ibrid / a distans",
+      "km": "{{km}} km",
+      "legal": "Ou dwe gen 18 an oswa plis pou aplike. Lè yon pòs mande yon verifikasyon antesedan, li fèt sèlman apre yon òf kondisyonèl, ak konsantman ou alekri. Gen anplwayè ki revize aplikasyon san non ni foto jiskaske yo fè yon òf.",
+      "loading": "Y ap chaje pòs yo",
       "needsFull": "Pòs sa a bezwen plis detay, kidonk li louvri kòm aplikasyon konplè.",
+      "no": "Non",
+      "openRoles_one": "{{count}} pòs louvri",
+      "openRoles_other": "{{count}} pòs louvri",
+      "postalLabel": "Kòd postal",
+      "posted": "Afiche {{when}}",
       "profile": {
-        "title": "Pwofil travay verifye ou a ap ede w jwenn travay",
         "body": "Anplwayè yo deja wè travay ou fini, nòt ou jwenn ak sètifika ou chwazi pataje yo. Kenbe l ajou pou w ka aplike pi vit.",
-        "open": "Louvri pwofil mwen",
         "completedJobs_one": "{{count}} travay fini",
         "completedJobs_other": "{{count}} travay fini",
-        "rating": "Nòt {{avg}}",
+        "idVerified": "ID verifye",
         "onTime": "{{pct}}% a lè",
-        "idVerified": "ID verifye"
-      }
+        "open": "Louvri pwofil mwen",
+        "rating": "Nòt {{avg}}",
+        "title": "Pwofil travay verifye ou a ap ede w jwenn travay"
+      },
+      "promotedSub": "Pwomosyon yo peye make Pwomosyon, e yo pa janm chanje klasman travay ki anba yo.",
+      "quickApply": "Aplike rapid",
+      "resultsNear_one": "{{count}} travay toupre {{postal}} · yo montre salè a sou chak pòs",
+      "resultsNear_other": "{{count}} travay toupre {{postal}} · yo montre salè a sou chak pòs",
+      "roleLabel": "Pòs oswa mo kle",
+      "yes": "Wi"
     },
     "mk": {
       "common": {
@@ -38423,48 +38423,6 @@
         "void": "Anile",
         "voidReason": "Poukisa w ap anile komisyon sa a?"
       }
-    },
-    "hub": {
-      "allRoles": "Tout pòs ki louvri",
-      "allRolesSub": "Klase pa {{sort}}. Pòs ki gen pwomosyon yo ka parèt isit la tou nan menm lòd òganik la.",
-      "appliedCheck": "Aplike ✓",
-      "bestMatch": "Pi bon matche",
-      "bgAfterOffer": "Verifikasyon antesedan apre òf la",
-      "blindReview": "Revizyon san non ni foto",
-      "cancel": "Anile",
-      "confirmAge": "Mwen konfime mwen gen 18 an oswa plis.",
-      "distanceLabel": "Distans",
-      "emptyHint": "Eseye yon distans ki pi laj, retire yon filtè, oswa anrejistre rechèch sa a kòm alèt.",
-      "guestApply": "Aplike kòm envite",
-      "hiringNear": "Y ap anboche toupre {{postal}}",
-      "hiringNearSub": "Soti nan anplwayè ki nan rezilta sa yo",
-      "hiringNow": "Y ap anboche kounye a",
-      "hybridRemote": "ibrid / a distans",
-      "km": "{{km}} km",
-      "legal": "Ou dwe gen 18 an oswa plis pou aplike. Lè yon pòs mande yon verifikasyon antesedan, li fèt sèlman apre yon òf kondisyonèl, ak konsantman ou alekri. Gen anplwayè ki revize aplikasyon san non ni foto jiskaske yo fè yon òf.",
-      "loading": "Y ap chaje pòs yo",
-      "needsFull": "Pòs sa a bezwen plis detay, kidonk li louvri kòm aplikasyon konplè.",
-      "no": "Non",
-      "openRoles_one": "{{count}} pòs louvri",
-      "openRoles_other": "{{count}} pòs louvri",
-      "postalLabel": "Kòd postal",
-      "posted": "Afiche {{when}}",
-      "profile": {
-        "body": "Anplwayè yo deja wè travay ou fini, nòt ou jwenn ak sètifika ou chwazi pataje yo. Kenbe l ajou pou w ka aplike pi vit.",
-        "completedJobs_one": "{{count}} travay fini",
-        "completedJobs_other": "{{count}} travay fini",
-        "idVerified": "ID verifye",
-        "onTime": "{{pct}}% a lè",
-        "open": "Louvri pwofil mwen",
-        "rating": "Nòt {{avg}}",
-        "title": "Pwofil travay verifye ou a ap ede w jwenn travay"
-      },
-      "promotedSub": "Pwomosyon yo peye make Pwomosyon, e yo pa janm chanje klasman travay ki anba yo.",
-      "quickApply": "Aplike rapid",
-      "resultsNear_one": "{{count}} travay toupre {{postal}} · yo montre salè a sou chak pòs",
-      "resultsNear_other": "{{count}} travay toupre {{postal}} · yo montre salè a sou chak pòs",
-      "roleLabel": "Pòs oswa mo kle",
-      "yes": "Wi"
     }
   },
   "profileStudio": {
@@ -52111,7 +52069,8 @@
         "in_progress": "Ap prepare",
         "ready_to_publish": "Pare pou pibliye",
         "live": "An liy",
-        "hidden": "OxSteed kache l pandan revizyon"
+        "hidden": "OxSteed kache l pandan revizyon",
+        "live_with_blockers": "An liy, men yo poko ka rezève"
       },
       "hiddenReason": "Rezon",
       "optional": "(opsyonèl)",
@@ -52143,7 +52102,8 @@
         "price": "Mete yon pri",
         "duration": "Mete yon dire",
         "bookable_staff": "Bay yon manm ekip pou rezèvasyon sou entènèt"
-      }
+      },
+      "blockersNote": "Paj ou a pibliye, men kliyan yo pa ka rezève jiskaske w korije sa ki anba yo. Mete yon sèvis an poz pa retire paj ou a."
     },
     "offerings": {
       "title": "Disponiblite sèvis yo",
@@ -52234,7 +52194,8 @@
         "offboarded": "Kite ekip la",
         "swap_approved": "Chanjman ekip apwouve",
         "ownership_transferred": "Pwopriyete transfere",
-        "deputy_designated": "Ranplasan deziyen"
+        "deputy_designated": "Ranplasan deziyen",
+        "deputy_ended": "Ranplasan fini"
       },
       "repeatTitle": "Kliyan ki retounen",
       "repeatNone": "Poko gen kliyan ki gen de vizit fini.",
@@ -52499,7 +52460,7 @@
       "moveWork": "Deplase travay",
       "moved": "Deplase {{visits}} vizit ak {{tasks}} travay; {{skipped}} rete.",
       "departed": "Ansyen manm ekip",
-      "departedHelp": "Ansyen manm yo kenbe aksè lekti sèlman nan pwòp èdtan ak vizit yo pou omwen {{years}} an. Aksè yo nan biznis la fini lè yo kite.",
+      "departedHelp": "Ansyen manm yo kenbe aksè lekti sèlman nan èdtan ak vizit yo pandan {{years}} an pa defo. Ou ka diminye tan sa a oswa fini l kounye a. Aksè yo nan biznis la fini lè yo ale.",
       "left": "kite",
       "accessUntil": "dosye jiska",
       "records": "{{entries}} antre lè, {{visits}} vizit",
@@ -52526,7 +52487,11 @@
       "exportConfirmed": "Mwen ekspòte epi sove dosye mwen",
       "credentialsRotated": "Pwopriyete a chanje. {apiKeys} kle API yo revoke, {integrations} entegrasyon yo dekonekte, {webhooks} sekrè webhook yo chanje. Rekonekte entegrasyon yo epi bay nouvo kle API nan paj entegrasyon an.",
       "newWebhookSecrets": "Nouvo sekrè webhook (yo parèt yon sèl fwa, kopye yo kounye a):",
-      "copySecret": "Kopye sekrè a"
+      "copySecret": "Kopye sekrè a",
+      "setAccess": "Mete dat aksè a fini",
+      "revokeAccess": "Retire aksè a kounye a",
+      "revokeConfirm": "Èske w vle fini aksè ansyen manm sa a nan dosye li kounye a? Dosye li yo ap rete sove.",
+      "accessRevoked": "Aksè fini"
     },
     "former": {
       "title": "Ansyen kote travay",
@@ -52584,7 +52549,8 @@
       "activePlans": "Plan aktif",
       "pausedPlans": "Kanpe",
       "churned": "Anile nan 90 jou",
-      "topClients": "Pi gwo kliyan"
+      "topClients": "Pi gwo kliyan",
+      "internalDeclined": "Refize anndan (pa voye)"
     },
     "work": {
       "title": "Responsablite mwen",
@@ -53865,30 +53831,30 @@
     "kicker": "OxSteed",
     "lead": "Louvri yon espas ki deja pare, fini sa w te kòmanse, oswa aplike pou yon espas ki bezwen kèk detay anplis.",
     "leadGuest": "Konekte pou w wè espas ou ka itilize ak envitasyon ki mache ak imel ou.",
-      "settings": {
-        "identityNotVerified": "Idantite w poko verifye.",
-        "verifyIdentity": "Verifye idantite w",
-        "badgeNote_one": "{{count}} ki la a se menm {{count}} ki sou badj nan meni kont ou a. Bouyon ak aplikasyon k ap revize yo anba a, men se sèlman yon demann revizè oswa yon envitasyon ki konte nan chif sa a.",
-        "badgeNote_other": "{{count}} ki la a se menm {{count}} ki sou badj nan meni kont ou a. Bouyon ak aplikasyon k ap revize yo anba a, men se sèlman yon demann revizè oswa yon envitasyon ki konte nan chif sa a.",
-        "attentionEmpty": "Anyen pa bezwen atansyon w kounye a.",
-        "almostReadyTitle": "Prèske pare",
-        "partialLoadError": "Nou pa t ka chaje kèk detay aksè ou, kidonk kèk seksyon ka manke. Tanpri eseye ankò.",
-        "almostReadyLead": "Li apwouve, men yon etap konfigirasyon kanpe ant ou ak itilizasyon li.",
-        "almostReadyBadge": "Prèske pare",
-        "whatNeeded": "Sa ki bezwen: {{step}}.",
-        "ownershipHolds_one": "Ou posede {{count}} biznis. Pwopriyete a kenbe aksè sa a, ou pa bezwen aplikasyon.",
-        "ownershipHolds_other": "Ou posede {{count}} biznis. Pwopriyete a kenbe aksè sa a, ou pa bezwen aplikasyon.",
-        "approvedOn": "Apwouve {{date}}. Konfigirasyon fini, anyen pa rete.",
-        "viewInvitation": "Wè envitasyon an",
-        "nextStepOn": "{{step}} Kòmanse {{date}}.",
-        "nextStepDue": "{{step}} Dat limit {{date}}.",
-        "nextStep": {
-          "draft": "Kontinye aplikasyon w lan.",
-          "needsInfo": "Voye sa revizè a te mande a.",
-          "invited": "Aksepte oswa refize envitasyon sa a.",
-          "inReview": "L ap revize. N ap voye w yon imel lè gen yon desizyon."
-        }
-      },
+    "settings": {
+      "identityNotVerified": "Idantite w poko verifye.",
+      "verifyIdentity": "Verifye idantite w",
+      "badgeNote_one": "{{count}} ki la a se menm {{count}} ki sou badj nan meni kont ou a. Bouyon ak aplikasyon k ap revize yo anba a, men se sèlman yon demann revizè oswa yon envitasyon ki konte nan chif sa a.",
+      "badgeNote_other": "{{count}} ki la a se menm {{count}} ki sou badj nan meni kont ou a. Bouyon ak aplikasyon k ap revize yo anba a, men se sèlman yon demann revizè oswa yon envitasyon ki konte nan chif sa a.",
+      "attentionEmpty": "Anyen pa bezwen atansyon w kounye a.",
+      "almostReadyTitle": "Prèske pare",
+      "partialLoadError": "Nou pa t ka chaje kèk detay aksè ou, kidonk kèk seksyon ka manke. Tanpri eseye ankò.",
+      "almostReadyLead": "Li apwouve, men yon etap konfigirasyon kanpe ant ou ak itilizasyon li.",
+      "almostReadyBadge": "Prèske pare",
+      "whatNeeded": "Sa ki bezwen: {{step}}.",
+      "ownershipHolds_one": "Ou posede {{count}} biznis. Pwopriyete a kenbe aksè sa a, ou pa bezwen aplikasyon.",
+      "ownershipHolds_other": "Ou posede {{count}} biznis. Pwopriyete a kenbe aksè sa a, ou pa bezwen aplikasyon.",
+      "approvedOn": "Apwouve {{date}}. Konfigirasyon fini, anyen pa rete.",
+      "viewInvitation": "Wè envitasyon an",
+      "nextStepOn": "{{step}} Kòmanse {{date}}.",
+      "nextStepDue": "{{step}} Dat limit {{date}}.",
+      "nextStep": {
+        "draft": "Kontinye aplikasyon w lan.",
+        "needsInfo": "Voye sa revizè a te mande a.",
+        "invited": "Aksepte oswa refize envitasyon sa a.",
+        "inReview": "L ap revize. N ap voye w yon imel lè gen yon desizyon."
+      }
+    },
     "signIn": "Konekte",
     "createAccount": "Kreye yon kont",
     "invitedKicker": "Ou resevwa yon envitasyon",
@@ -55518,7 +55484,8 @@
       "pending": "Apèl la an atant revizyon.",
       "approved": "Apèl la apwouve. Yo retire restriksyon an.",
       "denied": "Apèl la refize. Restriksyon an rete an vigè."
-    }
+    },
+    "blockersNote": "Paj ou a pibliye, men kliyan yo pa ka rezève jiskaske w korije sa ki anba yo. Mete yon sèvis an poz pa retire paj ou a."
   },
   "legalModal": {
     "close": "Fèmen",

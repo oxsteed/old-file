@@ -264,7 +264,7 @@ export function QuotesTab({ businessId, setTab }) {
                 <div className="flex items-center gap-2 mb-1">
                   <span className="font-semibold text-white">{q.client_name}</span>
                     <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${STATUS_COLORS[q.status] || 'bg-gray-600 text-gray-200'}`}>
-                    {t(`businessQuotes.status.${q.status}`)}
+                    {t(q.declined_internally ? 'businessQuotes.status.declinedInternally' : `businessQuotes.status.${q.status}`)}
                   </span>
                 </div>
                 {q.title && <div className="text-sm text-gray-300">{q.title}</div>}

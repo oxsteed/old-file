@@ -40,6 +40,10 @@ const businessTeamNotifications = {
     title: t('Work was moved to you', 'Se te asignó trabajo', 'Du travail vous a été confié', 'Yo transfere travay ba ou', 'نُقل إليك عمل'),
     body: t('{count} open items are now yours. Check My work.', 'Ahora tienes {count} pendientes. Revisa Mi trabajo.', '{count} éléments ouverts vous sont désormais attribués. Consultez Mon travail.', '{count} travay ouvè se pou ou kounye a. Gade Travay mwen.', 'أصبح لديك {count} من العناصر المفتوحة. راجع عملي.'),
   },
+  business_appointment_reassigned: {
+    title: t('The person for your visit changed', 'Cambió la persona de tu visita', 'La personne pour votre visite a changé', 'Moun pou vizit ou a chanje', 'تغيّر الشخص المسؤول عن زيارتك'),
+    body: t('Your visit time has not changed. Open My bookings to see who is coming.', 'La hora de tu visita no cambió. Abre Mis reservas para ver quién viene.', 'L’heure de votre visite n’a pas changé. Ouvrez Mes réservations pour voir qui vient.', 'Lè vizit ou a pa chanje. Louvri Rezèvasyon mwen pou wè ki moun k ap vini.', 'لم يتغيّر موعد زيارتك. افتح حجوزاتي لمعرفة من سيأتي.'),
+  },
   business_permission_requested: {
     title: t('A team member asked for access', 'Un miembro del equipo pidió acceso', 'Un membre de l’équipe demande un accès', 'Yon manm ekip mande aksè', 'طلب عضو في الفريق صلاحية وصول'),
     body: t('Review the request in the owner console.', 'Revisa la solicitud en la consola del dueño.', 'Examinez la demande dans la console du propriétaire.', 'Revize demann lan nan konsòl pwopriyetè a.', 'راجع الطلب في لوحة المالك.'),

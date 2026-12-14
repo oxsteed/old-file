@@ -54,7 +54,7 @@ function Timeline({ businessId }) {
     <h4>{p.tr('timelineTitle')}</h4>
     {!p.data.events.length && <p>{p.tr('timelineNone')}</p>}
     <ul className="g56-list">{p.data.events.map((e, i) => (
-      <li key={i}>{p.time(e.at)} · {p.tr(`event.${e.event}`)} {e.from_name ? `· ${e.from_name}` : ''} {e.to_name ? `→ ${e.to_name}` : ''} {e.actor_name ? `(${p.tr('by', { name: e.actor_name })})` : ''}{e.kind === 'assignment' && e.detail ? ` · ${e.detail}` : ''}</li>))}</ul>
+      <li key={i}>{p.time(e.at)} · {p.tr(`event.${e.event}`)} {e.from_name ? `· ${e.from_name}` : ''} {e.to_name ? `→ ${e.to_name}` : ''} {e.actor_name ? `(${p.tr('by', { name: e.actor_name })})` : ''}{(e.kind === 'assignment' || e.event === 'handover') && e.detail ? ` · ${e.detail}` : ''}</li>))}</ul>
   </>);
 }
 
