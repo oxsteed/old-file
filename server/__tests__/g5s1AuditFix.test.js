@@ -112,3 +112,82 @@ describe('BO-B4 expense edit/delete re-runs approval threshold', () => {
     expect(calls.some((c) => /DELETE FROM business_expenses/.test(c.sql))).toBe(true);
   });
 });
+
+const quotes = require('../controllers/businessQuotesController');
+
+describe('G5R-B1 quote approval binds content, sent content locked', () => {
+  const items = [{ description: 'Labor', quantity: 1, unit_price_cents: 50000 }];
+  const base = {
+    id: 11, business_id: 3, client_name: 'Ana', client_email: 'a@x.io', title: 'Job',
+    line_items: items, tax_rate: 0, total_cents: 50000, subtotal_cents: 50000,
+    valid_until: null, standard_terms: '', status: 'draft',
+    approved_by: OWNER, approved_at: new Date(), approved_total_cents: 50000,
+    created_by: MANAGER,
+  };
+  function route(existing) {
+    const calls = [];
+    mockQuery.mockImplementation(async (sql, params) => {
+      calls.push({ sql, params });
+      if (/SELECT \* FROM business_quotes/.test(sql)) return { rows: [existing] };
+      if (/business_operating_policies/.test(sql)) return { rows: [{ quote_approval_cents: 10000 }] };
+      if (/UPDATE business_quotes/.test(sql)) return { rows: [{ ...existing }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    });
+    return calls;
+  }
+  const req = (body) => ({
+    params: { businessId: '3', quoteId: '11' }, body,
+    user: { id: MANAGER }, businessRole: 'manager', permissions: new Set(),
+  });
+
+  test('same-total line-item swap on an approved draft clears approval stamps', async () => {
+    const calls = route(base);
+    const res = mockRes(); const next = jest.fn();
+    await quotes.updateQuote(req({
+      line_items: [{ description: 'Materials instead', quantity: 1, unit_price_cents: 50000 }],
+    }), res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(200);
+    const upd = calls.find((c) => /UPDATE business_quotes/.test(c.sql));
+    expect(upd.sql).toMatch(/approved_by\s*=\s*NULL/);
+    expect(upd.sql).toMatch(/approved_total_cents\s*=\s*NULL/);
+  });
+
+  test('client/title change on an approved draft also clears approval', async () => {
+    const calls = route(base);
+    const res = mockRes(); const next = jest.fn();
+    await quotes.updateQuote(req({ client_name: 'Someone Else' }), res, next);
+    const upd = calls.find((c) => /UPDATE business_quotes/.test(c.sql));
+    expect(upd.sql).toMatch(/approved_by\s*=\s*NULL/);
+  });
+
+  test('no-op echo update on an approved draft keeps approval', async () => {
+    const calls = route(base);
+    const res = mockRes(); const next = jest.fn();
+    await quotes.updateQuote(req({ client_name: 'Ana', title: 'Job', line_items: items, tax_rate: 0 }), res, next);
+    expect(res.statusCode).toBe(200);
+    const upd = calls.find((c) => /UPDATE business_quotes/.test(c.sql));
+    expect(upd.sql).not.toMatch(/approved_by\s*=\s*NULL/);
+  });
+
+  test('content edit on a sent quote is refused 409, nothing written', async () => {
+    const calls = route({ ...base, status: 'sent' });
+    const res = mockRes(); const next = jest.fn();
+    await quotes.updateQuote(req({
+      line_items: [{ description: 'Cheaper scope', quantity: 1, unit_price_cents: 100 }],
+    }), res, next);
+    expect(res.statusCode).toBe(409);
+    expect(res.body.code).toBe('quote_content_locked');
+    expect(calls.some((c) => /UPDATE business_quotes/.test(c.sql))).toBe(false);
+  });
+
+  test('same-total swap on a sent quote is refused too', async () => {
+    const calls = route({ ...base, status: 'sent' });
+    const res = mockRes(); const next = jest.fn();
+    await quotes.updateQuote(req({
+      line_items: [{ description: 'Other work', quantity: 1, unit_price_cents: 50000 }],
+    }), res, next);
+    expect(res.statusCode).toBe(409);
+    expect(calls.some((c) => /UPDATE business_quotes/.test(c.sql))).toBe(false);
+  });
+});
