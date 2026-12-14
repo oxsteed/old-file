@@ -41959,6 +41959,10 @@
     "resolve": "Resolver disputa",
     "resolutionRequired": "Selecciona un tipo de resolución.",
     "notesRequired": "Las notas de resolución son obligatorias.",
+    "summary": "Resumen para ambas partes",
+    "summaryPlaceholder": "Explica la decisión en lenguaje sencillo. Ambas partes lo leerán.",
+    "summaryHelp": "Se muestra a ambas partes en la página de la disputa. Las notas internas quedan privadas.",
+    "summaryRequired": "Se requiere un resumen para ambas partes.",
     "refundRequired": "Introduce el importe del reembolso parcial.",
     "evidenceShared": "Compartida",
     "evidenceAdminOnly": "Solo administradores",
@@ -45208,7 +45212,9 @@
     "reviewConversation": "Revisar conversación",
     "toastSaved": "Revisión de QA guardada",
     "toastSaveFailed": "No se pudo guardar la revisión de QA",
-    "toastLoadFailed": "No se pudo cargar la cola de QA"
+    "toastLoadFailed": "No se pudo cargar la cola de QA",
+    "historyTitle": "Historial de revisiones",
+    "historyEntry": "Puntuación {{score}} de {{reviewer}} el {{date}}"
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planificación de cobertura",
@@ -54368,6 +54374,7 @@
     "markContacted": "Marcar contactado",
     "markCompleted": "Marcar completado",
     "cancel": "Cancelar",
+    "truncated": "Mostrando las {{shown}} solicitudes de devolución de llamada más antiguas de {{total}}. Trabaja en estas para ver el resto.",
     "status": {
       "pending": "Pendiente",
       "contacted": "Contactado",

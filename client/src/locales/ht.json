@@ -41959,6 +41959,10 @@
     "resolve": "Rezoud diskisyon",
     "resolutionRequired": "Tanpri chwazi yon kalite rezolisyon.",
     "notesRequired": "Nòt rezolisyon yo obligatwa.",
+    "summary": "Rezime pou tou de pati yo",
+    "summaryPlaceholder": "Eksplike desizyon an nan lang senp. Tou de pati yo ap li l.",
+    "summaryHelp": "Yo montre l bay tou de pati yo sou paj dispit la. Nòt entèn yo rete prive.",
+    "summaryRequired": "Yo bezwen yon rezime pou tou de pati yo.",
     "refundRequired": "Antre montan ranbousman pasyèl la.",
     "evidenceShared": "Pataje",
     "evidenceAdminOnly": "Admin sèlman",
@@ -45208,7 +45212,9 @@
     "reviewConversation": "Revize konvèsasyon an",
     "toastSaved": "Revizyon QA anrejistre",
     "toastSaveFailed": "Pa te kapab anrejistre revizyon QA a",
-    "toastLoadFailed": "Pa te kapab chaje kiy QA a"
+    "toastLoadFailed": "Pa te kapab chaje kiy QA a",
+    "historyTitle": "Istorik revizyon yo",
+    "historyEntry": "Nòt {{score}} pa {{reviewer}} le {{date}}"
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planifikasyon kouvèti",
@@ -54368,6 +54374,7 @@
     "markContacted": "Make kontak",
     "markCompleted": "Make konplete",
     "cancel": "Anile",
+    "truncated": "N ap montre {{shown}} pi ansyen demann rapèl sou {{total}}. Travay sou sa yo pou w wè rès la.",
     "status": {
       "pending": "An atant",
       "contacted": "Kontakte",

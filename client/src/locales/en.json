@@ -41959,6 +41959,10 @@
     "resolve": "Resolve dispute",
     "resolutionRequired": "Please select a resolution type.",
     "notesRequired": "Resolution notes are required.",
+    "summary": "Summary for both parties",
+    "summaryPlaceholder": "Explain the decision in plain language. Both parties will read this.",
+    "summaryHelp": "Shown to both parties on the dispute page. Internal notes above stay private.",
+    "summaryRequired": "A summary for both parties is required.",
     "refundRequired": "Enter the refund amount for a partial refund.",
     "evidenceShared": "Shared",
     "evidenceAdminOnly": "Admin only",
@@ -45208,7 +45212,9 @@
     "reviewConversation": "Review conversation",
     "toastSaved": "QA review saved",
     "toastSaveFailed": "Could not save QA review",
-    "toastLoadFailed": "Could not load QA queue"
+    "toastLoadFailed": "Could not load QA queue",
+    "historyTitle": "Review history",
+    "historyEntry": "Score {{score}} by {{reviewer}} on {{date}}"
   },
   "adminSupportShifts": {
     "heroEyebrow": "Coverage Planning",
@@ -54368,6 +54374,7 @@
     "markContacted": "Mark contacted",
     "markCompleted": "Mark completed",
     "cancel": "Cancel",
+    "truncated": "Showing the oldest {{shown}} of {{total}} callback requests. Work through these to reveal the rest.",
     "status": {
       "pending": "Pending",
       "contacted": "Contacted",

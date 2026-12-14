@@ -28,7 +28,9 @@ function validTimezone(value) {
 }
 
 function presentCallback(row) {
-  return row;
+  if (!row) return row;
+  const { total_count, ...rest } = row;
+  return rest;
 }
 
 // ─── USER: REQUEST A CALLBACK ───────────────────────────────────────
@@ -110,7 +112,7 @@ async function listCallbacks(req, res) {
       return res.status(400).json({ error: 'Unsupported callback status. Use: pending, contacted, completed, cancelled, or all.' });
     }
     const { rows } = await db.query(
-      `SELECT c.*,
+      `SELECT c.*, COUNT(*) OVER() AS total_count,
               u.first_name || ' ' || u.last_name AS requester_name,
               u.email AS requester_email,
               sa.user_id AS agent_user_id,
@@ -124,7 +126,14 @@ async function listCallbacks(req, res) {
         LIMIT 100`,
       [status]
     );
-    return res.json({ callbacks: rows.map(presentCallback) });
+    // G18R2-A4: the queue cap is signalled, never silent. total is the
+    // full matching count; truncated tells the UI rows are missing.
+    const total = rows.length ? Number(rows[0].total_count) : 0;
+    return res.json({
+      callbacks: rows.map(presentCallback),
+      total,
+      truncated: total > rows.length,
+    });
   } catch (err) {
     logger.error('List callbacks error', { err });
     return res.status(500).json({ error: 'Failed to fetch callback requests.' });

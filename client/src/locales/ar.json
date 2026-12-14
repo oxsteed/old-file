@@ -42086,6 +42086,10 @@
     "resolve": "حل النزاع",
     "resolutionRequired": "يرجى اختيار نوع الحل.",
     "notesRequired": "ملاحظات الحل مطلوبة.",
+    "summary": "ملخص لكلا الطرفين",
+    "summaryPlaceholder": "اشرح القرار بلغة بسيطة. سيقرأه كلا الطرفين.",
+    "summaryHelp": "يظهر لكلا الطرفين في صفحة النزاع. تبقى الملاحظات الداخلية خاصة.",
+    "summaryRequired": "يلزم ملخص لكلا الطرفين.",
     "refundRequired": "أدخل مبلغ الاسترداد الجزئي.",
     "evidenceShared": "مشتركة",
     "evidenceAdminOnly": "للمسؤولين فقط",
@@ -45338,7 +45342,9 @@
     "reviewConversation": "مراجعة المحادثة",
     "toastSaved": "تم حفظ مراجعة الجودة",
     "toastSaveFailed": "تعذر حفظ مراجعة الجودة",
-    "toastLoadFailed": "تعذر تحميل قائمة الجودة"
+    "toastLoadFailed": "تعذر تحميل قائمة الجودة",
+    "historyTitle": "سجل المراجعات",
+    "historyEntry": "النتيجة {{score}} بواسطة {{reviewer}} في {{date}}"
   },
   "adminSupportShifts": {
     "heroEyebrow": "تخطيط التغطية",
@@ -54498,6 +54504,7 @@
     "markContacted": "وضع علامة: تم التواصل",
     "markCompleted": "وضع علامة: مكتمل",
     "cancel": "إلغاء",
+    "truncated": "عرض أقدم {{shown}} من {{total}} طلب معاودة اتصال. عالج هذه الطلبات لإظهار البقية.",
     "status": {
       "pending": "معلق",
       "contacted": "تم التواصل",

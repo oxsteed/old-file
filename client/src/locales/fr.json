@@ -41959,6 +41959,10 @@
     "resolve": "Résoudre le litige",
     "resolutionRequired": "Choisissez un type de résolution.",
     "notesRequired": "Les notes de résolution sont obligatoires.",
+    "summary": "Résumé pour les deux parties",
+    "summaryPlaceholder": "Expliquez la décision en langage simple. Les deux parties le liront.",
+    "summaryHelp": "Affiché aux deux parties sur la page du litige. Les notes internes restent privées.",
+    "summaryRequired": "Un résumé pour les deux parties est requis.",
     "refundRequired": "Saisissez le montant du remboursement partiel.",
     "evidenceShared": "Partagée",
     "evidenceAdminOnly": "Admin seulement",
@@ -45208,7 +45212,9 @@
     "reviewConversation": "Réviser la conversation",
     "toastSaved": "Révision QA enregistrée",
     "toastSaveFailed": "Impossible d'enregistrer la révision QA",
-    "toastLoadFailed": "Impossible de charger la file QA"
+    "toastLoadFailed": "Impossible de charger la file QA",
+    "historyTitle": "Historique des évaluations",
+    "historyEntry": "Note {{score}} par {{reviewer}} le {{date}}"
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planification de la couverture",
@@ -54368,6 +54374,7 @@
     "markContacted": "Marquer contacté",
     "markCompleted": "Marquer terminé",
     "cancel": "Annuler",
+    "truncated": "Affichage des {{shown}} plus anciennes demandes de rappel sur {{total}}. Traitez-les pour révéler les suivantes.",
     "status": {
       "pending": "En attente",
       "contacted": "Contacté",

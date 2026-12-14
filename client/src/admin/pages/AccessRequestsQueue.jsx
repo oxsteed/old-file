@@ -3889,7 +3889,7 @@ export default function AccessRequestsQueue() {
                     <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.tracker.open', { ns: NS })}</p>
                     {provTracker.exceptionsTruncated && (
                       <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-                        {t('progressiveAccess.admin.provisioning.tracker.exceptionsTruncated', { ns: NS, shown: provTracker.exceptions.length, total: provTracker.exceptionsTotal })}
+                        {t('progressiveAccess.admin.provisioning.tracker.exceptionsTruncated', { ns: NS, shown: trackerExceptions.length, total: provTracker.exceptionsTotal })}
                       </p>
                     )}
                     <ul className="mt-1 space-y-1">
@@ -3912,7 +3912,7 @@ export default function AccessRequestsQueue() {
                     <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.tracker.stalled', { ns: NS })}</p>
                     {provTracker.stalledTruncated && (
                       <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-                        {t('progressiveAccess.admin.provisioning.tracker.stalledTruncated', { ns: NS, shown: provTracker.stalled.length, total: provTracker.stalledTotal })}
+                        {t('progressiveAccess.admin.provisioning.tracker.stalledTruncated', { ns: NS, shown: trackerStalled.length, total: provTracker.stalledTotal })}
                       </p>
                     )}
                     <ul className="mt-1 space-y-1">
