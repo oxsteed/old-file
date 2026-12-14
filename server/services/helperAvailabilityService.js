@@ -404,7 +404,7 @@ async function getBlocks(client, helperId, fromISO, toISO, timeZone = null) {
   return rows;
 }
 
-async function getAppointmentsBusy(client, helperId, fromISO, toISO, bufferMin, timeZone = null) {
+async function getAppointmentsBusy(client, helperId, fromISO, toISO, bufferMin, timeZone = null, excludeJobId = null) {
   const lo = timeZone ? addDaysISO(fromISO, -1) : fromISO;
   const hi = timeZone ? addDaysISO(toISO, 1) : toISO;
   const { rows } = await client.query(
@@ -426,6 +426,32 @@ async function getAppointmentsBusy(client, helperId, fromISO, toISO, bufferMin, 
     { exclude: ['helper'], executor: client }
   );
   for (const c of cross) rows.push({ scheduled_start_time: c.startsAt, scheduled_end_time: c.endsAt });
+  // G4R2-B4 (D-2140): appointment-less hired jobs occupy the helper
+  // too. A job with a live appointment is already counted above, so
+  // only jobs without one are added (duration = accepted bid estimate,
+  // clamped like the reschedule/arrival paths). excludeJobId drops the
+  // job being rescheduled so it never conflicts with itself.
+  const { rows: jobRows } = await client.query(
+    `SELECT j.scheduled_time AS scheduled_start_time,
+            j.scheduled_time + make_interval(mins =>
+              LEAST(480, GREATEST(15, ROUND(COALESCE(
+                (SELECT b.eta_hours FROM bids b
+                  WHERE b.job_id = j.id AND b.status = 'accepted' LIMIT 1), 1) * 60)::int)))
+              AS scheduled_end_time
+       FROM jobs j
+      WHERE j.assigned_helper_id = $1
+        AND j.status IN ('accepted', 'in_progress')
+        AND j.scheduled_time IS NOT NULL
+        AND j.deleted_at IS NULL
+        AND ($4::uuid IS NULL OR j.id <> $4)
+        AND NOT EXISTS (SELECT 1 FROM appointments a
+                         WHERE a.job_id = j.id
+                           AND a.status IN ('requested', 'confirmed', 'in_progress'))
+        AND j.scheduled_time < ($3::date + INTERVAL '1 day')
+        AND j.scheduled_time + INTERVAL '8 hours' > $2::date`,
+    [helperId, lo, hi, excludeJobId]
+  );
+  for (const r of jobRows) rows.push(r);
   const byDate = {};
   for (const a of rows) {
     const perDate = blockRangesPerDate({
@@ -444,17 +470,31 @@ async function getAppointmentsBusy(client, helperId, fromISO, toISO, bufferMin, 
   return byDate;
 }
 
-async function getBookedCounts(client, helperId, fromISO, toISO, timeZone = null) {
+async function getBookedCounts(client, helperId, fromISO, toISO, timeZone = null, excludeJobId = null) {
   const { rows } = await client.query(
-    `SELECT day::date::text AS day, COUNT(a.id)::int AS count, hp.daily_job_limit
+    `SELECT day::date::text AS day,
+            (COUNT(DISTINCT a.id) + COUNT(DISTINCT j.id))::int AS count,
+            hp.daily_job_limit
        FROM generate_series($2::date,$3::date,INTERVAL '1 day') day
        LEFT JOIN helper_profiles hp ON hp.user_id=$1
        LEFT JOIN appointments a ON a.helper_id=$1
         AND a.status IN ('requested','confirmed','in_progress','completed')
         AND (a.scheduled_start_time AT TIME ZONE $4)<day::date+1
         AND (a.scheduled_end_time AT TIME ZONE $4)>day::date
+       -- G4R2-B4 (D-2140): appointment-less hired jobs consume the
+       -- daily limit on their scheduled day too.
+       LEFT JOIN jobs j ON j.assigned_helper_id=$1
+        AND j.status IN ('accepted','in_progress')
+        AND j.scheduled_time IS NOT NULL
+        AND j.deleted_at IS NULL
+        AND ($5::uuid IS NULL OR j.id <> $5)
+        AND NOT EXISTS (SELECT 1 FROM appointments ja
+                         WHERE ja.job_id = j.id
+                           AND ja.status IN ('requested','confirmed','in_progress','completed'))
+        AND (j.scheduled_time AT TIME ZONE $4)<day::date+1
+        AND (j.scheduled_time AT TIME ZONE $4)>=day::date
        GROUP BY day,hp.daily_job_limit`,
-    [helperId, fromISO, toISO, timeZone || 'UTC']
+    [helperId, fromISO, toISO, timeZone || 'UTC', excludeJobId]
   );
   const out = { limits: {} };
   for (const row of rows) { out[row.day]=row.count; out.limits[row.day]=row.daily_job_limit; }
@@ -531,7 +571,7 @@ function computeDay(dateISO, templateWindows, blockRanges, apptBusy, bookedCount
  * Compute true availability for a date range (inclusive YYYY-MM-DD,
  * local wall-clock). Returns { days, summary, hasTemplate, bookingBufferMinutes }.
  */
-async function computeAvailability(helperId, fromISO, toISO, client = pool, timeZone = null) {
+async function computeAvailability(helperId, fromISO, toISO, client = pool, timeZone = null, options = {}) {
   const tz = resolveTimeZone(timeZone);
   const [template, blocks, bufferMin] = await Promise.all([
     getTemplate(client, helperId),
@@ -539,8 +579,8 @@ async function computeAvailability(helperId, fromISO, toISO, client = pool, time
     getBookingBuffer(client, helperId),
   ]);
   const [apptBusy, bookedCounts] = await Promise.all([
-    getAppointmentsBusy(client, helperId, fromISO, toISO, bufferMin, tz),
-    getBookedCounts(client, helperId, fromISO, toISO, tz),
+    getAppointmentsBusy(client, helperId, fromISO, toISO, bufferMin, tz, options.excludeJobId || null),
+    getBookedCounts(client, helperId, fromISO, toISO, tz, options.excludeJobId || null),
   ]);
 
   const blocksByDate = {};
@@ -606,7 +646,7 @@ function buildSummary(days, hasTemplate, timeZone = null) {
 }
 
 /** True if [startISO, endISO) falls inside free availability. */
-async function isSlotFree(helperId, startISO, endISO, client = pool, timeZone = null) {
+async function isSlotFree(helperId, startISO, endISO, client = pool, timeZone = null, options = {}) {
   const tz = resolveTimeZone(timeZone);
   const start = new Date(startISO);
   const end = new Date(endISO);
@@ -615,7 +655,7 @@ async function isSlotFree(helperId, startISO, endISO, client = pool, timeZone = 
   // up with the plain-TIME weekly template.
   const fromISO = zonedDateStr(start, tz);
   const toISO = zonedDateStr(end, tz);
-  const { days, hasTemplate, bookingBufferMinutes } = await computeAvailability(helperId, fromISO, toISO, client, tz);
+  const { days, hasTemplate, bookingBufferMinutes } = await computeAvailability(helperId, fromISO, toISO, client, tz, options);
   if (days.some(day=>day.capacityReached)) return {free:false,reason:'daily_capacity'};
 
   // No template configured → fall back to blocks + appointments only
@@ -635,6 +675,27 @@ async function isSlotFree(helperId, startISO, endISO, client = pool, timeZone = 
       [helperId, start.toISOString(), end.toISOString(),bookingBufferMinutes]
     );
     if (appts.rows.length > 0) return { free: false, reason: 'conflict' };
+    // G4R2-B4 (D-2140): appointment-less hired jobs conflict too.
+    const jobClash = await client.query(
+      `SELECT 1 FROM jobs j
+        WHERE j.assigned_helper_id = $1
+          AND j.status IN ('accepted', 'in_progress')
+          AND j.scheduled_time IS NOT NULL
+          AND j.deleted_at IS NULL
+          AND ($5::uuid IS NULL OR j.id <> $5)
+          AND NOT EXISTS (SELECT 1 FROM appointments a
+                           WHERE a.job_id = j.id
+                             AND a.status IN ('requested', 'confirmed', 'in_progress'))
+          AND j.scheduled_time < $3::timestamptz + ($4::int * INTERVAL '1 minute')
+          AND j.scheduled_time + make_interval(mins =>
+                LEAST(480, GREATEST(15, ROUND(COALESCE(
+                  (SELECT b.eta_hours FROM bids b
+                    WHERE b.job_id = j.id AND b.status = 'accepted' LIMIT 1), 1) * 60)::int)))
+              > $2::timestamptz - ($4::int * INTERVAL '1 minute')
+        LIMIT 1`,
+      [helperId, start.toISOString(), end.toISOString(), bookingBufferMinutes, options.excludeJobId || null]
+    );
+    if (jobClash.rows.length > 0) return { free: false, reason: 'conflict' };
     const { loadCrossSurfaceBusy } = require('./crossSurfaceBusy');
     const cross = await loadCrossSurfaceBusy([helperId], start, end, { exclude: ['helper'], executor: client });
     if (cross.length > 0) return { free: false, reason: 'conflict' };

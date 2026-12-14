@@ -665,38 +665,91 @@ async function checkHelperSlotFree(helperId, startDate, endDate, db, excludeAppo
 }
 
 /**
- * Business-scoped conflict protection: overlapping business_appointments.
- * This is the same store the business slot engine reads, so an accepted
- * booking can never be re-offered. `excludeAppointmentId` skips the booking's
- * own already-linked business appointment. Callers must hold the business
- * advisory lock (pg_advisory_xact_lock on
+ * Business-scoped conflict protection: per-service concurrent capacity
+ * (max_capacity) plus the business daily booking limit when set, over
+ * business_appointments (G4-4, D-2141). This is the same store the
+ * business slot engine reads, so an accepted booking can never be
+ * re-offered. `excludeAppointmentId` skips the booking's own
+ * already-linked business appointment. Without a resolved serviceId
+ * the check fails closed on any business overlap. Callers must hold
+ * the business advisory lock (pg_advisory_xact_lock on
  * `business_appointments:<businessId>`).
  */
-async function checkBusinessSlotFree(businessId, startDate, endDate, db, excludeAppointmentId = null) {
-  const params = [businessId, startDate, endDate];
-  let excludeClause = '';
-  if (excludeAppointmentId != null) {
-    excludeClause = ` AND id <> $${params.length + 1}`;
-    params.push(excludeAppointmentId);
+async function checkBusinessSlotFree(businessId, startDate, endDate, db, excludeAppointmentId = null, serviceId = null) {
+  const excludeClause = excludeAppointmentId != null ? ' AND id <> $4' : '';
+  const baseParams = excludeAppointmentId != null
+    ? [businessId, startDate, endDate, excludeAppointmentId]
+    : [businessId, startDate, endDate];
+  if (serviceId != null) {
+    // G4-4 (D-2141): respect the service's concurrent capacity
+    // (business_services.max_capacity, the same setting the direct
+    // business-appointment path and slot engine enforce) instead of
+    // treating any business overlap as a conflict.
+    const { rows: [svc] } = await db.query(
+      'SELECT max_capacity FROM business_services WHERE id = $1 AND business_id = $2',
+      [serviceId, businessId],
+    );
+    const maxCapacity = Math.max(1, Number(svc?.max_capacity) || 1);
+    const capacityParams = excludeAppointmentId != null
+      ? [businessId, startDate, endDate, excludeAppointmentId, serviceId]
+      : [businessId, startDate, endDate, serviceId];
+    const overlap = await db.query(
+      `SELECT COUNT(*)::int AS n
+         FROM business_appointments
+        WHERE business_id = $1 AND service_id = $${capacityParams.length}
+          AND status IN ('pending','confirmed','in_progress')
+          AND start_time < $3
+          AND end_time > $2${excludeClause}`,
+      capacityParams,
+    );
+    if (Number(overlap.rows[0].n) >= maxCapacity) {
+      throw slotConflictError('BUSINESS_CAPACITY', 'capacity_reached');
+    }
+  } else {
+    // No resolved service: fail closed on any business overlap, the
+    // historical conservative behavior.
+    const overlap = await db.query(
+      `SELECT 1
+         FROM business_appointments
+        WHERE business_id = $1
+          AND status IN ('pending','confirmed','in_progress')
+          AND start_time < $3
+          AND end_time > $2${excludeClause}
+        LIMIT 1`,
+      baseParams,
+    );
+    if (overlap.rows.length > 0) throw slotConflictError('SCHEDULING_CONFLICT');
   }
-  const overlap = await db.query(
-    `SELECT 1
-       FROM business_appointments
-      WHERE business_id = $1
-        AND status IN ('pending','confirmed','in_progress')
-        AND start_time < $3
-        AND end_time > $2${excludeClause}
-      LIMIT 1`,
-    params,
+  // G4-4 (D-2141): daily limit, when the business has set one
+  // (business_booking_rules.daily_booking_limit; NULL = unlimited,
+  // the prior behavior). Counted on the appointment start day (UTC,
+  // matching parseBookingSlot's day) excluding the booking's own
+  // already-linked appointment.
+  const { rows: [rules] } = await db.query(
+    'SELECT daily_booking_limit FROM business_booking_rules WHERE business_id = $1 LIMIT 1',
+    [businessId],
   );
-  if (overlap.rows.length > 0) throw slotConflictError('SCHEDULING_CONFLICT');
+  const dailyLimit = rules?.daily_booking_limit == null ? null : Number(rules.daily_booking_limit);
+  if (dailyLimit != null && dailyLimit > 0) {
+    const dayCount = await db.query(
+      `SELECT COUNT(*)::int AS n
+         FROM business_appointments
+        WHERE business_id = $1
+          AND status IN ('pending','confirmed','in_progress','completed')
+          AND (start_time AT TIME ZONE 'UTC')::date = ($2::timestamptz AT TIME ZONE 'UTC')::date${excludeClause}`,
+      baseParams,
+    );
+    if (Number(dayCount.rows[0].n) >= dailyLimit) {
+      throw slotConflictError('BUSINESS_DAILY_LIMIT', 'daily_capacity');
+    }
+  }
 }
 
 /**
  * Shared pre-accept / pre-create slot validation. Returns { ok } or
  * { ok:false, code, message } so controllers can answer 409 without throwing.
  */
-async function validateBookingSlot({ helperId, businessId, date, start, end, requestOnly = false, excludeAppointmentId = null }, db = pool) {
+async function validateBookingSlot({ helperId, businessId, serviceId = null, date, start, end, requestOnly = false, excludeAppointmentId = null }, db = pool) {
   if (requestOnly) return { ok: true };
   const slot = parseBookingSlot({ requested_date: date, requested_start_time: start, requested_end_time: end });
   if (!slot) {
@@ -704,7 +757,7 @@ async function validateBookingSlot({ helperId, businessId, date, start, end, req
   }
   try {
     if (businessId) {
-      await checkBusinessSlotFree(businessId, slot.startDate, slot.endDate, db, excludeAppointmentId);
+      await checkBusinessSlotFree(businessId, slot.startDate, slot.endDate, db, excludeAppointmentId, serviceId);
     } else if (helperId) {
       await checkHelperSlotFree(helperId, slot.startDate, slot.endDate, db, excludeAppointmentId);
     }
@@ -712,6 +765,12 @@ async function validateBookingSlot({ helperId, businessId, date, start, end, req
   } catch (e) {
     if (e.code === 'SCHEDULING_CONFLICT') {
       return { ok: false, code: 'slot_conflict', message: 'That time is no longer available' };
+    }
+    if (e.code === 'BUSINESS_CAPACITY') {
+      return { ok: false, code: 'business_capacity_reached', message: 'That time is fully booked', reason: e.reason };
+    }
+    if (e.code === 'BUSINESS_DAILY_LIMIT') {
+      return { ok: false, code: 'business_daily_limit', message: 'This business has reached its daily booking limit for that day', reason: e.reason };
     }
     if (e.code === 'HELPER_UNAVAILABLE') {
       return {
@@ -870,14 +929,15 @@ async function confirmOrCreateBusinessAppointment(booking, helperId, { db = pool
   const slot = parseBookingSlot(booking);
   if (!slot) return null;
 
-  // Guarded: overlap against the same store the slot engine reads.
-  await checkBusinessSlotFree(booking.business_id, slot.startDate, slot.endDate, db);
-
   // Accept already-locked service rows from the acceptance transaction. This
   // keeps the status flip, pricing, and appointment insert on one catalog
   // version instead of resolving the service twice with two potentially
-  // different rows.
+  // different rows. Resolved before the slot check so capacity is
+  // per-service (G4-4, D-2141).
   const service = resolvedService || await resolveBusinessService(booking, db, { forUpdate: true });
+  // Guarded: capacity/daily-limit against the same store the slot
+  // engine reads.
+  await checkBusinessSlotFree(booking.business_id, slot.startDate, slot.endDate, db, null, service?.id || null);
   if (!service) {
     // business_appointments.service_id is NOT NULL: there is no safe way to
     // accept without a service, so fail the accept instead of leaving an
@@ -1277,15 +1337,16 @@ async function acceptBookingRequest({ booking, actorId, actorType = 'helper', ap
       // created (service_id is NOT NULL), so the accept must fail here.
       let lockedService = null;
       if (current.business_id) {
+        lockedService = await resolveBusinessService(current, client, { forUpdate: true });
+        if (!lockedService) throw businessServiceMissingError();
         await checkBusinessSlotFree(
           current.business_id,
           slot.startDate,
           slot.endDate,
           client,
           current.business_appointment_id,
+          lockedService.id,
         );
-        lockedService = await resolveBusinessService(current, client, { forUpdate: true });
-        if (!lockedService) throw businessServiceMissingError();
       } else {
         await checkHelperSlotFree(
           current.helper_id,
@@ -1684,15 +1745,16 @@ async function customerAcceptBookingRequest({
         );
       }
       if (working.business_id) {
+        const service = await resolveBusinessService(working, client);
+        if (!service) throw businessServiceMissingError();
         await checkBusinessSlotFree(
           working.business_id,
           slot.startDate,
           slot.endDate,
           client,
           working.business_appointment_id,
+          service.id,
         );
-        const service = await resolveBusinessService(working, client);
-        if (!service) throw businessServiceMissingError();
       } else {
         await checkHelperSlotFree(
           working.helper_id,
@@ -2133,6 +2195,7 @@ module.exports = {
   toCalendarBooking,
   parseBookingSlot,
   validateBookingSlot,
+  checkBusinessSlotFree,
   confirmOrCreateAppointment,
   cancelLinkedAppointment,
   lockBusinessAppointments,

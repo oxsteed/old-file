@@ -50,6 +50,10 @@ async function checkHelperAvailability(db, job, when) {
     new Date(when.getTime() + minutes * 60_000).toISOString(),
     db,
     timeZone,
+    // G4R2-B4 (D-2140): the job being rescheduled never conflicts with
+    // or daily-counts against itself; other appointment-less hired
+    // jobs do count.
+    { excludeJobId: job.id },
   );
 }
 
@@ -72,7 +76,20 @@ async function notify(userId, type, job, proposalId) {
 async function list(userId, jobId) {
   const job = await loadJob(pool, jobId, userId);
   const { rows } = await pool.query('SELECT * FROM job_reschedule_proposals WHERE job_id = $1 ORDER BY created_at DESC LIMIT 50', [job.id]);
-  return rows.map(present);
+  // G4R2-B4 (D-2140): the deciding party sees the same availability
+  // warning the proposer got, computed live for each open proposal
+  // (availabilityWarning: reason string or null, same shape as the
+  // propose response). Closed proposals carry no warning.
+  const out = [];
+  for (const row of rows) {
+    let warning = null;
+    if (row.status === 'proposed') {
+      const slotCheck = await checkHelperAvailability(pool, job, new Date(row.proposed_time));
+      warning = slotCheck.free ? null : (slotCheck.reason || 'unavailable');
+    }
+    out.push(present(row, warning));
+  }
+  return out;
 }
 
 async function propose(userId, jobId, body) {
