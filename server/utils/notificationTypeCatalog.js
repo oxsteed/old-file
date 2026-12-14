@@ -243,6 +243,10 @@ const NOTIFICATION_TYPES = [
   { type: 'work_agreement_auto_activated', group: 'work' },
   { type: 'work_agreement_proposal_signed', group: 'work' },
   { type: 'work_agreement_signature_requested', group: 'work' },
+  { type: 'work_agreement_change_order_proposed', group: 'work' },
+  { type: 'work_agreement_change_order_decided', group: 'work' },
+  { type: 'helper_portfolio_permission_requested', group: 'work' },
+  { type: 'helper_portfolio_permission_decided', group: 'work' },
   { type: 'affiliate_payout_processed', group: 'payments' },
   { type: 'affiliate_payout_voided', group: 'payments' },
   // Slice 7b (800, D-882): the partner hears when their program closes.

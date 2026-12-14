@@ -644,6 +644,17 @@ exports.proposeChangeOrder = async (req, res) => {
       [agreement.id, version.id, String(description).trim(), cents, req.user.id, signatureData]
     );
     logger.info('change order proposed', { agreementId: agreement.id, changeOrderId: co.id });
+    // G4-8: the counterparty must decide, so they hear about it.
+    const otherId = String(agreement.helper_id) === String(req.user.id) ? agreement.customer_id : agreement.helper_id;
+    if (otherId) {
+      await sendNotification({
+        userId: otherId,
+        type: 'work_agreement_change_order_proposed',
+        data: { agreement_id: agreement.id, job_id: agreement.job_id, change_order_id: co.id },
+        action_url: `/agreements/${agreement.id}`,
+        idempotencyKey: `wa-co-proposed:${co.id}`,
+      }).catch((err) => logger.warn('change order proposal notification failed', { changeOrderId: co.id, error: err.message }));
+    }
     return res.status(201).json({ changeOrder: co });
   } catch (err) {
     logger.error('change order propose error', { err, userId: req.user?.id });
@@ -692,6 +703,17 @@ async function decideChangeOrder(req, res, decision) {
     }, 'decide_change_order');
     if (outcome.status !== 200) return res.status(outcome.status).json(outcome.body);
     logger.info('change order decided', { changeOrderId: req.params.coId, decision, userId: req.user.id });
+    // G4-8: the proposer hears the decision.
+    const proposerId = outcome.body.changeOrder?.proposed_by;
+    if (proposerId && String(proposerId) !== String(req.user.id)) {
+      await sendNotification({
+        userId: proposerId,
+        type: 'work_agreement_change_order_decided',
+        data: { agreement_id: agreement.id, job_id: agreement.job_id, change_order_id: req.params.coId, decision },
+        action_url: `/agreements/${agreement.id}`,
+        idempotencyKey: `wa-co-decided:${req.params.coId}`,
+      }).catch((err) => logger.warn('change order decision notification failed', { changeOrderId: req.params.coId, error: err.message }));
+    }
     return res.json(outcome.body);
   } catch (err) {
     if (err instanceof AppError) {

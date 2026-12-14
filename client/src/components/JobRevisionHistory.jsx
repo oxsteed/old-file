@@ -53,8 +53,8 @@ export default function JobRevisionHistory({ jobId, revision, version, load, onR
                 {Object.entries(item.changes || {}).map(([field, change]) => (
                   <li key={field}>
                     <span>{t(`jobEdit.fields.${revisionFieldKeys({ [field]: true })[0]}`)}</span>{': '}
-                    <bdi>{revisionValue(field, change?.from, { formatMoney, formatDate, currency })}</bdi>{` ${t('jobEdit.changeArrow')} `}
-                    <bdi>{revisionValue(field, change?.to, { formatMoney, formatDate, currency })}</bdi>
+                    <bdi>{revisionValue(field, change?.from, { formatMoney, formatDate, currency, displayNames: item.change_display_names })}</bdi>{` ${t('jobEdit.changeArrow')} `}
+                    <bdi>{revisionValue(field, change?.to, { formatMoney, formatDate, currency, displayNames: item.change_display_names })}</bdi>
                   </li>
                 ))}
               </ul>

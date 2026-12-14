@@ -79,6 +79,12 @@ export default function BusinessCreationWizard({ initialCountry = 'US', initialK
           for (const key of ['business_name', 'description', 'address_city', 'address_state']) {
             if (!String(next[key] || '').trim() && p[key]) next[key] = p[key];
           }
+          // G4-40: the helper's recorded country wins over the wizard
+          // default; currency follows that country, never a US default.
+          if (p.address_country && /^[A-Z]{2}$/.test(String(p.address_country).toUpperCase())) {
+            next.address_country = String(p.address_country).toUpperCase();
+            next.currency_code = getDefaultCurrency(next.address_country);
+          }
           return next;
         });
         setPrefilled(true);

@@ -49,6 +49,7 @@ function HelperEarningsWorkspace({ userId }) {
           <option key={account.currencyCode} value={account.currencyCode}>{account.currencyCode}</option>)}
       </select></label>
       <p>{copy('recordedOnly')}</p>
+      <p><Link to="/helper-earnings/statements">{copy('statementLink')}</Link></p>
       {summary.unpricedJobs > 0 && <p role="status">{t('helperEarningsV2.unpriced', { count: summary.unpricedJobs })}</p>}
       <dl className="helper-earnings-totals">{totals.map(([label, field]) => <div key={field}>
         <dt>{oldCopy(label)}</dt><dd>{field === 'completedJobs' ? summary[field] : money(summary[field])}</dd>
@@ -70,6 +71,7 @@ function HelperEarningsWorkspace({ userId }) {
         {job.rail && <span>{copy({ credit: 'railCredit', stripe: 'railStripe', offline: 'railOffline' }[job.rail] || 'railUnknown')}</span>}
         <strong>{job.amountCents == null ? copy('notRecorded') : money(job.amountCents)}</strong>
         <HelperJobBreakdown jobId={job.id} />
+        <Link to={`/jobs/${encodeURIComponent(job.id)}?supportKind=payment_issue#helper-job-support-${job.id}`}>{copy('paymentIssue')}</Link>
       </li>)}</ul>
       <nav aria-label={copy('pagination')}>
         <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))} data-track="ui.ebd0443089.2">{copy('previous')}</button>

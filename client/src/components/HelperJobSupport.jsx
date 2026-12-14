@@ -11,7 +11,10 @@ const newKey = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUU
 export default function HelperJobSupport({ jobId }) {
   const { t, i18n } = useTranslation();
   const c = (key, opts) => t(`helperG4.jobSupport.${key}`, opts);
-  const [kind, setKind] = useState('job_issue');
+  const [kind, setKind] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('supportKind');
+    return KINDS.includes(requested) ? requested : 'job_issue';
+  });
   const [message, setMessage] = useState('');
   const [requestId, setRequestId] = useState(newKey);
   const [busy, setBusy] = useState(false);

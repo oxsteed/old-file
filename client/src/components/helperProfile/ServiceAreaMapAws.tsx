@@ -3,7 +3,7 @@ import AwsLocationMap from '../AwsLocationMap';
 
 export interface ServiceAreaMapAwsProps {
   center: [number, number];
-  radiusMiles: number;
+  radiusMiles: number | null;
 }
 
 const ServiceAreaMapAws: React.FC<ServiceAreaMapAwsProps> = ({ center, radiusMiles }) => (

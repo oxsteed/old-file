@@ -1320,7 +1320,9 @@
     "railUnknown": "Payment method not recorded",
     "statusFailed": "Payout failed",
     "statusReversed": "Payout reversed",
-    "statusCancelled": "Payout cancelled"
+    "statusCancelled": "Payout cancelled",
+    "statementLink": "Download earnings statements",
+    "paymentIssue": "Report a payment problem for this job"
   },
   "queryBuilder": {
     "title": "Query builder",
@@ -5388,11 +5390,11 @@
     "status": {
       "all": "All",
       "pending": "Pending",
-      "confirmed": "Confirmed",
       "completed": "Completed",
       "cancelled": "Cancelled",
       "no-show": "No-show",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "confirmed": "Confirmed"
     },
     "weekdays": {
       "sun": "Sun",
@@ -5734,7 +5736,6 @@
       "title": "Danger Zone",
       "subtitle": "Irreversible actions",
       "deleteAccount": "Delete Account",
-      "confirmTitle": "Delete Your Account",
       "confirmDesc": "This action cannot be undone. All your data will be permanently deleted.",
       "yesDelete": "Yes, Delete My Account",
       "currentPasswordLabel": "Current password",
@@ -5744,7 +5745,8 @@
       "reauthTotpRequired": "Enter the code from your authenticator app to confirm.",
       "reauthInvalid": "Your password or verification code is incorrect.",
       "reauthUnavailable": "Your account has no password yet. Use \"Forgot password\" to set one, then try again.",
-      "impersonationBlocked": "Account deletion is not available while a support agent is viewing your account."
+      "impersonationBlocked": "Account deletion is not available while a support agent is viewing your account.",
+      "confirmTitle": "Delete Your Account"
     },
     "preferencesTab": "Preferences",
     "tabPaymentPolicies": "Payment Policies",
@@ -13717,7 +13719,8 @@
       "providerBackOnline": "{{name}} is back online.",
       "connectLiveCta": "Connect to {{name}} live",
       "connectedLiveToast": "Connected. Your next message goes to {{name}} live.",
-      "escalationPanelAria": "Support escalation options"
+      "escalationPanelAria": "Support escalation options",
+      "rateCurrencyNotRecorded": "Currency not recorded for this rate. Confirm it with the helper."
     },
     "messenger": {
       "agreementOpenRecords": "Open the signed work agreement for this job",
@@ -49184,7 +49187,10 @@
       "methodDeactivated": "Payout method deactivated.",
       "methodDeleted": "Payout method deleted.",
       "actionFailed": "That payout change failed. Please try again."
-    }
+    },
+    "paymentIssueTitle": "Payment problem or statement",
+    "paymentIssueBody": "Payment problems are filed on the job they belong to, so support sees the right record. Pick the job from your earnings, or download a statement.",
+    "paymentIssueCta": "Pick the job in your earnings"
   },
   "jobEdit": {
     "editJob": "Edit job",
@@ -49279,7 +49285,8 @@
       "scheduleTime": "Time (optional)",
       "requirements": "Requirements",
       "requiredSkills": "Required skills",
-      "other": "Other details"
+      "other": "Other details",
+      "assignedHelper": "Assigned helper"
     },
     "sources": {
       "owner": "Customer edit",
@@ -51275,7 +51282,8 @@
     "bidReminder": "Bid deadline reminder",
     "bidExpired": "This bid has expired.",
     "bidExpires": "Bid expires {{date}}",
-    "reviewChanges": "Review job changes and reconfirm your bid"
+    "reviewChanges": "Review job changes and reconfirm your bid",
+    "checklistAdvisory": "This checklist is your own reminder. It does not block completing the job, and the customer cannot see it."
   },
   "quoteWorkspace": {
     "title": "Itemized quotes",
@@ -51394,10 +51402,11 @@
     "none": "No requirements were specified. Confirm the scope with the customer.",
     "distance": "About {{miles}} miles away.",
     "distanceUnknown": "Distance unknown: the job or your service area has no location saved.",
-    "budgetRange": "Budget: ${{min}} – ${{max}}.",
-    "budgetFrom": "Budget: from ${{min}}.",
-    "budgetUpTo": "Budget: up to ${{max}}.",
-    "budgetUnknown": "No budget range listed for this job."
+    "budgetRange": "Budget: {{min}} to {{max}}.",
+    "budgetFrom": "Budget: from {{min}}.",
+    "budgetUpTo": "Budget: up to {{max}}.",
+    "budgetUnknown": "No budget range listed for this job.",
+    "distanceKm": "About {{km}} km away."
   },
   "portfolioConsent": {
     "title": "Portfolio permission",
@@ -51677,7 +51686,7 @@
       "available": "Available",
       "pending": "On the way",
       "paid": "Paid out",
-      "requested": "Requested",
+      "requested": "Payout requested.",
       "processed": "Processed",
       "cancelled": "Cancelled",
       "status": {
@@ -51688,7 +51697,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "Balances by currency",
+      "requestTitle": "Request a payout",
+      "currency": "Currency",
+      "amount": "Amount",
+      "submit": "Request payout",
+      "submitting": "Requesting…",
+      "requestFailed": "The payout request could not be recorded. Check the amount and try again.",
+      "errorCodes": {
+        "payout_currency_mismatch": "That currency does not match your recorded earnings currency.",
+        "payout_currency_required": "Choose the currency for this payout request.",
+        "payout_currency_unknown": "No earnings currency is recorded for this account, so a payout request cannot be recorded.",
+        "payout_currency_invalid": "That currency is not recognized. Choose a recorded earnings currency.",
+        "payout_user_not_found": "Your account could not be found for this payout request. Sign in again and retry."
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -51712,7 +51735,9 @@
       "railCredit": "OxSteed Credit",
       "railStripe": "Card payment",
       "railOffline": "Paid directly",
-      "railUnknown": "Payment method not recorded"
+      "railUnknown": "Payment method not recorded",
+      "recordedAt": "Recorded {{date}}.",
+      "reference": "Reference {{reference}}."
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -51789,7 +51814,8 @@
       "availabilityWarning": "Heads up: that time currently conflicts with the helper's availability. The proposal was sent, but it cannot be accepted unless the time frees up.",
       "unavailable": "The helper is not available at that time, so the new time was not accepted. Propose a different time.",
       "dailyCapacity": "The helper has reached their daily booking limit for that day, so the new time was not accepted.",
-      "useAppointment": "This job now has a calendar appointment. Reschedule the appointment instead."
+      "useAppointment": "This job now has a calendar appointment. Reschedule the appointment instead.",
+      "openCalendar": "Open your calendar to reschedule it"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -51813,7 +51839,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "If money is already captured on this job, hand-back is refused by design so funds never move silently.",
+      "supportCta": "Ask support about this job"
     },
     "growth": {
       "title": "Grow into a business",
@@ -51904,6 +51932,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "You can report a no-show only after the scheduled start and a short grace period.",
+      "attendance_window_passed": "The scheduled window has ended, so attendance can no longer be recorded.",
+      "no_show_subject_invalid": "Choose who did not show up, then try again.",
+      "no_show_self_confirm_forbidden": "You cannot confirm your own no-show report. The other party must decide.",
+      "no_show_report_not_found": "That no-show report could not be found. Reload and try again.",
+      "no_show_report_closed": "That no-show report is already closed.",
+      "business_capacity_reached": "This business is at capacity for that time. Choose another time.",
+      "business_daily_limit": "This business has reached its daily booking limit for that day. Choose another day."
+    },
+    "noShow": {
+      "whoLabel": "Who did not show up?",
+      "whoOther": "The other party",
+      "whoSelf": "Me",
+      "pending": "Your no-show report is waiting for the other party to confirm.",
+      "confirmTitle": "Confirm no-show report",
+      "confirmBody": "The other party reported that they did not show up. Confirm or reject this report.",
+      "confirm": "Confirm no-show",
+      "reject": "Reject report",
+      "confirmed": "No-show confirmed.",
+      "rejected": "No-show report rejected."
     }
   },
   "bizG56": {

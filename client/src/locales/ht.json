@@ -1320,7 +1320,9 @@
     "railUnknown": "Metòd peman pa anrejistre",
     "statusFailed": "Peman echwe",
     "statusReversed": "Peman ranvèse",
-    "statusCancelled": "Peman anile"
+    "statusCancelled": "Peman anile",
+    "statementLink": "Telechaje deklarasyon revni",
+    "paymentIssue": "Rapòte yon pwoblèm peman pou travay sa a"
   },
   "queryBuilder": {
     "title": "Konstriktè rechèch",
@@ -5689,11 +5691,11 @@
     "status": {
       "all": "Tout",
       "pending": "Ap tann",
-      "confirmed": "Konfime",
       "completed": "Fini",
       "cancelled": "Anile",
       "no-show": "Pa vini",
-      "unknown": "Enkoni"
+      "unknown": "Enkoni",
+      "confirmed": "Konfime"
     },
     "weekdays": {
       "sun": "Dim",
@@ -6036,7 +6038,6 @@
       "title": "Zon Danje",
       "subtitle": "Aksyon ireversib",
       "deleteAccount": "Efase Kont",
-      "confirmTitle": "Efase Kont Ou",
       "confirmDesc": "Aksyon sa a pa ka defè. Tout done ou yo ap efase definitif",
       "yesDelete": "Wi, Efase Kont Mwen",
       "currentPasswordLabel": "Modpas aktyèl",
@@ -6046,7 +6047,8 @@
       "reauthTotpRequired": "Antre kòd ki nan aplikasyon otantifikatè ou pou konfime.",
       "reauthInvalid": "Modpas ou oswa kòd verifikasyon an pa kòrèk.",
       "reauthUnavailable": "Kont ou poko gen modpas. Sèvi ak \"Mwen bliye modpas mwen\" pou kreye youn, epi eseye ankò.",
-      "impersonationBlocked": "Ou pa ka efase kont lan pandan yon ajan sipò ap gade kont ou."
+      "impersonationBlocked": "Ou pa ka efase kont lan pandan yon ajan sipò ap gade kont ou.",
+      "confirmTitle": "Efase Kont Ou"
     },
     "tabPaymentPolicies": "Règleman peman",
     "accountDeleteHasBalance": "Ou toujou gen yon balans, yon kenbe oswa yon peman ki an atant. Retire oswa itilize rès balans ou epi kite peman ki an atant yo fini anvan ou efase kont ou, oswa kontakte support@oxsteed.com.",
@@ -13717,7 +13719,8 @@
       "providerBackOnline": "{{name}} tounen online.",
       "connectLiveCta": "Konekte ak {{name}} an dirèk",
       "connectedLiveToast": "Konekte, pwochen mesaj ou a pral ale bay {{name}} an dirèk.",
-      "escalationPanelAria": "Opsyon eskalad sipò"
+      "escalationPanelAria": "Opsyon eskalad sipò",
+      "rateCurrencyNotRecorded": "Yo pa anrejistre lajan pou tarif sa a. Konfime l ak èd la."
     },
     "messenger": {
       "agreementOpenRecords": "Louvri akò travay ki siyen pou travay sa a",
@@ -49184,7 +49187,10 @@
       "methodDeactivated": "Metòd peman dezaktive.",
       "methodDeleted": "Metòd peman efase.",
       "actionFailed": "Chanjman peman sa a echwe. Tanpri eseye ankò."
-    }
+    },
+    "paymentIssueTitle": "Pwoblèm peman oswa deklarasyon",
+    "paymentIssueBody": "Pwoblèm peman yo depoze sou travay yo konsène a, pou sipò wè bon dosye a. Chwazi travay la nan revni ou, oswa telechaje yon deklarasyon.",
+    "paymentIssueCta": "Chwazi travay la nan revni ou"
   },
   "jobEdit": {
     "editJob": "Modifye travay la",
@@ -49279,7 +49285,8 @@
       "scheduleTime": "Lè (si ou vle)",
       "requirements": "Egzijans",
       "requiredSkills": "Konpetans ki nesesè",
-      "other": "Lòt detay"
+      "other": "Lòt detay",
+      "assignedHelper": "Èd yo chwazi a"
     },
     "sources": {
       "owner": "Kliyan an modifye",
@@ -51275,7 +51282,8 @@
     "bidReminder": "Rapèl dat limit òf la",
     "bidExpired": "Òf sa a ekspire.",
     "bidExpires": "Òf la ap ekspire {{date}}",
-    "reviewChanges": "Revize chanjman travay la epi konfime òf ou ankò"
+    "reviewChanges": "Revize chanjman travay la epi konfime òf ou ankò",
+    "checklistAdvisory": "Lis sa a se rapèl pa ou. Li pa bloke fini travay la, epi kliyan an pa ka wè l."
   },
   "quoteWorkspace": {
     "title": "Devi detaye",
@@ -51394,10 +51402,11 @@
     "none": "Pa gen kondisyon ki presize. Konfime travay la ak kliyan an.",
     "distance": "Anviwon {{miles}} mil lwen.",
     "distanceUnknown": "Distans enkoni: travay la oswa zòn sèvis ou a pa gen okenn kote anrejistre.",
-    "budgetRange": "Bidjè: ${{min}} – ${{max}}.",
-    "budgetFrom": "Bidjè: apati ${{min}}.",
-    "budgetUpTo": "Bidjè: jiska ${{max}}.",
-    "budgetUnknown": "Pa gen okenn entèval bidjè pou travay sa a."
+    "budgetRange": "Bidjè: {{min}} rive {{max}}.",
+    "budgetFrom": "Bidjè: apati {{min}}.",
+    "budgetUpTo": "Bidjè: jiska {{max}}.",
+    "budgetUnknown": "Pa gen okenn entèval bidjè pou travay sa a.",
+    "distanceKm": "Anviwon {{km}} km lwen."
   },
   "portfolioConsent": {
     "title": "Pèmisyon pòtfolyo",
@@ -51677,7 +51686,7 @@
       "available": "Disponib",
       "pending": "Sou wout",
       "paid": "Peye",
-      "requested": "Mande",
+      "requested": "Yo mande peman an.",
       "processed": "Trete",
       "cancelled": "Anile",
       "status": {
@@ -51688,7 +51697,21 @@
         "failed": "Echwe — kontakte sipò",
         "cancelled": "Anile"
       },
-      "settlementNote": "Yon peman fini sèlman lè bank lan oswa patnè peman an regle l."
+      "settlementNote": "Yon peman fini sèlman lè bank lan oswa patnè peman an regle l.",
+      "balancesTitle": "Balans pa lajan",
+      "requestTitle": "Mande yon peman",
+      "currency": "Lajan",
+      "amount": "Montan",
+      "submit": "Mande peman",
+      "submitting": "N ap mande…",
+      "requestFailed": "Yo pa t ka anrejistre demann peman an. Tcheke montan an epi eseye ankò.",
+      "errorCodes": {
+        "payout_currency_mismatch": "Lajan sa a pa mache ak lajan revni yo anrejistre pou ou a.",
+        "payout_currency_required": "Chwazi lajan pou demann peman sa a.",
+        "payout_currency_unknown": "Yo pa anrejistre okenn lajan revni pou kont sa a, kidonk yo pa ka anrejistre yon demann peman.",
+        "payout_currency_invalid": "Yo pa rekonèt lajan sa a. Chwazi yon lajan revni yo anrejistre.",
+        "payout_user_not_found": "Yo pa jwenn kont ou pou demann peman sa a. Konekte ankò epi eseye ankò."
+      }
     },
     "breakdown": {
       "show": "Wè detay yo",
@@ -51712,7 +51735,9 @@
       "railCredit": "Kredi OxSteed",
       "railStripe": "Peman kat",
       "railOffline": "Peye dirèkteman",
-      "railUnknown": "Metòd peman pa anrejistre"
+      "railUnknown": "Metòd peman pa anrejistre",
+      "recordedAt": "Yo anrejistre l {{date}}.",
+      "reference": "Referans {{reference}}."
     },
     "jobSupport": {
       "title": "Jwenn èd pou travay sa a",
@@ -51789,7 +51814,8 @@
       "availabilityWarning": "Atansyon: lè sa a an konfli kounye a ak disponiblite èd la. Pwopozisyon an voye, men yo pap ka aksepte l sof si lè a vin lib.",
       "unavailable": "Èd la pa disponib nan lè sa a, kidonk yo pa aksepte nouvo lè a. Pwopoze yon lòt lè.",
       "dailyCapacity": "Èd la rive nan limit rezèvasyon li pou jou sa a, kidonk yo pa aksepte nouvo lè a.",
-      "useAppointment": "Travay sa a gen yon randevou nan kalandriye kounye a. Chanje lè randevou a pito."
+      "useAppointment": "Travay sa a gen yon randevou nan kalandriye kounye a. Chanje lè randevou a pito.",
+      "openCalendar": "Louvri kalandriye ou pou w chanje lè a"
     },
     "handback": {
       "title": "Ou pa ka fè travay sa a?",
@@ -51813,7 +51839,9 @@
         "handback_agreement_signed": "Akò travay la siyen. Anile travay la pito.",
         "handback_after_start": "Lè pou kòmanse a pase. Anile travay la oswa kontakte sipò.",
         "generic": "Nou pa t ka remèt travay la. Rechaje epi eseye ankò."
-      }
+      },
+      "supportPath": "Si lajan deja kaptire sou travay sa a, yo refize remèt li pa konsepsyon pou lajan pa janm deplase an silans.",
+      "supportCta": "Mande sipò sou travay sa a"
     },
     "growth": {
       "title": "Fè travay ou tounen yon biznis",
@@ -51904,6 +51932,28 @@
       "counts": "30 dènye jou: {{last30}} · 90 dènye jou: {{last90}} · Total: {{total}}",
       "empty": "Pa gen travay ki remèt.",
       "failed": "Nou pa t ka chaje travay yo remèt yo."
+    },
+    "errorCodes": {
+      "no_show_too_early": "Ou ka rapòte yon absans sèlman apre lè kòmansman ki pwograme a ak yon ti tan gras.",
+      "attendance_window_passed": "Tan ki te pwograme a fini, kidonk yo pa ka anrejistre prezans ankò.",
+      "no_show_subject_invalid": "Chwazi ki moun ki pa t vini, epi eseye ankò.",
+      "no_show_self_confirm_forbidden": "Ou pa ka konfime pwòp rapò absans ou. Lòt pati a dwe deside.",
+      "no_show_report_not_found": "Yo pa jwenn rapò absans sa a. Rechaje epi eseye ankò.",
+      "no_show_report_closed": "Rapò absans sa a deja fèmen.",
+      "business_capacity_reached": "Biznis sa a plen pou lè sa a. Chwazi yon lòt lè.",
+      "business_daily_limit": "Biznis sa a rive nan limit rezèvasyon pa jou pou jou sa a. Chwazi yon lòt jou."
+    },
+    "noShow": {
+      "whoLabel": "Ki moun ki pa t vini?",
+      "whoOther": "Lòt pati a",
+      "whoSelf": "Mwen",
+      "pending": "Rapò absans ou ap tann lòt pati a konfime.",
+      "confirmTitle": "Konfime rapò absans",
+      "confirmBody": "Lòt pati a rapòte li pa t vini. Konfime oswa rejte rapò sa a.",
+      "confirm": "Konfime absans",
+      "reject": "Rejte rapò a",
+      "confirmed": "Absans konfime.",
+      "rejected": "Rapò absans rejte."
     }
   },
   "bizG56": {

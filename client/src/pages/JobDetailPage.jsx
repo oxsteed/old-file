@@ -308,6 +308,8 @@ function JobDetailContent() {
   // G-15/G-16: arrival, no-show, and rework prompts.
   const [showNoShowPanel, setShowNoShowPanel] = useState(false);
   const [noShowReason, setNoShowReason] = useState('');
+  const [whoNoShowed, setWhoNoShowed] = useState('other');
+  const [noShowPending, setNoShowPending] = useState(false);
   // Group 1, item 20: aftercare instructions the helper leaves on completion.
   const [showAftercarePanel, setShowAftercarePanel] = useState(false);
   const [aftercareText, setAftercareText] = useState('');
@@ -570,7 +572,8 @@ function JobDetailContent() {
       fetchJob(id);
       toast.success(t('jobDetail.attendanceConfirmed'));
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toast.error(err?.response?.data?.code === 'attendance_window_passed'
+        ? t('helperG4.errorCodes.attendance_window_passed') : getErrorMessage(err));
     } finally {
       setActionLoading(false);
     }
@@ -599,13 +602,39 @@ function JobDetailContent() {
     }
     setActionLoading(true);
     try {
-      await api.post(`/jobs/${id}/no-show`, { reason: noShowReason.trim() });
+      const res = await api.post(`/jobs/${id}/no-show`, { reason: noShowReason.trim(), who_no_showed: whoNoShowed });
       setShowNoShowPanel(false);
       setNoShowReason('');
       fetchJob(id);
-      toast.success(t('jobDetail.noShowRecorded'));
+      // Self-report waits for the other party to confirm (202).
+      if (res.status === 202 || whoNoShowed === 'self') {
+        setNoShowPending(true);
+        toast.success(t('helperG4.noShow.pending'));
+      } else {
+        toast.success(t('jobDetail.noShowRecorded'));
+      }
     } catch (err) {
-      toast.error(err?.response?.data?.code === 'no_show_too_early' ? t('helperG4.timeGuards.noShowTooEarly') : getErrorMessage(err));
+      const code = err?.response?.data?.code;
+      const known = ['no_show_too_early', 'attendance_window_passed', 'no_show_subject_invalid',
+        'no_show_self_confirm_forbidden', 'no_show_report_not_found', 'no_show_report_closed',
+        'business_capacity_reached', 'business_daily_limit'];
+      toast.error(known.includes(code) ? t(`helperG4.errorCodes.${code}`) : getErrorMessage(err));
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function handleNoShowConfirm(action) {
+    setActionLoading(true);
+    try {
+      await api.post(`/jobs/${id}/no-show/confirm`, { action });
+      setNoShowPending(false);
+      fetchJob(id);
+      toast.success(t(action === 'confirm' ? 'helperG4.noShow.confirmed' : 'helperG4.noShow.rejected'));
+    } catch (err) {
+      const code = err?.response?.data?.code;
+      const known = ['no_show_self_confirm_forbidden', 'no_show_report_not_found', 'no_show_report_closed'];
+      toast.error(known.includes(code) ? t(`helperG4.errorCodes.${code}`) : getErrorMessage(err));
     } finally {
       setActionLoading(false);
     }
@@ -1025,12 +1054,25 @@ function JobDetailContent() {
             <button type="button" className="jdp-btn-ghost" onClick={() => setShowNoShowPanel((v) => !v)} disabled={actionLoading || loading} data-track="ui.573dfef74b.19">{t('jobDetail.markNoShow')}</button>
           </div>}
           {showNoShowPanel && <div className="jdp-card" role="group" aria-label={t('jobDetail.markNoShow')}>
+            <label htmlFor={`${fieldId}-noshow-who`}>{t('helperG4.noShow.whoLabel')}</label>
+            <select id={`${fieldId}-noshow-who`} value={whoNoShowed} onChange={(e) => setWhoNoShowed(e.target.value)}>
+              <option value="other">{t('helperG4.noShow.whoOther')}</option>
+              <option value="self">{t('helperG4.noShow.whoSelf')}</option>
+            </select>
             <label htmlFor={`${fieldId}-noshow-reason`}>{t('jobDetail.noShowReasonLabel')}</label>
             <textarea id={`${fieldId}-noshow-reason`} rows={3} maxLength={500} value={noShowReason}
               onChange={(e) => setNoShowReason(e.target.value)} placeholder={t('jobDetail.noShowReasonPlaceholder')} />
             <div className="jdp-modal-actions">
               <button type="button" className="jdp-btn-primary" onClick={handleNoShow} disabled={actionLoading} data-track="ui.573dfef74b.20">{t('jobDetail.confirmNoShow')}</button>
               <button type="button" className="jdp-btn-ghost" onClick={() => setShowNoShowPanel(false)} data-track="ui.573dfef74b.21">{t('common.cancel')}</button>
+            </div>
+          </div>}
+          {noShowPending && <p role="status" className="jdp-completion-pending">{t('helperG4.noShow.pending')}</p>}
+          {(job.no_show_pending_report || job.pending_no_show_report || job.no_show_report?.status === 'pending') && (isOwner || isAssignedHelper) && <div className="jdp-card" role="group" aria-label={t('helperG4.noShow.confirmTitle')}>
+            <p>{t('helperG4.noShow.confirmBody')}</p>
+            <div className="jdp-modal-actions">
+              <button type="button" className="jdp-btn-primary" onClick={() => handleNoShowConfirm('confirm')} disabled={actionLoading} data-track="ui.helperG4.noShow.confirm">{t('helperG4.noShow.confirm')}</button>
+              <button type="button" className="jdp-btn-ghost" onClick={() => handleNoShowConfirm('reject')} disabled={actionLoading} data-track="ui.helperG4.noShow.reject">{t('helperG4.noShow.reject')}</button>
             </div>
           </div>}
           {job.status === 'no_show' && <p role="status" className="jdp-completion-pending">

@@ -6,7 +6,7 @@ export const REVISION_FIELD_KEYS = Object.freeze({
   location_address: 'address', location_city: 'city', location_state: 'state', location_zip: 'zip',
   location_country: 'country', location_lat: 'address', location_lng: 'address',
   scheduled_start_at: 'schedule', scheduled_precision: 'schedule', requirements: 'requirements',
-  required_skills: 'requiredSkills',
+  required_skills: 'requiredSkills', assigned_helper_id: 'assignedHelper',
 });
 
 export const REVISION_SOURCES = Object.freeze(['owner', 'admin', 'rollback', 'change_order', 'system']);
@@ -25,8 +25,10 @@ export function revisionSourceKey(source) {
 }
 
 /** Short display value; money is in cents. */
-export function revisionValue(field, value, { formatMoney, formatDate, currency = 'USD' } = {}) {
+export function revisionValue(field, value, { formatMoney, formatDate, currency = 'USD', displayNames = null } = {}) {
   if (value === null || value === undefined || value === '') return '—';
+  // G4-14: never render a raw helper UUID; unresolved names stay generic.
+  if (field === 'assigned_helper_id') return displayNames?.[String(value)] || '—';
   if (/_cents$/.test(field) && Number.isFinite(Number(value))) {
     return formatMoney ? formatMoney(Number(value) / 100, { currency }) : (Number(value) / 100).toFixed(2);
   }
