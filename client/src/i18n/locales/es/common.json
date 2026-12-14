@@ -2520,6 +2520,10 @@
     "timelineNoShow": "Ausencia reportada",
     "timelineRefundRequested": "Reembolso solicitado",
     "timelineRefundIssued": "Reembolso emitido",
+    "timelineAttendanceConfirmed": "Asistencia confirmada",
+    "timelineChangeOrderRejected": "Orden de cambio rechazada",
+    "timelineRescheduled": "Reprogramado",
+    "timelineDisputeOpened": "Disputa abierta",
     "timelineCancelled": "Cancelado",
     "warrantyTitle": "Garantía",
     "warrantyMonths": "Garantía (meses)",
@@ -7508,8 +7512,6 @@
     "menu": {
       "storeScoped": "El menú compartido lo gestionan quienes tienen acceso a todas las tiendas. Usa el menú de tu tienda para cambiar allí la disponibilidad o los precios."
     },
-    "pastGrantsTitle": "Acceso anterior",
-    "pastGrantsDescription": "Acceso revocado, suspendido o vencido, con el motivo del cambio.",
     "grantStatus": {
       "active": "Activo",
       "suspended": "Suspendido",

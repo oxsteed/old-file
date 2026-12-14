@@ -96,7 +96,7 @@ export default function DiyKitPicker({ signedIn, category }) {
   // the job category (or vice versa), compared case-insensitively on
   // words of at least 4 characters so "Plumbing - General" matches
   // "plumbing" but a short fragment cannot match everything.
-  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const nCategory = norm(category);
   const kitMatchesCategory = (kit) => nCategory.length >= 4 && (kit.categories || []).some((c) => {
     const nc = norm(c);

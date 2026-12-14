@@ -546,4 +546,84 @@ describeDb('G1-B1: planned-needs funding places a real Credit hold', () => {
       await cleanup(user);
     }
   });
+
+  test('G1R3-B1: completing a published need is refused and the hold stays', async () => {
+    const user = await addUser();
+    await seedCredit(user);
+    const needId = await makeNeed(user);
+    try {
+      await fund(needId, user, { amount: 25, key: randomUUID() }).expect(200);
+      const jobId = await publishNeed(needId, user);
+
+      await complete(needId, user, { actual_cost: 90 }).expect(409);
+      await complete(needId, user, { actual_cost: -5 }).expect(400);
+
+      const { rows: [need] } = await db.query(
+        'SELECT status, published_job_id FROM planned_needs WHERE id = $1', [needId],
+      );
+      expect(need.status).toBe('published');
+      expect(need.published_job_id).toBe(jobId);
+      const { rows: [job] } = await db.query('SELECT status FROM jobs WHERE id = $1', [jobId]);
+      expect(job.status).toBe('published');
+      const rows = await holds(needId);
+      expect(rows[0].status).toBe('active');
+      expect((await wallet(user)).reservedCents).toBe(2500);
+    } finally {
+      await cleanup(user);
+    }
+  });
+
+  test('G1R3-B2: expiry sweep terminal-cancels the posting and releases the hold once', async () => {
+    const user = await addUser();
+    await seedCredit(user);
+    const needId = await makeNeed(user);
+    try {
+      await fund(needId, user, { amount: 25, key: randomUUID() }).expect(200);
+      const jobId = await publishNeed(needId, user);
+      await db.query(
+        "UPDATE jobs SET expires_at = NOW() - INTERVAL '1 hour' WHERE id = $1", [jobId],
+      );
+
+      const { sweepExpiredPlannedNeedJobs } = require('../jobs/plannedNeedJobExpiryJob');
+      const notified = [];
+      const first = await sweepExpiredPlannedNeedJobs(db, {
+        notifyOwner: async (job) => { notified.push(job.id); },
+      });
+      expect(first.expired).toBeGreaterThanOrEqual(1);
+      expect(notified).toContain(jobId);
+
+      const { rows: [job] } = await db.query(
+        'SELECT status, deleted_at, cancelled_at, cancellation_reason FROM jobs WHERE id = $1',
+        [jobId],
+      );
+      expect(job.status).toBe('cancelled');
+      expect(job.deleted_at).toBeNull();
+      expect(job.cancelled_at).not.toBeNull();
+      expect(job.cancellation_reason).toBe('posting_expired');
+
+      const { rows: [need] } = await db.query(
+        'SELECT status, is_paused, published_job_id, reserved_amount FROM planned_needs WHERE id = $1',
+        [needId],
+      );
+      expect(need.status).toBe('funding');
+      expect(need.is_paused).toBe(true);
+      expect(need.published_job_id).toBeNull();
+      expect(Number(need.reserved_amount)).toBe(0);
+      const rows = await holds(needId);
+      expect(rows[0].status).toBe('released');
+      expect((await wallet(user)).reservedCents).toBe(0);
+      expect(await auditEvents('credit.planned_need_hold.released', rows[0].id)).toHaveLength(1);
+
+      // Idempotent: a second sweep finds nothing for this job and
+      // releases nothing twice.
+      const second = await sweepExpiredPlannedNeedJobs(db, {
+        notifyOwner: async (job) => { notified.push(job.id); },
+      });
+      expect(notified.filter((id) => id === jobId)).toHaveLength(1);
+      expect(await auditEvents('credit.planned_need_hold.released', rows[0].id)).toHaveLength(1);
+      expect(second.failed).toBe(0);
+    } finally {
+      await cleanup(user);
+    }
+  });
 });

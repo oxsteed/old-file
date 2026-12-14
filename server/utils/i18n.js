@@ -1728,6 +1728,25 @@ const T = {
       ar: 'إن حاجة العناية الشخصية الخاصة بك {title} متأخرة ولم تُنشر للمساعدين بعد. راجعها أو ألغِها الآن إذا تغيرت خططك.',
     },
   },
+  // G1R3-B2 (D-2117): a planned-need posting expired before a hire.
+  // The sweep released the Credit hold and paused the need; the body
+  // says exactly that and points at the job, whose Repost path stays.
+  planned_need_job_expired: {
+    title: {
+      en: 'Your planned job posting expired',
+      fr: 'Votre annonce de tâche planifiée a expiré',
+      es: 'Tu publicación de trabajo planificado venció',
+      ht: 'Piblikasyon travay planifye ou a ekspire',
+      ar: 'انتهت صلاحية إعلان وظيفتك المخططة',
+    },
+    body: {
+      en: 'The posting for {title} expired before a helper was hired. Any Credit held for it was released, and the need is paused so you can review, re-fund, or cancel it.',
+      fr: "L'annonce pour {title} a expiré avant l'embauche d'un prestataire. Tout crédit retenu a été libéré et le besoin est en pause pour que vous puissiez le revoir, le refinancer ou l'annuler.",
+      es: 'La publicación de {title} venció antes de contratar a un ayudante. Todo el crédito retenido fue liberado y la necesidad quedó en pausa para que puedas revisarla, volver a financiarla o cancelarla.',
+      ht: 'Piblikasyon pou {title} ekspire anvan yo te anboche yon edè. Tout kredi ki te kenbe a lage, epi bezwen an an poz pou ou ka revize li, finanse li ankò, oswa anile li.',
+      ar: 'انتهت صلاحية إعلان {title} قبل توظيف مساعد. تم تحرير أي رصيد محتجَز له، والحاجة متوقفة مؤقتًا حتى تتمكن من مراجعتها أو إعادة تمويلها أو إلغائها.',
+    },
+  },
   // oil change or service is due or due soon. The body names the
   // vehicle via params; the kind and status ride in data, and Car Care
   // renders the exact derivation. One type for both kinds and both
