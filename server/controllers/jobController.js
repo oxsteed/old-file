@@ -2442,8 +2442,19 @@ exports.getMyJobs = async (req, res, next) => {
     // same scoped read as the booking lists: the booker's private notes
     // are not theirs. (Budget stays: the public feed already shows it.)
     if (!asHelper) {
+      // G1R3-B6: getMyJobs bypasses serializeJob, so apply the same
+      // party-only rule here. A recipient or site contact keeps the
+      // scoped job read, but the party timeline timestamps are not
+      // theirs (mirrors PARTY_ONLY in jobSerializer).
+      const PARTY_TIMESTAMPS = [
+        'accepted_at', 'started_at', 'attendance_confirmed_at',
+        'completion_requested_at',
+      ];
       for (const row of rows) {
-        if (String(row.client_id) !== String(req.user.id)) row.private_notes = null;
+        if (String(row.client_id) !== String(req.user.id)) {
+          row.private_notes = null;
+          for (const field of PARTY_TIMESTAMPS) row[field] = null;
+        }
       }
     }
     // D-451 (270, G5-4): getMyJobs bypasses serializeJob, so the helper

@@ -7508,8 +7508,6 @@
     "menu": {
       "storeScoped": "El menú compartido lo gestionan quienes tienen acceso a todas las tiendas. Usa el menú de tu tienda para cambiar allí la disponibilidad o los precios."
     },
-    "pastGrantsTitle": "Acceso anterior",
-    "pastGrantsDescription": "Acceso revocado, suspendido o vencido, con el motivo del cambio.",
     "grantStatus": {
       "active": "Activo",
       "suspended": "Suspendido",

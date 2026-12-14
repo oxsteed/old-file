@@ -28,6 +28,14 @@ const PARTY_ONLY = Object.freeze([
   // change order on someone else's job is not public information.
   'no_show_at', 'change_order_proposed_at', 'change_order_approved_at',
   'refund_requested_at', 'refund_issued_at',
+  // G1R3-B4/B6: the rest of the party timeline. Accepted, started,
+  // attendance, completion requested (and its derived auto-confirm
+  // time, which would otherwise reveal the request time), dispute
+  // opened, change order rejected, and rescheduled are party events,
+  // not public payload.
+  'accepted_at', 'started_at', 'attendance_confirmed_at',
+  'completion_requested_at', 'completion_auto_confirm_at',
+  'dispute_opened_at', 'change_order_rejected_at', 'rescheduled_at',
 ]);
 
 const OWNER_ONLY = Object.freeze(['private_notes', 'material_edit_count', 'last_material_edit_at']);

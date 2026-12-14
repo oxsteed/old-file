@@ -7508,8 +7508,6 @@
     "menu": {
       "storeScoped": "Se moun ki gen aksè nan tout magazen yo ki jere meni pataje a. Sèvi ak meni magazen pa w la pou chanje disponiblite oswa pri la."
     },
-    "pastGrantsTitle": "Aksè anvan yo",
-    "pastGrantsDescription": "Aksè yo te revoke, sispann, oswa ki ekspire, ak rezon chanjman an.",
     "grantStatus": {
       "active": "Aktif",
       "suspended": "Sispann",

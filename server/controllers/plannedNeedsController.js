@@ -460,6 +460,20 @@ exports.completePlannedNeed = async (req, res, next) => {
     const { id } = req.params;
     const { actual_cost } = req.body;
 
+    // G1R3-B1: actual_cost reaches a money-adjacent column and the
+    // history totals. Refuse anything that is not a finite,
+    // non-negative amount before any state changes (fail closed).
+    let actualCost = null;
+    if (actual_cost !== undefined && actual_cost !== null && actual_cost !== '') {
+      const parsed = typeof actual_cost === 'number' || typeof actual_cost === 'string'
+        ? Number(actual_cost)
+        : NaN;
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        throw new AppError('Actual cost must be a number of 0 or more.', 400, 'validation_failed');
+      }
+      actualCost = parsed;
+    }
+
     // G1-D2 (D-1984): completing a need releases its Credit hold in the
     // same transaction as the status change. Before this, completion ran
     // outside any transaction and never released, so a funded need that
@@ -480,6 +494,20 @@ exports.completePlannedNeed = async (req, res, next) => {
       const need = existing[0];
       if (['cancelled', 'completed', 'regenerated'].includes(need.status)) {
         throw new AppError(`Cannot complete a ${need.status} need.`, 400, 'invalid_state');
+      }
+      // G1R3-B1: a published need has a live job behind it. Completing
+      // it here would release the Credit hold while that job stays
+      // biddable and hireable, and the need would leave the published
+      // state the terminal-job reset keys off, so the hold could never
+      // be reconciled. Mirror the cancel path's live-job guard: the
+      // customer cancels the need (which ends the pre-acceptance job)
+      // or finishes the job itself.
+      if (need.status === 'published') {
+        throw new AppError(
+          'This need is published as a live job. Cancel the need or finish the job itself instead.',
+          409,
+          'invalid_state'
+        );
       }
 
       // Determine final status (regenerated if recurring, else completed)
@@ -530,7 +558,7 @@ exports.completePlannedNeed = async (req, res, next) => {
             updated_at = NOW()
         WHERE id = $1 AND user_id = $2
         RETURNING *
-      `, [id, userId, finalStatus, actual_cost || null]);
+      `, [id, userId, finalStatus, actualCost]);
 
       await releasePlannedNeedCreditHolds(client, {
         needId: id,
