@@ -169,3 +169,27 @@ describe('changeGrant audience kind and suspension listings (G17-B4, G17-B2)', (
     expect(mockClientCalls.some(({ sql }) => /INSERT INTO access_grant_change_followups/.test(sql))).toBe(true);
   });
 });
+
+describe('changeGrant reinstate past expiry (D-2106, G17-B20)', () => {
+  test('reinstate of a suspended grant past expires_at 409s, notifies nobody, updates nothing', async () => {
+    mockGrantRow = toolGrant({ status: 'suspended' }); // expires_at is yesterday
+    await expect(changeGrant(REVIEWER, '1', {
+      action: 'reinstate', expectedVersion: 3, reasonCode: 'review_complete',
+    })).rejects.toMatchObject({ status: 409, code: 'grant_expired' });
+    expect(mockEnqueueCalls).toHaveLength(0);
+    expect(mockClientCalls.some(({ sql }) => /UPDATE access_grants SET/.test(sql))).toBe(false);
+  });
+
+  test('reinstate before expiry still succeeds and notifies access restored', async () => {
+    mockGrantRow = toolGrant({
+      status: 'suspended',
+      expires_at: new Date(Date.now() + 86400000).toISOString(),
+    });
+    const result = await changeGrant(REVIEWER, '1', {
+      action: 'reinstate', expectedVersion: 3, reasonCode: 'review_complete',
+    });
+    expect(result.status).toBe(200);
+    expect(mockEnqueueCalls).toHaveLength(1);
+    expect(mockEnqueueCalls[0].eventType).toBe('access_grant.active');
+  });
+});

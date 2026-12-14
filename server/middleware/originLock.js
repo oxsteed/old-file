@@ -15,6 +15,20 @@ function safeEqual(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
+// True when the headers carry the configured origin secret. Shared by
+// the HTTP lock below and the socket handshake gate (D-2107): socket
+// handshakes bypass Express, so without this check a direct-to-origin
+// socket client could forge CF-IPCountry past the country gate even
+// with the HTTP origin lock on. No secret configured means no lock.
+function verifyOriginSecret(headers, {
+  secret = process.env.ORIGIN_SHARED_SECRET,
+  header = process.env.ORIGIN_SHARED_SECRET_HEADER || 'x-origin-auth',
+} = {}) {
+  if (!secret) return true;
+  const provided = (headers || {})[String(header).toLowerCase()];
+  return typeof provided === 'string' && safeEqual(provided, secret);
+}
+
 function createOriginLock({
   secret = process.env.ORIGIN_SHARED_SECRET,
   header = process.env.ORIGIN_SHARED_SECRET_HEADER || 'x-origin-auth',
@@ -29,7 +43,7 @@ function createOriginLock({
   };
 }
 
-module.exports = { createOriginLock, assertOriginLockBoot, EXEMPT_PATHS };
+module.exports = { createOriginLock, assertOriginLockBoot, verifyOriginSecret, EXEMPT_PATHS };
 
 // Review P3-13-F16: fail closed at boot in production. When the origin is
 // directly reachable, X-Forwarded-For is forgeable and every IP-keyed rate

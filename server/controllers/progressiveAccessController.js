@@ -155,7 +155,7 @@ const deleteMyAttachment = wrap('me.requests.attachments.delete', async (req, re
 // ── reviewer ───────────────────────────────────────────────────────────────
 const reviewList = wrap('admin.access.list', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
-  return res.json(await review.listQueue(req.user, { status: req.query.status || 'submitted', capability: req.query.capability || null, program: req.query.program || null, assigned: req.query.assigned || null, limit: req.query.limit, after: req.query.after }));
+  return res.json(await review.listQueue(req.user, { status: req.query.status || 'submitted', capability: req.query.capability || null, program: req.query.program || null, assigned: req.query.assigned || null, priority: req.query.priority || null, sort: req.query.sort || null, limit: req.query.limit, after: req.query.after }));
 });
 
 const reviewReviewers = wrap('admin.access.reviewers', async (req, res) => {
