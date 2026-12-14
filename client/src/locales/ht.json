@@ -41296,7 +41296,8 @@
     "superAdmin": "Super administratè",
     "title": "Mesaj administrasyon",
     "yesterday": "Yè",
-    "sendFailed": "Voye mesaj la echwe. Tanpri eseye ankò."
+    "sendFailed": "Voye mesaj la echwe. Tanpri eseye ankò.",
+    "recipientIneligible": "Administratè sa a pa ka louvri bwat resepsyon administrasyon an, kidonk li pa ka resevwa mesaj administrasyon."
   },
   "superAuditLog": {
     "allTypes": "Tout tip",

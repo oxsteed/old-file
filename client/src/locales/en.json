@@ -41296,7 +41296,8 @@
     "superAdmin": "Super Admin",
     "title": "Admin Messages",
     "yesterday": "Yesterday",
-    "sendFailed": "Message failed to send. Please try again."
+    "sendFailed": "Message failed to send. Please try again.",
+    "recipientIneligible": "This admin cannot open the admin inbox, so they cannot receive admin messages."
   },
   "superAuditLog": {
     "allTypes": "All Types",
