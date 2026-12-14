@@ -1,12 +1,16 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useFeatureAccess } from './FeatureAccessContext';
 import { decideRoute, PREVIEW_AUDIENCES } from '../../utils/featureAccess';
-import EarlyAccessPage from '../../pages/EarlyAccessPage';
-import SectorEarlyAccessPage from '../../pages/SectorEarlyAccessPage';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import PageShell from '../PageShell';
 import PageLoadingState from '../PageLoadingState';
+
+// Lazy so the early-access pages stay out of the PWA startup bundle; they
+// render only when a gated route actually resolves to them.
+const EarlyAccessPage = lazyWithRetry(() => import('../../pages/EarlyAccessPage'));
+const SectorEarlyAccessPage = lazyWithRetry(() => import('../../pages/SectorEarlyAccessPage'));
 
 /**
  * Renders the early-access page, the Pro upgrade or home for client routes
@@ -29,9 +33,13 @@ export default function FeatureAccessRouteGate({ children }) {
   let content = children;
   if (decision.action === 'loading') content = <PageShell><PageLoadingState /></PageShell>;
   else if (decision.action === 'early_access') {
-    content = decision.sectorKey
-      ? <SectorEarlyAccessPage sectorKey={decision.sectorKey} embedded />
-      : <EarlyAccessPage featureKey={decision.featureKey} embedded />;
+    content = (
+      <Suspense fallback={<PageShell><PageLoadingState /></PageShell>}>
+        {decision.sectorKey
+          ? <SectorEarlyAccessPage sectorKey={decision.sectorKey} embedded />
+          : <EarlyAccessPage featureKey={decision.featureKey} embedded />}
+      </Suspense>
+    );
   } else if (decision.action === 'upgrade') {
     const target = decision.sectorKey ? `sector=${encodeURIComponent(decision.sectorKey)}` : `feature=${encodeURIComponent(decision.featureKey)}`;
     content = <Navigate to={`/upgrade?${target}`} replace />;

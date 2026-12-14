@@ -60,12 +60,21 @@ test('history marker merges router state and validates on read', () => {
 });
 
 test('host contract: one interception point, real pages, OxSteed header', async () => {
-  const [host, app, policyPage] = await Promise.all([
+  const [shell, modal, app, policyPage] = await Promise.all([
     readFile(new URL('../src/components/LegalModalHost.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/LegalModal.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/App.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/LegalPolicyPage.tsx', import.meta.url), 'utf8'),
   ]);
+  const host = `${shell}\n${modal}`;
   assert.match(app, /<LegalModalHost \/>/);
+  // Startup budget: App mounts only the shell; the modal chunk loads on the
+  // first legal click, and a failed chunk load falls back to the real page.
+  assert.doesNotMatch(app, /components\/LegalModal['"]/);
+  assert.doesNotMatch(shell, /from '\.\/LegalModal'/);
+  assert.doesNotMatch(shell, /LegalModal\.css/);
+  assert.match(shell, /import\('\.\/LegalModal'\)/);
+  assert.match(shell, /window\.location\.assign\(fallback\.href\)/);
   // Same embedded source as the full routes and the Media modal.
   assert.match(host, /import\('\.\.\/pages\/terms'\)/);
   assert.match(host, /import\('\.\.\/pages\/privacy'\)/);
