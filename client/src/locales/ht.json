@@ -45216,7 +45216,8 @@
     "toastLoadFailed": "Pa te kapab chaje kiy QA a",
     "historyTitle": "Istorik revizyon yo",
     "historyEntry": "Nòt {{score}} pa {{reviewer}} le {{date}}",
-    "historyTruncated": "N ap montre {{shown}} dènye antre istorik sou {{total}}. Antre ki pi ansyen yo pa parèt."
+    "historyTruncated": "N ap montre {{shown}} dènye antre istorik sou {{total}}. Antre ki pi ansyen yo pa parèt.",
+    "transcriptTruncated": "N ap montre {{shown}} premye mesaj sou {{total}}. Mesaj ki pi resan yo pa parèt."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planifikasyon kouvèti",

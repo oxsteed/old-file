@@ -45216,7 +45216,8 @@
     "toastLoadFailed": "Impossible de charger la file QA",
     "historyTitle": "Historique des évaluations",
     "historyEntry": "Note {{score}} par {{reviewer}} le {{date}}",
-    "historyTruncated": "Affichage des {{shown}} entrées d'historique les plus récentes sur {{total}}. Les entrées plus anciennes ne sont pas affichées."
+    "historyTruncated": "Affichage des {{shown}} entrées d'historique les plus récentes sur {{total}}. Les entrées plus anciennes ne sont pas affichées.",
+    "transcriptTruncated": "Affichage des {{shown}} premiers messages sur {{total}}. Les messages plus récents ne sont pas affichés."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planification de la couverture",
