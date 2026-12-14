@@ -172,6 +172,18 @@ function settledGrossSql(j) {
     ELSE ${raw} END)`;
 }
 
+function inFlightExistsSql(j) {
+  return `(EXISTS (SELECT 1 FROM job_credit_payments jcp
+             WHERE jcp.job_id = ${j}.id AND jcp.helper_id = ${j}.assigned_helper_id
+               AND jcp.status = 'held')
+    OR EXISTS (SELECT 1 FROM payments p
+                WHERE p.job_id = ${j}.id AND p.payee_id = ${j}.assigned_helper_id
+                  AND p.status::text IN ('pending', 'authorized', 'captured')
+                  AND COALESCE(p.payment_hold_status, '') <> 'reversed'
+                  AND COALESCE(p.dispute_status, '') <> 'lost'
+                  AND NOT ${settledFiatSql('p')}))`;
+}
+
 function inFlightCentsSql(j) {
   return `(${creditNetSql(j, 'held')} + ${fiatInFlightSql(j)})`;
 }
@@ -204,7 +216,7 @@ function pendingCentsSql(j = 'j') {
   return `(CASE
     WHEN ${terminalSql(j)} THEN 0
     WHEN ${j}.payout_status IN ('pending', 'processing') THEN ${residual}
-    WHEN ${inFlightCentsSql(j)} > 0 THEN LEAST(${inFlightCentsSql(j)}, ${residual})
+    WHEN ${inFlightExistsSql(j)} THEN LEAST(${inFlightCentsSql(j)}, ${residual})
     ELSE 0 END)::bigint`;
 }
 
@@ -213,7 +225,7 @@ function earnedCentsSql(j = 'j') {
     WHEN ${terminalSql(j)} THEN 0
     WHEN ${j}.status::text <> 'completed' THEN 0
     WHEN ${j}.payout_status IN ('pending', 'processing') THEN 0
-    WHEN ${inFlightCentsSql(j)} > 0 THEN 0
+    WHEN ${inFlightExistsSql(j)} THEN 0
     ELSE GREATEST(${targetCentsSql(j)} - ${coveredCentsSql(j)}, 0)
   END)::bigint`;
 }
@@ -227,7 +239,7 @@ function settledSql(j = 'j') {
 // SQL boolean: money for this job is held or in transit on a rail, so it
 // is neither settled nor available for a manual payout request.
 function inFlightSql(j = 'j') {
-  return `(${inFlightCentsSql(j)} > 0)`;
+  return `${inFlightExistsSql(j)}`;
 }
 
 // SQL expression yielding the derived payout state for a jobs row `j`.
@@ -253,7 +265,7 @@ function derivedPayoutStatusSql(j = 'j') {
     WHEN ${j}.payout_status = 'paid' AND ${net} > 0 THEN 'paid'
     WHEN ${target} = 0 AND ${refunded} = 0 AND ${settledExistsSql(j)} THEN 'paid'
     WHEN ${j}.payout_status = 'processing' THEN 'processing'
-    WHEN ${j}.payout_status = 'pending' OR ${inFlight} > 0 THEN 'pending'
+    WHEN ${j}.payout_status = 'pending' OR ${inFlightExistsSql(j)} THEN 'pending'
     WHEN ${j}.status::text = 'completed' THEN 'earned'
     ELSE COALESCE(${j}.payout_status, 'not_ready')
   END)`;
@@ -311,18 +323,18 @@ function payoutDerivationJoinSql(j = 'j', alias = 'pd') {
       (CASE
         WHEN base.terminal THEN 0
         WHEN base.stored IN ('pending', 'processing') THEN base.residual
-        WHEN base.in_flight > 0 THEN LEAST(base.in_flight, base.residual)
+        WHEN base.in_flight_exists THEN LEAST(base.in_flight, base.residual)
         ELSE 0 END)::bigint AS pending_cents,
       (CASE
         WHEN base.terminal OR base.job_status <> 'completed'
              OR base.stored IN ('pending', 'processing')
-             OR base.in_flight > 0 THEN 0
+             OR base.in_flight_exists THEN 0
         ELSE base.residual END)::bigint AS earned_cents,
       (CASE
         WHEN base.terminal THEN base.stored
         WHEN base.refunded_share > 0
              AND GREATEST(base.settled_gross - base.refunded_share, 0) = 0
-             AND base.residual = 0 AND base.in_flight = 0
+             AND base.residual = 0 AND NOT base.in_flight_exists
              AND base.stored NOT IN ('pending', 'processing')
              AND (base.stored = 'paid' OR base.settled_gross > 0
                   OR base.refunded_share >= base.target_cents)
@@ -336,7 +348,7 @@ function payoutDerivationJoinSql(j = 'j', alias = 'pd') {
         WHEN base.target_cents = 0 AND base.refunded_share = 0
              AND base.settled_exists THEN 'paid'
         WHEN base.stored = 'processing' THEN 'processing'
-        WHEN base.stored = 'pending' OR base.in_flight > 0 THEN 'pending'
+        WHEN base.stored = 'pending' OR base.in_flight_exists THEN 'pending'
         WHEN base.job_status = 'completed' THEN 'earned'
         ELSE COALESCE(base.stored, 'not_ready')
       END) AS status
@@ -346,6 +358,7 @@ function payoutDerivationJoinSql(j = 'j', alias = 'pd') {
         ${settledGrossSql(j)}::bigint AS settled_gross,
         ${refundedShareSql(j)}::bigint AS refunded_share,
         ${inFlightCentsSql(j)}::bigint AS in_flight,
+        ${inFlightExistsSql(j)} AS in_flight_exists,
         ${settledExistsSql(j)} AS settled_exists,
         ${effectiveCurrencySql(j)} AS currency_code,
         ${j}.payout_status AS stored,
@@ -439,28 +452,33 @@ function derivePayoutAmounts({
       && (p.dispute_status || p.disputeStatus) !== 'lost'
       && !isSettledFiatPayment(p))
     .reduce((sum, p) => sum + fiatHelperShareCents(p), 0);
+  const hasInFlightRecord = creditPayments.some((c) => c.status === 'held')
+    || payments.some((p) => ['pending', 'authorized', 'captured'].includes(p.status)
+      && (p.payment_hold_status || p.paymentHoldStatus) !== 'reversed'
+      && (p.dispute_status || p.disputeStatus) !== 'lost'
+      && !isSettledFiatPayment(p));
   const covered = Math.max(settledGross, Math.min(refundedShare, target));
   const residual = Math.max(target - covered, 0);
   const terminal = TERMINAL.includes(stored);
   const paidCents = terminal ? 0 : Math.max(settledGross - refundedShare, 0);
   const pendingCents = terminal ? 0
     : ['pending', 'processing'].includes(stored) ? residual
-      : inFlight > 0 ? Math.min(inFlight, residual) : 0;
+      : hasInFlightRecord ? Math.min(inFlight, residual) : 0;
   const earnedCents = terminal || job?.status !== 'completed'
-    || ['pending', 'processing'].includes(stored) || inFlight > 0
+    || ['pending', 'processing'].includes(stored) || hasInFlightRecord
     ? 0 : residual;
 
   let status;
   if (terminal) status = stored;
   else if (refundedShare > 0 && paidCents === 0 && earnedCents === 0
-    && pendingCents === 0
+    && pendingCents === 0 && !hasInFlightRecord
     && (stored === 'paid' || settledGross > 0 || refundedShare >= target)) {
     status = 'reversed';
   } else if (target > 0 && settledGross >= target && paidCents > 0) status = 'paid';
   else if (stored === 'paid' && paidCents > 0) status = 'paid';
   else if (target === 0 && refundedShare === 0 && hasSettledRecord) status = 'paid';
   else if (stored === 'processing') status = 'processing';
-  else if (stored === 'pending' || inFlight > 0) status = 'pending';
+  else if (stored === 'pending' || hasInFlightRecord) status = 'pending';
   else if (job?.status === 'completed') status = 'earned';
   else status = stored;
 
