@@ -59,6 +59,13 @@ describe('ownership transfer credential rotation (D-1436/D-1437, BO-B2)', () => 
     expect(sqlSeen(/SET auth_token = NULL/)).toBe(true);
     expect(sqlSeen(/revoked_on_ownership_transfer/)).toBe(true);
     expect(sqlSeen(/UPDATE business_webhooks/)).toBe(true);
+    // D-2111 (G19R3-B1): owner-keyed rows move with the business, so the
+    // former owner keeps neither the restaurant owner listing nor the
+    // set-once production ownership record.
+    const restaurantUpdate = mockQuery.mock.calls.find(([sql]) => /UPDATE food_restaurants SET owner_user_id/.test(sql));
+    expect(restaurantUpdate[1]).toEqual([BUSINESS_ID, TO_ID]);
+    const productionOwnerUpdate = mockQuery.mock.calls.find(([sql]) => /production_owner_id=\$2, production_owner_role='owner'/.test(sql));
+    expect(productionOwnerUpdate[1]).toEqual([BUSINESS_ID, TO_ID, FROM_ID]);
     expect(result.rotated_webhook_secrets).toHaveLength(1);
     expect(result.rotated_webhook_secrets[0]).toEqual(expect.objectContaining({
       webhook_id: '31', webhook_url: 'https://example.com/hook',
@@ -85,5 +92,7 @@ describe('ownership transfer credential rotation (D-1436/D-1437, BO-B2)', () => 
     expect(result.status).toBe('declined');
     expect(sqlSeen(/service_account_credentials/)).toBe(false);
     expect(sqlSeen(/business_webhooks/)).toBe(false);
+    expect(sqlSeen(/UPDATE food_restaurants SET owner_user_id/)).toBe(false);
+    expect(sqlSeen(/production_owner_role='owner'/)).toBe(false);
   });
 });

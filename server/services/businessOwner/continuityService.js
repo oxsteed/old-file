@@ -92,12 +92,14 @@ async function completeTransfer(db, t, actorId) {
   // holds a working token and the new owner already owns the business.
   const rotated = await rotateTransferCredentials(db, t, actorId);
   const payoutCleared = await clearTransferPayoutDestinations(db, t.business_id);
+  const ownerRows = await reassignTransferOwnerRows(db, t);
   const { rows: [done] } = await db.query("UPDATE business_ownership_transfers SET status='completed', completed_at=NOW() WHERE id=$1 RETURNING *", [t.id]);
-  await audit(db, t.business_id, actorId, 'business.ownership_transfer.completed', 'ownership_transfer', t.id, { from_user_id: t.from_user_id, to_user_id: t.to_user_id, credentials_rotated: rotated.counts, payout_destinations_cleared: payoutCleared, former_owner_membership: 'none' });
+  await audit(db, t.business_id, actorId, 'business.ownership_transfer.completed', 'ownership_transfer', t.id, { from_user_id: t.from_user_id, to_user_id: t.to_user_id, credentials_rotated: rotated.counts, payout_destinations_cleared: payoutCleared, owner_rows_reassigned: ownerRows, former_owner_membership: 'none' });
   return {
     ...done,
     credentials_rotated: rotated.counts,
     payout_destinations_cleared: payoutCleared,
+    owner_rows_reassigned: ownerRows,
     // The new webhook secrets are shown once, and only to the new owner
     // accepting the transfer (the rotate endpoint's contract). An admin
     // approving the transfer gets counts only; the new owner re-rotates
@@ -110,6 +112,42 @@ function afterComplete(t) {
   permissions.invalidateCache(t.business_id, t.from_user_id);
   permissions.invalidateCache(t.business_id, t.to_user_id);
   return Promise.all([t.from_user_id, t.to_user_id].map(u => notify(u, 'business_ownership_transfer_completed', { businessId: t.business_id }, `own-transfer-done:${t.id}:${u}`, consoleUrl(t.business_id))));
+}
+
+// D-2111 (G19R3-B1): move the owner-keyed rows that still name the
+// former owner, in the transfer transaction. businesses.user_id alone
+// was not enough: food_restaurants.owner_user_id drives the owner
+// listing permissions (['*']) and customer message routing, so the
+// former owner kept full restaurant access and kept receiving the
+// messages; and business_integrations.production_owner_id is set-once
+// through its endpoint, so a stale former owner there could never be
+// corrected. Every restaurant of the business flips to the new owner,
+// whoever created it, because the row names the business owner, not
+// the creator. Production ownership flips only where it names the
+// former owner, or the new owner under their pre-transfer manager
+// role; a still-active manager designated as production owner keeps
+// the designation. Access and identity only: no money moves here.
+async function reassignTransferOwnerRows(db, t) {
+  const { rows: restaurants } = await db.query(
+    `UPDATE food_restaurants SET owner_user_id=$2, updated_at=NOW()
+      WHERE business_id=$1 AND owner_user_id <> $2
+      RETURNING id`,
+    [t.business_id, t.to_user_id],
+  );
+  const { rows: productionOwners } = await db.query(
+    `UPDATE business_integrations
+        SET production_owner_id=$2, production_owner_role='owner', updated_at=NOW()
+      WHERE business_id=$1
+        AND production_owner_id IN ($2, $3)
+        AND (production_owner_id <> $2
+             OR production_owner_role IS DISTINCT FROM 'owner')
+      RETURNING id`,
+    [t.business_id, t.to_user_id, t.from_user_id],
+  );
+  return {
+    food_restaurants: restaurants.length,
+    production_owners: productionOwners.length,
+  };
 }
 
 // D-2028 (BOR-B1): clear the remaining payout stores on ownership

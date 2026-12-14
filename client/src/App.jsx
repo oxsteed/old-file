@@ -3,8 +3,6 @@ import PageShell from './components/PageShell';
 import PageLoadingState from './components/PageLoadingState';
 import { FeatureAccessProvider } from './components/featureAccess/FeatureAccessContext';
 import FeatureAccessRouteGate from './components/featureAccess/FeatureAccessRouteGate';
-import EarlyAccessPage from './pages/EarlyAccessPage';
-import SectorEarlyAccessPage from './pages/SectorEarlyAccessPage';
 import ModeHomeRoute from './components/ModeHomeRoute';
 import SessionRecoveryBoundary from './components/SessionRecoveryBoundary';
 import LogisticsRouteBoundary from './components/logistics/LogisticsRouteBoundary';
@@ -25,6 +23,7 @@ import GrantGuard from './admin/lib/GrantGuard';
 import ErrorBoundary, { RouterAwareErrorBoundary } from './components/ErrorBoundary';
 import RouteErrorBoundary from './components/RouteErrorBoundary';
 import ScrollToTop from './components/ScrollToTop';
+import LegalModalHost from './components/LegalModalHost';
 import {
   detectDisplayStandalone,
   resolveDisplayInstallRedirect,
@@ -48,6 +47,10 @@ const HiddenPageBanner = lazyWithRetry(() => import('./components/HiddenPageBann
 // it stays out of the PWA startup bundle; it renders NotFound for guests
 // and non-admins who reach a hidden route inside the loaded SPA.
 const HiddenPageRouteGate = lazyWithRetry(() => import('./components/HiddenPageRouteGate'));
+// Early-access pages render only on gated routes; lazy like every other
+// page so they stay out of the PWA startup bundle.
+const EarlyAccessPage = lazyWithRetry(() => import('./pages/EarlyAccessPage'));
+const SectorEarlyAccessPage = lazyWithRetry(() => import('./pages/SectorEarlyAccessPage'));
 const HomePage = lazyWithRetry(() => import('./pages/HomePage'));
 const StarterHome = lazyWithRetry(() => import('./components/featureAccess/StarterHome'));
 const Login = lazyWithRetry(() => import('./pages/Login'));
@@ -586,6 +589,9 @@ export default function App() {
                 <PolicyNotice />
                 <DisplayInstallRestore />
                 <ScrollToTop />
+                {/* Terms/Privacy links open in a modal over the current
+                    page site-wide (item 29); full pages stay real. */}
+                <LegalModalHost />
                 <RouteMeta />
                 <PageviewBeacon />
                 <ImpersonationBanner />

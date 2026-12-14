@@ -45214,7 +45214,8 @@
     "toastSaveFailed": "Impossible d'enregistrer la révision QA",
     "toastLoadFailed": "Impossible de charger la file QA",
     "historyTitle": "Historique des évaluations",
-    "historyEntry": "Note {{score}} par {{reviewer}} le {{date}}"
+    "historyEntry": "Note {{score}} par {{reviewer}} le {{date}}",
+    "historyTruncated": "Affichage des {{shown}} entrées d'historique les plus récentes sur {{total}}. Les entrées plus anciennes ne sont pas affichées."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planification de la couverture",
@@ -55387,5 +55388,11 @@
       "approved": "Appel approuvé. La restriction a été supprimée.",
       "denied": "Appel refusé. La restriction reste en vigueur."
     }
+  },
+  "legalModal": {
+    "close": "Fermer",
+    "openFullPage": "Ouvrir la page complète",
+    "loading": "Ouverture de la politique…",
+    "loadError": "Cette politique n'a pas pu s'ouvrir ici. Utilisez Ouvrir la page complète pour la lire."
   }
 }
