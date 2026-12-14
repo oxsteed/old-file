@@ -2628,7 +2628,8 @@
       "scheduleTime": "Lè (si ou vle)",
       "requirements": "Egzijans",
       "requiredSkills": "Konpetans ki nesesè",
-      "other": "Lòt detay"
+      "other": "Lòt detay",
+      "assignedHelper": "Èd yo chwazi a"
     },
     "sources": {
       "owner": "Kliyan an modifye",
