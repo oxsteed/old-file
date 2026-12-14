@@ -40728,6 +40728,7 @@
     "platform": "Plateforme"
   },
   "adminNav": {
+    "businessReviews": "Révisions d’entreprise",
     "accessControl": "Contrôle des accès",
     "investReviewQueue": "Révisions des investissements",
     "modeApprovals": "Approbations de mode",
@@ -43495,6 +43496,53 @@
     "addButton": "Ajouter",
     "confirmRemove": "Supprimer cette entrée de la liste autorisée ?",
     "removeAriaLabel": "Supprimer l'entrée de la liste autorisée"
+  },
+  "adminBusinessReviews": {
+    "title": "Révisions d’entreprise",
+    "subtitle": "Revendications de fiches et transferts de propriété en attente d’une décision d’administrateur.",
+    "loading": "Chargement de la file...",
+    "approve": "Approuver",
+    "reject": "Rejeter",
+    "reasonLabel": "Motif montré à l’entreprise",
+    "submittedAt": "Envoyé le {{date}}",
+    "claims": {
+      "title": "Revendications de fiches",
+      "subtitle": "Un propriétaire qui revendique une fiche de l’annuaire. L’approbation passe à un deuxième administrateur avant que la fiche soit liée.",
+      "empty": "Aucune revendication de fiche n’attend de révision.",
+      "claimLine": "{{listing}} revendiquée par {{business}}",
+      "claimant": "{{name}} ({{email}})",
+      "relationship": {
+        "owner": "Propriétaire",
+        "officer": "Dirigeant",
+        "authorized_manager": "Responsable autorisé"
+      },
+      "contactMatch": "Les coordonnées correspondent à la fiche",
+      "contactNoMatch": "Les coordonnées ne correspondent pas à la fiche",
+      "evidence": "Justificatifs",
+      "approveTitle": "Envoyer cette revendication à un deuxième administrateur ?",
+      "approveMessage": "L’approbation envoie la revendication de {{listing}} par {{business}} à un deuxième administrateur. La fiche n’est liée qu’après cette deuxième approbation, et le demandeur doit avoir passé la vérification d’identité.",
+      "rejectTitle": "Rejeter cette revendication de fiche ?",
+      "rejectMessage": "La revendication de {{listing}} par {{business}} sera rejetée et le demandeur verra votre motif.",
+      "reasonPlaceholder": "Pourquoi cette revendication est-elle rejetée ?",
+      "queuedToast": "Revendication envoyée à un deuxième administrateur.",
+      "rejectedToast": "Revendication rejetée."
+    },
+    "transfers": {
+      "title": "Transferts de propriété",
+      "subtitle": "Transferts d’entreprises avec un compte de paiement. Le nouveau propriétaire a accepté ; la décision d’un administrateur complète ou arrête le transfert.",
+      "empty": "Aucun transfert de propriété n’attend de décision.",
+      "fromTo": "De {{from}} à {{to}}",
+      "acceptedAt": "Accepté le {{date}}",
+      "expiresAt": "Expire le {{date}}",
+      "note": "Note du propriétaire",
+      "approveTitle": "Compléter ce transfert de propriété ?",
+      "approveMessage": "La propriété de {{business}} passe de {{from}} à {{to}}. Le compte de paiement de l’ancien propriétaire est effacé et le nouveau propriétaire doit reconfigurer les paiements avant tout mouvement d’argent.",
+      "rejectTitle": "Rejeter ce transfert de propriété ?",
+      "rejectMessage": "Le transfert de {{business}} de {{from}} à {{to}} sera rejeté et les deux propriétaires seront prévenus.",
+      "reasonPlaceholder": "Pourquoi ce transfert est-il rejeté ?",
+      "approvedToast": "Transfert de propriété terminé.",
+      "rejectedToast": "Transfert de propriété rejeté."
+    }
   },
   "adminDiditStalled": {
     "title": "Vérifications d'identité bloquées",

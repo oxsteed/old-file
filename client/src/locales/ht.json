@@ -40728,6 +40728,7 @@
     "platform": "Platfòm"
   },
   "adminNav": {
+    "businessReviews": "Revizyon biznis",
     "accessControl": "Kontwòl aksè",
     "investReviewQueue": "Revizyon envestisman",
     "modeApprovals": "Apwobasyon mòd",
@@ -43495,6 +43496,53 @@
     "addButton": "Ajoute",
     "confirmRemove": "Retire antre sa a nan lis otorize a?",
     "removeAriaLabel": "Retire antre nan lis otorize a"
+  },
+  "adminBusinessReviews": {
+    "title": "Revizyon biznis",
+    "subtitle": "Demann fich ak transfè pwopriyete ki bezwen desizyon yon administratè.",
+    "loading": "Ap chaje lis la...",
+    "approve": "Apwouve",
+    "reject": "Refize",
+    "reasonLabel": "Rezon biznis la ap wè",
+    "submittedAt": "Voye {{date}}",
+    "claims": {
+      "title": "Demann fich",
+      "subtitle": "Yon pwopriyetè biznis k ap mande yon fich anyè. Apwobasyon an pase bay yon dezyèm administratè anvan fich la konekte.",
+      "empty": "Pa gen demann fich k ap tann revizyon.",
+      "claimLine": "{{business}} mande {{listing}}",
+      "claimant": "{{name}} ({{email}})",
+      "relationship": {
+        "owner": "Pwopriyetè",
+        "officer": "Dirijan",
+        "authorized_manager": "Manadjè otorize"
+      },
+      "contactMatch": "Enfòmasyon kontak yo koresponn ak fich la",
+      "contactNoMatch": "Enfòmasyon kontak yo pa koresponn ak fich la",
+      "evidence": "Prèv",
+      "approveTitle": "Voye demann sa a bay yon dezyèm administratè?",
+      "approveMessage": "Lè w apwouve, demann {{business}} pou {{listing}} ale bay yon dezyèm administratè. Fich la konekte sèlman apre dezyèm apwobasyon sa a, epi moun ki mande a dwe pase verifikasyon idantite.",
+      "rejectTitle": "Refize demann fich sa a?",
+      "rejectMessage": "Demann {{business}} pou {{listing}} ap refize epi moun ki mande a ap wè rezon w lan.",
+      "reasonPlaceholder": "Poukisa demann sa a refize?",
+      "queuedToast": "Demann lan ale bay yon dezyèm administratè.",
+      "rejectedToast": "Demann lan refize."
+    },
+    "transfers": {
+      "title": "Transfè pwopriyete",
+      "subtitle": "Transfè biznis ki gen kont peman. Nouvo pwopriyetè a deja aksepte; desizyon yon administratè fini oswa kanpe transfè a.",
+      "empty": "Pa gen transfè pwopriyete k ap tann desizyon.",
+      "fromTo": "Soti {{from}} ale {{to}}",
+      "acceptedAt": "Aksepte {{date}}",
+      "expiresAt": "Ekspire {{date}}",
+      "note": "Nòt pwopriyetè a",
+      "approveTitle": "Fini transfè pwopriyete sa a?",
+      "approveMessage": "Pwopriyete {{business}} pase soti {{from}} ale {{to}}. Kont peman ansyen pwopriyetè a efase epi nouvo pwopriyetè a dwe konfigire peman ankò anvan lajan ka bouje.",
+      "rejectTitle": "Refize transfè pwopriyete sa a?",
+      "rejectMessage": "Transfè {{business}} soti {{from}} ale {{to}} ap refize epi toude pwopriyetè yo ap resevwa avi.",
+      "reasonPlaceholder": "Poukisa transfè sa a refize?",
+      "approvedToast": "Transfè pwopriyete a fini.",
+      "rejectedToast": "Transfè pwopriyete a refize."
+    }
   },
   "adminDiditStalled": {
     "title": "Verifikasyon idantite ki bloke",
