@@ -136,13 +136,14 @@ async function computeCosts(db, businessId, month) {
   const { rows: revenueByCurrency } = await db.query(`WITH bounds AS (SELECT $2::date AS s, ($2::date + INTERVAL '1 month')::date AS e)
     SELECT currency_code, COALESCE(SUM(cents),0)::bigint AS revenue_cents FROM (
       SELECT i.currency_code, ROUND(i.amount_paid*100) AS cents FROM business_invoices i, bounds
-       WHERE i.business_id=$1 AND i.paid_at >= bounds.s AND i.paid_at < bounds.e
+       WHERE i.business_id=$1 AND i.status NOT IN ('draft','void','cancelled') AND i.paid_at >= bounds.s AND i.paid_at < bounds.e
       UNION ALL
       SELECT (SELECT currency_code FROM businesses WHERE id=$1), COALESCE(a.final_price_cents, a.base_price_cents, 0)
         FROM business_appointments a, bounds
        WHERE a.business_id=$1 AND a.payment_status='paid'
          AND a.start_time >= bounds.s AND a.start_time < bounds.e
-         AND NOT EXISTS (SELECT 1 FROM business_invoices i WHERE i.business_id=$1 AND i.stripe_payment_intent_id IS NOT NULL AND i.stripe_payment_intent_id=a.stripe_payment_intent_id)
+         AND NOT EXISTS (SELECT 1 FROM business_invoices i WHERE i.business_id=$1 AND i.status NOT IN ('draft','void','cancelled') AND i.stripe_payment_intent_id IS NOT NULL AND i.stripe_payment_intent_id=a.stripe_payment_intent_id)
+         AND NOT EXISTS (SELECT 1 FROM business_quotes q JOIN business_invoices i ON i.id=q.invoice_id WHERE q.business_id=$1 AND q.appointment_id=a.id AND i.status NOT IN ('draft','void','cancelled'))
     ) x GROUP BY currency_code ORDER BY currency_code`, [businessId, month]);
   const mixed = revenueByCurrency.length > 1;
   const revenue = Number(r.revenue_cents), costs = Number(r.expense_cents) + Number(r.labor_cents);
