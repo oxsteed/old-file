@@ -41296,7 +41296,8 @@
     "superAdmin": "Super administrateur",
     "title": "Messages administratifs",
     "yesterday": "Hier",
-    "sendFailed": "Échec de l'envoi du message. Veuillez réessayer."
+    "sendFailed": "Échec de l'envoi du message. Veuillez réessayer.",
+    "recipientIneligible": "Cet administrateur ne peut pas ouvrir la boîte de réception d'administration, il ne peut donc pas recevoir de messages d'administration."
   },
   "superAuditLog": {
     "allTypes": "Tous les types",
@@ -45215,7 +45216,8 @@
     "toastLoadFailed": "Impossible de charger la file QA",
     "historyTitle": "Historique des évaluations",
     "historyEntry": "Note {{score}} par {{reviewer}} le {{date}}",
-    "historyTruncated": "Affichage des {{shown}} entrées d'historique les plus récentes sur {{total}}. Les entrées plus anciennes ne sont pas affichées."
+    "historyTruncated": "Affichage des {{shown}} entrées d'historique les plus récentes sur {{total}}. Les entrées plus anciennes ne sont pas affichées.",
+    "transcriptTruncated": "Affichage des {{shown}} premiers messages sur {{total}}. Les messages plus récents ne sont pas affichés."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planification de la couverture",

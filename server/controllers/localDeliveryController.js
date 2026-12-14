@@ -2980,12 +2980,12 @@ exports.adjustDriverPayout = async (req, res, next) => {
   try {
     client = await pool.connect();
     await client.query('BEGIN');
-    const { payout, adjustment } = await adjustPayout(
+    const { payout, adjustment, withdrawnEvidence } = await adjustPayout(
       client, req.params.payoutId, req.user.id,
       req.body.newPayoutCents ?? req.body.new_payout_cents, req.body.reason,
     );
     await client.query('COMMIT');
-    res.json({ success: true, payout, adjustment });
+    res.json({ success: true, payout, adjustment, withdrawnEvidence: withdrawnEvidence || null });
   } catch (error) {
     if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     next(error);

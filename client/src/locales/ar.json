@@ -41423,7 +41423,8 @@
     "superAdmin": "مسؤول عام",
     "title": "رسائل المسؤول",
     "yesterday": "أمس",
-    "sendFailed": "فشل إرسال الرسالة. حاول مرة أخرى."
+    "sendFailed": "فشل إرسال الرسالة. حاول مرة أخرى.",
+    "recipientIneligible": "لا يستطيع هذا المسؤول فتح صندوق وارد الإدارة، لذلك لا يمكنه تلقي رسائل الإدارة."
   },
   "superAuditLog": {
     "allTypes": "كل الأنواع",
@@ -45345,7 +45346,8 @@
     "toastLoadFailed": "تعذر تحميل قائمة الجودة",
     "historyTitle": "سجل المراجعات",
     "historyEntry": "النتيجة {{score}} بواسطة {{reviewer}} في {{date}}",
-    "historyTruncated": "عرض أحدث {{shown}} من {{total}} إدخال في السجل. لا تظهر الإدخالات الأقدم."
+    "historyTruncated": "عرض أحدث {{shown}} من {{total}} إدخال في السجل. لا تظهر الإدخالات الأقدم.",
+    "transcriptTruncated": "عرض أول {{shown}} من {{total}} رسالة. لا تظهر الرسائل الأحدث."
   },
   "adminSupportShifts": {
     "heroEyebrow": "تخطيط التغطية",

@@ -39,6 +39,21 @@ async function adjustPayout(client, payoutId, actorUserId, newPayoutCents, reaso
   if (nextCents === Number(payout.payout_cents)) {
     fail('The adjusted amount is the same as the current payout', 'driver_payout_adjustment_invalid', 400);
   }
+  // ADMIN-NEW-1: pending external payment evidence was recorded against
+  // the OLD amount and the OLD approver. Leaving it pending across an
+  // adjustment lets the recorder re-approve the new amount and then have
+  // their own evidence attested, collapsing the three-role separation
+  // (approver, recorder, attestor). Withdraw it in this same transaction;
+  // the row stays as the audit trail (withdrawn by the adjuster) and a
+  // corrected record can be filed after re-approval. Fails closed: if
+  // this update errors, the whole adjustment rolls back.
+  const { rows: withdrawnEvidence } = await client.query(
+    `UPDATE delivery_driver_payout_external_evidence
+        SET status = 'withdrawn', withdrawn_by_user_id = $2, withdrawn_at = NOW()
+      WHERE payout_id = $1 AND status = 'pending_attestation'
+      RETURNING *`,
+    [payoutId, actorUserId],
+  );
   // D-2: an approved payout carries a second operator's sign-off on the OLD
   // amount. Changing the amount voids that sign-off: the payout returns to
   // accrued with the approval stamps cleared, so a different operator must
@@ -65,7 +80,7 @@ async function adjustPayout(client, payoutId, actorUserId, newPayoutCents, reaso
     [payoutId, nextCents],
   );
   if (!updated) fail('Payout status changed concurrently');
-  return { payout: updated, adjustment };
+  return { payout: updated, adjustment, withdrawnEvidence: withdrawnEvidence[0] || null };
 }
 
 async function listPayoutAdjustments(db, payoutId) {

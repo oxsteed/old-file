@@ -139,7 +139,15 @@ test('searchRecipients escapes q, caps limit at 25, minimal projection', async (
   expect(sql).toContain('deleted_at IS NULL');
   expect(sql).toContain('@oxsteed.internal');
   expect(sql).toContain("ORDER BY (role IN ('admin', 'super_admin')) DESC");
-  expect(params).toEqual(['admin-1', '%100\\%\\_x%', 25]);
+  // ADMIN-B1 (D-2114): admin recipients must be able to open the inbox:
+  // active, and super-admin or holding a global message_users grant
+  // (direct region-free, or delegated with grantor authority).
+  expect(sql).toContain('is_active = TRUE');
+  expect(sql).toContain('FROM admin_permission_grants g');
+  expect(sql).toContain('g.region_id IS NULL');
+  expect(sql).toContain('FROM delegation_grants d');
+  expect(sql).toContain("grantor.role = 'super_admin' OR grantor_grant.id IS NOT NULL");
+  expect(params).toEqual(['admin-1', '%100\\%\\_x%', 25, 'message_users']);
 });
 
 test('searchRecipients returns empty without querying for a short q', async () => {
@@ -253,8 +261,12 @@ test('send refuses a message to yourself', async () => {
 test('send to an admin target locks the pair and uses the real sender name', async () => {
   mockQuery.mockImplementation(async (sql) => {
     const text = String(sql);
+    if (text.includes('FROM admin_permission_grants')) {
+      // ADMIN-B1: the target holds a direct global message_users grant.
+      return { rows: [{ id: 'grant-1', region_id: null, grant_source: 'direct' }] };
+    }
     if (text.includes('FROM users')) {
-      return { rows: [{ id: 'admin-2', first_name: 'Other', last_name: 'Admin', email: 'other@example.test', role: 'admin' }] };
+      return { rows: [{ id: 'admin-2', first_name: 'Other', last_name: 'Admin', email: 'other@example.test', role: 'admin', is_active: true }] };
     }
     if (text.includes('FROM conversations')) return { rows: [{ id: 'conv-admin-admin' }] };
     if (text.includes('INSERT INTO messages')) {
@@ -283,4 +295,115 @@ test('send to an admin target locks the pair and uses the real sender name', asy
   const payload = JSON.parse(outboxCall[1][3]);
   expect(payload.senderName).toBe('Me Admin');
   expect(payload.actionUrl).toBe('/admin/messages?conversation=conv-admin-admin');
+});
+
+// ADMIN-B1 (D-2114): send refuses admin targets who cannot open the
+// inbox, fail-closed, before any conversation or message is written.
+function mockSendTarget(target, grantRows = []) {
+  mockQuery.mockImplementation(async (sql) => {
+    const text = String(sql);
+    if (text.includes('FROM admin_permission_grants')) return { rows: grantRows };
+    if (text.includes('FROM users')) return { rows: [target] };
+    if (text.includes('FROM conversations')) return { rows: [{ id: 'conv-1' }] };
+    if (text.includes('INSERT INTO messages')) {
+      return { rows: [{ id: 'msg-1', created_at: '2026-12-14T12:00:00.000Z' }] };
+    }
+    return { rows: [], rowCount: 0 };
+  });
+}
+
+function sendTo(userId) {
+  const res = makeRes();
+  return controller.send({
+    user: { id: 'admin-1', role: 'admin', first_name: 'Me', last_name: 'Admin' },
+    params: { userId },
+    body: { content: 'ping' },
+    get: () => undefined,
+    headers: {},
+  }, res).then(() => res);
+}
+
+test('send refuses a plain admin without the message_users grant', async () => {
+  mockSendTarget(
+    { id: 'admin-2', first_name: 'Other', last_name: 'Admin', email: 'other@example.test', role: 'admin', is_active: true },
+    [],
+  );
+  const res = await sendTo('admin-2');
+  expect(res.status).toHaveBeenCalledWith(403);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+    code: 'admin_recipient_ineligible',
+  }));
+  const grantCall = mockQuery.mock.calls.find(([sql]) =>
+    String(sql).includes('FROM admin_permission_grants'));
+  expect(grantCall[1]).toEqual(['admin-2', 'message_users']);
+  expect(mockQuery.mock.calls.some(([sql]) =>
+    String(sql).includes('INSERT INTO messages'))).toBe(false);
+});
+
+test('send refuses a plain admin whose grant is region-scoped only', async () => {
+  mockSendTarget(
+    { id: 'admin-2', first_name: 'Other', last_name: 'Admin', email: 'other@example.test', role: 'admin', is_active: true },
+    [{ id: 'grant-1', region_id: 'region-1', grant_source: 'direct' }],
+  );
+  const res = await sendTo('admin-2');
+  expect(res.status).toHaveBeenCalledWith(403);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+    code: 'admin_recipient_ineligible',
+  }));
+});
+
+test('send refuses a disabled admin even with a grant', async () => {
+  mockSendTarget(
+    { id: 'admin-2', first_name: 'Other', last_name: 'Admin', email: 'other@example.test', role: 'admin', is_active: false },
+    [{ id: 'grant-1', region_id: null, grant_source: 'direct' }],
+  );
+  const res = await sendTo('admin-2');
+  expect(res.status).toHaveBeenCalledWith(403);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+    code: 'admin_recipient_ineligible',
+  }));
+  expect(mockQuery.mock.calls.some(([sql]) =>
+    String(sql).includes('INSERT INTO messages'))).toBe(false);
+});
+
+test('send refuses a disabled super-admin', async () => {
+  mockSendTarget(
+    { id: 'super-2', first_name: 'Super', last_name: 'Admin', email: 'super@example.test', role: 'super_admin', is_active: false },
+  );
+  const res = await sendTo('super-2');
+  expect(res.status).toHaveBeenCalledWith(403);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+    code: 'admin_recipient_ineligible',
+  }));
+});
+
+test('send to an active super-admin needs no grant lookup', async () => {
+  mockSendTarget(
+    { id: 'super-2', first_name: 'Super', last_name: 'Admin', email: 'super@example.test', role: 'super_admin', is_active: true },
+  );
+  const res = await sendTo('super-2');
+  expect(res.status).toHaveBeenCalledWith(201);
+  expect(mockQuery.mock.calls.some(([sql]) =>
+    String(sql).includes('FROM admin_permission_grants'))).toBe(false);
+});
+
+test('send to a delegated-grant admin is allowed', async () => {
+  mockSendTarget(
+    { id: 'admin-2', first_name: 'Other', last_name: 'Admin', email: 'other@example.test', role: 'admin', is_active: true },
+    [{ id: 'delegation-1', region_id: null, grant_source: 'delegated' }],
+  );
+  const res = await sendTo('admin-2');
+  expect(res.status).toHaveBeenCalledWith(201);
+});
+
+// ADMIN-B1 scope: non-admin recipients are unchanged, including a
+// disabled non-admin account.
+test('send to a non-admin recipient is unchanged', async () => {
+  mockSendTarget(
+    { id: 'user-2', first_name: 'Some', last_name: 'Helper', email: 'helper@example.test', role: 'helper', is_active: false },
+  );
+  const res = await sendTo('user-2');
+  expect(res.status).toHaveBeenCalledWith(201);
+  expect(mockQuery.mock.calls.some(([sql]) =>
+    String(sql).includes('FROM admin_permission_grants'))).toBe(false);
 });

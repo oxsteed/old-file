@@ -157,6 +157,11 @@ describe('BOR-B1 ownership transfer clears payout destinations (D-2028)', () => 
       [/SELECT email FROM users WHERE id/, { rows: [{ email: 'former@example.com' }] }],
       [/DELETE FROM business_payment_methods/, { rows: [{ id: 'pm1' }, { id: 'pm2' }] }],
       [/DELETE FROM restaurant_connect_accounts/, { rows: [{ restaurant_id: 3 }] }],
+      // Ownership graph rows the transfer also moves: minted IDs exist,
+      // the former owner's owns link closes, the successor's inserts.
+      [/SELECT public_id FROM entity_ids/, (sql, params) => ({ rows: [{ public_id: `OX-X-${params[0]}-${params[1]}` }] })],
+      [/UPDATE entity_links SET valid_to/, { rows: [{ id: 41 }] }],
+      [/INSERT INTO entity_links/, (sql, params) => ({ rows: [{ id: 42, subject_id: params[0], object_id: params[1], relation: params[2] }] })],
       [/UPDATE business_ownership_transfers SET status='completed'/, { rows: [{ ...transfer, status: 'completed' }] }],
     ]);
     const result = await adminDecide(ADMIN_ID, 9, { decision: 'approve' });

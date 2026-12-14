@@ -234,7 +234,11 @@ export default function AdminMessages() {
       setThread(prev => prev.map(m =>
         m.id === optimisticId ? { ...m, send_error: true } : m
       ));
-      toast.error(err?.response?.data?.error || t('adminMessages.sendFailed', { defaultValue: 'Message failed to send. Please try again.' }));
+      // ADMIN-B1 (D-2114): the recipient admin cannot open the inbox;
+      // show the localized reason instead of the server's English text.
+      toast.error(err?.response?.data?.code === 'admin_recipient_ineligible'
+        ? t('adminMessages.recipientIneligible')
+        : err?.response?.data?.error || t('adminMessages.sendFailed', { defaultValue: 'Message failed to send. Please try again.' }));
     } finally {
       setSending(false);
     }

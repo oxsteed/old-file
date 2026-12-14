@@ -187,7 +187,8 @@ async function getReviewConversation(req, res) {
     const messagesResult = await db.query(
       `SELECT scm.id, scm.message_type, scm.content, scm.is_agent, scm.is_ai,
               scm.attachment_name, scm.created_at,
-              NULLIF(BTRIM(CONCAT_WS(' ', sender.first_name, sender.last_name)), '') AS sender_name
+              NULLIF(BTRIM(CONCAT_WS(' ', sender.first_name, sender.last_name)), '') AS sender_name,
+              COUNT(*) OVER() AS total_count
        FROM support_conversation_messages scm
        LEFT JOIN users sender ON sender.id = scm.sender_id
        WHERE scm.conversation_id = $1
@@ -212,6 +213,12 @@ async function getReviewConversation(req, res) {
     const reviewHistoryTotal = historyResult.rows.length
       ? Number(historyResult.rows[0].total_count)
       : 0;
+    // Same signal for the transcript cap: past 500 messages the
+    // reviewer would otherwise score a conversation whose newest
+    // messages are invisible, with no notice.
+    const messagesTotal = messagesResult.rows.length
+      ? Number(messagesResult.rows[0].total_count ?? messagesResult.rows.length)
+      : 0;
     return res.json({
       success: true,
       reviewHistory: historyResult.rows.map(({ total_count, ...row }) => row),
@@ -222,7 +229,9 @@ async function getReviewConversation(req, res) {
         subject: conversation.subject,
         status: conversation.status,
       },
-      messages: messagesResult.rows,
+      messages: messagesResult.rows.map(({ total_count, ...row }) => row),
+      messagesTotal,
+      messagesTruncated: messagesTotal > messagesResult.rows.length,
     });
   } catch (err) {
     logger.error('getSupportQualityReviewConversation error', { conversationId, error: err.message });
