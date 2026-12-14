@@ -37,6 +37,19 @@ const DISPUTE_REASON_VALUES = Object.freeze(Object.values(DISPUTE_REASONS));
 // completion (advertised in the dispute-resolution guide).
 const DISPUTE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
+// G18R2-A1: dispute-admin treatment on the party routes requires the
+// manage_disputes grant (or super_admin), matching the admin routes and
+// the notification fan-outs. A plain admin without the grant is treated
+// as an ordinary user here: parties keep party access, non-parties get
+// nothing. Fails closed if the grant lookup errors (the error propagates
+// and the request is refused, never granted admin treatment).
+async function isDisputeAdmin(user) {
+  if (!user) return false;
+  if (user.role === 'super_admin') return true;
+  if (user.role !== 'admin') return false;
+  return hasGlobalGrant(user.id, 'manage_disputes');
+}
+
 function isUuid(value) {
   return typeof value === 'string'
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -416,7 +429,7 @@ exports.getDispute = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const { disputeId } = req.params;
-    const isAdmin = ['admin','super_admin'].includes(req.user.role);
+    const isAdmin = await isDisputeAdmin(req.user);
 
     const { rows } = await db.query(
       `SELECT ${disputeViewSelect({ admin: isAdmin })} ${DISPUTE_VIEW_FROM} WHERE d.id = $1`,
@@ -592,7 +605,7 @@ exports.submitEvidence = async (req, res, next) => {
     const evidenceText = String(req.body?.evidence ?? req.body?.content ?? '').trim();
     const files = Array.isArray(req.files) ? req.files : [];
     const clientRequestId = getClientRequestId(req);
-    const isAdmin = ['admin','super_admin'].includes(req.user.role);
+    const isAdmin = await isDisputeAdmin(req.user);
 
     if (clientRequestId === false) {
       throw new AppError('clientRequestId must be a valid UUID', 400, 'validation_failed', {
@@ -784,7 +797,7 @@ exports.setEvidenceVisibility = async (req, res, next) => {
     const userId = req.user.id;
     const { disputeId, evidenceId } = req.params;
     const visibility = String(req.body?.visibility || '').trim().toLowerCase();
-    const isAdmin = ['admin', 'super_admin'].includes(req.user.role);
+    const isAdmin = await isDisputeAdmin(req.user);
 
     if (!['shared', 'admin_only'].includes(visibility)) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
@@ -860,7 +873,7 @@ exports.sendDisputeMessage = async (req, res, next) => {
     }
 
     const dispute = disputeRows[0];
-    const isAdmin = ['admin', 'super_admin'].includes(req.user.role);
+    const isAdmin = await isDisputeAdmin(req.user);
 
     if (!isAdmin && !isDisputeParty(dispute, userId)) {
       throw new AppError('Not authorized', 403, 'forbidden');

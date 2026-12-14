@@ -484,11 +484,14 @@ async function addGuidePrerequisite(req, res, next) {
       [[guideId, prerequisiteId]],
     );
     const statusById = new Map(guideRows.map((r) => [r.id, r.status]));
-    if (statusById.has(guideId) && statusById.get(guideId) !== 'published') {
+    // C-N3: a guide deleted between the published check and the share
+    // lock leaves no row here; treat missing exactly like unpublished
+    // instead of letting the insert fail on the foreign key (500).
+    if (!statusById.has(guideId) || statusById.get(guideId) !== 'published') {
       await client.query('ROLLBACK');
       return next(new AppError('Guide not found', 404, 'guide_not_found'));
     }
-    if (statusById.has(prerequisiteId) && statusById.get(prerequisiteId) !== 'published') {
+    if (!statusById.has(prerequisiteId) || statusById.get(prerequisiteId) !== 'published') {
       await client.query('ROLLBACK');
       return validationFailed(res, 'prerequisite_guide_id is not a published guide');
     }

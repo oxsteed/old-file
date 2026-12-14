@@ -41959,6 +41959,10 @@
     "resolve": "Resolver disputa",
     "resolutionRequired": "Selecciona un tipo de resolución.",
     "notesRequired": "Las notas de resolución son obligatorias.",
+    "summary": "Resumen para ambas partes",
+    "summaryPlaceholder": "Explica la decisión en lenguaje sencillo. Ambas partes lo leerán.",
+    "summaryHelp": "Se muestra a ambas partes en la página de la disputa. Las notas internas quedan privadas.",
+    "summaryRequired": "Se requiere un resumen para ambas partes.",
     "refundRequired": "Introduce el importe del reembolso parcial.",
     "evidenceShared": "Compartida",
     "evidenceAdminOnly": "Solo administradores",
@@ -45208,7 +45212,9 @@
     "reviewConversation": "Revisar conversación",
     "toastSaved": "Revisión de QA guardada",
     "toastSaveFailed": "No se pudo guardar la revisión de QA",
-    "toastLoadFailed": "No se pudo cargar la cola de QA"
+    "toastLoadFailed": "No se pudo cargar la cola de QA",
+    "historyTitle": "Historial de revisiones",
+    "historyEntry": "Puntuación {{score}} de {{reviewer}} el {{date}}"
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planificación de cobertura",
@@ -45351,7 +45357,7 @@
     "openCount": "{{count}} abiertos",
     "closedCount": "{{count}} cerrados",
     "warningsTitle": "Lee esto antes de cambiar nada",
-    "warnNoExemptions": "No hay excepciones. Los administradores y superadministradores en un país cerrado también quedan bloqueados, incluida esta página.",
+    "warnNoExemptions": "Los administradores y superadministradores en un país cerrado también quedan bloqueados, incluida esta página. Solo están exentos la comprobación de estado y los webhooks firmados de proveedores.",
     "warnRecovery": "Si cierras el país en el que estás, te bloqueas a ti mismo. La recuperación requerirá acceso directo al servidor para cambiar la base de datos.",
     "warnTravel": "Las personas de países abiertos que viajan a un país cerrado, o viven en él, quedan bloqueadas mientras estén allí. Esto incluye a miembros de la diáspora que visitan a su familia.",
     "warnVpn": "El país se detecta desde el borde de la red. Una VPN puede hacer que un visitante parezca estar en otro país, así que esto es un control de disponibilidad, no una prueba de dónde está alguien.",
@@ -45382,7 +45388,7 @@
     "confirmOpenTitle": "¿Abrir este país?",
     "confirmCloseTitle": "¿Cerrar este país?",
     "confirmOpenBody": "Todas las personas en {{name}} ({{code}}) podrán acceder a OxSteed, incluido el inicio de sesión, las reservas y los pagos. Asegúrate de que OxSteed está listo para operar allí.",
-    "confirmCloseBody": "Todas las personas en {{name}} ({{code}}) quedarán bloqueadas de OxSteed de inmediato, incluidos administradores, usuarios con sesión iniciada y webhooks de proveedores enviados desde ese país.",
+    "confirmCloseBody": "Todas las personas en {{name}} ({{code}}) quedarán bloqueadas de OxSteed de inmediato, incluidos administradores y usuarios con sesión iniciada. Los webhooks firmados de proveedores desde ese país seguirán entregándose y verificándose.",
     "reasonLabel": "Motivo (obligatorio)",
     "reasonPlaceholder": "¿Por qué se abre o se cierra este país?",
     "updated": "{{name}} actualizado."
@@ -54368,6 +54374,7 @@
     "markContacted": "Marcar contactado",
     "markCompleted": "Marcar completado",
     "cancel": "Cancelar",
+    "truncated": "Mostrando las {{shown}} solicitudes de devolución de llamada más antiguas de {{total}}. Trabaja en estas para ver el resto.",
     "status": {
       "pending": "Pendiente",
       "contacted": "Contactado",

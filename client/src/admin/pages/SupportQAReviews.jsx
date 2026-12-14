@@ -25,6 +25,7 @@ function ReviewCard({ review, onSaved }) {
   // G18-B7: the transcript being scored, loaded on demand through the
   // QA-gated conversation leg.
   const [transcript, setTranscript] = useState(null);
+  const [reviewHistory, setReviewHistory] = useState([]);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [transcriptLoading, setTranscriptLoading] = useState(false);
   const completed = review.qa_review_id != null;
@@ -40,9 +41,11 @@ function ReviewCard({ review, onSaved }) {
     try {
       const response = await adminApi.get(`/support/qa/reviews/${review.conversation_id}/conversation`);
       setTranscript(response.data.messages || []);
+      setReviewHistory(response.data.reviewHistory || []);
     } catch (error) {
       toast.error(error?.response?.data?.error || t('adminSupportQA.conversationLoadFailed'));
       setTranscript([]);
+      setReviewHistory([]);
     } finally {
       setTranscriptLoading(false);
     }
@@ -119,6 +122,26 @@ function ReviewCard({ review, onSaved }) {
           </div>
         )}
       </div>
+
+      {transcriptOpen && reviewHistory.length > 0 && (
+        <div className="mt-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+            {t('adminSupportQA.historyTitle')}
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {reviewHistory.map((entry) => (
+              <li key={entry.id} className="text-sm text-gray-700 dark:text-gray-300">
+                {t('adminSupportQA.historyEntry', {
+                  score: entry.score,
+                  reviewer: entry.reviewer_name || t('adminSupportQA.notAvailable'),
+                  date: formatDate(entry.created_at, t('adminSupportQA.notAvailable')),
+                })}
+                {entry.notes ? <span className="block text-xs text-gray-500 whitespace-pre-wrap">{entry.notes}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <form onSubmit={save} className="mt-4 grid gap-4 md:grid-cols-[140px_1fr_auto] md:items-end">
         <label className="text-xs font-medium uppercase tracking-wider text-gray-500">

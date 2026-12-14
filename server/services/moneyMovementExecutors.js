@@ -174,6 +174,7 @@ function registerMoneyMovementExecutors() {
       resolution: payload.resolution,
       refundCents: payload.refundCents,
       notes: payload.notes,
+      resolutionSummary: payload.resolutionSummary || null,
       adminId: payload.makerAdminId,
       paymentId: payload.paymentId,
       skipDualApproval: true,

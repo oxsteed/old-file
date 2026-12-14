@@ -1479,7 +1479,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen sp-bg">
+    <div className="min-h-screen sp-page">
       <PageMeta title={t('settings.title')} description={t('settings.metaDesc')} noIndex={true} />
       <Navbar />
       <div className="sp-shell">

@@ -289,6 +289,11 @@ export default function DisputeDetail() {
               <p className="text-sm font-semibold text-green-800 capitalize">
                 {dispute.resolution.replace(/_/g, ' ')}
               </p>
+              {dispute.resolution_summary && (
+                <p className="text-sm text-green-800 leading-relaxed mt-2 whitespace-pre-wrap">
+                  {dispute.resolution_summary}
+                </p>
+              )}
               {dispute.refund_amount && (
                 <p className="text-sm font-bold text-green-800 mt-1">
                   {t('disputes.detail.refund', { amount: parseFloat(dispute.refund_amount).toFixed(2) })}

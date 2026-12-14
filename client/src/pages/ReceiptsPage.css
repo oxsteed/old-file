@@ -1,5 +1,6 @@
 /* Group 1 (Customer), item 23 — receipt vault (G1-A2, checkpoint 3). */
 .receipts-container {
+  background: var(--color-bg);
   max-width: 880px;
   margin: 0 auto;
   padding: 2rem 1rem 3rem;

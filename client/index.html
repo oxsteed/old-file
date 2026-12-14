@@ -53,6 +53,7 @@
     <style id="oxsteed-critical-shell">
       html { background: #f8fafc; }
       html[data-theme="light"] { background: #f8fafc; }
+      html[data-theme="dark"] { background: #0a0f1a; }
       body {
         box-sizing: border-box;
         min-width: 320px;
@@ -64,6 +65,11 @@
         -webkit-font-smoothing: antialiased;
       }
       html[data-theme="light"] body { background: #f8fafc; color: #0f172a; }
+      /* Dark variant: this unlayered shell beats the @layer base token
+         rule in index.css, so without it the body stayed near-white in
+         dark mode (2026-12-13 dashboard unreadable). Values match the
+         --color-bg / --color-text dark tokens. */
+      html[data-theme="dark"] body { background: #0a0f1a; color: #f1f5f9; }
       *, *::before, *::after { box-sizing: inherit; }
       #root { min-height: 100vh; }
       #ssr-shell, #status-seo-shell { color: inherit; }

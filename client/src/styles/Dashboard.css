@@ -1,4 +1,9 @@
 /* Customer dashboard light-mode overrides for the launch surface. */
+/* Page root paints the theme background token itself (defense in depth:
+   the page must not depend on the body background, 2026-12-13). */
+.dashboard-page {
+  background: var(--color-bg);
+}
 html:not(.dark) .dashboard-page {
   color: var(--color-text);
 }

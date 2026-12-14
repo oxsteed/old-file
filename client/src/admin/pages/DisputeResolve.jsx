@@ -41,6 +41,7 @@ export default function DisputeResolve() {
   const navigate                 = useNavigate();
   const [resolution,  setResolution] = useState('');
   const [notes,       setNotes]  = useState('');
+  const [summary,     setSummary] = useState('');
   const [refundAmt,   setRefundAmt] = useState('');
   const [submitting,  setSubmitting] = useState(false);
   const [formError,   setFormError]  = useState(null);
@@ -97,6 +98,10 @@ export default function DisputeResolve() {
       setFormError(t('adminDisputeResolve.notesRequired'));
       return;
     }
+    if (!summary.trim()) {
+      setFormError(t('adminDisputeResolve.summaryRequired'));
+      return;
+    }
     if (resolution === 'split_resolution' && !refundAmt) {
       setFormError(t('adminDisputeResolve.refundRequired'));
       return;
@@ -112,6 +117,7 @@ export default function DisputeResolve() {
       const { data } = await adminApi.post(`/disputes/admin/${disputeId}/resolve`, {
         resolution,
         resolution_notes: notes,
+        resolution_summary: summary.trim(),
         ...(resolution === 'split_resolution' && {
           refund_amount: parseFloat(refundAmt)
         })
@@ -357,6 +363,33 @@ export default function DisputeResolve() {
               </p>
             </div>
 
+            {/* Party-facing resolution summary (G18R2-A3): both parties
+                read this; the notes above stay private to admins. */}
+            <div>
+              <label className="block text-sm font-medium
+                                text-gray-300 mb-1">
+                {t('adminDisputeResolve.summary')}
+                <span className="text-red-400 ml-1">*</span>
+              </label>
+              <textarea
+                value={summary}
+                onChange={e => setSummary(e.target.value)}
+                rows={3}
+                maxLength={2000}
+                placeholder={t('adminDisputeResolve.summaryPlaceholder')}
+                className="w-full px-3 py-2.5 bg-gray-700 border
+                           border-gray-600 rounded-lg text-sm text-white
+                           placeholder-gray-500 focus:outline-none
+                           focus:border-orange-500 resize-none"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                {t('adminDisputeResolve.summaryHelp')}
+              </p>
+              <p className="text-xs text-gray-500 text-right mt-1">
+                {summary.length}/2000
+              </p>
+            </div>
+
             {formError && (
               <div className="bg-red-900 border border-red-700
                               text-red-300 text-sm rounded-xl px-4 py-3">
@@ -366,7 +399,7 @@ export default function DisputeResolve() {
 
             <button
               type="submit"
-              disabled={submitting || !resolution || !notes.trim()}
+              disabled={submitting || !resolution || !notes.trim() || !summary.trim()}
               className="w-full py-3 bg-orange-500 text-white font-bold
                          rounded-xl hover:bg-orange-600 disabled:opacity-50
                          disabled:cursor-not-allowed transition text-sm"

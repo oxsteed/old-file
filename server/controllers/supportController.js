@@ -688,7 +688,7 @@ exports.getMyTicket = async (req, res, next) => {
     }
 
     const { rows: msgs } = await db.query(
-      `SELECT id, sender_name, sender_email, content, is_from_admin, created_at
+      `SELECT id, sender_name, content, is_from_admin, created_at
          FROM support_messages
         WHERE ticket_id = $1 AND is_internal = false
         ORDER BY created_at ASC`,
