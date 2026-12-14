@@ -12,7 +12,7 @@ ALTER TABLE business_appointments
   ADD COLUMN IF NOT EXISTS payment_method VARCHAR(20);
 
 DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'business_appointments_payment_method_check') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'business_appointments_payment_method_check' AND conrelid = 'business_appointments'::regclass) THEN
     ALTER TABLE business_appointments
       ADD CONSTRAINT business_appointments_payment_method_check
       CHECK (payment_method IS NULL OR payment_method IN ('cash', 'card', 'transfer', 'other', 'stripe', 'credit'));
