@@ -12241,6 +12241,9 @@
       "confirmDelete": "Delete this expense?",
       "deleteFailed": "Failed to delete expense",
       "empty": "No expenses recorded yet. Start tracking your business costs.",
+      "approvalPending": "Pending approval",
+      "approvalRejected": "Rejected",
+      "savedPendingApproval": "Saved. This expense is pending approval.",
       "categories": {
         "materials": "Materials",
         "labor": "Labor",

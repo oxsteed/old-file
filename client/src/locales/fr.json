@@ -12241,6 +12241,9 @@
       "confirmDelete": "Supprimer cette dépense ?",
       "deleteFailed": "Impossible de supprimer la dépense",
       "empty": "Aucune dépense enregistrée. Commencez à suivre les coûts de votre entreprise.",
+      "approvalPending": "En attente d'approbation",
+      "approvalRejected": "Rejeté",
+      "savedPendingApproval": "Enregistré. Cette dépense est en attente d'approbation.",
       "categories": {
         "materials": "Matériaux",
         "labor": "Main-d'œuvre",

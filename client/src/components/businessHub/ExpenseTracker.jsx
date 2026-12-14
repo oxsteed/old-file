@@ -47,12 +47,15 @@ export function ExpenseTracker({ businessId }) {
     if (!form.amount_cents || !form.expense_date) return toast.error(t('businessHub.expenseTracker.requiredFields'));
     try {
       const payload = { ...form, amount_cents: Math.round(parseFloat(form.amount_cents) * 100) };
-      if (editing) {
-        await api.put(`/businesses/${businessId}/expenses/${editing.id}`, payload);
-        toast.success(t('businessHub.expenseTracker.updated'));
+      // BO-B4: an edit (or create) above the approval threshold comes
+      // back pending; say so instead of a plain saved toast.
+      const res = editing
+        ? await api.put(`/businesses/${businessId}/expenses/${editing.id}`, payload)
+        : await api.post(`/businesses/${businessId}/expenses`, payload);
+      if (res.data?.approval_status === 'pending') {
+        toast.success(t('businessHub.expenseTracker.savedPendingApproval'));
       } else {
-        await api.post(`/businesses/${businessId}/expenses`, payload);
-        toast.success(t('businessHub.expenseTracker.added'));
+        toast.success(t(editing ? 'businessHub.expenseTracker.updated' : 'businessHub.expenseTracker.added'));
       }
       setShowForm(false); setEditing(null);
       setForm({ category: 'materials', description: '', amount_cents: '', expense_date: new Date().toISOString().split('T')[0], notes: '' });
@@ -174,7 +177,7 @@ export function ExpenseTracker({ businessId }) {
               <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: CAT_COLORS[exp.category] || '#94a3b8', flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{exp.description || exp.category}</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)' }}>{t(`businessHub.expenseTracker.categories.${exp.category}`, { defaultValue: exp.category })} · {exp.expense_date?.split('T')[0]}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)' }}>{t(`businessHub.expenseTracker.categories.${exp.category}`, { defaultValue: exp.category })} · {exp.expense_date?.split('T')[0]}{exp.approval_status === 'pending' ? ` · ${t('businessHub.expenseTracker.approvalPending')}` : exp.approval_status === 'rejected' ? ` · ${t('businessHub.expenseTracker.approvalRejected')}` : ''}</div>
               </div>
               <div style={{ fontWeight: 700, color: '#ef4444', whiteSpace: 'nowrap' }}>${(exp.amount_cents / 100).toFixed(2)}</div>
               <button onClick={() => startEdit(exp)} style={{ padding: '0.4rem', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--muted-text)' }} data-track="ui.11e6afec73.4"><Edit2 size={14} /></button>

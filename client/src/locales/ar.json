@@ -12241,6 +12241,9 @@
       "confirmDelete": "حذف هذا المصروف؟",
       "deleteFailed": "تعذر حذف المصروف",
       "empty": "لا توجد مصروفات مسجلة. ابدأ بتتبع تكاليف عملك.",
+      "approvalPending": "بانتظار الموافقة",
+      "approvalRejected": "مرفوض",
+      "savedPendingApproval": "تم الحفظ. هذا المصروف بانتظار الموافقة.",
       "categories": {
         "materials": "مواد",
         "labor": "عمالة",
