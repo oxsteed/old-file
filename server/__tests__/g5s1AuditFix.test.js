@@ -191,3 +191,78 @@ describe('G5R-B1 quote approval binds content, sent content locked', () => {
     expect(calls.some((c) => /UPDATE business_quotes/.test(c.sql))).toBe(false);
   });
 });
+
+const content = require('../controllers/businessContentController');
+
+describe('G5R-A1 service update price validated, price/cents derived atomically', () => {
+  function route() {
+    const calls = [];
+    let first = true;
+    mockQuery.mockImplementation(async (sql, params) => {
+      calls.push({ sql, params });
+      if (first) { first = false; return { rows: [{ id: 3, effective_role: 'owner', owner_id: OWNER }] }; }
+      if (/UPDATE business_services/.test(sql)) return { rows: [{ id: 9, price: params[2], base_price_cents: params[9] }] };
+      if (/INSERT INTO business_services/.test(sql)) return { rows: [{ id: 9, price: params[3], base_price_cents: params[9] }] };
+      return { rows: [] };
+    });
+    return calls;
+  }
+  const upd = (body) => ({
+    params: { businessId: '3', serviceId: '9' }, body, user: { id: OWNER },
+  });
+
+  test.each([
+    ['negative price', { price: -5 }],
+    ['huge price', { price: 1e9 }],
+    ['non-numeric price', { price: 'abc' }],
+    ['negative cents', { base_price_cents: -100 }],
+    ['fractional cents', { base_price_cents: 10.5 }],
+    ['mismatched price and cents', { price: 10, base_price_cents: 999 }],
+  ])('update rejects %s with 400 and writes nothing', async (_label, body) => {
+    const calls = route();
+    const res = mockRes();
+    await content.updateBusinessService(upd(body), res);
+    expect(res.statusCode).toBe(400);
+    expect(calls.some((c) => /UPDATE business_services/.test(c.sql))).toBe(false);
+  });
+
+  test('update with price derives base_price_cents from the same value', async () => {
+    const calls = route();
+    const res = mockRes();
+    await content.updateBusinessService(upd({ price: 25.5 }), res);
+    expect(res.statusCode).toBe(200);
+    const u = calls.find((c) => /UPDATE business_services/.test(c.sql));
+    expect(u.params[2]).toBe(25.5);
+    expect(u.params[9]).toBe(2550);
+  });
+
+  test('update with cents derives price from the same value', async () => {
+    const calls = route();
+    const res = mockRes();
+    await content.updateBusinessService(upd({ base_price_cents: 1234 }), res);
+    expect(res.statusCode).toBe(200);
+    const u = calls.find((c) => /UPDATE business_services/.test(c.sql));
+    expect(u.params[2]).toBe(12.34);
+    expect(u.params[9]).toBe(1234);
+  });
+
+  test('update without price fields leaves both untouched (null coalesce)', async () => {
+    const calls = route();
+    const res = mockRes();
+    await content.updateBusinessService(upd({ name: 'Renamed' }), res);
+    expect(res.statusCode).toBe(200);
+    const u = calls.find((c) => /UPDATE business_services/.test(c.sql));
+    expect(u.params[2] == null).toBe(true);
+    expect(u.params[9] == null).toBe(true);
+  });
+
+  test('create with mismatched price and cents is refused too', async () => {
+    const calls = route();
+    const res = mockRes();
+    await content.createBusinessService(
+      { params: { businessId: '3' }, body: { name: 'Cut', price: 10, base_price_cents: 999 }, user: { id: OWNER } },
+      res);
+    expect(res.statusCode).toBe(400);
+    expect(calls.some((c) => /INSERT INTO business_services/.test(c.sql))).toBe(false);
+  });
+});

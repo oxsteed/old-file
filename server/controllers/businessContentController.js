@@ -18,19 +18,47 @@ function parseNonNegativeInt(value) {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
+// G5R-A1 (D-2155): price (advertised) and base_price_cents (charged)
+// are one value in two units, derived atomically from whichever the
+// caller sent. Both present must agree; either out of range, negative,
+// fractional-cents, or non-numeric is refused on create and update
+// alike, so the advertised price can never diverge from the charge.
+const MAX_SERVICE_PRICE_CENTS = 99999999; // 999999.99, the create bound
+function validateServicePrice(body = {}) {
+  const hasPrice = body.price !== undefined && body.price !== null && body.price !== '';
+  const hasCents = body.base_price_cents !== undefined
+    && body.base_price_cents !== null && body.base_price_cents !== '';
+  if (!hasPrice && !hasCents) return { price: undefined, base_price_cents: null };
+  let centsFromPrice = null;
+  if (hasPrice) {
+    const dollars = typeof body.price === 'number' || typeof body.price === 'string'
+      ? Number(body.price) : NaN;
+    if (!Number.isFinite(dollars) || dollars < 0 || dollars > 999999.99) {
+      return { error: 'Price must be a number between 0 and 999999.99' };
+    }
+    centsFromPrice = Math.round(dollars * 100);
+  }
+  let cents = null;
+  if (hasCents) {
+    const raw = typeof body.base_price_cents === 'number'
+      || typeof body.base_price_cents === 'string'
+      ? Number(body.base_price_cents) : NaN;
+    if (!Number.isInteger(raw) || raw < 0 || raw > MAX_SERVICE_PRICE_CENTS) {
+      return { error: 'Price must be a number between 0 and 999999.99' };
+    }
+    cents = raw;
+  }
+  if (centsFromPrice != null && cents != null && centsFromPrice !== cents) {
+    return { error: 'Price and base_price_cents must describe the same amount' };
+  }
+  const finalCents = cents != null ? cents : centsFromPrice;
+  return { price: finalCents / 100, base_price_cents: finalCents };
+}
+
 function coerceServiceFields(body = {}) {
-  let price = body.price;
-  let basePriceCents = body.base_price_cents;
-  if ((basePriceCents === undefined || basePriceCents === null || basePriceCents === '')
-      && price !== undefined && price !== null && price !== '') {
-    const dollars = parseFloat(price);
-    if (!Number.isNaN(dollars)) basePriceCents = Math.round(dollars * 100);
-  }
-  if ((price === undefined || price === null || price === '')
-      && basePriceCents !== undefined && basePriceCents !== null && basePriceCents !== '') {
-    const cents = parseInt(basePriceCents, 10);
-    if (!Number.isNaN(cents)) price = cents / 100;
-  }
+  const validated = validateServicePrice(body);
+  const price = validated.price;
+  const basePriceCents = validated.base_price_cents;
 
   let duration = body.duration;
   let durationMinutes = parsePositiveInt(body.duration_minutes);
@@ -52,7 +80,8 @@ function coerceServiceFields(body = {}) {
     category: body.category,
     is_active: body.is_active,
     duration_minutes: durationMinutes,
-    base_price_cents: parseNonNegativeInt(basePriceCents),
+    base_price_cents: basePriceCents,
+    price_error: validated.error || null,
     max_capacity: parsePositiveInt(body.max_capacity),
     min_notice_hours: parseNonNegativeInt(body.min_notice_hours),
     cancellation_policy_hours: parseNonNegativeInt(body.cancellation_policy_hours),
@@ -189,13 +218,9 @@ exports.createBusinessService = async (req, res) => {
 
     // Validate required fields
     if (!fields.name) return sendError(res, 400, 'Name is required');
+    if (fields.price_error) return sendError(res, 400, fields.price_error);
     if (fields.price === undefined || fields.price === null) return sendError(res, 400, 'Price is required');
-
-    // Validate price is numeric and non-negative
-    const priceNum = parseFloat(fields.price);
-    if (isNaN(priceNum) || priceNum < 0 || priceNum > 999999.99) {
-      return sendError(res, 400, 'Price must be a number between 0 and 999999.99');
-    }
+    const priceNum = fields.price;
 
     // Validate business ID is numeric
     if (isNaN(parseInt(businessId, 10))) {
@@ -245,6 +270,8 @@ exports.updateBusinessService = async (req, res) => {
   try {
     const { businessId, serviceId } = req.params;
     const fields = coerceServiceFields(req.body);
+    // G5R-A1: same price validation as create, before any write.
+    if (fields.price_error) return sendError(res, 400, fields.price_error);
 
     // Validate access
     const hasAccess = await canAccessBusiness(req.user.id, businessId, ['owner', 'manager']);
