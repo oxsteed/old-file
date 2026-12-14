@@ -6952,7 +6952,8 @@
       "alreadyOpen": "You already have an open application for this.",
       "alreadyGranted": "You already have this access.",
       "grantNotExpired": "Only a grant past its expiry can be marked expired. Revoke a live grant instead.",
-      "grantInvalidTransition": "This access cannot do that right now. Reload and check its current status."
+      "grantInvalidTransition": "This access cannot do that right now. Reload and check its current status.",
+      "grantExpired": "This access has passed its expiry date and cannot be reinstated. Mark it expired and grant access again through a new approval."
     },
     "openApplications": "Open applications",
     "admin": {
@@ -6989,7 +6990,8 @@
           "acknowledgedLabel": "Acknowledged",
           "notAcknowledged": "Not yet acknowledged",
           "acknowledgeBlockedOwner": "The case cannot be acknowledged complete until the applicant acknowledges receipt.",
-          "acknowledgeBlockedActivation": "The case cannot be acknowledged complete until activation is verified."
+          "acknowledgeBlockedActivation": "The case cannot be acknowledged complete until activation is verified.",
+          "acknowledgeBlockedIssuer": "You reported issuance for this case, so another reviewer must acknowledge it complete. Transfer the case to close it."
         },
         "exceptions": {
           "title": "Provisioning exceptions",
@@ -7016,7 +7018,9 @@
           "openCase": "Open case",
           "closeCase": "Close case",
           "filteredEmpty": "No cases in this tracker match that issuance status.",
-          "loadFailed": "The exception tracker could not be loaded."
+          "loadFailed": "The exception tracker could not be loaded.",
+          "exceptionsTruncated": "Showing the oldest {{shown}} of {{total}} open exceptions.",
+          "stalledTruncated": "Showing the oldest {{shown}} of {{total}} stalled cases."
         },
         "manifest": {
           "title": "Approved scope",
@@ -7195,7 +7199,8 @@
           "suspended": "Suspended",
           "revoked": "Revoked",
           "expired": "Expired"
-        }
+        },
+        "reinstateExpiredHint": "This access has passed its expiry date, so it cannot be reinstated. Mark it expired and grant access again through a new approval."
       },
       "policy": {
         "title": "Manage policy",
@@ -7416,7 +7421,11 @@
         "notDuplicate": "That request is not a duplicate of this case.",
         "applicantInactive": "The applicant account is not active, so this request cannot be approved.",
         "unknownCapability": "This application type is no longer available, so it cannot be approved."
-      }
+      },
+      "priorityFilter": "Priority",
+      "sortLabel": "Sort",
+      "sortOldest": "Oldest first",
+      "sortPriority": "Priority first"
     },
     "accessRequired": "This needs approved access first.",
     "home": {

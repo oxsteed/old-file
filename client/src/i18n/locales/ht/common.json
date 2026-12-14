@@ -6952,7 +6952,8 @@
       "alreadyOpen": "Ou deja gen yon aplikasyon ouvè pou sa.",
       "alreadyGranted": "Ou deja gen aksè sa a.",
       "grantNotExpired": "Se sèlman yon aksè ki depase dat ekspirasyon li ki ka make kòm ekspire. Revoke yon aksè ki aktif pito.",
-      "grantInvalidTransition": "Aksè sa a pa ka fè sa kounye a. Rechaje epi tcheke eta li ye kounye a."
+      "grantInvalidTransition": "Aksè sa a pa ka fè sa kounye a. Rechaje epi tcheke eta li ye kounye a.",
+      "grantExpired": "Aksè sa a depase dat ekspirasyon li epi yo pa ka remete li. Make li ekspire epi bay aksè a ankò atravè yon nouvo apwobasyon."
     },
     "openApplications": "Louvri aplikasyon yo",
     "admin": {
@@ -6989,7 +6990,8 @@
           "acknowledgedLabel": "Konfime",
           "notAcknowledged": "Poko konfime",
           "acknowledgeBlockedOwner": "Yo pa ka konfime dosye a fini toutotan aplikan an poko konfime resi a.",
-          "acknowledgeBlockedActivation": "Yo pa ka konfime dosye a fini toutotan aktivasyon an poko verifye."
+          "acknowledgeBlockedActivation": "Yo pa ka konfime dosye a fini toutotan aktivasyon an poko verifye.",
+          "acknowledgeBlockedIssuer": "Se ou ki te rapòte emisyon pou ka sa a, kidonk yon lòt revizè dwe konfime li fini. Transfere ka a pou w fèmen li."
         },
         "exceptions": {
           "title": "Eksepsyon aprovizyonman",
@@ -7016,7 +7018,9 @@
           "openCase": "Louvri dosye a",
           "closeCase": "Fèmen dosye a",
           "filteredEmpty": "Pa gen dosye nan swivi sa a ki koresponn ak eta emisyon sa a.",
-          "loadFailed": "Nou pa t kapab chaje swivi eksepsyon yo."
+          "loadFailed": "Nou pa t kapab chaje swivi eksepsyon yo.",
+          "exceptionsTruncated": "N ap montre {{shown}} pi ansyen eksepsyon ki louvri sou {{total}}.",
+          "stalledTruncated": "N ap montre {{shown}} pi ansyen ka ki bloke sou {{total}}."
         },
         "manifest": {
           "title": "Dimansyon yo apwouve",
@@ -7195,7 +7199,8 @@
           "suspended": "Sispann",
           "revoked": "Revoke",
           "expired": "Ekspire"
-        }
+        },
+        "reinstateExpiredHint": "Aksè sa a depase dat ekspirasyon li, kidonk yo pa ka remete li. Make li ekspire epi bay aksè a ankò atravè yon nouvo apwobasyon."
       },
       "policy": {
         "title": "Jere politik la",
@@ -7416,7 +7421,11 @@
         "notDuplicate": "Aplikasyon sa a pa yon doub ka sa a.",
         "applicantInactive": "Kont aplikan an pa aktif, kidonk demann sa a pa ka apwouve.",
         "unknownCapability": "Kalite aplikasyon sa a pa disponib ankò, kidonk yo pa ka apwouve l."
-      }
+      },
+      "priorityFilter": "Priyorite",
+      "sortLabel": "Klase",
+      "sortOldest": "Pi ansyen anvan",
+      "sortPriority": "Priyorite anvan"
     },
     "accessRequired": "Sa a mande yon aksè apwouve anvan.",
     "home": {

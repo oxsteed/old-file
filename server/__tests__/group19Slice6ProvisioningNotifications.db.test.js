@@ -203,7 +203,9 @@ ddescribe('Group 19 slice 6 provisioning notifications (real database, mounted r
     expect(ready[0].userId).toBe(superAdmin);
     expect(ready[0].idempotencyKey).toBe(`provisioning-owner-ready:${row.id}:v${verified.body.request.version}`);
 
-    const closed = await as(superAdmin).post(
+    // D-2105 (G17-B7 remainder): superAdmin reported issuance, so a
+    // different reviewer acknowledges complete.
+    const closed = await as(reviewer).post(
       `/api/admin/signup-provisioning-requests/${row.id}/acknowledge`,
       { expectedVersion: verified.body.request.version },
     );

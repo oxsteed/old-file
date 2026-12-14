@@ -9,8 +9,9 @@
 // responses carry status only. /ready, /api/version, and deep health are
 // NOT exempt.
 //
-// Fail-open inputs (see countryAccessService): absent/invalid/unknown
+// Fail-open inputs (see countryAccessService, D-2107): absent or invalid
 // CF-IPCountry header, or an unreadable allowlist with no cached copy.
+// Explicit unknown (XX) and Tor (T1) signals are blocked in production.
 // There is deliberately no env bypass.
 //
 // Blocked page requests get a self-contained 403 HTML page (inline CSS, no
@@ -18,6 +19,7 @@
 // 403 JSON with the stable code country_unavailable.
 
 const defaultService = require('../services/countryAccessService');
+const { verifyOriginSecret } = require('./originLock');
 const logger = require('../utils/logger');
 
 const HEALTH_PATHS = { '/health': true, '/api/health': true };
@@ -143,9 +145,9 @@ function createCountryAccessGate(service = defaultService) {
   return async function countryAccessGate(req, res, next) {
     try {
       if (isHealthRequest(req)) return next();
-      const countryCode = service.countryFromHeaders(req);
-      if (!countryCode) return next();
-      if (await service.isCountryOpen(countryCode)) return next();
+      const signal = service.countrySignalFromHeaders(req);
+      if (await service.isCountrySignalOpen(signal)) return next();
+      const countryCode = signal.code;
 
       res.set('Cache-Control', 'no-store');
       res.set('Vary', 'Accept-Language');
@@ -169,16 +171,25 @@ function createCountryAccessGate(service = defaultService) {
 
 // Socket.IO handshakes bypass Express middleware (Engine.IO intercepts
 // /socket.io/ before the app), so every namespace gets the same check.
-function createSocketCountryGate(service = defaultService) {
+// D-2107: when ORIGIN_SHARED_SECRET is configured, the handshake must
+// also carry the origin secret, mirroring the HTTP originLock. Without
+// it a direct-to-origin socket client could forge CF-IPCountry: US (or
+// send none) past the gate. Secret unset means behavior is unchanged;
+// production boot already refuses to start without it unless the
+// operator explicitly opted out (assertOriginLockBoot).
+function createSocketCountryGate(service = defaultService, originOptions = {}) {
   return async function socketCountryGate(socket, next) {
     try {
-      const countryCode = service.countryFromHeaders({
-        headers: (socket.handshake && socket.handshake.headers) || {},
-      });
-      if (!countryCode) return next();
-      if (await service.isCountryOpen(countryCode)) return next();
+      const headers = (socket.handshake && socket.handshake.headers) || {};
+      if (!verifyOriginSecret(headers, originOptions)) {
+        const err = new Error('Forbidden');
+        err.data = { code: 'origin_locked' };
+        return next(err);
+      }
+      const signal = service.countrySignalFromHeaders({ headers });
+      if (await service.isCountrySignalOpen(signal)) return next();
       const err = new Error('OxSteed is not available in your country yet.');
-      err.data = { code: 'country_unavailable', country: countryCode };
+      err.data = { code: 'country_unavailable', country: signal.code };
       return next(err);
     } catch (err) {
       logger.error('countryAccessGate: socket check failed, failing open', { error: err.message });

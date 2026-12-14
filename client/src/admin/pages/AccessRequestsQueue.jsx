@@ -1233,6 +1233,11 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
       // stale render still gets the named reason, not a generic error.
       toast.error(t('progressiveAccess.admin.errors.notOwner', { ns: NS }));
       onChanged();
+    } else if (code === 'acknowledger_is_issuer') {
+      // D-2105 (G17-B7 remainder): the issuer cannot close their own
+      // case; a stale render still gets the named reason.
+      toast.error(t('progressiveAccess.admin.provisioning.routing.acknowledgeBlockedIssuer', { ns: NS }));
+      onChanged();
     } else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
   };
   const doHandoff = async () => {
@@ -2065,7 +2070,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         </button>
                       </div>
                     )}
-                    {req.status === 'approved' && req.issuanceStatus === 'issued' && !req.activationVerifiedAt && (
+                    {req.status === 'approved' && req.issuanceStatus === 'issued' && !req.activationVerifiedAt && req.canVerifyActivation && (
                       <div className="mt-2 space-y-2">
                         <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.provisioning.activation.teamHint', { ns: NS })}</p>
                         <button
@@ -2081,9 +2086,11 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     )}
                     {req.status === 'approved' && req.issuanceStatus === 'issued' && !req.acknowledgedAt && !req.canAcknowledge && (
                       <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
-                        {!req.ownerAcknowledgedAt
-                          ? t('progressiveAccess.admin.provisioning.routing.acknowledgeBlockedOwner', { ns: NS })
-                          : t('progressiveAccess.admin.provisioning.routing.acknowledgeBlockedActivation', { ns: NS })}
+                        {req.acknowledgeBlockedByIssuer
+                          ? t('progressiveAccess.admin.provisioning.routing.acknowledgeBlockedIssuer', { ns: NS })
+                          : !req.ownerAcknowledgedAt
+                            ? t('progressiveAccess.admin.provisioning.routing.acknowledgeBlockedOwner', { ns: NS })
+                            : t('progressiveAccess.admin.provisioning.routing.acknowledgeBlockedActivation', { ns: NS })}
                       </p>
                     )}
                     {req.canAcknowledge && (
@@ -2253,6 +2260,7 @@ function GrantChangesSection({ t, locale }) {
     } catch (err) {
       if (errorCode(err) === 'grant_version_conflict') toast.error(t('progressiveAccess.errors.versionConflict', { ns: NS }));
       else if (errorCode(err) === 'grant_not_expired') toast.error(t('progressiveAccess.errors.grantNotExpired', { ns: NS }));
+      else if (errorCode(err) === 'grant_expired') toast.error(t('progressiveAccess.errors.grantExpired', { ns: NS }));
       else if (errorCode(err) === 'invalid_transition') toast.error(t('progressiveAccess.errors.grantInvalidTransition', { ns: NS }));
       else toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
     } finally {
@@ -2458,8 +2466,13 @@ function GrantChangesSection({ t, locale }) {
                     {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
                   </select>
                 </label>
+                {grant.status === 'suspended' && grantExpired && (
+                  <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+                    {t('progressiveAccess.admin.grantChanges.reinstateExpiredHint', { ns: NS })}
+                  </p>
+                )}
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {grant.status === 'suspended' && (
+                  {grant.status === 'suspended' && !grantExpired && (
                     <button type="button" disabled={!!busy} onClick={() => doGrantAction('reinstate')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_reinstate">
                       {t('progressiveAccess.admin.grantChanges.actions.reinstate', { ns: NS })}
                     </button>
@@ -3503,6 +3516,10 @@ export default function AccessRequestsQueue() {
   const [program, setProgram] = useState('');
   // D-1036 (Group 17 slice 2, 858): owner filter for the unassigned queue.
   const [owner, setOwner] = useState('all');
+  // G17-A16: priority filter and sort run server-side; the badge alone
+  // could not surface urgent work ahead of older standard cases.
+  const [priority, setPriority] = useState('');
+  const [queueSort, setQueueSort] = useState('oldest');
   const [items, setItems] = useState([]);
   const [caps, setCaps] = useState([]);
   const [cursor, setCursor] = useState(null);
@@ -3638,7 +3655,7 @@ export default function AccessRequestsQueue() {
     setLoading(true);
     setFailed(false);
     try {
-      const d = await accessAPI.reviewQueue({ status, program: program || undefined, assigned: owner === 'all' ? undefined : owner, after: after || undefined, limit: 25 });
+      const d = await accessAPI.reviewQueue({ status, program: program || undefined, assigned: owner === 'all' ? undefined : owner, priority: priority || undefined, sort: queueSort === 'priority' ? 'priority' : undefined, after: after || undefined, limit: 25 });
       setItems((prev) => (after ? [...prev, ...(d.requests || [])] : d.requests || []));
       setCursor(d.nextCursor || null);
       setTotal(typeof d.total === 'number' ? d.total : null);
@@ -3648,7 +3665,7 @@ export default function AccessRequestsQueue() {
     } finally {
       setLoading(false);
     }
-  }, [status, program, owner]);
+  }, [status, program, owner, priority, queueSort]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -3702,6 +3719,20 @@ export default function AccessRequestsQueue() {
           {t('progressiveAccess.admin.owner', { ns: NS })}
           <select className={`${selectCls} block`} value={owner} onChange={(e) => { setOwner(e.target.value); setSelected(null); }} data-track="ui.admin.access_requests.owner_filter">
             {['all', 'mine', 'unassigned'].map((o) => <option key={o} value={o}>{t(`progressiveAccess.admin.ownerFilter.${o}`, { ns: NS })}</option>)}
+          </select>
+        </label>
+        <label className="text-sm text-gray-700 dark:text-gray-200">
+          {t('progressiveAccess.admin.priorityFilter', { ns: NS })}
+          <select className={`${selectCls} block`} value={priority} onChange={(e) => { setPriority(e.target.value); setSelected(null); }} data-track="ui.admin.access_requests.priority_filter">
+            <option value="">{t('progressiveAccess.admin.all', { ns: NS })}</option>
+            {['urgent', 'high', 'standard', 'waiting'].map((level) => <option key={level} value={level}>{t(`progressiveAccess.admin.triage.priority.${level}`, { ns: NS })}</option>)}
+          </select>
+        </label>
+        <label className="text-sm text-gray-700 dark:text-gray-200">
+          {t('progressiveAccess.admin.sortLabel', { ns: NS })}
+          <select className={`${selectCls} block`} value={queueSort} onChange={(e) => { setQueueSort(e.target.value); setSelected(null); }} data-track="ui.admin.access_requests.queue_sort">
+            <option value="oldest">{t('progressiveAccess.admin.sortOldest', { ns: NS })}</option>
+            <option value="priority">{t('progressiveAccess.admin.sortPriority', { ns: NS })}</option>
           </select>
         </label>
       </div>
@@ -3856,6 +3887,11 @@ export default function AccessRequestsQueue() {
                 {trackerExceptions.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.tracker.open', { ns: NS })}</p>
+                    {provTracker.exceptionsTruncated && (
+                      <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                        {t('progressiveAccess.admin.provisioning.tracker.exceptionsTruncated', { ns: NS, shown: provTracker.exceptions.length, total: provTracker.exceptionsTotal })}
+                      </p>
+                    )}
                     <ul className="mt-1 space-y-1">
                       {trackerExceptions.map((ex) => (
                         <li key={ex.id}>
@@ -3874,6 +3910,11 @@ export default function AccessRequestsQueue() {
                 {trackerStalled.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.tracker.stalled', { ns: NS })}</p>
+                    {provTracker.stalledTruncated && (
+                      <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                        {t('progressiveAccess.admin.provisioning.tracker.stalledTruncated', { ns: NS, shown: provTracker.stalled.length, total: provTracker.stalledTotal })}
+                      </p>
+                    )}
                     <ul className="mt-1 space-y-1">
                       {trackerStalled.map((r) => (
                         <li key={r.id}>
