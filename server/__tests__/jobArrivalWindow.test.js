@@ -30,6 +30,9 @@ function script({ status = 'accepted', startOffsetH = -0.5, endOffsetH = 1.5 } =
     if (/FROM jobs WHERE id = \$1 AND assigned_helper_id/.test(sql)) {
       return { rows: [{ id: 'job-1', client_id: 'client-1', assigned_helper_id: 'helper-1', status, arrived_at: null }] };
     }
+    if (/FROM jobs WHERE id = \$1 AND deleted_at IS NULL/.test(sql)) {
+      return { rows: [{ id: 'job-1', client_id: 'client-1', assigned_helper_id: 'helper-1', status, attendance_confirmed_at: null }] };
+    }
     if (/AS start_at/.test(sql)) {
       return { rows: [{
         start_at: startOffsetH == null ? null : new Date(now.getTime() + startOffsetH * HOUR),
@@ -100,4 +103,13 @@ test('a job with no schedule keeps the unbounded behavior', async () => {
   await jobController.markJobArrived(req(), r, next);
   expect(next).not.toHaveBeenCalled();
   expect(r.body.arrival).toMatchObject({ late: false, scheduled_start: null });
+});
+
+test('G4R2-B3: attendance after the scheduled window ends refuses like arrival', async () => {
+  script({ startOffsetH: -5, endOffsetH: -3 });
+  const r = res(); const next = jest.fn();
+  await jobController.confirmJobAttendance(req(), r, next);
+  expect(next).toHaveBeenCalledTimes(1);
+  expect(next.mock.calls[0][0]).toMatchObject({ statusCode: 409, code: 'attendance_window_passed' });
+  expect(r.json).not.toHaveBeenCalled();
 });

@@ -405,6 +405,70 @@ const T = {
       ar: 'تم توقيع الشروط المقترحة وانتهت مهلة الرد دون تغييرات. الاتفاقية نشطة الآن.',
     },
   },
+  work_agreement_change_order_proposed: {
+    title: {
+      en: 'Change order proposed',
+      es: 'Orden de cambio propuesta',
+      fr: 'Avenant proposé',
+      ht: 'Yo pwopoze yon chanjman',
+      ar: 'تم اقتراح أمر تغيير',
+    },
+    body: {
+      en: 'The other party proposed a change order on your work agreement. Review and decide it.',
+      es: 'La otra parte propuso una orden de cambio en tu acuerdo de trabajo. Revísala y decide.',
+      fr: "L'autre partie a proposé un avenant à votre accord de travail. Examinez-le et décidez.",
+      ht: 'Lòt pati a pwopoze yon chanjman nan akò travay ou. Revize l epi deside.',
+      ar: 'اقترح الطرف الآخر أمر تغيير في اتفاقية عملك. راجعه واتخذ قرارك.',
+    },
+  },
+  work_agreement_change_order_decided: {
+    title: {
+      en: 'Change order decided',
+      es: 'Orden de cambio decidida',
+      fr: 'Avenant décidé',
+      ht: 'Yo deside sou chanjman an',
+      ar: 'تم البت في أمر التغيير',
+    },
+    body: {
+      en: 'The other party decided the change order on your work agreement. Open the agreement to see the outcome.',
+      es: 'La otra parte decidió la orden de cambio de tu acuerdo de trabajo. Abre el acuerdo para ver el resultado.',
+      fr: "L'autre partie a décidé de l'avenant à votre accord de travail. Ouvrez l'accord pour voir le résultat.",
+      ht: 'Lòt pati a deside sou chanjman nan akò travay ou. Louvri akò a pou w wè rezilta a.',
+      ar: 'بت الطرف الآخر في أمر تغيير اتفاقية عملك. افتح الاتفاقية لترى النتيجة.',
+    },
+  },
+  helper_portfolio_permission_requested: {
+    title: {
+      en: 'Portfolio permission requested',
+      es: 'Permiso de portafolio solicitado',
+      fr: 'Autorisation de portfolio demandée',
+      ht: 'Yo mande pèmisyon pou pòtfolyo',
+      ar: 'تم طلب إذن المحفظة',
+    },
+    body: {
+      en: 'Your helper asked to show a photo from your job in their portfolio. Review and decide.',
+      es: 'Tu ayudante pidió mostrar una foto de tu trabajo en su portafolio. Revisa y decide.',
+      fr: 'Votre prestataire demande à montrer une photo de votre mission dans son portfolio. Examinez et décidez.',
+      ht: 'Èd ou a mande pou l montre yon foto travay ou nan pòtfolyo li. Revize epi deside.',
+      ar: 'طلب مساعدك عرض صورة من مهمتك في محفظته. راجع واتخذ قرارك.',
+    },
+  },
+  helper_portfolio_permission_decided: {
+    title: {
+      en: 'Portfolio permission decided',
+      es: 'Permiso de portafolio decidido',
+      fr: 'Autorisation de portfolio décidée',
+      ht: 'Yo deside sou pèmisyon pòtfolyo a',
+      ar: 'تم البت في إذن المحفظة',
+    },
+    body: {
+      en: 'A portfolio permission request on your job was decided. Open the job to see the outcome.',
+      es: 'Se decidió una solicitud de permiso de portafolio en tu trabajo. Abre el trabajo para ver el resultado.',
+      fr: "Une demande d'autorisation de portfolio sur votre mission a été décidée. Ouvrez la mission pour voir le résultat.",
+      ht: 'Yo deside sou yon demann pèmisyon pòtfolyo sou travay ou. Louvri travay la pou w wè rezilta a.',
+      ar: 'تم البت في طلب إذن محفظة على مهمتك. افتح المهمة لترى النتيجة.',
+    },
+  },
   bid_received: {
     title: {
       en: 'New bid on your job',

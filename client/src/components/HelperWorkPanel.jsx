@@ -86,7 +86,7 @@ function WorkRecord({ jobId, epoch }) {
     {error && <div role="alert"><p>{key(error)}</p><button type="button" onClick={load} data-track="ui.5a31efa0b3.2">{key('reload')}</button><p>{key('reloadWarning')}</p></div>}
     <p role="status" aria-live="polite">{notice ? key(notice) : ''}</p>
     {state.writable && <fieldset disabled={busy}>
-      <legend>{key('privateTitle')}</legend><p>{key('privateHelp')}</p>
+      <legend>{key('privateTitle')}</legend><p>{key('privateHelp')}</p><p role="note">{key('checklistAdvisory')}</p>
       <ul>{draft.checklist.map((row, index) => <li key={index}>
         <label><input type="checkbox" checked={row.done} onChange={event => setDraft(value => ({ ...value, checklist: value.checklist.map((entry, i) => i === index ? { ...entry, done: event.target.checked } : entry) }))} data-track="ui.5a31efa0b3.3" />{row.label}</label>
         <button type="button" aria-label={`${key('remove')}: ${row.label}`} onClick={() => setDraft(value => ({ ...value, checklist: value.checklist.filter((_, i) => i !== index) }))} data-track="ui.5a31efa0b3.4">{key('remove')}</button>

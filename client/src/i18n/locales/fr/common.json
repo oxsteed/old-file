@@ -2628,7 +2628,8 @@
       "scheduleTime": "Heure (facultatif)",
       "requirements": "Exigences",
       "requiredSkills": "Compétences requises",
-      "other": "Autres détails"
+      "other": "Autres détails",
+      "assignedHelper": "Prestataire assigné"
     },
     "sources": {
       "owner": "Modification du client",

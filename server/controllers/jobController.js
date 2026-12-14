@@ -695,6 +695,19 @@ exports.getJob = async (req, res, next) => {
     }
     const result = serializeJob(job, { role });
     result.can_message_job = canMessage;
+    // G4R2-B6: the other party needs the pending self-report to confirm
+    // or reject it; party-only, absent when none is pending.
+    if (role === 'owner' || role === 'helper' || role === 'admin') {
+      try {
+        const { rows: reportRows } = await pool.query(
+          `SELECT id AS report_id, reporter_id, subject_id, reason, created_at
+             FROM job_no_show_reports
+            WHERE job_id = $1 AND status = 'pending'
+            ORDER BY created_at DESC LIMIT 1`, [id]);
+        result.no_show_pending_report = reportRows[0]
+          ? { ...reportRows[0], status: 'pending' } : null;
+      } catch { result.no_show_pending_report = null; }
+    }
     if (role === 'owner' || role === 'admin') {
       const etag = jobEtag(job);
       if (etag) res.set('ETag', etag);
@@ -1659,9 +1672,19 @@ exports.confirmJobAttendance = async (req, res, next) => {
     // D-1855 (G5-R14): the scheduled-start window, mirroring arrival
     // (jobStartGuard, 2 hours before start). A job with no schedule at
     // all keeps the previous behavior (no time check).
-    const { start_at: startAt, now_at: nowAt } = await jobStartGuard(id);
+    const { start_at: startAt, end_at: endAt, now_at: nowAt } = await jobStartGuard(id);
     if (startAt && new Date(startAt).getTime() - ARRIVAL_EARLY_WINDOW_MS > new Date(nowAt || Date.now()).getTime()) {
       throw new AppError('Attendance can be confirmed from 2 hours before the scheduled start', 409, 'attendance_too_early', { scheduled_start: new Date(startAt).toISOString() });
+    }
+    // G4R2-B3 (D-2138): attendance is late-bound like arrival. Without
+    // this, a self-attested stamp after the scheduled window ended
+    // permanently blocked a customer no-show, bypassing the arrival
+    // late bound. No schedule keeps the previous unbounded behavior.
+    if (endAt && new Date(nowAt || Date.now()).getTime() > new Date(endAt).getTime()) {
+      throw new AppError('Attendance can no longer be confirmed after the scheduled window ends', 409, 'attendance_window_passed', {
+        scheduled_start: startAt ? new Date(startAt).toISOString() : null,
+        scheduled_end: new Date(endAt).toISOString(),
+      });
     }
     let result;
     try {
@@ -1731,16 +1754,45 @@ exports.markJobNoShow = async (req, res, next) => {
     if (!reason) {
       throw new AppError('A reason is required to mark a no-show', 400, 'validation_failed');
     }
+    // G4R2-B6 (D-2139): who no-showed is distinct from the reporter.
+    // who_no_showed: 'other' (default, terminal) or 'self' (pending
+    // report the other party confirms); subject_id is also accepted.
+    const who = req.body?.who_no_showed;
+    if (who != null && !['self', 'other'].includes(who)) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { who_no_showed: 'self or other' });
+    }
     const { markNoShow } = require('../services/jobNoShowService');
     const result = await markNoShow({
       jobId: id,
       reporterId: req.user.id,
       reason,
+      subjectId: who === 'self' ? req.user.id : (req.body?.subject_id || null),
       startGuard: async () => {
         const { start_at: startAt, now_at: nowAt } = await jobStartGuard(id);
         return { startAt, nowAt };
       },
     });
+    if (result.pending) {
+      // Self-report: nothing closed, no money moved. The other party
+      // is asked to confirm via POST /jobs/:id/no-show/confirm.
+      const { rows: [jobRow] } = await pool.query(
+        'SELECT client_id, assigned_helper_id FROM jobs WHERE id = $1', [id]);
+      const otherPartyId = jobRow
+        ? (String(jobRow.client_id) === String(req.user.id) ? jobRow.assigned_helper_id : jobRow.client_id)
+        : null;
+      if (otherPartyId) {
+        await sendNotification({
+          userId: otherPartyId,
+          type: 'job_no_show_confirmation_requested',
+          data: { job_id: id, report_id: result.report_id, reason },
+          action_url: `/jobs/${id}`,
+          idempotencyKey: `job-no-show-confirm:${result.report_id}`,
+        }).catch((notifErr) => logger.warn('Failed to send job no-show confirmation request', {
+          jobId: id, error: notifErr.message,
+        }));
+      }
+      return res.status(202).json({ message: 'No-show report pending confirmation', no_show_report: result });
+    }
     const isClient = String(result.client_id) === String(req.user.id);
     const otherPartyId = isClient ? result.assigned_helper_id : result.client_id;
     if (otherPartyId) {
@@ -1753,6 +1805,32 @@ exports.markJobNoShow = async (req, res, next) => {
       }).catch((notifErr) => logger.warn('Failed to send job no-show notification', {
         jobId: result.id, error: notifErr.message,
       }));
+    }
+    res.json({ message: 'No-show recorded', job: serializeJob(result, { user: req.user }) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// G4R2-B6 (D-2139): the other party confirms or rejects a pending
+// self-reported no-show. Confirm closes the job with the usual funds
+// disposition (held money returns to the customer).
+exports.confirmJobNoShow = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { confirmNoShowReport } = require('../services/jobNoShowService');
+    const result = await confirmNoShowReport({
+      jobId: id,
+      confirmerId: req.user.id,
+      reportId: req.body?.report_id || null,
+      action: req.body?.action || 'confirm',
+      startGuard: async () => {
+        const { start_at: startAt, now_at: nowAt } = await jobStartGuard(id);
+        return { startAt, nowAt };
+      },
+    });
+    if (result.status === 'no_show_report_rejected') {
+      return res.json({ message: 'No-show report rejected', no_show_report: result });
     }
     res.json({ message: 'No-show recorded', job: serializeJob(result, { user: req.user }) });
   } catch (err) {

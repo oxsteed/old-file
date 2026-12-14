@@ -31,6 +31,7 @@ export default function JobHandback({ jobId, onDone }) {
   return <section className="jdp-secondary-action" aria-labelledby={`job-handback-${jobId}`}>
     <h3 id={`job-handback-${jobId}`}>{c('title')}</h3>
     <p>{c('hint')}</p>
+    <p>{c('supportPath')} <a href={`#helper-job-support-${jobId}`} data-track="ui.485ac1f9a7.1">{c('supportCta')}</a></p>
     {!open && <button type="button" className="jdp-btn-ghost" onClick={() => setOpen(true)} data-track="ui.helperG4.handback.open">{c('open')}</button>}
     {open && <div role="group" aria-label={c('open')}>
       <label>{c('reason')} <select value={reason} onChange={(e) => setReason(e.target.value)}>

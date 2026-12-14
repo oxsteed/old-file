@@ -90,8 +90,11 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
     location.zip,
   ]);
 
+  // G4R2-A2: an unset radius is unknown, not 10 miles. No circle and
+  // no serves-up-to line until the helper records one.
   const radiusMiles = useMemo(
-    () => Math.max(1, Number(location.serviceRadius) || 10),
+    () => (location.serviceRadius != null && Number(location.serviceRadius) > 0
+      ? Number(location.serviceRadius) : null),
     [location.serviceRadius],
   );
 
@@ -182,7 +185,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
             </div>
           </div>
 
-          <div className="flex items-start gap-3">
+          {radiusMiles != null && (<div className="flex items-start gap-3">
             <Navigation className="w-4 h-4 text-brand-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
             <div>
               <p className="text-sm text-white font-medium">
@@ -193,7 +196,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
               </p>
               <p className="text-xs text-gray-500 mt-0.5">{t('helperProfile.location.serviceRadiusNote')}</p>
             </div>
-          </div>
+          </div>)}
 
           {location.servesRemotely && (
             <div className="flex items-start gap-3">

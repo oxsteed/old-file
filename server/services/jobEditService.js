@@ -370,8 +370,31 @@ async function listJobRevisions({ jobId, viewer, limit = 50, before = null }) {
       LIMIT $2`,
     params
   );
+  // G4-14: assigned-helper changes store raw UUIDs; resolve them to
+  // display names so history never shows an identifier. Names only,
+  // and only for helpers named in this page of revisions.
+  const helperIds = new Set();
+  for (const r of rows) {
+    const changes = typeof r.changes === 'string' ? JSON.parse(r.changes || '{}') : (r.changes || {});
+    for (const side of ['from', 'to']) {
+      const v = changes.assigned_helper_id?.[side];
+      if (v && /^[0-9a-f-]{36}$/i.test(String(v))) helperIds.add(String(v));
+    }
+  }
+  const helperNames = {};
+  if (helperIds.size) {
+    const { rows: people } = await pool.query(
+      'SELECT id, first_name, last_name FROM users WHERE id = ANY($1::uuid[])',
+      [[...helperIds]],
+    );
+    for (const person of people) {
+      const name = [person.first_name, person.last_name].filter(Boolean).join(' ').trim();
+      if (name) helperNames[String(person.id)] = name;
+    }
+  }
   const revisions = rows.map((r) => {
     const base = filterRevisionForViewer(r, role);
+    if (Object.keys(helperNames).length) base.change_display_names = helperNames;
     if (role !== 'admin') delete base.snapshot;
     if (role !== 'admin') delete base.actor_id;
     // Support notes are internal; bidders only see what changed.

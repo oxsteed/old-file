@@ -5,6 +5,19 @@ const access = require('./access/accessService');
 const crypto = require('crypto');
 const storage = require('../utils/storage');
 const AppError = require('../utils/appError');
+const logger = require('../utils/logger');
+const { sendNotification } = require('./notificationService');
+// G4-8: the other party hears about a request and its decision.
+// Best effort after commit; the request row is the record.
+async function notifyPortfolio(userId, type, row, key) {
+  if (!userId) return;
+  await sendNotification({
+    userId, type,
+    data: { job_id: row.job_id, portfolio_request_id: row.id, status: row.status },
+    action_url: `/jobs/${row.job_id}`,
+    idempotencyKey: key,
+  }).catch((err) => logger.warn('portfolio notification failed', { requestId: row.id, error: err.message }));
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (status, code) => { throw new AppError(code, status, code); };
 async function jobFor(db, jobId, userId, write = false) {
@@ -39,14 +52,14 @@ async function create(jobId, userId, body) {
   const key = body.storage_key;
   const prefix = `portfolio-private/${userId}/${jobId}/`;
   if (typeof key !== 'string' || !key.startsWith(prefix) || !/^[a-zA-Z0-9_.-]+\.jpg$/.test(key.slice(prefix.length)) || key.length > 500) fail(400, 'validation_failed');
-  return withTransaction(pool, async db => {
+  const created = await withTransaction(pool, async db => {
     const { job, owner } = await jobFor(db, jobId, userId, true);
     if (owner) fail(403, 'access_required');
     if (!['completed', 'closed'].includes(job.status)) fail(409, 'work_not_complete');
     const { rows: [prior] } = await db.query('SELECT * FROM helper_portfolio_requests WHERE helper_id=$1 AND request_id=$2', [userId, body.requestId]);
     if (prior) {
       if (prior.job_id !== jobId || prior.storage_key !== key || prior.caption !== body.caption.trim()) fail(409, 'idempotency_conflict');
-      return prior;
+      return { row: prior, isNew: false };
     }
     const { rows: [count] } = await db.query('SELECT COUNT(*)::int AS n FROM helper_portfolio_requests WHERE job_id=$1', [jobId]);
     if (count.n >= 20) fail(409, 'request_limit');
@@ -57,8 +70,12 @@ async function create(jobId, userId, body) {
     const url = `/api/helpers/portfolio/${requestId}/image`;
     const { rows: [row] } = await db.query(`INSERT INTO helper_portfolio_requests(id,job_id,helper_id,customer_id,media_url,caption,request_id,storage_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`, [requestId, jobId, userId, job.client_id, url, body.caption.trim(), body.requestId, key]);
     await db.query("INSERT INTO helper_portfolio_events(request_id,actor_id,status) VALUES($1,$2,'pending')", [row.id, userId]);
-    return row;
+    return { row, isNew: true };
   }, 'portfolio_request_create');
+  if (created.isNew) {
+    await notifyPortfolio(created.row.customer_id, 'helper_portfolio_permission_requested', created.row, `portfolio-requested:${created.row.id}`);
+  }
+  return created.row;
 }
 async function image(requestId, userId = null, jobId = null) {
   if (!UUID.test(requestId || '')) fail(404, 'not_found');
@@ -77,7 +94,7 @@ async function image(requestId, userId = null, jobId = null) {
 }
 async function decide(jobId, requestId, userId, body) {
   if (!UUID.test(requestId || '') || !Number.isInteger(body?.expectedVersion) || !['approved','declined','revoked','withdrawn'].includes(body.status)) fail(400, 'validation_failed');
-  return withTransaction(pool, async db => {
+  const decided = await withTransaction(pool, async db => {
     const { owner } = await jobFor(db, jobId, userId, true);
     const { rows: [row] } = await db.query('SELECT * FROM helper_portfolio_requests WHERE id=$1 AND job_id=$2 FOR UPDATE', [requestId, jobId]);
     if (!row || (!owner && String(row.helper_id) !== String(userId))) fail(404, 'not_found');
@@ -97,5 +114,8 @@ async function decide(jobId, requestId, userId, body) {
     await db.query('INSERT INTO helper_portfolio_events(request_id,actor_id,status) VALUES($1,$2,$3)', [row.id, userId, body.status]);
     return updated;
   }, 'portfolio_request_decide');
+  const otherId = String(decided.helper_id) === String(userId) ? decided.customer_id : decided.helper_id;
+  await notifyPortfolio(otherId, 'helper_portfolio_permission_decided', decided, `portfolio-decided:${decided.id}:${decided.version}`);
+  return decided;
 }
 module.exports = { list, create, decide, upload, image };

@@ -6,7 +6,6 @@ const { verifyPaymentRequestBusiness } = require('../services/paymentRequestBusi
 const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
 const slotEngine = require('../services/bookingSlotEngine');
 const mainAppContracts = require('../models/mainAppContractsModel');
-const { derivedPayoutStatusSql } = require('../services/jobPayoutState');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
@@ -1751,7 +1750,12 @@ exports.getTransactionHistory = async (req, res, next) => {
         totalInCents,
         totalOutCents,
         netCents: totalInCents - totalOutCents,
-        currencyCode: transactions[0]?.currencyCode || 'USD',
+        // Honest currency (G4R2-B5): the single transaction currency, or
+        // null when there are none or they mix; never an invented USD.
+        currencyCode: (() => {
+          const codes = [...new Set(transactions.map((t) => t.currencyCode).filter(Boolean))];
+          return codes.length === 1 ? codes[0] : null;
+        })(),
       },
       transactions,
     });
@@ -1763,32 +1767,15 @@ exports.getTransactionHistory = async (req, res, next) => {
 exports.getPayoutSummary = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const [jobsResult, requestsResult] = await Promise.all([
-      pool.query(
-        `WITH request_totals AS (
-           SELECT COALESCE(SUM(amount_cents) FILTER (WHERE status IN ('pending', 'processing')), 0)::bigint AS requested_cents
-             FROM main_app_payout_requests
-            WHERE user_id = $1
-         )
-         SELECT
-            GREATEST(
-              COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} = 'earned' THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint
-              - (SELECT requested_cents FROM request_totals),
-              0
-            )::bigint AS available_cents,
-            COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} IN ('pending', 'processing') THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint AS pending_cents,
-            COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} = 'paid' THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint AS paid_cents,
-            (SELECT requested_cents FROM request_totals) AS requested_cents,
-            MAX(j.currency_code) AS currency_code
-           FROM jobs j
-          WHERE j.assigned_helper_id = $1
-            AND j.status = 'completed'
-            AND j.deleted_at IS NULL`,
-        [userId]
-      ),
+    // G4R2-B1: per-currency balances from the shared derivation; the
+    // headline summary is the currency with the most available (its
+    // amounts only, never a cross-currency sum under MAX(currency)).
+    const [balances, requestsResult] = await Promise.all([
+      mainAppContracts.getPayoutBalancesByCurrency(userId),
       pool.query(
         `SELECT id, amount_cents, currency_code, payout_method, status, note,
-                external_payout_id, ledger_entry_id, requested_at, processed_at, cancelled_at
+                external_payout_id, ledger_entry_id, requested_at, processed_at,
+                cancelled_at, idempotency_key
            FROM main_app_payout_requests
           WHERE user_id = $1
           ORDER BY requested_at DESC
@@ -1796,18 +1783,25 @@ exports.getPayoutSummary = async (req, res, next) => {
         [userId]
       ),
     ]);
-
-    const row = jobsResult.rows[0] || {};
+    const serializeBalance = (row) => ({
+      currencyCode: row.currency_code || null,
+      availableCents: Number(row.available_cents || 0),
+      pendingCents: Number(row.job_pending_cents || 0) + Number(row.requested_cents || 0),
+      paidCents: Number(row.paid_cents || 0),
+      requestedCents: Number(row.requested_cents || 0),
+    });
+    const primary = balances[0] ? serializeBalance(balances[0]) : {
+      currencyCode: null, availableCents: 0, pendingCents: 0, paidCents: 0,
+      requestedCents: 0,
+    };
     res.json({
       contract: { version: 'main-payouts-v1', generatedAt: new Date().toISOString(), dataSource: 'production' },
       summary: {
-        availableCents: Number(row.available_cents || 0),
-        pendingCents: Number(row.pending_cents || 0) + Number(row.requested_cents || 0),
-        paidCents: Number(row.paid_cents || 0),
-        currencyCode: row.currency_code ? normalizeCurrency(row.currency_code) : null,
+        ...primary,
         minimumWithdrawalCents: mainAppContracts.PAYOUT_MINIMUM_CENTS,
         payoutCompletionRequiresExternalSettlement: true,
       },
+      balances: balances.map(serializeBalance),
       requests: requestsResult.rows.map(mainAppContracts.serializePayoutRequest),
     });
   } catch (err) {
@@ -1831,43 +1825,38 @@ exports.requestPayout = async (req, res, next) => {
       return res.status(400).json({ error: { code: 'validation_failed', fields: errors } });
     }
 
-    const balances = await mainAppContracts.getPayoutBalances(req.user.id);
-    const availableCents = Number(balances.available_cents || 0);
-    if (amountCents > availableCents) {
-      // G4R-B1 fail closed: earnings already settled by Stripe, Credit or
-      // a confirmed offline payment are paid, never withdrawable again.
-      return res.status(409).json({
-        error: {
-          code: 'insufficient_withdrawable_balance',
-          message: 'Requested amount exceeds the currently withdrawable completed-job balance. Earnings already settled through a payment rail are paid out and cannot be withdrawn again.',
-          availableCents,
-          settledCents: Number(balances.paid_cents || 0),
-          pendingCents: Number(balances.job_pending_cents || 0),
-        },
-      });
-    }
-    const requestCurrency = req.body.currencyCode || req.body.currency_code || balances.currency_code || null;
-    if (!requestCurrency) {
-      return res.status(409).json({
-        error: {
-          code: 'payout_currency_unknown',
-          message: 'No earnings currency is recorded for this account, so a payout request cannot be recorded.',
-          availableCents,
-        },
-      });
-    }
-
-    const request = await mainAppContracts.createPayoutRequest({
+    // G4R2-B1 guard leg: balance check and insert are one transaction
+    // under a per-user lock, scoped to the request currency, with
+    // idempotent replay. Earnings already settled through a rail are
+    // paid and cannot be withdrawn again; a currency the helper never
+    // earned in is refused, never converted at face value.
+    const result = await mainAppContracts.createPayoutRequestGuarded({
       userId: req.user.id,
       amountCents,
-      currencyCode: requestCurrency,
+      currencyCode: req.body.currencyCode || req.body.currency_code || null,
       payoutMethod,
       note: req.body.note,
       metadata: {
         requestedBy: 'oxsteed-main',
         noFundsMoved: true,
       },
+      idempotencyKey: req.get?.('Idempotency-Key')
+        || req.body.idempotencyKey || req.body.idempotency_key || null,
     });
+    if (result.error) {
+      const { code, ...details } = result.error;
+      const messages = {
+        insufficient_withdrawable_balance: 'Requested amount exceeds the currently withdrawable completed-job balance in this currency. Earnings already settled through a payment rail are paid out and cannot be withdrawn again.',
+        payout_currency_mismatch: 'Payout currency does not match any currency with completed-job earnings.',
+        payout_currency_required: 'Earnings are available in more than one currency; specify the payout currency.',
+        payout_currency_unknown: 'No earnings currency is recorded for this account, so a payout request cannot be recorded.',
+        payout_currency_invalid: 'Payout currency must be a three-letter currency code.',
+        payout_user_not_found: 'Account not found.',
+      };
+      return res.status(code === 'payout_currency_invalid' ? 400 : 409).json({
+        error: { code, message: messages[code] || code, ...details },
+      });
+    }
 
     return res.status(202).json({
       contract: {
@@ -1875,7 +1864,8 @@ exports.requestPayout = async (req, res, next) => {
         generatedAt: new Date().toISOString(),
         moneyMoved: false,
       },
-      request: mainAppContracts.serializePayoutRequest(request),
+      request: mainAppContracts.serializePayoutRequest(result.request),
+      replayed: Boolean(result.replayed),
       message: 'Withdrawal request recorded for review. No payout has been completed yet.',
     });
   } catch (err) {
@@ -2791,18 +2781,7 @@ exports.getBillingHub = async (req, res, next) => {
           LIMIT 1`,
         [userId]
       ),
-      pool.query(
-        `SELECT
-            COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} = 'earned' THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint AS available_cents,
-            COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} IN ('pending', 'processing') THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint AS pending_cents,
-            COALESCE(SUM(CASE WHEN ${derivedPayoutStatusSql('j')} = 'paid' THEN COALESCE(j.helper_payout_cents, j.final_price_cents, j.budget_max_cents, j.budget_min_cents, 0) ELSE 0 END), 0)::bigint AS paid_cents,
-            MAX(j.currency_code) AS currency_code
-           FROM jobs j
-          WHERE j.assigned_helper_id = $1
-            AND j.status = 'completed'
-            AND j.deleted_at IS NULL`,
-        [userId]
-      ),
+      mainAppContracts.getPayoutBalances(userId),
       pool.query(
         `SELECT id, payment_type, payment_identifier, is_active, updated_at
            FROM owner_payment_methods
@@ -2823,7 +2802,7 @@ exports.getBillingHub = async (req, res, next) => {
     ]);
 
     const profile = profileResult.status === 'fulfilled' ? profileResult.value.rows[0] : null;
-    const payout = payoutResult.status === 'fulfilled' ? payoutResult.value.rows[0] : {};
+    const payout = payoutResult.status === 'fulfilled' ? payoutResult.value : {};
     const ownerMethods = ownerMethodsResult.status === 'fulfilled' ? ownerMethodsResult.value.rows : [];
     const payoutMethods = payoutMethodsResult.status === 'fulfilled' ? payoutMethodsResult.value.rows : [];
 
@@ -2849,7 +2828,11 @@ exports.getBillingHub = async (req, res, next) => {
       updatedAt: toIso(method.updated_at),
     }));
 
-    const currencyCode = normalizeCurrency(profile?.preferred_currency || payout?.currency_code);
+    // Honest currency: the primary balance currency, else the stored
+    // preference, else null; never an invented USD (G4R2-B5).
+    const currencyCode = payout?.currency_code
+      || (profile?.preferred_currency
+        ? String(profile.preferred_currency).toUpperCase() : null);
     res.json({
       contract: { version: 'main-billing-v1', generatedAt: new Date().toISOString(), dataSource: 'production' },
       profile: {
@@ -2861,9 +2844,17 @@ exports.getBillingHub = async (req, res, next) => {
       },
       balances: {
         availableCents: Number(payout?.available_cents || 0),
-        pendingCents: Number(payout?.pending_cents || 0),
+        pendingCents: Number(payout?.job_pending_cents || 0)
+          + Number(payout?.requested_cents || 0),
         paidCents: Number(payout?.paid_cents || 0),
         currencyCode,
+        currencies: (payout?.currencies || []).map((row) => ({
+          currencyCode: row.currency_code || null,
+          availableCents: Number(row.available_cents || 0),
+          pendingCents: Number(row.job_pending_cents || 0)
+            + Number(row.requested_cents || 0),
+          paidCents: Number(row.paid_cents || 0),
+        })),
       },
       savedPaymentMethods,
       payoutMethods: payoutMethodRows,

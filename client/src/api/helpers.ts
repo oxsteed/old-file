@@ -17,6 +17,7 @@ export interface HelperDirectoryResponse {
 
 export interface HelperPricingData {
   hourlyRateMin: number | null;
+  rateCurrency: string | null;
   hourlyRateMax: number | null;
   ratePreference: string;
   flatRateAvailable: boolean;

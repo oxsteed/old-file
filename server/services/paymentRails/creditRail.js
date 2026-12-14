@@ -257,12 +257,18 @@ async function capturePayment(client, { job, actorUserId }) {
   });
   const fee = Math.min(finalAmount, Number(job.platform_fee_cents ?? payment.platform_fee_minor) || 0);
   if (fee > 0) await postPlatformFee(client, { job, payment, fee });
-  await client.query(
-    `UPDATE job_credit_payments SET status = 'captured', captured_at = NOW(), platform_fee_minor = $2, updated_at = NOW() WHERE id = $1`,
+  const updated = await client.query(
+    `UPDATE job_credit_payments SET status = 'captured', captured_at = NOW(), platform_fee_minor = $2, updated_at = NOW() WHERE id = $1 AND status = 'held'`,
     [payment.id, fee]
   );
-  // G4R-B1: record the settlement on the job in the same transaction.
-  await markJobPayoutPaid(client, job.id);
+  // G4R-B1 + G4R2-B2: record the settlement on the job in the same
+  // transaction, only on a matched transition where the full hold
+  // captured and the helper net is positive; a partial capture derives
+  // amount-aware with its residual earned.
+  if (updated.rowCount > 0 && finalAmount >= Number(payment.amount_minor)
+    && finalAmount - fee > 0) {
+    await markJobPayoutPaid(client, job.id);
+  }
   logger.info('credit_rail.captured', { jobId: job.id, amount: finalAmount, fee });
   return { capture, amount: finalAmount, fee };
 }

@@ -216,6 +216,9 @@ const NOTIFICATION_TYPES = [
   { type: 'job_completion_requested', group: 'work' },
   { type: 'job_matched', group: 'work' },
   { type: 'job_no_show', group: 'work' },
+  // G4R2-B6 (D-2139): a self-reported no-show asks the other party to
+  // confirm or reject it before anything closes.
+  { type: 'job_no_show_confirmation_requested', group: 'work' },
   { type: 'job_payment_reauth_failed', group: 'work' },
   { type: 'job_payment_reauthorized', group: 'work' },
   { type: 'job_recurring_posted', group: 'work' },
@@ -243,6 +246,10 @@ const NOTIFICATION_TYPES = [
   { type: 'work_agreement_auto_activated', group: 'work' },
   { type: 'work_agreement_proposal_signed', group: 'work' },
   { type: 'work_agreement_signature_requested', group: 'work' },
+  { type: 'work_agreement_change_order_proposed', group: 'work' },
+  { type: 'work_agreement_change_order_decided', group: 'work' },
+  { type: 'helper_portfolio_permission_requested', group: 'work' },
+  { type: 'helper_portfolio_permission_decided', group: 'work' },
   { type: 'affiliate_payout_processed', group: 'payments' },
   { type: 'affiliate_payout_voided', group: 'payments' },
   // Slice 7b (800, D-882): the partner hears when their program closes.

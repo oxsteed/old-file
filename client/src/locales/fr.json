@@ -1320,7 +1320,9 @@
     "railUnknown": "Moyen de paiement non enregistré",
     "statusFailed": "Paiement échoué",
     "statusReversed": "Paiement annulé",
-    "statusCancelled": "Paiement annulé"
+    "statusCancelled": "Paiement annulé",
+    "statementLink": "Télécharger les relevés de revenus",
+    "paymentIssue": "Signaler un problème de paiement pour cette mission"
   },
   "queryBuilder": {
     "title": "Constructeur de requêtes",
@@ -5388,11 +5390,11 @@
     "status": {
       "all": "Tous",
       "pending": "En attente",
-      "confirmed": "Confirmé",
       "completed": "Terminé",
       "cancelled": "Annulé",
       "no-show": "Absent",
-      "unknown": "Inconnu"
+      "unknown": "Inconnu",
+      "confirmed": "Confirmé"
     },
     "weekdays": {
       "sun": "Dim",
@@ -5735,7 +5737,6 @@
       "title": "Zone Dangereuse",
       "subtitle": "Actions irréversibles",
       "deleteAccount": "Supprimer le Compte",
-      "confirmTitle": "Supprimer Votre Compte",
       "confirmDesc": "Cette action ne peut pas être annulée. Toutes vos données seront définitivement supprimées.",
       "yesDelete": "Oui, Supprimer Mon Compte",
       "currentPasswordLabel": "Mot de passe actuel",
@@ -5745,7 +5746,8 @@
       "reauthTotpRequired": "Saisissez le code de votre application d'authentification pour confirmer.",
       "reauthInvalid": "Votre mot de passe ou code de vérification est incorrect.",
       "reauthUnavailable": "Votre compte n'a pas encore de mot de passe. Utilisez « Mot de passe oublié » pour en créer un, puis réessayez.",
-      "impersonationBlocked": "La suppression du compte n'est pas disponible pendant qu'un agent du support consulte votre compte."
+      "impersonationBlocked": "La suppression du compte n'est pas disponible pendant qu'un agent du support consulte votre compte.",
+      "confirmTitle": "Supprimer Votre Compte"
     },
     "tabPaymentPolicies": "Politiques de paiement",
     "accountDeleteHasBalance": "Vous avez encore un solde, une retenue ou un versement en attente. Retirez ou utilisez votre solde restant et attendez la fin des versements en attente avant de supprimer votre compte, ou contactez support@oxsteed.com.",
@@ -13717,7 +13719,8 @@
       "providerBackOnline": "{{name}} est de nouveau en ligne.",
       "connectLiveCta": "Se connecter à {{name}} en direct",
       "connectedLiveToast": "Connecté, votre prochain message ira à {{name}} en direct.",
-      "escalationPanelAria": "Options d’escalade vers le support"
+      "escalationPanelAria": "Options d’escalade vers le support",
+      "rateCurrencyNotRecorded": "Devise non enregistrée pour ce tarif. Confirmez-la avec le prestataire."
     },
     "messenger": {
       "agreementOpenRecords": "Ouvrir l'accord de travail signé de cette mission",
@@ -49184,7 +49187,10 @@
       "methodDeactivated": "Moyen de paiement désactivé.",
       "methodDeleted": "Moyen de paiement supprimé.",
       "actionFailed": "Cette modification de paiement a échoué. Veuillez réessayer."
-    }
+    },
+    "paymentIssueTitle": "Problème de paiement ou relevé",
+    "paymentIssueBody": "Les problèmes de paiement se déclarent sur la mission concernée, pour que le support voie le bon dossier. Choisissez la mission dans vos revenus, ou téléchargez un relevé.",
+    "paymentIssueCta": "Choisir la mission dans vos revenus"
   },
   "jobEdit": {
     "editJob": "Modifier la mission",
@@ -49279,7 +49285,8 @@
       "scheduleTime": "Heure (facultatif)",
       "requirements": "Exigences",
       "requiredSkills": "Compétences requises",
-      "other": "Autres détails"
+      "other": "Autres détails",
+      "assignedHelper": "Prestataire assigné"
     },
     "sources": {
       "owner": "Modification du client",
@@ -51275,7 +51282,8 @@
     "bidReminder": "Rappel de validité de l’offre",
     "bidExpired": "Cette offre a expiré.",
     "bidExpires": "L’offre expire le {{date}}",
-    "reviewChanges": "Vérifier les changements et confirmer à nouveau votre offre"
+    "reviewChanges": "Vérifier les changements et confirmer à nouveau votre offre",
+    "checklistAdvisory": "Cette liste est votre aide-mémoire personnel. Elle ne bloque pas la fin de la mission et le client ne la voit pas."
   },
   "quoteWorkspace": {
     "title": "Devis détaillés",
@@ -51394,10 +51402,11 @@
     "none": "Aucune exigence précisée. Confirmez le périmètre avec le client.",
     "distance": "À environ {{miles}} miles.",
     "distanceUnknown": "Distance inconnue : le travail ou votre zone de service n'a pas de lieu enregistré.",
-    "budgetRange": "Budget : {{min}} $ – {{max}} $.",
-    "budgetFrom": "Budget : à partir de {{min}} $.",
-    "budgetUpTo": "Budget : jusqu'à {{max}} $.",
-    "budgetUnknown": "Aucune fourchette de budget indiquée pour ce travail."
+    "budgetRange": "Budget : {{min}} à {{max}}.",
+    "budgetFrom": "Budget : à partir de {{min}}.",
+    "budgetUpTo": "Budget : jusqu'à {{max}}.",
+    "budgetUnknown": "Aucune fourchette de budget indiquée pour ce travail.",
+    "distanceKm": "À environ {{km}} km."
   },
   "portfolioConsent": {
     "title": "Autorisation de portfolio",
@@ -51677,7 +51686,7 @@
       "available": "Disponible",
       "pending": "En cours",
       "paid": "Versé",
-      "requested": "Demandé",
+      "requested": "Paiement demandé.",
       "processed": "Traité",
       "cancelled": "Annulé",
       "status": {
@@ -51688,7 +51697,21 @@
         "failed": "Échec — contactez l'assistance",
         "cancelled": "Annulé"
       },
-      "settlementNote": "Un versement n'est terminé qu'après règlement par la banque ou le partenaire de paiement."
+      "settlementNote": "Un versement n'est terminé qu'après règlement par la banque ou le partenaire de paiement.",
+      "balancesTitle": "Soldes par devise",
+      "requestTitle": "Demander un paiement",
+      "currency": "Devise",
+      "amount": "Montant",
+      "submit": "Demander le paiement",
+      "submitting": "Demande en cours…",
+      "requestFailed": "La demande de paiement n'a pas pu être enregistrée. Vérifiez le montant et réessayez.",
+      "errorCodes": {
+        "payout_currency_mismatch": "Cette devise ne correspond pas à la devise de vos revenus enregistrés.",
+        "payout_currency_required": "Choisissez la devise de cette demande de paiement.",
+        "payout_currency_unknown": "Aucune devise de revenus n'est enregistrée pour ce compte, la demande de paiement ne peut donc pas être enregistrée.",
+        "payout_currency_invalid": "Cette devise n'est pas reconnue. Choisissez une devise de revenus enregistrée.",
+        "payout_user_not_found": "Votre compte est introuvable pour cette demande de paiement. Reconnectez-vous et réessayez."
+      }
     },
     "breakdown": {
       "show": "Voir le détail",
@@ -51712,7 +51735,9 @@
       "railCredit": "Crédit OxSteed",
       "railStripe": "Paiement par carte",
       "railOffline": "Payé directement",
-      "railUnknown": "Moyen de paiement non enregistré"
+      "railUnknown": "Moyen de paiement non enregistré",
+      "recordedAt": "Enregistré le {{date}}.",
+      "reference": "Référence {{reference}}."
     },
     "jobSupport": {
       "title": "Obtenir de l'aide pour ce travail",
@@ -51789,7 +51814,8 @@
       "availabilityWarning": "Attention : cet horaire entre actuellement en conflit avec les disponibilités du prestataire. La proposition a été envoyée, mais elle ne pourra pas être acceptée sauf si l'horaire se libère.",
       "unavailable": "Le prestataire n'est pas disponible à cet horaire, le nouvel horaire n'a donc pas été accepté. Proposez un autre horaire.",
       "dailyCapacity": "Le prestataire a atteint sa limite quotidienne de réservations pour ce jour, le nouvel horaire n'a donc pas été accepté.",
-      "useAppointment": "Cette mission a maintenant un rendez-vous au calendrier. Déplacez plutôt le rendez-vous."
+      "useAppointment": "Cette mission a maintenant un rendez-vous au calendrier. Déplacez plutôt le rendez-vous.",
+      "openCalendar": "Ouvrez votre calendrier pour la reprogrammer"
     },
     "handback": {
       "title": "Vous ne pouvez pas faire ce travail ?",
@@ -51813,7 +51839,9 @@
         "handback_agreement_signed": "L'accord de travail est signé. Annulez plutôt le travail.",
         "handback_after_start": "L'heure de début est passée. Annulez le travail ou contactez le support.",
         "generic": "Impossible de rendre le travail. Rechargez et réessayez."
-      }
+      },
+      "supportPath": "Si l'argent est déjà capturé sur cette mission, le retour est refusé par conception pour que les fonds ne bougent jamais en silence.",
+      "supportCta": "Demander au support pour cette mission"
     },
     "growth": {
       "title": "Développez votre activité en entreprise",
@@ -51904,6 +51932,28 @@
       "counts": "30 derniers jours : {{last30}} · 90 derniers jours : {{last90}} · Total : {{total}}",
       "empty": "Aucun travail rendu.",
       "failed": "Impossible de charger les travaux rendus."
+    },
+    "errorCodes": {
+      "no_show_too_early": "Vous ne pouvez signaler une absence qu'après le début prévu et un court délai de grâce.",
+      "attendance_window_passed": "La plage prévue est terminée, la présence ne peut donc plus être enregistrée.",
+      "no_show_subject_invalid": "Choisissez qui ne s'est pas présenté, puis réessayez.",
+      "no_show_self_confirm_forbidden": "Vous ne pouvez pas confirmer votre propre signalement d'absence. L'autre partie doit décider.",
+      "no_show_report_not_found": "Ce signalement d'absence est introuvable. Rechargez et réessayez.",
+      "no_show_report_closed": "Ce signalement d'absence est déjà fermé.",
+      "business_capacity_reached": "Cette entreprise est au complet pour cet horaire. Choisissez un autre horaire.",
+      "business_daily_limit": "Cette entreprise a atteint sa limite quotidienne de réservations pour ce jour. Choisissez un autre jour."
+    },
+    "noShow": {
+      "whoLabel": "Qui ne s'est pas présenté ?",
+      "whoOther": "L'autre partie",
+      "whoSelf": "Moi",
+      "pending": "Votre signalement d'absence attend la confirmation de l'autre partie.",
+      "confirmTitle": "Confirmer le signalement d'absence",
+      "confirmBody": "L'autre partie a signalé ne pas s'être présentée. Confirmez ou rejetez ce signalement.",
+      "confirm": "Confirmer l'absence",
+      "reject": "Rejeter le signalement",
+      "confirmed": "Absence confirmée.",
+      "rejected": "Signalement d'absence rejeté."
     }
   },
   "bizG56": {

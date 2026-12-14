@@ -50,7 +50,10 @@ describe('G4R-B1 derived payout state', () => {
     expect(derivePayoutState({ job, creditPayments: [{ status: 'captured' }] })).toBe('paid');
   });
   test('released platform hold and direct capture are paid', () => {
-    expect(derivePayoutState({ job, payments: [{ status: 'captured', charge_model: 'platform_hold', payment_hold_status: 'released' }] })).toBe('paid');
+    // G4R2-B2: a platform hold settles only with a recorded transfer;
+    // the webhook released markers alone derive pending.
+    expect(derivePayoutState({ job, payments: [{ status: 'captured', charge_model: 'platform_hold', payment_hold_status: 'released', stripe_transfer_id: 'tr_1' }] })).toBe('paid');
+    expect(derivePayoutState({ job, payments: [{ status: 'captured', charge_model: 'platform_hold', payment_hold_status: 'released' }] })).toBe('pending');
     expect(derivePayoutState({ job, payments: [{ status: 'captured', charge_model: 'direct' }] })).toBe('paid');
   });
   test('captured platform hold not yet released is pending, not available', () => {
@@ -91,26 +94,36 @@ describe('G4R-B1 derived payout state', () => {
     expect(sql).not.toMatch(/payout_status IN \('earned', 'not_ready'\)/);
     expect(sql).not.toMatch(/'USD'/);
   });
+  // G4R2-B1: guarded creation runs BEGIN, advisory lock, user row lock,
+  // then the per-currency balance read inside the transaction.
+  function queueGuardedBalances(row) {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [] }) // advisory lock
+      .mockResolvedValueOnce({ rows: [{ id: HELPER }] }) // user FOR UPDATE
+      .mockResolvedValueOnce({ rows: row ? [row] : [] }) // balances
+      .mockResolvedValueOnce({ rows: [] }); // ROLLBACK / COMMIT
+  }
   test('payout request against settled earnings fails closed with settled amount', async () => {
-    mockQuery.mockResolvedValueOnce({ rows: [{ earned_cents: 0, job_pending_cents: 0, paid_cents: 20000, requested_cents: 0, available_cents: 0, currency_code: 'EUR' }] });
+    queueGuardedBalances({ earned_cents: 0, job_pending_cents: 0, paid_cents: 20000, requested_cents: 0, available_cents: 0, currency_code: 'EUR' });
     const res = mockResponse(); const next = jest.fn();
     await ctrl.requestPayout({ user: { id: HELPER }, body: { amountCents: 12500, payoutMethod: 'bank_transfer' } }, res, next);
     expect(res.status).toHaveBeenCalledWith(409);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       error: expect.objectContaining({ code: 'insufficient_withdrawable_balance', settledCents: 20000 }),
     }));
-    expect(mockQuery).toHaveBeenCalledTimes(1); // no request row inserted
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO main_app_payout_requests/.test(sql))).toBe(false);
     expect(next).not.toHaveBeenCalled();
   });
   test('payout request never invents a USD currency', async () => {
-    mockQuery.mockResolvedValueOnce({ rows: [{ earned_cents: 20000, job_pending_cents: 0, paid_cents: 0, requested_cents: 0, available_cents: 20000, currency_code: null }] });
+    queueGuardedBalances({ earned_cents: 20000, job_pending_cents: 0, paid_cents: 0, requested_cents: 0, available_cents: 20000, currency_code: null });
     const res = mockResponse(); const next = jest.fn();
     await ctrl.requestPayout({ user: { id: HELPER }, body: { amountCents: 12500, payoutMethod: 'bank_transfer' } }, res, next);
     expect(res.status).toHaveBeenCalledWith(409);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       error: expect.objectContaining({ code: 'payout_currency_unknown' }),
     }));
-    expect(mockQuery).toHaveBeenCalledTimes(1);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO main_app_payout_requests/.test(sql))).toBe(false);
   });
 });
 

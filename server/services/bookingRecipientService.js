@@ -479,7 +479,7 @@ async function sendVisitReminders() {
       const token = emailRow.link_kind === 'recipient'
         ? booking.recipient_token
         : emailRow.link_kind === 'site_contact' ? booking.status_token : null;
-      if (await isMuted(booking.id, { token, partyRef: row.link_kind })) continue;
+      if (await isMuted(booking.id, { token, partyRef: emailRow.link_kind })) continue;
       try {
         await sendEmail({
           to: emailRow.email,

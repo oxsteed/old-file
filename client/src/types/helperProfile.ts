@@ -118,7 +118,7 @@ export interface LocationInfo {
   city: string;
   state: string;
   zip: string;
-  serviceRadius: number;
+  serviceRadius: number | null;
   radiusUnit: 'miles' | 'km';
   servesRemotely: boolean;
   remoteNote?: string;
