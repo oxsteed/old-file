@@ -733,14 +733,18 @@ function JobDetailContent() {
   // G1-A3: warranty summary from the by-job agreement fetch. Null until
   // the fetch resolves and for viewers who are not a party, so the card
   // below never renders for strangers or on a failed read.
-  const warranty = buildJobWarranty(agreementInfo);
+  const warranty = buildJobWarranty(agreementInfo, job.status);
   const timelineLabels = {
     posted: t('jobDetail.timelinePosted'),
     bidsReceived: t('jobDetail.timelineBidsReceived'),
     accepted: t('jobDetail.timelineAccepted'),
     started: t('jobDetail.timelineStarted'),
+    attendanceConfirmed: t('jobDetail.timelineAttendanceConfirmed'),
     changeOrderProposed: t('jobDetail.timelineChangeOrderProposed'),
     changeOrderApproved: t('jobDetail.timelineChangeOrderApproved'),
+    changeOrderRejected: t('jobDetail.timelineChangeOrderRejected'),
+    rescheduled: t('jobDetail.timelineRescheduled'),
+    disputeOpened: t('jobDetail.timelineDisputeOpened'),
     completionRequested: t('jobDetail.timelineCompletionRequested'),
     noShow: t('jobDetail.timelineNoShow'),
     refundRequested: t('jobDetail.timelineRefundRequested'),

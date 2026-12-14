@@ -135,3 +135,105 @@ describe('G1R3-B5 dead keys and Unicode norm', () => {
     expect(picker).not.toContain('[^a-z0-9]');
   });
 });
+
+describe('G1R3-A1/A2 cancellation modal currency and notice', () => {
+  test('fee renders through shared exponent-aware formatMoney in bid/job currency', () => {
+    const modal = read('client/src/components/JobCancellationConfirmation.jsx');
+    expect(modal).toContain("from '../shared/money.js'");
+    expect(modal).toContain('bid?.currency_code');
+    expect(modal).toContain('job?.currency_code');
+    expect(modal).not.toContain('`$${(cents / 100)');
+    expect(modal).not.toContain('formatCurrency');
+  });
+
+  test('fee correction notice renders only before the corrected schedule', () => {
+    const modal = read('client/src/components/JobCancellationConfirmation.jsx');
+    expect(modal).toContain('correctedSchedule');
+    expect(modal).toMatch(/!correctedSchedule[\s\S]{0,200}feeCorrectionNotice/);
+  });
+
+  test('getJobBids carries the fields the modal needs', () => {
+    const bids = read('server/controllers/bidController.js');
+    const getJobBids = bids.slice(bids.indexOf('exports.getJobBids'), bids.indexOf('exports.getBid'));
+    expect(getJobBids).toContain('b.currency_code');
+    expect(getJobBids).toContain('b.payment_method');
+    expect(getJobBids).toContain('b.cancellation_policy');
+  });
+});
+
+describe('G1R3-A3 MyQuotes status and money', () => {
+  test('status is localized and money is exponent-aware with no USD claim', () => {
+    const page = read('client/src/pages/MyQuotesPage.jsx');
+    expect(page).not.toContain('{r.status}');
+    expect(page).toContain('statusLabel');
+    expect(page).toContain("from '../shared/money.js'");
+    expect(page).not.toContain("'USD'");
+    expect(page).not.toContain('/ 100');
+    for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+      const legacy = JSON.parse(read(`client/src/locales/${lang}.json`));
+      for (const key of ['statusNew', 'statusReviewing', 'statusQuoted', 'statusContacted',
+        'statusAccepted', 'statusScheduled', 'statusEnRoute', 'statusStarted',
+        'statusWaitingCustomer', 'statusCompleted', 'statusClosed', 'statusCancelled',
+        'statusUnknown']) {
+        expect(legacy.myQuotes[key]).toBeTruthy();
+      }
+    }
+  });
+});
+
+describe('G1R3-B3 warranty honesty', () => {
+  test('warranty card data exists only for completed or closed jobs', () => {
+    const source = read('client/src/utils/jobDetailModel.js')
+      .replace(/export (function|const) /g, '$1 ');
+    const model = new Function(`${source}\nreturn { buildJobWarranty };`)();
+    expect(model.buildJobWarranty({ id: null }, 'accepted')).toBeNull();
+    expect(model.buildJobWarranty({ id: 'a1', warrantyMonths: 12 }, 'in_progress')).toBeNull();
+    expect(model.buildJobWarranty({ id: null }, 'completed')).toMatchObject({ source: 'platform_default', months: 6 });
+    expect(model.buildJobWarranty({ id: 'a1', warrantyMonths: 12 }, 'closed')).toMatchObject({ source: 'agreement', months: 12 });
+    const page = read('client/src/pages/JobDetailPage.jsx');
+    expect(page).toContain('buildJobWarranty(agreementInfo, job.status)');
+  });
+});
+
+describe('G1R3-B4 timeline completeness', () => {
+  test('timeline emits attendance, rejected change order, reschedule, dispute', () => {
+    const source = read('client/src/utils/jobDetailModel.js')
+      .replace(/export (function|const) /g, '$1 ');
+    const model = new Function(`${source}\nreturn { buildJobTimeline, JOB_TIMELINE_KEYS };`)();
+    const events = model.buildJobTimeline({
+      created_at: '2026-01-01T00:00:00Z',
+      accepted_at: '2026-01-02T00:00:00Z',
+      attendance_confirmed_at: '2026-01-03T00:00:00Z',
+      started_at: '2026-01-03T01:00:00Z',
+      change_order_rejected_at: '2026-01-04T00:00:00Z',
+      rescheduled_at: '2026-01-05T00:00:00Z',
+      dispute_opened_at: '2026-01-06T00:00:00Z',
+      completed_at: '2026-01-07T00:00:00Z',
+    }, []);
+    expect(events.map((e) => e.key)).toEqual([
+      'posted', 'accepted', 'attendanceConfirmed', 'started',
+      'changeOrderRejected', 'rescheduled', 'disputeOpened', 'completed',
+    ]);
+    for (const key of ['attendanceConfirmed', 'changeOrderRejected', 'rescheduled', 'disputeOpened']) {
+      expect(model.JOB_TIMELINE_KEYS[key]).toBeTruthy();
+    }
+  });
+
+  test('getJob selects the new aggregates and labels exist in five locales', () => {
+    const controller = read('server/controllers/jobController.js');
+    for (const alias of ['change_order_rejected_at', 'dispute_opened_at', 'rescheduled_at']) {
+      expect(controller).toContain(`AS ${alias}`);
+    }
+    const page = read('client/src/pages/JobDetailPage.jsx');
+    for (const key of ['timelineAttendanceConfirmed', 'timelineChangeOrderRejected',
+      'timelineRescheduled', 'timelineDisputeOpened']) {
+      expect(page).toContain(`jobDetail.${key}`);
+      for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+        const legacy = JSON.parse(read(`client/src/locales/${lang}.json`));
+        const common = JSON.parse(read(`client/src/i18n/locales/${lang}/common.json`));
+        expect(legacy.jobDetail[key]).toBeTruthy();
+        expect(common.jobDetail[key]).toBe(legacy.jobDetail[key]);
+      }
+    }
+  });
+});

@@ -19,12 +19,20 @@ import { Calendar, Clock, DollarSign, AlertTriangle, User } from 'lucide-react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { cancellationFeePreview } from '../utils/cancellationFeePreview';
+import { formatMoney, normalizeCurrency, fromMinor } from '../shared/money.js';
 import './JobCancellationConfirmation.css';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function formatCurrency(cents) {
-  return `$${(cents / 100).toFixed(2)}`;
+// G1R3-A1: the fee is denominated in the bid currency (bids must match
+// the job currency), in that currency's minor units. Render it through
+// the shared exponent-aware formatter; never assume dollars or /100.
+// When no currency is known, show the plain amount with no currency
+// claim rather than inventing one.
+function formatFee(minor, currency, locale) {
+  const code = normalizeCurrency(currency);
+  if (!code) return fromMinor(Math.round(minor), null) || '0';
+  return formatMoney(Math.round(minor), code, locale);
 }
 
 function formatDate(dateStr) {
@@ -65,7 +73,7 @@ export default function JobCancellationConfirmation({
   onCancel,     // () => void  — user chose to keep the job
   onConfirm     // (data) => void — cancellation succeeded
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [acknowledged, setAcknowledged]     = useState(false);
   const [loading, setLoading]               = useState(false);
@@ -89,7 +97,7 @@ export default function JobCancellationConfirmation({
   // (10% of budget_max, "always applies") showed a fee the server does
   // not charge. Bid amount first (the server charges on the bid); the
   // job budget is only a fallback when no bid is present.
-  const { feeCents, feePercentage } = cancellationFeePreview({
+  const { feeCents, feePercentage, correctedSchedule } = cancellationFeePreview({
     bidAmountDollars: bid?.amount || job?.budget_max || 0,
     bidAmountCents: bid?.amount_cents,
     feeCapCents: bid?.cancellation_policy?.fee_cap_cents,
@@ -101,6 +109,8 @@ export default function JobCancellationConfirmation({
   const hours         = hoursUntil(job?.scheduled_date);
 
   const activeFee = feeApplies ? feeCents : 0;
+  const feeCurrency = bid?.currency_code || job?.currency_code || job?.currency || null;
+  const feeText = formatFee(activeFee, feeCurrency, i18n.language);
 
   const displayHelper = helperName || t('cancellationConfirm.theHelper', 'the helper');
 
@@ -113,7 +123,7 @@ export default function JobCancellationConfirmation({
         reason: null
       });
       const feeMsg = activeFee > 0
-        ? ` ${t('cancellationConfirm.feeNotice', { fee: formatCurrency(activeFee) }, `A recognition fee of ${formatCurrency(activeFee)} will go to ${displayHelper}.`)}`
+        ? ` ${t('cancellationConfirm.feeNotice', { fee: feeText })}`
         : '';
       toast.success(t('cancellationConfirm.cancelled', 'Job cancelled.') + feeMsg);
       onConfirm(data.data);
@@ -212,7 +222,7 @@ export default function JobCancellationConfirmation({
 
             {activeFee > 0 ? (
               <>
-                <p className="jcc-fee-amount">{formatCurrency(activeFee)}</p>
+                <p className="jcc-fee-amount">{feeText}</p>
                 <p className="jcc-fee-explain">
                   {t('cancellationConfirm.feeExplain', { helper: displayHelper, pct: feePercentage })}
                 </p>
@@ -233,9 +243,14 @@ export default function JobCancellationConfirmation({
                 ✓ {t('cancellationConfirm.feeZeroAdvance')}
               </p>
             ) : null}
-            <p className="jcc-fee-philosophy" role="note">
-              {t('cancellationConfirm.feeCorrectionNotice')}
-            </p>
+            {/* G1R3-A2: the dated correction notice only announces the
+                change before it applies; after the effective date it is
+                stale history on every cancellation. */}
+            {!correctedSchedule && (
+              <p className="jcc-fee-philosophy" role="note">
+                {t('cancellationConfirm.feeCorrectionNotice')}
+              </p>
+            )}
           </div>
         )}
 

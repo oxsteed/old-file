@@ -16,8 +16,8 @@ const JOB = {
 };
 
 test('timeline keys cover the full lifecycle including change orders, no-show, and refunds', () => {
-  assert.deepEqual(Object.keys(JOB_TIMELINE_KEYS), ['posted', 'bidsReceived', 'accepted', 'started', 'changeOrderProposed', 'changeOrderApproved', 'completionRequested', 'noShow', 'refundRequested', 'refundIssued', 'completed', 'cancelled', 'expired']);
-  assert.deepEqual(Object.values(JOB_TIMELINE_KEYS), ['timelinePosted', 'timelineBidsReceived', 'timelineAccepted', 'timelineStarted', 'timelineChangeOrderProposed', 'timelineChangeOrderApproved', 'timelineCompletionRequested', 'timelineNoShow', 'timelineRefundRequested', 'timelineRefundIssued', 'timelineCompleted', 'timelineCancelled', 'postingExpired']);
+  assert.deepEqual(Object.keys(JOB_TIMELINE_KEYS), ['posted', 'bidsReceived', 'accepted', 'started', 'attendanceConfirmed', 'changeOrderProposed', 'changeOrderApproved', 'changeOrderRejected', 'rescheduled', 'disputeOpened', 'completionRequested', 'noShow', 'refundRequested', 'refundIssued', 'completed', 'cancelled', 'expired']);
+  assert.deepEqual(Object.values(JOB_TIMELINE_KEYS), ['timelinePosted', 'timelineBidsReceived', 'timelineAccepted', 'timelineStarted', 'timelineAttendanceConfirmed', 'timelineChangeOrderProposed', 'timelineChangeOrderApproved', 'timelineChangeOrderRejected', 'timelineRescheduled', 'timelineDisputeOpened', 'timelineCompletionRequested', 'timelineNoShow', 'timelineRefundRequested', 'timelineRefundIssued', 'timelineCompleted', 'timelineCancelled', 'postingExpired']);
 });
 
 test('full lifecycle renders chronologically with the earliest bid', () => {

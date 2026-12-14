@@ -118,8 +118,12 @@ export const JOB_TIMELINE_KEYS = Object.freeze({
   // completion_requested_at already rode the payload; no_show_at and
   // the change-order / refund aggregates are party-only serializer
   // fields, so a public viewer simply never receives them.
+  attendanceConfirmed: 'timelineAttendanceConfirmed',
   changeOrderProposed: 'timelineChangeOrderProposed',
   changeOrderApproved: 'timelineChangeOrderApproved',
+  changeOrderRejected: 'timelineChangeOrderRejected',
+  rescheduled: 'timelineRescheduled',
+  disputeOpened: 'timelineDisputeOpened',
   completionRequested: 'timelineCompletionRequested',
   noShow: 'timelineNoShow',
   refundRequested: 'timelineRefundRequested',
@@ -153,9 +157,13 @@ export function buildJobTimeline(job, bids = []) {
     events.push({ key: 'bidsReceived', at: new Date(earliest).toISOString(), ms: earliest, count: bidTimes.length });
   }
   push('accepted', job.accepted_at);
+  push('attendanceConfirmed', job.attendance_confirmed_at);
   push('started', job.started_at);
   push('changeOrderProposed', job.change_order_proposed_at);
   push('changeOrderApproved', job.change_order_approved_at);
+  push('changeOrderRejected', job.change_order_rejected_at);
+  push('rescheduled', job.rescheduled_at);
+  push('disputeOpened', job.dispute_opened_at);
   push('completionRequested', job.completion_requested_at);
   push('noShow', job.no_show_at);
   push('refundRequested', job.refund_requested_at);
@@ -194,8 +202,15 @@ export function acceptedExpiryDaysLeft(job, now = Date.now()) {
 // a party (the endpoint returns hasAgreement:false to non-parties and the
 // page only fetches for owner/assigned helper).
 export const PLATFORM_WARRANTY_MONTHS = 6;
-export function buildJobWarranty(agreementInfo) {
+export function buildJobWarranty(agreementInfo, jobStatus) {
   if (!agreementInfo || typeof agreementInfo !== 'object') return null;
+  // G1R3-B3 (page honesty, decision D-2116): a warranty covers finished
+  // work. Before completion there is nothing to claim against, and with
+  // no signed agreement the card asserted a 6-month platform warranty
+  // no agreement backed. The card therefore exists only once the job
+  // is completed or closed; agreement terms themselves stay readable
+  // on the agreement page before then.
+  if (!['completed', 'closed'].includes(jobStatus)) return null;
   if (agreementInfo.id) {
     const months = Number(agreementInfo.warrantyMonths);
     return {

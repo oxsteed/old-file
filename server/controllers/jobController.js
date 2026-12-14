@@ -616,12 +616,41 @@ exports.getJob = async (req, res, next) => {
         -- G1R2-B2: timeline events the job row alone cannot date. First
         -- change order proposed / first approved, first refund requested
         -- / latest refund executed. Party-only in the serializer.
-        (SELECT MIN(co.created_at) FROM work_agreement_change_orders co
-           JOIN work_agreements wa ON wa.id = co.agreement_id
-          WHERE wa.job_id = j.id) AS change_order_proposed_at,
-        (SELECT MIN(co.decided_at) FROM work_agreement_change_orders co
-           JOIN work_agreements wa ON wa.id = co.agreement_id
-          WHERE wa.job_id = j.id AND co.status = 'approved') AS change_order_approved_at,
+        LEAST(
+          (SELECT MIN(co.created_at) FROM work_agreement_change_orders co
+             JOIN work_agreements wa ON wa.id = co.agreement_id
+            WHERE wa.job_id = j.id),
+          (SELECT MIN(cr.created_at) FROM job_change_requests cr
+            WHERE cr.job_id = j.id)
+        ) AS change_order_proposed_at,
+        LEAST(
+          (SELECT MIN(co.decided_at) FROM work_agreement_change_orders co
+             JOIN work_agreements wa ON wa.id = co.agreement_id
+            WHERE wa.job_id = j.id AND co.status = 'approved'),
+          (SELECT MIN(cr.decided_at) FROM job_change_requests cr
+            WHERE cr.job_id = j.id AND cr.status = 'accepted')
+        ) AS change_order_approved_at,
+        -- G1R3-B4: the timeline events the first aggregates omitted.
+        -- Rejected change orders (both change systems), first dispute
+        -- opened, and first accepted reschedule (job-level proposals
+        -- and appointment-level requests). Party-only in the
+        -- serializer, like the aggregates above.
+        LEAST(
+          (SELECT MIN(co.decided_at) FROM work_agreement_change_orders co
+             JOIN work_agreements wa ON wa.id = co.agreement_id
+            WHERE wa.job_id = j.id AND co.status = 'rejected'),
+          (SELECT MIN(cr.decided_at) FROM job_change_requests cr
+            WHERE cr.job_id = j.id AND cr.status = 'declined')
+        ) AS change_order_rejected_at,
+        (SELECT MIN(COALESCE(d.opened_at, d.created_at)) FROM disputes d
+          WHERE d.job_id = j.id) AS dispute_opened_at,
+        LEAST(
+          (SELECT MIN(rp.decided_at) FROM job_reschedule_proposals rp
+            WHERE rp.job_id = j.id AND rp.status = 'accepted'),
+          (SELECT MIN(arr.responded_at) FROM appointment_reschedule_requests arr
+             JOIN appointments ap ON ap.id = arr.appointment_id
+            WHERE ap.job_id = j.id AND arr.status = 'accepted')
+        ) AS rescheduled_at,
         (SELECT MIN(mma.created_at) FROM money_movement_approvals mma
           WHERE mma.movement_type = 'job_refund'
             AND mma.payload ->> 'jobId' = j.id::text) AS refund_requested_at,

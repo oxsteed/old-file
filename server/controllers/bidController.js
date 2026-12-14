@@ -220,6 +220,7 @@ exports.getJobBids = async (req, res, next) => {
 
     const result = await pool.query(
       `SELECT b.id, b.job_id, b.helper_id, b.amount, b.amount_cents, b.message, b.status,
+              b.currency_code, b.payment_method, b.cancellation_policy,
               b.eta_hours, b.created_at, b.updated_at, b.expires_at,
               b.job_revision, b.needs_reconfirm, b.reconfirm_requested_at, b.reconfirmed_at,
               u.first_name as helper_name, hp.profile_photo_url as helper_avatar,
