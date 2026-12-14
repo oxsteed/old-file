@@ -221,11 +221,11 @@ ddescribe('G17-B21/B22 provisioning attestation gate + tracker totals (real data
       const { rows } = await pool.query(
         `INSERT INTO access_requests
            (applicant_id, capability, subject_type, subject_id, subject_key, status, policy_version,
-            answers, source, return_to, created_at, submitted_at)
+            answers, source, return_to, created_at, submitted_at, assigned_reviewer_id)
          VALUES ($1, $2, 'self', NULL, 'self', $3, 'test-policy-1', '{}'::jsonb, 'in_context', NULL,
-                 NOW() - ($4 || ' days')::interval, NOW() - ($4 || ' days')::interval)
+                 NOW() - ($4 || ' days')::interval, NOW() - ($4 || ' days')::interval, $5)
          RETURNING id`,
-        [applicant, capability, status, String(ageDays)],
+        [applicant, capability, status, String(ageDays), superAdmin],
       );
       return String(rows[0].id);
     }
@@ -234,7 +234,7 @@ ddescribe('G17-B21/B22 provisioning attestation gate + tracker totals (real data
     const waiting = await seedCase('a16-waiting', 'helper.offer_services', 'needs_information', 40);
 
     const filtered = await as(superAdmin).get(
-      '/api/admin/access-requests?status=open&program=helper.offer_services&priority=urgent&limit=100',
+      '/api/admin/access-requests?status=open&program=helper.offer_services&assigned=mine&priority=urgent&limit=100',
     );
     expect(filtered.status).toBe(200);
     const filteredIds = filtered.body.requests.map((r) => String(r.id));
@@ -244,7 +244,7 @@ ddescribe('G17-B21/B22 provisioning attestation gate + tracker totals (real data
     expect(filtered.body.requests.every((r) => r.priority && r.priority.level === 'urgent')).toBe(true);
 
     const sorted = await as(superAdmin).get(
-      '/api/admin/access-requests?status=open&program=helper.offer_services&sort=priority&limit=100',
+      '/api/admin/access-requests?status=open&program=helper.offer_services&assigned=mine&sort=priority&limit=100',
     );
     expect(sorted.status).toBe(200);
     const sortedIds = sorted.body.requests.map((r) => String(r.id));
@@ -254,12 +254,12 @@ ddescribe('G17-B21/B22 provisioning attestation gate + tracker totals (real data
 
     // Priority-sorted paging: page two never repeats page one.
     const page1 = await as(superAdmin).get(
-      '/api/admin/access-requests?status=open&program=helper.offer_services&sort=priority&limit=2',
+      '/api/admin/access-requests?status=open&program=helper.offer_services&assigned=mine&sort=priority&limit=2',
     );
     expect(page1.status).toBe(200);
     if (page1.body.nextCursor) {
       const page2 = await as(superAdmin).get(
-        `/api/admin/access-requests?status=open&program=helper.offer_services&sort=priority&limit=2&after=${encodeURIComponent(page1.body.nextCursor)}`,
+        `/api/admin/access-requests?status=open&program=helper.offer_services&assigned=mine&sort=priority&limit=2&after=${encodeURIComponent(page1.body.nextCursor)}`,
       );
       expect(page2.status).toBe(200);
       const page1Ids = new Set(page1.body.requests.map((r) => String(r.id)));

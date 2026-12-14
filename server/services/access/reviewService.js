@@ -283,7 +283,8 @@ async function listQueue(user, { status = 'submitted', capability = null, progra
       let key = null;
       try { key = JSON.parse(Buffer.from(String(after), 'base64url').toString('utf8')); } catch { key = null; }
       if (!key || !Number.isInteger(key.r) || key.r < 0 || key.r > 4
-        || !(key.a === null || (typeof key.a === 'string' && Number.isFinite(Date.parse(key.a))))
+        || !(key.a === null || (typeof key.a === 'string'
+          && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}(:?\d{2})?|Z)?$/.test(key.a)))
         || !/^\d{1,18}$/.test(String(key.i))) {
         throw err(400, 'validation_failed', 'Invalid cursor.', { fields: { after: 'invalid' } });
       }
@@ -297,8 +298,17 @@ async function listQueue(user, { status = 'submitted', capability = null, progra
     cursor = `AND r.id > $${params.length}`;
   }
   params.push(lim + 1);
+  // G17-A16: priority-sorted pages carry the exact sort key from the
+  // database. The age start travels as text because a JS Date would
+  // truncate timestamptz microseconds and the cursor would repeat the
+  // boundary row.
+  const selectSql = prioritySort
+    ? REVIEW_SELECT.replace('SELECT r.*,',
+      `SELECT r.*, ${triage.accessPriorityRankSql('r')} AS priority_rank,`
+      + ` CAST(${triage.accessAgeStartSql('r')} AS text) AS priority_age_start,`)
+    : REVIEW_SELECT;
   const { rows } = await pool.query(
-    `${REVIEW_SELECT}
+    `${selectSql}
       WHERE ${where} ${cursor}
       ORDER BY ${orderBy} LIMIT $${params.length}`,
     params,
@@ -308,11 +318,9 @@ async function listQueue(user, { status = 'submitted', capability = null, progra
   if (rows.length > lim) {
     const last = page[page.length - 1];
     if (prioritySort) {
-      const level = triage.accessPriority(last);
-      const ageStart = triage.caseAgeStart(last);
       nextCursor = Buffer.from(JSON.stringify({
-        r: level ? triage.PRIORITY_RANK[level.level] : 4,
-        a: ageStart ? ageStart.toISOString() : null,
+        r: Number(last.priority_rank),
+        a: last.priority_age_start || null,
         i: String(last.id),
       }), 'utf8').toString('base64url');
     } else {
