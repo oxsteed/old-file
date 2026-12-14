@@ -115,10 +115,30 @@ function sponsorshipGross(booking) {
   return MAX_SPONSORSHIP_CENTS;
 }
 
-/** True when paying this amount would push paid sponsorships past gross. */
+/**
+ * Cents the booker has already collected on their own intent (G3-3).
+ * payment_amount_cents is the booker's net charge (gross minus promo
+ * minus sponsorships already paid when the intent was minted), so a
+ * paid booker leg counts toward the cap exactly once: paid sponsors +
+ * paid booker + a new sponsor payment may not exceed gross minus
+ * promo. A fully sponsored booking has no booker intent, so it counts
+ * zero here and its paid sponsorships carry the cap alone.
+ */
+function bookerPaidCents(booking) {
+  if (!booking || booking.payment_status !== 'paid' || !booking.stripe_payment_intent_id) return 0;
+  const cents = Number(booking.payment_amount_cents || 0);
+  return Number.isFinite(cents) && cents > 0 ? cents : 0;
+}
+
+/** Payer-collected cap for a booking: gross minus platform promo. */
+function sponsorshipCapCents(booking) {
+  return sponsorshipGross(booking) - Number(booking?.promo_discount_cents || 0);
+}
+
+/** True when paying this amount would push collections past the cap. */
 async function sponsorshipWouldExceedGross(booking, amountCents) {
   const paid = await recipientSvc.paidSponsorshipCents(booking.id);
-  return paid + Number(amountCents) > sponsorshipGross(booking);
+  return paid + bookerPaidCents(booking) + Number(amountCents) > sponsorshipCapCents(booking);
 }
 
 /** The sponsor (account or token) may act on this sponsorship row. */
@@ -136,14 +156,31 @@ function isOwnSponsorship(party, sponsorship) {
  * never strands when a payment is refused after Stripe already captured
  * it. A failed refund is a reconciliation exception for operators.
  */
-async function refundIntentBestEffort(stripe, intentId, bookingId, reason) {
+async function refundIntentBestEffort(stripe, intentId, bookingId, reason, expectedAmountCents) {
   if (!stripe || !intentId) return false;
   try {
+    // R1: refund only the row's own amount, and verify the refund
+    // evidence (id, amount, currency, intent) before reporting the
+    // money back, like the terminal settlement leg does. Callers must
+    // have verified the intent belongs to the row before calling.
+    const expected = Number(expectedAmountCents);
     const refund = await stripe.refunds.create(
-      { payment_intent: intentId, metadata: { booking_request_id: String(bookingId), reason } },
+      {
+        payment_intent: intentId,
+        ...(Number.isSafeInteger(expected) && expected > 0 ? { amount: expected } : {}),
+        metadata: { booking_request_id: String(bookingId), reason },
+      },
       { idempotencyKey: `booking-sponsorship:${intentId}:refund:${reason}` },
     );
-    return Boolean(refund && refund.id);
+    const refundIntentId = typeof refund?.payment_intent === 'string'
+      ? refund.payment_intent : refund?.payment_intent?.id || null;
+    if (!refund || typeof refund.id !== 'string' || !refund.id.trim()
+      || (Number.isSafeInteger(expected) && expected > 0 && Number(refund.amount) !== expected)
+      || String(refund.currency || '').toLowerCase() !== 'usd'
+      || refundIntentId !== intentId) {
+      throw new Error('Stripe sponsorship refund did not match the stored payment');
+    }
+    return true;
   } catch (err) {
     logger.warn('Failed to refund sponsor intent', { bookingId, intentId, reason, error: err.message });
     try {
@@ -239,7 +276,7 @@ function sponsorshipShape(row, viewer) {
     sponsorName: row.sponsor_name || joinedName,
     sponsorEmail: isBooker || isOwnSponsor ? (row.sponsor_email || null) : null,
     amountCents: amountVisible ? Number(row.amount_cents) : null,
-    currency: 'USD',
+    currency: row.currency || 'USD',
     status: row.status,
     paymentDeadlineAt: row.payment_deadline_at || null,
     paidAt: row.paid_at || null,
@@ -261,6 +298,7 @@ function chargeShape(row, viewer) {
     id: String(row.id),
     sponsorshipId: String(row.sponsorship_id),
     amountCents: amountVisible ? Number(row.amount_cents) : null,
+    currency: amountVisible ? (row.currency || 'USD') : null,
     reason: row.reason,
     status: row.status,
     paidAt: row.paid_at || null,
@@ -359,22 +397,28 @@ async function summaryFor(booking, party) {
     );
     arrivalInstructions = prepRows[0]?.arrival_instructions || null;
   }
-  // D-596 (item 148): a token party's archive is honored on the summary.
+  // D-596 (item 148) + G3-B1: archive is keyed to the stable party
+  // (party_ref = role), so token rotation keeps it; token_hash and
+  // user_id remain legacy/account fallbacks.
   let archived = false;
+  let notificationsOptedOut = false;
   try {
-    if (isToken && party.token) {
-      const { rows: archivedRows } = await pool.query(
-        'SELECT 1 FROM booking_visit_archives WHERE booking_id = $1 AND token_hash = $2 LIMIT 1',
-        [booking.id, recipientSvc.tokenHash(party.token)]
-      );
-      archived = archivedRows.length > 0;
-    } else if (party.userId) {
-      const { rows: archivedRows } = await pool.query(
-        'SELECT 1 FROM booking_visit_archives WHERE booking_id = $1 AND user_id = $2 LIMIT 1',
-        [booking.id, party.userId]
-      );
-      archived = archivedRows.length > 0;
-    }
+    const { rows: archivedRows } = await pool.query(
+      `SELECT 1 FROM booking_visit_archives
+        WHERE booking_id = $1
+          AND (party_ref = $2
+            OR ($3::uuid IS NOT NULL AND user_id = $3)
+            OR ($4::text IS NOT NULL AND token_hash = $4))
+        LIMIT 1`,
+      [booking.id, party.role, party.userId || null,
+        party.token ? recipientSvc.tokenHash(party.token) : null]
+    );
+    archived = archivedRows.length > 0;
+    notificationsOptedOut = await recipientSvc.isMuted(booking.id, {
+      userId: party.userId || null,
+      token: party.token || null,
+      partyRef: party.role === 'sponsor' ? (party.sponsorshipId || null) : party.role,
+    });
   } catch (err) {
     logger.warn('Failed to check visit archive', { error: err.message });
   }
@@ -451,6 +495,9 @@ async function summaryFor(booking, party) {
     hasSiteContactAccount: Boolean(booking.site_contact_user_id),
     viewerRole: party.role,
     archived,
+    notificationsOptedOut,
+    // G3-B2: the recipient (account or token) can cancel an open visit.
+    canCancel: party.role === 'recipient' && ['pending', 'accepted'].includes(booking.status),
   };
 }
 
@@ -532,14 +579,18 @@ exports.getSharingPreview = async (req, res) => {
       data: {
         recipient: {
           linked: Boolean(booking.recipient_user_id || booking.recipient_name),
-          sees: ['Service', 'Date and time', 'Site address', 'Helper name', 'Your contact details'],
-          neverSees: ['Payment amounts', 'Deposit state', 'Booker payment method', 'Site-contact link'],
+          // G3R-4: the recipient sees names and the visit, never the
+          // booker's contact details or any phone number unmasked.
+          sees: ['Service', 'Date and time', 'Site address', 'Helper name once accepted', 'Site contact name', 'Who pays (names only)'],
+          neverSees: ['Payment amounts', 'Deposit state', 'Booker payment method', 'Booker contact details', 'Site-contact link'],
           canDo: ['Accept or decline', 'Cancel the booking', 'Acknowledge completion', 'Share feedback'],
         },
         siteContact: {
           linked: Boolean(booking.site_contact_user_id || booking.site_contact_name),
-          sees: ['Service', 'Date and time', 'Site address', 'Helper name once accepted'],
-          neverSees: ['Payment amounts', 'Recipient details', 'Booker payment method'],
+          // G3R-4: the site contact does see who the visit is for
+          // (recipient name), never their contact details.
+          sees: ['Service', 'Date and time', 'Site address', 'Helper name once accepted', 'Recipient name', 'Who pays (names only)'],
+          neverSees: ['Payment amounts', 'Recipient contact details', 'Booker contact details', 'Booker payment method'],
           canDo: ['Coordinate site access', 'Confirm handoff', 'Message in the booking chat'],
         },
         sponsor: {
@@ -637,13 +688,21 @@ async function doSiteAction(booking, party, actionType, details) {
   // G3R-1: entry, callback, and window actions change what the provider
   // must do on site, so the provider is notified too, not only the
   // booker. Acknowledgments and handoff stay booker-facing.
-  if (['report_entry_problem', 'request_callback', 'suggest_window'].includes(actionType)
-    && booking.helper_id
-    && String(booking.helper_id) !== String(party.userId || '')) {
-    await recipientSvc.notifyHelperOfSiteAction(booking, {
+  if (['report_entry_problem', 'request_callback', 'suggest_window'].includes(actionType)) {
+    if (booking.helper_id && String(booking.helper_id) !== String(party.userId || '')) {
+      await recipientSvc.notifyHelperOfSiteAction(booking, {
+        actionLabel: SITE_ACTION_LABELS[actionType] || actionType,
+        detail: detailText,
+        idempotencyKey: `booking-site-action:${booking.id}:${row.id}`,
+      });
+    }
+    // G3S-1: a business booking's door people are the appointment
+    // assignee and crew, who may exist with no booking.helper_id.
+    await recipientSvc.notifyBusinessCrewOfSiteAction(booking, {
       actionLabel: SITE_ACTION_LABELS[actionType] || actionType,
       detail: detailText,
       idempotencyKey: `booking-site-action:${booking.id}:${row.id}`,
+      excludeUserId: party.userId || null,
     });
   }
   if (actionType === 'request_callback') {
@@ -1286,20 +1345,35 @@ exports.deliverLinkToAlternate = async (req, res) => {
 
 // ─── update email, opt-out, archive (items 118, 146, 148) ────────────────
 
+// G3-B3: one core for the token leg and the account leg; the account
+// wrappers in client/src/api/bookings.js POST /bookings/:id/update-email
+// and 404ed because only the token routes existed.
+async function doRegisterUpdateEmail(booking, party, rawEmail) {
+  const email = String(rawEmail || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  await pool.query(
+    `INSERT INTO booking_link_update_emails (booking_id, link_kind, email)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (booking_id, link_kind, email) DO NOTHING`,
+    [booking.id, party.role, email]
+  );
+  return email;
+}
+
+async function doRemoveUpdateEmail(booking, party, rawEmail) {
+  const email = String(rawEmail || '').trim().toLowerCase();
+  await pool.query(
+    `DELETE FROM booking_link_update_emails WHERE booking_id = $1 AND link_kind = $2 AND email = $3`,
+    [booking.id, party.role, email]
+  );
+}
+
 exports.registerUpdateEmail = async (req, res) => {
   try {
     const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact']);
     if (!loaded) return;
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return sendValidationError(res, { email: 'A valid email address is required' });
-    }
-    await pool.query(
-      `INSERT INTO booking_link_update_emails (booking_id, link_kind, email)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (booking_id, link_kind, email) DO NOTHING`,
-      [loaded.booking.id, loaded.party.role, email]
-    );
+    const email = await doRegisterUpdateEmail(loaded.booking, loaded.party, req.body?.email);
+    if (!email) return sendValidationError(res, { email: 'A valid email address is required' });
     return res.json({ success: true, data: { email, kind: loaded.party.role } });
   } catch (err) {
     logger.error('Error registering update email', { error: err.message });
@@ -1311,11 +1385,7 @@ exports.removeUpdateEmail = async (req, res) => {
   try {
     const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact']);
     if (!loaded) return;
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    await pool.query(
-      `DELETE FROM booking_link_update_emails WHERE booking_id = $1 AND link_kind = $2 AND email = $3`,
-      [loaded.booking.id, loaded.party.role, email]
-    );
+    await doRemoveUpdateEmail(loaded.booking, loaded.party, req.body?.email);
     return res.json({ success: true, data: { removed: true } });
   } catch (err) {
     logger.error('Error removing update email', { error: err.message });
@@ -1323,15 +1393,68 @@ exports.removeUpdateEmail = async (req, res) => {
   }
 };
 
+// G3-B3: account leg, same ownership rule as the token leg (the caller
+// must resolve to the recipient or site-contact party on this booking).
+exports.registerAccountUpdateEmail = async (req, res) => {
+  try {
+    const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact']);
+    if (!loaded) return;
+    const email = await doRegisterUpdateEmail(loaded.booking, loaded.party, req.body?.email);
+    if (!email) return sendValidationError(res, { email: 'A valid email address is required' });
+    return res.json({ success: true, data: { email, kind: loaded.party.role } });
+  } catch (err) {
+    logger.error('Error registering account update email', { error: err.message });
+    sendError(res, 500, 'Failed to register update email');
+  }
+};
+
+exports.removeAccountUpdateEmail = async (req, res) => {
+  try {
+    const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact']);
+    if (!loaded) return;
+    await doRemoveUpdateEmail(loaded.booking, loaded.party, req.body?.email);
+    return res.json({ success: true, data: { removed: true } });
+  } catch (err) {
+    logger.error('Error removing account update email', { error: err.message });
+    sendError(res, 500, 'Failed to remove update email');
+  }
+};
+
+// G3-B1: opt-out/opt-in/archive key to the stable party identity
+// (party_ref: role for recipient/site_contact, sponsorship id for a
+// sponsor) so token rotation preserves them. token_hash is still
+// written on the token leg and cleared on opt-in for legacy rows.
+function partyRefFor(party) {
+  return party.role === 'sponsor' ? (party.sponsorshipId || null) : party.role;
+}
+
+async function doOptOut(booking, party, userId) {
+  await pool.query(
+    `INSERT INTO booking_notification_opt_outs (booking_id, user_id, token_hash, party_role, party_ref)
+     VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+    [booking.id, userId || null,
+      party.token ? recipientSvc.tokenHash(party.token) : null,
+      party.role, partyRefFor(party)]
+  );
+}
+
+async function doOptIn(booking, party, userId) {
+  await pool.query(
+    `DELETE FROM booking_notification_opt_outs
+      WHERE booking_id = $1
+        AND (($2::uuid IS NOT NULL AND user_id = $2)
+          OR ($3::text IS NOT NULL AND party_ref = $3)
+          OR ($4::text IS NOT NULL AND token_hash = $4))`,
+    [booking.id, userId || null, partyRefFor(party),
+      party.token ? recipientSvc.tokenHash(party.token) : null]
+  );
+}
+
 exports.optOutNotifications = async (req, res) => {
   try {
     const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact', 'sponsor']);
     if (!loaded) return;
-    await pool.query(
-      `INSERT INTO booking_notification_opt_outs (booking_id, user_id)
-       VALUES ($1, $2) ON CONFLICT (booking_id, user_id) DO NOTHING`,
-      [loaded.booking.id, req.user.id]
-    );
+    await doOptOut(loaded.booking, loaded.party, req.user.id);
     return res.json({ success: true, data: { optedOut: true } });
   } catch (err) {
     logger.error('Error opting out of booking notifications', { error: err.message });
@@ -1343,10 +1466,7 @@ exports.optInNotifications = async (req, res) => {
   try {
     const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact', 'sponsor']);
     if (!loaded) return;
-    await pool.query(
-      `DELETE FROM booking_notification_opt_outs WHERE booking_id = $1 AND user_id = $2`,
-      [loaded.booking.id, req.user.id]
-    );
+    await doOptIn(loaded.booking, loaded.party, req.user.id);
     return res.json({ success: true, data: { optedOut: false } });
   } catch (err) {
     logger.error('Error opting into booking notifications', { error: err.message });
@@ -1356,13 +1476,9 @@ exports.optInNotifications = async (req, res) => {
 
 exports.optOutTokenNotifications = async (req, res) => {
   try {
-    const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact']);
+    const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact', 'sponsor']);
     if (!loaded) return;
-    await pool.query(
-      `INSERT INTO booking_notification_opt_outs (booking_id, token_hash)
-       VALUES ($1, $2) ON CONFLICT (booking_id, token_hash) DO NOTHING`,
-      [loaded.booking.id, recipientSvc.tokenHash(loaded.token)]
-    );
+    await doOptOut(loaded.booking, loaded.party, null);
     return res.json({ success: true, data: { optedOut: true } });
   } catch (err) {
     logger.error('Error opting out token notifications', { error: err.message });
@@ -1370,15 +1486,47 @@ exports.optOutTokenNotifications = async (req, res) => {
   }
 };
 
+// G3-B1: token parties can opt back in; before this the only opt-in
+// was account-only, so a token opt-out was one-way.
+exports.optInTokenNotifications = async (req, res) => {
+  try {
+    const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact', 'sponsor']);
+    if (!loaded) return;
+    await doOptIn(loaded.booking, loaded.party, null);
+    return res.json({ success: true, data: { optedOut: false } });
+  } catch (err) {
+    logger.error('Error opting in token notifications', { error: err.message });
+    sendError(res, 500, 'Failed to opt in');
+  }
+};
+
+async function doArchive(booking, party, userId) {
+  await pool.query(
+    `INSERT INTO booking_visit_archives (booking_id, user_id, token_hash, role, party_ref)
+     VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+    [booking.id, userId || null,
+      party.token ? recipientSvc.tokenHash(party.token) : null,
+      party.role, party.role]
+  );
+}
+
+async function doUnarchive(booking, party, userId) {
+  await pool.query(
+    `DELETE FROM booking_visit_archives
+      WHERE booking_id = $1
+        AND (($2::uuid IS NOT NULL AND user_id = $2)
+          OR party_ref = $3
+          OR ($4::text IS NOT NULL AND token_hash = $4))`,
+    [booking.id, userId || null, party.role,
+      party.token ? recipientSvc.tokenHash(party.token) : null]
+  );
+}
+
 exports.archiveVisit = async (req, res) => {
   try {
     const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact']);
     if (!loaded) return;
-    await pool.query(
-      `INSERT INTO booking_visit_archives (booking_id, user_id, role)
-       VALUES ($1, $2, $3) ON CONFLICT (booking_id, user_id) DO NOTHING`,
-      [loaded.booking.id, req.user.id, loaded.party.role]
-    );
+    await doArchive(loaded.booking, loaded.party, req.user.id);
     return res.json({ success: true, data: { archived: true } });
   } catch (err) {
     logger.error('Error archiving visit', { error: err.message });
@@ -1390,10 +1538,7 @@ exports.unarchiveVisit = async (req, res) => {
   try {
     const loaded = await loadAccountBooking(req, res, ['recipient', 'site_contact']);
     if (!loaded) return;
-    await pool.query(
-      `DELETE FROM booking_visit_archives WHERE booking_id = $1 AND user_id = $2`,
-      [loaded.booking.id, req.user.id]
-    );
+    await doUnarchive(loaded.booking, loaded.party, req.user.id);
     return res.json({ success: true, data: { archived: false } });
   } catch (err) {
     logger.error('Error unarchiving visit', { error: err.message });
@@ -1405,15 +1550,92 @@ exports.archiveTokenVisit = async (req, res) => {
   try {
     const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact']);
     if (!loaded) return;
-    await pool.query(
-      `INSERT INTO booking_visit_archives (booking_id, token_hash, role)
-       VALUES ($1, $2, $3) ON CONFLICT (booking_id, token_hash) DO NOTHING`,
-      [loaded.booking.id, recipientSvc.tokenHash(loaded.token), loaded.party.role]
-    );
+    await doArchive(loaded.booking, loaded.party, null);
     return res.json({ success: true, data: { archived: true } });
   } catch (err) {
     logger.error('Error archiving token visit', { error: err.message });
     sendError(res, 500, 'Failed to archive visit');
+  }
+};
+
+exports.unarchiveTokenVisit = async (req, res) => {
+  try {
+    const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact']);
+    if (!loaded) return;
+    await doUnarchive(loaded.booking, loaded.party, null);
+    return res.json({ success: true, data: { archived: false } });
+  } catch (err) {
+    logger.error('Error unarchiving token visit', { error: err.message });
+    sendError(res, 500, 'Failed to unarchive visit');
+  }
+};
+
+// G3-B2: the recipient can cancel through their token link, the same
+// transitions and settlement as the account cancel
+// (bookingController.cancelBookingRequest): pending -> cancelled,
+// accepted -> accepted_cancelled with the linked appointment cancelled,
+// terminal settlement for deposits/sponsorships, helper and booker
+// notified. Only the recipient role; the site contact and sponsor
+// cannot cancel someone else's booking.
+exports.cancelTokenBooking = async (req, res) => {
+  try {
+    const loaded = await loadTokenBooking(req, res, ['recipient']);
+    if (!loaded) return;
+    const { booking, party } = loaded;
+    const target = booking.status === 'pending'
+      ? 'cancelled'
+      : booking.status === 'accepted' ? 'accepted_cancelled' : null;
+    if (!target) {
+      return sendError(res, 400, `Cannot cancel a ${booking.status} booking request`, 'booking_not_cancellable');
+    }
+    const { rows } = await pool.query(
+      `UPDATE booking_requests SET status = $2, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1 AND status = $3 RETURNING *`,
+      [booking.id, target, booking.status]
+    );
+    if (!rows.length) {
+      return sendError(res, 400, 'Booking cannot be cancelled', 'booking_not_cancellable');
+    }
+    const updated = rows[0];
+    if (target === 'accepted_cancelled') {
+      try {
+        // eslint-disable-next-line global-require
+        const bookingLifecycle = require('../services/bookingRequestLifecycle');
+        await bookingLifecycle.cancelLinkedAppointment(updated, updated.helper_id);
+      } catch (e) {
+        logger.warn('Failed to cancel linked appointment on token recipient cancel', { error: e.message });
+      }
+    }
+    await logBookingAudit(booking.id, target, party.userId || null, 'recipient', booking.status, target);
+    try {
+      // eslint-disable-next-line global-require
+      require('../services/bookingDepositService').settleTerminalBookingSoon(booking.id, 'recipient_cancelled');
+    } catch (e) {
+      logger.warn('Failed to schedule settlement on token recipient cancel', { error: e.message });
+    }
+    if (updated.helper_id) {
+      await recipientSvc.notifyAccountParty({
+        booking: updated,
+        userId: updated.helper_id,
+        type: 'booking_cancelled',
+        body: `${updated.service_name}, ${updated.requested_date}`,
+        actionUrl: '/calendar?tab=bookingRequests',
+        idempotencyKey: `booking-token-cancel:${booking.id}:helper`,
+      });
+    }
+    await recipientSvc.notifyAccountParty({
+      booking: updated,
+      userId: updated.customer_id,
+      type: 'booking_cancelled',
+      body: `${updated.service_name}, ${updated.requested_date}`,
+      data: { cancelledBy: 'recipient' },
+      actionUrl: '/my-bookings',
+      idempotencyKey: `booking-token-cancel:${booking.id}:booker`,
+    });
+    return res.json({ success: true, data: { status: updated.status, cancelled: true } });
+  } catch (err) {
+    logger.error('Error cancelling booking by recipient token', { error: err.message });
+    sendError(res, 500, 'Failed to cancel booking');
   }
 };
 
@@ -1589,6 +1811,9 @@ async function notifySponsorUpdate(booking, sponsorship, note) {
       idempotencyKey: `booking-sponsor-update:${sponsorship.id}:${noteKey}`,
     });
   }
+  // N3: a token-only sponsor has no account notice; email the invite
+  // address (opt-out honored inside emailSponsorUpdate).
+  await recipientSvc.emailSponsorUpdate(booking, sponsorship, note);
   await recipientSvc.notifyAccountParty({
     booking,
     userId: booking.customer_id,
@@ -1608,7 +1833,13 @@ exports.createSponsorship = async (req, res) => {
     if (!['pending', 'accepted'].includes(booking.status)) {
       return sendError(res, 400, 'Sponsorships can only be invited on an open booking', 'booking_not_open');
     }
-    if (booking.payment_status === 'paid') {
+    // G3-3: a paid booker leg is only fully paid when collections
+    // already cover gross minus promo. A partial booker payment (a
+    // deposit, or a charge minted before a sponsor accepted) leaves a
+    // remainder a sponsor may cover, capped below by counting the
+    // booker's paid cents. With no declared gross the remainder
+    // cannot be proven, so a paid booking refuses, fail closed.
+    if (booking.payment_status === 'paid' && !(Number(booking.gross_amount_cents || 0) > 0)) {
       return sendError(res, 409, 'This booking is already paid in full', 'booking_already_paid');
     }
     const amountCents = cleanCents(req.body?.amountCents ?? req.body?.amount_cents);
@@ -1657,11 +1888,18 @@ exports.createSponsorship = async (req, res) => {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`booking-sponsorship:${booking.id}`]);
       const totals = await recipientSvc.sponsorshipTotals(booking.id);
-      // D-581: live sponsorships (invited + accepted + paid) may not
-      // exceed gross minus promo; the old base was the booker's net
-      // intent, which double-counted paid sponsorships.
-      const cap = sponsorshipGross(booking) - Number(booking.promo_discount_cents || 0);
-      if (totals.live + amountCents > cap) {
+      // D-581/G3-3: live sponsorships (invited + accepted + paid)
+      // plus what the booker already paid may not exceed gross minus
+      // promo; the old base was the booker's net intent, which
+      // double-counted paid sponsorships, and counting only sponsors
+      // let a sponsor invited after a partial booker payment
+      // over-collect the booking.
+      const cap = sponsorshipCapCents(booking);
+      if (booking.payment_status === 'paid' && totals.paid + bookerPaidCents(booking) >= cap) {
+        await client.query('ROLLBACK');
+        return sendError(res, 409, 'This booking is already paid in full', 'booking_already_paid');
+      }
+      if (totals.live + bookerPaidCents(booking) + amountCents > cap) {
         await client.query('ROLLBACK');
         return sendValidationError(res, { amountCents: 'Live sponsorships already cover the booking amount' });
       }
@@ -1822,10 +2060,15 @@ async function doVoidSponsorship(booking, party, sponsorship) {
   );
   if (!rows.length) return null;
   // Best-effort: cancel a live-but-unpaid intent so it can never
-  // complete after the void.
-  if (sponsorship.stripe_payment_intent_id && process.env.STRIPE_SECRET_KEY) {
+  // complete after the void. R4: cancel the intent id RETURNING
+  // reports at void time, not the caller's stale load, so an intent
+  // stored by a concurrent issuance just before the void is canceled
+  // too; an issuance storing after the void fails its conditional
+  // update and cancels its own intent.
+  const intentToCancel = rows[0].stripe_payment_intent_id || sponsorship.stripe_payment_intent_id;
+  if (intentToCancel && process.env.STRIPE_SECRET_KEY) {
     try {
-      await stripeClient().paymentIntents.cancel(sponsorship.stripe_payment_intent_id);
+      await stripeClient().paymentIntents.cancel(intentToCancel);
     } catch (err) {
       logger.warn('Failed to cancel voided sponsorship intent', { sponsorshipId: sponsorship.id, error: err.message });
     }
@@ -2052,16 +2295,27 @@ function intentIdempotencyKey(base, afterIntentId) {
  * amount, be USD, and be succeeded. Callers that already retrieved the
  * intent pass it in, so Stripe is hit once per confirm.
  */
-async function verifyConfirmIntent({ stripe, booking, row, intentId, amountCents, live: preloaded }) {
+async function verifyConfirmIntent({ stripe, booking, row, intentId, amountCents, sponsorshipId, chargeId, live: preloaded }) {
   const intent = preloaded || (await stripe.paymentIntents.retrieve(intentId));
   if (!intent) return { ok: false, status: 409, error: 'Payment intent not found', code: 'payment_intent_not_found' };
   const expected = Number(amountCents);
   const actual = Number(intent.amount_received || intent.amount || 0);
-  if (String(intent.metadata?.booking_request_id || '') !== String(booking.id)
+  // R1: binding is stored intent id + booking/row metadata + amount +
+  // currency. A charge intent names its charge (and sponsorship); a
+  // sponsorship intent names its sponsorship and no charge. Anything
+  // else is a foreign payment: never settle it, never refund it.
+  const metadata = intent.metadata || {};
+  const metadataBound = chargeId
+    ? String(metadata.sponsorship_charge_id || '') === String(chargeId)
+      && (!sponsorshipId || String(metadata.sponsorship_id || '') === String(sponsorshipId))
+    : String(metadata.sponsorship_id || '') === String(sponsorshipId || row.id)
+      && !metadata.sponsorship_charge_id;
+  if (String(metadata.booking_request_id || '') !== String(booking.id)
+    || !metadataBound
     || String(intentId) !== String(row.stripe_payment_intent_id || '')
     || actual !== expected
     || String(intent.currency || '').toLowerCase() !== 'usd') {
-    return { ok: false, status: 403, error: 'Payment does not belong to this sponsorship' };
+    return { ok: false, status: 403, error: 'Payment does not belong to this sponsorship', code: 'payment_intent_mismatch' };
   }
   if (intent.status !== 'succeeded') {
     return { ok: false, status: 409, error: `Payment status: ${intent.status}`, paymentStatus: intent.status };
@@ -2075,7 +2329,38 @@ async function verifyConfirmIntent({ stripe, booking, row, intentId, amountCents
  * Refuses an intent that would push paid sponsorships past gross, an
  * intent on a terminal booking, and an intent past the deadline.
  */
+/**
+ * R4: an intent minted for a row that closed (or a booking that ended)
+ * while Stripe was creating it must not stay payable or orphan the
+ * row's stored intent. Cancel it best-effort; if it somehow already
+ * succeeded, the webhook stranded path refunds it.
+ */
+async function cancelIssuedIntent(stripe, intentId, rowId) {
+  try {
+    await stripe.paymentIntents.cancel(intentId);
+  } catch (err) {
+    logger.warn('Failed to cancel sponsor intent issued onto a closed row', { rowId, intentId, error: err.message });
+  }
+}
+
+/**
+ * G3S-3 (partial): booking_requests carries no currency leg to derive
+ * from yet, so sponsor money is USD-only. A sponsorship/charge row
+ * stamped with any other currency refuses issuance fail closed
+ * instead of being charged in USD against a USD gross. Deriving the
+ * currency from the booking waits on the booking currency program.
+ */
+function sponsorCurrencyGuard(row) {
+  const currency = String(row?.currency || 'USD').toUpperCase();
+  if (currency !== 'USD') {
+    return { ok: false, status: 409, error: 'This sponsorship currency is not supported for card payment', code: 'sponsorship_currency_mismatch' };
+  }
+  return null;
+}
+
 async function issueSponsorIntent(stripe, booking, sponsorship) {
+  const currencyGuard = sponsorCurrencyGuard(sponsorship);
+  if (currencyGuard) return currencyGuard;
   const guard = await sponsorshipStateGuard(booking, sponsorship);
   if (guard) {
     return {
@@ -2111,10 +2396,23 @@ async function issueSponsorIntent(stripe, booking, sponsorship) {
     payerEmail: sponsorship.sponsor_email,
     idempotencyKey: intentIdempotencyKey(`sponsorship-intent:${sponsorship.id}`, state.afterIntentId),
   });
-  await pool.query(
-    `UPDATE booking_sponsorships SET stripe_payment_intent_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+  // R4: store the intent only while the row is still accepted on a
+  // non-terminal booking. A void/expiry/terminal transition landing
+  // during issuance wins; the fresh intent is canceled instead of
+  // overwriting the stored id on a closed row.
+  const { rows: stored } = await pool.query(
+    `UPDATE booking_sponsorships SET stripe_payment_intent_id = $2, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1 AND status = 'accepted'
+        AND EXISTS (SELECT 1 FROM booking_requests b
+                     WHERE b.id = booking_sponsorships.booking_id
+                       AND b.status NOT IN ('declined', 'expired', 'cancelled', 'accepted_cancelled'))
+      RETURNING id`,
     [sponsorship.id, intent.id]
   );
+  if (!stored.length) {
+    await cancelIssuedIntent(stripe, intent.id, sponsorship.id);
+    return { ok: false, status: 409, error: 'This sponsorship is no longer payable', code: 'sponsorship_closed' };
+  }
   return {
     ok: true,
     data: {
@@ -2144,18 +2442,26 @@ async function confirmSponsorIntent(stripe, booking, sponsorship, paymentIntentI
   if (!refreshed) return { ok: false, status: 404, error: 'Sponsorship not found' };
   const intent = await loadLiveIntent(stripe, paymentIntentId);
   if (intent && intent.status === 'succeeded') {
+    // R1: verify the intent belongs to this row before any refund
+    // branch. A foreign succeeded intent (another booking's payment,
+    // the booker's intent) is refused untouched, never refunded.
+    const bound = await verifyConfirmIntent({
+      stripe, booking, row: refreshed, intentId: paymentIntentId,
+      amountCents: refreshed.amount_cents, sponsorshipId: refreshed.id, live: intent,
+    });
+    if (!bound.ok) return bound;
     if (refreshed.status === 'paid') {
       // Duplicate confirm of a settled payment: report it, never refund
       // money that legitimately settled (G3-27).
       return { ok: false, status: 409, error: 'This payment was already settled or is no longer payable', code: 'payment_already_settled' };
     }
     if (['expired', 'voided', 'declined', 'refunded'].includes(refreshed.status)) {
-      await refundIntentBestEffort(stripe, paymentIntentId, booking.id, 'sponsorship_closed');
+      await refundIntentBestEffort(stripe, paymentIntentId, booking.id, 'sponsorship_closed', refreshed.amount_cents);
       return { ok: false, status: 409, error: `This sponsorship is ${refreshed.status}`, code: 'sponsorship_closed' };
     }
     const guard = await sponsorshipStateGuard(booking, refreshed);
     if (guard) {
-      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, guard.code);
+      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, guard.code, refreshed.amount_cents);
       if (refunded) {
         await pool.query(
           `UPDATE booking_sponsorships SET status = 'voided', updated_at = CURRENT_TIMESTAMP
@@ -2172,6 +2478,7 @@ async function confirmSponsorIntent(stripe, booking, sponsorship, paymentIntentI
     row: refreshed,
     intentId: paymentIntentId,
     amountCents: refreshed.amount_cents,
+    sponsorshipId: refreshed.id,
     live: intent,
   });
   if (!verified.ok) return verified;
@@ -2201,7 +2508,7 @@ async function confirmSponsorIntent(stripe, booking, sponsorship, paymentIntentI
            FROM booking_sponsorships WHERE booking_id = $1 AND status = 'paid'`,
         [booking.id]
       );
-      if (Number(paidRow?.cents || 0) + Number(fresh.amount_cents) > sponsorshipGross(freshBooking || booking)) {
+      if (Number(paidRow?.cents || 0) + bookerPaidCents(freshBooking || booking) + Number(fresh.amount_cents) > sponsorshipCapCents(freshBooking || booking)) {
         outcome = { ok: false, status: 409, error: 'This booking is already fully covered by sponsors', code: 'sponsorship_over_gross', refund: true, voidRow: true, notifyOverGross: true };
       } else {
         const { rows } = await client.query(
@@ -2227,7 +2534,7 @@ async function confirmSponsorIntent(stripe, booking, sponsorship, paymentIntentI
     if (outcome.refund) {
       // D-595: close the row only once the money is actually back with
       // the sponsor. A failed refund leaves it accepted for retry.
-      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, outcome.code);
+      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, outcome.code, refreshed.amount_cents);
       if (refunded && outcome.voidRow) {
         const { rows: voided } = await pool.query(
           `UPDATE booking_sponsorships SET status = 'voided', updated_at = CURRENT_TIMESTAMP
@@ -2262,6 +2569,8 @@ async function confirmSponsorIntent(stripe, booking, sponsorship, paymentIntentI
  * checked by the caller.
  */
 async function issueChargeIntent(stripe, booking, charge, sponsorship) {
+  const currencyGuard = sponsorCurrencyGuard(charge) || sponsorCurrencyGuard(sponsorship);
+  if (currencyGuard) return currencyGuard;
   if (charge.status !== 'accepted') {
     return { ok: false, status: 409, error: `This charge cannot be paid while ${charge.status}`, code: 'charge_not_payable' };
   }
@@ -2291,10 +2600,24 @@ async function issueChargeIntent(stripe, booking, charge, sponsorship) {
     payerEmail: sponsorship?.sponsor_email,
     idempotencyKey: intentIdempotencyKey(`sponsorship-charge-intent:${charge.id}`, state.afterIntentId),
   });
-  await pool.query(
-    `UPDATE booking_sponsorship_charges SET stripe_payment_intent_id = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+  // R4: same conditional store as the sponsor leg: charge still
+  // accepted, sponsorship still accepted/paid, booking non-terminal.
+  const { rows: stored } = await pool.query(
+    `UPDATE booking_sponsorship_charges SET stripe_payment_intent_id = $2, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1 AND status = 'accepted'
+        AND EXISTS (SELECT 1 FROM booking_sponsorships s
+                     WHERE s.id = booking_sponsorship_charges.sponsorship_id
+                       AND s.status IN ('accepted', 'paid'))
+        AND EXISTS (SELECT 1 FROM booking_requests b
+                     WHERE b.id = booking_sponsorship_charges.booking_id
+                       AND b.status NOT IN ('declined', 'expired', 'cancelled', 'accepted_cancelled'))
+      RETURNING id`,
     [charge.id, intent.id]
   );
+  if (!stored.length) {
+    await cancelIssuedIntent(stripe, intent.id, charge.id);
+    return { ok: false, status: 409, error: 'This charge is no longer payable', code: 'charge_closed' };
+  }
   return {
     ok: true,
     data: {
@@ -2316,16 +2639,23 @@ async function issueChargeIntent(stripe, booking, charge, sponsorship) {
 async function confirmChargeIntent(stripe, booking, charge, sponsorship, paymentIntentId) {
   const intent = await loadLiveIntent(stripe, paymentIntentId);
   if (intent && intent.status === 'succeeded') {
+    // R1: binding before any refund branch, as on the sponsor leg.
+    const bound = await verifyConfirmIntent({
+      stripe, booking, row: charge, intentId: paymentIntentId,
+      amountCents: charge.amount_cents,
+      sponsorshipId: charge.sponsorship_id, chargeId: charge.id, live: intent,
+    });
+    if (!bound.ok) return bound;
     if (charge.status === 'paid') {
       return { ok: false, status: 409, error: 'This payment was already settled or is no longer payable', code: 'payment_already_settled' };
     }
     if (['declined', 'refunded', 'voided'].includes(charge.status)) {
-      await refundIntentBestEffort(stripe, paymentIntentId, booking.id, 'charge_closed');
+      await refundIntentBestEffort(stripe, paymentIntentId, booking.id, 'charge_closed', charge.amount_cents);
       return { ok: false, status: 409, error: `This charge is ${charge.status}`, code: 'charge_closed' };
     }
     const guard = await sponsorshipStateGuard(booking, sponsorship, { forCharge: true });
     if (guard) {
-      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, guard.code);
+      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, guard.code, charge.amount_cents);
       if (refunded) {
         await pool.query(
           `UPDATE booking_sponsorship_charges SET status = 'voided', updated_at = CURRENT_TIMESTAMP
@@ -2342,6 +2672,8 @@ async function confirmChargeIntent(stripe, booking, charge, sponsorship, payment
     row: charge,
     intentId: paymentIntentId,
     amountCents: charge.amount_cents,
+    sponsorshipId: charge.sponsorship_id,
+    chargeId: charge.id,
     live: intent,
   });
   if (!verified.ok) return verified;
@@ -2391,7 +2723,7 @@ async function confirmChargeIntent(stripe, booking, charge, sponsorship, payment
 
   if (!outcome.ok) {
     if (outcome.refund) {
-      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, outcome.code);
+      const refunded = await refundIntentBestEffort(stripe, paymentIntentId, booking.id, outcome.code, charge.amount_cents);
       if (refunded && outcome.voidRow) {
         await pool.query(
           `UPDATE booking_sponsorship_charges SET status = 'voided', updated_at = CURRENT_TIMESTAMP
@@ -2451,7 +2783,7 @@ exports.getSponsorReceipt = async (req, res) => {
         requestedDate: loaded.booking.requested_date,
         sponsorName: sponsorship.sponsor_name || null,
         amountCents: Number(sponsorship.amount_cents),
-        currency: 'USD',
+        currency: sponsorship.currency || 'USD',
         status: sponsorship.status,
         paidAt: sponsorship.paid_at || null,
         refundedAt: sponsorship.refunded_at || null,
@@ -2526,7 +2858,7 @@ exports.getSponsorReceiptByToken = async (req, res) => {
         requestedDate: loaded.booking.requested_date,
         sponsorName: sponsorship.sponsor_name || null,
         amountCents: Number(sponsorship.amount_cents),
-        currency: 'USD',
+        currency: sponsorship.currency || 'USD',
         status: sponsorship.status,
         paidAt: sponsorship.paid_at || null,
         refundedAt: sponsorship.refunded_at || null,
@@ -2655,32 +2987,66 @@ exports.requestAdditionalCharge = async (req, res) => {
     if (!['pending', 'accepted'].includes(loaded.booking.status)) {
       return sendError(res, 400, 'Additional charges can only be requested on an open booking', 'booking_not_open');
     }
-    const { rows: chargeTotals } = await pool.query(
-      `SELECT COALESCE(SUM(amount_cents), 0)::int AS total,
-              COUNT(*) FILTER (WHERE status = 'requested')::int AS open_count
-         FROM booking_sponsorship_charges
-        WHERE booking_id = $1 AND sponsorship_id = $2
-          AND status IN ('requested', 'accepted', 'paid')`,
-      [loaded.booking.id, sponsorship.id]
-    );
-    const { rows: bookingChargeTotals } = await pool.query(
-      `SELECT COALESCE(SUM(amount_cents), 0)::int AS total
-         FROM booking_sponsorship_charges
-        WHERE booking_id = $1 AND status IN ('requested', 'accepted', 'paid')`,
-      [loaded.booking.id]
-    );
-    if (Number(bookingChargeTotals[0]?.total || 0) + amountCents > MAX_SPONSORSHIP_CENTS) {
-      return sendValidationError(res, { amountCents: 'Additional charges already total $50,000 for this booking' });
+    // G3-C2: cap check and insert in one transaction under the same
+    // booking-scoped advisory lock invite/confirm/webhook use, so
+    // concurrent requests cannot both pass and together exceed the
+    // $50,000 cumulative or 10-open caps. Booking and sponsorship
+    // state are re-read under the lock; a close landing mid-request
+    // refuses instead of inserting onto a closed row.
+    const client = await pool.connect();
+    let rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`booking-sponsorship:${loaded.booking.id}`]);
+      const { rows: [freshBooking] } = await client.query(
+        'SELECT status FROM booking_requests WHERE id = $1 FOR UPDATE', [loaded.booking.id]
+      );
+      const { rows: [freshSponsorship] } = await client.query(
+        'SELECT status FROM booking_sponsorships WHERE id = $1 FOR UPDATE', [sponsorship.id]
+      );
+      if (!freshBooking || !['pending', 'accepted'].includes(freshBooking.status)) {
+        await client.query('ROLLBACK');
+        return sendError(res, 400, 'Additional charges can only be requested on an open booking', 'booking_not_open');
+      }
+      if (!freshSponsorship || !['accepted', 'paid'].includes(freshSponsorship.status)) {
+        await client.query('ROLLBACK');
+        return sendError(res, 409, `Additional charges cannot be requested while the sponsorship is ${freshSponsorship?.status || 'closed'}`, 'sponsorship_not_live');
+      }
+      const { rows: chargeTotals } = await client.query(
+        `SELECT COALESCE(SUM(amount_cents), 0)::int AS total,
+                COUNT(*) FILTER (WHERE status = 'requested')::int AS open_count
+           FROM booking_sponsorship_charges
+          WHERE booking_id = $1 AND sponsorship_id = $2
+            AND status IN ('requested', 'accepted', 'paid')`,
+        [loaded.booking.id, sponsorship.id]
+      );
+      const { rows: bookingChargeTotals } = await client.query(
+        `SELECT COALESCE(SUM(amount_cents), 0)::int AS total
+           FROM booking_sponsorship_charges
+          WHERE booking_id = $1 AND status IN ('requested', 'accepted', 'paid')`,
+        [loaded.booking.id]
+      );
+      if (Number(bookingChargeTotals[0]?.total || 0) + amountCents > MAX_SPONSORSHIP_CENTS) {
+        await client.query('ROLLBACK');
+        return sendValidationError(res, { amountCents: 'Additional charges already total $50,000 for this booking' });
+      }
+      if (Number(chargeTotals[0]?.open_count || 0) >= 10) {
+        await client.query('ROLLBACK');
+        return sendError(res, 409, 'This sponsorship already has 10 open charges', 'too_many_open_charges');
+      }
+      ({ rows } = await client.query(
+        `INSERT INTO booking_sponsorship_charges
+           (sponsorship_id, booking_id, amount_cents, reason, status, requested_by)
+         VALUES ($1, $2, $3, $4, 'requested', $5) RETURNING *`,
+        [sponsorship.id, loaded.booking.id, amountCents, reason, req.user.id]
+      ));
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
     }
-    if (Number(chargeTotals[0]?.open_count || 0) >= 10) {
-      return sendError(res, 409, 'This sponsorship already has 10 open charges', 'too_many_open_charges');
-    }
-    const { rows } = await pool.query(
-      `INSERT INTO booking_sponsorship_charges
-         (sponsorship_id, booking_id, amount_cents, reason, status, requested_by)
-       VALUES ($1, $2, $3, $4, 'requested', $5) RETURNING *`,
-      [sponsorship.id, loaded.booking.id, amountCents, reason, req.user.id]
-    );
     await logBookingAudit(loaded.booking.id, 'sponsorship_charge_requested', req.user.id, loaded.party.role, loaded.booking.status, loaded.booking.status);
     await notifySponsorUpdate(loaded.booking, sponsorship, `An additional charge of $${(amountCents / 100).toFixed(2)} was requested: ${reason}`);
     return res.status(201).json({ success: true, data: chargeShape(rows[0], loaded.party) });
@@ -3153,9 +3519,20 @@ exports.listCallbacks = async (req, res) => {
   try {
     const loaded = await loadAccountBooking(req, res, ['booker', 'recipient', 'site_contact']);
     if (!loaded) return;
+    // N4: only the booker (the callback target) sees every request;
+    // recipient and site contact see their own, matching the token leg.
+    // Projection is the fields the UI renders, never SELECT *.
+    const ownOnly = loaded.party.role !== 'booker';
     const { rows } = await pool.query(
-      `SELECT * FROM booking_callbacks WHERE booking_id = $1 ORDER BY created_at DESC LIMIT 50`,
-      [loaded.booking.id]
+      ownOnly
+        ? `SELECT id, requested_by_type, target, preferred_window, status, created_at
+             FROM booking_callbacks
+            WHERE booking_id = $1 AND requested_by_type = $2 AND requested_by_user_id = $3
+            ORDER BY created_at DESC LIMIT 50`
+        : `SELECT id, requested_by_type, target, preferred_window, status, created_at
+             FROM booking_callbacks WHERE booking_id = $1
+            ORDER BY created_at DESC LIMIT 50`,
+      ownOnly ? [loaded.booking.id, loaded.party.role, req.user.id] : [loaded.booking.id]
     );
     return res.json({
       success: true,
@@ -3181,7 +3558,8 @@ exports.listTokenCallbacks = async (req, res) => {
     const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact', 'sponsor']);
     if (!loaded) return;
     const { rows } = await pool.query(
-      `SELECT * FROM booking_callbacks
+      `SELECT id, requested_by_type, target, preferred_window, status, created_at
+         FROM booking_callbacks
         WHERE booking_id = $1 AND requested_by_type = $2
         ORDER BY created_at DESC LIMIT 50`,
       [loaded.booking.id, loaded.party.role]

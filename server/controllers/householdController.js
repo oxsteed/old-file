@@ -417,7 +417,8 @@ exports.listDelegations = async (req, res) => {
       // Wave 4, item 61/51: the selector and the booking picker need the
       // owner's display name, so join it the same way listInvitations does.
       const result = await pool.query(
-        `SELECT d.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name
+        `SELECT d.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name,
+                u.preferred_currency AS owner_preferred_currency
            FROM household_delegations d
            JOIN users u ON u.id = d.owner_id
           WHERE d.delegate_user_id = $1 OR lower(d.delegate_email) = (
@@ -428,7 +429,10 @@ exports.listDelegations = async (req, res) => {
       rows = result.rows;
     } else {
       const result = await pool.query(
-        `SELECT * FROM household_delegations WHERE owner_id = $1 ORDER BY created_at DESC`,
+        `SELECT d.*, u.preferred_currency AS owner_preferred_currency
+           FROM household_delegations d
+           JOIN users u ON u.id = d.owner_id
+          WHERE d.owner_id = $1 ORDER BY d.created_at DESC`,
         [userId],
       );
       rows = result.rows;
@@ -440,6 +444,13 @@ exports.listDelegations = async (req, res) => {
         }),
         ownerName: row.owner_first_name !== undefined
           ? [row.owner_first_name, row.owner_last_name].filter(Boolean).join(' ') || null
+          : null,
+        // JPY/KRW sweep: threshold and approval amounts with no named
+        // currency are stored under the owner preferred currency, so
+        // the client needs it to parse with the right minor-unit
+        // exponent instead of assuming USD.
+        ownerPreferredCurrency: row.owner_preferred_currency
+          ? String(row.owner_preferred_currency).trim().toUpperCase()
           : null,
       })),
     });
@@ -2907,12 +2918,14 @@ exports.listRecipientDocuments = async (req, res) => {
                OR (b.site_contact_user_id = $1
                 AND d.kind = 'visit_summary'))
         ORDER BY d.created_at DESC
-        LIMIT 200`,
+        LIMIT 201`,
       [req.user.id],
     );
     // Minimal recipient shape: no owner, creator, or delegation ids.
+    // G2R2-N8: truncated says whether more rows exist beyond the 200.
     res.json({
-      documents: rows.map((row) => ({
+      truncated: rows.length > 200,
+      documents: rows.slice(0, 200).map((row) => ({
         id: row.id,
         bookingId: row.booking_id,
         kind: row.kind,

@@ -36,10 +36,10 @@ function scopeGrants(scope, t) {
 // G2R2-N7: amounts are minor units; format and parse through the shared
 // money module so zero-decimal currencies (JPY, KRW) stay correct.
 function formatMinorAmount(minor, currency) {
-  return fromMinor(Number(minor), currency || 'USD') ?? '';
+  return fromMinor(Number(minor), currency) ?? '';
 }
 function amountStep(currency) {
-  const exp = currencyExponent(currency || 'USD');
+  const exp = currencyExponent(currency);
   return exp === 0 ? '1' : `0.${'0'.repeat(exp - 1)}1`;
 }
 const APPROVAL_STATUSES = ['pending', 'approved', 'denied'];
@@ -573,6 +573,10 @@ export default function HouseholdPage() {
   const [triage, setTriage] = useState(null);
   const [approvals, setApprovals] = useState([]);
   const [documents, setDocuments] = useState([]);
+  // G2R2-N8: server bounded reads say when more rows exist beyond the
+  // first 200; each affected list renders that instead of truncating
+  // silently. Triage carries its flag on the triage object itself.
+  const [truncatedFlags, setTruncatedFlags] = useState({});
   const [members, setMembers] = useState([]);
   const [recipientDocuments, setRecipientDocuments] = useState([]);
   const [activity, setActivity] = useState({});
@@ -584,7 +588,7 @@ export default function HouseholdPage() {
   const [contactForm, setContactForm] = useState({ name: '', phone: '', email: '', relationship: '', role: 'alternate', isEmergency: false });
   const [templateForm, setTemplateForm] = useState({ name: '', serviceName: '', frequency: 'weekly' });
   const [taskForm, setTaskForm] = useState({ kind: 'household', title: '', dueDate: '', vehicleId: '', recurrenceDays: '', notes: '' });
-  const [approvalForm, setApprovalForm] = useState({ amountDollars: '', bookingId: '', reason: '' });
+  const [approvalForm, setApprovalForm] = useState({ amountDollars: '', bookingId: '', reason: '', currency: '' });
   const [documentForm, setDocumentForm] = useState({ kind: 'document', title: '', body: '', bookingId: '', sharedWithDelegationIds: [] });
   const [subForm, setSubForm] = useState({});
   const [thresholdForm, setThresholdForm] = useState({});
@@ -629,7 +633,16 @@ export default function HouseholdPage() {
   const documentTargets = pickerDelegates.filter(
     (d) => !Array.isArray(d.scopes) || d.scopes.includes('view_records'),
   );
-  const approvalCurrency = selectedHeld?.spendingThresholdCurrency || '';
+  // JPY/KRW sweep: the server stores an approval under the threshold
+  // currency, else the owner preferred currency, so the amount is
+  // parsed with that same currency exponent. With neither on file the
+  // delegate names the currency; it is never parsed as USD and then
+  // stored under another currency (100x off for zero-decimal codes).
+  const approvalNeedsCurrency = !selectedHeld?.spendingThresholdCurrency && !selectedHeld?.ownerPreferredCurrency;
+  const approvalCurrency = selectedHeld?.spendingThresholdCurrency
+    || selectedHeld?.ownerPreferredCurrency
+    || approvalForm.currency.trim().toUpperCase()
+    || '';
 
   const load = useCallback(() => {
     setLoading(true);
@@ -665,17 +678,30 @@ export default function HouseholdPage() {
           if (key === 'invitations') setInvitations(Array.isArray(data.invitations) ? data.invitations : []);
           if (key === 'calendar') setVisits(Array.isArray(data.visits) ? data.visits : []);
           if (key === 'addresses') setAddresses(Array.isArray(data.addresses) ? data.addresses : []);
-          if (key === 'contacts') setContacts(Array.isArray(data.contacts) ? data.contacts : []);
+          if (key === 'contacts') {
+            setContacts(Array.isArray(data.contacts) ? data.contacts : []);
+            setTruncatedFlags((prev) => ({ ...prev, contacts: data.truncated === true }));
+          }
           if (key === 'archivedContacts') {
             setArchivedContacts((Array.isArray(data.contacts) ? data.contacts : []).filter((c) => c.is_archived));
+            setTruncatedFlags((prev) => ({ ...prev, archivedContacts: data.truncated === true }));
           }
           if (key === 'templates') setTemplates(Array.isArray(data.templates) ? data.templates : []);
           if (key === 'triage') setTriage(data || null);
-          if (key === 'approvals') setApprovals(Array.isArray(data.approvals) ? data.approvals : []);
-          if (key === 'documents') setDocuments(Array.isArray(data.documents) ? data.documents : []);
+          if (key === 'approvals') {
+            setApprovals(Array.isArray(data.approvals) ? data.approvals : []);
+            setTruncatedFlags((prev) => ({ ...prev, approvals: data.truncated === true }));
+          }
+          if (key === 'documents') {
+            setDocuments(Array.isArray(data.documents) ? data.documents : []);
+            setTruncatedFlags((prev) => ({ ...prev, documents: data.truncated === true }));
+          }
           if (key === 'held') setHeldDelegations(Array.isArray(data.delegations) ? data.delegations : []);
           if (key === 'members') setMembers(Array.isArray(data.members) ? data.members : []);
-          if (key === 'recipientDocuments') setRecipientDocuments(Array.isArray(data.documents) ? data.documents : []);
+          if (key === 'recipientDocuments') {
+            setRecipientDocuments(Array.isArray(data.documents) ? data.documents : []);
+            setTruncatedFlags((prev) => ({ ...prev, recipientDocuments: data.truncated === true }));
+          }
         });
         setLoadErrors(failedKeys);
         setFailed(failedKeys.length > 0);
@@ -703,6 +729,7 @@ export default function HouseholdPage() {
     // Drop the previous household's rows so they never flash as the new one.
     setVisits([]); setAddresses([]); setContacts([]); setArchivedContacts([]); setTemplates([]);
     setTriage(null); setApprovals([]); setDocuments([]); setMembers([]); setOpenPrep(null); setVehicles([]);
+    setTruncatedFlags({});
     setDocumentForm({ kind: 'document', title: '', body: '', bookingId: '', sharedWithDelegationIds: [] });
     setForwardTargets({});
     setTaskForm((p) => ({ ...p, vehicleId: '' }));
@@ -1133,7 +1160,7 @@ export default function HouseholdPage() {
                                 <input
                                   type="number"
                                   min="0"
-                                  step={amountStep(thresholdForm[d.id]?.currency || d.spendingThresholdCurrency)}
+                                  step={amountStep(thresholdForm[d.id]?.currency || d.spendingThresholdCurrency || d.ownerPreferredCurrency)}
                                   className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                                   value={thresholdForm[d.id]?.amount ?? ''}
                                   onChange={(e) => setThresholdForm((prev) => ({ ...prev, [d.id]: { ...prev[d.id], amount: e.target.value } }))}
@@ -1143,18 +1170,28 @@ export default function HouseholdPage() {
                                 <input
                                   className="w-24 rounded-md border border-border bg-background px-2 py-1.5 text-sm uppercase"
                                   maxLength={3}
-                                  value={thresholdForm[d.id]?.currency ?? (d.spendingThresholdCurrency || '')}
+                                  value={thresholdForm[d.id]?.currency ?? (d.spendingThresholdCurrency || d.ownerPreferredCurrency || '')}
                                   onChange={(e) => setThresholdForm((prev) => ({ ...prev, [d.id]: { ...prev[d.id], currency: e.target.value.toUpperCase() } }))}
                                   aria-label={t('household.thresholdCurrencyLabel')}
                                   placeholder={t('household.thresholdCurrencyLabel')}
                                 />
                                 <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => {
                                   const rawAmount = String(thresholdForm[d.id]?.amount ?? '').trim();
-                                  const cents = rawAmount === '' ? null : toMinor(rawAmount, thresholdForm[d.id]?.currency || d.spendingThresholdCurrency || 'USD');
+                                  // JPY/KRW sweep: parse with the currency the
+                                  // server will store (named, else threshold,
+                                  // else owner preferred), never USD by default.
+                                  const thresholdCurrency = String(
+                                    thresholdForm[d.id]?.currency || d.spendingThresholdCurrency || d.ownerPreferredCurrency || '',
+                                  ).trim().toUpperCase();
+                                  if (rawAmount !== '' && !/^[A-Z]{3}$/.test(thresholdCurrency)) {
+                                    setError(t('household.currencyRequired'));
+                                    return;
+                                  }
+                                  const cents = rawAmount === '' ? null : toMinor(rawAmount, thresholdCurrency);
                                   if (cents === null) { setError(t('household.amountInvalid')); return; }
                                   act(api.put(`/household/delegations/${d.id}/spending-threshold`, {
                                     thresholdCents: cents,
-                                    currency: thresholdForm[d.id]?.currency || d.spendingThresholdCurrency || undefined,
+                                    currency: thresholdCurrency || undefined,
                                   }));
                                 }}>
                                   {t('household.thresholdSave')}
@@ -1373,6 +1410,7 @@ export default function HouseholdPage() {
               {!canScope('coordinate', 'prepare')
                 ? <p className="text-sm text-muted">{t('household.scopeSectionUnavailable')}</p>
                 : contacts.length === 0 && <p className="text-sm text-muted">{t('household.noContacts')}</p>}
+              {truncatedFlags.contacts && <p role="status" className="mt-2 text-sm text-muted">{t('household.listTruncated', { count: 200 })}</p>}
               <ul className="space-y-3">
                 {contacts.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
@@ -1404,6 +1442,7 @@ export default function HouseholdPage() {
               <div className="rounded-lg border border-border bg-surface p-4">
                 <h2 className="text-lg font-medium">{t('household.archivedContactsTitle')}</h2>
                 {archivedContacts.length === 0 && <p className="mt-2 text-sm text-muted">{t('household.noArchivedContacts')}</p>}
+                {truncatedFlags.archivedContacts && <p role="status" className="mt-2 text-sm text-muted">{t('household.listTruncated', { count: 200 })}</p>}
                 <ul className="mt-3 space-y-3">
                   {archivedContacts.map((c) => (
                     <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
@@ -1558,6 +1597,7 @@ export default function HouseholdPage() {
               {(!triage || (triage.overdue.length + triage.dueSoon.length + triage.upcoming.length) === 0) && (
                 <p className="text-sm text-muted">{t('household.noTasks')}</p>
               )}
+              {triage?.truncated && <p role="status" className="mt-2 text-sm text-muted">{t('household.listTruncated', { count: 200 })}</p>}
               <ul className="space-y-3">
                 {[...(triage?.overdue || []), ...(triage?.dueSoon || []), ...(triage?.upcoming || [])].map((task) => (
                   <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
@@ -1626,6 +1666,12 @@ export default function HouseholdPage() {
                   </span>
                   <input type="number" min="0" step={amountStep(approvalCurrency)} className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={approvalForm.amountDollars} onChange={(e) => setApprovalForm((p) => ({ ...p, amountDollars: e.target.value }))} />
                 </label>
+                {approvalNeedsCurrency && (
+                  <label className="block text-sm">
+                    <span className="text-muted">{t('household.thresholdCurrencyLabel')}</span>
+                    <input className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 uppercase" maxLength={3} value={approvalForm.currency} onChange={(e) => setApprovalForm((p) => ({ ...p, currency: e.target.value.toUpperCase() }))} />
+                  </label>
+                )}
                 <label className="block text-sm">
                   <span className="text-muted">{t('household.bookingLabel')}</span>
                   <select className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" value={approvalForm.bookingId} onChange={(e) => setApprovalForm((p) => ({ ...p, bookingId: e.target.value }))}>
@@ -1641,7 +1687,8 @@ export default function HouseholdPage() {
                 </label>
               </div>
               <button type="button" className="mt-4 rounded-md bg-accent px-4 py-2 text-sm text-on-accent" onClick={() => {
-                const cents = toMinor(String(approvalForm.amountDollars).trim(), approvalCurrency || 'USD');
+                if (!/^[A-Z]{3}$/.test(approvalCurrency)) { setError(t('household.currencyRequired')); return; }
+                const cents = toMinor(String(approvalForm.amountDollars).trim(), approvalCurrency);
                 if (cents === null || cents <= 0) { setError(t('household.amountInvalid')); return; }
                 act(api.post('/household/spending-approvals', {
                   amountCents: cents,
@@ -1649,7 +1696,7 @@ export default function HouseholdPage() {
                   reason: approvalForm.reason,
                   bookingId: approvalForm.bookingId || undefined,
                   ownerId: context || undefined,
-                }), () => setApprovalForm({ amountDollars: '', bookingId: '', reason: '' }));
+                }), () => setApprovalForm({ amountDollars: '', bookingId: '', reason: '', currency: '' }));
               }}>
                 {t('household.requestApproval')}
               </button>
@@ -1657,6 +1704,7 @@ export default function HouseholdPage() {
             )}
             <div className="rounded-lg border border-border bg-surface p-4">
               {approvals.length === 0 && <p className="text-sm text-muted">{t('household.noApprovals')}</p>}
+              {truncatedFlags.approvals && <p role="status" className="mt-2 text-sm text-muted">{t('household.listTruncated', { count: 200 })}</p>}
               <ul className="space-y-3">
                 {approvals.map((a) => (
                   <li key={a.id} className="rounded-md border border-border p-3">
@@ -1754,6 +1802,7 @@ export default function HouseholdPage() {
             {canUseDocuments && (
             <div className="rounded-lg border border-border bg-surface p-4">
               {documents.length === 0 && <p className="text-sm text-muted">{t('household.noDocuments')}</p>}
+              {truncatedFlags.documents && <p role="status" className="mt-2 text-sm text-muted">{t('household.listTruncated', { count: 200 })}</p>}
               <ul className="space-y-3">
                 {documents.map((doc) => (
                   <li key={doc.id} className="rounded-md border border-border p-3">
@@ -1801,6 +1850,7 @@ export default function HouseholdPage() {
               <h2 className="text-lg font-medium">{t('household.recipientDocumentsTitle')}</h2>
               <p className="mt-1 text-sm text-muted">{t('household.recipientDocumentsHint')}</p>
               {recipientDocuments.length === 0 && <p className="mt-2 text-sm text-muted">{t('household.recipientDocumentsEmpty')}</p>}
+              {truncatedFlags.recipientDocuments && <p role="status" className="mt-2 text-sm text-muted">{t('household.listTruncated', { count: 200 })}</p>}
               <ul className="mt-3 space-y-3">
                 {recipientDocuments.map((doc) => (
                   <li key={doc.id} className="rounded-md border border-border p-3">

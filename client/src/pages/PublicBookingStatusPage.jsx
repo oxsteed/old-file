@@ -22,7 +22,10 @@ import {
   registerTokenUpdateEmail,
   removeTokenUpdateEmail,
   optOutTokenNotifications,
+  optInTokenNotifications,
   archiveTokenVisit,
+  unarchiveTokenVisit,
+  cancelTokenBooking,
   requestTokenLinkRenewal,
   submitTokenContactCorrection,
   sendTokenRelayMessage,
@@ -147,6 +150,17 @@ function SponsorSection({ token, preview, onPreviewChange }) {
       <p>{t('booking.token.sponsorIntro')}</p>
       {preview.status === 'voided' && (
         <p className="token-note" role="status">{t('booking.token.sponsorshipVoided')}</p>
+      )}
+      {/* G3-A4: every terminal sponsorship state says so; expired,
+          declined, and refunded used to render no status at all. */}
+      {preview.status === 'expired' && (
+        <p className="token-note" role="status">{t('booking.token.sponsorshipExpired')}</p>
+      )}
+      {preview.status === 'declined' && (
+        <p className="token-note" role="status">{t('booking.token.sponsorshipDeclined')}</p>
+      )}
+      {preview.status === 'refunded' && (
+        <p className="token-note" role="status">{t('booking.token.sponsorshipRefunded')}</p>
       )}
       <div className="token-detail-row">
         <span className="token-detail-label">{t('booking.service')}:</span>
@@ -388,13 +402,22 @@ export default function PublicBookingStatusPage() {
     }
   };
 
+  // G3S-2: with no arrival instructions there is nothing to
+  // acknowledge, so that action is not offered (and never submitted
+  // from a stale default selection).
+  const arrivalInstructions = status?.arrivalInstructions || summary?.arrivalInstructions || null;
+  const siteActionTypes = arrivalInstructions
+    ? SITE_ACTION_TYPES
+    : SITE_ACTION_TYPES.filter((type) => type !== 'acknowledge_instructions');
+  const effectiveActionType = siteActionTypes.includes(actionType) ? actionType : siteActionTypes[0];
+
   const handleSiteAction = () => run(async () => {
     const details = {};
-    if (actionType === 'request_callback' || actionType === 'suggest_window') details.window = actionDetail;
-    else if (actionType === 'report_entry_problem') details.problem = actionDetail;
-    else if (actionType === 'confirm_handoff') details.handedTo = actionDetail;
+    if (effectiveActionType === 'request_callback' || effectiveActionType === 'suggest_window') details.window = actionDetail;
+    else if (effectiveActionType === 'report_entry_problem') details.problem = actionDetail;
+    else if (effectiveActionType === 'confirm_handoff') details.handedTo = actionDetail;
     else details.message = actionDetail;
-    const row = await recordTokenSiteAction(token, { actionType, details });
+    const row = await recordTokenSiteAction(token, { actionType: effectiveActionType, details });
     setActions((prev) => [row, ...prev]);
     setChecklist(await getTokenChecklist(token).catch(() => null));
     setActionDetail('');
@@ -510,6 +533,22 @@ export default function PublicBookingStatusPage() {
               </button>
             </div>
           )}
+          {status.canCancelAsRecipient && (
+            <div className="token-button-row">
+              <p>{t('booking.token.cancelExplain')}</p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(async () => {
+                  const result = await cancelTokenBooking(token);
+                  setStatus((prev) => (prev ? { ...prev, status: result.status, canCancelAsRecipient: false, canRespondAsRecipient: false } : prev));
+                }, 'booking.token.cancelDone', 'booking.token.cancelFailed')}
+                data-track="ui.474702b501.27"
+              >
+                {t('booking.token.cancelButton')}
+              </button>
+            </div>
+          )}
           {status.statusTokenExpiresAt && (
             <p className="token-note">
               {t('booking.publicStatusExpires', { date: new Date(status.statusTokenExpiresAt).toLocaleDateString() })}
@@ -574,12 +613,12 @@ export default function PublicBookingStatusPage() {
               {/* G3R-2: show the arrival instructions being acknowledged. */}
               <p>
                 <strong>{t('booking.token.arrivalInstructionsTitle')}:</strong>{' '}
-                {status.arrivalInstructions || summary?.arrivalInstructions || t('booking.token.arrivalInstructionsNone')}
+                {arrivalInstructions || t('booking.token.arrivalInstructionsNone')}
               </p>
               <label className="token-field">
                 <span>{t('booking.token.actionTypeLabel')}</span>
-                <select value={actionType} onChange={(e) => setActionType(e.target.value)}>
-                  {SITE_ACTION_TYPES.map((type) => (
+                <select value={effectiveActionType} onChange={(e) => setActionType(e.target.value)}>
+                  {siteActionTypes.map((type) => (
                     <option key={type} value={type}>{t(`booking.token.siteActions.${type}`)}</option>
                   ))}
                 </select>
@@ -786,12 +825,24 @@ export default function PublicBookingStatusPage() {
                   <button type="button" disabled={busy} onClick={() => run(async () => { await requestTokenLinkRenewal(token, {}); }, 'booking.token.renewalRequested', 'booking.token.renewalFailed')} data-track="ui.474702b501.22">
                     {t('booking.token.renewalRequest')}
                   </button>
-                  <button type="button" disabled={busy} onClick={() => run(async () => { await optOutTokenNotifications(token, {}); }, 'booking.token.optOutDone', 'booking.token.optOutFailed')} data-track="ui.474702b501.23">
-                    {t('booking.token.optOutLabel')}
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => run(async () => { await archiveTokenVisit(token); }, 'booking.token.archived', 'booking.token.archiveFailed')} data-track="ui.474702b501.24">
-                    {t('booking.token.archiveButton')}
-                  </button>
+                  {status.notificationsOptedOut ? (
+                    <button type="button" disabled={busy} onClick={() => run(async () => { await optInTokenNotifications(token, {}); setStatus((prev) => (prev ? { ...prev, notificationsOptedOut: false } : prev)); }, 'booking.token.optInDone', 'booking.token.optInFailed')} data-track="ui.474702b501.28">
+                      {t('booking.token.optInLabel')}
+                    </button>
+                  ) : (
+                    <button type="button" disabled={busy} onClick={() => run(async () => { await optOutTokenNotifications(token, {}); setStatus((prev) => (prev ? { ...prev, notificationsOptedOut: true } : prev)); }, 'booking.token.optOutDone', 'booking.token.optOutFailed')} data-track="ui.474702b501.23">
+                      {t('booking.token.optOutLabel')}
+                    </button>
+                  )}
+                  {status.archived ? (
+                    <button type="button" disabled={busy} onClick={() => run(async () => { await unarchiveTokenVisit(token); setStatus((prev) => (prev ? { ...prev, archived: false } : prev)); }, 'booking.token.unarchived', 'booking.token.archiveFailed')} data-track="ui.474702b501.29">
+                      {t('booking.token.unarchiveButton')}
+                    </button>
+                  ) : (
+                    <button type="button" disabled={busy} onClick={() => run(async () => { await archiveTokenVisit(token); setStatus((prev) => (prev ? { ...prev, archived: true } : prev)); }, 'booking.token.archived', 'booking.token.archiveFailed')} data-track="ui.474702b501.24">
+                      {t('booking.token.archiveButton')}
+                    </button>
+                  )}
                 </div>
               </Section>
 

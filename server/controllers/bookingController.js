@@ -837,10 +837,17 @@ exports.getPublicBookingStatus = async (req, res) => {
     // D-596 (item 148): a token party who archived the visit sees the
     // archived flag on the public status page, so the page can show the
     // visit as archived; the visit stays readable through the link.
+    // G3-B1: archive keyed to the stable role survives token rotation;
+    // token_hash is the legacy fallback.
+    const tokenRole = isRecipientToken ? 'recipient' : 'site_contact';
     const { rows: archiveRows } = await pool.query(
-      `SELECT 1 FROM booking_visit_archives WHERE booking_id = $1 AND token_hash = $2 LIMIT 1`,
-      [row.id, recipientSvc.tokenHash(token)]
+      `SELECT 1 FROM booking_visit_archives
+        WHERE booking_id = $1 AND (party_ref = $2 OR token_hash = $3) LIMIT 1`,
+      [row.id, tokenRole, recipientSvc.tokenHash(token)]
     );
+    const notificationsOptedOut = await recipientSvc.isMuted(row.id, {
+      token, partyRef: tokenRole,
+    });
     return res.json({
       success: true,
       data: {
@@ -860,6 +867,9 @@ exports.getPublicBookingStatus = async (req, res) => {
         recipientConsentedAt: row.recipient_consented_at || null,
         statusTokenExpiresAt: row.status_token_expires_at || null,
         canRespondAsRecipient: Boolean(isRecipientToken && (row.recipient_consent_status || 'pending') === 'pending'),
+        // G3-B2: recipient token can cancel an open visit.
+        canCancelAsRecipient: Boolean(isRecipientToken && ['pending', 'accepted'].includes(row.status)),
+        notificationsOptedOut,
         helperDoorName: ['accepted', 'completed'].includes(row.status) ? (helper?.doorName || null) : null,
         // G3R-2: this token resolves only to the recipient or site
         // contact, the parties asked to acknowledge arrival
@@ -3134,7 +3144,8 @@ exports.releaseStaleAcceptedBookings = async () => {
              updated_at = CURRENT_TIMESTAMP
          WHERE ${staleCondition} AND ${deliveredCondition}
          RETURNING id, customer_id, helper_id, business_id, service_name, requested_date,
-                   appointment_id, business_appointment_id, recipient_user_id, site_contact_user_id`
+                   appointment_id, business_appointment_id, recipient_user_id, site_contact_user_id,
+                   recipient_token, status_token`
       );
       if (completed.rowCount > 0) {
         logger.info('Auto-completed delivered bookings past scheduled end', { count: completed.rowCount });

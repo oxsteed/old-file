@@ -89,6 +89,10 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
   const [replaceEmail, setReplaceEmail] = useState('');
   const [deliverKind, setDeliverKind] = useState('recipient');
   const [deliverEmail, setDeliverEmail] = useState('');
+  // G3-B4: when the alternate has no account the server returns the
+  // link for the booker to forward by hand; it is shown with a copy
+  // button instead of being discarded behind a success toast.
+  const [alternateLink, setAlternateLink] = useState(null);
   const [careText, setCareText] = useState('');
   const [chargeAmount, setChargeAmount] = useState('');
   const [chargeReason, setChargeReason] = useState('');
@@ -704,8 +708,17 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
                       return;
                     }
                     try {
-                      await deliverBookingLinkAlternate(live.id, { kind: deliverKind, email: deliverEmail.trim() });
-                      toast.success(t('booking.linkDelivered'));
+                      const result = await deliverBookingLinkAlternate(live.id, { kind: deliverKind, email: deliverEmail.trim() });
+                      if (result?.link) {
+                        setAlternateLink(result.link.startsWith('http') ? result.link : `${window.location.origin}${result.link}`);
+                        toast.success(t('booking.linkDeliverForwardManually'));
+                      } else if (result?.delivered) {
+                        setAlternateLink(null);
+                        toast.success(t('booking.linkDelivered'));
+                      } else {
+                        setAlternateLink(null);
+                        toast.error(t('booking.linkDeliverNotSent'));
+                      }
                       setDeliverEmail('');
                     } catch {
                       toast.error(t('booking.linkDeliverFailed'));
@@ -714,6 +727,25 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
                 >
                   {t('booking.deliverLink')}
                 </button>
+                {alternateLink && (
+                  <div>
+                    <p className="booking-field-note">{t('booking.linkDeliverForwardHint')}</p>
+                    <p style={{ overflowWrap: 'anywhere' }}>
+                      {alternateLink}
+                      <button
+                        type="button"
+                        className="booking-btn-secondary"
+                        style={{ marginLeft: '0.5rem' }}
+                        onClick={() => {
+                          navigator.clipboard?.writeText(alternateLink);
+                          toast.success(t('booking.linkCopied'));
+                        }} data-track="ui.474702b501.34"
+                      >
+                        {t('booking.copyLink')}
+                      </button>
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
             <div>

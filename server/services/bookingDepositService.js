@@ -159,7 +159,11 @@ async function refundOneSponsorshipPayment(stripe, entry, bookingId, reason, { c
   if (!row.stripe_payment_intent_id) return false;
   try {
     const refund = await stripe.refunds.create(
-      { payment_intent: row.stripe_payment_intent_id, metadata: { booking_request_id: String(bookingId), reason } },
+      {
+        payment_intent: row.stripe_payment_intent_id,
+        amount: Number(row.amount_cents),
+        metadata: { booking_request_id: String(bookingId), reason },
+      },
       { idempotencyKey: `booking-${table}:${row.id}:refund` }
     );
     if (!refund || typeof refund.id !== 'string' || !refund.id.trim()) {
@@ -223,12 +227,14 @@ async function syncFullySponsoredRefundStatus(bookingId) {
 
 /** Refund every paid sponsorship/charge on a terminal booking. Best-effort per row. */
 async function refundSponsorshipPayments(booking, entries, reason) {
-  if (!entries.length) return false;
+  if (!entries.length) return { refunded: false, failed: 0 };
   const stripe = stripeClient();
   let refunded = false;
+  let failed = 0;
   for (const entry of entries) {
     const ok = await refundOneSponsorshipPayment(stripe, entry, booking.id, reason);
     refunded = refunded || ok;
+    if (!ok) failed += 1;
     if (ok) {
       try {
         // eslint-disable-next-line global-require
@@ -249,13 +255,44 @@ async function refundSponsorshipPayments(booking, entries, reason) {
             actionUrl: '/my-bookings',
             idempotencyKey: `booking-sponsor-refunded:${sponsorship.id}`,
           });
+          // N3: token-only sponsors get the refund notice by email too.
+          await recipientSvc.emailSponsorUpdate(
+            fresh, sponsorship,
+            'the sponsored payment was refunded to the original payment method',
+          );
         }
       } catch (notifyErr) {
         logger.warn('Failed to notify sponsor of refund', { error: notifyErr.message });
       }
     }
   }
-  return refunded;
+  return { refunded, failed };
+}
+
+/**
+ * G3-A5: sponsor-leg refund failures count toward the same attempt
+ * cap as the booker leg (booking_requests.refund_attempts), so a
+ * sponsor-only booking whose refund keeps failing is flagged for
+ * operators at the cap instead of retried by the sweeper forever.
+ * Returns the new attempt count.
+ */
+async function noteSponsorRefundFailure(bookingId, lastError) {
+  const { rows: [updated] } = await db.query(
+    `UPDATE booking_requests
+        SET refund_attempts = refund_attempts + 1, refund_last_error = LEFT($2, 1000), updated_at = NOW()
+      WHERE id = $1
+      RETURNING refund_attempts, status, payment_status`,
+    [bookingId, String(lastError || 'sponsorship refund failed')]
+  );
+  const attempts = Number(updated?.refund_attempts ?? 0);
+  if (updated && attempts >= MAX_REFUND_ATTEMPTS) {
+    await raiseSettlementExhaustedException(
+      { id: bookingId, status: updated.status, payment_status: updated.payment_status },
+      attempts,
+      lastError,
+    );
+  }
+  return attempts;
 }
 
 /**
@@ -373,7 +410,14 @@ async function applySponsorshipPaymentWebhook(eventType, pi, table, rowId) {
       const gross = Number(booking.gross_amount_cents || 0) > 0
         ? Number(booking.gross_amount_cents)
         : (Number(booking.payment_amount_cents || 0) > 0 ? Number(booking.payment_amount_cents) : 5000000);
-      if (paidSoFar + expectedAmount > gross) {
+      // G3-3: collections cap is gross minus promo, counting what the
+      // booker already paid on their own intent, exactly as sponsor
+      // confirm does. Counting sponsors alone over-collected when
+      // the booker paid before the sponsor settled.
+      const bookerPaid = booking.payment_status === 'paid' && booking.stripe_payment_intent_id
+        ? Math.max(0, Number(booking.payment_amount_cents || 0)) : 0;
+      const cap = gross - Number(booking.promo_discount_cents || 0);
+      if (paidSoFar + bookerPaid + expectedAmount > cap) {
         decision = { action: 'over_gross', row, booking };
       }
     }
@@ -401,6 +445,24 @@ async function applySponsorshipPaymentWebhook(eventType, pi, table, rowId) {
   }
 
   const { row, booking } = decision;
+  // R3: a paid row on a terminal booking still owes its refund, even
+  // on a webhook redelivery after a failed refund (decision
+  // already_settled). A failed refund throws so Stripe redelivers,
+  // like the stranded branch; the sweeper is the backstop and the
+  // attempt cap bounds both. Refund idempotency keys make retries
+  // safe: the same key returns the same refund, never a second one.
+  if ((decision.action === 'paid' || decision.action === 'already_settled')
+    && booking && TERMINAL_STATUSES.includes(booking.status) && row.status === 'paid') {
+    const refunded = await refundOneSponsorshipPayment(
+      stripeClient(), { table, row }, booking.id, 'paid_after_terminal',
+    );
+    if (!refunded) {
+      await noteSponsorRefundFailure(booking.id, 'paid_after_terminal sponsorship refund failed');
+      throw new AppError('Sponsorship refund failed; retry the webhook', 502, 'sponsorship_refund_failed');
+    }
+    await syncFullySponsoredRefundStatus(booking.id);
+    return true;
+  }
   if (decision.action === 'already_settled') return true;
 
   if (decision.action !== 'paid') {
@@ -449,11 +511,6 @@ async function applySponsorshipPaymentWebhook(eventType, pi, table, rowId) {
   }
 
   const paid = row;
-  if (booking && TERMINAL_STATUSES.includes(booking.status)) {
-    await refundOneSponsorshipPayment(stripeClient(), { table, row: paid }, booking.id, 'paid_after_terminal');
-    await syncFullySponsoredRefundStatus(booking.id);
-    return true;
-  }
   if (booking) {
     try {
       // eslint-disable-next-line global-require
@@ -511,7 +568,11 @@ async function settleTerminalBooking(bookingId, reason = 'booking_ended') {
     && ['paid', 'requires_payment', 'processing'].includes(booking.payment_status)) {
     bookerOutcome = await settleBookerTerminalIntent(booking, reason);
   }
-  const sponsorRefunded = await refundSponsorshipPayments(booking, sponsorPayments, reason);
+  const sponsorOutcome = await refundSponsorshipPayments(booking, sponsorPayments, reason);
+  if (sponsorOutcome.failed > 0) {
+    await noteSponsorRefundFailure(booking.id, 'terminal sponsorship refund failed');
+  }
+  const sponsorRefunded = sponsorOutcome.refunded;
   // G3-10: a fully sponsored booking has no booker intent; once every
   // sponsor payment is refunded the booking itself must read refunded,
   // not paid.
@@ -663,8 +724,10 @@ async function findUnsettledTerminalBookings(limit = 50) {
           (stripe_payment_intent_id IS NOT NULL
            AND payment_status IN ('paid', 'requires_payment', 'processing')
            AND refund_attempts < $2)
-          OR EXISTS (SELECT 1 FROM booking_sponsorships s WHERE s.booking_id = booking_requests.id AND s.status = 'paid')
-          OR EXISTS (SELECT 1 FROM booking_sponsorship_charges c WHERE c.booking_id = booking_requests.id AND c.status = 'paid')
+          OR (refund_attempts < $2 AND (
+            EXISTS (SELECT 1 FROM booking_sponsorships s WHERE s.booking_id = booking_requests.id AND s.status = 'paid')
+            OR EXISTS (SELECT 1 FROM booking_sponsorship_charges c WHERE c.booking_id = booking_requests.id AND c.status = 'paid')
+          ))
         )
       ORDER BY updated_at ASC
       LIMIT $3`,
@@ -681,9 +744,13 @@ async function findExhaustedTerminalBookings(limit = 50) {
   const { rows } = await db.query(
     `SELECT id FROM booking_requests
       WHERE status = ANY($1::text[])
-        AND payment_status IN ('paid', 'requires_payment', 'processing')
-        AND stripe_payment_intent_id IS NOT NULL
         AND refund_attempts >= $2
+        AND (
+          (payment_status IN ('paid', 'requires_payment', 'processing')
+           AND stripe_payment_intent_id IS NOT NULL)
+          OR EXISTS (SELECT 1 FROM booking_sponsorships s WHERE s.booking_id = booking_requests.id AND s.status = 'paid')
+          OR EXISTS (SELECT 1 FROM booking_sponsorship_charges c WHERE c.booking_id = booking_requests.id AND c.status = 'paid')
+        )
       ORDER BY updated_at ASC
       LIMIT $3`,
     [TERMINAL_STATUSES, MAX_REFUND_ATTEMPTS, Math.min(200, Math.max(1, Number(limit) || 50))]
@@ -701,7 +768,13 @@ async function flagExhaustedTerminalBooking(bookingId) {
   const { rows: [booking] } = await db.query('SELECT * FROM booking_requests WHERE id = $1', [bookingId]);
   if (!booking) return 'not_found';
   if (!TERMINAL_STATUSES.includes(booking.status)) return 'not_terminal';
-  if (!['paid', 'requires_payment', 'processing'].includes(booking.payment_status)) return 'nothing_to_settle';
+  // G3-A5: a sponsor-only booking (no booker intent, payment_status
+  // already refunded or never the booker's) still flags when paid
+  // sponsor rows remain past the cap.
+  const bookerLeg = Boolean(booking.stripe_payment_intent_id)
+    && ['paid', 'requires_payment', 'processing'].includes(booking.payment_status);
+  const sponsorPayments = bookerLeg ? [] : await findPaidSponsorshipPayments(booking.id);
+  if (!bookerLeg && sponsorPayments.length === 0) return 'nothing_to_settle';
   if (Number(booking.refund_attempts || 0) < MAX_REFUND_ATTEMPTS) return 'not_exhausted';
   await raiseSettlementExhaustedException(booking, Number(booking.refund_attempts), booking.refund_last_error);
   return 'flagged';
