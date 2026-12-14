@@ -55,7 +55,7 @@ const viewer = '11111111-1111-4111-8111-111111111111';
   test('MRR and held payments retain currency and native minor-unit precision', async () => {
     await db.query(`INSERT INTO plans VALUES (1,'EUR',24000,'year'),(2,'USD',3000,'month'); INSERT INTO subscriptions VALUES(1,'active'),(2,'active')`);
     expect(await metric('mrr_cents')).toEqual([{ currency_code: 'EUR', mrr_cents: '2000' }, { currency_code: 'USD', mrr_cents: '3000' }]);
-    await db.query(`INSERT INTO payments VALUES ('JPY',NULL,2000,1,'captured','held'),('KWD',3,NULL,0.001,'captured','held')`);
+    await db.query(`INSERT INTO payments (currency,amount,capture_amount_cents,refunded_amount,status,escrow_status) VALUES ('JPY',NULL,2000,1,'captured','held'),('KWD',3,NULL,0.001,'captured','held')`);
     expect(await metric('escrow_held_cents')).toEqual([{ currency_code: 'JPY', escrow_held_cents: '1999' }, { currency_code: 'KWD', escrow_held_cents: '2999' }]);
   });
 

@@ -723,6 +723,9 @@ async function checkBusinessSlotFree(businessId, startDate, endDate, db, exclude
   if (row?.max_capacity != null) {
     const maxCapacity = Math.max(1, Number(row.max_capacity) || 1);
     if (Number(row.service_overlap) >= maxCapacity) {
+      // Capacity 1 is the historical single-slot business: an overlap
+      // there is a scheduling conflict, as callers already handle.
+      if (maxCapacity <= 1) throw slotConflictError('SCHEDULING_CONFLICT');
       throw slotConflictError('BUSINESS_CAPACITY', 'capacity_reached');
     }
   } else if (Number(row?.business_overlap) > 0) {

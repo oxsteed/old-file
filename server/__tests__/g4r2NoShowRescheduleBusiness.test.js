@@ -276,9 +276,14 @@ describe('G4-4 business capacity and daily limit', () => {
   });
 
   test('validateBookingSlot surfaces stable business codes', async () => {
-    const db = fakeDb({ maxCapacity: 1, overlap: 1 });
+    const db = fakeDb({ maxCapacity: 2, overlap: 2 });
     const out = await validateBookingSlot(
       { businessId: 7, serviceId: 'svc-1', date: '2026-12-20', start: '10:00', end: '11:00' }, db);
     expect(out).toMatchObject({ ok: false, code: 'business_capacity_reached', reason: 'capacity_reached' });
+    // Capacity 1 keeps the historical scheduling-conflict code.
+    const single = await validateBookingSlot(
+      { businessId: 7, serviceId: 'svc-1', date: '2026-12-20', start: '10:00', end: '11:00' },
+      fakeDb({ maxCapacity: 1, overlap: 1 }));
+    expect(single).toMatchObject({ ok: false, code: 'slot_conflict' });
   });
 });
