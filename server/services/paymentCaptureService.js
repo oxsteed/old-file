@@ -174,14 +174,21 @@ async function captureAuthorizedPayment({ paymentId, jobId, amount, actorUserId 
   );
 
   await withTransaction(pool, async (client) => {
-    await client.query(
+    const updated = await client.query(
       `UPDATE payments
        SET status = $1, stripe_charge_id = $2, updated_at = now()
        WHERE id = $3 AND status = 'authorized'`,
       ['captured', captured.charges?.data?.[0]?.id || null, paymentId],
     );
-    // G4R-B1: direct/destination capture settles the helper; record it.
-    await markJobPayoutPaid(client, payment.job_id);
+    // G4R-B1 + G4R2-B2: direct/destination capture settles the helper;
+    // record it only when the guarded transition matched and the full
+    // amount was captured. A partial capture leaves the residual to
+    // the amount-aware derivation instead of flipping the job paid.
+    if (updated.rowCount > 0
+      && captureCents(amount, payment.capture_amount_cents, payment.currency)
+        >= captureCents(payment.amount, null, payment.currency)) {
+      await markJobPayoutPaid(client, payment.job_id);
+    }
     await auditPaymentCapture(client, {
       payment,
       actorUserId,
@@ -250,14 +257,19 @@ async function captureAuthorizedPaymentWithClient(client, paymentRow, { actorUse
       chargeModel.requestOptions(paymentRow, { idempotencyKey: `payment-capture:${paymentRow.id}` }),
     );
 
-    await client.query(
+    const updated = await client.query(
       `UPDATE payments
        SET status = $1, stripe_charge_id = $2, updated_at = now()
        WHERE id = $3 AND status = 'authorized'`,
       ['captured', captured.charges?.data?.[0]?.id || null, paymentRow.id],
     );
-    // G4R-B1: direct/destination capture settles the helper; record it.
-    await markJobPayoutPaid(client, paymentRow.job_id);
+    // G4R-B1 + G4R2-B2: record settlement only on a matched transition
+    // with a full capture; partial captures derive amount-aware.
+    if (updated.rowCount > 0
+      && captureCents(paymentRow.amount, paymentRow.capture_amount_cents, paymentRow.currency)
+        >= captureCents(paymentRow.amount, null, paymentRow.currency)) {
+      await markJobPayoutPaid(client, paymentRow.job_id);
+    }
     chargeId = captured.charges?.data?.[0]?.id || null;
 
     logger.info('Payment captured (in job transaction)', {
@@ -394,15 +406,21 @@ async function settlePlatformHold(client, paymentRow) {
     }
     transferId = transfer.id;
   }
-  await client.query(
+  const updated = await client.query(
     `UPDATE payments
         SET status = 'captured', stripe_charge_id = COALESCE($2, stripe_charge_id), stripe_transfer_id = $3,
             payment_hold_status = 'released', captured_at = NOW(), released_at = NOW(), updated_at = NOW()
       WHERE id = $1 AND status = 'authorized'`,
     [paymentRow.id, chargeId, transferId],
   );
-  // G4R-B1: the transfer above settled the helper; record it on the job.
-  await markJobPayoutPaid(client, paymentRow.job_id);
+  // G4R-B1 + G4R2-B2: record settlement only when the guarded
+  // transition matched, an actual transfer paid the helper (net > 0),
+  // and the full charged amount settled. A net<=0 hold with no
+  // transfer, or a reduced final amount, derives amount-aware instead
+  // of flipping the job paid.
+  if (updated.rowCount > 0 && transferId && finalAmount >= charged) {
+    await markJobPayoutPaid(client, paymentRow.job_id);
+  }
   logger.info('Platform-held payment settled', { paymentId: paymentRow.id, transferId, finalAmount, fee });
   return { paymentId: paymentRow.id, chargeId, transferId };
 }

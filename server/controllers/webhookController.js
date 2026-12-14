@@ -39,6 +39,7 @@ const paymentRailWebhooks = require('../services/paymentRails/webhooks');
 const lenderStripeWebhooks = require('../services/lender/stripeWebhookService');
 const logisticsPaymentService = require('../services/logisticsPaymentService');
 const { captureCents } = require('../services/paymentCaptureService');
+const { applyTransferReversed } = require('../services/jobPayoutState');
 const { sendOrderConfirmationEmail, sendPaymentReceivedEmail } = require('../services/orderNotificationService');
 
 function extractFoodOrderId(metadata) {
@@ -1965,9 +1966,17 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         // #47 (D-1577): lender payout and withdrawal transfers.
         const lenderTransfer = await require('../services/lender/transferWebhookService')
           .applyLenderTransferWebhookEvent({ type: event.type, transfer: event.data.object });
-        if (!lenderTransfer.handled) {
-          logger.info(`Unhandled Stripe event: ${event.type}`);
+        if (lenderTransfer.handled) break;
+        // G4R2-B2: a reversed platform-hold job transfer claws the
+        // helper settlement back. Record it so the payout derivation
+        // reads reversed instead of paid; Stripe already moved the
+        // money, nothing here moves it again.
+        if (event.type === 'transfer.reversed') {
+          const jobTransfer = await withTransaction(db, (client) =>
+            applyTransferReversed(client, event.data.object));
+          if (jobTransfer) break;
         }
+        logger.info(`Unhandled Stripe event: ${event.type}`);
         break;
       }
 
