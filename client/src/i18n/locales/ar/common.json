@@ -2628,7 +2628,8 @@
       "scheduleTime": "الوقت (اختياري)",
       "requirements": "المتطلبات",
       "requiredSkills": "المهارات المطلوبة",
-      "other": "تفاصيل أخرى"
+      "other": "تفاصيل أخرى",
+      "assignedHelper": "المساعد المعين"
     },
     "sources": {
       "owner": "تعديل العميل",

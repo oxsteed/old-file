@@ -30,7 +30,8 @@ const SkeletonBlock: React.FC<{ lines?: number; title: string }> = ({ lines = 3,
 
 // ── Pricing Block ───────────────────────────────────────────────────────────
 export const PricingBlock: React.FC<{ helperId: string }> = ({ helperId }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const fmtRate = (v: number) => Number(v).toLocaleString(i18n.language);
   const [data, setData] = useState<HelperPricingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -78,12 +79,13 @@ export const PricingBlock: React.FC<{ helperId: string }> = ({ helperId }) => {
       {(data.hourlyRateMin || data.hourlyRateMax) && (
         <div className="mb-3">
           <span className="text-lg font-bold text-white">
-            ${data.hourlyRateMin ?? '?'}
+            {data.hourlyRateMin != null ? fmtRate(data.hourlyRateMin) : '?'}
             {data.hourlyRateMax && data.hourlyRateMax !== data.hourlyRateMin
-              ? `–$${data.hourlyRateMax}`
+              ? `–${fmtRate(data.hourlyRateMax)}`
               : ''}
           </span>
           <span className="text-sm text-gray-400 ms-1">{t('helperProfile.chat.perHour')}</span>
+          {!data.rateCurrency && <span className="block text-xs text-gray-500">{t('helperProfile.chat.rateCurrencyNotRecorded')}</span>}
           {data.flatRateAvailable && (
             <span className="ms-2 text-xs bg-gray-800 text-gray-400 px-2 py-0.5 rounded-full">
               {t('helperProfile.chat.flatRatesAvailable')}
@@ -97,7 +99,7 @@ export const PricingBlock: React.FC<{ helperId: string }> = ({ helperId }) => {
             <li key={svc.name} className="flex justify-between text-sm">
               <span className="text-gray-300">{svc.name}</span>
               <span className="text-gray-400">
-                {svc.hourlyRate ? `$${svc.hourlyRate}${t('helperProfile.chat.perHour')}` : svc.flatRate ? `$${svc.flatRate}` : t('helperProfile.chat.contact')}
+                {svc.hourlyRate ? `${fmtRate(svc.hourlyRate)}${t('helperProfile.chat.perHour')}` : svc.flatRate ? fmtRate(svc.flatRate) : t('helperProfile.chat.contact')}
               </span>
             </li>
           ))}

@@ -108,3 +108,27 @@ test('decline does not run the availability gate', async () => {
   expect(out.status).toBe('declined');
   expect(isSlotFree).not.toHaveBeenCalled();
 });
+
+test('G4R2-B4: list surfaces the availability warning to the deciding party', async () => {
+  scriptDb();
+  const pool = require('../db');
+  pool.query.mockImplementation(async (sql) => {
+    if (/FROM jobs/.test(sql)) {
+      return { rows: [{ id: JOB_ID, client_id: CUSTOMER, assigned_helper_id: HELPER, status: 'accepted', scheduled_time: null }] };
+    }
+    if (/FROM job_reschedule_proposals/.test(sql)) {
+      return { rows: [
+        { id: PROPOSAL_ID, proposed_by: CUSTOMER, proposed_time: future(), previous_time: null, reason: null, status: 'proposed' },
+        { id: '55555555-5555-4555-8555-555555555555', proposed_by: CUSTOMER, proposed_time: future(), previous_time: null, reason: null, status: 'declined' },
+      ] };
+    }
+    if (/FROM bids/.test(sql)) return { rows: [{ eta_hours: 1 }] };
+    return { rows: [] };
+  });
+  isSlotFree.mockResolvedValue({ free: false, reason: 'conflict' });
+  const out = await service.list(HELPER, JOB_ID);
+  expect(out[0].availabilityWarning).toBe('conflict');
+  expect(out[1].availabilityWarning).toBeNull();
+  // The job being rescheduled is excluded from its own availability check.
+  expect(isSlotFree.mock.calls[0][5]).toEqual({ excludeJobId: JOB_ID });
+});

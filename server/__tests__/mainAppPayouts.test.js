@@ -29,7 +29,12 @@ beforeEach(() => {
 
 describe('main app payout guardrails', () => {
   test('records pending payout requests without claiming payout completion', async () => {
+    // G4R2-B1: guarded creation = BEGIN, advisory lock, user lock,
+    // per-currency balances, insert, COMMIT, all in one transaction.
     mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [] }) // advisory lock
+      .mockResolvedValueOnce({ rows: [{ id: '00000000-0000-4000-8000-000000000999' }] })
       .mockResolvedValueOnce({
         rows: [{
           earned_cents: 20000,
@@ -51,8 +56,10 @@ describe('main app payout guardrails', () => {
           requested_at: new Date('2026-06-30T12:00:00Z'),
           processed_at: null,
           cancelled_at: null,
+          was_inserted: true,
         }],
-      });
+      })
+      .mockResolvedValueOnce({ rows: [] }); // COMMIT
     const req = {
       user: { id: '00000000-0000-4000-8000-000000000999' },
       body: {
@@ -75,17 +82,28 @@ describe('main app payout guardrails', () => {
       }),
       message: expect.stringContaining('No payout has been completed'),
     }));
-    expect(mockQuery.mock.calls[1][0]).toMatch(/INSERT INTO main_app_payout_requests/);
+    expect(mockQuery.mock.calls[0][0]).toMatch(/BEGIN/);
+    expect(mockQuery.mock.calls[1][0]).toMatch(/pg_advisory_xact_lock/);
+    expect(mockQuery.mock.calls[4][0]).toMatch(/INSERT INTO main_app_payout_requests/);
     expect(next).not.toHaveBeenCalled();
   });
 
   test('rejects payout requests above available completed-job balance', async () => {
-    mockQuery.mockResolvedValueOnce({
-      rows: [{
-        available_cents: 500,
-        currency_code: 'USD',
-      }],
-    });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [] }) // advisory lock
+      .mockResolvedValueOnce({ rows: [{ id: '00000000-0000-4000-8000-000000000999' }] })
+      .mockResolvedValueOnce({
+        rows: [{
+          earned_cents: 500,
+          job_pending_cents: 0,
+          paid_cents: 0,
+          requested_cents: 0,
+          available_cents: 500,
+          currency_code: 'USD',
+        }],
+      })
+      .mockResolvedValueOnce({ rows: [] }); // ROLLBACK
     const req = {
       user: { id: '00000000-0000-4000-8000-000000000999' },
       body: { amountCents: 12500, payoutMethod: 'bank_transfer' },
@@ -99,7 +117,7 @@ describe('main app payout guardrails', () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       error: expect.objectContaining({ code: 'insufficient_withdrawable_balance' }),
     }));
-    expect(mockQuery).toHaveBeenCalledTimes(1);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO main_app_payout_requests/.test(sql))).toBe(false);
     expect(next).not.toHaveBeenCalled();
   });
 });

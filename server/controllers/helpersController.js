@@ -558,7 +558,7 @@ async function listHelpers(req, res, next) {
         state:            h.service_state || '',
         location_lat:     h.service_lat != null ? parseFloat(h.service_lat) : null,
         location_lng:     h.service_lng != null ? parseFloat(h.service_lng) : null,
-        serviceRadius:    h.service_radius_miles || 10,
+        serviceRadius:    h.service_radius_miles != null ? Number(h.service_radius_miles) : null,
         availableToday:   !!h.is_available_now,
         shortBio:         h.bio_short || h.profile_headline || '',
         skillBadges:      badgesByUser[h.id] || [],
@@ -1041,7 +1041,7 @@ async function respondHelperProfile(req, res, next, adminPreview) {
         city:          h.service_city  || '',
         state:         h.service_state || '',
         zip:           h.service_zip   || '',
-        serviceRadius: h.service_radius_miles || 10,
+        serviceRadius: h.service_radius_miles != null ? Number(h.service_radius_miles) : null,
         radiusUnit:    'miles',
         servesRemotely:false,
         serviceLat:    h.service_lat != null ? parseFloat(h.service_lat) : null,
@@ -1324,6 +1324,9 @@ async function getHelperPricing(req, res, next) {
     return res.json({
       hourlyRateMin: hp.hourly_rate_min ? parseFloat(hp.hourly_rate_min) : null,
       hourlyRateMax: hp.hourly_rate_max ? parseFloat(hp.hourly_rate_max) : null,
+      // G4R2-A2: helper rate columns carry no currency; report null
+      // rather than letting the client invent dollars.
+      rateCurrency: null,
       ratePreference: hp.rate_preference || 'hourly',
       flatRateAvailable: !!hp.flat_rate_available,
       contactForPricing: !!hp.contact_for_pricing,

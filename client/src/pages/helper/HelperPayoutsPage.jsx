@@ -465,6 +465,14 @@ export default function HelperPayoutsPage() {
             </button>
           </div>
         )}
+        <section aria-labelledby="payout-help-title" className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
+          <h2 id="payout-help-title" className="text-base font-semibold text-white">{t('helperPayouts.paymentIssueTitle')}</h2>
+          <p className="mt-1 text-sm text-gray-400">{t('helperPayouts.paymentIssueBody')}</p>
+          <p className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
+            <Link to="/helper-dashboard?tab=earnings" className="text-orange-400">{t('helperPayouts.paymentIssueCta')}</Link>
+            <Link to="/helper-earnings/statements" className="text-orange-400">{t('helperEarningsV2.statementLink')}</Link>
+          </p>
+        </section>
         <PayoutMethodsSection />
         <HelperPayoutTimeline />
       </main>

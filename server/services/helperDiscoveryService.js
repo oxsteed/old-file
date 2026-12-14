@@ -36,7 +36,7 @@ async function preview(userId, jobId) {
   // helper's saved service location and the job's point (null when either
   // side has no location); no coordinates leave the server. Budget is the
   // job's own listed range, which the job page already shows to bidders.
-  const { rows: [job] } = await pool.query(`SELECT id,client_id,assigned_helper_id,status,requirements,required_skills,scheduled_start_at,scheduled_end_at,estimated_duration_hours,location_point,budget_min,budget_max FROM jobs WHERE id=$1 AND deleted_at IS NULL`, [jobId]);
+  const { rows: [job] } = await pool.query(`SELECT id,client_id,assigned_helper_id,status,requirements,required_skills,scheduled_start_at,scheduled_end_at,estimated_duration_hours,location_point,budget_min,budget_max,currency_code FROM jobs WHERE id=$1 AND deleted_at IS NULL`, [jobId]);
   if (!job || (!jobStatus.isBiddable(job.status) && String(job.assigned_helper_id) !== String(userId))) fail(404, 'not_found');
   let distanceMiles = null;
   const { rows: [loc] } = await pool.query(
@@ -60,6 +60,6 @@ async function preview(userId, jobId) {
     }
   }
   const labels = input => Array.isArray(input) ? input.slice(0, 50).map(value => typeof value === 'string' ? value.slice(0, 200) : typeof value?.label === 'string' ? value.label.slice(0, 200) : '').filter(Boolean) : [];
-  return { can_bid_now: !own && jobStatus.isBiddable(job.status), schedule, requirements: labels(job.requirements), required_skills: labels(job.required_skills), advisory: true, distance_miles: distanceMiles, budget_min: job.budget_min === null || job.budget_min === undefined ? null : Number(job.budget_min), budget_max: job.budget_max === null || job.budget_max === undefined ? null : Number(job.budget_max) };
+  return { can_bid_now: !own && jobStatus.isBiddable(job.status), schedule, requirements: labels(job.requirements), required_skills: labels(job.required_skills), advisory: true, distance_miles: distanceMiles, budget_min: job.budget_min === null || job.budget_min === undefined ? null : Number(job.budget_min), budget_max: job.budget_max === null || job.budget_max === undefined ? null : Number(job.budget_max), currency_code: job.currency_code ? String(job.currency_code).toUpperCase() : null };
 }
 module.exports = { preferences, save, preview };

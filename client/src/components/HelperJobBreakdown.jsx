@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import { moneyMinor } from '../lib/moneyExact';
+import { formatDate } from '../lib/format';
 import './HelperJobBreakdown.css';
 
 // Group 4 rest, items 186 (job earnings summary) and 189 (adjustment
@@ -50,7 +51,10 @@ export default function HelperJobBreakdown({ jobId }) {
         {data.adjustments.length === 0
           ? <p>{c('none')}</p>
           : <ul>{data.adjustments.map((a, i) => <li key={`${a.code}-${a.reference || i}`}>
-              <span>{c(`code.${a.code}`)}{a.reason ? ` — ${a.reason}` : ''}</span>
+              <span>{c(`code.${a.code}`)}{a.reason ? ` — ${a.reason}` : ''}
+                {a.at && <small> {c('recordedAt', { date: formatDate(a.at, { locale: i18n.language }) })}</small>}
+                {a.reference && <small title={String(a.reference)}> {c('reference', { reference: String(a.reference).slice(0, 8) })}</small>}
+              </span>
               {a.code !== 'not_priced' && <strong dir="ltr">{a.amountCents > 0 ? '+' : ''}{moneyMinor(a.amountCents, data.currencyCode, i18n.language)}</strong>}
             </li>)}</ul>}
       </>}

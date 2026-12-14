@@ -446,7 +446,7 @@ async function summaryFor(booking, party) {
     sponsorCount: sponsorships.filter((s) => ['invited', 'accepted', 'paid'].includes(s.status)).length,
   };
   if (isBooker && payment.declaredCents != null) {
-    payment.remainingCents = Math.max(0, payment.declaredCents - (payment.promoDiscountCents || 0) - paidSponsored);
+    payment.remainingCents = Math.max(0, payment.declaredCents - (payment.promoDiscountCents || 0) - paidSponsored - bookerPaidCents(booking));
   }
   return {
     bookingId: String(booking.id),
@@ -3267,7 +3267,7 @@ exports.getPaymentBreakdown = async (req, res) => {
         promoDiscountCents: isBooker ? promoDiscountCents : null,
         sponsoredPaidCents: isBooker ? paidSponsored : null,
         remainingCents: isBooker && declaredCents != null
-          ? Math.max(0, declaredCents - promoDiscountCents - paidSponsored)
+          ? Math.max(0, declaredCents - promoDiscountCents - paidSponsored - bookerPaidCents(booking))
           : null,
         payments,
       },
@@ -3360,9 +3360,9 @@ async function doSupportIntake(booking, party, body) {
     }
     if (callbackWindow) {
       await pool.query(
-        `INSERT INTO booking_callbacks (booking_id, requested_by_type, requested_by_user_id, target, preferred_window)
-         VALUES ($1, $2, $3, 'support', $4)`,
-        [booking.id, party.role, party.userId || null, callbackWindow]
+        `INSERT INTO booking_callbacks (booking_id, requested_by_type, requested_by_user_id, target, preferred_window, requested_by_sponsorship_id)
+         VALUES ($1, $2, $3, 'support', $4, $5)`,
+        [booking.id, party.role, party.userId || null, callbackWindow, party.sponsorshipId || null]
       );
     }
     await logBookingAudit(booking.id, `support_${kind}`, party.userId || null, party.role, booking.status, booking.status);
@@ -3527,7 +3527,7 @@ exports.listCallbacks = async (req, res) => {
       ownOnly
         ? `SELECT id, requested_by_type, target, preferred_window, status, created_at
              FROM booking_callbacks
-            WHERE booking_id = $1 AND requested_by_type = $2 AND requested_by_user_id = $3
+            WHERE booking_id = $1 AND requested_by_type = $2 AND (requested_by_user_id = $3 OR requested_by_user_id IS NULL)
             ORDER BY created_at DESC LIMIT 50`
         : `SELECT id, requested_by_type, target, preferred_window, status, created_at
              FROM booking_callbacks WHERE booking_id = $1
@@ -3557,12 +3557,24 @@ exports.listTokenCallbacks = async (req, res) => {
   try {
     const loaded = await loadTokenBooking(req, res, ['recipient', 'site_contact', 'sponsor']);
     if (!loaded) return;
+    // N4 residual: a sponsor token sees only its own sponsorship's
+    // callbacks, never another sponsor's window. Recipient and site
+    // contact are singleton roles on a booking, so role scoping is
+    // already own-only for them. Legacy sponsor rows filed before the
+    // sponsorship column existed carry no owner and stay hidden from
+    // token sponsors (the booker still sees them).
+    const sponsorScoped = loaded.party.role === 'sponsor';
     const { rows } = await pool.query(
-      `SELECT id, requested_by_type, target, preferred_window, status, created_at
-         FROM booking_callbacks
-        WHERE booking_id = $1 AND requested_by_type = $2
-        ORDER BY created_at DESC LIMIT 50`,
-      [loaded.booking.id, loaded.party.role]
+      sponsorScoped
+        ? `SELECT id, requested_by_type, target, preferred_window, status, created_at
+             FROM booking_callbacks
+            WHERE booking_id = $1 AND requested_by_type = 'sponsor' AND requested_by_sponsorship_id = $2
+            ORDER BY created_at DESC LIMIT 50`
+        : `SELECT id, requested_by_type, target, preferred_window, status, created_at
+             FROM booking_callbacks
+            WHERE booking_id = $1 AND requested_by_type = $2
+            ORDER BY created_at DESC LIMIT 50`,
+      sponsorScoped ? [loaded.booking.id, loaded.party.sponsorshipId || null] : [loaded.booking.id, loaded.party.role]
     );
     return res.json({
       success: true,
