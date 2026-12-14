@@ -1,4 +1,5 @@
 .my-bookings-container {
+  background: var(--color-bg);
   max-width: 1200px;
   margin: 0 auto;
   padding: 24px;
