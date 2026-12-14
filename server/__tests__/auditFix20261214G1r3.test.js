@@ -237,3 +237,141 @@ describe('G1R3-B4 timeline completeness', () => {
     }
   });
 });
+
+describe('G1R3-B2 expired planned-need job sweep', () => {
+  test('sweep selects only expired open planned-need jobs, bounded, and cancels each once', async () => {
+    const { sweepExpiredPlannedNeedJobs, BATCH_SIZE } = require('../jobs/plannedNeedJobExpiryJob');
+    const queries = [];
+    const db = {
+      query: async (sql, params) => {
+        queries.push({ sql, params });
+        return {
+          rows: [
+            { id: 'job-1', title: 'Boiler', client_id: 'user-1', planned_need_id: 'need-1' },
+            { id: 'job-2', title: 'Roof', client_id: 'user-2', planned_need_id: 'need-2' },
+          ],
+        };
+      },
+    };
+    const cancelled = [];
+    const notified = [];
+    const result = await sweepExpiredPlannedNeedJobs(db, {
+      cancelJob: async (opts) => { cancelled.push(opts); return { type: 'pre_acceptance', job: { id: opts.jobId } }; },
+      finalize: async () => {},
+      notifyOwner: async (job) => { notified.push(job.id); },
+    });
+    expect(result).toMatchObject({ expired: 2, held: 0, failed: 0 });
+    expect(cancelled.map((c) => c.jobId)).toEqual(['job-1', 'job-2']);
+    expect(cancelled[0].actorKind).toBe('system_posting_expiry');
+    expect(notified).toEqual(['job-1', 'job-2']);
+    const sql = queries[0].sql;
+    expect(sql).toContain("status IN ('published', 'matched', 'negotiating')");
+    expect(sql).toContain('expires_at <= NOW()');
+    expect(sql).toContain('assigned_helper_id IS NULL');
+    expect(sql).toContain("pn.status = 'published'");
+    expect(queries[0].params).toEqual([BATCH_SIZE]);
+    expect(BATCH_SIZE).toBeLessThanOrEqual(200);
+  });
+
+  test('pending payments hold the job and raise an exception, state conflicts are benign', async () => {
+    const { sweepExpiredPlannedNeedJobs } = require('../jobs/plannedNeedJobExpiryJob');
+    const db = {
+      query: async () => ({
+        rows: [
+          { id: 'job-1', title: 'A', client_id: 'u1' },
+          { id: 'job-2', title: 'B', client_id: 'u2' },
+          { id: 'job-3', title: 'C', client_id: 'u3' },
+        ],
+      }),
+    };
+    const exceptions = [];
+    const result = await sweepExpiredPlannedNeedJobs(db, {
+      cancelJob: async ({ jobId }) => {
+        if (jobId === 'job-1') { const e = new Error('hold'); e.code = 'pending_payments'; throw e; }
+        if (jobId === 'job-2') { const e = new Error('race'); e.code = 'state_conflict'; throw e; }
+        return { type: 'pre_acceptance', job: { id: jobId } };
+      },
+      finalize: async () => {},
+      notifyOwner: async () => {},
+      recordException: async (opts) => { exceptions.push(opts); },
+    });
+    expect(result).toMatchObject({ expired: 1, held: 1, failed: 0 });
+    expect(exceptions).toHaveLength(1);
+    expect(exceptions[0].referenceId).toContain('job-1');
+  });
+
+  test('cancel core refuses a not-yet-expired or helper-assigned job as system_posting_expiry', async () => {
+    const { cancelJobTransaction } = require('../services/jobCancellationService');
+    for (const job of [
+      { id: 'job-1', status: 'published', client_id: 'u1', assigned_helper_id: null, expires_at: new Date(Date.now() + 86400000).toISOString(), deleted_at: null },
+      { id: 'job-1', status: 'published', client_id: 'u1', assigned_helper_id: 'h1', expires_at: new Date(Date.now() - 86400000).toISOString(), deleted_at: null },
+      { id: 'job-1', status: 'accepted', client_id: 'u1', assigned_helper_id: 'h1', expires_at: new Date(Date.now() - 86400000).toISOString(), deleted_at: null },
+    ]) {
+      mockQuery.mockImplementation(async (sql) => {
+        if (/SELECT \* FROM jobs/.test(sql)) return { rows: [job] };
+        return { rows: [], rowCount: 0 };
+      });
+      await expect(cancelJobTransaction({
+        jobId: 'job-1', actorId: null, actorKind: 'system_posting_expiry', reason: 'posting_expired',
+      })).rejects.toMatchObject({ code: 'state_conflict' });
+    }
+  });
+
+  test('cancel core expires the posting without deleting it and releases the need hold', async () => {
+    const { cancelJobTransaction } = require('../services/jobCancellationService');
+    const calls = [];
+    mockQuery.mockImplementation(async (sql, params) => {
+      calls.push({ sql, params });
+      if (/SELECT \* FROM jobs/.test(sql)) {
+        return { rows: [{ id: 'job-1', status: 'published', client_id: 'u1', assigned_helper_id: null, expires_at: new Date(Date.now() - 86400000).toISOString(), deleted_at: null, title: 'Boiler' }] };
+      }
+      if (/FROM planned_needs/.test(sql) && /published_job_id/.test(sql)) {
+        return { rows: [{ id: 'need-1', estimated_cost: 100 }] };
+      }
+      if (/UPDATE jobs SET/.test(sql)) {
+        return { rows: [{ id: 'job-1', status: 'cancelled', client_id: 'u1', title: 'Boiler' }] };
+      }
+      if (/UPDATE bids SET/.test(sql)) return { rows: [{ id: 'bid-1', helper_id: 'h1' }] };
+      return { rows: [], rowCount: 0 };
+    });
+    const result = await cancelJobTransaction({
+      jobId: 'job-1', actorId: null, actorKind: 'system_posting_expiry', reason: 'posting_expired',
+    });
+    expect(result.type).toBe('pre_acceptance');
+    const jobUpdate = calls.find((c) => /UPDATE jobs SET/.test(c.sql));
+    expect(jobUpdate.sql).toContain("status = 'cancelled'");
+    expect(jobUpdate.sql).toContain('cancelled_at');
+    expect(jobUpdate.sql).not.toContain('deleted_at = now()');
+    expect(jobUpdate.sql).toContain('expires_at <= NOW()');
+    // Hold release path ran for the linked need.
+    expect(calls.some((c) => /oxsteed_credit_reservations/.test(c.sql))).toBe(true);
+  });
+
+  test('sweep is registered hourly and fenced; owner notice type is cataloged and templated', () => {
+    const job = read('server/jobs/plannedNeedJobExpiryJob.js');
+    expect(job).toContain('withFencedJobLock');
+    expect(job).toContain('planned_need_job_expired');
+    const workers = read('server/bootstrap/backgroundWorkers.js');
+    expect(workers).toContain('startPlannedNeedJobExpiryJob');
+    expect(read('server/utils/notificationTypeCatalog.js')).toContain("type: 'planned_need_job_expired'");
+    expect(read('server/utils/i18n.js')).toContain('planned_need_job_expired:');
+  });
+
+  test('expired-cancelled posting still reads as expired with a repost path', () => {
+    const source = read('client/src/utils/jobDetailModel.js')
+      .replace(/export (function|const) /g, '$1 ');
+    const model = new Function(`${source}\nreturn { jobPostingState };`)();
+    const state = model.jobPostingState({
+      status: 'cancelled', cancellation_reason: 'posting_expired',
+      expires_at: '2026-01-01T00:00:00Z',
+    });
+    expect(state.postingExpired).toBe(true);
+    expect(state.effectiveStatus).toBe('expired');
+    expect(state.biddable).toBe(false);
+    const plain = model.jobPostingState({
+      status: 'cancelled', cancellation_reason: 'changed plans',
+      expires_at: '2026-01-01T00:00:00Z',
+    });
+    expect(plain.postingExpired).toBe(false);
+  });
+});

@@ -36,6 +36,7 @@ const { startAffiliateCommissionBatchJob } = require('../jobs/affiliateCommissio
 const { startSupplierReturnStaleApprovalNoticesJob } = require('../jobs/supplierReturnStaleApprovalNotices'); // G15-B3 (D-906)
 const { startTemplateExpiryJob } = require('../jobs/templateExpiryJob');
 const { startAcceptedJobExpiryJob } = require('../jobs/acceptedJobExpiryJob');
+const { startPlannedNeedJobExpiryJob } = require('../jobs/plannedNeedJobExpiryJob'); // G1R3-B2
 const { startRestaurantTrainingOverdueJob } = require('../jobs/restaurantTrainingOverdueJob'); // S-12/S-14
 const { startStaffInviteExpiryJob } = require('../jobs/staffInviteExpiryJob'); // S-10
 const { startRestaurantPunchCloseoutJob } = require('../jobs/restaurantPunchCloseoutJob'); // Phase 2 punch integrity
@@ -227,6 +228,7 @@ class BackgroundWorkers {
       startScheduledDeletionJob();
       startTemplateExpiryJob();
       startAcceptedJobExpiryJob();
+      startPlannedNeedJobExpiryJob();
       startRestaurantTrainingOverdueJob();
       startStaffInviteExpiryJob();
       this.scheduleFencedCron('* * * * *','business-membership-access-expiry',async()=>{

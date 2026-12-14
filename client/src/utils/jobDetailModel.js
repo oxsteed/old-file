@@ -40,7 +40,12 @@ export const BIDDABLE_JOB_STATUSES = Object.freeze(['published', 'matched', 'neg
 export function jobPostingState(job, now = Date.now()) {
   const status = job?.status || null;
   const expiresMs = job?.expires_at ? Date.parse(job.expires_at) : NaN;
+  // G1R3-B2: the expiry sweep terminal-cancels an expired planned-need
+  // posting with cancellation_reason posting_expired and keeps the row
+  // readable. It still reads as an expired posting (status chip,
+  // Repost path), never as a customer cancellation.
   const postingExpired = status === 'expired'
+    || (status === 'cancelled' && job?.cancellation_reason === 'posting_expired')
     || (BIDDABLE_JOB_STATUSES.includes(status) && Number.isFinite(expiresMs) && expiresMs <= now);
   const effectiveStatus = postingExpired ? 'expired' : status;
   return {

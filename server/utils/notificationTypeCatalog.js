@@ -618,6 +618,9 @@ const NOTIFICATION_TYPES = [
   { type: 'provisioning_complete', group: 'account' },
   { type: 'credential_removed', group: 'account' },
   { type: 'planned_need_expired', group: 'account' },
+  // G1R3-B2: the planned-need posting itself expired before a hire;
+  // the hold was released and the need paused.
+  { type: 'planned_need_job_expired', group: 'account' },
   // G1-B3 (D-689): the customer is reminded once, the day before a
   // personal-care need activates, that it posts for helpers tomorrow.
   { type: 'planned_need_reminder', group: 'account' },
