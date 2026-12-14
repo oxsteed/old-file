@@ -151,6 +151,17 @@ function SponsorSection({ token, preview, onPreviewChange }) {
       {preview.status === 'voided' && (
         <p className="token-note" role="status">{t('booking.token.sponsorshipVoided')}</p>
       )}
+      {/* G3-A4: every terminal sponsorship state says so; expired,
+          declined, and refunded used to render no status at all. */}
+      {preview.status === 'expired' && (
+        <p className="token-note" role="status">{t('booking.token.sponsorshipExpired')}</p>
+      )}
+      {preview.status === 'declined' && (
+        <p className="token-note" role="status">{t('booking.token.sponsorshipDeclined')}</p>
+      )}
+      {preview.status === 'refunded' && (
+        <p className="token-note" role="status">{t('booking.token.sponsorshipRefunded')}</p>
+      )}
       <div className="token-detail-row">
         <span className="token-detail-label">{t('booking.service')}:</span>
         <span>{preview.serviceName}</span>
@@ -391,13 +402,22 @@ export default function PublicBookingStatusPage() {
     }
   };
 
+  // G3S-2: with no arrival instructions there is nothing to
+  // acknowledge, so that action is not offered (and never submitted
+  // from a stale default selection).
+  const arrivalInstructions = status?.arrivalInstructions || summary?.arrivalInstructions || null;
+  const siteActionTypes = arrivalInstructions
+    ? SITE_ACTION_TYPES
+    : SITE_ACTION_TYPES.filter((type) => type !== 'acknowledge_instructions');
+  const effectiveActionType = siteActionTypes.includes(actionType) ? actionType : siteActionTypes[0];
+
   const handleSiteAction = () => run(async () => {
     const details = {};
-    if (actionType === 'request_callback' || actionType === 'suggest_window') details.window = actionDetail;
-    else if (actionType === 'report_entry_problem') details.problem = actionDetail;
-    else if (actionType === 'confirm_handoff') details.handedTo = actionDetail;
+    if (effectiveActionType === 'request_callback' || effectiveActionType === 'suggest_window') details.window = actionDetail;
+    else if (effectiveActionType === 'report_entry_problem') details.problem = actionDetail;
+    else if (effectiveActionType === 'confirm_handoff') details.handedTo = actionDetail;
     else details.message = actionDetail;
-    const row = await recordTokenSiteAction(token, { actionType, details });
+    const row = await recordTokenSiteAction(token, { actionType: effectiveActionType, details });
     setActions((prev) => [row, ...prev]);
     setChecklist(await getTokenChecklist(token).catch(() => null));
     setActionDetail('');
@@ -593,12 +613,12 @@ export default function PublicBookingStatusPage() {
               {/* G3R-2: show the arrival instructions being acknowledged. */}
               <p>
                 <strong>{t('booking.token.arrivalInstructionsTitle')}:</strong>{' '}
-                {status.arrivalInstructions || summary?.arrivalInstructions || t('booking.token.arrivalInstructionsNone')}
+                {arrivalInstructions || t('booking.token.arrivalInstructionsNone')}
               </p>
               <label className="token-field">
                 <span>{t('booking.token.actionTypeLabel')}</span>
-                <select value={actionType} onChange={(e) => setActionType(e.target.value)}>
-                  {SITE_ACTION_TYPES.map((type) => (
+                <select value={effectiveActionType} onChange={(e) => setActionType(e.target.value)}>
+                  {siteActionTypes.map((type) => (
                     <option key={type} value={type}>{t(`booking.token.siteActions.${type}`)}</option>
                   ))}
                 </select>
