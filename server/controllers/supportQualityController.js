@@ -197,7 +197,8 @@ async function getReviewConversation(req, res) {
     );
     const historyResult = await db.query(
       `SELECT h.id, h.score, h.notes, h.created_at, h.reviewer_id,
-              NULLIF(BTRIM(CONCAT_WS(' ', ru.first_name, ru.last_name)), '') AS reviewer_name
+              NULLIF(BTRIM(CONCAT_WS(' ', ru.first_name, ru.last_name)), '') AS reviewer_name,
+              COUNT(*) OVER() AS total_count
          FROM support_conversation_qa_review_history h
          LEFT JOIN users ru ON ru.id = h.reviewer_id
         WHERE h.conversation_id = $1
@@ -205,9 +206,17 @@ async function getReviewConversation(req, res) {
         LIMIT 50`,
       [conversationId]
     );
+    // S-C1 (D-2112): the history cap is signalled, never silent, the
+    // same pattern as the callback queue (D-2110). total is the full
+    // history count; truncated tells the UI older entries are missing.
+    const reviewHistoryTotal = historyResult.rows.length
+      ? Number(historyResult.rows[0].total_count)
+      : 0;
     return res.json({
       success: true,
-      reviewHistory: historyResult.rows,
+      reviewHistory: historyResult.rows.map(({ total_count, ...row }) => row),
+      reviewHistoryTotal,
+      reviewHistoryTruncated: reviewHistoryTotal > historyResult.rows.length,
       conversation: {
         id: conversation.id,
         subject: conversation.subject,

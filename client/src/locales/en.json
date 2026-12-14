@@ -45214,7 +45214,8 @@
     "toastSaveFailed": "Could not save QA review",
     "toastLoadFailed": "Could not load QA queue",
     "historyTitle": "Review history",
-    "historyEntry": "Score {{score}} by {{reviewer}} on {{date}}"
+    "historyEntry": "Score {{score}} by {{reviewer}} on {{date}}",
+    "historyTruncated": "Showing the latest {{shown}} of {{total}} history entries. Older entries are not shown."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Coverage Planning",
@@ -55387,5 +55388,11 @@
       "approved": "Appeal approved. The hold was removed.",
       "denied": "Appeal denied. The hold remains in effect."
     }
+  },
+  "legalModal": {
+    "close": "Close",
+    "openFullPage": "Open full page",
+    "loading": "Opening policy…",
+    "loadError": "This policy could not open here. Use Open full page to read it."
   }
 }
