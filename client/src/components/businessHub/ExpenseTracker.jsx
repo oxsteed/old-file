@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { Plus, Trash2, Edit2, TrendingDown, DollarSign } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import QuickReceiptSnap from '../quick/QuickReceiptSnap';
+import './ExpenseTracker.css';
 
 const CATEGORIES = ['materials','labor','vehicle','software','marketing','equipment','utilities','other'];
 const CAT_COLORS = { materials:'#f97316', labor:'#8b5cf6', vehicle:'#06b6d4', software:'#10b981', marketing:'#f59e0b', equipment:'#ef4444', utilities:'#6366f1', other:'#94a3b8' };
@@ -91,7 +92,7 @@ export function ExpenseTracker({ businessId }) {
         </button>
       </div>
 
-      <p style={{ fontSize: '0.8rem', color: 'var(--muted-text)', margin: '0 0 1rem' }}>{t('businessHub.expenseTracker.approvedOnlyNote')}</p>
+      <p className="expense-approved-only-note">{t('businessHub.expenseTracker.approvedOnlyNote')}</p>
       {/* Summary cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
         <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '0.75rem', padding: '1rem' }}>
