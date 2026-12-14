@@ -71,8 +71,8 @@ function Quality({ base }) {
     <div>
       <h4>{p.tr('quality')}</h4>
       <table className="g56-table">
-        <thead><tr><th scope="col">{p.tr('month')}</th><th scope="col">{p.tr('completed')}</th><th scope="col">{p.tr('rating')}</th><th scope="col">{p.tr('issueRate')}</th><th scope="col">{p.tr('noShowRate')}</th><th scope="col">{p.tr('cancelRate')}</th></tr></thead>
-        <tbody>{p.data.months.map(m => <tr key={m.month}><td>{m.month}</td><td>{m.completed}</td><td>{m.avg_rating ?? '—'}{m.ratings ? ` (${m.ratings})` : ''}</td><td>{pct(m.issue_rate)}</td><td>{pct(m.no_show_rate)}</td><td>{pct(m.cancel_rate)}</td></tr>)}</tbody>
+        <thead><tr><th scope="col">{p.tr('month')}</th><th scope="col">{p.tr('completed')}</th><th scope="col">{p.tr('rating')}</th><th scope="col">{p.tr('feedbackRating')}</th><th scope="col">{p.tr('issueRate')}</th><th scope="col">{p.tr('noShowRate')}</th><th scope="col">{p.tr('cancelRate')}</th></tr></thead>
+        <tbody>{p.data.months.map(m => <tr key={m.month}><td>{m.month}</td><td>{m.completed}</td><td>{m.avg_rating ?? '—'}{m.ratings ? ` (${m.ratings})` : ''}</td><td>{m.feedback_avg_rating ?? '—'}{m.feedback_ratings ? ` (${m.feedback_ratings})` : ''}</td><td>{pct(m.issue_rate)}</td><td>{pct(m.no_show_rate)}</td><td>{pct(m.cancel_rate)}</td></tr>)}</tbody>
       </table>
       {p.data.services.length > 0 && (
         <ul className="g56-list">{p.data.services.map(s => <li key={s.id}>{s.name} · {p.tr('completed')} {s.completed} · {p.tr('rating')} {s.avg_rating ?? '—'} · {p.tr('issueRate')} {pct(s.issue_rate)}</li>)}</ul>
@@ -83,7 +83,10 @@ function Quality({ base }) {
 
 function Costs({ base }) {
   const now = new Date();
-  const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  // BO-B17: default to the last closed month, the only kind that can be saved.
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const [month, setMonth] = useState(`${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`);
   const p = useBizG56(`${base}/costs?month=${month}`, 'reports');
   const money = useMoney(p.data?.currency_code);
   const l = p.data?.live;
@@ -94,14 +97,18 @@ function Costs({ base }) {
       {!p.data ? (p.errorText && <p className="g56-error">{p.errorText}</p>) : (
         <>
           <div className="g56-row">
-            <span className="g56-badge">{p.tr('revenue')}: {money(l.revenue_cents)}</span>
+            {l.mixed_currency
+              ? l.revenue_by_currency.map(r => <span key={r.currency_code || 'unset'} className="g56-badge">{p.tr('revenue')} {r.currency_code || ''}: {moneyFmt(r.revenue_cents, r.currency_code)}</span>)
+              : <span className="g56-badge">{p.tr('revenue')}: {money(l.revenue_cents)}</span>}
             <span className="g56-badge">{p.tr('expenses')}: {money(l.expense_cents)}</span>
             <span className="g56-badge">{p.tr('labor')}: {money(l.labor_cents)} ({l.labor_hours} h)</span>
-            <span className="g56-badge">{p.tr('margin')}: {money(l.margin_cents)} ({pct(l.margin_rate)})</span>
+            <span className="g56-badge">{p.tr('margin')}: {l.margin_cents == null ? '—' : `${money(l.margin_cents)} (${pct(l.margin_rate)})`}</span>
           </div>
           {l.entries_without_rate > 0 && <p className="g56-miss">{p.tr('missingRates', { count: l.entries_without_rate })}</p>}
           <ul className="g56-list">{Object.entries(l.expenses_by_category || {}).map(([k, v]) => <li key={k}>{p.t(`businessHub.expenseTracker.categories.${k}`, { defaultValue: k })}: {money(v)}</li>)}</ul>
-          <button type="button" disabled={p.busy} onClick={() => p.send('post', `${base}/costs/snapshots`, { month })} data-track="ui.d4a1b6c552.1">{p.tr('saveSnapshot')}</button>
+          {l.mixed_currency && <p>{p.tr('mixedCurrency')}</p>}
+          {month >= currentMonth && <p>{p.tr('monthNotClosed')}</p>}
+          <button type="button" disabled={p.busy || month >= currentMonth || l.mixed_currency} onClick={() => p.send('post', `${base}/costs/snapshots`, { month })} data-track="ui.d4a1b6c552.1">{p.tr('saveSnapshot')}</button>
           {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
           {p.data.snapshots.length > 0 && (
             <table className="g56-table">
@@ -129,6 +136,7 @@ function Recurring({ base }) {
         <span className="g56-badge">{p.tr('activePlans')}: {d.active}</span>
         <span className="g56-badge">{p.tr('pausedPlans')}: {d.paused} ({money(d.paused_mrr_cents)})</span>
         <span className="g56-badge">{p.tr('churned')}: {d.churned_90d} ({money(d.churned_mrr_90d_cents)})</span>
+        {d.churned_unknown_date > 0 && <span className="g56-badge">{p.tr('churnUnknown', { count: d.churned_unknown_date })}</span>}
       </div>
       {d.top_clients.length > 0 && <p>{p.tr('topClients')}: {d.top_clients.map(c => `${c.client_name} ${money(c.mrr_cents)}`).join(' · ')}</p>}
       {d.overdue_billing?.length > 0 && (<>

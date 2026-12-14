@@ -10,8 +10,12 @@ const BASE = ['materials', 'labor', 'vehicle', 'software', 'marketing', 'equipme
 const toCents = expr => `ROUND(COALESCE(${expr},0)*100)::bigint`;
 
 // 231: aging buckets on open invoices + month totals.
-async function invoiceOverview(businessId) {
-  const { rows: [t] } = await pool.query(`SELECT
+// D-2172 (BO-B10): invoices carry a per-row currency_code snapshotted at
+// creation, so money totals group by that currency. When more than one
+// currency is present the combined money fields are null (never an
+// unqualified mixed sum); counts still combine. by_currency always carries
+// the per-currency totals the UI renders.
+const INVOICE_TOTALS = `
       COUNT(*) FILTER (WHERE status='draft')::int AS drafts,
       COUNT(*) FILTER (WHERE status NOT IN ('draft','paid','void','cancelled'))::int AS open_count,
       COALESCE(SUM(${toCents('total')} - ${toCents('amount_paid')}) FILTER (WHERE status NOT IN ('draft','paid','void','cancelled')),0)::bigint AS outstanding_cents,
@@ -23,15 +27,38 @@ async function invoiceOverview(businessId) {
       COALESCE(SUM(${toCents('total')}) FILTER (WHERE status NOT IN ('draft','void','cancelled') AND issue_date >= date_trunc('month', CURRENT_DATE)),0)::bigint AS invoiced_this_month_cents,
       -- D-2034 (BOR-B5): a cancelled or draft invoice with a stale paid_at
       -- collected nothing; only live statuses count as collected.
-      COALESCE(SUM(${toCents('amount_paid')}) FILTER (WHERE paid_at >= date_trunc('month', NOW()) AND status NOT IN ('draft','void','cancelled')),0)::bigint AS collected_this_month_cents
-    FROM business_invoices WHERE business_id=$1`, [businessId]);
-  const { rows: overdue } = await pool.query(`SELECT id, invoice_number, client_name, due_date, (${toCents('total')} - ${toCents('amount_paid')}) AS balance_cents, CURRENT_DATE - due_date AS days_overdue
+      COALESCE(SUM(${toCents('amount_paid')}) FILTER (WHERE paid_at >= date_trunc('month', NOW()) AND status NOT IN ('draft','void','cancelled')),0)::bigint AS collected_this_month_cents`;
+const INVOICE_MONEY_FIELDS = ['outstanding_cents', 'current_cents', 'd1_30_cents', 'd31_60_cents',
+  'd61_90_cents', 'd90_plus_cents', 'invoiced_this_month_cents', 'collected_this_month_cents'];
+async function invoiceOverview(businessId) {
+  const { rows: byCurrency } = await pool.query(
+    `SELECT currency_code, ${INVOICE_TOTALS} FROM business_invoices WHERE business_id=$1 GROUP BY currency_code ORDER BY currency_code`,
+    [businessId]);
+  const { rows: overdue } = await pool.query(`SELECT id, invoice_number, client_name, due_date, currency_code, (${toCents('total')} - ${toCents('amount_paid')}) AS balance_cents, CURRENT_DATE - due_date AS days_overdue
     FROM business_invoices WHERE business_id=$1 AND status NOT IN ('draft','paid','void','cancelled') AND due_date < CURRENT_DATE ORDER BY due_date LIMIT 20`, [businessId]);
   // D-2034 (BOR-B4): the list caps at 20; the total must not lie about it.
   const { rows: [oc] } = await pool.query(`SELECT COUNT(*)::int AS n FROM business_invoices
     WHERE business_id=$1 AND status NOT IN ('draft','paid','void','cancelled') AND due_date < CURRENT_DATE`, [businessId]);
   const { rows: [b] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
-  return { totals: t, overdue, overdue_total: oc.n, currency_code: b?.currency_code || null };
+  const mixed = byCurrency.length > 1;
+  const totals = byCurrency.length === 1
+    ? { ...byCurrency[0] }
+    : { drafts: 0, open_count: 0, ...Object.fromEntries(INVOICE_MONEY_FIELDS.map((f) => [f, mixed ? null : 0])) };
+  if (mixed) {
+    totals.drafts = byCurrency.reduce((n, r) => n + r.drafts, 0);
+    totals.open_count = byCurrency.reduce((n, r) => n + r.open_count, 0);
+  }
+  delete totals.currency_code;
+  return {
+    totals,
+    by_currency: byCurrency.map((r) => {
+      const { currency_code, ...rest } = r;
+      return { currency_code, totals: rest };
+    }),
+    mixed_currency: mixed,
+    totals_currency_code: byCurrency.length === 1 ? byCurrency[0].currency_code : null,
+    overdue, overdue_total: oc.n, currency_code: b?.currency_code || null,
+  };
 }
 
 // 232: every refund request this business queued, newest first.
@@ -52,14 +79,23 @@ async function refundTracker(businessId) {
 // NOT a deposit item (its money arrives through the settlement, and
 // matching both would double-count); it is listed separately under
 // creditInvoices so the owner can see why it is not unmatched.
-const PAYMENT_ITEMS = `SELECT 'invoice' AS source, i.id::text AS source_id, ${toCents('i.amount_paid')} AS amount_cents, i.paid_at AS paid_at, COALESCE(i.invoice_number, i.id::text) AS label
+// D-2173 (BO-B6/B12): every paid appointment is a reconciliation item, not
+// only Stripe ones. Cash/card/transfer collections recorded off-platform
+// carry payment_method + paid_at (migration 20261214210000); legacy paid
+// rows with neither are labeled method 'unknown' with a null paid_at,
+// never dressed up with updated_at. Appointments have no per-row currency,
+// so they carry the business currency; invoices and settlements carry
+// their own snapshotted currency_code (D-2172).
+const PAYMENT_ITEMS = `SELECT 'invoice' AS source, i.id::text AS source_id, ${toCents('i.amount_paid')} AS amount_cents, i.paid_at AS paid_at, COALESCE(i.invoice_number, i.id::text) AS label, 'stripe' AS payment_method, i.currency_code AS currency_code
     FROM business_invoices i WHERE i.business_id=$1 AND i.stripe_payment_intent_id IS NOT NULL AND i.amount_paid > 0
   UNION ALL
-  SELECT 'appointment', a.id::text, COALESCE(a.final_price_cents, a.base_price_cents, 0)::bigint, a.updated_at, COALESCE(s.name,'') || ' · ' || COALESCE(a.customer_name,'')
+  SELECT 'appointment', a.id::text, COALESCE(a.final_price_cents, a.base_price_cents, 0)::bigint, a.paid_at, COALESCE(s.name,'') || ' · ' || COALESCE(a.customer_name,''),
+         COALESCE(a.payment_method, CASE WHEN a.stripe_payment_intent_id IS NOT NULL THEN 'stripe' ELSE 'unknown' END),
+         (SELECT currency_code FROM businesses WHERE id=$1)
     FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
-   WHERE a.business_id=$1 AND a.payment_status='paid' AND a.stripe_payment_intent_id IS NOT NULL
+   WHERE a.business_id=$1 AND a.payment_status='paid'
   UNION ALL
-  SELECT 'settlement', s.id::text, s.net_cents::bigint, s.paid_at, 'Credit settlement ' || s.id::text
+  SELECT 'settlement', s.id::text, s.net_cents::bigint, s.paid_at, 'Credit settlement ' || s.id::text, 'credit', s.currency_code
     FROM oxsteed_credit_settlements s JOIN oxsteed_credit_partners p ON p.id = s.partner_id
    WHERE p.business_id=$1 AND s.status='paid' AND s.net_cents > 0`;
 
@@ -96,7 +132,7 @@ async function reconciliation(businessId) {
   // unmatched items; they are listed here with the Credit-paid portion
   // so the owner can trace them to their settlement.
   const { rows: creditInvoices } = await pool.query(
-    `SELECT i.id::text AS source_id, i.invoice_number, i.client_name, ${toCents('i.amount_paid')} AS amount_cents,
+    `SELECT i.id::text AS source_id, i.invoice_number, i.client_name, i.currency_code, ${toCents('i.amount_paid')} AS amount_cents,
             i.paid_at AS paid_at, COALESCE(SUM(t.amount_cents), 0)::bigint AS credit_paid_cents
        FROM business_invoices i
        JOIN oxsteed_credit_transactions t ON t.reference_type = 'business_invoice'
@@ -108,15 +144,31 @@ async function reconciliation(businessId) {
   // D-2034 (BOR-B4): unmatched_cents used to sum only the capped 200 rows,
   // understating what is waiting. Totals cover the full set; the UI shows
   // how many of them are listed. Same for the capped deposits list.
-  const { rows: [ut] } = await pool.query(`SELECT COUNT(*)::int AS n, COALESCE(SUM(p.amount_cents),0)::bigint AS cents FROM (${PAYMENT_ITEMS}) p
-    WHERE NOT EXISTS (SELECT 1 FROM business_payout_deposit_items d WHERE d.business_id=$1 AND d.source=p.source AND d.source_id=p.source_id)`, [businessId]);
+  const { rows: unmatchedByCurrency } = await pool.query(`SELECT p.currency_code, COUNT(*)::int AS n, COALESCE(SUM(p.amount_cents),0)::bigint AS cents FROM (${PAYMENT_ITEMS}) p
+    WHERE NOT EXISTS (SELECT 1 FROM business_payout_deposit_items d WHERE d.business_id=$1 AND d.source=p.source AND d.source_id=p.source_id)
+    GROUP BY p.currency_code ORDER BY p.currency_code`, [businessId]);
+  const { rows: [ct] } = await pool.query(
+    `SELECT COUNT(*)::int AS n FROM business_invoices i
+      WHERE i.business_id = $1 AND i.amount_paid > 0
+        AND EXISTS (SELECT 1 FROM oxsteed_credit_transactions t
+                     WHERE t.reference_type = 'business_invoice' AND t.reference_id = i.id::text
+                       AND t.transaction_type = 'purchase')`, [businessId]);
   const { rows: [dt] } = await pool.query('SELECT COUNT(*)::int AS n FROM business_payout_deposits WHERE business_id=$1', [businessId]);
   const { rows: [b] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
+  const mixed = unmatchedByCurrency.length > 1;
   return {
-    unmatched, unmatched_cents: Number(ut.cents), unmatched_total: ut.n,
+    unmatched,
+    // D-2172: no unqualified mixed-currency sum.
+    unmatched_cents: mixed ? null : Number(unmatchedByCurrency[0]?.cents || 0),
+    unmatched_total: unmatchedByCurrency.reduce((n, r) => n + r.n, 0),
+    unmatched_by_currency: unmatchedByCurrency,
+    mixed_currency: mixed,
     deposits: deposits.map(d => ({ ...d, variance_cents: Number(d.amount_cents) - Number(d.matched_cents) })),
     deposits_total: dt.n,
-    creditInvoices, currency_code: b?.currency_code || null,
+    creditInvoices,
+    credit_invoices_total: ct.n,
+    credit_invoices_truncated: ct.n > creditInvoices.length,
+    currency_code: b?.currency_code || null,
   };
 }
 async function recordDeposit(businessId, actorId, body) {
@@ -131,9 +183,12 @@ async function recordDeposit(businessId, actorId, body) {
     let matched = [];
     if (items.length) {
       // Only this business's card payments can be matched, each at most once.
-      const { rows: valid } = await db.query(`SELECT p.source, p.source_id, p.amount_cents FROM (${PAYMENT_ITEMS}) p
+      const { rows: valid } = await db.query(`SELECT p.source, p.source_id, p.amount_cents, p.currency_code FROM (${PAYMENT_ITEMS}) p
         JOIN jsonb_to_recordset($2::jsonb) AS x(source text, source_id text) ON x.source=p.source AND x.source_id=p.source_id`, [businessId, JSON.stringify(items)]);
       if (valid.length !== new Set(items.map(i => `${i.source}:${i.source_id}`)).size) fail(404, 'not_found');
+      // D-2172: a deposit is one bank credit in one currency; matching
+      // items across currencies would fabricate a variance. Fail closed.
+      if (new Set(valid.map(v => v.currency_code)).size > 1) fail(409, 'mixed_currency_deposit');
       for (const v of valid) {
         const r = await db.query('INSERT INTO business_payout_deposit_items(deposit_id,business_id,source,source_id,amount_cents) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id', [d.id, businessId, v.source, v.source_id, v.amount_cents]);
         if (!r.rows.length) fail(409, 'payment_already_matched');

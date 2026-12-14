@@ -46,9 +46,12 @@ async function read(businessId) {
     + (SELECT COUNT(*) FROM business_quotes WHERE business_id=$1 AND status='draft' AND $2::int IS NOT NULL
          AND total_cents > $2 AND (approved_total_cents IS DISTINCT FROM total_cents OR approved_by IS NULL OR approved_by = created_by)) AS n`,
     [businessId, policy.quote_approval_cents]);
+  const decisionHistory = await decisions(businessId);
   return {
     pending_total: Number(pt.n),
-    decisions: await decisions(businessId),
+    decisions: decisionHistory.decisions,
+    decisions_total: decisionHistory.total,
+    decisions_truncated: decisionHistory.truncated,
     policy,
     cancellation: {
       notice_hours: rules?.cancellation_allowed_hours_before ?? 24,
@@ -147,10 +150,15 @@ async function decisions(businessId) {
     FROM business_audit_log a LEFT JOIN users u ON u.id=a.actor_user_id
    WHERE a.business_id=$1 AND a.action LIKE 'business.approval.%'
    ORDER BY a.id DESC LIMIT 50`, [businessId]);
-  return rows.map(r => ({ id: r.id, kind: r.kind, target_id: r.target_id,
+  // BOR-B4 residual: the list caps at 50; report the real total.
+  const { rows: [c] } = await pool.query(
+    "SELECT COUNT(*)::int AS n FROM business_audit_log WHERE business_id=$1 AND action LIKE 'business.approval.%'",
+    [businessId]);
+  const decisions = rows.map(r => ({ id: r.id, kind: r.kind, target_id: r.target_id,
     decision: r.action.split('_').pop(), amount_cents: r.after_state?.amount_cents ?? null,
     label: r.after_state?.label ?? null, reason: r.after_state?.reason ?? null,
     actor_name: r.actor_name, created_at: r.created_at }));
+  return { decisions, total: c.n, truncated: c.n > decisions.length };
 }
 async function approveQuote(businessId, actorId, quoteId, body) {
   const id = int(quoteId, { min: 1, field: 'quote' });
