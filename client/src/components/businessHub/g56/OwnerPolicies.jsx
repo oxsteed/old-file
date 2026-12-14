@@ -86,6 +86,7 @@ export default function OwnerPolicies({ businessId, role }) {
                   <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/expenses/${item.id}/decision`, { decision: 'rejected', note: reason || null })} data-track="ui.71b99d1d52.5">{p.tr('reject')}</button></>}
             </div></li>); })}</ul>)}
       <h4>{p.tr('decisions')}</h4>
+      {p.data.decisions_truncated && <p>{p.tr('showingOf', { shown: p.data.decisions.length, total: p.data.decisions_total })}</p>}
       {!p.data.decisions?.length ? <p>{p.tr('decisionsNone')}</p> : (
         <ul className="g56-list">{p.data.decisions.map(d => (
           <li key={d.id}><span className="g56-badge">{p.tr(`kind.${d.kind}`)}</span> {d.label} · {p.tr(`decision.${d.decision}`)} · {(Number(d.amount_cents || 0) / 100).toFixed(2)} · {d.actor_name} · {p.time(d.created_at)}{d.reason ? ` · ${d.reason}` : ''}</li>))}</ul>)}

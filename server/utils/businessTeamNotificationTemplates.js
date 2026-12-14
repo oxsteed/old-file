@@ -164,6 +164,11 @@ const businessTeamNotifications = {
     title: t('A task was created for you', 'Se creó una tarea para ti', 'Une tâche a été créée pour vous', 'Yo kreye yon travay pou ou', 'تم إنشاء مهمة لك'),
     body: t('"{title}" is due on {due}. Open My work to see it.', '"{title}" vence el {due}. Ábrela en Mi trabajo.', '« {title} » est à rendre pour le {due}. Ouvrez Mon travail pour la voir.', '"{title}" ap fèt pou {due}. Louvri Travay mwen pou wè l.', 'يستحق "{title}" في {due}. افتح عملي لرؤيته.'),
   },
+  // BO-B13: a guide/policy was published for the team.
+  business_team_document_published: {
+    title: t('A team document was published', 'Se publicó un documento del equipo', 'Un document d’équipe a été publié', 'Yo pibliye yon dokiman ekip', 'تم نشر مستند للفريق'),
+    body: t('"{title}" is ready. Open My work to read and acknowledge it.', '"{title}" está listo. Abre Mi trabajo para leerlo y confirmarlo.', '« {title} » est prêt. Ouvrez Mon travail pour le lire et le confirmer.', '"{title}" pare. Louvri Travay mwen pou w li l epi konfime l.', '"{title}" جاهز. افتح عملي لقراءته وتأكيده.'),
+  },
   business_task_due: {
     title: t('A task is due', 'Una tarea venció', 'Une tâche est à rendre', 'Yon travay rive nan dat li', 'حان موعد مهمة'),
     body: t('"{title}" is due. Open My work to finish it.', '"{title}" venció. Ábrela en Mi trabajo para terminarla.', '« {title} » est à rendre. Ouvrez Mon travail pour la terminer.', '"{title}" rive nan dat li. Louvri Travay mwen pou fini l.', 'حان موعد "{title}". افتح عملي لإنهائه.'),

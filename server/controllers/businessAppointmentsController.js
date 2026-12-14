@@ -954,10 +954,10 @@ async function recordAppointmentPayment(req, res, next) {
       }
       const result = await client.query(
         `UPDATE business_appointments
-         SET payment_status = 'paid', updated_at = NOW()
+         SET payment_status = 'paid', paid_at = NOW(), payment_method = $3, updated_at = NOW()
          WHERE id = $1 AND business_id = $2 AND payment_status = 'pending'
          RETURNING *`,
-        [appointmentId, businessId]
+        [appointmentId, businessId, method]
       );
       if (!result.rows.length) throw new AppError('Payment was already recorded; please refresh', 409, 'stale_appointment');
       await client.query(

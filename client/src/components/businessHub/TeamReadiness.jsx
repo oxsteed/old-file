@@ -41,6 +41,7 @@ function Controls({data,userId,send,url,busy,businessId}){
    <label htmlFor={`${id}-title`}>{tr('documentTitle')}</label><input id={`${id}-title`} maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/><label htmlFor={`${id}-body`}>{tr('body')}</label><textarea id={`${id}-body`} maxLength={4000} value={body} onChange={e=>setBody(e.target.value)}/>
    <button type="button" disabled={!title.trim()||!body.trim()} onClick={async()=>{if(await send('post',`${url}/documents`,{kind,title,body,expectedVersion:version,job_id:docJob.trim()||null,assignee_id:docAssignee||null}))setVersion(value=>value+1);}} data-track="ui.6ac80e3683.3">{tr('publish')}</button>
   </>}
+  {(data.canAllocate)&&<><h3>{tr('outstandingTitle')}</h3>{(data.outstanding||[]).length===0?<p>{tr('outstandingNone')}</p>:<ul>{data.outstanding.map(row=><li key={row.document_id}>{row.title} · {tr(row.kind)} · v{row.version}: {row.outstanding.map(u=>`${u.first_name||tr('formerMember')} ${u.last_name||''}`.trim()).join(', ')}</li>)}</ul>}</>}
   <h3>{tr('ackHistory')}</h3><ul>{data.history.map(row=><li key={row.acknowledgment_id}>{row.title} · v{row.version} · {row.first_name||tr('formerMember')} {row.last_name} · {time(row.acknowledged_at)}</li>)}</ul>
   <h3>{tr('work')}</h3><p>{tr('reminderHelp')}</p>
   <label htmlFor={`${id}-task-kind`}>{tr('workKind')}</label><select id={`${id}-task-kind`} value={taskKind} onChange={e=>setTaskKind(e.target.value)}><option value="reminder">{tr('reminder')}</option>{data.canAllocate&&<option value="task">{tr('task')}</option>}</select>

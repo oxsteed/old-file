@@ -11,8 +11,12 @@ const MAX_DEPUTY_DAYS = 90;
 const FORMER_ACCESS_YEARS = 3;
 // Operational codes a deputy covers while the owner is away. Money movement,
 // payouts, permissions, ownership and billing stay with the owner.
+// D-2176 (BO-B14): quotes.approve_discounts is deliberately absent. Quote
+// approval is manager-rank at the route, so granting the code to a
+// representative deputy was a dead promise; a manager deputy already holds
+// it by role. Discount approval stays manager/owner.
 const DEPUTY_CODES = ['jobs.view_all', 'jobs.assign', 'jobs.reassign', 'jobs.change_status', 'calendar.view_all', 'calendar.manage_all',
-  'customers.view_all', 'messages.view_all', 'messages.assign_threads', 'quotes.approve_discounts', 'bookings.manage', 'team.view',
+  'customers.view_all', 'messages.view_all', 'messages.assign_threads', 'bookings.manage', 'team.view',
   'invoices.view', 'payments.view', 'support.resolve'];
 const consoleUrl = id => `/business/${id}/workspace/owner-console`;
 

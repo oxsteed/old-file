@@ -157,7 +157,6 @@ describe('BT-1: permission gate behavior through the real router', () => {
     ['get', '/tax', ['invoices.view']],
     ['put', '/', ['business.view']],
     ['put', '/hours', ['business.edit_profile']],
-    ['post', '/services', ['business.view']],
     ['post', '/gallery', ['jobs.view_assigned']],
     ['post', '/clients', ['customers.view_all']],
     ['get', '/clients', ['business.view']],
@@ -170,6 +169,17 @@ describe('BT-1: permission gate behavior through the real router', () => {
     const res = await call(method, path === '/' ? '' : path);
     expect(res.status).toBe(403);
     expect(res.body.code || res.body.error?.code).toBe('permission_denied');
+  });
+
+  test('D-2169 (BO-A2): service writes deny below manager before the permission check', async () => {
+    actAs('representative', ['business.edit_profile']);
+    const res = await call('post', '/services');
+    expect(res.status).toBe(403);
+    expect(res.body.code || res.body.error?.code).toBe('business_role_required');
+    actAs('manager', ['business.view']);
+    const denied = await call('post', '/services');
+    expect(denied.status).toBe(403);
+    expect(denied.body.code || denied.body.error?.code).toBe('permission_denied');
   });
 
   test('a manager role floor alone is not enough: removing the permission denies the route', async () => {

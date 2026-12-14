@@ -49,9 +49,30 @@ async function read(businessId,userId){
    canPublishDocuments=permissions.has('documents.manage');
   }catch{canPublishDocuments=false;}
  }
+ // BO-B13: who still owes an acknowledgment on the latest version of each
+ // document. Owner/manager only (canAllocate); audience mirrors document
+ // visibility: business-wide = owner + active members, assignee-scoped =
+ // the assignee, job-scoped = the job's assigned helper + owner.
+ let outstanding=[];
+ if(canAllocate){
+  const {rows:latest}=await pool.query(`SELECT DISTINCT ON(d.kind, d.job_id, d.assignee_id) d.id,d.kind,d.version,d.title,d.job_id,d.assignee_id,d.published_by,j.assigned_helper_id FROM business_team_documents d LEFT JOIN jobs j ON j.id=d.job_id WHERE d.business_id=$1 ORDER BY d.kind,d.job_id,d.assignee_id,d.version DESC LIMIT 50`,[businessId]);
+  if(latest.length){
+   const {rows:audience}=await pool.query(`SELECT u.id AS user_id,u.first_name,u.last_name FROM users u WHERE u.id=$2 OR u.id IN (SELECT member_id FROM business_members WHERE business_id=$1 AND status='active' AND (access_valid_until IS NULL OR access_valid_until>NOW()))`,[businessId,business.user_id]);
+   const byId=new Map(audience.map(u=>[String(u.user_id),u]));
+   const {rows:acks}=await pool.query('SELECT document_id,user_id FROM business_team_acknowledgments WHERE document_id=ANY($1::uuid[])',[latest.map(d=>d.id)]);
+   const acked=new Set(acks.map(a=>`${a.document_id}:${a.user_id}`));
+   outstanding=latest.map(d=>{
+    const targets=d.assignee_id?[String(d.assignee_id)]
+      :d.job_id?[String(business.user_id),...(d.assigned_helper_id?[String(d.assigned_helper_id)]:[])]
+      :audience.map(u=>String(u.user_id));
+    const owed=[...new Set(targets)].filter(id=>id!==String(d.published_by)&&!acked.has(`${d.id}:${id}`)).map(id=>byId.get(id)||{user_id:id,first_name:null,last_name:null});
+    return {document_id:d.id,kind:d.kind,version:d.version,title:d.title,outstanding:owed};
+   }).filter(d=>d.outstanding.length);
+  }
+ }
  const offboarding=owner?(await pool.query(`SELECT r.id,r.reason,r.removed_at,r.retain_until,r.team_tasks_reassigned,r.crew_tasks_reassigned,r.corrective_actions_reassigned,r.pins_deactivated,r.drawers_flagged,u.first_name,u.last_name FROM staff_offboarding_records r LEFT JOIN users u ON u.id=r.user_id WHERE r.business_id=$1 ORDER BY r.removed_at DESC LIMIT 100`,[businessId])).rows:[];
  const expiryHistory=owner?(await pool.query('SELECT membership_id,event,expires_at,created_at FROM business_membership_expiry_history WHERE business_id=$1 ORDER BY id DESC LIMIT 100',[businessId])).rows:[];
- return {owner,canAllocate,canPublishDocuments,documents,history,tasks,members,offboarding,expiryHistory,access_valid_until:membership?.access_valid_until||null,overdue_count:counts.overdue};
+ return {owner,canAllocate,canPublishDocuments,documents,history,outstanding,tasks,members,offboarding,expiryHistory,access_valid_until:membership?.access_valid_until||null,overdue_count:counts.overdue};
 }
 async function publish(businessId,userId,body){
  if(!['guide','policy'].includes(body?.kind)||!Number.isInteger(body.expectedVersion)||body.expectedVersion<0)fail(400,'validation_failed');const title=text(body.title,200),content=text(body.body,4000);
@@ -60,7 +81,7 @@ async function publish(businessId,userId,body){
  // and the advisory lock are per (business, kind, scope).
  const jobId=body.job_id==null?null:(uuid(body.job_id)?String(body.job_id):fail(400,'validation_failed'));
  const assigneeId=body.assignee_id==null?null:(uuid(body.assignee_id)?String(body.assignee_id):fail(400,'validation_failed'));
- return withTransaction(pool,async db=>{
+ const row=await withTransaction(pool,async db=>{
   const {owner,business,membership}=await actor(db,businessId,userId);
   // D-1860 (G5-R17): owner or manager; the route's documents.manage
   // grant is the actual gate, this is the role half.
@@ -71,6 +92,25 @@ async function publish(businessId,userId,body){
   const {rows:[current]}=await db.query('SELECT COALESCE(MAX(version),0)::int AS n FROM business_team_documents WHERE business_id=$1 AND kind=$2 AND job_id IS NOT DISTINCT FROM $3 AND assignee_id IS NOT DISTINCT FROM $4',[businessId,body.kind,jobId,assigneeId]);if(current.n!==body.expectedVersion)fail(409,'team_record_changed');
   return (await db.query('INSERT INTO business_team_documents(business_id,kind,version,title,body,published_by,job_id,assignee_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',[businessId,body.kind,current.n+1,title,content,userId,jobId,assigneeId])).rows[0];
  },'team_document_publish');
+ // BO-B13: publishing notifies everyone the document is for (never the
+ // publisher), best-effort post-commit like task creation notices.
+ const {rows:[biz]}=await pool.query('SELECT user_id FROM businesses WHERE id=$1',[businessId]);
+ let recipients=[];
+ if(assigneeId)recipients=[assigneeId];
+ else if(jobId){
+  const {rows:[job]}=await pool.query('SELECT assigned_helper_id FROM jobs WHERE id=$1',[jobId]);
+  recipients=[biz?.user_id,job?.assigned_helper_id].filter(Boolean);
+ }else{
+  const {rows}=await pool.query(`SELECT member_id FROM business_members WHERE business_id=$1 AND status='active' AND (access_valid_until IS NULL OR access_valid_until>NOW()) AND member_id IS NOT NULL`,[businessId]);
+  recipients=[biz?.user_id,...rows.map(r=>r.member_id)].filter(Boolean);
+ }
+ for(const recipient of [...new Set(recipients.map(String))]){
+  if(recipient===String(userId))continue;
+  await notify(recipient,'business_team_document_published',
+   {businessId,params:{title:row.title,kind:row.kind}},
+   `team-document:${row.id}:${recipient}`,`/business/${businessId}/workspace/my-work`);
+ }
+ return row;
 }
 async function acknowledge(businessId,userId,documentId){
  if(!uuid(documentId))fail(400,'validation_failed');
