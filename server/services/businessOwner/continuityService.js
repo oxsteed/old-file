@@ -64,8 +64,23 @@ async function lockTransfer(db, businessId, transferId) {
 async function completeTransfer(db, t, actorId) {
   const { rows: [b] } = await db.query('SELECT id, user_id FROM businesses WHERE id=$1 AND deleted_at IS NULL FOR UPDATE', [t.business_id]);
   if (!b || String(b.user_id) !== String(t.from_user_id)) fail(409, 'transfer_stale');
-  const { rows: [target] } = await db.query("SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active' FOR UPDATE", [t.business_id, t.to_user_id]);
-  if (!target) fail(409, 'transfer_stale');
+  // G5R-B2 (D-2156): recipient eligibility is rechecked at completion,
+  // on every path that reaches here (recipient accept and admin
+  // approve alike). Request time required an active manager with
+  // unexpired access; a recipient demoted or past access_valid_until /
+  // expires_at during the window must not become owner. Fail closed:
+  // the transaction rolls back and the transfer stays open, so the
+  // owner can cancel it or the recipient can be reinstated and retry.
+  const { rows: [target] } = await db.query(
+    `SELECT id, role,
+            (access_valid_until IS NULL OR access_valid_until > NOW()) AS access_valid,
+            (expires_at IS NULL OR expires_at > NOW()) AS membership_valid
+       FROM business_members
+      WHERE business_id=$1 AND member_id=$2 AND status='active' FOR UPDATE`,
+    [t.business_id, t.to_user_id]);
+  if (!target || target.role !== 'manager' || !target.access_valid || !target.membership_valid) {
+    fail(409, 'transfer_target_not_manager');
+  }
   // D-2028 (BOR-B1): payout destinations belong to the former owner's
   // identity, so they clear in the same transaction as the ownership
   // move. The new owner onboards their own account before money can move

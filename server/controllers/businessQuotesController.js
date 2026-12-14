@@ -50,6 +50,32 @@ function calculateTotals(lineItems, taxRate) {
   return { subtotal, tax, total: subtotal + tax };
 }
 
+
+// G5R-B1 (D-2154): the content an approval (and a customer) binds to.
+// Line items compare on their normalized money-bearing fields only, so
+// echoing the stored items back is a no-op, while a same-total swap of
+// what the money buys is a content change.
+function quoteContent(next) {
+  const itemsKey = (value) => {
+    const normalized = normalizeLineItems(value);
+    if (normalized.error) return null;
+    return JSON.stringify(normalized.items.map((i) => [i.description, i.quantity, i.unit_price_cents]));
+  };
+  const text = (v) => (v == null ? '' : String(v));
+  const day = (v) => (v == null || v === '' ? '' : String(v).slice(0, 10));
+  return {
+    client_name: text(next.client_name), client_email: text(next.client_email),
+    title: text(next.title), line_items: itemsKey(next.line_items),
+    tax_rate: Number(next.tax_rate) || 0, valid_until: day(next.valid_until),
+    standard_terms: text(next.standard_terms),
+  };
+}
+function quoteContentChanged(existing, next) {
+  const a = quoteContent(existing);
+  const b = quoteContent(next);
+  return Object.keys(a).some((k) => a[k] !== b[k]);
+}
+
 exports.listQuotes = async (req, res, next) => {
   const { businessId } = req.params;
   const { status, limit = 20, offset = 0 } = req.query;
@@ -159,20 +185,39 @@ exports.updateQuote = async (req, res, next) => {
 
     const nextItems = nextItemsResult.items;
     const { subtotal, tax, total } = calculateTotals(nextItems, nextTaxRate);
-    // BO-B1 (slice E, D-1876): raising the total on a non-draft quote
-    // re-runs the approval gate against the new total before it is stored.
-    if (existing.status !== 'draft' && total > Number(existing.total_cents)) {
-      await require('../services/businessOwner/policyService').assertQuoteSendAllowed(pool, businessId, quoteId, req.businessRole, req.permissions, { totalCents: total });
+    const nextContent = {
+      client_name: client_name === undefined ? existing.client_name : client_name,
+      client_email: client_email === undefined ? existing.client_email : client_email,
+      title: title === undefined ? existing.title : title,
+      line_items: nextItems, tax_rate: nextTaxRate,
+      valid_until: valid_until === undefined ? existing.valid_until : valid_until,
+      standard_terms: req.body.standard_terms === undefined
+        ? existing.standard_terms : req.body.standard_terms,
+    };
+    const contentChanged = quoteContentChanged(existing, nextContent);
+    // G5R-B1 (D-2154): approval binds the content, not only the total.
+    // Once a quote leaves draft the customer may already have seen it,
+    // so any content change is refused (no supersede path exists; the
+    // honest route is a new quote). This replaces the BO-B1 total-raise
+    // re-gate, which a same-total or lower-total swap walked around.
+    if (contentChanged && existing.status !== 'draft') {
+      return res.status(409).json({
+        error: 'This quote has already been sent, so its content cannot change. Create a new quote instead.',
+        code: 'quote_content_locked',
+      });
     }
+    // On a draft, any content change clears the approval stamps in the
+    // same write, so a same-total line-item swap after approval must be
+    // approved again before the send gate will pass it.
+    const clearApproval = contentChanged
+      ? ', approved_by=NULL, approved_at=NULL, approved_total_cents=NULL' : '';
     const row = await pool.query(
       `UPDATE business_quotes SET client_name=$1, client_email=$2, title=$3, line_items=$4,
        subtotal_cents=$5, tax_rate=$6, total_cents=$7, valid_until=$8, status=COALESCE($9,status), updated_at=NOW()
-       ,standard_terms=COALESCE($12,standard_terms) WHERE id=$10 AND business_id=$11 RETURNING *`,
-      [client_name === undefined ? existing.client_name : client_name,
-        client_email === undefined ? existing.client_email : client_email,
-        title === undefined ? existing.title : title,
+       ,standard_terms=COALESCE($12,standard_terms)${clearApproval} WHERE id=$10 AND business_id=$11 RETURNING *`,
+      [nextContent.client_name, nextContent.client_email, nextContent.title,
         JSON.stringify(nextItems), subtotal, nextTaxRate,
-        total, valid_until === undefined ? existing.valid_until : valid_until,
+        total, nextContent.valid_until,
         status, quoteId, businessId,req.body.standard_terms??null]
     );
     res.json(row.rows[0]);

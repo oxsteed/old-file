@@ -12241,6 +12241,9 @@
       "confirmDelete": "¿Eliminar este gasto?",
       "deleteFailed": "No se pudo eliminar el gasto",
       "empty": "Aún no hay gastos registrados. Empieza a llevar el control de los costos del negocio.",
+      "approvalPending": "Pendiente de aprobación",
+      "approvalRejected": "Rechazado",
+      "savedPendingApproval": "Guardado. Este gasto está pendiente de aprobación.",
       "categories": {
         "materials": "Materiales",
         "labor": "Mano de obra",

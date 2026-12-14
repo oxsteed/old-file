@@ -539,7 +539,7 @@ describe('BO-B1 quote update cannot bypass the send gate', () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'quote_send_via_send' }));
   });
 
-  test('re-checks the threshold on a total-raising update to a sent quote', async () => {
+  test('refuses a total-raising update to a sent quote as locked content (G5R-B1, D-2154)', async () => {
     const calls = routeQueries(mockQuery, [
       [/SELECT \* FROM business_quotes/, { rows: [quoteRow('sent', 40000)] }],
       [/FROM business_operating_policies/, { rows: [{ quote_approval_cents: 50000 }] }],
@@ -553,7 +553,11 @@ describe('BO-B1 quote update cannot bypass the send gate', () => {
         businessRole: 'manager', permissions: new Set() },
       res, next,
     );
-    expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 409, code: 'quote_approval_required' }));
+    // D-2154 supersedes the BO-B1 total-raise re-gate: sent content is
+    // locked outright, at any total, so no update is written.
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'quote_content_locked' }));
     expect(findCall(calls, /UPDATE business_quotes/)).toBeUndefined();
   });
 

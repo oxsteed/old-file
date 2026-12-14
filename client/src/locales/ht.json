@@ -12542,6 +12542,9 @@
       "confirmDelete": "Efase depans sa a?",
       "deleteFailed": "Echwe pou efase depans lan",
       "empty": "Pa gen depans anrejistre toujou. Kòmanse swiv pri biznis ou yo.",
+      "approvalPending": "Ap tann apwobasyon",
+      "approvalRejected": "Rejte",
+      "savedPendingApproval": "Sove. Depans sa a ap tann apwobasyon.",
       "categories": {
         "materials": "Materyèl",
         "labor": "Travay",

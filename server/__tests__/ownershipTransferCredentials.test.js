@@ -25,7 +25,7 @@ function setupRoutes(transferOverrides = {}) {
     [/SELECT \* FROM business_ownership_transfers WHERE id=\$1 FOR UPDATE/, { rows: [transfer] }],
     [/SELECT stripe_account_id FROM businesses/, { rows: [{ stripe_account_id: null }] }],
     [/SELECT id, user_id FROM businesses WHERE id/, { rows: [{ id: BUSINESS_ID, user_id: FROM_ID }] }],
-    [/SELECT id FROM business_members WHERE business_id/, { rows: [{ id: 7 }] }],
+    [/FROM business_members\s+WHERE business_id/, { rows: [{ id: 7, role: 'manager', access_valid: true, membership_valid: true }] }],
     [/SELECT email FROM users WHERE id/, { rows: [{ email: 'former@example.com' }] }],
     [/UPDATE service_account_credentials/, { rows: [{ id: 'k1', key_hash: 'h1', key_last4: 'abcd' }] }],
     [/config_json = config_json/, { rows: [{ id: 11, config_json: {} }] }],

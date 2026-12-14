@@ -187,10 +187,21 @@ async function declineQuote(businessId, actorId, quoteId, body) {
   }, 'business_quote_decline');
 }
 // 226 expenses: a non-approver's expense above the threshold waits for approval.
+const canApproveExpense = (role, perms) => isApprover(role, perms, 'payouts.manage');
+// BO-B4 (D-2153): the same evaluation runs on create and on every edit.
+// stampedByApprover is true only when an approver's own authority is what
+// makes an over-threshold expense approved, so the caller can record the
+// approver stamp; an under-threshold approval carries no stamp.
+async function expenseApprovalFor(businessId, role, perms, amountCents, db = pool) {
+  const policy = await policyRow(db, businessId);
+  const over = Boolean(policy.expense_approval_cents)
+    && Number(amountCents) > policy.expense_approval_cents;
+  if (!over) return { status: 'approved', stampedByApprover: false };
+  if (canApproveExpense(role, perms)) return { status: 'approved', stampedByApprover: true };
+  return { status: 'pending', stampedByApprover: false };
+}
 async function expenseStatusFor(businessId, role, perms, amountCents) {
-  const policy = await policyRow(pool, businessId);
-  if (!policy.expense_approval_cents || isApprover(role, perms, 'payouts.manage') || role === 'owner') return 'approved';
-  return Number(amountCents) > policy.expense_approval_cents ? 'pending' : 'approved';
+  return (await expenseApprovalFor(businessId, role, perms, amountCents)).status;
 }
 async function decideExpense(businessId, actorId, expenseId, body) {
   const id = int(expenseId, { min: 1, field: 'expense' });
@@ -228,4 +239,4 @@ async function defaultFees(db, businessId) {
   return { fee: p.default_cancellation_fee_percent, noShow: p.no_show_fee_percent };
 }
 
-module.exports = { policyRow, read, update, assertQuoteSendAllowed, approveQuote, declineQuote, decisions, expenseStatusFor, decideExpense, assertRefundRequestAllowed, assertWorkStart, defaultFees };
+module.exports = { policyRow, read, update, assertQuoteSendAllowed, approveQuote, declineQuote, decisions, expenseStatusFor, expenseApprovalFor, canApproveExpense, decideExpense, assertRefundRequestAllowed, assertWorkStart, defaultFees };
