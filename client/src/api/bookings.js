@@ -337,6 +337,21 @@ export async function archiveTokenVisit(token) {
   return data?.data ?? data;
 }
 
+export async function optInTokenNotifications(token, payload) {
+  const { data } = await api.post(`/bookings/status/${encodeURIComponent(token)}/notifications/opt-in`, payload);
+  return data?.data ?? data;
+}
+
+export async function unarchiveTokenVisit(token) {
+  const { data } = await api.post(`/bookings/status/${encodeURIComponent(token)}/archive/remove`);
+  return data?.data ?? data;
+}
+
+export async function cancelTokenBooking(token) {
+  const { data } = await api.post(`/bookings/status/${encodeURIComponent(token)}/cancel`);
+  return data?.data ?? data;
+}
+
 export async function submitTokenSupport(token, payload) {
   const { data } = await api.post(`/bookings/status/${encodeURIComponent(token)}/support`, payload);
   return data?.data ?? data;

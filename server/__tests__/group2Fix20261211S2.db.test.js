@@ -235,6 +235,8 @@ ddescribe('Group 2 fix S2: disruption honesty, history, preview audience', () =>
 
   test('G2-B3: missed replacement files the request and notifies owner, helper, recipient', async () => {
     const bookingId = await createBooking({ overrides: { requestedDate: tomorrowPlus(5) } });
+    // G2R2-N6: missed follow-up is for visits whose date has arrived.
+    await pool.query('UPDATE booking_requests SET requested_date = $2 WHERE id = $1', [bookingId, tomorrowPlus(-1)]);
     sendNotification.mockClear();
     const followup = await call(householdCtrl.missedFollowup, {
       user: { id: delegate }, params: { bookingId },
@@ -251,6 +253,7 @@ ddescribe('Group 2 fix S2: disruption honesty, history, preview audience', () =>
 
   test('G2-B3: missed reschedule notifies all three to rebook; note notifies owner only', async () => {
     const rescheduleId = await createBooking({ overrides: { requestedDate: tomorrowPlus(6) } });
+    await pool.query('UPDATE booking_requests SET requested_date = $2 WHERE id = $1', [rescheduleId, tomorrowPlus(-1)]);
     sendNotification.mockClear();
     const reschedule = await call(householdCtrl.missedFollowup, {
       user: { id: delegate }, params: { bookingId: rescheduleId },
@@ -263,6 +266,7 @@ ddescribe('Group 2 fix S2: disruption honesty, history, preview audience', () =>
     );
 
     const noteId = await createBooking({ overrides: { requestedDate: tomorrowPlus(7) } });
+    await pool.query('UPDATE booking_requests SET requested_date = $2 WHERE id = $1', [noteId, tomorrowPlus(-1)]);
     sendNotification.mockClear();
     const note = await call(householdCtrl.missedFollowup, {
       user: { id: delegate }, params: { bookingId: noteId },

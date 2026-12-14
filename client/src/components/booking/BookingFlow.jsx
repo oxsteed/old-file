@@ -9,6 +9,7 @@ import api from '../../api/axios';
 import { createBookingRequest, fetchBookingPrefillForJob } from '../../api/bookings';
 import { X, ChevronLeft, AlertCircle } from 'lucide-react';
 import './BookingFlow.css';
+import { currencyExponent, fromMinor, toMinor } from '../../shared/money.js';
 
 /** Draft shape for the calendar step (service details + picked date). */
 const EMPTY_CALENDAR_DRAFT = {
@@ -231,7 +232,7 @@ export default function BookingFlow({ helperId, helperName, businessId, business
         // G2R-B1 (D-2007): estimate checked against the household
         // limit; an approved, unused approval covering it rides along.
         ...(spendingLimit ? (() => {
-          const estimateCents = Math.round(Number(spendingEstimate) * 100);
+          const estimateCents = toMinor(String(spendingEstimate).trim(), spendingLimit.spendingThresholdCurrency || 'USD') ?? 0;
           const approval = spendingApprovals.find((a) => a.status === 'approved'
             && !a.consumed_at
             && Number(a.amount_cents) >= estimateCents
@@ -407,14 +408,14 @@ export default function BookingFlow({ helperId, helperName, businessId, business
         {spendingLimit && step !== 'status' && (
           <label className="booking-bookfor-label">
             <span>{t('booking.spendingEstimateHint', {
-              amount: (spendingLimit.spendingThresholdCents / 100).toFixed(2),
+              amount: fromMinor(spendingLimit.spendingThresholdCents, spendingLimit.spendingThresholdCurrency || 'USD') ?? '',
               currency: spendingLimit.spendingThresholdCurrency || '',
             })}</span>
             <span>{t('booking.spendingEstimateLabel', { currency: spendingLimit.spendingThresholdCurrency || '' })}</span>
             <input
               type="number"
               min="0"
-              step="0.01"
+              step={currencyExponent(spendingLimit.spendingThresholdCurrency || 'USD') === 0 ? '1' : '0.01'}
               value={spendingEstimate}
               onChange={(e) => setSpendingEstimate(e.target.value)}
             />

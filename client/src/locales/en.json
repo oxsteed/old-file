@@ -18439,6 +18439,9 @@
     "deliverEmailLabel": "Email",
     "deliverLink": "Send link",
     "linkDelivered": "Link sent.",
+    "linkDeliverForwardManually": "This person has no account, so copy the link below and send it to them.",
+    "linkDeliverForwardHint": "Send this link to them yourself. It was not delivered automatically.",
+    "linkDeliverNotSent": "The link was not delivered. Copy a link above and send it yourself.",
     "linkDeliverFailed": "Could not send the link.",
     "deliverInvalid": "Enter an email.",
     "careLabel": "Care instructions",
@@ -18562,6 +18565,15 @@
       "archiveButton": "Archive this visit",
       "archived": "Visit archived.",
       "archiveFailed": "Could not archive the visit.",
+      "optInLabel": "Unmute notifications for this visit",
+      "optInDone": "Notifications unmuted for this visit.",
+      "optInFailed": "Could not unmute notifications.",
+      "unarchiveButton": "Unarchive this visit",
+      "unarchived": "Visit unarchived.",
+      "cancelExplain": "You can cancel this visit. The booker and the provider will be told.",
+      "cancelButton": "Cancel this booking",
+      "cancelDone": "Booking cancelled.",
+      "cancelFailed": "Could not cancel the booking.",
       "receiptTitle": "Receipt",
       "receiptNotShared": "The booker has not shared the receipt for this visit yet.",
       "receiptConfirmation": "Confirmation code: {{code}}",
@@ -18613,6 +18625,9 @@
       "archivedNote": "You archived this visit. It stays readable here.",
       "voidSponsorship": "Void sponsorship",
       "sponsorshipVoided": "Sponsorship voided.",
+      "sponsorshipExpired": "This sponsorship invitation has expired. No payment is due.",
+      "sponsorshipDeclined": "You declined this sponsorship. No payment is due.",
+      "sponsorshipRefunded": "This sponsorship was refunded. The payment was returned to the sponsor.",
       "sponsorshipVoidFailed": "Could not void this sponsorship.",
       "callbacksTitle": "Callbacks",
       "noCallbacks": "No callbacks requested yet.",
@@ -18727,7 +18742,7 @@
     "approvalsTitle": "Spending approvals",
     "approvalsNote": "A delegate asks, the owner decides. Approving never charges anything.",
     "thresholdTitle": "Booking spending limit",
-    "thresholdNote": "Bookings above this amount need your approval before they can be made. Leave empty for no limit.",
+    "thresholdNote": "Bookings above this amount need your approval before they can be made. Use Remove limit to clear it.",
     "thresholdAmountLabel": "Limit amount",
     "thresholdCurrencyLabel": "Currency",
     "thresholdSave": "Save limit",
@@ -18751,7 +18766,7 @@
       "prepare": "Prepare visits",
       "coordinate": "Coordinate people",
       "view_records": "Read records",
-      "manage_addresses": "Manage addresses",
+      "manage_addresses": "Use shared addresses",
       "manage_tasks": "Manage plans",
       "view_calendar": "View calendar only"
     },
@@ -18788,8 +18803,8 @@
         "Read visit summaries and receipts"
       ],
       "manage_addresses": [
-        "Manage shared service addresses",
-        "Set entry instructions for helpers"
+        "Use shared service addresses when booking",
+        "View entry instructions for helpers"
       ],
       "manage_tasks": [
         "Manage maintenance plans and tasks",
@@ -18896,8 +18911,9 @@
     "approvalsOwnerNote": "Delegates with booking permission send these requests. You review and decide them below.",
     "recurrenceLabel": "Recurs every (days)",
     "notesLabel": "Notes",
-    "amountDollarsLabel": "Amount (dollars)",
     "amountInvalid": "Enter an amount greater than zero.",
+    "listTruncated": "Showing the first {{count}} items. More exist but are not shown here.",
+    "currencyRequired": "Enter the three-letter currency code for this amount.",
     "bookingLabel": "Booking",
     "noBooking": "No booking",
     "useTemplate": "Use template",
@@ -18920,7 +18936,50 @@
     "partialLoadFailed": "Some household sections failed to load.",
     "prepLoadFailed": "Could not load this visit's preparation.",
     "retry": "Retry",
-    "remindSupplies": "Remind about supplies"
+    "remindSupplies": "Remind about supplies",
+    "removeCoordinator": "Remove coordinator",
+    "amountInCurrencyLabel": "Amount ({{currency}})",
+    "amountPlainLabel": "Amount",
+    "documentBookingRecipientWarning": "This document is linked to a visit, so the visit recipient can read it.",
+    "documentBookingSummaryWarning": "Visit summaries linked to a visit are also visible to the site contact for that visit.",
+    "archivedContactsTitle": "Archived contacts",
+    "noArchivedContacts": "No archived contacts.",
+    "deleteContactConfirm": "Delete {{name}} permanently? This cannot be undone.",
+    "disruptionTitle": "Latest disruption",
+    "followUpTitle": "Missed visit follow-up",
+    "disruptionHistoryCount": "{{count}} earlier disruption records",
+    "coordinatorScopesMissing": "This person cannot coordinate yet. They are missing these permissions: {{scopes}}. Add them to the delegation first.",
+    "coordinatorScopesMissingGeneric": "This person cannot coordinate yet because their delegation is missing the calendar and coordination permissions.",
+    "coordinatorScopesWarning": "This delegate is missing {{scopes}}, so they cannot be made coordinator or substitute until those permissions are added.",
+    "missingCoordinatorScopes": "missing coordinator permissions",
+    "approvalStatus": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "denied": "Denied"
+    },
+    "documentKinds": {
+      "document": "Document",
+      "receipt": "Receipt",
+      "visit_summary": "Visit summary"
+    },
+    "missedActions": {
+      "reschedule": "Reschedule",
+      "replacement": "Request replacement",
+      "note": "Note only"
+    },
+    "disruptionTypes": {
+      "replacement_request": "Replacement requested",
+      "recipient_unavailable": "Recipient unavailable",
+      "emergency_fallback": "Emergency contact fallback"
+    },
+    "disruptionStatus": {
+      "requested": "Requested",
+      "noted": "Noted",
+      "notified": "Notified",
+      "contacted_confirmed": "Contact confirmed",
+      "fallback_recorded": "Recorded"
+    },
+    "unarchiveContact": "Unarchive"
   },
   "verifyEmail": {
     "title": "Verify your email",

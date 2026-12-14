@@ -35,7 +35,7 @@ const SCOPE_DESCRIPTIONS = {
   prepare: 'Prepare visits: checklists, supplies, accessibility needs, arrival instructions, confirm readiness, share visit summaries, request replacements, file missed-visit follow-ups, trigger emergency fallback, and send visit and supply reminders.',
   coordinate: 'Coordinate people: assign tasks, hand work to another delegate.',
   view_records: 'Read visit summaries and household documents shared with them.',
-  manage_addresses: 'Use and edit the household address book (private owner notes stay hidden).',
+  manage_addresses: 'Read and use the household address book when booking or preparing visits (private owner notes stay hidden).',
   manage_tasks: 'Work the household maintenance plans and mark tasks done.',
   view_calendar: 'See the shared appointment calendar only. Nothing else.',
 };

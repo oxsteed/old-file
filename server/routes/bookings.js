@@ -64,7 +64,10 @@ router.post('/status/:token/renewal-request', bookingRecipientController.request
 router.post('/status/:token/update-email', bookingRecipientController.registerUpdateEmail);
 router.post('/status/:token/update-email/remove', bookingRecipientController.removeUpdateEmail);
 router.post('/status/:token/notifications/opt-out', bookingRecipientController.optOutTokenNotifications);
+router.post('/status/:token/notifications/opt-in', bookingRecipientController.optInTokenNotifications);
+router.post('/status/:token/cancel', bookingRecipientController.cancelTokenBooking);
 router.post('/status/:token/archive', bookingRecipientController.archiveTokenVisit);
+router.post('/status/:token/archive/remove', bookingRecipientController.unarchiveTokenVisit);
 router.post('/status/:token/support', bookingRecipientController.submitTokenSupportIntake);
 router.post('/status/:token/feedback', bookingRecipientController.submitTokenFeedback);
 router.post('/status/:token/photos', upload.single('file'), validateFileUpload, bookingRecipientController.uploadTokenSitePhoto);
@@ -137,6 +140,8 @@ router.post('/:bookingId/guest-access/remove', requireAuth, rejectImpersonated, 
 router.post('/:bookingId/link-renewal/request', requireAuth, rejectImpersonated, bookingRecipientController.requestLinkRenewal);
 router.post('/:bookingId/status-link/renew', requireAuth, rejectImpersonated, bookingRecipientController.renewStatusLink);
 router.post('/:bookingId/link-delivery', requireAuth, rejectImpersonated, bookingRecipientController.deliverLinkToAlternate);
+router.post('/:bookingId/update-email', requireAuth, rejectImpersonated, bookingRecipientController.registerAccountUpdateEmail);
+router.post('/:bookingId/update-email/remove', requireAuth, rejectImpersonated, bookingRecipientController.removeAccountUpdateEmail);
 router.post('/:bookingId/notifications/opt-out', requireAuth, rejectImpersonated, bookingRecipientController.optOutNotifications);
 router.post('/:bookingId/notifications/opt-in', requireAuth, rejectImpersonated, bookingRecipientController.optInNotifications);
 router.post('/:bookingId/archive-visit', requireAuth, rejectImpersonated, bookingRecipientController.archiveVisit);

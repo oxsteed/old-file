@@ -122,11 +122,19 @@ async function loadBooking(bookingId) {
 }
 
 /** True when this party muted notifications for this booking (item 146). */
-async function isMuted(bookingId, { userId = null, token = null } = {}) {
+async function isMuted(bookingId, { userId = null, token = null, partyRef = null } = {}) {
+  // G3-B1: party_ref is the stable party identity (role for recipient /
+  // site_contact, sponsorship id for a sponsor) and survives token
+  // rotation; token_hash remains a legacy fallback for rows written
+  // before party_ref existed.
   const { rows } = await pool.query(
     `SELECT 1 FROM booking_notification_opt_outs
-      WHERE booking_id = $1 AND (user_id = $2 OR token_hash = $3) LIMIT 1`,
-    [bookingId, userId || null, token ? tokenHash(token) : null]
+      WHERE booking_id = $1
+        AND (($2::uuid IS NOT NULL AND user_id = $2)
+          OR ($3::text IS NOT NULL AND token_hash = $3)
+          OR ($4::text IS NOT NULL AND party_ref = $4))
+      LIMIT 1`,
+    [bookingId, userId || null, token ? tokenHash(token) : null, partyRef || null]
   );
   return rows.length > 0;
 }
@@ -181,7 +189,7 @@ async function emailTokenParties(booking, kind, { subject, text }) {
         const token = row.link_kind === 'recipient'
           ? booking.recipient_token
           : row.link_kind === 'site_contact' ? booking.status_token : null;
-        if (token && await isMuted(booking.id, { token })) continue;
+        if (await isMuted(booking.id, { token, partyRef: row.link_kind })) continue;
       } catch (err) {
         logger.warn('Recipient mute check failed; emailing anyway', { error: err.message });
       }
@@ -270,6 +278,77 @@ async function notifyHelperOfSiteAction(booking, { actionLabel, detail, idempote
     actionUrl: '/calendar',
     idempotencyKey: idempotencyKey ? `${idempotencyKey}:helper` : undefined,
   });
+}
+
+/**
+ * N3: email a sponsor at sponsor_email about an adjustment or refund.
+ * A token-only sponsor has no account notification, so without this the
+ * invite address never hears about charges, voids, or refunds. Honors
+ * the sponsor's opt-out (account row or stable sponsorship party_ref).
+ */
+async function emailSponsorUpdate(booking, sponsorship, note) {
+  const email = String(sponsorship?.sponsor_email || '').trim().toLowerCase();
+  if (!email) return false;
+  try {
+    if (await isMuted(booking.id, {
+      userId: sponsorship.sponsor_user_id ? String(sponsorship.sponsor_user_id) : null,
+      partyRef: String(sponsorship.id),
+    })) return false;
+  } catch (err) {
+    logger.warn('Sponsor mute check failed; emailing anyway', { error: err.message });
+  }
+  try {
+    await sendEmail({
+      to: email,
+      subject: 'Update on the booking you sponsored',
+      text: `${booking.service_name || 'Your sponsored booking'}: ${note}\n\nDate: ${booking.requested_date || ''}\n`,
+    });
+    return true;
+  } catch (err) {
+    logger.warn('Failed to email sponsor update', { bookingId: booking.id, error: err.message });
+    return false;
+  }
+}
+
+/**
+ * G3S-1: site-action notice to the business assignee and crew on the
+ * booking's linked appointment, not only booking.helper_id. A business
+ * booking often has no helper_id; the people actually at the door are
+ * the appointment staff and non-declined crew.
+ */
+async function notifyBusinessCrewOfSiteAction(booking, { actionLabel, detail, idempotencyKey, excludeUserId = null }) {
+  if (!booking.business_id || !booking.business_appointment_id) return 0;
+  let userIds = [];
+  try {
+    const { rows } = await pool.query(
+      `SELECT a.staff_id AS user_id FROM business_appointments a
+        WHERE a.id = $1 AND a.business_id = $2 AND a.staff_id IS NOT NULL
+       UNION
+       SELECT c.user_id FROM business_appointment_crew c
+        WHERE c.appointment_id = $1 AND c.attendance <> 'declined'`,
+      [booking.business_appointment_id, booking.business_id]
+    );
+    userIds = rows.map((r) => String(r.user_id));
+  } catch (err) {
+    logger.warn('Failed to resolve business crew for site action', { error: err.message });
+    return 0;
+  }
+  let sent = 0;
+  for (const userId of userIds) {
+    if (excludeUserId && userId === String(excludeUserId)) continue;
+    if (booking.helper_id && userId === String(booking.helper_id)) continue;
+    const ok = await notifyAccountParty({
+      booking,
+      userId,
+      type: 'booking_site_action',
+      body: `${booking.service_name}: ${actionLabel}${detail ? ` (${detail})` : ''}`,
+      data: { actionLabel },
+      actionUrl: '/calendar',
+      idempotencyKey: idempotencyKey ? `${idempotencyKey}:crew:${userId}` : undefined,
+    });
+    if (ok) sent += 1;
+  }
+  return sent;
 }
 
 async function notifyBookerOfSiteAction(booking, { actionLabel, detail, idempotencyKey }) {
@@ -400,7 +479,7 @@ async function sendVisitReminders() {
       const token = emailRow.link_kind === 'recipient'
         ? booking.recipient_token
         : emailRow.link_kind === 'site_contact' ? booking.status_token : null;
-      if (token && await isMuted(booking.id, { token })) continue;
+      if (await isMuted(booking.id, { token, partyRef: row.link_kind })) continue;
       try {
         await sendEmail({
           to: emailRow.email,
@@ -464,6 +543,8 @@ module.exports = {
   notifyAccountParty,
   notifyAccountPartyDetailed,
   notifyHelperOfSiteAction,
+  notifyBusinessCrewOfSiteAction,
+  emailSponsorUpdate,
   notifyRemovedPartyByEmail,
   notifyBookerOfSiteAction,
   notifyVisitCompleted,

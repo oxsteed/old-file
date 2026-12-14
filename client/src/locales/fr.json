@@ -19195,6 +19195,9 @@
     "deliverEmailLabel": "E-mail",
     "deliverLink": "Envoyer le lien",
     "linkDelivered": "Lien envoyé.",
+    "linkDeliverForwardManually": "Cette personne n'a pas de compte, copiez donc le lien ci-dessous et envoyez-le-lui.",
+    "linkDeliverForwardHint": "Envoyez ce lien vous-même. Il n'a pas été livré automatiquement.",
+    "linkDeliverNotSent": "Le lien n'a pas été livré. Copiez un lien ci-dessus et envoyez-le vous-même.",
     "linkDeliverFailed": "Impossible d'envoyer le lien.",
     "deliverInvalid": "Saisissez un e-mail.",
     "careLabel": "Consignes de suivi",
@@ -19318,6 +19321,15 @@
       "archiveButton": "Archiver cette visite",
       "archived": "Visite archivée.",
       "archiveFailed": "Impossible d'archiver la visite.",
+      "optInLabel": "Réactiver les notifications pour cette visite",
+      "optInDone": "Notifications réactivées pour cette visite.",
+      "optInFailed": "Impossible de réactiver les notifications.",
+      "unarchiveButton": "Désarchiver cette visite",
+      "unarchived": "Visite désarchivée.",
+      "cancelExplain": "Vous pouvez annuler cette visite. La personne qui a réservé et le prestataire seront informés.",
+      "cancelButton": "Annuler cette réservation",
+      "cancelDone": "Réservation annulée.",
+      "cancelFailed": "Impossible d'annuler la réservation.",
       "receiptTitle": "Reçu",
       "receiptNotShared": "Le client n'a pas encore partagé le reçu de cette visite.",
       "receiptConfirmation": "Code de confirmation : {{code}}",
@@ -19369,6 +19381,9 @@
       "archivedNote": "Vous avez archivé cette visite. Elle reste lisible ici.",
       "voidSponsorship": "Annuler le parrainage",
       "sponsorshipVoided": "Parrainage annulé.",
+      "sponsorshipExpired": "Cette invitation de parrainage a expiré. Aucun paiement n'est dû.",
+      "sponsorshipDeclined": "Vous avez refusé ce parrainage. Aucun paiement n'est dû.",
+      "sponsorshipRefunded": "Ce parrainage a été remboursé. Le paiement a été retourné au parrain.",
       "sponsorshipVoidFailed": "Impossible d’annuler ce parrainage.",
       "callbacksTitle": "Rappels",
       "noCallbacks": "Aucun rappel demandé pour le moment.",
@@ -19483,7 +19498,7 @@
     "approvalsTitle": "Approbations de dépenses",
     "approvalsNote": "Un délégué demande, le propriétaire décide. Approuver ne facture jamais rien.",
     "thresholdTitle": "Limite de dépenses de réservation",
-    "thresholdNote": "Les réservations au-dessus de ce montant ont besoin de votre approbation avant d'être faites. Laissez vide pour aucune limite.",
+    "thresholdNote": "Les réservations au-dessus de ce montant ont besoin de votre approbation avant d'être faites. Utilisez Retirer la limite pour l'effacer.",
     "thresholdAmountLabel": "Montant de la limite",
     "thresholdCurrencyLabel": "Devise",
     "thresholdSave": "Enregistrer la limite",
@@ -19507,7 +19522,7 @@
       "prepare": "Préparer des visites",
       "coordinate": "Coordonner les personnes",
       "view_records": "Lire les dossiers",
-      "manage_addresses": "Gérer les adresses",
+      "manage_addresses": "Utiliser les adresses partagées",
       "manage_tasks": "Gérer les plans",
       "view_calendar": "Voir le calendrier seulement"
     },
@@ -19544,8 +19559,8 @@
         "Lire les résumés de visite et les reçus"
       ],
       "manage_addresses": [
-        "Gérer les adresses de service partagées",
-        "Définir les instructions d'entrée pour les aides"
+        "Utiliser les adresses de service partagées lors des réservations",
+        "Voir les instructions d'entrée pour les aides"
       ],
       "manage_tasks": [
         "Gérer les plans et tâches d'entretien",
@@ -19652,8 +19667,9 @@
     "approvalsOwnerNote": "Les délégués autorisés à réserver envoient ces demandes. Vous les examinez et décidez ci-dessous.",
     "recurrenceLabel": "Se répète tous les (jours)",
     "notesLabel": "Notes",
-    "amountDollarsLabel": "Montant (dollars)",
     "amountInvalid": "Saisissez un montant supérieur à zéro.",
+    "listTruncated": "Affichage des {{count}} premiers éléments. Il en existe d'autres, mais ils ne sont pas affichés ici.",
+    "currencyRequired": "Saisissez le code de devise à trois lettres pour ce montant.",
     "bookingLabel": "Réservation",
     "noBooking": "Aucune réservation",
     "useTemplate": "Utiliser le modèle",
@@ -19676,7 +19692,50 @@
     "partialLoadFailed": "Certaines sections du foyer n'ont pas pu se charger.",
     "prepLoadFailed": "Impossible de charger la préparation de cette visite.",
     "retry": "Réessayer",
-    "remindSupplies": "Rappeler les fournitures"
+    "remindSupplies": "Rappeler les fournitures",
+    "removeCoordinator": "Retirer le coordinateur",
+    "amountInCurrencyLabel": "Montant ({{currency}})",
+    "amountPlainLabel": "Montant",
+    "documentBookingRecipientWarning": "Ce document est lié à une visite, donc le destinataire de la visite peut le lire.",
+    "documentBookingSummaryWarning": "Les résumés de visite liés à une visite sont aussi visibles par le contact du site de cette visite.",
+    "archivedContactsTitle": "Contacts archivés",
+    "noArchivedContacts": "Aucun contact archivé.",
+    "deleteContactConfirm": "Supprimer {{name}} définitivement ? Cette action est irréversible.",
+    "disruptionTitle": "Dernière perturbation",
+    "followUpTitle": "Suivi de visite manquée",
+    "disruptionHistoryCount": "{{count}} perturbations antérieures",
+    "coordinatorScopesMissing": "Cette personne ne peut pas encore coordonner. Il lui manque ces autorisations : {{scopes}}. Ajoutez-les d'abord à la délégation.",
+    "coordinatorScopesMissingGeneric": "Cette personne ne peut pas encore coordonner car sa délégation n'a pas les autorisations de calendrier et de coordination.",
+    "coordinatorScopesWarning": "Il manque {{scopes}} à ce délégué, donc il ne peut pas devenir coordinateur ou remplaçant avant l'ajout de ces autorisations.",
+    "missingCoordinatorScopes": "autorisations de coordinateur manquantes",
+    "approvalStatus": {
+      "pending": "En attente",
+      "approved": "Approuvé",
+      "denied": "Refusé"
+    },
+    "documentKinds": {
+      "document": "Document",
+      "receipt": "Reçu",
+      "visit_summary": "Résumé de visite"
+    },
+    "missedActions": {
+      "reschedule": "Reporter",
+      "replacement": "Demander un remplacement",
+      "note": "Note seulement"
+    },
+    "disruptionTypes": {
+      "replacement_request": "Remplacement demandé",
+      "recipient_unavailable": "Destinataire indisponible",
+      "emergency_fallback": "Contact d'urgence de secours"
+    },
+    "disruptionStatus": {
+      "requested": "Demandé",
+      "noted": "Noté",
+      "notified": "Notifié",
+      "contacted_confirmed": "Contact confirmé",
+      "fallback_recorded": "Enregistré"
+    },
+    "unarchiveContact": "Désarchiver"
   },
   "checkout": {
     "title": "Vérifier",

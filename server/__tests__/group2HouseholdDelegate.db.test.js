@@ -187,7 +187,7 @@ ddescribe('Group 2 household delegate', () => {
     const self = await invite({ body: { delegateUserId: owner, scopes: ['book'] } });
     expect(self.res.statusCode).toBe(400);
     const { res } = await invite({
-      body: { delegateUserId: delegate, delegateName: 'Dana Delegate', scopes: ['book', 'schedule', 'prepare', 'view_records'] },
+      body: { delegateUserId: delegate, delegateName: 'Dana Delegate', scopes: ['book', 'schedule', 'prepare', 'view_records', 'view_calendar', 'coordinate'] },
     });
     expect(res.statusCode).toBe(201);
     const delegationId = res.payload.delegation.id;
@@ -290,7 +290,7 @@ ddescribe('Group 2 household delegate', () => {
 
   test('71/72/73/75: coordinator, substitute, handoff, acknowledgment', async () => {
     const delegationId = global.__g2DelegationId;
-    const secondId = await makeAcceptedDelegation(delegate2, ['coordinate', 'schedule']);
+    const secondId = await makeAcceptedDelegation(delegate2, ['coordinate', 'schedule', 'view_calendar']);
     const past = await call(householdCtrl.setSubstituteCoordinator, {
       user: { id: owner }, params: { id: secondId },
       body: { until: new Date(Date.now() - 1000).toISOString() },
@@ -560,10 +560,27 @@ ddescribe('Group 2 household delegate', () => {
     });
     expect(again.res.statusCode).toBe(409);
 
-    const second = await call(householdCtrl.createSpendingApproval, {
+    // G2R2-N2: no currency named derives from the threshold, else the
+    // owner preferred currency on file, never a hardcoded default.
+    const ownerRow = await pool.query(
+      'SELECT preferred_currency FROM users WHERE id = $1', [owner],
+    );
+    const noCurrency = await call(householdCtrl.createSpendingApproval, {
       user: { id: delegate },
       body: { ownerId: owner, amountCents: 100, reason: 'Small part' },
     });
+    if (ownerRow.rows[0].preferred_currency) {
+      expect(noCurrency.res.statusCode).toBe(201);
+      expect(noCurrency.res.payload.approval.currency)
+        .toBe(String(ownerRow.rows[0].preferred_currency).toUpperCase());
+    } else {
+      expect(noCurrency.res.statusCode).toBe(400);
+    }
+    const second = await call(householdCtrl.createSpendingApproval, {
+      user: { id: delegate },
+      body: { ownerId: owner, amountCents: 100, currency: 'USD', reason: 'Small part' },
+    });
+    expect(second.res.statusCode).toBe(201);
     const deniedByOwner = await call(householdCtrl.decideSpendingApproval, {
       user: { id: owner }, params: { id: second.res.payload.approval.id }, body: { decision: 'denied' },
     });
@@ -621,11 +638,25 @@ ddescribe('Group 2 household delegate', () => {
     });
     expect(replacement.res.statusCode).toBe(200);
     expect(replacement.res.payload.prep.disruption.type).toBe('replacement_request');
+    // G2R2-N6: a future visit cannot be filed as missed.
+    const futureFollowup = await call(householdCtrl.missedFollowup, {
+      user: { id: delegate }, params: { bookingId },
+      body: { action: 'reschedule', note: 'Too early' },
+    });
+    expect(futureFollowup.res.statusCode).toBe(409);
+    await pool.query(
+      `UPDATE booking_requests SET requested_date = CURRENT_DATE - 1 WHERE id = $1`,
+      [bookingId],
+    );
     const followup = await call(householdCtrl.missedFollowup, {
       user: { id: delegate }, params: { bookingId },
       body: { action: 'reschedule', note: 'Try Thursday morning instead' },
     });
     expect(followup.res.statusCode).toBe(200);
+    await pool.query(
+      `UPDATE booking_requests SET requested_date = CURRENT_DATE + 2 WHERE id = $1`,
+      [bookingId],
+    );
     expect(followup.res.payload.prep.followUp.action).toBe('reschedule');
     const unavailable = await call(householdCtrl.markUnavailable, {
       user: { id: delegate }, params: { bookingId }, body: { reason: 'Rita is at the hospital' },

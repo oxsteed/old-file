@@ -1910,4 +1910,550 @@ describe('Group 3 recipient and sponsor', () => {
     expect(mockStripe.paymentIntents.create).not.toHaveBeenCalled();
   });
 
+  test('R1: confirm on a closed row never refunds a foreign intent; own intent still refunds', async () => {
+    const booking = await createLinkedBooking();
+    const invite = await createSponsorshipFor(booking.id, 5000);
+    await acceptSponsorship(booking.id, invite.id, invite.inviteToken);
+    await pool.query(
+      "UPDATE booking_sponsorships SET status = 'voided', stripe_payment_intent_id = 'pi_r1_own' WHERE id = $1",
+      [invite.id],
+    );
+    mockStripe.paymentIntents.retrieve.mockReset();
+    mockStripe.refunds.create.mockReset();
+    // Foreign succeeded intent: another booking's payment, same amount.
+    mockStripe.paymentIntents.retrieve.mockResolvedValueOnce({
+      id: 'pi_r1_foreign', status: 'succeeded', amount_received: 5000, amount: 5000, currency: 'usd',
+      metadata: { booking_request_id: 'some-other-booking', sponsorship_id: 'some-other-sponsorship' },
+    });
+    const foreign = mockRes();
+    await recipientController.confirmSponsorPaymentByToken(
+      { params: { token: invite.inviteToken }, body: { paymentIntentId: 'pi_r1_foreign' } }, foreign,
+    );
+    expect(foreign.statusCode).toBe(403);
+    expect(mockStripe.refunds.create).not.toHaveBeenCalled();
+
+    // The row's own succeeded intent on the closed row refunds, for
+    // exactly the row amount.
+    mockStripe.paymentIntents.retrieve.mockResolvedValueOnce({
+      id: 'pi_r1_own', status: 'succeeded', amount_received: 5000, amount: 5000, currency: 'usd',
+      metadata: { booking_request_id: booking.id, sponsorship_id: invite.id },
+    });
+    mockStripe.refunds.create.mockResolvedValueOnce({
+      id: 're_r1_own', amount: 5000, currency: 'usd', payment_intent: 'pi_r1_own',
+    });
+    const own = mockRes();
+    await recipientController.confirmSponsorPaymentByToken(
+      { params: { token: invite.inviteToken }, body: { paymentIntentId: 'pi_r1_own' } }, own,
+    );
+    expect(own.statusCode).toBe(409);
+    expect(own.payload.code).toBe('sponsorship_closed');
+    expect(mockStripe.refunds.create).toHaveBeenCalledWith(
+      expect.objectContaining({ payment_intent: 'pi_r1_own', amount: 5000 }),
+      expect.anything(),
+    );
+
+    // Charge leg: foreign intent on a declined charge is untouched.
+    const booking2 = await createLinkedBooking();
+    const invite2 = await createSponsorshipFor(booking2.id, 5000);
+    await acceptSponsorship(booking2.id, invite2.id, invite2.inviteToken);
+    const chargeRes = mockRes();
+    await recipientController.requestAdditionalCharge(
+      { params: { bookingId: booking2.id, sponsorshipId: invite2.id }, user: { id: helper }, body: { amountCents: 1500, reason: 'Extra part' } },
+      chargeRes,
+    );
+    const charge = chargeRes.payload.data;
+    await pool.query(
+      "UPDATE booking_sponsorship_charges SET status = 'declined', stripe_payment_intent_id = 'pi_r1_ch_own' WHERE id = $1",
+      [charge.id],
+    );
+    mockStripe.refunds.create.mockClear();
+    mockStripe.paymentIntents.retrieve.mockResolvedValueOnce({
+      id: 'pi_r1_ch_foreign', status: 'succeeded', amount_received: 1500, amount: 1500, currency: 'usd',
+      metadata: { booking_request_id: booking2.id, sponsorship_id: invite2.id, sponsorship_charge_id: 'other-charge' },
+    });
+    const foreignCharge = mockRes();
+    await recipientController.confirmChargePayment(
+      { params: { bookingId: booking2.id, sponsorshipId: invite2.id, chargeId: charge.id }, user: { id: sponsor }, body: { paymentIntentId: 'pi_r1_ch_foreign' } },
+      foreignCharge,
+    );
+    expect(foreignCharge.statusCode).toBe(403);
+    expect(mockStripe.refunds.create).not.toHaveBeenCalled();
+    mockStripe.paymentIntents.retrieve.mockReset();
+    mockStripe.refunds.create.mockReset();
+  });
+
+  test('G3-C2: concurrent additional-charge requests cannot exceed the open or cumulative caps', async () => {
+    const booking = await createLinkedBooking();
+    const invite = await createSponsorshipFor(booking.id, 5000);
+    await acceptSponsorship(booking.id, invite.id, invite.inviteToken);
+    for (let i = 0; i < 9; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await pool.query(
+        `INSERT INTO booking_sponsorship_charges (sponsorship_id, booking_id, amount_cents, reason, status, requested_by)
+         VALUES ($1, $2, 100, 'seed', 'requested', $3)`,
+        [invite.id, booking.id, helper],
+      );
+    }
+    const resA = mockRes();
+    const resB = mockRes();
+    await Promise.all([
+      recipientController.requestAdditionalCharge(
+        { params: { bookingId: booking.id, sponsorshipId: invite.id }, user: { id: helper }, body: { amountCents: 100, reason: 'race a' } }, resA,
+      ),
+      recipientController.requestAdditionalCharge(
+        { params: { bookingId: booking.id, sponsorshipId: invite.id }, user: { id: helper }, body: { amountCents: 100, reason: 'race b' } }, resB,
+      ),
+    ]);
+    expect([resA.statusCode, resB.statusCode].sort()).toEqual([201, 409]);
+    const { rows: openRows } = await pool.query(
+      "SELECT COUNT(*)::int AS n FROM booking_sponsorship_charges WHERE sponsorship_id = $1 AND status = 'requested'",
+      [invite.id],
+    );
+    expect(openRows[0].n).toBe(10);
+
+    const booking2 = await createLinkedBooking();
+    const invite2 = await createSponsorshipFor(booking2.id, 5000);
+    await acceptSponsorship(booking2.id, invite2.id, invite2.inviteToken);
+    await pool.query(
+      `INSERT INTO booking_sponsorship_charges (sponsorship_id, booking_id, amount_cents, reason, status, requested_by)
+       VALUES ($1, $2, 4999000, 'seed', 'paid', $3)`,
+      [invite2.id, booking2.id, helper],
+    );
+    const resC = mockRes();
+    const resD = mockRes();
+    await Promise.all([
+      recipientController.requestAdditionalCharge(
+        { params: { bookingId: booking2.id, sponsorshipId: invite2.id }, user: { id: helper }, body: { amountCents: 1000, reason: 'race c' } }, resC,
+      ),
+      recipientController.requestAdditionalCharge(
+        { params: { bookingId: booking2.id, sponsorshipId: invite2.id }, user: { id: helper }, body: { amountCents: 1000, reason: 'race d' } }, resD,
+      ),
+    ]);
+    expect([resC.statusCode, resD.statusCode].sort()).toEqual([201, 400]);
+    const { rows: totalRows } = await pool.query(
+      `SELECT COALESCE(SUM(amount_cents), 0)::bigint AS cents FROM booking_sponsorship_charges
+        WHERE booking_id = $1 AND status IN ('requested', 'accepted', 'paid')`,
+      [booking2.id],
+    );
+    expect(Number(totalRows[0].cents)).toBe(5000000);
+  });
+
+  test('G3-4: a paid additional charge does not reduce the booker charge', async () => {
+    const booking = await createLinkedBooking();
+    const invite = await createSponsorshipFor(booking.id, 5000);
+    await acceptSponsorship(booking.id, invite.id, invite.inviteToken);
+    await pool.query(
+      "UPDATE booking_sponsorships SET status = 'paid', paid_at = NOW(), stripe_payment_intent_id = 'pi_g34_s' WHERE id = $1",
+      [invite.id],
+    );
+    await pool.query(
+      `INSERT INTO booking_sponsorship_charges (sponsorship_id, booking_id, amount_cents, reason, status, requested_by, stripe_payment_intent_id, paid_at)
+       VALUES ($1, $2, 2000, 'extra work', 'paid', $3, 'pi_g34_c', NOW())`,
+      [invite.id, booking.id, helper],
+    );
+    mockStripe.paymentIntents.create.mockReset();
+    mockStripe.paymentIntents.create.mockImplementation(({ amount }) => Promise.resolve({
+      id: `pi_g34_b_${amount}`, client_secret: `sec_${amount}`, amount, status: 'requires_payment', currency: 'usd',
+    }));
+    const { res, nextErr } = await call(mobileController.createBookingPaymentIntent, {
+      params: { bookingId: booking.id },
+      user: { id: booker, email: 'booker@example.invalid' },
+      body: { amountCents: 10000, paymentRequirement: 'full' },
+    });
+    expect(nextErr).toBeNull();
+    expect(res.statusCode).toBe(200);
+    // 10000 gross - 5000 paid sponsorship; the 2000 paid charge is on top.
+    expect(res.payload.data.amountCents).toBe(5000);
+    mockStripe.paymentIntents.create.mockReset();
+  });
+
+  test('G3-3: sponsor cap counts a partial booker payment at invite and confirm', async () => {
+    const booking = await createLinkedBooking();
+    // Booker already paid 6000 of a 10000 gross on their own intent.
+    await pool.query(
+      `UPDATE booking_requests
+          SET gross_amount_cents = 10000, payment_amount_cents = 6000,
+              payment_status = 'paid', stripe_payment_intent_id = 'pi_g33_booker', paid_at = NOW()
+        WHERE id = $1`,
+      [booking.id],
+    );
+    // A 5000 sponsor would over-collect (6000 + 5000 > 10000).
+    const over = mockRes();
+    await recipientController.createSponsorship(
+      { params: { bookingId: booking.id }, user: { id: booker }, body: { sponsorEmail: await sponsorEmail(), amountCents: 5000 } },
+      over,
+    );
+    expect(over.statusCode).toBe(400);
+    // The 4000 remainder is sponsorable.
+    const invite = await createSponsorshipFor(booking.id, 4000);
+    await acceptSponsorship(booking.id, invite.id, invite.inviteToken);
+    await pool.query(
+      "UPDATE booking_sponsorships SET stripe_payment_intent_id = 'pi_g33_s' WHERE id = $1", [invite.id],
+    );
+    mockStripe.paymentIntents.retrieve.mockReset();
+    mockStripe.paymentIntents.retrieve.mockResolvedValueOnce({
+      id: 'pi_g33_s', status: 'succeeded', amount_received: 4000, amount: 4000, currency: 'usd',
+      metadata: { booking_request_id: booking.id, sponsorship_id: invite.id },
+    });
+    const confirmed = mockRes();
+    await recipientController.confirmSponsorPaymentByToken(
+      { params: { token: invite.inviteToken }, body: { paymentIntentId: 'pi_g33_s' } }, confirmed,
+    );
+    expect(confirmed.statusCode).toBe(200);
+    expect(confirmed.payload.data.status).toBe('paid');
+    // Fully covered now: another invite refuses as already paid.
+    const full = mockRes();
+    await recipientController.createSponsorship(
+      { params: { bookingId: booking.id }, user: { id: booker }, body: { sponsorEmail: await sponsorEmail(), amountCents: 100 } },
+      full,
+    );
+    expect(full.statusCode).toBe(409);
+    expect(full.payload.code).toBe('booking_already_paid');
+
+    // Confirm leg: sponsor accepted before the booker paid in full;
+    // settling would over-collect, so it refunds instead of settling.
+    const booking2 = await createLinkedBooking();
+    const invite2 = await createSponsorshipFor(booking2.id, 4000);
+    await acceptSponsorship(booking2.id, invite2.id, invite2.inviteToken);
+    await pool.query(
+      `UPDATE booking_requests
+          SET gross_amount_cents = 10000, payment_amount_cents = 10000,
+              payment_status = 'paid', stripe_payment_intent_id = 'pi_g33_booker2', paid_at = NOW()
+        WHERE id = $1`,
+      [booking2.id],
+    );
+    await pool.query(
+      "UPDATE booking_sponsorships SET stripe_payment_intent_id = 'pi_g33_s2' WHERE id = $1", [invite2.id],
+    );
+    mockStripe.paymentIntents.retrieve.mockResolvedValueOnce({
+      id: 'pi_g33_s2', status: 'succeeded', amount_received: 4000, amount: 4000, currency: 'usd',
+      metadata: { booking_request_id: booking2.id, sponsorship_id: invite2.id },
+    });
+    mockStripe.refunds.create.mockReset();
+    mockStripe.refunds.create.mockResolvedValueOnce({
+      id: 're_g33_s2', amount: 4000, currency: 'usd', payment_intent: 'pi_g33_s2',
+    });
+    const refused = mockRes();
+    await recipientController.confirmSponsorPaymentByToken(
+      { params: { token: invite2.inviteToken }, body: { paymentIntentId: 'pi_g33_s2' } }, refused,
+    );
+    expect(refused.statusCode).toBe(409);
+    expect(refused.payload.code).toBe('sponsorship_over_gross');
+    expect(mockStripe.refunds.create).toHaveBeenCalledWith(
+      expect.objectContaining({ payment_intent: 'pi_g33_s2', amount: 4000 }),
+      expect.anything(),
+    );
+    const { rows } = await pool.query('SELECT status FROM booking_sponsorships WHERE id = $1', [invite2.id]);
+    expect(rows[0].status).toBe('voided');
+    mockStripe.paymentIntents.retrieve.mockReset();
+    mockStripe.refunds.create.mockReset();
+  });
+
+  test('R4: issuing onto a row closed mid-issuance cancels the intent and stores nothing', async () => {
+    const booking = await createLinkedBooking();
+    const invite = await createSponsorshipFor(booking.id, 5000);
+    await acceptSponsorship(booking.id, invite.id, invite.inviteToken);
+    mockStripe.paymentIntents.create.mockReset();
+    mockStripe.paymentIntents.cancel.mockReset();
+    mockStripe.paymentIntents.create.mockImplementationOnce(async () => {
+      // The void lands while Stripe is creating the intent.
+      await pool.query("UPDATE booking_sponsorships SET status = 'voided' WHERE id = $1", [invite.id]);
+      return { id: 'pi_r4_orphan', client_secret: 'sec_r4', amount: 5000, status: 'requires_payment', currency: 'usd' };
+    });
+    mockStripe.paymentIntents.cancel.mockResolvedValue({ id: 'pi_r4_orphan', status: 'canceled' });
+    const issued = mockRes();
+    await recipientController.createSponsorPaymentIntentByToken(
+      { params: { token: invite.inviteToken }, body: {} }, issued,
+    );
+    expect(issued.statusCode).toBe(409);
+    expect(mockStripe.paymentIntents.cancel).toHaveBeenCalledWith('pi_r4_orphan');
+    const { rows } = await pool.query(
+      'SELECT status, stripe_payment_intent_id FROM booking_sponsorships WHERE id = $1', [invite.id],
+    );
+    expect(rows[0].status).toBe('voided');
+    expect(rows[0].stripe_payment_intent_id).toBeNull();
+    mockStripe.paymentIntents.create.mockReset();
+    mockStripe.paymentIntents.cancel.mockReset();
+  });
+
+  test('R3/G3-A5: paid-after-terminal webhook refund failure throws; sponsor-only exhaustion flags', async () => {
+    const booking = await createLinkedBooking();
+    const invite = await createSponsorshipFor(booking.id, 5000);
+    await acceptSponsorship(booking.id, invite.id, invite.inviteToken);
+    await pool.query(
+      "UPDATE booking_sponsorships SET stripe_payment_intent_id = 'pi_r3_s' WHERE id = $1", [invite.id],
+    );
+    await pool.query("UPDATE booking_requests SET status = 'cancelled' WHERE id = $1", [booking.id]);
+    mockStripe.refunds.create.mockReset();
+    mockStripe.refunds.create.mockRejectedValueOnce(new Error('stripe down'));
+    await expect(bookingDeposits.applyBookingIntentWebhook('payment_intent.succeeded', {
+      id: 'pi_r3_s', amount_received: 5000, amount: 5000, currency: 'usd',
+      metadata: { booking_request_id: booking.id, sponsorship_id: invite.id, source: 'mobile_booking' },
+    })).rejects.toMatchObject({ code: 'sponsorship_refund_failed' });
+    const { rows: afterFail } = await pool.query(
+      'SELECT status FROM booking_sponsorships WHERE id = $1', [invite.id],
+    );
+    expect(afterFail[0].status).toBe('paid');
+    const { rows: attempts } = await pool.query(
+      'SELECT refund_attempts FROM booking_requests WHERE id = $1', [booking.id],
+    );
+    expect(attempts[0].refund_attempts).toBe(1);
+
+    // Redelivery retries the refund (already-settled row, terminal
+    // booking) instead of acking past it.
+    mockStripe.refunds.create.mockResolvedValueOnce({
+      id: 're_r3_s', amount: 5000, currency: 'usd', payment_intent: 'pi_r3_s',
+    });
+    const redelivered = await bookingDeposits.applyBookingIntentWebhook('payment_intent.succeeded', {
+      id: 'pi_r3_s', amount_received: 5000, amount: 5000, currency: 'usd',
+      metadata: { booking_request_id: booking.id, sponsorship_id: invite.id, source: 'mobile_booking' },
+    });
+    expect(redelivered).toBe(true);
+    const { rows: afterRetry } = await pool.query(
+      'SELECT status, stripe_refund_id FROM booking_sponsorships WHERE id = $1', [invite.id],
+    );
+    expect(afterRetry[0].status).toBe('refunded');
+    expect(afterRetry[0].stripe_refund_id).toBe('re_r3_s');
+
+    // Sponsor-only exhaustion: no booker intent, paid sponsor row,
+    // attempts at the cap. The sweeper queries surface it as
+    // exhausted (flag, no Stripe) and no longer as unsettled.
+    const booking2 = await createLinkedBooking();
+    const invite2 = await createSponsorshipFor(booking2.id, 5000);
+    await acceptSponsorship(booking2.id, invite2.id, invite2.inviteToken);
+    await pool.query(
+      "UPDATE booking_sponsorships SET status = 'paid', paid_at = NOW(), stripe_payment_intent_id = 'pi_a5_s' WHERE id = $1",
+      [invite2.id],
+    );
+    await pool.query(
+      `UPDATE booking_requests
+          SET status = 'cancelled', payment_status = 'paid', stripe_payment_intent_id = NULL,
+              refund_attempts = $2, updated_at = '2000-01-01T00:00:00Z'
+        WHERE id = $1`,
+      [booking2.id, bookingDeposits.MAX_REFUND_ATTEMPTS],
+    );
+    expect(await bookingDeposits.findExhaustedTerminalBookings(200)).toContain(booking2.id);
+    expect(await bookingDeposits.findUnsettledTerminalBookings(200)).not.toContain(booking2.id);
+    mockStripe.refunds.create.mockClear();
+    expect(await bookingDeposits.flagExhaustedTerminalBooking(booking2.id)).toBe('flagged');
+    expect(mockStripe.refunds.create).not.toHaveBeenCalled();
+    const { rows: exceptions } = await pool.query(
+      "SELECT id FROM reconciliation_exceptions WHERE reference_id = $1 AND domain = 'payment_refund'",
+      [booking2.id],
+    );
+    expect(exceptions.length).toBeGreaterThan(0);
+    mockStripe.refunds.create.mockReset();
+  });
+
+  test('G3-B1: token opt-out and archive survive rotation; token opt-in and unarchive work', async () => {
+    const booking = await createLinkedBooking();
+    const optOut = mockRes();
+    await recipientController.optOutTokenNotifications({ params: { token: booking.recipientToken } }, optOut);
+    expect(optOut.statusCode).toBe(200);
+    const arch = mockRes();
+    await recipientController.archiveTokenVisit({ params: { token: booking.statusToken } }, arch);
+    expect(arch.statusCode).toBe(200);
+
+    // Rotate both tokens, as link renewal does.
+    const newRecipientToken = crypto.randomBytes(32).toString('hex');
+    const newStatusToken = crypto.randomBytes(32).toString('hex');
+    await pool.query(
+      'UPDATE booking_requests SET recipient_token = $2, status_token = $3 WHERE id = $1',
+      [booking.id, newRecipientToken, newStatusToken],
+    );
+    expect(await recipientService.isMuted(booking.id, { partyRef: 'recipient' })).toBe(true);
+    const summary = mockRes();
+    await recipientController.getTokenParticipantSummary({ params: { token: newRecipientToken } }, summary);
+    expect(summary.statusCode).toBe(200);
+    expect(summary.payload.data.notificationsOptedOut).toBe(true);
+    const pub = mockRes();
+    await bookingController.getPublicBookingStatus({ params: { token: newStatusToken } }, pub);
+    expect(pub.statusCode).toBe(200);
+    expect(pub.payload.data.archived).toBe(true);
+
+    const optIn = mockRes();
+    await recipientController.optInTokenNotifications({ params: { token: newRecipientToken } }, optIn);
+    expect(optIn.statusCode).toBe(200);
+    expect(await recipientService.isMuted(booking.id, { partyRef: 'recipient' })).toBe(false);
+    const unarch = mockRes();
+    await recipientController.unarchiveTokenVisit({ params: { token: newStatusToken } }, unarch);
+    expect(unarch.statusCode).toBe(200);
+    const pub2 = mockRes();
+    await bookingController.getPublicBookingStatus({ params: { token: newStatusToken } }, pub2);
+    expect(pub2.payload.data.archived).toBe(false);
+  });
+
+  test('G3-B2: recipient token cancels an accepted booking; site contact cannot', async () => {
+    const booking = await createLinkedBooking();
+    await pool.query("UPDATE booking_requests SET status = 'accepted' WHERE id = $1", [booking.id]);
+    const denied = mockRes();
+    await recipientController.cancelTokenBooking({ params: { token: booking.statusToken } }, denied);
+    expect(denied.statusCode).toBe(403);
+    notificationService.sendNotification.mockClear();
+    const cancelled = mockRes();
+    await recipientController.cancelTokenBooking({ params: { token: booking.recipientToken } }, cancelled);
+    expect(cancelled.statusCode).toBe(200);
+    expect(cancelled.payload.data.status).toBe('accepted_cancelled');
+    const { rows } = await pool.query('SELECT status FROM booking_requests WHERE id = $1', [booking.id]);
+    expect(rows[0].status).toBe('accepted_cancelled');
+    expect(notifiedTypes(booker)).toContain('booking_cancelled');
+    expect(notifiedTypes(helper)).toContain('booking_cancelled');
+    const again = mockRes();
+    await recipientController.cancelTokenBooking({ params: { token: booking.recipientToken } }, again);
+    expect(again.statusCode).toBe(400);
+  });
+
+  test('G3-B3: account update-email register and remove mirror the token leg', async () => {
+    const booking = await createLinkedBooking();
+    const reg = mockRes();
+    await recipientController.registerAccountUpdateEmail(
+      { params: { bookingId: booking.id }, user: { id: recipient }, body: { email: 'Acct-Updates@example.invalid' } }, reg,
+    );
+    expect(reg.statusCode).toBe(200);
+    expect(reg.payload.data).toEqual({ email: 'acct-updates@example.invalid', kind: 'recipient' });
+    const strangerRes = mockRes();
+    await recipientController.registerAccountUpdateEmail(
+      { params: { bookingId: booking.id }, user: { id: stranger }, body: { email: 'x@example.invalid' } }, strangerRes,
+    );
+    expect(strangerRes.statusCode).toBe(403);
+    const bookerRes = mockRes();
+    await recipientController.registerAccountUpdateEmail(
+      { params: { bookingId: booking.id }, user: { id: booker }, body: { email: 'x@example.invalid' } }, bookerRes,
+    );
+    expect(bookerRes.statusCode).toBe(403);
+    const rem = mockRes();
+    await recipientController.removeAccountUpdateEmail(
+      { params: { bookingId: booking.id }, user: { id: recipient }, body: { email: 'acct-updates@example.invalid' } }, rem,
+    );
+    expect(rem.statusCode).toBe(200);
+    const { rows } = await pool.query(
+      'SELECT 1 FROM booking_link_update_emails WHERE booking_id = $1 AND email = $2',
+      [booking.id, 'acct-updates@example.invalid'],
+    );
+    expect(rows.length).toBe(0);
+  });
+
+  test('N3: sponsor adjustment email reaches sponsor_email and respects opt-out', async () => {
+    const emailMock = require('../utils/email');
+    const booking = await createLinkedBooking();
+    const inviteRes = mockRes();
+    await recipientController.createSponsorship(
+      { params: { bookingId: booking.id }, user: { id: booker },
+        body: { sponsorEmail: 'token-sponsor@example.invalid', sponsorName: 'Token Sponsor', amountCents: 5000 } },
+      inviteRes,
+    );
+    expect(inviteRes.statusCode).toBe(201);
+    const invite = inviteRes.payload.data;
+    await acceptSponsorship(booking.id, invite.id, invite.inviteToken);
+    emailMock.sendEmail.mockClear();
+    const chargeRes = mockRes();
+    await recipientController.requestAdditionalCharge(
+      { params: { bookingId: booking.id, sponsorshipId: invite.id }, user: { id: helper },
+        body: { amountCents: 1500, reason: 'Extra part' } },
+      chargeRes,
+    );
+    expect(chargeRes.statusCode).toBe(201);
+    expect(emailMock.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'token-sponsor@example.invalid' }),
+    );
+    // Opt out through the sponsor token: further sponsor email stops.
+    const optOut = mockRes();
+    await recipientController.optOutTokenNotifications({ params: { token: invite.inviteToken } }, optOut);
+    expect(optOut.statusCode).toBe(200);
+    emailMock.sendEmail.mockClear();
+    const { rows: [sponsorship] } = await pool.query('SELECT * FROM booking_sponsorships WHERE id = $1', [invite.id]);
+    const { rows: [bookingRow] } = await pool.query('SELECT * FROM booking_requests WHERE id = $1', [booking.id]);
+    expect(await recipientService.emailSponsorUpdate(bookingRow, sponsorship, 'a refund was issued')).toBe(false);
+    expect(emailMock.sendEmail).not.toHaveBeenCalled();
+  });
+
+  test('N4: callback list is own-only for recipient and site contact, full for booker', async () => {
+    const booking = await createLinkedBooking();
+    await pool.query(
+      `INSERT INTO booking_callbacks (booking_id, requested_by_type, requested_by_user_id, target, preferred_window)
+       VALUES ($1, 'recipient', $2, 'booker', 'recipient window'), ($1, 'site_contact', $3, 'booker', 'site window')`,
+      [booking.id, recipient, siteContact],
+    );
+    const mine = mockRes();
+    await recipientController.listCallbacks({ params: { bookingId: booking.id }, user: { id: recipient } }, mine);
+    expect(mine.statusCode).toBe(200);
+    expect(mine.payload.data).toHaveLength(1);
+    expect(mine.payload.data[0].preferredWindow).toBe('recipient window');
+    expect(mine.payload.data[0]).not.toHaveProperty('requestedByUserId');
+    const bookerList = mockRes();
+    await recipientController.listCallbacks({ params: { bookingId: booking.id }, user: { id: booker } }, bookerList);
+    expect(bookerList.payload.data).toHaveLength(2);
+  });
+
+  test('G3S-1: site action notifies business assignee and crew with no helper_id', async () => {
+    const booking = await createLinkedBooking();
+    const { rows: [{ id: bizId }] } = await pool.query(
+      "INSERT INTO businesses (user_id, business_name, business_kind, is_active, timezone) VALUES ($1, 'Crew Co', 'service', TRUE, 'UTC') RETURNING id",
+      [booker],
+    );
+    const { rows: [{ id: serviceId }] } = await pool.query(
+      "INSERT INTO business_services (business_id, name, base_price_cents, duration_minutes, is_active) VALUES ($1, 'Clean', 10000, 60, TRUE) RETURNING id",
+      [bizId],
+    );
+    const { rows: [{ id: apptId }] } = await pool.query(
+      "INSERT INTO business_appointments (business_id, service_id, staff_id, start_time, end_time, status) VALUES ($1, $2, $3, NOW() + INTERVAL '1 hour', NOW() + INTERVAL '2 hours', 'confirmed') RETURNING id",
+      [bizId, serviceId, stranger],
+    );
+    await pool.query(
+      "INSERT INTO business_appointment_crew (appointment_id, user_id, business_id, role) VALUES ($1, $2, $3, 'member')",
+      [apptId, sponsor, bizId],
+    );
+    await pool.query(
+      'UPDATE booking_requests SET business_id = $2, business_appointment_id = $3, helper_id = NULL WHERE id = $1',
+      [booking.id, bizId, apptId],
+    );
+    notificationService.sendNotification.mockClear();
+    const action = mockRes();
+    await recipientController.recordTokenSiteAction(
+      { params: { token: booking.statusToken }, body: { actionType: 'report_entry_problem', details: { problem: 'Gate locked' } } },
+      action,
+    );
+    expect(action.statusCode).toBe(201);
+    expect(notifiedTypes(stranger)).toContain('booking_site_action');
+    expect(notifiedTypes(sponsor)).toContain('booking_site_action');
+  });
+
+  test('G3R-3/G3R-4: completion email honors token opt-out after rotation; preview copy is true', async () => {
+    const emailMock = require('../utils/email');
+    const booking = await createLinkedBooking();
+    const reg = mockRes();
+    await recipientController.registerUpdateEmail(
+      { params: { token: booking.recipientToken }, body: { email: 'done-updates@example.invalid' } }, reg,
+    );
+    expect(reg.statusCode).toBe(200);
+    const optOut = mockRes();
+    await recipientController.optOutTokenNotifications({ params: { token: booking.recipientToken } }, optOut);
+    expect(optOut.statusCode).toBe(200);
+    await pool.query(
+      'UPDATE booking_requests SET recipient_token = $2, status_token = $3 WHERE id = $1',
+      [booking.id, crypto.randomBytes(32).toString('hex'), crypto.randomBytes(32).toString('hex')],
+    );
+    const { rows: [row] } = await pool.query(
+      `SELECT id, customer_id, helper_id, service_name, requested_date,
+              recipient_user_id, site_contact_user_id, recipient_token, status_token
+         FROM booking_requests WHERE id = $1`,
+      [booking.id],
+    );
+    emailMock.sendEmail.mockClear();
+    await recipientService.notifyVisitCompleted(row);
+    expect(emailMock.sendEmail).not.toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'done-updates@example.invalid' }),
+    );
+
+    const preview = mockRes();
+    await recipientController.getSharingPreview({ params: { bookingId: booking.id }, user: { id: booker } }, preview);
+    expect(preview.statusCode).toBe(200);
+    expect(preview.payload.data.recipient.sees).not.toContain('Your contact details');
+    expect(preview.payload.data.recipient.neverSees).toContain('Booker contact details');
+    expect(preview.payload.data.siteContact.sees).toContain('Recipient name');
+    expect(preview.payload.data.siteContact.neverSees).not.toContain('Recipient details');
+    expect(preview.payload.data.recipient.canDo).toContain('Cancel the booking');
+  });
+
+
 });

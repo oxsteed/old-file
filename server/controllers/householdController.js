@@ -62,6 +62,35 @@ function todayString() {
   return new Date().toISOString().slice(0, 10);
 }
 
+// G2R2-N6: "today" in the booking's own timezone when the row carries
+// one (booking_requests.timezone), so a same-day visit behind UTC is
+// not refused as past near midnight. Unknown or absent timezone keeps
+// the UTC date, which is the documented fallback.
+function todayInTimezone(timezone) {
+  if (!timezone) return todayString();
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: String(timezone), year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date());
+    const get = (type) => parts.find((part) => part.type === type).value;
+    return `${get('year')}-${get('month')}-${get('day')}`;
+  } catch {
+    return todayString();
+  }
+}
+
+// A YYYY-MM-DD string that is also a real calendar date (2026-02-30 is
+// not), so an invalid due date is a validation error, never a DB 500.
+function isValidDateOnly(value) {
+  const text = String(value || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const [year, month, day] = text.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
+
 // D-586: reminders of the same kind wait 24 hours between sends. The
 // stamp column is read before sending; a repeat inside the window sends
 // nothing and reports tooSoon instead of a fresh notification.
@@ -114,6 +143,26 @@ function delegateMayDoVisitAction(access) {
   return hasScope(access.delegation, 'prepare') || hasScope(access.delegation, 'schedule');
 }
 
+// G2R2-A1 (decision: require scopes, fail closed): the coordinator,
+// substitute, and handoff roles confer no access by themselves, so
+// assigning one to a delegate without the scopes the role needs
+// (see the calendar, coordinate people) only creates a role they
+// cannot use. Assignment refuses and names the missing scopes; the
+// owner grants the scopes first, then assigns. No implied access.
+const COORDINATOR_REQUIRED_SCOPES = ['view_calendar', 'coordinate'];
+
+function coordinatorScopesRefusal(res, row) {
+  const held = Array.isArray(row.scopes) ? row.scopes : [];
+  const missingScopes = COORDINATOR_REQUIRED_SCOPES.filter((scope) => !held.includes(scope));
+  if (!missingScopes.length) return null;
+  return sendError(
+    res, 422,
+    `This delegate needs the ${missingScopes.join(' and ')} scope${missingScopes.length > 1 ? 's' : ''} before they can coordinate. Grant the missing scope first, then assign.`,
+    'COORDINATOR_SCOPES_MISSING',
+    { missingScopes },
+  );
+}
+
 // D-1992 (G2-B4): disruption records append to a history inside the
 // existing disruption JSONB instead of overwriting each other. The
 // latest record keeps the top-level fields every reader already uses;
@@ -147,7 +196,7 @@ function disruptionRefusal(booking, { allowPast = false } = {}) {
   if (TERMINAL_BOOKING_STATUSES.includes(String(booking.status || ''))) {
     return 'This visit is already finished, so this action no longer applies.';
   }
-  if (!allowPast && dateOnly(booking.requested_date) < todayString()) {
+  if (!allowPast && dateOnly(booking.requested_date) < todayInTimezone(booking.timezone)) {
     return 'This visit is in the past, so this action no longer applies.';
   }
   return null;
@@ -368,7 +417,8 @@ exports.listDelegations = async (req, res) => {
       // Wave 4, item 61/51: the selector and the booking picker need the
       // owner's display name, so join it the same way listInvitations does.
       const result = await pool.query(
-        `SELECT d.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name
+        `SELECT d.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name,
+                u.preferred_currency AS owner_preferred_currency
            FROM household_delegations d
            JOIN users u ON u.id = d.owner_id
           WHERE d.delegate_user_id = $1 OR lower(d.delegate_email) = (
@@ -379,7 +429,10 @@ exports.listDelegations = async (req, res) => {
       rows = result.rows;
     } else {
       const result = await pool.query(
-        `SELECT * FROM household_delegations WHERE owner_id = $1 ORDER BY created_at DESC`,
+        `SELECT d.*, u.preferred_currency AS owner_preferred_currency
+           FROM household_delegations d
+           JOIN users u ON u.id = d.owner_id
+          WHERE d.owner_id = $1 ORDER BY d.created_at DESC`,
         [userId],
       );
       rows = result.rows;
@@ -391,6 +444,13 @@ exports.listDelegations = async (req, res) => {
         }),
         ownerName: row.owner_first_name !== undefined
           ? [row.owner_first_name, row.owner_last_name].filter(Boolean).join(' ') || null
+          : null,
+        // JPY/KRW sweep: threshold and approval amounts with no named
+        // currency are stored under the owner preferred currency, so
+        // the client needs it to parse with the right minor-unit
+        // exponent instead of assuming USD.
+        ownerPreferredCurrency: row.owner_preferred_currency
+          ? String(row.owner_preferred_currency).trim().toUpperCase()
           : null,
       })),
     });
@@ -734,6 +794,10 @@ exports.setCoordinator = async (req, res) => {
     if (isCoordinator && until && until <= new Date()) {
       return sendValidationError(res, { until: 'A future end date is required.' });
     }
+    if (isCoordinator) {
+      const refusal = coordinatorScopesRefusal(res, row);
+      if (refusal) return refusal;
+    }
     // D-1990: only setting a coordinator clears the others. Removing
     // the flag from one row must not silently de-coordinate whoever
     // actually holds the role.
@@ -784,6 +848,8 @@ exports.setSubstituteCoordinator = async (req, res) => {
     if (!until || Number.isNaN(until.getTime()) || until <= new Date()) {
       return sendValidationError(res, { until: 'A future end date is required.' });
     }
+    const refusal = coordinatorScopesRefusal(res, row);
+    if (refusal) return refusal;
     const note = req.body && req.body.note ? String(req.body.note).trim().slice(0, 1000) || null : null;
     // D-1989: record who the role came from (when a standing
     // coordinator held it) and clear any earlier acknowledgment, so
@@ -842,6 +908,8 @@ exports.handoffDelegation = async (req, res) => {
     if (String(target.id) === String(row.id)) {
       return sendValidationError(res, { toDelegationId: 'Choose a different delegate.' });
     }
+    const refusal = coordinatorScopesRefusal(res, target);
+    if (refusal) return refusal;
     const cleanNote = note ? String(note).trim().slice(0, 1000) : '';
     await pool.query(
       `UPDATE household_delegations
@@ -935,6 +1003,10 @@ exports.getScopePreview = async (req, res) => {
     res.json({
       delegationId: row.id,
       status: row.status,
+      // G2R2-N9: scope ids are the contract; the client renders its
+      // own localized grants from them. The English grants text stays
+      // for backward compatibility with older clients.
+      scopeIds: scopes,
       scopes: scopes.map((scope) => ({ scope, grants: SCOPE_DESCRIPTIONS[scope] || '' })),
       neverGranted: [
         'Paying for anything (the owner always pays).',
@@ -1102,6 +1174,7 @@ exports.getCalendar = async (req, res) => {
          LEFT JOIN household_visit_preps p ON p.booking_id = b.id
         WHERE b.customer_id = $1
           AND b.requested_date >= CURRENT_DATE - INTERVAL '1 day'
+          AND b.status NOT IN ('cancelled', 'declined', 'expired')
         ORDER BY b.requested_date ASC, b.requested_start_time ASC
         LIMIT 200`,
       [ownerId],
@@ -1146,6 +1219,9 @@ exports.remindVisit = async (req, res) => {
     if (!booking) return sendError(res, 404, 'Booking not found', 'BOOKING_NOT_FOUND');
     const access = await householdBookingAccess(pool, booking, req.user.id);
     if (!access || !delegateMayDoVisitAction(access)) return sendError(res, 403, 'Not authorized for this visit', 'NOT_HOUSEHOLD');
+    // G2R-A7: a reminder about a cancelled or past visit only confuses.
+    const refusal = disruptionRefusal(booking);
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
     const prep = await ensurePrep(booking);
     // D-586: at most one visit reminder per 24 hours, and the count
     // reports only the parties actually notified (never the caller).
@@ -1155,6 +1231,8 @@ exports.remindVisit = async (req, res) => {
     const targets = new Set();
     if (booking.recipient_user_id) targets.add(String(booking.recipient_user_id));
     if (prep.assigned_delegate_user_id) targets.add(String(prep.assigned_delegate_user_id));
+    // G2R-A5: the delegate who booked the visit hears the reminder too.
+    if (booking.booked_by_user_id) targets.add(String(booking.booked_by_user_id));
     targets.add(String(booking.customer_id));
     let notified = 0;
     for (const userId of targets) {
@@ -1190,6 +1268,12 @@ exports.submitAvailability = async (req, res) => {
     if (!access || (access.role === 'site_contact')) {
       return sendError(res, 403, 'Not authorized for this visit', 'NOT_HOUSEHOLD');
     }
+    // G2R2-A2: recording availability is a prepare/schedule action; a
+    // book-only delegate books and nothing else (D-579). The recipient
+    // and owner keep the access they already had.
+    if (!delegateMayDoVisitAction(access)) {
+      return sendError(res, 403, 'This delegation cannot record availability', 'SCOPE_DENIED');
+    }
     const windows = cleanAvailability(req.body && req.body.windows);
     if (!windows || !windows.length) {
       return sendValidationError(res, { windows: 'At least one availability window is required.' });
@@ -1213,6 +1297,10 @@ exports.getAvailability = async (req, res) => {
     if (!booking) return sendError(res, 404, 'Booking not found', 'BOOKING_NOT_FOUND');
     const access = await householdBookingAccess(pool, booking, req.user.id);
     if (!access) return sendError(res, 403, 'Not authorized for this visit', 'NOT_HOUSEHOLD');
+    // G2R2-A2: availability is prepare/schedule territory, like prep.
+    if (!delegateMayDoVisitAction(access)) {
+      return sendError(res, 403, 'This delegation cannot view availability', 'SCOPE_DENIED');
+    }
     // R63: reading availability must not create a prep row.
     const prep = await loadPrep(booking);
     res.json({ availability: prep && Array.isArray(prep.availability) ? prep.availability : [] });
@@ -1239,6 +1327,8 @@ exports.handoffCalendar = async (req, res) => {
     if (String(from.id) === String(to.id)) {
       return sendValidationError(res, { toDelegationId: 'Choose a different delegate.' });
     }
+    const refusal = coordinatorScopesRefusal(res, to);
+    if (refusal) return refusal;
     const cleanNote = note ? String(note).trim().slice(0, 1000) : '';
     await pool.query(
       `UPDATE household_delegations SET is_coordinator = FALSE, coordinator_until = NULL, updated_at = NOW()
@@ -1289,6 +1379,12 @@ exports.getPrep = async (req, res) => {
     if (!booking) return sendError(res, 404, 'Booking not found', 'BOOKING_NOT_FOUND');
     const access = await householdBookingAccess(pool, booking, req.user.id);
     if (!access) return sendError(res, 403, 'Not authorized for this visit', 'NOT_HOUSEHOLD');
+    // G2R2-A2: prep carries accessibility needs and arrival
+    // instructions; a book-only delegate never reads them (D-579).
+    // Recipient, site contact, and owner keep their existing access.
+    if (!delegateMayDoVisitAction(access)) {
+      return sendError(res, 403, 'This delegation cannot view visit preparation', 'SCOPE_DENIED');
+    }
     // R63: reading a prep must not create one.
     const prep = await loadPrep(booking);
     res.json({ prep: prep ? serializePrepRow(prep) : null });
@@ -1309,15 +1405,32 @@ exports.updatePrep = async (req, res) => {
     if (access.role === 'delegate' && !hasScope(access.delegation, 'prepare') && !hasScope(access.delegation, 'schedule')) {
       return sendError(res, 403, 'This delegation cannot prepare visits', 'SCOPE_DENIED');
     }
+    // G2R-A7: preparing a cancelled or past visit changes nothing real.
+    const refusal = disruptionRefusal(booking);
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
     const prep = await ensurePrep(booking);
     const checklist = cleanChecklist(req.body && req.body.checklist);
     const supplies = cleanSupplies(req.body && req.body.supplies);
+    // G2R-A4: an explicit null or empty string clears the field; an
+    // omitted field leaves it unchanged. The old COALESCE write could
+    // never clear sensitive accessibility text from the app.
+    const clearableText = (value) => (value === null || value === undefined
+      ? null : String(value).trim().slice(0, 2000) || null);
     const accessibilityNeeds = req.body && req.body.accessibilityNeeds !== undefined
-      ? String(req.body.accessibilityNeeds).trim().slice(0, 2000) || null : undefined;
+      ? clearableText(req.body.accessibilityNeeds) : undefined;
     const arrivalInstructions = req.body && req.body.arrivalInstructions !== undefined
-      ? String(req.body.arrivalInstructions).trim().slice(0, 2000) || null : undefined;
-    const assigned = req.body && req.body.assignedDelegateUserId !== undefined
-      ? (isUuid(req.body.assignedDelegateUserId) ? req.body.assignedDelegateUserId : null) : undefined;
+      ? clearableText(req.body.arrivalInstructions) : undefined;
+    let assigned;
+    if (req.body && req.body.assignedDelegateUserId !== undefined) {
+      const rawAssigned = req.body.assignedDelegateUserId;
+      if (rawAssigned === null || rawAssigned === '') {
+        assigned = null;
+      } else if (isUuid(rawAssigned)) {
+        assigned = rawAssigned;
+      } else {
+        return sendValidationError(res, { assignedDelegateUserId: 'Choose a delegate, or clear the assignment.' });
+      }
+    }
     // R56/F15: the assignee must be a live delegate of this household,
     // not any UUID the caller invents.
     if (assigned) {
@@ -1326,24 +1439,37 @@ exports.updatePrep = async (req, res) => {
         return sendError(res, 404, 'That person is not an active delegate', 'DELEGATION_NOT_FOUND');
       }
     }
+    const sets = [];
+    const params = [prep.id];
+    const setField = (column, value) => {
+      params.push(value);
+      sets.push(`${column} = $${params.length}`);
+    };
+    if (checklist) setField('checklist', JSON.stringify(checklist));
+    if (supplies) setField('supplies', JSON.stringify(supplies));
+    if (accessibilityNeeds !== undefined) setField('accessibility_needs', accessibilityNeeds);
+    if (arrivalInstructions !== undefined) setField('arrival_instructions', arrivalInstructions);
+    if (assigned !== undefined) setField('assigned_delegate_user_id', assigned);
+    sets.push('updated_at = NOW()');
     const updated = await pool.query(
-      `UPDATE household_visit_preps
-          SET checklist = COALESCE($2, checklist),
-              supplies = COALESCE($3, supplies),
-              accessibility_needs = COALESCE($4, accessibility_needs),
-              arrival_instructions = COALESCE($5, arrival_instructions),
-              assigned_delegate_user_id = COALESCE($6, assigned_delegate_user_id),
-              updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
-      [
-        prep.id,
-        checklist ? JSON.stringify(checklist) : null,
-        supplies ? JSON.stringify(supplies) : null,
-        accessibilityNeeds,
-        arrivalInstructions,
-        assigned,
-      ],
+      `UPDATE household_visit_preps SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
+      params,
     );
+    // G2-B10: a new assignee is told, like every other assignment.
+    if (assigned && String(assigned) !== String(prep.assigned_delegate_user_id || '')
+      && String(assigned) !== String(req.user.id)) {
+      const stamp = updated.rows[0].updated_at instanceof Date
+        ? updated.rows[0].updated_at.toISOString()
+        : String(updated.rows[0].updated_at || '');
+      await notifyHousehold({
+        userId: assigned,
+        type: 'household_visit_update',
+        body: `You were assigned to prepare the ${booking.service_name} visit on ${dateOnly(booking.requested_date)}.`,
+        data: { bookingId: booking.id },
+        actionUrl: '/household',
+        idempotencyKey: `household-prep-assigned:${booking.id}:${assigned}:${stamp}`,
+      });
+    }
     res.json({ prep: serializePrepRow(updated.rows[0]) });
   } catch (err) {
     logger.error('updatePrep error', { message: err.message });
@@ -1366,6 +1492,9 @@ exports.confirmReadiness = async (req, res) => {
     if (!delegateMayDoVisitAction(access)) {
       return sendError(res, 403, 'This delegation cannot confirm readiness', 'SCOPE_DENIED');
     }
+    // G2R-A7: readiness for a cancelled or past visit is meaningless.
+    const refusal = disruptionRefusal(booking);
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
     const prep = await ensurePrep(booking);
     const updated = await pool.query(
       `UPDATE household_visit_preps
@@ -1388,6 +1517,9 @@ exports.remindSupplies = async (req, res) => {
     if (!booking) return sendError(res, 404, 'Booking not found', 'BOOKING_NOT_FOUND');
     const access = await householdBookingAccess(pool, booking, req.user.id);
     if (!access || !delegateMayDoVisitAction(access)) return sendError(res, 403, 'Not authorized for this visit', 'NOT_HOUSEHOLD');
+    // G2R-A7: no supply reminders for a cancelled or past visit.
+    const refusal = disruptionRefusal(booking);
+    if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
     const prep = await ensurePrep(booking);
     const supplies = Array.isArray(prep.supplies) ? prep.supplies : [];
     if (!supplies.length) {
@@ -1450,7 +1582,7 @@ exports.shareVisitSummary = async (req, res) => {
     // latent widening: a later view_records grant would silently make
     // every past summary readable. Existing shared rows are unchanged.
     const { rows: delegations } = await pool.query(
-      `SELECT id FROM household_delegations
+      `SELECT id, delegate_user_id FROM household_delegations
         WHERE owner_id = $1 AND status = 'accepted' AND expires_at > NOW()
           AND scopes @> '["view_records"]'::jsonb`,
       [booking.customer_id],
@@ -1469,6 +1601,22 @@ exports.shareVisitSummary = async (req, res) => {
         JSON.stringify(sharedIds),
       ],
     );
+    // G2-B10: the audience is told a summary was shared with them,
+    // once each, never the actor.
+    const notified = new Set();
+    for (const delegation of delegations) {
+      const userId = delegation.delegate_user_id;
+      if (!userId || String(userId) === String(req.user.id) || notified.has(String(userId))) continue;
+      notified.add(String(userId));
+      await notifyHousehold({
+        userId,
+        type: 'household_visit_update',
+        body: `A visit summary was shared with you: ${booking.service_name}.`,
+        data: { bookingId: booking.id, documentId: docs[0].id },
+        actionUrl: '/household',
+        idempotencyKey: `household-summary-shared:${docs[0].id}:${delegation.id}`,
+      });
+    }
     res.status(201).json({ document: serializeDocument(docs[0]) });
   } catch (err) {
     logger.error('shareVisitSummary error', { message: err.message });
@@ -1526,9 +1674,14 @@ exports.missedFollowup = async (req, res) => {
     }
     const note = req.body && req.body.note ? String(req.body.note).trim().slice(0, 2000) : '';
     // A missed visit is in the past by definition; only a terminal
-    // booking refuses the follow-up (G2-B4).
+    // booking refuses the follow-up (G2-B4). G2R2-N6: a future visit
+    // cannot have been missed yet, so it refuses too, in the booking
+    // timezone when the row carries one.
     const refusal = disruptionRefusal(booking, { allowPast: true });
     if (refusal) return sendError(res, 409, refusal, 'BOOKING_NOT_ACTIONABLE');
+    if (dateOnly(booking.requested_date) > todayInTimezone(booking.timezone)) {
+      return sendError(res, 409, 'This visit has not happened yet, so it cannot be filed as missed.', 'BOOKING_NOT_ACTIONABLE');
+    }
     const prep = await ensurePrep(booking);
     const followUp = {
       action,
@@ -1592,6 +1745,11 @@ exports.markUnavailable = async (req, res) => {
     if (!access || (access.role !== 'owner' && access.role !== 'delegate' && access.role !== 'recipient')) {
       return sendError(res, 403, 'Not authorized for this visit', 'NOT_HOUSEHOLD');
     }
+    // G2-B8/G2R2-N3: filing unavailability is a prepare/schedule
+    // action for delegates; recipient and owner are unchanged.
+    if (!delegateMayDoVisitAction(access)) {
+      return sendError(res, 403, 'This delegation cannot file unavailability', 'SCOPE_DENIED');
+    }
     const reason = req.body && req.body.reason ? String(req.body.reason).trim().slice(0, 1000) : '';
     if (!reason) return sendValidationError(res, { reason: 'A reason is required.' });
     const refusal = disruptionRefusal(booking);
@@ -1604,18 +1762,22 @@ exports.markUnavailable = async (req, res) => {
       notedBy: req.user.id,
       notedAt: new Date().toISOString(),
     });
-    if (booking.helper_id) {
-      await notifyHousehold({
-        userId: booking.helper_id,
-        type: 'household_visit_update',
-        body: `The recipient is unavailable for ${booking.service_name} on ${dateOnly(booking.requested_date)}: ${reason}`,
-        data: { bookingId: booking.id },
-        actionUrl: '/household',
-        // G2-A4: stable day key, like the reminders, so a repeat the
-        // same day does not notify the helper again.
-        idempotencyKey: `household-unavailable:${booking.id}:${dayKey()}`,
-      });
-    }
+    // G2-B8: the owner is always told, and the helper when one is
+    // assigned; with no helper the owner notice still lands. The
+    // actor is never notified about their own filing.
+    await notifyVisitParties(
+      booking,
+      `The recipient is unavailable for ${booking.service_name} on ${dateOnly(booking.requested_date)}: ${reason}`,
+      [
+        { userId: booking.customer_id, idempotencyKey: `household-unavailable-owner:${booking.id}:${dayKey()}` },
+        booking.helper_id && {
+          userId: booking.helper_id,
+          // G2-A4: stable day key, like the reminders, so a repeat the
+          // same day does not notify the helper again.
+          idempotencyKey: `household-unavailable:${booking.id}:${dayKey()}`,
+        },
+      ].filter((party) => party && String(party.userId) !== String(req.user.id)),
+    );
     res.json({ prep: serializePrepRow(updated) });
   } catch (err) {
     logger.error('markUnavailable error', { message: err.message });
@@ -1808,6 +1970,7 @@ exports.reassignVisits = async (req, res) => {
       return sendError(res, 404, 'That person is not an active delegate', 'DELEGATION_NOT_FOUND');
     }
     const moved = [];
+    let lastStamp = '';
     for (const bookingId of bookingIds.slice(0, 50)) {
       const booking = await loadBooking(bookingId);
       if (!booking || String(booking.customer_id) !== String(ownerId)) continue;
@@ -1816,14 +1979,30 @@ exports.reassignVisits = async (req, res) => {
       // midnight by a local-vs-UTC midnight mismatch.
       if (dateOnly(booking.requested_date) < todayString()) continue;
       const prep = await ensurePrep(booking);
-      await pool.query(
+      const movedRow = await pool.query(
         `UPDATE household_visit_preps
-            SET assigned_delegate_user_id = $2, updated_at = NOW() WHERE id = $1`,
+            SET assigned_delegate_user_id = $2, updated_at = NOW() WHERE id = $1
+          RETURNING updated_at`,
         [prep.id, toDelegateUserId],
       );
+      const stamp = movedRow.rows[0] && movedRow.rows[0].updated_at;
+      lastStamp = stamp instanceof Date ? stamp.toISOString() : String(stamp || '');
       moved.push(bookingId);
     }
     await logActivity(pool, delegation.id, req.user.id, 'visits_reassigned', { bookingIds: moved });
+    // G2-B10: the new assignee is told visits moved to them.
+    if (moved.length && String(toDelegateUserId) !== String(req.user.id)) {
+      await notifyHousehold({
+        userId: toDelegateUserId,
+        type: 'household_visit_update',
+        body: moved.length === 1
+          ? 'A household visit was reassigned to you.'
+          : `${moved.length} household visits were reassigned to you.`,
+        data: { bookingIds: moved },
+        actionUrl: '/household',
+        idempotencyKey: `household-visits-reassigned:${delegation.id}:${lastStamp}`,
+      });
+    }
     res.json({ reassigned: moved });
   } catch (err) {
     logger.error('reassignVisits error', { message: err.message });
@@ -1841,6 +2020,12 @@ exports.handoffPrep = async (req, res) => {
     if (!access || (access.role !== 'owner' && access.role !== 'delegate')) {
       return sendError(res, 403, 'Not authorized for this visit', 'NOT_HOUSEHOLD');
     }
+    // G2R2-N3: handing off prep is a prepare/schedule action; a
+    // calendar-only or book-only delegate cannot reassign prep or
+    // wipe a pending acknowledgment.
+    if (!delegateMayDoVisitAction(access)) {
+      return sendError(res, 403, 'This delegation cannot hand off visit preparation', 'SCOPE_DENIED');
+    }
     const { toDelegateUserId, note } = req.body || {};
     if (!isUuid(toDelegateUserId)) {
       return sendValidationError(res, { toDelegateUserId: 'Choose a delegate.' });
@@ -1857,6 +2042,20 @@ exports.handoffPrep = async (req, res) => {
         WHERE id = $1 RETURNING *`,
       [prep.id, toDelegateUserId, note ? String(note).trim().slice(0, 1000) : null],
     );
+    // G2-B10: the assignee is told prep was handed to them.
+    if (String(toDelegateUserId) !== String(req.user.id)) {
+      const stamp = updated.rows[0].updated_at instanceof Date
+        ? updated.rows[0].updated_at.toISOString()
+        : String(updated.rows[0].updated_at || '');
+      await notifyHousehold({
+        userId: toDelegateUserId,
+        type: 'household_visit_update',
+        body: `Visit preparation for ${booking.service_name} was handed to you. Please acknowledge the handoff.`,
+        data: { bookingId: booking.id },
+        actionUrl: '/household',
+        idempotencyKey: `household-prep-handoff:${booking.id}:${toDelegateUserId}:${stamp}`,
+      });
+    }
     res.json({ prep: serializePrepRow(updated.rows[0]) });
   } catch (err) {
     logger.error('handoffPrep error', { message: err.message });
@@ -1879,6 +2078,12 @@ exports.acknowledgePrepHandoff = async (req, res) => {
     }
     if (!prep.handoff_note) {
       return sendError(res, 409, 'There is no handoff to acknowledge', 'NO_HANDOFF');
+    }
+    // G2R2-N3: a revoked or expired assignee cannot acknowledge; the
+    // delegation must still be live at acknowledgment time.
+    const liveDelegation = await findActiveDelegation(pool, booking.customer_id, req.user.id);
+    if (!liveDelegation) {
+      return sendError(res, 403, 'This delegation is no longer active', 'DELEGATION_INACTIVE');
     }
     // R62/F21: an acknowledgment is recorded once.
     if (prep.handoff_acknowledged_at) {
@@ -2206,6 +2411,34 @@ exports.createSpendingApproval = async (req, res) => {
         return sendError(res, 404, 'Booking not found', 'BOOKING_NOT_FOUND');
       }
     }
+    // G2R2-N2: never a hardcoded currency. An explicit code must be a
+    // three-letter code; otherwise the delegation threshold currency
+    // wins (that is what the gate compares against), then the owner
+    // preferred currency. With none resolvable the request refuses
+    // instead of creating an approval the gate can never honor.
+    const cleanCurrency = (value) => {
+      const code = value ? String(value).trim().toUpperCase() : '';
+      return /^[A-Z]{3}$/.test(code) ? code : null;
+    };
+    let approvalCurrency = null;
+    if (currency !== undefined && currency !== null && String(currency).trim() !== '') {
+      approvalCurrency = cleanCurrency(currency);
+      if (!approvalCurrency) {
+        return sendValidationError(res, { currency: 'Currency must be a three-letter code.' });
+      }
+    }
+    if (!approvalCurrency) {
+      approvalCurrency = cleanCurrency(access.delegation.spending_threshold_currency);
+    }
+    if (!approvalCurrency) {
+      const owner = await pool.query(
+        'SELECT preferred_currency FROM users WHERE id = $1', [ownerId],
+      );
+      approvalCurrency = cleanCurrency(owner.rows[0] && owner.rows[0].preferred_currency);
+    }
+    if (!approvalCurrency) {
+      return sendValidationError(res, { currency: 'Name the approval currency: no threshold or owner preferred currency is on file.' });
+    }
     const { rows } = await pool.query(
       `INSERT INTO household_spending_approvals
          (owner_id, delegation_id, requested_by, booking_id, amount_cents, currency, reason)
@@ -2213,7 +2446,7 @@ exports.createSpendingApproval = async (req, res) => {
       [
         ownerId, access.delegation.id, req.user.id,
         bookingId || null, amount,
-        currency ? String(currency).trim().slice(0, 10).toUpperCase() : 'USD',
+        approvalCurrency,
         String(reason).trim().slice(0, 2000),
       ],
     );
@@ -2240,18 +2473,19 @@ exports.listSpendingApprovals = async (req, res) => {
     let rows;
     if (access.role === 'owner') {
       const result = await pool.query(
-        `SELECT * FROM household_spending_approvals WHERE owner_id = $1 ORDER BY created_at DESC`,
+        `SELECT * FROM household_spending_approvals WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 201`,
         [ownerId],
       );
       rows = result.rows;
     } else {
       const result = await pool.query(
-        `SELECT * FROM household_spending_approvals WHERE owner_id = $1 AND requested_by = $2 ORDER BY created_at DESC`,
+        `SELECT * FROM household_spending_approvals WHERE owner_id = $1 AND requested_by = $2 ORDER BY created_at DESC LIMIT 201`,
         [ownerId, req.user.id],
       );
       rows = result.rows;
     }
-    res.json({ approvals: rows });
+    // G2R2-N8: bounded read; truncated says whether older rows exist.
+    res.json({ approvals: rows.slice(0, 200), truncated: rows.length > 200 });
   } catch (err) {
     logger.error('listSpendingApprovals error', { message: err.message });
     res.status(500).json({ error: 'Failed to list spending approvals.' });
@@ -2385,13 +2619,13 @@ exports.createTask = async (req, res) => {
     if (!title || !String(title).trim()) {
       return sendValidationError(res, { title: 'A title is required.' });
     }
-    if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(dueDate))) {
-      return sendValidationError(res, { dueDate: 'Due date must be YYYY-MM-DD.' });
+    if (dueDate && !isValidDateOnly(dueDate)) {
+      return sendValidationError(res, { dueDate: 'Due date must be a real date in YYYY-MM-DD form.' });
     }
-    const recurrence = recurrenceDays === undefined || recurrenceDays === null
-      ? null : parseInt(recurrenceDays, 10);
-    if (recurrence !== null && (!Number.isFinite(recurrence) || recurrence <= 0)) {
-      return sendValidationError(res, { recurrenceDays: 'Recurrence must be a positive number of days.' });
+    const recurrence = recurrenceDays === undefined || recurrenceDays === null || recurrenceDays === ''
+      ? null : Number(recurrenceDays);
+    if (recurrence !== null && (!Number.isInteger(recurrence) || recurrence <= 0)) {
+      return sendValidationError(res, { recurrenceDays: 'Recurrence must be a positive whole number of days.' });
     }
     // D-1995 (G2-A5): a named vehicle must belong to the context owner.
     // The picker only offers that owner's vehicles; anything else (a
@@ -2442,19 +2676,49 @@ exports.updateTask = async (req, res) => {
       return sendError(res, 403, 'Not part of this household', 'NOT_HOUSEHOLD');
     }
     const { title, dueDate, recurrenceDays, notes } = req.body || {};
+    // G2-B9: validate before writing. An invalid due date used to 500
+    // at the database and a negative recurrence was stored as-is.
+    // Explicit null or empty clears dueDate, recurrenceDays, and
+    // notes; omitted fields stay unchanged.
+    const sets = [];
+    const params = [task.id];
+    const setField = (column, value) => {
+      params.push(value);
+      sets.push(`${column} = $${params.length}`);
+    };
+    if (title !== undefined) {
+      if (!title || !String(title).trim()) {
+        return sendValidationError(res, { title: 'A title is required.' });
+      }
+      setField('title', String(title).trim().slice(0, 200));
+    }
+    if (dueDate !== undefined) {
+      if (dueDate === null || dueDate === '') {
+        setField('due_date', null);
+      } else if (!isValidDateOnly(dueDate)) {
+        return sendValidationError(res, { dueDate: 'Due date must be a real date in YYYY-MM-DD form.' });
+      } else {
+        setField('due_date', String(dueDate));
+      }
+    }
+    if (recurrenceDays !== undefined) {
+      if (recurrenceDays === null || recurrenceDays === '') {
+        setField('recurrence_days', null);
+      } else {
+        const recurrence = Number(recurrenceDays);
+        if (!Number.isInteger(recurrence) || recurrence <= 0) {
+          return sendValidationError(res, { recurrenceDays: 'Recurrence must be a positive whole number of days.' });
+        }
+        setField('recurrence_days', recurrence);
+      }
+    }
+    if (notes !== undefined) {
+      setField('notes', notes === null ? null : String(notes).trim().slice(0, 2000) || null);
+    }
+    sets.push('updated_at = NOW()');
     const updated = await pool.query(
-      `UPDATE household_tasks
-          SET title = COALESCE($2, title), due_date = COALESCE($3, due_date),
-              recurrence_days = COALESCE($4, recurrence_days),
-              notes = COALESCE($5, notes), updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
-      [
-        task.id,
-        title ? String(title).trim().slice(0, 200) : null,
-        dueDate || null,
-        recurrenceDays === undefined ? null : parseInt(recurrenceDays, 10) || null,
-        notes !== undefined ? String(notes).trim().slice(0, 2000) : null,
-      ],
+      `UPDATE household_tasks SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
+      params,
     );
     res.json({ task: serializeTask(updated.rows[0]) });
   } catch (err) {
@@ -2477,19 +2741,29 @@ exports.completeTask = async (req, res) => {
     if (task.status === 'done') {
       return sendError(res, 409, 'This task is already done', 'ALREADY_DONE');
     }
+    // G2-B9: the status guard is in the UPDATE itself, so two
+    // concurrent completes cannot both spawn the next occurrence.
+    // The loser gets the same 409 a sequential repeat gets.
     const updated = await pool.query(
       `UPDATE household_tasks
           SET status = 'done', completed_at = NOW(), completed_by = $2, updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
+        WHERE id = $1 AND status = 'open' RETURNING *`,
       [task.id, req.user.id],
     );
+    if (!updated.rows.length) {
+      return sendError(res, 409, 'This task is already done', 'ALREADY_DONE');
+    }
     let nextTask = null;
-    if (task.recurrence_days && task.due_date) {
+    if (task.recurrence_days && task.recurrence_days > 0) {
       // pg returns DATE as a Date at midnight UTC; advance in UTC so the
-      // next occurrence lands on the same calendar date.
-      const base = task.due_date instanceof Date
-        ? task.due_date
-        : new Date(`${task.due_date}T12:00:00Z`);
+      // next occurrence lands on the same calendar date. A recurring
+      // task with no due date spawns from the completion date instead
+      // of silently ending the series (G2-B9).
+      const base = task.due_date
+        ? (task.due_date instanceof Date
+          ? task.due_date
+          : new Date(`${dateOnly(task.due_date)}T12:00:00Z`))
+        : new Date(`${todayString()}T12:00:00Z`);
       const nextDue = new Date(base.getTime() + task.recurrence_days * 24 * 60 * 60 * 1000);
       const created = await pool.query(
         `INSERT INTO household_tasks
@@ -2523,10 +2797,12 @@ exports.triageTasks = async (req, res) => {
     }
     const { rows } = await pool.query(
       `SELECT * FROM household_tasks WHERE owner_id = $1 AND status = 'open'
-        ORDER BY due_date ASC NULLS LAST`,
+        ORDER BY due_date ASC NULLS LAST LIMIT 201`,
       [ownerId],
     );
-    const tasks = rows.map(serializeTask);
+    // G2R2-N8: bounded read. Counts cover the returned window (the
+    // 200 soonest due); truncated says older open tasks exist beyond it.
+    const tasks = rows.slice(0, 200).map(serializeTask);
     res.json({
       overdue: tasks.filter((t) => t.overdue),
       dueSoon: tasks.filter((t) => t.dueSoon),
@@ -2536,6 +2812,7 @@ exports.triageTasks = async (req, res) => {
         dueSoon: tasks.filter((t) => t.dueSoon).length,
         upcoming: tasks.filter((t) => !t.overdue && !t.dueSoon).length,
       },
+      truncated: rows.length > 200,
     });
   } catch (err) {
     logger.error('triageTasks error', { message: err.message });
@@ -2579,8 +2856,18 @@ exports.listHouseholdMembers = async (req, res) => {
     const ownerId = req.query.ownerId ? String(req.query.ownerId) : req.user.id;
     const access = await resolveHouseholdAccess(pool, ownerId, req.user.id, null);
     if (!access) return sendError(res, 403, 'Not part of this household', 'NOT_HOUSEHOLD');
+    // G2R2-A3: the members read feeds pickers (prep assignee, handoff,
+    // reassign, document share and forward, task coordination), so a
+    // delegate needs a picker-using scope. A view_calendar-only or
+    // book-only delegate has no picker and does not enumerate fellow
+    // delegates. The owner is unchanged.
+    if (access.role === 'delegate'
+      && !['prepare', 'schedule', 'coordinate', 'view_records', 'manage_tasks']
+        .some((scope) => hasScope(access.delegation, scope))) {
+      return sendError(res, 403, 'This delegation cannot list household members', 'SCOPE_DENIED');
+    }
     const { rows } = await pool.query(
-      `SELECT d.id, d.delegate_user_id, d.delegate_name, d.is_coordinator,
+      `SELECT d.id, d.delegate_user_id, d.delegate_name, d.is_coordinator, d.scopes,
               u.first_name, u.last_name
          FROM household_delegations d
          LEFT JOIN users u ON u.id = d.delegate_user_id
@@ -2596,6 +2883,10 @@ exports.listHouseholdMembers = async (req, res) => {
           || [row.first_name, row.last_name].filter(Boolean).join(' ')
           || null,
         isCoordinator: Boolean(row.is_coordinator),
+        // G2-B7/N5: pickers filter share targets to view_records
+        // holders; scopes are household role data, already gated to
+        // picker-using delegates above (G2R2-A3), no contact data.
+        scopes: Array.isArray(row.scopes) ? row.scopes : [],
       })),
     });
   } catch (err) {
@@ -2607,9 +2898,11 @@ exports.listHouseholdMembers = async (req, res) => {
 // D-1994 (G2-A3): the recipient document vault without an ownerId. The
 // household is resolved from the bookings where the caller is the
 // recipient or site contact, never from a caller-supplied owner, so a
-// recipient needs nothing they were never shown. Booking-linked
-// documents of every kind are readable (a document the owner linked to
-// the visit is for the visit); unlinked household documents never are.
+// recipient needs nothing they were never shown. G2R2-N4: the
+// recipient reads booking-linked visit summaries, receipts, and
+// documents; a site contact reads visit summaries only, never
+// receipts or generic documents (their scoped read carries no money).
+// Unlinked household documents are never readable here.
 // A caller with no such booking gets an empty list, not an error that
 // confirms anything about other households.
 exports.listRecipientDocuments = async (req, res) => {
@@ -2619,16 +2912,20 @@ exports.listRecipientDocuments = async (req, res) => {
               b.requested_date AS booking_requested_date
          FROM household_documents d
          JOIN booking_requests b ON b.id = d.booking_id
-        WHERE (b.recipient_user_id = $1 OR b.site_contact_user_id = $1)
-          AND d.owner_id = b.customer_id
-          AND d.kind IN ('visit_summary', 'receipt', 'document')
+        WHERE d.owner_id = b.customer_id
+          AND ((b.recipient_user_id = $1
+                AND d.kind IN ('visit_summary', 'receipt', 'document'))
+               OR (b.site_contact_user_id = $1
+                AND d.kind = 'visit_summary'))
         ORDER BY d.created_at DESC
-        LIMIT 200`,
+        LIMIT 201`,
       [req.user.id],
     );
     // Minimal recipient shape: no owner, creator, or delegation ids.
+    // G2R2-N8: truncated says whether more rows exist beyond the 200.
     res.json({
-      documents: rows.map((row) => ({
+      truncated: rows.length > 200,
+      documents: rows.slice(0, 200).map((row) => ({
         id: row.id,
         bookingId: row.booking_id,
         kind: row.kind,
@@ -2657,24 +2954,29 @@ exports.listDocuments = async (req, res) => {
       // they own the visit: they read the documents linked to a booking
       // owned by the queried household where they are the recipient or
       // site contact, and nothing else.
+      // G2R2-N4, same rule as the recipient vault: a site contact
+      // reads visit summaries only here too, never receipts.
       const { rows: linked } = await pool.query(
         `SELECT d.* FROM household_documents d
           WHERE d.booking_id IN (
             SELECT id FROM booking_requests
              WHERE customer_id = $2
-               AND (recipient_user_id = $1 OR site_contact_user_id = $1)
+               AND ((recipient_user_id = $1 AND d.kind IN ('visit_summary', 'receipt'))
+                    OR (site_contact_user_id = $1 AND d.kind = 'visit_summary'))
           )
-            AND d.kind IN ('visit_summary', 'receipt')
-          ORDER BY d.created_at DESC`,
+          ORDER BY d.created_at DESC LIMIT 201`,
         [req.user.id, ownerId],
       );
       if (!linked.length) return sendError(res, 403, 'Not part of this household', 'NOT_HOUSEHOLD');
-      return res.json({ documents: linked.map(serializeDocument) });
+      return res.json({
+        documents: linked.slice(0, 200).map(serializeDocument),
+        truncated: linked.length > 200,
+      });
     }
     let rows;
     if (access.role === 'owner') {
       const result = await pool.query(
-        `SELECT * FROM household_documents WHERE owner_id = $1 ORDER BY created_at DESC`,
+        `SELECT * FROM household_documents WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 201`,
         [ownerId],
       );
       rows = result.rows;
@@ -2686,12 +2988,13 @@ exports.listDocuments = async (req, res) => {
         `SELECT * FROM household_documents
           WHERE owner_id = $1
             AND (created_by = $2 OR shared_with_delegation_ids @> $3::jsonb)
-          ORDER BY created_at DESC`,
+          ORDER BY created_at DESC LIMIT 201`,
         [ownerId, req.user.id, JSON.stringify([access.delegation.id])],
       );
       rows = result.rows;
     }
-    res.json({ documents: rows.map(serializeDocument) });
+    // G2R2-N8: bounded read; truncated says whether older rows exist.
+    res.json({ documents: rows.slice(0, 200).map(serializeDocument), truncated: rows.length > 200 });
   } catch (err) {
     logger.error('listDocuments error', { message: err.message });
     res.status(500).json({ error: 'Failed to list documents.' });
@@ -2724,10 +3027,13 @@ exports.createDocument = async (req, res) => {
       if (wanted.length !== new Set(sharedWithDelegationIds).size) {
         return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
       }
+      // G2R2-N5: targets must also hold view_records. Sharing to a
+      // delegate who cannot read documents is a notified dead end now
+      // and latent widening if the scope is granted later.
       const { rows } = await pool.query(
         `SELECT id FROM household_delegations
           WHERE owner_id = $1 AND id = ANY($2::uuid[]) AND status = 'accepted'
-            AND expires_at > NOW()`,
+            AND expires_at > NOW() AND scopes @> '["view_records"]'::jsonb`,
         [ownerId, wanted],
       );
       if (rows.length !== wanted.length) {
@@ -2794,10 +3100,12 @@ exports.forwardDocument = async (req, res) => {
     if (wanted.length !== new Set(toDelegationIds).size) {
       return sendError(res, 404, 'No live delegation matches', 'DELEGATION_NOT_FOUND');
     }
+    // G2R2-N5: forward targets must hold view_records too, for the
+    // same notified-dead-end and latent-widening reasons as create.
     const found = await pool.query(
       `SELECT id, delegate_user_id FROM household_delegations
         WHERE owner_id = $1 AND id = ANY($2::uuid[]) AND status = 'accepted'
-          AND expires_at > NOW()`,
+          AND expires_at > NOW() AND scopes @> '["view_records"]'::jsonb`,
       [doc.owner_id, wanted],
     );
     if (found.rows.length !== wanted.length) {
@@ -2896,6 +3204,40 @@ exports.historyExport = async (req, res) => {
       );
       out.tasks = tasks;
     }
+    // G2-B11: approvals, contacts, and templates join the export under
+    // the same gates as their list endpoints, titles and minimal
+    // fields only. Amounts appear for the owner alone; a delegate
+    // exports only their own requests, without amounts.
+    const approvals = await pool.query(
+      isOwner
+        ? `SELECT id, status, amount_cents, currency, created_at, decided_at
+             FROM household_spending_approvals WHERE owner_id = $1
+            ORDER BY created_at DESC LIMIT 200`
+        : `SELECT id, status, created_at, decided_at
+             FROM household_spending_approvals
+            WHERE owner_id = $1 AND requested_by = $2
+            ORDER BY created_at DESC LIMIT 200`,
+      isOwner ? [ownerId] : [ownerId, req.user.id],
+    );
+    out.approvals = approvals.rows;
+    if (isOwner || canSee('coordinate') || canSee('prepare')) {
+      const { rows: contacts } = await pool.query(
+        `SELECT id, name, relationship, role, is_emergency, is_archived, created_at
+           FROM household_contacts WHERE owner_id = $1
+          ORDER BY is_emergency DESC, created_at ASC LIMIT 200`,
+        [ownerId],
+      );
+      out.contacts = contacts;
+    }
+    if (isOwner || canSee('schedule') || canSee('book') || canSee('coordinate')) {
+      const { rows: templates } = await pool.query(
+        `SELECT id, name, service_name, frequency, is_active, created_at
+           FROM household_templates WHERE owner_id = $1 AND is_active = TRUE
+          ORDER BY created_at ASC LIMIT 200`,
+        [ownerId],
+      );
+      out.templates = templates;
+    }
     res.json(out);
   } catch (err) {
     logger.error('historyExport error', { message: err.message });
@@ -2920,10 +3262,11 @@ exports.listContacts = async (req, res) => {
     const { rows } = await pool.query(
       `SELECT * FROM household_contacts
         WHERE owner_id = $1 ${includeArchived ? '' : 'AND is_archived = FALSE'}
-        ORDER BY is_emergency DESC, created_at ASC`,
+        ORDER BY is_emergency DESC, created_at ASC LIMIT 201`,
       [ownerId],
     );
-    res.json({ contacts: rows });
+    // G2R2-N8: bounded read; truncated says whether more rows exist.
+    res.json({ contacts: rows.slice(0, 200), truncated: rows.length > 200 });
   } catch (err) {
     logger.error('listContacts error', { message: err.message });
     res.status(500).json({ error: 'Failed to list contacts.' });
@@ -3015,6 +3358,26 @@ exports.archiveContact = async (req, res) => {
   } catch (err) {
     logger.error('archiveContact error', { message: err.message });
     res.status(500).json({ error: 'Failed to archive contact.' });
+  }
+};
+
+// Item 98 (G2-B5): archiving is reversible from the app.
+exports.unarchiveContact = async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM household_contacts WHERE id = $1', [req.params.id]);
+    const contact = rows[0];
+    if (!contact || String(contact.owner_id) !== String(req.user.id)) {
+      return sendError(res, 404, 'Contact not found', 'CONTACT_NOT_FOUND');
+    }
+    const updated = await pool.query(
+      `UPDATE household_contacts SET is_archived = FALSE, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [contact.id],
+    );
+    res.json({ contact: updated.rows[0] });
+  } catch (err) {
+    logger.error('unarchiveContact error', { message: err.message });
+    res.status(500).json({ error: 'Failed to unarchive contact.' });
   }
 };
 

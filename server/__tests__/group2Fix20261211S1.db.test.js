@@ -130,8 +130,8 @@ ddescribe('Group 2 fix 2026-12-11 S1', () => {
     const owner = await makeUser();
     const a = await makeUser();
     const b = await makeUser();
-    const aId = await makeAccepted(owner.id, a.id, ['coordinate', 'schedule']);
-    const bId = await makeAccepted(owner.id, b.id, ['coordinate', 'schedule']);
+    const aId = await makeAccepted(owner.id, a.id, ['coordinate', 'schedule', 'view_calendar']);
+    const bId = await makeAccepted(owner.id, b.id, ['coordinate', 'schedule', 'view_calendar']);
 
     notificationService.sendNotification.mockClear();
     const coord = await call(householdCtrl.setCoordinator, {
@@ -179,7 +179,7 @@ ddescribe('Group 2 fix 2026-12-11 S1', () => {
   test('G2R-A1: blank-note substitute ack succeeds with no prior coordinator, and records once', async () => {
     const owner = await makeUser();
     const a = await makeUser();
-    const aId = await makeAccepted(owner.id, a.id, ['coordinate']);
+    const aId = await makeAccepted(owner.id, a.id, ['coordinate', 'view_calendar']);
 
     const sub = await call(householdCtrl.setSubstituteCoordinator, {
       user: { id: owner.id }, params: { id: aId }, body: { until: futureIso(3), note: '   ' },
@@ -207,7 +207,7 @@ ddescribe('Group 2 fix 2026-12-11 S1', () => {
     const owner = await makeUser();
     const a = await makeUser();
     const c = await makeUser();
-    const aId = await makeAccepted(owner.id, a.id, ['coordinate']);
+    const aId = await makeAccepted(owner.id, a.id, ['coordinate', 'view_calendar']);
     const coord = await call(householdCtrl.setCoordinator, {
       user: { id: owner.id }, params: { id: aId }, body: { isCoordinator: true },
     });
@@ -241,8 +241,8 @@ ddescribe('Group 2 fix 2026-12-11 S1', () => {
     const owner = await makeUser();
     const a = await makeUser();
     const b = await makeUser();
-    const aId = await makeAccepted(owner.id, a.id, ['coordinate']);
-    const bId = await makeAccepted(owner.id, b.id, ['coordinate']);
+    const aId = await makeAccepted(owner.id, a.id, ['coordinate', 'view_calendar']);
+    const bId = await makeAccepted(owner.id, b.id, ['coordinate', 'view_calendar']);
     await call(householdCtrl.setCoordinator, {
       user: { id: owner.id }, params: { id: aId }, body: { isCoordinator: true },
     });
@@ -275,8 +275,8 @@ ddescribe('Group 2 fix 2026-12-11 S1', () => {
     const owner = await makeUser();
     const a = await makeUser();
     const b = await makeUser();
-    const aId = await makeAccepted(owner.id, a.id, ['coordinate']);
-    const bId = await makeAccepted(owner.id, b.id, ['coordinate']);
+    const aId = await makeAccepted(owner.id, a.id, ['coordinate', 'view_calendar']);
+    const bId = await makeAccepted(owner.id, b.id, ['coordinate', 'view_calendar']);
     await pool.query(
       `UPDATE household_delegations SET expires_at = NOW() - interval '1 day' WHERE id = $1`,
       [aId],
