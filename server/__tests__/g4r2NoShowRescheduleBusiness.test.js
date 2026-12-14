@@ -32,7 +32,8 @@ function routeQueries({ job = baseJob, livePayments = [], report = null } = {}) 
   mockQuery.mockImplementation(async (sql, params) => {
     calls.push({ sql, params });
     if (/FROM job_no_show_reports/.test(sql) && /SELECT/.test(sql)) {
-      return { rows: report ? [report] : [] };
+      // Joined row carries the job parties for the membership check.
+      return { rows: report ? [{ client_id: CLIENT, assigned_helper_id: HELPER, ...report }] : [] };
     }
     if (/INSERT INTO job_no_show_reports/.test(sql)) {
       return { rows: [{ id: REPORT, job_id: JOB, reporter_id: params[1], subject_id: params[2], reason: params[3], status: 'pending' }] };
@@ -166,12 +167,32 @@ describe('G4R2-B6 no-show subject distinct from reporter', () => {
     const calls = routeQueries({ report });
     mockQuery.mockImplementation(async (sql, params) => {
       calls.push({ sql, params });
-      if (/FROM job_no_show_reports/.test(sql) && /SELECT/.test(sql)) return { rows: [report] };
+      if (/FROM job_no_show_reports/.test(sql) && /SELECT/.test(sql)) return { rows: [{ client_id: CLIENT, assigned_helper_id: HELPER, ...report }] };
       if (/UPDATE job_no_show_reports SET status = 'rejected'/.test(sql)) return { rows: [{ ...report, status: 'rejected' }] };
       return { rows: [] };
     });
     const out = await confirmNoShowReport({ jobId: JOB, confirmerId: HELPER, action: 'reject', startGuard: pastGuard });
     expect(out.status).toBe('no_show_report_rejected');
+  });
+
+  // SWEEP-G5-1: any authenticated third party could confirm/reject.
+  test('third party cannot confirm a pending self-report, job untouched', async () => {
+    const report = { id: REPORT, job_id: JOB, reporter_id: HELPER, subject_id: HELPER, reason: 'car broke down', status: 'pending' };
+    const calls = routeQueries({ report });
+    await expect(confirmNoShowReport({
+      jobId: JOB, confirmerId: '00000000-0000-4000-8000-000000000777', startGuard: pastGuard,
+    })).rejects.toMatchObject({ code: 'no_show_confirm_not_party', statusCode: 403 });
+    expect(calls.some((c) => /UPDATE jobs SET status = 'no_show'/.test(c.sql))).toBe(false);
+    expect(chargeModel.releaseIntent).not.toHaveBeenCalled();
+  });
+
+  test('third party cannot reject a pending self-report', async () => {
+    const report = { id: REPORT, job_id: JOB, reporter_id: CLIENT, subject_id: CLIENT, reason: 'forgot', status: 'pending' };
+    const calls = routeQueries({ report });
+    await expect(confirmNoShowReport({
+      jobId: JOB, confirmerId: '00000000-0000-4000-8000-000000000777', action: 'reject', startGuard: pastGuard,
+    })).rejects.toMatchObject({ code: 'no_show_confirm_not_party', statusCode: 403 });
+    expect(calls.some((c) => /UPDATE job_no_show_reports SET status = 'rejected'/.test(c.sql))).toBe(false);
   });
 
   test('subject outside the job parties refuses', async () => {
