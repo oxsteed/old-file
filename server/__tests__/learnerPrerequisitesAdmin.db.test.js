@@ -163,4 +163,50 @@ dbDescribe('prerequisites admin API through the real router', () => {
     );
     expect(removedLast.status).toBe(200);
   });
+
+  test('A17: a concurrent unpublish cannot gain a prerequisite edge', async () => {
+    const suffix = crypto.randomUUID().slice(0, 8);
+    const guideId = `a17-guide-${suffix}`;
+    const prereqId = `a17-prereq-${suffix}`;
+    await pool.query(
+      `INSERT INTO learn_guides (id, title, category, status) VALUES
+         ($1, 'A17 guide', 'test', 'published'),
+         ($2, 'A17 prerequisite', 'test', 'published')`,
+      [guideId, prereqId],
+    );
+    const unpublisher = await pool.connect();
+    try {
+      // Unpublish the prerequisite in an open transaction: the row lock
+      // is held and the draft status is not yet visible to readers.
+      await unpublisher.query('BEGIN');
+      await unpublisher.query(
+        `UPDATE learn_guides SET status = 'draft' WHERE id = $1`,
+        [prereqId],
+      );
+      const addPromise = auth(
+        request(app).post(`/api/learn/admin/guides/${guideId}/prerequisites`),
+        adminUser,
+      ).send({ prerequisite_guide_id: prereqId });
+      // Give the add time to reach the share lock, then commit the
+      // unpublish. The add must then refuse instead of inserting an
+      // edge to a draft guide.
+      await new Promise((resolve) => { setTimeout(resolve, 500); });
+      await unpublisher.query('COMMIT');
+      const added = await addPromise;
+      expect(added.status).toBe(400);
+      const { rows } = await pool.query(
+        `SELECT 1 FROM learn_guide_prerequisites WHERE guide_id = $1 AND prerequisite_guide_id = $2`,
+        [guideId, prereqId],
+      );
+      expect(rows).toEqual([]);
+    } finally {
+      await unpublisher.query('ROLLBACK').catch(() => {});
+      unpublisher.release();
+      await pool.query(
+        `DELETE FROM learn_guide_prerequisites WHERE guide_id = $1`,
+        [guideId],
+      );
+      await pool.query(`DELETE FROM learn_guides WHERE id IN ($1, $2)`, [guideId, prereqId]);
+    }
+  });
 });

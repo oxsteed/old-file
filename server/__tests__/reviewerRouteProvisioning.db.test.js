@@ -338,7 +338,15 @@ ddescribe('reviewer route provisioning (real database, mounted routes)', () => {
     });
     expect(verified.status).toBe(200);
 
-    const acked = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/acknowledge`, {
+    // D-2105 (G17-B7 remainder): the issuer cannot acknowledge their own
+    // issuance complete; a different reviewer closes the case.
+    const issuerAck = await as(reviewer).post(`/api/admin/signup-provisioning-requests/${seeded.id}/acknowledge`, {
+      note: 'Closing my own case.', expectedVersion: verified.body.request.version,
+    });
+    expect(issuerAck.status).toBe(403);
+    expect(issuerAck.body.code).toBe('acknowledger_is_issuer');
+
+    const acked = await as(superAdmin).post(`/api/admin/signup-provisioning-requests/${seeded.id}/acknowledge`, {
       note: 'Account verified in the partner workspace.', expectedVersion: verified.body.request.version,
     });
     expect(acked.status).toBe(200);

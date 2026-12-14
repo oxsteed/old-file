@@ -215,7 +215,7 @@ async function listDuplicates(db, row, reviewerId) {
   }));
 }
 
-async function listQueue(user, { status = 'submitted', capability = null, program = null, assigned = null, limit = 25, after = null } = {}) {
+async function listQueue(user, { status = 'submitted', capability = null, program = null, assigned = null, priority = null, sort = null, limit = 25, after = null } = {}) {
   const reviewer = await loadReviewer(user);
   const allowed = reviewableCapabilities(reviewer);
   if (!allowed.length) throw err(403, 'decision_not_permitted', 'You cannot review access applications.');
@@ -237,6 +237,16 @@ async function listQueue(user, { status = 'submitted', capability = null, progra
   if (assigned != null && !['mine', 'unassigned', 'all'].includes(assigned)) {
     throw err(400, 'validation_failed', 'Invalid owner filter.', { fields: { assigned: 'invalid' } });
   }
+  // G17-A16: priority filter and sort, derived in SQL from the same
+  // rules the badge renders (triage.accessPriorityLevelSql). Unknown
+  // values are a client bug, not a silent default.
+  if (priority != null && !triage.PRIORITY_LEVELS.includes(priority)) {
+    throw err(400, 'validation_failed', 'Invalid priority filter.', { fields: { priority: 'invalid' } });
+  }
+  if (sort != null && !['oldest', 'priority'].includes(sort)) {
+    throw err(400, 'validation_failed', 'Invalid sort.', { fields: { sort: 'invalid' } });
+  }
+  const prioritySort = sort === 'priority';
   const lim = Math.max(1, Math.min(100, Number(limit) || 25));
   const filterParams = [statuses, caps];
   const filterSql = ['r.status = ANY($1::text[])', 'r.capability = ANY($2::text[])'];
@@ -245,6 +255,10 @@ async function listQueue(user, { status = 'submitted', capability = null, progra
     filterSql.push(`r.assigned_reviewer_id = $${filterParams.length}::uuid`);
   } else if (assigned === 'unassigned') {
     filterSql.push('r.assigned_reviewer_id IS NULL');
+  }
+  if (priority != null) {
+    filterParams.push(priority);
+    filterSql.push(`${triage.accessPriorityLevelSql('r')} = $${filterParams.length}`);
   }
   const where = filterSql.join(' AND ');
   // D-1031/D-1036: the total is counted under the exact same scope and
@@ -255,22 +269,67 @@ async function listQueue(user, { status = 'submitted', capability = null, progra
   );
   const params = [...filterParams];
   let cursor = '';
-  if (after != null) {
+  let orderBy = 'r.id ASC';
+  if (prioritySort) {
+    // G17-A16: urgent first, then longest waiting, then id. The cursor
+    // carries the full sort key (rank, age start, id) so paging never
+    // repeats or skips a row when priorities differ; a null age start
+    // sorts last inside its rank via the infinity coalesce, mirrored
+    // in the cursor comparison.
+    const rankSql = triage.accessPriorityRankSql('r');
+    const ageSql = `COALESCE(${triage.accessAgeStartSql('r')}, 'infinity'::timestamptz)`;
+    orderBy = `${rankSql} ASC, ${ageSql} ASC, r.id ASC`;
+    if (after != null) {
+      let key = null;
+      try { key = JSON.parse(Buffer.from(String(after), 'base64url').toString('utf8')); } catch { key = null; }
+      if (!key || !Number.isInteger(key.r) || key.r < 0 || key.r > 4
+        || !(key.a === null || (typeof key.a === 'string'
+          && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}(:?\d{2})?|Z)?$/.test(key.a)))
+        || !/^\d{1,18}$/.test(String(key.i))) {
+        throw err(400, 'validation_failed', 'Invalid cursor.', { fields: { after: 'invalid' } });
+      }
+      params.push(key.r, key.a, String(key.i));
+      cursor = `AND (${rankSql}, ${ageSql}, r.id) > ($${params.length - 2}::int,`
+        + ` COALESCE($${params.length - 1}::timestamptz, 'infinity'::timestamptz), $${params.length}::bigint)`;
+    }
+  } else if (after != null) {
     if (!/^\d{1,18}$/.test(String(after))) throw err(400, 'validation_failed', 'Invalid cursor.', { fields: { after: 'invalid' } });
     params.push(String(after));
     cursor = `AND r.id > $${params.length}`;
   }
   params.push(lim + 1);
+  // G17-A16: priority-sorted pages carry the exact sort key from the
+  // database. The age start travels as text because a JS Date would
+  // truncate timestamptz microseconds and the cursor would repeat the
+  // boundary row.
+  const selectSql = prioritySort
+    ? REVIEW_SELECT.replace('SELECT r.*,',
+      `SELECT r.*, ${triage.accessPriorityRankSql('r')} AS priority_rank,`
+      + ` CAST(${triage.accessAgeStartSql('r')} AS text) AS priority_age_start,`)
+    : REVIEW_SELECT;
   const { rows } = await pool.query(
-    `${REVIEW_SELECT}
+    `${selectSql}
       WHERE ${where} ${cursor}
-      ORDER BY r.id ASC LIMIT $${params.length}`,
+      ORDER BY ${orderBy} LIMIT $${params.length}`,
     params,
   );
   const page = rows.slice(0, lim);
+  let nextCursor = null;
+  if (rows.length > lim) {
+    const last = page[page.length - 1];
+    if (prioritySort) {
+      nextCursor = Buffer.from(JSON.stringify({
+        r: Number(last.priority_rank),
+        a: last.priority_age_start || null,
+        i: String(last.id),
+      }), 'utf8').toString('base64url');
+    } else {
+      nextCursor = String(last.id);
+    }
+  }
   return {
     requests: page.map((r) => toReviewerView(r, { includeAnswers: false })),
-    nextCursor: rows.length > lim ? String(page[page.length - 1].id) : null,
+    nextCursor,
     total: Number(countRows[0].n),
     capabilities: allowed,
   };
@@ -1202,6 +1261,15 @@ async function changeGrant(user, grantId, { action, expectedVersion, reasonCode 
     // expires_at; to end a live grant, revoke it instead.
     if (action === 'expire' && !(g.expires_at && new Date(g.expires_at).getTime() <= Date.now())) {
       throw err(409, 'grant_not_expired', 'Only a grant past its expiry can be marked expired; revoke a live grant instead.');
+    }
+    // D-2106 (G17-B20): reinstating a suspended grant that is already
+    // past expires_at used to report success and notify "access
+    // restored" while the resolver kept denying it. Refuse truthfully
+    // and direct the reviewer to expire it and re-grant through the
+    // normal approval path. expires_at is never silently cleared
+    // here: that would resurrect expired access by guess.
+    if (action === 'reinstate' && g.expires_at && new Date(g.expires_at).getTime() <= Date.now()) {
+      throw err(409, 'grant_expired', 'This access has passed its expiry date and cannot be reinstated. Mark it expired and grant access again through a new approval.');
     }
     const { rows: out } = await client.query(
       `UPDATE access_grants SET status = $2, status_changed_at = NOW(), status_changed_by = $3,
