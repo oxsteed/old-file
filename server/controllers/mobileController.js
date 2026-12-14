@@ -726,9 +726,14 @@ exports.createBookingPaymentIntent = async (req, res, next) => {
       // already paid. A fully sponsored booking needs no intent at all
       // (unless the booker already holds a live intent, which the
       // stability block below refuses to replace).
+      // G3-4 (D-581): only paid sponsorships reduce the booker's
+      // charge. Paid additional charges are extra work on top of the
+      // booking total; counting them here under-collected the booker
+      // by the charge amount and disagreed with the payment
+      // breakdown, which already excludes charges.
       const { rows: [sponsoredRow] } = await client.query(
-        `SELECT COALESCE((SELECT SUM(amount_cents) FROM booking_sponsorships WHERE booking_id = $1 AND status = 'paid'), 0)
-              + COALESCE((SELECT SUM(amount_cents) FROM booking_sponsorship_charges WHERE booking_id = $1 AND status = 'paid'), 0) AS cents`,
+        `SELECT COALESCE(SUM(amount_cents), 0)::bigint AS cents
+           FROM booking_sponsorships WHERE booking_id = $1 AND status = 'paid'`,
         [booking.id]
       );
       const sponsoredCents = Number(sponsoredRow?.cents || 0);
@@ -738,12 +743,7 @@ exports.createBookingPaymentIntent = async (req, res, next) => {
       // gross that covers the paid sponsorships or resolves the excess
       // with the sponsors first. Paid charges sit on top of gross
       // (D-581) and do not count here.
-      const { rows: [paidSponsorshipRow] } = await client.query(
-        `SELECT COALESCE(SUM(amount_cents), 0)::bigint AS cents
-           FROM booking_sponsorships WHERE booking_id = $1 AND status = 'paid'`,
-        [booking.id]
-      );
-      const paidSponsorshipCents = Number(paidSponsorshipRow?.cents || 0);
+      const paidSponsorshipCents = sponsoredCents;
       if (amountCents - promoDiscountCents < paidSponsorshipCents) {
         throw new AppError(
           'Declared amount is below what sponsors have already paid for this booking',

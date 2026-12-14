@@ -168,7 +168,7 @@ ddescribe('Group 2 fix 2026-12-11 S3', () => {
     expect(danaRow.delegateUserId).toBe(dana.id);
     expect(danaRow).not.toHaveProperty('delegateEmail');
     expect(danaRow).not.toHaveProperty('email');
-    expect(danaRow).not.toHaveProperty('scopes');
+    expect(danaRow.scopes).toEqual(['prepare']); // G2-B7/N5 picker filtering
     expect(JSON.stringify(asOwner.res.payload)).not.toContain('@example.invalid');
 
     // A fellow delegate reads the same picker list for the context household.
@@ -359,6 +359,8 @@ ddescribe('Group 2 fix 2026-12-11 S3', () => {
       ['receipt', 'S3 visit receipt', bookingId],
       ['visit_summary', 'S3 visit summary', bookingId],
       ['document', 'S3 contact document', contactBookingId],
+      ['visit_summary', 'S3 contact summary', contactBookingId],
+      ['receipt', 'S3 contact receipt', contactBookingId],
       ['document', 'S3 foreign document', foreignBookingId],
     ]) {
       const created = await call(householdCtrl.createDocument, {
@@ -396,8 +398,10 @@ ddescribe('Group 2 fix 2026-12-11 S3', () => {
     const contactSeen = await call(householdCtrl.listRecipientDocuments, {
       user: { id: siteContact }, query: {},
     });
+    // G2R2-N4/D-2122: site contact sees visit summaries only, never
+    // receipts or generic documents.
     expect(contactSeen.res.payload.documents.map((d) => d.title))
-      .toEqual(['S3 contact document']);
+      .toEqual(['S3 contact summary']);
 
     const strangerSeen = await call(householdCtrl.listRecipientDocuments, {
       user: { id: stranger }, query: { ownerId: owner },

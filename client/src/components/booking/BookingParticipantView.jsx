@@ -194,6 +194,13 @@ export default function BookingParticipantView({ booking, sponsorshipId = null, 
   // offers just that kind, so the submitted kind follows the role.
   const effectiveSupportKind = role === 'sponsor' ? 'payment' : supportKind;
   const relayOptions = summary.hasSiteContactAccount ? RELAY_TARGETS : ['booker', 'helper'];
+  // G3S-2: with no arrival instructions there is nothing to
+  // acknowledge, so that action is not offered (and never submitted
+  // from a stale default selection).
+  const siteActionTypes = summary.arrivalInstructions
+    ? SITE_ACTION_TYPES
+    : SITE_ACTION_TYPES.filter((type) => type !== 'acknowledge_instructions');
+  const effectiveActionType = siteActionTypes.includes(actionType) ? actionType : siteActionTypes[0];
 
   const run = async (fn, okKey, failKey, after) => {
     try {
@@ -320,8 +327,8 @@ export default function BookingParticipantView({ booking, sponsorshipId = null, 
             <div className="booking-participant-form">
               <label className="booking-field">
                 <span>{t('booking.token.actionTypeLabel')}</span>
-                <select value={actionType} onChange={(e) => setActionType(e.target.value)}>
-                  {SITE_ACTION_TYPES.map((type) => (
+                <select value={effectiveActionType} onChange={(e) => setActionType(e.target.value)}>
+                  {siteActionTypes.map((type) => (
                     <option key={type} value={type}>{t(`booking.participant.actionTypes.${type}`)}</option>
                   ))}
                 </select>
@@ -335,11 +342,11 @@ export default function BookingParticipantView({ booking, sponsorshipId = null, 
                 className="booking-btn-secondary"
                 onClick={() => {
                   const details = {};
-                  if (actionType === 'request_callback' || actionType === 'suggest_window') details.window = actionDetail;
-                  else if (actionType === 'report_entry_problem') details.problem = actionDetail;
-                  else if (actionType === 'confirm_handoff') details.handedTo = actionDetail;
+                  if (effectiveActionType === 'request_callback' || effectiveActionType === 'suggest_window') details.window = actionDetail;
+                  else if (effectiveActionType === 'report_entry_problem') details.problem = actionDetail;
+                  else if (effectiveActionType === 'confirm_handoff') details.handedTo = actionDetail;
                   run(
-                    () => recordBookingSiteAction(bookingId, { type: actionType, details }),
+                    () => recordBookingSiteAction(bookingId, { type: effectiveActionType, details }),
                     'booking.participant.actionRecorded',
                     'booking.participant.actionFailed',
                     () => setActionDetail(''),

@@ -18442,6 +18442,9 @@
     "deliverEmailLabel": "البريد الإلكتروني",
     "deliverLink": "إرسال الرابط",
     "linkDelivered": "تم إرسال الرابط.",
+    "linkDeliverForwardManually": "هذا الشخص ليس لديه حساب، لذا انسخ الرابط أدناه وأرسله إليه.",
+    "linkDeliverForwardHint": "أرسل هذا الرابط بنفسك. لم يتم إرساله تلقائيًا.",
+    "linkDeliverNotSent": "لم يتم إرسال الرابط. انسخ رابطًا من الأعلى وأرسله بنفسك.",
     "linkDeliverFailed": "تعذر إرسال الرابط.",
     "deliverInvalid": "أدخل بريدا إلكترونيا.",
     "careLabel": "تعليمات الرعاية",
@@ -18565,6 +18568,15 @@
       "archiveButton": "أرشفة هذه الزيارة",
       "archived": "تمت أرشفة الزيارة.",
       "archiveFailed": "تعذرت أرشفة الزيارة.",
+      "optInLabel": "إلغاء كتم إشعارات هذه الزيارة",
+      "optInDone": "تم إلغاء كتم إشعارات هذه الزيارة.",
+      "optInFailed": "تعذر إلغاء كتم الإشعارات.",
+      "unarchiveButton": "إلغاء أرشفة هذه الزيارة",
+      "unarchived": "تم إلغاء أرشفة الزيارة.",
+      "cancelExplain": "يمكنك إلغاء هذه الزيارة. سيتم إبلاغ من قام بالحجز ومقدم الخدمة.",
+      "cancelButton": "إلغاء هذا الحجز",
+      "cancelDone": "تم إلغاء الحجز.",
+      "cancelFailed": "تعذر إلغاء الحجز.",
       "receiptTitle": "الإيصال",
       "receiptNotShared": "لم يشارك صاحب الحجز إيصال هذه الزيارة بعد.",
       "receiptConfirmation": "رمز التأكيد: {{code}}",
@@ -18616,6 +18628,9 @@
       "archivedNote": "لقد قمت بأرشفة هذه الزيارة. وستظل قابلة للقراءة هنا.",
       "voidSponsorship": "إلغاء الرعاية",
       "sponsorshipVoided": "تم إلغاء الرعاية.",
+      "sponsorshipExpired": "انتهت صلاحية دعوة الرعاية هذه. لا يوجد مبلغ مستحق.",
+      "sponsorshipDeclined": "لقد رفضت هذه الرعاية. لا يوجد مبلغ مستحق.",
+      "sponsorshipRefunded": "تم رد هذه الرعاية. أعيد المبلغ إلى الراعي.",
       "sponsorshipVoidFailed": "تعذّر إلغاء هذه الرعاية.",
       "callbacksTitle": "المكالمات المرتدة",
       "noCallbacks": "لم يتم طلب أي مكالمات مرتدة بعد.",
@@ -18730,7 +18745,7 @@
     "approvalsTitle": "موافقات الإنفاق",
     "approvalsNote": "المندوب يطلب والمالك يقرر. الموافقة لا تفرض أي رسوم.",
     "thresholdTitle": "حد إنفاق الحجز",
-    "thresholdNote": "الحجوزات التي تتجاوز هذا المبلغ تحتاج إلى موافقتك قبل إتمامها. اتركه فارغا لعدم وجود حد.",
+    "thresholdNote": "الحجوزات التي تتجاوز هذا المبلغ تحتاج إلى موافقتك قبل إتمامها. استخدم إزالة الحد لمسحه.",
     "thresholdAmountLabel": "مبلغ الحد",
     "thresholdCurrencyLabel": "العملة",
     "thresholdSave": "حفظ الحد",
@@ -18754,7 +18769,7 @@
       "prepare": "تجهيز الزيارات",
       "coordinate": "تنسيق الأشخاص",
       "view_records": "قراءة السجلات",
-      "manage_addresses": "إدارة العناوين",
+      "manage_addresses": "استخدام العناوين المشتركة",
       "manage_tasks": "إدارة الخطط",
       "view_calendar": "عرض التقويم فقط"
     },
@@ -18791,8 +18806,8 @@
         "قراءة ملخصات الزيارات والإيصالات"
       ],
       "manage_addresses": [
-        "إدارة عناوين الخدمة المشتركة",
-        "تعيين تعليمات الدخول للمساعدين"
+        "استخدام عناوين الخدمة المشتركة عند الحجز",
+        "عرض تعليمات الدخول للمساعدين"
       ],
       "manage_tasks": [
         "إدارة خطط الصيانة والمهام",
@@ -18899,8 +18914,9 @@
     "approvalsOwnerNote": "يرسل المفوضون الذين لديهم إذن الحجز هذه الطلبات. تراجعها وتقرر بشأنها أدناه.",
     "recurrenceLabel": "يتكرر كل (أيام)",
     "notesLabel": "ملاحظات",
-    "amountDollarsLabel": "المبلغ (دولار)",
     "amountInvalid": "أدخل مبلغًا أكبر من صفر.",
+    "listTruncated": "يتم عرض أول {{count}} عنصر. توجد عناصر أخرى لكنها غير معروضة هنا.",
+    "currencyRequired": "أدخل رمز العملة المكون من ثلاثة أحرف لهذا المبلغ.",
     "bookingLabel": "الحجز",
     "noBooking": "لا يوجد حجز",
     "useTemplate": "استخدام القالب",
@@ -18923,7 +18939,50 @@
     "partialLoadFailed": "تعذّر تحميل بعض أقسام الأسرة.",
     "prepLoadFailed": "تعذّر تحميل تجهيز هذه الزيارة.",
     "retry": "إعادة المحاولة",
-    "remindSupplies": "التذكير بالمستلزمات"
+    "remindSupplies": "التذكير بالمستلزمات",
+    "removeCoordinator": "إزالة المنسق",
+    "amountInCurrencyLabel": "المبلغ ({{currency}})",
+    "amountPlainLabel": "المبلغ",
+    "documentBookingRecipientWarning": "هذا المستند مرتبط بزيارة، لذا يمكن لمستلم الزيارة قراءته.",
+    "documentBookingSummaryWarning": "ملخصات الزيارة المرتبطة بزيارة تكون مرئية أيضا لجهة اتصال الموقع لتلك الزيارة.",
+    "archivedContactsTitle": "جهات الاتصال المؤرشفة",
+    "noArchivedContacts": "لا توجد جهات اتصال مؤرشفة.",
+    "deleteContactConfirm": "حذف {{name}} نهائيا؟ لا يمكن التراجع عن هذا.",
+    "disruptionTitle": "أحدث اضطراب",
+    "followUpTitle": "متابعة الزيارة الفائتة",
+    "disruptionHistoryCount": "{{count}} سجلات اضطراب سابقة",
+    "coordinatorScopesMissing": "لا يمكن لهذا الشخص التنسيق بعد. تنقصه هذه الأذونات: {{scopes}}. أضفها إلى التفويض أولا.",
+    "coordinatorScopesMissingGeneric": "لا يمكن لهذا الشخص التنسيق بعد لأن تفويضه يفتقد إذني التقويم والتنسيق.",
+    "coordinatorScopesWarning": "ينقص هذا المفوض {{scopes}}، لذا لا يمكن جعله منسقا أو بديلا حتى تتم إضافة هذه الأذونات.",
+    "missingCoordinatorScopes": "أذونات المنسق مفقودة",
+    "approvalStatus": {
+      "pending": "قيد الانتظار",
+      "approved": "تمت الموافقة",
+      "denied": "مرفوض"
+    },
+    "documentKinds": {
+      "document": "مستند",
+      "receipt": "إيصال",
+      "visit_summary": "ملخص الزيارة"
+    },
+    "missedActions": {
+      "reschedule": "إعادة الجدولة",
+      "replacement": "طلب بديل",
+      "note": "ملاحظة فقط"
+    },
+    "disruptionTypes": {
+      "replacement_request": "تم طلب بديل",
+      "recipient_unavailable": "المستلم غير متاح",
+      "emergency_fallback": "جهة اتصال الطوارئ البديلة"
+    },
+    "disruptionStatus": {
+      "requested": "تم الطلب",
+      "noted": "تم التدوين",
+      "notified": "تم الإشعار",
+      "contacted_confirmed": "تم تأكيد الاتصال",
+      "fallback_recorded": "تم التسجيل"
+    },
+    "unarchiveContact": "إلغاء الأرشفة"
   },
   "verifyEmail": {
     "title": "تحقق من بريدك الإلكتروني",

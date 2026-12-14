@@ -7,7 +7,9 @@
  * without owner approval. Now the owner sets a per-delegation
  * threshold; delegate bookings above it fail closed until a recorded
  * owner approval covers them, and one approval covers one booking.
- * No threshold, or at/below it, is unchanged.
+ * G2R2-N1 (D-2119): an unanchored delegate estimate needs approval
+ * at any amount; only a priced service at/below the threshold and
+ * the no-threshold case are unchanged.
  *
  * DB: disposable loopback database credit_statement_test only; the
  * suite skips otherwise. Run with STATEMENT_TEST_DATABASE_URL.
@@ -173,9 +175,25 @@ ddescribe('G2R-B1 household delegate spending gate', () => {
     expect(retry.res.payload.approvalId).toBe(res.payload.approvalId);
   });
 
-  test('at/below threshold unchanged; unknown amount and wrong currency fail closed', async () => {
+  test('unanchored estimate at/below threshold needs approval (G2R2-N1); unknown amount and wrong currency fail closed', async () => {
+    // D-2119: a delegate-declared estimate never satisfies the gate
+    // alone, even at/below the threshold (1-cent bypass). The owner
+    // approves the cap, then the retry books.
+    const oneCent = await bookAsDelegate({ estimatedAmountCents: 1, estimatedCurrency: 'EUR' });
+    expect(oneCent.res.statusCode).toBe(403);
+    expect(oneCent.res.payload.code).toBe('SPENDING_APPROVAL_REQUIRED');
     const under = await bookAsDelegate({ estimatedAmountCents: 10000, estimatedCurrency: 'EUR' });
-    expect(under.res.statusCode).toBe(201);
+    expect(under.res.statusCode).toBe(403);
+    expect(under.res.payload.code).toBe('SPENDING_APPROVAL_REQUIRED');
+    const decidedUnder = await call(householdCtrl.decideSpendingApproval, {
+      user: { id: owner }, params: { id: under.res.payload.approvalId }, body: { decision: 'approved' },
+    });
+    expect(decidedUnder.res.statusCode).toBe(200);
+    const underBooked = await bookAsDelegate({
+      estimatedAmountCents: 10000, estimatedCurrency: 'EUR',
+      spendingApprovalId: under.res.payload.approvalId,
+    });
+    expect(underBooked.res.statusCode).toBe(201);
     const unknown = await bookAsDelegate();
     expect(unknown.res.statusCode).toBe(403);
     expect(unknown.res.payload.code).toBe('SPENDING_ESTIMATE_REQUIRED');

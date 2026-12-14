@@ -47,7 +47,7 @@ interface HelperBooking {
   requestedEndTime: string;
   serviceLocation: string;
   description?: string;
-  status: 'pending' | 'accepted' | 'declined' | 'expired' | 'cancelled' | 'accepted_cancelled';
+  status: 'pending' | 'accepted' | 'declined' | 'expired' | 'cancelled' | 'accepted_cancelled' | 'completed';
   expiresAt: string;
   confirmationHours: number;
   acceptedAt?: string | null;
@@ -1624,7 +1624,7 @@ const MyBookingsPageContent = () => {
   const myToolsCount = ownerBookings.length;
   const helperBookingsCount = helperBookings.length;
   const activeCount = [...myBookings, ...ownerBookings].filter((booking) => !['cancelled', 'completed', 'expired'].includes(booking.status)).length
-    + helperBookings.filter((booking) => !['declined', 'expired', 'cancelled', 'accepted_cancelled'].includes(booking.status)).length;
+    + helperBookings.filter((booking) => !['declined', 'expired', 'cancelled', 'accepted_cancelled', 'completed'].includes(booking.status)).length;
   const pendingCount = myBookings.filter((booking) => booking.status === 'pending' || booking.status === 'invoice_sent').length
     + ownerBookings.filter((booking) => booking.status === 'pending').length
     + helperBookings.filter((booking) => booking.status === 'pending').length;
