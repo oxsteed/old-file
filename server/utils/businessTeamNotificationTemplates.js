@@ -4,6 +4,11 @@
 const t = (en, es, fr, ht, ar) => ({ en, es, fr, ht, ar });
 
 const businessTeamNotifications = {
+  // BO-A6: admin-facing notice when a listing claim enters the queue.
+  business_listing_claim_submitted: {
+    title: t('A listing claim needs review', 'Un reclamo de perfil necesita revisión', 'Une revendication de fiche attend une révision', 'Yon demann fich bezwen revizyon', 'مطالبة بقائمة تحتاج إلى مراجعة'),
+    body: t('{businessName} claimed the directory listing {listingName}. Review it in Business reviews.', '{businessName} reclamó el perfil del directorio {listingName}. Revísalo en Revisiones de negocios.', '{businessName} a revendiqué la fiche {listingName}. Examinez-la dans Révisions d’entreprise.', '{businessName} mande fich anyè {listingName}. Revize l nan Revizyon biznis.', 'طالب {businessName} بقائمة الدليل {listingName}. راجعها في مراجعات الأنشطة التجارية.'),
+  },
   business_listing_claim_approved: {
     title: t('Your listing claim was approved', 'Tu reclamo del perfil fue aprobado', 'Votre revendication de fiche a été approuvée', 'Demann fich ou a apwouve', 'تمت الموافقة على مطالبتك بالقائمة'),
     body: t('The directory listing is now linked to your business.', 'El perfil del directorio ya está vinculado a tu negocio.', 'La fiche de l’annuaire est maintenant liée à votre entreprise.', 'Fich anyè a konekte ak biznis ou kounye a.', 'أصبحت قائمة الدليل مرتبطة بنشاطك التجاري الآن.'),

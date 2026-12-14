@@ -40689,6 +40689,7 @@
     "platform": "Plataforma"
   },
   "adminNav": {
+    "businessReviews": "Revisiones de negocios",
     "accessControl": "Control de acceso",
     "investReviewQueue": "Revisiones de inversión",
     "modeApprovals": "Aprobaciones de modo",
@@ -43456,6 +43457,53 @@
     "addButton": "Agregar",
     "confirmRemove": "¿Eliminar esta entrada de la lista permitida?",
     "removeAriaLabel": "Eliminar entrada de la lista permitida"
+  },
+  "adminBusinessReviews": {
+    "title": "Revisiones de negocios",
+    "subtitle": "Reclamos de perfiles y transferencias de propiedad que necesitan una decisión de un administrador.",
+    "loading": "Cargando la cola...",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "reasonLabel": "Motivo que verá el negocio",
+    "submittedAt": "Enviado el {{date}}",
+    "claims": {
+      "title": "Reclamos de perfiles",
+      "subtitle": "Un dueño de negocio que reclama un perfil del directorio. La aprobación pasa a un segundo administrador antes de vincular el perfil.",
+      "empty": "No hay reclamos de perfiles esperando revisión.",
+      "claimLine": "{{listing}} reclamado por {{business}}",
+      "claimant": "{{name}} ({{email}})",
+      "relationship": {
+        "owner": "Dueño",
+        "officer": "Directivo",
+        "authorized_manager": "Gerente autorizado"
+      },
+      "contactMatch": "Los datos de contacto coinciden con el perfil",
+      "contactNoMatch": "Los datos de contacto no coinciden con el perfil",
+      "evidence": "Evidencia",
+      "approveTitle": "¿Enviar este reclamo a un segundo administrador?",
+      "approveMessage": "Al aprobar, el reclamo de {{listing}} por {{business}} pasa a un segundo administrador. El perfil se vincula solo después de esa segunda aprobación, y el solicitante debe haber pasado la verificación de identidad.",
+      "rejectTitle": "¿Rechazar este reclamo de perfil?",
+      "rejectMessage": "El reclamo de {{listing}} por {{business}} será rechazado y el solicitante verá tu motivo.",
+      "reasonPlaceholder": "¿Por qué se rechaza este reclamo?",
+      "queuedToast": "Reclamo enviado a un segundo administrador.",
+      "rejectedToast": "Reclamo rechazado."
+    },
+    "transfers": {
+      "title": "Transferencias de propiedad",
+      "subtitle": "Transferencias de negocios con cuenta de pagos. El nuevo dueño ya aceptó; la decisión de un administrador completa o detiene la transferencia.",
+      "empty": "No hay transferencias de propiedad esperando una decisión.",
+      "fromTo": "De {{from}} a {{to}}",
+      "acceptedAt": "Aceptado el {{date}}",
+      "expiresAt": "Vence el {{date}}",
+      "note": "Nota del dueño",
+      "approveTitle": "¿Completar esta transferencia de propiedad?",
+      "approveMessage": "La propiedad de {{business}} pasa de {{from}} a {{to}}. La cuenta de pagos del dueño anterior se elimina y el nuevo dueño debe configurar los pagos de nuevo antes de que se mueva dinero.",
+      "rejectTitle": "¿Rechazar esta transferencia de propiedad?",
+      "rejectMessage": "La transferencia de {{business}} de {{from}} a {{to}} será rechazada y ambos dueños serán notificados.",
+      "reasonPlaceholder": "¿Por qué se rechaza esta transferencia?",
+      "approvedToast": "Transferencia de propiedad completada.",
+      "rejectedToast": "Transferencia de propiedad rechazada."
+    }
   },
   "adminDiditStalled": {
     "title": "Verificaciones de identidad estancadas",

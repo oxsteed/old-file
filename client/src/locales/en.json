@@ -40689,6 +40689,7 @@
     "platform": "Platform"
   },
   "adminNav": {
+    "businessReviews": "Business reviews",
     "accessControl": "Access control",
     "investReviewQueue": "Invest reviews",
     "modeApprovals": "Mode Approvals",
@@ -43456,6 +43457,53 @@
     "addButton": "Add",
     "confirmRemove": "Remove this allow-list entry?",
     "removeAriaLabel": "Remove allow-list entry"
+  },
+  "adminBusinessReviews": {
+    "title": "Business reviews",
+    "subtitle": "Listing claims and ownership transfers that need an admin decision.",
+    "loading": "Loading queue...",
+    "approve": "Approve",
+    "reject": "Reject",
+    "reasonLabel": "Reason shown to the business",
+    "submittedAt": "Submitted {{date}}",
+    "claims": {
+      "title": "Listing claims",
+      "subtitle": "A business owner claiming a directory listing. Approval queues for a second admin before the listing is linked.",
+      "empty": "No listing claims are waiting for review.",
+      "claimLine": "{{listing}} claimed by {{business}}",
+      "claimant": "{{name}} ({{email}})",
+      "relationship": {
+        "owner": "Owner",
+        "officer": "Officer",
+        "authorized_manager": "Authorized manager"
+      },
+      "contactMatch": "Contact details match the listing",
+      "contactNoMatch": "Contact details do not match the listing",
+      "evidence": "Evidence",
+      "approveTitle": "Queue this claim for a second admin?",
+      "approveMessage": "Approving sends the claim for {{listing}} by {{business}} to a second admin. The listing is linked only after that second approval, and the claimant must have passed identity verification.",
+      "rejectTitle": "Reject this listing claim?",
+      "rejectMessage": "The claim for {{listing}} by {{business}} will be rejected and the claimant will see your reason.",
+      "reasonPlaceholder": "Why is this claim being rejected?",
+      "queuedToast": "Claim queued for a second admin.",
+      "rejectedToast": "Claim rejected."
+    },
+    "transfers": {
+      "title": "Ownership transfers",
+      "subtitle": "Transfers of businesses with a payout account. The new owner has accepted; an admin decision completes or stops the transfer.",
+      "empty": "No ownership transfers are waiting for an admin decision.",
+      "fromTo": "{{from}} to {{to}}",
+      "acceptedAt": "Accepted {{date}}",
+      "expiresAt": "Expires {{date}}",
+      "note": "Owner note",
+      "approveTitle": "Complete this ownership transfer?",
+      "approveMessage": "Ownership of {{business}} moves from {{from}} to {{to}}. The former owner payout account is cleared and the new owner must set up payouts again before money can move.",
+      "rejectTitle": "Reject this ownership transfer?",
+      "rejectMessage": "The transfer of {{business}} from {{from}} to {{to}} will be rejected and both owners will be notified.",
+      "reasonPlaceholder": "Why is this transfer being rejected?",
+      "approvedToast": "Ownership transfer completed.",
+      "rejectedToast": "Ownership transfer rejected."
+    }
   },
   "adminDiditStalled": {
     "title": "Stalled identity verifications",
