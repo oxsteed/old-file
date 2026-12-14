@@ -276,7 +276,7 @@ function sponsorshipShape(row, viewer) {
     sponsorName: row.sponsor_name || joinedName,
     sponsorEmail: isBooker || isOwnSponsor ? (row.sponsor_email || null) : null,
     amountCents: amountVisible ? Number(row.amount_cents) : null,
-    currency: 'USD',
+    currency: row.currency || 'USD',
     status: row.status,
     paymentDeadlineAt: row.payment_deadline_at || null,
     paidAt: row.paid_at || null,
@@ -298,6 +298,7 @@ function chargeShape(row, viewer) {
     id: String(row.id),
     sponsorshipId: String(row.sponsorship_id),
     amountCents: amountVisible ? Number(row.amount_cents) : null,
+    currency: amountVisible ? (row.currency || 'USD') : null,
     reason: row.reason,
     status: row.status,
     paidAt: row.paid_at || null,
@@ -2155,7 +2156,24 @@ async function cancelIssuedIntent(stripe, intentId, rowId) {
   }
 }
 
+/**
+ * G3S-3 (partial): booking_requests carries no currency leg to derive
+ * from yet, so sponsor money is USD-only. A sponsorship/charge row
+ * stamped with any other currency refuses issuance fail closed
+ * instead of being charged in USD against a USD gross. Deriving the
+ * currency from the booking waits on the booking currency program.
+ */
+function sponsorCurrencyGuard(row) {
+  const currency = String(row?.currency || 'USD').toUpperCase();
+  if (currency !== 'USD') {
+    return { ok: false, status: 409, error: 'This sponsorship currency is not supported for card payment', code: 'sponsorship_currency_mismatch' };
+  }
+  return null;
+}
+
 async function issueSponsorIntent(stripe, booking, sponsorship) {
+  const currencyGuard = sponsorCurrencyGuard(sponsorship);
+  if (currencyGuard) return currencyGuard;
   const guard = await sponsorshipStateGuard(booking, sponsorship);
   if (guard) {
     return {
@@ -2364,6 +2382,8 @@ async function confirmSponsorIntent(stripe, booking, sponsorship, paymentIntentI
  * checked by the caller.
  */
 async function issueChargeIntent(stripe, booking, charge, sponsorship) {
+  const currencyGuard = sponsorCurrencyGuard(charge) || sponsorCurrencyGuard(sponsorship);
+  if (currencyGuard) return currencyGuard;
   if (charge.status !== 'accepted') {
     return { ok: false, status: 409, error: `This charge cannot be paid while ${charge.status}`, code: 'charge_not_payable' };
   }
@@ -2576,7 +2596,7 @@ exports.getSponsorReceipt = async (req, res) => {
         requestedDate: loaded.booking.requested_date,
         sponsorName: sponsorship.sponsor_name || null,
         amountCents: Number(sponsorship.amount_cents),
-        currency: 'USD',
+        currency: sponsorship.currency || 'USD',
         status: sponsorship.status,
         paidAt: sponsorship.paid_at || null,
         refundedAt: sponsorship.refunded_at || null,
@@ -2651,7 +2671,7 @@ exports.getSponsorReceiptByToken = async (req, res) => {
         requestedDate: loaded.booking.requested_date,
         sponsorName: sponsorship.sponsor_name || null,
         amountCents: Number(sponsorship.amount_cents),
-        currency: 'USD',
+        currency: sponsorship.currency || 'USD',
         status: sponsorship.status,
         paidAt: sponsorship.paid_at || null,
         refundedAt: sponsorship.refunded_at || null,
