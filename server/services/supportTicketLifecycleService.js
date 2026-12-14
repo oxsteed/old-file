@@ -14,13 +14,46 @@ const TRANSITIONS = {
   closed: new Set(['open']),
 };
 
+const EVIDENCE_FIELDS = [
+  ['resolutionSummary', 'resolution_summary'],
+  ['moneyReference', 'money_reference'],
+  ['rootCause', 'root_cause'],
+];
+
+function normalizedEvidence(closureEvidence) {
+  if (!closureEvidence) return null;
+  const normalized = {};
+  for (const [camel, snake] of EVIDENCE_FIELDS) {
+    const value = closureEvidence[camel];
+    normalized[snake] = value ? String(value).trim() || null : null;
+  }
+  return normalized;
+}
+
+function existingEvidence(metadata) {
+  const existing = {};
+  for (const [, snake] of EVIDENCE_FIELDS) {
+    const value = metadata?.[snake];
+    existing[snake] = value ? String(value).trim() || null : null;
+  }
+  return existing;
+}
+
 // SWEEP2-1: closureEvidence ({ resolutionSummary, moneyReference,
 // rootCause }) is stamped onto the ticket metadata inside this same
 // transaction, so a queue close can never land the status change and
 // silently lose the evidence (root_cause included) to a failed
-// follow-up write. A replay (already at the target status) still
-// stamps, which makes a retried close repair a missing stamp instead
-// of reporting success over the gap.
+// follow-up write.
+//
+// ADMIN-NEW-2: a replay (already at the target status) used to stamp
+// new evidence over the old values and return before the ticket event
+// and admin audit writes, so closure evidence was mutable after the
+// fact with no trail. Now, on an already resolved or closed ticket:
+// evidence identical to what is recorded is an idempotent no-op;
+// evidence that only fills missing fields stamps with a ticket event
+// and an admin audit row (before/after); evidence that differs from a
+// recorded value is refused, so changing closure evidence requires a
+// reopen (itself audited) and a fresh close.
 async function transitionTicket({ ticketId, actor, status, ownerOnly = false, req, closureEvidence = null }) {
   if (!actor?.id) throw new AppError('Authentication required', 401, 'authentication_required');
   if (!ownerOnly && !['admin', 'super_admin'].includes(actor.role)) {
@@ -40,27 +73,68 @@ async function transitionTicket({ ticketId, actor, status, ownerOnly = false, re
     if (ownerOnly && !['resolved', 'closed'].includes(before.status)) {
       throw new AppError('Only resolved or closed tickets can be reopened.', 409, 'ticket_not_reopenable');
     }
+    const proposed = normalizedEvidence(closureEvidence);
+    const recorded = existingEvidence(before.metadata);
+    const alreadyClosedOut = ['resolved', 'closed'].includes(before.status);
+    // Which proposed fields would actually change the recorded evidence:
+    // a non-empty proposal over an empty recorded value fills a gap; a
+    // non-empty proposal that differs from a recorded value conflicts
+    // once the ticket is resolved or closed.
+    const fillsGap = proposed
+      ? EVIDENCE_FIELDS.some(([, snake]) => proposed[snake] && !recorded[snake])
+      : false;
+    if (proposed && alreadyClosedOut) {
+      const conflicts = EVIDENCE_FIELDS.some(([, snake]) => (
+        proposed[snake] && recorded[snake] && proposed[snake] !== recorded[snake]
+      ));
+      if (conflicts) {
+        throw new AppError(
+          'This ticket already has closure evidence recorded. Reopen it before changing the resolution summary, root cause, or money reference.',
+          409, 'ticket_closure_evidence_conflict',
+        );
+      }
+    }
     const stampEvidence = async () => {
-      if (!closureEvidence) return null;
+      if (!proposed) return null;
       const { rows: [stamped] } = await client.query(
         `UPDATE support_tickets
             SET metadata = COALESCE(metadata, '{}'::jsonb)
               || jsonb_build_object(
-                   'resolution_summary', $2,
+                   'resolution_summary', COALESCE($2, metadata->>'resolution_summary'),
                    'money_reference', COALESCE($3, metadata->>'money_reference'),
                    'root_cause', COALESCE($4, metadata->>'root_cause'))
           WHERE id = $1
           RETURNING *`,
-        [ticketId,
-         closureEvidence.resolutionSummary ? String(closureEvidence.resolutionSummary) : null,
-         closureEvidence.moneyReference ? String(closureEvidence.moneyReference) : null,
-         closureEvidence.rootCause ? String(closureEvidence.rootCause).trim() : null],
+        [ticketId, proposed.resolution_summary, proposed.money_reference, proposed.root_cause],
       );
       return stamped || null;
     };
     if (before.status === status) {
+      // Idempotent replay: no evidence, or evidence that is already
+      // fully recorded, writes nothing. A gap-filling stamp is a real
+      // change, so it gets the ticket event and admin audit row the
+      // old replay path skipped.
+      if (!proposed || !fillsGap) {
+        return { ticket: before, replayed: true };
+      }
       const stamped = await stampEvidence();
-      return { ticket: stamped ? { ...stamped, preferred_language: before.preferred_language } : before, replayed: true };
+      const finalTicket = stamped || before;
+      const { rows: [event] } = await client.query(
+        `INSERT INTO support_ticket_events (ticket_id, actor_id, event_type, before_status, after_status)
+         VALUES ($1, $2, 'closure_evidence_stamped', $3, $3) RETURNING id`,
+        [ticketId, actor.id, before.status],
+      );
+      if (!ownerOnly) await logAdminAction({
+        client, adminId: actor.id, action: 'support_ticket_closure_evidence_stamped',
+        targetType: 'support_ticket', targetId: ticketId,
+        before: { status: before.status, ...recorded },
+        after: { status, ...existingEvidence(finalTicket.metadata) },
+        req, throwOnError: true,
+      });
+      return {
+        ticket: { ...finalTicket, preferred_language: before.preferred_language },
+        eventId: event.id, replayed: true,
+      };
     }
     if (!TRANSITIONS[before.status]?.has(status)) {
       throw new AppError('This ticket status change is not allowed.', 409, 'invalid_status_transition');
@@ -83,7 +157,9 @@ async function transitionTicket({ ticketId, actor, status, ownerOnly = false, re
     if (!ownerOnly) await logAdminAction({
       client, adminId: actor.id, action: reopened ? 'support_ticket_reopened' : 'support_ticket_status_changed',
       targetType: 'support_ticket', targetId: ticketId, before: { status: before.status },
-      after: { status }, req, throwOnError: true,
+      after: proposed
+        ? { status, ...existingEvidence(finalTicket.metadata) }
+        : { status }, req, throwOnError: true,
     });
     return { ticket: { ...finalTicket, preferred_language: before.preferred_language }, eventId: event.id, replayed: false };
   }, 'support_ticket_transition');

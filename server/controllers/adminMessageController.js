@@ -20,6 +20,7 @@ const { sanitizeMessage } = require('../utils/messageSanitizer');
 const { enqueueMessageNotification } = require('../services/messageNotificationService');
 // Dec 1 audit batch (B2, D-1133): conversation user search uses the shared LIKE escaper.
 const { likeContains } = require('../utils/likeEscape');
+const { hasGlobalGrant } = require('../middleware/adminAuth');
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -297,12 +298,35 @@ exports.send = async (req, res) => {
 
     // Verify target user (must not be soft-deleted)
     const { rows: targetRows } = await db.query(
-      `SELECT id, first_name, last_name, email, role FROM users
+      `SELECT id, first_name, last_name, email, role, is_active FROM users
        WHERE id::text = $1 AND deleted_at IS NULL`,
       [String(userId)]
     );
     if (!targetRows.length) return res.status(404).json({ error: 'User not found.' });
     const targetIsAdmin = ['admin', 'super_admin'].includes(targetRows[0].role);
+
+    // ADMIN-B1 (D-2114): an admin target who cannot open the admin
+    // inbox must not be offered or messaged. Every inbox leg requires
+    // the global message_users grant (super-admins bypass, disabled
+    // admins cannot sign in at all), so a plain admin without that
+    // grant, or any disabled admin, could never read or reply and the
+    // sender would never be told. Filtered out of recipient search and
+    // refused here fail-closed (the grant may have been revoked after
+    // the search). hasGlobalGrant mirrors requirePermission exactly:
+    // direct global grants plus delegated grants with grantor-authority
+    // verification. Non-admin recipients are unchanged.
+    if (targetIsAdmin) {
+      const target = targetRows[0];
+      const eligible = target.is_active === true
+        && (target.role === 'super_admin'
+          || await hasGlobalGrant(target.id, 'message_users'));
+      if (!eligible) {
+        return res.status(403).json({
+          error: 'This admin cannot open the admin inbox, so they cannot receive admin messages.',
+          code: 'admin_recipient_ineligible',
+        });
+      }
+    }
 
     const client = await db.connect();
     let conversationId, msgRow, replayed = false;
@@ -484,6 +508,13 @@ exports.send = async (req, res) => {
  * not become a user-directory read. Self, soft-deleted, the AI booking
  * placeholder, and internal system accounts never appear. Admins sort
  * first so the other admin is easy to reach.
+ *
+ * ADMIN-B1 (D-2114): admin recipients are filtered to those who can
+ * actually open the inbox: active super-admins, and active plain
+ * admins holding a global message_users grant. The EXISTS legs mirror
+ * hasGlobalGrant / GRANT_LOOKUP_SQL in adminAuth (direct global grant,
+ * or delegated grant whose grantor is an active super-admin or holds
+ * the global grant themselves). Non-admin recipients are unchanged.
  */
 const AI_BOOKING_PLACEHOLDER_USER_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -502,9 +533,36 @@ exports.searchRecipients = async (req, res) => {
           AND (first_name ILIKE $2 ESCAPE '\\'
             OR last_name ILIKE $2 ESCAPE '\\'
             OR email ILIKE $2 ESCAPE '\\')
+          AND (role NOT IN ('admin', 'super_admin')
+            OR (is_active = TRUE
+              AND (role = 'super_admin'
+                OR EXISTS (
+                  SELECT 1 FROM admin_permission_grants g
+                   WHERE g.grantee_id = users.id
+                     AND g.permissions ? $4
+                     AND g.region_id IS NULL
+                     AND g.expires_at > NOW()
+                     AND g.revoked_at IS NULL)
+                OR EXISTS (
+                  SELECT 1 FROM delegation_grants d
+                    JOIN users grantor ON grantor.id = d.grantor_admin_id
+                    LEFT JOIN admin_permission_grants grantor_grant
+                      ON grantor_grant.grantee_id = d.grantor_admin_id
+                     AND grantor_grant.permissions ? $4
+                     AND grantor_grant.expires_at > NOW()
+                     AND grantor_grant.revoked_at IS NULL
+                     AND grantor_grant.region_id IS NULL
+                   WHERE d.grantee_admin_id = users.id
+                     AND d.scopes @> ARRAY[$4]::text[]
+                     AND d.status = 'active'
+                     AND d.expires_at > NOW()
+                     AND grantor.is_active = TRUE
+                     AND grantor.deleted_at IS NULL
+                     AND grantor.role IN ('admin', 'super_admin')
+                     AND (grantor.role = 'super_admin' OR grantor_grant.id IS NOT NULL)))))
         ORDER BY (role IN ('admin', 'super_admin')) DESC, first_name ASC, last_name ASC
         LIMIT $3`,
-      [String(req.user.id), likeContains(q), limitN]
+      [String(req.user.id), likeContains(q), limitN, 'message_users']
     );
     res.json({ users: rows });
   } catch (err) {

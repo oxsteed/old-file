@@ -45,6 +45,10 @@ describeDb('Sunday integrity against the full production migration history', () 
     // not the approver rule.
     const { rows: [payout] } = await client.query("INSERT INTO delivery_driver_payouts(delivery_job_id,driver_user_id,payout_cents,status,approved_by_user_id) VALUES($1,$2,50,'approved',$3) RETURNING id",[job.id,owner,approver]);
     payoutId = payout.id;
+    // D-2115: mark-paid fails closed without a recorded destination, so
+    // the driver (owner) carries a recorded connect account and the mock
+    // transfer below names it.
+    await client.query("INSERT INTO connect_accounts(user_id,stripe_account_id,payouts_enabled,charges_enabled) VALUES($1,'acct_sunday_fixture',true,true)",[owner]);
     mockQuery.mockImplementation((...args) => client.query(...args));
   });
   afterAll(async () => { if (client) client.release(); if (pool) await pool.end(); });
@@ -67,17 +71,21 @@ describeDb('Sunday integrity against the full production migration history', () 
     // against Stripe, so the test injects a mock client returning a
     // transfer matching the fixture payout (50 USD cents). The rail gate
     // reads the real flag row in this database.
-    const stripe = { transfers: { retrieve: async () => ({ id: 'tr_first000000000000000001', amount: 50, currency: 'usd', reversed: false }) } };
+    // Unique references per run: the shared disposable DB keeps paid rows
+    // from earlier runs and the reuse guard would refuse a fixed id.
+    const firstRef = `tr_first${crypto.randomUUID().replace(/-/g, '')}`;
+    const secondRef = `tr_second${crypto.randomUUID().replace(/-/g, '')}`;
+    const stripe = { transfers: { retrieve: async () => ({ id: firstRef, amount: 50, currency: 'usd', reversed: false, destination: 'acct_sunday_fixture' }) } };
     try {
       await a.query('BEGIN'); await b.query('BEGIN');
-      await markPayoutPaid(a,payoutId,owner,'tr_first000000000000000001', undefined, { stripe });
+      await markPayoutPaid(a,payoutId,owner,firstRef, undefined, { stripe });
       // b waits for a's row lock, then observes its committed paid state.
-      const pending = markPayoutPaid(b,payoutId,owner,'tr_second00000000000000002', undefined, { stripe });
+      const pending = markPayoutPaid(b,payoutId,owner,secondRef, undefined, { stripe });
       const rejection = expect(pending).rejects.toMatchObject({ statusCode: 409 });
       await a.query('COMMIT');
       await rejection;
       await b.query('ROLLBACK');
-      expect((await client.query('SELECT payment_reference FROM delivery_driver_payouts WHERE id=$1',[payoutId])).rows[0].payment_reference).toBe('tr_first000000000000000001');
+      expect((await client.query('SELECT payment_reference FROM delivery_driver_payouts WHERE id=$1',[payoutId])).rows[0].payment_reference).toBe(firstRef);
     } finally { await a.query('ROLLBACK'); await b.query('ROLLBACK'); a.release(); b.release(); }
   });
 });

@@ -41296,7 +41296,8 @@
     "superAdmin": "Super Admin",
     "title": "Admin Messages",
     "yesterday": "Yesterday",
-    "sendFailed": "Message failed to send. Please try again."
+    "sendFailed": "Message failed to send. Please try again.",
+    "recipientIneligible": "This admin cannot open the admin inbox, so they cannot receive admin messages."
   },
   "superAuditLog": {
     "allTypes": "All Types",
@@ -45215,7 +45216,8 @@
     "toastLoadFailed": "Could not load QA queue",
     "historyTitle": "Review history",
     "historyEntry": "Score {{score}} by {{reviewer}} on {{date}}",
-    "historyTruncated": "Showing the latest {{shown}} of {{total}} history entries. Older entries are not shown."
+    "historyTruncated": "Showing the latest {{shown}} of {{total}} history entries. Older entries are not shown.",
+    "transcriptTruncated": "Showing the first {{shown}} of {{total}} messages. Newer messages are not shown."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Coverage Planning",

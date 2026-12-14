@@ -66,12 +66,39 @@ async function countActiveSuperAdmins(client) {
   return rows[0].n;
 }
 
+// ADMIN-B2: the serialized payload is an allowlist, never the stored
+// payload verbatim. Create payloads carry password_hash (the bcrypt hash
+// of the temporary password), which must stay in the DB row and the
+// executor only: returning it to the maker, to any super-admin listing
+// requests, or in approve/reject/cancel responses hands out an offline
+// cracking target for a credential the two-person model assumes only
+// the maker and the new admin know. An allowlist (rather than deleting
+// password_hash) also keeps any future secret payload field from
+// leaking by default. The UI reads payload.email / payload.user_id.
+const SERIALIZED_PAYLOAD_FIELDS = [
+  'email',
+  'first_name',
+  'last_name',
+  'role',
+  'user_id',
+  'reason',
+];
+
+function serializePayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return {};
+  const out = {};
+  for (const field of SERIALIZED_PAYLOAD_FIELDS) {
+    if (payload[field] !== undefined) out[field] = payload[field];
+  }
+  return out;
+}
+
 function serialize(row) {
   if (!row) return null;
   return {
     id: row.id,
     action_type: row.action_type,
-    payload: row.payload,
+    payload: serializePayload(row.payload),
     requested_by: row.requested_by,
     requested_by_email: row.requested_by_email || null,
     requested_at: row.requested_at,
@@ -776,6 +803,7 @@ async function unlockBreakGlass({ requestId, unlockedBy, reason, req }) {
 module.exports = {
   ACTION_TYPES,
   REQUEST_TTL_DAYS,
+  serialize,
   countActiveSuperAdmins,
   createRequest,
   approveRequest,

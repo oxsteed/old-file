@@ -127,6 +127,16 @@ function afterComplete(t) {
 // former owner, or the new owner under their pre-transfer manager
 // role; a still-active manager designated as production owner keeps
 // the designation. Access and identity only: no money moves here.
+//
+// Residuals closed with it: the entity_links ownership graph (minted
+// at creation, read live by admin Customer 360) still showed the
+// former owner owning the business and its restaurants and the new
+// owner owning nothing, so the former owner's owns links close and
+// the successor's are granted for the business and each flipped
+// restaurant. And restaurant_brands.owner_user_id still named the
+// former owner; a brand can group restaurants across businesses, so
+// only a brand owned by the former owner whose restaurants all belong
+// to the transferred business flips with it.
 async function reassignTransferOwnerRows(db, t) {
   const { rows: restaurants } = await db.query(
     `UPDATE food_restaurants SET owner_user_id=$2, updated_at=NOW()
@@ -144,9 +154,43 @@ async function reassignTransferOwnerRows(db, t) {
       RETURNING id`,
     [t.business_id, t.to_user_id, t.from_user_id],
   );
+  const { rows: brands } = await db.query(
+    `UPDATE restaurant_brands rb
+        SET owner_user_id=$2, updated_at=NOW()
+      WHERE rb.owner_user_id=$3
+        AND EXISTS (
+          SELECT 1 FROM food_restaurants fr
+           WHERE fr.brand_id=rb.id AND fr.business_id=$1)
+        AND NOT EXISTS (
+          SELECT 1 FROM food_restaurants fr
+           WHERE fr.brand_id=rb.id AND fr.business_id IS DISTINCT FROM $1)
+      RETURNING rb.id`,
+    [t.business_id, t.to_user_id, t.from_user_id],
+  );
+  // The helpers take any query client, so they run on the transfer
+  // transaction client and commit or roll back with the ownership move.
+  const { getOrMintEntityId, grantLink, revokeLink } = require('../../lib/entityIds');
+  const formerPersonId = await getOrMintEntityId(db, 'person', t.from_user_id);
+  const successorPersonId = await getOrMintEntityId(db, 'person', t.to_user_id);
+  const ownedObjects = [await getOrMintEntityId(db, 'business', t.business_id)];
+  for (const restaurant of restaurants) {
+    ownedObjects.push(await getOrMintEntityId(db, 'restaurant', restaurant.id));
+  }
+  let entityLinksClosed = 0;
+  let entityLinksGranted = 0;
+  for (const objectId of ownedObjects) {
+    if (await revokeLink(db, { subjectId: formerPersonId, objectId, relation: 'owns' })) {
+      entityLinksClosed += 1;
+    }
+    await grantLink(db, { subjectId: successorPersonId, objectId, relation: 'owns' });
+    entityLinksGranted += 1;
+  }
   return {
     food_restaurants: restaurants.length,
     production_owners: productionOwners.length,
+    restaurant_brands: brands.length,
+    entity_links_closed: entityLinksClosed,
+    entity_links_granted: entityLinksGranted,
   };
 }
 
