@@ -1687,6 +1687,19 @@ exports.transferBookingRequest = async (req, res) => {
           );
         }
       }
+      // G6R-N2 (D-2180): a converted job's assignee is its payee, so
+      // it moves with the booking in the same transaction while the
+      // job is still open and undisputed. A completed or disputed
+      // job keeps its assignee: that payee already earned or is being
+      // adjudicated, and moving it would rewrite who gets paid.
+      if (booking.converted_to_job_id) {
+        await client.query(
+          `UPDATE jobs SET assigned_helper_id = $2, version = version + 1, updated_at = NOW()
+            WHERE id = $1 AND status IN ('accepted', 'in_progress')
+              AND COALESCE(dispute_status, '') NOT IN ('open', 'under_review')`,
+          [booking.converted_to_job_id, newHelperId]
+        );
+      }
       // The two-party thread moves to the new provider.
       if (booking.conversation_id) {
         await client.query(

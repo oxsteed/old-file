@@ -6,7 +6,7 @@ const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const permissions = require('../permissionsService');
 const { fail, invalid, text, int, notify } = require('./common');
-const { ACTIVE_MEMBER, STAFF_SQL, workedAppointment, routeTarget, fitFor, tz } = require('./teamCommon');
+const { ACTIVE_MEMBER, STAFF_SQL, workedAppointment, routeTarget, fitFor, tz, linkedLiveBookings, assertVisitPayeeMove, coMovePendingBookingProvider } = require('./teamCommon');
 const policies = require('./policyService');
 
 // Codes a member can never ask for (owner-held or money-moving).
@@ -232,11 +232,43 @@ async function claim(businessId, userId, ctx, appointmentId) {
     if (!fit.qualified) fail(409, 'not_qualified');
     if (fit.conflict) fail(409, 'schedule_conflict');
     if (fit.time_off) fail(409, 'on_time_off');
+    // G6R-N2 (D-2180): claiming a visit linked to someone else's live
+    // booking would split worker from payee; a pending unassigned
+    // booking co-moves to the claimer.
+    const linked = await assertVisitPayeeMove(db, { businessId, appointmentId: a.id, toUserId: userId });
+    await coMovePendingBookingProvider(db, linked, userId);
     const { rows: [row] } = await db.query("UPDATE business_appointments SET staff_id=$2, dispatch_status='confirmed', dispatch_responded_at=NOW(), updated_at=NOW() WHERE id=$1 RETURNING *", [a.id, userId]);
     await db.query("INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source) VALUES($1,$2,NULL,$3,$3,'claim')", [a.id, businessId, userId]);
     return row;
   }, 'business_work_claim');
 }
+
+// G6R-N2 (D-2180): leaving a visit (release or dispatch decline)
+// returns a pending linked booking to the queue with no provider,
+// mirroring returnDispatchToQueue. An accepted booking, or one whose
+// provider is a third person, blocks: transfer the booking first.
+async function assertVisitLeavePayee(db, businessId, appointmentId, userId) {
+  const linked = await linkedLiveBookings(db, businessId, appointmentId);
+  for (const booking of linked) {
+    if (!booking.helper_id) continue;
+    if (String(booking.helper_id) === String(userId) && booking.status !== 'accepted') continue;
+    fail(409, 'booking_transfer_required',
+      'This visit is linked to a booking whose provider is someone else. Transfer the booking first so the customer pays the person who does the work.');
+  }
+  return linked;
+}
+async function coClearPendingBookingProvider(db, linked, userId) {
+  for (const booking of linked) {
+    if (booking.helper_id && String(booking.helper_id) === String(userId) && booking.status !== 'accepted') {
+      await db.query(
+        `UPDATE booking_requests
+            SET helper_id=NULL, dispatch_status=NULL, dispatched_at=NULL, updated_at=CURRENT_TIMESTAMP
+          WHERE id=$1 AND helper_id=$2 AND status IN ('pending','counter_proposed')`,
+        [booking.id, userId]);
+    }
+  }
+}
+
 const RELEASE_MIN_HOURS = 24;
 async function release(businessId, userId, appointmentId, body) {
   const reason = text(body?.reason, 300, { required: false });
@@ -245,6 +277,8 @@ async function release(businessId, userId, appointmentId, body) {
     if (!assignee) fail(404, 'not_found');
     if (!['pending', 'confirmed'].includes(appt.status)) fail(409, 'invalid_status_transition');
     if (new Date(appt.start_time) - Date.now() < RELEASE_MIN_HOURS * 36e5) fail(409, 'release_too_late');
+    const linked = await assertVisitLeavePayee(db, businessId, appt.id, userId);
+    await coClearPendingBookingProvider(db, linked, userId);
     const { rows: [r] } = await db.query('UPDATE business_appointments SET staff_id=NULL, dispatch_status=NULL, dispatch_responded_at=NULL, updated_at=NOW() WHERE id=$1 RETURNING *', [appt.id]);
     await db.query("INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source,reason) VALUES($1,$2,$3,NULL,$3,'release',$4)", [appt.id, businessId, userId, reason]);
     return r;
@@ -300,6 +334,8 @@ async function respondDispatch(businessId, userId, appointmentId, body) {
     // self-claimed assignee must use release, which enforces the 24h
     // floor; declining here would bypass it minutes before start.
     if (appt.dispatch_status !== 'pending') fail(409, 'invalid_transition');
+    const linked = await assertVisitLeavePayee(db, businessId, appt.id, userId);
+    await coClearPendingBookingProvider(db, linked, userId);
     const { rows: [r] } = await db.query("UPDATE business_appointments SET staff_id=NULL, dispatch_status=NULL, dispatch_responded_at=NOW(), dispatch_note=$2, updated_at=NOW() WHERE id=$1 RETURNING *", [appt.id, note]);
     await db.query("INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source,reason) VALUES($1,$2,$3,NULL,$3,'decline',$4)", [appt.id, businessId, userId, note]);
     return { ...r, declined: true };

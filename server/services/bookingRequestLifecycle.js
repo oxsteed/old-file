@@ -922,14 +922,32 @@ async function resolveBusinessService(booking, db, { forUpdate = false } = {}) {
  */
 async function confirmOrCreateBusinessAppointment(booking, helperId, { db = pool, service: resolvedService = null } = {}) {
   if (booking.business_appointment_id) {
-    const { rows } = await db.query(
-      `UPDATE business_appointments
-          SET status = 'confirmed', updated_at = NOW()
-        WHERE id = $1 AND business_id = $2 AND status IN ('pending', 'confirmed')
-        RETURNING *`,
+    // G6R-N2 (D-2180): reusing the linked visit on accept aligns its
+    // staff with the booking provider (helperId). A visit left
+    // unassigned by a dispatch return, or still naming someone else,
+    // must not stay split from the payee once the booking is accepted.
+    const { rows: before } = await db.query(
+      'SELECT staff_id FROM business_appointments WHERE id = $1 AND business_id = $2',
       [booking.business_appointment_id, booking.business_id],
     );
-    return rows[0] || null;
+    const { rows } = await db.query(
+      `UPDATE business_appointments
+          SET status = 'confirmed', staff_id = $3,
+              dispatch_status = 'confirmed', dispatch_responded_at = NOW(),
+              updated_at = NOW()
+        WHERE id = $1 AND business_id = $2 AND status IN ('pending', 'confirmed')
+        RETURNING *`,
+      [booking.business_appointment_id, booking.business_id, helperId || null],
+    );
+    const appt = rows[0] || null;
+    if (appt && helperId && String(before[0]?.staff_id || '') !== String(helperId)) {
+      await db.query(
+        `INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source)
+         VALUES($1,$2,$3,$4,$4,'accept')`,
+        [appt.id, booking.business_id, before[0]?.staff_id || null, helperId],
+      ).catch(() => {});
+    }
+    return appt;
   }
 
   const slot = parseBookingSlot(booking);

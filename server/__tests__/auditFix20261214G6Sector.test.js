@@ -253,3 +253,59 @@ describe('G6R-N1 permission-scoped inbox and threads (D-2179)', () => {
     expect(src).toContain('businessMessageScopeSql');
   });
 });
+
+describe('G6R-N2/B2 payee alignment (D-2180)', () => {
+  const teamCommon = require('../services/businessOwner/teamCommon');
+  const dbWith = (linked) => ({
+    query: jest.fn(async (sql) => {
+      if (sql.includes('FROM booking_requests')) return { rows: linked };
+      return { rows: [], rowCount: 1 };
+    }),
+  });
+  const booking = (helper_id, status = 'accepted') => ({
+    id: 'bk-1', helper_id, status, converted_to_job_id: null, customer_id: 'cust-1',
+  });
+
+  test('accepted booking with third-person provider blocks the move', async () => {
+    await expect(teamCommon.assertVisitPayeeMove(dbWith([booking('third-person')]), {
+      businessId: 1, appointmentId: 'appt-1', toUserId: 'cover-1',
+    })).rejects.toMatchObject({ code: 'booking_transfer_required' });
+  });
+
+  test('accepted booking whose provider is the target moves', async () => {
+    const linked = await teamCommon.assertVisitPayeeMove(dbWith([booking('cover-1')]), {
+      businessId: 1, appointmentId: 'appt-1', toUserId: 'cover-1',
+    });
+    expect(linked).toHaveLength(1);
+  });
+
+  test('pending unassigned booking co-moves; pending third-person blocks', async () => {
+    const db = dbWith([booking(null, 'pending')]);
+    const linked = await teamCommon.assertVisitPayeeMove(db, {
+      businessId: 1, appointmentId: 'appt-1', toUserId: 'cover-1',
+    });
+    await teamCommon.coMovePendingBookingProvider(db, linked, 'cover-1');
+    const updates = db.query.mock.calls.filter((c) => c[0].includes('UPDATE booking_requests'));
+    expect(updates).toHaveLength(1);
+    expect(updates[0][1]).toEqual(['bk-1', 'cover-1']);
+    await expect(teamCommon.assertVisitPayeeMove(dbWith([booking('third-person', 'pending')]), {
+      businessId: 1, appointmentId: 'appt-1', toUserId: 'cover-1',
+    })).rejects.toMatchObject({ code: 'booking_transfer_required' });
+  });
+
+  test('coverage guard blocks third-party helper, not only the giver (B2)', () => {
+    const src = read('server/services/businessOwner/teamCommon.js');
+    expect(src).toContain('br.helper_id IS NOT NULL AND br.helper_id <> $3');
+    expect(src).not.toContain('AND br.helper_id=$3');
+  });
+
+  test('every staff-move path carries the guard', () => {
+    expect(read('server/services/businessOwner/workJobsService.js')).toContain('assertVisitPayeeMove');
+    const start = read('server/services/businessOwner/workStartService.js');
+    expect(start).toContain('assertVisitPayeeMove');
+    expect(start).toContain('assertVisitLeavePayee');
+    expect(read('server/controllers/businessAppointmentsController.js')).toContain('assertVisitPayeeMove');
+    expect(read('server/services/bookingRequestLifecycle.js')).toContain("staff_id = $3");
+    expect(read('server/controllers/bookingController.js')).toContain('UPDATE jobs SET assigned_helper_id = $2');
+  });
+});
