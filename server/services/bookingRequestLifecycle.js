@@ -27,6 +27,7 @@ const {
   assertBusinessAccess,
 } = require('./chatThreadAccess');
 const permissionsService = require('./permissionsService');
+const memberScope = require('./businessMemberScope');
 
 const INBOX_STATUSES = ['pending', 'counter_proposed'];
 // Expired requests are never actionable: the read-side expiry (expireIfStale)
@@ -389,20 +390,15 @@ async function isBookingManagerForBooking(userId, booking) {
     return false;
   }
 }
-async function resolveProviderBusinessIds(userId) {
-  if (!userId) return [];
-  const { rows } = await pool
-    .query(
-      `SELECT id FROM businesses WHERE user_id = $1 AND is_active = TRUE
-       UNION
-       SELECT bm.business_id AS id
-         FROM business_members bm
-         JOIN businesses b ON b.id = bm.business_id AND b.is_active = TRUE
-        WHERE bm.member_id = $1 AND bm.status = 'active'`,
-      [userId],
-    )
-    .catch(() => ({ rows: [] }));
-  return rows.map((r) => r.id).filter(Boolean);
+async function resolveProviderBusinessIds(userId, knownScopes = null) {
+  // G6R-N1 (D-2179): only full booking scope (owner, manager,
+  // bookings.manage, jobs.view_all) lists a business's whole inbox.
+  // Other members see only rows assigned to them (helper_id), and an
+  // expired membership (either expiry column) lists nothing.
+  const scopes = knownScopes || await memberScope.resolveMemberScopes(userId);
+  return [...scopes.values()]
+    .filter((scope) => memberScope.hasBookingFullScope(scope))
+    .map((scope) => scope.businessId);
 }
 
 /**
@@ -421,7 +417,8 @@ async function listIncomingForProvider(providerUserId, { status, statuses } = {}
     statusList = [...INBOX_STATUSES];
   }
 
-  const businessIds = await resolveProviderBusinessIds(providerUserId);
+  const memberScopes = await memberScope.resolveMemberScopes(providerUserId);
+  const businessIds = await resolveProviderBusinessIds(providerUserId, memberScopes);
   const params = [providerUserId, businessIds];
   let statusClause = '';
   if (statusList) {
@@ -465,12 +462,27 @@ async function listIncomingForProvider(providerUserId, { status, statuses } = {}
 
   const out = [];
   for (const row of rows) {
+    // G6R-N1: an expired or removed member keeps no business inbox,
+    // even for rows still naming them as helper.
+    if (row.business_id != null && !memberScopes.has(Number(row.business_id))) continue;
     const maybeExpired = await expireIfStale(row);
     // After expire, re-check against requested status list
     if (statusList && !statusList.includes(toChatStatus(maybeExpired.status))) {
       continue;
     }
     const mapped = toCalendarBooking({ ...row, ...maybeExpired });
+    // G6R-N1: the public status token is the site-contact credential;
+    // no provider inbox row carries it. Phones ride only on full-scope
+    // business rows (or the helper's own non-business bookings); an
+    // assigned member without bookings.manage/jobs.view_all gets the
+    // visit without customer, recipient, or site-contact phones.
+    mapped.statusToken = null;
+    const fullScopeBusiness = mapped.businessId != null
+      && businessIds.map(String).includes(String(mapped.businessId));
+    if (mapped.businessId != null && !fullScopeBusiness) {
+      mapped.recipientPhone = null;
+      mapped.siteContactPhone = null;
+    }
     // G5-39: surface the pre-accept conflict before the member retries a
     // doomed accept. Only pending rows can still be accepted; accepted rows
     // already hold their appointment, so they are never flagged. The check

@@ -169,3 +169,87 @@ describe('cancellation fee cap per currency (D-2178)', () => {
     expect(jpy.feeCapCents).toBe(5000);
   });
 });
+
+describe('G6R-N1 permission-scoped inbox and threads (D-2179)', () => {
+  const memberScope = require('../services/businessMemberScope');
+  const scope = (role, codes) => ({ role, permissions: new Set(codes) });
+
+  test('booking full scope: owner/manager/bookings.manage/jobs.view_all only', () => {
+    expect(memberScope.hasBookingFullScope(scope('owner', []))).toBe(true);
+    expect(memberScope.hasBookingFullScope(scope('manager', []))).toBe(true);
+    expect(memberScope.hasBookingFullScope(scope('employee', ['bookings.manage']))).toBe(true);
+    expect(memberScope.hasBookingFullScope(scope('employee', ['jobs.view_all']))).toBe(true);
+    // Plain member / subcontractor-shaped employee: own rows only.
+    expect(memberScope.hasBookingFullScope(scope('employee', ['jobs.view_assigned']))).toBe(false);
+    expect(memberScope.hasBookingFullScope(scope('representative', ['messages.view_assigned']))).toBe(false);
+    expect(memberScope.hasBookingFullScope(null)).toBe(false);
+  });
+
+  test('message scope: view_all, view_assigned, reply gate, deny by absence', () => {
+    expect(memberScope.messageScopeFor(scope('manager', ['business.view', 'messages.view_all', 'messages.reply']), 'reply')).toBe('all');
+    expect(memberScope.messageScopeFor(scope('employee', ['business.view', 'messages.view_assigned', 'messages.reply']), 'reply')).toBe('assigned');
+    // Denied messages.reply (override removed it): read assigned, no reply.
+    const denied = scope('employee', ['business.view', 'messages.view_assigned']);
+    expect(memberScope.messageScopeFor(denied, 'view')).toBe('assigned');
+    expect(memberScope.messageScopeFor(denied, 'reply')).toBeNull();
+    // No message codes at all: no thread access despite membership.
+    expect(memberScope.messageScopeFor(scope('employee', ['business.view']), 'view')).toBeNull();
+    expect(memberScope.messageScopeFor(scope('owner', []), 'reply')).toBe('all');
+  });
+
+  test('scope SQL carries expiry, deny overrides, and the reply gate', () => {
+    const sql = memberScope.businessMessageScopeSql({
+      businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'reply',
+    });
+    expect(sql).toContain('access_valid_until');
+    expect(sql).toContain('bm.expires_at');
+    expect(sql).toContain("mpo.effect = 'deny'");
+    expect(sql).toContain("'messages.reply'");
+    expect(sql).toContain("'messages.view_all'");
+    expect(sql).toContain('c.helper_id = $2');
+    expect(() => memberScope.businessMessageScopeSql({
+      businessExpr: 'c.business_id; DROP TABLE users', helperExpr: 'c.helper_id', userParam: '$2',
+    })).toThrow();
+  });
+
+  test('resolveMemberScopes excludes expired memberships in SQL and resolves permissions', async () => {
+    mockQuery.mockImplementation(async (sql) => {
+      if (sql.includes('UNION ALL')) {
+        return { rows: [{ business_id: 7, role: 'employee', membership_id: 42 }] };
+      }
+      if (sql.includes('team_role_permissions')) {
+        return { rows: [
+          { code: 'business.view', allow: true },
+          { code: 'messages.view_assigned', allow: true },
+          { code: 'messages.reply', allow: true },
+        ] };
+      }
+      if (sql.includes('membership_permission_overrides')) {
+        return { rows: [{ code: 'messages.reply', effect: 'deny', expires_at: null }] };
+      }
+      return { rows: [] };
+    });
+    const scopes = await memberScope.resolveMemberScopes('user-1');
+    const membershipSql = mockQuery.mock.calls[0][0];
+    expect(membershipSql).toContain('access_valid_until');
+    expect(membershipSql).toContain('bm.expires_at');
+    expect(scopes.get(7).permissions.has('messages.view_assigned')).toBe(true);
+    // Deny override bites.
+    expect(scopes.get(7).permissions.has('messages.reply')).toBe(false);
+    expect(memberScope.messageScopeFor(scopes.get(7), 'reply')).toBeNull();
+  });
+
+  test('incoming strips status token and phones without full scope', () => {
+    const src = read('server/services/bookingRequestLifecycle.js');
+    expect(src).toContain('mapped.statusToken = null');
+    expect(src).toContain('mapped.recipientPhone = null');
+    expect(src).toContain('mapped.siteContactPhone = null');
+    expect(src).toContain('memberScopes.has(Number(row.business_id))');
+  });
+
+  test('no unscoped active-member clause remains in messageController', () => {
+    const src = read('server/controllers/messageController.js');
+    expect(src).not.toContain("bm.status = 'active'\n");
+    expect(src).toContain('businessMessageScopeSql');
+  });
+});
