@@ -104,28 +104,24 @@ function bookingSiteContactClause(conversationRef, userParam) {
   )`;
 }
 
-async function assertGuestInquiryAccess(userId, guestSessionId) {
+async function assertGuestInquiryAccess(userId, guestSessionId, action = 'view') {
   if (!userId || !guestSessionId) return null;
+  // Review follow-up (D-2183): guest-inquiry artifacts (agreements, proof
+  // of payment, Credit payments) use the same helper-party rule as the
+  // guest inquiry thread itself. The helper named on the inquiry is
+  // admitted only while their business membership still grants message
+  // access, and other members only inside their message scope. A removed
+  // employee, or a member without message permission, is refused.
   const { rows } = await pool
-    .query(
-      `SELECT g.* FROM guest_profile_chat_inbound g
-        WHERE g.id = $1
-          AND (
-            g.helper_id = $2
-            OR (g.business_id IS NOT NULL AND EXISTS (
-              SELECT 1 FROM businesses b WHERE b.id = g.business_id AND b.user_id = $2
-            ))
-            OR (g.business_id IS NOT NULL AND EXISTS (
-              SELECT 1 FROM business_members bm
-               WHERE bm.business_id = g.business_id AND bm.member_id = $2 AND bm.status = 'active'
-              AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
-              AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
-            ))
-          )`,
-      [guestSessionId, userId],
-    )
+    .query('SELECT g.* FROM guest_profile_chat_inbound g WHERE g.id = $1', [guestSessionId])
     .catch(() => ({ rows: [] }));
-  return rows[0] || null;
+  const row = rows[0] || null;
+  if (!row) return null;
+  if (await memberScope.helperPartyAllowed(userId, row, action)) return row;
+  if (row.business_id != null && await memberScope.canAccessBusinessThread(userId, row.business_id, {
+    assignedHelperId: row.helper_id, action,
+  })) return row;
+  return null;
 }
 
 async function assertBusinessAccess(userId, businessId) {
