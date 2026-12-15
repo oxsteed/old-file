@@ -166,6 +166,11 @@ function installBaseRouter({ current, policy = null, waitlistEntry = null } = {}
     }
     if (s.includes('INSERT INTO business_appointment_reminders')) return { rows: [] };
     if (s.includes('SELECT ba.customer_id')) return { rows: [] };
+    // G6R-N2 reassign guards: target is live staff, not on time off,
+    // no linked live booking blocking the payee move.
+    if (s.includes('FROM business_members') && s.includes('access_valid_until')) return { rows: [{ '1': 1 }] };
+    if (s.includes('business_time_off') || s.includes('FROM time_off')) return { rows: [] };
+    if (s.includes('FROM booking_requests')) return { rows: [] };
     return { rows: [], rowCount: 0 };
   });
   return seenSql;

@@ -7,6 +7,7 @@
 
 const pool = require('../db');
 const guestProfileVerify = require('./guestProfileChatVerification');
+const memberScope = require('./businessMemberScope');
 
 async function assertConversationParticipant(userId, conversationId, { writable = false } = {}) {
   if (!userId || !conversationId) return null;
@@ -17,10 +18,6 @@ async function assertConversationParticipant(userId, conversationId, { writable 
       WHERE c.id = $1 AND (
         c.customer_id = $2 OR c.helper_id = $2
         OR (c.business_id IS NOT NULL AND EXISTS (
-          SELECT 1 FROM business_members bm
-           WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
-        ))
-        OR (c.business_id IS NOT NULL AND EXISTS (
           SELECT 1 FROM businesses b
            WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
         ))
@@ -28,6 +25,26 @@ async function assertConversationParticipant(userId, conversationId, { writable 
     [conversationId, userId],
   );
   let conversation = rows[0] || null;
+  if (!conversation) {
+    // G6R-N1 (D-2179): a business member is admitted to a customer
+    // thread only inside their message scope (view_all, or
+    // view_assigned on a thread assigned to them; reply also needs
+    // messages.reply), and never after membership expiry. Membership
+    // alone no longer opens every business thread.
+    const { rows: bizRows } = await pool.query(
+      `SELECT c.id, c.customer_id, c.helper_id, c.business_id, c.job_id,
+              c.status, c.archived_at
+         FROM conversations c WHERE c.id = $1 AND c.business_id IS NOT NULL`,
+      [conversationId],
+    ).catch(() => ({ rows: [] }));
+    const bizConv = bizRows[0] || null;
+    if (bizConv && await memberScope.canAccessBusinessThread(userId, bizConv.business_id, {
+      assignedHelperId: bizConv.helper_id,
+      action: writable ? 'reply' : 'view',
+    })) {
+      conversation = bizConv;
+    }
+  }
   if (!conversation) {
     // G-7: the site contact of a booking is admitted to that booking's
     // thread only (message access, no billing, no booking mutation).
@@ -100,6 +117,8 @@ async function assertGuestInquiryAccess(userId, guestSessionId) {
             OR (g.business_id IS NOT NULL AND EXISTS (
               SELECT 1 FROM business_members bm
                WHERE bm.business_id = g.business_id AND bm.member_id = $2 AND bm.status = 'active'
+              AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+              AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
             ))
           )`,
       [guestSessionId, userId],
@@ -120,6 +139,8 @@ async function assertBusinessAccess(userId, businessId) {
             OR EXISTS (
               SELECT 1 FROM business_members bm
                WHERE bm.business_id = b.id AND bm.member_id = $2 AND bm.status = 'active'
+              AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+              AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
             )
           )`,
       [businessId, userId],

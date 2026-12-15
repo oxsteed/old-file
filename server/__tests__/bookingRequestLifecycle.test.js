@@ -74,7 +74,7 @@ describe('bookingRequestLifecycle', () => {
 
   test('listIncomingForProvider defaults to pending + counter_proposed', async () => {
     pool.query
-      .mockResolvedValueOnce({ rows: [] }) // resolveProviderBusinessIds
+      .mockResolvedValueOnce({ rows: [] }) // G6R-N1 resolveMemberScopes: no memberships
       .mockResolvedValueOnce({
         rows: [
           {
@@ -135,7 +135,11 @@ describe('bookingRequestLifecycle', () => {
     const bizId = 101;
     const futureDate = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
     pool.query
-      .mockResolvedValueOnce({ rows: [{ id: bizId }] })
+      // G6R-N1: membership row, then effective permissions (manager
+      // role defaults + overrides) before the inbox query.
+      .mockResolvedValueOnce({ rows: [{ business_id: bizId, role: 'manager', membership_id: 9 }] })
+      .mockResolvedValueOnce({ rows: [{ code: 'bookings.manage', allow: true }] })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({
         rows: [
           {
@@ -159,8 +163,8 @@ describe('bookingRequestLifecycle', () => {
       .mockResolvedValueOnce({ rows: [{ owner_id: 'owner-h', membership_id: 'member-1', role: 'manager' }] });
 
     const rows = await lifecycle.listIncomingForProvider('member-1');
-    expect(pool.query.mock.calls[1][1][0]).toBe('member-1');
-    expect(pool.query.mock.calls[1][1][1]).toEqual([bizId]);
+    expect(pool.query.mock.calls[3][1][0]).toBe('member-1');
+    expect(pool.query.mock.calls[3][1][1]).toEqual([bizId]);
     expect(rows).toHaveLength(1);
     expect(rows[0].businessId).toBe(bizId);
     expect(rows[0].canRespond).toBe(true);

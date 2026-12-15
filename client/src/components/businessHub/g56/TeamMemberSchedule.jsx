@@ -1,7 +1,7 @@
 // Groups 5-6 items 277, 285, 291-300: shift coverage, handovers, absence
 // delegation, unfinished work transfer, my visit feedback, and leaving.
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../hooks/useAuth';
 import { useBizG56 } from './useBizG56';
 import './g56.css';
@@ -31,6 +31,10 @@ function Coverage({ businessId }) {
           <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/coverage/${r.id}/decision`, { decision: 'approve' })} data-track="ui.af40cdbf1b.4">{p.tr('approveBtn')}</button>
           <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/coverage/${r.id}/decision`, { decision: 'decline' })} data-track="ui.af40cdbf1b.5">{p.tr('declineBtn')}</button></li>)}</ul></>}
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
+      {/* G6R-B1: the payee 409 offers the transfer leg, not just a toast. */}
+      {p.error === 'booking_transfer_required' && (
+        <p><Link to={`/business/${businessId}/workspace/calendar`} data-track="ui.af40cdbf1b.17">{p.tr('transferBookingFirst')}</Link></p>
+      )}
     </section>
   );
 }
@@ -87,6 +91,7 @@ function Delegation({ businessId, team }) {
   const board = useBizG56(`/businesses/${businessId}/work/board`, 'sched');
   const [f, setF] = useState({ delegate_id: '', starts_at: '', ends_at: '', note: '' });
   const [xfer, setXfer] = useState({ to: '', ids: [] });
+  const [skipped, setSkipped] = useState([]);
   if (!p.data) return null;
   const iso = v => (v ? new Date(v).toISOString() : '');
   const tasks = board.data?.tasks || [];
@@ -107,9 +112,14 @@ function Delegation({ businessId, team }) {
         {p.data.mine.map(d => <li key={d.id}>{d.delegate_name} · {p.time(d.starts_at)} → {p.time(d.ends_at)} · <span className="g56-badge">{p.tr(`deleg.${d.status}`)}</span>
           {['proposed', 'accepted'].includes(d.status) && <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/work/delegations/${d.id}/respond`, { response: 'cancel' })} data-track="ui.af40cdbf1b.9">{p.common('cancel')}</button>}</li>)}
         {p.data.covering.map(d => <li key={`c${d.id}`}>{p.tr('coveringFor', { name: d.user_name })} · {p.time(d.starts_at)} → {p.time(d.ends_at)} · <span className="g56-badge">{p.tr(`deleg.${d.status}`)}</span>
-          {d.status === 'proposed' && <><button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/work/delegations/${d.id}/respond`, { response: 'accept' })} data-track="ui.af40cdbf1b.10">{p.tr('accept')}</button>
+          {d.status === 'proposed' && <><button type="button" disabled={p.busy} onClick={async () => { const r = await p.send('post', `/businesses/${businessId}/work/delegations/${d.id}/respond`, { response: 'accept' }); if (r) setSkipped(r.visits_needing_manager_detail || []); }} data-track="ui.af40cdbf1b.10">{p.tr('accept')}</button>
             <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/work/delegations/${d.id}/respond`, { response: 'decline' })} data-track="ui.af40cdbf1b.11">{p.tr('declineBtn')}</button></>}</li>)}
       </ul>
+      {/* G6R-B3: visits that did not move are named with the reason. */}
+      {skipped.length > 0 && <>
+        <h4>{p.tr('visitsNeedManager')}</h4>
+        <ul className="g56-list">{skipped.map(v => <li key={v.id}>{p.time(v.start_time)} · {v.service_name || ''}{v.customer_name ? ` · ${v.customer_name}` : ''} · <span className="g56-badge g56-miss">{p.tr(v.reason === 'booking_payee' ? 'visitSkippedPayee' : 'visitSkippedConflict')}</span></li>)}</ul>
+      </>}
       {tasks.length > 0 && <>
         <h4>{p.tr('transfer')}</h4>
         <div className="g56-row">

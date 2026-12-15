@@ -1906,7 +1906,10 @@ describe('Group 3 recipient and sponsor', () => {
       { params: { token: invite2.inviteToken, chargeId: charge2.id } },
       refused2,
     );
-    expect(refused2.statusCode).toBe(409);
+    // RS-01: a voided sponsor link reveals nothing, not even that a
+    // charge exists; payment creation stays refused.
+    expect(refused2.statusCode).toBe(404);
+    expect(refused2.payload.code).toBe('link_revoked');
     expect(mockStripe.paymentIntents.create).not.toHaveBeenCalled();
   });
 

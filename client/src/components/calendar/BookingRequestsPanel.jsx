@@ -20,7 +20,7 @@ import '../../styles/CalendarPage.css';
  * accept / decline / counter-propose (provider).
  * Shows pending + counter_proposed (messenger + calendar origins).
  */
-export default function BookingRequestsPanel({ compact = true, onBookingConfirmed }) {
+export default function BookingRequestsPanel({ compact = true, onBookingConfirmed, hideWhenEmpty = false }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
   const { socket } = useSocket();
@@ -330,6 +330,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
   }
 
   if (bookingRequests.length === 0 && acceptedBookings.length === 0) {
+    if (hideWhenEmpty) return null;
     return (
       <div className="booking-requests-empty">
         <div className="empty-icon">📅</div>

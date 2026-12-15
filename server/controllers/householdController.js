@@ -27,6 +27,7 @@ const {
   notifyHousehold,
   householdBookingAccess,
   markExpiredDelegations,
+  calendarVisitShape,
 } = svc;
 
 function isUuid(value) {
@@ -1181,29 +1182,7 @@ exports.getCalendar = async (req, res) => {
     );
     res.json({
       ownerId,
-      visits: rows.map((row) => ({
-        bookingId: row.id,
-        serviceName: row.service_name,
-        status: row.status,
-        requestedDate: row.requested_date,
-        requestedStartTime: row.requested_start_time,
-        requestedEndTime: row.requested_end_time,
-        serviceLocation: row.service_location,
-        helperId: row.helper_id,
-        recipientName: row.recipient_name,
-        // Item 54: the visit ownership label — who the visit is for and
-        // who booked it. A delegate booking always shows both.
-        ownershipLabel: row.recipient_name
-          ? `Visit for ${row.recipient_name}${row.booked_by_user_id && String(row.booked_by_user_id) !== String(row.customer_id) ? ' · booked by a household delegate' : ''}`
-          : (row.booked_by_user_id && String(row.booked_by_user_id) !== String(row.customer_id)
-            ? 'Booked by a household delegate' : null),
-        bookedByDelegate: Boolean(row.booked_by_user_id && String(row.booked_by_user_id) !== String(row.customer_id)),
-        prepId: row.prep_id,
-        checklistDone: Array.isArray(row.checklist) ? row.checklist.filter((c) => c.done).length : 0,
-        checklistTotal: Array.isArray(row.checklist) ? row.checklist.length : 0,
-        readinessConfirmedAt: row.readiness_confirmed_at,
-        assignedDelegateUserId: row.assigned_delegate_user_id,
-      })),
+      visits: rows.map((row) => calendarVisitShape(row, access)),
     });
   } catch (err) {
     logger.error('getCalendar error', { message: err.message });

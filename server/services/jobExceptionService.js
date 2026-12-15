@@ -52,22 +52,48 @@ async function isAdmitted(job, userId) {
   return isJobLinkedBusinessMember(job, userId);
 }
 
-// D-459: the report routes to the helper's business owner when the raiser
-// is the assigned helper and belongs to an active business (the crew
-// manager); otherwise it routes to the job's client, who owns the job.
-async function resolveRoutedTo(job, raiserId) {
-  if (job.assigned_helper_id && String(job.assigned_helper_id) === String(raiserId)) {
+// G6R-N5: crew and helper reports route to the business owner or a
+// manager, never to the customer. Categories only the customer can
+// act on (not home, access, address, access code, contact) still
+// notify the customer, but the decision stays with the business.
+// The customer decides only exceptions routed to them (direct jobs
+// with no business decider).
+const CLIENT_ACTIONABLE = new Set([
+  'customer_not_home', 'access_issue', 'address', 'access_code', 'customer_contact',
+]);
+async function businessDeciderFor(job, raiserId) {
+  for (const candidate of [raiserId, job.assigned_helper_id]) {
+    if (!candidate) continue;
     const { rows: [m] } = await pool.query(
-      `SELECT b.user_id FROM business_members bm JOIN businesses b ON b.id = bm.business_id
+      `SELECT b.user_id AS owner_id,
+              (SELECT bm2.member_id FROM business_members bm2
+                WHERE bm2.business_id = b.id AND bm2.role = 'manager'
+                  AND bm2.status = 'active' AND bm2.member_id IS NOT NULL
+                  AND (bm2.access_valid_until IS NULL OR bm2.access_valid_until > NOW())
+                  AND (bm2.expires_at IS NULL OR bm2.expires_at > NOW())
+                  AND bm2.member_id <> $1
+                ORDER BY bm2.accepted_at ASC NULLS LAST, bm2.id ASC LIMIT 1) AS manager_id
+         FROM business_members bm JOIN businesses b ON b.id = bm.business_id
         WHERE bm.member_id = $1 AND bm.status = 'active' AND bm.member_id IS NOT NULL
           AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
           AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
           AND b.deleted_at IS NULL AND b.is_active = TRUE
         ORDER BY bm.accepted_at ASC NULLS LAST, bm.id ASC LIMIT 1`,
-      [raiserId],
+      [candidate],
     );
-    if (m) return m.user_id;
+    if (m) {
+      const decider = m.manager_id || m.owner_id;
+      if (String(decider) !== String(raiserId)) return decider;
+      if (String(m.owner_id) !== String(raiserId)) return m.owner_id;
+    }
   }
+  return null;
+}
+async function resolveRoutedTo(job, raiserId, category) {
+  const raiserIsClient = String(job.client_id) === String(raiserId);
+  const decider = await businessDeciderFor(job, raiserId);
+  if (decider) return decider;
+  if (raiserIsClient && job.assigned_helper_id) return job.assigned_helper_id;
   return job.client_id;
 }
 
@@ -98,7 +124,7 @@ async function raise(jobId, userId, body) {
   const requestId = typeof body.request_id === 'string' && body.request_id.length <= 80 && body.request_id.trim()
     ? body.request_id.trim() : null;
   if (!requestId) throw new AppError('Invalid input', 400, 'validation_failed');
-  const routedTo = await resolveRoutedTo(job, userId);
+  const routedTo = await resolveRoutedTo(job, userId, body.category);
   const { rows: [row] } = await pool.query(
     `INSERT INTO job_exceptions(job_id, raised_by, routed_to, kind, category, severity, description, request_id)
      VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (job_id, raised_by, request_id) DO NOTHING RETURNING *`,
@@ -106,7 +132,10 @@ async function raise(jobId, userId, body) {
   );
   if (row) {
     await notifySafe(routedTo, 'job_exception_raised', jobId, `job-exc:${row.id}`);
-    if (String(job.client_id) !== String(routedTo)) {
+    // G6R-N5: the customer is notified only when the exception is
+    // theirs to act on, not for every crew report.
+    if (String(job.client_id) !== String(routedTo) && CLIENT_ACTIONABLE.has(body.category)
+      && String(job.client_id) !== String(userId)) {
       await notifySafe(job.client_id, 'job_exception_raised', jobId, `job-exc-client:${row.id}`);
     }
     return row;
@@ -133,12 +162,11 @@ async function summary(jobId, userId) {
   const admitted = await isAdmitted(job, userId);
   const visible = rows.filter((e) => admitted || String(e.routed_to) === String(userId));
   if (!admitted && !visible.length) throw new AppError('Job not found', 404, 'job_not_found');
-  const isClient = String(job.client_id) === String(userId);
   return {
     job: { id: job.id, title: job.title, status: job.status },
     exceptions: visible.map((e) => ({
       ...e,
-      can_decide: isClient || String(e.routed_to) === String(userId),
+      can_decide: String(e.routed_to) === String(userId),
     })),
     open_count: visible.filter((e) => ['open', 'acknowledged'].includes(e.status)).length,
   };
@@ -158,7 +186,7 @@ async function update(jobId, exceptionId, userId, body) {
       `SELECT * FROM job_exceptions WHERE id = $1 AND job_id = $2 FOR UPDATE`, [exceptionId, jobId],
     );
     if (!e) throw new AppError('Exception not found', 404, 'job_exception_not_found');
-    const canDecide = String(job.client_id) === String(userId) || String(e.routed_to) === String(userId);
+    const canDecide = String(e.routed_to) === String(userId);
     if (!canDecide) throw new AppError('You do not have access to this exception', 403, 'access_required');
     if (String(e.raised_by) === String(userId) && body.status !== 'acknowledged') {
       throw new AppError('You cannot resolve your own report', 403, 'self_review');

@@ -7,6 +7,7 @@ const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, int, notify } = require('./common');
 const { tz, isStaff, workedAppointment, canManage, routeTarget, storeBoundary, reassignShiftWork, STAFF_SQL } = require('./teamCommon');
 const { isJobLinkedBusinessMember } = require('../jobCrewMessaging');
+const permissionsService = require('../permissionsService');
 
 const myWorkUrl = id => `/business/${id}/workspace/my-work`;
 const readable = (db, b, a, u, ctx) => workedAppointment(db, b, a, u, { allowManager: canManage(ctx.role, ctx.permissions, 'jobs.view_all') });
@@ -70,6 +71,23 @@ async function addNote(businessId, userId, ctx, appointmentId, body) {
             AND (access_valid_until IS NULL OR access_valid_until > NOW())
             AND (expires_at IS NULL OR expires_at > NOW())) AS ok`, [businessId, appt.id, m, appt.staff_id]);
       if (!ok.ok) fail(409, 'mention_not_on_job');
+      // G6R-N4: a manager who is neither assignee nor crew opens the
+      // job only with jobs.view_all (readable gate); mentioning a
+      // manager without it leaks the note preview into their inbox.
+      const { rows: [mgr] } = await db.query(
+        `SELECT id, role FROM business_members WHERE business_id=$1 AND member_id=$2 AND role='manager'
+           AND status='active' AND (access_valid_until IS NULL OR access_valid_until > NOW())
+           AND (expires_at IS NULL OR expires_at > NOW())`, [businessId, m]);
+      const isAssigneeOrCrew = String(appt.staff_id) === String(m)
+        || (await db.query(
+          "SELECT 1 FROM business_appointment_crew WHERE appointment_id=$1 AND user_id=$2 AND attendance <> 'declined'",
+          [appt.id, m])).rows.length > 0;
+      if (mgr && !isAssigneeOrCrew) {
+        const { permissions } = await permissionsService.getEffectivePermissions({
+          businessId, userId: m, role: mgr.role, membershipId: mgr.id,
+        });
+        if (!permissions.has('jobs.view_all')) fail(409, 'mention_not_on_job');
+      }
     }
     const { rows: [note] } = await db.query("INSERT INTO business_appointment_notes(appointment_id,created_by_id,note_type,content) VALUES($1,$2,'internal',$3) RETURNING *", [appt.id, userId, content]);
     for (const m of mentionIds) {
@@ -87,9 +105,19 @@ async function inbox(businessId, userId) {
   const since = st?.last_seen_at || new Date(0);
   const q = (sql, p) => pool.query(sql, p).then(r => r.rows);
   const [mentions, dispatch, crew, exceptions, handovers, coverage, coverageOpen, messages] = await Promise.all([
+    // G6R-N4: mention previews rescope to current job access; a
+    // declined/removed member or expired manager stops seeing them.
     q(`SELECT m.note_id AS id, 'mention' AS kind, m.appointment_id, m.created_at, n.content AS preview, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS from_name
       FROM business_note_mentions m JOIN business_appointment_notes n ON n.id=m.note_id LEFT JOIN users u ON u.id=m.mentioned_by
-      WHERE m.business_id=$1 AND m.user_id=$2 AND m.read_at IS NULL ORDER BY m.created_at DESC LIMIT 50`, [businessId, userId]),
+      JOIN business_appointments a ON a.id=m.appointment_id
+      WHERE m.business_id=$1 AND m.user_id=$2 AND m.read_at IS NULL
+        AND (a.staff_id=$2
+          OR EXISTS (SELECT 1 FROM business_appointment_crew c WHERE c.appointment_id=a.id AND c.user_id=$2 AND c.attendance <> 'declined')
+          OR EXISTS (SELECT 1 FROM businesses b WHERE b.id=$1 AND b.user_id=$2)
+          OR EXISTS (SELECT 1 FROM business_members bm WHERE bm.business_id=$1 AND bm.member_id=$2 AND bm.role='manager'
+               AND bm.status='active' AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+               AND (bm.expires_at IS NULL OR bm.expires_at > NOW())))
+      ORDER BY m.created_at DESC LIMIT 50`, [businessId, userId]),
     q(`SELECT a.id, 'dispatch' AS kind, a.id AS appointment_id, a.updated_at AS created_at, s.name AS preview FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
       WHERE a.business_id=$1 AND a.staff_id=$2 AND a.dispatch_status='pending' AND a.status IN ('pending','confirmed') AND a.end_time > NOW() ORDER BY a.start_time LIMIT 50`, [businessId, userId]),
     q(`SELECT a.id, 'crew' AS kind, a.id AS appointment_id, c.allocated_at AS created_at, s.name AS preview FROM business_appointment_crew c JOIN business_appointments a ON a.id=c.appointment_id

@@ -15,6 +15,7 @@ const { sendNotification } = require('../services/notificationService');
 // create+accept pair can both pass their checks and double-book.
 const { lockBusinessAppointments } = require('../services/bookingRequestLifecycle');
 const { isStaffBlocked } = require('../services/businessAvailability'); // Review P2-3-F08
+const { isStaff, fitFor, assertVisitPayeeMove, coMovePendingBookingProvider } = require('../services/businessOwner/teamCommon');
 
 // Cancellation policy enforcement (P3-8-F05). The service's
 // cancellation_policy_hours / cancellation_fee_percent (falling back to the
@@ -858,6 +859,18 @@ async function reassignAppointmentStaff(req, res, next) {
       if (newStaffId && String(newStaffId) === String(current.staff_id)) {
         return current;
       }
+      if (!newStaffId && current.staff_id) {
+        // Unassigning splits worker from payee the same way release
+        // does; accepted/third-party linked bookings block.
+        await assertVisitPayeeMove(client, {
+          businessId, appointmentId: current.id, toUserId: null,
+        }).catch((err) => {
+          if (err && err.code === 'booking_transfer_required') {
+            throw new AppError(err.message, 409, 'booking_transfer_required');
+          }
+          throw err;
+        });
+      }
       if (newStaffId) {
         // The new staff member must be assigned to the service and available,
         // mirroring enforceBookingRules step 3.
@@ -869,6 +882,25 @@ async function reassignAppointmentStaff(req, res, next) {
         if (!staffRes.rows.length) {
           throw new AppError('Staff member is not assigned to this service', 400, 'staff_not_assigned');
         }
+        // G6R-N2 (D-2180): the target must be a live member (either
+        // expiry column) or the owner, not on approved time off, and
+        // the visit must not split from the linked booking's payee.
+        if (!(await isStaff(client, businessId, newStaffId))) {
+          throw new AppError('Staff member is not an active member of this business', 400, 'staff_not_member');
+        }
+        const [fit] = await fitFor(client, businessId, [newStaffId], current);
+        if (fit?.time_off) {
+          throw new AppError('Staff member is on approved time off for this appointment', 409, 'staff_on_time_off');
+        }
+        const linked = await assertVisitPayeeMove(client, {
+          businessId, appointmentId: current.id, toUserId: newStaffId,
+        }).catch((err) => {
+          if (err && err.code === 'booking_transfer_required') {
+            throw new AppError(err.message, 409, 'booking_transfer_required');
+          }
+          throw err;
+        });
+        await coMovePendingBookingProvider(client, linked, newStaffId);
         // The new staff member must be free in the appointment's window.
         await assertAppointmentWindowFree(client, {
           businessId,
