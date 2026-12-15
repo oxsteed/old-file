@@ -19,6 +19,8 @@ jest.mock('../services/bookingRequestLifecycle', () => ({
   loadBooking: jest.fn(),
   isBookingManagerForBooking: jest.fn().mockResolvedValue(true),
   parseBookingSlot: jest.fn(() => null),
+  bookingTimeOffFit: jest.fn(async () => ({ time_off: false })),
+  validateBookingSlot: jest.fn(async () => ({ ok: true })),
   toCalendarBooking: jest.fn((b) => b),
 }));
 jest.mock('../services/permissionsService', () => ({ invalidateCache: jest.fn() }));
