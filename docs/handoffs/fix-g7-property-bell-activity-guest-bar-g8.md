@@ -32,3 +32,29 @@ Parked (not built): F-A9/G7R-A3 intake trust, F-A10 consent alternative (entry c
 
 Known pre-existing failure: gapsPropertyPanels.db.test.js test 323 fails on backup too (building staff sends consent, 403 consent_manager_only, F-A10 parked).
 Decisions recorded: D-2181..D-2201. No migrations added.
+
+## Review follow-up round (from 799ce9478)
+
+Quality and long-term stability over speed.
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| 1 | NEW-1 publishing UPDATE legs, 963 trigger first location | fixed | restaurantAppFlowController.js, migration 20261215130000_restaurant_location_launch_gate.sql (DB gate trigger, default paused, grandfather existing) |
+| 2 | Refund comma decimal, card over-total, blank POS refund, modal | fixed | FoodMerchantPage.jsx (text input, over-total refused, modal stays open), recordPosPayment blank = full remaining |
+| 3 | Guest inquiry artifacts helper party | fixed | services/chatThreadAccess.js |
+| 4 | Helper allowlist on GET /:id and PATCH | fixed | maintenanceRequestController.js |
+| 5 | Tenant event trail | fixed | tenantEvents type/field allowlist, helperEvents metadata |
+| 6 | Threshold race | fixed | portfolioService.js FOR UPDATE in transaction, 409 approval_threshold_changed |
+| 7 | Work order quote binding | fixed | workService.js, console dropdown selected only |
+| 8 | Unit-contact scope | fixed | upkeepService turnoverFor, caseFolder documents, mine live assignments |
+| 9 | Reassign current manager | fixed | portfolioService.js |
+| 10 | Owner summary draft | fixed | PropertyConsolePanel.jsx |
+| 11 | Entry expiry no window, console consent | fixed (F-A10 default still parked) | workService.js, PropertyConsolePanel.jsx |
+| 12 | Activity cursor precision | fixed | mainAppController.js |
+| 13 | Mark-read rollback | fixed | useNotifications.js throwing variants, ActivityPage.jsx |
+| 14 | Live sync collapse | fixed | ActivityPage.jsx merge first page |
+| 15 | Guest bar over helper profile bar | fixed | MobileProfileBar.tsx registers sticky bar |
+| 16 | Legacy paused / emergency reopen | fixed | grandfather in migration, reopen restores previous status |
+
+Tests added: restaurantLocationLaunchGate.db.test.js, restaurantPublishingLaunchGuard.test.js, guestInquiryHelperParty.db.test.js, maintenanceAudienceReviewFixes.test.js, microsecond cursor test in activityPagedFeed.db.test.js.
+Decisions: D-2181, D-2183, D-2187, D-2188, D-2190, D-2192, D-2193, D-2195, D-2196, D-2197, D-2199, D-2200, D-2201 corrected with review follow-up notes. No new decisions.
