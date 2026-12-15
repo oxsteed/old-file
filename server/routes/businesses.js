@@ -201,17 +201,14 @@ router.get('/:businessId/services/manage',       authenticate, requireBusinessAc
   return getBusinessServices(req, res, next);
 });
 router.get('/:businessId/services',              optionalAuth, scopeExempt('public-storefront'), getBusinessServices);
-// Weekly self-audit 2026-11-04 item 3: service create/update accept any
-// associated business member role ('any'), not just managers. A stricter
-// manager-gated twin used to exist in businessOperations.js but was
-// unreachable (this router mounts first); it was deleted rather than kept as
-// a misleading second gate. BT-1: the role floor stays 'any', but every write
-// now also needs the business.edit_profile permission (owner, manager and
-// representative by default; employees and support agents only by an explicit
-// membership override).
-router.post('/:businessId/services', authenticate, businessIdAccess('any'), requirePermission('business.edit_profile'), createBusinessService);
-router.put('/:businessId/services/:serviceId', authenticate, businessIdAccess('any'), requirePermission('business.edit_profile'), updateBusinessService);
-router.delete('/:businessId/services/:serviceId', authenticate, businessIdAccess('any'), requirePermission('business.edit_profile'), deleteBusinessService);
+// D-2169 (BO-A2): service writes set prices and delete catalog entries, and
+// the controller has always required owner/manager. The route floor now
+// matches (manager + business.edit_profile, same as the manage list above
+// and the marketing writes) instead of granting representatives by default
+// and then 403ing them in the controller.
+router.post('/:businessId/services', authenticate, businessIdAccess('manager'), requirePermission('business.edit_profile'), createBusinessService);
+router.put('/:businessId/services/:serviceId', authenticate, businessIdAccess('manager'), requirePermission('business.edit_profile'), updateBusinessService);
+router.delete('/:businessId/services/:serviceId', authenticate, businessIdAccess('manager'), requirePermission('business.edit_profile'), deleteBusinessService);
 // Review P2-3-F03: writers for business_service_blocked_times (time off).
 router.get('/:businessId/services/:serviceId/blocked-times', authenticate, businessIdAccess('manager'), requirePermission('calendar.manage_all'), listServiceBlockedTimes);
 router.post('/:businessId/services/:serviceId/blocked-times', authenticate, businessIdAccess('manager'), requirePermission('calendar.manage_all'), createServiceBlockedTime);

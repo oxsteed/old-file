@@ -9,29 +9,33 @@ const { fail, invalid, text } = require('./common');
 const PERIODS = { '30d': 30, '90d': 90, '365d': 365 };
 const days = q => PERIODS[q?.period || '90d'] || invalid('period');
 
-// 246
+// 246. D-2165 (G5R-B4): a quote declined internally before it was ever
+// sent (declined_internally) is not a customer decline and never enters
+// sent, declined, acceptance rate, or decline reasons; it is reported
+// separately as internal_declined.
 async function quoteAcceptance(businessId, query) {
   const n = days(query);
   const { rows: [t] } = await pool.query(`SELECT
-      COUNT(*) FILTER (WHERE status <> 'draft')::int AS sent,
+      COUNT(*) FILTER (WHERE status <> 'draft' AND NOT declined_internally)::int AS sent,
       COUNT(*) FILTER (WHERE status IN ('approved','converted'))::int AS accepted,
-      COUNT(*) FILTER (WHERE status = 'declined')::int AS declined,
+      COUNT(*) FILTER (WHERE status = 'declined' AND NOT declined_internally)::int AS declined,
+      COUNT(*) FILTER (WHERE declined_internally)::int AS internal_declined,
       COUNT(*) FILTER (WHERE status = 'expired' OR (status='sent' AND valid_until < CURRENT_DATE))::int AS expired,
       COUNT(*) FILTER (WHERE status = 'sent' AND (valid_until IS NULL OR valid_until >= CURRENT_DATE))::int AS waiting,
       COALESCE(SUM(total_cents) FILTER (WHERE status IN ('approved','converted')),0)::bigint AS accepted_cents,
-      COALESCE(SUM(total_cents) FILTER (WHERE status <> 'draft'),0)::bigint AS sent_cents
+      COALESCE(SUM(total_cents) FILTER (WHERE status <> 'draft' AND NOT declined_internally),0)::bigint AS sent_cents
     FROM business_quotes WHERE business_id=$1 AND superseded_at IS NULL AND created_at >= NOW() - make_interval(days => $2)`, [businessId, n]);
   const decided = t.accepted + t.declined + t.expired;
   const { rows: byPerson } = await pool.query(`SELECT q.created_by AS user_id, TRIM(CONCAT(u.first_name,' ',u.last_name)) AS name,
-      COUNT(*) FILTER (WHERE q.status <> 'draft')::int AS sent, COUNT(*) FILTER (WHERE q.status IN ('approved','converted'))::int AS accepted,
+      COUNT(*) FILTER (WHERE q.status <> 'draft' AND NOT q.declined_internally)::int AS sent, COUNT(*) FILTER (WHERE q.status IN ('approved','converted'))::int AS accepted,
       COALESCE(SUM(q.total_cents) FILTER (WHERE q.status IN ('approved','converted')),0)::bigint AS accepted_cents
     FROM business_quotes q LEFT JOIN users u ON u.id=q.created_by WHERE q.business_id=$1 AND q.superseded_at IS NULL AND q.created_at >= NOW() - make_interval(days => $2)
-    GROUP BY 1,2 HAVING COUNT(*) FILTER (WHERE q.status <> 'draft') > 0 ORDER BY 4 DESC LIMIT 50`, [businessId, n]);
+    GROUP BY 1,2 HAVING COUNT(*) FILTER (WHERE q.status <> 'draft' AND NOT q.declined_internally) > 0 ORDER BY 4 DESC LIMIT 50`, [businessId, n]);
   const { rows: byMonth } = await pool.query(`SELECT to_char(date_trunc('month', created_at),'YYYY-MM') AS month,
-      COUNT(*) FILTER (WHERE status <> 'draft')::int AS sent, COUNT(*) FILTER (WHERE status IN ('approved','converted'))::int AS accepted
+      COUNT(*) FILTER (WHERE status <> 'draft' AND NOT declined_internally)::int AS sent, COUNT(*) FILTER (WHERE status IN ('approved','converted'))::int AS accepted
     FROM business_quotes WHERE business_id=$1 AND superseded_at IS NULL AND created_at >= NOW() - make_interval(days => $2) GROUP BY 1 ORDER BY 1`, [businessId, n]);
   const { rows: reasons } = await pool.query(`SELECT LEFT(TRIM(decline_reason), 80) AS reason, COUNT(*)::int AS n FROM business_quotes
-    WHERE business_id=$1 AND status='declined' AND decline_reason IS NOT NULL AND TRIM(decline_reason) <> '' AND created_at >= NOW() - make_interval(days => $2) GROUP BY 1 ORDER BY 2 DESC LIMIT 5`, [businessId, n]);
+    WHERE business_id=$1 AND status='declined' AND NOT declined_internally AND decline_reason IS NOT NULL AND TRIM(decline_reason) <> '' AND created_at >= NOW() - make_interval(days => $2) GROUP BY 1 ORDER BY 2 DESC LIMIT 5`, [businessId, n]);
   const { rows: [biz] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
   return {
     currency_code: biz?.currency_code || null,
@@ -48,7 +52,7 @@ async function utilization(businessId, query) {
   const { rows: [b] } = await pool.query("SELECT NULLIF(timezone,'') AS tz FROM businesses WHERE id=$1", [businessId]);
   b.tz = b?.tz || 'UTC';
   const { rows } = await pool.query(`WITH staff AS (SELECT user_id FROM businesses WHERE id=$1
-        UNION SELECT member_id FROM business_members WHERE business_id=$1 AND status='active' AND member_id IS NOT NULL),
+        UNION SELECT member_id FROM business_members WHERE business_id=$1 AND status='active' AND member_id IS NOT NULL AND (access_valid_until IS NULL OR access_valid_until > NOW())),
       d AS (SELECT (timezone($2, NOW()))::date - g AS day FROM generate_series(1, $3) g),
       shift AS (SELECT shift_date AS day, user_id, SUM(EXTRACT(EPOCH FROM (end_time-start_time))/3600.0) AS h FROM business_staff_shifts
         WHERE business_id=$1 AND cancelled_at IS NULL AND end_time > start_time GROUP BY 1,2),
@@ -73,11 +77,13 @@ async function qualityTrends(businessId) {
       (SELECT COUNT(*)::int FROM business_appointments a WHERE a.business_id=$1 AND a.status='no_show' AND date_trunc('month', a.start_time)=m.m) AS no_shows,
       (SELECT COUNT(*)::int FROM business_appointments a WHERE a.business_id=$1 AND a.status='cancelled' AND date_trunc('month', a.start_time)=m.m) AS cancelled,
       (SELECT COUNT(*)::int FROM business_service_issues i WHERE i.business_id=$1 AND date_trunc('month', i.created_at)=m.m) AS issues,
-      (SELECT ROUND(AVG(r)::numeric, 2)::float FROM (
-          SELECT rating::numeric AS r FROM business_reviews WHERE business_id=$1 AND COALESCE(is_hidden,FALSE)=FALSE AND date_trunc('month', created_at)=m.m
-          UNION ALL SELECT feedback_rating::numeric FROM business_appointments WHERE business_id=$1 AND feedback_rating IS NOT NULL AND date_trunc('month', start_time)=m.m) x) AS avg_rating,
-      (SELECT COUNT(*)::int FROM business_reviews WHERE business_id=$1 AND COALESCE(is_hidden,FALSE)=FALSE AND date_trunc('month', created_at)=m.m)
-        + (SELECT COUNT(*)::int FROM business_appointments WHERE business_id=$1 AND feedback_rating IS NOT NULL AND date_trunc('month', start_time)=m.m) AS ratings
+      -- BO-B16 (D-2175): business_reviews and appointment feedback_rating
+      -- have no shared key, so one customer can appear in both. They are
+      -- reported as separate sources, never averaged together.
+      (SELECT ROUND(AVG(rating)::numeric, 2)::float FROM business_reviews WHERE business_id=$1 AND COALESCE(is_hidden,FALSE)=FALSE AND date_trunc('month', created_at)=m.m) AS avg_rating,
+      (SELECT COUNT(*)::int FROM business_reviews WHERE business_id=$1 AND COALESCE(is_hidden,FALSE)=FALSE AND date_trunc('month', created_at)=m.m) AS ratings,
+      (SELECT ROUND(AVG(feedback_rating)::numeric, 2)::float FROM business_appointments WHERE business_id=$1 AND feedback_rating IS NOT NULL AND date_trunc('month', start_time)=m.m) AS feedback_avg_rating,
+      (SELECT COUNT(*)::int FROM business_appointments WHERE business_id=$1 AND feedback_rating IS NOT NULL AND date_trunc('month', start_time)=m.m) AS feedback_ratings
     FROM m ORDER BY m.m`, [businessId]);
   const { rows: services } = await pool.query(`SELECT s.id, s.name,
       COUNT(a.id) FILTER (WHERE a.status='completed')::int AS completed,
@@ -92,7 +98,12 @@ async function qualityTrends(businessId) {
   };
 }
 
-// 249
+// 249. D-2159 (G5R-B3): invoice revenue excludes draft, void and
+// cancelled invoices (a stale paid_at on one collected nothing), and a
+// paid appointment already invoiced through its quote link
+// (business_quotes.appointment_id -> invoice_id) is not counted a second
+// time as appointment revenue, cash included. An appointment whose only
+// linked invoice is draft, void or cancelled still counts once.
 const monthStart = v => {
   if (typeof v !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) invalid('month');
   return `${v}-01`;
@@ -103,9 +114,11 @@ async function computeCosts(db, businessId, month) {
           WHEN 'month' THEN pay_rate_cents * 12 / 2080.0 WHEN 'year' THEN pay_rate_cents / 2080.0 END) AS rate
         FROM business_members WHERE business_id=$1 AND member_id IS NOT NULL ORDER BY member_id, (status='active') DESC, id DESC)
     SELECT
-      (SELECT COALESCE(SUM(ROUND(amount_paid*100)),0) FROM business_invoices, bounds WHERE business_id=$1 AND paid_at >= bounds.s AND paid_at < bounds.e)::bigint
+      (SELECT COALESCE(SUM(ROUND(amount_paid*100)),0) FROM business_invoices, bounds WHERE business_id=$1 AND status NOT IN ('draft','void','cancelled') AND paid_at >= bounds.s AND paid_at < bounds.e)::bigint
         + (SELECT COALESCE(SUM(COALESCE(final_price_cents, base_price_cents, 0)),0) FROM business_appointments a, bounds WHERE a.business_id=$1 AND a.payment_status='paid'
-            AND a.start_time >= bounds.s AND a.start_time < bounds.e AND NOT EXISTS (SELECT 1 FROM business_invoices i WHERE i.business_id=$1 AND i.stripe_payment_intent_id IS NOT NULL AND i.stripe_payment_intent_id=a.stripe_payment_intent_id))::bigint AS revenue_cents,
+            AND a.start_time >= bounds.s AND a.start_time < bounds.e
+            AND NOT EXISTS (SELECT 1 FROM business_invoices i WHERE i.business_id=$1 AND i.status NOT IN ('draft','void','cancelled') AND i.stripe_payment_intent_id IS NOT NULL AND i.stripe_payment_intent_id=a.stripe_payment_intent_id)
+            AND NOT EXISTS (SELECT 1 FROM business_quotes q JOIN business_invoices i ON i.id=q.invoice_id WHERE q.business_id=$1 AND q.appointment_id=a.id AND i.status NOT IN ('draft','void','cancelled')))::bigint AS revenue_cents,
       (SELECT COALESCE(SUM(amount_cents),0) FROM business_expenses, bounds WHERE business_id=$1 AND COALESCE(approval_status,'approved')='approved' AND expense_date >= bounds.s AND expense_date < bounds.e)::bigint AS expense_cents,
       (SELECT COALESCE(jsonb_object_agg(category, total), '{}'::jsonb) FROM (SELECT category, SUM(amount_cents) AS total FROM business_expenses, bounds
           WHERE business_id=$1 AND COALESCE(approval_status,'approved')='approved' AND expense_date >= bounds.s AND expense_date < bounds.e GROUP BY category) c) AS expenses_by_category,
@@ -114,8 +127,35 @@ async function computeCosts(db, businessId, month) {
           WHERE te.business_id=$1 AND te.voided_at IS NULL AND te.entry_date >= bounds.s AND te.entry_date < bounds.e)::bigint AS labor_cents,
       (SELECT COUNT(*)::int FROM business_time_entries te CROSS JOIN bounds LEFT JOIN pay ON pay.member_id=te.user_id
           WHERE te.business_id=$1 AND te.voided_at IS NULL AND te.entry_date >= bounds.s AND te.entry_date < bounds.e AND pay.rate IS NULL) AS entries_without_rate`, [businessId, month]);
+  // D-2172 (BO-B10): revenue grouped by the currency each row was
+  // snapshotted in (invoices) or the business currency (appointments,
+  // which carry no per-row currency). Same predicates as the revenue leg
+  // above. When currencies mix, the combined revenue/margin are null:
+  // expenses and labor are business-currency figures and cannot be
+  // subtracted from a mixed sum honestly.
+  const { rows: revenueByCurrency } = await db.query(`WITH bounds AS (SELECT $2::date AS s, ($2::date + INTERVAL '1 month')::date AS e)
+    SELECT currency_code, COALESCE(SUM(cents),0)::bigint AS revenue_cents FROM (
+      SELECT i.currency_code, ROUND(i.amount_paid*100) AS cents FROM business_invoices i, bounds
+       WHERE i.business_id=$1 AND i.status NOT IN ('draft','void','cancelled') AND i.paid_at >= bounds.s AND i.paid_at < bounds.e
+      UNION ALL
+      SELECT (SELECT currency_code FROM businesses WHERE id=$1), COALESCE(a.final_price_cents, a.base_price_cents, 0)
+        FROM business_appointments a, bounds
+       WHERE a.business_id=$1 AND a.payment_status='paid'
+         AND a.start_time >= bounds.s AND a.start_time < bounds.e
+         AND NOT EXISTS (SELECT 1 FROM business_invoices i WHERE i.business_id=$1 AND i.status NOT IN ('draft','void','cancelled') AND i.stripe_payment_intent_id IS NOT NULL AND i.stripe_payment_intent_id=a.stripe_payment_intent_id)
+         AND NOT EXISTS (SELECT 1 FROM business_quotes q JOIN business_invoices i ON i.id=q.invoice_id WHERE q.business_id=$1 AND q.appointment_id=a.id AND i.status NOT IN ('draft','void','cancelled'))
+    ) x GROUP BY currency_code ORDER BY currency_code`, [businessId, month]);
+  const mixed = revenueByCurrency.length > 1;
   const revenue = Number(r.revenue_cents), costs = Number(r.expense_cents) + Number(r.labor_cents);
-  return { ...r, labor_hours: Number(r.labor_hours), total_cost_cents: costs, margin_cents: revenue - costs, margin_rate: revenue > 0 ? (revenue - costs) / revenue : null };
+  return {
+    ...r,
+    revenue_cents: mixed ? null : r.revenue_cents,
+    revenue_by_currency: revenueByCurrency,
+    mixed_currency: mixed,
+    labor_hours: Number(r.labor_hours), total_cost_cents: costs,
+    margin_cents: mixed ? null : revenue - costs,
+    margin_rate: mixed || revenue <= 0 ? null : (revenue - costs) / revenue,
+  };
 }
 async function costSnapshots(businessId, query) {
   const now = new Date();
@@ -135,6 +175,9 @@ async function takeSnapshot(businessId, actorId, body) {
   return withTransaction(pool, async db => {
     await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`biz-cost-snap:${businessId}:${month}`]);
     const c = await computeCosts(db, businessId, month);
+    // D-2172: a snapshot freezes one revenue number; a mixed-currency
+    // month has no honest single number to freeze. Fail closed.
+    if (c.mixed_currency) fail(409, 'mixed_currency_snapshot');
     const { rows: [v] } = await db.query('SELECT COALESCE(MAX(version),0)+1 AS v FROM business_cost_snapshots WHERE business_id=$1 AND period_month=$2', [businessId, month]);
     const { rows: [row] } = await db.query(`INSERT INTO business_cost_snapshots(business_id, period_month, version, revenue_cents, expense_cents, labor_cents, labor_hours, expenses_by_category, note, created_by)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`, [businessId, month, v.v, c.revenue_cents, c.expense_cents, c.labor_cents, c.labor_hours, c.expenses_by_category, note, actorId]);
@@ -145,12 +188,16 @@ async function takeSnapshot(businessId, actorId, body) {
 // 250
 const MONTHLY = { weekly: 52 / 12, biweekly: 26 / 12, monthly: 1, quarterly: 1 / 3, annually: 1 / 12 };
 async function recurringRevenue(businessId) {
-  const { rows } = await pool.query(`SELECT id, client_name, description, amount_cents, frequency, next_billing_date, status, updated_at FROM business_recurring_billing WHERE business_id=$1`, [businessId]);
+  const { rows } = await pool.query(`SELECT id, client_name, description, amount_cents, frequency, next_billing_date, status, cancelled_at FROM business_recurring_billing WHERE business_id=$1`, [businessId]);
   const monthly = r => Math.round(r.amount_cents * (MONTHLY[r.frequency] || 0));
   const active = rows.filter(r => r.status === 'active');
   const mrr = active.reduce((n, r) => n + monthly(r), 0);
   const since = Date.now() - 90 * 864e5;
-  const churned = rows.filter(r => r.status === 'cancelled' && new Date(r.updated_at).getTime() >= since);
+  // BO-B18 (D-2174): churn is dated by the real cancellation stamp.
+  // Legacy cancelled rows with no stamp are unknown-date, never dated by
+  // their last edit.
+  const churned = rows.filter(r => r.status === 'cancelled' && r.cancelled_at && new Date(r.cancelled_at).getTime() >= since);
+  const churnedUnknown = rows.filter(r => r.status === 'cancelled' && !r.cancelled_at);
   const byClient = {};
   for (const r of active) byClient[r.client_name] = (byClient[r.client_name] || 0) + monthly(r);
   const soon = Date.now() + 30 * 864e5;
@@ -163,7 +210,7 @@ async function recurringRevenue(businessId) {
     currency_code: biz?.currency_code || null,
     mrr_cents: mrr, arr_cents: mrr * 12, active: active.length, paused: rows.filter(r => r.status === 'paused').length,
     paused_mrr_cents: rows.filter(r => r.status === 'paused').reduce((n, r) => n + monthly(r), 0),
-    churned_90d: churned.length, churned_mrr_90d_cents: churned.reduce((n, r) => n + monthly(r), 0),
+    churned_90d: churned.length, churned_mrr_90d_cents: churned.reduce((n, r) => n + monthly(r), 0), churned_unknown_date: churnedUnknown.length,
     by_frequency: Object.keys(MONTHLY).map(f => ({ frequency: f, count: active.filter(r => r.frequency === f).length, mrr_cents: active.filter(r => r.frequency === f).reduce((n, r) => n + monthly(r), 0) })),
     top_clients: Object.entries(byClient).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([client_name, mrr_cents]) => ({ client_name, mrr_cents })),
     upcoming: active.filter(r => r.next_billing_date && new Date(r.next_billing_date).getTime() >= today.getTime() && new Date(r.next_billing_date).getTime() <= soon)

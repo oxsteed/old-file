@@ -82,21 +82,32 @@ async function assignStaffToService(req, res, next) {
     if (!staff_id) {
       return next(new AppError('Staff ID is required', 400));
     }
+    // D-2162 (G5R-A4): the price override was write-only. Nothing read
+    // it, so staff-specific pricing silently did nothing. The field is
+    // out of the API until booking pricing actually honors it; sending
+    // it is refused instead of stored and ignored.
+    if (service_price_override_cents !== undefined && service_price_override_cents !== null) {
+      return next(new AppError('Staff price overrides are not supported', 400, 'price_override_unsupported'));
+    }
 
     await assertServiceInBusiness(pool, businessId, serviceId);
     await assertStaffInBusiness(pool, businessId, staff_id);
 
     const result = await pool.query(
       `INSERT INTO business_service_staff
-       (service_id, staff_id, service_price_override_cents)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (service_id, staff_id) DO UPDATE
-       SET service_price_override_cents = EXCLUDED.service_price_override_cents
+       (service_id, staff_id)
+       VALUES ($1, $2)
+       ON CONFLICT (service_id, staff_id) DO NOTHING
        RETURNING *`,
-      [serviceId, staff_id, service_price_override_cents || null]
+      [serviceId, staff_id]
     );
 
-    res.status(201).json(result.rows[0]);
+    if (result.rows[0]) return res.status(201).json(result.rows[0]);
+    const existing = await pool.query(
+      'SELECT * FROM business_service_staff WHERE service_id = $1 AND staff_id = $2',
+      [serviceId, staff_id]
+    );
+    res.status(200).json(existing.rows[0]);
   } catch (error) {
     if (error instanceof AppError) return next(error);
     logger.error('Error assigning staff', { error });
@@ -159,108 +170,11 @@ async function setServiceAvailability(req, res, next) {
   }
 }
 
-// Get available time slots
-async function getAvailableSlots(req, res, next) {
-  try {
-    const { businessId, serviceId } = req.params;
-    const { date, staff_id } = req.query;
-
-    if (!date) {
-      return next(new AppError('Date is required (YYYY-MM-DD)', 400));
-    }
-
-    // Get service details
-    const serviceResult = await pool.query(
-      'SELECT * FROM business_services WHERE id = $1 AND business_id = $2',
-      [serviceId, businessId]
-    );
-
-    if (!serviceResult.rows.length) {
-      return next(new AppError('Service not found', 404));
-    }
-
-    const service = serviceResult.rows[0];
-    const slotDuration = service.duration_minutes;
-
-    // Get the day of week from the date
-    const dateObj = new Date(date);
-    const dayOfWeek = dateObj.getUTCDay();
-
-    // Get availability for this day
-    let availQuery = `
-      SELECT start_time, end_time FROM business_service_availability
-      WHERE service_id = $1 AND day_of_week = $2
-    `;
-    const availParams = [serviceId, dayOfWeek];
-
-    if (staff_id) {
-      availQuery += ` AND staff_id = $${availParams.length + 1}`;
-      availParams.push(staff_id);
-    }
-
-    const availResult = await pool.query(availQuery, availParams);
-
-    if (!availResult.rows.length) {
-      return res.json({ available_slots: [] });
-    }
-
-    // Get existing appointments for this service on this date
-    const appointmentsResult = await pool.query(
-      `SELECT start_time, end_time FROM business_appointments
-       WHERE service_id = $1 AND DATE(start_time AT TIME ZONE 'UTC') = $2 AND status != 'cancelled'`,
-      [serviceId, date]
-    );
-
-    const bookedTimes = appointmentsResult.rows.map(apt => ({
-      start: apt.start_time,
-      end: apt.end_time
-    }));
-
-    // Generate available slots
-    const slots = [];
-    for (const avail of availResult.rows) {
-      const [startHour, startMin] = avail.start_time.split(':').map(Number);
-      const [endHour, endMin] = avail.end_time.split(':').map(Number);
-
-      let currentMinutes = startHour * 60 + startMin;
-      const endMinutes = endHour * 60 + endMin;
-
-      while (currentMinutes + slotDuration <= endMinutes) {
-        const slotStart = `${String(Math.floor(currentMinutes / 60)).padStart(2, '0')}:${String(currentMinutes % 60).padStart(2, '0')}`;
-        const slotEnd = `${String(Math.floor((currentMinutes + slotDuration) / 60)).padStart(2, '0')}:${String((currentMinutes + slotDuration) % 60).padStart(2, '0')}`;
-
-        // Check if slot conflicts with existing appointments
-        const isBooked = bookedTimes.some(booked => {
-          const bookedStart = booked.start.split(':').map(Number);
-          const bookedEnd = booked.end.split(':').map(Number);
-          const bookedStartMin = bookedStart[0] * 60 + bookedStart[1];
-          const bookedEndMin = bookedEnd[0] * 60 + bookedEnd[1];
-
-          return (currentMinutes < bookedEndMin) && (currentMinutes + slotDuration > bookedStartMin);
-        });
-
-        if (!isBooked) {
-          slots.push({
-            start_time: slotStart,
-            end_time: slotEnd,
-            price_cents: service.base_price_cents
-          });
-        }
-
-        currentMinutes += 30; // 30-minute intervals
-      }
-    }
-
-    res.json({ available_slots: slots });
-  } catch (error) {
-    logger.error('Error getting available slots', { error });
-    next(new AppError('Failed to get available slots', 500));
-  }
-}
-
+// D-2161 (BO-A11): the unmounted business getAvailableSlots handler was
+// deleted. It was routed nowhere and crashed on timestamp start_time
+// values; business slot lookup lives in the booking slot engine.
 module.exports = {
   listServices,
   assignStaffToService,
-  setServiceAvailability,
-  getAvailableSlots
+  setServiceAvailability
 };

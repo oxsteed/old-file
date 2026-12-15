@@ -111,6 +111,7 @@
     "test:admin-reports": "node --test scripts/adminReports.test.mjs",
     "test:admin-support-analytics": "node scripts/adminSupportAnalytics.test.mjs",
     "test:admin-support-callbacks": "node --test scripts/adminSupportCallbacks.test.mjs",
+    "test:admin-business-reviews": "node --test scripts/adminBusinessReviews.test.mjs",
     "test:admin-support-reply-idempotency": "node --test scripts/adminSupportReplyIdempotency.test.mjs",
     "test:admin-accessibility-contracts": "node --test scripts/adminAccessibilityContracts.test.mjs",
     "test:admin-logistics-localization": "node --test scripts/adminLogisticsLocalization.test.mjs",

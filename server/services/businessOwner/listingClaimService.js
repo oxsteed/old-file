@@ -27,13 +27,13 @@ async function submit(claimantId, body) {
   const businessId = int(body?.business_id, { min: 1, field: 'business_id' });
   if (!['owner', 'officer', 'authorized_manager'].includes(body?.relationship)) invalid('relationship');
   const evidence = text(body?.evidence, 2000, { min: 20 });
-  return withTransaction(pool, async db => {
+  const submitted = await withTransaction(pool, async db => {
     const { rows: [prior] } = await db.query('SELECT * FROM business_listing_claims WHERE claimant_id=$1 AND request_id=$2', [claimantId, requestId]);
     if (prior) {
       if (String(prior.prospect_id) !== String(prospectId) || prior.business_id !== businessId) fail(409, 'idempotency_conflict');
-      return prior;
+      return { row: prior, created: false };
     }
-    const { rows: [biz] } = await db.query('SELECT id, user_id, phone, website FROM businesses WHERE id=$1 AND deleted_at IS NULL FOR SHARE', [businessId]);
+    const { rows: [biz] } = await db.query('SELECT id, user_id, phone, website, business_name FROM businesses WHERE id=$1 AND deleted_at IS NULL FOR SHARE', [businessId]);
     // Only the business owner can claim on its behalf; 404 hides others.
     if (!biz || String(biz.user_id) !== String(claimantId)) fail(404, 'not_found');
     const { rows: [listing] } = await db.query('SELECT * FROM prospect_businesses WHERE id=$1 FOR UPDATE', [prospectId]);
@@ -48,8 +48,18 @@ async function submit(claimantId, body) {
     if (open) fail(409, 'claim_already_pending');
     const { rows: [row] } = await db.query(`INSERT INTO business_listing_claims(prospect_id,business_id,claimant_id,request_id,relationship,evidence,contact_match)
       VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`, [prospectId, businessId, claimantId, requestId, body.relationship, evidence, contactMatch]);
-    return row;
+    return { row, created: true, businessName: biz.business_name, listingName: listing.business_name };
   }, 'business_listing_claim_submit');
+  // BO-A6: tell the admins who can decide, after commit and only for a
+  // newly created claim (an idempotent replay must not re-notify).
+  if (submitted.created) {
+    await require('./adminQueueNotifications').notifyListingClaimSubmitted({
+      claim: submitted.row,
+      businessName: submitted.businessName,
+      listingName: submitted.listingName,
+    });
+  }
+  return submitted.row;
 }
 
 async function listMine(claimantId) {
