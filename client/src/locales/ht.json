@@ -52112,7 +52112,8 @@
       "no_pickup_code": "Kòmand sa a pa gen kòd retrè.",
       "pickup_code_already_verified": "Kòd retrè a deja verifye.",
       "handoff_required": "Bay kòmand ouvè ou yo anvan ou fini chift ou.",
-      "teammate_not_on_shift": "Moun sa a pa sou chift nan magazen sa a."
+      "teammate_not_on_shift": "Moun sa a pa sou chift nan magazen sa a.",
+      "approval_threshold_owner_only": "Se sèlman pwopriyetè biznis la ki ka chanje papòt apwobasyon an."
     },
     "launch": {
       "title": "Estati lansman",
@@ -53230,7 +53231,8 @@
       "reinstateAssignments": "Retabli afektasyon yo",
       "revokedAssignments": "Yo mete fen nan {count} afektasyon.",
       "noKeysToRecover": "Pa gen kle pou rekipere.",
-      "cancelTurnover": "Anile chanjman an"
+      "cancelTurnover": "Anile chanjman an",
+      "approvalThresholdOwnerOnly": "Se sèlman pwopriyetè biznis la ki ka chanje papòt apwobasyon an."
     },
     "ops": {
       "title": "Konsòl operasyon",

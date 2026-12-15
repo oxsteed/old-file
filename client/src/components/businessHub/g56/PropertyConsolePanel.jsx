@@ -287,6 +287,8 @@ function PropertyDetail({ base, propertyId, businessId, onBack, onTransferred })
       if (v) body[key] = v;
     }
     for (const key of ['monthly_budget_cents', 'approval_threshold_cents', 'reserve_target_cents']) {
+      // G7R-A1 (D-2181): only the business owner edits the threshold.
+      if (key === 'approval_threshold_cents' && !p.data.can_set_approval_threshold) continue;
       const v = toCents(fd.get(key));
       if (v != null) body[key] = v;
     }
@@ -302,7 +304,8 @@ function PropertyDetail({ base, propertyId, businessId, onBack, onTransferred })
           <label>{p.tr('label')}<input name="label" defaultValue={property.label} maxLength={160} /></label>
           <label>{p.tr('owner')}<input name="owner_name" defaultValue={property.owner_name || ''} maxLength={160} /></label>
           <label>{p.tr('monthlyBudget')}<input name="monthly_budget_cents" inputMode="decimal" defaultValue={dollars(property.monthly_budget_cents)} dir="ltr" /></label>
-          <label>{p.tr('approvalThreshold')}<input name="approval_threshold_cents" inputMode="decimal" defaultValue={dollars(property.approval_threshold_cents)} dir="ltr" /></label>
+          <label>{p.tr('approvalThreshold')}<input name="approval_threshold_cents" inputMode="decimal" defaultValue={dollars(property.approval_threshold_cents)} dir="ltr" readOnly={!p.data.can_set_approval_threshold} aria-describedby={!p.data.can_set_approval_threshold ? 'g56-threshold-owner-only' : undefined} /></label>
+          {!p.data.can_set_approval_threshold && <p id="g56-threshold-owner-only" className="g56-muted">{p.tr('approvalThresholdOwnerOnly')}</p>}
           <label>{p.tr('reserveTarget')}<input name="reserve_target_cents" inputMode="decimal" defaultValue={dollars(property.reserve_target_cents)} dir="ltr" /></label>
           <label>{p.common('notes')}<input name="notes" defaultValue={property.notes || ''} maxLength={4000} /></label>
           <button type="submit" disabled={p.busy} data-track="ui.e96cf59a5b.8">{p.tr('saveProfile')}</button>

@@ -147,7 +147,14 @@ function businessMessageScopeSql({ businessExpr, helperExpr, userParam, action =
     throw new TypeError('Invalid business message scope SQL arguments');
   }
   const replyClause = action === 'reply' ? ` AND ${permissionSql('messages.reply')}` : '';
-  return `EXISTS (
+  // C-1b (D-2183): the business owner is admitted to every customer
+  // thread of an active business, as canAccessBusinessThread already
+  // does (owner = all, D-2179). An owner with no member row used to be
+  // excluded from list/send/reaction/archive/attachment queries.
+  return `(EXISTS (
+    SELECT 1 FROM businesses bo
+    WHERE bo.id = ${businessExpr} AND bo.user_id = ${userParam} AND bo.is_active = TRUE
+  ) OR EXISTS (
     SELECT 1 FROM business_members bm
     WHERE bm.business_id = ${businessExpr} AND bm.member_id = ${userParam}
       AND bm.status = 'active'
@@ -158,7 +165,26 @@ function businessMessageScopeSql({ businessExpr, helperExpr, userParam, action =
         ${permissionSql('messages.view_all')}
         OR (${helperExpr} = ${userParam} AND ${permissionSql('messages.view_assigned')})
       )
-  )`;
+  ))`;
+}
+
+// C-1a (D-2183): the helper_id party leg of a business customer thread.
+// On a thread with no business it is the ordinary helper party. On a
+// business thread the assigned member must still hold live membership
+// (both expiry columns) and the message scope for the action, so a
+// removed/expired member, or one denied messages.reply, no longer reads
+// or replies through helper_id. The business owner passes through the
+// owner leg inside businessMessageScopeSql.
+function businessHelperPartySql({ alias, userParam, action = 'view' }) {
+  if (!/^[a-z_]+$/.test(alias)) throw new TypeError('Invalid alias');
+  return `(${alias}.helper_id = ${userParam} AND (${alias}.business_id IS NULL OR ${businessMessageScopeSql({ businessExpr: `${alias}.business_id`, helperExpr: `${alias}.helper_id`, userParam, action })}))`;
+}
+
+// JS form for rows already loaded: same rule as businessHelperPartySql.
+async function helperPartyAllowed(userId, row, action = 'view') {
+  if (!row || !userId || String(row.helper_id) !== String(userId)) return false;
+  if (row.business_id == null) return true;
+  return canAccessBusinessThread(userId, row.business_id, { assignedHelperId: row.helper_id, action });
 }
 
 module.exports = {
@@ -168,4 +194,6 @@ module.exports = {
   resolveMessageBusinessIds,
   canAccessBusinessThread,
   businessMessageScopeSql,
+  businessHelperPartySql,
+  helperPartyAllowed,
 };

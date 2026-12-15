@@ -855,6 +855,26 @@ exports.updateRequest = async (req, res, next) => {
       tenantVisibleNotes || ownerNotes || null,
       { tenant_visible: Boolean(tenantVisibleNotes) }
     );
+    // G7R-A2 (D-2182): an approval is bound to the property, unit and
+    // estimate it was requested for. Re-linking the request or editing
+    // the estimate resets a pending, approved or declined approval, so an
+    // approval by property A's owner can never fund spend on property B
+    // and a raised estimate needs a fresh decision.
+    {
+      const propertyChanged = String(nextPropertyId || '') !== String(existing.property_id || '');
+      const unitChanged = String(nextUnitId || '') !== String(existing.unit_id || '');
+      const nextEstimate = request.estimated_cost == null ? null : Math.round(Number(request.estimated_cost) * 100);
+      const prevEstimate = existing.estimated_cost == null ? null : Math.round(Number(existing.estimated_cost) * 100);
+      const estimateChanged = nextEstimate !== prevEstimate;
+      if ((propertyChanged || unitChanged || estimateChanged) && ['approved', 'declined', 'pending'].includes(existing.approval_status)) {
+        await client.query(`UPDATE property_maintenance_requests SET approval_status='not_required', approval_amount_cents=NULL, approval_decided_by=NULL, approval_decided_at=NULL, updated_at=NOW() WHERE id=$1`, [request.id]);
+        await insertEvent(client, request.id, req.user.id, 'approval_reset', existing.status, nextStatus, null, {
+          reason: propertyChanged ? 'property_relinked' : unitChanged ? 'unit_changed' : 'estimate_changed',
+          previous_status: existing.approval_status, previous_amount_cents: existing.approval_amount_cents ?? null,
+        });
+        request.approval_status = 'not_required';
+      }
+    }
     if (followUpDoneAt) {
       const dueDate = nextFollowUpAt
         ? new Date(nextFollowUpAt).toISOString().slice(0, 10)

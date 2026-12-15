@@ -52230,7 +52230,8 @@
       "no_pickup_code": "لا يوجد رمز استلام لهذا الطلب.",
       "pickup_code_already_verified": "تم التحقق من رمز الاستلام بالفعل.",
       "handoff_required": "سلّم طلباتك المفتوحة قبل إنهاء ورديتك.",
-      "teammate_not_on_shift": "هذا الزميل ليس في الوردية في هذا المتجر."
+      "teammate_not_on_shift": "هذا الزميل ليس في الوردية في هذا المتجر.",
+      "approval_threshold_owner_only": "يمكن لمالك النشاط التجاري فقط تغيير حد الموافقة."
     },
     "launch": {
       "title": "حالة الإطلاق",
@@ -53348,7 +53349,8 @@
       "reinstateAssignments": "إعادة التعيينات",
       "revokedAssignments": "تم إنهاء {count} تعيينات.",
       "noKeysToRecover": "لا توجد مفاتيح لاسترجاعها.",
-      "cancelTurnover": "إلغاء التجهيز"
+      "cancelTurnover": "إلغاء التجهيز",
+      "approvalThresholdOwnerOnly": "يمكن لمالك النشاط التجاري فقط تغيير حد الموافقة."
     },
     "ops": {
       "title": "وحدة تحكم العمليات",

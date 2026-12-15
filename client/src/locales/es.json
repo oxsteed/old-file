@@ -52112,7 +52112,8 @@
       "no_pickup_code": "Este pedido no tiene código de recogida.",
       "pickup_code_already_verified": "Código de recogida ya verificado.",
       "handoff_required": "Entregue sus pedidos abiertos antes de terminar su turno.",
-      "teammate_not_on_shift": "Esa persona no está de turno en esta tienda."
+      "teammate_not_on_shift": "Esa persona no está de turno en esta tienda.",
+      "approval_threshold_owner_only": "Solo el propietario del negocio puede cambiar el umbral de aprobación."
     },
     "launch": {
       "title": "Estado de lanzamiento",
@@ -53230,7 +53231,8 @@
       "reinstateAssignments": "Restablecer asignaciones",
       "revokedAssignments": "Se terminaron {count} asignaciones.",
       "noKeysToRecover": "No hay llaves por recuperar.",
-      "cancelTurnover": "Cancelar traspaso"
+      "cancelTurnover": "Cancelar traspaso",
+      "approvalThresholdOwnerOnly": "Solo el propietario del negocio puede cambiar el umbral de aprobación."
     },
     "ops": {
       "title": "Consola de operaciones",

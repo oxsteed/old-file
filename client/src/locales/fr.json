@@ -52112,7 +52112,8 @@
       "no_pickup_code": "Cette commande n’a pas de code de retrait.",
       "pickup_code_already_verified": "Code de retrait déjà vérifié.",
       "handoff_required": "Transmettez vos commandes ouvertes avant de terminer votre service.",
-      "teammate_not_on_shift": "Cette personne n’est pas en service dans ce magasin."
+      "teammate_not_on_shift": "Cette personne n’est pas en service dans ce magasin.",
+      "approval_threshold_owner_only": "Seul le propriétaire de l’entreprise peut modifier le seuil d’approbation."
     },
     "launch": {
       "title": "État du lancement",
@@ -53230,7 +53231,8 @@
       "reinstateAssignments": "Rétablir les attributions",
       "revokedAssignments": "{count} attributions terminées.",
       "noKeysToRecover": "Aucune clé à récupérer.",
-      "cancelTurnover": "Annuler le changement"
+      "cancelTurnover": "Annuler le changement",
+      "approvalThresholdOwnerOnly": "Seul le propriétaire de l’entreprise peut modifier le seuil d’approbation."
     },
     "ops": {
       "title": "Console des opérations",

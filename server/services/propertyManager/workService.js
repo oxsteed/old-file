@@ -73,6 +73,14 @@ async function requestApproval(businessId, requestId, user, role, body) {
     const { request: r } = await requestAccess(db, businessId, requestId, user, role, { lock: true, adminOnly: true });
     if (!r.property_id) fail(409, 'request_needs_property');
     if (r.approval_status === 'pending') fail(409, 'approval_pending');
+    // G7R-A2 (D-2182): a closed request takes no new approval request, and
+    // a declined approval is never overwritten by a re-request (a
+    // within-threshold re-request used to approve it silently). The
+    // decline clears only when the property, unit, estimate or selected
+    // quote changes, which resets the approval to not_required.
+    if (['completed', 'cancelled', 'rejected'].includes(r.status)) fail(409, 'request_closed');
+    if (r.duplicate_of_id) fail(409, 'duplicate_request');
+    if (r.approval_status === 'declined') fail(409, 'owner_approval_declined');
     const p = await property(db, businessId, r.property_id);
     const ownerUserId = p.owner_user_id || (await ownerOf(db, businessId)).user_id;
     // D-498: an owner requesting approval of their own spend self-approves;
@@ -206,8 +214,21 @@ async function selectQuote(businessId, quoteId, user) {
     if (r.duplicate_of_id) fail(409, 'duplicate_request');
     const { rows: [openWo] } = await db.query(`SELECT id, status FROM property_work_orders WHERE request_id=$1 AND status IN ('issued','completed') LIMIT 1`, [q.request_id]);
     if (openWo) fail(409, 'work_order_open');
+    // G7R-A2 (D-2182): an approval covers the quote/estimate it was asked
+    // for. Selecting a different quote, or one whose amount differs from
+    // the approved amount, resets a decided or pending approval.
+    const { rows: [prevSel] } = await db.query(`SELECT id, amount_cents FROM property_work_quotes WHERE request_id=$1 AND status='selected' LIMIT 1`, [q.request_id]);
+    const quoteChanged = !prevSel || String(prevSel.id) !== String(q.id);
+    const approvedCents = r.approval_amount_cents == null ? null : Number(r.approval_amount_cents);
+    const resetApproval = ['approved', 'declined', 'pending'].includes(r.approval_status) && quoteChanged
+      && (Boolean(prevSel) || approvedCents == null || approvedCents !== Number(q.amount_cents));
     await db.query(`UPDATE property_work_quotes SET status=CASE WHEN id=$2 THEN 'selected' ELSE 'rejected' END WHERE request_id=$1`, [q.request_id, q.id]);
     await db.query('UPDATE property_maintenance_requests SET estimated_cost=$2::numeric/100, updated_at=NOW() WHERE id=$1', [q.request_id, q.amount_cents]);
+    if (resetApproval) {
+      await db.query(`UPDATE property_maintenance_requests SET approval_status='not_required', approval_amount_cents=NULL, approval_decided_by=NULL, approval_decided_at=NULL, updated_at=NOW() WHERE id=$1`, [q.request_id]);
+      await event(db, q.request_id, user, 'approval_reset', null, { reason: 'quote_reselected', previous_status: r.approval_status, previous_amount_cents: approvedCents, quote_id: q.id, amount_cents: q.amount_cents });
+      r.approval_status = 'not_required';
+    }
     await event(db, q.request_id, user, 'quote_selected', null, { quote_id: q.id, amount_cents: q.amount_cents });
     const p = r?.property_id ? await property(db, businessId, r.property_id) : null;
     const threshold = p?.approval_threshold_cents ?? null;

@@ -52112,7 +52112,8 @@
       "no_pickup_code": "This order has no pickup code.",
       "pickup_code_already_verified": "Pickup code already verified.",
       "handoff_required": "Hand off your open tickets before ending your shift.",
-      "teammate_not_on_shift": "That teammate is not on shift at this store."
+      "teammate_not_on_shift": "That teammate is not on shift at this store.",
+      "approval_threshold_owner_only": "Only the business owner can change the approval threshold."
     },
     "launch": {
       "title": "Launch status",
@@ -53230,7 +53231,8 @@
       "reinstateAssignments": "Reinstate assignments",
       "revokedAssignments": "Ended {count} assignments.",
       "noKeysToRecover": "No keys to recover.",
-      "cancelTurnover": "Cancel turnover"
+      "cancelTurnover": "Cancel turnover",
+      "approvalThresholdOwnerOnly": "Only the business owner can change the approval threshold."
     },
     "ops": {
       "title": "Operations console",

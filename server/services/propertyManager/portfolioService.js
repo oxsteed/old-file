@@ -7,6 +7,7 @@ const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, isoDate, notify, ownerOf } = require('../businessOwner/common');
 const { canReadBusinessFinance } = require('../../utils/businessOwnership');
 const { csvCell: sharedCsvCell } = require('../../utils/csv');
+const { deliverOccupantNotice } = require('../../utils/propertyOccupantNotice');
 const { ACTIVE_ASSIGNMENT, cents, oneOf, property, propertyAccess } = require('./access');
 
 const TYPES = ['single_family', 'multi_family', 'condo', 'commercial', 'mixed_use', 'other'];
@@ -49,6 +50,25 @@ async function assertOwnerOnlyOwnerChange(db, businessId, actor, role) {
     if (biz && String(biz.user_id) === String(actor)) return;
   }
   fail(403, 'owner_user_id_owner_only');
+}
+
+// G7R-A1 (D-2181): the approval threshold is the spend gate itself, so
+// only the business owner may change it. A manager who cannot appoint
+// the approver could otherwise raise the threshold and approve any spend
+// without the owner. Same owner test as assertOwnerOnlyOwnerChange.
+async function assertOwnerOnlyThresholdChange(db, businessId, actor, role) {
+  if (role === 'owner') return;
+  if (actor) {
+    const { rows: [biz] } = await db.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
+    if (biz && String(biz.user_id) === String(actor)) return;
+  }
+  fail(403, 'approval_threshold_owner_only');
+}
+async function isBusinessOwner(db, businessId, actor, role) {
+  if (role === 'owner') return true;
+  if (!actor) return false;
+  const { rows: [biz] } = await db.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
+  return Boolean(biz && String(biz.user_id) === String(actor));
 }
 
 // 301 portfolio dashboard (admins see all; assigned staff see their properties)
@@ -96,6 +116,12 @@ function profileFields(body, partial) {
 async function createProperty(businessId, user, body, role = null) {
   const f = profileFields(body || {}, false);
   if (f.owner_user_id) await assertOwnerOnlyOwnerChange(pool, businessId, user, role);
+  // G7R-A1 (D-2181): a manager creating a property may leave the
+  // threshold at its $0 default, but setting any other value is an
+  // owner decision, like naming the approver.
+  if ('approval_threshold_cents' in f && Number(f.approval_threshold_cents) !== 0) {
+    await assertOwnerOnlyThresholdChange(pool, businessId, user, role);
+  }
   // D-1850: the free balance edit is gone (updateProperty can no longer
   // set reserve_balance_cents), but creating a property may still carry an
   // initial balance: it is recorded as one opening contribution with
@@ -128,8 +154,22 @@ async function updateProperty(businessId, propertyId, body, actor = null, role =
     await assertOwnerOnlyOwnerChange(pool, businessId, actor, role);
   }
   if (f.owner_user_id) { const { rows } = await pool.query('SELECT 1 FROM users WHERE id=$1', [f.owner_user_id]); if (!rows.length) invalid('owner_user_id'); }
-  const { rows: [p] } = await pool.query(`UPDATE properties SET ${keys.map((k, i) => `${k}=$${i + 3}`).join(',')}, updated_at=NOW() WHERE id=$1 AND business_id=$2 RETURNING *`, [propertyId, businessId, ...keys.map(k => f[k])]);
-  return p;
+  // G7R-A1 (D-2181): changing the threshold is owner-only. Resending the
+  // stored value is not a change, so a manager saving the profile form
+  // unchanged still succeeds. Missing actor fails closed.
+  const thresholdChanged = 'approval_threshold_cents' in f
+    && Number(f.approval_threshold_cents) !== Number(current.approval_threshold_cents ?? 0);
+  if (thresholdChanged) await assertOwnerOnlyThresholdChange(pool, businessId, actor, role);
+  return withTransaction(pool, async db => {
+    const { rows: [p] } = await db.query(`UPDATE properties SET ${keys.map((k, i) => `${k}=$${i + 3}`).join(',')}, updated_at=NOW() WHERE id=$1 AND business_id=$2 RETURNING *`, [propertyId, businessId, ...keys.map(k => f[k])]);
+    if (thresholdChanged) {
+      // Audit the gate change in the same transaction as the change.
+      await db.query(`INSERT INTO business_audit_log(business_id, actor_user_id, actor_role, action, target_type, target_id, before_state, after_state)
+        VALUES($1,$2,$3,'property.approval_threshold.changed','property',$4,$5,$6)`,
+        [businessId, actor, role, String(propertyId), JSON.stringify({ approval_threshold_cents: current.approval_threshold_cents }), JSON.stringify({ approval_threshold_cents: p.approval_threshold_cents })]);
+    }
+    return p;
+  });
 }
 // 302-305 profile with units, common areas, history
 async function profile(businessId, propertyId, user, role, query = {}) {
@@ -176,7 +216,10 @@ async function profile(businessId, propertyId, user, role, query = {}) {
   // approval threshold and the approver id to any assigned staff.
   // Finance fields need finance read; the approver id is admin-only.
   const visibleProperty = { ...(canReadFinance ? p : stripFinance(p)), ...(admin ? {} : { owner_user_id: null }) };
-  return { property: visibleProperty, can_manage: admin, my_roles: roles, units: visibleUnits, common_areas: areas.rows, assignments: admin ? assignments.rows : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user), history, history_total: historyTotal.rows[0].n, history_limit: historyLimit, history_offset: historyOffset };
+  // G7R-A1 (D-2181): the console shows the threshold field editable only
+  // to the business owner; the server guard above is authoritative.
+  const canSetApprovalThreshold = admin ? await isBusinessOwner(pool, businessId, user, role) : false;
+  return { property: visibleProperty, can_manage: admin, can_set_approval_threshold: canSetApprovalThreshold, my_roles: roles, units: visibleUnits, common_areas: areas.rows, assignments: admin ? assignments.rows : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user), history, history_total: historyTotal.rows[0].n, history_limit: historyLimit, history_offset: historyOffset };
 }
 async function archive(businessId, propertyId, user, body) {
   const reason = text(body?.reason, 500, { required: false });
@@ -447,25 +490,79 @@ async function handoverExport(businessId, propertyId, { canReadFinance = false, 
 // 347 reassignment: end current managers, add the new one, tell both
 async function reassign(businessId, propertyId, actor, body) {
   const to = uuid(body?.to_user_id, 'to_user_id');
-  const p = await property(pool, businessId, propertyId);
-  // B-2: an invited manager survives no reassign; ending the row also
-  // expires the pending member invite behind it (endAssignment, B-5).
-  const { rows: prev } = await pool.query(`SELECT a.id, a.user_id, a.status FROM property_staff_assignments a WHERE a.property_id=$1 AND a.business_id=$2 AND a.role='manager' AND a.status IN ('active','invited')`, [p.id, businessId]);
-  const created = await assign(businessId, propertyId, actor, { role: 'manager', user_id: to }).catch(e => { if (e.code === 'already_assigned') return null; throw e; });
-  for (const a of prev.filter(x => String(x.user_id) !== to)) {
-    await endAssignment(businessId, a.id, actor, 'reassigned');
+  // B-16 (D-2187): the whole reassign is one transaction under a lock on
+  // the property, so a failure never leaves the property manager-less.
+  // A target who already holds another live role on the property is
+  // upgraded to manager instead of being refused as already_assigned
+  // (which used to be swallowed while the previous managers were ended).
+  const { p, created, ended, occupantsBusiness } = await withTransaction(pool, async db => {
+    const p = await property(db, businessId, propertyId, { lock: true });
+    if (p.status !== 'active') fail(409, 'property_archived');
+    const { rows: member } = await db.query(`SELECT 1 FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'
+      AND (access_valid_until IS NULL OR access_valid_until > NOW()) AND (expires_at IS NULL OR expires_at > NOW())`, [businessId, to]);
+    const { rows: [biz] } = await db.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
+    if (!member.length && !(biz && String(biz.user_id) === String(to))) fail(409, 'not_a_team_member');
+    // B-2: an invited manager survives no reassign; ending the row also
+    // expires the pending member invite behind it (endAssignment, B-5).
+    const { rows: prev } = await db.query(`SELECT a.id, a.user_id, a.status FROM property_staff_assignments a WHERE a.property_id=$1 AND a.business_id=$2 AND a.role='manager' AND a.status IN ('active','invited') FOR UPDATE`, [p.id, businessId]);
+    const { rows: targetRows } = await db.query(`SELECT a.id, a.role, a.status FROM property_staff_assignments a WHERE a.property_id=$1 AND a.business_id=$2 AND a.user_id=$3 AND a.status IN ('active','invited') AND (a.ends_at IS NULL OR a.ends_at > NOW()) FOR UPDATE`, [p.id, businessId, to]);
+    let created = targetRows.find(a => a.role === 'manager' && a.status === 'active') || null;
+    if (!created) {
+      const upgrade = targetRows.find(a => a.role !== 'manager' && a.role !== 'unit_contact');
+      if (upgrade) {
+        ({ rows: [created] } = await db.query(`UPDATE property_staff_assignments SET role='manager', status='active', ends_at=NULL WHERE id=$1 RETURNING *`, [upgrade.id]));
+      } else {
+        ({ rows: [created] } = await db.query(`INSERT INTO property_staff_assignments(business_id, property_id, user_id, role, starts_at, assigned_by)
+          VALUES($1,$2,$3,'manager',NOW(),$4) RETURNING *`, [businessId, p.id, to, actor]));
+      }
+    }
+    const toEnd = prev.filter(x => String(x.user_id) !== String(to));
+    for (const a of toEnd) {
+      await db.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$2, end_reason='reassigned' WHERE id=$1`, [a.id, actor]);
+    }
+    await expireInvitesForEnded(db, businessId, (await db.query(`SELECT invite_email, user_id FROM property_staff_assignments WHERE id = ANY($1::uuid[])`, [toEnd.map(a => a.id)])).rows);
+    return { p, created, ended: toEnd, occupantsBusiness: businessId };
+  });
+  if (created?.user_id && !ended.some(a => String(a.user_id) === String(to))) {
+    await notify(to, 'property_assigned', { property: p.label }, `property_assigned:${created.id}`, url(businessId));
+  }
+  for (const a of ended) {
     if (a.user_id) await notify(a.user_id, 'property_manager_changed', { property: p.label }, `property_manager_changed:${a.id}`, url(businessId));
   }
-  return { assignment: created, ended: prev.filter(x => String(x.user_id) !== to).length, handover: await handoverExport(businessId, propertyId, { userId: actor }) };
+  // B-4 (D-2186): occupants hear that their contact changed.
+  const occupants = ended.length ? await noticeOccupantsOf(pool, occupantsBusiness, p.id, p.label, `reassign:${created?.id || Date.now()}`) : { notified: 0 };
+  return { assignment: created, ended: ended.length, occupants_notified: occupants.notified, handover: await handoverExport(businessId, propertyId, { userId: actor }) };
 }
-// 349 tell occupants (requesters with accounts) who to contact now
+// 349 tell occupants (requesters) who to contact now. B-4 (D-2186):
+// account holders get the in-app notice and account-less occupants are
+// reached through their stored contact (email/SMS via
+// deliverOccupantNotice). One notice per occupant, keyed by account or
+// contact, for requests from the last 12 months. Delivery is best
+// effort and never fails the manager action that triggered it.
+async function noticeOccupantsOf(db, businessId, propertyId, label, stamp) {
+  const { rows } = await db.query(`SELECT DISTINCT ON (COALESCE(requester_id::text, LOWER(NULLIF(contact_email,'')), NULLIF(contact_phone,'')))
+      id, requester_id, contact_email, contact_phone, template_intake, title, property_label
+    FROM property_maintenance_requests WHERE property_id=$1 AND created_at > NOW() - INTERVAL '12 months'
+      AND (requester_id IS NOT NULL OR NULLIF(contact_email,'') IS NOT NULL OR NULLIF(contact_phone,'') IS NOT NULL)
+      AND (requester_id IS NULL OR requester_id NOT IN (SELECT user_id FROM businesses WHERE id=$2 UNION SELECT member_id FROM business_members WHERE business_id=$2 AND member_id IS NOT NULL))
+    ORDER BY COALESCE(requester_id::text, LOWER(NULLIF(contact_email,'')), NULLIF(contact_phone,'')), created_at DESC`, [propertyId, businessId]);
+  let notified = 0;
+  for (const r of rows) {
+    try {
+      const out = await deliverOccupantNotice({ ...r, property_label: r.property_label || label }, {
+        type: 'property_contact_updated', data: { property: label },
+        actionUrl: `/business/${businessId}/maintenance-request`,
+        idempotencyKey: `property_contact_updated:${propertyId}:${r.requester_id || r.contact_email || r.contact_phone}:${stamp}`,
+      });
+      if (out?.notified) notified += 1;
+    } catch (err) { logger.warn('[property] occupant contact notice failed', { propertyId, error: err.message }); }
+  }
+  return { notified, occupants: rows.length };
+}
 async function notifyOccupants(businessId, propertyId, actor) {
   const p = await property(pool, businessId, propertyId);
-  const { rows } = await pool.query(`SELECT DISTINCT requester_id FROM property_maintenance_requests WHERE property_id=$1 AND requester_id IS NOT NULL AND created_at > NOW() - INTERVAL '12 months'
-      AND requester_id NOT IN (SELECT user_id FROM businesses WHERE id=$2 UNION SELECT member_id FROM business_members WHERE business_id=$2 AND member_id IS NOT NULL)`, [p.id, businessId]);
-  const stamp = Date.now();
-  for (const r of rows) await notify(r.requester_id, 'property_contact_updated', { property: p.label }, `property_contact_updated:${p.id}:${r.requester_id}:${stamp}`, `/business/${businessId}/maintenance-request`);
-  return { notified: rows.length };
+  const out = await noticeOccupantsOf(pool, businessId, p.id, p.label, Date.now());
+  return { notified: out.notified, occupants: out.occupants };
 }
 // 347 property transfer between businesses (D-1849, D-1817): the caller
 // must own BOTH businesses; the property moves with its units, requests,
@@ -562,7 +659,10 @@ async function transferProperty(businessId, propertyId, actor, body) {
   for (const [target, direction] of [[out.from_owner_id, 'out'], [out.to_owner_id, 'in']]) {
     await notify(target, 'property_transferred', { property: out.property_label, direction, jobs_carried: out.jobs_carried.length, handover_note: out.handover_note }, `property_transferred:${out.property_id}:${direction}:${out.to_business_id}`, url(out.to_business_id));
   }
-  return { ...out, handover: await handoverExport(toBusinessId, propertyId, { canReadFinance: true }) }; // actor owns both businesses
+  // B-4 (D-2186): occupants of the moved property are told their contact
+  // changed, including account-less occupants reached by stored contact.
+  const occupants = await noticeOccupantsOf(pool, toBusinessId, out.property_id, out.property_label, `transfer:${toBusinessId}`);
+  return { ...out, occupants_notified: occupants.notified, handover: await handoverExport(toBusinessId, propertyId, { canReadFinance: true }) }; // actor owns both businesses
 }
 // 346 portfolio handover export (G6-13): the whole portfolio as JSON, or
 // CSV by section. JSON reuses handoverExport per property so the bundle

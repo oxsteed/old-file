@@ -1879,8 +1879,15 @@ exports.dispatchBookingRequest = async (req, res) => {
       end: booking.requested_end_time,
       requestOnly: booking.availability_mode === 'request_only',
       excludeAppointmentId: booking.business_appointment_id || booking.appointment_id || null,
-    }).catch(() => ({ ok: true }));
-    if (slotCheck.ok === false && slotCheck.code === 'slot_conflict' && !overrideConflict) {
+    }).catch((err) => ({ ok: false, code: 'slot_check_failed', error: err?.message }));
+    // C-3 (D-2185): the conflict guard fails closed. A guard error used
+    // to dispatch silently; now it refuses with 503 unless the manager
+    // records an explicit override. helper_unavailable blocks like
+    // slot_conflict.
+    if (slotCheck.ok === false && slotCheck.code === 'slot_check_failed' && !overrideConflict) {
+      return sendError(res, 503, 'Could not check the member schedule. Try again, or dispatch with an explicit override.', 'schedule_check_unavailable');
+    }
+    if (slotCheck.ok === false && ['slot_conflict', 'helper_unavailable'].includes(slotCheck.code) && !overrideConflict) {
       return sendError(res, 409, 'Member already has work overlapping this booking', 'schedule_conflict');
     }
 
@@ -1912,7 +1919,7 @@ exports.dispatchBookingRequest = async (req, res) => {
     if (overrideTimeOff && fit?.time_off) {
       await logBookingAudit(bookingId, 'dispatch_time_off_override', actorId, 'helper', 'pending', 'pending');
     }
-    if (overrideConflict && slotCheck.ok === false && slotCheck.code === 'slot_conflict') {
+    if (overrideConflict && slotCheck.ok === false && ['slot_conflict', 'helper_unavailable', 'slot_check_failed'].includes(slotCheck.code)) {
       await logBookingAudit(bookingId, 'dispatch_conflict_override', actorId, 'helper', 'pending', 'pending');
     }
     try {

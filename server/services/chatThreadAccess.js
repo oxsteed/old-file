@@ -8,6 +8,7 @@
 const pool = require('../db');
 const guestProfileVerify = require('./guestProfileChatVerification');
 const memberScope = require('./businessMemberScope');
+const { businessHelperPartySql } = memberScope;
 
 async function assertConversationParticipant(userId, conversationId, { writable = false } = {}) {
   if (!userId || !conversationId) return null;
@@ -16,7 +17,7 @@ async function assertConversationParticipant(userId, conversationId, { writable 
             c.status, c.archived_at
        FROM conversations c
       WHERE c.id = $1 AND (
-        c.customer_id = $2 OR c.helper_id = $2
+        c.customer_id = $2 OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: writable ? 'reply' : 'view' })}
         OR (c.business_id IS NOT NULL AND EXISTS (
           SELECT 1 FROM businesses b
            WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
