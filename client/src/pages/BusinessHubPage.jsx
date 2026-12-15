@@ -2420,17 +2420,19 @@ function BusinessHubInner() {
                     bookings.manage see pending business requests here
                     instead of only on the helper-only calendar; without
                     the code the panel (and the requests) stay hidden. */}
-                {hasPermission('bookings.manage') && (
-                  <div className="bh-calendar-panel">
-                    <div className="mb-4">
-                      <h3 className="text-lg font-semibold">{t('businessHub.rooms.bookingRequestsTitle')}</h3>
-                      <p className="bh-calendar-panel-description">
-                        {t('businessHub.rooms.bookingRequestsDescription')}
-                      </p>
-                    </div>
-                    <BookingRequestsPanel compact={false} />
+                {/* G6R-N3: the panel is own-scoped server-side, so a
+                    dispatched member without bookings.manage still
+                    reaches their accept/decline leg; it hides itself
+                    when they have no requests of their own. */}
+                <div className="bh-calendar-panel">
+                  <div className="mb-4">
+                    <h3 className="text-lg font-semibold">{t('businessHub.rooms.bookingRequestsTitle')}</h3>
+                    <p className="bh-calendar-panel-description">
+                      {t('businessHub.rooms.bookingRequestsDescription')}
+                    </p>
                   </div>
-                )}
+                  <BookingRequestsPanel compact={false} hideWhenEmpty={!hasPermission('bookings.manage')} />
+                </div>
 
                 <div className="bh-calendar-panel">
                   <div className="mb-4">

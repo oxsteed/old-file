@@ -161,6 +161,12 @@ function Board({ businessId, onOpen }) {
             {r.requested_date}{r.requested_start_time ? ` ${String(r.requested_start_time).slice(0, 5)}` : ''} · {r.service_name} · {r.customer_name || p.common('none')}
             {r.is_mine && r.dispatch_status === 'pending' && <span className="g56-badge">{p.tr('dispatchedToYou')}</span>}
             <div className="g56-row">
+              {/* G6R-N3: the dispatched member accepts or declines
+                  their own dispatch here; no bookings.manage needed. */}
+              {r.is_mine && r.dispatch_status === 'pending' && <>
+                <button type="button" disabled={p.busy} onClick={() => p.send('post', `/bookings/${r.id}/accept`, {})} data-track="ui.9ab3b7b94b.17">{p.tr('acceptDispatch')}</button>
+                <button type="button" disabled={p.busy} onClick={() => p.send('post', `/bookings/${r.id}/decline`, {})} data-track="ui.9ab3b7b94b.18">{p.tr('declineDispatch')}</button>
+              </>}
               <button type="button" onClick={() => navigate(`/business/${businessId}/workspace/calendar`)} data-track="ui.9ab3b7b94b.14">{p.tr('openQueue')}</button>
             </div>
           </li>))}</ul>)}

@@ -322,6 +322,62 @@ async function householdBookingAccess(pool, booking, userId) {
   return null;
 }
 
+// HD-01 (D-38): a view_calendar-only delegate reads the shared
+// appointment calendar and nothing else: no street address, no
+// recipient name, no helper identity, no prep/task state. Detail
+// requires a working scope (book, schedule, prepare, coordinate, or
+// manage_addresses); view_records alone does not unlock addresses.
+const CALENDAR_DETAIL_SCOPES = ['book', 'schedule', 'prepare', 'coordinate', 'manage_addresses'];
+function delegateHasCalendarDetail(delegation) {
+  return CALENDAR_DETAIL_SCOPES.some((scope) => hasScope(delegation, scope));
+}
+function calendarVisitShape(row, access) {
+  const detail = !access || access.role !== 'delegate' || delegateHasCalendarDetail(access.delegation);
+  const bookedByDelegate = Boolean(row.booked_by_user_id && String(row.booked_by_user_id) !== String(row.customer_id));
+  if (!detail) {
+    return {
+      bookingId: row.id,
+      serviceName: row.service_name,
+      status: row.status,
+      requestedDate: row.requested_date,
+      requestedStartTime: row.requested_start_time,
+      requestedEndTime: row.requested_end_time,
+      serviceLocation: null,
+      helperId: null,
+      recipientName: null,
+      ownershipLabel: null,
+      bookedByDelegate: false,
+      prepId: null,
+      checklistDone: 0,
+      checklistTotal: 0,
+      readinessConfirmedAt: null,
+      assignedDelegateUserId: null,
+      calendarOnly: true,
+    };
+  }
+  return {
+    bookingId: row.id,
+    serviceName: row.service_name,
+    status: row.status,
+    requestedDate: row.requested_date,
+    requestedStartTime: row.requested_start_time,
+    requestedEndTime: row.requested_end_time,
+    serviceLocation: row.service_location,
+    helperId: row.helper_id,
+    recipientName: row.recipient_name,
+    ownershipLabel: row.recipient_name
+      ? `Visit for ${row.recipient_name}${bookedByDelegate ? ' \u00b7 booked by a household delegate' : ''}`
+      : (bookedByDelegate ? 'Booked by a household delegate' : null),
+    bookedByDelegate,
+    prepId: row.prep_id,
+    checklistDone: Array.isArray(row.checklist) ? row.checklist.filter((c) => c.done).length : 0,
+    checklistTotal: Array.isArray(row.checklist) ? row.checklist.length : 0,
+    readinessConfirmedAt: row.readiness_confirmed_at,
+    assignedDelegateUserId: row.assigned_delegate_user_id,
+    calendarOnly: false,
+  };
+}
+
 module.exports = {
   DELEGATION_TTL_MS,
   EXPIRY_SOON_MS,
@@ -342,4 +398,6 @@ module.exports = {
   notifyHousehold,
   householdBookingAccess,
   sendDelegationExpiryReminders,
+  delegateHasCalendarDetail,
+  calendarVisitShape,
 };

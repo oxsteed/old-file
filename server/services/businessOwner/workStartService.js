@@ -6,7 +6,7 @@ const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const permissions = require('../permissionsService');
 const { fail, invalid, text, int, notify } = require('./common');
-const { ACTIVE_MEMBER, STAFF_SQL, workedAppointment, routeTarget, fitFor, tz } = require('./teamCommon');
+const { ACTIVE_MEMBER, STAFF_SQL, workedAppointment, routeTarget, fitFor, tz, linkedLiveBookings, assertVisitPayeeMove, coMovePendingBookingProvider } = require('./teamCommon');
 const policies = require('./policyService');
 
 // Codes a member can never ask for (owner-held or money-moving).
@@ -149,6 +149,14 @@ async function requestPermission(businessId, userId, ctx, body) {
   if (ctx.permissions?.has?.(code)) fail(409, 'permission_already_held');
   const m = await membership(pool, businessId, userId);
   if (!m) fail(409, 'permission_not_requestable');
+  // G6R-N4: an explicit deny override is the owner's decision; the
+  // request path must not become a way around it. accessCheck already
+  // reports can_request=false for denied_by_owner; enforce it here.
+  const { rows: [deny] } = await pool.query(
+    `SELECT 1 FROM membership_permission_overrides o JOIN team_permissions p ON p.id=o.permission_id
+      WHERE o.membership_id=$1 AND p.code=$2 AND o.effect='deny'
+        AND (o.expires_at IS NULL OR o.expires_at > NOW())`, [m.id, code]);
+  if (deny) fail(409, 'permission_denied_by_owner');
   let row;
   try {
     ({ rows: [row] } = await pool.query(`INSERT INTO business_permission_requests(business_id, membership_id, requester_id, permission_code, reason, context_path, duration_days)
@@ -156,6 +164,15 @@ async function requestPermission(businessId, userId, ctx, body) {
   } catch (e) { if (e.code === '23505') fail(409, 'permission_request_pending'); throw e; }
   const { rows: [b] } = await pool.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
   await notify(b.user_id, 'business_permission_requested', { businessId }, `perm-req:${row.id}`, consoleUrl(businessId));
+  // G6R-N4: managers who can decide hear about it too, not only owner.
+  const { rows: managers } = await pool.query(
+    `SELECT member_id FROM business_members WHERE business_id=$1 AND role='manager' AND ${ACTIVE_MEMBER}`,
+    [businessId]);
+  for (const mgr of managers) {
+    if (String(mgr.member_id) !== String(b.user_id)) {
+      await notify(mgr.member_id, 'business_permission_requested', { businessId }, `perm-req:${row.id}:${mgr.member_id}`, consoleUrl(businessId));
+    }
+  }
   return row;
 }
 async function myPermissionRequests(businessId, userId) {
@@ -180,6 +197,17 @@ async function decidePermission(businessId, actorId, ctx, requestId, body) {
     if (String(r.requester_id) === String(actorId)) fail(403, 'self_review');
     // A non-owner approver can only hand out codes they hold themselves.
     if (body.decision === 'approve' && ctx.role !== 'owner' && !ctx.permissions?.has?.(r.permission_code)) fail(403, 'cannot_grant_unheld');
+    // G6R-N4: NEVER_REQUEST codes stay ungrantable through this path
+    // even if a request row somehow exists, and flipping an explicit
+    // deny override to allow is the owner's call alone.
+    if (body.decision === 'approve' && NEVER_REQUEST.has(r.permission_code)) fail(409, 'permission_not_requestable');
+    if (body.decision === 'approve' && ctx.role !== 'owner') {
+      const { rows: [deny] } = await db.query(
+        `SELECT 1 FROM membership_permission_overrides o JOIN team_permissions p ON p.id=o.permission_id
+          WHERE o.membership_id=$1 AND p.code=$2 AND o.effect='deny'
+            AND (o.expires_at IS NULL OR o.expires_at > NOW())`, [r.membership_id, r.permission_code]);
+      if (deny) fail(403, 'deny_override_owner_only');
+    }
     const { rows: [m] } = await db.query(`SELECT id FROM business_members WHERE id=$1 AND ${ACTIVE_MEMBER}`, [r.membership_id]);
     if (!m && body.decision === 'approve') fail(409, 'target_not_active');
     if (body.decision === 'approve') {
@@ -232,11 +260,43 @@ async function claim(businessId, userId, ctx, appointmentId) {
     if (!fit.qualified) fail(409, 'not_qualified');
     if (fit.conflict) fail(409, 'schedule_conflict');
     if (fit.time_off) fail(409, 'on_time_off');
+    // G6R-N2 (D-2180): claiming a visit linked to someone else's live
+    // booking would split worker from payee; a pending unassigned
+    // booking co-moves to the claimer.
+    const linked = await assertVisitPayeeMove(db, { businessId, appointmentId: a.id, toUserId: userId });
+    await coMovePendingBookingProvider(db, linked, userId);
     const { rows: [row] } = await db.query("UPDATE business_appointments SET staff_id=$2, dispatch_status='confirmed', dispatch_responded_at=NOW(), updated_at=NOW() WHERE id=$1 RETURNING *", [a.id, userId]);
     await db.query("INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source) VALUES($1,$2,NULL,$3,$3,'claim')", [a.id, businessId, userId]);
     return row;
   }, 'business_work_claim');
 }
+
+// G6R-N2 (D-2180): leaving a visit (release or dispatch decline)
+// returns a pending linked booking to the queue with no provider,
+// mirroring returnDispatchToQueue. An accepted booking, or one whose
+// provider is a third person, blocks: transfer the booking first.
+async function assertVisitLeavePayee(db, businessId, appointmentId, userId) {
+  const linked = await linkedLiveBookings(db, businessId, appointmentId);
+  for (const booking of linked) {
+    if (!booking.helper_id) continue;
+    if (String(booking.helper_id) === String(userId) && booking.status !== 'accepted') continue;
+    fail(409, 'booking_transfer_required',
+      'This visit is linked to a booking whose provider is someone else. Transfer the booking first so the customer pays the person who does the work.');
+  }
+  return linked;
+}
+async function coClearPendingBookingProvider(db, linked, userId) {
+  for (const booking of linked) {
+    if (booking.helper_id && String(booking.helper_id) === String(userId) && booking.status !== 'accepted') {
+      await db.query(
+        `UPDATE booking_requests
+            SET helper_id=NULL, dispatch_status=NULL, dispatched_at=NULL, updated_at=CURRENT_TIMESTAMP
+          WHERE id=$1 AND helper_id=$2 AND status IN ('pending','counter_proposed')`,
+        [booking.id, userId]);
+    }
+  }
+}
+
 const RELEASE_MIN_HOURS = 24;
 async function release(businessId, userId, appointmentId, body) {
   const reason = text(body?.reason, 300, { required: false });
@@ -245,6 +305,8 @@ async function release(businessId, userId, appointmentId, body) {
     if (!assignee) fail(404, 'not_found');
     if (!['pending', 'confirmed'].includes(appt.status)) fail(409, 'invalid_status_transition');
     if (new Date(appt.start_time) - Date.now() < RELEASE_MIN_HOURS * 36e5) fail(409, 'release_too_late');
+    const linked = await assertVisitLeavePayee(db, businessId, appt.id, userId);
+    await coClearPendingBookingProvider(db, linked, userId);
     const { rows: [r] } = await db.query('UPDATE business_appointments SET staff_id=NULL, dispatch_status=NULL, dispatch_responded_at=NULL, updated_at=NOW() WHERE id=$1 RETURNING *', [appt.id]);
     await db.query("INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source,reason) VALUES($1,$2,$3,NULL,$3,'release',$4)", [appt.id, businessId, userId, reason]);
     return r;
@@ -300,6 +362,8 @@ async function respondDispatch(businessId, userId, appointmentId, body) {
     // self-claimed assignee must use release, which enforces the 24h
     // floor; declining here would bypass it minutes before start.
     if (appt.dispatch_status !== 'pending') fail(409, 'invalid_transition');
+    const linked = await assertVisitLeavePayee(db, businessId, appt.id, userId);
+    await coClearPendingBookingProvider(db, linked, userId);
     const { rows: [r] } = await db.query("UPDATE business_appointments SET staff_id=NULL, dispatch_status=NULL, dispatch_responded_at=NOW(), dispatch_note=$2, updated_at=NOW() WHERE id=$1 RETURNING *", [appt.id, note]);
     await db.query("INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source,reason) VALUES($1,$2,$3,NULL,$3,'decline',$4)", [appt.id, businessId, userId, note]);
     return { ...r, declined: true };

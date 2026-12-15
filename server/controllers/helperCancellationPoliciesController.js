@@ -388,6 +388,11 @@ exports.getPolicyHistory = async (req, res, next) => {
  */
 exports.getOxsteadDefaultPolicy = async (req, res, next) => {
   try {
+    // D-2178: the cap is per currency; ?currency=JPY returns that
+    // currency's cap in its minor units. No currency keeps the legacy
+    // USD-shaped response for existing callers.
+    const { feeCapMinorForCurrency, FEE_CAP_MINOR_BY_CURRENCY } = require('../services/cancellationFeeSchedule');
+    const currency = req.query && req.query.currency ? String(req.query.currency).toUpperCase() : null;
     res.json({
       success: true,
       data: {
@@ -400,14 +405,16 @@ exports.getOxsteadDefaultPolicy = async (req, res, next) => {
           },
           '24h_to_3_days_before': {
             percentage: 50,
-            description: 'Between 24 hours and 3 days: 50% of fee cap (max $100)'
+            description: 'Between 24 hours and 3 days: 50% of the per-currency fee cap'
           },
           less_than_24h: {
             percentage: 100,
-            description: 'Less than 24 hours before: 100% of fee cap (max $100)'
+            description: 'Less than 24 hours before: 100% of the per-currency fee cap'
           }
         },
-        fee_cap_cents: 10000, // $100
+        fee_cap_cents: feeCapMinorForCurrency(currency),
+        fee_cap_currency: currency,
+        fee_cap_by_currency: FEE_CAP_MINOR_BY_CURRENCY,
         fee_cap_percent: 10, // 10% of job amount
         helper_receives: 'Fee minus platform fee (7.1%) and Stripe processing (~2.2%)',
         customer_impact: 'Cancellation fee protects you from last-minute flakiness'

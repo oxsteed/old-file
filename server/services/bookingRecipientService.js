@@ -79,6 +79,9 @@ async function resolveParty(booking, { userId = null, token = null } = {}) {
     return { role: 'site_contact', via: 'account', userId: uid };
   }
   if (token && isTokenShape(token)) {
+    // RS-01: a voided/declined/expired/refunded sponsorship token
+    // resolves to nobody, matching the account path below. The link
+    // reveals no service, date, or amount once it is revoked.
     if (booking.recipient_token && String(booking.recipient_token) === token) {
       return { role: 'recipient', via: 'token', userId: uid, token };
     }
@@ -87,7 +90,8 @@ async function resolveParty(booking, { userId = null, token = null } = {}) {
     }
     const { rows } = await pool.query(
       `SELECT id, sponsor_user_id FROM booking_sponsorships
-        WHERE invite_token = $1 AND booking_id = $2 LIMIT 1`,
+        WHERE invite_token = $1 AND booking_id = $2
+          AND status IN ('invited', 'accepted', 'paid') LIMIT 1`,
       [token, booking.id]
     );
     if (rows.length) {

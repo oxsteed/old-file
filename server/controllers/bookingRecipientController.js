@@ -219,7 +219,7 @@ async function loadAccountBooking(req, res, allowedRoles) {
 }
 
 /** Token endpoint: load the booking by its status/invite token. */
-async function loadTokenBooking(req, res, allowedRoles) {
+async function loadTokenBooking(req, res, allowedRoles, opts = {}) {
   const token = String(req.params.token || '');
   if (!recipientSvc.isTokenShape(token)) {
     sendError(res, 404, 'Booking status link not found');
@@ -237,12 +237,34 @@ async function loadTokenBooking(req, res, allowedRoles) {
   if (!booking || !party) {
     // A sponsorship invite token lives on its own row, not on the booking.
     const { rows: sponsorRows } = await pool.query(
-      `SELECT b.* FROM booking_sponsorships s JOIN booking_requests b ON b.id = s.booking_id
+      `SELECT b.*, s.status AS sponsorship_status, s.id AS sponsorship_id, s.sponsor_user_id AS sponsorship_sponsor_user_id FROM booking_sponsorships s JOIN booking_requests b ON b.id = s.booking_id
         WHERE s.invite_token = $1 LIMIT 1`,
       [token]
     );
     booking = sponsorRows[0] || null;
     if (booking) party = await recipientSvc.resolveParty(booking, { userId: req.user?.id, token });
+    // RS-01: a revoked (voided) or otherwise terminal sponsor link
+    // gets the honest revoked state and nothing else: no service,
+    // date, or amount rides along in the error.
+    if (booking && !party && booking.sponsorship_status
+      && !['invited', 'accepted', 'paid'].includes(booking.sponsorship_status)) {
+      // Payment-confirm legs still resolve a closed row internally so
+      // an own succeeded intent refunds and a foreign intent is
+      // refused; their responses carry no service/date/amount. Every
+      // read/preview leg gets the revoked state only.
+      if (opts.allowClosedSponsor && booking.sponsorship_id) {
+        party = {
+          role: 'sponsor', via: 'token', userId: req.user?.id || null, token,
+          sponsorshipId: String(booking.sponsorship_id),
+          sponsorUserId: booking.sponsorship_sponsor_user_id
+            ? String(booking.sponsorship_sponsor_user_id) : null,
+          closedSponsorship: true,
+        };
+      } else {
+        sendError(res, 404, 'This sponsor link was revoked', 'link_revoked');
+        return null;
+      }
+    }
   }
   if (!booking || !party) {
     sendError(res, 404, 'Booking status link not found');
@@ -2826,7 +2848,7 @@ exports.confirmSponsorPaymentByToken = async (req, res) => {
   try {
     const stripe = requireStripe(res);
     if (!stripe) return;
-    const loaded = await loadTokenBooking(req, res, ['sponsor']);
+    const loaded = await loadTokenBooking(req, res, ['sponsor'], { allowClosedSponsor: true });
     if (!loaded) return;
     const sponsorship = await loadSponsorship(loaded.booking.id, loaded.party.sponsorshipId);
     if (!sponsorship) return sendError(res, 404, 'Sponsorship not found');
@@ -2938,7 +2960,7 @@ exports.confirmChargePaymentByToken = async (req, res) => {
   try {
     const stripe = requireStripe(res);
     if (!stripe) return;
-    const loaded = await loadTokenBooking(req, res, ['sponsor']);
+    const loaded = await loadTokenBooking(req, res, ['sponsor'], { allowClosedSponsor: true });
     if (!loaded) return;
     const { rows } = await pool.query(
       'SELECT * FROM booking_sponsorship_charges WHERE id = $1 AND booking_id = $2',

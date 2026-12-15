@@ -1106,11 +1106,17 @@ exports.assignHelper = async (req, res, next) => {
       let cancellationPolicy = {};
 
       if (payment_method === 'oxsteed') {
-        // 10% of the bid, in cents, capped at $100 (10000 cents).
-        const bidCents = acceptedBid.amount_cents ?? Math.round(Number(acceptedBid.amount) * 100);
-        const feeCap = Math.min(Math.round(bidCents * 0.1), 10000);
+        // 10% of the bid in minor units, capped per currency near a
+        // $100 equivalent (D-2178), never a flat 10000 minor units.
+        const { feeCapMinorForCurrency } = require('../services/cancellationFeeSchedule');
+        const { minorUnitsPerMajor } = require('../utils/currencyPrecision');
+        const bidCurrency = acceptedBid.currency_code || null;
+        const bidCents = acceptedBid.amount_cents
+          ?? Math.round(Number(acceptedBid.amount) * minorUnitsPerMajor(bidCurrency));
+        const feeCap = Math.min(Math.round(bidCents * 0.1), feeCapMinorForCurrency(bidCurrency));
         cancellationPolicy = {
           type: 'oxsteed',
+          currency: bidCurrency,
           fee_cap_cents: feeCap,
           timing_rules: {
             '3plus_days_before': 0,

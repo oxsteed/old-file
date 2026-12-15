@@ -135,10 +135,10 @@ async function reassignWindowWork(db, { businessId, fromUserId, toUserId, startA
   const overlaps = (a, b) => new Date(a.start_time) < new Date(b.end_time) && new Date(a.end_time) > new Date(b.start_time);
   const clashesFor = (candidate) => coverAppts.filter(c => overlaps(candidate, c));
   const clashing = candidates.filter(c => clashesFor(c).length > 0);
-  // Payee guard (Group 6 S3-1, money fails closed): a staff visit linked
-  // to a live booking whose provider (booking_requests.helper_id, and the
-  // converted job's assignee when converted_to_job_id is set) is still the
-  // member giving up the shift must not move on coverage/swap/delegation
+  // Payee guard (Group 6 S3-1 + B2, money fails closed): a staff visit
+  // linked to a live booking whose provider (booking_requests.helper_id)
+  // is anyone other than the covering member, including an already
+  // stranded third person, must not move on coverage/swap/delegation
   // alone. The only recorded payee-transfer leg is the booking transfer
   // endpoint (eligibility, qualification, customer notice, audit); there
   // is no in-transaction leg that also moves a converted job's payee, so
@@ -153,8 +153,9 @@ async function reassignWindowWork(db, { businessId, fromUserId, toUserId, startA
               br.status AS booking_status, br.converted_to_job_id
          FROM booking_requests br
         WHERE br.business_id=$1 AND br.business_appointment_id::text = ANY($2::text[])
-          AND br.helper_id=$3 AND br.status IN ('pending','counter_proposed','accepted')`,
-      [businessId, staffAppts.map(a => String(a.id)), fromUserId]);
+          AND br.helper_id IS NOT NULL AND br.helper_id <> $3
+          AND br.status IN ('pending','counter_proposed','accepted')`,
+      [businessId, staffAppts.map(a => String(a.id)), toUserId]);
     payeeBlocked = linked.map(r => ({
       appointment_id: r.appointment_id, booking_id: r.booking_id,
       booking_status: r.booking_status, converted_to_job_id: r.converted_to_job_id || null,
@@ -209,4 +210,49 @@ async function reassignShiftWork(db, opts) {
   return reassignWindowWork(db, { ...opts, startAt: w.start_at, endAt: w.end_at });
 }
 
-module.exports = { storeBoundary, ACTIVE_MEMBER, STAFF_SQL, OPEN_STATUSES, tz, isStaff, workedAppointment, canManage, routeTarget, fitFor, shiftWindow, reassignWindowWork, reassignShiftWork };
+
+// G6R-N2 (D-2180): the linked live bookings for one visit, and the
+// payee rule every staff-move path shares. A visit may move to a new
+// staff member only when the linked booking's provider already is
+// that member, or the booking is still pending/counter-proposed with
+// no provider and the move co-sets it in the same transaction. An
+// accepted booking, or a provider who is a third person, blocks with
+// booking_transfer_required: the booking transfer endpoint is the
+// only leg that moves an accepted payee, with customer notice.
+async function linkedLiveBookings(db, businessId, appointmentId) {
+  const { rows } = await db.query(
+    `SELECT id, helper_id, status, converted_to_job_id, customer_id
+       FROM booking_requests
+      WHERE business_id=$1 AND business_appointment_id::text=$2
+        AND status IN ('pending','counter_proposed','accepted')`,
+    [businessId, String(appointmentId)]);
+  return rows;
+}
+
+async function assertVisitPayeeMove(db, { businessId, appointmentId, toUserId }) {
+  const linked = await linkedLiveBookings(db, businessId, appointmentId);
+  for (const booking of linked) {
+    if (booking.helper_id && String(booking.helper_id) === String(toUserId)) continue;
+    if (!booking.helper_id && booking.status !== 'accepted') continue;
+    fail(409, 'booking_transfer_required',
+      'This visit is linked to a booking whose provider is someone else. Transfer the booking first so the customer pays the person who does the work.');
+  }
+  return linked;
+}
+
+// Co-set a pending linked booking's provider with the visit move, in
+// the caller's transaction. Accepted bookings never reach here
+// (assertVisitPayeeMove blocks them unless the provider already is
+// the target).
+async function coMovePendingBookingProvider(db, linked, toUserId) {
+  for (const booking of linked) {
+    if (!booking.helper_id && toUserId && booking.status !== 'accepted') {
+      await db.query(
+        `UPDATE booking_requests SET helper_id=$2, updated_at=CURRENT_TIMESTAMP
+          WHERE id=$1 AND helper_id IS NULL AND status IN ('pending','counter_proposed')`,
+        [booking.id, toUserId]);
+    }
+  }
+}
+
+module.exports = { storeBoundary, ACTIVE_MEMBER, STAFF_SQL, OPEN_STATUSES, tz, isStaff, workedAppointment, canManage, routeTarget, fitFor, shiftWindow, reassignWindowWork, reassignShiftWork, linkedLiveBookings, assertVisitPayeeMove, coMovePendingBookingProvider };

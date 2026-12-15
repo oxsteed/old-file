@@ -8,7 +8,7 @@ const pool = require('../../db');
 const logger = require('../../utils/logger');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, int, notify } = require('./common');
-const { tz, isStaff, workedAppointment, canManage, routeTarget, fitFor } = require('./teamCommon');
+const { tz, isStaff, workedAppointment, canManage, routeTarget, fitFor, assertVisitPayeeMove, coMovePendingBookingProvider } = require('./teamCommon');
 const { listIncomingForProvider } = require('../bookingRequestLifecycle');
 
 const myWorkUrl = id => `/business/${id}/workspace/my-work`;
@@ -219,6 +219,7 @@ async function updateException(businessId, userId, ctx, exceptionId, body) {
   if (!['acknowledged', 'resolved', 'dismissed'].includes(body?.status)) invalid('status');
   const resolution = text(body.resolution, 1000, { required: body.status !== 'acknowledged' });
   const reassignTo = body?.reassign_to_user_id ? uuid(body.reassign_to_user_id, 'reassign_to_user_id') : null;
+  let payeeNotice = null;
   const row = await withTransaction(pool, async db => {
     const { rows: [e] } = await db.query('SELECT * FROM business_work_exceptions WHERE id=$1 AND business_id=$2 FOR UPDATE', [id, businessId]);
     if (!e) fail(404, 'not_found');
@@ -265,6 +266,13 @@ async function updateException(businessId, userId, ctx, exceptionId, body) {
         const [fit] = await fitFor(db, businessId, [reassignTo], a);
         if (fit?.conflict) fail(409, 'appointment_reassign_conflict');
         if (fit?.time_off) fail(409, 'appointment_reassign_on_time_off');
+        // G6R-N2 (D-2180): the visit cannot move away from the linked
+        // booking's provider; a pending unassigned booking co-moves.
+        const linked = await assertVisitPayeeMove(db, { businessId, appointmentId: a.id, toUserId: reassignTo });
+        await coMovePendingBookingProvider(db, linked, reassignTo);
+        if (linked.length && linked[0].customer_id) {
+          payeeNotice = { customerId: linked[0].customer_id, bookingId: linked[0].id };
+        }
         await db.query(
           `UPDATE business_appointments SET staff_id=$2, dispatch_status='pending', dispatch_responded_at=NULL, updated_at=NOW()
             WHERE id=$1 AND business_id=$3`,
@@ -310,6 +318,18 @@ async function updateException(businessId, userId, ctx, exceptionId, body) {
         resolution=COALESCE($4, resolution) WHERE id=$1 RETURNING *`, [e.id, targetStatus, userId, finalResolution, movePendingTo]);
     return { ...r, reassigned_to: reassignedTo, move_pending_to: movePendingTo };
   }, 'business_exception_update');
+  if (payeeNotice) {
+    // The customer learns the provider changed, same as booking transfer.
+    try {
+      const { sendNotification } = require('../notificationService');
+      await sendNotification({
+        userId: payeeNotice.customerId, type: 'booking_transferred',
+        data: { bookingId: payeeNotice.bookingId, business_id: businessId },
+        action_url: '/my-bookings',
+        idempotencyKey: `exc-payee-move:${payeeNotice.bookingId}:${row.id}`,
+      });
+    } catch (_) { /* best effort */ }
+  }
   await notify(row.raised_by, 'business_work_exception_updated', { businessId }, `exc-upd:${row.id}:${row.version}`, myWorkUrl(businessId));
   if (row.reassigned_to) await notify(row.reassigned_to, 'business_task_assigned_to_you', { businessId }, `task-move:${row.task_id}:${row.reassigned_to}`, myWorkUrl(businessId));
   if (row.move_pending_to) await notify(row.move_pending_to, 'business_task_assigned_to_you', { businessId }, `conv-move:${row.conversation_id}:${row.move_pending_to}`, myWorkUrl(businessId));
