@@ -9897,7 +9897,19 @@
     "bidId": "ID òf la",
     "bidDetails": "Detay òf la",
     "bidContext": "Kontèks òf la",
-    "amount": "Kob"
+    "amount": "Kob",
+    "markRead": "Make kòm li",
+    "markAllRead": "Make tout notifikasyon kòm li",
+    "searchLabel": "Chèche nan aktivite",
+    "searchPlaceholder": "Chèche nan aktivite",
+    "loadMore": "Chaje plis",
+    "loadingMore": "N ap chaje plis...",
+    "loadMoreFailed": "Nou pa ka chaje plis aktivite kounye a.",
+    "dayToday": "Jodi a",
+    "dayYesterday": "Yè",
+    "dayUnknown": "Pi bonè",
+    "searchEmptyTitle": "Pa gen rezilta",
+    "searchEmptyDescription": "Eseye yon lòt rechèch oswa yon lòt filtè."
   },
   "adminUsers": {
     "edit": {
@@ -55596,5 +55608,20 @@
     "openFullPage": "Louvri paj konplè",
     "loading": "P ap louvri règleman an…",
     "loadError": "Règleman sa a pa t ka louvri isit la. Itilize Louvri paj konplè pou w li l."
+  },
+  "notificationPanel": {
+    "title": "Notifikasyon",
+    "bellLabelUnread": "Notifikasyon, {{count}} poko li",
+    "unreadCount": "{{count}} poko li",
+    "markAllRead": "Make tout kòm li",
+    "close": "Fèmen notifikasyon yo",
+    "loading": "N ap chaje notifikasyon yo...",
+    "emptyTitle": "Ou ajou",
+    "emptyBody": "Nouvo notifikasyon yo ap parèt isit la.",
+    "unread": "Poko li",
+    "markRead": "Make kòm li",
+    "markReadLabel": "Make kòm li: {{title}}",
+    "viewAll": "Gade tout",
+    "preferences": "Anviwònman notifikasyon"
   }
 }

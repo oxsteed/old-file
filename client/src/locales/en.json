@@ -9596,7 +9596,19 @@
     "bidId": "Bid ID",
     "bidDetails": "Bid Details",
     "bidContext": "Bid context",
-    "amount": "Amount"
+    "amount": "Amount",
+    "markRead": "Mark read",
+    "markAllRead": "Mark all notifications read",
+    "searchLabel": "Search activity",
+    "searchPlaceholder": "Search activity",
+    "loadMore": "Load more",
+    "loadingMore": "Loading more...",
+    "loadMoreFailed": "Unable to load more activity right now.",
+    "dayToday": "Today",
+    "dayYesterday": "Yesterday",
+    "dayUnknown": "Earlier",
+    "searchEmptyTitle": "No matches",
+    "searchEmptyDescription": "Try a different search or filter."
   },
   "adminUsers": {
     "edit": {
@@ -55596,5 +55608,20 @@
     "openFullPage": "Open full page",
     "loading": "Opening policy…",
     "loadError": "This policy could not open here. Use Open full page to read it."
+  },
+  "notificationPanel": {
+    "title": "Notifications",
+    "bellLabelUnread": "Notifications, {{count}} unread",
+    "unreadCount": "{{count}} unread",
+    "markAllRead": "Mark all read",
+    "close": "Close notifications",
+    "loading": "Loading notifications...",
+    "emptyTitle": "You are all caught up",
+    "emptyBody": "New notifications will show up here.",
+    "unread": "Unread",
+    "markRead": "Mark as read",
+    "markReadLabel": "Mark as read: {{title}}",
+    "viewAll": "View all",
+    "preferences": "Notification settings"
   }
 }

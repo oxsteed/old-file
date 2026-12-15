@@ -6,7 +6,7 @@ import useNeedsAttention from '../hooks/useNeedsAttention';
 // Persona pair, mobile bar, and bell load lazily: their derivation
 // and the notifications store stay out of the PWA startup bundle.
 const PersonaButtons = lazy(() => import('./PersonaActions').then((m) => ({ default: m.PersonaButtons })));
-const NavBell = lazy(() => import('./PersonaActions').then((m) => ({ default: m.NavBell })));
+const NavBell = lazy(() => import('./NotificationBellPanel'));
 import { useLocation } from 'react-router-dom';
 import PrefetchLink from './PrefetchLink';
 import { useAuth } from '../context/AuthContext';

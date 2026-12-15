@@ -9596,7 +9596,19 @@
     "bidId": "ID de l'offre",
     "bidDetails": "Détails de l'offre",
     "bidContext": "Contexte de l'offre",
-    "amount": "Montant"
+    "amount": "Montant",
+    "markRead": "Marquer comme lu",
+    "markAllRead": "Marquer toutes les notifications comme lues",
+    "searchLabel": "Rechercher dans l'activité",
+    "searchPlaceholder": "Rechercher dans l'activité",
+    "loadMore": "Afficher plus",
+    "loadingMore": "Chargement...",
+    "loadMoreFailed": "Impossible de charger plus d'activité pour le moment.",
+    "dayToday": "Aujourd'hui",
+    "dayYesterday": "Hier",
+    "dayUnknown": "Plus tôt",
+    "searchEmptyTitle": "Aucun résultat",
+    "searchEmptyDescription": "Essayez une autre recherche ou un autre filtre."
   },
   "adminUsers": {
     "edit": {
@@ -55596,5 +55608,20 @@
     "openFullPage": "Ouvrir la page complète",
     "loading": "Ouverture de la politique…",
     "loadError": "Cette politique n'a pas pu s'ouvrir ici. Utilisez Ouvrir la page complète pour la lire."
+  },
+  "notificationPanel": {
+    "title": "Notifications",
+    "bellLabelUnread": "Notifications, {{count}} non lues",
+    "unreadCount": "{{count}} non lues",
+    "markAllRead": "Tout marquer comme lu",
+    "close": "Fermer les notifications",
+    "loading": "Chargement des notifications...",
+    "emptyTitle": "Vous êtes à jour",
+    "emptyBody": "Les nouvelles notifications apparaîtront ici.",
+    "unread": "Non lue",
+    "markRead": "Marquer comme lu",
+    "markReadLabel": "Marquer comme lu : {{title}}",
+    "viewAll": "Tout voir",
+    "preferences": "Paramètres de notification"
   }
 }

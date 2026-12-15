@@ -17,7 +17,9 @@ import { notifyAccessChanged } from './useAccessProjection';
 // badge count, not a count of the fetched window. The media type list
 // lives server-side only now (notificationController.js); the client no
 // longer filters by type.
-const unreadOf = (rows) => rows.filter(n => !n.is_read && !n.read_at).length;
+// One unread rule (D-2197): unread while is_read is false, the same
+// predicate the server unread_count uses. read_at is not consulted.
+const unreadOf = (rows) => rows.filter(n => n.is_read === false).length;
 const stores = new Map();
 function getStore(userId) {
   const key = JSON.stringify([userId]);
@@ -70,8 +72,8 @@ function getStore(userId) {
       if (store.mediaRefs) void store.refreshMedia();
     },
     read: id => {
-      const wasUnread = state.notifications.some(n => String(n.id) === String(id) && !n.is_read && !n.read_at);
-      const wasUnreadMedia = state.mediaNotifications.some(n => String(n.id) === String(id) && !n.is_read && !n.read_at);
+      const wasUnread = state.notifications.some(n => String(n.id) === String(id) && n.is_read === false);
+      const wasUnreadMedia = state.mediaNotifications.some(n => String(n.id) === String(id) && n.is_read === false);
       const markRead = n => String(n.id) === String(id) ? { ...n, is_read: true, read_at: new Date().toISOString() } : n;
       update({
         notifications: state.notifications.map(markRead),

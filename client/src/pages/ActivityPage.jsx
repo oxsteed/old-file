@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
@@ -23,6 +23,9 @@ import PageMeta from '../components/PageMeta';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { formatDateTime, formatMoney } from '../lib/format';
+import { moneyMinor } from '../lib/moneyExact';
+import useNotifications from '../hooks/useNotifications';
+import './ActivityPage.css';
 import ConfirmPaymentReceiptModal from '../components/ConfirmPaymentReceiptModal';
 
 const ACTIVITY_FILTERS = [
@@ -68,8 +71,17 @@ const PAYMENT_STATUS_STYLES = {
   failed: 'bg-red-500/15 text-red-400',
 };
 
-function money(amountCents, currencyCode) {
-  return formatMoney((Number(amountCents || 0) / 100), { currency: currencyCode || 'USD' });
+// Exponent-correct money (D-2197): minor units are scaled by the
+// currency's own exponent (JPY 0, KWD 3), and a missing currency is never
+// replaced with USD. Without a currency the raw minor amount is shown.
+function money(amountCents, currencyCode, locale) {
+  if (amountCents == null || amountCents === '') return '';
+  const code = typeof currencyCode === 'string' && /^[A-Za-z]{3}$/.test(currencyCode.trim()) ? currencyCode.trim().toUpperCase() : null;
+  const minor = Number(amountCents);
+  if (!Number.isSafeInteger(minor)) return '';
+  if (!code) return String(minor);
+  const out = moneyMinor(minor, code, locale);
+  return out === '—' ? `${code} ${minor}` : out;
 }
 
 function formatEventDetail(event) {
@@ -91,11 +103,11 @@ function ActivityIcon({ event }) {
 
 function StatCard({ label, value, hint, icon: Icon }) {
   return (
-    <article className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 shadow-sm">
+    <article className="rounded-2xl border ox-activity-border ox-activity-panelbg p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.2em] text-slate-500">{label}</p>
-          <div className="mt-2 text-2xl font-semibold text-white">{value}</div>
+          <p className="text-[11px] uppercase tracking-[0.2em] ox-activity-faint">{label}</p>
+          <div className="mt-2 text-2xl font-semibold ox-activity-strong">{value}</div>
         </div>
         {Icon && (
           <div className="w-10 h-10 rounded-2xl bg-orange-500/10 text-orange-400 flex items-center justify-center">
@@ -103,52 +115,89 @@ function StatCard({ label, value, hint, icon: Icon }) {
           </div>
         )}
       </div>
-      <p className="mt-3 text-sm text-slate-400">{hint}</p>
+      <p className="mt-3 text-sm ox-activity-muted">{hint}</p>
     </article>
   );
 }
 
-function ActivityCard({ event, onOpen }) {
-  const { t } = useTranslation();
-  const actionLabel = event.actionLabel || t('activity.open', { defaultValue: 'Open' });
+const SOURCE_LABEL_KEYS = {
+  notification: 'filters.notifications',
+  bid: 'filters.bids',
+  order: 'filters.orders',
+  food_order: 'filters.orders',
+  booking: 'filters.bookings',
+  message: 'filters.messages',
+  support_case: 'filters.support',
+  restaurant_support_case: 'filters.support',
+};
+
+function ActivityCard({ event, onOpen, onMarkRead }) {
+  const { t, i18n } = useTranslation();
+  const actionLabel = event.actionLabel || t('activity.open');
+  const isNotification = event.source === 'notification';
+  const unread = Boolean(event.isUnread);
+  const sourceKey = SOURCE_LABEL_KEYS[event.source];
+  const openTarget = () => {
+    // Tap-through marks a notification read (same rule as the bell panel).
+    if (isNotification && unread) onMarkRead?.(event);
+    onOpen(event.actionUrl);
+  };
+  const amount = event.amountMinor != null ? money(event.amountMinor, event.currencyCode, i18n.language) : '';
   return (
-    <article className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 shadow-sm">
+    <article className={`ox-activity-card${unread ? ' ox-activity-card--unread' : ''}`}>
       <div className="flex gap-3">
         <ActivityIcon event={event} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-white font-semibold leading-tight">{event.title}</h3>
-              <p className="mt-1 text-sm text-slate-400">{event.subtitle}</p>
+              <h3 className="ox-activity-strong font-semibold leading-tight">{event.title}</h3>
+              <p className="ox-activity-muted mt-1 text-sm">{event.subtitle}</p>
             </div>
             {event.eventAt && (
-              <span className="text-xs text-slate-500 shrink-0">{formatDateTime(event.eventAt)}</span>
+              <span className="ox-activity-faint text-xs shrink-0">{formatDateTime(event.eventAt)}</span>
             )}
           </div>
 
-          {formatEventDetail(event) && (
-            <p className="mt-3 text-sm text-slate-300 leading-relaxed">{formatEventDetail(event)}</p>
+          {(amount || formatEventDetail(event)) && (
+            <p className="ox-activity-body mt-3 text-sm leading-relaxed">
+              {amount && <span className="ox-activity-strong font-semibold">{amount}</span>}
+              {amount && formatEventDetail(event) ? ' · ' : ''}
+              {formatEventDetail(event)}
+            </p>
           )}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-white/5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-              {event.source?.replace('_', ' ') || 'activity'}
+            <span className="ox-activity-chip inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide">
+              {sourceKey ? t(`activity.${sourceKey}`) : t('activity.filters.all')}
             </span>
-            {event.isUnread && (
-              <span className="inline-flex items-center rounded-full bg-blue-500/15 px-2.5 py-1 text-[11px] font-semibold text-blue-300">
+            {unread && (
+              <span className="inline-flex items-center rounded-full bg-blue-500/15 px-2.5 py-1 text-[11px] font-semibold text-blue-600 dark:text-blue-300">
                 {t('activity.unread')}
               </span>
             )}
-            {event.actionUrl && (
-              <button
-                type="button"
-                onClick={() => onOpen(event.actionUrl)}
-                className="ml-auto inline-flex items-center gap-1 rounded-full bg-orange-500 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-orange-600" data-track="ui.4fe3ffa8c8.1"
-              >
-                {actionLabel}
-                <ChevronRight size={15} />
-              </button>
-            )}
+            <span className="ms-auto flex flex-wrap items-center gap-2">
+              {isNotification && unread && (
+                <button
+                  type="button"
+                  onClick={() => onMarkRead?.(event)}
+                  className="ox-activity-btn-secondary inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-semibold"
+                  data-track="ui.activity.markread"
+                >
+                  <CheckCircle2 size={15} />
+                  {t('activity.markRead')}
+                </button>
+              )}
+              {event.actionUrl && (
+                <button
+                  type="button"
+                  onClick={openTarget}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-orange-500 px-4 text-sm font-semibold text-white transition hover:bg-orange-600" data-track="ui.4fe3ffa8c8.1"
+                >
+                  {actionLabel}
+                  <ChevronRight size={15} className="rtl:rotate-180" />
+                </button>
+              )}
+            </span>
           </div>
         </div>
       </div>
@@ -156,17 +205,33 @@ function ActivityCard({ event, onOpen }) {
   );
 }
 
-function humanizeEventType(type) {
-  const words = String(type || '').replace(/_/g, ' ').trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : '';
+// Day grouping (D-2197): Today, Yesterday, then the localized date.
+function dayKey(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'unknown';
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
-function AuditTimeline({ events, request, t }) {
+function groupByDay(events) {
+  const groups = [];
+  for (const event of events) {
+    const key = dayKey(event.eventAt);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.events.push(event);
+    else groups.push({ key, at: event.eventAt, events: [event] });
+  }
+  return groups;
+}
+
+const PAGE_SIZE = 30;
+const FILTER_KEYS = ACTIVITY_FILTERS.map((f) => f.key);
+
+function AuditTimeline({ events, request, t, i18n }) {
   if (!events || events.length === 0) {
-    return <p className="text-sm text-slate-500">{t('activity.historyEmpty', 'No history events yet.')}</p>;
+    return <p className="text-sm ox-activity-faint">{t('activity.historyEmpty')}</p>;
   }
   return (
-    <ol className="relative mt-1 space-y-4 border-s border-white/10 ps-5">
+    <ol className="relative mt-1 space-y-4 border-s ox-activity-border ps-5">
       {events.map((event) => {
         const details = event.details && typeof event.details === 'object' && !Array.isArray(event.details)
           ? event.details
@@ -177,32 +242,32 @@ function AuditTimeline({ events, request, t }) {
               className="absolute -start-[23px] top-1 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-4 ring-emerald-400/10"
               aria-hidden="true"
             />
-            <p className="text-sm font-semibold text-slate-200">
+            <p className="text-sm font-semibold ox-activity-strong">
               {t(`activity.auditEvents.${event.event_type}`, humanizeEventType(event.event_type))}
             </p>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs ox-activity-faint">
               {event.actor_name}
               {event.created_at ? ` · ${formatDateTime(event.created_at)}` : ''}
             </p>
             {(details.amount_cents != null || details.confirmation_code || details.note || details.proof || details.proof_link) && (
-              <div className="mt-1 space-y-0.5 text-xs text-slate-400">
+              <div className="mt-1 space-y-0.5 text-xs ox-activity-muted">
                 {details.amount_cents != null && (
                   <p>
-                    {t('activity.auditAmount', 'Amount')}: <span className="text-slate-200">{money(details.amount_cents, details.currency_code || request.currencyCode)}</span>
+                    {t('activity.auditAmount')}: <span className="ox-activity-strong">{money(details.amount_cents, details.currency_code || request.currencyCode, i18n.language)}</span>
                   </p>
                 )}
                 {details.confirmation_code && (
                   <p>
-                    {t('activity.confirmationCode')}: <span className="text-slate-200">{details.confirmation_code}</span>
+                    {t('activity.confirmationCode')}: <span className="ox-activity-strong">{details.confirmation_code}</span>
                   </p>
                 )}
                 {details.note && (
                   <p>
-                    {t('activity.note')}: <span className="text-slate-200">{details.note}</span>
+                    {t('activity.note')}: <span className="ox-activity-strong">{details.note}</span>
                   </p>
                 )}
                 {(details.proof || details.proof_link) && (
-                  <p>{t('activity.auditProof', 'Proof')}: <span className="text-slate-200">{t('activity.proofLinkAvailable')}</span></p>
+                  <p>{t('activity.auditProof')}: <span className="ox-activity-strong">{t('activity.proofLinkAvailable')}</span></p>
                 )}
               </div>
             )}
@@ -223,7 +288,7 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
   const proofLink = request.proofLink || metadata.proofLink || clientMetadata.proofLink || proofAttachment?.url || '';
   const confirmationCode = request.confirmationCode || metadata.confirmationCode || clientMetadata.confirmationCode || '';
   const note = request.confirmationNote || metadata.confirmationNote || metadata.note || clientMetadata.confirmationNote || clientMetadata.note || '';
-  const amountLabel = money(request.amountCents, request.currencyCode);
+  const amountLabel = money(request.amountCents, request.currencyCode, i18n.language);
   const [expanded, setExpanded] = useState(false);
   const [auditEvents, setAuditEvents] = useState(null);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -243,14 +308,14 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
       const payload = data?.data || data || {};
       setAuditEvents(Array.isArray(payload.events) ? payload.events : []);
     } catch (err) {
-      setAuditError(t('activity.historyError', 'Could not load history.'));
+      setAuditError(t('activity.historyError'));
     } finally {
       setAuditLoading(false);
     }
   };
 
   return (
-    <article className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 shadow-sm">
+    <article className="rounded-2xl border ox-activity-border ox-activity-panelbg p-4 shadow-sm">
       <div className="flex gap-3">
         <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
           <Wallet size={18} />
@@ -258,20 +323,20 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-            <h3 className="text-white font-semibold leading-tight">{request.description || t('activity.paymentRecord')}</h3>
-              <p className="mt-1 text-sm text-slate-400">
+            <h3 className="ox-activity-strong font-semibold leading-tight">{request.description || t('activity.paymentRecord')}</h3>
+              <p className="mt-1 text-sm ox-activity-muted">
                 {request.sourceType?.replace('_', ' ')}{request.sourceId ? ` · ${request.sourceId}` : ''}
               </p>
             </div>
-            <span className="text-sm font-semibold text-white">{amountLabel}</span>
+            <span className="text-sm font-semibold ox-activity-strong">{amountLabel}</span>
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${PAYMENT_STATUS_STYLES[request.status] || 'bg-white/5 text-slate-400'}`}>
+            <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${PAYMENT_STATUS_STYLES[request.status] || 'ox-activity-chipbg ox-activity-muted'}`}>
               {request.status}
             </span>
             {request.settlementMode && (
-              <span className="inline-flex items-center rounded-full bg-white/5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              <span className="inline-flex items-center rounded-full ox-activity-chipbg px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ox-activity-muted">
                 {request.settlementMode.replace('_', ' ')}
               </span>
             )}
@@ -282,14 +347,14 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
             )}
           </div>
 
-          <div className="mt-3 space-y-1 text-sm text-slate-400">
-            {confirmationCode && <p>{t('activity.confirmationCode')}: <span className="text-slate-200">{confirmationCode}</span></p>}
-            {note && <p>{t('activity.note')}: <span className="text-slate-200">{note}</span></p>}
+          <div className="mt-3 space-y-1 text-sm ox-activity-muted">
+            {confirmationCode && <p>{t('activity.confirmationCode')}: <span className="ox-activity-strong">{confirmationCode}</span></p>}
+            {note && <p>{t('activity.note')}: <span className="ox-activity-strong">{note}</span></p>}
             {(proofAttachment?.name || proofLink) && (
               <div className="space-y-1">
                 {proofAttachment?.name && (
                   <p className="flex items-center gap-2">
-                    {t('activity.attachment')}: <span className="text-slate-200">{proofAttachment.name}</span>
+                    {t('activity.attachment')}: <span className="ox-activity-strong">{proofAttachment.name}</span>
                     <Link2 size={14} />
                   </p>
                 )}
@@ -309,7 +374,7 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
                 href={proofLink}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-full bg-white/5 px-3 py-1.5 text-sm font-medium text-slate-200 transition hover:bg-white/10" data-track="ui.4fe3ffa8c8.2"
+                className="inline-flex items-center gap-1 rounded-full ox-activity-chipbg px-3 py-1.5 text-sm font-medium ox-activity-strong transition hover:bg-white/10" data-track="ui.4fe3ffa8c8.2"
                 >
                   {t('activity.openProof')} <ExternalLink size={14} />
                 </a>
@@ -318,7 +383,7 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
               <button
                 type="button"
                 onClick={() => onConfirm(request)}
-                className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-emerald-600" data-track="ui.4fe3ffa8c8.3"
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-3 py-1.5 text-sm font-semibold ox-activity-strong transition hover:bg-emerald-600" data-track="ui.4fe3ffa8c8.3"
               >
                 <CheckCircle2 size={14} />
                 {t('activity.confirmReceipt')}
@@ -328,23 +393,23 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
               type="button"
               onClick={toggleHistory}
               aria-expanded={expanded}
-              className="inline-flex items-center gap-1 rounded-full bg-white/5 px-3 py-1.5 text-sm font-medium text-slate-200 transition hover:bg-white/10" data-track="ui.4fe3ffa8c8.4"
+              className="inline-flex items-center gap-1 rounded-full ox-activity-chipbg px-3 py-1.5 text-sm font-medium ox-activity-strong transition hover:bg-white/10" data-track="ui.4fe3ffa8c8.4"
             >
               <ChevronRight size={14} className={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
-              {expanded ? t('activity.hideHistory', 'Hide history') : t('activity.viewHistory', 'View history')}
+              {expanded ? t('activity.hideHistory') : t('activity.viewHistory')}
             </button>
           </div>
 
           {expanded && (
-            <div className="mt-4 border-t border-white/10 pt-4">
+            <div className="mt-4 border-t ox-activity-border pt-4">
               {auditLoading && (
-                <p className="text-sm text-slate-500">{t('activity.historyLoading', 'Loading history...')}</p>
+                <p className="text-sm ox-activity-faint">{t('activity.historyLoading')}</p>
               )}
               {auditError && !auditLoading && (
                 <p className="text-sm text-red-400">{auditError}</p>
               )}
               {!auditLoading && !auditError && (
-                <AuditTimeline events={auditEvents} request={request} t={t} />
+                <AuditTimeline events={auditEvents} request={request} t={t} i18n={i18n} />
               )}
             </div>
           )}
@@ -355,52 +420,160 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
 }
 
 export default function ActivityPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const {
+    unreadCount: bellUnread,
+    markAsRead: markNotificationRead,
+    markAllAsRead: markAllNotificationsRead,
+    refresh: refreshNotifications,
+  } = useNotifications();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [events, setEvents] = useState([]);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
   const [paymentRequests, setPaymentRequests] = useState([]);
-  const [selectedFilter, setSelectedFilter] = useState('all');
+  const filterParam = searchParams.get('filter');
+  const selectedFilter = FILTER_KEYS.includes(filterParam) ? filterParam : 'all';
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
   const [confirmingRequest, setConfirmingRequest] = useState(null);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+  const requestSeq = useRef(0);
+
+  // Debounce the search box so typing does not fire a request per key.
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(searchInput.trim()), 300);
+    return () => clearTimeout(id);
+  }, [searchInput]);
+
+  const setSelectedFilter = useCallback((key) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (key === 'all') next.delete('filter'); else next.set('filter', key);
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  const feedParams = useCallback((cursor) => {
+    const params = { paged: 1, limit: PAGE_SIZE, filter: selectedFilter };
+    if (search) params.q = search;
+    if (cursor) params.cursor = cursor;
+    return params;
+  }, [selectedFilter, search]);
 
   const loadActivity = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++requestSeq.current;
     if (silent) setRefreshing(true);
     else setLoading(true);
     setError('');
-
     try {
       const [activityRes, paymentRes] = await Promise.all([
-        api.get('/main-app/activity?limit=60'),
+        api.get('/main-app/activity', { params: feedParams(null) }),
         api.get('/main-app/payment-requests?limit=40'),
       ]);
+      if (seq !== requestSeq.current) return;
       setEvents(Array.isArray(activityRes.data?.events) ? activityRes.data.events : []);
+      setNextCursor(activityRes.data?.nextCursor || null);
+      setHasMore(Boolean(activityRes.data?.hasMore));
       setPaymentRequests(Array.isArray(paymentRes.data?.paymentRequests) ? paymentRes.data.paymentRequests : []);
     } catch (err) {
+      if (seq !== requestSeq.current) return;
       const message = err?.response?.data?.error?.message
         || err?.response?.data?.message
-        || t('activity.loadFailed', { defaultValue: 'Unable to load activity right now.' });
+        || t('activity.loadFailed');
       setError(message);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (seq === requestSeq.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [t]);
+  }, [t, feedParams]);
 
   useEffect(() => {
     loadActivity();
   }, [loadActivity]);
 
-  const visibleEvents = useMemo(() => {
-    if (selectedFilter === 'all') return events;
-    return events.filter((event) => eventFilterKey(event) === selectedFilter);
-  }, [events, selectedFilter]);
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || loadingMore) return;
+    const seq = requestSeq.current;
+    setLoadingMore(true);
+    try {
+      const { data } = await api.get('/main-app/activity', { params: feedParams(nextCursor) });
+      if (seq !== requestSeq.current) return;
+      const more = Array.isArray(data?.events) ? data.events : [];
+      setEvents((prev) => {
+        const seen = new Set(prev.map((e) => e.id));
+        return [...prev, ...more.filter((e) => !seen.has(e.id))];
+      });
+      setNextCursor(data?.nextCursor || null);
+      setHasMore(Boolean(data?.hasMore));
+    } catch {
+      if (seq === requestSeq.current) setError(t('activity.loadMoreFailed'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [nextCursor, loadingMore, feedParams, t]);
 
-  const unreadCount = useMemo(() => events.filter((event) => event.isUnread).length, [events]);
+  // Live badge sync (D-2197): the notifications store refreshes on
+  // socket notification:new. When its unread count changes while this
+  // page is open, reload the first page so read state stays in step
+  // with the bell badge and panel.
+  const lastBellUnread = useRef(bellUnread);
+  useEffect(() => {
+    if (lastBellUnread.current === bellUnread) return;
+    lastBellUnread.current = bellUnread;
+    loadActivity({ silent: true });
+  }, [bellUnread, loadActivity]);
+
+  const handleMarkRead = useCallback(async (event) => {
+    if (event.source !== 'notification') return;
+    setEvents((prev) => prev.map((e) => (e.id === event.id ? { ...e, isUnread: false } : e)));
+    try {
+      await markNotificationRead(event.sourceId);
+    } catch {
+      setEvents((prev) => prev.map((e) => (e.id === event.id ? { ...e, isUnread: true } : e)));
+    }
+  }, [markNotificationRead]);
+
+  const handleMarkAllRead = useCallback(async () => {
+    const before = events;
+    setEvents((prev) => prev.map((e) => (e.source === 'notification' ? { ...e, isUnread: false } : e)));
+    try {
+      await markAllNotificationsRead();
+      await refreshNotifications?.();
+    } catch {
+      setEvents(before);
+    }
+  }, [events, markAllNotificationsRead, refreshNotifications]);
+
+  const groups = useMemo(() => groupByDay(events), [events]);
+
+  const dayLabel = useCallback((at) => {
+    const d = new Date(at);
+    if (Number.isNaN(d.getTime())) return t('activity.dayUnknown');
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    if (dayKey(at) === dayKey(today.toISOString())) return t('activity.dayToday');
+    if (dayKey(at) === dayKey(yesterday.toISOString())) return t('activity.dayYesterday');
+    const locale = i18n.language === 'ht' ? 'fr-HT' : i18n.language;
+    try {
+      return new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' }).format(d);
+    } catch {
+      return d.toDateString();
+    }
+  }, [t, i18n.language]);
+
+  // One unread rule across badge, panel and Activity: the notification
+  // unread count is the shared store count (server is_read = false).
+  const unreadCount = bellUnread;
   const paymentActionCount = useMemo(
     () => paymentRequests.filter((request) => request.status !== 'confirmed' && request.status !== 'settled').length,
     [paymentRequests]
@@ -429,21 +602,21 @@ export default function ActivityPage() {
   }, [loadActivity]);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <PageMeta title={t('activity.title', { defaultValue: 'Activity' })} noIndex />
+    <div className="ox-activity-page min-h-screen">
+      <PageMeta title={t('activity.title')} noIndex />
       <Navbar />
 
       <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-6 flex flex-col gap-4 rounded-3xl border border-white/10 bg-gradient-to-br from-slate-950 via-slate-950 to-slate-900 p-6 shadow-lg shadow-black/20 lg:flex-row lg:items-end lg:justify-between">
+        <div className="ox-activity-hero mb-6 flex flex-col gap-4 rounded-3xl border p-6 shadow-lg lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-orange-300">
+            <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-orange-600 dark:text-orange-300">
               <Activity size={13} />
               {t('activity.liveHistory')}
             </div>
-            <h1 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              {t('activity.title', { defaultValue: 'Activity' })}
+            <h1 className="ox-activity-strong mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+              {t('activity.title')}
             </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">
+            <p className="ox-activity-body mt-3 max-w-2xl text-sm leading-6 sm:text-base">
               {t('activity.description')}
             </p>
           </div>
@@ -451,8 +624,18 @@ export default function ActivityPage() {
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => loadActivity({ silent: true })}
-              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/10" data-track="ui.4fe3ffa8c8.5"
+              onClick={handleMarkAllRead}
+              disabled={unreadCount === 0}
+              className="ox-activity-btn-secondary inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-medium disabled:opacity-50"
+              data-track="ui.activity.markall"
+            >
+              <CheckCircle2 size={15} />
+              {t('activity.markAllRead')}
+            </button>
+            <button
+              type="button"
+              onClick={() => { loadActivity({ silent: true }); refreshNotifications?.(); }}
+              className="ox-activity-btn-secondary inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-medium" data-track="ui.4fe3ffa8c8.5"
             >
               <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
               {t('activity.refresh')}
@@ -461,7 +644,7 @@ export default function ActivityPage() {
         </div>
 
         {error && (
-          <div className="mb-6 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          <div role="alert" className="mb-6 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-200">
             {error}
           </div>
         )}
@@ -473,23 +656,37 @@ export default function ActivityPage() {
           <StatCard label={t('activity.stats.confirmedReceipts')} value={confirmedCount} hint={t('activity.stats.confirmedReceiptsHint')} icon={FileText} />
         </section>
 
-        <section className="mb-6 rounded-2xl border border-white/10 bg-slate-950/70 p-4">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-300">
-            <Filter size={15} className="text-orange-400" />
-            {t('activity.filterActivity')}
+        <section className="ox-activity-panel mb-6 rounded-2xl border p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="ox-activity-body flex items-center gap-2 text-sm font-semibold">
+              <Filter size={15} className="text-orange-400" />
+              {t('activity.filterActivity')}
+            </div>
+            <label className="ox-activity-search flex min-h-[44px] w-full items-center gap-2 rounded-full border px-4 sm:w-80">
+              <span className="ox-activity-sr">{t('activity.searchLabel')}</span>
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={t('activity.searchPlaceholder')}
+                className="w-full bg-transparent text-sm outline-none"
+                maxLength={100}
+              />
+            </label>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t('activity.filterActivity')}>
             {ACTIVITY_FILTERS.map((filter) => {
               const active = selectedFilter === filter.key;
               return (
                 <button
                   key={filter.key}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setSelectedFilter(filter.key)}
-                  className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                  className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-medium transition ${
                     active
                       ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20'
-                      : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                      : 'ox-activity-btn-secondary'
                   }`} data-track="ui.4fe3ffa8c8.6"
                 >
                   {t(`activity.${filter.labelKey}`)}
@@ -503,8 +700,8 @@ export default function ActivityPage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl font-semibold text-white">{t('activity.feedTitle')}</h2>
-                <p className="mt-1 text-sm text-slate-400">
+                <h2 className="ox-activity-strong text-xl font-semibold">{t('activity.feedTitle')}</h2>
+                <p className="ox-activity-muted mt-1 text-sm">
                   {t('activity.feedDescription')}
                 </p>
               </div>
@@ -514,31 +711,51 @@ export default function ActivityPage() {
             </div>
 
             {loading ? (
-              <div className="rounded-3xl border border-white/10 bg-slate-950/70 p-8 text-center text-slate-400">
+              <div className="ox-activity-panel rounded-3xl border p-8 text-center ox-activity-muted">
                 {t('activity.loading')}
               </div>
-            ) : visibleEvents.length ? (
-              <div className="space-y-4">
-                {visibleEvents.map((event) => (
-                  <ActivityCard key={event.id} event={event} onOpen={handleOpen} />
+            ) : events.length ? (
+              <div className="space-y-6">
+                {groups.map((group) => (
+                  <section key={group.key + String(group.at)} aria-label={dayLabel(group.at)}>
+                    <h3 className="ox-activity-day mb-3 text-xs font-semibold uppercase tracking-[0.18em]">{dayLabel(group.at)}</h3>
+                    <div className="space-y-4">
+                      {group.events.map((event) => (
+                        <ActivityCard key={event.id} event={event} onOpen={handleOpen} onMarkRead={handleMarkRead} />
+                      ))}
+                    </div>
+                  </section>
                 ))}
+                {hasMore && nextCursor && (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={loadMore}
+                      disabled={loadingMore}
+                      className="ox-activity-btn-secondary inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-sm font-semibold disabled:opacity-50"
+                      data-track="ui.activity.loadmore"
+                    >
+                      {loadingMore ? t('activity.loadingMore') : t('activity.loadMore')}
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
-              <div className="rounded-3xl border border-white/10 bg-slate-950/70 p-8 text-center">
-                <p className="text-lg font-semibold text-white">{t('activity.emptyTitle')}</p>
-                <p className="mt-2 text-sm text-slate-400">
-                  {t('activity.emptyDescription')}
+              <div className="ox-activity-panel rounded-3xl border p-8 text-center">
+                <p className="ox-activity-strong text-lg font-semibold">{search ? t('activity.searchEmptyTitle') : t('activity.emptyTitle')}</p>
+                <p className="ox-activity-muted mt-2 text-sm">
+                  {search ? t('activity.searchEmptyDescription') : t('activity.emptyDescription')}
                 </p>
               </div>
             )}
           </div>
 
           <aside className="space-y-4">
-            <div className="rounded-3xl border border-white/10 bg-slate-950/70 p-5">
+            <div className="ox-activity-panel rounded-3xl border p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-semibold text-white">{t('activity.paymentReceipts')}</h2>
-                  <p className="mt-1 text-sm text-slate-400">
+                  <h2 className="ox-activity-strong text-lg font-semibold">{t('activity.paymentReceipts')}</h2>
+                  <p className="ox-activity-muted mt-1 text-sm">
                     {t('activity.paymentDescription')}
                   </p>
                 </div>
@@ -556,19 +773,19 @@ export default function ActivityPage() {
                     />
                   ))
                 ) : (
-                  <div className="rounded-2xl border border-dashed border-white/10 bg-white/5 p-4 text-sm text-slate-400">
+                  <div className="ox-activity-chip rounded-2xl border border-dashed p-4 text-sm">
                     {t('activity.noPaymentRecords')}
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="rounded-3xl border border-white/10 bg-slate-950/70 p-5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
+            <div className="ox-activity-panel rounded-3xl border p-5">
+              <div className="ox-activity-strong flex items-center gap-2 text-sm font-semibold">
                 <Clock3 size={16} className="text-orange-400" />
                 {t('activity.coverageTitle')}
               </div>
-              <ul className="mt-4 space-y-3 text-sm text-slate-400">
+              <ul className="ox-activity-muted mt-4 space-y-3 text-sm">
                 <li className="flex gap-2">
                   <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
                   {t('activity.coverageFeed')}

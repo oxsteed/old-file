@@ -135,10 +135,14 @@ function RecCard({ rec, onDismiss, dismissAria }) {
   const accent = ACCENT[rec.type] || ACCENT.guide;
   const btnAcc = BTN_ACCENT[rec.type] || BTN_ACCENT.guide;
   const icon   = icons[rec.icon_hint] || icons.zap;
+  // Dashboard Complete-your-profile card (approved 2026-12-14 22:31,
+  // D-2198): full width instead of a 16rem strip card on mobile, and the
+  // benefit and missing-items text wrap instead of truncating.
+  const fullWidth = rec.type === 'complete_profile';
 
   return (
     <div className={`
-      flex-shrink-0 w-64 flex flex-col justify-between
+      ${fullWidth ? 'w-full basis-full flex-shrink-0' : 'flex-shrink-0 w-64'} flex flex-col justify-between
       bg-gray-900/80 border rounded-2xl p-4 gap-3
       transition-transform duration-200 hover:-translate-y-0.5
       ${accent.split(' ').slice(2).join(' ')}
@@ -163,11 +167,11 @@ function RecCard({ rec, onDismiss, dismissAria }) {
       {/* body */}
       <div className="flex-1">
         <p className="text-white text-sm font-semibold leading-snug mb-1">{rec.title}</p>
-        <p className="text-gray-400 text-xs leading-relaxed line-clamp-2">{rec.subtitle}</p>
+        <p className={`text-gray-400 text-xs leading-relaxed${fullWidth ? ' break-words' : ' line-clamp-2'}`}>{rec.subtitle}</p>
       </div>
 
       {/* reason pill */}
-      <p className="text-[10px] text-gray-600 leading-tight truncate" title={rec.reason}>
+      <p className={`text-[10px] text-gray-600 leading-tight${fullWidth ? ' break-words' : ' truncate'}`} title={rec.reason}>
         {rec.reason}
       </p>
 

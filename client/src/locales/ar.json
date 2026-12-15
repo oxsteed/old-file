@@ -9596,7 +9596,19 @@
     "bidId": "معرّف العرض",
     "bidDetails": "تفاصيل العرض",
     "bidContext": "سياق العرض",
-    "amount": "المبلغ"
+    "amount": "المبلغ",
+    "markRead": "تحديد كمقروء",
+    "markAllRead": "تحديد كل الإشعارات كمقروءة",
+    "searchLabel": "البحث في النشاط",
+    "searchPlaceholder": "البحث في النشاط",
+    "loadMore": "تحميل المزيد",
+    "loadingMore": "جارٍ تحميل المزيد...",
+    "loadMoreFailed": "تعذر تحميل المزيد من النشاط الآن.",
+    "dayToday": "اليوم",
+    "dayYesterday": "أمس",
+    "dayUnknown": "سابقًا",
+    "searchEmptyTitle": "لا توجد نتائج",
+    "searchEmptyDescription": "جرّب بحثًا أو عامل تصفية مختلفًا."
   },
   "adminUsers": {
     "edit": {
@@ -55714,5 +55726,20 @@
     "openFullPage": "فتح الصفحة كاملة",
     "loading": "جارٍ فتح السياسة…",
     "loadError": "تعذر فتح هذه السياسة هنا. استخدم فتح الصفحة كاملة لقراءتها."
+  },
+  "notificationPanel": {
+    "title": "الإشعارات",
+    "bellLabelUnread": "الإشعارات، {{count}} غير مقروءة",
+    "unreadCount": "{{count}} غير مقروءة",
+    "markAllRead": "تحديد الكل كمقروء",
+    "close": "إغلاق الإشعارات",
+    "loading": "جارٍ تحميل الإشعارات...",
+    "emptyTitle": "لا جديد لديك",
+    "emptyBody": "ستظهر الإشعارات الجديدة هنا.",
+    "unread": "غير مقروء",
+    "markRead": "تحديد كمقروء",
+    "markReadLabel": "تحديد كمقروء: {{title}}",
+    "viewAll": "عرض الكل",
+    "preferences": "إعدادات الإشعارات"
   }
 }
