@@ -433,6 +433,12 @@ function BusinessHubInner() {
   const currentRole = currentBiz?._role || null;
   const hasPermission = code => currentRole === 'owner' || currentBiz?.permissions?.includes(code) === true;
   const canEditBizProfile = ['owner', 'manager'].includes(currentRole) && hasPermission('business.edit_profile');
+  // D-2171 (BO-A4): customers.edit_notes holders (representative/support by
+  // default) reach the clients tab scoped to what they can see; status,
+  // customer linking and archive stay owner/manager in the tab itself.
+  const canAccessClients = canEditBizProfile
+    || (hasPermission('customers.edit_notes')
+      && (hasPermission('customers.view_all') || hasPermission('customers.view_assigned')));
   // Dec 1 audit batch (A12, D-1128): the hiring tab follows hiring access
   // (owner, or the careers.manage_hiring permission), not the
   // business-profile edit permission. A hiring manager without
@@ -526,7 +532,8 @@ function BusinessHubInner() {
     .filter((tb) => isBusinessHubTabLaunched(tb) || (isRestaurantBusiness && tb === 'staff'))
     .filter((tb) => {
       if (tb === 'workflow' && !canEditBizProfile) return false;
-      if (['profile', 'clients', 'media'].includes(tb) && !canEditBizProfile) return false;
+      if (['profile', 'media'].includes(tb) && !canEditBizProfile) return false;
+      if (tb === 'clients' && !canAccessClients) return false;
       if (contentTabIds.includes(tb) && !canEditBizProfile) return false;
       if (['booking-services','appointments','products','service-pricing','product-pricing'].includes(tb) && !canEditBizProfile) return false;
       if (tb === 'messages' && !canAccessMessages) return false;
@@ -2450,11 +2457,12 @@ function BusinessHubInner() {
               </TabErrorBoundary>
             )}
 
-            {tab === 'clients' && bizId && canEditBizProfile && (
+            {tab === 'clients' && bizId && canAccessClients && (
               <BusinessClientsTab
                 bizId={bizId}
                 businessName={currentBiz?.business_name}
                 currency={currency}
+                canManageClients={canEditBizProfile}
               />
             )}
 

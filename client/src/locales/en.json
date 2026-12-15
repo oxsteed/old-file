@@ -12241,6 +12241,9 @@
       "confirmDelete": "Delete this expense?",
       "deleteFailed": "Failed to delete expense",
       "empty": "No expenses recorded yet. Start tracking your business costs.",
+      "approvalPending": "Pending approval",
+      "approvalRejected": "Rejected",
+      "savedPendingApproval": "Saved. This expense is pending approval.",
       "categories": {
         "materials": "Materials",
         "labor": "Labor",
@@ -12250,7 +12253,8 @@
         "equipment": "Equipment",
         "utilities": "Utilities",
         "other": "Other"
-      }
+      },
+      "approvedOnlyNote": "Totals count approved expenses only. Pending or rejected expenses are listed but not included."
     },
     "propertyOps": {
       "badge": "Property Ops",
@@ -26348,9 +26352,9 @@
         "backHome": "Back to OxSteed home",
         "documentsTitle": "Delivery documents",
         "documentsEmpty": "No documents shared for this delivery.",
-      "exceptionTitle": "Delivery issue",
-      "exceptionBody": "There is an open issue with this delivery: {{issue}}. We are working on it.",
-      "exceptionReturned": "The package is on its way back to the sender."
+        "exceptionTitle": "Delivery issue",
+        "exceptionBody": "There is an open issue with this delivery: {{issue}}. We are working on it.",
+        "exceptionReturned": "The package is on its way back to the sender."
       },
       "milestones": {
         "placed": "Delivery requested",
@@ -28452,7 +28456,8 @@
       "approved": "Approved",
       "declined": "Declined",
       "expired": "Expired",
-      "converted": "Converted"
+      "converted": "Converted",
+      "declinedInternally": "Declined internally"
     },
     "form": {
       "clientName": "Client Name",
@@ -37362,9 +37367,7 @@
       "upload_failed": "The upload failed. Please try again.",
       "verifyLink": "Verify identity",
       "ageLink": "Confirm age",
-      "joinLink": "Create an account",
-      "age_confirmation_required": "Please confirm you are 18 or older first.",
-      "quick_apply_unavailable": "This role needs a full application."
+      "joinLink": "Create an account"
     },
     "admin": {
       "title": "Careers",
@@ -37469,46 +37472,46 @@
       }
     },
     "hub": {
-      "roleLabel": "Role or keyword",
-      "postalLabel": "Postal code",
-      "distanceLabel": "Distance",
-      "resultsNear_one": "{{count}} job near {{postal}} · pay is shown on every role",
-      "resultsNear_other": "{{count}} jobs near {{postal}} · pay is shown on every role",
-      "hiringNear": "Hiring near {{postal}}",
-      "hiringNow": "Hiring now",
-      "hiringNearSub": "From employers in this result set",
-      "openRoles_one": "{{count}} open role",
-      "openRoles_other": "{{count}} open roles",
-      "hybridRemote": "hybrid / remote",
-      "promotedSub": "Paid boosts are labeled Promoted and never change the ranking of the jobs below.",
       "allRoles": "All open roles",
       "allRolesSub": "Sorted by {{sort}}. Promoted roles may also appear here in the same organic order.",
-      "emptyHint": "Try a wider distance, clear a filter, or save this search as an alert.",
-      "loading": "Loading roles",
-      "legal": "You must be 18 or older to apply. When a role needs a background check, it runs only after a conditional offer, with your written consent. Some employers review applications without names or photos until an offer.",
-      "km": "{{km}} km",
-      "posted": "Posted {{when}}",
+      "appliedCheck": "Applied ✓",
       "bestMatch": "Best match",
-      "guestApply": "Guest apply",
       "bgAfterOffer": "Background check after offer",
       "blindReview": "Reviews without names or photos",
-      "quickApply": "Quick apply",
-      "appliedCheck": "Applied ✓",
-      "yes": "Yes",
-      "no": "No",
-      "confirmAge": "I confirm I am 18 or older.",
       "cancel": "Cancel",
+      "confirmAge": "I confirm I am 18 or older.",
+      "distanceLabel": "Distance",
+      "emptyHint": "Try a wider distance, clear a filter, or save this search as an alert.",
+      "guestApply": "Guest apply",
+      "hiringNear": "Hiring near {{postal}}",
+      "hiringNearSub": "From employers in this result set",
+      "hiringNow": "Hiring now",
+      "hybridRemote": "hybrid / remote",
+      "km": "{{km}} km",
+      "legal": "You must be 18 or older to apply. When a role needs a background check, it runs only after a conditional offer, with your written consent. Some employers review applications without names or photos until an offer.",
+      "loading": "Loading roles",
       "needsFull": "This role needs a few more details, so it opens as a full application.",
+      "no": "No",
+      "openRoles_one": "{{count}} open role",
+      "openRoles_other": "{{count}} open roles",
+      "postalLabel": "Postal code",
+      "posted": "Posted {{when}}",
       "profile": {
-        "title": "Your verified work profile is helping you get hired",
         "body": "Employers already see completed jobs, ratings, and certificates you chose to share. Keep it current so you can apply faster.",
-        "open": "Open my profile",
         "completedJobs_one": "{{count}} completed job",
         "completedJobs_other": "{{count}} completed jobs",
-        "rating": "{{avg}} rating",
+        "idVerified": "ID verified",
         "onTime": "{{pct}}% on-time",
-        "idVerified": "ID verified"
-      }
+        "open": "Open my profile",
+        "rating": "{{avg}} rating",
+        "title": "Your verified work profile is helping you get hired"
+      },
+      "promotedSub": "Paid boosts are labeled Promoted and never change the ranking of the jobs below.",
+      "quickApply": "Quick apply",
+      "resultsNear_one": "{{count}} job near {{postal}} · pay is shown on every role",
+      "resultsNear_other": "{{count}} jobs near {{postal}} · pay is shown on every role",
+      "roleLabel": "Role or keyword",
+      "yes": "Yes"
     },
     "mk": {
       "common": {
@@ -38420,48 +38423,6 @@
         "void": "Void",
         "voidReason": "Why void this commission?"
       }
-    },
-    "hub": {
-      "allRoles": "All open roles",
-      "allRolesSub": "Sorted by {{sort}}. Promoted roles may also appear here in the same organic order.",
-      "appliedCheck": "Applied ✓",
-      "bestMatch": "Best match",
-      "bgAfterOffer": "Background check after offer",
-      "blindReview": "Reviews without names or photos",
-      "cancel": "Cancel",
-      "confirmAge": "I confirm I am 18 or older.",
-      "distanceLabel": "Distance",
-      "emptyHint": "Try a wider distance, clear a filter, or save this search as an alert.",
-      "guestApply": "Guest apply",
-      "hiringNear": "Hiring near {{postal}}",
-      "hiringNearSub": "From employers in this result set",
-      "hiringNow": "Hiring now",
-      "hybridRemote": "hybrid / remote",
-      "km": "{{km}} km",
-      "legal": "You must be 18 or older to apply. When a role needs a background check, it runs only after a conditional offer, with your written consent. Some employers review applications without names or photos until an offer.",
-      "loading": "Loading roles",
-      "needsFull": "This role needs a few more details, so it opens as a full application.",
-      "no": "No",
-      "openRoles_one": "{{count}} open role",
-      "openRoles_other": "{{count}} open roles",
-      "postalLabel": "Postal code",
-      "posted": "Posted {{when}}",
-      "profile": {
-        "body": "Employers already see completed jobs, ratings, and certificates you chose to share. Keep it current so you can apply faster.",
-        "completedJobs_one": "{{count}} completed job",
-        "completedJobs_other": "{{count}} completed jobs",
-        "idVerified": "ID verified",
-        "onTime": "{{pct}}% on-time",
-        "open": "Open my profile",
-        "rating": "{{avg}} rating",
-        "title": "Your verified work profile is helping you get hired"
-      },
-      "promotedSub": "Paid boosts are labeled Promoted and never change the ranking of the jobs below.",
-      "quickApply": "Quick apply",
-      "resultsNear_one": "{{count}} job near {{postal}} · pay is shown on every role",
-      "resultsNear_other": "{{count}} jobs near {{postal}} · pay is shown on every role",
-      "roleLabel": "Role or keyword",
-      "yes": "Yes"
     }
   },
   "profileStudio": {
@@ -40728,6 +40689,7 @@
     "platform": "Platform"
   },
   "adminNav": {
+    "businessReviews": "Business reviews",
     "accessControl": "Access control",
     "investReviewQueue": "Invest reviews",
     "modeApprovals": "Mode Approvals",
@@ -43495,6 +43457,53 @@
     "addButton": "Add",
     "confirmRemove": "Remove this allow-list entry?",
     "removeAriaLabel": "Remove allow-list entry"
+  },
+  "adminBusinessReviews": {
+    "title": "Business reviews",
+    "subtitle": "Listing claims and ownership transfers that need an admin decision.",
+    "loading": "Loading queue...",
+    "approve": "Approve",
+    "reject": "Reject",
+    "reasonLabel": "Reason shown to the business",
+    "submittedAt": "Submitted {{date}}",
+    "claims": {
+      "title": "Listing claims",
+      "subtitle": "A business owner claiming a directory listing. Approval queues for a second admin before the listing is linked.",
+      "empty": "No listing claims are waiting for review.",
+      "claimLine": "{{listing}} claimed by {{business}}",
+      "claimant": "{{name}} ({{email}})",
+      "relationship": {
+        "owner": "Owner",
+        "officer": "Officer",
+        "authorized_manager": "Authorized manager"
+      },
+      "contactMatch": "Contact details match the listing",
+      "contactNoMatch": "Contact details do not match the listing",
+      "evidence": "Evidence",
+      "approveTitle": "Queue this claim for a second admin?",
+      "approveMessage": "Approving sends the claim for {{listing}} by {{business}} to a second admin. The listing is linked only after that second approval, and the claimant must have passed identity verification.",
+      "rejectTitle": "Reject this listing claim?",
+      "rejectMessage": "The claim for {{listing}} by {{business}} will be rejected and the claimant will see your reason.",
+      "reasonPlaceholder": "Why is this claim being rejected?",
+      "queuedToast": "Claim queued for a second admin.",
+      "rejectedToast": "Claim rejected."
+    },
+    "transfers": {
+      "title": "Ownership transfers",
+      "subtitle": "Transfers of businesses with a payout account. The new owner has accepted; an admin decision completes or stops the transfer.",
+      "empty": "No ownership transfers are waiting for an admin decision.",
+      "fromTo": "{{from}} to {{to}}",
+      "acceptedAt": "Accepted {{date}}",
+      "expiresAt": "Expires {{date}}",
+      "note": "Owner note",
+      "approveTitle": "Complete this ownership transfer?",
+      "approveMessage": "Ownership of {{business}} moves from {{from}} to {{to}}. The former owner payout account is cleared and the new owner must set up payouts again before money can move.",
+      "rejectTitle": "Reject this ownership transfer?",
+      "rejectMessage": "The transfer of {{business}} from {{from}} to {{to}} will be rejected and both owners will be notified.",
+      "reasonPlaceholder": "Why is this transfer being rejected?",
+      "approvedToast": "Ownership transfer completed.",
+      "rejectedToast": "Ownership transfer rejected."
+    }
   },
   "adminDiditStalled": {
     "title": "Stalled identity verifications",
@@ -51602,6 +51611,8 @@
     "documentTitle": "Document title",
     "body": "Document text",
     "ackHistory": "Acknowledgment history",
+    "outstandingTitle": "Acknowledgments outstanding",
+    "outstandingNone": "Everyone has acknowledged the current documents.",
     "work": "Tasks and follow-up reminders",
     "reminderHelp": "Reminders appear here when due. This panel refreshes every minute and on focus; no email or push delivery is implied.",
     "workKind": "Work type",
@@ -52050,6 +52061,8 @@
       "deputy_exists": "A deputy is already named. End it first.",
       "target_not_active": "That person is not an active team member.",
       "month_not_closed": "You can save a snapshot only for a month that has ended.",
+      "mixed_currency_deposit": "A deposit can only match payments in one currency. Record one deposit per currency.",
+      "mixed_currency_snapshot": "This month has revenue in more than one currency, so a single snapshot cannot be saved.",
       "permission_request_pending": "You already asked for this.",
       "permission_not_requestable": "This permission can’t be requested.",
       "permission_already_held": "You already have this permission.",
@@ -52108,7 +52121,8 @@
         "in_progress": "Setting up",
         "ready_to_publish": "Ready to publish",
         "live": "Live",
-        "hidden": "Hidden by OxSteed review"
+        "hidden": "Hidden by OxSteed review",
+        "live_with_blockers": "Live, but not bookable yet"
       },
       "hiddenReason": "Reason",
       "optional": "(optional)",
@@ -52140,7 +52154,8 @@
         "price": "Set a price",
         "duration": "Set a duration",
         "bookable_staff": "Assign a team member for online booking"
-      }
+      },
+      "blockersNote": "Your page is published, but customers cannot book until the items below are fixed. Pausing a service does not unpublish your page."
     },
     "offerings": {
       "title": "Service availability",
@@ -52231,7 +52246,8 @@
         "offboarded": "Left the team",
         "swap_approved": "Shift swap approved",
         "ownership_transferred": "Ownership transferred",
-        "deputy_designated": "Deputy designated"
+        "deputy_designated": "Deputy designated",
+        "deputy_ended": "Deputy ended"
       },
       "repeatTitle": "Repeat customers",
       "repeatNone": "No customer has two completed visits yet.",
@@ -52351,11 +52367,26 @@
         "failed": "Refund failed"
       },
       "reconcile": "Payout reconciliation",
-      "reconcileHelp": "Match card payments to the deposits you see in your bank. Cash and checks are not included.",
-      "unmatched": "Card payments not yet matched",
+      "reconcileHelp": "Match payments to the deposits you see in your bank. Cash, card and transfer payments recorded here are included. These figures are matched against your internal records only. They are not verified against your bank or payment provider.",
+      "mixedCurrency": "Amounts are in more than one currency, so they are shown per currency and never added together.",
+      "currencyUnset": "Currency not set",
+      "paidDateUnknown": "Payment date not recorded",
+      "creditInvoices": "Invoices paid with OxSteed Credit",
+      "creditInvoicesHelp": "These arrive through your Credit settlement, so they are not matched to a bank deposit directly.",
+      "method": {
+        "cash": "Cash",
+        "card": "Card",
+        "transfer": "Transfer",
+        "other": "Other",
+        "stripe": "Card online",
+        "credit": "OxSteed Credit",
+        "unknown": "Method not recorded"
+      },
+      "unmatched": "Payments not yet matched",
       "source": {
         "invoice": "Invoice",
-        "appointment": "Booking"
+        "appointment": "Booking",
+        "settlement": "Credit settlement"
       },
       "depositAmount": "Deposit amount",
       "depositDate": "Deposit date",
@@ -52496,7 +52527,7 @@
       "moveWork": "Move work",
       "moved": "Moved {{visits}} visits and {{tasks}} tasks; {{skipped}} left in place.",
       "departed": "Former team members",
-      "departedHelp": "Former team members keep read-only access to their own hours and visits for at least {{years}} years. Their business access ends when they leave.",
+      "departedHelp": "Former team members keep read-only access to their own hours and visits for {{years}} years by default. You can shorten that time or end it now. Their business access ends when they leave.",
       "left": "left",
       "accessUntil": "records until",
       "records": "{{entries}} time entries, {{visits}} visits",
@@ -52523,7 +52554,11 @@
       "exportConfirmed": "I exported and saved my records",
       "credentialsRotated": "Ownership moved. {apiKeys} API keys revoked, {integrations} integrations disconnected, {webhooks} webhook secrets rotated. Reconnect integrations and issue new API keys from the integrations page.",
       "newWebhookSecrets": "New webhook secrets (shown once, copy them now):",
-      "copySecret": "Copy secret"
+      "copySecret": "Copy secret",
+      "setAccess": "Set access end",
+      "revokeAccess": "Revoke access now",
+      "revokeConfirm": "End this former member’s record access now? Their records stay saved.",
+      "accessRevoked": "Access ended"
     },
     "former": {
       "title": "Past workplaces",
@@ -52574,6 +52609,10 @@
       "margin": "Margin",
       "missingRates": "{{count}} time entries have no pay rate and count as zero labor cost.",
       "saveSnapshot": "Save snapshot",
+      "monthNotClosed": "Snapshots can only be saved for a month that has ended.",
+      "mixedCurrency": "Revenue is in more than one currency, so it is shown per currency and no single margin is calculated.",
+      "churnUnknown": "Cancelled, date not recorded: {{count}}",
+      "feedbackRating": "Visit feedback",
       "savedAt": "Saved",
       "recurring": "Recurring revenue",
       "mrr": "Monthly recurring",
@@ -52581,7 +52620,8 @@
       "activePlans": "Active plans",
       "pausedPlans": "Paused",
       "churned": "Cancelled in 90 days",
-      "topClients": "Largest clients"
+      "topClients": "Largest clients",
+      "internalDeclined": "Declined internally (not sent)"
     },
     "work": {
       "title": "My responsibilities",
@@ -53862,30 +53902,30 @@
     "kicker": "OxSteed",
     "lead": "Open an area that is ready, finish what you started, or apply for an area that needs a few more details.",
     "leadGuest": "Sign in to see the areas you can use and any invites tied to your email.",
-      "settings": {
-        "identityNotVerified": "Identity not verified yet.",
-        "verifyIdentity": "Verify your identity",
-        "badgeNote_one": "The {{count}} here is the same {{count}} on the badge in your account menu. Drafts and applications in review are listed below, but only a reviewer request or an invitation counts toward that number.",
-        "badgeNote_other": "The {{count}} here is the same {{count}} on the badge in your account menu. Drafts and applications in review are listed below, but only a reviewer request or an invitation counts toward that number.",
-        "attentionEmpty": "Nothing needs your attention right now.",
-        "almostReadyTitle": "Almost ready",
-        "partialLoadError": "Some of your access details could not be loaded, so a few sections may be missing. Please try again.",
-        "almostReadyLead": "Approved, but a setup step stands between you and using it.",
-        "almostReadyBadge": "Almost ready",
-        "whatNeeded": "What is needed: {{step}}.",
-        "ownershipHolds_one": "You own {{count}} business. Ownership holds this access, no application needed.",
-        "ownershipHolds_other": "You own {{count}} businesses. Ownership holds this access, no application needed.",
-        "approvedOn": "Approved {{date}}. Setup complete, nothing outstanding.",
-        "viewInvitation": "View invitation",
-        "nextStepOn": "{{step}} Started {{date}}.",
-        "nextStepDue": "{{step}} Due {{date}}.",
-        "nextStep": {
-          "draft": "Continue your application.",
-          "needsInfo": "Send what the reviewer asked for.",
-          "invited": "Accept or decline this invitation.",
-          "inReview": "In review. We will email you when there is a decision."
-        }
-      },
+    "settings": {
+      "identityNotVerified": "Identity not verified yet.",
+      "verifyIdentity": "Verify your identity",
+      "badgeNote_one": "The {{count}} here is the same {{count}} on the badge in your account menu. Drafts and applications in review are listed below, but only a reviewer request or an invitation counts toward that number.",
+      "badgeNote_other": "The {{count}} here is the same {{count}} on the badge in your account menu. Drafts and applications in review are listed below, but only a reviewer request or an invitation counts toward that number.",
+      "attentionEmpty": "Nothing needs your attention right now.",
+      "almostReadyTitle": "Almost ready",
+      "partialLoadError": "Some of your access details could not be loaded, so a few sections may be missing. Please try again.",
+      "almostReadyLead": "Approved, but a setup step stands between you and using it.",
+      "almostReadyBadge": "Almost ready",
+      "whatNeeded": "What is needed: {{step}}.",
+      "ownershipHolds_one": "You own {{count}} business. Ownership holds this access, no application needed.",
+      "ownershipHolds_other": "You own {{count}} businesses. Ownership holds this access, no application needed.",
+      "approvedOn": "Approved {{date}}. Setup complete, nothing outstanding.",
+      "viewInvitation": "View invitation",
+      "nextStepOn": "{{step}} Started {{date}}.",
+      "nextStepDue": "{{step}} Due {{date}}.",
+      "nextStep": {
+        "draft": "Continue your application.",
+        "needsInfo": "Send what the reviewer asked for.",
+        "invited": "Accept or decline this invitation.",
+        "inReview": "In review. We will email you when there is a decision."
+      }
+    },
     "signIn": "Sign in",
     "createAccount": "Create an account",
     "invitedKicker": "You're invited",
@@ -54181,7 +54221,8 @@
           "restaurants": "Restaurants",
           "businessLaunch": "Business launch",
           "franchises": "Franchises",
-          "corporate": "Corporate"
+          "corporate": "Corporate",
+          "businessReviews": "Business reviews"
         }
       },
       "jobs": {
@@ -55515,7 +55556,8 @@
       "pending": "Appeal pending review.",
       "approved": "Appeal approved. The hold was removed.",
       "denied": "Appeal denied. The hold remains in effect."
-    }
+    },
+    "blockersNote": "Your page is published, but customers cannot book until the items below are fixed. Pausing a service does not unpublish your page."
   },
   "legalModal": {
     "close": "Close",

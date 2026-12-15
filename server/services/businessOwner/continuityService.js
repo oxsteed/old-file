@@ -11,8 +11,12 @@ const MAX_DEPUTY_DAYS = 90;
 const FORMER_ACCESS_YEARS = 3;
 // Operational codes a deputy covers while the owner is away. Money movement,
 // payouts, permissions, ownership and billing stay with the owner.
+// D-2176 (BO-B14): quotes.approve_discounts is deliberately absent. Quote
+// approval is manager-rank at the route, so granting the code to a
+// representative deputy was a dead promise; a manager deputy already holds
+// it by role. Discount approval stays manager/owner.
 const DEPUTY_CODES = ['jobs.view_all', 'jobs.assign', 'jobs.reassign', 'jobs.change_status', 'calendar.view_all', 'calendar.manage_all',
-  'customers.view_all', 'messages.view_all', 'messages.assign_threads', 'quotes.approve_discounts', 'bookings.manage', 'team.view',
+  'customers.view_all', 'messages.view_all', 'messages.assign_threads', 'bookings.manage', 'team.view',
   'invoices.view', 'payments.view', 'support.resolve'];
 const consoleUrl = id => `/business/${id}/workspace/owner-console`;
 
@@ -64,8 +68,23 @@ async function lockTransfer(db, businessId, transferId) {
 async function completeTransfer(db, t, actorId) {
   const { rows: [b] } = await db.query('SELECT id, user_id FROM businesses WHERE id=$1 AND deleted_at IS NULL FOR UPDATE', [t.business_id]);
   if (!b || String(b.user_id) !== String(t.from_user_id)) fail(409, 'transfer_stale');
-  const { rows: [target] } = await db.query("SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active' FOR UPDATE", [t.business_id, t.to_user_id]);
-  if (!target) fail(409, 'transfer_stale');
+  // G5R-B2 (D-2156): recipient eligibility is rechecked at completion,
+  // on every path that reaches here (recipient accept and admin
+  // approve alike). Request time required an active manager with
+  // unexpired access; a recipient demoted or past access_valid_until /
+  // expires_at during the window must not become owner. Fail closed:
+  // the transaction rolls back and the transfer stays open, so the
+  // owner can cancel it or the recipient can be reinstated and retry.
+  const { rows: [target] } = await db.query(
+    `SELECT id, role,
+            (access_valid_until IS NULL OR access_valid_until > NOW()) AS access_valid,
+            (expires_at IS NULL OR expires_at > NOW()) AS membership_valid
+       FROM business_members
+      WHERE business_id=$1 AND member_id=$2 AND status='active' FOR UPDATE`,
+    [t.business_id, t.to_user_id]);
+  if (!target || target.role !== 'manager' || !target.access_valid || !target.membership_valid) {
+    fail(409, 'transfer_target_not_manager');
+  }
   // D-2028 (BOR-B1): payout destinations belong to the former owner's
   // identity, so they clear in the same transaction as the ownership
   // move. The new owner onboards their own account before money can move
@@ -452,9 +471,13 @@ async function endDeputy(businessId, actorId) {
 }
 
 // ── 243 open work transition ────────────────────────────────────────────
-const OPEN_APPTS = `SELECT a.id, a.start_time, a.end_time, a.status, a.customer_name, a.service_id, s.name AS service_name
+// D-2164 (BO-B9): in-progress visits are open work too. A visit already
+// under way with the departing person must move (or be unassigned) like
+// any future one instead of being silently skipped.
+const OPEN_APPTS = `SELECT a.id, a.start_time, a.end_time, a.status, a.customer_name, a.customer_id, a.service_id, s.name AS service_name
   FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
-  WHERE a.business_id=$1 AND a.staff_id=$2 AND a.status IN ('pending','confirmed') AND a.start_time > NOW() ORDER BY a.start_time`;
+  WHERE a.business_id=$1 AND a.staff_id=$2 AND a.status IN ('pending','confirmed','in_progress')
+    AND (a.status='in_progress' OR a.start_time > NOW()) ORDER BY a.start_time`;
 async function workPreview(businessId, fromUserId) {
   const from = uuid(fromUserId, 'from');
   const [{ rows: appointments }, { rows: tasks }] = await Promise.all([
@@ -472,7 +495,7 @@ async function transitionWork(businessId, actorId, body) {
   const result = await withTransaction(pool, async db => {
     if (to && !(await activeMember(db, businessId, to))) fail(409, 'target_not_active');
     const { rows: appts } = await db.query(`${OPEN_APPTS} FOR UPDATE OF a`, [businessId, from]);
-    const moved = [], skipped = [];
+    const moved = [], skipped = [], customers = [];
     for (const a of appts) {
       if (only && !only.includes(String(a.id))) continue;
       if (to) {
@@ -486,24 +509,31 @@ async function transitionWork(businessId, actorId, body) {
       await db.query(`INSERT INTO business_appointment_assignment_events(appointment_id, business_id, from_staff_id, to_staff_id, actor_id, source, reason)
         VALUES($1,$2,$3,$4,$5,'transfer',$6)`, [a.id, businessId, from, to, actorId, reason]);
       moved.push(a.id);
+      if (a.customer_id) customers.push({ customer_id: a.customer_id, appointment_id: a.id });
     }
     let tasks = 0;
     if (body.include_tasks !== false && to) {
       ({ rowCount: tasks } = await db.query("UPDATE business_team_tasks SET assignee_id=$3, version=version+1 WHERE business_id=$1 AND assignee_id=$2 AND status='open'", [businessId, from, to]));
     }
     await audit(db, businessId, actorId, 'business.work.transitioned', 'user', from, { to_user_id: to, appointments: moved.length, tasks });
-    return { moved, skipped, tasks };
+    return { moved, skipped, tasks, customers };
   }, 'business_work_transition');
   if (to && (result.moved.length || result.tasks)) {
     await notify(to, 'business_work_transferred', { businessId, count: result.moved.length + result.tasks }, `work-transition:${businessId}:${from}:${to}:${Date.now()}`, `/business/${businessId}/workspace/my-work`);
   }
-  return result;
+  // D-2164 (BO-B9): the customer hears that the person for their visit
+  // changed, including when the visit is unassigned for now.
+  const batch = Date.now();
+  const { customers, ...out } = result;
+  await Promise.all(customers.map(c => notify(c.customer_id, 'business_appointment_reassigned',
+    { businessId, appointment_id: c.appointment_id }, `appt-reassigned:${c.appointment_id}:${batch}`, '/my-bookings')));
+  return out;
 }
 
 // ── 244 record access after departure ───────────────────────────────────
 const ACCESS_UNTIL = `COALESCE(o.former_access_until, GREATEST(o.retain_until::timestamptz, o.removed_at + make_interval(years => ${FORMER_ACCESS_YEARS})))`;
 async function departed(businessId) {
-  const { rows } = await pool.query(`SELECT o.id, o.user_id, o.removed_at, o.reason, o.retain_until, o.rehire_eligible, ${ACCESS_UNTIL} AS access_until,
+  const { rows } = await pool.query(`SELECT o.id, o.user_id, o.removed_at, o.reason, o.retain_until, o.rehire_eligible, ${ACCESS_UNTIL} AS access_until, (${ACCESS_UNTIL} <= NOW()) AS access_revoked,
       TRIM(CONCAT(u.first_name,' ',u.last_name)) AS name,
       (SELECT COUNT(*)::int FROM business_time_entries te WHERE te.business_id=o.business_id AND te.user_id=o.user_id AND te.voided_at IS NULL) AS time_entries,
       (SELECT COUNT(*)::int FROM business_appointments a WHERE a.business_id=o.business_id AND a.staff_id=o.user_id AND a.status='completed') AS visits,
@@ -511,15 +541,24 @@ async function departed(businessId) {
     FROM staff_offboarding_records o LEFT JOIN users u ON u.id=o.user_id WHERE o.business_id=$1 ORDER BY o.removed_at DESC LIMIT 200`, [businessId]);
   return { departed: rows, default_years: FORMER_ACCESS_YEARS };
 }
+// D-2163 (BO-B8): the 3-year window is the default, not a floor the
+// owner can never go below. The owner may shorten it or revoke it now
+// (revoke: true); records themselves are retained, only the former
+// member's portal access ends. Every change is audited with the
+// previous access end.
 async function setFormerAccess(businessId, actorId, recordId, body) {
   const id = int(recordId, { min: 1, field: 'record' });
-  const until = isoDate(body?.former_access_until, 'former_access_until');
+  const until = body?.revoke === true ? new Date().toISOString() : isoDate(body?.former_access_until, 'former_access_until');
   if (new Date(until) > new Date(Date.now() + 7 * 365.25 * 864e5)) invalid('former_access_until');
-  const { rows: [r] } = await pool.query(`UPDATE staff_offboarding_records o SET former_access_until = GREATEST($3::timestamptz, o.removed_at + make_interval(years => ${FORMER_ACCESS_YEARS}))
-    WHERE o.id=$1 AND o.business_id=$2 RETURNING o.id, o.former_access_until`, [id, businessId, until]);
-  if (!r) fail(404, 'not_found');
-  await audit(pool, businessId, actorId, 'business.former_access.updated', 'offboarding_record', id, { former_access_until: r.former_access_until });
-  return r;
+  return withTransaction(pool, async db => {
+    const { rows: [cur] } = await db.query(`SELECT o.id, ${ACCESS_UNTIL} AS access_until FROM staff_offboarding_records o WHERE o.id=$1 AND o.business_id=$2 FOR UPDATE`, [id, businessId]);
+    if (!cur) fail(404, 'not_found');
+    const { rows: [r] } = await db.query(`UPDATE staff_offboarding_records o SET former_access_until = $3::timestamptz
+      WHERE o.id=$1 AND o.business_id=$2 RETURNING o.id, o.former_access_until`, [id, businessId, until]);
+    await audit(db, businessId, actorId, body?.revoke === true ? 'business.former_access.revoked' : 'business.former_access.updated',
+      'offboarding_record', id, { former_access_until: r.former_access_until, previous_access_until: cur.access_until });
+    return { ...r, access_until: r.former_access_until, revoked: new Date(r.former_access_until).getTime() <= Date.now() };
+  }, 'business_former_access_update');
 }
 // Former staff: read-only view of their own records at businesses they left.
 async function myFormerWorkplaces(userId) {

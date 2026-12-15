@@ -10,9 +10,35 @@ const {
   canManageBusinessFinance,
 } = require('../utils/businessOwnership');
 
+
+// D-2171 (BO-A4): the routes grant customers.edit_notes (representative and
+// support_agent by default); honor it for create/update instead of 403ing
+// every non-manager. Scoped: a non-manager may not link a customer_id or
+// set status (identity/lifecycle stay owner/manager), updates only reach
+// clients they can see (created by them or assigned to them, unless they
+// hold customers.view_all), and delete stays owner/manager.
+async function resolveClientWriteAccess(req, bizId) {
+  const manager = await canManageBusinessFinance(req.user.id, bizId);
+  if (manager) return { manager: true };
+  const perms = req.permissions instanceof Set ? req.permissions : new Set();
+  if (!perms.has('customers.edit_notes')) return null;
+  return { manager: false, seesAll: perms.has('customers.view_all') };
+}
+function nonManagerFieldViolation(req, access, { isUpdate = false } = {}) {
+  if (access.manager) return false;
+  const body = req.body || {};
+  // On update, sending customer_id at all (even null, to unlink) is a
+  // manager action; on create only a real link is.
+  const customerViolation = isUpdate
+    ? ('customer_id' in body && body.customer_id !== undefined)
+    : Boolean(body.customer_id);
+  return customerViolation || ('status' in body && body.status != null && body.status !== '');
+}
+
 const VALID_STATUSES = new Set(['lead', 'active', 'past', 'archived', 'blocked']);
 const VALID_CONTACTS = new Set(['email', 'phone', 'sms']);
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_NAME = 160;
 const MAX_NOTES = 4000;
 const MAX_EMAIL = 255;
@@ -48,6 +74,12 @@ function validatePayload(body, { partial = false } = {}) {
   }
   if ('internal_notes' in body && body.internal_notes && String(body.internal_notes).length > MAX_NOTES) {
     fields.internal_notes = `Notes must be ${MAX_NOTES} characters or fewer`;
+  }
+  // D-2161 (BO-A12): customer_id links a real account. A malformed id
+  // used to 500 at the database and any arbitrary account could be
+  // linked without checking it exists.
+  if ('customer_id' in body && body.customer_id && !UUID_RE.test(String(body.customer_id))) {
+    fields.customer_id = 'Invalid customer';
   }
   return fields;
 }
@@ -136,14 +168,23 @@ exports.listBusinessClients = async (req, res) => {
   }
 };
 
+async function customerExists(customerId) {
+  if (!customerId) return true;
+  const { rows } = await pool.query('SELECT id FROM users WHERE id=$1', [customerId]);
+  return rows.length > 0;
+}
+
 /* ---------------------------------------------------------------------------
  * POST /api/businesses/:id/clients
  * ------------------------------------------------------------------------- */
 exports.createBusinessClient = async (req, res) => {
   try {
     const { id: bizId } = req.params;
-    const access = await canManageBusinessFinance(req.user.id, bizId);
+    const access = await resolveClientWriteAccess(req, bizId);
     if (!access) return sendError(res, 403, 'Access denied', 'forbidden');
+    if (nonManagerFieldViolation(req, access)) {
+      return sendError(res, 403, 'Linking a customer or setting status requires a manager', 'forbidden');
+    }
 
     const fields = validatePayload(req.body || {});
     if (Object.keys(fields).length) {
@@ -154,6 +195,10 @@ exports.createBusinessClient = async (req, res) => {
       display_name, email, phone, address_line, city, state, postal_code, country,
       status = 'active', preferred_contact, internal_notes, customer_id, tags,
     } = req.body;
+
+    if (!(await customerExists(customer_id))) {
+      return sendError(res, 400, 'Validation failed', 'validation_failed', { fields: { customer_id: 'Customer not found' } });
+    }
 
     const { rows } = await pool.query(
       `INSERT INTO business_clients (
@@ -186,8 +231,11 @@ exports.createBusinessClient = async (req, res) => {
 exports.updateBusinessClient = async (req, res) => {
   try {
     const { id: bizId, clientId } = req.params;
-    const access = await canManageBusinessFinance(req.user.id, bizId);
+    const access = await resolveClientWriteAccess(req, bizId);
     if (!access) return sendError(res, 403, 'Access denied', 'forbidden');
+    if (nonManagerFieldViolation(req, access, { isUpdate: true })) {
+      return sendError(res, 403, 'Linking a customer or setting status requires a manager', 'forbidden');
+    }
 
     const fields = validatePayload(req.body || {}, { partial: true });
     if (Object.keys(fields).length) {
@@ -199,6 +247,9 @@ exports.updateBusinessClient = async (req, res) => {
     const pushSet = (col, value) => { params.push(value); updates.push(`${col} = $${params.length}`); };
 
     const body = req.body || {};
+    if ('customer_id' in body && !(await customerExists(body.customer_id))) {
+      return sendError(res, 400, 'Validation failed', 'validation_failed', { fields: { customer_id: 'Customer not found' } });
+    }
     if ('display_name' in body)   pushSet('display_name', String(body.display_name).trim());
     if ('email' in body)          pushSet('email', body.email || null);
     if ('phone' in body)          pushSet('phone', body.phone || null);
@@ -213,25 +264,39 @@ exports.updateBusinessClient = async (req, res) => {
     if ('tags' in body)           pushSet('tags', sanitizeTags(body.tags));
     if ('customer_id' in body)    pushSet('customer_id', body.customer_id || null);
 
+    // D-2171: non-manager updates reach only clients they can see.
+    let scopeClause = '';
+    const scopeParams = [];
+    if (!access.manager && !access.seesAll) {
+      scopeParams.push(req.user.id);
+      scopeClause = ` AND (created_by = $${params.length + 3}
+        OR EXISTS (SELECT 1 FROM business_appointments ba
+                    WHERE ba.business_id = business_clients.business_id AND ba.staff_id = $${params.length + 3}
+                      AND (ba.customer_id = business_clients.customer_id
+                           OR (business_clients.email IS NOT NULL AND LOWER(ba.customer_email) = LOWER(business_clients.email)))))`;
+    }
     if (updates.length === 0) {
       const { rows: existing } = await pool.query(
-        `SELECT * FROM business_clients WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL`,
-        [clientId, bizId]
+        `SELECT * FROM business_clients WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL${scopeClause.replace(/\$(\d+)/g, '$3')}`,
+        [clientId, bizId, ...scopeParams]
       );
       if (!existing[0]) return sendError(res, 404, 'Client not found', 'not_found');
       return sendSuccess(res, { client: existing[0] });
     }
 
-    params.push(clientId, bizId);
+    params.push(clientId, bizId, ...scopeParams);
     const { rows } = await pool.query(
       `UPDATE business_clients SET ${updates.join(', ')}
-         WHERE id = $${params.length - 1} AND business_id = $${params.length} AND deleted_at IS NULL
+         WHERE id = $${params.length - scopeParams.length - 1} AND business_id = $${params.length - scopeParams.length} AND deleted_at IS NULL${scopeClause}
          RETURNING *`,
       params
     );
     if (!rows[0]) return sendError(res, 404, 'Client not found', 'not_found');
     sendSuccess(res, { client: rows[0] });
   } catch (err) {
+    if (err.code === '23505') {
+      return sendError(res, 409, 'This customer is already in your client list', 'duplicate_customer');
+    }
     logger.error('updateBusinessClient failed', { error: err.message });
     sendError(res, 500, 'Failed to update client', 'client_update_failed');
   }

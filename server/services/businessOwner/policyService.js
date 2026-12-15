@@ -46,9 +46,12 @@ async function read(businessId) {
     + (SELECT COUNT(*) FROM business_quotes WHERE business_id=$1 AND status='draft' AND $2::int IS NOT NULL
          AND total_cents > $2 AND (approved_total_cents IS DISTINCT FROM total_cents OR approved_by IS NULL OR approved_by = created_by)) AS n`,
     [businessId, policy.quote_approval_cents]);
+  const decisionHistory = await decisions(businessId);
   return {
     pending_total: Number(pt.n),
-    decisions: await decisions(businessId),
+    decisions: decisionHistory.decisions,
+    decisions_total: decisionHistory.total,
+    decisions_truncated: decisionHistory.truncated,
     policy,
     cancellation: {
       notice_hours: rules?.cancellation_allowed_hours_before ?? 24,
@@ -147,10 +150,15 @@ async function decisions(businessId) {
     FROM business_audit_log a LEFT JOIN users u ON u.id=a.actor_user_id
    WHERE a.business_id=$1 AND a.action LIKE 'business.approval.%'
    ORDER BY a.id DESC LIMIT 50`, [businessId]);
-  return rows.map(r => ({ id: r.id, kind: r.kind, target_id: r.target_id,
+  // BOR-B4 residual: the list caps at 50; report the real total.
+  const { rows: [c] } = await pool.query(
+    "SELECT COUNT(*)::int AS n FROM business_audit_log WHERE business_id=$1 AND action LIKE 'business.approval.%'",
+    [businessId]);
+  const decisions = rows.map(r => ({ id: r.id, kind: r.kind, target_id: r.target_id,
     decision: r.action.split('_').pop(), amount_cents: r.after_state?.amount_cents ?? null,
     label: r.after_state?.label ?? null, reason: r.after_state?.reason ?? null,
     actor_name: r.actor_name, created_at: r.created_at }));
+  return { decisions, total: c.n, truncated: c.n > decisions.length };
 }
 async function approveQuote(businessId, actorId, quoteId, body) {
   const id = int(quoteId, { min: 1, field: 'quote' });
@@ -178,7 +186,7 @@ async function declineQuote(businessId, actorId, quoteId, body) {
   return withTransaction(pool, async db => {
     const { rows: [cur] } = await db.query("SELECT id, title, total_cents FROM business_quotes WHERE id=$1 AND business_id=$2 AND status='draft' FOR UPDATE", [id, businessId]);
     if (!cur) fail(404, 'not_found');
-    const { rows: [q] } = await db.query(`UPDATE business_quotes SET status='declined', decline_reason=$3,
+    const { rows: [q] } = await db.query(`UPDATE business_quotes SET status='declined', declined_internally=TRUE, decline_reason=$3,
         approved_by=NULL, approved_at=NULL, approved_total_cents=NULL, updated_at=NOW()
       WHERE id=$1 AND business_id=$2 RETURNING id, status, decline_reason, total_cents`, [id, businessId, reason]);
     await auditDecision(db, businessId, actorId, 'business.approval.quote_declined', 'quote', id,
@@ -187,10 +195,21 @@ async function declineQuote(businessId, actorId, quoteId, body) {
   }, 'business_quote_decline');
 }
 // 226 expenses: a non-approver's expense above the threshold waits for approval.
+const canApproveExpense = (role, perms) => isApprover(role, perms, 'payouts.manage');
+// BO-B4 (D-2153): the same evaluation runs on create and on every edit.
+// stampedByApprover is true only when an approver's own authority is what
+// makes an over-threshold expense approved, so the caller can record the
+// approver stamp; an under-threshold approval carries no stamp.
+async function expenseApprovalFor(businessId, role, perms, amountCents, db = pool) {
+  const policy = await policyRow(db, businessId);
+  const over = Boolean(policy.expense_approval_cents)
+    && Number(amountCents) > policy.expense_approval_cents;
+  if (!over) return { status: 'approved', stampedByApprover: false };
+  if (canApproveExpense(role, perms)) return { status: 'approved', stampedByApprover: true };
+  return { status: 'pending', stampedByApprover: false };
+}
 async function expenseStatusFor(businessId, role, perms, amountCents) {
-  const policy = await policyRow(pool, businessId);
-  if (!policy.expense_approval_cents || isApprover(role, perms, 'payouts.manage') || role === 'owner') return 'approved';
-  return Number(amountCents) > policy.expense_approval_cents ? 'pending' : 'approved';
+  return (await expenseApprovalFor(businessId, role, perms, amountCents)).status;
 }
 async function decideExpense(businessId, actorId, expenseId, body) {
   const id = int(expenseId, { min: 1, field: 'expense' });
@@ -228,4 +247,4 @@ async function defaultFees(db, businessId) {
   return { fee: p.default_cancellation_fee_percent, noShow: p.no_show_fee_percent };
 }
 
-module.exports = { policyRow, read, update, assertQuoteSendAllowed, approveQuote, declineQuote, decisions, expenseStatusFor, decideExpense, assertRefundRequestAllowed, assertWorkStart, defaultFees };
+module.exports = { policyRow, read, update, assertQuoteSendAllowed, approveQuote, declineQuote, decisions, expenseStatusFor, expenseApprovalFor, canApproveExpense, decideExpense, assertRefundRequestAllowed, assertWorkStart, defaultFees };

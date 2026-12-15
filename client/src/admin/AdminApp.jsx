@@ -143,6 +143,7 @@ const ContentRemovals = lazyWithRetry(() => import('./pages/ContentRemovals'));
 const SupportTickets = lazyWithRetry(() => import('./pages/SupportTickets'));
 const SupportCallbacks = lazyWithRetry(() => import('./pages/SupportCallbacks'));
 const QueueOversight = lazyWithRetry(() => import('./pages/QueueOversight'));
+const BusinessReviews = lazyWithRetry(() => import('./pages/BusinessReviews'));
 const SupportBookingDetail = lazyWithRetry(() => import('./pages/SupportBookingDetail'));
 const QuoteRequestsInbox = lazyWithRetry(() => import('./pages/QuoteRequestsInbox'));
 const MediaFlags = lazyWithRetry(() => import('./pages/MediaFlags'));
@@ -343,6 +344,7 @@ export default function AdminApp() {
           <Route path={adminRoute('support').relative} element={<GrantGuard grant={adminRoute('support').grant}><SupportTickets /></GrantGuard>} />
           <Route path={adminRoute('supportCallbacks').relative} element={<GrantGuard grant={adminRoute('supportCallbacks').grant}><SupportCallbacks /></GrantGuard>} />
           <Route path={adminRoute('queueOversight').relative} element={<GrantGuard grant={adminRoute('queueOversight').grant}><QueueOversight /></GrantGuard>} />
+          <Route path={adminRoute('businessReviews').relative} element={<GrantGuard grant={adminRoute('businessReviews').grant}><BusinessReviews /></GrantGuard>} />
           <Route path={adminRoute('supportTicketDetail').relative} element={<GrantGuard grant={adminRoute('supportTicketDetail').grant}><SupportTicketDetailPage /></GrantGuard>} />
           <Route path={adminRoute('supportBooking').relative} element={<GrantGuard grant={adminRoute('supportBooking').grant}><SupportBookingDetail /></GrantGuard>} />
           <Route path={adminRoute('supportChat').relative} element={<GrantGuard grant={adminRoute('supportChat').grant}><SupportAgentChat /></GrantGuard>} />

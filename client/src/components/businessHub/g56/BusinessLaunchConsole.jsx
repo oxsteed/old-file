@@ -28,6 +28,7 @@ export default function BusinessLaunchConsole({ businessId }) {
     <section className="g56-panel" aria-labelledby={`${id}-h`}>
       <h3 id={`${id}-h`}>{tr('title')}</h3>
       <p><span className="g56-badge">{tr(`status.${data.status}`)}</span> {tr('progress', { done: data.progress.done, total: data.progress.total })}</p>
+      {data.status === 'live_with_blockers' && <p className="g56-error" role="status">{tr('blockersNote')}</p>}
       {data.hidden_reason && <p className="g56-error">{tr('hiddenReason')}: {data.hidden_reason}</p>}
       <h4>{tr('verificationTitle')}</h4>
       <ul className="g56-list">{data.verification.map(c => <li key={c.key}><Mark ok={c.ok} required={c.required} tr={tr} /> {tr(`check.${c.key}`)}</li>)}</ul>

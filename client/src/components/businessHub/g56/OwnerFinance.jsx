@@ -11,26 +11,38 @@ const useMoney = currency => c => moneyFmt(c, currency);
 
 function InvoiceOverview({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/invoice-overview`, 'finance');
-  const money = useMoney(p.data?.currency_code);
   if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
   const tt = p.data.totals;
+  // D-2172 (BO-B10): mixed-currency invoices render per currency, never summed.
+  const groups = p.data.mixed_currency
+    ? p.data.by_currency.map(c => ({ code: c.currency_code, totals: c.totals }))
+    : [{ code: p.data.totals_currency_code || p.data.currency_code, totals: tt }];
   return (
     <div>
       <h4>{p.tr('invoices')}</h4>
-      <div className="g56-row">
-        <span className="g56-badge">{p.tr('outstanding')}: {money(tt.outstanding_cents)}</span>
-        <span className="g56-badge">{p.tr('invoicedMonth')}: {money(tt.invoiced_this_month_cents)}</span>
-        <span className="g56-badge">{p.tr('collectedMonth')}: {money(tt.collected_this_month_cents)}</span>
-        <span className="g56-badge">{p.tr('drafts', { count: tt.drafts })}</span>
-      </div>
-      <table className="g56-table">
-        <thead><tr>{BUCKETS.map(b => <th key={b} scope="col">{p.tr(`bucket.${b}`)}</th>)}</tr></thead>
-        <tbody><tr>{BUCKETS.map(b => <td key={b}>{money(tt[b])}</td>)}</tr></tbody>
-      </table>
+      {p.data.mixed_currency && <p>{p.tr('mixedCurrency')}</p>}
+      {groups.map(g => {
+        const gm = c => moneyFmt(c, g.code);
+        return (
+          <div key={g.code || 'unset'}>
+            <div className="g56-row">
+              {p.data.mixed_currency && <span className="g56-badge">{g.code || p.tr('currencyUnset')}</span>}
+              <span className="g56-badge">{p.tr('outstanding')}: {gm(g.totals.outstanding_cents)}</span>
+              <span className="g56-badge">{p.tr('invoicedMonth')}: {gm(g.totals.invoiced_this_month_cents)}</span>
+              <span className="g56-badge">{p.tr('collectedMonth')}: {gm(g.totals.collected_this_month_cents)}</span>
+              <span className="g56-badge">{p.tr('drafts', { count: g.totals.drafts })}</span>
+            </div>
+            <table className="g56-table">
+              <thead><tr>{BUCKETS.map(b => <th key={b} scope="col">{p.tr(`bucket.${b}`)}</th>)}</tr></thead>
+              <tbody><tr>{BUCKETS.map(b => <td key={b}>{gm(g.totals[b])}</td>)}</tr></tbody>
+            </table>
+          </div>
+        );
+      })}
       {p.data.overdue_total > p.data.overdue.length && <p>{p.tr('showingOf', { shown: p.data.overdue.length, total: p.data.overdue_total })}</p>}
       {p.data.overdue.length > 0 && (
         <ul className="g56-list">
-          {p.data.overdue.map(o => <li key={o.id}>{o.invoice_number} · {o.client_name} · {money(o.balance_cents)} · {p.tr('daysOverdue', { count: o.days_overdue })}</li>)}
+          {p.data.overdue.map(o => <li key={o.id}>{o.invoice_number} · {o.client_name} · {moneyFmt(o.balance_cents, o.currency_code)} · {p.tr('daysOverdue', { count: o.days_overdue })}</li>)}
         </ul>
       )}
     </div>
@@ -43,6 +55,12 @@ function RefundTracker({ businessId }) {
   return (
     <div>
       <h4>{p.tr('refunds')}</h4>
+      {p.data.total > 0 && (
+        <p className="g56-row">
+          {Object.entries(p.data.counts || {}).map(([status, n]) => <span key={status} className="g56-badge">{p.tr(`refundStatus.${status}`)}: {n}</span>)}
+          {p.data.total > p.data.requests.length && <span>{p.tr('showingOf', { shown: p.data.requests.length, total: p.data.total })}</span>}
+        </p>
+      )}
       {!p.data.requests.length ? <p>{p.tr('refundsNone')}</p> : (
         <ul className="g56-list">
           {p.data.requests.map(r => (
@@ -64,7 +82,14 @@ function Reconciliation({ businessId }) {
   if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
   const key = u => `${u.source}:${u.source_id}`;
   const items = p.data.unmatched.filter(u => picked[key(u)]).map(u => ({ source: u.source, source_id: u.source_id }));
-  const selected = p.data.unmatched.filter(u => picked[key(u)]).reduce((n, u) => n + Number(u.amount_cents), 0);
+  // D-2172: selected total is per currency, matching the server deposit rule.
+  const selectedByCurrency = {};
+  for (const u of p.data.unmatched.filter(u => picked[key(u)])) {
+    const code = u.currency_code || '';
+    selectedByCurrency[code] = (selectedByCurrency[code] || 0) + Number(u.amount_cents);
+  }
+  const selectedLabel = Object.entries(selectedByCurrency)
+    .map(([code, cents]) => moneyFmt(cents, code || null)).join(' · ') || money(0);
   const record = async () => {
     const ok = await p.send('post', `/businesses/${businessId}/owner/payout-deposits`, { amount_cents: Math.round(Number(f.amount) * 100), deposited_on: f.date, reference: f.reference || null, items });
     if (ok) { setPicked({}); setF({ amount: '', date: '', reference: '' }); }
@@ -73,11 +98,14 @@ function Reconciliation({ businessId }) {
     <div>
       <h4>{p.tr('reconcile')}</h4>
       <p>{p.tr('reconcileHelp')}</p>
-      <p>{p.tr('unmatched')}: {money(p.data.unmatched_cents)}{p.data.unmatched_total > p.data.unmatched.length ? ` · ${p.tr('showingOf', { shown: p.data.unmatched.length, total: p.data.unmatched_total })}` : ''}</p>
+      <p>{p.tr('unmatched')}: {p.data.mixed_currency
+        ? p.data.unmatched_by_currency.map(c => `${c.currency_code || p.tr('currencyUnset')}: ${moneyFmt(c.cents, c.currency_code)}`).join(' · ')
+        : money(p.data.unmatched_cents)}{p.data.unmatched_total > p.data.unmatched.length ? ` · ${p.tr('showingOf', { shown: p.data.unmatched.length, total: p.data.unmatched_total })}` : ''}</p>
+      {p.data.mixed_currency && <p>{p.tr('mixedCurrency')}</p>}
       <ul className="g56-list">
         {p.data.unmatched.map(u => (
           <li key={key(u)}>
-            <label><input type="checkbox" checked={!!picked[key(u)]} onChange={e => setPicked({ ...picked, [key(u)]: e.target.checked })} data-track="ui.a1f0c2d901.1" /> {p.tr(`source.${u.source}`)} {u.label} · {money(u.amount_cents)} · {p.time(u.paid_at)}</label>
+            <label><input type="checkbox" checked={!!picked[key(u)]} onChange={e => setPicked({ ...picked, [key(u)]: e.target.checked })} data-track="ui.a1f0c2d901.1" /> {p.tr(`source.${u.source}`)} {u.label} · {p.tr(`method.${u.payment_method || 'unknown'}`)} · {moneyFmt(u.amount_cents, u.currency_code)} · {u.paid_at ? p.time(u.paid_at) : p.tr('paidDateUnknown')}</label>
           </li>
         ))}
       </ul>
@@ -85,7 +113,7 @@ function Reconciliation({ businessId }) {
         <label>{p.tr('depositAmount')}<input type="number" min="0" step="0.01" inputMode="decimal" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></label>
         <label>{p.tr('depositDate')}<input type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
         <label>{p.tr('reference')}<input maxLength={100} value={f.reference} onChange={e => setF({ ...f, reference: e.target.value })} /></label>
-        <span>{p.tr('selected')}: {money(selected)}</span>
+        <span>{p.tr('selected')}: {selectedLabel}</span>
         <button type="button" disabled={!f.amount || !f.date} onClick={record} data-track="ui.a1f0c2d901.2">{p.tr('recordDeposit')}</button>
       </fieldset>
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
@@ -100,6 +128,18 @@ function Reconciliation({ businessId }) {
           </li>
         ))}
       </ul>
+      {p.data.creditInvoices?.length > 0 && (
+        <>
+          <h5>{p.tr('creditInvoices')}</h5>
+          <p>{p.tr('creditInvoicesHelp')}</p>
+          {p.data.credit_invoices_truncated && <p>{p.tr('showingOf', { shown: p.data.creditInvoices.length, total: p.data.credit_invoices_total })}</p>}
+          <ul className="g56-list">
+            {p.data.creditInvoices.map(ci => (
+              <li key={ci.source_id}>{ci.invoice_number} · {ci.client_name} · {moneyFmt(ci.credit_paid_cents, ci.currency_code || p.data.currency_code)} · {ci.paid_at ? p.time(ci.paid_at) : p.tr('paidDateUnknown')}</li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }
