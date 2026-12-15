@@ -162,7 +162,7 @@ class AffiliateAnalyticsController {
           atp.product_id,
           mp.name as title,
           mp.description,
-          mp.image_url,
+          mp.product_image_url AS image_url,
           atp.total_clicks_30d,
           atp.total_conversions_30d,
           atp.conversion_rate_30d,
@@ -224,7 +224,7 @@ class AffiliateAnalyticsController {
       const result = await pool.query(query, [program_id, product_id, startDate.toISOString().split('T')[0]]);
 
       // Get product details
-      const productQuery = `SELECT id, name as title, description, image_url, price_cents FROM marketplace_products WHERE id = $1`;
+      const productQuery = `SELECT id, name as title, description, product_image_url AS image_url, price_cents FROM marketplace_products WHERE id = $1`;
       const productResult = await pool.query(productQuery, [product_id]);
 
       // Calculate totals

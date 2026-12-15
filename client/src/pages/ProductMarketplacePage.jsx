@@ -31,19 +31,20 @@ import { useAuth } from '../hooks/useAuth';
 import { SuggestDropdown } from '../components/SuggestDropdown';
 import DiyKitPicker from '../components/DiyKitPicker';
 import '../styles/ProductMarketplacePage.css';
+import { marketplaceCategoryLabel } from '../utils/marketplaceCategories';
 
 // Product categories with icons
 const PRODUCT_CATEGORIES = [
-  { id: 'tools', label: 'Tools', icon: '🔧', emoji: true },
-  { id: 'safety', label: 'Safety Gear', icon: '⛑️', emoji: true },
-  { id: 'hardware', label: 'Hardware', icon: '🔩', emoji: true },
-  { id: 'materials', label: 'Materials', icon: '📦', emoji: true },
-  { id: 'power', label: 'Power Tools', icon: '⚡', emoji: true },
-  { id: 'hand-tools', label: 'Hand Tools', icon: '🔨', emoji: true },
-  { id: 'measuring', label: 'Measuring', icon: '📐', emoji: true },
-  { id: 'fasteners', label: 'Fasteners', icon: '🔗', emoji: true },
-  { id: 'paint', label: 'Paint & Coatings', icon: '🎨', emoji: true },
-  { id: 'lumber', label: 'Lumber', icon: '🪵', emoji: true },
+  { id: 'tools', icon: '🔧', emoji: true },
+  { id: 'safety', icon: '⛑️', emoji: true },
+  { id: 'hardware', icon: '🔩', emoji: true },
+  { id: 'materials', icon: '📦', emoji: true },
+  { id: 'power', icon: '⚡', emoji: true },
+  { id: 'hand-tools', icon: '🔨', emoji: true },
+  { id: 'measuring', icon: '📐', emoji: true },
+  { id: 'fasteners', icon: '🔗', emoji: true },
+  { id: 'paint', icon: '🎨', emoji: true },
+  { id: 'lumber', icon: '🪵', emoji: true },
 ];
 
 const SORT_OPTIONS = {
@@ -165,7 +166,7 @@ const CategoryTileGrid = ({ selectedCategory, onSelect }) => {
                 key={cat.id}
                 onClick={() => onSelect(active ? '' : cat.id)}
                 aria-pressed={active}
-                title={cat.label}
+                title={marketplaceCategoryLabel(t, cat.id)}
                 className={`
                   flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl border text-center transition-all
                   ${active
@@ -175,7 +176,7 @@ const CategoryTileGrid = ({ selectedCategory, onSelect }) => {
                 `} data-track="ui.038c715468.5"
               >
                 <span className="text-xl leading-none" aria-hidden="true">{cat.icon}</span>
-                <span className="text-xs font-medium leading-tight">{cat.label}</span>
+                <span className="text-xs font-medium leading-tight">{marketplaceCategoryLabel(t, cat.id)}</span>
               </button>
             );
           })}
@@ -200,7 +201,7 @@ const DirectoryHero = ({ searchValue, onSearch }) => {
           <rect width="100%" height="100%" fill="url(#hero-dots-products)" />
         </svg>
       </div>
-      <div className="absolute inset-y-0 left-0 w-1 bg-orange-500" aria-hidden="true" />
+      <div className="absolute inset-y-0 start-0 w-1 bg-orange-500" aria-hidden="true" />
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
         <div className="max-w-2xl">
@@ -221,10 +222,10 @@ const DirectoryHero = ({ searchValue, onSearch }) => {
           <div className="mt-6">
             <SuggestDropdown
               id="marketplace-search"
-              items={PRODUCT_CATEGORIES.map((cat) => ({ id: `cat:${cat.id}`, title: cat.label }))}
+              items={PRODUCT_CATEGORIES.map((cat) => ({ id: `cat:${cat.id}`, title: marketplaceCategoryLabel(t, cat.id) }))}
               value={searchValue}
               onQueryChange={onSearch}
-              onSelect={(item) => onSearch(item.title)}
+              onSelect={(item) => onSearch(String(item.id).replace(/^cat:/, ''))}
               recentsKey="oxsteed_marketplace_recent_searches"
               placeholder={t('marketplace.searchPlaceholder')}
               ariaLabel={t('marketplace.searchPlaceholder')}
@@ -237,10 +238,10 @@ const DirectoryHero = ({ searchValue, onSearch }) => {
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => onSearch(cat.label)}
+                onClick={() => onSearch(cat.id)}
                 className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-xs text-gray-300 hover:text-white transition-colors" data-track="ui.038c715468.6"
               >
-                {cat.label}
+                {marketplaceCategoryLabel(t, cat.id)}
               </button>
             ))}
           </div>
@@ -346,7 +347,7 @@ const FilterPanel = ({ selectedCategory, selectedMinPrice, selectedMaxPrice, onC
                 onChange={(e) => onCategoryChange(e.target.checked ? cat.id : '')}
                 className="w-4 h-4 rounded border-gray-600 bg-gray-800 accent-orange-500" data-track="ui.038c715468.12"
               />
-              <span className="text-sm text-gray-400 group-hover:text-gray-300">{cat.label}</span>
+              <span className="text-sm text-gray-400 group-hover:text-gray-300">{marketplaceCategoryLabel(t, cat.id)}</span>
             </label>
           ))}
         </div>
@@ -372,7 +373,7 @@ const FilterPanel = ({ selectedCategory, selectedMinPrice, selectedMaxPrice, onC
             <label className="text-xs text-gray-500 block mb-1">{t('marketplace.maxPrice')}</label>
             <input
               type="number"
-              placeholder="Any"
+              placeholder={t('marketplace.anyPrice')}
               value={selectedMaxPrice}
               onChange={(e) => onMaxPriceChange(e.target.value)}
               className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-600 focus:outline-none focus:border-orange-500 transition-colors"

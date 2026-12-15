@@ -52,7 +52,7 @@ describe('restored order-lifecycle sends', () => {
     expect(emailService.send).toHaveBeenCalledTimes(1);
     const arg = emailService.send.mock.calls[0][0];
     expect(arg.to).toBe('buyer@example.invalid');
-    expect(arg.subject).toBe('Order Confirmation #7');
+    expect(arg.subject).toBe('Order confirmation #7');
     expect(arg.idempotencyKey).toBe('marketplace-order-confirmation:7');
     // Single-escaped, never raw markup in the body.
     expect(arg.html).toContain('Drill &amp; Saw &lt;Pro&gt;');
@@ -64,7 +64,7 @@ describe('restored order-lifecycle sends', () => {
   test('payment-received sends with its own idempotency key', async () => {
     expect(await sendPaymentReceivedEmail(7)).toBe(true);
     const arg = emailService.send.mock.calls[0][0];
-    expect(arg.subject).toBe('Payment Received - Order #7');
+    expect(arg.subject).toBe('Payment received for order #7');
     expect(arg.idempotencyKey).toBe('marketplace-order-payment:7');
     expect(arg.html).toContain('Dana &amp; Co');
   });
@@ -72,7 +72,7 @@ describe('restored order-lifecycle sends', () => {
   test('shipped renders the tracking number as plain text, never a placeholder link', async () => {
     expect(await sendOrderShippedEmail(7, 'TRACK123', '<script>alert(1)</script>')).toBe(true);
     const arg = emailService.send.mock.calls[0][0];
-    expect(arg.subject).toBe('Your Order Has Shipped - Order #7');
+    expect(arg.subject).toBe('Your order #7 has shipped');
     expect(arg.idempotencyKey).toBe('marketplace-order-shipped:7');
     expect(arg.html).toContain('TRACK123');
     expect(arg.html).not.toContain('tracking.example.com');
@@ -83,7 +83,7 @@ describe('restored order-lifecycle sends', () => {
   test('cancelled escapes the reason', async () => {
     expect(await sendOrderCancelledEmail(7, 'Out of stock <b>now</b>')).toBe(true);
     const arg = emailService.send.mock.calls[0][0];
-    expect(arg.subject).toBe('Order Cancelled - Order #7');
+    expect(arg.subject).toBe('Order #7 cancelled');
     expect(arg.html).toContain('Out of stock &lt;b&gt;now&lt;/b&gt;');
     expect(arg.html).not.toContain('<b>now</b>');
   });

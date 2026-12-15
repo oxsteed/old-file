@@ -3,12 +3,15 @@
 Date: 2026-11-17. Status: BEST GUESS, not validated. Counsel and the
 registered intermediary must strike or confirm each assumption. If the
 partner cannot support Credit-only settlement in this shape, STOP:
-document the blocker, keep live commitments disabled, and do not build
-an unauthorized fallback. Flag posture revised 2026-11-17 ~07:58 EST
-(Emile: everything ships default-on): `INVEST_ENABLED` defaults TRUE;
-only live commitments, closing, proceeds release, and distributions stay
-disabled behind `INVEST_COMMITMENTS_ENABLED` (default off) until counsel
-+ partner approve a pilot.
+document the blocker, turn live commitments off, and do not build an
+unauthorized fallback. Flag posture: `INVEST_ENABLED` defaults TRUE
+(2026-11-17, Emile: everything ships default-on), and
+`INVEST_COMMITMENTS_ENABLED` also defaults TRUE since Emile's
+2026-11-27/28 default-ON order (D-752), which lifted the earlier
+default-off exception for live commitments, closing, proceeds
+release, and distributions. D-752 records that this went active with
+no counsel clearance and no regulated-partner approval on record;
+turning the gate off remains the kill switch.
 
 Each assumption is numbered here and cited in code comments as A1-A8
 so a reviewer can find every place that depends on it.
@@ -50,7 +53,9 @@ wrong: if the partner holds nothing until closing, or holds value in a
 different form, the escrow-expectation records are wrong and the
 closing flow must be reworked around the real custody arrangement. If
 no partner can hold value against a Credit reservation at all, live
-commitments stay disabled and the blocker is documented.
+commitments must be turned off (`INVEST_COMMITMENTS_ENABLED`) and the
+blocker documented. They are on by default today (D-752), so this is
+an action to take, not a state to preserve.
 
 ## A4. Closing is all-or-nothing
 

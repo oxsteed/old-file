@@ -5,6 +5,8 @@ const { withTransaction } = require('../utils/transaction');
 const { processMarketplaceRefund } = require('../services/marketplaceRefundService');
 const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
 const { sendNotification } = require('../services/notificationService');
+const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
+const { releaseStockForOrder, reconcileOrderPaymentBeforeCancel } = require('../services/marketplaceStock');
 
 // ADM-063: allowed marketplace order status transitions. Mirrors the
 // database guard in migration 603 (which remains as defense in depth), but
@@ -157,7 +159,7 @@ async function getOrder(req, res) {
 
     // Get order items
     const itemsResult = await pool.query(
-      `SELECT moi.*, mp.name, mp.image_url
+      `SELECT moi.*, mp.name, mp.product_image_url AS image_url
        FROM marketplace_order_items moi
        JOIN marketplace_products mp ON moi.product_id = mp.id
        WHERE moi.order_id = $1`,
@@ -197,6 +199,12 @@ async function getOrder(req, res) {
         },
         // ADM-010: shipping_address is JSONB — node-pg already parses it into
         // an object, so JSON.parse would throw on the string "[object Object]".
+        fulfillmentMethod: order.fulfillment_method || 'shipping',
+        pickup: order.fulfillment_method === 'pickup' ? {
+          windowStart: order.pickup_window_start || null,
+          windowEnd: order.pickup_window_end || null,
+          readyAt: order.pickup_ready_at || null,
+        } : null,
         shippingAddress: typeof order.shipping_address === 'string'
           ? JSON.parse(order.shipping_address)
           : (order.shipping_address || {}),
@@ -277,12 +285,21 @@ async function markShipped(req, res) {
         throw err;
       }
 
-      // Update order with tracking info
+      // Update order with tracking info. A pickup order is not
+      // shipped: this leg marks it ready for pickup instead (MK-04).
+      const isPickup = order.fulfillment_method === 'pickup';
       const updateResult = await client.query(
-        `UPDATE marketplace_orders
-         SET status = 'processing', shipped_at = CURRENT_TIMESTAMP, tracking_number = $1, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2
-         RETURNING *`,
+        isPickup
+          ? `UPDATE marketplace_orders
+             SET status = 'processing',
+                 pickup_ready_at = COALESCE(pickup_ready_at, CURRENT_TIMESTAMP),
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = $2
+             RETURNING *`
+          : `UPDATE marketplace_orders
+             SET status = 'processing', shipped_at = CURRENT_TIMESTAMP, tracking_number = $1, updated_at = CURRENT_TIMESTAMP
+             WHERE id = $2
+             RETURNING *`,
         [trackingNumber || null, orderId]
       );
 
@@ -408,6 +425,24 @@ async function cancelOrder(req, res) {
       return sendValidationError(res, { orderId: 'Invalid order ID' });
     }
 
+    // Review fix (HIGH 1, D-2214): reconcile with Stripe BEFORE
+    // cancelling. A succeeded PaymentIntent means this is a paid
+    // order (transitioned to paid, stock committed) and must go
+    // through the refund action; an unverifiable payment state
+    // refuses the cancel instead of stranding the buyer's money.
+    const preCheck = await pool.query(
+      'SELECT status FROM marketplace_orders WHERE id = $1', [orderId]
+    );
+    if (!preCheck.rows.length) {
+      return sendError(res, 404, 'Order not found');
+    }
+    if (preCheck.rows[0].status === 'pending') {
+      const reconciled = await reconcileOrderPaymentBeforeCancel(pool, stripe, orderId);
+      if (reconciled.paid) {
+        return sendError(res, 409, 'Paid orders must use the refund action before cancellation', 'order_already_paid');
+      }
+    }
+
     const order = await withTransaction(pool, async (client) => {
       const orderResult = await client.query(
         'SELECT * FROM marketplace_orders WHERE id = $1',
@@ -426,14 +461,19 @@ async function cancelOrder(req, res) {
         throw new Error('Paid orders must use the refund action before cancellation');
       }
 
-      // Cancel order
+      // Cancel order (pending only reaches here). MK-02: release
+      // the stock reservation with the status move.
       const updateResult = await client.query(
         `UPDATE marketplace_orders
          SET status = 'cancelled', refund_reason = $1, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2
+         WHERE id = $2 AND status = 'pending'
          RETURNING *`,
         [reason || 'Cancelled by admin', orderId]
       );
+      if (!updateResult.rows.length) {
+        throw new Error('Order state changed while cancelling');
+      }
+      await releaseStockForOrder(client, orderId);
 
       // Log action
       await client.query(
@@ -457,6 +497,9 @@ async function cancelOrder(req, res) {
     });
   } catch (error) {
     logger.error('Error cancelling order', { error, orderId: req.params.orderId });
+    if (error.code === 'payment_reconciliation_required' || error.code === 'order_already_paid') {
+      return sendError(res, 409, error.message, error.code);
+    }
     sendError(res, 500, 'Failed to cancel order');
   }
 }

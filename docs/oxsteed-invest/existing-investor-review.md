@@ -114,12 +114,14 @@ enable or disable any investment activity.
 
 The proposed new flags are a separate, independent layer:
 
-- `INVEST_ENABLED` (master, default off): gates the entire participation
-  surface, server and client. With it off, no participation route, page, or
-  commit path is reachable, regardless of grants or pilot membership.
-- `INVEST_COMMITMENTS_ENABLED` (default off, separate pilot gate): gates
-  commitment creation specifically, so the directory and application flows
-  can be reviewed while commitments stay impossible.
+- `INVEST_ENABLED` (master, default ON since 2026-11-17): gates the
+  entire participation surface, server and client. With it off, no
+  participation route, page, or commit path is reachable, regardless
+  of grants or pilot membership.
+- `INVEST_COMMITMENTS_ENABLED` (default ON since D-752, 2026-11-27/28;
+  separate pilot gate): gates commitment creation specifically, so
+  turning it off leaves the directory and application flows reviewable
+  while commitments stay impossible.
 - `INVEST_PILOT_USER_IDS`: allowlist of user UUIDs for piloting, mirroring
   the existing `ACCESS_PILOT_USER_IDS` pattern
   (`flags.js:25-29`).
@@ -129,8 +131,9 @@ participation write path, not only in UI gating; `ACCESS_INVESTOR_ENFORCEMENT`
 must never be read as a participation gate; and a user who holds
 `investor.reporting` (or legacy mode `investor`) gains nothing under the
 INVEST_* flags unless they separately hold `investor.participate` and pass
-the eligibility recheck. Live activity stays disabled by design until
-counsel and partner approval, so all three INVEST_* flags ship off.
+the eligibility recheck. Live activity is enabled by default (D-752)
+with no counsel clearance or partner approval on record; the flags
+above are the kill switches.
 
 ## Open questions for the Track 1 builder
 

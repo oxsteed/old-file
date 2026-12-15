@@ -26,7 +26,9 @@ query: there is no source or classification column on any balance or
 journal row, no lot or sub-balance model, and no issuance path that tags
 earned Credit as settled and approved. The ledger work in the "Prerequisite
 ledger work" section below must be built before any live commitment can
-rely on eligibility, and commitments must stay disabled until it exists.
+rely on eligibility. (That ledger work has since been built; see
+schema.md. Commitments default on today under D-752, the founder's
+2026-11-27/28 default-ON order.)
 What the ledger CAN do reliably today (concurrency, reservations,
 immutability, reconciliation) is listed under "What is already sound", so
 the prerequisite work builds on it rather than replacing it.
@@ -261,10 +263,11 @@ source tracking alongside, not instead of:
   it lives in `platform_ledger` and never enters the wallet today; but
   the separation must be pinned by a test, and admin loads must not
   become an unmarked back door for promo value.
-- Nothing in this verification changes the flags plan: live commitments
-  stay disabled behind `INVEST_ENABLED` / `INVEST_COMMITMENTS_ENABLED`
-  (both default off) until the ledger work, counsel review, and partner
-  validation are all done.
+- Flag posture has since changed: `INVEST_ENABLED` and
+  `INVEST_COMMITMENTS_ENABLED` both default ON (the latter since
+  D-752, 2026-11-27/28), and the prerequisite ledger work was built.
+  Counsel review and partner validation remain open; turning
+  `INVEST_COMMITMENTS_ENABLED` off is the kill switch.
 
 ## Open questions
 

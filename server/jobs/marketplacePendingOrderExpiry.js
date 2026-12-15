@@ -1,0 +1,115 @@
+'use strict';
+
+// MK-02: a pending marketplace order holds reserved stock. When the
+// buyer abandons checkout, the hold must not last forever: after
+// two hours the order expires, its PaymentIntent is cancelled
+// (MK-03), and the reservation is released back to sellable stock.
+//
+// Review fix (HIGH 1, D-2214): expiry reconciles with Stripe
+// BEFORE cancelling. A succeeded PaymentIntent transitions the
+// order to paid and commits stock instead of expiring a paid
+// order; an unverifiable payment state skips the order for the
+// next run instead of stranding the buyer's money.
+// Review fix (LOW 9): batches drain in a loop with a hard cap, so
+// a backlog larger than one batch clears in one run without an
+// unbounded sweep; the fence is asserted per batch and per order.
+
+const cron = require('node-cron');
+const pool = require('../db');
+const logger = require('../utils/logger');
+const { withFencedJobLock } = require('./jobLockingService');
+const { withTransaction } = require('../utils/transaction');
+const {
+  releaseStockForOrder,
+  reconcileOrderPaymentBeforeCancel,
+} = require('../services/marketplaceStock');
+
+const JOB_NAME = 'marketplace-pending-order-expiry';
+const EXPIRY_MINUTES = 120;
+const BATCH_SIZE = 50;
+const MAX_BATCHES = 20;
+
+async function runMarketplacePendingOrderExpiry({ stripe = null } = {}) {
+  const stripeClient = stripe
+    || (process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null);
+  let expired = 0;
+  let paid = 0;
+  let skipped = 0;
+  await withFencedJobLock(JOB_NAME, async (fence) => {
+    for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
+      fence.assertActive();
+      const { rows } = await pool.query(
+        `SELECT id FROM marketplace_orders
+          WHERE status = 'pending'
+            AND created_at < NOW() - ($1 || ' minutes')::interval
+          ORDER BY created_at ASC
+          LIMIT $2`,
+        [String(EXPIRY_MINUTES), BATCH_SIZE]
+      );
+      if (!rows.length) break;
+      let progressed = 0;
+      for (const row of rows) {
+        fence.assertActive();
+        let reconciled;
+        try {
+          reconciled = await reconcileOrderPaymentBeforeCancel(pool, stripeClient, row.id);
+        } catch (err) {
+          // Money fails closed: leave the order pending and retry
+          // next run rather than cancelling a possibly-paid order.
+          skipped += 1;
+          logger.warn('Skipping marketplace order expiry; payment state unverified', {
+            orderId: row.id, error: err.message, code: err.code || null,
+          });
+          continue;
+        }
+        if (reconciled.paid) {
+          paid += 1;
+          progressed += 1;
+          continue;
+        }
+        const moved = await withTransaction(pool, async (client) => {
+          const { rows: cancelled } = await client.query(
+            `UPDATE marketplace_orders
+                SET status = 'cancelled', refund_reason = 'Checkout expired',
+                    updated_at = CURRENT_TIMESTAMP
+              WHERE id = $1 AND status = 'pending'
+              RETURNING id`,
+            [row.id]
+          );
+          if (!cancelled.length) return false;
+          await releaseStockForOrder(client, row.id);
+          return true;
+        });
+        if (moved) {
+          expired += 1;
+          progressed += 1;
+        }
+      }
+      // A batch of only skipped orders would repeat forever inside
+      // this run; stop and let the next scheduled run retry them.
+      if (!progressed || rows.length < BATCH_SIZE) break;
+    }
+  }, 300);
+  if (expired || paid || skipped) {
+    logger.info('Expired stale pending marketplace orders', { expired, paid, skipped });
+  }
+  return { expired, paid, skipped };
+}
+
+function startMarketplacePendingOrderExpiryJob() {
+  const task = cron.schedule('*/15 * * * *', () => {
+    runMarketplacePendingOrderExpiry().catch((err) => {
+      logger.error('Marketplace pending order expiry failed', { error: err.message });
+    });
+  }, { timezone: 'UTC' });
+  return { stop: () => task.stop() };
+}
+
+module.exports = {
+  JOB_NAME,
+  EXPIRY_MINUTES,
+  BATCH_SIZE,
+  MAX_BATCHES,
+  runMarketplacePendingOrderExpiry,
+  startMarketplacePendingOrderExpiryJob,
+};

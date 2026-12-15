@@ -69,17 +69,35 @@ async function publishBusinessProduct(businessProductId, options = {}) {
 
     if (marketplaceProductId) {
       // Update existing mirror
+      // Review fix (MED 3, D-2213): the mirror sync must not
+      // reopen units the marketplace already holds or sold.
+      // quantity_available is gross on-hand (free = available -
+      // reserved), so the synced value is the business stock minus
+      // net committed marketplace sales, floored at the reserved
+      // hold so held units stay held.
       await client.query(
-        `UPDATE marketplace_products
+        `UPDATE marketplace_products mp
             SET name              = $2,
                 description       = $3,
                 category          = $4,
                 sku               = $5,
                 price_cents       = $6,
                 product_image_url = $7,
-                quantity_available= $8,
+                quantity_available= GREATEST(
+                  COALESCE(mp.reserved_quantity, 0),
+                  $8 - COALESCE((
+                    SELECT SUM(r.quantity) FROM marketplace_stock_reservations r
+                     WHERE r.product_id = mp.id AND r.status = 'committed'
+                  ), 0)
+                ),
                 is_active         = TRUE,
-                is_available      = ($8 > 0),
+                is_available      = (GREATEST(
+                  COALESCE(mp.reserved_quantity, 0),
+                  $8 - COALESCE((
+                    SELECT SUM(r.quantity) FROM marketplace_stock_reservations r
+                     WHERE r.product_id = mp.id AND r.status = 'committed'
+                  ), 0)
+                ) > COALESCE(mp.reserved_quantity, 0)),
                 source            = 'business',
                 source_business_id= $9,
                 business_product_id = $1,
@@ -156,15 +174,34 @@ async function unpublishBusinessProduct(businessProductId) {
 async function syncStock(businessProductId) {
   try {
     const stock = await _totalStockForProduct(businessProductId);
-    await pool.query(
-      `UPDATE marketplace_products
-          SET quantity_available = $1,
-              is_available = ($1 > 0),
+    // Review fix (MED 3, D-2213): same guard as publish. Syncing
+    // raw business stock over the mirror reopened units held by
+    // marketplace reservations and units already sold through the
+    // marketplace (commit decrements the mirror, not business
+    // inventory). Net committed sales stay subtracted and the
+    // reserved hold is the floor.
+    const { rows } = await pool.query(
+      `UPDATE marketplace_products mp
+          SET quantity_available = GREATEST(
+                COALESCE(mp.reserved_quantity, 0),
+                $1 - COALESCE((
+                  SELECT SUM(r.quantity) FROM marketplace_stock_reservations r
+                   WHERE r.product_id = mp.id AND r.status = 'committed'
+                ), 0)
+              ),
+              is_available = (GREATEST(
+                COALESCE(mp.reserved_quantity, 0),
+                $1 - COALESCE((
+                  SELECT SUM(r.quantity) FROM marketplace_stock_reservations r
+                   WHERE r.product_id = mp.id AND r.status = 'committed'
+                ), 0)
+              ) > COALESCE(mp.reserved_quantity, 0)),
               updated_at = NOW()
-        WHERE business_product_id = $2`,
+        WHERE mp.business_product_id = $2
+        RETURNING mp.quantity_available`,
       [stock, businessProductId]
     );
-    return stock;
+    return rows[0] ? Number(rows[0].quantity_available) : stock;
   } catch (err) {
     logger.warn('syncStock failed', { businessProductId, err: err.message });
     return null;

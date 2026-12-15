@@ -8,16 +8,22 @@ Date: 2026-11-17. Branch: `feat/oxsteed-invest`. All routes live under
 `server/services/invest/creditLots.js`; this document covers the authority
 and route layer only.
 
-Live activity for real Credit commitments stays behind the live
-commitment gate by design. `INVEST_ENABLED` (master) defaults TRUE
-(revised 2026-11-17 ~07:58 EST by Emile: everything ships default-on):
-every Invest surface, flow, and capability is visible and usable
-without a flag flip. The ONE deliberate exception is
+Live activity for real Credit commitments sits behind the live
+commitment gate, and that gate is ON by default. `INVEST_ENABLED`
+(master) defaults TRUE (revised 2026-11-17 ~07:58 EST by Emile:
+everything ships default-on): every Invest surface, flow, and
+capability is visible and usable without a flag flip.
 `INVEST_COMMITMENTS_ENABLED` (commit, close, proceeds release,
-distribute; default off, pilot gate via `INVEST_PILOT_USER_IDS`) until
-counsel + partner approve a pilot. The commitment/closing/proceeds/
-distribution flows are built COMPLETE but inert behind that gate; no
-live commitment is possible while it is off, regardless of UI state.
+distribute) also defaults TRUE since Emile's 2026-11-27/28 default-ON
+order (D-752), which lifted the earlier default-off exception; pilot
+users (`INVEST_PILOT_USER_IDS`) keep their bypass while it is off.
+The commitment/closing/proceeds/distribution flows are built COMPLETE
+and live while the gate is on; turning the gate off (env var or the
+access registry) blocks live commitments regardless of UI state.
+D-752 also records the consequence: live commitments went active with
+no counsel clearance and no regulated-partner approval on record.
+That clearance status is unchanged by this document; see the counsel
+brief.
 Every route rechecks the flags server-side.
 `ACCESS_INVESTOR_ENFORCEMENT` governs `investor.reporting` only and is
 never read as a participation gate.
@@ -90,9 +96,15 @@ are display state only; the routes recheck them server-side.
 | `GET /api/invest/opportunities/:id/preview` | authenticate | INVEST_ENABLED | Investor-facing view of a draft, for the entity representative or a reviewer. |
 
 Verification badge: `status` is `verified_items` when a reviewer recorded
-verified items at approval, otherwise `not_verified`. The note always
-states that verification of a document is not a guarantee of any return.
-Nothing in the detail is a forecast.
+verified items at approval, otherwise `not_verified`, with a structured
+`noteCode` (`reviewed_items` / `not_verified`) the client renders in the
+viewer's language; the rendered note always states that verification of
+a document is not a guarantee of any return. The eight answers are
+structured data keyed by `key` (`what`, `who`, `how_much`,
+`return_offered`, `use_of_proceeds`, `risks`, `when_closes`,
+`agreement`): amounts as minor units plus currency, dates as ISO
+strings, status as a code, so the client formats every value in the
+viewer's language (INV-07). Nothing in the detail is a forecast.
 
 Errors: `invest_disabled` 503, `invest_opportunity_not_found` 404.
 
@@ -145,6 +157,9 @@ risk acknowledgement is 400
 `invest_commitment_risk_acknowledgement_required`.
 
 Errors: `invest_commitments_disabled` 503,
+`invest_commitment_deadline_passed` 409 (new commitments are refused
+once `deadline_at` has passed, even while the raise is still
+`published`; INV-02),
 `invest_idempotency_required` 400,
 `invest_commitment_application_not_approved` 409,
 `invest_insufficient_eligible_credit` 409,
@@ -192,11 +207,19 @@ Errors: `invest_commitments_disabled` 503,
 | `GET /api/invest/documents/:id` | authenticate | Single document with the explicit per-investor x opportunity access check; cross-entity and cross-investor access is 404 (resource hiding). |
 
 Document access: staff reviewers and the entity representative see all
-documents for the opportunity; `public` is visible to any authenticated
-caller who may view the opportunity; `applicants` needs a live
-application; `committed` needs a reserved/completed commitment or an
-active position. File bytes are not served here; `storageRef` is the
-opaque storage reference, returned only to callers who pass the check.
+documents for the opportunity. Everyone else first needs a public
+opportunity status (`published`, `paused`, `closing`, `closed`,
+`cancelled`, `unsuccessful`); documents of an unpublished opportunity
+are reviewer and representative only, whatever their visibility
+(INV-03). Within a public status, `public` is visible to any
+authenticated caller who may view the opportunity; `applicants` needs
+a live application; `committed` needs a reserved/completed commitment
+or an active position. File bytes are not served here. `storageRef`
+and `uploadedBy` are internal detail, returned only to reviewers and
+the entity representative, never in an investor response (INV-09).
+Question lists likewise omit `userId` and `answeredBy` for anyone
+other than the question owner, a reviewer, or the representative
+(INV-08).
 
 ### Support
 

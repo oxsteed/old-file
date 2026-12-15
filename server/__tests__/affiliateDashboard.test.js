@@ -32,6 +32,7 @@ describe('affiliate dashboard backend wiring', () => {
       .mockResolvedValueOnce({ rows: [{ id: 7, helper_id: 'user-123' }] })
       .mockResolvedValueOnce({ rows: [{ id: 7 }] })
       .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ n: 0 }] })
       .mockResolvedValueOnce({ rows: [
         { id: 101, kept_cents: '1500' },
         { id: 102, kept_cents: '1000' },
@@ -52,9 +53,9 @@ describe('affiliate dashboard backend wiring', () => {
     expect(res.body.data.id).toBe(11);
     expect(mockQuery.mock.calls[1][0]).toContain('FOR UPDATE');
     expect(mockQuery.mock.calls[2][0]).toContain('idempotency_key');
-    expect(mockQuery.mock.calls[4][0]).toContain('INSERT INTO affiliate_payouts');
-    expect(mockQuery.mock.calls[5][0]).toContain('UPDATE affiliate_commissions');
-    expect(mockQuery.mock.calls[6][0]).toContain('UPDATE affiliate_programs');
+    expect(mockQuery.mock.calls[5][0]).toContain('INSERT INTO affiliate_payouts');
+    expect(mockQuery.mock.calls[6][0]).toContain('UPDATE affiliate_commissions');
+    expect(mockQuery.mock.calls[7][0]).toContain('UPDATE affiliate_programs');
   });
 
   test('POST /affiliate/calculate replays the original payout for a duplicate idempotency key', async () => {

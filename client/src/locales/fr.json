@@ -814,6 +814,16 @@
         "reject": "Refuser la levée",
         "cancel": "Annuler la demande",
         "lockedTooltip": "Bloquée pour autorisation légale"
+      },
+      "investorInvite": {
+        "title": "Invitation privée d'investisseur",
+        "hint": "Envoie l'invitation d'investisseur en deux étapes (code d'invitation, puis code de vérification par e-mail). L'acceptation approuve l'admission et crée les accès investisseur. Les invitations génériques ci-dessous ne font ni l'un ni l'autre.",
+        "email": "E-mail de l'investisseur",
+        "emailPlaceholder": "name@example.com",
+        "language": "Langue de l'invitation",
+        "send": "Envoyer l'invitation d'investisseur",
+        "sent": "Invitation d'investisseur envoyée.",
+        "sentTo": "Invitation d'investisseur envoyée à {{email}}. Elle apparaîtra sous Invitations précédentes une fois livrée."
       }
     },
     "sectors": {
@@ -18194,7 +18204,23 @@
       "matchedBadge": "Correspond à ce travail"
     },
     "paidLink": "(lien rémunéré)",
-    "affiliateDisclosure": "OxSteed peut percevoir une commission si vous achetez via ce lien, sans frais supplémentaires pour vous."
+    "affiliateDisclosure": "OxSteed peut percevoir une commission si vous achetez via ce lien, sans frais supplémentaires pour vous.",
+    "anyPrice": "Tous",
+    "categories": {
+      "tools": "Outils",
+      "safety": "Équipement de sécurité",
+      "hardware": "Quincaillerie",
+      "materials": "Matériaux",
+      "power": "Outils électriques",
+      "hand-tools": "Outils à main",
+      "measuring": "Mesure",
+      "fasteners": "Fixations",
+      "paint": "Peinture et revêtements",
+      "lumber": "Bois",
+      "supplies": "Fournitures",
+      "equipment": "Équipement",
+      "other": "Autre"
+    }
   },
   "templatePicker": {
     "pageTitle": "Choisissez votre modele de profil",
@@ -19797,7 +19823,32 @@
     "cardPayIntentFailed": "Nous n'avons pas pu lancer un paiement par carte pour ce panier. Réessayez ou enregistrez une preuve de paiement.",
     "cardPayUnavailable": "Les paiements par carte ne sont pas disponibles pour le moment. Veuillez plutôt enregistrer une preuve de paiement.",
     "cardPaidNext": "Votre paiement par carte est terminé. La commande {{order}} est payée. Vous n’avez pas besoin d’enregistrer un autre paiement pour cette commande.",
-    "viewOrder": "Voir la commande"
+    "viewOrder": "Voir la commande",
+    "subtitleClear": "Choisissez la livraison ou le retrait, vérifiez votre total, puis payez.",
+    "cardPayBodyClear": "Votre total final s'affiche avant le paiement, et le montant débité correspond au total confirmé.",
+    "whatNextTitleClear": "Et ensuite",
+    "whatNextBodyClear": "Après le paiement, vous recevez une confirmation et des mises à jour de préparation. Les commandes payées par carte ne nécessitent pas de second justificatif.",
+    "recordPaymentProofClear": "Enregistrer un paiement effectué hors paiement par carte",
+    "fulfillmentTitle": "Comment voulez-vous recevoir cette commande ?",
+    "fulfillmentShipping": "Expédier à mon adresse",
+    "fulfillmentPickup": "Retrait",
+    "addressStreet": "Adresse",
+    "addressCity": "Ville",
+    "addressState": "État ou région",
+    "addressZip": "Code postal",
+    "addressCountry": "Pays",
+    "addressCountryPlaceholder": "Code pays à deux lettres, par exemple US",
+    "shippingTaxNote": "La taxe et l'expédition sont calculées à partir de cette adresse.",
+    "pickupNote": "Aucun frais d'expédition pour le retrait. Apportez votre code de retrait.",
+    "pickupWindowStart": "Début de la fenêtre de retrait",
+    "pickupWindowEnd": "Fin de la fenêtre de retrait",
+    "pickupCode": "Votre code de retrait est {{code}}.",
+    "addressRequired": "Entrez une adresse d'expédition complète.",
+    "pickupWindowInvalid": "Entrez les deux heures de retrait, la fin après le début.",
+    "taxEstimate": "Taxe (estimation jusqu'au choix de la livraison)",
+    "shipping": "Expédition",
+    "discount": "Remise",
+    "pickupNoShipping": "Retrait, sans frais d'expédition"
   },
   "myBids": {
     "title": "Mes enchères",
@@ -21259,7 +21310,41 @@
       "confirmDelivery": "Confirmer la livraison",
       "confirmDeliveryFailed": "Impossible de confirmer la livraison. Veuillez réessayer.",
       "confirmDeliveryConflict": "La livraison ne peut être confirmée qu’une fois la commande expédiée.",
-      "deliveredOn": "Livré le {date}"
+      "deliveredOn": "Livré le {date}",
+      "shippedOnClear": "Expédié le {{date}}",
+      "deliveredOnClear": "Livré le {{date}}",
+      "pickupTitle": "Retrait",
+      "pickupCode": "Code de retrait",
+      "pickupWindow": "Fenêtre de retrait",
+      "pickupReady": "Prêt pour le retrait depuis {{date}}",
+      "pickupNotReady": "Pas encore prêt pour le retrait",
+      "statuses": {
+        "pending": "Paiement en attente",
+        "paid": "Payé",
+        "processing": "En cours",
+        "completed": "Terminé",
+        "cancelled": "Annulé",
+        "refunded": "Remboursé"
+      },
+      "paymentStatuses": {
+        "requires_payment_method": "Moyen de paiement requis",
+        "requires_confirmation": "En attente de confirmation",
+        "requires_action": "Action requise",
+        "processing": "En cours",
+        "succeeded": "Payé",
+        "canceled": "Annulé",
+        "cancelled": "Annulé"
+      },
+      "returnStatuses": {
+        "requested": "Retour demandé",
+        "approved": "Retour approuvé",
+        "declined": "Retour refusé",
+        "cancelled": "Retour annulé",
+        "return_shipped": "Retour expédié",
+        "received": "Retour reçu",
+        "replacement_shipped": "Remplacement expédié",
+        "refunded": "Remboursé"
+      }
     }
   },
   "dashboards": {
@@ -27820,7 +27905,10 @@
         "awaiting": "En attente de décision",
         "accepted": "Acceptée",
         "declined": "Refusée"
-      }
+      },
+      "fulfillment": "Préparation",
+      "pickup": "Retrait",
+      "pickupWindow": "Fenêtre de retrait"
     },
     "supplierReturns": {
       "title": "Retours",
@@ -28095,7 +28183,8 @@
           "kit_no_available_lines": "{kit} n'a aucune ligne disponible",
           "kit_paused": "{kit} est en pause"
         }
-      }
+      },
+      "leadTimeDays": "Délai de {{days}} jours"
     },
     "export": {
       "button": "Exporter les gains approuvés (CSV)",
@@ -28119,7 +28208,12 @@
         "method": "Méthode",
         "status": "Statut",
         "sent": "Envoyé"
-      }
+      },
+      "screenCounts": "{{blocked}} bloquées, {{held}} en examen, {{legacy}} remises héritées exclues.",
+      "legacyRebateNotPayable": "Ces commissions relèvent de l'ancien historique de remise acheteur et ne sont pas payables comme commissions de parrainage. {{blocked}} bloquées, {{held}} en examen, {{legacy}} héritées exclues.",
+      "blockedByFraudScreen": "Paiement bloqué par le contrôle antifraude. {{blocked}} bloquées, {{held}} en examen, {{legacy}} héritées exclues. Contactez le support pour faire appel.",
+      "heldForReview": "Les commissions sont en examen. {{blocked}} bloquées, {{held}} en examen, {{legacy}} héritées exclues.",
+      "noCommissions": "Aucune commission payable pour cette période. {{blocked}} bloquées, {{held}} en examen, {{legacy}} héritées exclues."
     },
     "create": {
       "title": "Créer un programme d’affiliation",
@@ -28229,7 +28323,9 @@
       "retiredLinks_other": "{count} liens retirés",
       "openItemsAcknowledged": "Éléments ouverts reconnus à la fermeture :",
       "statementsNote": "Vos relevés, paiements et export de ce programme restent disponibles ici.",
-      "noOpenItems": "Aucun élément ouvert reconnu."
+      "noOpenItems": "Aucun élément ouvert reconnu.",
+      "handoffs": "Transferts",
+      "retiredLinks": "Liens retirés"
     }
   },
   "businessServices": {
@@ -29108,7 +29204,30 @@
       },
       "answers": {
         "hint": "Chaque réponse indique sa source. Le contenu fourni par l'entité est la déclaration de l'entité elle-même. Le contenu vérifié a été calculé à partir des dossiers d'investissement.",
-        "title": "À propos de cette opportunité"
+        "title": "À propos de cette opportunité",
+        "q": {
+          "what": "Qu'est-ce que cette opportunité ?",
+          "who": "Qui lève les fonds ?",
+          "howMuch": "Combien est levé ?",
+          "returnOffered": "Quel rendement est offert ?",
+          "useOfProceeds": "À quoi serviront les fonds ?",
+          "risks": "Quels sont les risques ?",
+          "whenCloses": "Quand se clôture-t-elle ?",
+          "agreement": "Quel accord le régit ?"
+        },
+        "a": {
+          "notProvided": "Non fourni.",
+          "whoNamedLocation": "{{name}} ({{location}})",
+          "whoUnnamed": "Entreprise de l'entité {{businessId}}",
+          "legalDetails": "Détails juridiques : {{details}}",
+          "ownership": "Propriété : {{ownership}}",
+          "howMuch": "Objectif {{target}}, minimum {{minimum}}. Engagements réservés à ce jour : {{reserved}} de {{count}} investisseurs. Les engagements réservés sont en attente, pas un financement terminé.",
+          "returnDefault": "Partage des revenus. La règle exacte figure dans l'accord en vigueur.",
+          "risksDefault": "Les risques figurent dans l'accord en vigueur. Investir comporte des risques, y compris la perte possible du montant engagé. Aucun rendement n'est garanti.",
+          "whenCloses": "Date limite {{date}}. Statut : {{status}}. La clôture est tout ou rien : l'objectif, la date limite et les conditions de clôture approuvées doivent tous être remplis.",
+          "agreementVersion": "Version de l'accord {{versionId}}. La version exacte acceptée au moment de l'engagement régit l'engagement.",
+          "agreementNone": "Aucune version de l'accord n'a encore été publiée."
+        }
       },
       "applicationStatus": "Votre demande pour cette opportunité est {{status}}.",
       "backToDirectory": "Retour à tous les investissements",
@@ -29164,7 +29283,9 @@
       },
       "verification": {
         "notVerifiedTitle": "Non vérifié par OxSteed",
-        "verifiedTitle": "Ce qu'OxSteed a vérifié"
+        "verifiedTitle": "Ce qu'OxSteed a vérifié",
+        "noteReviewed": "OxSteed a examiné les éléments listés. La vérification d'un document ne garantit aucun rendement et ne signifie pas que l'investissement est sûr.",
+        "noteNotVerified": "Aucune partie de cette opportunité n'a encore été vérifiée par OxSteed. Les documents de l'entité sont sa propre déclaration, pas une conclusion d'OxSteed."
       }
     },
     "directory": {
@@ -55629,5 +55750,44 @@
     "markReadLabel": "Marquer comme lu : {{title}}",
     "viewAll": "Tout voir",
     "preferences": "Paramètres de notification"
+  },
+  "investorInvite": {
+    "homeLabel": "Accueil OxSteed",
+    "eyebrow": "Invitation privée",
+    "title": "Investisseur OxSteed",
+    "intro": "Entrez l'adresse e-mail invitée par l'administrateur et le code unique de l'e-mail d'invitation.",
+    "emailLabel": "E-mail invité",
+    "emailPlaceholder": "name@example.com",
+    "inviteCodeLabel": "Code d'invitation",
+    "inviteCodePlaceholder": "Code à 8 chiffres",
+    "continue": "Continuer",
+    "checking": "Vérification…",
+    "verificationIntro": "Nous avons envoyé un code de vérification distinct à {{email}}. La vérification de l'e-mail ne remplace pas le contrôle de l'invitation.",
+    "verificationCodeLabel": "Code de vérification de l'e-mail",
+    "verificationCodePlaceholder": "Code à 8 chiffres",
+    "firstNameLabel": "Prénom",
+    "lastNameLabel": "Nom",
+    "passwordLabel": "Créez votre mot de passe client",
+    "passwordPlaceholder": "Au moins 8 caractères",
+    "ageConfirm": "Je confirme avoir au moins 18 ans.",
+    "termsConfirm": "J'accepte les Conditions d'utilisation et la Politique de confidentialité.",
+    "createAccount": "Créer un compte client",
+    "creating": "Création du compte…",
+    "alreadyHaveAccount": "J'ai déjà un compte OxSteed",
+    "createAccountInstead": "Je dois plutôt créer un compte",
+    "signInToFinish": "Connectez-vous avec l'e-mail invité pour terminer",
+    "finishExisting": "Terminer et ouvrir l'accès investisseur",
+    "finishing": "Finalisation…",
+    "signedInAsOther": "Vous êtes connecté en tant que {{email}}, mais cette invitation est pour {{invitedEmail}}. Connectez-vous avec l'e-mail invité pour terminer.",
+    "doneCreated": "Votre compte client est prêt et votre admission d'investisseur est approuvée. L'accès aux rapports et à l'investissement s'ouvrira une fois les étapes restantes terminées.",
+    "doneExisting": "Votre admission d'investisseur est approuvée. L'accès aux rapports et à l'investissement s'ouvrira une fois les étapes restantes terminées.",
+    "signIn": "Se connecter",
+    "openWorkspace": "Ouvrir votre espace investisseur",
+    "startOver": "Recommencer avec un nouveau code",
+    "noInvitation": "Vous n'avez pas d'invitation ?",
+    "createCustomerAccount": "Créer un compte client",
+    "errorGeneric": "L'invitation n'a pas pu être vérifiée. Vérifiez les codes et réessayez, ou recommencez.",
+    "errorSignInRequired": "Cet e-mail a déjà un compte OxSteed. Connectez-vous avec l'e-mail invité, puis revenez ici pour terminer. Vos codes sont enregistrés dans cet onglet.",
+    "errorRateLimited": "Trop de tentatives. Attendez un peu, puis recommencez."
   }
 }

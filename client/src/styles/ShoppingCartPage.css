@@ -300,7 +300,7 @@
 /* Price */
 .scp-item-price,
 .scp-item-total {
-  text-align: right;
+  text-align: end;
   font-weight: 600;
   color: var(--app-text);
 }

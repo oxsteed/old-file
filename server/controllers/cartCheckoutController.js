@@ -8,6 +8,59 @@ const { validateAndApplyDiscount, recordDiscountUsage } = require('../services/d
 const { calculateShipping, isValidShippingAddress } = require('../services/shippingService');
 const { sendOrderConfirmationEmail, sendPaymentReceivedEmail } = require('../services/orderNotificationService');
 const { logAdminAction } = require('../services/auditService');
+const crypto = require('crypto');
+const {
+  OutOfStockError,
+  reserveStockForOrder,
+  commitStockForOrder,
+  releaseStockForOrder,
+} = require('../services/marketplaceStock');
+const { resolveCheckoutAttribution } = require('../services/affiliateAttribution');
+
+// MK-04: the buyer chooses how the order reaches them. Shipping
+// needs a real address (tax and shipping are computed from it);
+// pickup needs no address and charges no shipping. Anything else
+// fails closed with a validation error instead of silently
+// defaulting to an address-less shipment.
+function parseFulfillment(body) {
+  const method = body?.fulfillmentMethod;
+  if (method !== 'shipping' && method !== 'pickup') {
+    return { error: { fulfillmentMethod: 'Choose shipping or pickup' } };
+  }
+  if (method === 'shipping') {
+    const address = body.shippingAddress;
+    if (!address || !isValidShippingAddress(address)) {
+      return {
+        error: {
+          shippingAddress: 'A complete shipping address is required for shipping',
+        },
+      };
+    }
+    const clean = {
+      street: String(address.street).trim().slice(0, 200),
+      city: String(address.city).trim().slice(0, 100),
+      state: String(address.state || '').trim().slice(0, 50),
+      zip: String(address.zip).trim().slice(0, 20),
+      country: String(address.country).trim().toUpperCase().slice(0, 2),
+    };
+    if (clean.country.length !== 2) {
+      return { error: { shippingAddress: 'Country must be a two-letter code' } };
+    }
+    return { method, shippingAddress: clean, pickupWindowStart: null, pickupWindowEnd: null };
+  }
+  let pickupWindowStart = null;
+  let pickupWindowEnd = null;
+  if (body.pickupWindowStart || body.pickupWindowEnd) {
+    pickupWindowStart = new Date(body.pickupWindowStart);
+    pickupWindowEnd = new Date(body.pickupWindowEnd);
+    if (Number.isNaN(pickupWindowStart.getTime())
+      || Number.isNaN(pickupWindowEnd.getTime())
+      || pickupWindowEnd <= pickupWindowStart) {
+      return { error: { pickupWindow: 'Pickup window end must be after its start' } };
+    }
+  }
+  return { method, shippingAddress: null, pickupWindowStart, pickupWindowEnd };
+}
 
 // Validate Stripe is configured
 const validateStripe = () => {
@@ -67,8 +120,24 @@ async function getCheckoutSession(req, res) {
       subtotal += item.quantity * item.price_cents;
     }
 
-    const tax = calculateTax(subtotal, {});
-    const total = subtotal + tax;
+    // MK-04: when the client names the fulfillment choice and
+    // destination, tax and shipping come from that real address.
+    // Without one the tax is an estimate and is labelled as such;
+    // the payment-intent total is the authoritative amount.
+    const fulfillmentMethod = req.query?.fulfillmentMethod;
+    const destination = {
+      state: typeof req.query?.state === 'string' ? req.query.state : '',
+      country: typeof req.query?.country === 'string' ? req.query.country : '',
+      street: 'session-estimate',
+      city: 'session-estimate',
+      zip: 'session-estimate',
+    };
+    const hasDestination = Boolean(destination.country);
+    const tax = calculateTax(subtotal, hasDestination ? destination : {});
+    const shipping = fulfillmentMethod === 'shipping' && hasDestination
+      ? calculateShipping(destination, items.rows.length, 0)
+      : 0;
+    const total = subtotal + tax + shipping;
 
     res.json({
       success: true,
@@ -87,7 +156,10 @@ async function getCheckoutSession(req, res) {
         })),
         subtotal,
         tax,
-        total
+        shipping,
+        total,
+        fulfillmentMethod: fulfillmentMethod === 'pickup' ? 'pickup' : 'shipping',
+        taxIsEstimate: !hasDestination
       }
     });
   } catch (error) {
@@ -101,7 +173,10 @@ async function createPaymentIntent(req, res) {
   let paymentIntent = null;
   try {
     validateStripe();
-    const { cartId: bodyCartId, email, shippingAddress, discountCode } = req.body;
+    const { cartId: bodyCartId, email, discountCode, referralLinkCode } = req.body;
+    const fulfillment = parseFulfillment(req.body);
+    if (fulfillment.error) return sendValidationError(res, fulfillment.error);
+    const shippingAddress = fulfillment.shippingAddress;
     const routeCartId = req.params?.cartId || null;
     if (routeCartId && bodyCartId && String(routeCartId) !== String(bodyCartId)) {
       return sendValidationError(res, { cartId: 'Cart ID does not match the checkout route' });
@@ -122,7 +197,8 @@ async function createPaymentIntent(req, res) {
 
     const items = await pool.query(
       `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.affiliate_url, mp.source,
-              mp.quantity_available, mp.business_product_id, mp.source_business_id,
+              mp.quantity_available, mp.reserved_quantity,
+              mp.business_product_id, mp.source_business_id,
               mp.is_active, mp.is_available
        FROM shopping_cart_items sci
        JOIN marketplace_products mp ON sci.product_id = mp.id
@@ -138,7 +214,9 @@ async function createPaymentIntent(req, res) {
     }
 
     // Validate all items are in stock
-    const outOfStock = items.rows.filter(item => !item.quantity_available || item.quantity > item.quantity_available);
+    const outOfStock = items.rows.filter(
+      item => item.quantity > (Number(item.quantity_available || 0) - Number(item.reserved_quantity || 0))
+    );
     if (outOfStock.length > 0) {
       return sendError(res, 400, `${outOfStock.length} item(s) out of stock`);
     }
@@ -170,13 +248,10 @@ async function createPaymentIntent(req, res) {
       });
     }
 
-    const tax = calculateTax(subtotal, shippingAddress);
-
-    // Calculate shipping if shipping address is provided
-    let shipping = 0;
-    if (shippingAddress && isValidShippingAddress(shippingAddress)) {
-      shipping = calculateShipping(shippingAddress, lineItems.length, 0);
-    }
+    const tax = calculateTax(subtotal, shippingAddress || {});
+    const shipping = fulfillment.method === 'shipping'
+      ? calculateShipping(shippingAddress, lineItems.length, 0)
+      : 0;
 
     // Apply discount code if provided
     let discountCents = 0;
@@ -207,9 +282,11 @@ async function createPaymentIntent(req, res) {
            JOIN marketplace_transactions mt ON mt.order_id = o.id
           WHERE o.cart_id = $1 AND o.customer_id = $2 AND o.status = 'pending'
             AND o.total_cents = $3 AND o.created_at > NOW() - INTERVAL '30 minutes'
+            AND o.fulfillment_method = $4
+            AND COALESCE(o.shipping_address, '{}'::jsonb) = $5::jsonb
             AND mt.status IN ('requires_payment_method', 'requires_confirmation', 'requires_action')
           ORDER BY o.created_at DESC LIMIT 1`,
-        [cartId, userId, total]
+        [cartId, userId, total, fulfillment.method, JSON.stringify(shippingAddress || {})]
       );
       return rows[0] || null;
     });
@@ -228,12 +305,16 @@ async function createPaymentIntent(req, res) {
               AND status IN ('requires_payment_method', 'requires_confirmation', 'requires_action')`,
           [reuse.id, reuse.payment_intent_id],
         );
-        await pool.query(
-          `UPDATE marketplace_orders
-              SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-            WHERE id = $1 AND status = 'pending'`,
-          [reuse.id],
-        );
+        await withTransaction(pool, async (client) => {
+          const { rows: cancelled } = await client.query(
+            `UPDATE marketplace_orders
+                SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
+              WHERE id = $1 AND status = 'pending'
+              RETURNING id`,
+            [reuse.id],
+          );
+          if (cancelled.length) await releaseStockForOrder(client, reuse.id);
+        });
         return sendError(
           res,
           503,
@@ -248,6 +329,11 @@ async function createPaymentIntent(req, res) {
           clientSecret: reuse.client_secret,
           paymentIntentId: reuse.payment_intent_id,
           total,
+          subtotal,
+          tax,
+          shipping,
+          discount: discountCents,
+          fulfillmentMethod: fulfillment.method,
           email,
           publishableKey: process.env.STRIPE_PUBLISHABLE_KEY,
           resumed: true,
@@ -258,44 +344,62 @@ async function createPaymentIntent(req, res) {
     // Create order and payment intent in transaction
     order = await withTransaction(pool, async (client) => {
       // Create order
+      const pickupCode = fulfillment.method === 'pickup'
+        ? String(crypto.randomInt(100000, 1000000))
+        : null;
       const orderResult = await client.query(
         `INSERT INTO marketplace_orders
-         (customer_id, cart_id, total_cents, subtotal_cents, tax_cents, shipping_cents, discount_cents, status, shipping_address)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         (customer_id, cart_id, total_cents, subtotal_cents, tax_cents, shipping_cents,
+          discount_cents, status, shipping_address, fulfillment_method,
+          pickup_code, pickup_window_start, pickup_window_end)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          RETURNING *`,
-        [userId, cartId, total, subtotal, tax, shipping, discountCents, 'pending', JSON.stringify(shippingAddress || {})]
+        [userId, cartId, total, subtotal, tax, shipping, discountCents, 'pending',
+         JSON.stringify(shippingAddress || {}), fulfillment.method, pickupCode,
+         fulfillment.pickupWindowStart, fulfillment.pickupWindowEnd]
       );
 
       const orderId = orderResult.rows[0].id;
 
-      // G15-A5 (D-900): snapshot the attribution onto the order lines
-      // in the same transaction as the order. The buyer's active
-      // program of the derived type (same home_depot/custom rule as
-      // the batch) is resolved once; a line with no matching active
-      // program snapshots NULL on both columns, and the batch and the
-      // inbox never read the cart row again. The snapshot is the
-      // anchor from here on: deleting the cart cannot orphan it.
-      const { programTypeForAffiliateProduct, PAYABLE_PROGRAM_TYPES } = require('../services/affiliateProgramReadiness');
-      const { rows: buyerPrograms } = await client.query(
-        `SELECT id, program_type FROM affiliate_programs
-          WHERE helper_id = $1 AND status = 'active' AND program_type = ANY($2)`,
-        [userId, [...PAYABLE_PROGRAM_TYPES]]
-      );
-      const programByType = new Map(buyerPrograms.map((p) => [p.program_type, p]));
+      // AFF-01 / G15-N1: snapshot the REFERRER attribution onto the
+      // order lines in the same transaction as the order. The
+      // buyer's own program is never the attribution (that was the
+      // buyer-rebate model the fraud screen then blocked as
+      // self-purchase). Resolution is server-side: explicit referral
+      // link, then the cart builder when they are not the buyer,
+      // then the buyer's signup referral. No referrer snapshots
+      // NULL and earns nothing.
+      const { programTypeForAffiliateProduct } = require('../services/affiliateProgramReadiness');
+      const attribution = await resolveCheckoutAttribution(client, {
+        buyerId: userId,
+        cartHelperId: cart.rows[0].helper_id,
+        referralLinkCode,
+      });
 
       // Create order items
       for (const item of lineItems) {
         const program = item.affiliate_url
-          ? programByType.get(programTypeForAffiliateProduct(item.source, item.affiliate_url)) || null
+          ? attribution.programForLine(
+              programTypeForAffiliateProduct(item.source, item.affiliate_url)
+            )
           : null;
+        const referrerId = program ? program.referrer_id : null;
         await client.query(
           `INSERT INTO marketplace_order_items
-           (order_id, product_id, quantity, unit_price_cents, total_price_cents, affiliate_helper_id, affiliate_program_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+           (order_id, product_id, quantity, unit_price_cents, total_price_cents,
+            affiliate_helper_id, affiliate_program_id, attribution_kind, referral_link_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
           [orderId, item.product_id, item.quantity, item.unit_price_cents, item.total_price_cents,
-           program ? userId : null, program ? program.id : null]
+           referrerId, program ? program.program_id : null,
+           program ? 'referrer' : null,
+           program ? (program.referral_link_id ?? attribution.referralLinkId ?? null) : null]
         );
       }
+
+      // MK-02: reserve the stock in the same transaction. The
+      // conditional update refuses oversell atomically; a refusal
+      // rolls the whole order back and surfaces as out_of_stock.
+      await reserveStockForOrder(client, orderId, lineItems);
 
       return orderResult.rows[0];
     });
@@ -328,6 +432,12 @@ async function createPaymentIntent(req, res) {
         clientSecret: validatedPaymentIntent.clientSecret,
         paymentIntentId: validatedPaymentIntent.id,
         total,
+        subtotal,
+        tax,
+        shipping,
+        discount: discountCents,
+        fulfillmentMethod: fulfillment.method,
+        pickupCode: order.pickup_code || null,
         // The currency this intent actually charges in; the client
         // renders amounts in it instead of assuming USD (M19).
         currency: 'USD',
@@ -352,15 +462,22 @@ async function createPaymentIntent(req, res) {
       }
     }
     if (order?.id) {
-      await pool.query(
-        `UPDATE marketplace_orders
-            SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-          WHERE id = $1 AND status = 'pending'`,
-        [order.id]
-      ).catch((cancelError) => logger.error('Failed to cancel marketplace order after checkout error', {
+      await withTransaction(pool, async (client) => {
+        const { rows: cancelled } = await client.query(
+          `UPDATE marketplace_orders
+              SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
+            WHERE id = $1 AND status = 'pending'
+            RETURNING id`,
+          [order.id]
+        );
+        if (cancelled.length) await releaseStockForOrder(client, order.id);
+      }).catch((cancelError) => logger.error('Failed to cancel marketplace order after checkout error', {
         orderId: order.id,
         error: cancelError.message,
       }));
+    }
+    if (error instanceof OutOfStockError) {
+      return sendError(res, 409, error.message, error.code);
     }
     logger.error('Error creating payment intent', { error });
     if (error instanceof AppError) {
@@ -435,6 +552,22 @@ async function confirmPayment(req, res) {
       return sendError(res, 409, 'Payment does not match this order');
     }
 
+    // MK-03: a cancelled or refunded order can never come back as
+    // paid, whatever the PaymentIntent says. An order already paid
+    // (webhook won the race) confirms idempotently with no repeated
+    // side effects.
+    const currentStatus = order.rows[0].status;
+    if (currentStatus === 'cancelled' || currentStatus === 'refunded') {
+      return sendError(res, 409, 'This order was cancelled and cannot be paid', 'order_not_payable');
+    }
+    if (['paid', 'processing', 'completed'].includes(currentStatus)
+      && paymentIntent.status === 'succeeded') {
+      return res.json({
+        success: true,
+        data: { orderId, status: currentStatus, alreadyPaid: true },
+      });
+    }
+
     if (paymentIntent.status === 'succeeded') {
       // Keep the paid transition and its growth event in one transaction so
       // an outbox row can never describe a payment state that did not commit.
@@ -444,20 +577,25 @@ async function confirmPayment(req, res) {
       // own transitioned flag; without this guard, a webhook that won the
       // race would send one copy and this path would send a second.
       const transitioned = await withTransaction(pool, async (client) => {
+        // MK-03: only a pending order transitions to paid.
         const transitioned = await client.query(
           `UPDATE marketplace_orders
            SET status = $1, updated_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP
-           WHERE id = $2 AND status IS DISTINCT FROM $1
+           WHERE id = $2 AND status = 'pending'
            RETURNING id`,
           ['paid', orderId]
         );
 
-        await client.query(
-          `UPDATE marketplace_transactions
-           SET status = $1, updated_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP
-           WHERE order_id = $2`,
-          ['succeeded', orderId]
-        );
+        if (transitioned.rows.length) {
+          await client.query(
+            `UPDATE marketplace_transactions
+             SET status = $1, updated_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP
+             WHERE order_id = $2`,
+            ['succeeded', orderId]
+          );
+          // MK-02: commit the reservation with the paid transition.
+          await commitStockForOrder(client, orderId);
+        }
 
         if (transitioned.rows.length) {
           const { emitDomainEvent, commerceEventProps } = require('../growth/emit');
@@ -470,6 +608,22 @@ async function confirmPayment(req, res) {
 
         return transitioned.rows.length > 0;
       }, 'marketplace_order_paid_growth');
+
+      if (!transitioned) {
+        // Another path moved the order first. Paid is an idempotent
+        // success; anything else is a conflict, never a resurrection.
+        const { rows: nowRows } = await pool.query(
+          'SELECT status FROM marketplace_orders WHERE id = $1', [orderId]
+        );
+        const nowStatus = nowRows[0]?.status;
+        if (['paid', 'processing', 'completed'].includes(nowStatus)) {
+          return res.json({
+            success: true,
+            data: { orderId, status: nowStatus, alreadyPaid: true },
+          });
+        }
+        return sendError(res, 409, 'This order cannot be paid', 'order_not_payable');
+      }
 
       // Clear cart items after successful payment
       if (order.rows[0].cart_id) {
@@ -567,45 +721,59 @@ async function confirmPayment(req, res) {
 
 async function processAffiliateCommissions(orderId, userId) {
   try {
+    // AFF-03: join the click log on the product, never on the
+    // affiliate URL (not unique: one line matched many log rows and
+    // every match inserted a click and bumped conversions). One
+    // deterministic log row per product (the earliest), referrer
+    // lines only, and the insert is idempotent per (order, link):
+    // a confirm retry records nothing twice. The recorded user is
+    // the referrer who earned the conversion, not the buyer.
     const orderItems = await pool.query(
-      `SELECT oi.*, mp.affiliate_url, al.id as affiliate_link_id
-       FROM marketplace_order_items oi
-       JOIN marketplace_products mp ON oi.product_id = mp.id
-       LEFT JOIN affiliate_links_log al ON mp.affiliate_url = al.affiliate_url
-       WHERE oi.order_id = $1`,
+      `SELECT oi.product_id, oi.affiliate_helper_id, mp.affiliate_url,
+              (SELECT al.id FROM affiliate_links_log al
+                WHERE al.product_id = oi.product_id
+                ORDER BY al.created_at ASC, al.id ASC LIMIT 1) AS affiliate_link_id
+         FROM marketplace_order_items oi
+         JOIN marketplace_products mp ON oi.product_id = mp.id
+        JOIN marketplace_orders mo ON mo.id = oi.order_id
+        WHERE oi.order_id = $1
+          AND oi.attribution_kind IS DISTINCT FROM 'legacy_buyer_rebate'
+          AND oi.affiliate_helper_id IS NOT NULL
+          AND oi.affiliate_helper_id <> mo.customer_id`,
       [orderId]
     );
 
     for (const item of orderItems.rows) {
-      if (item.affiliate_url && item.affiliate_link_id) {
-        // Track click/conversion in affiliate_clicks table
-        await pool.query(
-          `INSERT INTO affiliate_clicks
+      if (!item.affiliate_url || !item.affiliate_link_id) continue;
+      const inserted = await pool.query(
+        `INSERT INTO affiliate_clicks
            (affiliate_link_id, user_id, converted_to_order_id, session_id)
-           VALUES ($1, $2, $3, $4)`,
-          [
-            item.affiliate_link_id,
-            userId,
-            orderId,
-            null // Session ID would come from tracking pixel if available
-          ]
-        );
-
-        // Update affiliate_links_log conversion count
+         SELECT $1, $2, $3, NULL
+          WHERE NOT EXISTS (
+            SELECT 1 FROM affiliate_clicks
+             WHERE converted_to_order_id = $3 AND affiliate_link_id = $1
+          )
+         ON CONFLICT DO NOTHING
+         RETURNING id`,
+        [item.affiliate_link_id, item.affiliate_helper_id, orderId]
+      );
+      if (inserted.rows.length) {
         await pool.query(
           `UPDATE affiliate_links_log
-           SET conversions = conversions + 1, confirmed_conversions = confirmed_conversions + 1
-           WHERE id = $1`,
+              SET conversions = conversions + 1,
+                  confirmed_conversions = confirmed_conversions + 1
+            WHERE id = $1`,
           [item.affiliate_link_id]
         );
-
-        logger.debug('Affiliate click recorded', { orderId, affiliateLinkId: item.affiliate_link_id });
+        logger.debug('Affiliate conversion recorded', {
+          orderId, affiliateLinkId: item.affiliate_link_id,
+        });
       }
     }
 
-    logger.info('Affiliate clicks processed', { orderId, itemCount: orderItems.rows.length });
+    logger.info('Affiliate conversions processed', { orderId, itemCount: orderItems.rows.length });
   } catch (error) {
-    logger.error('Error processing affiliate clicks', { error });
+    logger.error('Error processing affiliate conversions', { error });
     // Don't fail the order if affiliate processing fails
   }
 }
@@ -628,7 +796,9 @@ async function getMarketplaceOrder(req, res) {
     const order = await pool.query(
       `SELECT id, customer_id, cart_id, total_cents, subtotal_cents,
               tax_cents, shipping_cents, discount_cents, status,
-              shipping_address, created_at, completed_at,
+              shipping_address, fulfillment_method, pickup_code,
+              pickup_window_start, pickup_window_end, pickup_ready_at,
+              created_at, completed_at,
               shipped_at, tracking_number, delivered_at
          FROM marketplace_orders
         WHERE id = $1 AND customer_id = $2`,
@@ -698,5 +868,7 @@ module.exports = {
   getCheckoutSession,
   createPaymentIntent,
   confirmPayment,
-  getMarketplaceOrder
+  getMarketplaceOrder,
+  parseFulfillment,
+  processAffiliateCommissions,
 };

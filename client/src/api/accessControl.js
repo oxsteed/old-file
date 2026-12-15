@@ -23,6 +23,10 @@ export const cancelLegalHoldClear = (id, note) => data(api.post(`${A}/legal-hold
 export const createFeatureInvites = (key, body) => data(api.post(`${A}/features/${encodeURIComponent(key)}/invites`, body));
 export const revokeFeatureInvite = (id, reason) => data(api.post(`${A}/invites/${id}/revoke`, { reason }));
 export const revokeInvestorInvitation = (id, reason) => data(api.post(`/investor-invitations/admin/${encodeURIComponent(id)}/revoke`, { reason }));
+// INV-05: private investor invitation (two-step invite code plus emailed
+// verification code; mints the investor grants on accept). This is not
+// the generic feature invite above, which does neither.
+export const createInvestorInvitation = (body) => data(api.post('/investor-invitations/admin', body));
 export const revokeFeatureGrant = (id, reason) => data(api.post(`${A}/grants/${id}/revoke`, { reason }));
 export const fetchFeatureInvites = (params = {}) => data(api.get(`${A}/invites`, { params }));
 export const fetchInviteRequests = (params = {}) => data(api.get(`${A}/requests`, { params }));

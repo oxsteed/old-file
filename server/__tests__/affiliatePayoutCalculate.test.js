@@ -185,7 +185,13 @@ test('calculate disputes a critically flagged row and pays only the clean rows (
   expect(next).not.toHaveBeenCalled();
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   const body = res.json.mock.calls[0][0];
-  expect(body.fraudScreen).toEqual({ blocked: [11], held: [] });
+  expect(body.fraudScreen).toEqual({
+    blocked: [11],
+    held: [],
+    legacyRebateExcluded: 0,
+    counts: { blocked: 1, held: 0, legacyRebateExcluded: 0 },
+    appealPath: '/support',
+  });
   const insert = mockQuery.mock.calls.find(([s]) => /INSERT INTO affiliate_payouts/.test(String(s)));
   expect(insert[1][3]).toBe(600);
   expect(insert[1][4]).toBe(1);
@@ -196,7 +202,7 @@ test('calculate disputes a critically flagged row and pays only the clean rows (
   expect(claimCall[1]).toEqual([9, 12, 600]);
 });
 
-test('calculate holds an unscreenable row and throws no_commissions when it was the only row (G15-A8, D-907)', async () => {
+test('calculate holds an unscreenable row and throws commissions_held_for_review when it was the only row (G15-A8, AFF-04)', async () => {
   detectAffiliateeFraud.mockResolvedValueOnce(null);
   route([
     [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
@@ -205,7 +211,7 @@ test('calculate holds an unscreenable row and throws no_commissions when it was 
   ]);
   const { res, next } = await calculate();
   expect(res.json).not.toHaveBeenCalled();
-  expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'no_commissions' }));
+  expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'commissions_held_for_review' }));
   expect(mockQuery.mock.calls.some(([s]) => /INSERT INTO affiliate_payouts/.test(String(s)))).toBe(false);
   expect(mockQuery.mock.calls.some(([s]) => /SET status = 'disputed'/.test(String(s)))).toBe(false);
 });

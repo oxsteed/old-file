@@ -18,7 +18,7 @@ import { Inbox } from 'lucide-react';
 import { listBusinesses, listManagedBusinesses } from '../../api/businesses';
 import { createOpportunity, createAgreementVersion, getOpportunityPreview, submitOpportunityForReview } from '../../api/invest';
 import { investAccessFromProjection, parseAmountToCents, formatInvestCents, opportunityStatusLabel } from '../../utils/invest';
-import { InvestError, InvestLoading, InvestNotice, InvestSection, InvestField, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
+import { InvestAnswers, InvestVerificationNote, InvestError, InvestLoading, InvestNotice, InvestSection, InvestField, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
 
 const EMPTY_FORM = {
   title: '',
@@ -289,14 +289,9 @@ export default function InvestEntityRaisePage() {
 
             {preview ? (
               <InvestSection title={t('invest.entity.raise.preview.title')} hint={t('invest.entity.raise.preview.hint')}>
-                {(preview.answers || []).map((item) => (
-                  <div key={item.question}>
-                    <p className="text-sm font-medium text-white">{item.question}</p>
-                    <p className="mt-1 text-sm text-gray-300 leading-relaxed">{item.answer}</p>
-                  </div>
-                ))}
+                <InvestAnswers answers={preview.answers || []} />
                 {preview.verification ? (
-                  <p className="text-xs text-gray-400 leading-relaxed">{preview.verification.note}</p>
+                  <InvestVerificationNote verification={preview.verification} className="text-xs text-gray-400 leading-relaxed" />
                 ) : null}
               </InvestSection>
             ) : null}

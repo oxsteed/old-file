@@ -401,9 +401,12 @@ describeDatabase('invest routes', () => {
     const response = await as(userId).get(`/api/invest/opportunities/${opportunity.id}`);
     expect(response.status).toBe(200);
     expect(response.body.answers).toHaveLength(8);
-    expect(response.body.answers.every((a) => a.question && a.answer && a.provenance)).toBe(true);
+    // INV-07: structured answers keyed by `key`, no server prose.
+    expect(response.body.answers.every((a) => a.key && a.data && a.provenance && !a.question && !a.answer)).toBe(true);
     expect(response.body.verification.status).toBe('not_verified');
-    expect(JSON.stringify(response.body)).not.toMatch(/guarantee.*return|guaranteed return/i);
+    expect(response.body.verification.noteCode).toBe('not_verified');
+    expect(response.body.verification).not.toHaveProperty('note');
+    expect(JSON.stringify(response.body.answers)).not.toMatch(/\bcents\b|GMT/);
     expect(response.body.funding.reservedCents).toBe(0);
   });
 
@@ -443,7 +446,10 @@ describeDatabase('invest routes', () => {
     const detail = await as(entityOwnerId).get(`/api/invest/opportunities/${opportunity.id}`);
     expect(detail.body.verification.status).toBe('verified_items');
     expect(detail.body.verification.verifiedItems).toEqual(['formation documents', 'revenue share terms']);
-    expect(detail.body.verification.note).toMatch(/not a guarantee/i);
+    // INV-07: structured note code; the client renders the
+    // not-a-guarantee note in the viewer's language.
+    expect(detail.body.verification.noteCode).toBe('reviewed_items');
+    expect(detail.body.verification).not.toHaveProperty('note');
   });
 
   test('entity draft edit, submit does not publish, and published edits need an amendment', async () => {

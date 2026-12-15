@@ -620,6 +620,57 @@ describeDatabase('invest settlement', () => {
       .rejects.toMatchObject({ code: 'invest_close_deadline_passed' });
   });
 
+  test('INV-02: commitments are refused after the deadline while still published', async () => {
+    const { userId } = await freshInvestor(20000);
+    const { opportunity, version } = await freshOpportunity(10000);
+    const application = await approvedApplication(userId, opportunity.id, version.id);
+    const key = `invest-late-${crypto.randomUUID()}`;
+    const { commitment } = await createCommitment({
+      userId,
+      opportunityId: opportunity.id,
+      applicationId: application.id,
+      amountCents: 4000,
+      agreementVersionId: version.id,
+      idempotencyKey: key,
+    });
+    expect(commitment.status).toBe('reserved');
+    // Target unmet, so the sweeper leaves it published past deadline;
+    // a new commitment must still be refused and reserve nothing.
+    await pool.query(
+      `UPDATE investment_opportunities SET deadline_at = NOW() - interval '1 hour' WHERE id = $1`,
+      [opportunity.id],
+    );
+    const second = await freshInvestor(20000);
+    const secondApplication = await approvedApplication(second.userId, opportunity.id, version.id);
+    await expect(createCommitment({
+      userId: second.userId,
+      opportunityId: opportunity.id,
+      applicationId: secondApplication.id,
+      amountCents: 1000,
+      agreementVersionId: version.id,
+      idempotencyKey: `invest-late-${crypto.randomUUID()}`,
+    })).rejects.toMatchObject({ code: 'invest_commitment_deadline_passed' });
+    const { rows } = await pool.query(
+      `SELECT id FROM investment_commitments WHERE user_id = $1 AND opportunity_id = $2`,
+      [second.userId, opportunity.id],
+    );
+    expect(rows).toHaveLength(0);
+    const wallet = await walletBalance(second.walletId);
+    expect(wallet.reservedCents).toBe(0);
+    // An idempotent replay of the pre-deadline commitment still
+    // returns the already-reserved record instead of refusing.
+    const replay = await createCommitment({
+      userId,
+      opportunityId: opportunity.id,
+      applicationId: application.id,
+      amountCents: 4000,
+      agreementVersionId: version.id,
+      idempotencyKey: key,
+    });
+    expect(replay.replayed).toBe(true);
+    expect(replay.commitment.id).toBe(commitment.id);
+  });
+
   test('sweeper fail-closes only past-deadline opportunities with the target unmet', async () => {
     async function reservedOpportunity(targetCents, amountCents) {
       const { userId } = await freshInvestor(20000);
@@ -645,9 +696,12 @@ describeDatabase('invest settlement', () => {
 
     const result = await sweepUnsuccessfulOpportunities({});
     expect(result.failed).toEqual([]);
-    expect(result.failClosed).toHaveLength(1);
-    expect(result.failClosed[0].opportunityId).toBe(pastUnmet.id);
-    expect(result.failClosed[0].releasedCents).toBe(5000);
+    // Scoped to this test's opportunities: earlier tests in this file
+    // legitimately leave other past-deadline unmet raises for the sweeper.
+    const mine = result.failClosed.filter((row) => [pastUnmet.id, futureUnmet.id, pastMet.id].includes(row.opportunityId));
+    expect(mine).toHaveLength(1);
+    expect(mine[0].opportunityId).toBe(pastUnmet.id);
+    expect(mine[0].releasedCents).toBe(5000);
 
     const { rows } = await pool.query(
       `SELECT id, status FROM investment_opportunities WHERE id = ANY($1::uuid[])`,

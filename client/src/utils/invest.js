@@ -81,12 +81,16 @@ export function investorWorkspaceSections(projection) {
   ];
 }
 
-export function formatInvestCents(cents, currencyCode = 'USD') {
-  const value = Number(cents || 0) / 100;
+export function formatInvestCents(cents, currencyCode = 'USD', language) {
+  const currency = currencyCode || 'USD';
   try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currencyCode || 'USD' }).format(value);
+    const formatter = new Intl.NumberFormat(language || undefined, { style: 'currency', currency });
+    // Minor units per major unit come from the currency itself (100
+    // for USD, 1 for JPY, 1000 for KWD), never a hardcoded /100.
+    const exponent = formatter.resolvedOptions().maximumFractionDigits;
+    return formatter.format(Number(cents || 0) / (10 ** exponent));
   } catch {
-    return `$${value.toFixed(2)}`;
+    return `${currency} ${(Number(cents || 0) / 100).toFixed(2)}`;
   }
 }
 

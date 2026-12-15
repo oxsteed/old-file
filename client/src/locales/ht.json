@@ -814,6 +814,16 @@
         "reject": "Refize retire blokaj la",
         "cancel": "Anile demann lan",
         "lockedTooltip": "Bloke pou otorizasyon legal"
+      },
+      "investorInvite": {
+        "title": "Envitasyon prive envestisè",
+        "hint": "Voye envitasyon envestisè an de etap (kòd envitasyon, apre kòd verifikasyon pa imèl). Aksepte li apwouve admisyon an epi kreye aksè envestisè yo. Envitasyon jenerik anba yo pa fè ni youn ni lòt.",
+        "email": "Imèl envestisè",
+        "emailPlaceholder": "name@example.com",
+        "language": "Lang envitasyon",
+        "send": "Voye envitasyon envestisè",
+        "sent": "Envitasyon envestisè voye.",
+        "sentTo": "Envitasyon envestisè voye bay {{email}}. Li ap parèt anba Envitasyon anvan yo lè li livre."
       }
     },
     "sectors": {
@@ -18194,7 +18204,23 @@
       "matchedBadge": "Matche travay sa a"
     },
     "paidLink": "(lyen peye)",
-    "affiliateDisclosure": "OxSteed ka resevwa yon komisyon si ou achte nan lyen sa a, san okenn frè anplis pou ou."
+    "affiliateDisclosure": "OxSteed ka resevwa yon komisyon si ou achte nan lyen sa a, san okenn frè anplis pou ou.",
+    "anyPrice": "Nenpòt",
+    "categories": {
+      "tools": "Zouti",
+      "safety": "Ekipman sekirite",
+      "hardware": "Materyèl",
+      "materials": "Materyo",
+      "power": "Zouti elektrik",
+      "hand-tools": "Zouti men",
+      "measuring": "Mezi",
+      "fasteners": "Fiksasyon",
+      "paint": "Penti ak kouch",
+      "lumber": "Bwa",
+      "supplies": "Founiti",
+      "equipment": "Ekipman",
+      "other": "Lòt"
+    }
   },
   "templatePicker": {
     "pageTitle": "Chwazi Modèl Pwofil Ou",
@@ -19797,7 +19823,32 @@
     "cardPayIntentFailed": "Nou pa t kapab kòmanse yon peman ak kat pou panye sa a. Eseye ankò oswa anrejistre yon prèv peman.",
     "cardPayUnavailable": "Peman ak kat pa disponib kounye a. Anrejistre yon prèv peman pito.",
     "cardPaidNext": "Peman kat ou a fini. Lòd {{order}} peye. Ou pa bezwen anrejistre yon lòt peman pou lòd sa a.",
-    "viewOrder": "Wè kòmand lan"
+    "viewOrder": "Wè kòmand lan",
+    "subtitleClear": "Chwazi livrezon oswa ranmasaj, revize total ou, apre peye.",
+    "cardPayBodyClear": "Total final ou parèt anvan ou peye, epi kantite yo chaje a egal total ou konfime a.",
+    "whatNextTitleClear": "Sa k ap pase apre",
+    "whatNextBodyClear": "Apre peman ou resevwa konfimasyon kòmand ak nouvèl preparasyon. Kòmand peye ak kat pa bezwen dezyèm prèv peman.",
+    "recordPaymentProofClear": "Anrejistre yon peman ou fè deyò peman kat",
+    "fulfillmentTitle": "Kijan ou vle resevwa kòmand sa a?",
+    "fulfillmentShipping": "Voye nan adrès mwen",
+    "fulfillmentPickup": "Ranmase",
+    "addressStreet": "Adrès ri",
+    "addressCity": "Vil",
+    "addressState": "Eta oswa rejyon",
+    "addressZip": "Kòd postal",
+    "addressCountry": "Peyi",
+    "addressCountryPlaceholder": "Kòd peyi de lèt, pa egzanp US",
+    "shippingTaxNote": "Yo kalkile taks ak livrezon apati adrès sa a.",
+    "pickupNote": "Pa gen frè livrezon pou ranmasaj. Pote kòd ranmasaj ou.",
+    "pickupWindowStart": "Kòmansman fenèt ranmasaj",
+    "pickupWindowEnd": "Fen fenèt ranmasaj",
+    "pickupCode": "Kòd ranmasaj ou se {{code}}.",
+    "addressRequired": "Antre yon adrès livrezon konplè.",
+    "pickupWindowInvalid": "Antre de lè ranmasaj yo, fen an apre kòmansman an.",
+    "taxEstimate": "Taks (estimasyon jiskaske ou chwazi livrezon)",
+    "shipping": "Livrezon",
+    "discount": "Rabè",
+    "pickupNoShipping": "Ranmasaj, pa gen frè livrezon"
   },
   "myBids": {
     "title": "Òf mwen yo",
@@ -21259,7 +21310,41 @@
       "confirmDelivery": "Konfime livrezon",
       "confirmDeliveryFailed": "Pa t kapab konfime livrezon an. Tanpri eseye ankò.",
       "confirmDeliveryConflict": "Livrezon an ka konfime sèlman lè kòmand lan fin voye.",
-      "deliveredOn": "Livre {date}"
+      "deliveredOn": "Livre {date}",
+      "shippedOnClear": "Voye {{date}}",
+      "deliveredOnClear": "Livre {{date}}",
+      "pickupTitle": "Ranmasaj",
+      "pickupCode": "Kòd ranmasaj",
+      "pickupWindow": "Fenèt ranmasaj",
+      "pickupReady": "Pare pou ranmase depi {{date}}",
+      "pickupNotReady": "Li poko pare pou ranmase",
+      "statuses": {
+        "pending": "Peman an atant",
+        "paid": "Peye",
+        "processing": "N ap trete",
+        "completed": "Fini",
+        "cancelled": "Anile",
+        "refunded": "Ranbouse"
+      },
+      "paymentStatuses": {
+        "requires_payment_method": "Metòd peman nesesè",
+        "requires_confirmation": "N ap tann konfimasyon",
+        "requires_action": "Aksyon nesesè",
+        "processing": "N ap trete",
+        "succeeded": "Peye",
+        "canceled": "Anile",
+        "cancelled": "Anile"
+      },
+      "returnStatuses": {
+        "requested": "Retou mande",
+        "approved": "Retou apwouve",
+        "declined": "Retou refize",
+        "cancelled": "Retou anile",
+        "return_shipped": "Retou voye",
+        "received": "Retou resevwa",
+        "replacement_shipped": "Ranplasman voye",
+        "refunded": "Ranbouse"
+      }
     }
   },
   "dashboards": {
@@ -27820,7 +27905,10 @@
         "awaiting": "Ap tann desizyon",
         "accepted": "Aksepte",
         "declined": "Refize"
-      }
+      },
+      "fulfillment": "Preparasyon",
+      "pickup": "Ranmasaj",
+      "pickupWindow": "Fenèt ranmasaj"
     },
     "supplierReturns": {
       "title": "Retou",
@@ -28095,7 +28183,8 @@
           "kit_no_available_lines": "{kit} pa gen okenn liy ki disponib",
           "kit_paused": "{kit} an poz"
         }
-      }
+      },
+      "leadTimeDays": "Delè {{days}} jou"
     },
     "export": {
       "button": "Ekspòte salè apwouve yo (CSV)",
@@ -28119,7 +28208,12 @@
         "method": "Metechan",
         "status": "Estatik",
         "sent": "Voye"
-      }
+      },
+      "screenCounts": "{{blocked}} bloke, {{held}} an revizyon, {{legacy}} rabè ansyen ekskli.",
+      "legacyRebateNotPayable": "Komisyon sa yo se ansyen istwa rabè achtè epi yo pa peyab kòm komisyon referans. {{blocked}} bloke, {{held}} an revizyon, {{legacy}} ansyen ekskli.",
+      "blockedByFraudScreen": "Peman bloke pa kontwòl anti-fwod. {{blocked}} bloke, {{held}} an revizyon, {{legacy}} ansyen ekskli. Kontakte sipò pou fè apèl.",
+      "heldForReview": "Komisyon yo an revizyon. {{blocked}} bloke, {{held}} an revizyon, {{legacy}} ansyen ekskli.",
+      "noCommissions": "Pa gen komisyon peyab pou peryòd sa a. {{blocked}} bloke, {{held}} an revizyon, {{legacy}} ansyen ekskli."
     },
     "create": {
       "title": "Kreye pwogram afilye",
@@ -28229,7 +28323,9 @@
       "retiredLinks_other": "{count} lyen retire",
       "openItemsAcknowledged": "Eleman ki louvri yo te rekonèt lè yo te fèmen:",
       "statementsNote": "Deklarasyon ou yo, peman ou yo ak ekspòtasyon pou pwogram sa a rete disponib isit la.",
-      "noOpenItems": "Pa gen okenn eleman louvri ki te rekonèt."
+      "noOpenItems": "Pa gen okenn eleman louvri ki te rekonèt.",
+      "handoffs": "Transfè",
+      "retiredLinks": "Lyen retire"
     }
   },
   "businessServices": {
@@ -29108,7 +29204,30 @@
       },
       "answers": {
         "hint": "Chak repons di ki kote li soti. Materyèl antite a bay se deklarasyon antite a li menm. Materyèl ki verifye a te kalkile apati dosye envestisman yo.",
-        "title": "Sou opòtinite sa a"
+        "title": "Sou opòtinite sa a",
+        "q": {
+          "what": "Kisa opòtinite sa a ye?",
+          "who": "Ki moun k ap leve lajan?",
+          "howMuch": "Konbyen y ap leve?",
+          "returnOffered": "Ki rannman yo ofri?",
+          "useOfProceeds": "Pou kisa yo pral itilize lajan an?",
+          "risks": "Ki risk yo?",
+          "whenCloses": "Ki lè li fèmen?",
+          "agreement": "Ki akò ki gouvène li?"
+        },
+        "a": {
+          "notProvided": "Yo pa bay li.",
+          "whoNamedLocation": "{{name}} ({{location}})",
+          "whoUnnamed": "Biznis antite {{businessId}}",
+          "legalDetails": "Detay legal: {{details}}",
+          "ownership": "Pwopriyete: {{ownership}}",
+          "howMuch": "Objektif {{target}}, minimòm {{minimum}}. Angajman rezève jiskaprezan: {{reserved}} nan men {{count}} envestisè. Angajman rezève yo an atant, se pa finansman fini.",
+          "returnDefault": "Pataj revni. Règ egzak la nan akò ki gouvène a.",
+          "risksDefault": "Risk yo nan akò ki gouvène a. Envesti gen risk, tankou pèt posib kantite ou angaje a. Okenn rannman pa garanti.",
+          "whenCloses": "Dat limit {{date}}. Estati: {{status}}. Fèmti a se tout oswa anyen: objektif, dat limit, ak kondisyon fèmti apwouve yo dwe tout ranpli.",
+          "agreementVersion": "Vèsyon akò {{versionId}}. Vèsyon egzak ou te aksepte lè ou angaje a gouvène angajman an.",
+          "agreementNone": "Yo poko pibliye okenn vèsyon akò."
+        }
       },
       "applicationStatus": "Aplikasyon ou pou opòtinite sa a se {{status}}.",
       "backToDirectory": "Retounen nan tout envestisman yo",
@@ -29164,7 +29283,9 @@
       },
       "verification": {
         "notVerifiedTitle": "OxSteed poko verifye",
-        "verifiedTitle": "Sa OxSteed te verifye"
+        "verifiedTitle": "Sa OxSteed te verifye",
+        "noteReviewed": "OxSteed revize atik ki nan lis la. Verifikasyon yon dokiman pa garanti okenn rannman, epi li pa vle di envestisman an an sekirite.",
+        "noteNotVerified": "OxSteed poko verifye okenn pati nan opòtinite sa a. Materyèl antite a bay la se pwòp deklarasyon li, se pa konklizyon OxSteed."
       }
     },
     "directory": {
@@ -55629,5 +55750,44 @@
     "markReadLabel": "Make kòm li: {{title}}",
     "viewAll": "Gade tout",
     "preferences": "Anviwònman notifikasyon"
+  },
+  "investorInvite": {
+    "homeLabel": "Akèy OxSteed",
+    "eyebrow": "Envitasyon prive",
+    "title": "Envestisè OxSteed",
+    "intro": "Antre adrès imèl administratè a te envite a ak kòd inik ki nan imèl envitasyon an.",
+    "emailLabel": "Imèl envite",
+    "emailPlaceholder": "name@example.com",
+    "inviteCodeLabel": "Kòd envitasyon",
+    "inviteCodePlaceholder": "Kòd 8 chif",
+    "continue": "Kontinye",
+    "checking": "N ap verifye…",
+    "verificationIntro": "Nou voye yon kòd verifikasyon separe bay {{email}}. Verifikasyon imèl la pa ranplase kontwòl envitasyon an.",
+    "verificationCodeLabel": "Kòd verifikasyon imèl",
+    "verificationCodePlaceholder": "Kòd 8 chif",
+    "firstNameLabel": "Prenon",
+    "lastNameLabel": "Non fanmi",
+    "passwordLabel": "Kreye modpas kliyan ou",
+    "passwordPlaceholder": "Omwen 8 karaktè",
+    "ageConfirm": "Mwen konfime mwen gen omwen 18 an.",
+    "termsConfirm": "Mwen dakò ak Kondisyon Sèvis ak Politik Konfidansyalite a.",
+    "createAccount": "Kreye kont kliyan",
+    "creating": "N ap kreye kont…",
+    "alreadyHaveAccount": "Mwen deja gen yon kont OxSteed",
+    "createAccountInstead": "Mwen bezwen kreye yon kont pito",
+    "signInToFinish": "Konekte ak imèl envite a pou fini",
+    "finishExisting": "Fini epi louvri aksè envestisè",
+    "finishing": "N ap fini…",
+    "signedInAsOther": "Ou konekte kòm {{email}}, men envitasyon sa a se pou {{invitedEmail}}. Konekte ak imèl envite a pou fini.",
+    "doneCreated": "Kont kliyan ou pare epi admisyon envestisè ou apwouve. Aksè rapò ak envestisman ap louvri lè etap ki rete yo fini.",
+    "doneExisting": "Admisyon envestisè ou apwouve. Aksè rapò ak envestisman ap louvri lè etap ki rete yo fini.",
+    "signIn": "Konekte",
+    "openWorkspace": "Louvri espas envestisè ou",
+    "startOver": "Rekòmanse ak yon nouvo kòd",
+    "noInvitation": "Ou pa gen envitasyon?",
+    "createCustomerAccount": "Kreye yon kont kliyan",
+    "errorGeneric": "Nou pa t ka verifye envitasyon an. Tcheke kòd yo epi eseye ankò, oswa rekòmanse.",
+    "errorSignInRequired": "Imèl sa a deja gen yon kont OxSteed. Konekte ak imèl envite a, epi retounen isit la pou fini. Kòd ou yo sove nan onglet sa a.",
+    "errorRateLimited": "Twòp tantativ. Tann yon ti moman, epi rekòmanse."
   }
 }
