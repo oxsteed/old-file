@@ -2417,6 +2417,23 @@ exports.updatePublishing = async (req, res, next) => {
           locationPatch.operatingHours ? JSON.stringify(locationPatch.operatingHours) : JSON.stringify(operatingHours || {}),
           locationRegion?.id ?? null,
         ];
+        // NEW-1 review follow-up (D-2201): the publishing UPDATE legs must
+        // not activate a location that has never launched. Lock the target
+        // row and apply the same readiness rule as the location PATCH.
+        if (locationPatch.status === 'active') {
+          const targetId = locationPatch.id || (existingPrimary && existingPrimary.id) || null;
+          if (targetId) {
+            const { rows: [target] } = await client.query(
+              `SELECT l.status, r.launched_at FROM restaurant_locations l
+                 LEFT JOIN restaurant_location_readiness r ON r.location_id = l.id
+                WHERE l.restaurant_id = $1 AND l.id = $2 FOR UPDATE OF l`,
+              [restaurantId, targetId]
+            );
+            if (target && target.status !== 'active' && !target.launched_at) {
+              throw new AppError('Launch this location from the readiness checklist before activating it', 409, 'location_launch_required');
+            }
+          }
+        }
         if (locationPatch.id) {
           const { rows: [location] } = await client.query(
             `UPDATE restaurant_locations

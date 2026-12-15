@@ -77,4 +77,37 @@ describeDb('Activity paged feed (D-2197)', () => {
     expect(res.status).toBe(200);
     expect(res.body.contract.version).toBe('main-activity-v1');
   });
+
+  test('cursor keeps microsecond precision so rows in the same millisecond are not skipped', async () => {
+    const { rows: [{ id: microUser }] } = await pool.query(
+      "INSERT INTO users(email,password_hash,first_name,last_name,role,is_active,email_verified) VALUES($1,'x','Micro','User','customer',TRUE,TRUE) RETURNING id",
+      [`activity-micro-${Date.now()}@example.invalid`],
+    );
+    const stamps = [
+      '2026-12-01 10:00:00.123900+00', '2026-12-01 10:00:00.123800+00', '2026-12-01 10:00:00.123700+00',
+      '2026-12-01 10:00:00.123600+00', '2026-12-01 10:00:00.123500+00', '2026-12-01 10:00:00.123100+00',
+      '2026-12-01 09:59:59.999900+00',
+    ];
+    for (let i = 0; i < stamps.length; i += 1) {
+      await pool.query(
+        "INSERT INTO notifications(user_id,type,title,body,is_read,created_at) VALUES($1,'system',$2,'b',FALSE,$3::timestamptz)",
+        [microUser, `Micro ${i}`, stamps[i]],
+      );
+    }
+    const microApp = express();
+    microApp.use((req, _res, next) => { req.user = { id: microUser }; next(); });
+    microApp.get('/activity', require('../controllers/mainAppController').getActivityFeed);
+    const seen = [];
+    let cursor = null;
+    for (let page = 0; page < 10; page += 1) {
+      const res = await request(microApp).get('/activity').query({ paged: 1, filter: 'notifications', limit: 2, ...(cursor ? { cursor } : {}) });
+      expect(res.status).toBe(200);
+      seen.push(...res.body.events.map((e) => e.title));
+      cursor = res.body.nextCursor;
+      if (!cursor) break;
+    }
+    expect(seen).toEqual(stamps.map((_, i) => `Micro ${i}`));
+    await pool.query('DELETE FROM notifications WHERE user_id=$1', [microUser]);
+  });
+
 });

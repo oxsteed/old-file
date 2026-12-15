@@ -1510,13 +1510,21 @@ function encodeActivityCursor(event) {
   return Buffer.from(JSON.stringify({ t: event.cursorAt, s: event.source, i: String(event.sourceId) }), 'utf8').toString('base64url');
 }
 
+// Postgres timestamptz::text, for example 2026-12-15 08:00:00.123456-05.
+const ACTIVITY_CURSOR_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)?$/;
+
 function decodeActivityCursor(raw) {
   if (raw == null || raw === '') return null;
   try {
     const parsed = JSON.parse(Buffer.from(String(raw), 'base64url').toString('utf8'));
     if (!parsed || typeof parsed.t !== 'string' || Number.isNaN(Date.parse(parsed.t))) return undefined;
     if (!ACTIVITY_EVENT_SOURCES.includes(parsed.s) || typeof parsed.i !== 'string' || !parsed.i) return undefined;
-    return { t: new Date(parsed.t).toISOString(), s: parsed.s, i: parsed.i };
+    // Review follow-up (D-2197): keep the cursor timestamp exactly as
+    // Postgres rendered it. Routing it through a JS Date truncated
+    // microseconds to milliseconds, so rows inside the same millisecond
+    // as the cursor were skipped on the next page.
+    if (!ACTIVITY_CURSOR_TIME.test(parsed.t)) return undefined;
+    return { t: parsed.t, s: parsed.s, i: parsed.i };
   } catch {
     return undefined;
   }
@@ -1545,10 +1553,33 @@ function activitySearch(params, q, exprs) {
   return ` AND (${exprs.map((e) => `${e} ILIKE ${p} ESCAPE '\\'`).join(' OR ')})`;
 }
 
+// Compare two Postgres timestamptz::text values exactly, including
+// microseconds, without going through a millisecond JS Date.
+function activityCursorMicros(value) {
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::?\d{2})?)?$/.exec(String(value || ''));
+  if (!m) return null;
+  let offMin = 0;
+  if (m[4] && m[4] !== 'Z') {
+    const sign = m[4][0] === '-' ? -1 : 1;
+    const digits = m[4].slice(1).replace(':', '');
+    offMin = sign * (Number(digits.slice(0, 2)) * 60 + (digits.length > 2 ? Number(digits.slice(2)) : 0));
+  }
+  const baseMs = Date.parse(`${m[1]}T${m[2]}Z`) - offMin * 60000;
+  const frac = (m[3] || '').padEnd(6, '0');
+  return BigInt(baseMs) * 1000n + BigInt(frac);
+}
+function compareActivityCursorTimes(x, y) {
+  const ax = activityCursorMicros(x);
+  const ay = activityCursorMicros(y);
+  if (ax !== null && ay !== null) return ax === ay ? 0 : (ax < ay ? -1 : 1);
+  const tx = Date.parse(x || 0);
+  const ty = Date.parse(y || 0);
+  return tx === ty ? 0 : (tx < ty ? -1 : 1);
+}
+
 function compareActivityEvents(a, b) {
-  const ta = Date.parse(a.cursorAt || 0);
-  const tb = Date.parse(b.cursorAt || 0);
-  if (ta !== tb) return tb - ta;
+  const timeOrder = compareActivityCursorTimes(b.cursorAt, a.cursorAt);
+  if (timeOrder !== 0) return timeOrder;
   if (a.source !== b.source) return a.source < b.source ? 1 : -1;
   const ia = String(a.sourceId);
   const ib = String(b.sourceId);
