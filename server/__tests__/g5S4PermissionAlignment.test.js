@@ -112,7 +112,7 @@ describe('BO-A4 customers.edit_notes honored, scoped', () => {
     mockCanManage.mockResolvedValue({ id: 7 });
     mockQuery.mockResolvedValue({ rows: [{ id: 9 }] });
     const res = mockRes();
-    await clients.createBusinessClient(repReq({ display_name: 'Ana', customer_id: 'u-1', status: 'lead' }), res);
+    await clients.createBusinessClient(repReq({ display_name: 'Ana', customer_id: '11111111-1111-4111-8111-111111111111', status: 'lead' }), res);
     expect(res.statusCode).toBe(201);
   });
 });

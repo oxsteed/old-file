@@ -83,8 +83,11 @@ describeDb('Groups 5-6: continuity', () => {
     expect(mine.workplaces.map(w => w.business_name)).toEqual(['Handover Co']);
     expect(mine.workplaces[0].total_hours).toBe(6.5);
     expect((await request(app).patch(`/api/businesses/${bizId}/owner/departed-members/${o.id}`).set(as(manager)).send({ former_access_until: new Date().toISOString() })).status).toBe(403);
-    const r = (await request(app).patch(`/api/businesses/${bizId}/owner/departed-members/${o.id}`).set(as(owner)).send({ former_access_until: new Date().toISOString() }).expect(200)).body;
-    expect(new Date(r.former_access_until) > new Date(Date.now() + 2 * 365 * 864e5)).toBe(true);
+    // D-2163 (BO-B8): the 3-year window is a default, not a floor; the
+    // owner may shorten it, and the shortened end is what sticks.
+    const shortenTo = new Date(Date.now() + 864e5);
+    const r = (await request(app).patch(`/api/businesses/${bizId}/owner/departed-members/${o.id}`).set(as(owner)).send({ former_access_until: shortenTo.toISOString() }).expect(200)).body;
+    expect(Math.abs(new Date(r.former_access_until) - shortenTo)).toBeLessThan(60000);
     expect((await svc.myFormerWorkplaces(manager)).workplaces).toEqual([]);
   });
 

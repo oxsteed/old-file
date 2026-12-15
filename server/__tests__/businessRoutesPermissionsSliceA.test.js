@@ -271,6 +271,11 @@ describe('BT-1: a denied member gets 403 on a representative route per router', 
     'businessOwnerConsole|post|/work/exceptions/1/escalate': {
       permissions: ['team.view'], code: 'permission_denied',
     },
+    // role-templates (D-2170, BO-A3): owner floor matching the service,
+    // so a manager is denied by role before the permission gate.
+    'businessTeam|post|/team/role-templates': {
+      permissions: ['business.view'], code: 'business_role_required',
+    },
   };
 
   // One write per gated router: a manager holding only business.view must
