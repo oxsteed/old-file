@@ -324,6 +324,11 @@ class BackgroundWorkers {
           this.log.error('Support waiting worker failed', { error: error.message });
         }), { ttlSeconds: 60 });
 
+      this.scheduleFencedCron('*/15 * * * *', 'credit-bonus-vest-expiry', async () => {
+        const cashback = require('../services/creditCashbackService');
+        await cashback.vestDue();
+        await cashback.expirySweep();
+      }, { ttlSeconds: 600 });
       this.scheduleFencedCron('25 * * * * *', 'support-sla-monitor', () =>
         runSupportSlaMonitor().catch((error) => {
           this.log.error('Support SLA monitor failed', { error: error.message });
