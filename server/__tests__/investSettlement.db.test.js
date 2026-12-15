@@ -696,9 +696,12 @@ describeDatabase('invest settlement', () => {
 
     const result = await sweepUnsuccessfulOpportunities({});
     expect(result.failed).toEqual([]);
-    expect(result.failClosed).toHaveLength(1);
-    expect(result.failClosed[0].opportunityId).toBe(pastUnmet.id);
-    expect(result.failClosed[0].releasedCents).toBe(5000);
+    // Scoped to this test's opportunities: earlier tests in this file
+    // legitimately leave other past-deadline unmet raises for the sweeper.
+    const mine = result.failClosed.filter((row) => [pastUnmet.id, futureUnmet.id, pastMet.id].includes(row.opportunityId));
+    expect(mine).toHaveLength(1);
+    expect(mine[0].opportunityId).toBe(pastUnmet.id);
+    expect(mine[0].releasedCents).toBe(5000);
 
     const { rows } = await pool.query(
       `SELECT id, status FROM investment_opportunities WHERE id = ANY($1::uuid[])`,

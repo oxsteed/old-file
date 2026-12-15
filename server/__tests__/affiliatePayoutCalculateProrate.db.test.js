@@ -119,7 +119,7 @@ dbDescribe('payout claim fraud screen blocks a self-purchase commission (G15-A8,
     const payout = body.data;
     expect(Number(payout.total_commission_cents)).toBe(1000);
     expect(Number(payout.commission_count)).toBe(1);
-    expect(body.fraudScreen).toEqual({ blocked: [selfCommissionId], held: [] });
+    expect(body.fraudScreen).toEqual({ blocked: [selfCommissionId], held: [], legacyRebateExcluded: 0 });
 
     const { rows } = await pool.query(
       `SELECT id, status, payout_id FROM affiliate_commissions WHERE id IN ($1, $2)`,
