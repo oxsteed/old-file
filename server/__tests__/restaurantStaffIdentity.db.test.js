@@ -24,6 +24,7 @@ jest.unmock('pg');
 jest.unmock('../db');
 jest.unmock('../utils/transaction');
 
+const { launchFixtureStores } = require('./helpers/launchFixtureStores');
 const crypto = require('crypto');
 const express = require('express');
 const request = require('supertest');
@@ -150,6 +151,8 @@ ddescribe('staff identity and cash controls (S-06/S-07)', () => {
        RETURNING id`,
       [biz.id, owner, 'Staff Identity Diner', ['pickup', 'dine_in']]
     );
+    // D-2201: a new first location is born paused; this fixture models an operating store.
+    await launchFixtureStores(pool, rest.id);
     for (const [memberId, role] of [[manager, 'manager'], [cashier, 'employee'], [support, 'support_agent'], [departed, 'employee']]) {
       const { rows: [memberUser] } = await pool.query('SELECT email FROM users WHERE id = $1', [memberId]);
       await pool.query(

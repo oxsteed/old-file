@@ -32,6 +32,7 @@ jest.unmock('pg');
 jest.unmock('../db');
 jest.unmock('../utils/transaction');
 
+const { launchFixtureStores } = require('./helpers/launchFixtureStores');
 const crypto = require('crypto');
 const express = require('express');
 const request = require('supertest');
@@ -155,6 +156,8 @@ ddescribe('F-15 discount definitions + S-07 discount approval (st_f15)', () => {
        RETURNING id`,
       [biz2.id, owner, 'Discount Defs Other Store', ['pickup', 'dine_in']]
     );
+    await launchFixtureStores(pool, rest.id);
+    await launchFixtureStores(pool, rest2.id);
     for (const [memberId, role] of [[manager, 'manager'], [employee, 'employee']]) {
       const { rows: [memberUser] } = await pool.query('SELECT email FROM users WHERE id = $1', [memberId]);
       await pool.query(

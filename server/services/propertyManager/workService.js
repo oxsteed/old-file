@@ -73,6 +73,14 @@ async function requestApproval(businessId, requestId, user, role, body) {
     const { request: r } = await requestAccess(db, businessId, requestId, user, role, { lock: true, adminOnly: true });
     if (!r.property_id) fail(409, 'request_needs_property');
     if (r.approval_status === 'pending') fail(409, 'approval_pending');
+    // G7R-A2 (D-2182): a closed request takes no new approval request, and
+    // a declined approval is never overwritten by a re-request (a
+    // within-threshold re-request used to approve it silently). The
+    // decline clears only when the property, unit, estimate or selected
+    // quote changes, which resets the approval to not_required.
+    if (['completed', 'cancelled', 'rejected'].includes(r.status)) fail(409, 'request_closed');
+    if (r.duplicate_of_id) fail(409, 'duplicate_request');
+    if (r.approval_status === 'declined') fail(409, 'owner_approval_declined');
     const p = await property(db, businessId, r.property_id);
     const ownerUserId = p.owner_user_id || (await ownerOf(db, businessId)).user_id;
     // D-498: an owner requesting approval of their own spend self-approves;
@@ -151,8 +159,10 @@ async function vendors(businessId, { trade } = {}) {
 async function createVendor(businessId, user, body) {
   // G6-R5 (slice E, D-1867-range): a vendor created without an explicit status
   // starts 'pending', never 'approved'; approval is the updateVendor path.
+  // G7R-A4 (D-2191): an explicit status on create is ignored; every new
+  // vendor starts pending and is approved only through updateVendor.
   const f = vendorFields(body || {}, false);
-  if (!('status' in f)) f.status = 'pending';
+  f.status = 'pending';
   const k = Object.keys(f);
   const { rows: [v] } = await pool.query(`INSERT INTO property_vendors(business_id, created_by, ${k.join(',')}) VALUES($1,$2,${k.map((_, i) => `$${i + 3}`).join(',')}) RETURNING *`, [businessId, user, ...k.map(x => f[x])]);
   return v;
@@ -160,6 +170,14 @@ async function createVendor(businessId, user, body) {
 async function updateVendor(businessId, vendorId, body) {
   const f = vendorFields(body || {}, true); const k = Object.keys(f);
   if (!k.length) invalid();
+  // G7R-A4 (D-2191): a vendor whose insurance is expired (or expires on
+  // the date being saved) cannot be approved.
+  if (f.status === 'approved') {
+    const { rows: [cur] } = await pool.query('SELECT insurance_expires_on FROM property_vendors WHERE id::text=$1 AND business_id=$2', [String(vendorId), businessId]);
+    if (!cur) fail(404, 'not_found');
+    const expiry = f.insurance_expires_on !== undefined ? f.insurance_expires_on : cur.insurance_expires_on;
+    if (expiry && new Date(expiry) < new Date(new Date().toISOString().slice(0, 10))) fail(409, 'vendor_insurance_expired');
+  }
   const { rows: [v] } = await pool.query(`UPDATE property_vendors SET ${k.map((x, i) => `${x}=$${i + 3}`).join(',')}, updated_at=NOW() WHERE id::text=$1 AND business_id=$2 RETURNING *`, [String(vendorId), businessId, ...k.map(x => f[x])]);
   if (!v) fail(404, 'not_found');
   return v;
@@ -174,9 +192,16 @@ async function usableVendor(db, businessId, vendorId) {
 // 318 multi-quote comparison
 async function addQuote(businessId, requestId, user, role, body) {
   const { request: r } = await requestAccess(pool, businessId, requestId, user, role, { adminOnly: true });
+  // G7R-A7 (D-2192): quotes are added only to an open, non-duplicate
+  // request on a property that is not archived.
+  if (['completed', 'cancelled', 'rejected'].includes(r.status)) fail(409, 'request_closed');
+  if (r.duplicate_of_id) fail(409, 'duplicate_request');
+  if (r.property_id) { const { rows: [pp] } = await pool.query('SELECT archived_at, status FROM properties WHERE id=$1', [r.property_id]); if (pp && (pp.archived_at || pp.status === 'archived')) fail(409, 'property_archived'); }
   const v = await usableVendor(pool, businessId, body?.vendor_id);
+  const amount = cents(body.amount_cents, 'amount_cents', { required: true });
+  if (!(amount > 0)) invalid('amount_cents');
   const { rows: [q] } = await pool.query(`INSERT INTO property_work_quotes(business_id, request_id, vendor_id, amount_cents, scope, available_on, created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-    [businessId, r.id, v.id, cents(body.amount_cents, 'amount_cents', { required: true }), text(body.scope, 2000, { required: false }), day(body.available_on, 'available_on'), user]);
+    [businessId, r.id, v.id, amount, text(body.scope, 2000, { required: false }), day(body.available_on, 'available_on'), user]);
   return q;
 }
 async function quotes(businessId, requestId, user, role) {
@@ -206,8 +231,21 @@ async function selectQuote(businessId, quoteId, user) {
     if (r.duplicate_of_id) fail(409, 'duplicate_request');
     const { rows: [openWo] } = await db.query(`SELECT id, status FROM property_work_orders WHERE request_id=$1 AND status IN ('issued','completed') LIMIT 1`, [q.request_id]);
     if (openWo) fail(409, 'work_order_open');
+    // G7R-A2 (D-2182): an approval covers the quote/estimate it was asked
+    // for. Selecting a different quote, or one whose amount differs from
+    // the approved amount, resets a decided or pending approval.
+    const { rows: [prevSel] } = await db.query(`SELECT id, amount_cents FROM property_work_quotes WHERE request_id=$1 AND status='selected' LIMIT 1`, [q.request_id]);
+    const quoteChanged = !prevSel || String(prevSel.id) !== String(q.id);
+    const approvedCents = r.approval_amount_cents == null ? null : Number(r.approval_amount_cents);
+    const resetApproval = ['approved', 'declined', 'pending'].includes(r.approval_status) && quoteChanged
+      && (Boolean(prevSel) || approvedCents == null || approvedCents !== Number(q.amount_cents));
     await db.query(`UPDATE property_work_quotes SET status=CASE WHEN id=$2 THEN 'selected' ELSE 'rejected' END WHERE request_id=$1`, [q.request_id, q.id]);
     await db.query('UPDATE property_maintenance_requests SET estimated_cost=$2::numeric/100, updated_at=NOW() WHERE id=$1', [q.request_id, q.amount_cents]);
+    if (resetApproval) {
+      await db.query(`UPDATE property_maintenance_requests SET approval_status='not_required', approval_amount_cents=NULL, approval_decided_by=NULL, approval_decided_at=NULL, updated_at=NOW() WHERE id=$1`, [q.request_id]);
+      await event(db, q.request_id, user, 'approval_reset', null, { reason: 'quote_reselected', previous_status: r.approval_status, previous_amount_cents: approvedCents, quote_id: q.id, amount_cents: q.amount_cents });
+      r.approval_status = 'not_required';
+    }
     await event(db, q.request_id, user, 'quote_selected', null, { quote_id: q.id, amount_cents: q.amount_cents });
     const p = r?.property_id ? await property(db, businessId, r.property_id) : null;
     const threshold = p?.approval_threshold_cents ?? null;
@@ -241,12 +279,42 @@ async function issueWorkOrder(businessId, requestId, user, role, body) {
       // G6-R2 (D-1823): a rejected quote is dead; issuing against it
       // would resurrect a quote the team already turned down.
       if (quote.status === 'rejected') fail(409, 'quote_rejected');
+      // G7R-A7 (D-2192): a work order issues only against the selected
+      // quote; a pending quote was never chosen.
+      if (quote.status !== 'selected') fail(409, 'quote_not_selected');
+    } else {
+      // Review follow-up (D-2192): omitting quote_id skipped the
+      // selected-quote rule. When the request has a selected quote, the
+      // work order binds to it; when it has open quotes but none is
+      // selected, issuing is refused until one is selected.
+      ({ rows: [quote] } = await db.query("SELECT * FROM property_work_quotes WHERE request_id=$1 AND status='selected' ORDER BY id DESC LIMIT 1", [r.id]));
+      quote = quote || null;
+      if (!quote) {
+        const { rows: [openQuote] } = await db.query("SELECT 1 AS x FROM property_work_quotes WHERE request_id=$1 AND status='submitted' LIMIT 1", [r.id]);
+        if (openQuote) fail(409, 'quote_not_selected');
+      }
+    }
+    // G7R-A7 (D-2192): an archived property issues no work orders, and a
+    // request gets one work order (issued or completed) unless the
+    // earlier one was cancelled.
+    {
+      const { rows: [pp] } = await db.query('SELECT archived_at, status FROM properties WHERE id=$1', [r.property_id]);
+      if (pp && (pp.archived_at || pp.status === 'archived')) fail(409, 'property_archived');
+      const { rows: [done] } = await db.query(`SELECT EXISTS (SELECT 1 FROM property_work_orders w WHERE w.request_id=$1 AND w.status='completed') AS done`, [r.id]);
+      if (done && done.done) fail(409, 'work_order_already_completed');
     }
     const v = await usableVendor(db, businessId, quote ? quote.vendor_id : body?.vendor_id);
     const nte = cents(body?.not_to_exceed_cents ?? quote?.amount_cents, 'not_to_exceed_cents', { required: true });
+    // G7R-A7 (D-2192): a not-to-exceed above the selected quote is extra
+    // spend the quote never priced. It needs owner approval covering the
+    // NTE, or the owner issuing it (recorded as a self-approval below).
+    let nteOverQuote = false;
+    if (quote && nte > Number(quote.amount_cents)) {
+      nteOverQuote = !(r.approval_status === 'approved' && (r.approval_amount_cents ?? 0) >= nte);
+    }
     {
       const p = await property(db, businessId, r.property_id);
-      const over = p.approval_threshold_cents != null && nte > p.approval_threshold_cents && !(r.approval_status === 'approved' && (r.approval_amount_cents ?? 0) >= nte);
+      const over = nteOverQuote || (p.approval_threshold_cents != null && nte > p.approval_threshold_cents && !(r.approval_status === 'approved' && (r.approval_amount_cents ?? 0) >= nte));
       if (over || r.approval_status === 'pending') {
         const ownerUserId = p.owner_user_id || (await ownerOf(db, businessId)).user_id;
         const isOwner = String(user) === String(ownerUserId);
@@ -310,7 +378,8 @@ async function workOrders(businessId, { status } = {}) {
 function windowsOf(list) {
   if (list == null) return null;
   if (!Array.isArray(list) || list.length > 6) invalid('offered_windows');
-  return list.map(w => { const s = isoDate(w?.start, 'start'); const e = isoDate(w?.end, 'end'); if (e <= s) invalid('end'); return { start: s, end: e }; });
+  // G7R-A8 (D-2193): a window that already ended cannot be offered.
+  return list.map(w => { const s = isoDate(w?.start, 'start'); const e = isoDate(w?.end, 'end'); if (e <= s) invalid('end'); if (new Date(e) <= new Date()) fail(409, 'entry_window_in_past'); return { start: s, end: e }; });
 }
 // D-505: consent authorizes one visit only — the selected window. A
 // granted consent with no selected window authorizes nothing yet, and a
@@ -355,6 +424,24 @@ async function saveEntry(businessId, requestId, user, role, body) {
     if (b.instructions_expire_at) expires = isoDate(b.instructions_expire_at, 'instructions_expire_at');
     else if (hasInstructions && windows?.length) expires = windows.reduce((m, w) => (w.end > m ? w.end : m), windows[0].end);
     else if (hasInstructions) expires = prev?.selected_end || prev?.instructions_expire_at || null;
+    // G7R-A8 (D-2193): an explicit expiry cannot outlive the visit window
+    // it belongs to (the latest offered window, else the selected one),
+    // so no staff member can extend instructions past the consented visit.
+    if (b.instructions_expire_at && expires) {
+      let cap = null;
+      if (windows?.length) cap = windows.reduce((m, w) => (w.end > m ? w.end : m), windows[0].end);
+      else if (prev?.selected_end) cap = prev.selected_end;
+      else {
+        const { rows: [ow] } = await db.query('SELECT offered_windows FROM property_entry_records WHERE request_id=$1', [r.id]);
+        const list = Array.isArray(ow?.offered_windows) ? ow.offered_windows : [];
+        if (list.length) cap = list.reduce((m, w) => (new Date(w.end) > new Date(m) ? w.end : m), list[0].end);
+      }
+      if (cap && new Date(expires) > new Date(cap)) fail(409, 'instructions_expiry_after_window');
+      // Review follow-up (D-2193): with no offered or selected window
+      // there is nothing to cap against, so an explicit expiry is
+      // refused until a window exists.
+      if (!cap) fail(409, 'instructions_expiry_needs_window');
+    }
     const { rows: [e] } = await db.query(`INSERT INTO property_entry_records(business_id, request_id, consent, consent_method, consent_given_by, consent_recorded_by, consent_recorded_at, offered_windows, instructions, instructions_expire_at)
       VALUES($1,$2,$3::varchar,$4,$5,CASE WHEN $3::varchar IS NOT NULL THEN $6::uuid END,CASE WHEN $3::varchar IS NOT NULL THEN NOW() END,COALESCE($7::jsonb,'[]'::jsonb),$8,$9)
       ON CONFLICT (request_id) DO UPDATE SET
@@ -423,11 +510,16 @@ async function selectWindow(user, requestId, body) {
   return { selected: out.w, permission_to_enter: out.authorized };
 }
 // 324 key handover tracking
+// B-12 (D-2190): a caller whose assignments are all unit_contact sees
+// only keys and incidents of their own units, never property-wide keys
+// or other units (D-1843 unit scope).
+const unitContactScope = (admin, roles, unitIds) => (!admin && isUnitContactOnly(roles) ? [...new Set((unitIds || []).map(String))] : null);
 async function keys(businessId, propertyId, user, role) {
-  const { property: p } = await propertyAccess(pool, businessId, propertyId, user, role);
+  const { property: p, admin, roles, unitIds } = await propertyAccess(pool, businessId, propertyId, user, role);
+  const scopeUnits = unitContactScope(admin, roles, unitIds);
   const { rows } = await pool.query(`SELECT k.*, u.unit_label, (k.status='out' AND k.due_back_at < NOW()) AS overdue,
       (SELECT json_agg(json_build_object('action', e.action, 'holder_name', e.holder_name, 'at', e.created_at) ORDER BY e.id DESC) FROM (SELECT * FROM property_key_events WHERE key_id=k.id ORDER BY id DESC LIMIT 10) e) AS events
-    FROM property_keys k LEFT JOIN property_portfolio_units u ON u.id=k.unit_id WHERE k.property_id=$1 ORDER BY k.label`, [p.id]);
+    FROM property_keys k LEFT JOIN property_portfolio_units u ON u.id=k.unit_id WHERE k.property_id=$1 AND ($2::uuid[] IS NULL OR k.unit_id = ANY($2::uuid[])) ORDER BY k.label`, [p.id, scopeUnits]);
   return { keys: rows };
 }
 async function addKey(businessId, propertyId, body) {
@@ -441,7 +533,9 @@ async function keyAction(businessId, keyId, user, role, action, body) {
   return withTransaction(pool, async db => {
     const { rows: [k] } = await db.query('SELECT * FROM property_keys WHERE id::text=$1 AND business_id=$2 FOR UPDATE', [String(keyId), businessId]);
     if (!k) fail(404, 'not_found');
-    await propertyAccess(db, businessId, k.property_id, user, role);
+    const access = await propertyAccess(db, businessId, k.property_id, user, role);
+    const scopeUnits = unitContactScope(access.admin, access.roles, access.unitIds);
+    if (scopeUnits && (!k.unit_id || !scopeUnits.includes(String(k.unit_id)))) fail(404, 'not_found');
     let holderUser = null; let holderName = null;
     if (action === 'check_out') {
       if (k.status !== 'in') fail(409, 'key_not_available');
@@ -503,25 +597,38 @@ async function routeEmergency(businessId, requestId, user, role) {
 }
 // 342-345 incidents
 // D-435: an assignee must be a real user; a bad id is rejected, never stored.
-async function assigneeId(db, value) {
+async function assigneeId(db, value, businessId = null) {
   const id = uuid(value, 'assigned_to');
   const { rows } = await db.query('SELECT 1 FROM users WHERE id=$1', [id]);
   if (!rows.length) fail(404, 'not_found');
+  if (businessId != null) {
+    const { rows: ok } = await db.query(`SELECT 1 FROM businesses WHERE id=$1 AND user_id=$2
+      UNION ALL SELECT 1 FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'
+        AND (access_valid_until IS NULL OR access_valid_until > NOW()) AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1`, [businessId, id]);
+    if (!ok.length) fail(409, 'assignee_not_team_member');
+  }
   return id;
 }
 async function incidents(businessId, propertyId, user, role) {
-  const { property: p } = await propertyAccess(pool, businessId, propertyId, user, role);
+  const { property: p, admin, roles, unitIds } = await propertyAccess(pool, businessId, propertyId, user, role);
+  const scopeUnits = unitContactScope(admin, roles, unitIds);
   const { rows } = await pool.query(`SELECT i.*, u.unit_label, NULLIF(TRIM(CONCAT(au.first_name,' ',au.last_name)),'') AS assignee_name, (i.follow_up_on IS NOT NULL AND i.follow_up_done_at IS NULL AND i.follow_up_on < CURRENT_DATE) AS follow_up_overdue
-    FROM property_incidents i LEFT JOIN property_portfolio_units u ON u.id=i.unit_id LEFT JOIN users au ON au.id=i.assigned_to WHERE i.property_id=$1 ORDER BY i.status, i.created_at DESC`, [p.id]);
+    FROM property_incidents i LEFT JOIN property_portfolio_units u ON u.id=i.unit_id LEFT JOIN users au ON au.id=i.assigned_to WHERE i.property_id=$1 AND ($2::uuid[] IS NULL OR i.unit_id = ANY($2::uuid[])) ORDER BY i.status, i.created_at DESC`, [p.id, scopeUnits]);
   return { incidents: rows };
 }
 async function createIncident(businessId, propertyId, user, role, body) {
-  const { property: p } = await propertyAccess(pool, businessId, propertyId, user, role);
+  const { property: p, admin, roles, unitIds } = await propertyAccess(pool, businessId, propertyId, user, role);
   const unit = body?.unit_id ? uuid(body.unit_id, 'unit_id') : null;
   const reqId = body?.request_id ? uuid(body.request_id, 'request_id') : null;
-  if (reqId) { const { rows } = await pool.query('SELECT 1 FROM property_maintenance_requests WHERE id=$1 AND business_id=$2', [reqId, businessId]); if (!rows.length) fail(404, 'not_found'); }
+  // B-12 (D-2190): unit and linked request must belong to this property.
+  if (unit) { const { rows } = await pool.query('SELECT 1 FROM property_portfolio_units WHERE id=$1 AND property_id=$2', [unit, p.id]); if (!rows.length) fail(404, 'not_found'); }
+  if (reqId) { const { rows } = await pool.query('SELECT 1 FROM property_maintenance_requests WHERE id=$1 AND business_id=$2 AND property_id=$3', [reqId, businessId, p.id]); if (!rows.length) fail(404, 'not_found'); }
+  const scopeUnits = unitContactScope(admin, roles, unitIds);
+  if (scopeUnits && (!unit || !scopeUnits.includes(String(unit)))) fail(403, 'unit_contact_scope');
   const severity = oneOf(body?.severity, ['minor', 'major', 'critical'], 'severity', 'major');
-  const assignedTo = body?.assigned_to ? await assigneeId(pool, body.assigned_to) : null;
+  // B-12 (D-2190): an assignee must be the business owner or a live team
+  // member of this business, never an arbitrary user id.
+  const assignedTo = body?.assigned_to ? await assigneeId(pool, body.assigned_to, businessId) : null;
   const { rows: [i] } = await pool.query(`INSERT INTO property_incidents(business_id, property_id, unit_id, request_id, title, severity, relocation_note, relocation_until, follow_up_on, category, assigned_to, created_by)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`, [businessId, p.id, unit, reqId, text(body?.title, 160), severity, text(body?.relocation_note, 2000, { required: false }), day(body?.relocation_until, 'relocation_until'), day(body?.follow_up_on, 'follow_up_on'), text(body?.category, 80, { required: false }), assignedTo, user]);
   if (severity === 'critical') {
@@ -533,7 +640,11 @@ async function createIncident(businessId, propertyId, user, role, body) {
 async function incidentFor(db, businessId, incidentId, user, role) {
   const { rows: [i] } = await db.query('SELECT * FROM property_incidents WHERE id::text=$1 AND business_id=$2', [String(incidentId), businessId]);
   if (!i) fail(404, 'not_found');
-  await propertyAccess(db, businessId, i.property_id, user, role);
+  const access = await propertyAccess(db, businessId, i.property_id, user, role);
+  // B-12 (D-2190): unit-contact-only callers reach only their units'
+  // incidents (update, share, evidence, case folder).
+  const scopeUnits = unitContactScope(access.admin, access.roles, access.unitIds);
+  if (scopeUnits && (!i.unit_id || !scopeUnits.includes(String(i.unit_id)))) fail(404, 'not_found');
   return i;
 }
 async function updateIncident(businessId, incidentId, user, role, body) {
@@ -543,7 +654,7 @@ async function updateIncident(businessId, incidentId, user, role, body) {
   if (b.relocation_until !== undefined) f.relocation_until = day(b.relocation_until, 'relocation_until');
   if (b.follow_up_on !== undefined) { f.follow_up_on = day(b.follow_up_on, 'follow_up_on'); f.follow_up_done_at = null; }
   if (b.category !== undefined) f.category = text(b.category, 80, { required: false });
-  if (b.assigned_to !== undefined) f.assigned_to = b.assigned_to === null ? null : await assigneeId(pool, b.assigned_to);
+  if (b.assigned_to !== undefined) f.assigned_to = b.assigned_to === null ? null : await assigneeId(pool, b.assigned_to, businessId);
   if (b.owner_summary !== undefined) f.owner_summary = text(b.owner_summary, 4000, { required: false });
   if (b.follow_up_done) f.follow_up_done_at = new Date().toISOString();
   if (b.status !== undefined) { f.status = oneOf(b.status, ['open', 'resolved'], 'status'); f.resolved_at = f.status === 'resolved' ? new Date().toISOString() : null; }
@@ -593,9 +704,15 @@ async function caseFolder(businessId, incidentId, user, role) {
         WHERE e.request_id=$1 ORDER BY e.id`, [req.id]));
     }
   }
+  // Review follow-up (D-2190): a unit-contact-only caller sees only
+  // documents of their own units in the case folder.
+  const folderAccess = await propertyAccess(pool, businessId, i.property_id, user, role);
+  const folderUnits = unitContactScope(folderAccess.admin, folderAccess.roles, folderAccess.unitIds);
   const { rows: documents } = await pool.query(`SELECT c.id, c.title, c.record_type, c.document_url, c.due_date, u.unit_label
     FROM property_compliance_records c JOIN property_portfolio_units u ON u.id=c.unit_id
-    WHERE c.business_id=$1 AND u.property_id=$2 AND c.document_url IS NOT NULL ORDER BY c.due_date DESC NULLS LAST LIMIT 20`, [businessId, i.property_id]);
+    WHERE c.business_id=$1 AND u.property_id=$2 AND c.document_url IS NOT NULL
+      AND ($3::uuid[] IS NULL OR c.unit_id = ANY($3::uuid[]))
+    ORDER BY c.due_date DESC NULLS LAST LIMIT 20`, [businessId, i.property_id, folderUnits]);
   return { incident: i, request: req ? { ...req, events } : null, evidence: i.evidence || [], documents };
 }
 // D-1848: lapse sweep for the stored entry boolean. A request whose

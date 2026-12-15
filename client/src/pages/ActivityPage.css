@@ -1,0 +1,28 @@
+/* Activity best version (D-2197): design tokens for light and dark.
+   The page used fixed slate-950 colors, which ignored the light theme. */
+.ox-activity-page { background: var(--color-bg, var(--color-surface)); color: var(--color-text); }
+.ox-activity-hero, .ox-activity-panel, .ox-activity-card {
+  background: var(--color-card-bg, var(--color-surface));
+  border-color: var(--color-card-border, var(--color-border));
+}
+.ox-activity-card { border-width: 1px; border-style: solid; border-radius: 1rem; padding: 1rem; box-shadow: 0 1px 2px rgba(2, 6, 23, 0.06); }
+.ox-activity-card--unread { border-inline-start: 3px solid var(--color-primary, #f97316); }
+.ox-activity-panelbg { background: var(--color-card-bg, var(--color-surface)); }
+.ox-activity-border { border-color: var(--color-card-border, var(--color-border)); }
+.ox-activity-chipbg, .ox-activity-chip { background: var(--color-surface-raised, rgba(148, 163, 184, 0.12)); color: var(--color-text-muted); }
+.ox-activity-chip { border: 1px solid var(--color-border); }
+.ox-activity-strong { color: var(--color-text); }
+.ox-activity-body { color: var(--color-text-soft, var(--color-text)); }
+.ox-activity-muted { color: var(--color-text-muted); }
+.ox-activity-faint { color: var(--color-text-faint, var(--color-text-muted)); }
+.ox-activity-day { color: var(--color-text-muted); }
+.ox-activity-btn-secondary {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-raised, rgba(148, 163, 184, 0.12));
+  color: var(--color-text);
+}
+.ox-activity-btn-secondary:hover { border-color: var(--color-card-hover-border, var(--color-border)); }
+.ox-activity-search { border-color: var(--color-border); background: var(--color-surface); color: var(--color-text); }
+.ox-activity-search input { color: var(--color-text); }
+.ox-activity-search input::placeholder { color: var(--color-text-faint, var(--color-text-muted)); }
+.ox-activity-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

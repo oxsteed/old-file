@@ -3513,7 +3513,8 @@
     "personalAccount": "Kont pèsonèl",
     "personalHint": "Kont kliyan ou",
     "switchWorkspace": "Chanje espas",
-    "switch": "Chanje"
+    "switch": "Chanje",
+    "guestBarLabel": "Antre oswa konekte"
   },
   "superModeApprovals": {
     "allModes": "Tout mòd yo",
@@ -4436,7 +4437,8 @@
     "otpRequestFailed": "Nou pa t kapab voye kòd verifikasyon ou. Tanpri eseye ankò nan yon ti moman.",
     "emailNotFound": "Nou pa jwenn yon imèl nan kont ou. Eseye dekonekte epi rekonekte.",
     "enterOtp": "Tanpri antre kòd verifikasyon an.",
-    "invalidOtp": "Kòd la pa valab oswa li ekspire. Tanpri eseye ankò."
+    "invalidOtp": "Kòd la pa valab oswa li ekspire. Tanpri eseye ankò.",
+    "location_launch_required": "Lanse lokal sa a nan lis preparasyon an anvan ou aktive li."
   },
   "login": {
     "title": "Byenvini tounen",
@@ -9897,7 +9899,19 @@
     "bidId": "ID òf la",
     "bidDetails": "Detay òf la",
     "bidContext": "Kontèks òf la",
-    "amount": "Kob"
+    "amount": "Kob",
+    "markRead": "Make kòm li",
+    "markAllRead": "Make tout notifikasyon kòm li",
+    "searchLabel": "Chèche nan aktivite",
+    "searchPlaceholder": "Chèche nan aktivite",
+    "loadMore": "Chaje plis",
+    "loadingMore": "N ap chaje plis...",
+    "loadMoreFailed": "Nou pa ka chaje plis aktivite kounye a.",
+    "dayToday": "Jodi a",
+    "dayYesterday": "Yè",
+    "dayUnknown": "Pi bonè",
+    "searchEmptyTitle": "Pa gen rezilta",
+    "searchEmptyDescription": "Eseye yon lòt rechèch oswa yon lòt filtè."
   },
   "adminUsers": {
     "edit": {
@@ -32822,7 +32836,10 @@
       "csvFailedSummary": "{{count}} ranje echwe: {{rows}}",
       "csvImportedPartial": "{{count}} atik enpòte epi pibliye.{{failed}}{{skipped}}{{truncated}}",
       "pickupCodePrompt": "Antre kòd retrè kliyan an. Kite l vid sèlman pou otorizasyon manadjè :",
-      "pickupOverridePrompt": "Otorizasyon manadjè : poukisa retrè sa a fini san kòd la ?"
+      "pickupOverridePrompt": "Otorizasyon manadjè : poukisa retrè sa a fini san kòd la ?",
+      "refundHintCurrency": "Total kòmand lan: {{total}}. Kite montan an vid pou remèt tout montan ki rete a.",
+      "refundAmountInvalid": "Antre yon montan ranbousman ki valab, pi gwo pase zewo, ak desimal lajan an.",
+      "refundExceedsTotal": "Montan ranbousman an depase total kòmand lan. Antre yon montan ki pi piti."
     },
     "onboarding": {
       "eyebrow": "Sware Ouvèti",
@@ -52101,7 +52118,7 @@
       "property_archived": "Pwopriyete sa a achive.",
       "duplicate_property": "Gen yon pwopriyete ki gen non sa a deja.",
       "entry_consent_required": "Lokatè a dwe bay pèmisyon pou antre anvan yo chwazi yon fenèt vizit.",
-      "duplicate_request": "Demann sa a se yon doub yon lòt demann.",
+      "duplicate_request": "Demann sa a lye kòm kopi yon lòt.",
       "work_order_not_issued": "Lòd travay la pa emèt ankò.",
       "schedule_inactive": "Orè sa a inaktif.",
       "sla_not_alerted": "Premye alèt SLA a poko voye.",
@@ -52112,7 +52129,18 @@
       "no_pickup_code": "Kòmand sa a pa gen kòd retrè.",
       "pickup_code_already_verified": "Kòd retrè a deja verifye.",
       "handoff_required": "Bay kòmand ouvè ou yo anvan ou fini chift ou.",
-      "teammate_not_on_shift": "Moun sa a pa sou chift nan magazen sa a."
+      "teammate_not_on_shift": "Moun sa a pa sou chift nan magazen sa a.",
+      "approval_threshold_owner_only": "Se sèlman pwopriyetè biznis la ki ka chanje papòt apwobasyon an.",
+      "keys_lost_acknowledgement_required": "Gen kle ki pèdi oswa kle komen ki poko retounen. Konfime yo pou make kle yo kòm retounen.",
+      "turnover_step_has_done_dependents": "Relouvri etap ki vin apre yo ki depann de sa a anvan.",
+      "entry_window_in_past": "Kreno aksè yo dwe fini nan lavni.",
+      "instructions_expiry_after_window": "Enstriksyon yo pa ka rete valab apre kreno aksè a.",
+      "quote_not_selected": "Chwazi devi sa a anvan ou bay yon lòd travay sou li.",
+      "work_order_already_completed": "Demann sa a gen yon lòd travay ki fini deja.",
+      "vendor_insurance_expired": "Asirans founisè sa a ekspire.",
+      "assignee_not_team_member": "Moun yo asiyen an dwe pwopriyetè a oswa yon manm ekip ki la kounye a.",
+      "unit_contact_scope": "Ou ka fè sa sèlman pou pwòp inite ou.",
+      "request_closed": "Demann sa a fèmen."
     },
     "launch": {
       "title": "Estati lansman",
@@ -53230,7 +53258,23 @@
       "reinstateAssignments": "Retabli afektasyon yo",
       "revokedAssignments": "Yo mete fen nan {count} afektasyon.",
       "noKeysToRecover": "Pa gen kle pou rekipere.",
-      "cancelTurnover": "Anile chanjman an"
+      "cancelTurnover": "Anile chanjman an",
+      "approvalThresholdOwnerOnly": "Se sèlman pwopriyetè biznis la ki ka chanje papòt apwobasyon an.",
+      "noQuotesYet": "Poko gen okenn devi.",
+      "quoteStatus_submitted": "Soumèt",
+      "quoteStatus_selected": "Chwazi",
+      "quoteStatus_rejected": "Rejte",
+      "ownerSummary": "Rezime pou pwopriyetè a",
+      "saveOwnerSummary": "Anrejistre rezime a",
+      "shareWithOwner": "Pataje ak pwopriyetè a",
+      "markFollowUpDone": "Make swivi a kòm fini",
+      "resolveIncident": "Rezoud ensidan an",
+      "reopenIncident": "Relouvri ensidan an",
+      "acknowledgeLostKeys": "Konfime kle ki pèdi yo",
+      "acknowledgeLostKeysConfirm": "Gen kle ki pèdi oswa kle komen bilding nan ki poko retounen. Make kle yo kòm retounen kanmenm?",
+      "lostKeysAcknowledged": "Kle ki pèdi yo konfime",
+      "quotesHiddenNoFinance": "Devi yo kache paske ou pa gen aksè ak finans.",
+      "entryConsentUnchanged": "Pa chanje konsantman an"
     },
     "ops": {
       "title": "Konsòl operasyon",
@@ -55570,5 +55614,20 @@
     "openFullPage": "Louvri paj konplè",
     "loading": "P ap louvri règleman an…",
     "loadError": "Règleman sa a pa t ka louvri isit la. Itilize Louvri paj konplè pou w li l."
+  },
+  "notificationPanel": {
+    "title": "Notifikasyon",
+    "bellLabelUnread": "Notifikasyon, {{count}} poko li",
+    "unreadCount": "{{count}} poko li",
+    "markAllRead": "Make tout kòm li",
+    "close": "Fèmen notifikasyon yo",
+    "loading": "N ap chaje notifikasyon yo...",
+    "emptyTitle": "Ou ajou",
+    "emptyBody": "Nouvo notifikasyon yo ap parèt isit la.",
+    "unread": "Poko li",
+    "markRead": "Make kòm li",
+    "markReadLabel": "Make kòm li: {{title}}",
+    "viewAll": "Gade tout",
+    "preferences": "Anviwònman notifikasyon"
   }
 }

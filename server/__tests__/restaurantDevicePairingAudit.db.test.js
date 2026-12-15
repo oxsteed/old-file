@@ -25,6 +25,7 @@
 jest.unmock('pg');
 jest.unmock('../db');
 
+const { launchFixtureStores } = require('./helpers/launchFixtureStores');
 const crypto = require('crypto');
 const express = require('express');
 const request = require('supertest');
@@ -127,6 +128,7 @@ ddescribe('F-20 device-pairing audit actions', () => {
        RETURNING id`,
       [biz.id, owner, 'Device Audit Diner', ['pickup']]
     );
+    await launchFixtureStores(pool, rest.id);
     F = { owner, businessId: biz.id, restaurantId: rest.id };
     resolveRestaurantAccess.mockImplementation(async () => ({
       id: rest.id,

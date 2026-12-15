@@ -33,6 +33,7 @@ describeDb('G8 S3 pickup handoff', () => {
     ({ rows: [{ id: rid }] } = await pool.query("INSERT INTO food_restaurants(business_id,owner_user_id,display_name,timezone,slug,status) VALUES($1,$2,'G8S3 Diner','UTC',$3,'active') RETURNING id", [bizId, owner, `g8s3-${bizId}`]));
     ({ rows: [{ id: locA } = {}] } = await pool.query('SELECT id FROM restaurant_locations WHERE restaurant_id=$1 AND is_primary', [rid]));
     if (!locA) ({ rows: [{ id: locA }] } = await pool.query("INSERT INTO restaurant_locations(restaurant_id,name,is_primary,status) VALUES($1,'Main',TRUE,'active') RETURNING id", [rid]));
+    await pool.query("INSERT INTO restaurant_location_readiness(location_id, restaurant_id, launched_at) SELECT id, restaurant_id, NOW() FROM restaurant_locations WHERE restaurant_id=$1 ON CONFLICT (location_id) DO UPDATE SET launched_at=COALESCE(restaurant_location_readiness.launched_at, NOW())", [rid]); // fixture: operating stores are launched (D-2201 gate)
     await pool.query("UPDATE restaurant_locations SET status='active' WHERE id=$1", [locA]);
     ({ rows: [{ id: itemId }] } = await pool.query("INSERT INTO food_menu_items(restaurant_id,name,price_cents) VALUES($1,'Burger',1000) RETURNING id", [rid]));
     const ctrl = require('../controllers/foodController');

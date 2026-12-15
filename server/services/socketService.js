@@ -16,6 +16,7 @@ const logger = require('../utils/logger');
 const presence = require('./realtimePresence');
 const { CREDIT_BALANCE_EVENT, userRoom, jobRoom } = require('../realtime/socketEvents');
 const memberScope = require('./businessMemberScope');
+const { businessHelperPartySql } = memberScope;
 
 const onlineMap = new Map();
 
@@ -168,7 +169,7 @@ async function validateConversationAccess(conversationId, userId) {
       `SELECT c.business_id, c.helper_id FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
-         OR c.helper_id = $2
+         OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
          OR (c.business_id IS NOT NULL AND EXISTS(
            SELECT 1 FROM businesses b
            WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE

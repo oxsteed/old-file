@@ -21,6 +21,7 @@ jest.mock('../middleware/auth', () => {
 });
 jest.mock('../services/notificationService', () => ({ sendNotification: jest.fn().mockResolvedValue({ success: true }) }));
 jest.unmock('pg'); jest.unmock('../db'); jest.unmock('../utils/transaction');
+const { launchFixtureStores } = require('./helpers/launchFixtureStores');
 const crypto = require('crypto');
 const express = require('express');
 const request = require('supertest');
@@ -40,6 +41,7 @@ describeDb('Gaps: shift access-change recovery (450)', () => {
     ({ rows: [{ id: rid }] } = await pool.query("INSERT INTO food_restaurants(business_id,owner_user_id,display_name,timezone,slug,status) VALUES($1,$2,'Gap Recovery Diner','UTC',$3,'active') RETURNING id", [bizId, owner, `gaprec-${bizId}`]));
     ({ rows: [{ id: locA } = {}] } = await pool.query('SELECT id FROM restaurant_locations WHERE restaurant_id=$1 AND is_primary', [rid]));
     if (!locA) ({ rows: [{ id: locA }] } = await pool.query("INSERT INTO restaurant_locations(restaurant_id,name,is_primary,status,latitude,longitude) VALUES($1,'Main',TRUE,'active',40.0,-83.0) RETURNING id", [rid]));
+    await launchFixtureStores(pool, rid);
     await pool.query('UPDATE restaurant_locations SET status=$2 WHERE id=$1', [locA, 'active']);
     ({ rows: [{ id: itemId }] } = await pool.query("INSERT INTO food_menu_items(restaurant_id,name,price_cents) VALUES($1,'Burger',1000) RETURNING id", [rid]));
     app = express(); app.use(express.json());

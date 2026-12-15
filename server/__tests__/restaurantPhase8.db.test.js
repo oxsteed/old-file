@@ -29,6 +29,7 @@ if (url) {
 jest.unmock('pg');
 jest.unmock('../db');
 
+const { launchFixtureStores } = require('./helpers/launchFixtureStores');
 const crypto = require('crypto');
 const db = require('../db');
 const fx = require('../services/restaurantFxService');
@@ -122,6 +123,7 @@ describeDb('Phase 8 multi-location', () => {
         WHERE id = $1`,
       [storeB1]
     );
+    for (const r of [restaurantA, restaurantB, outsiderRestaurant]) await launchFixtureStores(client, r);
     // Worker: active member assigned to store A1 (home store).
     const { rows: [membership] } = await client.query(
       `INSERT INTO business_members (business_id, owner_id, member_id, role, invite_email, status)

@@ -209,10 +209,32 @@ async function loadRequestForUser(requestId, userId) {
 // business's internal notes — on the request or in its event trail. Events
 // carry `metadata.tenant_visible` when their note is the tenant-facing note;
 // older events without the flag keep their note hidden from the tenant.
+// F-A12/G7R-A10 (D-2196): allowlists per audience. The requester sees
+// their own request and its progress, never internal costs, approval
+// state, vendor, billing party, approver ids or approval notes.
+const TENANT_FIELDS = ['id', 'business_id', 'business_name', 'requester_id', 'job_id', 'status', 'urgency', 'issue_category',
+  'title', 'description', 'property_label', 'unit_label', 'access_notes', 'preferred_times', 'permission_to_enter',
+  'contact_name', 'contact_email', 'contact_phone', 'photo_urls', 'photos', 'scheduled_start_at', 'scheduled_end_at',
+  'tenant_visible_notes', 'created_at', 'updated_at', 'status_updated_at', 'workflow_stage', 'resolution_summary',
+  'property_id', 'unit_id', 'relocation_note', 'relocation_until', 'follow_up_due_at', 'follow_up_done_at', 'duplicate_of_id'];
+// The assigned helper sees the work, entry details and schedule, but not
+// owner notes, costs, approval state, billing party or approval notes.
+const HELPER_HIDDEN_FIELDS = ['owner_notes', 'estimated_cost', 'actual_cost', 'approval_status', 'approval_amount_cents',
+  'approval_requested_at', 'approval_decided_by', 'approval_decided_at', 'approval_note', 'billable_party', 'owner_id'];
+function pickFields(row, fields) {
+  const out = {};
+  for (const k of fields) if (k in row) out[k] = row[k];
+  return out;
+}
 function forTenant(row) {
   if (!row) return row;
-  const { owner_notes: _ownerNotes, ...rest } = row;
-  return rest;
+  return pickFields(row, TENANT_FIELDS);
+}
+function forHelper(row) {
+  if (!row) return row;
+  const out = { ...row };
+  for (const k of HELPER_HIDDEN_FIELDS) delete out[k];
+  return out;
 }
 // G-8: cost fields are finance data, not team data. A business team member
 // without finance read (invoices.view / payments.view / payouts.view, or
@@ -222,8 +244,37 @@ function withoutCosts(row) {
   const { estimated_cost: _estimatedCost, actual_cost: _actualCost, ...rest } = row;
   return rest;
 }
+// Review follow-up (D-2196): the tenant sees only progress events, and
+// only safe fields. Approval, quote, work order, duplicate and routing
+// events carry internal amounts, thresholds, vendors and costs, so they
+// are dropped; every kept event loses its metadata and internal ids.
+const TENANT_EVENT_TYPES = new Set(['created', 'status_changed', 'updated', 'follow_up_inspected',
+  'converted_to_job', 'entry_window_selected', 'entry_consent_granted', 'entry_consent_denied', 'entry_consent_withdrawn']);
+const TENANT_EVENT_FIELDS = ['id', 'request_id', 'event_type', 'from_status', 'to_status', 'note', 'created_at'];
 function tenantEvents(events) {
-  return events.map((e) => (e.metadata && e.metadata.tenant_visible === true ? e : { ...e, note: null }));
+  return events
+    .filter((e) => TENANT_EVENT_TYPES.has(e.event_type))
+    .map((e) => {
+      const out = pickFields(e, TENANT_EVENT_FIELDS);
+      if (!(e.metadata && e.metadata.tenant_visible === true)) out.note = null;
+      return out;
+    });
+}
+// Review follow-up (D-2196): the assigned helper sees the event trail
+// without internal money metadata, approval notes or internal ids.
+const HELPER_EVENT_HIDDEN_METADATA = ['amount_cents', 'threshold_cents', 'previous_amount_cents', 'vendor',
+  'not_to_exceed_cents', 'actual_cost_cents', 'quote_id'];
+function helperEvents(events) {
+  return events.map((e) => {
+    const out = { ...e };
+    delete out.actor_id;
+    if (out.metadata && typeof out.metadata === 'object') {
+      out.metadata = { ...out.metadata };
+      for (const k of HELPER_EVENT_HIDDEN_METADATA) delete out.metadata[k];
+    }
+    if (String(e.event_type || '').startsWith('approval')) out.note = null;
+    return out;
+  });
 }
 
 async function insertEvent(client, requestId, actorId, type, fromStatus, toStatus, note, metadata = {}) {
@@ -658,6 +709,11 @@ exports.getRequest = async (req, res, next) => {
     const hydrated = await withHydratedPhotos(request);
     const canReadFinance = String(request.business_owner_id) === String(req.user.id)
       || Boolean(await canReadBusinessFinance(req.user.id, request.business_id));
+    // Review follow-up (D-2196): the assigned helper, when not team, gets
+    // the helper allowlist on the direct read too, including the trail.
+    if (!isTeam) {
+      return res.json({ request: forHelper(hydrated), events: helperEvents(events) });
+    }
     return res.json({ request: canReadFinance ? hydrated : withoutCosts(hydrated), events });
   } catch (err) {
     next(err);
@@ -855,6 +911,26 @@ exports.updateRequest = async (req, res, next) => {
       tenantVisibleNotes || ownerNotes || null,
       { tenant_visible: Boolean(tenantVisibleNotes) }
     );
+    // G7R-A2 (D-2182): an approval is bound to the property, unit and
+    // estimate it was requested for. Re-linking the request or editing
+    // the estimate resets a pending, approved or declined approval, so an
+    // approval by property A's owner can never fund spend on property B
+    // and a raised estimate needs a fresh decision.
+    {
+      const propertyChanged = String(nextPropertyId || '') !== String(existing.property_id || '');
+      const unitChanged = String(nextUnitId || '') !== String(existing.unit_id || '');
+      const nextEstimate = request.estimated_cost == null ? null : Math.round(Number(request.estimated_cost) * 100);
+      const prevEstimate = existing.estimated_cost == null ? null : Math.round(Number(existing.estimated_cost) * 100);
+      const estimateChanged = nextEstimate !== prevEstimate;
+      if ((propertyChanged || unitChanged || estimateChanged) && ['approved', 'declined', 'pending'].includes(existing.approval_status)) {
+        await client.query(`UPDATE property_maintenance_requests SET approval_status='not_required', approval_amount_cents=NULL, approval_decided_by=NULL, approval_decided_at=NULL, updated_at=NOW() WHERE id=$1`, [request.id]);
+        await insertEvent(client, request.id, req.user.id, 'approval_reset', existing.status, nextStatus, null, {
+          reason: propertyChanged ? 'property_relinked' : unitChanged ? 'unit_changed' : 'estimate_changed',
+          previous_status: existing.approval_status, previous_amount_cents: existing.approval_amount_cents ?? null,
+        });
+        request.approval_status = 'not_required';
+      }
+    }
     if (followUpDoneAt) {
       const dueDate = nextFollowUpAt
         ? new Date(nextFollowUpAt).toISOString().slice(0, 10)
@@ -926,6 +1002,9 @@ exports.updateRequest = async (req, res, next) => {
       }));
     }
     const out = { request: await withHydratedPhotos(request) };
+    // Review follow-up (D-2196): a helper-only PATCH response uses the
+    // same helper allowlist as the assigned list.
+    if (!teamScoped) out.request = forHelper(out.request);
     if (followUpInspection) out.follow_up_inspection = followUpInspection;
     return res.json(out);
   } catch (err) {
@@ -1218,7 +1297,8 @@ exports.listAssignedRequests = async (req, res, next) => {
       'SELECT COUNT(*)::int AS total FROM property_maintenance_requests WHERE assigned_helper_id = $1',
       [req.user.id]
     );
-    return res.json({ requests: await withHydratedPhotosList(rows), total: total.total, limit, offset });
+    // G7R-A10 (D-2196): helpers get the helper allowlist view.
+    return res.json({ requests: (await withHydratedPhotosList(rows)).map(forHelper), total: total.total, limit, offset });
   } catch (err) {
     next(err);
   }

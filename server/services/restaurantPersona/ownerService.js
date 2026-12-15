@@ -733,7 +733,14 @@ async function reopen(c, locationId) {
     const missing = REOPEN_KEYS.filter(k => !cl.reopen_checklist[k]?.done);
     if (missing.length) fail(409, 'reopen_checks_incomplete', missing.join(','));
     await db.query('UPDATE restaurant_location_closures SET reopened_at=NOW(), reopened_by=$2 WHERE id=$1', [cl.id, c.userId]);
-    await db.query(`UPDATE restaurant_locations SET status=$2, updated_at=NOW() WHERE id=$1`, [l.id, cl.previous_status === 'closed' ? 'closed' : 'active']);
+    // Review follow-up (D-2201): reopen restores the status the store had
+    // before the emergency closure instead of always activating it, and a
+    // store that never launched returns to paused. The database launch
+    // gate refuses any other path into active.
+    const { rows: [rd] } = await db.query('SELECT launched_at FROM restaurant_location_readiness WHERE location_id=$1', [l.id]);
+    let restored = ['active', 'paused', 'closed'].includes(cl.previous_status) ? cl.previous_status : 'paused';
+    if (restored === 'active' && (!rd || !rd.launched_at)) restored = 'paused';
+    await db.query(`UPDATE restaurant_locations SET status=$2, updated_at=NOW() WHERE id=$1`, [l.id, restored]);
     return { location_id: l.id, reopened: true };
   });
 }

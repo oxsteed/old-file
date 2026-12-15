@@ -3513,7 +3513,8 @@
     "personalAccount": "الحساب الشخصي",
     "personalHint": "حسابك كعميل",
     "switchWorkspace": "تبديل مساحة العمل",
-    "switch": "تبديل"
+    "switch": "تبديل",
+    "guestBarLabel": "الانضمام أو تسجيل الدخول"
   },
   "superModeApprovals": {
     "allModes": "جميع الأوضاع",
@@ -4135,7 +4136,8 @@
     "otpRequestFailed": "لم نتمكن من إرسال رمز التحقق. يرجى المحاولة مرة أخرى بعد قليل.",
     "emailNotFound": "لم نتمكن من العثور على بريد إلكتروني في حسابك. جرّب تسجيل الخروج ثم الدخول مرة أخرى.",
     "enterOtp": "يرجى إدخال رمز التحقق.",
-    "invalidOtp": "هذا الرمز غير صالح أو انتهت صلاحيته. يرجى المحاولة مرة أخرى."
+    "invalidOtp": "هذا الرمز غير صالح أو انتهت صلاحيته. يرجى المحاولة مرة أخرى.",
+    "location_launch_required": "أطلق هذا الموقع من قائمة الجاهزية قبل تفعيله."
   },
   "login": {
     "title": "مرحبًا بعودتك",
@@ -9596,7 +9598,19 @@
     "bidId": "معرّف العرض",
     "bidDetails": "تفاصيل العرض",
     "bidContext": "سياق العرض",
-    "amount": "المبلغ"
+    "amount": "المبلغ",
+    "markRead": "تحديد كمقروء",
+    "markAllRead": "تحديد كل الإشعارات كمقروءة",
+    "searchLabel": "البحث في النشاط",
+    "searchPlaceholder": "البحث في النشاط",
+    "loadMore": "تحميل المزيد",
+    "loadingMore": "جارٍ تحميل المزيد...",
+    "loadMoreFailed": "تعذر تحميل المزيد من النشاط الآن.",
+    "dayToday": "اليوم",
+    "dayYesterday": "أمس",
+    "dayUnknown": "سابقًا",
+    "searchEmptyTitle": "لا توجد نتائج",
+    "searchEmptyDescription": "جرّب بحثًا أو عامل تصفية مختلفًا."
   },
   "adminUsers": {
     "edit": {
@@ -32833,7 +32847,10 @@
       "csvFailedSummary": "{{count}} صف فشل: {{rows}}",
       "csvImportedPartial": "تم استيراد {{count}} عنصر ونشره.{{failed}}{{skipped}}{{truncated}}",
       "pickupCodePrompt": "أدخل رمز استلام العميل. اتركه فارغا فقط لتجاوز المدير:",
-      "pickupOverridePrompt": "تجاوز المدير: لماذا يكتمل هذا الاستلام بدون الرمز؟"
+      "pickupOverridePrompt": "تجاوز المدير: لماذا يكتمل هذا الاستلام بدون الرمز؟",
+      "refundHintCurrency": "إجمالي الطلب: {{total}}. اترك المبلغ فارغًا لاسترداد كامل المبلغ المتبقي.",
+      "refundAmountInvalid": "أدخل مبلغ استرداد صالحًا أكبر من صفر، باستخدام المنازل العشرية للعملة.",
+      "refundExceedsTotal": "مبلغ الاسترداد أكبر من إجمالي الطلب. أدخل مبلغًا أقل."
     },
     "onboarding": {
       "eyebrow": "ليلة الافتتاح",
@@ -52219,7 +52236,7 @@
       "property_archived": "هذا العقار مؤرشف.",
       "duplicate_property": "يوجد عقار بهذا الاسم بالفعل.",
       "entry_consent_required": "يجب أن يمنح الساكن إذن الدخول قبل اختيار نافذة زيارة.",
-      "duplicate_request": "هذا الطلب مكرر لطلب آخر.",
+      "duplicate_request": "هذا الطلب مرتبط كنسخة مكررة من طلب آخر.",
       "work_order_not_issued": "أمر العمل لم يعد صادرًا.",
       "schedule_inactive": "هذا الجدول غير نشط.",
       "sla_not_alerted": "لم يتم إرسال أول تنبيه لاتفاقية مستوى الخدمة بعد.",
@@ -52230,7 +52247,18 @@
       "no_pickup_code": "لا يوجد رمز استلام لهذا الطلب.",
       "pickup_code_already_verified": "تم التحقق من رمز الاستلام بالفعل.",
       "handoff_required": "سلّم طلباتك المفتوحة قبل إنهاء ورديتك.",
-      "teammate_not_on_shift": "هذا الزميل ليس في الوردية في هذا المتجر."
+      "teammate_not_on_shift": "هذا الزميل ليس في الوردية في هذا المتجر.",
+      "approval_threshold_owner_only": "يمكن لمالك النشاط التجاري فقط تغيير حد الموافقة.",
+      "keys_lost_acknowledgement_required": "بعض المفاتيح مفقودة أو هناك مفاتيح مشتركة لم تُعد بعد. أقرّ بها لوضع علامة على إرجاع المفاتيح.",
+      "turnover_step_has_done_dependents": "أعد فتح الخطوات اللاحقة التي تعتمد على هذه الخطوة أولاً.",
+      "entry_window_in_past": "يجب أن تنتهي فترات الدخول في المستقبل.",
+      "instructions_expiry_after_window": "لا يمكن أن تبقى التعليمات صالحة بعد فترة الدخول.",
+      "quote_not_selected": "اختر عرض السعر هذا قبل إصدار أمر عمل بناءً عليه.",
+      "work_order_already_completed": "لهذا الطلب أمر عمل مكتمل بالفعل.",
+      "vendor_insurance_expired": "انتهت صلاحية تأمين هذا المورّد.",
+      "assignee_not_team_member": "يجب أن يكون المكلَّف هو المالك أو عضوًا حاليًا في الفريق.",
+      "unit_contact_scope": "يمكنك القيام بذلك لوحدتك فقط.",
+      "request_closed": "هذا الطلب مغلق."
     },
     "launch": {
       "title": "حالة الإطلاق",
@@ -53348,7 +53376,23 @@
       "reinstateAssignments": "إعادة التعيينات",
       "revokedAssignments": "تم إنهاء {count} تعيينات.",
       "noKeysToRecover": "لا توجد مفاتيح لاسترجاعها.",
-      "cancelTurnover": "إلغاء التجهيز"
+      "cancelTurnover": "إلغاء التجهيز",
+      "approvalThresholdOwnerOnly": "يمكن لمالك النشاط التجاري فقط تغيير حد الموافقة.",
+      "noQuotesYet": "لا توجد عروض أسعار بعد.",
+      "quoteStatus_submitted": "مُقدَّم",
+      "quoteStatus_selected": "مختار",
+      "quoteStatus_rejected": "مرفوض",
+      "ownerSummary": "ملخص للمالك",
+      "saveOwnerSummary": "حفظ الملخص",
+      "shareWithOwner": "مشاركة مع المالك",
+      "markFollowUpDone": "وضع علامة على اكتمال المتابعة",
+      "resolveIncident": "حل الحادث",
+      "reopenIncident": "إعادة فتح الحادث",
+      "acknowledgeLostKeys": "الإقرار بالمفاتيح المفقودة",
+      "acknowledgeLostKeysConfirm": "بعض المفاتيح مفقودة أو هناك مفاتيح مشتركة للمبنى لم تُعد بعد. هل تريد وضع علامة على إرجاع المفاتيح رغم ذلك؟",
+      "lostKeysAcknowledged": "تم الإقرار بالمفاتيح المفقودة",
+      "quotesHiddenNoFinance": "عروض الأسعار مخفية لأنه ليس لديك صلاحية الوصول إلى الشؤون المالية.",
+      "entryConsentUnchanged": "ترك الموافقة دون تغيير"
     },
     "ops": {
       "title": "وحدة تحكم العمليات",
@@ -55688,5 +55732,20 @@
     "openFullPage": "فتح الصفحة كاملة",
     "loading": "جارٍ فتح السياسة…",
     "loadError": "تعذر فتح هذه السياسة هنا. استخدم فتح الصفحة كاملة لقراءتها."
+  },
+  "notificationPanel": {
+    "title": "الإشعارات",
+    "bellLabelUnread": "الإشعارات، {{count}} غير مقروءة",
+    "unreadCount": "{{count}} غير مقروءة",
+    "markAllRead": "تحديد الكل كمقروء",
+    "close": "إغلاق الإشعارات",
+    "loading": "جارٍ تحميل الإشعارات...",
+    "emptyTitle": "لا جديد لديك",
+    "emptyBody": "ستظهر الإشعارات الجديدة هنا.",
+    "unread": "غير مقروء",
+    "markRead": "تحديد كمقروء",
+    "markReadLabel": "تحديد كمقروء: {{title}}",
+    "viewAll": "عرض الكل",
+    "preferences": "إعدادات الإشعارات"
   }
 }
