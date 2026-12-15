@@ -1,0 +1,64 @@
+'use strict';
+// Credit cashback + Stations pure money math (spec 2026-12-15).
+const { computeBonus, eligibleBase, allocateSpend, tierFor } = require('../services/creditCashbackService');
+const { wholesalePrice, cashOutCash, hashPin, verifyPinHash } = require('../services/creditStationsService');
+
+describe('cashback rate cap', () => {
+  test('full 5% when commission is 15% or more', () => {
+    // base 100.00, commission 15.00 -> min(5.00, 4.9995 floor) = 499
+    expect(computeBonus({ eligibleBaseMinor: 10000, commissionMinor: 1500 }).bonusMinor).toBe(499);
+    expect(computeBonus({ eligibleBaseMinor: 10000, commissionMinor: 2000 }).bonusMinor).toBe(500);
+  });
+  test('thin commission scales rate down, never above one third', () => {
+    const r = computeBonus({ eligibleBaseMinor: 10000, commissionMinor: 600 });
+    expect(r.bonusMinor).toBe(199);
+    expect(r.cappedByCommission).toBe(true);
+    expect(r.bonusMinor * 3).toBeLessThanOrEqual(600);
+  });
+  test('JPY zero-decimal minor units floor correctly', () => {
+    expect(computeBonus({ eligibleBaseMinor: 1000, commissionMinor: 200 }).bonusMinor).toBe(50);
+    expect(computeBonus({ eligibleBaseMinor: 19, commissionMinor: 100 }).bonusMinor).toBe(0);
+  });
+  test('KWD three-decimal minor units floor correctly', () => {
+    expect(computeBonus({ eligibleBaseMinor: 10000, commissionMinor: 3000 }).bonusMinor).toBe(500);
+    expect(computeBonus({ eligibleBaseMinor: 199, commissionMinor: 10000 }).bonusMinor).toBe(9);
+  });
+  test('zero base or commission earns zero', () => {
+    expect(computeBonus({ eligibleBaseMinor: 0, commissionMinor: 1000 }).bonusMinor).toBe(0);
+    expect(computeBonus({ eligibleBaseMinor: 10000, commissionMinor: 0 }).bonusMinor).toBe(0);
+  });
+});
+
+describe('eligible base and spend order', () => {
+  test('tax, tip, third-party fee, bonus-paid and cash-paid never earn', () => {
+    expect(eligibleBase({ totalMinor: 12000, taxMinor: 800, tipMinor: 1500, thirdPartyFeeMinor: 300, bonusPaidMinor: 1000, cashPaidMinor: 0 })).toBe(8400);
+    expect(eligibleBase({ totalMinor: 1000, cashPaidMinor: 1000 })).toBe(0);
+  });
+  test('bonus spends first, then cashable', () => {
+    expect(allocateSpend({ amountMinor: 1000, bonusBalanceMinor: 300 })).toEqual({ bonusMinor: 300, cashableMinor: 700 });
+    expect(allocateSpend({ amountMinor: 1000, bonusBalanceMinor: 5000 })).toEqual({ bonusMinor: 1000, cashableMinor: 0 });
+  });
+  test('loyalty tiers by trailing spend', () => {
+    expect(tierFor(0).name).toBe('base');
+    expect(tierFor(60000).name).toBe('mid');
+    expect(tierFor(999999).name).toBe('top');
+  });
+});
+
+describe('station pricing', () => {
+  test('wholesale 97 for 100, Haiti launch 96 for 100', () => {
+    expect(wholesalePrice({ amountMinor: 10000, discountBps: 300 })).toBe(9700);
+    expect(wholesalePrice({ amountMinor: 10000, discountBps: 400 })).toBe(9600);
+  });
+  test('cash-out spread inside 1% band, outside refused', () => {
+    expect(cashOutCash({ amountMinor: 10000, spreadBps: 100 })).toBe(9900);
+    expect(cashOutCash({ amountMinor: 10000, spreadBps: 0 })).toBe(10000);
+    expect(() => cashOutCash({ amountMinor: 10000, spreadBps: 101 })).toThrow();
+  });
+  test('PIN hash verifies and rejects wrong PIN', () => {
+    const h = hashPin('1234');
+    expect(verifyPinHash(h, '1234')).toBe(true);
+    expect(verifyPinHash(h, '9999')).toBe(false);
+    expect(h).not.toContain('1234');
+  });
+});

@@ -860,6 +860,7 @@ app.use('/api/direct', directRoutes);
 app.use('/api/food', foodRoutes);
 app.use('/api/promotion-analytics', promotionAnalyticsRoutes);
 app.use('/api/oxsteed-credit', oxsteedCreditRoutes);
+app.use('/api/credit-cashback', require('./routes/creditCashbackStations'));
 // Credit Everywhere Phase 1: self-serve participant apply. Any
 // authenticated user (business owner, helper) can apply; the customer
 // role gate on the main credit router does not apply here.
