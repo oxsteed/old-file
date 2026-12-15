@@ -39,7 +39,7 @@ describeDb('Group 7: property manager', () => {
 
   test('301-310: portfolio, profile, units, areas, assignments, access review, archive', async () => {
     await request(app).post(B()).set(as(staff)).send({ label: 'No' }).expect(403);
-    pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Elm Court', address: '1 Elm', property_type: 'multi_family', approval_threshold_cents: 50000, monthly_budget_cents: 100000, reserve_target_cents: 200000, reserve_balance_cents: 50000 }).expect(201)).body.id;
+    pid = (await request(app).post(B()).set(as(owner)).send({ label: 'Elm Court', address: '1 Elm', property_type: 'multi_family', approval_threshold_cents: 50000, monthly_budget_cents: 100000, reserve_target_cents: 200000, reserve_balance_cents: 50000 }).expect(201)).body.id;
     // F-A1: a manager cannot appoint the approver; only the business owner can.
     await request(app).patch(`${B()}/p/${pid}`).set(as(manager)).send({ owner_user_id: landlord }).expect(403);
     await request(app).patch(`${B()}/p/${pid}`).set(as(owner)).send({ owner_user_id: landlord }).expect(200);

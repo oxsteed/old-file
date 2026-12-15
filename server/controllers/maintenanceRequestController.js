@@ -209,10 +209,32 @@ async function loadRequestForUser(requestId, userId) {
 // business's internal notes — on the request or in its event trail. Events
 // carry `metadata.tenant_visible` when their note is the tenant-facing note;
 // older events without the flag keep their note hidden from the tenant.
+// F-A12/G7R-A10 (D-2196): allowlists per audience. The requester sees
+// their own request and its progress, never internal costs, approval
+// state, vendor, billing party, approver ids or approval notes.
+const TENANT_FIELDS = ['id', 'business_id', 'business_name', 'requester_id', 'job_id', 'status', 'urgency', 'issue_category',
+  'title', 'description', 'property_label', 'unit_label', 'access_notes', 'preferred_times', 'permission_to_enter',
+  'contact_name', 'contact_email', 'contact_phone', 'photo_urls', 'photos', 'scheduled_start_at', 'scheduled_end_at',
+  'tenant_visible_notes', 'created_at', 'updated_at', 'status_updated_at', 'workflow_stage', 'resolution_summary',
+  'property_id', 'unit_id', 'relocation_note', 'relocation_until', 'follow_up_due_at', 'follow_up_done_at', 'duplicate_of_id'];
+// The assigned helper sees the work, entry details and schedule, but not
+// owner notes, costs, approval state, billing party or approval notes.
+const HELPER_HIDDEN_FIELDS = ['owner_notes', 'estimated_cost', 'actual_cost', 'approval_status', 'approval_amount_cents',
+  'approval_requested_at', 'approval_decided_by', 'approval_decided_at', 'approval_note', 'billable_party', 'owner_id'];
+function pickFields(row, fields) {
+  const out = {};
+  for (const k of fields) if (k in row) out[k] = row[k];
+  return out;
+}
 function forTenant(row) {
   if (!row) return row;
-  const { owner_notes: _ownerNotes, ...rest } = row;
-  return rest;
+  return pickFields(row, TENANT_FIELDS);
+}
+function forHelper(row) {
+  if (!row) return row;
+  const out = { ...row };
+  for (const k of HELPER_HIDDEN_FIELDS) delete out[k];
+  return out;
 }
 // G-8: cost fields are finance data, not team data. A business team member
 // without finance read (invoices.view / payments.view / payouts.view, or
@@ -1238,7 +1260,8 @@ exports.listAssignedRequests = async (req, res, next) => {
       'SELECT COUNT(*)::int AS total FROM property_maintenance_requests WHERE assigned_helper_id = $1',
       [req.user.id]
     );
-    return res.json({ requests: await withHydratedPhotosList(rows), total: total.total, limit, offset });
+    // G7R-A10 (D-2196): helpers get the helper allowlist view.
+    return res.json({ requests: (await withHydratedPhotosList(rows)).map(forHelper), total: total.total, limit, offset });
   } catch (err) {
     next(err);
   }

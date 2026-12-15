@@ -219,7 +219,14 @@ async function profile(businessId, propertyId, user, role, query = {}) {
   // G7R-A1 (D-2181): the console shows the threshold field editable only
   // to the business owner; the server guard above is authoritative.
   const canSetApprovalThreshold = admin ? await isBusinessOwner(pool, businessId, user, role) : false;
-  return { property: visibleProperty, can_manage: admin, can_set_approval_threshold: canSetApprovalThreshold, my_roles: roles, units: visibleUnits, common_areas: areas.rows, assignments: admin ? assignments.rows : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user), history, history_total: historyTotal.rows[0].n, history_limit: historyLimit, history_offset: historyOffset };
+  // G7R-A9 (D-2195): a unit-contact-only caller does not see common-area
+  // access notes, and non-admin staff see assignment rows without other
+  // people's contact details or invite emails.
+  const visibleAreas = unitOnly ? areas.rows.map(a => ({ ...a, access_notes: null })) : areas.rows;
+  const visibleAssignments = admin
+    ? assignments.rows
+    : assignments.rows.filter(a => a.role !== 'unit_contact' || a.user_id === user).map(a => (a.user_id === user ? a : { ...a, contact_name: null, contact_email: null, contact_phone: null, invite_email: null }));
+  return { property: visibleProperty, can_manage: admin, can_set_approval_threshold: canSetApprovalThreshold, my_roles: roles, units: visibleUnits, common_areas: visibleAreas, assignments: visibleAssignments, history, history_total: historyTotal.rows[0].n, history_limit: historyLimit, history_offset: historyOffset };
 }
 async function archive(businessId, propertyId, user, body) {
   const reason = text(body?.reason, 500, { required: false });
@@ -460,8 +467,11 @@ async function reviewAssignment(businessId, assignmentId, actor, body) {
 }
 // Staff view: my properties
 async function mine(businessId, user) {
+  // G7R-A9 (D-2195): when the caller's only roles on a property are
+  // unit_contact, the open count covers only their units.
   const { rows } = await pool.query(`SELECT p.id, p.label, p.address, array_agg(DISTINCT a.role) AS roles, MIN(a.ends_at) AS ends_at,
-      (SELECT COUNT(*)::int FROM property_maintenance_requests r WHERE r.property_id=p.id AND r.${OPEN_REQ}) AS open_requests
+      (SELECT COUNT(*)::int FROM property_maintenance_requests r WHERE r.property_id=p.id AND r.${OPEN_REQ}
+         AND (bool_or(a.role <> 'unit_contact') OR r.unit_id IN (SELECT a2.unit_id FROM property_staff_assignments a2 WHERE a2.property_id=p.id AND a2.user_id=$2 AND a2.role='unit_contact' AND a2.unit_id IS NOT NULL))) AS open_requests
     FROM property_staff_assignments a JOIN properties p ON p.id=a.property_id WHERE a.business_id=$1 AND p.business_id=$1 AND a.user_id=$2 AND ${ACTIVE_ASSIGNMENT} AND p.status='active'
     GROUP BY p.id ORDER BY p.label`, [businessId, user]);
   return { properties: rows };
@@ -517,10 +527,12 @@ async function reassign(businessId, propertyId, actor, body) {
       }
     }
     const toEnd = prev.filter(x => String(x.user_id) !== String(to));
+    const endedDetails = [];
     for (const a of toEnd) {
-      await db.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$2, end_reason='reassigned' WHERE id=$1`, [a.id, actor]);
+      const { rows: [endedRow] } = await db.query(`UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), ended_by=$2, end_reason='reassigned' WHERE id=$1 RETURNING invite_email, user_id`, [a.id, actor]);
+      if (endedRow) endedDetails.push(endedRow);
     }
-    await expireInvitesForEnded(db, businessId, (await db.query(`SELECT invite_email, user_id FROM property_staff_assignments WHERE id = ANY($1::uuid[])`, [toEnd.map(a => a.id)])).rows);
+    await expireInvitesForEnded(db, businessId, endedDetails);
     return { p, created, ended: toEnd, occupantsBusiness: businessId };
   });
   if (created?.user_id && !ended.some(a => String(a.user_id) === String(to))) {

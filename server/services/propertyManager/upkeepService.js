@@ -270,14 +270,33 @@ async function updateStep(businessId, id, stepKey, user, role, body) {
       const blockedBy = def.after.filter(k => state[k]?.status !== 'done');
       if (blockedBy.length) fail(409, 'turnover_step_out_of_order', `Finish ${blockedBy.join(', ')} first`);
       if (stepKey === 'keys_returned') { // 334 every unit key back in
-        const { rows: [k] } = await db.query(`SELECT COUNT(*)::int n FROM property_keys WHERE unit_id=$1 AND status='out'`, [tv.unit_id]);
-        if (k.n) fail(409, 'keys_outstanding');
+        // B-9 (D-2189): keys still out for the unit block as before. A
+        // lost unit key, or a property-wide key (no unit) that is out or
+        // lost, also blocks unless the manager explicitly acknowledges it
+        // (acknowledge_lost_keys: true), and the acknowledgement is kept
+        // on the step.
+        const { rows: [k] } = await db.query(`SELECT
+            COUNT(*) FILTER (WHERE unit_id=$1 AND status='out')::int AS out_unit,
+            COUNT(*) FILTER (WHERE (unit_id=$1 AND status='lost') OR (unit_id IS NULL AND property_id=$2 AND status IN ('out','lost')))::int AS lost_or_shared
+          FROM property_keys WHERE property_id=$2`, [tv.unit_id, tv.property_id]);
+        if (k.out_unit) fail(409, 'keys_outstanding');
+        if (k.lost_or_shared) {
+          if (body?.acknowledge_lost_keys !== true) fail(409, 'keys_lost_acknowledgement_required');
+          step.lost_keys_acknowledged_at = new Date().toISOString(); step.lost_keys_acknowledged_by = user;
+        }
       }
       if (stepKey === 'repairs' && step.request_ids.length) { // 333 linked repairs finished
         const { rows: [o] } = await db.query(`SELECT COUNT(*)::int n FROM property_maintenance_requests WHERE id = ANY($1::uuid[]) AND status NOT IN ('completed','rejected','cancelled')`, [step.request_ids]);
         if (o.n) fail(409, 'repairs_open');
       }
       step.done_at = new Date().toISOString(); step.done_by = user;
+    } else if (step.status === 'done') {
+      // B-9 (D-2189): a done prerequisite cannot be un-done or blocked
+      // while a step that depends on it is still done; that left
+      // out-of-order turnovers marked ready. Reopen the dependents first.
+      const dependents = STEPS.filter(s => s.after.includes(stepKey) && state[s.key]?.status === 'done').map(s => s.key);
+      if (dependents.length) fail(409, 'turnover_step_has_done_dependents', `Reopen ${dependents.join(', ')} first`);
+      step.done_at = null; step.done_by = null;
     } else { step.done_at = null; step.done_by = null; }
     step.status = status;
     if (body?.note !== undefined) step.note = text(body.note, 1000, { required: false });

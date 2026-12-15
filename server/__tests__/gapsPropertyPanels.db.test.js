@@ -44,7 +44,7 @@ describeDb('Gaps: property panels (317/323/345)', () => {
   let pid, unitId, reqId, incId;
 
   test('317: owner approval inbox, decide, audit trail; stranger sees nothing', async () => {
-    pid = (await request(app).post(B()).set(as(manager)).send({ label: 'Gap Court', address: '2 Gap', property_type: 'multi_family', approval_threshold_cents: 50000, owner_user_id: landlord }).expect(201)).body.id;
+    pid = (await request(app).post(B()).set(as(owner)).send({ label: 'Gap Court', address: '2 Gap', property_type: 'multi_family', approval_threshold_cents: 50000, owner_user_id: landlord }).expect(201)).body.id;
     unitId = (await request(app).post(`${B()}/p/${pid}/units`).set(as(manager)).send({ unit_label: '1A', occupancy_status: 'occupied' }).expect(201)).body.id;
     // Staff acts on this property only through an active assignment.
     await request(app).post(`${B()}/p/${pid}/assignments`).set(as(manager)).send({ role: 'building_staff', user_id: staff }).expect(201);
