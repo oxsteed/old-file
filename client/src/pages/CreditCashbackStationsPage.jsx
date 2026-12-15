@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
+import './CreditCashbackStationsPage.css';
 import QRCodeStyling from 'qr-code-styling';
 
 // Credit cashback wallet + OxSteed Stations (approved spec 2026-12-15).
@@ -55,7 +56,7 @@ export default function CreditCashbackStationsPage() {
   };
 
   return (
-    <main className="ox-page" style={{ maxWidth: 960, margin: '0 auto', padding: 16, fontSize: assisted ? 20 : undefined }}>
+    <main className={`ox-page cashback-stations-page${assisted ? ' assisted' : ''}`}>
       <h1>{t('cashback.title')}</h1>
       <p>{t('cashback.subtitle')}</p>
       <label>

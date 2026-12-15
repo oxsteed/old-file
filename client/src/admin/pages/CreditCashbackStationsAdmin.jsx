@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
+import '../../pages/CreditCashbackStationsPage.css';
 
 // Admin: bonus liability, config/kill switch, stations, AML, complaints.
 export default function CreditCashbackStationsAdmin() {
@@ -23,7 +24,7 @@ export default function CreditCashbackStationsAdmin() {
     await load();
   };
   return (
-    <main style={{ padding: 16 }}>
+    <main className="cashback-stations-admin">
       <h1>{t('cashback.adminTitle')}</h1>
       {error && <p role="alert">{error}</p>}
       <label>
