@@ -53,9 +53,11 @@ async function isAdmitted(job, userId) {
 }
 
 // G6R-N5: crew and helper reports route to the business owner or a
-// manager, never to the customer, except categories only the customer
-// can act on (not home, access, address, access code, contact). The
-// customer decides only exceptions routed to them.
+// manager, never to the customer. Categories only the customer can
+// act on (not home, access, address, access code, contact) still
+// notify the customer, but the decision stays with the business.
+// The customer decides only exceptions routed to them (direct jobs
+// with no business decider).
 const CLIENT_ACTIONABLE = new Set([
   'customer_not_home', 'access_issue', 'address', 'access_code', 'customer_contact',
 ]);
@@ -89,7 +91,6 @@ async function businessDeciderFor(job, raiserId) {
 }
 async function resolveRoutedTo(job, raiserId, category) {
   const raiserIsClient = String(job.client_id) === String(raiserId);
-  if (!raiserIsClient && CLIENT_ACTIONABLE.has(category)) return job.client_id;
   const decider = await businessDeciderFor(job, raiserId);
   if (decider) return decider;
   if (raiserIsClient && job.assigned_helper_id) return job.assigned_helper_id;

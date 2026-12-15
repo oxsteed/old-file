@@ -66,7 +66,7 @@ describeDb('Groups 5-6: job exceptions (265)', () => {
     expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({ type: 'job_exception_raised', userId: ownerId }));
     const asClient = (await request(app).get(`/jobs/${crewJobId}/exceptions`).set(as(clientId)).expect(200)).body;
     expect(asClient.open_count).toBe(1);
-    expect(asClient.exceptions[0]).toMatchObject({ kind: 'exception', status: 'open', can_decide: true });
+    expect(asClient.exceptions[0]).toMatchObject({ kind: 'exception', status: 'open', can_decide: false });
   });
 
   test('raiser cannot resolve their own report; the routed manager can', async () => {
