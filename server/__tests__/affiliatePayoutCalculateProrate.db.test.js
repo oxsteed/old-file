@@ -105,7 +105,7 @@ dbDescribe('payout claim fraud screen blocks a self-purchase commission (G15-A8,
     // and ends it in its own afterAll.
   });
 
-  test('the claim pays the clean row, disputes the self-purchase row, and reports the screen', async () => {
+  test('AFF-01: the claim pays the clean row, excludes the buyer-attributed row as legacy rebate with no self fraud case, and reports the screen', async () => {
     const res = { json: jest.fn() };
     const next = jest.fn();
     await calculateAndCreatePayout(
@@ -119,27 +119,29 @@ dbDescribe('payout claim fraud screen blocks a self-purchase commission (G15-A8,
     const payout = body.data;
     expect(Number(payout.total_commission_cents)).toBe(1000);
     expect(Number(payout.commission_count)).toBe(1);
-    expect(body.fraudScreen).toEqual({ blocked: [selfCommissionId], held: [], legacyRebateExcluded: 0 });
+    expect(body.fraudScreen).toEqual({
+      blocked: [], held: [], legacyRebateExcluded: 1,
+      counts: { blocked: 0, held: 0, legacyRebateExcluded: 1 },
+      appealPath: '/support',
+    });
 
     const { rows } = await pool.query(
       `SELECT id, status, payout_id FROM affiliate_commissions WHERE id IN ($1, $2)`,
       [selfCommissionId, cleanCommissionId]
     );
     const byId = Object.fromEntries(rows.map((r) => [String(r.id), r]));
-    expect(byId[String(selfCommissionId)].status).toBe('disputed');
+    expect(byId[String(selfCommissionId)].status).toBe('pending');
     expect(byId[String(selfCommissionId)].payout_id).toBeNull();
     expect(byId[String(cleanCommissionId)].status).toBe('confirmed');
     expect(String(byId[String(cleanCommissionId)].payout_id)).toBe(String(payout.id));
 
-    // The screen opened a fraud case for the self-purchase (deduped by
-    // sourceRef, so a second claim would not open another).
+    // AFF-01: a buyer-attributed commission is legacy rebate history,
+    // excluded before the fraud screen, so no self fraud case opens.
     const { rows: cases } = await pool.query(
       `SELECT id, severity, category FROM fraud_cases WHERE source_ref = $1`,
       [`affiliate_fraud:${helperId}:${selfOrderId}`]
     );
-    expect(cases).toHaveLength(1);
-    expect(cases[0].severity).toBe('critical');
-    expect(cases[0].category).toBe('affiliate_fraud');
+    expect(cases).toHaveLength(0);
   });
 });
 
