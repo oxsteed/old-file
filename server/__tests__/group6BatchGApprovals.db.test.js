@@ -84,7 +84,8 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     const reqId = await mkReq(pid, 'WO leak', 'urgent');
     const vendorId = await mkVendor('G Pipe');
     const q = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 5000 }).expect(201)).body.id;
-    await request(app).post(`${B()}/requests/${reqId}/work-orders`).set(as(manager)).send({ quote_id: q }).expect(409);
+    // G7R-A7 (D-2192): a work order issues only against the selected quote.
+    await request(app).post(`${B()}/quotes/${q}/select`).set(as(manager)).expect(200);
     const wo = (await request(app).post(`${B()}/requests/${reqId}/work-orders`).set(as(owner)).send({ quote_id: q }).expect(201)).body;
     expect(wo).toMatchObject({ not_to_exceed_cents: 5000, vendor: 'G Pipe' });
     const { rows: [r] } = await pool.query('SELECT approval_status, approval_decided_by FROM property_maintenance_requests WHERE id=$1', [reqId]);
@@ -163,7 +164,7 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
   }
   const longDesc = 'A persistent leak under the kitchen sink needs a licensed plumber to repair it properly.';
   async function mkConvertProperty(label, threshold) {
-    return (await request(app).post(B()).set(as(manager)).send({ label, address: '1 Main St', address_city: 'Springfield', address_country: 'US', approval_threshold_cents: threshold }).expect(201)).body.id;
+    return (await request(app).post(B()).set(as(owner)).send({ label, address: '1 Main St', address_city: 'Springfield', address_country: 'US', approval_threshold_cents: threshold }).expect(201)).body.id;
   }
   async function cleanupJob(jobId) {
     if (jobId) await pool.query('DELETE FROM jobs WHERE id=$1', [jobId]);
@@ -391,6 +392,7 @@ describeDb('Batch G: approvals, triage, property creation, archived conversion',
     const reqId = await mkReq(pid, 'Invoice overrun', 'normal', longDesc);
     const vendorId = await mkVendor('G Pipe I');
     const q = (await request(app).post(`${B()}/requests/${reqId}/quotes`).set(as(manager)).send({ vendor_id: vendorId, amount_cents: 5000 }).expect(201)).body.id;
+    await request(app).post(`${B()}/quotes/${q}/select`).set(as(manager)).expect(200);
     const wo = (await request(app).post(`${B()}/requests/${reqId}/work-orders`).set(as(owner)).send({ quote_id: q }).expect(201)).body;
     expect(wo.not_to_exceed_cents).toBe(5000);
     const inv = (await request(app).post(`${B()}/invoices`).set(as(manager)).send({ vendor_id: vendorId, work_order_id: wo.id, invoice_number: 'INV-OVER-1', amount_cents: 90000 }).expect(201)).body;

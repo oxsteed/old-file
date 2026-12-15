@@ -1,0 +1,105 @@
+/* Bell notifications panel (D-2197): mobile bottom sheet, desktop
+   anchored popover. Colors come from the OxSteed design tokens so light
+   and dark themes both resolve. */
+.ox-bell-button { position: relative; }
+.ox-bell-layer { position: fixed; inset: 0; z-index: 1200; pointer-events: none; }
+.ox-bell-backdrop { position: absolute; inset: 0; background: rgba(2, 6, 23, 0.45); pointer-events: auto; }
+.ox-bell-panel {
+  pointer-events: auto;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  max-height: min(80vh, 640px);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface-raised, var(--color-surface));
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -12px 40px rgba(2, 6, 23, 0.25);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  outline: none;
+}
+.ox-bell-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+.ox-bell-title { flex: 1; margin: 0; font-size: 1rem; font-weight: 700; color: var(--color-text); }
+.ox-bell-count { font-size: 0.75rem; color: var(--color-text-muted); }
+.ox-bell-list { overflow-y: auto; flex: 1; }
+.ox-bell-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--color-border); }
+.ox-bell-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: start;
+  padding: 12px 16px;
+  min-height: 44px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+.ox-bell-row-main:hover, .ox-bell-row-main:focus-visible { background: var(--color-card-hover, rgba(148, 163, 184, 0.12)); }
+.ox-bell-dot { width: 8px; height: 8px; border-radius: 999px; margin-top: 6px; flex: none; background: transparent; }
+.ox-bell-row--unread .ox-bell-dot { background: var(--color-primary, #f97316); }
+.ox-bell-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ox-bell-row-title { font-size: 0.9rem; font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
+.ox-bell-row--unread .ox-bell-row-title { font-weight: 700; }
+.ox-bell-row-body { font-size: 0.825rem; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.ox-bell-row-time { font-size: 0.75rem; color: var(--color-text-faint, var(--color-text-muted)); }
+.ox-bell-icon-btn {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  border-radius: 10px;
+}
+.ox-bell-icon-btn:hover { color: var(--color-text); }
+.ox-bell-text-btn {
+  min-height: 44px;
+  padding: 0 10px;
+  background: transparent;
+  border: 0;
+  color: var(--color-primary, #f97316);
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.ox-bell-text-btn:disabled { color: var(--color-text-faint, var(--color-text-muted)); cursor: default; }
+.ox-bell-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--color-border);
+}
+.ox-bell-empty { padding: 28px 16px; text-align: center; color: var(--color-text-muted); font-size: 0.875rem; }
+.ox-bell-empty-title { font-weight: 700; color: var(--color-text); margin: 0 0 4px; }
+.ox-bell-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (min-width: 768px) {
+  .ox-bell-backdrop { background: transparent; }
+  .ox-bell-panel {
+    inset-inline: auto;
+    inset-inline-end: var(--ox-bell-inset, 16px);
+    bottom: auto;
+    top: var(--ox-bell-top, 64px);
+    width: min(400px, calc(100vw - 32px));
+    max-height: min(70vh, 600px);
+    border-radius: 16px;
+    box-shadow: 0 16px 40px rgba(2, 6, 23, 0.25);
+    padding-bottom: 0;
+  }
+}

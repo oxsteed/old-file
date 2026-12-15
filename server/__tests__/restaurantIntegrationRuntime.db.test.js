@@ -1,6 +1,7 @@
 'use strict';
 jest.unmock('pg');jest.unmock('../utils/transaction');
 jest.mock('../db',()=>({query:jest.fn(),connect:jest.fn()}));
+const { launchFixtureStores } = require('./helpers/launchFixtureStores');
 const crypto=require('crypto');
 const {Pool}=require('pg');
 const db=require('../db');
@@ -22,6 +23,7 @@ if(url){const u=new URL(url);if(!['postgres:','postgresql:'].includes(u.protocol
     const {rows:[business]}=await pool.query("INSERT INTO businesses(user_id,business_name) VALUES($1,'Provider fixture') RETURNING id",[owner]);
     const {rows:[restaurant]}=await pool.query("INSERT INTO food_restaurants(business_id,owner_user_id,display_name,status) VALUES($1,$2,'Provider fixture','active') RETURNING id",[business.id,owner]);restaurantId=restaurant.id;
     locationId=(await pool.query('SELECT id FROM restaurant_locations WHERE restaurant_id=$1 AND is_primary=TRUE',[restaurantId])).rows[0].id;
+    await launchFixtureStores(pool, restaurantId);
   });
   afterAll(async()=>{global.fetch=originalFetch;delete process.env.RESTAURANT_ACCOUNTING_DELIVERY_ENABLED;if(pool)await pool.end();});
   beforeEach(()=>{process.env.RESTAURANT_ACCOUNTING_DELIVERY_ENABLED='true';});

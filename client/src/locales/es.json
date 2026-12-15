@@ -3513,7 +3513,8 @@
     "personalAccount": "Cuenta personal",
     "personalHint": "Tu cuenta de cliente",
     "switchWorkspace": "Cambiar de espacio",
-    "switch": "Cambiar"
+    "switch": "Cambiar",
+    "guestBarLabel": "Únete o inicia sesión"
   },
   "superModeApprovals": {
     "allModes": "Todos los modos",
@@ -4135,7 +4136,8 @@
     "otpRequestFailed": "No pudimos enviar tu código de verificación. Inténtalo de nuevo en un momento.",
     "emailNotFound": "No encontramos un correo en tu cuenta. Cierra sesión e inicia sesión de nuevo.",
     "enterOtp": "Por favor ingresa el código de verificación.",
-    "invalidOtp": "El código no es válido o expiró. Inténtalo de nuevo."
+    "invalidOtp": "El código no es válido o expiró. Inténtalo de nuevo.",
+    "location_launch_required": "Lanza esta ubicación desde la lista de preparación antes de activarla."
   },
   "login": {
     "title": "Bienvenido de nuevo",
@@ -9596,7 +9598,19 @@
     "bidId": "ID de la oferta",
     "bidDetails": "Detalles de la oferta",
     "bidContext": "Contexto de la oferta",
-    "amount": "Importe"
+    "amount": "Importe",
+    "markRead": "Marcar como leído",
+    "markAllRead": "Marcar todas las notificaciones como leídas",
+    "searchLabel": "Buscar en la actividad",
+    "searchPlaceholder": "Buscar en la actividad",
+    "loadMore": "Cargar más",
+    "loadingMore": "Cargando más...",
+    "loadMoreFailed": "No se puede cargar más actividad en este momento.",
+    "dayToday": "Hoy",
+    "dayYesterday": "Ayer",
+    "dayUnknown": "Antes",
+    "searchEmptyTitle": "Sin resultados",
+    "searchEmptyDescription": "Prueba con otra búsqueda u otro filtro."
   },
   "adminUsers": {
     "edit": {
@@ -32822,7 +32836,10 @@
       "csvFailedSummary": "{{count}} filas fallaron: {{rows}}",
       "csvImportedPartial": "{{count}} artículos importados y publicados.{{failed}}{{skipped}}{{truncated}}",
       "pickupCodePrompt": "Ingrese el código de recogida del cliente. Déjelo vacío solo para una autorización de gerente:",
-      "pickupOverridePrompt": "Autorización de gerente: ¿por qué se completa esta recogida sin el código?"
+      "pickupOverridePrompt": "Autorización de gerente: ¿por qué se completa esta recogida sin el código?",
+      "refundHintCurrency": "Total del pedido: {{total}}. Deja el importe vacío para reembolsar todo el importe restante.",
+      "refundAmountInvalid": "Introduce un importe de reembolso válido mayor que cero, con los decimales de la moneda.",
+      "refundExceedsTotal": "El importe del reembolso supera el total del pedido. Introduce un importe menor."
     },
     "onboarding": {
       "eyebrow": "Noche de apertura",
@@ -52101,7 +52118,7 @@
       "property_archived": "Esta propiedad está archivada.",
       "duplicate_property": "Ya existe una propiedad con esta etiqueta.",
       "entry_consent_required": "La persona ocupante debe otorgar el permiso de entrada antes de elegir una ventana de visita.",
-      "duplicate_request": "Esta solicitud es un duplicado de otra solicitud.",
+      "duplicate_request": "Esta solicitud está vinculada como duplicado de otra.",
       "work_order_not_issued": "La orden de trabajo ya no está emitida.",
       "schedule_inactive": "Este horario está inactivo.",
       "sla_not_alerted": "La primera alerta de SLA aún no se ha enviado.",
@@ -52112,7 +52129,18 @@
       "no_pickup_code": "Este pedido no tiene código de recogida.",
       "pickup_code_already_verified": "Código de recogida ya verificado.",
       "handoff_required": "Entregue sus pedidos abiertos antes de terminar su turno.",
-      "teammate_not_on_shift": "Esa persona no está de turno en esta tienda."
+      "teammate_not_on_shift": "Esa persona no está de turno en esta tienda.",
+      "approval_threshold_owner_only": "Solo el propietario del negocio puede cambiar el umbral de aprobación.",
+      "keys_lost_acknowledgement_required": "Algunas llaves están perdidas o hay llaves comunes sin devolver. Confírmalas para marcar las llaves como devueltas.",
+      "turnover_step_has_done_dependents": "Primero reabre los pasos posteriores que dependen de este.",
+      "entry_window_in_past": "Las franjas de acceso deben terminar en el futuro.",
+      "instructions_expiry_after_window": "Las instrucciones no pueden seguir vigentes después de la franja de acceso.",
+      "quote_not_selected": "Selecciona esta cotización antes de emitir una orden de trabajo con ella.",
+      "work_order_already_completed": "Esta solicitud ya tiene una orden de trabajo completada.",
+      "vendor_insurance_expired": "El seguro de este proveedor ha vencido.",
+      "assignee_not_team_member": "La persona asignada debe ser el propietario o un miembro actual del equipo.",
+      "unit_contact_scope": "Solo puedes hacer esto para tu propia unidad.",
+      "request_closed": "Esta solicitud está cerrada."
     },
     "launch": {
       "title": "Estado de lanzamiento",
@@ -53230,7 +53258,23 @@
       "reinstateAssignments": "Restablecer asignaciones",
       "revokedAssignments": "Se terminaron {count} asignaciones.",
       "noKeysToRecover": "No hay llaves por recuperar.",
-      "cancelTurnover": "Cancelar traspaso"
+      "cancelTurnover": "Cancelar traspaso",
+      "approvalThresholdOwnerOnly": "Solo el propietario del negocio puede cambiar el umbral de aprobación.",
+      "noQuotesYet": "Aún no hay cotizaciones.",
+      "quoteStatus_submitted": "Enviada",
+      "quoteStatus_selected": "Seleccionada",
+      "quoteStatus_rejected": "Rechazada",
+      "ownerSummary": "Resumen para el propietario",
+      "saveOwnerSummary": "Guardar resumen",
+      "shareWithOwner": "Compartir con el propietario",
+      "markFollowUpDone": "Marcar seguimiento como hecho",
+      "resolveIncident": "Resolver incidente",
+      "reopenIncident": "Reabrir incidente",
+      "acknowledgeLostKeys": "Confirmar llaves perdidas",
+      "acknowledgeLostKeysConfirm": "Algunas llaves están perdidas o hay llaves comunes del edificio sin devolver. ¿Marcar las llaves como devueltas de todos modos?",
+      "lostKeysAcknowledged": "Llaves perdidas confirmadas",
+      "quotesHiddenNoFinance": "Las cotizaciones están ocultas porque no tienes acceso a las finanzas.",
+      "entryConsentUnchanged": "No cambiar el consentimiento"
     },
     "ops": {
       "title": "Consola de operaciones",
@@ -55570,5 +55614,20 @@
     "openFullPage": "Abrir página completa",
     "loading": "Abriendo la política…",
     "loadError": "Esta política no se pudo abrir aquí. Usa Abrir página completa para leerla."
+  },
+  "notificationPanel": {
+    "title": "Notificaciones",
+    "bellLabelUnread": "Notificaciones, {{count}} sin leer",
+    "unreadCount": "{{count}} sin leer",
+    "markAllRead": "Marcar todo como leído",
+    "close": "Cerrar notificaciones",
+    "loading": "Cargando notificaciones...",
+    "emptyTitle": "Estás al día",
+    "emptyBody": "Las notificaciones nuevas aparecerán aquí.",
+    "unread": "Sin leer",
+    "markRead": "Marcar como leído",
+    "markReadLabel": "Marcar como leído: {{title}}",
+    "viewAll": "Ver todo",
+    "preferences": "Ajustes de notificaciones"
   }
 }

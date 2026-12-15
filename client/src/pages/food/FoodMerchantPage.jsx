@@ -29,6 +29,7 @@ import {
 } from '../../api/food';
 import { FoodBrand, FoodConnBadge, FOOD_STATUS_KEYS, apiErrorMessage } from './foodShared';
 import { createStableIdempotencyKeyStore } from '../../lib/idempotency';
+import { parseRefundAmountMinor } from '../../lib/refundAmountParse';
 import RestaurantSetupGuide, { shouldShowRestaurantSetup } from './RestaurantSetupGuide';
 import RestaurantMenuManager from './RestaurantMenuManager';
 import RestaurantFinanceWorkspace from './RestaurantFinanceWorkspace';
@@ -282,6 +283,7 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
   const [merging, setMerging] = useState(false);
   const [showRefundModal, setShowRefundModal] = useState(false);
   const [refundAmount, setRefundAmount] = useState('');
+  const [refundAmountError, setRefundAmountError] = useState(false);
   const [refundReason, setRefundReason] = useState('');
   const [refunding, setRefunding] = useState(false);
 
@@ -353,9 +355,17 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
 
   const handleRefundConfirm = async () => {
     if (!refundReason.trim()) return;
+    // NEW-C1 (D-2200): the input is a major-unit amount; convert with the
+    // order currency's exponent. Invalid input sends nothing.
+    const parsed = parseRefundAmountMinor(refundAmount, order.currency_code);
+    if (!parsed) { setRefundAmountError(true); return; }
+    setRefundAmountError(false);
     setRefunding(true);
     try {
-      await onRefund(order, refundAmount ? parseInt(refundAmount, 10) : undefined, refundReason.trim());
+      // Review follow-up (D-2200): keep the modal open when the refund
+      // was refused, so the entered amount and reason are not lost.
+      const ok = await onRefund(order, parsed.empty ? undefined : parsed.minor, refundReason.trim());
+      if (ok === false) return;
       setShowRefundModal(false);
       setRefundAmount('');
       setRefundReason('');
@@ -579,14 +589,20 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
         <div className="fd-modal-overlay" onClick={() => setShowRefundModal(false)}>
           <div className="fd-modal" onClick={e => e.stopPropagation()}>
             <h3>{t('food.merchant.refundTitle')}</h3>
-            <p>{t('food.merchant.refundHint', 'Order total: ${{total}}', { total: (order.total_cents / 100).toFixed(2) })}</p>
+            <p>{t('food.merchant.refundHintCurrency', { total: formatFoodMoney(order.total_cents, order.currency_code) })}</p>
             <input
-              type="number"
+              type="text"
               value={refundAmount}
-              onChange={e => setRefundAmount(e.target.value)}
+              onChange={e => { setRefundAmount(e.target.value); setRefundAmountError(false); }}
+              inputMode="decimal"
+              aria-invalid={refundAmountError || undefined}
+              aria-describedby={refundAmountError ? 'fd-refund-amount-error' : undefined}
               placeholder={t('food.merchant.refundAmountPlaceholder')}
               className="fd-modal-input"
             />
+            {refundAmountError && (
+              <p id="fd-refund-amount-error" role="alert" className="fd-modal-error">{t('food.merchant.refundAmountInvalid')}</p>
+            )}
             <input
               value={refundReason}
               onChange={e => setRefundReason(e.target.value)}
@@ -822,12 +838,18 @@ function OrdersTab({ t, restaurant }) {
       if (['pay_now', 'card'].includes(mode)) {
         if (!['completed', 'cancelled'].includes(order.status)) {
           toast.error(t('food.merchant.cardRefundUseCancel'));
-          return;
+          return false;
         }
         if (order.payment_status !== 'paid'
           || (amountCents && Number(amountCents) < Number(order.total_cents || 0))) {
           toast.error(t('food.merchant.cardPartialRefundUnsupported'));
-          return;
+          return false;
+        }
+        // Review follow-up (D-2200): an amount above the order total was
+        // silently refunded in full with a success toast. Refuse it.
+        if (amountCents && Number(amountCents) > Number(order.total_cents || 0)) {
+          toast.error(t('food.merchant.refundExceedsTotal'));
+          return false;
         }
         const cardIdempotencyKey = refundIdempotencyKeysRef.current.get('merchant-card-refund', {
           restaurantId: restaurant.id,
@@ -840,7 +862,7 @@ function OrdersTab({ t, restaurant }) {
         });
         toast.success(t('food.merchant.refundSuccess'));
         reloadAfterAction();
-        return;
+        return true;
       }
       // P2-4-F01: recordPosPayment requires an Idempotency-Key for refunds.
       // The key is stable per (order, amount, reason) so a retry after a
@@ -859,8 +881,10 @@ function OrdersTab({ t, restaurant }) {
       });
       toast.success(t('food.merchant.refundSuccess'));
       reloadAfterAction();
+      return true;
     } catch (err) {
       toast.error(apiErrorMessage(err, t('food.merchant.refundError')));
+      return false;
     }
   };
 

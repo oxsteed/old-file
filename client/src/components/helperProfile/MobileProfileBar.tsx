@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { registerStickyBar } from '../../utils/stickyBarRegistry';
 import { useTranslation } from 'react-i18next';
 import { Star } from 'lucide-react';
 
@@ -31,6 +32,9 @@ const MobileProfileBar: React.FC<MobileProfileBarProps> = ({
   onOpenChat,
 }) => {
   const { t } = useTranslation();
+  // Review follow-up (D-2199): register this page bar so the guest
+  // bottom bar yields instead of covering Book and Message.
+  useEffect(() => registerStickyBar('helper-profile-mobile-bar'), []);
   return (
     <div
       className="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-200 dark:border-gray-800"

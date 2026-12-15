@@ -11,6 +11,7 @@ jest.mock('../services/notificationService', () => ({
   sendNotification: jest.fn(async () => ({ success: true })),
 }));
 
+const { launchFixtureStores } = require('./helpers/launchFixtureStores');
 const crypto = require('crypto');
 const express = require('express');
 const request = require('supertest');
@@ -96,6 +97,7 @@ if (url) {
        VALUES($1,'Sibling B','active','America/New_York',$2) RETURNING id`,
       [restaurantId, mode],
     );
+    await launchFixtureStores(pool, restaurantId);
     for (const [member, role, location] of [
       [managerA, 'manager', a.id], [managerB, 'manager', b.id], [cashier, 'employee', a.id],
     ]) {

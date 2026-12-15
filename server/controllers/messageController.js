@@ -25,7 +25,7 @@ const { canCrewMessageJob, isCrewMessengerForJobConversation } = require('../ser
 const { likeContains } = require('../utils/likeEscape');
 const { msgMediaKind } = require('../utils/msgMediaKind');
 const memberScope = require('../services/businessMemberScope');
-const { businessMessageScopeSql } = memberScope;
+const { businessMessageScopeSql, businessHelperPartySql, helperPartyAllowed } = memberScope;
 
 function normalizeMessageAttachments(value, { conversationId } = {}) {
   if (!Array.isArray(value)) return [];
@@ -265,7 +265,7 @@ async function assertThreadReader(conversationId, userId) {
     `SELECT c.id FROM conversations c
      WHERE c.id = $1 AND (
        c.customer_id = $2
-       OR c.helper_id = $2
+       OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
        OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
        OR (c.business_id IS NOT NULL AND EXISTS(
          SELECT 1 FROM businesses b
@@ -378,10 +378,10 @@ const getGuestInquiries = async (req, res) => {
        ) unread ON TRUE
        WHERE (
          ($2::INTEGER IS NULL AND (
-           g.helper_id = $1 OR (g.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'g.business_id', helperExpr: 'g.helper_id', userParam: '$1', action: 'view' })})
+           ${businessHelperPartySql({ alias: 'g', userParam: '$1', action: 'view' })} OR (g.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'g.business_id', helperExpr: 'g.helper_id', userParam: '$1', action: 'view' })})
          )) OR (
            $2::INTEGER IS NOT NULL AND g.business_id = $2::INTEGER AND (
-             g.helper_id = $1 OR ${businessMessageScopeSql({ businessExpr: 'g.business_id', helperExpr: 'g.helper_id', userParam: '$1', action: 'view' })}
+             ${businessMessageScopeSql({ businessExpr: 'g.business_id', helperExpr: 'g.helper_id', userParam: '$1', action: 'view' })}
            )
          )
        )
@@ -420,7 +420,7 @@ const getGuestInquiryById = async (req, res) => {
     const r = rowRes.rows[0];
     if (!r) return res.status(404).json({ error: 'Not found' });
 
-    let allowed = String(r.helper_id) === String(userId);
+    let allowed = await helperPartyAllowed(userId, r, 'view');
     if (!allowed && r.business_id != null) {
       allowed = await memberScope.canAccessBusinessThread(userId, r.business_id, {
         assignedHelperId: r.helper_id, action: 'view',
@@ -543,7 +543,7 @@ const getConversations = async (req, res) => {
        ) lq ON TRUE
        WHERE (
          c.customer_id = $1
-         OR c.helper_id = $1
+         OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })}
          OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$1', action: 'view' })})
          ${bookingSiteContactClause('c.id', '$1')}
        )
@@ -779,7 +779,7 @@ const getMessages = async (req, res, next) => {
       `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
-         OR c.helper_id = $2
+         OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
          OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
          OR (c.business_id IS NOT NULL AND EXISTS(
            SELECT 1 FROM businesses b
@@ -945,7 +945,7 @@ const getConversationMeta = async (req, res) => {
       `${CONVERSATION_META_SELECT}
        WHERE c.id = $1 AND (
          c.customer_id = $2
-         OR c.helper_id = $2
+         OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
          OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
          OR (c.business_id IS NOT NULL AND EXISTS(
            SELECT 1 FROM businesses b
@@ -1009,7 +1009,7 @@ const searchMessages = async (req, res) => {
       `SELECT c.customer_id, c.helper_id FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
-         OR c.helper_id = $2
+         OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
          OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
          OR (c.business_id IS NOT NULL AND EXISTS(
            SELECT 1 FROM businesses b
@@ -1154,7 +1154,7 @@ const sendMessage = async (req, res, next) => {
          LEFT JOIN businesses b ON b.id = c.business_id AND b.is_active = TRUE
          WHERE c.id = $1 AND (
            c.customer_id = $2
-           OR c.helper_id = $2
+           OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'reply' })}
            OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'reply' })})
            ${bookingSiteContactClause('$1', '$2')}
          )`,
@@ -1689,7 +1689,7 @@ const addReaction = async (req, res) => {
       `SELECT c.customer_id, c.helper_id, c.business_id FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
-         OR c.helper_id = $2
+         OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
          OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
        )`,
       [conversationId, userId]
@@ -1760,7 +1760,7 @@ const removeReaction = async (req, res) => {
       `SELECT c.customer_id, c.helper_id, c.business_id FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
-         OR c.helper_id = $2
+         OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
          OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
        )`,
       [conversationId, userId]
@@ -1821,7 +1821,7 @@ const archiveConversation = async (req, res) => {
       `SELECT c.customer_id, c.helper_id, c.business_id FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
-         OR c.helper_id = $2
+         OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
          OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
        )`,
       [conversationId, userId]
@@ -1881,7 +1881,7 @@ const restoreConversation = async (req, res) => {
       `SELECT c.customer_id, c.helper_id, c.business_id FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
-         OR c.helper_id = $2
+         OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
          OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
        )`,
       [conversationId, userId]
@@ -1966,7 +1966,7 @@ const getArchivedConversations = async (req, res) => {
        ) lq ON TRUE
        WHERE (
            c.customer_id = $1
-           OR c.helper_id = $1
+           OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })}
            OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$1', action: 'view' })})
          )
          AND (c.archived_at IS NOT NULL OR c.status = 'archived')
@@ -1979,7 +1979,7 @@ const getArchivedConversations = async (req, res) => {
       `SELECT COUNT(*) FROM conversations
        WHERE (
            customer_id = $1
-           OR helper_id = $1
+           OR (helper_id = $1 AND (business_id IS NULL OR ${businessMessageScopeSql({ businessExpr: 'conversations.business_id', helperExpr: 'conversations.helper_id', userParam: '$1', action: 'view' })}))
            OR (business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'conversations.business_id', helperExpr: 'conversations.helper_id', userParam: '$1', action: 'view' })})
          )
          AND (archived_at IS NOT NULL OR status = 'archived')`,
@@ -2010,7 +2010,7 @@ const getMessageReactions = async (req, res) => {
       `SELECT c.customer_id, c.helper_id, c.business_id FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
-         OR c.helper_id = $2
+         OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
          OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
        )`,
       [conversationId, userId]
@@ -2059,7 +2059,7 @@ async function assertGuestInquiryAccess(userId, inquiryId, action = 'view') {
     err.status = 404;
     throw err;
   }
-  let allowed = String(r.helper_id) === String(userId);
+  let allowed = await helperPartyAllowed(userId, r, action);
   if (!allowed && r.business_id != null) {
     allowed = await memberScope.canAccessBusinessThread(userId, r.business_id, {
       assignedHelperId: r.helper_id, action,
@@ -2534,7 +2534,7 @@ async function assertConversationReadAccess(conversationId, userId) {
     `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at FROM conversations c
      WHERE c.id = $1 AND (
        c.customer_id = $2
-       OR c.helper_id = $2
+       OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
        OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
        OR (c.business_id IS NOT NULL AND EXISTS(
          SELECT 1 FROM businesses b
@@ -2700,7 +2700,7 @@ async function uploadAttachment(req, res) {
        FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
-         OR c.helper_id = $2
+         OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'reply' })}
          OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'reply' })})
        )`,
       [conversationId, userId]

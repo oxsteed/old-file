@@ -17,7 +17,9 @@ import { notifyAccessChanged } from './useAccessProjection';
 // badge count, not a count of the fetched window. The media type list
 // lives server-side only now (notificationController.js); the client no
 // longer filters by type.
-const unreadOf = (rows) => rows.filter(n => !n.is_read && !n.read_at).length;
+// One unread rule (D-2197): unread while is_read is false, the same
+// predicate the server unread_count uses. read_at is not consulted.
+const unreadOf = (rows) => rows.filter(n => n.is_read === false).length;
 const stores = new Map();
 function getStore(userId) {
   const key = JSON.stringify([userId]);
@@ -70,8 +72,8 @@ function getStore(userId) {
       if (store.mediaRefs) void store.refreshMedia();
     },
     read: id => {
-      const wasUnread = state.notifications.some(n => String(n.id) === String(id) && !n.is_read && !n.read_at);
-      const wasUnreadMedia = state.mediaNotifications.some(n => String(n.id) === String(id) && !n.is_read && !n.read_at);
+      const wasUnread = state.notifications.some(n => String(n.id) === String(id) && n.is_read === false);
+      const wasUnreadMedia = state.mediaNotifications.some(n => String(n.id) === String(id) && n.is_read === false);
       const markRead = n => String(n.id) === String(id) ? { ...n, is_read: true, read_at: new Date().toISOString() } : n;
       update({
         notifications: state.notifications.map(markRead),
@@ -159,5 +161,9 @@ export default function useNotifications(scope = null) {
   if (scope === 'media') {
     return { ...state, notifications: state.mediaNotifications, unreadCount: state.mediaUnreadCount, loading: state.mediaLoading, refresh: store.refreshMedia, markAsRead: safe(store.markAsRead), markAllAsRead: safe(() => store.markAllAsRead(scope)), deleteNotification: safe(store.deleteNotification) };
   }
-  return { ...state, refresh: store.refresh, markAsRead: safe(store.markAsRead), markAllAsRead: safe(() => store.markAllAsRead(null)), deleteNotification: safe(store.deleteNotification) };
+  // Review follow-up (D-2197): the safe wrappers swallow failures, which
+  // left Activity's rollback dead. Expose the throwing versions too so a
+  // caller that shows optimistic state can roll it back.
+  return { ...state, refresh: store.refresh, markAsRead: safe(store.markAsRead), markAllAsRead: safe(() => store.markAllAsRead(null)), deleteNotification: safe(store.deleteNotification),
+    markAsReadOrThrow: store.markAsRead, markAllAsReadOrThrow: () => store.markAllAsRead(null) };
 }

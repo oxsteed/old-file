@@ -2,7 +2,7 @@
 // (units, areas, assignments, requests, incidents, keys, transfer), access
 // review, upkeep, vendors, and work orders. Server enforces every
 // permission; the panel only renders what the API returns.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useBizG56, moneyFmt } from './useBizG56';
 import api from '../../../api/axios';
 import './g56.css';
@@ -287,6 +287,8 @@ function PropertyDetail({ base, propertyId, businessId, onBack, onTransferred })
       if (v) body[key] = v;
     }
     for (const key of ['monthly_budget_cents', 'approval_threshold_cents', 'reserve_target_cents']) {
+      // G7R-A1 (D-2181): only the business owner edits the threshold.
+      if (key === 'approval_threshold_cents' && !p.data.can_set_approval_threshold) continue;
       const v = toCents(fd.get(key));
       if (v != null) body[key] = v;
     }
@@ -302,7 +304,8 @@ function PropertyDetail({ base, propertyId, businessId, onBack, onTransferred })
           <label>{p.tr('label')}<input name="label" defaultValue={property.label} maxLength={160} /></label>
           <label>{p.tr('owner')}<input name="owner_name" defaultValue={property.owner_name || ''} maxLength={160} /></label>
           <label>{p.tr('monthlyBudget')}<input name="monthly_budget_cents" inputMode="decimal" defaultValue={dollars(property.monthly_budget_cents)} dir="ltr" /></label>
-          <label>{p.tr('approvalThreshold')}<input name="approval_threshold_cents" inputMode="decimal" defaultValue={dollars(property.approval_threshold_cents)} dir="ltr" /></label>
+          <label>{p.tr('approvalThreshold')}<input name="approval_threshold_cents" inputMode="decimal" defaultValue={dollars(property.approval_threshold_cents)} dir="ltr" readOnly={!p.data.can_set_approval_threshold} aria-describedby={!p.data.can_set_approval_threshold ? 'g56-threshold-owner-only' : undefined} /></label>
+          {!p.data.can_set_approval_threshold && <p id="g56-threshold-owner-only" className="g56-muted">{p.tr('approvalThresholdOwnerOnly')}</p>}
           <label>{p.tr('reserveTarget')}<input name="reserve_target_cents" inputMode="decimal" defaultValue={dollars(property.reserve_target_cents)} dir="ltr" /></label>
           <label>{p.common('notes')}<input name="notes" defaultValue={property.notes || ''} maxLength={4000} /></label>
           <button type="submit" disabled={p.busy} data-track="ui.e96cf59a5b.8">{p.tr('saveProfile')}</button>
@@ -593,8 +596,22 @@ function RequestDetail({ base, requestId, onClose }) {
   const [quoteForm, setQuoteForm] = useState({ vendor_id: '', amount: '', scope: '', available_on: '' });
   const [woForm, setWoForm] = useState({ vendor_id: '', quote_id: '', nte: '', scope: '' });
   const [approvalForm, setApprovalForm] = useState({ amount: '', note: '' });
-  const [entryForm, setEntryForm] = useState({ consent: 'granted', method: 'portal', start: '', end: '', instructions: '', instructionsExpireAt: '' });
-  if (!q.data) return q.errorText ? <p className="g56-error">{q.errorText}</p> : null;
+  const [entryForm, setEntryForm] = useState({ consent: '', method: 'portal', start: '', end: '', instructions: '', instructionsExpireAt: '' });
+  // G7R-A5 (D-2194): quotes are finance-gated, but duplicates, entry and
+  // occupant notices are not. A staff member or finance-denied manager
+  // whose quotes read is refused still gets the rest of the detail; only
+  // the quotes and work-order sections are hidden.
+  const quotesHidden = !q.data && Boolean(q.errorText);
+  if (!q.data && !quotesHidden) return null;
+  if (quotesHidden && !e.data && !dup.data) {
+    if (!e.errorText && !dup.errorText) return null;
+    return (
+      <div>
+        <button type="button" onClick={onClose} data-track="ui.e96cf59a5b.18">{q.common('back')}</button>
+        <p className="g56-error">{e.errorText || dup.errorText}</p>
+      </div>
+    );
+  }
   const addQuote = async (ev) => {
     ev.preventDefault();
     const cents = toCents(quoteForm.amount);
@@ -624,12 +641,17 @@ function RequestDetail({ base, requestId, onClose }) {
   };
   const saveEntry = async (ev) => {
     ev.preventDefault();
+    // G7R-A8 (D-2193): blank times leave the offered windows (and the
+    // occupant's selection) untouched instead of clearing them with [].
     const windows = (entryForm.start && entryForm.end)
-      ? [{ start: new Date(entryForm.start).toISOString(), end: new Date(entryForm.end).toISOString() }] : [];
+      ? [{ start: new Date(entryForm.start).toISOString(), end: new Date(entryForm.end).toISOString() }] : null;
     // Batch H: the entry route is PUT, not POST (server/routes/propertyManager.js).
     await e.send('put', `${base}/requests/${requestId}/entry`, {
-      consent: entryForm.consent, consent_method: entryForm.method,
-      offered_windows: windows, instructions: entryForm.instructions.trim() || undefined,
+      // Review follow-up (D-2193): consent is sent only when chosen, so
+      // staff and unit contacts can save windows and instructions
+      // without a consent change (which stays manager-only, F-A10).
+      ...(entryForm.consent ? { consent: entryForm.consent, consent_method: entryForm.method } : {}),
+      ...(windows ? { offered_windows: windows } : {}), instructions: entryForm.instructions.trim() || undefined,
       instructions_expire_at: entryForm.instructionsExpireAt ? new Date(entryForm.instructionsExpireAt).toISOString() : undefined,
     });
   };
@@ -639,12 +661,17 @@ function RequestDetail({ base, requestId, onClose }) {
       <button type="button" onClick={onClose} data-track="ui.e96cf59a5b.18">{q.common('back')}</button>
       <Notice p={q} />
       <Notice p={e} />
+      {!quotesHidden && (
       <p className="g56-muted">
         {q.tr('approvalThreshold')}: {q.data.threshold_cents == null ? '—' : money(q.data.threshold_cents)}
         {' · '}{q.common('status')}: {q.data.approval_status}
       </p>
-      <h5>{q.tr('quotes')}</h5>
+      )}
+      {quotesHidden && <p className="g56-muted">{q.tr('quotesHiddenNoFinance')}</p>}
       <DuplicatesSection base={base} requestId={requestId} dup={dup} />
+      {!quotesHidden && (
+      <>
+      <h5>{q.tr('quotes')}</h5>
       {(q.data.quotes || []).length === 0 ? <p>{q.common('empty')}</p> : (
         <div className="g56-table-wrap">
           <table className="g56-table">
@@ -669,7 +696,7 @@ function RequestDetail({ base, requestId, onClose }) {
       </form>
       <form onSubmit={issueWO} className="g56-row" data-track="ui.e96cf59a5b.22">
         <label>{q.common('vendor')}<select value={woForm.vendor_id} onChange={(ev) => setWoForm({ ...woForm, vendor_id: ev.target.value, quote_id: '' })}><option value="">—</option>{usableVendors(v.data?.vendors).map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
-        <label>{q.tr('quotes')}<select value={woForm.quote_id} onChange={(ev) => setWoForm({ ...woForm, quote_id: ev.target.value })}><option value="">—</option>{(q.data.quotes || []).filter((quote) => quote.status !== 'rejected').map((quote) => <option key={quote.id} value={quote.id}>{quote.vendor} · {money(quote.amount_cents)}</option>)}</select></label>
+        <label>{q.tr('quotes')}<select value={woForm.quote_id} onChange={(ev) => setWoForm({ ...woForm, quote_id: ev.target.value })}><option value="">—</option>{(q.data.quotes || []).filter((quote) => quote.status === 'selected').map((quote) => <option key={quote.id} value={quote.id}>{quote.vendor} · {money(quote.amount_cents)}</option>)}</select></label>
         <label>{q.tr('notToExceed')}<input inputMode="decimal" value={woForm.nte} onChange={(ev) => setWoForm({ ...woForm, nte: ev.target.value })} dir="ltr" /></label>
         <label>{q.common('scope')}<input value={woForm.scope} maxLength={4000} onChange={(ev) => setWoForm({ ...woForm, scope: ev.target.value })} /></label>
         <button type="submit" disabled={q.busy} data-track="ui.e96cf59a5b.23">{q.tr('issueWorkOrder')}</button>
@@ -679,6 +706,8 @@ function RequestDetail({ base, requestId, onClose }) {
         <label>{q.common('reason')}<input value={approvalForm.note} maxLength={1000} onChange={(ev) => setApprovalForm({ ...approvalForm, note: ev.target.value })} /></label>
         <button type="submit" disabled={q.busy} data-track="ui.e96cf59a5b.25">{q.tr('requestApproval')}</button>
       </form>
+      </>
+      )}
       <div className="g56-row">
         {/* Batch H: the route is POST /requests/:id/entry/notify, not /notify-occupant. */}
         <button type="button" disabled={q.busy} onClick={() => q.send('post', `${base}/requests/${requestId}/entry/notify`, {})} data-track="ui.e96cf59a5b.26">{q.tr('notifyOccupant')}</button>
@@ -695,7 +724,7 @@ function RequestDetail({ base, requestId, onClose }) {
         </p>
       )}
       <form onSubmit={saveEntry} className="g56-row" data-track="ui.e96cf59a5b.28">
-        <label>{q.tr('entry')}<select value={entryForm.consent} onChange={(ev) => setEntryForm({ ...entryForm, consent: ev.target.value })}><option value="granted">granted</option><option value="denied">denied</option></select></label>
+        <label>{q.tr('entry')}<select value={entryForm.consent} onChange={(ev) => setEntryForm({ ...entryForm, consent: ev.target.value })}><option value="">{q.tr('entryConsentUnchanged')}</option><option value="granted">granted</option><option value="denied">denied</option></select></label>
         <label>{q.tr('windowStart')}<input type="datetime-local" value={entryForm.start} onChange={(ev) => setEntryForm({ ...entryForm, start: ev.target.value })} /></label>
         <label>{q.tr('windowEnd')}<input type="datetime-local" value={entryForm.end} onChange={(ev) => setEntryForm({ ...entryForm, end: ev.target.value })} /></label>
         <label>{q.tr('entryInstructions')}<input value={entryForm.instructions} maxLength={2000} onChange={(ev) => setEntryForm({ ...entryForm, instructions: ev.target.value })} /></label>
@@ -714,6 +743,10 @@ function IncidentsSection({ base, propertyId, p }) {
   // 344 (Batch J): case folder for the selected incident.
   const [caseId, setCaseId] = useState('');
   const c = useBizG56(caseId ? `${base}/incidents/${caseId}/case` : null, 'properties');
+  // B-13 (D-2188): owner summary draft for the open case folder.
+  const [summaryDraft, setSummaryDraft] = useState(null);
+  // Review follow-up (D-2188): a draft belongs to one incident only.
+  useEffect(() => { setSummaryDraft(null); }, [caseId]);
   const create = async (ev) => {
     ev.preventDefault();
     if (!form.title.trim()) return;
@@ -795,6 +828,28 @@ function IncidentsSection({ base, propertyId, p }) {
           {c.data.evidence.length ? (
             <ul className="g56-list">{c.data.evidence.map((item, idx) => <li key={`${item.url}-${idx}`}>{item.kind} · {item.label || item.url} · <a href={item.url} target="_blank" rel="noopener noreferrer" data-track="ui.e96cf59a5b.85">{item.url}</a></li>)}</ul>
           ) : <p>{c.common('empty')}</p>}
+          {/* B-13 (D-2188): write and share the owner incident summary, and
+              mark the follow-up done or resolve the incident, from the
+              case folder. Sharing needs a saved summary (server 409). */}
+          <div className="g56-owner-summary">
+            <label htmlFor="g56-owner-summary-text">{c.tr('ownerSummary')}</label>
+            <textarea id="g56-owner-summary-text" rows={3} maxLength={4000} value={summaryDraft ?? (c.data.incident.owner_summary || '')} onChange={(ev) => setSummaryDraft(ev.target.value)} />
+            <div className="g56-row">
+              <button type="button" disabled={c.busy || !(summaryDraft ?? c.data.incident.owner_summary ?? '').trim()} onClick={async () => { const out = await c.send('patch', `${base}/incidents/${caseId}`, { owner_summary: (summaryDraft ?? c.data.incident.owner_summary ?? '').trim() }); if (out) { setSummaryDraft(null); i.refresh(); } }} data-track="ui.e96cf59a5b.90">{c.tr('saveOwnerSummary')}</button>
+              <button type="button" disabled={c.busy || !(c.data.incident.owner_summary || '').trim()} onClick={async () => { const out = await c.send('post', `${base}/incidents/${caseId}/share`, {}); if (out) i.refresh(); }} data-track="ui.e96cf59a5b.91">{c.tr('shareWithOwner')}</button>
+              {c.data.incident.owner_shared_at && <span className="g56-muted">{c.tr('sharedAt')}: {c.time(c.data.incident.owner_shared_at)}</span>}
+            </div>
+            <div className="g56-row">
+              {c.data.incident.follow_up_on && !c.data.incident.follow_up_done_at && (
+                <button type="button" disabled={c.busy} onClick={async () => { const out = await c.send('patch', `${base}/incidents/${caseId}`, { follow_up_done: true }); if (out) i.refresh(); }} data-track="ui.e96cf59a5b.92">{c.tr('markFollowUpDone')}</button>
+              )}
+              {c.data.incident.status !== 'resolved' ? (
+                <button type="button" disabled={c.busy} onClick={async () => { const out = await c.send('patch', `${base}/incidents/${caseId}`, { status: 'resolved' }); if (out) i.refresh(); }} data-track="ui.e96cf59a5b.93">{c.tr('resolveIncident')}</button>
+              ) : (
+                <button type="button" disabled={c.busy} onClick={async () => { const out = await c.send('patch', `${base}/incidents/${caseId}`, { status: 'open' }); if (out) i.refresh(); }} data-track="ui.e96cf59a5b.94">{c.tr('reopenIncident')}</button>
+              )}
+            </div>
+          </div>
           <h6>{c.tr('caseDocuments')}</h6>
           {c.data.documents.length ? (
             <ul className="g56-list">{c.data.documents.map((doc) => <li key={doc.id}>{doc.title} · {doc.record_type}{doc.unit_label ? ` · ${doc.unit_label}` : ''} · <a href={doc.document_url} target="_blank" rel="noopener noreferrer" data-track="ui.e96cf59a5b.86">{doc.document_url}</a></li>)}</ul>
@@ -1141,6 +1196,12 @@ function UpkeepSection({ base }) {
                   {row.steps?.map((s) => (
                     <span key={s.key}>
                       <button type="button" disabled={tv.busy} onClick={() => tv.send('post', `${base}/turnovers/${row.id}/steps/${s.key}`, { status: s.status === 'done' ? 'pending' : 'done' })} data-track="ui.e96cf59a5b.48">{s.key}: {s.status}{s.key === 'repairs' && s.request_ids?.length ? ` (${s.request_ids.length})` : ''}</button>
+                      {/* B-9 (D-2189): lost or property-wide keys block
+                          keys_returned until a manager acknowledges them. */}
+                      {s.key === 'keys_returned' && s.status !== 'done' && (
+                        <button type="button" disabled={tv.busy} onClick={() => { if (window.confirm(tv.tr('acknowledgeLostKeysConfirm'))) tv.send('post', `${base}/turnovers/${row.id}/steps/${s.key}`, { status: 'done', acknowledge_lost_keys: true }); }} data-track="ui.e96cf59a5b.95">{tv.tr('acknowledgeLostKeys')}</button>
+                      )}
+                      {s.key === 'keys_returned' && s.lost_keys_acknowledged_at && <span className="g56-muted"> {tv.tr('lostKeysAcknowledged')}</span>}
                       {' '}
                     </span>
                   ))}
@@ -1361,6 +1422,7 @@ function OwnerApprovalsSection() {
                     {' '}
                     <button type="button" onClick={() => setTrailId(trailId === String(row.id) ? null : String(row.id))} data-track="ui.e96cf59a5b.70">{trailId === String(row.id) ? p.tr('hideTrail') : p.tr('showTrail')}</button>
                     {trailId === String(row.id) && <ApprovalTrail requestId={String(row.id)} />}
+                    <ApprovalQuotes p={p} quotes={row.quotes} money={money} />
                   </td>
                 </tr>
               ))}</tbody>
@@ -1388,6 +1450,29 @@ function OwnerApprovalsSection() {
             </table>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+// G7R-A6: the approver compares the quotes the inbox API already
+// returns (vendor, amount, status, lowest) before deciding.
+function ApprovalQuotes({ p, quotes, money }) {
+  const rows = Array.isArray(quotes) ? quotes : [];
+  const live = rows.filter((q) => q.status !== 'rejected').map((q) => Number(q.amount_cents));
+  const low = live.length ? Math.min(...live) : null;
+  return (
+    <div className="g56-approval-quotes">
+      <p className="g56-muted">{p.tr('quotes')}</p>
+      {rows.length === 0 ? <p>{p.tr('noQuotesYet')}</p> : (
+        <ul className="g56-list">
+          {rows.map((q, i) => (
+            <li key={q.id || i}>
+              {q.vendor} · {money(q.amount_cents)} · {p.tr(`quoteStatus_${['submitted', 'selected', 'rejected'].includes(q.status) ? q.status : 'submitted'}`)}
+              {q.status !== 'rejected' && low != null && Number(q.amount_cents) === low ? ` · ${p.tr('lowest')}` : ''}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

@@ -23,6 +23,7 @@
 jest.unmock('pg');
 jest.unmock('../db');
 
+const { launchFixtureStores } = require('./helpers/launchFixtureStores');
 const crypto = require('crypto');
 const express = require('express');
 const request = require('supertest');
@@ -155,6 +156,7 @@ ddescribe('F-04 fire-on-pay (migration 1400)', () => {
        RETURNING id`,
       [rest.id]
     );
+    await launchFixtureStores(pool, rest.id);
     const { rows: [item] } = await pool.query(
       `INSERT INTO food_menu_items (restaurant_id, name, price_cents)
        VALUES ($1, 'Fire Burger', 1000) RETURNING id`,

@@ -3513,7 +3513,8 @@
     "personalAccount": "Compte personnel",
     "personalHint": "Votre compte client",
     "switchWorkspace": "Changer d’espace",
-    "switch": "Changer"
+    "switch": "Changer",
+    "guestBarLabel": "Rejoindre ou se connecter"
   },
   "superModeApprovals": {
     "allModes": "Tous les modes",
@@ -4135,7 +4136,8 @@
     "otpRequestFailed": "Impossible d'envoyer votre code de vérification. Veuillez réessayer dans un instant.",
     "emailNotFound": "Aucune adresse e-mail trouvée sur votre compte. Déconnectez-vous puis reconnectez-vous.",
     "enterOtp": "Veuillez saisir le code de vérification.",
-    "invalidOtp": "Code invalide ou expiré. Veuillez réessayer."
+    "invalidOtp": "Code invalide ou expiré. Veuillez réessayer.",
+    "location_launch_required": "Lancez cet établissement depuis la liste de préparation avant de l'activer."
   },
   "login": {
     "title": "Bon retour",
@@ -9596,7 +9598,19 @@
     "bidId": "ID de l'offre",
     "bidDetails": "Détails de l'offre",
     "bidContext": "Contexte de l'offre",
-    "amount": "Montant"
+    "amount": "Montant",
+    "markRead": "Marquer comme lu",
+    "markAllRead": "Marquer toutes les notifications comme lues",
+    "searchLabel": "Rechercher dans l'activité",
+    "searchPlaceholder": "Rechercher dans l'activité",
+    "loadMore": "Afficher plus",
+    "loadingMore": "Chargement...",
+    "loadMoreFailed": "Impossible de charger plus d'activité pour le moment.",
+    "dayToday": "Aujourd'hui",
+    "dayYesterday": "Hier",
+    "dayUnknown": "Plus tôt",
+    "searchEmptyTitle": "Aucun résultat",
+    "searchEmptyDescription": "Essayez une autre recherche ou un autre filtre."
   },
   "adminUsers": {
     "edit": {
@@ -32822,7 +32836,10 @@
       "csvFailedSummary": "{{count}} lignes en échec : {{rows}}",
       "csvImportedPartial": "{{count}} articles importés et publiés.{{failed}}{{skipped}}{{truncated}}",
       "pickupCodePrompt": "Entrez le code de retrait du client. Laissez vide uniquement pour une autorisation du responsable :",
-      "pickupOverridePrompt": "Autorisation du responsable : pourquoi ce retrait se termine-t-il sans le code ?"
+      "pickupOverridePrompt": "Autorisation du responsable : pourquoi ce retrait se termine-t-il sans le code ?",
+      "refundHintCurrency": "Total de la commande : {{total}}. Laissez le montant vide pour rembourser la totalité du montant restant.",
+      "refundAmountInvalid": "Saisissez un montant de remboursement valide supérieur à zéro, avec les décimales de la devise.",
+      "refundExceedsTotal": "Le montant du remboursement dépasse le total de la commande. Saisissez un montant inférieur."
     },
     "onboarding": {
       "eyebrow": "Nuit d'ouverture",
@@ -52098,10 +52115,10 @@
       "property_has_converted_requests": "Ce bien a des travaux convertis qui restent dans son entreprise actuelle.",
       "follow_up_not_ready": "Le suivi nécessite une demande terminée.",
       "request_converted": "Cette demande a déjà un travail, elle ne peut pas être déplacée vers un autre bien.",
-      "property_archived": "Ce bien est archivé.",
+      "property_archived": "Cette propriété est archivée.",
       "duplicate_property": "Un bien avec ce libellé existe déjà.",
       "entry_consent_required": "L’occupant doit accorder l’autorisation d’entrée avant de choisir une fenêtre de visite.",
-      "duplicate_request": "Cette demande est un doublon d’une autre demande.",
+      "duplicate_request": "Cette demande est liée comme doublon d’une autre.",
       "work_order_not_issued": "L’ordre de travail n’est plus émis.",
       "schedule_inactive": "Ce planning est inactif.",
       "sla_not_alerted": "La première alerte SLA n’a pas encore été envoyée.",
@@ -52112,7 +52129,18 @@
       "no_pickup_code": "Cette commande n’a pas de code de retrait.",
       "pickup_code_already_verified": "Code de retrait déjà vérifié.",
       "handoff_required": "Transmettez vos commandes ouvertes avant de terminer votre service.",
-      "teammate_not_on_shift": "Cette personne n’est pas en service dans ce magasin."
+      "teammate_not_on_shift": "Cette personne n’est pas en service dans ce magasin.",
+      "approval_threshold_owner_only": "Seul le propriétaire de l’entreprise peut modifier le seuil d’approbation.",
+      "keys_lost_acknowledgement_required": "Certaines clés sont perdues ou des clés communes sont encore sorties. Confirmez-les pour marquer les clés comme rendues.",
+      "turnover_step_has_done_dependents": "Rouvrez d’abord les étapes suivantes qui dépendent de celle-ci.",
+      "entry_window_in_past": "Les créneaux d’accès doivent se terminer dans le futur.",
+      "instructions_expiry_after_window": "Les instructions ne peuvent pas rester valides après le créneau d’accès.",
+      "quote_not_selected": "Retenez ce devis avant d’émettre un bon de travail à partir de celui-ci.",
+      "work_order_already_completed": "Cette demande a déjà un bon de travail terminé.",
+      "vendor_insurance_expired": "L’assurance de ce prestataire a expiré.",
+      "assignee_not_team_member": "La personne assignée doit être le propriétaire ou un membre actuel de l’équipe.",
+      "unit_contact_scope": "Vous ne pouvez le faire que pour votre propre logement.",
+      "request_closed": "Cette demande est fermée."
     },
     "launch": {
       "title": "État du lancement",
@@ -53230,7 +53258,23 @@
       "reinstateAssignments": "Rétablir les attributions",
       "revokedAssignments": "{count} attributions terminées.",
       "noKeysToRecover": "Aucune clé à récupérer.",
-      "cancelTurnover": "Annuler le changement"
+      "cancelTurnover": "Annuler le changement",
+      "approvalThresholdOwnerOnly": "Seul le propriétaire de l’entreprise peut modifier le seuil d’approbation.",
+      "noQuotesYet": "Aucun devis pour le moment.",
+      "quoteStatus_submitted": "Soumis",
+      "quoteStatus_selected": "Retenu",
+      "quoteStatus_rejected": "Refusé",
+      "ownerSummary": "Résumé pour le propriétaire",
+      "saveOwnerSummary": "Enregistrer le résumé",
+      "shareWithOwner": "Partager avec le propriétaire",
+      "markFollowUpDone": "Marquer le suivi comme fait",
+      "resolveIncident": "Résoudre l’incident",
+      "reopenIncident": "Rouvrir l’incident",
+      "acknowledgeLostKeys": "Confirmer les clés perdues",
+      "acknowledgeLostKeysConfirm": "Certaines clés sont perdues ou des clés communes du bâtiment sont encore sorties. Marquer quand même les clés comme rendues ?",
+      "lostKeysAcknowledged": "Clés perdues confirmées",
+      "quotesHiddenNoFinance": "Les devis sont masqués car vous n’avez pas accès aux finances.",
+      "entryConsentUnchanged": "Ne pas modifier le consentement"
     },
     "ops": {
       "title": "Console des opérations",
@@ -55570,5 +55614,20 @@
     "openFullPage": "Ouvrir la page complète",
     "loading": "Ouverture de la politique…",
     "loadError": "Cette politique n'a pas pu s'ouvrir ici. Utilisez Ouvrir la page complète pour la lire."
+  },
+  "notificationPanel": {
+    "title": "Notifications",
+    "bellLabelUnread": "Notifications, {{count}} non lues",
+    "unreadCount": "{{count}} non lues",
+    "markAllRead": "Tout marquer comme lu",
+    "close": "Fermer les notifications",
+    "loading": "Chargement des notifications...",
+    "emptyTitle": "Vous êtes à jour",
+    "emptyBody": "Les nouvelles notifications apparaîtront ici.",
+    "unread": "Non lue",
+    "markRead": "Marquer comme lu",
+    "markReadLabel": "Marquer comme lu : {{title}}",
+    "viewAll": "Tout voir",
+    "preferences": "Paramètres de notification"
   }
 }

@@ -104,6 +104,18 @@ async function inbox(businessId, userId) {
   const { rows: [st] } = await pool.query('SELECT last_seen_at FROM business_work_inbox_state WHERE business_id=$1 AND user_id=$2', [businessId, userId]);
   const since = st?.last_seen_at || new Date(0);
   const q = (sql, p) => pool.query(sql, p).then(r => r.rows);
+  // C-2 (D-2184): mention previews follow the same readable gate as the
+  // job itself. Assignee and crew legs need live membership (both expiry
+  // columns) or ownership; the manager leg needs jobs.view_all, so a
+  // pre-existing mention or a later permission revocation stops
+  // previewing the note.
+  const liveMember = `EXISTS (SELECT 1 FROM business_members lm WHERE lm.business_id=$1 AND lm.member_id=$2
+               AND lm.status='active' AND (lm.access_valid_until IS NULL OR lm.access_valid_until > NOW())
+               AND (lm.expires_at IS NULL OR lm.expires_at > NOW()))`;
+  const isOwner = `EXISTS (SELECT 1 FROM businesses b WHERE b.id=$1 AND b.user_id=$2)`;
+  const scopes = await require('../businessMemberScope').resolveMemberScopes(userId);
+  const myScope = scopes.get(Number(businessId));
+  const managerViewAll = Boolean(myScope && myScope.role !== 'owner' && canManage(myScope.role, myScope.permissions, 'jobs.view_all'));
   const [mentions, dispatch, crew, exceptions, handovers, coverage, coverageOpen, messages] = await Promise.all([
     // G6R-N4: mention previews rescope to current job access; a
     // declined/removed member or expired manager stops seeing them.
@@ -111,13 +123,14 @@ async function inbox(businessId, userId) {
       FROM business_note_mentions m JOIN business_appointment_notes n ON n.id=m.note_id LEFT JOIN users u ON u.id=m.mentioned_by
       JOIN business_appointments a ON a.id=m.appointment_id
       WHERE m.business_id=$1 AND m.user_id=$2 AND m.read_at IS NULL
-        AND (a.staff_id=$2
-          OR EXISTS (SELECT 1 FROM business_appointment_crew c WHERE c.appointment_id=a.id AND c.user_id=$2 AND c.attendance <> 'declined')
-          OR EXISTS (SELECT 1 FROM businesses b WHERE b.id=$1 AND b.user_id=$2)
-          OR EXISTS (SELECT 1 FROM business_members bm WHERE bm.business_id=$1 AND bm.member_id=$2 AND bm.role='manager'
+        AND (((a.staff_id=$2
+          OR EXISTS (SELECT 1 FROM business_appointment_crew c WHERE c.appointment_id=a.id AND c.user_id=$2 AND c.attendance <> 'declined'))
+            AND (${isOwner} OR ${liveMember}))
+          OR ${isOwner}
+          OR ($3::boolean AND EXISTS (SELECT 1 FROM business_members bm WHERE bm.business_id=$1 AND bm.member_id=$2 AND bm.role='manager'
                AND bm.status='active' AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
-               AND (bm.expires_at IS NULL OR bm.expires_at > NOW())))
-      ORDER BY m.created_at DESC LIMIT 50`, [businessId, userId]),
+               AND (bm.expires_at IS NULL OR bm.expires_at > NOW()))))
+      ORDER BY m.created_at DESC LIMIT 50`, [businessId, userId, managerViewAll]),
     q(`SELECT a.id, 'dispatch' AS kind, a.id AS appointment_id, a.updated_at AS created_at, s.name AS preview FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
       WHERE a.business_id=$1 AND a.staff_id=$2 AND a.dispatch_status='pending' AND a.status IN ('pending','confirmed') AND a.end_time > NOW() ORDER BY a.start_time LIMIT 50`, [businessId, userId]),
     q(`SELECT a.id, 'crew' AS kind, a.id AS appointment_id, c.allocated_at AS created_at, s.name AS preview FROM business_appointment_crew c JOIN business_appointments a ON a.id=c.appointment_id

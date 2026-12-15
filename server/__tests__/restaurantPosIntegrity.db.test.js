@@ -30,6 +30,7 @@ jest.unmock('pg');
 jest.unmock('../db');
 jest.unmock('../utils/transaction');
 
+const { launchFixtureStores } = require('./helpers/launchFixtureStores');
 const crypto = require('crypto');
 const express = require('express');
 const request = require('supertest');
@@ -184,6 +185,9 @@ ddescribe('POS integrity (franchise F-03/F-04/F-12/F-13/F-16/F-17/F-31)', () => 
        RETURNING id`,
       [biz2.id, owner, 'POS Integrity Fresh Diner']
     );
+    // D-2201: a new first location is born paused; these fixtures model operating stores.
+    await launchFixtureStores(pool, rest.id);
+    await launchFixtureStores(pool, rest2.id);
     for (const [memberId, role] of [[manager, 'manager'], [employee, 'employee'], [rep, 'representative']]) {
       const { rows: [memberUser] } = await pool.query(
         'SELECT email FROM users WHERE id = $1',

@@ -1491,8 +1491,395 @@ async function queryActivityMessages(userId, limit) {
   });
 }
 
+// Bell / Activity best version (D-2197): cursor-paged activity feed.
+// Opt-in with ?paged=1 so the existing main-activity-v1 response is
+// unchanged for older clients. Each source is read with the same
+// keyset predicate on (event time DESC, source id DESC), so pages
+// continue past the old 60-event window without gaps or repeats.
+const ACTIVITY_SOURCE_KEYS = ['notifications', 'bids', 'food_orders', 'bookings', 'messages', 'support'];
+const ACTIVITY_FILTER_SOURCES = {
+  notifications: ['notifications'],
+  bids: ['bids'],
+  orders: ['food_orders'],
+  bookings: ['bookings'],
+  messages: ['messages'],
+  support: ['support'],
+};
+
+function encodeActivityCursor(event) {
+  return Buffer.from(JSON.stringify({ t: event.cursorAt, s: event.source, i: String(event.sourceId) }), 'utf8').toString('base64url');
+}
+
+// Postgres timestamptz::text, for example 2026-12-15 08:00:00.123456-05.
+const ACTIVITY_CURSOR_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)?$/;
+
+function decodeActivityCursor(raw) {
+  if (raw == null || raw === '') return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(String(raw), 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed.t !== 'string' || Number.isNaN(Date.parse(parsed.t))) return undefined;
+    if (!ACTIVITY_EVENT_SOURCES.includes(parsed.s) || typeof parsed.i !== 'string' || !parsed.i) return undefined;
+    // Review follow-up (D-2197): keep the cursor timestamp exactly as
+    // Postgres rendered it. Routing it through a JS Date truncated
+    // microseconds to milliseconds, so rows inside the same millisecond
+    // as the cursor were skipped on the next page.
+    if (!ACTIVITY_CURSOR_TIME.test(parsed.t)) return undefined;
+    return { t: parsed.t, s: parsed.s, i: parsed.i };
+  } catch {
+    return undefined;
+  }
+}
+const ACTIVITY_EVENT_SOURCES = ['notification', 'bid', 'food_order', 'booking', 'message', 'support_case', 'restaurant_support_case'];
+
+// Keyset clause: rows strictly older than the cursor in the global
+// order (time DESC, source name DESC, source id DESC as text).
+function activityKeyset(params, cursor, { timeExpr, idExpr, source }) {
+  if (!cursor) return '';
+  params.push(cursor.t);
+  const t = `$${params.length}`;
+  params.push(cursor.s);
+  const s = `$${params.length}`;
+  params.push(cursor.i);
+  const i = `$${params.length}`;
+  return ` AND (${timeExpr} < ${t}::timestamptz
+        OR (${timeExpr} = ${t}::timestamptz AND ('${source}' < ${s}
+        OR ('${source}' = ${s} AND ${idExpr}::text < ${i}))))`;
+}
+
+function activitySearch(params, q, exprs) {
+  if (!q) return '';
+  params.push(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+  const p = `$${params.length}`;
+  return ` AND (${exprs.map((e) => `${e} ILIKE ${p} ESCAPE '\\'`).join(' OR ')})`;
+}
+
+// Compare two Postgres timestamptz::text values exactly, including
+// microseconds, without going through a millisecond JS Date.
+function activityCursorMicros(value) {
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::?\d{2})?)?$/.exec(String(value || ''));
+  if (!m) return null;
+  let offMin = 0;
+  if (m[4] && m[4] !== 'Z') {
+    const sign = m[4][0] === '-' ? -1 : 1;
+    const digits = m[4].slice(1).replace(':', '');
+    offMin = sign * (Number(digits.slice(0, 2)) * 60 + (digits.length > 2 ? Number(digits.slice(2)) : 0));
+  }
+  const baseMs = Date.parse(`${m[1]}T${m[2]}Z`) - offMin * 60000;
+  const frac = (m[3] || '').padEnd(6, '0');
+  return BigInt(baseMs) * 1000n + BigInt(frac);
+}
+function compareActivityCursorTimes(x, y) {
+  const ax = activityCursorMicros(x);
+  const ay = activityCursorMicros(y);
+  if (ax !== null && ay !== null) return ax === ay ? 0 : (ax < ay ? -1 : 1);
+  const tx = Date.parse(x || 0);
+  const ty = Date.parse(y || 0);
+  return tx === ty ? 0 : (tx < ty ? -1 : 1);
+}
+
+function compareActivityEvents(a, b) {
+  const timeOrder = compareActivityCursorTimes(b.cursorAt, a.cursorAt);
+  if (timeOrder !== 0) return timeOrder;
+  if (a.source !== b.source) return a.source < b.source ? 1 : -1;
+  const ia = String(a.sourceId);
+  const ib = String(b.sourceId);
+  return ia === ib ? 0 : (ia < ib ? 1 : -1);
+}
+
+async function pagedActivityNotifications(userId, limit, cursor, q) {
+  const params = [userId];
+  const keyset = activityKeyset(params, cursor, { timeExpr: 'n.created_at', idExpr: 'n.id', source: 'notification' });
+  const search = activitySearch(params, q, ['n.title', 'n.body']);
+  params.push(limit);
+  const { rows } = await pool.query(
+    `SELECT n.id, n.type, n.title, n.body,
+            COALESCE(n.action_url, n.data->>'action_url') AS action_url,
+            n.is_read, n.created_at, n.created_at::text AS cursor_at
+       FROM notifications n
+      WHERE n.user_id = $1${keyset}${search}
+      ORDER BY n.created_at DESC, n.id::text DESC
+      LIMIT $${params.length}`,
+    params,
+  );
+  return rows.map((row) => {
+    const type = activityTypeFromNotification(row.type);
+    return {
+      id: `notification-${row.id}`, source: 'notification', sourceId: String(row.id), type,
+      title: row.title || 'Notification', subtitle: row.body || '', detail: null,
+      icon: iconForActivityType(type), tintKey: tintForActivityType(type),
+      eventAt: toIso(row.created_at), cursorAt: row.cursor_at,
+      // One unread rule (D-2197): a notification is unread while is_read is false,
+      // the same predicate the bell badge count uses.
+      isUnread: row.is_read === false,
+      actionLabel: row.is_read === true ? null : 'View',
+      actionUrl: row.action_url || null, canMarkRead: true, canDelete: true,
+    };
+  });
+}
+
+async function pagedActivityBids(userId, limit, cursor, q) {
+  const params = [userId];
+  const keyset = activityKeyset(params, cursor, { timeExpr: 'b.created_at', idExpr: 'b.id', source: 'bid' });
+  const search = activitySearch(params, q, ['j.title', 'u.first_name', 'u.last_name']);
+  params.push(limit);
+  const { rows } = await pool.query(
+    `SELECT b.id, b.job_id, b.amount, b.amount_cents,
+            COALESCE(b.currency_code, j.currency_code) AS currency_code,
+            b.status, b.created_at, b.created_at::text AS cursor_at, b.helper_id, j.client_id,
+            COALESCE(j.title, 'Job') AS job_title,
+            COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), 'A helper') AS helper_name
+       FROM bids b
+       JOIN jobs j ON j.id = b.job_id
+       JOIN users u ON u.id = b.helper_id
+      WHERE j.deleted_at IS NULL
+        AND (j.client_id = $1 OR b.helper_id = $1)${keyset}${search}
+      ORDER BY b.created_at DESC, b.id::text DESC
+      LIMIT $${params.length}`,
+    params,
+  );
+  return rows.map((row) => {
+    const isHelper = String(row.helper_id) === String(userId);
+    const cents = row.amount_cents ?? centsFromDecimalDollars(row.amount);
+    return {
+      id: `bid-${row.id}`, source: 'bid', sourceId: String(row.id), type: 'bid',
+      title: isHelper ? 'Bid sent' : `${row.helper_name} placed a bid`,
+      subtitle: row.job_title,
+      detail: row.status || 'pending',
+      amountMinor: cents == null ? null : Number(cents),
+      currencyCode: row.currency_code ? String(row.currency_code).trim() : null,
+      icon: iconForBidAmount(row.amount_cents ? Number(row.amount_cents) / 100 : row.amount),
+      tintKey: 'primary', eventAt: toIso(row.created_at), cursorAt: row.cursor_at,
+      isUnread: false, actionLabel: 'View Bid', actionUrl: `/bids/${row.id}`,
+      canMarkRead: false, canDelete: false,
+    };
+  });
+}
+
+async function pagedActivityFoodOrders(userId, limit, cursor, q) {
+  const params = [userId];
+  const keyset = activityKeyset(params, cursor, { timeExpr: 'fo.created_at', idExpr: 'fo.id', source: 'food_order' });
+  const search = activitySearch(params, q, ['fr.display_name', 'fo.status']);
+  params.push(limit);
+  const { rows } = await pool.query(
+    `SELECT fo.id, fo.status, fo.fulfillment_type, fo.total_cents, fo.currency_code,
+            fo.created_at, fo.created_at::text AS cursor_at,
+            COALESCE(fr.display_name, 'Restaurant') AS restaurant_name
+       FROM food_orders fo
+       LEFT JOIN food_restaurants fr ON fr.id = fo.restaurant_id
+      WHERE fo.customer_id = $1${keyset}${search}
+      ORDER BY fo.created_at DESC, fo.id::text DESC
+      LIMIT $${params.length}`,
+    params,
+  );
+  return rows.map((row) => {
+    let title = 'Food order updated';
+    if (row.status === 'completed') title = 'Order delivered';
+    if (row.status === 'ready') title = 'Order ready';
+    if (row.status === 'received') title = 'Order received';
+    return {
+      id: `food-order-${row.id}`, source: 'food_order', sourceId: String(row.id), type: 'order',
+      title, subtitle: row.restaurant_name, detail: row.fulfillment_type || 'pickup',
+      amountMinor: row.total_cents == null ? null : Number(row.total_cents),
+      currencyCode: row.currency_code ? String(row.currency_code).trim() : null,
+      icon: row.fulfillment_type === 'delivery' ? 'bicycle' : 'bag.fill',
+      tintKey: row.status === 'completed' ? 'success' : 'accent',
+      eventAt: toIso(row.created_at), cursorAt: row.cursor_at,
+      isUnread: false, actionLabel: 'View Order', actionUrl: `/food/orders/${row.id}`,
+      canMarkRead: false, canDelete: false,
+    };
+  });
+}
+
+async function pagedActivityBookings(userId, limit, cursor, q) {
+  const params = [userId];
+  const keyset = activityKeyset(params, cursor, { timeExpr: 'a.created_at', idExpr: 'a.id', source: 'booking' });
+  const search = activitySearch(params, q, ['a.service_description', 'a.status']);
+  params.push(limit);
+  const { rows } = await pool.query(
+    `SELECT a.id, a.status, a.service_description, a.scheduled_start_time, a.created_at,
+            a.created_at::text AS cursor_at, a.customer_id,
+            COALESCE(NULLIF(TRIM(helper.first_name || ' ' || helper.last_name), ''), 'Helper') AS helper_name,
+            COALESCE(NULLIF(TRIM(customer.first_name || ' ' || customer.last_name), ''), 'Customer') AS customer_name
+       FROM appointments a
+       LEFT JOIN users helper ON helper.id = a.helper_id
+       LEFT JOIN users customer ON customer.id = a.customer_id
+      WHERE (a.customer_id = $1 OR a.helper_id = $1)${keyset}${search}
+      ORDER BY a.created_at DESC, a.id::text DESC
+      LIMIT $${params.length}`,
+    params,
+  );
+  return rows.map((row) => {
+    const isCustomer = String(row.customer_id) === String(userId);
+    return {
+      id: `booking-${row.id}`, source: 'booking', sourceId: String(row.id), type: 'booking',
+      title: `Booking ${row.status || 'updated'}`,
+      subtitle: row.service_description || (isCustomer ? row.helper_name : row.customer_name),
+      detail: row.scheduled_start_time ? `Scheduled ${toIso(row.scheduled_start_time)}` : null,
+      icon: 'checkmark.seal.fill', tintKey: row.status === 'cancelled' ? 'secondary' : 'success',
+      eventAt: toIso(row.created_at), cursorAt: row.cursor_at,
+      isUnread: false, actionLabel: 'View Booking', actionUrl: `/calendar/appointments/${row.id}`,
+      canMarkRead: false, canDelete: false,
+    };
+  });
+}
+
+async function pagedActivityMessages(userId, limit, cursor, q) {
+  const params = [userId];
+  const keyset = activityKeyset(params, cursor, { timeExpr: 'm.created_at', idExpr: 'm.id', source: 'message' });
+  const search = activitySearch(params, q, ['m.content', 'j.title']);
+  params.push(limit);
+  const { rows } = await pool.query(
+    `SELECT m.id, m.content, m.is_read, m.created_at, m.created_at::text AS cursor_at, m.sender_id,
+            c.id AS conversation_id, c.job_id,
+            COALESCE(j.title, 'Conversation') AS job_title,
+            COALESCE(NULLIF(TRIM(sender.first_name || ' ' || sender.last_name), ''), 'Someone') AS sender_name
+       FROM messages m
+       JOIN conversations c ON c.id = m.conversation_id
+       LEFT JOIN jobs j ON j.id = c.job_id
+       JOIN users sender ON sender.id = m.sender_id
+      WHERE (c.customer_id = $1 OR c.helper_id = $1)
+        AND COALESCE(c.status, 'active') <> 'blocked'
+        AND c.archived_at IS NULL${keyset}${search}
+      ORDER BY m.created_at DESC, m.id::text DESC
+      LIMIT $${params.length}`,
+    params,
+  );
+  return rows.map((row) => {
+    const sentByCurrentUser = String(row.sender_id) === String(userId);
+    return {
+      id: `message-${row.id}`, source: 'message', sourceId: String(row.id), type: 'message',
+      title: sentByCurrentUser ? 'Message sent' : `Message from ${row.sender_name}`,
+      subtitle: row.job_title, detail: row.content,
+      icon: 'bubble.left.fill', tintKey: 'secondary',
+      eventAt: toIso(row.created_at), cursorAt: row.cursor_at,
+      isUnread: !sentByCurrentUser && row.is_read !== true,
+      actionLabel: sentByCurrentUser ? 'Open Chat' : 'Reply',
+      actionUrl: `/messages/${row.conversation_id}`, canMarkRead: false, canDelete: false,
+    };
+  });
+}
+
+async function pagedActivitySupportCases(userId, limit, cursor, q) {
+  const params = [userId];
+  const timeExpr = 'COALESCE(t.updated_at, t.created_at)';
+  const keyset = activityKeyset(params, cursor, { timeExpr, idExpr: 't.id', source: 'support_case' });
+  const search = activitySearch(params, q, ['t.subject', 't.ticket_number::text']);
+  params.push(limit);
+  const { rows } = await pool.query(
+    `SELECT t.id, t.ticket_number, t.subject, t.category, t.priority, t.status, t.created_at, t.updated_at,
+            ${timeExpr}::text AS cursor_at,
+            (SELECT COUNT(*) FROM support_messages sm WHERE sm.ticket_id = t.id AND sm.is_internal = FALSE) AS message_count
+       FROM support_tickets t
+      WHERE t.user_id = $1${keyset}${search}
+      ORDER BY ${timeExpr} DESC, t.id::text DESC
+      LIMIT $${params.length}`,
+    params,
+  );
+  return rows.map((row) => ({
+    id: `support-case-${row.id}`, source: 'support_case', sourceId: String(row.id), type: 'support_case',
+    title: `Support case #${row.ticket_number || row.id}`, subtitle: row.subject || 'Support request',
+    detail: `${row.status || 'open'} • ${row.category || 'general'} • ${Number(row.message_count || 0)} messages`,
+    icon: row.priority === 'high' || row.priority === 'urgent' ? 'exclamationmark.shield.fill' : 'lifepreserver.fill',
+    tintKey: row.priority === 'high' || row.priority === 'urgent' ? 'primary' : 'secondary',
+    eventAt: toIso(row.updated_at || row.created_at), cursorAt: row.cursor_at,
+    isUnread: row.status === 'waiting_user',
+    actionLabel: 'View Case', actionUrl: `/support/my-tickets/${row.id}`, canMarkRead: false, canDelete: false,
+  }));
+}
+
+async function pagedActivityRestaurantSupportCases(userId, limit, cursor, q) {
+  const params = [userId];
+  const timeExpr = 'COALESCE(rsc.updated_at, rsc.created_at)';
+  const keyset = activityKeyset(params, cursor, { timeExpr, idExpr: 'rsc.id', source: 'restaurant_support_case' });
+  const search = activitySearch(params, q, ['rsc.title', 'fr.display_name', 'rsc.public_case_number::text']);
+  params.push(limit);
+  const { rows } = await pool.query(
+    `SELECT rsc.id, rsc.public_case_number, rsc.issue_type, rsc.status, rsc.priority, rsc.title,
+            rsc.updated_at, rsc.created_at, ${timeExpr}::text AS cursor_at,
+            fr.display_name AS restaurant_name,
+            (SELECT COUNT(*) FROM restaurant_support_case_messages rsm WHERE rsm.case_id = rsc.id AND rsm.internal_note = FALSE) AS message_count
+       FROM restaurant_support_cases rsc
+       JOIN food_restaurants fr ON fr.id = rsc.restaurant_id
+      WHERE rsc.customer_user_id = $1 AND rsc.archived_at IS NULL${keyset}${search}
+      ORDER BY ${timeExpr} DESC, rsc.id::text DESC
+      LIMIT $${params.length}`,
+    params,
+  );
+  return rows.map((row) => ({
+    id: `restaurant-support-case-${row.id}`, source: 'restaurant_support_case', sourceId: String(row.id), type: 'support_case',
+    title: `Restaurant case ${row.public_case_number || `#${row.id}`}`,
+    subtitle: row.restaurant_name || row.title || 'Restaurant support',
+    detail: `${row.status || 'open'} • ${String(row.issue_type || 'other').replace(/_/g, ' ')} • ${Number(row.message_count || 0)} messages`,
+    icon: row.priority === 'high' || row.priority === 'urgent' ? 'exclamationmark.bubble.fill' : 'lifepreserver.fill',
+    tintKey: row.priority === 'high' || row.priority === 'urgent' ? 'primary' : 'secondary',
+    eventAt: toIso(row.updated_at || row.created_at), cursorAt: row.cursor_at,
+    isUnread: ['awaiting_customer', 'resolution_offered'].includes(row.status),
+    actionLabel: 'View Case', actionUrl: `/restaurants/support/cases/${row.id}`, canMarkRead: false, canDelete: false,
+  }));
+}
+
+async function getActivityFeedPaged(req, res, next) {
+  try {
+    const userId = req.user.id;
+    const limit = parseLimit(req.query.limit, 30, 60);
+    const cursor = decodeActivityCursor(req.query.cursor);
+    if (cursor === undefined) return res.status(400).json({ error: 'invalid_cursor', code: 'invalid_cursor' });
+    const filter = typeof req.query.filter === 'string' && req.query.filter ? req.query.filter : 'all';
+    if (filter !== 'all' && !ACTIVITY_FILTER_SOURCES[filter]) {
+      return res.status(400).json({ error: 'invalid_filter', code: 'invalid_filter' });
+    }
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+    const wanted = new Set(filter === 'all' ? ACTIVITY_SOURCE_KEYS : ACTIVITY_FILTER_SOURCES[filter]);
+    const pageSize = limit + 1;
+    const loaders = {
+      notifications: () => pagedActivityNotifications(userId, pageSize, cursor, q),
+      bids: () => pagedActivityBids(userId, pageSize, cursor, q),
+      food_orders: () => pagedActivityFoodOrders(userId, pageSize, cursor, q),
+      bookings: () => pagedActivityBookings(userId, pageSize, cursor, q),
+      messages: () => pagedActivityMessages(userId, pageSize, cursor, q),
+      support: async () => {
+        const [a, b] = await Promise.all([
+          pagedActivitySupportCases(userId, pageSize, cursor, q),
+          pagedActivityRestaurantSupportCases(userId, pageSize, cursor, q),
+        ]);
+        return [...a, ...b];
+      },
+    };
+    const keys = ACTIVITY_SOURCE_KEYS.filter((k) => wanted.has(k));
+    const sources = await Promise.all(keys.map((key) => loadActivitySource(key, loaders[key])));
+    const merged = sources.flatMap((s) => s.data).sort(compareActivityEvents);
+    const page = merged.slice(0, limit);
+    const degraded = sources.some((s) => s.status !== 'ok');
+    // A degraded source could hide rows, so never claim the end of the feed
+    // while one failed; offer the cursor of the last shown row instead.
+    const hasMore = merged.length > limit || (degraded && page.length > 0);
+    const nextCursor = hasMore && page.length ? encodeActivityCursor(page[page.length - 1]) : null;
+    const { rows: [countRow] } = await pool.query(
+      'SELECT COUNT(*)::int AS n FROM notifications WHERE user_id = $1 AND is_read = false',
+      [userId],
+    );
+    return res.json({
+      contract: {
+        version: 'main-activity-v2',
+        generatedAt: new Date().toISOString(),
+        sources: sources.map((s) => ({ key: s.key, status: s.status, errorCode: s.errorCode, count: s.data.length })),
+      },
+      events: page.map(({ cursorAt, ...event }) => event),
+      nextCursor,
+      hasMore,
+      // Same unread rule as GET /notifications unread_count and the bell badge.
+      unreadNotifications: countRow ? countRow.n : 0,
+      filter,
+      limit,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 exports.getActivityFeed = async (req, res, next) => {
   try {
+    if (req.query.paged === '1' || req.query.cursor != null) return getActivityFeedPaged(req, res, next);
     const limit = parseLimit(req.query.limit, 30, 100);
     const sourceLimit = Math.min(50, Math.max(limit, 20));
     const userId = req.user.id;

@@ -3513,7 +3513,8 @@
     "personalAccount": "Personal account",
     "personalHint": "Your customer account",
     "switchWorkspace": "Switch workspace",
-    "switch": "Switch"
+    "switch": "Switch",
+    "guestBarLabel": "Join or sign in"
   },
   "superModeApprovals": {
     "allModes": "All modes",
@@ -4135,7 +4136,8 @@
     "otpRequestFailed": "We couldn't send your verification code. Please try again in a moment.",
     "emailNotFound": "We couldn't find an email on your account. Try logging out and back in.",
     "enterOtp": "Please enter the verification code.",
-    "invalidOtp": "That code is invalid or expired. Please try again."
+    "invalidOtp": "That code is invalid or expired. Please try again.",
+    "location_launch_required": "Launch this location from the readiness checklist before activating it."
   },
   "login": {
     "title": "Welcome back",
@@ -9596,7 +9598,19 @@
     "bidId": "Bid ID",
     "bidDetails": "Bid Details",
     "bidContext": "Bid context",
-    "amount": "Amount"
+    "amount": "Amount",
+    "markRead": "Mark read",
+    "markAllRead": "Mark all notifications read",
+    "searchLabel": "Search activity",
+    "searchPlaceholder": "Search activity",
+    "loadMore": "Load more",
+    "loadingMore": "Loading more...",
+    "loadMoreFailed": "Unable to load more activity right now.",
+    "dayToday": "Today",
+    "dayYesterday": "Yesterday",
+    "dayUnknown": "Earlier",
+    "searchEmptyTitle": "No matches",
+    "searchEmptyDescription": "Try a different search or filter."
   },
   "adminUsers": {
     "edit": {
@@ -32822,7 +32836,10 @@
       "csvFailedSummary": "{{count}} rows failed: {{rows}}",
       "csvImportedPartial": "{{count}} items imported and published.{{failed}}{{skipped}}{{truncated}}",
       "pickupCodePrompt": "Enter the customer pickup code. Leave blank only for a manager override:",
-      "pickupOverridePrompt": "Manager override: why is this pickup completing without the code?"
+      "pickupOverridePrompt": "Manager override: why is this pickup completing without the code?",
+      "refundHintCurrency": "Order total: {{total}}. Leave the amount blank to refund the full remaining amount.",
+      "refundAmountInvalid": "Enter a valid refund amount greater than zero, using the currency's decimal places.",
+      "refundExceedsTotal": "The refund amount is more than the order total. Enter a smaller amount."
     },
     "onboarding": {
       "eyebrow": "Opening Night",
@@ -52101,7 +52118,7 @@
       "property_archived": "This property is archived.",
       "duplicate_property": "A property with this label already exists.",
       "entry_consent_required": "The occupant must grant entry permission before a visit window can be selected.",
-      "duplicate_request": "This request is a duplicate of another request.",
+      "duplicate_request": "This request is linked as a duplicate of another.",
       "work_order_not_issued": "The work order is no longer issued.",
       "schedule_inactive": "This schedule is inactive.",
       "sla_not_alerted": "The first SLA alert has not gone out yet.",
@@ -52112,7 +52129,18 @@
       "no_pickup_code": "This order has no pickup code.",
       "pickup_code_already_verified": "Pickup code already verified.",
       "handoff_required": "Hand off your open tickets before ending your shift.",
-      "teammate_not_on_shift": "That teammate is not on shift at this store."
+      "teammate_not_on_shift": "That teammate is not on shift at this store.",
+      "approval_threshold_owner_only": "Only the business owner can change the approval threshold.",
+      "keys_lost_acknowledgement_required": "Some keys are lost or shared building keys are still out. Acknowledge them to mark keys returned.",
+      "turnover_step_has_done_dependents": "Reopen the later steps that depend on this one first.",
+      "entry_window_in_past": "Entry windows must end in the future.",
+      "instructions_expiry_after_window": "Instructions cannot stay valid past the entry window.",
+      "quote_not_selected": "Select this quote before issuing a work order against it.",
+      "work_order_already_completed": "This request already has a completed work order.",
+      "vendor_insurance_expired": "This vendor’s insurance has expired.",
+      "assignee_not_team_member": "The assignee must be the owner or a current team member.",
+      "unit_contact_scope": "You can only do this for your own unit.",
+      "request_closed": "This request is closed."
     },
     "launch": {
       "title": "Launch status",
@@ -53230,7 +53258,23 @@
       "reinstateAssignments": "Reinstate assignments",
       "revokedAssignments": "Ended {count} assignments.",
       "noKeysToRecover": "No keys to recover.",
-      "cancelTurnover": "Cancel turnover"
+      "cancelTurnover": "Cancel turnover",
+      "approvalThresholdOwnerOnly": "Only the business owner can change the approval threshold.",
+      "noQuotesYet": "No quotes yet.",
+      "quoteStatus_submitted": "Submitted",
+      "quoteStatus_selected": "Selected",
+      "quoteStatus_rejected": "Rejected",
+      "ownerSummary": "Owner summary",
+      "saveOwnerSummary": "Save summary",
+      "shareWithOwner": "Share with owner",
+      "markFollowUpDone": "Mark follow-up done",
+      "resolveIncident": "Resolve incident",
+      "reopenIncident": "Reopen incident",
+      "acknowledgeLostKeys": "Acknowledge lost keys",
+      "acknowledgeLostKeysConfirm": "Some keys are lost or are shared building keys still out. Mark keys returned anyway?",
+      "lostKeysAcknowledged": "Lost keys acknowledged",
+      "quotesHiddenNoFinance": "Quotes are hidden because you do not have finance access.",
+      "entryConsentUnchanged": "Leave consent unchanged"
     },
     "ops": {
       "title": "Operations console",
@@ -55570,5 +55614,20 @@
     "openFullPage": "Open full page",
     "loading": "Opening policy…",
     "loadError": "This policy could not open here. Use Open full page to read it."
+  },
+  "notificationPanel": {
+    "title": "Notifications",
+    "bellLabelUnread": "Notifications, {{count}} unread",
+    "unreadCount": "{{count}} unread",
+    "markAllRead": "Mark all read",
+    "close": "Close notifications",
+    "loading": "Loading notifications...",
+    "emptyTitle": "You are all caught up",
+    "emptyBody": "New notifications will show up here.",
+    "unread": "Unread",
+    "markRead": "Mark as read",
+    "markReadLabel": "Mark as read: {{title}}",
+    "viewAll": "View all",
+    "preferences": "Notification settings"
   }
 }

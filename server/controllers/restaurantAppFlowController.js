@@ -2431,7 +2431,9 @@ exports.updatePublishing = async (req, res, next) => {
                     timezone = COALESCE($10, timezone),
                     phone = COALESCE($11, phone),
                     is_primary = COALESCE($12, is_primary),
-                    status = COALESCE($13, status),
+                    status = CASE WHEN $13::varchar = 'active' AND status <> 'active'
+                                   AND NOT EXISTS (SELECT 1 FROM restaurant_location_readiness lr WHERE lr.location_id = restaurant_locations.id AND lr.launched_at IS NOT NULL)
+                              THEN status ELSE COALESCE($13, status) END,
                     operating_hours = CASE WHEN $14::jsonb = '{}'::jsonb THEN operating_hours ELSE $14::jsonb END,
                     region_id = COALESCE($15, region_id),
                     updated_at = NOW()
@@ -2440,6 +2442,11 @@ exports.updatePublishing = async (req, res, next) => {
             [...locationValues, locationPatch.id]
           );
           if (!location) throw new AppError('Location not found', 404, 'location_not_found');
+          // NEW-1 review follow-up (D-2201): the UPDATE keeps a never-launched
+          // location paused; report the refusal instead of a silent no-op.
+          if (locationPatch.status === 'active' && location && location.status !== 'active') {
+            throw new AppError('Launch this location from the readiness checklist before activating it', 409, 'location_launch_required');
+          }
           primaryLocation = location || null;
         } else {
           if (existingPrimary) {
@@ -2456,7 +2463,9 @@ exports.updatePublishing = async (req, res, next) => {
                       timezone = COALESCE($10, timezone),
                       phone = COALESCE($11, phone),
                       is_primary = COALESCE($12, is_primary),
-                      status = COALESCE($13, status),
+                      status = CASE WHEN $13::varchar = 'active' AND status <> 'active'
+                                   AND NOT EXISTS (SELECT 1 FROM restaurant_location_readiness lr WHERE lr.location_id = restaurant_locations.id AND lr.launched_at IS NOT NULL)
+                              THEN status ELSE COALESCE($13, status) END,
                       operating_hours = CASE WHEN $14::jsonb = '{}'::jsonb THEN operating_hours ELSE $14::jsonb END,
                       region_id = COALESCE($15, region_id),
                       updated_at = NOW()
@@ -2464,13 +2473,18 @@ exports.updatePublishing = async (req, res, next) => {
                 RETURNING *`,
               [...locationValues, existingPrimary.id]
             );
+            // NEW-1 review follow-up (D-2201): the UPDATE keeps a never-launched
+            // location paused; report the refusal instead of a silent no-op.
+            if (locationPatch.status === 'active' && location && location.status !== 'active') {
+              throw new AppError('Launch this location from the readiness checklist before activating it', 409, 'location_launch_required');
+            }
             primaryLocation = location || null;
           } else {
             const { rows: [location] } = await client.query(
               `INSERT INTO restaurant_locations
                  (restaurant_id, name, address_street, address_city, address_state, address_zip,
                  address_country, latitude, longitude, timezone, phone, is_primary, status, operating_hours, region_id)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,COALESCE($13,'active'),$14,$15)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'paused',$14,$15)
                RETURNING *`,
               locationValues
             );
@@ -2761,7 +2775,10 @@ exports.createRestaurantLocation = async (req, res, next) => {
           location.timezone || restaurant.timezone || 'UTC',
           location.phone,
           isPrimary,
-          location.status || 'active',
+          // NEW-1 (D-2201): a new location is born paused, whatever status
+          // the request asks for. It becomes active only through the
+          // readiness-gated launch. Existing locations are not changed.
+          'paused',
           JSON.stringify(location.operatingHours || {}),
           region.id,
           location.storeCode || null,
@@ -2894,6 +2911,19 @@ exports.updateRestaurantLocation = async (req, res, next) => {
           [restaurantId, normalized.regionId]
         );
         if (!region) throw new AppError('Region not found', 404, 'region_not_found');
+      }
+      // NEW-1 (D-2201): a location that is not active and has never
+      // launched cannot be switched to active here; launch checks
+      // readiness first. Locations already active, and paused locations
+      // that launched before, keep their existing status changes.
+      if (normalized.status === 'active' && existing.status !== 'active') {
+        const { rows: [launched] } = await client.query(
+          `SELECT launched_at FROM restaurant_location_readiness WHERE location_id = $1`,
+          [locationId]
+        );
+        if (!launched || !launched.launched_at) {
+          throw new AppError('Launch this location from the readiness checklist before activating it', 409, 'location_launch_required');
+        }
       }
       if (existing.is_primary && hasPrimary && isPrimary === false) {
         throw new AppError('Promote another location before demoting the primary location', 409, 'primary_location_required');
@@ -6025,8 +6055,13 @@ exports.recordPosPayment = async (req, res, next) => {
     if (!['recorded', 'captured'].includes(status)) {
       throw new AppError('Manual payments can only be recorded as settled', 409, 'invalid_manual_payment_status');
     }
-    const amountCents = parseCents(req.body.amountCents ?? req.body.amount_cents, 'amountCents');
-    if (amountCents < 1) {
+    // Review follow-up (D-2200): a blank refund amount means the full
+    // remaining paid balance, as the refund modal says. It is resolved
+    // from the ledger under the order lock below.
+    const refundBlankAmount = paymentType === 'refund'
+      && [req.body.amountCents, req.body.amount_cents].every((v) => v === undefined || v === null || v === '');
+    let amountCents = parseCents(req.body.amountCents ?? req.body.amount_cents, 'amountCents');
+    if (amountCents < 1 && !refundBlankAmount) {
       throw new AppError('Validation failed', 400, 'validation_failed', { amountCents: 'Must be greater than zero' });
     }
     const shiftId = parsePositiveInt(req.body.shiftId || req.body.shift_id);
@@ -6088,6 +6123,8 @@ exports.recordPosPayment = async (req, res, next) => {
         [orderId, restaurantId, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
       );
       if (!order) throw new AppError('Order not found', 404, 'order_not_found');
+      // A blank refund replays the amount its first attempt recorded.
+      let blankReplayCents = null;
       if (paymentType === 'refund' && idempotencyKey) {
         const { rows: replayedRefunds } = await client.query(
           `SELECT *
@@ -6100,11 +6137,14 @@ exports.recordPosPayment = async (req, res, next) => {
           [restaurantId, orderId, idempotencyKey]
         );
         if (replayedRefunds.length) {
+          if (refundBlankAmount) {
+            blankReplayCents = replayedRefunds.reduce((sum, payment) => sum + Number(payment.amount_cents || 0), 0);
+          }
           const replayedAmountCents = replayedRefunds.reduce(
             (sum, payment) => sum + Number(payment.amount_cents || 0),
             0
           );
-          if (replayedAmountCents !== amountCents) {
+          if (replayedAmountCents !== amountCents && !(refundBlankAmount && blankReplayCents != null)) {
             throw new AppError(
               'Idempotency-Key was already used for a different refund request',
               409,
@@ -6184,6 +6224,12 @@ exports.recordPosPayment = async (req, res, next) => {
       const availableCents = paymentType === 'refund'
         ? netPaidCents
         : Math.max(0, Number(order.total_cents || 0) - netPaidCents - Number(ledger.reserved_cents || 0));
+      if (refundBlankAmount) {
+        amountCents = blankReplayCents != null ? blankReplayCents : netPaidCents;
+        if (amountCents < 1) {
+          throw new AppError('Nothing is left to refund on this order', 409, 'refund_exceeds_payment', { availableCents });
+        }
+      }
       if (amountCents > availableCents) {
         throw new AppError(
           paymentType === 'refund' ? 'Refund exceeds the paid balance' : 'Payment exceeds the remaining ticket balance',

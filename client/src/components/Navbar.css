@@ -633,3 +633,12 @@
 @media (max-width: 1599px) {
   .ox-nav-desktop .ox-nav-guest-secondary { display: none !important; }
 }
+
+/* Guest mobile bottom bar v2 (item 30, D-2199): same format as the
+   persona mobile bar. The secondary Sign in stays visible on narrow
+   screens, unlike the signed-in secondary persona button. */
+@media (max-width: 1023px) {
+  .ox-guest-mobile-bar .ox-guest-mobile-secondary { display: inline-flex; }
+  /* Wordmark beside the logo for guests on mobile. */
+  .ox-navbar[data-guest='true'] .ox-nav-brand-name { display: inline; }
+}
