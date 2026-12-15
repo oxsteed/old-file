@@ -53273,7 +53273,8 @@
       "acknowledgeLostKeys": "Konfime kle ki pèdi yo",
       "acknowledgeLostKeysConfirm": "Gen kle ki pèdi oswa kle komen bilding nan ki poko retounen. Make kle yo kòm retounen kanmenm?",
       "lostKeysAcknowledged": "Kle ki pèdi yo konfime",
-      "quotesHiddenNoFinance": "Devi yo kache paske ou pa gen aksè ak finans."
+      "quotesHiddenNoFinance": "Devi yo kache paske ou pa gen aksè ak finans.",
+      "entryConsentUnchanged": "Pa chanje konsantman an"
     },
     "ops": {
       "title": "Konsòl operasyon",

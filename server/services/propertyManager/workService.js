@@ -437,6 +437,10 @@ async function saveEntry(businessId, requestId, user, role, body) {
         if (list.length) cap = list.reduce((m, w) => (new Date(w.end) > new Date(m) ? w.end : m), list[0].end);
       }
       if (cap && new Date(expires) > new Date(cap)) fail(409, 'instructions_expiry_after_window');
+      // Review follow-up (D-2193): with no offered or selected window
+      // there is nothing to cap against, so an explicit expiry is
+      // refused until a window exists.
+      if (!cap) fail(409, 'instructions_expiry_needs_window');
     }
     const { rows: [e] } = await db.query(`INSERT INTO property_entry_records(business_id, request_id, consent, consent_method, consent_given_by, consent_recorded_by, consent_recorded_at, offered_windows, instructions, instructions_expire_at)
       VALUES($1,$2,$3::varchar,$4,$5,CASE WHEN $3::varchar IS NOT NULL THEN $6::uuid END,CASE WHEN $3::varchar IS NOT NULL THEN NOW() END,COALESCE($7::jsonb,'[]'::jsonb),$8,$9)

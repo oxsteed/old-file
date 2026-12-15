@@ -53273,7 +53273,8 @@
       "acknowledgeLostKeys": "Confirmar llaves perdidas",
       "acknowledgeLostKeysConfirm": "Algunas llaves están perdidas o hay llaves comunes del edificio sin devolver. ¿Marcar las llaves como devueltas de todos modos?",
       "lostKeysAcknowledged": "Llaves perdidas confirmadas",
-      "quotesHiddenNoFinance": "Las cotizaciones están ocultas porque no tienes acceso a las finanzas."
+      "quotesHiddenNoFinance": "Las cotizaciones están ocultas porque no tienes acceso a las finanzas.",
+      "entryConsentUnchanged": "No cambiar el consentimiento"
     },
     "ops": {
       "title": "Consola de operaciones",

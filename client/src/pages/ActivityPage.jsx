@@ -431,8 +431,8 @@ export default function ActivityPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     unreadCount: bellUnread,
-    markAsRead: markNotificationRead,
-    markAllAsRead: markAllNotificationsRead,
+    markAsReadOrThrow: markNotificationRead,
+    markAllAsReadOrThrow: markAllNotificationsRead,
     refresh: refreshNotifications,
   } = useNotifications();
 
@@ -529,14 +529,35 @@ export default function ActivityPage() {
 
   // Live badge sync (D-2197): the notifications store refreshes on
   // socket notification:new. When its unread count changes while this
-  // page is open, reload the first page so read state stays in step
-  // with the bell badge and panel.
+  // page is open, read state stays in step with the bell badge.
+  // Review follow-up: later pages the user loaded are kept. The first
+  // page is re-read and merged into the loaded list instead of
+  // replacing it, so an own mark-read no longer collapses the feed to
+  // page 1. If the re-read fails, the feed is reloaded from the server
+  // so Activity and the badge reconcile.
   const lastBellUnread = useRef(bellUnread);
+  const syncLoadedPages = useCallback(async () => {
+    const seq = requestSeq.current;
+    try {
+      const { data } = await api.get('/main-app/activity', { params: feedParams(null) });
+      if (seq !== requestSeq.current) return;
+      const fresh = Array.isArray(data?.events) ? data.events : [];
+      const freshById = new Map(fresh.map((e) => [e.id, e]));
+      setEvents((prev) => {
+        const known = new Set(prev.map((e) => e.id));
+        const added = fresh.filter((e) => !known.has(e.id));
+        const merged = prev.map((e) => (freshById.has(e.id) ? { ...e, ...freshById.get(e.id) } : e));
+        return [...added, ...merged];
+      });
+    } catch {
+      if (seq === requestSeq.current) loadActivity({ silent: true });
+    }
+  }, [feedParams, loadActivity]);
   useEffect(() => {
     if (lastBellUnread.current === bellUnread) return;
     lastBellUnread.current = bellUnread;
-    loadActivity({ silent: true });
-  }, [bellUnread, loadActivity]);
+    syncLoadedPages();
+  }, [bellUnread, syncLoadedPages]);
 
   const handleMarkRead = useCallback(async (event) => {
     if (event.source !== 'notification') return;
@@ -545,6 +566,7 @@ export default function ActivityPage() {
       await markNotificationRead(event.sourceId);
     } catch {
       setEvents((prev) => prev.map((e) => (e.id === event.id ? { ...e, isUnread: true } : e)));
+      refreshNotifications?.();
     }
   }, [markNotificationRead]);
 
@@ -556,6 +578,7 @@ export default function ActivityPage() {
       await refreshNotifications?.();
     } catch {
       setEvents(before);
+      refreshNotifications?.();
     }
   }, [events, markAllNotificationsRead, refreshNotifications]);
 

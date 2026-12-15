@@ -2,7 +2,7 @@
 // (units, areas, assignments, requests, incidents, keys, transfer), access
 // review, upkeep, vendors, and work orders. Server enforces every
 // permission; the panel only renders what the API returns.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useBizG56, moneyFmt } from './useBizG56';
 import api from '../../../api/axios';
 import './g56.css';
@@ -596,7 +596,7 @@ function RequestDetail({ base, requestId, onClose }) {
   const [quoteForm, setQuoteForm] = useState({ vendor_id: '', amount: '', scope: '', available_on: '' });
   const [woForm, setWoForm] = useState({ vendor_id: '', quote_id: '', nte: '', scope: '' });
   const [approvalForm, setApprovalForm] = useState({ amount: '', note: '' });
-  const [entryForm, setEntryForm] = useState({ consent: 'granted', method: 'portal', start: '', end: '', instructions: '', instructionsExpireAt: '' });
+  const [entryForm, setEntryForm] = useState({ consent: '', method: 'portal', start: '', end: '', instructions: '', instructionsExpireAt: '' });
   // G7R-A5 (D-2194): quotes are finance-gated, but duplicates, entry and
   // occupant notices are not. A staff member or finance-denied manager
   // whose quotes read is refused still gets the rest of the detail; only
@@ -647,7 +647,10 @@ function RequestDetail({ base, requestId, onClose }) {
       ? [{ start: new Date(entryForm.start).toISOString(), end: new Date(entryForm.end).toISOString() }] : null;
     // Batch H: the entry route is PUT, not POST (server/routes/propertyManager.js).
     await e.send('put', `${base}/requests/${requestId}/entry`, {
-      consent: entryForm.consent, consent_method: entryForm.method,
+      // Review follow-up (D-2193): consent is sent only when chosen, so
+      // staff and unit contacts can save windows and instructions
+      // without a consent change (which stays manager-only, F-A10).
+      ...(entryForm.consent ? { consent: entryForm.consent, consent_method: entryForm.method } : {}),
       ...(windows ? { offered_windows: windows } : {}), instructions: entryForm.instructions.trim() || undefined,
       instructions_expire_at: entryForm.instructionsExpireAt ? new Date(entryForm.instructionsExpireAt).toISOString() : undefined,
     });
@@ -721,7 +724,7 @@ function RequestDetail({ base, requestId, onClose }) {
         </p>
       )}
       <form onSubmit={saveEntry} className="g56-row" data-track="ui.e96cf59a5b.28">
-        <label>{q.tr('entry')}<select value={entryForm.consent} onChange={(ev) => setEntryForm({ ...entryForm, consent: ev.target.value })}><option value="granted">granted</option><option value="denied">denied</option></select></label>
+        <label>{q.tr('entry')}<select value={entryForm.consent} onChange={(ev) => setEntryForm({ ...entryForm, consent: ev.target.value })}><option value="">{q.tr('entryConsentUnchanged')}</option><option value="granted">granted</option><option value="denied">denied</option></select></label>
         <label>{q.tr('windowStart')}<input type="datetime-local" value={entryForm.start} onChange={(ev) => setEntryForm({ ...entryForm, start: ev.target.value })} /></label>
         <label>{q.tr('windowEnd')}<input type="datetime-local" value={entryForm.end} onChange={(ev) => setEntryForm({ ...entryForm, end: ev.target.value })} /></label>
         <label>{q.tr('entryInstructions')}<input value={entryForm.instructions} maxLength={2000} onChange={(ev) => setEntryForm({ ...entryForm, instructions: ev.target.value })} /></label>
@@ -742,6 +745,8 @@ function IncidentsSection({ base, propertyId, p }) {
   const c = useBizG56(caseId ? `${base}/incidents/${caseId}/case` : null, 'properties');
   // B-13 (D-2188): owner summary draft for the open case folder.
   const [summaryDraft, setSummaryDraft] = useState(null);
+  // Review follow-up (D-2188): a draft belongs to one incident only.
+  useEffect(() => { setSummaryDraft(null); }, [caseId]);
   const create = async (ev) => {
     ev.preventDefault();
     if (!form.title.trim()) return;
@@ -830,7 +835,7 @@ function IncidentsSection({ base, propertyId, p }) {
             <label htmlFor="g56-owner-summary-text">{c.tr('ownerSummary')}</label>
             <textarea id="g56-owner-summary-text" rows={3} maxLength={4000} value={summaryDraft ?? (c.data.incident.owner_summary || '')} onChange={(ev) => setSummaryDraft(ev.target.value)} />
             <div className="g56-row">
-              <button type="button" disabled={c.busy || !(summaryDraft ?? c.data.incident.owner_summary ?? '').trim()} onClick={async () => { const out = await c.send('patch', `${base}/incidents/${caseId}`, { owner_summary: (summaryDraft ?? '').trim() }); if (out) { setSummaryDraft(null); i.refresh(); } }} data-track="ui.e96cf59a5b.90">{c.tr('saveOwnerSummary')}</button>
+              <button type="button" disabled={c.busy || !(summaryDraft ?? c.data.incident.owner_summary ?? '').trim()} onClick={async () => { const out = await c.send('patch', `${base}/incidents/${caseId}`, { owner_summary: (summaryDraft ?? c.data.incident.owner_summary ?? '').trim() }); if (out) { setSummaryDraft(null); i.refresh(); } }} data-track="ui.e96cf59a5b.90">{c.tr('saveOwnerSummary')}</button>
               <button type="button" disabled={c.busy || !(c.data.incident.owner_summary || '').trim()} onClick={async () => { const out = await c.send('post', `${base}/incidents/${caseId}/share`, {}); if (out) i.refresh(); }} data-track="ui.e96cf59a5b.91">{c.tr('shareWithOwner')}</button>
               {c.data.incident.owner_shared_at && <span className="g56-muted">{c.tr('sharedAt')}: {c.time(c.data.incident.owner_shared_at)}</span>}
             </div>

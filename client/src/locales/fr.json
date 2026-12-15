@@ -53273,7 +53273,8 @@
       "acknowledgeLostKeys": "Confirmer les clés perdues",
       "acknowledgeLostKeysConfirm": "Certaines clés sont perdues ou des clés communes du bâtiment sont encore sorties. Marquer quand même les clés comme rendues ?",
       "lostKeysAcknowledged": "Clés perdues confirmées",
-      "quotesHiddenNoFinance": "Les devis sont masqués car vous n’avez pas accès aux finances."
+      "quotesHiddenNoFinance": "Les devis sont masqués car vous n’avez pas accès aux finances.",
+      "entryConsentUnchanged": "Ne pas modifier le consentement"
     },
     "ops": {
       "title": "Console des opérations",

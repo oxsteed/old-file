@@ -53273,7 +53273,8 @@
       "acknowledgeLostKeys": "Acknowledge lost keys",
       "acknowledgeLostKeysConfirm": "Some keys are lost or are shared building keys still out. Mark keys returned anyway?",
       "lostKeysAcknowledged": "Lost keys acknowledged",
-      "quotesHiddenNoFinance": "Quotes are hidden because you do not have finance access."
+      "quotesHiddenNoFinance": "Quotes are hidden because you do not have finance access.",
+      "entryConsentUnchanged": "Leave consent unchanged"
     },
     "ops": {
       "title": "Operations console",

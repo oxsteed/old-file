@@ -161,5 +161,9 @@ export default function useNotifications(scope = null) {
   if (scope === 'media') {
     return { ...state, notifications: state.mediaNotifications, unreadCount: state.mediaUnreadCount, loading: state.mediaLoading, refresh: store.refreshMedia, markAsRead: safe(store.markAsRead), markAllAsRead: safe(() => store.markAllAsRead(scope)), deleteNotification: safe(store.deleteNotification) };
   }
-  return { ...state, refresh: store.refresh, markAsRead: safe(store.markAsRead), markAllAsRead: safe(() => store.markAllAsRead(null)), deleteNotification: safe(store.deleteNotification) };
+  // Review follow-up (D-2197): the safe wrappers swallow failures, which
+  // left Activity's rollback dead. Expose the throwing versions too so a
+  // caller that shows optimistic state can roll it back.
+  return { ...state, refresh: store.refresh, markAsRead: safe(store.markAsRead), markAllAsRead: safe(() => store.markAllAsRead(null)), deleteNotification: safe(store.deleteNotification),
+    markAsReadOrThrow: store.markAsRead, markAllAsReadOrThrow: () => store.markAllAsRead(null) };
 }
