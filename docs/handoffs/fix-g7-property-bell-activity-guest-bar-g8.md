@@ -58,3 +58,11 @@ Quality and long-term stability over speed.
 
 Tests added: restaurantLocationLaunchGate.db.test.js, restaurantPublishingLaunchGuard.test.js, guestInquiryHelperParty.db.test.js, maintenanceAudienceReviewFixes.test.js, microsecond cursor test in activityPagedFeed.db.test.js.
 Decisions: D-2181, D-2183, D-2187, D-2188, D-2190, D-2192, D-2193, D-2195, D-2196, D-2197, D-2199, D-2200, D-2201 corrected with review follow-up notes. No new decisions.
+
+### CI follow-up
+
+- d9e99f130: CI failed all server shards and the unsharded PostgreSQL job. Causes: mine() parenthesis (batchJProperty 500), publishing pre-SELECT shifted mocked query order (restaurantAppFlow.test.js), and restaurant fixtures that relied on new locations being born active now hit the D-2201 launch gate (orders 409, publishing "no active stores", bootstrap "Store is unavailable", fixture UPDATE to active raised location_launch_required).
+- cb2cc9c39: gate folded into the two publishing UPDATE legs with a 409 after the UPDATE, mine() parenthesis fixed, launchFixtureStores helper (records a launch, then activates paused locations) added to operating-store fixtures. CI: server shards 1-4 pass; only restaurantDiscountDefinitions.db.test.js still failed (409 from the launch gate).
+- 02434247f: discount definitions fixture launches rest and rest2. Locally all unsharded CI PostgreSQL suites pass (inventory availability, thirty/fifty/hundred fixes, gift card, store isolation, service cycle, integration runtime, terminal offline leases, device status convergence, time clock, fair workweek, discount definitions, careers x3): 57/57 on the fifty-fix and gift-card suites, the rest passing.
+- Local gates on cb2cc9c39: build:ci, growth instrumentation, verify:i18n and migration-history all exit 0.
+- Test helper only; no product code changed after d9e99f130 except the guard placement and parenthesis fix in cb2cc9c39. The launch gate migration is unchanged and byte-stable.
