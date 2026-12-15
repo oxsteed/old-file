@@ -168,11 +168,24 @@ async function respondDelegation(businessId, userId, delegationId, body) {
     const status = { accept: 'accepted', decline: 'declined', cancel: 'cancelled' }[body.response];
     const { rows: [r] } = await db.query('UPDATE business_absence_delegations SET status=$2, responded_at=NOW(), moved_count=moved_count+$3, skipped_count=$4 WHERE id=$1 RETURNING *',
       [id, status, moved, conflicts.length]);
-    return { delegation: r, visits_moved: visits, visits_needing_manager: conflicts.map(c => c.id) };
+    return { delegation: r, visits_moved: visits, visits_needing_manager: conflicts.map(c => c.id),
+      // G6R-B3: skipped visits are named with their reason so both
+      // parties see what did not move and why, not just a count.
+      visits_needing_manager_detail: conflicts.map(c => ({
+        id: c.id, service_name: c.service_name || null, start_time: c.start_time || null,
+        customer_name: c.customer_name || null,
+        reason: c.reason === 'booking_payee' ? 'booking_payee' : 'conflict',
+        booking_id: c.booking_id || null,
+      })) };
   }, 'business_delegation_respond');
   const d = out.delegation;
   if (body.response !== 'cancel') await notify(d.user_id, 'business_delegation_answered', { businessId }, `deleg-ans:${d.id}`, myWorkUrl(businessId));
-  if (out.visits_needing_manager.length) await notify(await routeTarget(pool, businessId, d.user_id), 'business_delegation_visits', { businessId, count: out.visits_needing_manager.length }, `deleg-visits:${d.id}`, `/business/${businessId}/workspace/owner-console`);
+  if (out.visits_needing_manager.length) {
+    await notify(await routeTarget(pool, businessId, d.user_id), 'business_delegation_visits', { businessId, count: out.visits_needing_manager.length }, `deleg-visits:${d.id}`, `/business/${businessId}/workspace/owner-console`);
+    // G6R-B3: the absent member and the delegate are told too.
+    await notify(d.user_id, 'business_delegation_visits', { businessId, count: out.visits_needing_manager.length }, `deleg-visits-user:${d.id}`, myWorkUrl(businessId));
+    await notify(d.delegate_id, 'business_delegation_visits', { businessId, count: out.visits_needing_manager.length }, `deleg-visits-delegate:${d.id}`, myWorkUrl(businessId));
+  }
   return out;
 }
 

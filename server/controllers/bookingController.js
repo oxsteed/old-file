@@ -1608,6 +1608,15 @@ exports.transferBookingRequest = async (req, res) => {
       if (qualified === false) {
         await logBookingAudit(bookingId, 'transfer_override_unqualified', actorId, 'manager', 'accepted', 'accepted');
       }
+      // G6R-N5: transfer checks approved time off like dispatch does;
+      // an explicit override is recorded, never silent.
+      const transferFit = await bookingLifecycle.bookingTimeOffFit(pool, booking, newHelperId);
+      if (transferFit?.time_off && req.body?.override_time_off !== true) {
+        return sendError(res, 409, 'New provider is on approved time off for this booking', 'on_time_off');
+      }
+      if (transferFit?.time_off) {
+        await logBookingAudit(bookingId, 'transfer_override_time_off', actorId, 'manager', 'accepted', 'accepted');
+      }
     } else {
       const access = require('../services/access/accessService');
       const flags = require('../services/access/flags');
@@ -1686,6 +1695,19 @@ exports.transferBookingRequest = async (req, res) => {
             [visit.id, visit.business_id, visit.staff_id, newHelperId, actorId]
           );
         }
+      }
+      // G6R-N2 (D-2180): a converted job's assignee is its payee, so
+      // it moves with the booking in the same transaction while the
+      // job is still open and undisputed. A completed or disputed
+      // job keeps its assignee: that payee already earned or is being
+      // adjudicated, and moving it would rewrite who gets paid.
+      if (booking.converted_to_job_id) {
+        await client.query(
+          `UPDATE jobs SET assigned_helper_id = $2, version = version + 1, updated_at = NOW()
+            WHERE id = $1 AND status IN ('accepted', 'in_progress')
+              AND COALESCE(dispute_status, '') NOT IN ('open', 'under_review')`,
+          [booking.converted_to_job_id, newHelperId]
+        );
       }
       // The two-party thread moves to the new provider.
       if (booking.conversation_id) {
@@ -1846,6 +1868,21 @@ exports.dispatchBookingRequest = async (req, res) => {
     if (fit?.time_off && !overrideTimeOff) {
       return sendError(res, 409, 'Member is on approved time off for this booking', 'on_time_off');
     }
+    // G6R-N5: dispatch checks the member's calendar conflict with the
+    // same slot guard accept uses; an explicit override is recorded.
+    const overrideConflict = req.body?.override_conflict === true;
+    const slotCheck = await bookingLifecycle.validateBookingSlot({
+      helperId: memberId,
+      businessId: booking.business_id,
+      date: booking.requested_date,
+      start: booking.requested_start_time,
+      end: booking.requested_end_time,
+      requestOnly: booking.availability_mode === 'request_only',
+      excludeAppointmentId: booking.business_appointment_id || booking.appointment_id || null,
+    }).catch(() => ({ ok: true }));
+    if (slotCheck.ok === false && slotCheck.code === 'slot_conflict' && !overrideConflict) {
+      return sendError(res, 409, 'Member already has work overlapping this booking', 'schedule_conflict');
+    }
 
     const updatedResult = await withTransaction(pool, async (client) => {
       const updated = await client.query(
@@ -1874,6 +1911,9 @@ exports.dispatchBookingRequest = async (req, res) => {
     await logBookingAudit(bookingId, 'dispatched', actorId, 'helper', 'pending', 'pending');
     if (overrideTimeOff && fit?.time_off) {
       await logBookingAudit(bookingId, 'dispatch_time_off_override', actorId, 'helper', 'pending', 'pending');
+    }
+    if (overrideConflict && slotCheck.ok === false && slotCheck.code === 'slot_conflict') {
+      await logBookingAudit(bookingId, 'dispatch_conflict_override', actorId, 'helper', 'pending', 'pending');
     }
     try {
       broadcastToUser(memberId, 'booking:updated', { bookingId: booking.id, status: 'pending' });

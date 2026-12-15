@@ -27,6 +27,7 @@ const {
   assertBusinessAccess,
 } = require('./chatThreadAccess');
 const permissionsService = require('./permissionsService');
+const memberScope = require('./businessMemberScope');
 
 const INBOX_STATUSES = ['pending', 'counter_proposed'];
 // Expired requests are never actionable: the read-side expiry (expireIfStale)
@@ -389,20 +390,15 @@ async function isBookingManagerForBooking(userId, booking) {
     return false;
   }
 }
-async function resolveProviderBusinessIds(userId) {
-  if (!userId) return [];
-  const { rows } = await pool
-    .query(
-      `SELECT id FROM businesses WHERE user_id = $1 AND is_active = TRUE
-       UNION
-       SELECT bm.business_id AS id
-         FROM business_members bm
-         JOIN businesses b ON b.id = bm.business_id AND b.is_active = TRUE
-        WHERE bm.member_id = $1 AND bm.status = 'active'`,
-      [userId],
-    )
-    .catch(() => ({ rows: [] }));
-  return rows.map((r) => r.id).filter(Boolean);
+async function resolveProviderBusinessIds(userId, knownScopes = null) {
+  // G6R-N1 (D-2179): only full booking scope (owner, manager,
+  // bookings.manage, jobs.view_all) lists a business's whole inbox.
+  // Other members see only rows assigned to them (helper_id), and an
+  // expired membership (either expiry column) lists nothing.
+  const scopes = knownScopes || await memberScope.resolveMemberScopes(userId);
+  return [...scopes.values()]
+    .filter((scope) => memberScope.hasBookingFullScope(scope))
+    .map((scope) => scope.businessId);
 }
 
 /**
@@ -421,7 +417,8 @@ async function listIncomingForProvider(providerUserId, { status, statuses } = {}
     statusList = [...INBOX_STATUSES];
   }
 
-  const businessIds = await resolveProviderBusinessIds(providerUserId);
+  const memberScopes = await memberScope.resolveMemberScopes(providerUserId);
+  const businessIds = await resolveProviderBusinessIds(providerUserId, memberScopes);
   const params = [providerUserId, businessIds];
   let statusClause = '';
   if (statusList) {
@@ -465,12 +462,27 @@ async function listIncomingForProvider(providerUserId, { status, statuses } = {}
 
   const out = [];
   for (const row of rows) {
+    // G6R-N1: an expired or removed member keeps no business inbox,
+    // even for rows still naming them as helper.
+    if (row.business_id != null && !memberScopes.has(Number(row.business_id))) continue;
     const maybeExpired = await expireIfStale(row);
     // After expire, re-check against requested status list
     if (statusList && !statusList.includes(toChatStatus(maybeExpired.status))) {
       continue;
     }
     const mapped = toCalendarBooking({ ...row, ...maybeExpired });
+    // G6R-N1: the public status token is the site-contact credential;
+    // no provider inbox row carries it. Phones ride only on full-scope
+    // business rows (or the helper's own non-business bookings); an
+    // assigned member without bookings.manage/jobs.view_all gets the
+    // visit without customer, recipient, or site-contact phones.
+    mapped.statusToken = null;
+    const fullScopeBusiness = mapped.businessId != null
+      && businessIds.map(String).includes(String(mapped.businessId));
+    if (mapped.businessId != null && !fullScopeBusiness) {
+      mapped.recipientPhone = null;
+      mapped.siteContactPhone = null;
+    }
     // G5-39: surface the pre-accept conflict before the member retries a
     // doomed accept. Only pending rows can still be accepted; accepted rows
     // already hold their appointment, so they are never flagged. The check
@@ -910,14 +922,32 @@ async function resolveBusinessService(booking, db, { forUpdate = false } = {}) {
  */
 async function confirmOrCreateBusinessAppointment(booking, helperId, { db = pool, service: resolvedService = null } = {}) {
   if (booking.business_appointment_id) {
-    const { rows } = await db.query(
-      `UPDATE business_appointments
-          SET status = 'confirmed', updated_at = NOW()
-        WHERE id = $1 AND business_id = $2 AND status IN ('pending', 'confirmed')
-        RETURNING *`,
+    // G6R-N2 (D-2180): reusing the linked visit on accept aligns its
+    // staff with the booking provider (helperId). A visit left
+    // unassigned by a dispatch return, or still naming someone else,
+    // must not stay split from the payee once the booking is accepted.
+    const { rows: before } = await db.query(
+      'SELECT staff_id FROM business_appointments WHERE id = $1 AND business_id = $2',
       [booking.business_appointment_id, booking.business_id],
     );
-    return rows[0] || null;
+    const { rows } = await db.query(
+      `UPDATE business_appointments
+          SET status = 'confirmed', staff_id = $3,
+              dispatch_status = 'confirmed', dispatch_responded_at = NOW(),
+              updated_at = NOW()
+        WHERE id = $1 AND business_id = $2 AND status IN ('pending', 'confirmed')
+        RETURNING *`,
+      [booking.business_appointment_id, booking.business_id, helperId || null],
+    );
+    const appt = rows[0] || null;
+    if (appt && helperId && String(before[0]?.staff_id || '') !== String(helperId)) {
+      await db.query(
+        `INSERT INTO business_appointment_assignment_events(appointment_id,business_id,from_staff_id,to_staff_id,actor_id,source)
+         VALUES($1,$2,$3,$4,$4,'accept')`,
+        [appt.id, booking.business_id, before[0]?.staff_id || null, helperId],
+      ).catch(() => {});
+    }
+    return appt;
   }
 
   const slot = parseBookingSlot(booking);

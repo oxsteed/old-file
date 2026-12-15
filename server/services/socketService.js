@@ -15,6 +15,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const presence = require('./realtimePresence');
 const { CREDIT_BALANCE_EVENT, userRoom, jobRoom } = require('../realtime/socketEvents');
+const memberScope = require('./businessMemberScope');
 
 const onlineMap = new Map();
 
@@ -164,18 +165,29 @@ async function validateConversationAccess(conversationId, userId) {
   if (!conversationId || !userId) return false;
   try {
     const { rows } = await pool.query(
-      `SELECT 1 FROM conversations c
+      `SELECT c.business_id, c.helper_id FROM conversations c
        WHERE c.id = $1 AND (
          c.customer_id = $2
          OR c.helper_id = $2
          OR (c.business_id IS NOT NULL AND EXISTS(
-           SELECT 1 FROM business_members bm
-           WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
+           SELECT 1 FROM businesses b
+           WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
          ))
        )`,
       [conversationId, userId]
     );
-    return rows.length > 0;
+    if (rows.length > 0) return true;
+    // G6R-N1 (D-2179): realtime admission follows the same message
+    // scope as REST; membership alone (or an expired membership)
+    // joins no customer thread room.
+    const { rows: bizRows } = await pool.query(
+      'SELECT business_id, helper_id FROM conversations WHERE id = $1 AND business_id IS NOT NULL',
+      [conversationId]
+    );
+    if (!bizRows.length) return false;
+    return memberScope.canAccessBusinessThread(userId, bizRows[0].business_id, {
+      assignedHelperId: bizRows[0].helper_id, action: 'view',
+    });
   } catch (err) { logger.error('validateConversationAccess failed', { conversationId, userId, error: err.message }); return false; }
 }
 
@@ -217,7 +229,9 @@ async function listUserBusinessIds(userId) {
       `SELECT b.id FROM businesses b WHERE b.user_id = $1
        UNION
        SELECT bm.business_id AS id FROM business_members bm
-        WHERE bm.member_id = $1 AND bm.status = 'active'`,
+        WHERE bm.member_id = $1 AND bm.status = 'active'
+          AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+          AND (bm.expires_at IS NULL OR bm.expires_at > NOW())`,
       [userId]
     );
     return rows.map(r => r.id);
@@ -505,6 +519,8 @@ async function validateBusinessRoomAccess(businessId, userId) {
          OR EXISTS (
            SELECT 1 FROM business_members bm
            WHERE bm.business_id = b.id AND bm.member_id = $2 AND bm.status = 'active'
+             AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+             AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
          )
        )`,
       [businessId, userId]
