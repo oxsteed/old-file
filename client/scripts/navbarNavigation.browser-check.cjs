@@ -31,7 +31,9 @@ const projections = {
 const primaryLinks = ['/helpers', '/my-jobs', '/restaurants', '/messages', '/post-job'];
 // Item 24 desktop bar: four text links, then bell and messages icons.
 // The persona pair is nested, so it is not a direct child link.
-const desktopLinks = ['/helpers', '/jobs', '/restaurants', '/discover', '/dashboard', '/messages'];
+// D-2197: the bell is a button that opens the notifications panel, no
+// longer a link to /dashboard.
+const desktopLinks = ['/helpers', '/jobs', '/restaurants', '/discover', '/messages'];
 const scenarios = {
   none: { projection: projections.none, switcher: 0 },
   customer: { projection: projections.customer, switcher: 0 },
@@ -110,13 +112,14 @@ test('projection navbar renders responsive priorities, accessible disclosures an
       for (const width of [320, 390, 768, 1023, 1024, 1279, 1280, 1600]) {
         await page.setViewportSize({ width, height: 850 });
         const mobile = width < 1024;
-        const menu = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
+        const menu = page.locator('.ox-nav-mobile-controls > button[aria-controls][aria-expanded]');
         if (mobile) { await menu.click(); await waitExpanded(menu, 'true'); }
         const container = page.locator(mobile ? '.ox-nav-mobile-menu' : '.ox-nav-desktop');
         const accountTrigger = page.locator((mobile ? '.ox-nav-mobile-controls' : '.ox-nav-desktop') + ' .ox-nav-avatar-btn');
         const primary = container.locator(':scope > a');
         assert.deepEqual(await primary.evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))), mobile ? primaryLinks : desktopLinks, `${scenario} ${language} ${theme} ${width}`);
         assert.equal(await container.locator(':scope > a.ox-nav-primary').count(), mobile ? 1 : 0);
+        assert.equal(await page.locator((mobile ? '.ox-nav-mobile-controls' : '.ox-nav-desktop') + ' > button.ox-bell-button[aria-haspopup="dialog"]').count(), 1, `bell button ${scenario} ${width}`);
         assert.equal(await container.locator('.ox-nav-unread').first().textContent(), '2');
         if (!mobile) {
           // Compact tier hides the secondary persona button and the
@@ -176,7 +179,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     assert.equal(await page.locator('.ox-nav-desktop > a.ox-btn-primary').getAttribute('href'), '/join');
     assert.equal(await page.locator('.ox-nav-desktop > a[href="/logistics"]').count(), 0);
     await page.setViewportSize({ width: 390, height: 850 });
-    const guestMenu = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
+    const guestMenu = page.locator('.ox-nav-mobile-controls > button[aria-controls][aria-expanded]');
     await guestMenu.click(); await waitExpanded(guestMenu, 'true');
     assert.deepEqual(
       await page.locator('.ox-nav-mobile-menu > a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))),
@@ -231,7 +234,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await page.waitForFunction(() => !document.querySelector('.ox-nav-desktop > a[href="/messages"] .ox-nav-unread'));
     await page.evaluate(() => window.fixtureNavigate('/messages/guest/123'));
     await page.setViewportSize({ width: 390, height: 850 });
-    const messagesMenu = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
+    const messagesMenu = page.locator('.ox-nav-mobile-controls > button[aria-controls][aria-expanded]');
     await messagesMenu.click(); await waitExpanded(messagesMenu, 'true');
     assert.equal(await page.locator('.ox-nav-mobile-menu > a[href="/messages"]').getAttribute('aria-current'), 'page');
     await messagesMenu.click(); await waitExpanded(messagesMenu, 'false');
@@ -300,7 +303,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await scopedAccount.locator('.ox-biz-switcher--single').click();
     await page.waitForURL('**/business/2/workspace');
     await page.setViewportSize({ width: 390, height: 850 });
-    const mobileToggle = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
+    const mobileToggle = page.locator('.ox-nav-mobile-controls > button[aria-controls][aria-expanded]');
     await page.locator('.ox-nav-mobile-controls .ox-nav-avatar-btn').click();
     await page.locator('.ox-acct-panel--sheet').waitFor();
     // Mobile bottom sheet: full width, anchored to the bottom, drag handle.
@@ -346,7 +349,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     // secondary persona button hidden, account panel anchored narrow.
     await page.evaluate(projection => window.configure({ scenario: 'customer', projection, language: 'en', theme: 'light', userId: 8 }), projections.customer);
     await page.setViewportSize({ width: 1240, height: 850 });
-    const hamburger = page.locator('.ox-nav-mobile-controls > button[aria-expanded]');
+    const hamburger = page.locator('.ox-nav-mobile-controls > button[aria-controls][aria-expanded]');
     assert.equal(await page.locator('.ox-nav-mobile-controls').isVisible(), false, 'hamburger is mobile-only at 1240px');
     assert.equal(await page.locator('.ox-nav-desktop').isVisible(), true, 'desktop bar shows at 1240px');
     assert.equal(await page.locator('.ox-persona-actions .ox-persona-secondary').isVisible(), false, 'compact tier hides secondary');
