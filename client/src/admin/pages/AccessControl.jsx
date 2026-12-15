@@ -19,7 +19,7 @@ import {
   approveAccessChange, approveInviteRequest, cancelAccessChange, createFeatureInvites,
   denyInviteRequest, fetchAccessAudit, fetchAccessFeature, fetchAccessFeatures,
   fetchFeatureInvites, fetchFeatureLicenses, fetchIdentitySummary, fetchInviteRequests, markFeatureRequiresLicense, rejectAccessChange,
-  removeFeatureLicense, revokeFeatureGrant, revokeFeatureInvite, revokeInvestorInvitation, saveFeatureLicense,
+  createInvestorInvitation, removeFeatureLicense, revokeFeatureGrant, revokeFeatureInvite, revokeInvestorInvitation, saveFeatureLicense,
   setAccessLevel, setLegalHold, proposeLegalHoldClear, approveLegalHoldClear, rejectLegalHoldClear, cancelLegalHoldClear,
 } from '../../api/accessControl';
 import {
@@ -520,6 +520,10 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
   const [emails, setEmails] = useState('');
   const [days, setDays] = useState(14);
   const [codes, setCodes] = useState(null);
+  const [investorEmail, setInvestorEmail] = useState('');
+  const [investorLanguage, setInvestorLanguage] = useState(() => (['en', 'es', 'fr', 'ht', 'ar'].includes(String(language || '').split('-')[0]) ? String(language).split('-')[0] : 'en'));
+  const [investorDays, setInvestorDays] = useState(7);
+  const [investorSentTo, setInvestorSentTo] = useState('');
 
   const load = useCallback(async () => {
     const d = await fetchAccessFeature(featureKey).catch(() => null);
@@ -701,6 +705,62 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
                 ) : null}
               </div>
             </div>
+
+            {featureKey === 'invest' ? (
+              <div className={section}>
+                <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white"><Ticket className="h-4 w-4" aria-hidden="true" />{t(`${K}.investorInvite.title`)}</h3>
+                <p className={`mt-1 text-xs ${muted}`}>{t(`${K}.investorInvite.hint`)}</p>
+                <label className="mt-3 block text-[11px] font-semibold text-gray-700 dark:text-gray-300" htmlFor="ac-investor-email">
+                  {t(`${K}.investorInvite.email`)}
+                  <input
+                    id="ac-investor-email"
+                    type="email"
+                    dir="ltr"
+                    value={investorEmail}
+                    onChange={(e) => setInvestorEmail(e.target.value)}
+                    placeholder={t(`${K}.investorInvite.emailPlaceholder`)}
+                    className={`mt-1 ${input}`}
+                  />
+                </label>
+                <div className="mt-2 flex flex-wrap items-end gap-2">
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300" htmlFor="ac-investor-language">
+                    {t(`${K}.investorInvite.language`)}
+                    <select id="ac-investor-language" value={investorLanguage} onChange={(e) => setInvestorLanguage(e.target.value)} className={`mt-1 ${input} w-auto`}>
+                      <option value="en">English</option>
+                      <option value="es">Español</option>
+                      <option value="fr">Français</option>
+                      <option value="ht">Kreyòl</option>
+                      <option value="ar">العربية</option>
+                    </select>
+                  </label>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300" htmlFor="ac-investor-days">
+                    {t(`${K}.invites.days`)}
+                    <input id="ac-investor-days" type="number" min={1} max={90} value={investorDays} onChange={(e) => setInvestorDays(Number(e.target.value))} className={`mt-1 ${input} w-20`} />
+                  </label>
+                  <button
+                    type="button"
+                    className={btnSolid}
+                    disabled={!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(investorEmail.trim())}
+                    onClick={async () => {
+                      const email = investorEmail.trim().toLowerCase();
+                      const result = await run(() => createInvestorInvitation({
+                        email,
+                        language: investorLanguage,
+                        expiresAt: new Date(Date.now() + Math.max(1, investorDays || 7) * 24 * 60 * 60 * 1000).toISOString(),
+                      }), `${K}.investorInvite.sent`);
+                      if (result?.invitation) { setInvestorSentTo(email); setInvestorEmail(''); load(); }
+                    }}
+                  >
+                    {t(`${K}.investorInvite.send`)}
+                  </button>
+                </div>
+                {investorSentTo ? (
+                  <p className="mt-3 rounded-lg bg-orange-500/10 p-3 text-xs text-orange-900 dark:text-orange-200" role="status">
+                    {t(`${K}.investorInvite.sentTo`, { email: investorSentTo })}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className={section}>
               <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white"><Ticket className="h-4 w-4" aria-hidden="true" />{t(`${K}.invites.title`)}</h3>

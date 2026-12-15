@@ -14,11 +14,16 @@ activity.
 exists.** No lawyer has reviewed this product, this brief, or the
 settlement model described here. Legal approval must come from qualified
 counsel, not from this brief and not from the engineering team. Live
-investment activity (real Credit commitments, closing, proceeds release,
-and distributions) stays disabled behind `INVEST_COMMITMENTS_ENABLED`
-(default off) until counsel and the registered intermediary approve a
-pilot. That gate is a deliberate design decision, not a formality: no
-live commitment is possible while it is off, regardless of what the user
+investment activity (real Credit commitments, closing, proceeds
+release, and distributions) sits behind `INVEST_COMMITMENTS_ENABLED`,
+and that gate defaults ON since the founder's 2026-11-27/28
+default-ON order (decision D-752), which lifted the earlier
+default-off posture described in the first draft of this brief.
+Counsel should therefore read this brief on the basis that live
+commitments are enabled by default today, with no counsel clearance
+and no registered-intermediary approval on record, until the gate is
+turned off. The gate remains a working kill switch: no live
+commitment is possible while it is off, regardless of what the user
 interface shows.
 
 Companion documents: `docs/oxsteed-invest/SETTLEMENT_ASSUMPTIONS.md`
@@ -169,9 +174,10 @@ inside this build:
   and no fallback payment method.
 - If the regulated partner cannot support Credit-only settlement in
   the shape described in section 6, the build stops: the blocker is
-  documented, live commitments stay disabled, and no unauthorized
-  fallback is built. This is an explicit design rule, not an
-  engineering preference.
+  documented, live commitments are turned off, and no unauthorized
+  fallback is built. (They default on today under D-752, so this is
+  an action to take, not a state to preserve.) This is an explicit
+  design rule, not an engineering preference.
 - No investor fees are defined in this build. The commit review screen
   shows an empty fee itemization (`fees: []`, `feesTotalCents: 0`); no
   fee is invented. If an intermediary fee schedule is defined, it must
@@ -395,7 +401,8 @@ updates, amendments with notice and reconfirmation, documents,
 agreement versions), the Credit lot model and investment subledger,
 the `investor.*` authority matrix, closing and proceeds release under
 separate authorities, distributions credited as Credit, and
-complaint/support routes. Live activity stays disabled by design.
+complaint/support routes. Live activity is enabled by default
+(D-752); see the posture note at the top of this brief.
 
 Not built, or open, and therefore not to be assumed by counsel:
 

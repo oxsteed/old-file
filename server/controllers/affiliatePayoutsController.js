@@ -1677,7 +1677,8 @@ async function getSupplierOrderDetail(req, res) {
     if (!program) return sendError(res, 404, 'Program not found');
     const detail = await getSupplierOrderDetailFromDb(pool, program, orderId);
     if (!detail) return sendError(res, 404, 'Order not found');
-    res.json({ success: true, data: detail });
+    const { buyerId: _internalBuyerId, ...publicDetail } = detail;
+    res.json({ success: true, data: publicDetail });
   } catch (error) {
     logger.error('Error fetching supplier order', { error });
     sendError(res, 500, 'Failed to fetch supplier order');
@@ -2414,7 +2415,8 @@ async function getSupplierReturnDetail(req, res) {
     if (!program) return sendError(res, 404, 'Program not found');
     const detail = await getSupplierReturnDetailFromDb(pool, program, returnId);
     if (!detail) return sendError(res, 404, 'Return not found');
-    res.json({ success: true, data: detail });
+    const { buyerId: _internalBuyerId, ...publicDetail } = detail;
+    res.json({ success: true, data: publicDetail });
   } catch (error) {
     logger.error('Error fetching supplier return', { error });
     sendError(res, 500, 'Failed to fetch supplier return');
@@ -3040,7 +3042,19 @@ async function getAffiliateCommissions(req, res) {
 
     res.json({
       success: true,
-      data: commissions.rows
+      // AFF-01: legacy buyer-attributed rows are rebate history.
+      // They stay visible with the reason they are not payable as
+      // referrer commissions instead of reading as earnings.
+      data: commissions.rows.map((row) => ({
+        ...row,
+        attribution_kind: row.attribution_kind || null,
+        payable: row.attribution_kind !== 'legacy_buyer_rebate'
+          && ['pending', 'confirmed'].includes(row.status)
+          && row.payout_id == null,
+        not_payable_reason: row.attribution_kind === 'legacy_buyer_rebate'
+          ? 'legacy_buyer_rebate'
+          : null,
+      })),
     });
   } catch (error) {
     logger.error('Error fetching affiliate commissions', { error });
@@ -3171,6 +3185,26 @@ async function calculateAndCreatePayout(req, res, next) {
       // SUM was node-pg numeric-as-string, so the old `=== 0` guard never
       // fired ("0" is truthy) and processPayout 422d the payout into a
       // pending-forever stranding; coercing to Number in JS closes it.
+      // AFF-01: legacy buyer-attributed commissions are excluded
+      // before the fraud screen, so they are never fraud-blocked as
+      // self_purchase and never open a self fraud case. They are
+      // counted and explained instead: rebate history, not payable
+      // as referrer commissions. The appeal path is support.
+      const { rows: legacyRows } = await client.query(
+        `SELECT COUNT(*)::int AS n
+           FROM affiliate_commissions ac
+           JOIN affiliate_programs ap ON ap.id = ac.affiliate_program_id
+           JOIN marketplace_orders mo ON mo.id = ac.order_id
+          WHERE ac.affiliate_program_id = $1
+            AND ac.status IN ('pending', 'confirmed')
+            AND ac.payout_id IS NULL
+            AND ac.created_at >= $2 AND ac.created_at < $3
+            AND (ac.attribution_kind = 'legacy_buyer_rebate'
+                 OR ap.helper_id = mo.customer_id)`,
+        [programId, new Date(periodStart), new Date(periodEnd)]
+      );
+      const legacyRebateExcluded = Number(legacyRows[0]?.n || 0);
+
       const candidates = await client.query(
         `SELECT affiliate_commissions.id,
            affiliate_commissions.order_id,
@@ -3209,7 +3243,13 @@ async function calculateAndCreatePayout(req, res, next) {
          LEFT JOIN marketplace_order_items oi
            ON oi.order_id = affiliate_commissions.order_id
           AND oi.product_id = affiliate_commissions.product_id
+         JOIN affiliate_programs ap_claim
+           ON ap_claim.id = affiliate_commissions.affiliate_program_id
+         JOIN marketplace_orders mo_claim
+           ON mo_claim.id = affiliate_commissions.order_id
          WHERE affiliate_commissions.affiliate_program_id = $1
+         AND affiliate_commissions.attribution_kind IS DISTINCT FROM 'legacy_buyer_rebate'
+         AND ap_claim.helper_id <> mo_claim.customer_id
          AND affiliate_commissions.status IN ($2, 'confirmed') AND affiliate_commissions.payout_id IS NULL
          AND affiliate_commissions.created_at >= $3 AND affiliate_commissions.created_at < $4
          AND NOT EXISTS (
@@ -3253,7 +3293,7 @@ async function calculateAndCreatePayout(req, res, next) {
       // errors (null analysis) holds the row: unscreened money never
       // moves, and a later claim retries it. Non-critical flags claim
       // normally with the case already opened for review.
-      const fraudScreen = { blocked: [], held: [] };
+      const fraudScreen = { blocked: [], held: [], legacyRebateExcluded };
       const screenedClaimable = [];
       for (const row of claimable) {
         let analysis = null;
@@ -3280,7 +3320,29 @@ async function calculateAndCreatePayout(req, res, next) {
       const totalCommissionCents = screenedClaimable.reduce((sum, row) => sum + row.keptCents, 0);
 
       if (!screenedClaimable.length || totalCommissionCents === 0) {
-        throw new AppError('No commissions to payout for this period', 400, 'no_commissions');
+        // AFF-04: the counts ride the error so the client can explain
+        // exactly why nothing was payable, even though no payout row
+        // was created. Blocked rows can be appealed through support.
+        const code = legacyRebateExcluded > 0 && !claimable.length
+          ? 'legacy_rebate_not_payable'
+          : fraudScreen.blocked.length
+            ? 'commissions_blocked_fraud_screen'
+            : fraudScreen.held.length
+              ? 'commissions_held_for_review'
+              : 'no_commissions';
+        throw new AppError(
+          'No commissions to payout for this period',
+          400,
+          code,
+          {
+            fraudScreen: {
+              blocked: fraudScreen.blocked.length,
+              held: fraudScreen.held.length,
+              legacyRebateExcluded,
+            },
+            appealPath: '/support',
+          }
+        );
       }
 
       const payoutResult = await client.query(
@@ -3347,8 +3409,18 @@ async function calculateAndCreatePayout(req, res, next) {
       // G15-A8 (D-907): the claim reports what the fraud screen held
       // back, so the affiliate sees why a row is missing from the payout
       // instead of silently losing it.
-      ...(fraudScreen && (fraudScreen.blocked.length || fraudScreen.held.length)
-        ? { fraudScreen }
+      ...(fraudScreen
+        ? {
+            fraudScreen: {
+              ...fraudScreen,
+              counts: {
+                blocked: fraudScreen.blocked.length,
+                held: fraudScreen.held.length,
+                legacyRebateExcluded: fraudScreen.legacyRebateExcluded || 0,
+              },
+              appealPath: '/support',
+            },
+          }
         : {}),
     });
   } catch (error) {

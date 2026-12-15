@@ -1,6 +1,8 @@
 import { ShoppingCart, Lightbulb, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import '../styles/ProductCard.css';
+import { formatMoney } from '../shared/money.js';
+import { marketplaceCategoryLabel } from '../utils/marketplaceCategories';
 
 export default function ProductCard({
   product,
@@ -9,7 +11,7 @@ export default function ProductCard({
   onViewDetails,
   disabled,
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const rating = product.avg_rating ?? product.average_rating ?? product.rating ?? 0;
   const reviewCount = product.rating_count ?? product.review_count ?? 0;
@@ -70,7 +72,7 @@ export default function ProductCard({
       <div className="pcard-content">
         {/* Category */}
         {product.category && (
-          <p className="pcard-category">{product.category}</p>
+          <p className="pcard-category">{marketplaceCategoryLabel(t, product.category)}</p>
         )}
 
         {/* Name */}
@@ -97,11 +99,11 @@ export default function ProductCard({
         {/* Price */}
         <div className="pcard-price">
           <span className="pcard-price-current">
-            ${(product.price_cents / 100).toFixed(2)}
+            {formatMoney(product.price_cents, product.currency || 'USD', i18n.language)}
           </span>
           {savings && (
             <span className="pcard-price-original">
-              ${(product.original_price_cents / 100).toFixed(2)}
+              {formatMoney(product.original_price_cents, product.currency || 'USD', i18n.language)}
             </span>
           )}
         </div>

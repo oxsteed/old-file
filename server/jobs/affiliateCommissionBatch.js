@@ -122,16 +122,25 @@ async function runAffiliateCommissionBatch() {
         mo.created_at as order_date,
         mp.affiliate_url,
         mp.source as product_source,
-        al.id as affiliate_link_id,
+        -- AFF-03: the click log joins on the product (one
+        -- deterministic row), never on the non-unique affiliate URL,
+        -- which multiplied lines and conversions.
+        (SELECT al.id FROM affiliate_links_log al
+          WHERE al.product_id = oi.product_id
+          ORDER BY al.created_at ASC, al.id ASC LIMIT 1) as affiliate_link_id,
         ap.id as affiliate_program_id,
         ap.commission_rate
       FROM marketplace_order_items oi
       JOIN marketplace_orders mo ON oi.order_id = mo.id
       JOIN marketplace_products mp ON oi.product_id = mp.id
-      LEFT JOIN affiliate_links_log al ON mp.affiliate_url = al.affiliate_url
       JOIN affiliate_programs ap ON ap.id = oi.affiliate_program_id
       WHERE
         mo.status IN ('paid', 'processing', 'completed')
+        -- AFF-01 / G15-N1: buyer != partner at commission creation.
+        -- A line attributed to the buyer's own program is legacy
+        -- rebate history and never creates a payable commission.
+        AND oi.attribution_kind IS DISTINCT FROM 'legacy_buyer_rebate'
+        AND ap.helper_id <> mo.customer_id
         AND mo.completed_at IS NOT NULL
         AND mp.affiliate_url IS NOT NULL
         AND ap.status = 'active'
@@ -218,8 +227,8 @@ async function runAffiliateCommissionBatch() {
         if (row.affiliate_program_id) {
           const inserted = await pool.query(
             `INSERT INTO affiliate_commissions
-             (order_id, affiliate_program_id, product_id, commission_cents, commission_rate, product_sale_amount_cents, status)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             (order_id, affiliate_program_id, product_id, commission_cents, commission_rate, product_sale_amount_cents, status, attribution_kind)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'referrer')
              ON CONFLICT (order_id, product_id) WHERE status <> 'void' AND legacy_duplicate = FALSE DO NOTHING`,
             [
               row.order_id,
@@ -283,6 +292,7 @@ async function runAffiliateCommissionBatch() {
       `UPDATE affiliate_commissions
        SET status = 'confirmed', confirmed_at = CURRENT_TIMESTAMP
        WHERE status = 'pending'
+       AND attribution_kind IS DISTINCT FROM 'legacy_buyer_rebate'
        AND created_at < NOW() - INTERVAL '30 days'
        AND NOT EXISTS (
          SELECT 1 FROM affiliate_payouts ap

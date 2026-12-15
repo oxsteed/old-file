@@ -8,9 +8,22 @@ function fail(res, err) {
 }
 exports.create = async (req, res) => {
   try {
-    const invitation = await service.createInvitation({ email: req.body?.email, createdBy: req.user.id, expiresAt: req.body?.expiresAt });
+    const invitation = await service.createInvitation({
+      email: req.body?.email,
+      createdBy: req.user.id,
+      expiresAt: req.body?.expiresAt,
+      language: req.body?.language,
+    });
     return res.status(201).json({ invitation });
-  } catch (err) { return fail(res, err); }
+  } catch (err) {
+    // Admin-only route: validation and delivery errors are safe to
+    // surface so the Access Control send form can show what to fix
+    // (INV-05). The public verify/accept paths stay generic.
+    if (['validation_failed', 'invitation_delivery_failed'].includes(err?.code)) {
+      return res.status(Number(err.statusCode) || 400).json({ error: err.message, code: err.code });
+    }
+    return fail(res, err);
+  }
 };
 exports.revoke = async (req, res) => {
   try {
@@ -26,7 +39,7 @@ exports.revoke = async (req, res) => {
 };
 
 exports.verify = async (req, res) => {
-  try { return res.json(await service.verifyInvitation({ id: req.body?.id, email: req.body?.email, inviteCode: req.body?.inviteCode || req.body?.code })); }
+  try { return res.json(await service.verifyInvitation({ id: req.body?.id, email: req.body?.email, inviteCode: req.body?.inviteCode || req.body?.code, language: req.body?.language || req.headers?.['accept-language'] })); }
   catch (err) { return fail(res, err); }
 };
 

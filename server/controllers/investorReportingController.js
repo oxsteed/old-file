@@ -250,10 +250,11 @@ exports.getEntities = async (req, res) => {
 //   opportunity_document — G14-B3: per-opportunity reporting documents
 //     (investment_documents), scoped to the viewer's audience entities
 //     AND to the document's own visibility, exactly as the opportunity
-//     detail page gates them (investApi.canAccessDocument): admins and
-//     entity representatives see all; everyone else sees public, or
-//     applicants with a live application, or committed with a commitment
-//     or position. The link opens the opportunity detail.
+//     detail page gates them (investApi.documentAccess): admins and
+//     entity representatives see all; everyone else sees documents of
+//     public-status opportunities only (public, or applicants with a
+//     live application, or committed with a commitment or position).
+//     The link opens the opportunity detail.
 // No audience filter is needed for the first two kinds: a share names
 // its auditor and a job names its requester, so another user's
 // documents can never appear — including for admins, who see only
@@ -361,11 +362,15 @@ exports.getDocuments = async (req, res) => {
       const scopeFilter = isPosition ? 'o.business_id = ANY($2::bigint[])' : 'TRUE';
       const adminParam = isPosition ? '$3' : '$2';
       const whereParams = isPosition ? [userId, scope.entityIds, isAdmin] : [userId, isAdmin];
-      // The visibility rule mirrors investApi.canAccessDocument exactly:
-      // admin / entity representative see everything; otherwise public,
-      // applicants with a live application, or committed with a live
-      // commitment or position. A 'reviewers' document is visible only
-      // through the admin/representative branches, never to a holder.
+      // The visibility rule mirrors investApi.documentAccess exactly
+      // (INV-03): admin / entity representative see everything;
+      // otherwise the opportunity must be in a public status
+      // (published, paused, closing, closed, cancelled, unsuccessful)
+      // and the document public, or applicants with a live
+      // application, or committed with a live commitment or position.
+      // A 'reviewers' document, and any document of an unpublished
+      // opportunity, is visible only through the
+      // admin/representative branches, never to a holder.
       const docsWhere = `FROM investment_documents d
          JOIN investment_opportunities o ON o.id = d.opportunity_id
          JOIN businesses b ON b.id = o.business_id
@@ -374,11 +379,13 @@ exports.getDocuments = async (req, res) => {
              ${adminParam}::boolean
              OR EXISTS (SELECT 1 FROM businesses WHERE id = o.business_id AND user_id = $1::uuid AND deleted_at IS NULL)
              OR EXISTS (SELECT 1 FROM business_members WHERE business_id = o.business_id AND member_id = $1::uuid AND status = 'active' AND role IN ('manager', 'representative'))
-             OR d.visibility = 'public'
-             OR (d.visibility = 'applicants' AND EXISTS (SELECT 1 FROM investment_participation_applications WHERE user_id = $1::uuid AND opportunity_id = d.opportunity_id AND status IN ('draft', 'submitted', 'under_review', 'needs_information', 'approved')))
-             OR (d.visibility = 'committed' AND (
-               EXISTS (SELECT 1 FROM investment_commitments WHERE user_id = $1::uuid AND opportunity_id = d.opportunity_id AND status IN ('reserved', 'completed'))
-               OR EXISTS (SELECT 1 FROM investment_positions WHERE user_id = $1::uuid AND opportunity_id = d.opportunity_id AND status = 'active')
+             OR (o.status IN ('published', 'paused', 'closing', 'closed', 'cancelled', 'unsuccessful') AND (
+               d.visibility = 'public'
+               OR (d.visibility = 'applicants' AND EXISTS (SELECT 1 FROM investment_participation_applications WHERE user_id = $1::uuid AND opportunity_id = d.opportunity_id AND status IN ('draft', 'submitted', 'under_review', 'needs_information', 'approved')))
+               OR (d.visibility = 'committed' AND (
+                 EXISTS (SELECT 1 FROM investment_commitments WHERE user_id = $1::uuid AND opportunity_id = d.opportunity_id AND status IN ('reserved', 'completed'))
+                 OR EXISTS (SELECT 1 FROM investment_positions WHERE user_id = $1::uuid AND opportunity_id = d.opportunity_id AND status = 'active')
+               ))
              ))
            )`;
       const docCountRows = await safeQuery(`SELECT COUNT(*)::int AS n ${docsWhere}`, whereParams);

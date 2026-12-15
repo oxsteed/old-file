@@ -93,7 +93,7 @@ async function createProduct(req, res) {
       // Create product
       const result = await client.query(
         `INSERT INTO marketplace_products
-         (name, description, category, price_cents, image_url, affiliate_url, external_id, source, quantity_available, rating, review_count, in_carts_count)
+         (name, description, category, price_cents, product_image_url, affiliate_url, external_id, source, quantity_available, avg_rating, rating_count, in_carts_count)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, 0, 0)
          RETURNING *`,
         [name, description, category, price_cents, image_url, affiliate_url, external_id, source, quantity_available]
@@ -182,7 +182,7 @@ async function updateProduct(req, res) {
         paramCount++;
       }
       if (image_url !== undefined) {
-        updates.push(`image_url = $${paramCount}`);
+        updates.push(`product_image_url = $${paramCount}`);
         values.push(image_url);
         paramCount++;
       }
@@ -300,7 +300,7 @@ async function bulkCreateProducts(req, res) {
       try {
         const result = await pool.query(
           `INSERT INTO marketplace_products
-           (name, description, category, price_cents, image_url, affiliate_url, external_id, source, rating, review_count, in_carts_count)
+           (name, description, category, price_cents, product_image_url, affiliate_url, external_id, source, avg_rating, rating_count, in_carts_count)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, 0, 0)
            RETURNING *`,
           [

@@ -814,6 +814,16 @@
         "reject": "Reject clear",
         "cancel": "Cancel request",
         "lockedTooltip": "Held for legal clearance"
+      },
+      "investorInvite": {
+        "title": "Private investor invitation",
+        "hint": "Sends the two-step investor invitation (invite code, then an emailed verification code). Accepting approves the admission and mints the investor grants. The generic feature invites below do neither.",
+        "email": "Investor email",
+        "emailPlaceholder": "name@example.com",
+        "language": "Invitation language",
+        "send": "Send investor invitation",
+        "sent": "Investor invitation sent.",
+        "sentTo": "Investor invitation sent to {{email}}. It appears under Earlier invitations once delivered."
       }
     },
     "sectors": {
@@ -19176,7 +19186,23 @@
       "matchedBadge": "Matches this job"
     },
     "paidLink": "(paid link)",
-    "affiliateDisclosure": "OxSteed may earn a commission if you buy through this link, at no extra cost to you."
+    "affiliateDisclosure": "OxSteed may earn a commission if you buy through this link, at no extra cost to you.",
+    "anyPrice": "Any",
+    "categories": {
+      "tools": "Tools",
+      "safety": "Safety Gear",
+      "hardware": "Hardware",
+      "materials": "Materials",
+      "power": "Power Tools",
+      "hand-tools": "Hand Tools",
+      "measuring": "Measuring",
+      "fasteners": "Fasteners",
+      "paint": "Paint & Coatings",
+      "lumber": "Lumber",
+      "supplies": "Supplies",
+      "equipment": "Equipment",
+      "other": "Other"
+    }
   },
   "templatePicker": {
     "pageTitle": "Choose Your Profile Template",
@@ -19878,7 +19904,32 @@
     "cardPayIntentFailed": "We could not start a card payment for this cart. Please try again or record a payment proof.",
     "cardPayUnavailable": "Card payments are not available right now. Please record a payment proof instead.",
     "cardPaidNext": "Your card payment is complete. Order {{order}} is paid. You do not need to record another payment for this order.",
-    "viewOrder": "View order"
+    "viewOrder": "View order",
+    "subtitleClear": "Choose delivery or pickup, review your total, then pay.",
+    "cardPayBodyClear": "Your final total is shown before you pay, and the charged amount matches the total you confirm.",
+    "whatNextTitleClear": "What happens next",
+    "whatNextBodyClear": "After payment you get an order confirmation and fulfillment updates. Card-paid orders need no second payment proof.",
+    "recordPaymentProofClear": "Record a payment made outside card checkout",
+    "fulfillmentTitle": "How do you want to get this order?",
+    "fulfillmentShipping": "Ship to my address",
+    "fulfillmentPickup": "Pick up",
+    "addressStreet": "Street address",
+    "addressCity": "City",
+    "addressState": "State or region",
+    "addressZip": "ZIP or postal code",
+    "addressCountry": "Country",
+    "addressCountryPlaceholder": "Two-letter country code, for example US",
+    "shippingTaxNote": "Tax and shipping are calculated from this address.",
+    "pickupNote": "No shipping charge for pickup. Bring your pickup code.",
+    "pickupWindowStart": "Pickup window start",
+    "pickupWindowEnd": "Pickup window end",
+    "pickupCode": "Your pickup code is {{code}}.",
+    "addressRequired": "Enter a complete shipping address.",
+    "pickupWindowInvalid": "Enter both pickup window times, with the end after the start.",
+    "taxEstimate": "Tax (estimate until fulfillment is chosen)",
+    "shipping": "Shipping",
+    "discount": "Discount",
+    "pickupNoShipping": "Pickup, no shipping charge"
   },
   "myBids": {
     "title": "My Bids",
@@ -21259,7 +21310,41 @@
       "confirmDelivery": "Confirm delivery",
       "confirmDeliveryFailed": "Could not confirm delivery. Please try again.",
       "confirmDeliveryConflict": "Delivery can only be confirmed once the order has shipped.",
-      "deliveredOn": "Delivered on {date}"
+      "deliveredOn": "Delivered on {date}",
+      "shippedOnClear": "Shipped on {{date}}",
+      "deliveredOnClear": "Delivered on {{date}}",
+      "pickupTitle": "Pickup",
+      "pickupCode": "Pickup code",
+      "pickupWindow": "Pickup window",
+      "pickupReady": "Ready for pickup since {{date}}",
+      "pickupNotReady": "Not ready for pickup yet",
+      "statuses": {
+        "pending": "Pending payment",
+        "paid": "Paid",
+        "processing": "Processing",
+        "completed": "Completed",
+        "cancelled": "Cancelled",
+        "refunded": "Refunded"
+      },
+      "paymentStatuses": {
+        "requires_payment_method": "Payment method needed",
+        "requires_confirmation": "Awaiting confirmation",
+        "requires_action": "Action needed",
+        "processing": "Processing",
+        "succeeded": "Paid",
+        "canceled": "Cancelled",
+        "cancelled": "Cancelled"
+      },
+      "returnStatuses": {
+        "requested": "Return requested",
+        "approved": "Return approved",
+        "declined": "Return declined",
+        "cancelled": "Return cancelled",
+        "return_shipped": "Return shipped",
+        "received": "Return received",
+        "replacement_shipped": "Replacement shipped",
+        "refunded": "Refunded"
+      }
     }
   },
   "dashboards": {
@@ -27820,7 +27905,10 @@
         "awaiting": "Awaiting decision",
         "accepted": "Accepted",
         "declined": "Declined"
-      }
+      },
+      "fulfillment": "Fulfillment",
+      "pickup": "Pickup",
+      "pickupWindow": "Pickup window"
     },
     "supplierReturns": {
       "title": "Returns",
@@ -28095,7 +28183,8 @@
           "kit_no_available_lines": "{kit} has no available lines",
           "kit_paused": "{kit} is paused"
         }
-      }
+      },
+      "leadTimeDays": "{{days}} day lead time"
     },
     "export": {
       "button": "Export approved earnings (CSV)",
@@ -28119,7 +28208,12 @@
         "method": "Method",
         "status": "Status",
         "sent": "Sent"
-      }
+      },
+      "screenCounts": "{{blocked}} blocked, {{held}} held for review, {{legacy}} legacy rebate excluded.",
+      "legacyRebateNotPayable": "These commissions are legacy buyer-rebate history and are not payable as referrer commissions. {{blocked}} blocked, {{held}} held, {{legacy}} legacy excluded.",
+      "blockedByFraudScreen": "Payout blocked by the fraud screen. {{blocked}} blocked, {{held}} held, {{legacy}} legacy excluded. Contact support to appeal.",
+      "heldForReview": "Commissions are held for review. {{blocked}} blocked, {{held}} held, {{legacy}} legacy excluded.",
+      "noCommissions": "No payable commissions for this period. {{blocked}} blocked, {{held}} held, {{legacy}} legacy excluded."
     },
     "create": {
       "title": "Create affiliate program",
@@ -28229,7 +28323,9 @@
       "retiredLinks_other": "{count} referral links retired",
       "openItemsAcknowledged": "Open items acknowledged at close:",
       "statementsNote": "Your statements, payouts, and export for this program stay available here.",
-      "noOpenItems": "No open items were acknowledged."
+      "noOpenItems": "No open items were acknowledged.",
+      "handoffs": "Handoffs",
+      "retiredLinks": "Retired links"
     }
   },
   "businessServices": {
@@ -29108,7 +29204,30 @@
       },
       "answers": {
         "hint": "Each answer is labeled with where it comes from. Entity-provided material is the entity's own statement. Checked material was computed from the investment records.",
-        "title": "About this opportunity"
+        "title": "About this opportunity",
+        "q": {
+          "what": "What is this opportunity?",
+          "who": "Who is raising?",
+          "howMuch": "How much is being raised?",
+          "returnOffered": "What return is offered?",
+          "useOfProceeds": "What will the funds be used for?",
+          "risks": "What are the risks?",
+          "whenCloses": "When does it close?",
+          "agreement": "What agreement governs it?"
+        },
+        "a": {
+          "notProvided": "Not provided.",
+          "whoNamedLocation": "{{name}} ({{location}})",
+          "whoUnnamed": "Entity business {{businessId}}",
+          "legalDetails": "Legal details: {{details}}",
+          "ownership": "Ownership: {{ownership}}",
+          "howMuch": "Target {{target}}, minimum {{minimum}}. Reserved commitments so far: {{reserved}} from {{count}} investors. Reserved commitments are pending, not completed funding.",
+          "returnDefault": "Revenue share. The exact rule is in the controlling agreement.",
+          "risksDefault": "Risks are listed in the controlling agreement. Investing involves risk, including possible loss of the amount committed. No return is guaranteed.",
+          "whenCloses": "Deadline {{date}}. Status: {{status}}. Closing is all-or-nothing: target, deadline, and approved closing conditions must all be met.",
+          "agreementVersion": "Agreement version {{versionId}}. The exact version accepted at commit time governs the commitment.",
+          "agreementNone": "No agreement version has been published yet."
+        }
       },
       "applicationStatus": "Your application for this opportunity is {{status}}.",
       "backToDirectory": "Back to all investments",
@@ -29164,7 +29283,9 @@
       },
       "verification": {
         "notVerifiedTitle": "Not verified by OxSteed",
-        "verifiedTitle": "What OxSteed verified"
+        "verifiedTitle": "What OxSteed verified",
+        "noteReviewed": "OxSteed reviewed the items listed. Verification of a document is not a guarantee of any return, and it does not mean the investment is safe.",
+        "noteNotVerified": "No part of this opportunity has been verified by OxSteed yet. Entity-provided material below is the entity's own statement, not an OxSteed finding."
       }
     },
     "directory": {
@@ -55629,5 +55750,44 @@
     "markReadLabel": "Mark as read: {{title}}",
     "viewAll": "View all",
     "preferences": "Notification settings"
+  },
+  "investorInvite": {
+    "homeLabel": "OxSteed home",
+    "eyebrow": "Private invitation",
+    "title": "OxSteed Investor",
+    "intro": "Enter the email address the administrator invited and the one-time code from the invitation email.",
+    "emailLabel": "Invited email",
+    "emailPlaceholder": "name@example.com",
+    "inviteCodeLabel": "Invitation code",
+    "inviteCodePlaceholder": "8-digit code",
+    "continue": "Continue",
+    "checking": "Checking…",
+    "verificationIntro": "We sent a separate verification code to {{email}}. Email verification does not replace the invitation check.",
+    "verificationCodeLabel": "Email verification code",
+    "verificationCodePlaceholder": "8-digit code",
+    "firstNameLabel": "First name",
+    "lastNameLabel": "Last name",
+    "passwordLabel": "Create your customer password",
+    "passwordPlaceholder": "At least 8 characters",
+    "ageConfirm": "I confirm I am at least 18 years old.",
+    "termsConfirm": "I agree to the Terms of Service and Privacy Policy.",
+    "createAccount": "Create customer account",
+    "creating": "Creating account…",
+    "alreadyHaveAccount": "I already have an OxSteed account",
+    "createAccountInstead": "I need to create an account instead",
+    "signInToFinish": "Sign in with the invited email to finish",
+    "finishExisting": "Finish and open investor access",
+    "finishing": "Finishing…",
+    "signedInAsOther": "You are signed in as {{email}}, but this invitation is for {{invitedEmail}}. Sign in with the invited email to finish.",
+    "doneCreated": "Your customer account is ready and your investor admission is approved. Reporting and investment access opens once the remaining setup steps are complete.",
+    "doneExisting": "Your investor admission is approved. Reporting and investment access opens once the remaining setup steps are complete.",
+    "signIn": "Sign in",
+    "openWorkspace": "Open your investor workspace",
+    "startOver": "Start over with a new code",
+    "noInvitation": "Do not have an invitation?",
+    "createCustomerAccount": "Create a customer account",
+    "errorGeneric": "The invitation could not be verified. Check the codes and try again, or start over.",
+    "errorSignInRequired": "This email already has an OxSteed account. Sign in with the invited email, then return here to finish. Your codes are saved on this tab.",
+    "errorRateLimited": "Too many attempts. Wait a while, then start over."
   }
 }

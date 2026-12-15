@@ -4,18 +4,40 @@ import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
+import { formatMoney } from '../shared/money.js';
 
-function fmtCents(cents) {
+function fmtCents(cents, currency = 'USD', locale = 'en') {
   if (cents == null || Number.isNaN(Number(cents))) return '—';
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(Number(cents) / 100);
+  return formatMoney(Number(cents), currency || 'USD', locale);
 }
+
+// MK-07: dates in the app language, without seconds.
+function fmtDate(value, locale) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(locale === 'ht' ? 'fr-HT' : locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+}
+
+const ORDER_STATUSES = ['pending', 'paid', 'processing', 'completed', 'cancelled', 'refunded'];
+const PAYMENT_STATUSES = [
+  'requires_payment_method', 'requires_confirmation', 'requires_action',
+  'processing', 'succeeded', 'canceled', 'cancelled',
+];
+const RETURN_STATUSES = [
+  'requested', 'approved', 'declined', 'cancelled', 'return_shipped',
+  'received', 'replacement_shipped', 'refunded',
+];
 
 // Read-only buyer view of one marketplace order. No pay, refund, or
 // edit actions live here; the fetch is buyer-scoped on the server.
 // Group 1, item 35: the customer can open a return request here. A return
 // request records the request only; it never issues a refund.
 export default function MarketplaceOrderPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
   const [items, setItems] = useState([]);
@@ -96,6 +118,19 @@ export default function MarketplaceOrderPage() {
       setShipBackSaving(false);
     }
   }
+
+  const currency = payment?.currency || 'USD';
+  const money = (cents) => fmtCents(cents, currency, i18n.language);
+  const date = (value) => fmtDate(value, i18n.language);
+  const statusLabel = (status) => (ORDER_STATUSES.includes(status)
+    ? t(`lifePages.order.statuses.${status}`)
+    : status);
+  const paymentStatusLabel = (status) => (PAYMENT_STATUSES.includes(status)
+    ? t(`lifePages.order.paymentStatuses.${status}`)
+    : status);
+  const returnStatusLabel = (status) => (RETURN_STATUSES.includes(status)
+    ? t(`lifePages.order.returnStatuses.${status}`)
+    : status);
 
   const loadReturns = () => {
     api.get(`/orders/${orderId}/return`)
@@ -204,7 +239,7 @@ export default function MarketplaceOrderPage() {
             <div>
               <h1 className="text-3xl font-bold tracking-tight">{t('lifePages.order.title', { id: order.id })}</h1>
               <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
-                {order.created_at ? new Date(order.created_at).toLocaleString() : ''} · {t('lifePages.order.statusLabel', { status: order.status })}
+                {date(order.created_at)} · {t('lifePages.order.statusLabel', { status: statusLabel(order.status) })}
               </p>
             </div>
 
@@ -219,24 +254,24 @@ export default function MarketplaceOrderPage() {
                       <div className="min-w-0">
                         <div className="text-sm truncate">{it.product_name}</div>
                         <div className="text-[11px]" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
-                          {t('lifePages.order.quantity', { count: it.quantity })} · {fmtCents(it.unit_price_cents)} {t('lifePages.order.each')}
+                          {t('lifePages.order.quantity', { count: it.quantity })} · {money(it.unit_price_cents)} {t('lifePages.order.each')}
                           {' · '}{t('lifePages.order.fulfilledLine', { fulfilled: it.fulfilled_quantity ?? 0, quantity: it.quantity })}
                         </div>
                       </div>
-                      <div className="text-sm font-semibold whitespace-nowrap">{fmtCents(it.total_price_cents)}</div>
+                      <div className="text-sm font-semibold whitespace-nowrap">{money(it.total_price_cents)}</div>
                     </li>
                   ))}
                 </ul>
               )}
               <div className="mt-4 space-y-1 text-sm">
-                <div className="flex justify-between"><span>{t('lifePages.order.subtotal')}</span><span>{fmtCents(order.subtotal_cents)}</span></div>
-                <div className="flex justify-between"><span>{t('lifePages.order.tax')}</span><span>{fmtCents(order.tax_cents)}</span></div>
-                <div className="flex justify-between"><span>{t('lifePages.order.shipping')}</span><span>{fmtCents(order.shipping_cents)}</span></div>
+                <div className="flex justify-between"><span>{t('lifePages.order.subtotal')}</span><span>{money(order.subtotal_cents)}</span></div>
+                <div className="flex justify-between"><span>{t('lifePages.order.tax')}</span><span>{money(order.tax_cents)}</span></div>
+                <div className="flex justify-between"><span>{t('lifePages.order.shipping')}</span><span>{money(order.shipping_cents)}</span></div>
                 {Number(order.discount_cents) > 0 && (
-                  <div className="flex justify-between"><span>{t('lifePages.order.discount')}</span><span>-{fmtCents(order.discount_cents)}</span></div>
+                  <div className="flex justify-between"><span>{t('lifePages.order.discount')}</span><span>-{money(order.discount_cents)}</span></div>
                 )}
                 <div className="flex justify-between text-base font-bold pt-2 border-t" style={{ borderColor: 'var(--color-border, #1f2937)' }}>
-                  <span>{t('lifePages.order.total')}</span><span>{fmtCents(order.total_cents)}</span>
+                  <span>{t('lifePages.order.total')}</span><span>{money(order.total_cents)}</span>
                 </div>
               </div>
             </section>
@@ -261,11 +296,28 @@ export default function MarketplaceOrderPage() {
             {/* Slice 6f (D-838/D-839): shipment state, stored on the
                 order row. A null tracking number means none was
                 provided, never an invented one. */}
+            {order.fulfillment_method === 'pickup' && (
+              <section className="rounded-xl border border-border p-5">
+                <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.pickupTitle')}</h2>
+                <div className="text-sm space-y-1">
+                  {order.pickup_code && (
+                    <div className="flex justify-between"><span>{t('lifePages.order.pickupCode')}</span><span className="font-bold">{order.pickup_code}</span></div>
+                  )}
+                  {order.pickup_window_start && order.pickup_window_end && (
+                    <div className="flex justify-between gap-3"><span>{t('lifePages.order.pickupWindow')}</span><span>{date(order.pickup_window_start)} - {date(order.pickup_window_end)}</span></div>
+                  )}
+                  <p>{order.pickup_ready_at
+                    ? t('lifePages.order.pickupReady', { date: date(order.pickup_ready_at) })
+                    : t('lifePages.order.pickupNotReady')}</p>
+                </div>
+              </section>
+            )}
+
             <section className="rounded-xl border border-border p-5">
               <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.shipmentTitle')}</h2>
               {order.shipped_at ? (
                 <div className="text-sm space-y-1">
-                  <div className="flex justify-between"><span>{t('lifePages.order.shippedOn', { date: new Date(order.shipped_at).toLocaleString() })}</span></div>
+                  <div className="flex justify-between"><span>{t('lifePages.order.shippedOnClear', { date: date(order.shipped_at) })}</span></div>
                   <div className="flex justify-between"><span>{t('lifePages.order.trackingNumber')}</span><span>{order.tracking_number || t('lifePages.order.noTracking')}</span></div>
                 </div>
               ) : (
@@ -293,7 +345,7 @@ export default function MarketplaceOrderPage() {
                 </div>
               )}
               {order.status === 'completed' && order.delivered_at && (
-                <p className="text-sm mt-4 ox-text-muted">{t('lifePages.order.deliveredOn', { date: new Date(order.delivered_at).toLocaleString() })}</p>
+                <p className="text-sm mt-4 ox-text-muted">{t('lifePages.order.deliveredOnClear', { date: date(order.delivered_at) })}</p>
               )}
             </section>
 
@@ -301,9 +353,9 @@ export default function MarketplaceOrderPage() {
               <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.payment')}</h2>
               {payment ? (
                 <div className="text-sm space-y-1">
-                  <div className="flex justify-between"><span>{t('lifePages.order.paymentStatus')}</span><span>{payment.status}</span></div>
+                  <div className="flex justify-between"><span>{t('lifePages.order.paymentStatus')}</span><span>{paymentStatusLabel(payment.status)}</span></div>
                   <div className="flex justify-between"><span>{t('lifePages.order.paymentReference')}</span><span className="break-all">{payment.payment_intent_id}</span></div>
-                  <div className="flex justify-between"><span>{t('lifePages.order.paymentAmount')}</span><span>{fmtCents(payment.amount_cents)}</span></div>
+                  <div className="flex justify-between"><span>{t('lifePages.order.paymentAmount')}</span><span>{money(payment.amount_cents)}</span></div>
                 </div>
               ) : (
                 <p className="text-sm" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>{t('lifePages.order.noPayment')}</p>
@@ -326,7 +378,7 @@ export default function MarketplaceOrderPage() {
                       <li key={rr.id} className="text-sm border border-border rounded-lg p-3">
                         <div className="flex items-start justify-between gap-3">
                           <span>
-                            {t('lifePages.order.returnStatus', { status: rr.status })}
+                            {t('lifePages.order.returnStatus', { status: returnStatusLabel(rr.status) })}
                             {rr.reason ? ` · ${rr.reason}` : ''}
                             {rr.admin_note ? ` · ${rr.admin_note}` : ''}
                             {rr.supplier_note ? ` · ${rr.supplier_note}` : ''}
@@ -376,7 +428,7 @@ export default function MarketplaceOrderPage() {
                                         <li key={ev.id} className="text-sm text-muted">
                                           {t(`lifePages.order.returnEventLabels.${ev.event}`)}
                                           {' · '}
-                                          {ev.created_at ? new Date(ev.created_at).toLocaleString() : ''}
+                                          {date(ev.created_at)}
                                           {ev.note ? ` · ${ev.note}` : ''}
                                         </li>
                                       ))}

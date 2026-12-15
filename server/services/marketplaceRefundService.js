@@ -217,6 +217,14 @@ async function settleRefund(reservation, providerRefund) {
     // never reach this branch: the buyer is still owed the remainder
     // or a replacement, so the return stays live. The resolved return
     // rides out for the post-commit resolution notice.
+    // Review fix (MED 2, D-2211): a full refund restocks in this
+    // same transaction, idempotently anchored on the reservation
+    // rows. Partial refunds never restock: the amount is not
+    // itemized and the buyer may keep the goods.
+    if (fullRefund) {
+      const { restockStockForOrder } = require('./marketplaceStock');
+      await restockStockForOrder(client, reservation.order.id);
+    }
     let returnRefunded = null;
     if (fullRefund) {
       const { markReturnRefunded } = require('./affiliateSupplierReturns');

@@ -2,6 +2,18 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 
+// MK-08: cart quantities are whole units in the same range the
+// shared-cart paths enforce (sharedCartsController F-18). A
+// fractional or huge quantity used to reach the SMALLINT column and
+// fail with a 500 instead of a validation error.
+const MAX_CART_QUANTITY = 999;
+function parseCartQuantity(value) {
+  const n = typeof value === 'string' && /^\d+$/.test(value.trim())
+    ? Number(value.trim())
+    : value;
+  return Number.isSafeInteger(n) && n >= 1 && n <= MAX_CART_QUANTITY ? n : null;
+}
+
 /**
  * Create a new shopping cart
  * POST /api/carts
@@ -253,7 +265,10 @@ const addItem = async (req, res, next) => {
 
     const fields = {};
     if (!productId) fields.productId = 'Product ID is required';
-    if (quantity <= 0) fields.quantity = 'Quantity must be greater than 0';
+    const parsedQuantity = parseCartQuantity(quantity);
+    if (parsedQuantity === null) {
+      fields.quantity = `Quantity must be a whole number between 1 and ${MAX_CART_QUANTITY}`;
+    }
     if (Object.keys(fields).length) {
       throw new AppError('Validation failed', 400, 'validation_failed', fields);
     }
@@ -289,12 +304,12 @@ const addItem = async (req, res, next) => {
     const result = await pool.query(query, [
       cartId,
       productId,
-      quantity,
+      parsedQuantity,
       productPrice,
       notes?.trim() || null,
     ]);
 
-    logger.info('Item added to cart', { cartId, productId, quantity });
+    logger.info('Item added to cart', { cartId, productId, quantity: parsedQuantity });
     res.status(201).json(result.rows[0]);
   } catch (err) {
     next(err);
@@ -329,11 +344,17 @@ const updateItem = async (req, res, next) => {
     let paramCount = 4;
 
     if (quantity !== undefined) {
-      if (quantity <= 0) {
-        throw new AppError('Quantity must be greater than 0', 400, 'validation_failed', { quantity: 'Quantity must be greater than 0' });
+      const parsedQuantity = parseCartQuantity(quantity);
+      if (parsedQuantity === null) {
+        throw new AppError(
+          `Quantity must be a whole number between 1 and ${MAX_CART_QUANTITY}`,
+          400,
+          'validation_failed',
+          { quantity: `Quantity must be a whole number between 1 and ${MAX_CART_QUANTITY}` }
+        );
       }
       updates.push(`quantity = $${paramCount}`);
-      params.push(quantity);
+      params.push(parsedQuantity);
       paramCount++;
     }
 
@@ -613,4 +634,6 @@ module.exports = {
   saveAsTemplate,
   createFromTemplate,
   listCartReturnRequests,
+  parseCartQuantity,
+  MAX_CART_QUANTITY,
 };

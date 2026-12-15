@@ -57,8 +57,9 @@ test('directory uses neutral sort only and never ranks or scores', async () => {
 
 test('detail renders provenance and the verification note, and never promises a return', async () => {
   const src = await read('src/pages/invest/InvestOpportunityPage.jsx');
-  assert.match(src, /provenanceLabelKey/);
-  assert.match(src, /verification\.note/);
+  const shared = await read('src/pages/invest/InvestShared.jsx');
+  assert.match(shared, /provenanceLabelKey/);
+  assert.match(src, /InvestVerificationNote/);
   assert.match(src, /verification\.verifiedItems/);
   assert.doesNotMatch(src, /guaranteed return/i);
   assert.match(src, /riskNotice/);

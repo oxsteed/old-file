@@ -143,8 +143,8 @@ function FunnelBar({ label, count, pct, color }) {
       <div className="flex-1 h-5 bg-gray-800 rounded-full overflow-hidden">
         <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(pct, 1)}%`, backgroundColor: color }} />
       </div>
-      <span className="w-14 text-xs text-white text-right shrink-0">{fmtNum(count)}</span>
-      <span className="w-12 text-[10px] text-gray-500 text-right shrink-0">{fmtPct(pct)}</span>
+      <span className="w-14 text-xs text-white text-end shrink-0">{fmtNum(count)}</span>
+      <span className="w-12 text-[10px] text-gray-500 text-end shrink-0">{fmtPct(pct)}</span>
     </div>
   );
 }
@@ -176,7 +176,7 @@ function Modal({ open, onClose, title, children }) {
 
 // ── Main page ─────────────────────────────────────────────────────────────
 export default function AffiliateDashboardPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const accessProjection = useAccessProjection(user);
   const [stats, setStats]             = useState(null);
@@ -1716,16 +1716,43 @@ export default function AffiliateDashboardPage() {
       const periodStart = payoutClaimAll
         ? '2000-01-01T00:00:00.000Z'
         : new Date(`${payoutMonth}-01T00:00:00.000Z`).toISOString();
-      await api.post('/affiliate/calculate', {
+      const response = await api.post('/affiliate/calculate', {
         programId: selectedProgram.id,
         periodStart,
         periodEnd: now.toISOString(),
       });
       toast.success(t('affiliateDashboard.toasts.payoutCalculated'));
+      const counts = response.data?.fraudScreen?.counts;
+      if (counts && (counts.blocked > 0 || counts.held > 0 || counts.legacyRebateExcluded > 0)) {
+        toast.info(t('affiliateDashboard.payout.screenCounts', {
+          blocked: counts.blocked,
+          held: counts.held,
+          legacy: counts.legacyRebateExcluded,
+        }));
+      }
       setPayout(false);
       loadOverview();
     } catch (err) {
-      toast.error(err?.response?.data?.message || t('affiliateDashboard.errors.calculatePayout'));
+      // AFF-04: the error handler returns { error, code, fields },
+      // never message. Map the code to an explained message with the
+      // fraud-screen counts and the appeal path.
+      const data = err?.response?.data || {};
+      const counts = data.fields?.fraudScreen || {};
+      const params = {
+        blocked: counts.blocked || 0,
+        held: counts.held || 0,
+        legacy: counts.legacyRebateExcluded || 0,
+      };
+      const message = data.code === 'legacy_rebate_not_payable'
+        ? t('affiliateDashboard.payout.legacyRebateNotPayable', params)
+        : data.code === 'commissions_blocked_fraud_screen'
+          ? t('affiliateDashboard.payout.blockedByFraudScreen', params)
+          : data.code === 'commissions_held_for_review'
+            ? t('affiliateDashboard.payout.heldForReview', params)
+            : data.code === 'no_commissions'
+              ? t('affiliateDashboard.payout.noCommissions', params)
+              : data.error || t('affiliateDashboard.errors.calculatePayout');
+      toast.error(message);
     } finally {
       setReqPayout(false);
     }
@@ -1995,7 +2022,7 @@ export default function AffiliateDashboardPage() {
                     <p className="text-xs text-gray-500 mb-3">
                       {t('affiliateDashboard.readiness.receipt', {
                         version: selectedProgram.termsReceipt.version,
-                        date: new Date(selectedProgram.termsReceipt.acceptedAt).toLocaleDateString(),
+                        date: new Date(selectedProgram.termsReceipt.acceptedAt).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language),
                       })}
                     </p>
                   )}
@@ -2119,7 +2146,7 @@ export default function AffiliateDashboardPage() {
                                 <p className="text-xs text-white font-medium truncate">{p.title || `Product ${p.product_id}`}</p>
                                 <p className="text-[10px] text-gray-500">{fmtNum(p.total_clicks_30d)} clicks · {fmtNum(p.total_conversions_30d)} {t('affiliateDashboard.metrics.convAbbrev')}</p>
                               </div>
-                              <div className="text-right shrink-0">
+                              <div className="text-end shrink-0">
                                 <p className="text-xs font-semibold text-emerald-400">{fmt$(p.total_commission_30d * 100)}</p>
                                 <p className="text-[10px] text-gray-500">{fmtPct(p.conversion_rate_30d)}</p>
                               </div>
@@ -2145,7 +2172,7 @@ export default function AffiliateDashboardPage() {
                                 <div className="flex-1 h-3 bg-gray-800 rounded-full overflow-hidden">
                                   <div className="h-full bg-orange-500/70 rounded-full" style={{ width: `${pct}%` }} />
                                 </div>
-                                <span className="text-xs text-white w-10 text-right shrink-0">{fmtNum(d.total_clicks)}</span>
+                                <span className="text-xs text-white w-10 text-end shrink-0">{fmtNum(d.total_clicks)}</span>
                               </div>
                             );
                           })}
@@ -2184,7 +2211,7 @@ export default function AffiliateDashboardPage() {
                         {t('affiliateDashboard.referral.commissionRate', { rate: selectedProgram.commission_rate ?? '—' })}
                         {' · '}
                         {selectedProgram.termsReceipt
-                          ? t('affiliateDashboard.referral.termsAccepted', { version: selectedProgram.termsReceipt.version, date: new Date(selectedProgram.termsReceipt.acceptedAt).toLocaleDateString() })
+                          ? t('affiliateDashboard.referral.termsAccepted', { version: selectedProgram.termsReceipt.version, date: new Date(selectedProgram.termsReceipt.acceptedAt).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language) })
                           : t('affiliateDashboard.referral.termsNotAccepted')}
                       </p>
                       <p className="text-[11px] text-gray-500 mt-1">{t('affiliateDashboard.referral.payoutNote')}</p>
@@ -2381,25 +2408,25 @@ export default function AffiliateDashboardPage() {
                         <table className="w-full text-xs">
                           <thead>
                             <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.referral.table.campaign')}</th>
-                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.referral.table.signups')}</th>
-                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.referral.table.pending')}</th>
-                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.referral.table.confirmed')}</th>
-                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.referral.table.reversed')}</th>
-                              <th className="text-left py-2">{t('affiliateDashboard.referral.table.earned')}</th>
+                              <th className="text-start py-2 pe-4">{t('affiliateDashboard.referral.table.campaign')}</th>
+                              <th className="text-start py-2 pe-4">{t('affiliateDashboard.referral.table.signups')}</th>
+                              <th className="text-start py-2 pe-4">{t('affiliateDashboard.referral.table.pending')}</th>
+                              <th className="text-start py-2 pe-4">{t('affiliateDashboard.referral.table.confirmed')}</th>
+                              <th className="text-start py-2 pe-4">{t('affiliateDashboard.referral.table.reversed')}</th>
+                              <th className="text-start py-2">{t('affiliateDashboard.referral.table.earned')}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-gray-800">
                             {referralPerformance.links.map((row) => (
                               <Fragment key={row.linkId}>
                                 <tr>
-                                  <td className="py-2.5 pr-4 text-white font-medium">{row.label}</td>
-                                  <td className="py-2.5 pr-4 text-gray-300">{row.signups}</td>
-                                  <td className="py-2.5 pr-4 text-gray-300">{row.pending}</td>
-                                  <td className="py-2.5 pr-4 text-gray-300">{row.confirmed}</td>
-                                  <td className="py-2.5 pr-4 text-gray-300">{row.reversed}</td>
-                                  <td className="py-2.5 pr-4 font-semibold text-white">{fmt$(row.earnedCents)}</td>
-                                  <td className="py-2.5 text-right">
+                                  <td className="py-2.5 pe-4 text-white font-medium">{row.label}</td>
+                                  <td className="py-2.5 pe-4 text-gray-300">{row.signups}</td>
+                                  <td className="py-2.5 pe-4 text-gray-300">{row.pending}</td>
+                                  <td className="py-2.5 pe-4 text-gray-300">{row.confirmed}</td>
+                                  <td className="py-2.5 pe-4 text-gray-300">{row.reversed}</td>
+                                  <td className="py-2.5 pe-4 font-semibold text-white">{fmt$(row.earnedCents)}</td>
+                                  <td className="py-2.5 text-end">
                                     <button
                                       onClick={() => setOutcomesLinkId((v) => (String(v) === String(row.linkId) ? null : row.linkId))}
                                       className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.17"
@@ -2508,12 +2535,12 @@ export default function AffiliateDashboardPage() {
                               </Fragment>
                             ))}
                             <tr className="font-semibold">
-                              <td className="py-2.5 pr-4 text-white">{t('affiliateDashboard.referral.table.total')}</td>
-                              <td className="py-2.5 pr-4 text-white">{referralPerformance.totals.signups}</td>
-                              <td className="py-2.5 pr-4 text-white">{referralPerformance.totals.pending}</td>
-                              <td className="py-2.5 pr-4 text-white">{referralPerformance.totals.confirmed}</td>
-                              <td className="py-2.5 pr-4 text-white">{referralPerformance.totals.reversed}</td>
-                              <td className="py-2.5 pr-4 text-white">{fmt$(referralPerformance.totals.earnedCents)}</td>
+                              <td className="py-2.5 pe-4 text-white">{t('affiliateDashboard.referral.table.total')}</td>
+                              <td className="py-2.5 pe-4 text-white">{referralPerformance.totals.signups}</td>
+                              <td className="py-2.5 pe-4 text-white">{referralPerformance.totals.pending}</td>
+                              <td className="py-2.5 pe-4 text-white">{referralPerformance.totals.confirmed}</td>
+                              <td className="py-2.5 pe-4 text-white">{referralPerformance.totals.reversed}</td>
+                              <td className="py-2.5 pe-4 text-white">{fmt$(referralPerformance.totals.earnedCents)}</td>
                               <td />
                             </tr>
                           </tbody>
@@ -2536,29 +2563,29 @@ export default function AffiliateDashboardPage() {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.payout.table.period')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.payout.table.amount')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.payout.table.method')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.payout.table.status')}</th>
-                          <th className="text-left py-2">{t('affiliateDashboard.payout.table.sent')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.payout.table.period')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.payout.table.amount')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.payout.table.method')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.payout.table.status')}</th>
+                          <th className="text-start py-2">{t('affiliateDashboard.payout.table.sent')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800">
                         {payouts.map((p) => (
                           <tr key={p.id}>
-                            <td className="py-2.5 pr-4 text-gray-300">
+                            <td className="py-2.5 pe-4 text-gray-300">
                               {p.period_start?.slice(0, 10)} → {p.period_end?.slice(0, 10)}
                             </td>
-                            <td className="py-2.5 pr-4 font-semibold text-white">{fmt$(p.total_commission_cents)}</td>
-                            <td className="py-2.5 pr-4 text-gray-400 capitalize">{p.payout_method || '—'}</td>
-                            <td className="py-2.5 pr-4">
+                            <td className="py-2.5 pe-4 font-semibold text-white">{fmt$(p.total_commission_cents)}</td>
+                            <td className="py-2.5 pe-4 text-gray-400 capitalize">{p.payout_method || '—'}</td>
+                            <td className="py-2.5 pe-4">
                               <Badge text={p.status} color={payoutStatusColor(p.status)} />
                               {/* Slice 6d (D-829): the stored failure reason was never shown to the owner. */}
                               {p.status === 'failed' && p.failed_reason && (
                                 <p className="text-[11px] text-red-400 mt-1">{t('affiliateDashboard.statements.failedReason', { reason: failedReasonLabel(p.failed_reason) })}</p>
                               )}
                             </td>
-                            <td className="py-2.5 text-gray-500">{p.sent_at ? new Date(p.sent_at).toLocaleDateString() : '—'}</td>
+                            <td className="py-2.5 text-gray-500">{p.sent_at ? new Date(p.sent_at).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language) : '—'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -2603,33 +2630,33 @@ export default function AffiliateDashboardPage() {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.period')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.amount')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.payable')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.commissions')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.status')}</th>
-                          <th className="text-left py-2">{t('affiliateDashboard.statements.table.reference')}</th>
-                          <th className="text-left py-2" />
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.statements.table.period')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.statements.table.amount')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.statements.table.payable')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.statements.table.commissions')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.statements.table.status')}</th>
+                          <th className="text-start py-2">{t('affiliateDashboard.statements.table.reference')}</th>
+                          <th className="text-start py-2" />
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800">
                         {statements.map((s) => (
                           <Fragment key={s.id}>
                             <tr>
-                              <td className="py-2.5 pr-4 text-gray-300">
+                              <td className="py-2.5 pe-4 text-gray-300">
                                 {s.period_start?.slice(0, 10)} → {s.period_end?.slice(0, 10)}
                               </td>
-                              <td className="py-2.5 pr-4 font-semibold text-white">{fmt$(s.total_commission_cents)}</td>
-                              <td className="py-2.5 pr-4 text-gray-300">{fmt$(s.payable_cents)}</td>
-                              <td className="py-2.5 pr-4 text-gray-300">{s.commission_count}</td>
-                              <td className="py-2.5 pr-4">
+                              <td className="py-2.5 pe-4 font-semibold text-white">{fmt$(s.total_commission_cents)}</td>
+                              <td className="py-2.5 pe-4 text-gray-300">{fmt$(s.payable_cents)}</td>
+                              <td className="py-2.5 pe-4 text-gray-300">{s.commission_count}</td>
+                              <td className="py-2.5 pe-4">
                                 <Badge text={s.status} color={payoutStatusColor(s.status)} />
                                 {s.status === 'failed' && s.failed_reason && (
                                   <p className="text-[11px] text-red-400 mt-1">{t('affiliateDashboard.statements.failedReason', { reason: failedReasonLabel(s.failed_reason) })}</p>
                                 )}
                               </td>
-                              <td className="py-2.5 pr-4 text-gray-400">{s.payout_reference || '—'}</td>
-                              <td className="py-2.5 text-right">
+                              <td className="py-2.5 pe-4 text-gray-400">{s.payout_reference || '—'}</td>
+                              <td className="py-2.5 text-end">
                                 <Btn variant="ghost" onClick={() => toggleStatementDetail(selectedProgram.id, s.id)}>
                                   {expandedStatementId === String(s.id) ? t('affiliateDashboard.statements.hideDetail') : t('affiliateDashboard.statements.showDetail')}
                                 </Btn>
@@ -2655,9 +2682,9 @@ export default function AffiliateDashboardPage() {
                                         <span>{t('affiliateDashboard.statements.table.method')}</span>
                                         <span className="capitalize">{statementDetail.statement.payout_method || '—'}</span>
                                         <span>{t('affiliateDashboard.statements.table.sent')}</span>
-                                        <span>{statementDetail.statement.sent_at ? new Date(statementDetail.statement.sent_at).toLocaleDateString() : '—'}</span>
+                                        <span>{statementDetail.statement.sent_at ? new Date(statementDetail.statement.sent_at).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language) : '—'}</span>
                                         <span>{t('affiliateDashboard.statements.table.received')}</span>
-                                        <span>{statementDetail.statement.received_at ? new Date(statementDetail.statement.received_at).toLocaleDateString() : '—'}</span>
+                                        <span>{statementDetail.statement.received_at ? new Date(statementDetail.statement.received_at).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language) : '—'}</span>
                                       </div>
                                       {statementDetail.prorated && (
                                         <p className="text-[11px] text-yellow-400">{t('affiliateDashboard.statements.proratedNote', { amount: fmt$(statementDetail.proratedCents) })}</p>
@@ -2709,18 +2736,18 @@ export default function AffiliateDashboardPage() {
                                         <table className="w-full text-xs">
                                           <thead>
                                             <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                                              <th className="text-left py-1 pr-4">{t('affiliateDashboard.statements.order')}</th>
-                                              <th className="text-left py-1 pr-4">{t('affiliateDashboard.statements.product')}</th>
-                                              <th className="text-left py-1 pr-4">{t('affiliateDashboard.statements.commission')}</th>
-                                              <th className="text-left py-1">{t('affiliateDashboard.statements.table.status')}</th>
+                                              <th className="text-start py-1 pe-4">{t('affiliateDashboard.statements.order')}</th>
+                                              <th className="text-start py-1 pe-4">{t('affiliateDashboard.statements.product')}</th>
+                                              <th className="text-start py-1 pe-4">{t('affiliateDashboard.statements.commission')}</th>
+                                              <th className="text-start py-1">{t('affiliateDashboard.statements.table.status')}</th>
                                             </tr>
                                           </thead>
                                           <tbody className="divide-y divide-gray-800">
                                             {statementDetail.commissions.map((c) => (
                                               <tr key={c.id}>
-                                                <td className="py-2 pr-4 text-gray-400">#{c.order_id}</td>
-                                                <td className="py-2 pr-4 text-gray-300">{c.product_name}</td>
-                                                <td className="py-2 pr-4 text-white">{fmt$(c.commission_cents)}</td>
+                                                <td className="py-2 pe-4 text-gray-400">#{c.order_id}</td>
+                                                <td className="py-2 pe-4 text-gray-300">{c.product_name}</td>
+                                                <td className="py-2 pe-4 text-white">{fmt$(c.commission_cents)}</td>
                                                 <td className="py-2"><Badge text={c.status} color={payoutStatusColor(c.status)} /></td>
                                               </tr>
                                             ))}
@@ -2770,24 +2797,24 @@ export default function AffiliateDashboardPage() {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.adjustments.dateLabel')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.adjustments.reasonLabel')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.adjustments.amountLabel')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.adjustments.dateLabel')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.adjustments.reasonLabel')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.adjustments.amountLabel')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800">
                         {adjustments.map((a) => (
                           <tr key={a.id}>
-                            <td className="py-2.5 pr-4 text-gray-300">
-                              {a.occurred_at ? new Date(a.occurred_at).toLocaleDateString() : '—'}
+                            <td className="py-2.5 pe-4 text-gray-300">
+                              {a.occurred_at ? new Date(a.occurred_at).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language) : '—'}
                             </td>
-                            <td className="py-2.5 pr-4 text-gray-300">
+                            <td className="py-2.5 pe-4 text-gray-300">
                               <span className="font-semibold text-white">{t(`affiliateDashboard.adjustments.kindLabels.${a.kind}`)}</span>
                               {a.outcome && <span className="ml-2 capitalize text-gray-400">({a.outcome})</span>}
                               <span className="block text-[11px] text-gray-400 mt-0.5">{adjustmentReasonLabel(a)}</span>
                               <span className="block text-[11px] text-gray-500 mt-0.5">{a.actor_name || t('affiliateDashboard.adjustments.systemActor')}</span>
                             </td>
-                            <td className={`py-2.5 pr-4 font-semibold ${a.amount_cents != null && a.amount_cents < 0 ? 'text-red-400' : 'text-white'}`}>
+                            <td className={`py-2.5 pe-4 font-semibold ${a.amount_cents != null && a.amount_cents < 0 ? 'text-red-400' : 'text-white'}`}>
                               {a.amount_cents == null ? '—' : fmt$(a.amount_cents)}
                             </td>
                           </tr>
@@ -2815,25 +2842,25 @@ export default function AffiliateDashboardPage() {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.period')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.disputes.reasonLabel')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.statements.table.status')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.statements.table.period')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.disputes.reasonLabel')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.statements.table.status')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800">
                         {disputes.map((d) => (
                           <tr key={d.id}>
-                            <td className="py-2.5 pr-4 text-gray-300">
+                            <td className="py-2.5 pe-4 text-gray-300">
                               {d.period_start?.slice(0, 10)} → {d.period_end?.slice(0, 10)}
                             </td>
-                            <td className="py-2.5 pr-4 text-gray-300">
+                            <td className="py-2.5 pe-4 text-gray-300">
                               <span className="font-semibold text-white">{t(`affiliateDashboard.disputes.reasonLabels.${d.reason}`)}</span>
                               <span className="block text-[11px] text-gray-400 mt-0.5">{d.description}</span>
                               {d.decision_note && (
                                 <span className="block text-[11px] text-gray-500 mt-0.5">{t('affiliateDashboard.disputes.decisionNoteLabel')}: {d.decision_note}</span>
                               )}
                             </td>
-                            <td className="py-2.5 pr-4">
+                            <td className="py-2.5 pe-4">
                               <Badge text={t(`affiliateDashboard.disputes.statusLabels.${d.status}`)} color={d.status === 'open' ? 'yellow' : d.status === 'resolved' ? 'green' : 'gray'} />
                             </td>
                           </tr>
@@ -2877,39 +2904,39 @@ export default function AffiliateDashboardPage() {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.order')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.date')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.items')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.quantity')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.total')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.status')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.decision')}</th>
-                          <th className="text-left py-2" />
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.order')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.date')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.items')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.quantity')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.total')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.status')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.decision')}</th>
+                          <th className="text-start py-2" />
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800">
                         {supplierOrders.map((o) => (
                           <Fragment key={o.id}>
                             <tr>
-                              <td className="py-2.5 pr-4 font-semibold text-white">#{o.id}</td>
-                              <td className="py-2.5 pr-4 text-gray-300">{o.created_at?.slice(0, 10)}</td>
-                              <td className="py-2.5 pr-4 text-gray-300">{o.item_count}</td>
-                              <td className="py-2.5 pr-4 text-gray-300">{o.total_quantity}</td>
-                              <td className="py-2.5 pr-4 font-semibold text-white">{fmt$(o.program_total_cents)}</td>
-                              <td className="py-2.5 pr-4">
+                              <td className="py-2.5 pe-4 font-semibold text-white">#{o.id}</td>
+                              <td className="py-2.5 pe-4 text-gray-300">{o.created_at?.slice(0, 10)}</td>
+                              <td className="py-2.5 pe-4 text-gray-300">{o.item_count}</td>
+                              <td className="py-2.5 pe-4 text-gray-300">{o.total_quantity}</td>
+                              <td className="py-2.5 pe-4 font-semibold text-white">{fmt$(o.program_total_cents)}</td>
+                              <td className="py-2.5 pe-4">
                                 <Badge text={o.status} color={o.status === 'completed' ? 'green' : o.status === 'processing' ? 'blue' : 'yellow'} />
                                 {o.has_open_escalation && (
                                   <span className="block text-[11px] text-yellow-400 mt-1">{t('affiliateDashboard.supplierOrders.escalated')}</span>
                                 )}
                               </td>
-                              <td className="py-2.5 pr-4">
+                              <td className="py-2.5 pe-4">
                                 {o.decision ? (
                                   <Badge text={t(`affiliateDashboard.supplierOrders.decision.${o.decision.decision}`)} color={o.decision.decision === 'accepted' ? 'green' : 'red'} />
                                 ) : (
                                   <span className="text-gray-500">{t('affiliateDashboard.supplierOrders.decision.awaiting')}</span>
                                 )}
                               </td>
-                              <td className="py-2.5 text-right">
+                              <td className="py-2.5 text-end">
                                 <button onClick={() => toggleSupplierOrderDetail(selectedProgram.id, o.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.25">
                                   {expandedSupplierOrderId === String(o.id) ? t('affiliateDashboard.supplierOrders.hideDetail') : t('affiliateDashboard.supplierOrders.showDetail')}
                                 </button>
@@ -2935,20 +2962,20 @@ export default function AffiliateDashboardPage() {
                                         <table className="w-full text-xs">
                                           <thead>
                                             <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.product')}</th>
-                                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.quantity')}</th>
-                                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.fulfilled')}</th>
-                                              <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierOrders.table.unitPrice')}</th>
-                                              <th className="text-left py-2">{t('affiliateDashboard.supplierOrders.table.lineTotal')}</th>
+                                              <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.product')}</th>
+                                              <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.quantity')}</th>
+                                              <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.fulfilled')}</th>
+                                              <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.unitPrice')}</th>
+                                              <th className="text-start py-2">{t('affiliateDashboard.supplierOrders.table.lineTotal')}</th>
                                             </tr>
                                           </thead>
                                           <tbody className="divide-y divide-gray-800">
                                             {supplierOrderDetail.lines.map((line) => (
                                               <tr key={line.id}>
-                                                <td className="py-2 pr-4 text-gray-300">{line.product_name}</td>
-                                                <td className="py-2 pr-4 text-gray-300">{line.quantity}</td>
-                                                <td className="py-2 pr-4 text-gray-300">{t('affiliateDashboard.supplierOrders.fulfilledLine', { fulfilled: line.fulfilled_quantity ?? 0, quantity: line.quantity })}</td>
-                                                <td className="py-2 pr-4 text-gray-300">{fmt$(line.unit_price_cents)}</td>
+                                                <td className="py-2 pe-4 text-gray-300">{line.product_name}</td>
+                                                <td className="py-2 pe-4 text-gray-300">{line.quantity}</td>
+                                                <td className="py-2 pe-4 text-gray-300">{t('affiliateDashboard.supplierOrders.fulfilledLine', { fulfilled: line.fulfilled_quantity ?? 0, quantity: line.quantity })}</td>
+                                                <td className="py-2 pe-4 text-gray-300">{fmt$(line.unit_price_cents)}</td>
                                                 <td className="py-2 font-semibold text-white">{fmt$(line.total_price_cents)}</td>
                                               </tr>
                                             ))}
@@ -2991,13 +3018,25 @@ export default function AffiliateDashboardPage() {
                                       )}
                                       <div className="grid grid-cols-2 gap-2 text-xs text-gray-300">
                                         <span>{t('affiliateDashboard.supplierOrders.table.total')}</span>
-                                        <span className="text-right font-semibold text-white">{fmt$(supplierOrderDetail.order.program_total_cents)}</span>
+                                        <span className="text-end font-semibold text-white">{fmt$(supplierOrderDetail.order.program_total_cents)}</span>
                                         <span>{t('affiliateDashboard.supplierOrders.age')}</span>
-                                        <span className="text-right">{t('affiliateDashboard.supplierOrders.ageDays', { days: supplierOrderDetail.order.age_days ?? 0 })}</span>
+                                        <span className="text-end">{t('affiliateDashboard.supplierOrders.ageDays', { days: supplierOrderDetail.order.age_days ?? 0 })}</span>
+                                        {supplierOrderDetail.order.fulfillment_method === 'pickup' && (
+                                          <>
+                                            <span>{t('affiliateDashboard.supplierOrders.fulfillment')}</span>
+                                            <span className="text-end">{t('affiliateDashboard.supplierOrders.pickup')}</span>
+                                            {supplierOrderDetail.order.pickup_window_start && (
+                                              <>
+                                                <span>{t('affiliateDashboard.supplierOrders.pickupWindow')}</span>
+                                                <span className="text-end">{new Date(supplierOrderDetail.order.pickup_window_start).toLocaleString(i18n.language === 'ht' ? 'fr-HT' : i18n.language, { dateStyle: 'medium', timeStyle: 'short' })} - {new Date(supplierOrderDetail.order.pickup_window_end).toLocaleString(i18n.language === 'ht' ? 'fr-HT' : i18n.language, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                                              </>
+                                            )}
+                                          </>
+                                        )}
                                         {supplierOrderDetail.order.shipping_address && (
                                           <>
                                             <span>{t('affiliateDashboard.supplierOrders.shippingAddress')}</span>
-                                            <span className="text-right">{[supplierOrderDetail.order.shipping_address.street, supplierOrderDetail.order.shipping_address.city, supplierOrderDetail.order.shipping_address.state, supplierOrderDetail.order.shipping_address.zip].filter(Boolean).join(', ') || '—'}</span>
+                                            <span className="text-end">{[supplierOrderDetail.order.shipping_address.street, supplierOrderDetail.order.shipping_address.city, supplierOrderDetail.order.shipping_address.state, supplierOrderDetail.order.shipping_address.zip].filter(Boolean).join(', ') || '—'}</span>
                                           </>
                                         )}
                                       </div>
@@ -3221,28 +3260,28 @@ export default function AffiliateDashboardPage() {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.return')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.order')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.date')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.items')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.status')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.table.tracking')}</th>
-                          <th className="text-left py-2" />
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierReturns.table.return')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierReturns.table.order')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierReturns.table.date')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierReturns.table.items')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierReturns.table.status')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierReturns.table.tracking')}</th>
+                          <th className="text-start py-2" />
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800">
                         {supplierReturns.map((r) => (
                           <Fragment key={r.id}>
                             <tr>
-                              <td className="py-2.5 pr-4 font-semibold text-white">#{String(r.id).slice(0, 8)}</td>
-                              <td className="py-2.5 pr-4 text-gray-300">#{r.order_id}</td>
-                              <td className="py-2.5 pr-4 text-gray-300">{r.created_at?.slice(0, 10)}</td>
-                              <td className="py-2.5 pr-4 text-gray-300">{r.line_count ? t('affiliateDashboard.supplierReturns.lineCount', { count: r.line_count }) : t('affiliateDashboard.supplierReturns.wholeOrder')}</td>
-                              <td className="py-2.5 pr-4">
+                              <td className="py-2.5 pe-4 font-semibold text-white">#{String(r.id).slice(0, 8)}</td>
+                              <td className="py-2.5 pe-4 text-gray-300">#{r.order_id}</td>
+                              <td className="py-2.5 pe-4 text-gray-300">{r.created_at?.slice(0, 10)}</td>
+                              <td className="py-2.5 pe-4 text-gray-300">{r.line_count ? t('affiliateDashboard.supplierReturns.lineCount', { count: r.line_count }) : t('affiliateDashboard.supplierReturns.wholeOrder')}</td>
+                              <td className="py-2.5 pe-4">
                                 <Badge text={t(`affiliateDashboard.supplierReturns.statusLabels.${r.status}`)} color={r.status === 'declined' || r.status === 'cancelled' ? 'red' : r.status === 'refunded' || r.status === 'replacement_shipped' ? 'green' : r.status === 'requested' ? 'yellow' : 'blue'} />
                               </td>
-                              <td className="py-2.5 pr-4 text-gray-300">{t(`affiliateDashboard.supplierReturns.trackingStates.${r.tracking_state}`)}</td>
-                              <td className="py-2.5 text-right">
+                              <td className="py-2.5 pe-4 text-gray-300">{t(`affiliateDashboard.supplierReturns.trackingStates.${r.tracking_state}`)}</td>
+                              <td className="py-2.5 text-end">
                                 <button onClick={() => toggleSupplierReturnDetail(selectedProgram.id, r.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.47">
                                   {expandedSupplierReturnId === String(r.id) ? t('affiliateDashboard.supplierReturns.hideDetail') : t('affiliateDashboard.supplierReturns.showDetail')}
                                 </button>
@@ -3272,17 +3311,17 @@ export default function AffiliateDashboardPage() {
                                           <table className="w-full text-xs">
                                             <thead>
                                               <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.lines.product')}</th>
-                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.lines.returned')}</th>
-                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.supplierReturns.lines.fulfilled')}</th>
+                                                <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierReturns.lines.product')}</th>
+                                                <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierReturns.lines.returned')}</th>
+                                                <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierReturns.lines.fulfilled')}</th>
                                               </tr>
                                             </thead>
                                             <tbody className="divide-y divide-gray-800">
                                               {(supplierReturnDetail.lines || []).map((l) => (
                                                 <tr key={l.id}>
-                                                  <td className="py-2 pr-4 text-gray-300">{l.product_name}</td>
-                                                  <td className="py-2 pr-4 text-gray-300">{l.quantity}</td>
-                                                  <td className="py-2 pr-4 text-gray-300">{l.fulfilled_quantity}</td>
+                                                  <td className="py-2 pe-4 text-gray-300">{l.product_name}</td>
+                                                  <td className="py-2 pe-4 text-gray-300">{l.quantity}</td>
+                                                  <td className="py-2 pe-4 text-gray-300">{l.fulfilled_quantity}</td>
                                                 </tr>
                                               ))}
                                             </tbody>
@@ -3398,7 +3437,7 @@ export default function AffiliateDashboardPage() {
                                               {(replacementResults[supplierReturnDetail.return.id] || []).length > 0 && (
                                                 <div className="space-y-1">
                                                   {(replacementResults[supplierReturnDetail.return.id] || []).map((p) => (
-                                                    <button key={p.id} onClick={() => { setReplacementPicked((prev) => ({ ...prev, [supplierReturnDetail.return.id]: p })); setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), search: p.name } })); setReplacementResults((r) => ({ ...r, [supplierReturnDetail.return.id]: [] })); }} className={`block w-full text-left text-xs px-3 py-2 rounded-lg ${replacementPicked[supplierReturnDetail.return.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.52">
+                                                    <button key={p.id} onClick={() => { setReplacementPicked((prev) => ({ ...prev, [supplierReturnDetail.return.id]: p })); setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), search: p.name } })); setReplacementResults((r) => ({ ...r, [supplierReturnDetail.return.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${replacementPicked[supplierReturnDetail.return.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.52">
                                                       {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
                                                     </button>
                                                   ))}
@@ -3533,7 +3572,7 @@ export default function AffiliateDashboardPage() {
                   {newKitSkillResults.length > 0 && !newKitSkillPicked && (
                     <div className="space-y-1">
                       {newKitSkillResults.map((s) => (
-                        <button key={s.id} onClick={() => { newKitSkillSeqRef.current += 1; if (newKitSkillTimerRef.current) clearTimeout(newKitSkillTimerRef.current); setNewKitSkillSearching(false); setNewKitSkillSearchFailed(false); setNewKitSkillPicked(s); setNewKitSkillSearch(s.name); setNewKitSkillResults([]); }} className="block w-full text-left text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.75">
+                        <button key={s.id} onClick={() => { newKitSkillSeqRef.current += 1; if (newKitSkillTimerRef.current) clearTimeout(newKitSkillTimerRef.current); setNewKitSkillSearching(false); setNewKitSkillSearchFailed(false); setNewKitSkillPicked(s); setNewKitSkillSearch(s.name); setNewKitSkillResults([]); }} className="block w-full text-start text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.75">
                           {s.name}{s.category ? ` (${s.category})` : ''}
                         </button>
                       ))}
@@ -3549,34 +3588,34 @@ export default function AffiliateDashboardPage() {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.kit')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.items')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.availability')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.estimatedTotal')}</th>
-                          <th className="text-left py-2" />
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.kits.table.kit')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.kits.table.items')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.kits.table.availability')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.kits.table.estimatedTotal')}</th>
+                          <th className="text-start py-2" />
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800">
                         {supplierKits.map((k) => (
                           <Fragment key={k.id}>
                             <tr>
-                              <td className="py-2.5 pr-4 font-semibold text-white">
+                              <td className="py-2.5 pe-4 font-semibold text-white">
                                 {k.name}
                                 {k.paused && (<> <Badge text={t('affiliateDashboard.catalog.paused')} color="yellow" /></>)}
                                 {k.skillName && (
                                   <span className="block text-[11px] font-normal text-gray-500 mt-0.5">{k.skillName}</span>
                                 )}
                               </td>
-                              <td className="py-2.5 pr-4 text-gray-300">{k.availability.totalCount}</td>
-                              <td className="py-2.5 pr-4 text-gray-300">
+                              <td className="py-2.5 pe-4 text-gray-300">{k.availability.totalCount}</td>
+                              <td className="py-2.5 pe-4 text-gray-300">
                                 {k.availability.status === 'full'
                                   ? t('affiliateDashboard.kits.availabilityFull')
                                   : k.availability.status === 'partial'
                                     ? t('affiliateDashboard.kits.availabilityPartial', { available: k.availability.availableCount, total: k.availability.totalCount })
                                     : t('affiliateDashboard.kits.availabilityNone')}
                               </td>
-                              <td className="py-2.5 pr-4 font-semibold text-white">{fmt$(k.availability.estimatedTotalCents)}</td>
-                              <td className="py-2.5 text-right">
+                              <td className="py-2.5 pe-4 font-semibold text-white">{fmt$(k.availability.estimatedTotalCents)}</td>
+                              <td className="py-2.5 text-end">
                                 <button onClick={() => toggleSupplierKitDetail(selectedProgram.id, k.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.39">
                                   {expandedKitId === String(k.id) ? t('affiliateDashboard.kits.hideDetail') : t('affiliateDashboard.kits.showDetail')}
                                 </button>
@@ -3629,7 +3668,7 @@ export default function AffiliateDashboardPage() {
                                         {(kitSkillResults[kitDetail.id] || []).length > 0 && !kitSkillPicked[kitDetail.id] && (
                                           <div className="space-y-1">
                                             {(kitSkillResults[kitDetail.id] || []).map((s) => (
-                                              <button key={s.id} onClick={() => { kitSkillSeqRef.current[kitDetail.id] = (kitSkillSeqRef.current[kitDetail.id] || 0) + 1; if (kitSkillTimerRef.current[kitDetail.id]) clearTimeout(kitSkillTimerRef.current[kitDetail.id]); setKitSkillSearching((prev) => ({ ...prev, [kitDetail.id]: false })); setKitSkillSearchFailed((prev) => ({ ...prev, [kitDetail.id]: false })); setKitSkillPicked((prev) => ({ ...prev, [kitDetail.id]: s })); setKitSkillSearch((s2) => ({ ...s2, [kitDetail.id]: s.name })); setKitSkillResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className="block w-full text-left text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.76">
+                                              <button key={s.id} onClick={() => { kitSkillSeqRef.current[kitDetail.id] = (kitSkillSeqRef.current[kitDetail.id] || 0) + 1; if (kitSkillTimerRef.current[kitDetail.id]) clearTimeout(kitSkillTimerRef.current[kitDetail.id]); setKitSkillSearching((prev) => ({ ...prev, [kitDetail.id]: false })); setKitSkillSearchFailed((prev) => ({ ...prev, [kitDetail.id]: false })); setKitSkillPicked((prev) => ({ ...prev, [kitDetail.id]: s })); setKitSkillSearch((s2) => ({ ...s2, [kitDetail.id]: s.name })); setKitSkillResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className="block w-full text-start text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.76">
                                                 {s.name}{s.category ? ` (${s.category})` : ''}
                                               </button>
                                             ))}
@@ -3684,17 +3723,17 @@ export default function AffiliateDashboardPage() {
                                           <table className="w-full text-xs">
                                             <thead>
                                               <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.product')}</th>
-                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.quantity')}</th>
-                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.unitPrice')}</th>
-                                                <th className="text-left py-2 pr-4">{t('affiliateDashboard.kits.table.lineTotal')}</th>
-                                                <th className="text-left py-2">{t('affiliateDashboard.kits.table.status')}</th>
+                                                <th className="text-start py-2 pe-4">{t('affiliateDashboard.kits.table.product')}</th>
+                                                <th className="text-start py-2 pe-4">{t('affiliateDashboard.kits.table.quantity')}</th>
+                                                <th className="text-start py-2 pe-4">{t('affiliateDashboard.kits.table.unitPrice')}</th>
+                                                <th className="text-start py-2 pe-4">{t('affiliateDashboard.kits.table.lineTotal')}</th>
+                                                <th className="text-start py-2">{t('affiliateDashboard.kits.table.status')}</th>
                                               </tr>
                                             </thead>
                                             <tbody className="divide-y divide-gray-800">
                                               {kitDetail.items.map((line) => (
                                                 <tr key={line.id}>
-                                                  <td className="py-2 pr-4 text-gray-300">
+                                                  <td className="py-2 pe-4 text-gray-300">
                                                     {line.name || t('affiliateDashboard.kits.unknownProduct')}
                                                     {/* Slice 7a (D-875): the lead time rides the line; an unset lead time shows nothing. */}
                                                     {line.leadTimeDays != null && (
@@ -3703,10 +3742,10 @@ export default function AffiliateDashboardPage() {
                                                       </span>
                                                     )}
                                                   </td>
-                                                  <td className="py-2 pr-4 text-gray-300">{line.quantity}</td>
+                                                  <td className="py-2 pe-4 text-gray-300">{line.quantity}</td>
                                                   {/* G15-B15: the unit price is the effective price the line total is derived from (substitute only when it effectively stands in, pause and stock included), never the substitute's live flag alone. */}
-                                                  <td className="py-2 pr-4 text-gray-300">{line.effectiveUnitPriceCents == null ? '—' : fmt$(line.effectiveUnitPriceCents)}</td>
-                                                  <td className="py-2 pr-4 font-semibold text-white">{line.effectiveLineTotalCents == null ? '—' : fmt$(line.effectiveLineTotalCents)}</td>
+                                                  <td className="py-2 pe-4 text-gray-300">{line.effectiveUnitPriceCents == null ? '—' : fmt$(line.effectiveUnitPriceCents)}</td>
+                                                  <td className="py-2 pe-4 font-semibold text-white">{line.effectiveLineTotalCents == null ? '—' : fmt$(line.effectiveLineTotalCents)}</td>
                                                   <td className="py-2 text-gray-300">
                                                     {/* Slice 7a (D-876): a paused line reads as paused, never silently unavailable. */}
                                                     {line.paused
@@ -3785,7 +3824,7 @@ export default function AffiliateDashboardPage() {
                                           {(kitItemResults[kitDetail.id] || []).length > 0 && (
                                             <div className="space-y-1">
                                               {(kitItemResults[kitDetail.id] || []).map((p) => (
-                                                <button key={p.id} onClick={() => { setKitItemPicked((prev) => ({ ...prev, [kitDetail.id]: p })); setKitItemSearch((s) => ({ ...s, [kitDetail.id]: p.name })); setKitItemResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className={`block w-full text-left text-xs px-3 py-2 rounded-lg ${kitItemPicked[kitDetail.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.43">
+                                                <button key={p.id} onClick={() => { setKitItemPicked((prev) => ({ ...prev, [kitDetail.id]: p })); setKitItemSearch((s) => ({ ...s, [kitDetail.id]: p.name })); setKitItemResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${kitItemPicked[kitDetail.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.43">
                                                   {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
                                                 </button>
                                               ))}
@@ -3843,7 +3882,7 @@ export default function AffiliateDashboardPage() {
                                                   {(kitSubResults[line.id] || []).length > 0 && (
                                                     <div className="space-y-1">
                                                       {(kitSubResults[line.id] || []).map((p) => (
-                                                        <button key={p.id} onClick={() => { setKitSubPicked((prev) => ({ ...prev, [line.id]: p })); setKitSubSearch((s) => ({ ...s, [line.id]: p.name })); setKitSubResults((r) => ({ ...r, [line.id]: [] })); }} className={`block w-full text-left text-xs px-3 py-2 rounded-lg ${kitSubPicked[line.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.45">
+                                                        <button key={p.id} onClick={() => { setKitSubPicked((prev) => ({ ...prev, [line.id]: p })); setKitSubSearch((s) => ({ ...s, [line.id]: p.name })); setKitSubResults((r) => ({ ...r, [line.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${kitSubPicked[line.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.45">
                                                           {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
                                                         </button>
                                                       ))}
@@ -3956,24 +3995,24 @@ export default function AffiliateDashboardPage() {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="text-gray-600 uppercase tracking-wide text-[10px]">
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.catalog.table.item')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.catalog.table.price')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.catalog.table.stock')}</th>
-                          <th className="text-left py-2 pr-4">{t('affiliateDashboard.catalog.table.leadTime')}</th>
-                          <th className="text-left py-2">{t('affiliateDashboard.catalog.table.status')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.catalog.table.item')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.catalog.table.price')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.catalog.table.stock')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.catalog.table.leadTime')}</th>
+                          <th className="text-start py-2">{t('affiliateDashboard.catalog.table.status')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800">
                         {catalogItems.map((item) => (
                           <tr key={item.productId}>
-                            <td className="py-2.5 pr-4 text-gray-300">
-                              <button onClick={() => loadCatalogProfile(selectedProgram.id, item.productId)} className="font-semibold text-white hover:text-orange-300 text-left" data-track="ui.911eb77e84.60">
+                            <td className="py-2.5 pe-4 text-gray-300">
+                              <button onClick={() => loadCatalogProfile(selectedProgram.id, item.productId)} className="font-semibold text-white hover:text-orange-300 text-start" data-track="ui.911eb77e84.60">
                                 {item.name}
                               </button>
                             </td>
-                            <td className="py-2.5 pr-4 text-gray-300">{item.unitPriceCents == null ? '—' : fmt$(item.unitPriceCents)}</td>
-                            <td className="py-2.5 pr-4 text-gray-300">{item.program.stockQuantity == null ? '—' : item.program.stockQuantity}</td>
-                            <td className="py-2.5 pr-4 text-gray-300">{item.program.leadTimeDays == null ? '—' : t('affiliateDashboard.catalog.leadTimeDays', { count: item.program.leadTimeDays })}</td>
+                            <td className="py-2.5 pe-4 text-gray-300">{item.unitPriceCents == null ? '—' : fmt$(item.unitPriceCents)}</td>
+                            <td className="py-2.5 pe-4 text-gray-300">{item.program.stockQuantity == null ? '—' : item.program.stockQuantity}</td>
+                            <td className="py-2.5 pe-4 text-gray-300">{item.program.leadTimeDays == null ? '—' : t('affiliateDashboard.catalog.leadTimeDays', { count: item.program.leadTimeDays })}</td>
                             <td className="py-2.5 text-gray-300">
                               {item.program.paused
                                 ? <Badge text={t('affiliateDashboard.catalog.paused')} color="yellow" />
@@ -4120,7 +4159,7 @@ export default function AffiliateDashboardPage() {
                       {offboarding.status === 'closed' && offboarding.closure ? (
                         <div className="space-y-2">
                           <p className="text-xs font-semibold text-white">{t('affiliateDashboard.offboarding.receiptTitle')}</p>
-                          <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.closedOn', { date: new Date(offboarding.closure.closedAt).toLocaleDateString() })}</p>
+                          <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.closedOn', { date: new Date(offboarding.closure.closedAt).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language) })}</p>
                           <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.receiptReason', { reason: offboarding.closure.reason })}</p>
                           <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.handoffs', { count: offboarding.closure.handoffCount })}</p>
                           <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.retiredLinks', { count: offboarding.closure.retiredLinkCount })}</p>

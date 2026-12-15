@@ -144,17 +144,49 @@ async function hasInvestorRelationship(client, userId, opportunityId) {
     || (await hasCommitmentOrPosition(client, userId, opportunityId));
 }
 
-/** Explicit per investor x opportunity document access. No blanket key. */
-async function canAccessDocument(client, user, doc) {
-  if (!user || !doc) return false;
-  if (['admin', 'super_admin'].includes(user.role)) return true;
+/**
+ * Opportunity statuses an admitted investor may see at all. This is the
+ * same list getOpportunityDetail uses: anything else (draft, submitted,
+ * under_review, approved, withdrawn) is visible only to reviewers and
+ * the entity representative.
+ */
+const PUBLIC_OPPORTUNITY_STATUSES = Object.freeze([
+  'published', 'paused', 'closing', 'closed', 'cancelled', 'unsuccessful',
+]);
+
+/**
+ * Explicit per investor x opportunity document access. No blanket key.
+ * INV-03 (2026-12-15 sector audit): visibility alone used to grant
+ * access, so a 'public' document on a draft or declined opportunity was
+ * readable by any admitted investor even though the detail endpoint
+ * hides the opportunity itself. The opportunity status gate now runs
+ * first: an unpublished opportunity's documents are reviewer and
+ * entity-representative only, whatever their visibility. `privileged`
+ * (reviewer or representative) is what lets a response carry the
+ * internal storageRef/uploadedBy fields (INV-09); investor responses
+ * never include them.
+ */
+async function documentAccess(client, user, doc) {
+  if (!user || !doc) return { allowed: false, privileged: false };
   const opportunity = await loadOpportunityRow(client, doc.opportunity_id);
-  if (await isEntityRepresentative(client, user.id, opportunity.business_id)) return true;
-  if (doc.visibility === 'public') return true;
+  const isReviewer = ['admin', 'super_admin'].includes(user.role);
+  const isRep = await isEntityRepresentative(client, user.id, opportunity.business_id);
+  const privileged = isReviewer || isRep;
+  if (privileged) return { allowed: true, privileged: true };
+  if (!PUBLIC_OPPORTUNITY_STATUSES.includes(opportunity.status)) {
+    return { allowed: false, privileged: false };
+  }
+  if (doc.visibility === 'public') return { allowed: true, privileged: false };
   const application = await hasLiveApplication(client, user.id, doc.opportunity_id);
-  if (doc.visibility === 'applicants' && application) return true;
-  if (doc.visibility === 'committed' && (await hasCommitmentOrPosition(client, user.id, doc.opportunity_id))) return true;
-  return false;
+  if (doc.visibility === 'applicants' && application) return { allowed: true, privileged: false };
+  if (doc.visibility === 'committed' && (await hasCommitmentOrPosition(client, user.id, doc.opportunity_id))) {
+    return { allowed: true, privileged: false };
+  }
+  return { allowed: false, privileged: false };
+}
+
+async function canAccessDocument(client, user, doc) {
+  return (await documentAccess(client, user, doc)).allowed;
 }
 
 async function fundingTotals(client, opportunityId) {
@@ -285,36 +317,76 @@ async function getOpportunityDetail(user, opportunityId, dbPool = pool) {
   const [opportunity] = await enrichOpportunities(dbPool, [loaded]);
   const isReviewer = ['admin', 'super_admin'].includes(user.role);
   const isRep = await isEntityRepresentative(dbPool, user.id, opportunity.businessId);
-  const isPublic = ['published', 'paused', 'closing', 'closed', 'cancelled', 'unsuccessful'].includes(opportunity.status);
+  const isPublic = PUBLIC_OPPORTUNITY_STATUSES.includes(opportunity.status);
   if (!isPublic && !isReviewer && !isRep) {
     fail('Opportunity not found', 'invest_opportunity_not_found', 404);
   }
   const totals = await fundingTotals(dbPool, opportunityId);
   const summary = opportunity.verificationSummary || {};
   const verifiedItems = Array.isArray(summary.verifiedItems) ? summary.verifiedItems : [];
+  // INV-07: structured only. The client renders the note from
+  // noteCode in the viewer's language; the server sends no English
+  // prose, no raw cents, and no JS date strings. verifiedBy names the
+  // reviewer, so only reviewers and the entity representative get it.
   const verification = {
     status: verifiedItems.length > 0 ? 'verified_items' : 'not_verified',
     verifiedItems,
-    note: verifiedItems.length > 0
-      ? 'OxSteed reviewed the items listed. Verification of a document is not a guarantee of any return, and it does not mean the investment is safe.'
-      : 'No part of this opportunity has been verified by OxSteed yet. Entity-provided material below is the entity own statement, not an OxSteed finding.',
+    noteCode: verifiedItems.length > 0 ? 'reviewed_items' : 'not_verified',
     verifiedAt: opportunity.verifiedAt,
-    verifiedBy: opportunity.verifiedBy,
+    ...((isReviewer || isRep) ? { verifiedBy: opportunity.verifiedBy } : {}),
   };
   const details = opportunity.details || {};
+  // INV-07: the eight answers are structured data keyed by `key`, not
+  // server-built English sentences. Amounts travel as minor units plus
+  // currency (opportunity amounts are USD: the raise is US-only and
+  // commitments settle in USD), dates as ISO strings, and status as a
+  // code, so the client formats every value in the viewer's language.
+  // Entity-provided text (purpose, legal details, risks, and the rest)
+  // stays exactly as the entity wrote it, labeled by provenance.
+  const money = (amountMinor) => ({ amountMinor: Number(amountMinor || 0), currency: 'USD' });
   const answers = [
-    { question: 'What is this opportunity?', answer: opportunity.purpose, provenance: 'entity_provided' },
-    { question: 'Who is raising?', answer: opportunity.entityName
-      ? `${opportunity.entityName}${opportunity.entityLocation ? ` (${opportunity.entityLocation})` : ''}. Legal details: ${details.legalDetails || 'not provided'}. Ownership: ${details.ownership || 'not provided'}.`
-      : `Entity business ${opportunity.businessId}. Legal details: ${details.legalDetails || 'not provided'}. Ownership: ${details.ownership || 'not provided'}.`, provenance: 'entity_provided' },
-    { question: 'How much is being raised?', answer: `Target ${opportunity.targetCents} cents, minimum ${opportunity.minimumCents} cents. Reserved commitments so far: ${totals.reservedCents} cents from ${totals.investorCount} investors. Reserved commitments are pending, not completed funding.`, provenance: 'checked' },
-    { question: 'What return is offered?', answer: opportunity.valuationRule || 'Revenue share. The exact rule is in the controlling agreement.', provenance: 'entity_provided' },
-    { question: 'What will the funds be used for?', answer: opportunity.useOfProceeds || 'Not provided.', provenance: 'entity_provided' },
-    { question: 'What are the risks?', answer: details.risks || 'Risks are listed in the controlling agreement. Investing involves risk, including possible loss of the amount committed. No return is guaranteed.', provenance: 'entity_provided' },
-    { question: 'When does it close?', answer: `Deadline ${opportunity.deadlineAt}. Status: ${opportunity.status}. Closing is all-or-nothing: target, deadline, and approved closing conditions must all be met.`, provenance: 'checked' },
-    { question: 'What agreement governs it?', answer: opportunity.currentAgreementVersionId
-      ? `Agreement version ${opportunity.currentAgreementVersionId}. The exact version accepted at commit time governs the commitment.`
-      : 'No agreement version has been published yet.', provenance: 'checked' },
+    { key: 'what', provenance: 'entity_provided', data: { purpose: opportunity.purpose || null } },
+    {
+      key: 'who',
+      provenance: 'entity_provided',
+      data: {
+        entityName: opportunity.entityName || null,
+        entityLocation: opportunity.entityLocation || null,
+        businessId: opportunity.businessId,
+        legalDetails: typeof details.legalDetails === 'string' ? details.legalDetails : null,
+        ownership: typeof details.ownership === 'string' ? details.ownership : null,
+      },
+    },
+    {
+      key: 'how_much',
+      provenance: 'checked',
+      data: {
+        target: money(opportunity.targetCents),
+        minimum: money(opportunity.minimumCents),
+        reserved: money(totals.reservedCents),
+        investorCount: totals.investorCount,
+      },
+    },
+    { key: 'return_offered', provenance: 'entity_provided', data: { valuationRule: opportunity.valuationRule || null } },
+    { key: 'use_of_proceeds', provenance: 'entity_provided', data: { useOfProceeds: opportunity.useOfProceeds || null } },
+    {
+      key: 'risks',
+      provenance: 'entity_provided',
+      data: { risks: typeof details.risks === 'string' ? details.risks : null },
+    },
+    {
+      key: 'when_closes',
+      provenance: 'checked',
+      data: {
+        deadlineAt: opportunity.deadlineAt ? new Date(opportunity.deadlineAt).toISOString() : null,
+        status: opportunity.status,
+      },
+    },
+    {
+      key: 'agreement',
+      provenance: 'checked',
+      data: { agreementVersionId: opportunity.currentAgreementVersionId || null },
+    },
   ];
   const { rows: docRows } = await dbPool.query(
     `SELECT * FROM investment_documents WHERE opportunity_id = $1 ORDER BY created_at DESC`,
@@ -322,16 +394,10 @@ async function getOpportunityDetail(user, opportunityId, dbPool = pool) {
   );
   const documents = [];
   for (const doc of docRows) {
-    if (await canAccessDocument(dbPool, user, doc)) {
-      documents.push({
-        id: String(doc.id),
-        title: doc.title,
-        visibility: doc.visibility,
-        confidential: !!doc.confidential,
-        storageRef: doc.storage_ref,
-        createdAt: doc.created_at || null,
-      });
-    }
+    // INV-09: storageRef/uploadedBy are internal detail. Only a
+    // reviewer or the entity representative receives them.
+    const access = await documentAccess(dbPool, user, doc);
+    if (access.allowed) documents.push(formatDocument(doc, access));
   }
   // Reviewer and entity-representative read-only state for the closing
   // workflow (Track 4 reviewer UI). Investors never receive these fields:
@@ -865,17 +931,26 @@ async function askQuestion(userId, opportunityId, question, dbPool = pool) {
      VALUES ($1, $2, $3) RETURNING *`,
     [opportunityId, userId, String(question).trim()],
   );
-  return formatQuestion(rows[0]);
+  return formatQuestion(rows[0], { viewerId: userId });
 }
 
-function formatQuestion(row) {
+/**
+ * INV-08 (2026-12-15 sector audit): userId/answeredBy identify other
+ * investors and the answering representative. They are included only
+ * for the question owner, a reviewer, or the entity representative
+ * (who needs them to moderate and answer); every other related
+ * investor gets the question and answer with no ids.
+ */
+function formatQuestion(row, { viewerId = null, privileged = false } = {}) {
+  const isOwner = viewerId !== null && String(row.user_id) === String(viewerId);
+  const showIds = privileged || isOwner;
   return {
     id: String(row.id),
     opportunityId: String(row.opportunity_id),
-    userId: String(row.user_id),
+    ...(showIds ? { userId: String(row.user_id) } : {}),
     question: row.question,
     answer: row.answer || null,
-    answeredBy: row.answered_by ? String(row.answered_by) : null,
+    ...(showIds ? { answeredBy: row.answered_by ? String(row.answered_by) : null } : {}),
     status: row.status,
     createdAt: row.created_at || null,
     updatedAt: row.updated_at || null,
@@ -894,7 +969,7 @@ async function listQuestions(user, opportunityId, dbPool = pool) {
     `SELECT * FROM investment_opportunity_questions WHERE opportunity_id = $1 ORDER BY created_at DESC`,
     [opportunityId],
   );
-  return rows.map(formatQuestion);
+  return rows.map((row) => formatQuestion(row, { viewerId: user.id, privileged: isReviewer || isRep }));
 }
 
 async function answerQuestion(userId, opportunityId, questionId, answer, dbPool = pool) {
@@ -914,7 +989,7 @@ async function answerQuestion(userId, opportunityId, questionId, answer, dbPool 
     [questionId, opportunityId, String(answer).trim(), userId],
   );
   if (!rows[0]) fail('Question not found or already answered', 'invest_question_not_found', 404);
-  return formatQuestion(rows[0]);
+  return formatQuestion(rows[0], { viewerId: userId, privileged: true });
 }
 
 function effectiveUpdateStatus(row) {
@@ -1398,18 +1473,20 @@ async function createDocument(userId, opportunityId, input, dbPool = pool) {
      VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
     [opportunityId, userId, String(title).trim(), String(storageRef).trim(), visibility, !!confidential],
   );
-  return formatDocument(rows[0]);
+  // The creator is the entity representative, so the internal fields
+  // they just set come back to them (and only to privileged viewers).
+  return formatDocument(rows[0], { privileged: true });
 }
 
-function formatDocument(row) {
+function formatDocument(row, { privileged = false } = {}) {
   return {
     id: String(row.id),
     opportunityId: String(row.opportunity_id),
     title: row.title,
     visibility: row.visibility,
     confidential: !!row.confidential,
-    storageRef: row.storage_ref,
-    uploadedBy: String(row.uploaded_by),
+    // INV-09: never in an investor response.
+    ...(privileged ? { storageRef: row.storage_ref, uploadedBy: String(row.uploaded_by) } : {}),
     createdAt: row.created_at || null,
   };
 }
@@ -1424,7 +1501,8 @@ async function listDocuments(user, opportunityId, dbPool = pool) {
   );
   const out = [];
   for (const doc of rows) {
-    if (await canAccessDocument(dbPool, user, doc)) out.push(formatDocument(doc));
+    const access = await documentAccess(dbPool, user, doc);
+    if (access.allowed) out.push(formatDocument(doc, access));
   }
   return out;
 }
@@ -1434,10 +1512,11 @@ async function getDocument(user, documentId, dbPool = pool) {
   const { rows } = await dbPool.query(`SELECT * FROM investment_documents WHERE id = $1`, [documentId]);
   const doc = rows[0];
   if (!doc) fail('Document not found', 'invest_document_not_found', 404);
-  if (!(await canAccessDocument(dbPool, user, doc))) {
+  const access = await documentAccess(dbPool, user, doc);
+  if (!access.allowed) {
     fail('Document not found', 'invest_document_not_found', 404);
   }
-  return formatDocument(doc);
+  return formatDocument(doc, access);
 }
 
 // ── My investments ───────────────────────────────────────────────────────
@@ -1767,6 +1846,10 @@ module.exports = {
   hasCommitmentOrPosition,
   hasInvestorRelationship,
   canAccessDocument,
+  documentAccess,
+  formatDocument,
+  formatQuestion,
+  PUBLIC_OPPORTUNITY_STATUSES,
   listOpportunities,
   getOpportunityDetail,
   validateDetails,

@@ -274,7 +274,7 @@ async function listSupplierReturns(pool, program, { status, limit = 50, offset =
   const statusList = status ? [status] : [...RETURN_STATUSES];
   const { rows } = await pool.query(
     `SELECT r.*, mo.status AS order_status, mo.total_cents AS order_total_cents,
-            u.first_name AS customer_first_name, u.email AS customer_email,
+            u.first_name AS customer_first_name,
             COUNT(l.id)::int AS line_count,
             COALESCE(SUM(l.quantity), 0)::int AS returned_units
        FROM order_return_requests r
@@ -285,7 +285,7 @@ async function listSupplierReturns(pool, program, { status, limit = 50, offset =
        LEFT JOIN order_return_request_lines l ON l.return_request_id = r.id
       WHERE mo.status = ANY($${params.length + 1}::text[])
         AND r.status = ANY($${params.length + 2}::text[])
-      GROUP BY r.id, mo.status, mo.total_cents, u.first_name, u.email
+      GROUP BY r.id, mo.status, mo.total_cents, u.first_name
      HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0
       ORDER BY r.created_at DESC
       LIMIT $${params.length + 3} OFFSET $${params.length + 4}`,
@@ -309,11 +309,12 @@ async function listSupplierReturns(pool, program, { status, limit = 50, offset =
   );
   return {
     rows: rows.map((row) => ({
+      // AFF-06: no buyer id or email for the supplier; first name only.
       ...serializeReturn(row),
+      user_id: undefined,
       order_status: row.order_status,
       order_total_cents: Number(row.order_total_cents || 0),
       customer_first_name: row.customer_first_name || null,
-      customer_email: row.customer_email || null,
       line_count: Number(row.line_count || 0),
       returned_units: Number(row.returned_units || 0),
     })),
@@ -327,7 +328,7 @@ async function getSupplierReturnDetail(pool, program, returnId) {
     `SELECT r.*, mo.status AS order_status, mo.total_cents AS order_total_cents,
             mo.shipped_at AS order_shipped_at, mo.tracking_number AS order_tracking_number,
             mo.delivered_at AS order_delivered_at,
-            u.first_name AS customer_first_name, u.email AS customer_email
+            u.first_name AS customer_first_name
        FROM order_return_requests r
        JOIN marketplace_orders mo ON mo.id = r.order_id
        JOIN marketplace_order_items oi ON oi.order_id = mo.id
@@ -335,13 +336,14 @@ async function getSupplierReturnDetail(pool, program, returnId) {
        JOIN users u ON u.id = r.user_id
       WHERE r.id = $4
       GROUP BY r.id, mo.status, mo.total_cents, mo.shipped_at, mo.tracking_number,
-               mo.delivered_at, u.first_name, u.email
+               mo.delivered_at, u.first_name
      HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0`,
     [program.id, program.program_type, program.helper_id, returnId]
   );
   if (!rows.length) return null;
   const row = rows[0];
   const ret = serializeReturn(row);
+  delete ret.user_id; // AFF-06: supplier never sees the buyer account id
   // Nested like the 6e supplier-order detail: the return, the order
   // facts the eligibility review reads, the lines, the timeline, and
   // the replacement (null until one is recorded). The buyer receipt
@@ -354,7 +356,6 @@ async function getSupplierReturnDetail(pool, program, returnId) {
     delivered_at: row.order_delivered_at || null,
     tracking_number: row.order_tracking_number || null,
     customer_first_name: row.customer_first_name || null,
-    customer_email: row.customer_email || null,
   };
   const { rows: lineRows } = await pool.query(
     `SELECT l.*, oi.product_id, oi.quantity AS ordered_quantity,
@@ -386,7 +387,7 @@ async function getSupplierReturnDetail(pool, program, returnId) {
     [returnId]
   );
   const replacement = serializeReplacement(replacementRows[0] || null);
-  return { return: ret, order, lines, events, replacement };
+  return { return: ret, order, lines, events, replacement, buyerId: row.user_id };
 }
 
 // Eligibility review (787, D-867): the supplier approves or declines
@@ -455,9 +456,9 @@ async function decideSupplierReturn({ pool, program, returnId, userId, decision,
     });
     await client.query('COMMIT');
     return {
-      return: serializeReturn(updated),
+      return: { ...serializeReturn(updated), user_id: undefined },
       alreadyDecided: false,
-      buyerId: detail.return.user_id,
+      buyerId: detail.buyerId,
       orderId: detail.return.order_id,
     };
   } catch (err) {
@@ -565,7 +566,7 @@ async function receiveSupplierReturn({ pool, program, returnId, userId, note }) 
       returnId, event: 'received', actorId: userId, note: cleanNote || null,
     });
     await client.query('COMMIT');
-    return { return: serializeReturn(updated), buyerId: detail.return.user_id, orderId: detail.return.order_id };
+    return { return: { ...serializeReturn(updated), user_id: undefined }, buyerId: detail.buyerId, orderId: detail.return.order_id };
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}
     throw err;
@@ -791,7 +792,7 @@ async function shipReplacement({ pool, program, returnId, replacementId, userId,
     );
     return {
       replacement: serializeReplacement(full),
-      buyerId: detail.return.user_id,
+      buyerId: detail.buyerId,
       orderId: detail.return.order_id,
     };
   } catch (err) {

@@ -15,13 +15,13 @@ import PageShell from '../../components/PageShell';
 import EmptyState from '../../components/EmptyState';
 import { FileText, MessageSquare } from 'lucide-react';
 import { getOpportunity, listQuestions, askQuestion, listApplications } from '../../api/invest';
-import { investAccessFromProjection, formatInvestCents, fundingProgress, provenanceLabelKey, opportunityStatusLabel, documentVisibilityLabel } from '../../utils/invest';
-import { InvestError, InvestLoading, InvestNotice, InvestSection, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
+import { investAccessFromProjection, formatInvestCents, fundingProgress, opportunityStatusLabel, documentVisibilityLabel } from '../../utils/invest';
+import { InvestAnswers, InvestError, InvestLoading, InvestNotice, InvestSection, InvestVerificationNote, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
 
 export default function InvestOpportunityPage() {
   const { id } = useParams();
   const { user } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const projection = useAccessProjection(user);
   const access = investAccessFromProjection(projection);
   const [detail, setDetail] = useState(null);
@@ -132,7 +132,7 @@ export default function InvestOpportunityPage() {
                     ))}
                   </ul>
                 ) : null}
-                <p className="mt-2 text-sm text-gray-300 leading-relaxed">{verification.note}</p>
+                <InvestVerificationNote verification={verification} />
               </div>
             ) : null}
 
@@ -141,19 +141,19 @@ export default function InvestOpportunityPage() {
                 <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                   <div>
                     <dt className="text-gray-400">{t('invest.directory.card.target')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{formatInvestCents(progress.targetCents, 'USD')}</dd>
+                    <dd className="mt-1 font-semibold text-white">{formatInvestCents(progress.targetCents, 'USD', i18n.language)}</dd>
                   </div>
                   <div>
                     <dt className="text-gray-400">{t('invest.detail.funding.reserved')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{formatInvestCents(progress.reservedCents, 'USD')}</dd>
+                    <dd className="mt-1 font-semibold text-white">{formatInvestCents(progress.reservedCents, 'USD', i18n.language)}</dd>
                   </div>
                   <div>
                     <dt className="text-gray-400">{t('invest.detail.funding.completed')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{formatInvestCents(progress.completedCents, 'USD')}</dd>
+                    <dd className="mt-1 font-semibold text-white">{formatInvestCents(progress.completedCents, 'USD', i18n.language)}</dd>
                   </div>
                   <div>
                     <dt className="text-gray-400">{t('invest.directory.card.deadline')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet')}</dd>
+                    <dd className="mt-1 font-semibold text-white">{formatInvestDate(opportunity.deadlineAt, i18n.language) || t('invest.common.notSet')}</dd>
                   </div>
                 </dl>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-gray-800" aria-hidden="true">
@@ -165,13 +165,7 @@ export default function InvestOpportunityPage() {
             ) : null}
 
             <InvestSection title={t('invest.detail.answers.title')} hint={t('invest.detail.answers.hint')}>
-              {(detail.answers || []).map((item, index) => (
-                <div key={index} className="rounded-xl border border-gray-800 bg-gray-800/50 p-4">
-                  <p className="text-sm font-semibold text-white">{item.question}</p>
-                  <p className="mt-1 text-sm text-gray-300 leading-relaxed">{item.answer}</p>
-                  <p className="mt-2 text-xs text-gray-500">{t(provenanceLabelKey(item.provenance))}</p>
-                </div>
-              ))}
+              <InvestAnswers answers={detail.answers || []} boxed />
             </InvestSection>
 
             <InvestSection title={t('invest.detail.exit.title')} hint={t('invest.detail.exit.hint')}>

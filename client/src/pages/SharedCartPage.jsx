@@ -6,9 +6,11 @@ import { toast } from 'sonner';
 import PageMeta from '../components/PageMeta';
 import { shareApi } from '../api/marketplaceApi';
 import '../styles/SharedCartPage.css';
+import { formatMoney } from '../shared/money.js';
+import { marketplaceCategoryLabel } from '../utils/marketplaceCategories';
 
 export default function SharedCartPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { shareToken } = useParams();
   const [cart, setCart] = useState(null);
   const [items, setItems] = useState([]);
@@ -64,11 +66,7 @@ export default function SharedCartPage() {
     }, 0);
     const tax = Math.round(subtotal * 0.1);
     const total = subtotal + tax;
-    return {
-      subtotal: (subtotal / 100).toFixed(2),
-      tax: (tax / 100).toFixed(2),
-      total: (total / 100).toFixed(2),
-    };
+    return { subtotal, tax, total };
   };
 
   const totals = calculateTotals();
@@ -163,7 +161,7 @@ export default function SharedCartPage() {
                           {t('marketplace.unitPrice')}:
                         </span>
                         <span className="scp-page-price-value">
-                          ${((item.unit_price_cents || 0) / 100).toFixed(2)}
+                          {formatMoney(item.unit_price_cents || 0, cart?.cart?.currency || cart?.currency || 'USD', i18n.language)}
                         </span>
                       </div>
                       <div className="scp-page-item-total">
@@ -171,10 +169,7 @@ export default function SharedCartPage() {
                           {t('marketplace.subtotal')}:
                         </span>
                         <span className="scp-page-total-value">
-                          ${(
-                            ((item.unit_price_cents || 0) * item.quantity) /
-                            100
-                          ).toFixed(2)}
+                          {formatMoney((item.unit_price_cents || 0) * item.quantity, cart?.cart?.currency || cart?.currency || 'USD', i18n.language)}
                         </span>
                       </div>
                     </div>
@@ -191,17 +186,17 @@ export default function SharedCartPage() {
 
               <div className="scp-page-summary-row">
                 <span>{t('marketplace.subtotal')}</span>
-                <span>${totals.subtotal}</span>
+                <span>{formatMoney(totals.subtotal, cart?.cart?.currency || cart?.currency || 'USD', i18n.language)}</span>
               </div>
 
               <div className="scp-page-summary-row">
                 <span>{t('marketplace.tax')}</span>
-                <span>${totals.tax}</span>
+                <span>{formatMoney(totals.tax, cart?.cart?.currency || cart?.currency || 'USD', i18n.language)}</span>
               </div>
 
               <div className="scp-page-summary-row scp-page-summary-total">
                 <span>{t('marketplace.total')}</span>
-                <span>${totals.total}</span>
+                <span>{formatMoney(totals.total, cart?.cart?.currency || cart?.currency || 'USD', i18n.language)}</span>
               </div>
 
               <div className="scp-page-info-box">

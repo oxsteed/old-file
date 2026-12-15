@@ -7,9 +7,11 @@ import PageMeta from '../components/PageMeta';
 import useShoppingCart from '../hooks/useShoppingCart';
 import { shareApi } from '../api/marketplaceApi';
 import '../styles/ShoppingCartPage.css';
+import { formatMoney } from '../shared/money.js';
+import { marketplaceCategoryLabel } from '../utils/marketplaceCategories';
 
 export default function ShoppingCartPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { cartId } = useParams();
   const {
@@ -196,7 +198,7 @@ export default function ShoppingCartPage() {
                     )}
                     <div className="scp-item-info">
                       <h3>{item.product_name}</h3>
-                      {item.category && <p className="scp-item-category">{item.category}</p>}
+                      {item.category && <p className="scp-item-category">{marketplaceCategoryLabel(t, item.category)}</p>}
                       {item.notes && <p className="scp-item-notes">{item.notes}</p>}
                     </div>
 
@@ -227,11 +229,11 @@ export default function ShoppingCartPage() {
                     </div>
 
                     <div className="scp-item-price">
-                      ${((item.unit_price_cents || 0) / 100).toFixed(2)}
+                      {formatMoney(item.unit_price_cents || 0, cart.currency || 'USD', i18n.language)}
                     </div>
 
                     <div className="scp-item-total">
-                      ${(((item.unit_price_cents || 0) * item.quantity) / 100).toFixed(2)}
+                      {formatMoney((item.unit_price_cents || 0) * item.quantity, cart.currency || 'USD', i18n.language)}
                     </div>
 
                     <button
@@ -254,17 +256,17 @@ export default function ShoppingCartPage() {
 
               <div className="scp-summary-row">
                 <span>{t('marketplace.subtotal')}</span>
-                <span>${totals.subtotalFormatted}</span>
+                <span>{formatMoney(totals.subtotal, cart.currency || 'USD', i18n.language)}</span>
               </div>
 
               <div className="scp-summary-row">
                 <span>{t('marketplace.tax')}</span>
-                <span>${totals.taxFormatted}</span>
+                <span>{formatMoney(totals.tax, cart.currency || 'USD', i18n.language)}</span>
               </div>
 
               <div className="scp-summary-row scp-summary-total">
                 <span>{t('marketplace.total')}</span>
-                <span>${totals.totalFormatted}</span>
+                <span>{formatMoney(totals.total, cart.currency || 'USD', i18n.language)}</span>
               </div>
 
               {items.length > 0 && (
@@ -273,7 +275,7 @@ export default function ShoppingCartPage() {
                   className="scp-action-btn scp-action-checkout"
                   style={{ width: '100%', marginBottom: '0.75rem', background: '#ea580c', color: '#fff', fontWeight: 600 }} data-track="ui.21ecd8206a.9"
                 >
-                  {t('marketplace.proceedToCheckout', { defaultValue: 'Proceed to Checkout' })}
+                  {t('marketplace.proceedToCheckout')}
                 </button>
               )}
 

@@ -55,9 +55,12 @@ describe('T22-F01: shipping/cancellation transaction contract', () => {
   test('cancelOrder completes the cancellation (withTransaction receives pool + operation)', async () => {
     const order = { id: 9, status: 'pending' };
     mockQuery
+      .mockResolvedValueOnce({ rows: [order] }) // pre-cancel status check
+      .mockResolvedValueOnce({ rows: [] }) // payment reconcile: no open intent (D-2214)
       .mockResolvedValueOnce({ rows: [order] })
       .mockResolvedValueOnce({ rows: [{ ...order, status: 'cancelled' }] })
-      .mockResolvedValueOnce({ rows: [] });
+      .mockResolvedValueOnce({ rows: [] }) // stock release
+      .mockResolvedValueOnce({ rows: [] }); // action log
 
     const res = makeRes();
     await controller.cancelOrder(
