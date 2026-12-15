@@ -3513,7 +3513,8 @@
     "personalAccount": "Kont pèsonèl",
     "personalHint": "Kont kliyan ou",
     "switchWorkspace": "Chanje espas",
-    "switch": "Chanje"
+    "switch": "Chanje",
+    "guestBarLabel": "Antre oswa konekte"
   },
   "superModeApprovals": {
     "allModes": "Tout mòd yo",

@@ -3513,7 +3513,8 @@
     "personalAccount": "Cuenta personal",
     "personalHint": "Tu cuenta de cliente",
     "switchWorkspace": "Cambiar de espacio",
-    "switch": "Cambiar"
+    "switch": "Cambiar",
+    "guestBarLabel": "Únete o inicia sesión"
   },
   "superModeApprovals": {
     "allModes": "Todos los modos",

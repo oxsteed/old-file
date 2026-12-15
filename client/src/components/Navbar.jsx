@@ -7,6 +7,7 @@ import useNeedsAttention from '../hooks/useNeedsAttention';
 // and the notifications store stay out of the PWA startup bundle.
 const PersonaButtons = lazy(() => import('./PersonaActions').then((m) => ({ default: m.PersonaButtons })));
 const NavBell = lazy(() => import('./NotificationBellPanel'));
+const GuestMobileBar = lazy(() => import('./GuestMobileBar'));
 import { useLocation } from 'react-router-dom';
 import PrefetchLink from './PrefetchLink';
 import { useAuth } from '../context/AuthContext';
@@ -137,7 +138,7 @@ export default function Navbar() {
     <nav
       ref={mobileRef}
       data-nav-disclosure
-      className="ox-navbar"
+      className={`ox-navbar${user ? '' : ' ox-navbar--guest'}`}
       aria-label={t('common.aria.mainNavigation')}
       style={{
         position: 'sticky',
@@ -377,6 +378,7 @@ export default function Navbar() {
       {/* Responsive hide/show via CSS */}
     </nav>
     {user && <Suspense fallback={null}><PersonaButtons variant="mobile" {...personaProps} /></Suspense>}
+    {!user && <Suspense fallback={null}><GuestMobileBar /></Suspense>}
     </>
   );
 }

@@ -3513,7 +3513,8 @@
     "personalAccount": "Personal account",
     "personalHint": "Your customer account",
     "switchWorkspace": "Switch workspace",
-    "switch": "Switch"
+    "switch": "Switch",
+    "guestBarLabel": "Join or sign in"
   },
   "superModeApprovals": {
     "allModes": "All modes",

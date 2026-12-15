@@ -3513,7 +3513,8 @@
     "personalAccount": "الحساب الشخصي",
     "personalHint": "حسابك كعميل",
     "switchWorkspace": "تبديل مساحة العمل",
-    "switch": "تبديل"
+    "switch": "تبديل",
+    "guestBarLabel": "الانضمام أو تسجيل الدخول"
   },
   "superModeApprovals": {
     "allModes": "جميع الأوضاع",
