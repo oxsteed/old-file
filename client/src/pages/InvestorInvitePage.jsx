@@ -1,77 +1,381 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
+import { useAuth } from '../hooks/useAuth';
 
 const inputClass = 'w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white';
+const labelClass = 'block text-sm font-medium text-gray-200';
+
+// INV-04 (2026-12-15 sector audit): an invited person who already has
+// an account used to be stuck. The proof and verification code lived
+// only in React state, the sign-in link dropped them, the form
+// required new-account fields, and the signed-in accept-existing
+// endpoint had no caller. The pending proof now survives the sign-in
+// round trip in sessionStorage (tab-scoped, dropped after 25 minutes,
+// inside the 30-minute proof lifetime), the sign-in link returns here
+// through the login next parameter, and a signed-in invited account
+// finishes through accept-existing with no new-account fields.
+const PENDING_KEY = 'oxsteed.investorInvite.pending';
+const PENDING_TTL_MS = 25 * 60 * 1000;
+
+function readPending() {
+  try {
+    const raw = sessionStorage.getItem(PENDING_KEY);
+    if (!raw) return null;
+    const pending = JSON.parse(raw);
+    if (!pending?.proof || !pending?.email || Date.now() - Number(pending.savedAt || 0) > PENDING_TTL_MS) {
+      sessionStorage.removeItem(PENDING_KEY);
+      return null;
+    }
+    return pending;
+  } catch {
+    return null;
+  }
+}
+
+function savePending(pending) {
+  try {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...pending, savedAt: Date.now() }));
+  } catch {
+    // Storage can be unavailable (private mode); the in-page flow
+    // still works without the sign-in round trip.
+  }
+}
+
+function clearPending() {
+  try {
+    sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
 
 export default function InvestorInvitePage() {
+  const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const [params] = useSearchParams();
+  const invitationId = params.get('id') || '';
   const [email, setEmail] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [proof, setProof] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [account, setAccount] = useState({ firstName: '', lastName: '', password: '', ageConfirmed: false, termsAccepted: false });
   const [step, setStep] = useState('invite');
+  const [mode, setMode] = useState('new');
+  const [created, setCreated] = useState(false);
   const [message, setMessage] = useState('');
-  const [signInRequired, setSignInRequired] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // Restore a pending invitation after the sign-in round trip.
+  useEffect(() => {
+    const pending = readPending();
+    if (!pending) return;
+    if (invitationId && pending.invitationId && pending.invitationId !== invitationId) return;
+    setEmail(pending.email);
+    setProof(pending.proof);
+    setVerificationCode(pending.verificationCode || '');
+    setMode(pending.mode === 'existing' ? 'existing' : 'new');
+    setStep('email');
+  }, [invitationId]);
+
+  const signedInEmail = String(user?.email || '').trim().toLowerCase();
+  const invitedEmail = email.trim().toLowerCase();
+  const signedInAsInvited = !!signedInEmail && signedInEmail === invitedEmail;
+  const signedInAsOther = !!signedInEmail && !!invitedEmail && signedInEmail !== invitedEmail;
+  const existingMode = signedInAsInvited || mode === 'existing';
+
+  const returnPath = useMemo(
+    () => `/investor/invite${invitationId ? `?id=${encodeURIComponent(invitationId)}` : ''}`,
+    [invitationId],
+  );
+  const signInHref = `/login?next=${encodeURIComponent(returnPath)}`;
+
+  function persist(next = {}) {
+    savePending({
+      email: invitedEmail,
+      proof,
+      verificationCode,
+      invitationId,
+      mode,
+      ...next,
+    });
+  }
+
+  function errorMessage(error) {
+    const code = error?.response?.data?.code;
+    if (code === 'sign_in_required') return t('investorInvite.errorSignInRequired');
+    if (code === 'investor_invitation_rate_limited') return t('investorInvite.errorRateLimited');
+    return t('investorInvite.errorGeneric');
+  }
 
   async function verify(event) {
     event.preventDefault();
     if (busy) return;
-    setBusy(true); setMessage(''); setSignInRequired(false);
+    setBusy(true); setMessage('');
     try {
       const { data } = await api.post('/investor-invitations/verify', {
-        id: params.get('id') || undefined, email: email.trim(), inviteCode: inviteCode.trim(),
+        id: invitationId || undefined,
+        email: invitedEmail,
+        inviteCode: inviteCode.trim(),
+        language: i18n.language,
       });
-      setProof(data.proof); setStep('email');
+      setProof(data.proof);
+      setStep('email');
+      savePending({
+        email: invitedEmail,
+        proof: data.proof,
+        verificationCode: '',
+        invitationId,
+        mode: signedInEmail === invitedEmail ? 'existing' : mode,
+      });
+      if (signedInEmail === invitedEmail) setMode('existing');
     } catch (error) {
-      setMessage(error?.response?.data?.error || 'The invitation could not be verified.');
+      setMessage(errorMessage(error));
     } finally { setBusy(false); }
   }
 
   async function complete(event) {
     event.preventDefault();
     if (busy) return;
-    setBusy(true); setMessage(''); setSignInRequired(false);
+    setBusy(true); setMessage('');
     try {
-      await api.post('/investor-invitations/accept', {
-        email: email.trim(), proof, verificationCode: verificationCode.trim(), ...account,
-      });
+      if (signedInAsInvited) {
+        await api.post('/investor-invitations/accept-existing', {
+          email: invitedEmail, proof, verificationCode: verificationCode.trim(),
+        });
+        setCreated(false);
+      } else {
+        const { data } = await api.post('/investor-invitations/accept', {
+          email: invitedEmail, proof, verificationCode: verificationCode.trim(), ...account,
+        });
+        setCreated(data?.created !== false);
+      }
+      clearPending();
       setStep('done');
     } catch (error) {
-      setSignInRequired(error?.response?.data?.code === 'sign_in_required');
-      setMessage(error?.response?.data?.error || 'The invitation could not be verified.');
+      if (error?.response?.data?.code === 'sign_in_required') {
+        // Existing account: keep the proof, switch to the existing
+        // account path, and send them to sign in and back.
+        setMode('existing');
+        persist({ mode: 'existing' });
+      }
+      setMessage(errorMessage(error));
     } finally { setBusy(false); }
+  }
+
+  function startOver() {
+    clearPending();
+    setProof('');
+    setVerificationCode('');
+    setInviteCode('');
+    setMode('new');
+    setMessage('');
+    setStep('invite');
   }
 
   return (
     <main className="min-h-screen bg-gray-950 px-4 py-16 text-white">
       <div className="mx-auto w-full max-w-lg rounded-2xl border border-gray-800 bg-gray-900 p-6 shadow-2xl">
-        <p className="text-xs uppercase tracking-widest text-orange-400">Private invitation</p>
-        <h1 className="mt-2 text-2xl font-bold">OxSteed Investor</h1>
-        {step === 'invite' && <form onSubmit={verify} className="mt-6 space-y-4">
-          <p className="text-sm text-gray-400">Enter the email address the administrator invited and the one-time code from the invitation email.</p>
-          <input className={inputClass} type="email" required placeholder="Invited email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input className={inputClass} inputMode="numeric" required placeholder="Invitation code" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} />
-          <button className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950" disabled={busy}>{busy ? 'Checking…' : 'Continue'}</button>
-        </form>}
-        {step === 'email' && <form onSubmit={complete} className="mt-6 space-y-4">
-          <p className="text-sm text-gray-400">We sent a separate verification code to {email}. Email verification does not replace the invitation check.</p>
-          <input className={inputClass} inputMode="numeric" required placeholder="Email verification code" value={verificationCode} onChange={(e) => setVerificationCode(e.target.value)} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <input className={inputClass} required placeholder="First name" value={account.firstName} onChange={(e) => setAccount({ ...account, firstName: e.target.value })} />
-            <input className={inputClass} required placeholder="Last name" value={account.lastName} onChange={(e) => setAccount({ ...account, lastName: e.target.value })} />
+        <Link to="/" className="inline-flex items-center gap-2" aria-label={t('investorInvite.homeLabel')}>
+          <img src="/icons/icon.svg" alt="" width="36" height="36" className="rounded-lg" />
+          <span className="text-lg font-extrabold tracking-tight">OxSteed</span>
+        </Link>
+        <p className="mt-5 text-xs uppercase tracking-widest text-orange-400">{t('investorInvite.eyebrow')}</p>
+        <h1 className="mt-2 text-2xl font-bold">{t('investorInvite.title')}</h1>
+
+        {step === 'invite' && (
+          <form onSubmit={verify} className="mt-6 space-y-4">
+            <p className="text-sm text-gray-400">{t('investorInvite.intro')}</p>
+            <div>
+              <label htmlFor="investor-invite-email" className={labelClass}>{t('investorInvite.emailLabel')}</label>
+              <input
+                id="investor-invite-email"
+                className={`${inputClass} mt-1`}
+                type="email"
+                autoComplete="email"
+                dir="ltr"
+                required
+                placeholder={t('investorInvite.emailPlaceholder')}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="investor-invite-code" className={labelClass}>{t('investorInvite.inviteCodeLabel')}</label>
+              <input
+                id="investor-invite-code"
+                className={`${inputClass} mt-1`}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                dir="ltr"
+                required
+                placeholder={t('investorInvite.inviteCodePlaceholder')}
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-50" disabled={busy}>
+              {busy ? t('investorInvite.checking') : t('investorInvite.continue')}
+            </button>
+          </form>
+        )}
+
+        {step === 'email' && (
+          <form onSubmit={complete} className="mt-6 space-y-4">
+            <p className="text-sm text-gray-400">{t('investorInvite.verificationIntro', { email: invitedEmail })}</p>
+            <div>
+              <label htmlFor="investor-invite-verification" className={labelClass}>{t('investorInvite.verificationCodeLabel')}</label>
+              <input
+                id="investor-invite-verification"
+                className={`${inputClass} mt-1`}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                dir="ltr"
+                required
+                placeholder={t('investorInvite.verificationCodePlaceholder')}
+                value={verificationCode}
+                onChange={(e) => {
+                  setVerificationCode(e.target.value);
+                  if (proof) persist({ verificationCode: e.target.value });
+                }}
+              />
+            </div>
+
+            {signedInAsOther && (
+              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200" role="note">
+                {t('investorInvite.signedInAsOther', { email: signedInEmail, invitedEmail })}
+              </p>
+            )}
+
+            {existingMode ? (
+              <>
+                {signedInAsInvited ? (
+                  <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-50" disabled={busy}>
+                    {busy ? t('investorInvite.finishing') : t('investorInvite.finishExisting')}
+                  </button>
+                ) : (
+                  <Link
+                    to={signInHref}
+                    onClick={() => persist({ mode: 'existing' })}
+                    className="block w-full rounded-lg bg-orange-500 px-4 py-2 text-center font-semibold text-gray-950"
+                  >
+                    {t('investorInvite.signInToFinish')}
+                  </Link>
+                )}
+                {!signedInAsInvited && (
+                  <button
+                    type="button"
+                    className="w-full text-sm text-orange-300 underline"
+                    onClick={() => { setMode('new'); persist({ mode: 'new' }); }}
+                  >
+                    {t('investorInvite.createAccountInstead')}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="investor-invite-first-name" className={labelClass}>{t('investorInvite.firstNameLabel')}</label>
+                    <input
+                      id="investor-invite-first-name"
+                      className={`${inputClass} mt-1`}
+                      autoComplete="given-name"
+                      required
+                      value={account.firstName}
+                      onChange={(e) => setAccount({ ...account, firstName: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="investor-invite-last-name" className={labelClass}>{t('investorInvite.lastNameLabel')}</label>
+                    <input
+                      id="investor-invite-last-name"
+                      className={`${inputClass} mt-1`}
+                      autoComplete="family-name"
+                      required
+                      value={account.lastName}
+                      onChange={(e) => setAccount({ ...account, lastName: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="investor-invite-password" className={labelClass}>{t('investorInvite.passwordLabel')}</label>
+                  <input
+                    id="investor-invite-password"
+                    className={`${inputClass} mt-1`}
+                    type="password"
+                    autoComplete="new-password"
+                    minLength="8"
+                    required
+                    placeholder={t('investorInvite.passwordPlaceholder')}
+                    value={account.password}
+                    onChange={(e) => setAccount({ ...account, password: e.target.value })}
+                  />
+                </div>
+                <div className="flex items-start gap-2 text-sm text-gray-300">
+                  <input
+                    id="investor-invite-age"
+                    type="checkbox"
+                    required
+                    checked={account.ageConfirmed}
+                    onChange={(e) => setAccount({ ...account, ageConfirmed: e.target.checked })}
+                  />
+                  <label htmlFor="investor-invite-age">{t('investorInvite.ageConfirm')}</label>
+                </div>
+                <div className="flex items-start gap-2 text-sm text-gray-300">
+                  <input
+                    id="investor-invite-terms"
+                    type="checkbox"
+                    required
+                    checked={account.termsAccepted}
+                    onChange={(e) => setAccount({ ...account, termsAccepted: e.target.checked })}
+                  />
+                  <label htmlFor="investor-invite-terms">{t('investorInvite.termsConfirm')}</label>
+                </div>
+                <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-50" disabled={busy}>
+                  {busy ? t('investorInvite.creating') : t('investorInvite.createAccount')}
+                </button>
+                <button
+                  type="button"
+                  className="w-full text-sm text-orange-300 underline"
+                  onClick={() => { setMode('existing'); persist({ mode: 'existing' }); }}
+                >
+                  {t('investorInvite.alreadyHaveAccount')}
+                </button>
+              </>
+            )}
+          </form>
+        )}
+
+        {step === 'done' && (
+          <div className="mt-6 space-y-3">
+            <p className="text-sm text-gray-300">
+              {created ? t('investorInvite.doneCreated') : t('investorInvite.doneExisting')}
+            </p>
+            <Link
+              className="inline-block rounded-lg border border-orange-500 px-4 py-2 text-orange-300"
+              to={created ? '/login' : '/investments'}
+            >
+              {created ? t('investorInvite.signIn') : t('investorInvite.openWorkspace')}
+            </Link>
           </div>
-          <input className={inputClass} type="password" minLength="8" required placeholder="Create your customer password" value={account.password} onChange={(e) => setAccount({ ...account, password: e.target.value })} />
-          <label className="flex items-start gap-2 text-sm text-gray-300"><input type="checkbox" required checked={account.ageConfirmed} onChange={(e) => setAccount({ ...account, ageConfirmed: e.target.checked })} /> I confirm I am at least 18 years old.</label>
-          <label className="flex items-start gap-2 text-sm text-gray-300"><input type="checkbox" required checked={account.termsAccepted} onChange={(e) => setAccount({ ...account, termsAccepted: e.target.checked })} /> I agree to the Terms of Service and Privacy Policy.</label>
-          <button className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950" disabled={busy}>{busy ? 'Creating account…' : 'Create customer account'}</button>
-        </form>}
-        {step === 'done' && <div className="mt-6 space-y-3"><p className="text-sm text-gray-300">Your customer account is ready and your investor admission is approved. Reporting and investment access opens once the remaining setup steps are complete.</p><Link className="inline-block rounded-lg border border-orange-500 px-4 py-2 text-orange-300" to="/login">Sign in</Link></div>}
-        {message && <p role="alert" className="mt-4 text-sm text-red-300">{message}</p>}
-        {signInRequired && <Link className="mt-3 inline-block text-sm text-orange-300 underline" to="/login">Sign in with the invited email, then return here to finish</Link>}
-        <p className="mt-6 text-xs text-gray-500">Do not have an invitation? <Link className="text-orange-300" to="/join">Create a customer account</Link>.</p>
+        )}
+
+        {message && (
+          <div className="mt-4">
+            <p role="alert" className="text-sm text-red-300">{message}</p>
+            {step === 'email' && (
+              <button type="button" className="mt-2 text-sm text-orange-300 underline" onClick={startOver}>
+                {t('investorInvite.startOver')}
+              </button>
+            )}
+          </div>
+        )}
+        <p className="mt-6 text-xs text-gray-500">
+          {t('investorInvite.noInvitation')}{' '}
+          <Link className="text-orange-300" to="/join">{t('investorInvite.createCustomerAccount')}</Link>
+        </p>
       </div>
     </main>
   );

@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const { sendEmail, sendOTPEmail } = require('../utils/email');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { trialDefaults } = require('../utils/trial');
 const { isSignupPasswordValid } = require('../utils/signupValidation');
 const { TERMS_CONFIG } = require('../constants/termsConfig');
@@ -28,6 +29,126 @@ function hash(value, purpose) {
 }
 
 function code() { return crypto.randomInt(10000000, 100000000).toString(); }
+
+// INV-06 (2026-12-15 sector audit): the invitation email used to be a
+// bare English HTML paragraph with an ISO timestamp, and the follow-up
+// OTP email was always sent in English. Both now use the shared
+// branded layout in the recipient's language (the five shipped
+// locales; anything else falls back to English), and the expiry is a
+// human date and time. Language comes from the admin's invite form or
+// the invitee's own page language when given, then the existing
+// account's preferred_language.
+const INVITE_LANGUAGES = new Set(['en', 'es', 'fr', 'ht', 'ar']);
+
+function normalizeInviteLanguage(language) {
+  const normalized = String(language || '').split(',')[0].trim().split(/[-_]/)[0].toLowerCase();
+  return INVITE_LANGUAGES.has(normalized) ? normalized : null;
+}
+
+const INVITE_EMAIL_COPY = {
+  en: {
+    subject: 'Your private OxSteed investor invitation',
+    eyebrow: 'PRIVATE INVITATION',
+    title: 'You are invited to OxSteed Investor',
+    intro: 'You have been invited to the private OxSteed Investor workspace.',
+    body: 'Open your invitation and enter the one-time code below. We will then email a separate verification code to this address before any access is granted.',
+    codeLabel: 'One-time invitation code',
+    codeNote: 'Keep this code private. It works once.',
+    cta: 'Open your invitation',
+    expires: 'This invitation expires on {expiry}.',
+    footer: 'You are receiving this email because an OxSteed administrator invited this address to the private Investor workspace. If you were not expecting it, you can ignore it.',
+  },
+  es: {
+    subject: 'Tu invitación privada de inversor de OxSteed',
+    eyebrow: 'INVITACIÓN PRIVADA',
+    title: 'Estás invitado a OxSteed Investor',
+    intro: 'Has sido invitado al espacio privado de inversores de OxSteed.',
+    body: 'Abre tu invitación e introduce el código de un solo uso que aparece abajo. Después enviaremos un código de verificación separado a esta dirección antes de conceder cualquier acceso.',
+    codeLabel: 'Código de invitación de un solo uso',
+    codeNote: 'Mantén este código en privado. Funciona una sola vez.',
+    cta: 'Abrir tu invitación',
+    expires: 'Esta invitación caduca el {expiry}.',
+    footer: 'Recibes este correo porque un administrador de OxSteed invitó esta dirección al espacio privado de inversores. Si no lo esperabas, puedes ignorarlo.',
+  },
+  fr: {
+    subject: 'Votre invitation privée OxSteed Investor',
+    eyebrow: 'INVITATION PRIVÉE',
+    title: 'Vous êtes invité à OxSteed Investor',
+    intro: 'Vous avez été invité dans l’espace privé des investisseurs OxSteed.',
+    body: 'Ouvrez votre invitation et saisissez le code à usage unique ci-dessous. Nous enverrons ensuite un code de vérification distinct à cette adresse avant tout accès.',
+    codeLabel: 'Code d’invitation à usage unique',
+    codeNote: 'Gardez ce code privé. Il ne fonctionne qu’une fois.',
+    cta: 'Ouvrir votre invitation',
+    expires: 'Cette invitation expire le {expiry}.',
+    footer: 'Vous recevez cet e-mail parce qu’un administrateur OxSteed a invité cette adresse dans l’espace privé des investisseurs. Si vous ne l’attendiez pas, vous pouvez l’ignorer.',
+  },
+  ht: {
+    subject: 'Envitasyon prive OxSteed Investor ou a',
+    eyebrow: 'ENVITASYON PRIVE',
+    title: 'Yo envite ou nan OxSteed Investor',
+    intro: 'Yo envite ou nan espas prive envestisè OxSteed la.',
+    body: 'Louvri envitasyon ou a epi antre kòd yon sèl fwa ki anba a. Apre sa n ap voye yon lòt kòd verifikasyon nan adrès sa a anvan nou bay okenn aksè.',
+    codeLabel: 'Kòd envitasyon yon sèl fwa',
+    codeNote: 'Kenbe kòd sa a prive. Li mache yon sèl fwa.',
+    cta: 'Louvri envitasyon ou a',
+    expires: 'Envitasyon sa a ekspire {expiry}.',
+    footer: 'Ou resevwa imèl sa a paske yon administratè OxSteed envite adrès sa a nan espas prive envestisè yo. Si ou pa t ap tann li, ou ka inyore li.',
+  },
+  ar: {
+    subject: 'دعوتك الخاصة إلى OxSteed Investor',
+    eyebrow: 'دعوة خاصة',
+    title: 'أنت مدعو إلى OxSteed Investor',
+    intro: 'لقد تمت دعوتك إلى مساحة عمل المستثمرين الخاصة في OxSteed.',
+    body: 'افتح دعوتك وأدخل الرمز لمرة واحدة أدناه. بعد ذلك سنرسل رمز تحقق منفصلًا إلى هذا العنوان قبل منح أي وصول.',
+    codeLabel: 'رمز الدعوة لمرة واحدة',
+    codeNote: 'احتفظ بهذا الرمز خاصًا. يعمل مرة واحدة فقط.',
+    cta: 'فتح دعوتك',
+    expires: 'تنتهي صلاحية هذه الدعوة في {expiry}.',
+    footer: 'تتلقى هذا البريد لأن مسؤولًا في OxSteed دعا هذا العنوان إلى مساحة عمل المستثمرين الخاصة. إذا لم تكن تتوقعه، يمكنك تجاهله.',
+  },
+};
+
+function humanExpiry(expiry, language) {
+  try {
+    return new Intl.DateTimeFormat(language, {
+      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+      hour: 'numeric', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short',
+    }).format(new Date(expiry));
+  } catch {
+    return new Date(expiry).toISOString();
+  }
+}
+
+function renderInvestorInvitationEmail({ link, inviteCode, expiry, language } = {}) {
+  const lang = normalizeInviteLanguage(language) || 'en';
+  const copy = INVITE_EMAIL_COPY[lang];
+  const expiresLine = copy.expires.replace('{expiry}', humanExpiry(expiry, lang));
+  const rendered = renderOxSteedEmail({
+    language: lang,
+    preheader: copy.intro,
+    eyebrow: copy.eyebrow,
+    title: copy.title,
+    intro: copy.intro,
+    bodyText: `${copy.body}\n\n${expiresLine}`,
+    bodyHtml: `<p style="margin:0 0 16px;font-size:16px;line-height:1.65;">${copy.body}</p><p style="margin:0 0 16px;font-size:16px;line-height:1.65;">${expiresLine}</p>`,
+    codeBlocks: [{ label: copy.codeLabel, code: String(inviteCode), note: copy.codeNote, tone: 'orange' }],
+    cta: { label: copy.cta, url: link },
+    footerText: copy.footer,
+  });
+  return { subject: copy.subject, html: rendered.html, text: rendered.text, language: lang };
+}
+
+async function preferredLanguageForEmail(client, email) {
+  try {
+    const { rows } = await client.query(
+      'SELECT preferred_language FROM users WHERE email = $1 AND deleted_at IS NULL LIMIT 1',
+      [email],
+    );
+    return normalizeInviteLanguage(rows[0]?.preferred_language);
+  } catch {
+    return null;
+  }
+}
 
 function safeBaseUrl() {
   return String(process.env.PUBLIC_APP_URL || process.env.APP_URL || 'https://oxsteed.com').replace(/\/$/, '');
@@ -54,7 +175,7 @@ function checkAttempts(row, field) {
   return null;
 }
 
-async function createInvitation({ email, createdBy, expiresAt } = {}) {
+async function createInvitation({ email, createdBy, expiresAt, language } = {}) {
   const normalized = normalizeEmail(email);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized)) {
     const err = new Error('A valid email address is required.'); err.statusCode = 400; err.code = 'validation_failed'; throw err;
@@ -79,11 +200,14 @@ async function createInvitation({ email, createdBy, expiresAt } = {}) {
   // lockout, hash-stored code, revocation on delivery failure — and the
   // code alone grants nothing: accepting sends a second 15-minute OTP
   // to the same address before any access is granted.
+  const inviteLanguage = normalizeInviteLanguage(language)
+    || (await preferredLanguageForEmail(pool, normalized)) || 'en';
+  const rendered = renderInvestorInvitationEmail({ link, inviteCode, expiry, language: inviteLanguage });
   const delivery = await sendEmail({
     to: normalized,
-    subject: 'Your private OxSteed investor invitation',
-    text: `You have been invited to OxSteed's private Investor workspace. Open ${link} and enter this one-time code: ${inviteCode}. This invitation expires ${expiry.toISOString()}.`,
-    html: `<p>You have been invited to OxSteed's private Investor workspace.</p><p><a href="${link}">Open your invitation</a></p><p>One-time code: <strong>${inviteCode}</strong></p><p>This invitation expires ${expiry.toISOString()}.</p>`,
+    subject: rendered.subject,
+    text: rendered.text,
+    html: rendered.html,
     idempotencyKey: `investor-invite:${invitation.id}`,
   });
   if (!delivery || delivery.success === false) {
@@ -93,7 +217,7 @@ async function createInvitation({ email, createdBy, expiresAt } = {}) {
   return invitation;
 }
 
-async function verifyInvitation({ id, email, inviteCode } = {}) {
+async function verifyInvitation({ id, email, inviteCode, language } = {}) {
   const normalized = normalizeEmail(email);
   if (!normalized || !inviteCode) throw genericError();
   return withTransaction(pool, async (client) => {
@@ -125,7 +249,11 @@ async function verifyInvitation({ id, email, inviteCode } = {}) {
           verification_sent_at = NOW(), verification_attempts = 0, locked_until = NULL WHERE id = $1`,
       [row.id, hash(proof, 'investor-proof'), hash(verificationCode, 'investor-verification')],
     );
-    const delivery = await sendOTPEmail(normalized, verificationCode, 'en');
+    // INV-06: OTP language from the invitee's page when given, else
+    // the existing account's preference, else English.
+    const otpLanguage = normalizeInviteLanguage(language)
+      || (await preferredLanguageForEmail(client, normalized)) || 'en';
+    const delivery = await sendOTPEmail(normalized, verificationCode, otpLanguage);
     if (!delivery || delivery.success === false) throw Object.assign(new Error('Unable to send verification code.'), { statusCode: 503, code: 'verification_delivery_failed' });
     return { invitationId: row.id, email: normalized, proof, verificationExpiresAt: new Date(Date.now() + CODE_TTL_MS).toISOString() };
   }, 'verify_private_investor_invitation');
@@ -277,4 +405,4 @@ async function revokeInvitation({ id, adminId, reason, req } = {}) {
   }, 'revoke_investor_invitation');
 }
 
-module.exports = { normalizeEmail, hash, createInvitation, verifyInvitation, acceptInvitation, revokeInvitation, GENERIC_FAILURE };
+module.exports = { normalizeEmail, hash, createInvitation, verifyInvitation, acceptInvitation, revokeInvitation, GENERIC_FAILURE, normalizeInviteLanguage, renderInvestorInvitationEmail };

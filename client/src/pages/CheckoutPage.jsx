@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { loadStripe } from '@stripe/stripe-js';
 import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js';
 import { useTranslation } from 'react-i18next';
@@ -88,7 +88,8 @@ export default function CheckoutPage() {
 }
 
 function CheckoutPageContent() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [searchParams] = useSearchParams();
   const { cartId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -104,13 +105,48 @@ function CheckoutPageContent() {
   const [cardPaying, setCardPaying] = useState(false);
   const [cardConfirmed, setCardConfirmed] = useState(false);
   const [stripePromise, setStripePromise] = useState(null);
+  // MK-04: explicit fulfillment choice. Shipping collects the real
+  // address tax and shipping are computed from; pickup collects an
+  // optional window and charges no shipping.
+  const [fulfillmentMethod, setFulfillmentMethod] = useState('shipping');
+  const [address, setAddress] = useState({ street: '', city: '', state: '', zip: '', country: '' });
+  const [pickupWindow, setPickupWindow] = useState({ start: '', end: '' });
+  const [fulfillmentError, setFulfillmentError] = useState('');
 
   const startCardPayment = async () => {
+    if (fulfillmentMethod === 'shipping'
+      && (!address.street.trim() || !address.city.trim() || !address.zip.trim()
+        || address.country.trim().length !== 2
+        || (address.country.trim().toUpperCase() === 'US' && !address.state.trim()))) {
+      setFulfillmentError(t('checkout.addressRequired'));
+      return;
+    }
+    if (fulfillmentMethod === 'pickup'
+      && ((pickupWindow.start && !pickupWindow.end)
+        || (!pickupWindow.start && pickupWindow.end)
+        || (pickupWindow.start && pickupWindow.end
+          && new Date(pickupWindow.end) <= new Date(pickupWindow.start)))) {
+      setFulfillmentError(t('checkout.pickupWindowInvalid'));
+      return;
+    }
+    setFulfillmentError('');
     setIntentLoading(true);
     setIntentError('');
     try {
+      const referralLinkCode = searchParams.get('aff') || undefined;
       const response = await api.post(`/carts/${cartId}/payment-intent`, {
         cartId,
+        fulfillmentMethod,
+        ...(fulfillmentMethod === 'shipping'
+          ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
+          : {}),
+        ...(fulfillmentMethod === 'pickup' && pickupWindow.start
+          ? {
+              pickupWindowStart: new Date(pickupWindow.start).toISOString(),
+              pickupWindowEnd: new Date(pickupWindow.end).toISOString(),
+            }
+          : {}),
+        ...(referralLinkCode ? { referralLinkCode } : {}),
         ...(user?.email ? { email: user.email } : {}),
       });
       const created = response.data?.data;
@@ -188,9 +224,11 @@ function CheckoutPageContent() {
   }
 
   const items = orderDetails?.items || [];
-  const subtotalCents = orderDetails?.subtotal || 0;
-  const taxCents = orderDetails?.tax || 0;
-  const totalCents = orderDetails?.total || 0;
+  const subtotalCents = intent?.subtotal ?? orderDetails?.subtotal ?? 0;
+  const taxCents = intent?.tax ?? orderDetails?.tax ?? 0;
+  const shippingCents = intent?.shipping ?? orderDetails?.shipping ?? 0;
+  const discountCents = intent?.discount ?? 0;
+  const totalCents = intent?.total ?? orderDetails?.total ?? 0;
   // The intent total is authoritative, so its currency wins when an
   // intent exists; otherwise the session currency, else USD (M19).
   const checkoutCurrency = resolveCheckoutCurrency({ intent, session: orderDetails });
@@ -203,16 +241,16 @@ function CheckoutPageContent() {
           <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow p-6 space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h1 className="text-3xl font-bold">{t('checkout.title', { defaultValue: 'Checkout' })}</h1>
+                <h1 className="text-3xl font-bold">{t('checkout.title')}</h1>
                 <p className="text-sm text-[var(--color-text-muted)] mt-2">
-                  {t('checkout.paymentPathsNotice')}
+                  {t('checkout.subtitleClear')}
                 </p>
               </div>
               <button
                 onClick={() => navigate(cartId ? `/cart/${cartId}` : '/products')}
                 className="shrink-0 bg-[var(--color-surface-2)] text-[var(--color-text)] px-4 py-2 rounded-xl hover:bg-[var(--color-surface-3)]" data-track="ui.137ad6cada.2"
               >
-                {t('common.back', { defaultValue: 'Back' })}
+                {t('common.back')}
               </button>
             </div>
 
@@ -230,7 +268,7 @@ function CheckoutPageContent() {
           </div>
 
           <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow p-6 space-y-4">
-            <h2 className="text-lg font-semibold">{t('checkout.orderSummary', { defaultValue: 'Order Summary' })}</h2>
+            <h2 className="text-lg font-semibold">{t('checkout.orderSummary')}</h2>
             {items.length === 0 ? (
               <p className="text-[var(--color-text-muted)]">{t('checkout.emptyCart')}</p>
             ) : (
@@ -241,21 +279,33 @@ function CheckoutPageContent() {
                       <div className="font-medium text-[var(--color-text)]">{item.name} × {item.quantity}</div>
                       {item.notes && <div className="text-sm text-[var(--color-text-muted)]">{item.notes}</div>}
                     </div>
-                    <div className="font-semibold text-[var(--color-text)]">{formatMoney(item.totalPrice, checkoutCurrency)}</div>
+                    <div className="font-semibold text-[var(--color-text)]">{formatMoney(item.totalPrice, checkoutCurrency, i18n.language)}</div>
                   </div>
                 ))}
                 <div className="pt-3 space-y-2">
                   <div className="flex justify-between text-[var(--color-text-muted)]">
-                    <span>{t('checkout.subtotal', { defaultValue: 'Subtotal' })}</span>
-                    <span>{formatMoney(subtotalCents, checkoutCurrency)}</span>
+                    <span>{t('checkout.subtotal')}</span>
+                    <span>{formatMoney(subtotalCents, checkoutCurrency, i18n.language)}</span>
                   </div>
                   <div className="flex justify-between text-[var(--color-text-muted)]">
-                    <span>{t('checkout.tax', { defaultValue: 'Tax' })}</span>
-                    <span>{formatMoney(taxCents, checkoutCurrency)}</span>
+                    <span>{t('checkout.tax')}{!intent && orderDetails?.taxIsEstimate ? ` (${t('checkout.taxEstimate')})` : ''}</span>
+                    <span>{formatMoney(taxCents, checkoutCurrency, i18n.language)}</span>
                   </div>
+                  <div className="flex justify-between text-[var(--color-text-muted)]">
+                    <span>{t('checkout.shipping')}</span>
+                    <span>{fulfillmentMethod === 'pickup' && !intent
+                      ? t('checkout.pickupNoShipping')
+                      : formatMoney(shippingCents, checkoutCurrency, i18n.language)}</span>
+                  </div>
+                  {discountCents > 0 && (
+                    <div className="flex justify-between text-[var(--color-text-muted)]">
+                      <span>{t('checkout.discount')}</span>
+                      <span>-{formatMoney(discountCents, checkoutCurrency, i18n.language)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-lg font-bold pt-2 border-t border-[var(--color-border)]">
-                    <span>{t('checkout.total', { defaultValue: 'Total' })}</span>
-                    <span>{formatMoney(totalCents, checkoutCurrency)}</span>
+                    <span>{t('checkout.total')}</span>
+                    <span>{formatMoney(totalCents, checkoutCurrency, i18n.language)}</span>
                   </div>
                 </div>
               </div>
@@ -263,9 +313,76 @@ function CheckoutPageContent() {
           </div>
 
           <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow p-6 space-y-4">
+            <h2 className="text-lg font-semibold">{t('checkout.fulfillmentTitle')}</h2>
+            <div className="flex gap-3" role="radiogroup" aria-label={t('checkout.fulfillmentTitle')}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={fulfillmentMethod === 'shipping'}
+                onClick={() => { setFulfillmentMethod('shipping'); setIntent(null); }}
+                className={`flex-1 px-4 py-3 rounded-xl border font-semibold ${fulfillmentMethod === 'shipping' ? 'border-orange-500 text-orange-500' : 'border-[var(--color-border)] text-[var(--color-text-muted)]'}`} data-track="ui.137ad6cada.9"
+              >
+                {t('checkout.fulfillmentShipping')}
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={fulfillmentMethod === 'pickup'}
+                onClick={() => { setFulfillmentMethod('pickup'); setIntent(null); }}
+                className={`flex-1 px-4 py-3 rounded-xl border font-semibold ${fulfillmentMethod === 'pickup' ? 'border-orange-500 text-orange-500' : 'border-[var(--color-border)] text-[var(--color-text-muted)]'}`} data-track="ui.137ad6cada.10"
+              >
+                {t('checkout.fulfillmentPickup')}
+              </button>
+            </div>
+            {fulfillmentMethod === 'shipping' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="sm:col-span-2 text-sm">
+                  <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.addressStreet')}</span>
+                  <input value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} autoComplete="street-address" className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
+                </label>
+                <label className="text-sm">
+                  <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.addressCity')}</span>
+                  <input value={address.city} onChange={(e) => setAddress({ ...address, city: e.target.value })} autoComplete="address-level2" className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
+                </label>
+                <label className="text-sm">
+                  <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.addressState')}</span>
+                  <input value={address.state} onChange={(e) => setAddress({ ...address, state: e.target.value })} autoComplete="address-level1" className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
+                </label>
+                <label className="text-sm">
+                  <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.addressZip')}</span>
+                  <input value={address.zip} onChange={(e) => setAddress({ ...address, zip: e.target.value })} autoComplete="postal-code" className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
+                </label>
+                <label className="text-sm">
+                  <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.addressCountry')}</span>
+                  <input value={address.country} onChange={(e) => setAddress({ ...address, country: e.target.value.toUpperCase().slice(0, 2) })} autoComplete="country" maxLength={2} placeholder={t('checkout.addressCountryPlaceholder')} className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
+                </label>
+                <p className="sm:col-span-2 text-sm text-[var(--color-text-muted)]">{t('checkout.shippingTaxNote')}</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm text-[var(--color-text-muted)]">{t('checkout.pickupNote')}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="text-sm">
+                    <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.pickupWindowStart')}</span>
+                    <input type="datetime-local" value={pickupWindow.start} onChange={(e) => setPickupWindow({ ...pickupWindow, start: e.target.value })} className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
+                  </label>
+                  <label className="text-sm">
+                    <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.pickupWindowEnd')}</span>
+                    <input type="datetime-local" value={pickupWindow.end} onChange={(e) => setPickupWindow({ ...pickupWindow, end: e.target.value })} className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
+                  </label>
+                </div>
+                {intent?.pickupCode && (
+                  <p className="text-sm font-semibold">{t('checkout.pickupCode', { code: intent.pickupCode })}</p>
+                )}
+              </div>
+            )}
+            {fulfillmentError && <p className="text-[var(--color-error)] text-sm" role="alert">{fulfillmentError}</p>}
+          </div>
+
+          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow p-6 space-y-4">
             <h2 className="text-lg font-semibold">{t('checkout.cardPayTitle')}</h2>
             <p className="text-[var(--color-text-muted)] leading-relaxed">
-              {t('checkout.cardPayBody')}
+              {t('checkout.cardPayBodyClear')}
             </p>
             {intentError && <p className="text-[var(--color-error)] text-sm" role="alert">{intentError}</p>}
             {!intent && !cardPaid && (
@@ -280,7 +397,7 @@ function CheckoutPageContent() {
             {intent && stripePromise && !cardPaid && (
               <div className="space-y-3">
                 <p className="text-sm text-[var(--color-text-muted)]">
-                  {t('checkout.cardPayIntentTotal', { total: formatMoney(intent.total, checkoutCurrency) })}
+                  {t('checkout.cardPayIntentTotal', { total: formatMoney(intent.total, checkoutCurrency, i18n.language) })}
                 </p>
                 <Elements stripe={stripePromise}>
                   <CardPaymentForm
@@ -313,7 +430,7 @@ function CheckoutPageContent() {
           </div>
 
           <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow p-6 space-y-4">
-            <h2 className="text-lg font-semibold">{t('checkout.whatNext')}</h2>
+            <h2 className="text-lg font-semibold">{t('checkout.whatNextTitleClear')}</h2>
             {/* UI gaps item 7: once the card is paid, stop offering a
                 second payment-proof record for the same cart. The server
                 does not reject a duplicate record for one cart, so this
@@ -332,7 +449,7 @@ function CheckoutPageContent() {
               </p>
             ) : (
               <p className="text-[var(--color-text-muted)] leading-relaxed">
-                {t('checkout.whatNextBody')}
+                {t('checkout.whatNextBodyClear')}
               </p>
             )}
             <div className="flex flex-col sm:flex-row gap-3">
@@ -341,7 +458,7 @@ function CheckoutPageContent() {
                   onClick={() => setPaymentRecordOpen(true)}
                   className="bg-primary text-white px-5 py-3 rounded-xl font-semibold hover:bg-primary-dark" data-track="ui.137ad6cada.3"
                 >
-                  {t('checkout.recordPaymentProof')}
+                  {t('checkout.recordPaymentProofClear')}
                 </button>
               )}
               <button

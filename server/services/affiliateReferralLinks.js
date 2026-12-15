@@ -116,6 +116,23 @@ async function resolveReferralLink(pool, { code, referrerId }) {
 async function recordReferralAttribution(pool, { linkCode, referrerId, referredUserId }) {
   try {
     if (!linkCode || !referrerId || !referredUserId) return null;
+    // AFF-07: self-referral is never attributed. The same account
+    // cannot sign up twice, so this also covers a second account
+    // created on the referrer's own device: when both signup device
+    // fingerprints are stored and equal, the attribution is refused.
+    if (String(referrerId) === String(referredUserId)) return null;
+    const { rows: deviceRows } = await pool.query(
+      `SELECT
+         (SELECT signup_device_fingerprint FROM users WHERE id = $1) AS referrer_device,
+         (SELECT signup_device_fingerprint FROM users WHERE id = $2) AS referred_device`,
+      [referrerId, referredUserId]
+    );
+    const referrerDevice = deviceRows[0]?.referrer_device;
+    const referredDevice = deviceRows[0]?.referred_device;
+    if (referrerDevice && referredDevice && referrerDevice === referredDevice) {
+      logger.warn('Refused same-device referral attribution', { linkCode, referrerId, referredUserId });
+      return null;
+    }
     const link = await resolveReferralLink(pool, { code: linkCode, referrerId });
     if (!link) return null;
     const { rows } = await pool.query(

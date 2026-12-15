@@ -6,6 +6,8 @@ const { sendNotification } = require('../services/notificationService');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
 const { processMarketplaceRefund } = require('../services/marketplaceRefundService');
+const { withTransaction } = require('../utils/transaction');
+const { releaseStockForOrder, cancelOpenPaymentIntents } = require('../services/marketplaceStock');
 const { resolveOpenOrderDelays } = require('../services/affiliateSupplierOrders');
 const {
   validateReturnLines,
@@ -60,7 +62,7 @@ async function getOrder(req, res) {
 
     // Fetch order items with product details
     const items = await pool.query(
-      `SELECT oi.*, mp.name, mp.description, mp.image_url
+      `SELECT oi.*, mp.name, mp.description, mp.product_image_url AS image_url
        FROM marketplace_order_items oi
        JOIN marketplace_products mp ON oi.product_id = mp.id
        WHERE oi.order_id = $1`,
@@ -174,13 +176,21 @@ async function cancelOrder(req, res, next) {
     }
 
     // Pending orders have not been paid and can be cancelled locally.
-    const updatedOrder = await pool.query(
-      `UPDATE marketplace_orders
-       SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1 AND customer_id = $2 AND status = 'pending'
-       RETURNING *`,
-      [orderId, userId]
-    );
+    // MK-03: cancel the open PaymentIntent first so the order can
+    // never be paid after cancellation, and release the stock
+    // reservation (MK-02) in the same transaction as the status move.
+    await cancelOpenPaymentIntents(pool, stripe, orderId);
+    const updatedOrder = await withTransaction(pool, async (client) => {
+      const result = await client.query(
+        `UPDATE marketplace_orders
+         SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND customer_id = $2 AND status = 'pending'
+         RETURNING *`,
+        [orderId, userId]
+      );
+      if (result.rows.length) await releaseStockForOrder(client, orderId);
+      return result;
+    });
     if (!updatedOrder.rows.length) {
       throw new AppError('Order state changed while cancelling.', 409, 'order_state_conflict');
     }

@@ -159,6 +159,22 @@ async function createCommitment(input, dbPool = pool) {
     if (opportunity.status !== 'published') {
       fail('Commitments are only accepted for published opportunities', 'invest_commitment_opportunity_not_published', 409);
     }
+    // INV-02 (2026-12-15 sector audit): a published raise past its
+    // deadline must refuse new commitments. The fail-close sweeper only
+    // picks up target-unmet raises, so a target-met raise stayed
+    // published past deadline and kept accepting (and reserving) late
+    // commitments. Checked under the opportunity row lock, against the
+    // database clock, so a deadline extension racing this commit
+    // serializes on the same lock. Idempotent replays above still
+    // return the already-reserved commitment.
+    const { rows: deadlineRows } = await client.query(
+      `SELECT deadline_at IS NOT NULL AND deadline_at <= NOW() AS past_deadline
+         FROM investment_opportunities WHERE id = $1`,
+      [opportunityId],
+    );
+    if (deadlineRows[0]?.past_deadline) {
+      fail('The commitment deadline for this opportunity has passed', 'invest_commitment_deadline_passed', 409);
+    }
     if (String(opportunity.current_agreement_version_id) !== String(agreementVersionId)) {
       fail('The commitment must accept the opportunity current agreement version', 'invest_commitment_agreement_stale', 409);
     }

@@ -1,12 +1,14 @@
 # OxSteed Invest schema (Track 1)
 
 Date: 2026-11-17. Migrations: `20261117123200_oxsteed_credit_balance_lots.sql`
-and `20261117123300_investment_domain.sql`. Flag posture revised 2026-11-17
-~07:58 EST (Emile: everything ships default-on): `INVEST_ENABLED` defaults
-TRUE, so every surface is visible and usable without a flag flip; only live
-Credit commitments, closing, proceeds release, and distributions stay
-disabled behind `INVEST_COMMITMENTS_ENABLED` (default off) until counsel +
-partner approve a pilot.
+and `20261117123300_investment_domain.sql`. Flag posture: `INVEST_ENABLED`
+defaults TRUE (2026-11-17, Emile: everything ships default-on), so every
+surface is visible and usable without a flag flip;
+`INVEST_COMMITMENTS_ENABLED` (live Credit commitments, closing, proceeds
+release, distributions) also defaults TRUE since Emile's 2026-11-27/28
+default-ON order (D-752). Turning it off is the kill switch. No counsel
+clearance or regulated-partner approval is on record (see the counsel
+brief).
 
 ## Credit lots: why they exist
 

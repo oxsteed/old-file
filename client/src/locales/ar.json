@@ -814,6 +814,16 @@
         "reject": "رفض الإزالة",
         "cancel": "إلغاء الطلب",
         "lockedTooltip": "معلّقة للموافقة القانونية"
+      },
+      "investorInvite": {
+        "title": "دعوة مستثمر خاصة",
+        "hint": "يرسل دعوة المستثمر من خطوتين (رمز دعوة ثم رمز تحقق بالبريد). القبول يعتمد القبول وينشئ صلاحيات المستثمر. الدعوات العامة أدناه لا تفعل أيًا منهما.",
+        "email": "بريد المستثمر",
+        "emailPlaceholder": "name@example.com",
+        "language": "لغة الدعوة",
+        "send": "إرسال دعوة المستثمر",
+        "sent": "تم إرسال دعوة المستثمر.",
+        "sentTo": "تم إرسال دعوة المستثمر إلى {{email}}. ستظهر ضمن الدعوات السابقة بعد التسليم."
       }
     },
     "sectors": {
@@ -19179,7 +19189,23 @@
       "matchedBadge": "يطابق هذه المهمة"
     },
     "paidLink": "(رابط مدفوع)",
-    "affiliateDisclosure": "قد تحصل OxSteed على عمولة إذا اشتريت عبر هذا الرابط، دون أي تكلفة إضافية عليك."
+    "affiliateDisclosure": "قد تحصل OxSteed على عمولة إذا اشتريت عبر هذا الرابط، دون أي تكلفة إضافية عليك.",
+    "anyPrice": "أي",
+    "categories": {
+      "tools": "أدوات",
+      "safety": "معدات السلامة",
+      "hardware": "أدوات معدنية",
+      "materials": "مواد",
+      "power": "أدوات كهربائية",
+      "hand-tools": "أدوات يدوية",
+      "measuring": "قياس",
+      "fasteners": "مثبتات",
+      "paint": "دهانات وطلاءات",
+      "lumber": "أخشاب",
+      "supplies": "لوازم",
+      "equipment": "معدات",
+      "other": "أخرى"
+    }
   },
   "templatePicker": {
     "pageTitle": "اختر قالب ملف التعريف الخاص بك",
@@ -19889,7 +19915,32 @@
     "cardPayIntentFailed": "تعذر علينا بدء دفع بالبطاقة لهذه السلة. حاول مجدداً أو سجل إثبات دفع.",
     "cardPayUnavailable": "الدفع بالبطاقة غير متاح الآن. سجل إثبات دفع بدلاً من ذلك.",
     "cardPaidNext": "اكتمل الدفع بالبطاقة. الطلب {{order}} مدفوع. لا حاجة لتسجيل دفعة أخرى لهذا الطلب.",
-    "viewOrder": "عرض الطلب"
+    "viewOrder": "عرض الطلب",
+    "subtitleClear": "اختر التوصيل أو الاستلام، راجع الإجمالي، ثم ادفع.",
+    "cardPayBodyClear": "يظهر إجماليك النهائي قبل الدفع، والمبلغ المخصوم يطابق الإجمالي الذي تؤكده.",
+    "whatNextTitleClear": "ما الخطوة التالية",
+    "whatNextBodyClear": "بعد الدفع تحصل على تأكيد الطلب وتحديثات التنفيذ. الطلبات المدفوعة بالبطاقة لا تحتاج إلى إثبات دفع ثانٍ.",
+    "recordPaymentProofClear": "تسجيل دفعة تمت خارج الدفع بالبطاقة",
+    "fulfillmentTitle": "كيف تريد استلام هذا الطلب؟",
+    "fulfillmentShipping": "الشحن إلى عنواني",
+    "fulfillmentPickup": "الاستلام",
+    "addressStreet": "عنوان الشارع",
+    "addressCity": "المدينة",
+    "addressState": "الولاية أو المنطقة",
+    "addressZip": "الرمز البريدي",
+    "addressCountry": "البلد",
+    "addressCountryPlaceholder": "رمز بلد من حرفين، مثل US",
+    "shippingTaxNote": "تُحسب الضريبة والشحن من هذا العنوان.",
+    "pickupNote": "لا رسوم شحن للاستلام. أحضر رمز الاستلام.",
+    "pickupWindowStart": "بداية نافذة الاستلام",
+    "pickupWindowEnd": "نهاية نافذة الاستلام",
+    "pickupCode": "رمز الاستلام الخاص بك هو {{code}}.",
+    "addressRequired": "أدخل عنوان شحن كاملًا.",
+    "pickupWindowInvalid": "أدخل وقتي نافذة الاستلام، بحيث تكون النهاية بعد البداية.",
+    "taxEstimate": "الضريبة (تقدير حتى اختيار طريقة الاستلام)",
+    "shipping": "الشحن",
+    "discount": "الخصم",
+    "pickupNoShipping": "الاستلام، بدون رسوم شحن"
   },
   "myBids": {
     "title": "عروض الأسعار الخاصة بي",
@@ -21270,7 +21321,41 @@
       "confirmDelivery": "تأكيد التسليم",
       "confirmDeliveryFailed": "تعذّر تأكيد التسليم. يرجى المحاولة مرة أخرى.",
       "confirmDeliveryConflict": "لا يمكن تأكيد التسليم إلا بعد شحن الطلب.",
-      "deliveredOn": "تم التسليم في {date}"
+      "deliveredOn": "تم التسليم في {date}",
+      "shippedOnClear": "تم الشحن في {{date}}",
+      "deliveredOnClear": "تم التسليم في {{date}}",
+      "pickupTitle": "الاستلام",
+      "pickupCode": "رمز الاستلام",
+      "pickupWindow": "نافذة الاستلام",
+      "pickupReady": "جاهز للاستلام منذ {{date}}",
+      "pickupNotReady": "ليس جاهزًا للاستلام بعد",
+      "statuses": {
+        "pending": "الدفع معلق",
+        "paid": "مدفوع",
+        "processing": "قيد المعالجة",
+        "completed": "مكتمل",
+        "cancelled": "ملغي",
+        "refunded": "مسترد"
+      },
+      "paymentStatuses": {
+        "requires_payment_method": "يلزم وسيلة دفع",
+        "requires_confirmation": "بانتظار التأكيد",
+        "requires_action": "يلزم إجراء",
+        "processing": "قيد المعالجة",
+        "succeeded": "مدفوع",
+        "canceled": "ملغي",
+        "cancelled": "ملغي"
+      },
+      "returnStatuses": {
+        "requested": "تم طلب الإرجاع",
+        "approved": "تمت الموافقة على الإرجاع",
+        "declined": "تم رفض الإرجاع",
+        "cancelled": "تم إلغاء الإرجاع",
+        "return_shipped": "تم شحن الإرجاع",
+        "received": "تم استلام الإرجاع",
+        "replacement_shipped": "تم شحن البديل",
+        "refunded": "مسترد"
+      }
     }
   },
   "dashboards": {
@@ -27831,7 +27916,10 @@
         "awaiting": "بانتظار القرار",
         "accepted": "مقبول",
         "declined": "مرفوض"
-      }
+      },
+      "fulfillment": "التنفيذ",
+      "pickup": "الاستلام",
+      "pickupWindow": "نافذة الاستلام"
     },
     "supplierReturns": {
       "title": "المرتجعات",
@@ -28106,7 +28194,8 @@
           "kit_no_available_lines": "{kit} بلا سطور متوفرة",
           "kit_paused": "{kit} متوقفة مؤقتًا"
         }
-      }
+      },
+      "leadTimeDays": "مهلة {{days}} يوم"
     },
     "export": {
       "button": "تصدير الأرباح المعتمدة (CSV)",
@@ -28130,7 +28219,12 @@
         "method": "الطريقة",
         "status": "الحالة",
         "sent": "مرسل"
-      }
+      },
+      "screenCounts": "{{blocked}} محظورة، {{held}} قيد المراجعة، {{legacy}} خصم قديم مستبعد.",
+      "legacyRebateNotPayable": "هذه العمولات من سجل خصم المشتري القديم وليست قابلة للدفع كعمولات إحالة. {{blocked}} محظورة، {{held}} قيد المراجعة، {{legacy}} قديمة مستبعدة.",
+      "blockedByFraudScreen": "الدفع محظور بواسطة فحص الاحتيال. {{blocked}} محظورة، {{held}} قيد المراجعة، {{legacy}} قديمة مستبعدة. تواصل مع الدعم للاستئناف.",
+      "heldForReview": "العمولات قيد المراجعة. {{blocked}} محظورة، {{held}} قيد المراجعة، {{legacy}} قديمة مستبعدة.",
+      "noCommissions": "لا عمولات قابلة للدفع لهذه الفترة. {{blocked}} محظورة، {{held}} قيد المراجعة، {{legacy}} قديمة مستبعدة."
     },
     "create": {
       "title": "إنشاء برنامج تسويق بالعمولة",
@@ -28240,7 +28334,9 @@
       "retiredLinks_other": "تم سحب {count} روابط إحالة",
       "openItemsAcknowledged": "العناصر المفتوحة التي تم الإقرار بها عند الإغلاق:",
       "statementsNote": "تبقى كشوفاتك ومدفوعاتك وتصديرك لهذا البرنامج متاحة هنا.",
-      "noOpenItems": "لم يتم الإقرار بأي عناصر مفتوحة."
+      "noOpenItems": "لم يتم الإقرار بأي عناصر مفتوحة.",
+      "handoffs": "عمليات التسليم",
+      "retiredLinks": "روابط متقاعدة"
     }
   },
   "businessServices": {
@@ -29119,7 +29215,30 @@
       },
       "answers": {
         "hint": "كل إجابة تحمل مصدرها. المواد المقدمة من الكيان هي بيان الكيان نفسه. والمواد التي تم التحقق منها حُسبت من سجلات الاستثمار.",
-        "title": "عن هذه الفرصة"
+        "title": "عن هذه الفرصة",
+        "q": {
+          "what": "ما هذه الفرصة؟",
+          "who": "من يجمع التمويل؟",
+          "howMuch": "كم المبلغ المطلوب؟",
+          "returnOffered": "ما العائد المعروض؟",
+          "useOfProceeds": "لأي غرض ستستخدم الأموال؟",
+          "risks": "ما المخاطر؟",
+          "whenCloses": "متى يغلق؟",
+          "agreement": "ما الاتفاق الذي يحكمه؟"
+        },
+        "a": {
+          "notProvided": "غير مقدم.",
+          "whoNamedLocation": "{{name}} ({{location}})",
+          "whoUnnamed": "نشاط الكيان {{businessId}}",
+          "legalDetails": "التفاصيل القانونية: {{details}}",
+          "ownership": "الملكية: {{ownership}}",
+          "howMuch": "الهدف {{target}}، والحد الأدنى {{minimum}}. الالتزامات المحجوزة حتى الآن: {{reserved}} من {{count}} مستثمر. الالتزامات المحجوزة معلقة وليست تمويلًا مكتملًا.",
+          "returnDefault": "مشاركة في الإيرادات. القاعدة الدقيقة في الاتفاق الحاكم.",
+          "risksDefault": "المخاطر مذكورة في الاتفاق الحاكم. الاستثمار ينطوي على مخاطر، منها احتمال خسارة المبلغ الملتزم به. لا يوجد عائد مضمون.",
+          "whenCloses": "الموعد النهائي {{date}}. الحالة: {{status}}. الإغلاق الكل أو لا شيء: يجب تحقيق الهدف والموعد النهائي وشروط الإغلاق المعتمدة.",
+          "agreementVersion": "نسخة الاتفاق {{versionId}}. النسخة الدقيقة المقبولة وقت الالتزام تحكم الالتزام.",
+          "agreementNone": "لم تُنشر أي نسخة من الاتفاق بعد."
+        }
       },
       "applicationStatus": "طلبك لهذه الفرصة {{status}}.",
       "backToDirectory": "العودة إلى جميع الاستثمارات",
@@ -29175,7 +29294,9 @@
       },
       "verification": {
         "notVerifiedTitle": "لم تتحقق منه OxSteed",
-        "verifiedTitle": "ما تحققت منه OxSteed"
+        "verifiedTitle": "ما تحققت منه OxSteed",
+        "noteReviewed": "راجعت OxSteed العناصر المذكورة. التحقق من مستند لا يضمن أي عائد ولا يعني أن الاستثمار آمن.",
+        "noteNotVerified": "لم تتحقق OxSteed من أي جزء من هذه الفرصة بعد. المواد المقدمة من الكيان هي تصريحه الخاص، وليست استنتاجًا من OxSteed."
       }
     },
     "directory": {
@@ -55747,5 +55868,44 @@
     "markReadLabel": "تحديد كمقروء: {{title}}",
     "viewAll": "عرض الكل",
     "preferences": "إعدادات الإشعارات"
+  },
+  "investorInvite": {
+    "homeLabel": "الصفحة الرئيسية OxSteed",
+    "eyebrow": "دعوة خاصة",
+    "title": "مستثمر OxSteed",
+    "intro": "أدخل البريد الإلكتروني الذي دعاه المسؤول والرمز لمرة واحدة من رسالة الدعوة.",
+    "emailLabel": "البريد المدعو",
+    "emailPlaceholder": "name@example.com",
+    "inviteCodeLabel": "رمز الدعوة",
+    "inviteCodePlaceholder": "رمز من 8 أرقام",
+    "continue": "متابعة",
+    "checking": "جارٍ التحقق…",
+    "verificationIntro": "أرسلنا رمز تحقق منفصلًا إلى {{email}}. التحقق من البريد لا يحل محل فحص الدعوة.",
+    "verificationCodeLabel": "رمز التحقق من البريد",
+    "verificationCodePlaceholder": "رمز من 8 أرقام",
+    "firstNameLabel": "الاسم الأول",
+    "lastNameLabel": "اسم العائلة",
+    "passwordLabel": "أنشئ كلمة مرور العميل",
+    "passwordPlaceholder": "8 أحرف على الأقل",
+    "ageConfirm": "أؤكد أن عمري 18 عامًا على الأقل.",
+    "termsConfirm": "أوافق على شروط الخدمة وسياسة الخصوصية.",
+    "createAccount": "إنشاء حساب عميل",
+    "creating": "جارٍ إنشاء الحساب…",
+    "alreadyHaveAccount": "لدي حساب OxSteed بالفعل",
+    "createAccountInstead": "أحتاج إلى إنشاء حساب بدلًا من ذلك",
+    "signInToFinish": "سجّل الدخول بالبريد المدعو للإنهاء",
+    "finishExisting": "الإنهاء وفتح وصول المستثمر",
+    "finishing": "جارٍ الإنهاء…",
+    "signedInAsOther": "أنت مسجل الدخول باسم {{email}}، لكن هذه الدعوة لـ {{invitedEmail}}. سجّل الدخول بالبريد المدعو للإنهاء.",
+    "doneCreated": "حساب العميل جاهز وقبولك كمستثمر معتمد. سيفتح الوصول إلى التقارير والاستثمار بعد إكمال الخطوات المتبقية.",
+    "doneExisting": "قبولك كمستثمر معتمد. سيفتح الوصول إلى التقارير والاستثمار بعد إكمال الخطوات المتبقية.",
+    "signIn": "تسجيل الدخول",
+    "openWorkspace": "فتح مساحة عمل المستثمر",
+    "startOver": "البدء من جديد برمز جديد",
+    "noInvitation": "ليس لديك دعوة؟",
+    "createCustomerAccount": "إنشاء حساب عميل",
+    "errorGeneric": "تعذر التحقق من الدعوة. تحقق من الرموز وحاول مجددًا، أو ابدأ من جديد.",
+    "errorSignInRequired": "هذا البريد لديه حساب OxSteed بالفعل. سجّل الدخول بالبريد المدعو ثم عد هنا للإنهاء. رموزك محفوظة في علامة التبويب هذه.",
+    "errorRateLimited": "محاولات كثيرة جدًا. انتظر قليلًا ثم ابدأ من جديد."
   }
 }

@@ -74,8 +74,14 @@ function fulfillmentSummary(fulfilled, total) {
 function serializeSupplierOrder(row) {
   return {
     id: String(row.id),
-    customer_id: row.customer_id,
+    // AFF-06: the buyer is another person under the referrer model.
+    // The supplier gets a first name for the handoff, never the
+    // buyer's account id or email.
     customer_first_name: row.customer_first_name || null,
+    fulfillment_method: row.fulfillment_method || 'shipping',
+    pickup_window_start: row.pickup_window_start || null,
+    pickup_window_end: row.pickup_window_end || null,
+    pickup_ready_at: row.pickup_ready_at || null,
     // G15-A9 (D-910): the full-order money fields are dropped — the
     // whole order's totals leak another program's revenue when a cart
     // mixes programs (D-833). Only the program's own share is exposed.
@@ -178,7 +184,6 @@ async function getSupplierOrderDetail(pool, program, orderId) {
     `SELECT
        mo.*,
        u.first_name AS customer_first_name,
-       u.email AS customer_email,
        COUNT(oi.id) FILTER (WHERE ${attributable})::int AS item_count,
        COALESCE(SUM(oi.quantity) FILTER (WHERE ${attributable}), 0)::int AS total_quantity,
        COALESCE(SUM(oi.fulfilled_quantity) FILTER (WHERE ${attributable}), 0)::int AS fulfilled_quantity,
@@ -206,13 +211,17 @@ async function getSupplierOrderDetail(pool, program, orderId) {
        LEFT JOIN affiliate_supplier_order_decisions d
          ON d.order_id = mo.id AND d.affiliate_program_id = $1
       WHERE mo.id = $4 AND mo.status = ANY($5::text[])
-      GROUP BY mo.id, u.first_name, u.email, d.decision, d.decided_at, d.reason
+      GROUP BY mo.id, u.first_name, d.decision, d.decided_at, d.reason
      HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0`,
     [program.id, program.program_type, program.helper_id, orderId, [...SUPPLIER_ORDER_STATUSES]]
   );
   if (!rows.length) return null;
   const order = serializeSupplierOrder(rows[0]);
-  order.shipping_address = rows[0].shipping_address || null;
+  // AFF-06: the shipping address is fulfillment data only for a
+  // shipping order. A pickup order exposes no address at all.
+  order.shipping_address = order.fulfillment_method === 'shipping'
+    ? (rows[0].shipping_address || null)
+    : null;
   order.notes = rows[0].notes || null;
   const { rows: lines } = await pool.query(
     `SELECT oi.id, oi.product_id, mp.name AS product_name, oi.quantity,
@@ -252,6 +261,9 @@ async function getSupplierOrderDetail(pool, program, orderId) {
   );
   return {
     order,
+    // Internal only: notification routing for decide/ship/delay.
+    // The controller strips this before responding (AFF-06).
+    buyerId: rows[0].customer_id,
     lines: lines.map((line) => ({
       id: String(line.id),
       product_id: line.product_id,
@@ -340,7 +352,7 @@ async function decideSupplierOrder({ pool, program, orderId, userId, decision, r
     if (existing) {
       if (existing.decision === decision) {
         await client.query('COMMIT');
-        return { decision: serializeDecision(existing), alreadyDecided: true, buyerId: detail.order.customer_id };
+        return { decision: serializeDecision(existing), alreadyDecided: true, buyerId: detail.buyerId };
       }
       const err = new Error(`Order already ${existing.decision}`);
       err.statusCode = 409;
@@ -354,7 +366,7 @@ async function decideSupplierOrder({ pool, program, orderId, userId, decision, r
       [program.id, orderId, decision, userId, cleanReason || null]
     );
     await client.query('COMMIT');
-    return { decision: serializeDecision(inserted), alreadyDecided: false, buyerId: detail.order.customer_id };
+    return { decision: serializeDecision(inserted), alreadyDecided: false, buyerId: detail.buyerId };
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}
     // G15-A10 (D-911): a concurrent first decide lost the race to the
@@ -369,7 +381,7 @@ async function decideSupplierOrder({ pool, program, orderId, userId, decision, r
       );
       if (winner) {
         if (winner.decision === decision) {
-          return { decision: serializeDecision(winner), alreadyDecided: true, buyerId: detail.order.customer_id };
+          return { decision: serializeDecision(winner), alreadyDecided: true, buyerId: detail.buyerId };
         }
         const conflict = new Error(`Order already ${winner.decision}`);
         conflict.statusCode = 409;
@@ -450,12 +462,21 @@ async function shipSupplierOrder({ pool, program, orderId, userId, trackingNumbe
     }
     let updated;
     if (order.status === 'paid') {
+      // MK-04: a pickup order is marked ready for pickup, not shipped.
+      const isPickup = order.fulfillment_method === 'pickup';
       const { rows: [row] } = await client.query(
-        `UPDATE marketplace_orders
-            SET status = 'processing', shipped_at = CURRENT_TIMESTAMP,
-                tracking_number = $1, updated_at = CURRENT_TIMESTAMP
-          WHERE id = $2
-          RETURNING *`,
+        isPickup
+          ? `UPDATE marketplace_orders
+                SET status = 'processing',
+                    pickup_ready_at = COALESCE(pickup_ready_at, CURRENT_TIMESTAMP),
+                    updated_at = CURRENT_TIMESTAMP
+              WHERE id = $2
+              RETURNING *`
+          : `UPDATE marketplace_orders
+                SET status = 'processing', shipped_at = CURRENT_TIMESTAMP,
+                    tracking_number = $1, updated_at = CURRENT_TIMESTAMP
+              WHERE id = $2
+              RETURNING *`,
         [cleanTracking || null, orderId]
       );
       updated = row;
@@ -488,7 +509,7 @@ async function shipSupplierOrder({ pool, program, orderId, userId, trackingNumbe
     return {
       shipment: serializeShipment(updated),
       alreadyShipped: order.status === 'processing',
-      buyerId: detail.order.customer_id,
+      buyerId: detail.buyerId,
     };
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}
@@ -748,7 +769,7 @@ async function raiseSupplierOrderDelay({ pool, program, orderId, userId, reason,
       [program.id, orderId, userId, reason, cleanMessage]
     );
     await client.query('COMMIT');
-    return { delay: serializeDelay(delay), buyerId: detail.order.customer_id };
+    return { delay: serializeDelay(delay), buyerId: detail.buyerId };
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch {}
     // G15-A10 (D-911): a concurrent raise lost the race to the partial

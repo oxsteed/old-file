@@ -456,10 +456,13 @@ async function applyMarketplaceOrderPaymentState(client, { orderId, paymentInten
     return { order, transitioned: false };
   }
 
+  // MK-03: only a pending order transitions to paid; cancelled and
+  // refunded orders returned above, and an already-paid order is an
+  // idempotent replay that still gets its transaction watermark.
   const { rows: updatedRows } = await client.query(
     `UPDATE marketplace_orders
         SET status = 'paid', updated_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND status IS DISTINCT FROM 'refunded'
+      WHERE id = $1 AND status = 'pending'
       RETURNING *`,
     [order.id]
   );
@@ -469,6 +472,11 @@ async function applyMarketplaceOrderPaymentState(client, { orderId, paymentInten
       WHERE order_id = $1 AND payment_intent_id = $2`,
     [order.id, paymentIntent.id]
   );
+  if (updatedRows[0]) {
+    // MK-02: commit the stock reservation with the paid transition.
+    const { commitStockForOrder } = require('../services/marketplaceStock');
+    await commitStockForOrder(client, order.id);
+  }
   if (updatedRows[0] && order.status !== 'paid') {
     const { emitDomainEvent, commerceEventProps } = require('../growth/emit');
     await emitDomainEvent(client, 'marketplace.order_paid', commerceEventProps({
