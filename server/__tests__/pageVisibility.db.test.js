@@ -148,7 +148,7 @@ describeDatabase('page visibility (real DB)', () => {
     expect(JSON.stringify(pub.body)).not.toMatch(/reason|note|actor|hidden_by/i);
 
     const counts = await auth(request(app).get('/api/admin/page-visibility/counts'), withGrant);
-    expect(counts.body).toMatchObject({ total_routes: 317, hidden_now: 1, sections_hidden: 0 });
+    expect(counts.body).toMatchObject({ total_routes: 318, hidden_now: 1, sections_hidden: 0 });
     expect(counts.body.actions_this_month).toBeGreaterThanOrEqual(1);
 
     const audit = await auth(request(app).get('/api/admin/page-visibility/audit'), withGrant);
