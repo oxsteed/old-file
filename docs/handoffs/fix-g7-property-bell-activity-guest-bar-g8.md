@@ -2,29 +2,33 @@
 
 Base: backup 577660a8a (PR targets backup). Quality and long-term stability over speed.
 Sources: docs/audits/self-audit-2026-12-14-2300-roadmap-group7.md (+slices A/B/C), docs/audits/self-audit-2026-12-15-0500-roadmap-group8.md (+slices), docs/audits/audit-fix-watermark.md.
-Parked (do not build): F-A9/G7R-A3 intake trust, F-A10 consent alternative, 331 checklist shape, D-515 on-call rotation, G1-C1, G13-N1 retry, Q-items.
+Parked (not built): F-A9/G7R-A3 intake trust, F-A10 consent alternative (entry consent default left unchanged), 331 checklist shape, D-515 on-call rotation, G1-C1, G13-N1 retry, Q-items. LOWs are behind the cut line and not built.
 
 | Item | Status | Files | Decision |
 |---|---|---|---|
-| G7R-A1 threshold owner-only | done (untested) | portfolioService.js, PropertyConsolePanel.jsx, locales | D-2181 |
-| G7R-A2 approval binding | done (untested) | workService.js selectQuote/requestApproval, maintenanceRequestController.js update | D-2182 |
-| C-1 helper party leg + owner leg | done (untested) | businessMemberScope.js, messageController.js, chatThreadAccess.js, socketService.js | D-2183 |
-| C-2 mention previews | done (untested) | workCommsService.js | D-2184 |
-| C-3 dispatch conflict fail closed | done (untested) | bookingController.js | D-2185 |
-| B-4 occupant notice | done (untested) | portfolioService.js | D-2186 |
-| B-16 atomic reassign | done (untested) | portfolioService.js | D-2187 |
-| G7R-A6 approver inbox quotes | todo | PropertyConsolePanel.jsx OwnerApprovalsSection | |
-| B-13 owner-summary share UI | todo | PropertyConsolePanel.jsx IncidentsSection | |
-| B-9 turnover/key bypass | todo | upkeepService.js | |
-| B-12 unit_contact incidents/keys | todo | workService.js | |
-| G7R-A4 vendor self-approve | todo | workService.js | |
-| G7R-A5 RequestDetail dead for staff | todo | PropertyConsolePanel.jsx | |
-| G7R-A7 quote/WO state edges | todo | workService.js | |
-| G7R-A8 entry expiry/windows (consent default parked F-A10) | todo | workService.js, panel | |
-| G7R-A9 unit-contact leaks | todo | | |
-| G7R-A10 tenant/helper over-read | todo | maintenanceRequestController.js | |
-| Bell/Activity/dashboard card | todo | | |
-| Guest bottom bar item 30 | todo | | |
-| G8 NEW-C1 refund units, NEW-1 launch readiness | todo | | |
+| G7R-A1 threshold owner-only | done | portfolioService.js, PropertyConsolePanel.jsx, locales | D-2181 |
+| G7R-A2 approval binding | done | workService.js, maintenanceRequestController.js | D-2182 |
+| C-1 helper party leg + owner leg | done | businessMemberScope.js, messageController.js, chatThreadAccess.js, socketService.js | D-2183 |
+| C-2 mention previews | done | workCommsService.js | D-2184 |
+| C-3 dispatch conflict fail closed | done | bookingController.js | D-2185 |
+| B-4 occupant notice | done | portfolioService.js | D-2186 |
+| B-16 atomic reassign | done | portfolioService.js | D-2187 |
+| G7R-A6 approver inbox quotes | done | PropertyConsolePanel.jsx | D-2194 |
+| B-13 owner-summary share UI | done | PropertyConsolePanel.jsx | D-2188 |
+| B-9 turnover/key bypass | done | upkeepService.js, panel | D-2189 |
+| B-12 unit_contact incidents/keys | done | workService.js | D-2190 |
+| G7R-A4 vendor approval | done | workService.js | D-2191 |
+| G7R-A5 RequestDetail for staff | done | PropertyConsolePanel.jsx | D-2194 |
+| G7R-A7 quote/WO state edges | done | workService.js | D-2192 |
+| G7R-A8 entry windows/expiry | done (consent default parked) | workService.js, panel | D-2193 |
+| G7R-A9 unit-contact leaks | done | portfolioService.js | D-2195 |
+| G7R-A10 tenant/helper over-read | done | maintenanceRequestController.js | D-2196 |
+| Bell panel | done | NotificationBellPanel.jsx/.css, Navbar.jsx, useNotifications.js | D-2197 |
+| Activity best version | done | mainAppController.js (paged=1), ActivityPage.jsx/.css | D-2197 |
+| Dashboard complete-profile card | done | RecommendationFeed.jsx | D-2198 |
+| Guest bottom bar item 30 | done | GuestMobileBar.jsx, Navbar.jsx/.css | D-2199 |
+| G8 NEW-C1 refund units | done | refundAmountParse.js, FoodMerchantPage.jsx | D-2200 |
+| G8 NEW-1 launch readiness | done | restaurantAppFlowController.js | D-2201 |
 
-Next steps: run targeted tests, finish remaining rows in order, gates, PR.
+Known pre-existing failure: gapsPropertyPanels.db.test.js test 323 fails on backup too (building staff sends consent, 403 consent_manager_only, F-A10 parked).
+Decisions recorded: D-2181..D-2201. No migrations added.
