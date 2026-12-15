@@ -244,8 +244,37 @@ function withoutCosts(row) {
   const { estimated_cost: _estimatedCost, actual_cost: _actualCost, ...rest } = row;
   return rest;
 }
+// Review follow-up (D-2196): the tenant sees only progress events, and
+// only safe fields. Approval, quote, work order, duplicate and routing
+// events carry internal amounts, thresholds, vendors and costs, so they
+// are dropped; every kept event loses its metadata and internal ids.
+const TENANT_EVENT_TYPES = new Set(['created', 'status_changed', 'updated', 'follow_up_inspected',
+  'converted_to_job', 'entry_window_selected', 'entry_consent_granted', 'entry_consent_denied', 'entry_consent_withdrawn']);
+const TENANT_EVENT_FIELDS = ['id', 'request_id', 'event_type', 'from_status', 'to_status', 'note', 'created_at'];
 function tenantEvents(events) {
-  return events.map((e) => (e.metadata && e.metadata.tenant_visible === true ? e : { ...e, note: null }));
+  return events
+    .filter((e) => TENANT_EVENT_TYPES.has(e.event_type))
+    .map((e) => {
+      const out = pickFields(e, TENANT_EVENT_FIELDS);
+      if (!(e.metadata && e.metadata.tenant_visible === true)) out.note = null;
+      return out;
+    });
+}
+// Review follow-up (D-2196): the assigned helper sees the event trail
+// without internal money metadata, approval notes or internal ids.
+const HELPER_EVENT_HIDDEN_METADATA = ['amount_cents', 'threshold_cents', 'previous_amount_cents', 'vendor',
+  'not_to_exceed_cents', 'actual_cost_cents', 'quote_id'];
+function helperEvents(events) {
+  return events.map((e) => {
+    const out = { ...e };
+    delete out.actor_id;
+    if (out.metadata && typeof out.metadata === 'object') {
+      out.metadata = { ...out.metadata };
+      for (const k of HELPER_EVENT_HIDDEN_METADATA) delete out.metadata[k];
+    }
+    if (String(e.event_type || '').startsWith('approval')) out.note = null;
+    return out;
+  });
 }
 
 async function insertEvent(client, requestId, actorId, type, fromStatus, toStatus, note, metadata = {}) {
@@ -680,6 +709,11 @@ exports.getRequest = async (req, res, next) => {
     const hydrated = await withHydratedPhotos(request);
     const canReadFinance = String(request.business_owner_id) === String(req.user.id)
       || Boolean(await canReadBusinessFinance(req.user.id, request.business_id));
+    // Review follow-up (D-2196): the assigned helper, when not team, gets
+    // the helper allowlist on the direct read too, including the trail.
+    if (!isTeam) {
+      return res.json({ request: forHelper(hydrated), events: helperEvents(events) });
+    }
     return res.json({ request: canReadFinance ? hydrated : withoutCosts(hydrated), events });
   } catch (err) {
     next(err);
@@ -968,6 +1002,9 @@ exports.updateRequest = async (req, res, next) => {
       }));
     }
     const out = { request: await withHydratedPhotos(request) };
+    // Review follow-up (D-2196): a helper-only PATCH response uses the
+    // same helper allowlist as the assigned list.
+    if (!teamScoped) out.request = forHelper(out.request);
     if (followUpInspection) out.follow_up_inspection = followUpInspection;
     return res.json(out);
   } catch (err) {

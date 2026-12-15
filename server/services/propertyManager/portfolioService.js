@@ -157,16 +157,37 @@ async function updateProperty(businessId, propertyId, body, actor = null, role =
   // G7R-A1 (D-2181): changing the threshold is owner-only. Resending the
   // stored value is not a change, so a manager saving the profile form
   // unchanged still succeeds. Missing actor fails closed.
-  const thresholdChanged = 'approval_threshold_cents' in f
-    && Number(f.approval_threshold_cents) !== Number(current.approval_threshold_cents ?? 0);
-  if (thresholdChanged) await assertOwnerOnlyThresholdChange(pool, businessId, actor, role);
+  // Review follow-up: the stored threshold is read under a row lock inside
+  // the same transaction as the write, and compared with the value the
+  // caller sent. A manager whose form still holds the old value cannot
+  // write it back after the owner changed it; that resend is refused
+  // (409 approval_threshold_changed) instead of silently reverting.
+  const sendsThreshold = 'approval_threshold_cents' in f;
+  const preRead = sendsThreshold ? Number(current.approval_threshold_cents ?? 0) : null;
   return withTransaction(pool, async db => {
+    let thresholdChanged = false;
+    let lockedThreshold = null;
+    if (sendsThreshold) {
+      const { rows: [locked] } = await db.query('SELECT approval_threshold_cents FROM properties WHERE id=$1 AND business_id=$2 FOR UPDATE', [propertyId, businessId]);
+      if (!locked) fail(404, 'not_found');
+      lockedThreshold = locked.approval_threshold_cents;
+      const lockedNum = Number(lockedThreshold ?? 0);
+      const sent = Number(f.approval_threshold_cents);
+      thresholdChanged = sent !== lockedNum;
+      if (thresholdChanged) {
+        const isOwner = await isBusinessOwner(db, businessId, actor, role);
+        if (!isOwner) {
+          if (sent === preRead) fail(409, 'approval_threshold_changed');
+          await assertOwnerOnlyThresholdChange(db, businessId, actor, role);
+        }
+      }
+    }
     const { rows: [p] } = await db.query(`UPDATE properties SET ${keys.map((k, i) => `${k}=$${i + 3}`).join(',')}, updated_at=NOW() WHERE id=$1 AND business_id=$2 RETURNING *`, [propertyId, businessId, ...keys.map(k => f[k])]);
     if (thresholdChanged) {
       // Audit the gate change in the same transaction as the change.
       await db.query(`INSERT INTO business_audit_log(business_id, actor_user_id, actor_role, action, target_type, target_id, before_state, after_state)
         VALUES($1,$2,$3,'property.approval_threshold.changed','property',$4,$5,$6)`,
-        [businessId, actor, role, String(propertyId), JSON.stringify({ approval_threshold_cents: current.approval_threshold_cents }), JSON.stringify({ approval_threshold_cents: p.approval_threshold_cents })]);
+        [businessId, actor, role, String(propertyId), JSON.stringify({ approval_threshold_cents: lockedThreshold }), JSON.stringify({ approval_threshold_cents: p.approval_threshold_cents })]);
     }
     return p;
   });
