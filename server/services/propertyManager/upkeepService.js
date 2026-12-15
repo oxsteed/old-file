@@ -241,7 +241,12 @@ async function startTurnover(businessId, propertyId, user, body) {
 async function turnoverFor(db, businessId, id, user, role) {
   const { rows: [tv] } = await db.query('SELECT * FROM property_turnovers WHERE id::text=$1 AND business_id=$2 FOR UPDATE', [String(id), businessId]);
   if (!tv) fail(404, 'not_found');
-  await propertyAccess(db, businessId, tv.property_id, user, role);
+  const access = await propertyAccess(db, businessId, tv.property_id, user, role);
+  // Review follow-up (D-2190): unit-contact-only callers reach only
+  // turnovers of their own units.
+  const scopeUnits = !access.admin && access.roles.length > 0 && access.roles.every(r => r === 'unit_contact')
+    ? access.unitIds.map(String) : null;
+  if (scopeUnits && (!tv.unit_id || !scopeUnits.includes(String(tv.unit_id)))) fail(404, 'not_found');
   return tv;
 }
 async function updateStep(businessId, id, stepKey, user, role, body) {

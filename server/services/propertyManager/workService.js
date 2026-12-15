@@ -282,6 +282,17 @@ async function issueWorkOrder(businessId, requestId, user, role, body) {
       // G7R-A7 (D-2192): a work order issues only against the selected
       // quote; a pending quote was never chosen.
       if (quote.status !== 'selected') fail(409, 'quote_not_selected');
+    } else {
+      // Review follow-up (D-2192): omitting quote_id skipped the
+      // selected-quote rule. When the request has a selected quote, the
+      // work order binds to it; when it has open quotes but none is
+      // selected, issuing is refused until one is selected.
+      ({ rows: [quote] } = await db.query("SELECT * FROM property_work_quotes WHERE request_id=$1 AND status='selected' ORDER BY id DESC LIMIT 1", [r.id]));
+      quote = quote || null;
+      if (!quote) {
+        const { rows: [openQuote] } = await db.query("SELECT 1 AS x FROM property_work_quotes WHERE request_id=$1 AND status='submitted' LIMIT 1", [r.id]);
+        if (openQuote) fail(409, 'quote_not_selected');
+      }
     }
     // G7R-A7 (D-2192): an archived property issues no work orders, and a
     // request gets one work order (issued or completed) unless the
@@ -689,9 +700,15 @@ async function caseFolder(businessId, incidentId, user, role) {
         WHERE e.request_id=$1 ORDER BY e.id`, [req.id]));
     }
   }
+  // Review follow-up (D-2190): a unit-contact-only caller sees only
+  // documents of their own units in the case folder.
+  const folderAccess = await propertyAccess(pool, businessId, i.property_id, user, role);
+  const folderUnits = unitContactScope(folderAccess.admin, folderAccess.roles, folderAccess.unitIds);
   const { rows: documents } = await pool.query(`SELECT c.id, c.title, c.record_type, c.document_url, c.due_date, u.unit_label
     FROM property_compliance_records c JOIN property_portfolio_units u ON u.id=c.unit_id
-    WHERE c.business_id=$1 AND u.property_id=$2 AND c.document_url IS NOT NULL ORDER BY c.due_date DESC NULLS LAST LIMIT 20`, [businessId, i.property_id]);
+    WHERE c.business_id=$1 AND u.property_id=$2 AND c.document_url IS NOT NULL
+      AND ($3::uuid[] IS NULL OR c.unit_id = ANY($3::uuid[]))
+    ORDER BY c.due_date DESC NULLS LAST LIMIT 20`, [businessId, i.property_id, folderUnits]);
   return { incident: i, request: req ? { ...req, events } : null, evidence: i.evidence || [], documents };
 }
 // D-1848: lapse sweep for the stored entry boolean. A request whose

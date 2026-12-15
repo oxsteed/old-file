@@ -492,7 +492,7 @@ async function mine(businessId, user) {
   // unit_contact, the open count covers only their units.
   const { rows } = await pool.query(`SELECT p.id, p.label, p.address, array_agg(DISTINCT a.role) AS roles, MIN(a.ends_at) AS ends_at,
       (SELECT COUNT(*)::int FROM property_maintenance_requests r WHERE r.property_id=p.id AND r.${OPEN_REQ}
-         AND (bool_or(a.role <> 'unit_contact') OR r.unit_id IN (SELECT a2.unit_id FROM property_staff_assignments a2 WHERE a2.property_id=p.id AND a2.user_id=$2 AND a2.role='unit_contact' AND a2.unit_id IS NOT NULL))) AS open_requests
+         AND (bool_or(a.role <> 'unit_contact') OR r.unit_id IN (SELECT a2.unit_id FROM property_staff_assignments a2 WHERE a2.property_id=p.id AND a2.user_id=$2 AND a2.role='unit_contact' AND a2.unit_id IS NOT NULL AND a2.status='active' AND a2.starts_at <= NOW() AND (a2.ends_at IS NULL OR a2.ends_at > NOW()))) AS open_requests
     FROM property_staff_assignments a JOIN properties p ON p.id=a.property_id WHERE a.business_id=$1 AND p.business_id=$1 AND a.user_id=$2 AND ${ACTIVE_ASSIGNMENT} AND p.status='active'
     GROUP BY p.id ORDER BY p.label`, [businessId, user]);
   return { properties: rows };
@@ -537,9 +537,21 @@ async function reassign(businessId, propertyId, actor, body) {
     // expires the pending member invite behind it (endAssignment, B-5).
     const { rows: prev } = await db.query(`SELECT a.id, a.user_id, a.status FROM property_staff_assignments a WHERE a.property_id=$1 AND a.business_id=$2 AND a.role='manager' AND a.status IN ('active','invited') FOR UPDATE`, [p.id, businessId]);
     const { rows: targetRows } = await db.query(`SELECT a.id, a.role, a.status FROM property_staff_assignments a WHERE a.property_id=$1 AND a.business_id=$2 AND a.user_id=$3 AND a.status IN ('active','invited') AND (a.ends_at IS NULL OR a.ends_at > NOW()) FOR UPDATE`, [p.id, businessId, to]);
-    let created = targetRows.find(a => a.role === 'manager' && a.status === 'active') || null;
+    // Review follow-up (D-2187): only a manager assignment that is live
+    // now counts as the new current manager. A future-dated or invited
+    // manager row for the target is activated now (starts now), so the
+    // property is never left without a current manager after the
+    // previous managers are ended.
+    const { rows: targetFull } = await db.query(`SELECT a.id, a.role, a.status, (a.starts_at <= NOW()) AS started FROM property_staff_assignments a WHERE a.id = ANY($1::uuid[])`, [targetRows.map(a => a.id)]);
+    let created = targetFull.find(a => a.role === 'manager' && a.status === 'active' && a.started) || null;
     if (!created) {
-      const upgrade = targetRows.find(a => a.role !== 'manager' && a.role !== 'unit_contact');
+      const pendingManager = targetFull.find(a => a.role === 'manager');
+      if (pendingManager) {
+        ({ rows: [created] } = await db.query(`UPDATE property_staff_assignments SET status='active', starts_at=NOW(), ends_at=NULL WHERE id=$1 RETURNING *`, [pendingManager.id]));
+      }
+    }
+    if (!created) {
+      const upgrade = targetFull.find(a => a.role !== 'manager' && a.role !== 'unit_contact' && a.status === 'active' && a.started);
       if (upgrade) {
         ({ rows: [created] } = await db.query(`UPDATE property_staff_assignments SET role='manager', status='active', ends_at=NULL WHERE id=$1 RETURNING *`, [upgrade.id]));
       } else {
