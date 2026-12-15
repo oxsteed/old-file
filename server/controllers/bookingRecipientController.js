@@ -237,12 +237,20 @@ async function loadTokenBooking(req, res, allowedRoles) {
   if (!booking || !party) {
     // A sponsorship invite token lives on its own row, not on the booking.
     const { rows: sponsorRows } = await pool.query(
-      `SELECT b.* FROM booking_sponsorships s JOIN booking_requests b ON b.id = s.booking_id
+      `SELECT b.*, s.status AS sponsorship_status FROM booking_sponsorships s JOIN booking_requests b ON b.id = s.booking_id
         WHERE s.invite_token = $1 LIMIT 1`,
       [token]
     );
     booking = sponsorRows[0] || null;
     if (booking) party = await recipientSvc.resolveParty(booking, { userId: req.user?.id, token });
+    // RS-01: a revoked (voided) or otherwise terminal sponsor link
+    // gets the honest revoked state and nothing else: no service,
+    // date, or amount rides along in the error.
+    if (booking && !party && booking.sponsorship_status
+      && !['invited', 'accepted', 'paid'].includes(booking.sponsorship_status)) {
+      sendError(res, 404, 'This sponsor link was revoked', 'link_revoked');
+      return null;
+    }
   }
   if (!booking || !party) {
     sendError(res, 404, 'Booking status link not found');
