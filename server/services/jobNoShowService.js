@@ -327,11 +327,22 @@ async function confirmNoShowReport({ jobId, confirmerId, reportId = null, action
     throw new AppError('Validation failed', 400, 'validation_failed', { action: 'confirm or reject' });
   }
   const { rows: [report] } = await pool.query(
-    `SELECT * FROM job_no_show_reports
-      WHERE job_id = $1 AND status = 'pending' AND ($2::uuid IS NULL OR id = $2)
-      ORDER BY created_at DESC LIMIT 1`,
+    `SELECT r.*, j.client_id, j.assigned_helper_id
+       FROM job_no_show_reports r
+       JOIN jobs j ON j.id = r.job_id AND j.deleted_at IS NULL
+      WHERE r.job_id = $1 AND r.status = 'pending' AND ($2::uuid IS NULL OR r.id = $2)
+      ORDER BY r.created_at DESC LIMIT 1`,
     [jobId, reportId]);
   if (!report) throw new AppError('No pending no-show report for this job', 404, 'no_show_report_not_found');
+  // SWEEP-G5-1: only a party to the job may decide the report. Checking
+  // confirmer != reporter alone let any authenticated third party
+  // confirm (closing the job and releasing held money) or reject.
+  const isParty = String(report.client_id) === String(confirmerId)
+    || (report.assigned_helper_id != null
+      && String(report.assigned_helper_id) === String(confirmerId));
+  if (!isParty) {
+    throw new AppError('Only a party to this job can confirm or reject a no-show report', 403, 'no_show_confirm_not_party');
+  }
   if (String(report.reporter_id) === String(confirmerId)) {
     throw new AppError('The other party must confirm a self-reported no-show', 403, 'no_show_self_confirm_forbidden');
   }

@@ -120,11 +120,12 @@ function Departed({ businessId, owner }) {
         <ul className="g56-list">
           {p.data.departed.map(d => (
             <li key={d.id}>
-              {d.name} · {p.tr('left')} {p.time(d.removed_at)} · {p.tr('accessUntil')} {p.time(d.access_until)} · {p.tr('records', { entries: d.time_entries, visits: d.visits })}
+              {d.name} · {p.tr('left')} {p.time(d.removed_at)} · {d.access_revoked ? <span className="g56-badge">{p.tr('accessRevoked')}</span> : <>{p.tr('accessUntil')} {p.time(d.access_until)}</>} · {p.tr('records', { entries: d.time_entries, visits: d.visits })}
               {owner && (
                 <span className="g56-row">
-                  <input type="date" aria-label={p.tr('extendAccess')} value={dates[d.id] || ''} onChange={e => setDates({ ...dates, [d.id]: e.target.value })} />
-                  <button type="button" disabled={p.busy || !dates[d.id]} onClick={() => p.send('patch', `/businesses/${businessId}/owner/departed-members/${d.id}`, { former_access_until: new Date(`${dates[d.id]}T23:59:00`).toISOString() })} data-track="ui.c3d9e8f117.8">{p.tr('extendAccess')}</button>
+                  <input type="date" aria-label={p.tr('setAccess')} value={dates[d.id] || ''} onChange={e => setDates({ ...dates, [d.id]: e.target.value })} />
+                  <button type="button" disabled={p.busy || !dates[d.id]} onClick={() => p.send('patch', `/businesses/${businessId}/owner/departed-members/${d.id}`, { former_access_until: new Date(`${dates[d.id]}T23:59:00`).toISOString() })} data-track="ui.c3d9e8f117.8">{p.tr('setAccess')}</button>
+                  {!d.access_revoked && <button type="button" disabled={p.busy} onClick={() => { if (window.confirm(p.tr('revokeConfirm'))) p.send('patch', `/businesses/${businessId}/owner/departed-members/${d.id}`, { revoke: true }); }} data-track="ui.c3d9e8f117.12">{p.tr('revokeAccess')}</button>}
                 </span>
               )}
             </li>

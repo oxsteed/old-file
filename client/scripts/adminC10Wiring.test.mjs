@@ -17,8 +17,9 @@ test('every sidebar entry carries a group, and the sidebar renders group headers
   // 123: 121 at the approved-calls batch (D-1276..D-1348) plus 1 from the
   // Group 19 batch: serviceAccounts (slice 4, D-1371..D-1377), plus 1 from
   // Page Visibility: pageVisibility (D-1756..D-1764), plus 1 from item 28:
-  // countryAccess (D-2104).
-  assert.equal(entries.length, 123);
+  // countryAccess (D-2104), plus 1 from G5 BO-B3/BO-A6:
+  // businessReviews (D-2166).
+  assert.equal(entries.length, 124);
   const groups = new Set(entries.map((e) => e.match(/group: '([^']+)'/)[1]));
   assert.deepEqual([...groups].sort(), ['growth', 'learn', 'money', 'operations', 'overview', 'people', 'platform', 'support', 'trust', 'work']);
   assert.match(layout, /groupNavItems\(visibleRegularNav\)/);

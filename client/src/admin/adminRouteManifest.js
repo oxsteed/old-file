@@ -100,6 +100,9 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   // Slice C item 33 (Q11): queue oversight across support, incident,
   // and compliance.
   queueOversight: defineRoute('/admin/queue-oversight', { grant: 'manage_operations' }),
+  // BO-B3 + BO-A6: listing claim and ownership transfer review queues;
+  // same manage_operations grant the server requires on both APIs.
+  businessReviews: defineRoute('/admin/business-reviews', { grant: 'manage_operations' }),
   supportTicketDetail: defineRoute('/admin/support/tickets/:id', { grant: 'manage_support' }),
   // G-36: read-only booking detail for support staff.
   supportBooking: defineRoute('/admin/support/bookings/:bookingId', { grant: 'manage_support' }),

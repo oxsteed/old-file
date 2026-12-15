@@ -82,7 +82,11 @@ exports.updateRecurring = async (req, res, next) => {
        client_name=COALESCE($1, client_name), client_email=COALESCE($2, client_email),
        description=COALESCE($3, description), amount_cents=COALESCE($4, amount_cents),
        frequency=COALESCE($5, frequency), next_billing_date=COALESCE($6, next_billing_date),
-       status=COALESCE($7,status), notes=COALESCE($8, notes), updated_at=NOW()
+       status=COALESCE($7,status), notes=COALESCE($8, notes),
+       cancelled_at=CASE WHEN $7='cancelled' AND status<>'cancelled' THEN NOW()
+                         WHEN $7 IS NOT NULL AND $7<>'cancelled' THEN NULL
+                         ELSE cancelled_at END,
+       updated_at=NOW()
        WHERE id=$9 AND business_id=$10 RETURNING *`,
       [client_name === undefined ? null : client_name.trim(), client_email === undefined ? null : client_email || null,
         description === undefined ? null : description.trim(), amount, normalizedFrequency, billingDate, status || null,

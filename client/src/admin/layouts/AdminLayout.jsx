@@ -96,6 +96,7 @@ export const REGULAR_NAV = [
   { group: 'work', tabKey: 'consulting', to: routePath('consulting'),           icon: HeartHandshake,     labelKey: 'adminNav.consulting'      , grant: adminRoute('consulting').grant },
   { group: 'work', tabKey: 'scheduling', to: routePath('scheduling'), icon: Calendar,           labelKey: 'adminNav.scheduling'      , grant: adminRoute('scheduling').grant },
   { group: 'work', tabKey: 'businessLaunch', to: routePath('businessLaunch'), icon: Briefcase,    labelKey: 'adminNav.businessLaunch' , grant: adminRoute('businessLaunch').grant },
+  { group: 'work', tabKey: 'businessReviews', to: routePath('businessReviews'), icon: ListChecks, labelKey: 'adminNav.businessReviews', grant: adminRoute('businessReviews').grant },
   { group: 'work', tabKey: 'consultingSessions', to: routePath('consultingSessions'),  icon: Calendar,           labelKey: 'adminNav.consultingSessions', grant: adminRoute('consultingSessions').grant },
   { group: 'work', tabKey: 'orgChart', to: routePath('orgChart'),  icon: Network,            labelKey: 'adminNav.orgChart'       , grant: adminRoute('orgChart').grant },
   { group: 'work', tabKey: 'corporateAssignments', to: routePath('corporateAssignments'),icon: Crown,              labelKey: 'adminNav.corporateTitles', grant: adminRoute('corporateAssignments').grant },

@@ -51,7 +51,7 @@ const DEFAULT_DRAFT = {
   internal_notes: '',
 };
 
-function ClientFormModal({ open, initial, onClose, onSave, onDelete }) {
+function ClientFormModal({ open, initial, onClose, onSave, onDelete, canManageClients = true }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(initial || DEFAULT_DRAFT);
   const [busy, setBusy] = useState(false);
@@ -119,14 +119,14 @@ function ClientFormModal({ open, initial, onClose, onSave, onDelete }) {
             </label>
           </div>
           <div className="bct-grid-2">
-            <label className="bct-field">
+            {canManageClients && (<label className="bct-field">
               <span>{t('businessClients.fieldStatus')}</span>
               <select value={draft.status || 'active'} onChange={(e) => update({ status: e.target.value })}>
                 {STATUSES.filter((s) => s.id !== 'all').map((s) => (
                   <option key={s.id} value={s.id}>{t(`businessClients.status.${s.label}`)}</option>
                 ))}
               </select>
-            </label>
+            </label>)}
             <label className="bct-field">
               <span>{t('businessClients.fieldPreferredContact')}</span>
               <select value={draft.preferred_contact || ''} onChange={(e) => update({ preferred_contact: e.target.value })}>
@@ -151,7 +151,7 @@ function ClientFormModal({ open, initial, onClose, onSave, onDelete }) {
           </label>
         </div>
         <div className="bct-modal-foot">
-          {draft.id ? (
+          {draft.id && canManageClients ? (
             <button type="button" className="bct-btn danger" onClick={() => onDelete(draft)} disabled={busy} data-track="ui.abb74c9eaf.2">
               <Trash2 size={14} /> {t('businessClients.btnArchive')}
             </button>
@@ -205,7 +205,7 @@ function ClientCard({ client, currency, onOpen }) {
   );
 }
 
-export default function BusinessClientsTab({ bizId, businessName, currency }) {
+export default function BusinessClientsTab({ bizId, businessName, currency, canManageClients = true }) {
   const { t } = useTranslation();
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -267,6 +267,8 @@ export default function BusinessClientsTab({ bizId, businessName, currency }) {
   const handleOpenNew = () => { setDraft(DEFAULT_DRAFT); setModalOpen(true); };
   const handleOpenExisting = (c) => { setDraft({ ...c }); setModalOpen(true); };
   const handleSave = async (d) => {
+    // D-2171: non-managers never send status/customer_id (server 403s).
+    if (!canManageClients) { const { status, customer_id, ...rest } = d; d = rest; }
     try {
       if (d.id) {
         await updateBusinessClient(bizId, d.id, d);
@@ -399,6 +401,7 @@ export default function BusinessClientsTab({ bizId, businessName, currency }) {
         onClose={() => setModalOpen(false)}
         onSave={handleSave}
         onDelete={handleDelete}
+        canManageClients={canManageClients}
       />
     </div>
   );

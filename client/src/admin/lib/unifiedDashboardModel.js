@@ -30,6 +30,7 @@ export const DASHBOARD_GROUPS = Object.freeze([
     { routeKey: 'businesses', labelKey: 'unifiedDashboard.groups.businesses.sections.businesses' },
     { routeKey: 'restaurants', labelKey: 'unifiedDashboard.groups.businesses.sections.restaurants' },
     { routeKey: 'businessLaunch', labelKey: 'unifiedDashboard.groups.businesses.sections.businessLaunch' },
+    { routeKey: 'businessReviews', labelKey: 'unifiedDashboard.groups.businesses.sections.businessReviews' },
     { routeKey: 'franchiseHq', labelKey: 'unifiedDashboard.groups.businesses.sections.franchises' },
     { routeKey: 'corporateSetup', labelKey: 'unifiedDashboard.groups.businesses.sections.corporate' },
   ] },

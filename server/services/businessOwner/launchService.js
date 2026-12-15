@@ -64,15 +64,20 @@ async function readiness(businessId) {
   });
   const requiredOk = verification.every(c => c.ok || !c.required);
   const anyServiceReady = servicePublication.some(s => s.ready);
-  let status;
-  if (b.is_hidden_by_admin) status = 'hidden';
-  else if (b.is_listed && b.published_at) status = 'live';
-  else if (requiredOk && anyServiceReady) status = 'ready_to_publish';
-  else status = 'in_progress';
   const blockers = [
     ...verification.filter(c => c.required && !c.ok).map(c => `verification.${c.key}`),
     ...(anyServiceReady ? [] : ['services.none_ready']),
   ];
+  // D-2158 (G5R-A2): listed and published is not the same as live. A
+  // business whose only ready service was paused (or whose required
+  // checks regressed) stays published, a temporary pause never
+  // auto-unpublishes, but the status says live_with_blockers until the
+  // blockers clear instead of claiming live with nothing orderable.
+  let status;
+  if (b.is_hidden_by_admin) status = 'hidden';
+  else if (b.is_listed && b.published_at) status = blockers.length ? 'live_with_blockers' : 'live';
+  else if (requiredOk && anyServiceReady) status = 'ready_to_publish';
+  else status = 'in_progress';
   return {
     business_id: b.id, status, setup_status: b.setup_status, published_at: b.published_at,
     hidden_reason: b.is_hidden_by_admin ? (b.hidden_reason || null) : null,

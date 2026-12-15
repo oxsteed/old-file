@@ -4,6 +4,11 @@
 const t = (en, es, fr, ht, ar) => ({ en, es, fr, ht, ar });
 
 const businessTeamNotifications = {
+  // BO-A6: admin-facing notice when a listing claim enters the queue.
+  business_listing_claim_submitted: {
+    title: t('A listing claim needs review', 'Un reclamo de perfil necesita revisión', 'Une revendication de fiche attend une révision', 'Yon demann fich bezwen revizyon', 'مطالبة بقائمة تحتاج إلى مراجعة'),
+    body: t('{businessName} claimed the directory listing {listingName}. Review it in Business reviews.', '{businessName} reclamó el perfil del directorio {listingName}. Revísalo en Revisiones de negocios.', '{businessName} a revendiqué la fiche {listingName}. Examinez-la dans Révisions d’entreprise.', '{businessName} mande fich anyè {listingName}. Revize l nan Revizyon biznis.', 'طالب {businessName} بقائمة الدليل {listingName}. راجعها في مراجعات الأنشطة التجارية.'),
+  },
   business_listing_claim_approved: {
     title: t('Your listing claim was approved', 'Tu reclamo del perfil fue aprobado', 'Votre revendication de fiche a été approuvée', 'Demann fich ou a apwouve', 'تمت الموافقة على مطالبتك بالقائمة'),
     body: t('The directory listing is now linked to your business.', 'El perfil del directorio ya está vinculado a tu negocio.', 'La fiche de l’annuaire est maintenant liée à votre entreprise.', 'Fich anyè a konekte ak biznis ou kounye a.', 'أصبحت قائمة الدليل مرتبطة بنشاطك التجاري الآن.'),
@@ -39,6 +44,10 @@ const businessTeamNotifications = {
   business_work_transferred: {
     title: t('Work was moved to you', 'Se te asignó trabajo', 'Du travail vous a été confié', 'Yo transfere travay ba ou', 'نُقل إليك عمل'),
     body: t('{count} open items are now yours. Check My work.', 'Ahora tienes {count} pendientes. Revisa Mi trabajo.', '{count} éléments ouverts vous sont désormais attribués. Consultez Mon travail.', '{count} travay ouvè se pou ou kounye a. Gade Travay mwen.', 'أصبح لديك {count} من العناصر المفتوحة. راجع عملي.'),
+  },
+  business_appointment_reassigned: {
+    title: t('The person for your visit changed', 'Cambió la persona de tu visita', 'La personne pour votre visite a changé', 'Moun pou vizit ou a chanje', 'تغيّر الشخص المسؤول عن زيارتك'),
+    body: t('Your visit time has not changed. Open My bookings to see who is coming.', 'La hora de tu visita no cambió. Abre Mis reservas para ver quién viene.', 'L’heure de votre visite n’a pas changé. Ouvrez Mes réservations pour voir qui vient.', 'Lè vizit ou a pa chanje. Louvri Rezèvasyon mwen pou wè ki moun k ap vini.', 'لم يتغيّر موعد زيارتك. افتح حجوزاتي لمعرفة من سيأتي.'),
   },
   business_permission_requested: {
     title: t('A team member asked for access', 'Un miembro del equipo pidió acceso', 'Un membre de l’équipe demande un accès', 'Yon manm ekip mande aksè', 'طلب عضو في الفريق صلاحية وصول'),
@@ -154,6 +163,11 @@ const businessTeamNotifications = {
   business_task_created_for_you: {
     title: t('A task was created for you', 'Se creó una tarea para ti', 'Une tâche a été créée pour vous', 'Yo kreye yon travay pou ou', 'تم إنشاء مهمة لك'),
     body: t('"{title}" is due on {due}. Open My work to see it.', '"{title}" vence el {due}. Ábrela en Mi trabajo.', '« {title} » est à rendre pour le {due}. Ouvrez Mon travail pour la voir.', '"{title}" ap fèt pou {due}. Louvri Travay mwen pou wè l.', 'يستحق "{title}" في {due}. افتح عملي لرؤيته.'),
+  },
+  // BO-B13: a guide/policy was published for the team.
+  business_team_document_published: {
+    title: t('A team document was published', 'Se publicó un documento del equipo', 'Un document d’équipe a été publié', 'Yo pibliye yon dokiman ekip', 'تم نشر مستند للفريق'),
+    body: t('"{title}" is ready. Open My work to read and acknowledge it.', '"{title}" está listo. Abre Mi trabajo para leerlo y confirmarlo.', '« {title} » est prêt. Ouvrez Mon travail pour le lire et le confirmer.', '"{title}" pare. Louvri Travay mwen pou w li l epi konfime l.', '"{title}" جاهز. افتح عملي لقراءته وتأكيده.'),
   },
   business_task_due: {
     title: t('A task is due', 'Una tarea venció', 'Une tâche est à rendre', 'Yon travay rive nan dat li', 'حان موعد مهمة'),
