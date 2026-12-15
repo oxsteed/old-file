@@ -490,39 +490,44 @@ async function circleContribute({ circleId, userId, idempotencyKey }) {
   }, 'savings_circle_contribute');
 }
 async function circlePayout({ circleId, actorUserId }) {
+  // Compute first, move wallet value, then record. If the wallet load
+  // fails (rail suspended, frozen), no payout entry exists and the
+  // cycle does not advance: money fails closed, retry is idempotent.
+  const circle = await pool.query('SELECT * FROM credit_savings_circles WHERE id=$1', [circleId]);
+  if (!circle.rows[0]) fail('Circle not found', 'circle_not_found', 404);
+  const c = circle.rows[0];
+  const existing = await pool.query(
+    `SELECT * FROM credit_savings_circle_entries WHERE idempotency_key=$1`,
+    [`circle-payout:${circleId}:${c.current_cycle}`]);
+  if (existing.rows[0]) return { payout: existing.rows[0], replay: true };
+  const members = await pool.query(
+    `SELECT * FROM credit_savings_circle_members WHERE circle_id=$1 AND status='active' ORDER BY payout_order`, [circleId]);
+  const paid = await pool.query(
+    `SELECT user_id FROM credit_savings_circle_entries WHERE circle_id=$1 AND kind='payout'`, [circleId]);
+  const paidIds = new Set(paid.rows.map((r) => String(r.user_id)));
+  const next = members.rows.find((m) => !paidIds.has(String(m.user_id))) || members.rows[0];
+  const contribs = await pool.query(
+    `SELECT COALESCE(SUM(amount_minor),0)::bigint AS total, COUNT(DISTINCT user_id)::int AS contributors
+       FROM credit_savings_circle_entries WHERE circle_id=$1 AND kind='contribution' AND cycle=$2`,
+    [circleId, c.current_cycle]);
+  if (Number(contribs.rows[0].contributors) < members.rows.length) {
+    fail('Cycle contributions are not complete', 'circle_cycle_incomplete', 409);
+  }
+  const amount = Number(contribs.rows[0].total);
+  const credit = require('./oxsteedCreditService');
+  await credit.loadCustomerCredit({
+    customerId: next.user_id, amountCents: amount, currencyCode: c.currency_code,
+    idempotencyKey: `circle-payout-load:${circleId}:${c.current_cycle}`, actorUserId,
+    reason: 'Savings circle rotating payout', referenceType: 'savings_circle', referenceId: circleId,
+  });
   return withTransaction(pool, async (client) => {
-    const circle = await client.query('SELECT * FROM credit_savings_circles WHERE id=$1 FOR UPDATE', [circleId]);
-    if (!circle.rows[0]) fail('Circle not found', 'circle_not_found', 404);
-    const c = circle.rows[0];
-    const members = await client.query(
-      `SELECT * FROM credit_savings_circle_members WHERE circle_id=$1 AND status='active' ORDER BY payout_order`, [circleId]);
-    const paid = await client.query(
-      `SELECT user_id FROM credit_savings_circle_entries WHERE circle_id=$1 AND kind='payout'`, [circleId]);
-    const paidIds = new Set(paid.rows.map((r) => String(r.user_id)));
-    const next = members.rows.find((m) => !paidIds.has(String(m.user_id))) || members.rows[0];
-    const contribs = await client.query(
-      `SELECT COALESCE(SUM(amount_minor),0)::bigint AS total, COUNT(DISTINCT user_id)::int AS contributors
-         FROM credit_savings_circle_entries WHERE circle_id=$1 AND kind='contribution' AND cycle=$2`,
-      [circleId, c.current_cycle]);
-    if (Number(contribs.rows[0].contributors) < members.rows.length) {
-      fail('Cycle contributions are not complete', 'circle_cycle_incomplete', 409);
-    }
-    const amount = Number(contribs.rows[0].total);
     const { rows } = await client.query(
       `INSERT INTO credit_savings_circle_entries (circle_id, user_id, kind, cycle, amount_minor, idempotency_key)
-       VALUES ($1,$2,'payout',$3,$4,$5) RETURNING *`,
+       VALUES ($1,$2,'payout',$3,$4,$5) ON CONFLICT (idempotency_key) DO NOTHING RETURNING *`,
       [circleId, next.user_id, c.current_cycle, amount, `circle-payout:${circleId}:${c.current_cycle}`]);
-    await client.query('UPDATE credit_savings_circles SET current_cycle = current_cycle + 1 WHERE id=$1', [circleId]);
-    return { payout: rows[0], recipientUserId: next.user_id, amountMinor: amount, currencyCode: c.currency_code };
-  }, 'savings_circle_payout').then(async (result) => {
-    const credit = require('./oxsteedCreditService');
-    await credit.loadCustomerCredit({
-      customerId: result.recipientUserId, amountCents: result.amountMinor, currencyCode: result.currencyCode,
-      idempotencyKey: `circle-payout-load:${result.payout.id}`, actorUserId,
-      reason: 'Savings circle rotating payout', referenceType: 'savings_circle', referenceId: circleId,
-    });
-    return result;
-  });
+    if (rows[0]) await client.query('UPDATE credit_savings_circles SET current_cycle = current_cycle + 1 WHERE id=$1', [circleId]);
+    return { payout: rows[0] || existing.rows[0], recipientUserId: next.user_id, amountMinor: amount, currencyCode: c.currency_code };
+  }, 'savings_circle_payout');
 }
 
 // Diaspora payer: sender abroad tops up family/merchant/helper in Credit.
