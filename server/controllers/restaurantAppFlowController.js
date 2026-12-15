@@ -6058,8 +6058,13 @@ exports.recordPosPayment = async (req, res, next) => {
     if (!['recorded', 'captured'].includes(status)) {
       throw new AppError('Manual payments can only be recorded as settled', 409, 'invalid_manual_payment_status');
     }
-    const amountCents = parseCents(req.body.amountCents ?? req.body.amount_cents, 'amountCents');
-    if (amountCents < 1) {
+    // Review follow-up (D-2200): a blank refund amount means the full
+    // remaining paid balance, as the refund modal says. It is resolved
+    // from the ledger under the order lock below.
+    const refundBlankAmount = paymentType === 'refund'
+      && [req.body.amountCents, req.body.amount_cents].every((v) => v === undefined || v === null || v === '');
+    let amountCents = parseCents(req.body.amountCents ?? req.body.amount_cents, 'amountCents');
+    if (amountCents < 1 && !refundBlankAmount) {
       throw new AppError('Validation failed', 400, 'validation_failed', { amountCents: 'Must be greater than zero' });
     }
     const shiftId = parsePositiveInt(req.body.shiftId || req.body.shift_id);
@@ -6121,6 +6126,8 @@ exports.recordPosPayment = async (req, res, next) => {
         [orderId, restaurantId, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
       );
       if (!order) throw new AppError('Order not found', 404, 'order_not_found');
+      // A blank refund replays the amount its first attempt recorded.
+      let blankReplayCents = null;
       if (paymentType === 'refund' && idempotencyKey) {
         const { rows: replayedRefunds } = await client.query(
           `SELECT *
@@ -6133,11 +6140,14 @@ exports.recordPosPayment = async (req, res, next) => {
           [restaurantId, orderId, idempotencyKey]
         );
         if (replayedRefunds.length) {
+          if (refundBlankAmount) {
+            blankReplayCents = replayedRefunds.reduce((sum, payment) => sum + Number(payment.amount_cents || 0), 0);
+          }
           const replayedAmountCents = replayedRefunds.reduce(
             (sum, payment) => sum + Number(payment.amount_cents || 0),
             0
           );
-          if (replayedAmountCents !== amountCents) {
+          if (replayedAmountCents !== amountCents && !(refundBlankAmount && blankReplayCents != null)) {
             throw new AppError(
               'Idempotency-Key was already used for a different refund request',
               409,
@@ -6217,6 +6227,12 @@ exports.recordPosPayment = async (req, res, next) => {
       const availableCents = paymentType === 'refund'
         ? netPaidCents
         : Math.max(0, Number(order.total_cents || 0) - netPaidCents - Number(ledger.reserved_cents || 0));
+      if (refundBlankAmount) {
+        amountCents = blankReplayCents != null ? blankReplayCents : netPaidCents;
+        if (amountCents < 1) {
+          throw new AppError('Nothing is left to refund on this order', 409, 'refund_exceeds_payment', { availableCents });
+        }
+      }
       if (amountCents > availableCents) {
         throw new AppError(
           paymentType === 'refund' ? 'Refund exceeds the paid balance' : 'Payment exceeds the remaining ticket balance',

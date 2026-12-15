@@ -32838,7 +32838,8 @@
       "pickupCodePrompt": "Entrez le code de retrait du client. Laissez vide uniquement pour une autorisation du responsable :",
       "pickupOverridePrompt": "Autorisation du responsable : pourquoi ce retrait se termine-t-il sans le code ?",
       "refundHintCurrency": "Total de la commande : {{total}}. Laissez le montant vide pour rembourser la totalité du montant restant.",
-      "refundAmountInvalid": "Saisissez un montant de remboursement valide supérieur à zéro, avec les décimales de la devise."
+      "refundAmountInvalid": "Saisissez un montant de remboursement valide supérieur à zéro, avec les décimales de la devise.",
+      "refundExceedsTotal": "Le montant du remboursement dépasse le total de la commande. Saisissez un montant inférieur."
     },
     "onboarding": {
       "eyebrow": "Nuit d'ouverture",

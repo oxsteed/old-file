@@ -32838,7 +32838,8 @@
       "pickupCodePrompt": "Ingrese el código de recogida del cliente. Déjelo vacío solo para una autorización de gerente:",
       "pickupOverridePrompt": "Autorización de gerente: ¿por qué se completa esta recogida sin el código?",
       "refundHintCurrency": "Total del pedido: {{total}}. Deja el importe vacío para reembolsar todo el importe restante.",
-      "refundAmountInvalid": "Introduce un importe de reembolso válido mayor que cero, con los decimales de la moneda."
+      "refundAmountInvalid": "Introduce un importe de reembolso válido mayor que cero, con los decimales de la moneda.",
+      "refundExceedsTotal": "El importe del reembolso supera el total del pedido. Introduce un importe menor."
     },
     "onboarding": {
       "eyebrow": "Noche de apertura",

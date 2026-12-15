@@ -32838,7 +32838,8 @@
       "pickupCodePrompt": "Enter the customer pickup code. Leave blank only for a manager override:",
       "pickupOverridePrompt": "Manager override: why is this pickup completing without the code?",
       "refundHintCurrency": "Order total: {{total}}. Leave the amount blank to refund the full remaining amount.",
-      "refundAmountInvalid": "Enter a valid refund amount greater than zero, using the currency's decimal places."
+      "refundAmountInvalid": "Enter a valid refund amount greater than zero, using the currency's decimal places.",
+      "refundExceedsTotal": "The refund amount is more than the order total. Enter a smaller amount."
     },
     "onboarding": {
       "eyebrow": "Opening Night",

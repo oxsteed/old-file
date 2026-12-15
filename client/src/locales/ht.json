@@ -32838,7 +32838,8 @@
       "pickupCodePrompt": "Antre kòd retrè kliyan an. Kite l vid sèlman pou otorizasyon manadjè :",
       "pickupOverridePrompt": "Otorizasyon manadjè : poukisa retrè sa a fini san kòd la ?",
       "refundHintCurrency": "Total kòmand lan: {{total}}. Kite montan an vid pou remèt tout montan ki rete a.",
-      "refundAmountInvalid": "Antre yon montan ranbousman ki valab, pi gwo pase zewo, ak desimal lajan an."
+      "refundAmountInvalid": "Antre yon montan ranbousman ki valab, pi gwo pase zewo, ak desimal lajan an.",
+      "refundExceedsTotal": "Montan ranbousman an depase total kòmand lan. Antre yon montan ki pi piti."
     },
     "onboarding": {
       "eyebrow": "Sware Ouvèti",
