@@ -149,6 +149,14 @@ async function requestPermission(businessId, userId, ctx, body) {
   if (ctx.permissions?.has?.(code)) fail(409, 'permission_already_held');
   const m = await membership(pool, businessId, userId);
   if (!m) fail(409, 'permission_not_requestable');
+  // G6R-N4: an explicit deny override is the owner's decision; the
+  // request path must not become a way around it. accessCheck already
+  // reports can_request=false for denied_by_owner; enforce it here.
+  const { rows: [deny] } = await pool.query(
+    `SELECT 1 FROM membership_permission_overrides o JOIN team_permissions p ON p.id=o.permission_id
+      WHERE o.membership_id=$1 AND p.code=$2 AND o.effect='deny'
+        AND (o.expires_at IS NULL OR o.expires_at > NOW())`, [m.id, code]);
+  if (deny) fail(409, 'permission_denied_by_owner');
   let row;
   try {
     ({ rows: [row] } = await pool.query(`INSERT INTO business_permission_requests(business_id, membership_id, requester_id, permission_code, reason, context_path, duration_days)
@@ -156,6 +164,15 @@ async function requestPermission(businessId, userId, ctx, body) {
   } catch (e) { if (e.code === '23505') fail(409, 'permission_request_pending'); throw e; }
   const { rows: [b] } = await pool.query('SELECT user_id FROM businesses WHERE id=$1', [businessId]);
   await notify(b.user_id, 'business_permission_requested', { businessId }, `perm-req:${row.id}`, consoleUrl(businessId));
+  // G6R-N4: managers who can decide hear about it too, not only owner.
+  const { rows: managers } = await pool.query(
+    `SELECT member_id FROM business_members WHERE business_id=$1 AND role='manager' AND ${ACTIVE_MEMBER}`,
+    [businessId]);
+  for (const mgr of managers) {
+    if (String(mgr.member_id) !== String(b.user_id)) {
+      await notify(mgr.member_id, 'business_permission_requested', { businessId }, `perm-req:${row.id}:${mgr.member_id}`, consoleUrl(businessId));
+    }
+  }
   return row;
 }
 async function myPermissionRequests(businessId, userId) {
@@ -180,6 +197,17 @@ async function decidePermission(businessId, actorId, ctx, requestId, body) {
     if (String(r.requester_id) === String(actorId)) fail(403, 'self_review');
     // A non-owner approver can only hand out codes they hold themselves.
     if (body.decision === 'approve' && ctx.role !== 'owner' && !ctx.permissions?.has?.(r.permission_code)) fail(403, 'cannot_grant_unheld');
+    // G6R-N4: NEVER_REQUEST codes stay ungrantable through this path
+    // even if a request row somehow exists, and flipping an explicit
+    // deny override to allow is the owner's call alone.
+    if (body.decision === 'approve' && NEVER_REQUEST.has(r.permission_code)) fail(409, 'permission_not_requestable');
+    if (body.decision === 'approve' && ctx.role !== 'owner') {
+      const { rows: [deny] } = await db.query(
+        `SELECT 1 FROM membership_permission_overrides o JOIN team_permissions p ON p.id=o.permission_id
+          WHERE o.membership_id=$1 AND p.code=$2 AND o.effect='deny'
+            AND (o.expires_at IS NULL OR o.expires_at > NOW())`, [r.membership_id, r.permission_code]);
+      if (deny) fail(403, 'deny_override_owner_only');
+    }
     const { rows: [m] } = await db.query(`SELECT id FROM business_members WHERE id=$1 AND ${ACTIVE_MEMBER}`, [r.membership_id]);
     if (!m && body.decision === 'approve') fail(409, 'target_not_active');
     if (body.decision === 'approve') {

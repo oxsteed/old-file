@@ -57,6 +57,7 @@ export function useBizG56(url, section) {
   const gen = useRef(0);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [errorDetail, setErrorDetail] = useState(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
@@ -78,7 +79,7 @@ export function useBizG56(url, section) {
   }, [refresh]);
   const send = useCallback(async (method, path, body) => {
     if (busy) return null;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setErrorDetail(null); setNotice('');
     try {
       const { data: value } = await api[method](path, body);
       if (isCurrentAuthEpoch(epoch.current)) { setNotice('saved'); refresh(); }
@@ -87,11 +88,12 @@ export function useBizG56(url, section) {
       if (isCurrentAuthEpoch(epoch.current)) {
         const code = err.response?.data?.code || err.response?.data?.error?.code;
         setError(err.response?.status === 409 ? (code || 'conflict') : (code || 'saveError'));
+        setErrorDetail(err.response?.data || null);
       }
       return null;
     } finally { setBusy(false); }
   }, [busy, refresh]);
   const time = useCallback(v => (v ? new Date(v).toLocaleString(i18n.language) : ''), [i18n.language]);
   const errorText = error ? t(`bizG56.errors.${error}`, { defaultValue: t('bizG56.errors.saveError') }) : '';
-  return { t, tr, common, data, error, errorText, notice, busy, send, refresh, time };
+  return { t, tr, common, data, error, errorDetail, errorText, notice, busy, send, refresh, time };
 }

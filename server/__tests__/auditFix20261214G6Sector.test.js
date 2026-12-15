@@ -309,3 +309,59 @@ describe('G6R-N2/B2 payee alignment (D-2180)', () => {
     expect(read('server/controllers/bookingController.js')).toContain('UPDATE jobs SET assigned_helper_id = $2');
   });
 });
+
+describe('G6 MEDs N3/N4/N5/B1/B3', () => {
+  test('N4 deny override cannot be bypassed by re-request or non-owner flip', () => {
+    const src = read('server/services/businessOwner/workStartService.js');
+    expect(src).toContain('permission_denied_by_owner');
+    expect(src).toContain('deny_override_owner_only');
+    expect(src).toContain('NEVER_REQUEST.has(r.permission_code)');
+  });
+
+  test('N4 mention previews rescope and manager target needs jobs.view_all', () => {
+    const src = read('server/services/businessOwner/workCommsService.js');
+    expect(src).toContain("permissions.has('jobs.view_all')");
+    expect(src).toContain('JOIN business_appointments a ON a.id=m.appointment_id');
+  });
+
+  test('N5 dispatch conflict and transfer time-off fail closed with recorded overrides', () => {
+    const src = read('server/controllers/bookingController.js');
+    expect(src).toContain('dispatch_conflict_override');
+    expect(src).toContain('transfer_override_time_off');
+    expect(src).toContain("code === 'slot_conflict'");
+  });
+
+  test('N5 crew exceptions route to owner/manager, customer decides only routed ones', () => {
+    const src = read('server/services/jobExceptionService.js');
+    expect(src).toContain('CLIENT_ACTIONABLE');
+    expect(src).toContain('can_decide: String(e.routed_to) === String(userId)');
+    expect(src).not.toContain('isClient ||');
+  });
+
+  test('N3 dispatched member has own accept/decline leg without bookings.manage', () => {
+    const work = read('client/src/components/businessHub/g56/TeamMemberWork.jsx');
+    expect(work).toContain('acceptDispatch');
+    expect(work).toContain('declineDispatch');
+    const hub = read('client/src/pages/BusinessHubPage.jsx');
+    expect(hub).toContain('hideWhenEmpty={!hasPermission');
+  });
+
+  test('B1 coverage payee 409 offers transfer leg; B3 skipped visits named', () => {
+    const sched = read('client/src/components/businessHub/g56/TeamMemberSchedule.jsx');
+    expect(sched).toContain('transferBookingFirst');
+    expect(sched).toContain('visits_needing_manager_detail');
+    const leave = read('server/services/businessOwner/workLeaveService.js');
+    expect(leave).toContain('visits_needing_manager_detail');
+    expect(leave).toContain('deleg-visits-delegate');
+  });
+
+  test('new locale keys exist in all five catalogs', () => {
+    for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+      const catalog = JSON.parse(read(`client/src/locales/${lang}.json`));
+      expect(catalog.bizG56.work.acceptDispatch).toBeTruthy();
+      expect(catalog.bizG56.work.declineDispatch).toBeTruthy();
+      expect(catalog.bizG56.sched.transferBookingFirst).toBeTruthy();
+      expect(catalog.bizG56.sched.visitsNeedManager).toBeTruthy();
+    }
+  });
+});
