@@ -4136,7 +4136,8 @@
     "otpRequestFailed": "We couldn't send your verification code. Please try again in a moment.",
     "emailNotFound": "We couldn't find an email on your account. Try logging out and back in.",
     "enterOtp": "Please enter the verification code.",
-    "invalidOtp": "That code is invalid or expired. Please try again."
+    "invalidOtp": "That code is invalid or expired. Please try again.",
+    "location_launch_required": "Launch this location from the readiness checklist before activating it."
   },
   "login": {
     "title": "Welcome back",
@@ -32835,7 +32836,9 @@
       "csvFailedSummary": "{{count}} rows failed: {{rows}}",
       "csvImportedPartial": "{{count}} items imported and published.{{failed}}{{skipped}}{{truncated}}",
       "pickupCodePrompt": "Enter the customer pickup code. Leave blank only for a manager override:",
-      "pickupOverridePrompt": "Manager override: why is this pickup completing without the code?"
+      "pickupOverridePrompt": "Manager override: why is this pickup completing without the code?",
+      "refundHintCurrency": "Order total: {{total}}. Leave the amount blank to refund the full remaining amount.",
+      "refundAmountInvalid": "Enter a valid refund amount greater than zero, using the currency's decimal places."
     },
     "onboarding": {
       "eyebrow": "Opening Night",

@@ -4136,7 +4136,8 @@
     "otpRequestFailed": "No pudimos enviar tu código de verificación. Inténtalo de nuevo en un momento.",
     "emailNotFound": "No encontramos un correo en tu cuenta. Cierra sesión e inicia sesión de nuevo.",
     "enterOtp": "Por favor ingresa el código de verificación.",
-    "invalidOtp": "El código no es válido o expiró. Inténtalo de nuevo."
+    "invalidOtp": "El código no es válido o expiró. Inténtalo de nuevo.",
+    "location_launch_required": "Lanza esta ubicación desde la lista de preparación antes de activarla."
   },
   "login": {
     "title": "Bienvenido de nuevo",
@@ -32835,7 +32836,9 @@
       "csvFailedSummary": "{{count}} filas fallaron: {{rows}}",
       "csvImportedPartial": "{{count}} artículos importados y publicados.{{failed}}{{skipped}}{{truncated}}",
       "pickupCodePrompt": "Ingrese el código de recogida del cliente. Déjelo vacío solo para una autorización de gerente:",
-      "pickupOverridePrompt": "Autorización de gerente: ¿por qué se completa esta recogida sin el código?"
+      "pickupOverridePrompt": "Autorización de gerente: ¿por qué se completa esta recogida sin el código?",
+      "refundHintCurrency": "Total del pedido: {{total}}. Deja el importe vacío para reembolsar todo el importe restante.",
+      "refundAmountInvalid": "Introduce un importe de reembolso válido mayor que cero, con los decimales de la moneda."
     },
     "onboarding": {
       "eyebrow": "Noche de apertura",

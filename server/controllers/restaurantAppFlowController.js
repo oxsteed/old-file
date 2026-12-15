@@ -2470,7 +2470,7 @@ exports.updatePublishing = async (req, res, next) => {
               `INSERT INTO restaurant_locations
                  (restaurant_id, name, address_street, address_city, address_state, address_zip,
                  address_country, latitude, longitude, timezone, phone, is_primary, status, operating_hours, region_id)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,COALESCE($13,'active'),$14,$15)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'paused',$14,$15)
                RETURNING *`,
               locationValues
             );
@@ -2761,7 +2761,10 @@ exports.createRestaurantLocation = async (req, res, next) => {
           location.timezone || restaurant.timezone || 'UTC',
           location.phone,
           isPrimary,
-          location.status || 'active',
+          // NEW-1 (D-2201): a new location is born paused, whatever status
+          // the request asks for. It becomes active only through the
+          // readiness-gated launch. Existing locations are not changed.
+          'paused',
           JSON.stringify(location.operatingHours || {}),
           region.id,
           location.storeCode || null,
@@ -2894,6 +2897,19 @@ exports.updateRestaurantLocation = async (req, res, next) => {
           [restaurantId, normalized.regionId]
         );
         if (!region) throw new AppError('Region not found', 404, 'region_not_found');
+      }
+      // NEW-1 (D-2201): a location that is not active and has never
+      // launched cannot be switched to active here; launch checks
+      // readiness first. Locations already active, and paused locations
+      // that launched before, keep their existing status changes.
+      if (normalized.status === 'active' && existing.status !== 'active') {
+        const { rows: [launched] } = await client.query(
+          `SELECT launched_at FROM restaurant_location_readiness WHERE location_id = $1`,
+          [locationId]
+        );
+        if (!launched || !launched.launched_at) {
+          throw new AppError('Launch this location from the readiness checklist before activating it', 409, 'location_launch_required');
+        }
       }
       if (existing.is_primary && hasPrimary && isPrimary === false) {
         throw new AppError('Promote another location before demoting the primary location', 409, 'primary_location_required');

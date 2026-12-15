@@ -4136,7 +4136,8 @@
     "otpRequestFailed": "Impossible d'envoyer votre code de vérification. Veuillez réessayer dans un instant.",
     "emailNotFound": "Aucune adresse e-mail trouvée sur votre compte. Déconnectez-vous puis reconnectez-vous.",
     "enterOtp": "Veuillez saisir le code de vérification.",
-    "invalidOtp": "Code invalide ou expiré. Veuillez réessayer."
+    "invalidOtp": "Code invalide ou expiré. Veuillez réessayer.",
+    "location_launch_required": "Lancez cet établissement depuis la liste de préparation avant de l'activer."
   },
   "login": {
     "title": "Bon retour",
@@ -32835,7 +32836,9 @@
       "csvFailedSummary": "{{count}} lignes en échec : {{rows}}",
       "csvImportedPartial": "{{count}} articles importés et publiés.{{failed}}{{skipped}}{{truncated}}",
       "pickupCodePrompt": "Entrez le code de retrait du client. Laissez vide uniquement pour une autorisation du responsable :",
-      "pickupOverridePrompt": "Autorisation du responsable : pourquoi ce retrait se termine-t-il sans le code ?"
+      "pickupOverridePrompt": "Autorisation du responsable : pourquoi ce retrait se termine-t-il sans le code ?",
+      "refundHintCurrency": "Total de la commande : {{total}}. Laissez le montant vide pour rembourser la totalité du montant restant.",
+      "refundAmountInvalid": "Saisissez un montant de remboursement valide supérieur à zéro, avec les décimales de la devise."
     },
     "onboarding": {
       "eyebrow": "Nuit d'ouverture",

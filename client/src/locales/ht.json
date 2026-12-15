@@ -4437,7 +4437,8 @@
     "otpRequestFailed": "Nou pa t kapab voye kòd verifikasyon ou. Tanpri eseye ankò nan yon ti moman.",
     "emailNotFound": "Nou pa jwenn yon imèl nan kont ou. Eseye dekonekte epi rekonekte.",
     "enterOtp": "Tanpri antre kòd verifikasyon an.",
-    "invalidOtp": "Kòd la pa valab oswa li ekspire. Tanpri eseye ankò."
+    "invalidOtp": "Kòd la pa valab oswa li ekspire. Tanpri eseye ankò.",
+    "location_launch_required": "Lanse lokal sa a nan lis preparasyon an anvan ou aktive li."
   },
   "login": {
     "title": "Byenvini tounen",
@@ -32835,7 +32836,9 @@
       "csvFailedSummary": "{{count}} ranje echwe: {{rows}}",
       "csvImportedPartial": "{{count}} atik enpòte epi pibliye.{{failed}}{{skipped}}{{truncated}}",
       "pickupCodePrompt": "Antre kòd retrè kliyan an. Kite l vid sèlman pou otorizasyon manadjè :",
-      "pickupOverridePrompt": "Otorizasyon manadjè : poukisa retrè sa a fini san kòd la ?"
+      "pickupOverridePrompt": "Otorizasyon manadjè : poukisa retrè sa a fini san kòd la ?",
+      "refundHintCurrency": "Total kòmand lan: {{total}}. Kite montan an vid pou remèt tout montan ki rete a.",
+      "refundAmountInvalid": "Antre yon montan ranbousman ki valab, pi gwo pase zewo, ak desimal lajan an."
     },
     "onboarding": {
       "eyebrow": "Sware Ouvèti",
