@@ -26,6 +26,7 @@
 jest.unmock('pg');
 jest.unmock('../db');
 
+const { launchFixtureStores } = require('./helpers/launchFixtureStores');
 const crypto = require('crypto');
 const express = require('express');
 const request = require('supertest');
@@ -279,6 +280,7 @@ ddescribe('F-19 tax depth on the POS path (migration 1402)', () => {
         RETURNING id`,
       [rest.id]
     );
+    await launchFixtureStores(pool, rest.id);
     const { rows: [memberUser] } = await pool.query('SELECT email FROM users WHERE id = $1', [employee]);
     await pool.query(
       `INSERT INTO business_members (business_id, owner_id, member_id, invite_email, role, status)

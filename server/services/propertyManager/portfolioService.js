@@ -492,7 +492,7 @@ async function mine(businessId, user) {
   // unit_contact, the open count covers only their units.
   const { rows } = await pool.query(`SELECT p.id, p.label, p.address, array_agg(DISTINCT a.role) AS roles, MIN(a.ends_at) AS ends_at,
       (SELECT COUNT(*)::int FROM property_maintenance_requests r WHERE r.property_id=p.id AND r.${OPEN_REQ}
-         AND (bool_or(a.role <> 'unit_contact') OR r.unit_id IN (SELECT a2.unit_id FROM property_staff_assignments a2 WHERE a2.property_id=p.id AND a2.user_id=$2 AND a2.role='unit_contact' AND a2.unit_id IS NOT NULL AND a2.status='active' AND a2.starts_at <= NOW() AND (a2.ends_at IS NULL OR a2.ends_at > NOW()))) AS open_requests
+         AND (bool_or(a.role <> 'unit_contact') OR r.unit_id IN (SELECT a2.unit_id FROM property_staff_assignments a2 WHERE a2.property_id=p.id AND a2.user_id=$2 AND a2.role='unit_contact' AND a2.unit_id IS NOT NULL AND a2.status='active' AND a2.starts_at <= NOW() AND (a2.ends_at IS NULL OR a2.ends_at > NOW())))) AS open_requests
     FROM property_staff_assignments a JOIN properties p ON p.id=a.property_id WHERE a.business_id=$1 AND p.business_id=$1 AND a.user_id=$2 AND ${ACTIVE_ASSIGNMENT} AND p.status='active'
     GROUP BY p.id ORDER BY p.label`, [businessId, user]);
   return { properties: rows };

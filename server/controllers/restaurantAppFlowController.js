@@ -2417,23 +2417,6 @@ exports.updatePublishing = async (req, res, next) => {
           locationPatch.operatingHours ? JSON.stringify(locationPatch.operatingHours) : JSON.stringify(operatingHours || {}),
           locationRegion?.id ?? null,
         ];
-        // NEW-1 review follow-up (D-2201): the publishing UPDATE legs must
-        // not activate a location that has never launched. Lock the target
-        // row and apply the same readiness rule as the location PATCH.
-        if (locationPatch.status === 'active') {
-          const targetId = locationPatch.id || (existingPrimary && existingPrimary.id) || null;
-          if (targetId) {
-            const { rows: [target] } = await client.query(
-              `SELECT l.status, r.launched_at FROM restaurant_locations l
-                 LEFT JOIN restaurant_location_readiness r ON r.location_id = l.id
-                WHERE l.restaurant_id = $1 AND l.id = $2 FOR UPDATE OF l`,
-              [restaurantId, targetId]
-            );
-            if (target && target.status !== 'active' && !target.launched_at) {
-              throw new AppError('Launch this location from the readiness checklist before activating it', 409, 'location_launch_required');
-            }
-          }
-        }
         if (locationPatch.id) {
           const { rows: [location] } = await client.query(
             `UPDATE restaurant_locations
@@ -2448,7 +2431,9 @@ exports.updatePublishing = async (req, res, next) => {
                     timezone = COALESCE($10, timezone),
                     phone = COALESCE($11, phone),
                     is_primary = COALESCE($12, is_primary),
-                    status = COALESCE($13, status),
+                    status = CASE WHEN $13::varchar = 'active' AND status <> 'active'
+                                   AND NOT EXISTS (SELECT 1 FROM restaurant_location_readiness lr WHERE lr.location_id = restaurant_locations.id AND lr.launched_at IS NOT NULL)
+                              THEN status ELSE COALESCE($13, status) END,
                     operating_hours = CASE WHEN $14::jsonb = '{}'::jsonb THEN operating_hours ELSE $14::jsonb END,
                     region_id = COALESCE($15, region_id),
                     updated_at = NOW()
@@ -2457,6 +2442,11 @@ exports.updatePublishing = async (req, res, next) => {
             [...locationValues, locationPatch.id]
           );
           if (!location) throw new AppError('Location not found', 404, 'location_not_found');
+          // NEW-1 review follow-up (D-2201): the UPDATE keeps a never-launched
+          // location paused; report the refusal instead of a silent no-op.
+          if (locationPatch.status === 'active' && location && location.status !== 'active') {
+            throw new AppError('Launch this location from the readiness checklist before activating it', 409, 'location_launch_required');
+          }
           primaryLocation = location || null;
         } else {
           if (existingPrimary) {
@@ -2473,7 +2463,9 @@ exports.updatePublishing = async (req, res, next) => {
                       timezone = COALESCE($10, timezone),
                       phone = COALESCE($11, phone),
                       is_primary = COALESCE($12, is_primary),
-                      status = COALESCE($13, status),
+                      status = CASE WHEN $13::varchar = 'active' AND status <> 'active'
+                                   AND NOT EXISTS (SELECT 1 FROM restaurant_location_readiness lr WHERE lr.location_id = restaurant_locations.id AND lr.launched_at IS NOT NULL)
+                              THEN status ELSE COALESCE($13, status) END,
                       operating_hours = CASE WHEN $14::jsonb = '{}'::jsonb THEN operating_hours ELSE $14::jsonb END,
                       region_id = COALESCE($15, region_id),
                       updated_at = NOW()
@@ -2481,6 +2473,11 @@ exports.updatePublishing = async (req, res, next) => {
                 RETURNING *`,
               [...locationValues, existingPrimary.id]
             );
+            // NEW-1 review follow-up (D-2201): the UPDATE keeps a never-launched
+            // location paused; report the refusal instead of a silent no-op.
+            if (locationPatch.status === 'active' && location && location.status !== 'active') {
+              throw new AppError('Launch this location from the readiness checklist before activating it', 409, 'location_launch_required');
+            }
             primaryLocation = location || null;
           } else {
             const { rows: [location] } = await client.query(

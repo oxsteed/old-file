@@ -9,12 +9,11 @@ test('publishing UPDATE legs refuse activating a never-launched location', () =>
   const src = read('../controllers/restaurantAppFlowController.js');
   const start = src.indexOf('exports.updatePublishing');
   const body = src.slice(start, src.indexOf('exports.getPublishing', start));
-  const guard = body.indexOf("if (locationPatch.status === 'active') {");
-  const firstUpdate = body.indexOf('status = COALESCE($13, status)');
-  expect(guard).toBeGreaterThan(-1);
-  expect(guard).toBeLessThan(firstUpdate);
-  expect(body).toContain("'location_launch_required'");
-  expect(body).toContain('FOR UPDATE OF l');
+  // The guard lives inside each UPDATE: a never-launched location keeps
+  // its status, and the handler answers 409 location_launch_required.
+  expect(body).not.toContain('status = COALESCE($13, status)');
+  expect(body.split("status = CASE WHEN $13::varchar = 'active' AND status <> 'active'").length - 1).toBe(2);
+  expect(body.split("'location_launch_required'").length - 1).toBe(2);
 });
 
 test('the new launch gate migration makes first locations paused and gates activation', () => {

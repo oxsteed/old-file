@@ -29,8 +29,11 @@ describeDb('Group 8: restaurant persona', () => {
     ({ rows: [{ id: rid }] } = await pool.query("INSERT INTO food_restaurants(business_id,owner_user_id,display_name,timezone,slug,status) VALUES($1,$2,'G8 Diner','UTC',$3,'active') RETURNING id", [bizId, owner, `g8-${bizId}`]));
     ({ rows: [{ id: locA } = {}] } = await pool.query("SELECT id FROM restaurant_locations WHERE restaurant_id=$1 AND is_primary", [rid]));
     if (!locA) ({ rows: [{ id: locA }] } = await pool.query("INSERT INTO restaurant_locations(restaurant_id,name,is_primary,status) VALUES($1,'Main',TRUE,'active') RETURNING id", [rid]));
+    await pool.query("INSERT INTO restaurant_location_readiness(location_id, restaurant_id, launched_at) SELECT id, restaurant_id, NOW() FROM restaurant_locations WHERE restaurant_id=$1 ON CONFLICT (location_id) DO UPDATE SET launched_at=COALESCE(restaurant_location_readiness.launched_at, NOW())", [rid]); // fixture: operating stores are launched (D-2201 gate)
     await pool.query("UPDATE restaurant_locations SET status='active' WHERE id=$1", [locA]);
     ({ rows: [{ id: locB }] } = await pool.query("INSERT INTO restaurant_locations(restaurant_id,name,status) VALUES($1,'Annex','active') RETURNING id", [rid]));
+    await pool.query("INSERT INTO restaurant_location_readiness(location_id, restaurant_id, launched_at) VALUES($1,$2,NOW()) ON CONFLICT (location_id) DO UPDATE SET launched_at=COALESCE(restaurant_location_readiness.launched_at, NOW())", [locB, rid]);
+    await pool.query("UPDATE restaurant_locations SET status='active' WHERE id=$1", [locB]);
     ({ rows: [{ id: itemId }] } = await pool.query("INSERT INTO food_menu_items(restaurant_id,name,price_cents) VALUES($1,'Burger',1000) RETURNING id", [rid]));
     app = express(); app.use(express.json());
     app.use('/api/restaurants', require('../routes/restaurantPersona'));

@@ -18,6 +18,7 @@ if (url) {
 jest.unmock('pg');
 jest.unmock('../db');
 
+const { launchFixtureStores } = require('./helpers/launchFixtureStores');
 const db = require('../db');
 const brand = require('../services/restaurantBrandService');
 
@@ -71,6 +72,7 @@ describeDb('brand menu publishing (migrations 99920/99921)', () => {
       [targetRestaurant, `${TAG} Second Store`]
     )).rows[0].id;
     targetStoreIds.push(extra);
+    for (const r of [sourceRestaurant, targetRestaurant, outsiderRestaurant]) await launchFixtureStores(client, r);
     // Source menu: one category, two published items.
     const categoryId = (await client.query(
       `INSERT INTO food_menu_categories (restaurant_id, name) VALUES ($1, $2) RETURNING id`,
