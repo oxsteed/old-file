@@ -76,6 +76,7 @@ const EXPECTED_CRONS = [
   { expression: '0 17 3 * * *', jobName: 'promotion-link-prune', ttlSeconds: 300, timezone: 'UTC' },
   { expression: '0 41 * * * *', jobName: 'promotion-account-link-expiry', ttlSeconds: 300, timezone: 'UTC' },
   { expression: '*/10 * * * * *', jobName: 'support-waiting', ttlSeconds: 60 },
+  { expression: '*/15 * * * *', jobName: 'credit-bonus-vest-expiry', ttlSeconds: 600 },
   { expression: '25 * * * * *', jobName: 'support-sla-monitor', ttlSeconds: 60 },
   { expression: '35 * * * * *', jobName: 'support-email-outbox', ttlSeconds: 60 },
   { expression: '40 * * * * *', jobName: 'support-channel-delivery-recovery', ttlSeconds: 60 },
@@ -142,7 +143,7 @@ describe('Background-jobs audit, Oct 30 item 18: inline crons are fenced', () =>
     }
   });
 
-  test('all 16 inline crons register through the fenced path with distinct lock names', () => {
+  test('all 17 inline crons register through the fenced path with distinct lock names', () => {
     ({ workers } = startWorkers());
 
     expect(scheduleSpy).toHaveBeenCalledTimes(EXPECTED_CRONS.length);
