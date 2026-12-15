@@ -1887,7 +1887,7 @@ exports.dispatchBookingRequest = async (req, res) => {
     if (slotCheck.ok === false && slotCheck.code === 'slot_check_failed' && !overrideConflict) {
       return sendError(res, 503, 'Could not check the member schedule. Try again, or dispatch with an explicit override.', 'schedule_check_unavailable');
     }
-    if (slotCheck.ok === false && ['slot_conflict', 'helper_unavailable'].includes(slotCheck.code) && !overrideConflict) {
+    if (slotCheck.ok === false && (slotCheck.code === 'slot_conflict' || slotCheck.code === 'helper_unavailable') && !overrideConflict) {
       return sendError(res, 409, 'Member already has work overlapping this booking', 'schedule_conflict');
     }
 

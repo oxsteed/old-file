@@ -289,8 +289,8 @@ async function issueWorkOrder(businessId, requestId, user, role, body) {
     {
       const { rows: [pp] } = await db.query('SELECT archived_at, status FROM properties WHERE id=$1', [r.property_id]);
       if (pp && (pp.archived_at || pp.status === 'archived')) fail(409, 'property_archived');
-      const { rows: [done] } = await db.query(`SELECT id FROM property_work_orders WHERE request_id=$1 AND status='completed' LIMIT 1`, [r.id]);
-      if (done) fail(409, 'work_order_already_completed');
+      const { rows: [done] } = await db.query(`SELECT EXISTS (SELECT 1 FROM property_work_orders w WHERE w.request_id=$1 AND w.status='completed') AS done`, [r.id]);
+      if (done && done.done) fail(409, 'work_order_already_completed');
     }
     const v = await usableVendor(db, businessId, quote ? quote.vendor_id : body?.vendor_id);
     const nte = cents(body?.not_to_exceed_cents ?? quote?.amount_cents, 'not_to_exceed_cents', { required: true });
