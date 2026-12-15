@@ -3665,6 +3665,8 @@
     "success": "Terminé. Gardez votre reçu.",
     "parNote": "Le dépôt est toujours au pair : 100 en espèces valent 100 de Crédit.",
     "receiptNote": "Un client sans reçu n'a pas effectué de transaction.",
+    "sessionCode": "Code de transaction",
+    "phone": "Numéro de téléphone (nouveaux clients)",
     "pinWarning": "Ne partagez jamais votre code PIN avec l'agent."
   }
 }

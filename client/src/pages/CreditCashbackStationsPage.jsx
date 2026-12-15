@@ -9,6 +9,18 @@ import QRCodeStyling from 'qr-code-styling';
 // a live single-use code, customer confirms with agent code plus PIN.
 // No SMS code in the loop. Assisted mode speaks the amount (Creole
 // first in Haiti via the ht locale and speech language).
+function exponentOf(currencyCode, locale) {
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency: currencyCode })
+      .resolvedOptions().maximumFractionDigits;
+  } catch { return 2; }
+}
+function toMinor(amount, currencyCode, locale) {
+  const normalized = String(amount).trim().replace(',', '.');
+  const value = Number(normalized);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return Math.round(value * 10 ** exponentOf(currencyCode, locale));
+}
 function money(minor, currencyCode, locale) {
   try {
     return new Intl.NumberFormat(locale, { style: 'currency', currency: currencyCode })
@@ -29,7 +41,10 @@ export default function CreditCashbackStationsPage() {
   const [assisted, setAssisted] = useState(false);
   const [session, setSession] = useState(null);
   const [form, setForm] = useState({ name: '', countryCode: 'HT', amount: '', currencyCode: 'HTG', kind: 'cash_in' });
-  const [confirm, setConfirm] = useState({ token: '', agentCode: '', pin: '', phone: '' });
+  const [confirm, setConfirm] = useState(() => ({
+    token: new URLSearchParams(window.location.search).get('t') || '',
+    agentCode: '', pin: '', phone: '',
+  }));
 
   const load = useCallback(async () => {
     try {
@@ -116,7 +131,7 @@ export default function CreditCashbackStationsPage() {
         {mine[0] && (
           <form onSubmit={(e) => { e.preventDefault(); run(async () => {
             const r = await api.post(`/credit-cashback/stations/${mine[0].id}/sessions`, {
-              kind: form.kind, amountMinor: Math.round(Number(form.amount) * 100), currencyCode: form.currencyCode,
+              kind: form.kind, amountMinor: toMinor(form.amount, form.currencyCode, i18n.language), currencyCode: form.currencyCode,
             });
             setSession(r.data);
             speak(`${form.amount} ${form.currencyCode}`);
@@ -142,6 +157,12 @@ export default function CreditCashbackStationsPage() {
         <form onSubmit={(e) => { e.preventDefault(); run(async () => {
           await api.post('/credit-cashback/stations/sessions/confirm', confirm);
         }); }}>
+          <label>{t('cashback.sessionCode')}
+            <input value={confirm.token} onChange={(e) => setConfirm({ ...confirm, token: e.target.value })} required />
+          </label>
+          <label>{t('cashback.phone')}
+            <input value={confirm.phone} inputMode="tel" autoComplete="tel" onChange={(e) => setConfirm({ ...confirm, phone: e.target.value })} />
+          </label>
           <label>{t('cashback.enterAgentCode')}
             <input value={confirm.agentCode} inputMode="numeric" onChange={(e) => setConfirm({ ...confirm, agentCode: e.target.value })} required />
           </label>

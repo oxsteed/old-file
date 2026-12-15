@@ -3665,6 +3665,8 @@
     "success": "Listo. Guarda tu recibo.",
     "parNote": "El depósito siempre es a la par: 100 en efectivo son 100 de Crédito.",
     "receiptNote": "Un cliente sin recibo no ha hecho una transacción.",
+    "sessionCode": "Código de transacción",
+    "phone": "Número de teléfono (clientes nuevos)",
     "pinWarning": "Nunca compartas tu PIN con el agente."
   }
 }

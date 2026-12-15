@@ -3665,6 +3665,8 @@
     "success": "Done. Keep your receipt.",
     "parNote": "Cash in is always at par: 100 cash is 100 Credit.",
     "receiptNote": "A customer without a receipt has not transacted.",
+    "sessionCode": "Transaction code",
+    "phone": "Phone number (new customers)",
     "pinWarning": "Never share your PIN with the agent."
   }
 }

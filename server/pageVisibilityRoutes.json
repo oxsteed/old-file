@@ -1195,6 +1195,11 @@
     "title": "Oxsteed Credit Cashback Stations"
   },
   {
+    "path": "/oxsteed-credit/station-confirm",
+    "section": "oxsteed-credit",
+    "title": "Oxsteed Credit Station Confirm"
+  },
+  {
     "path": "/oxsteed-credit/statements",
     "section": "oxsteed-credit",
     "title": "Oxsteed Credit Statements"

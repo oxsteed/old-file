@@ -328,6 +328,7 @@ class BackgroundWorkers {
         const cashback = require('../services/creditCashbackService');
         await cashback.vestDue();
         await cashback.expirySweep();
+        await require('../services/creditStationsService').expireReservations();
       }, { ttlSeconds: 600 });
       this.scheduleFencedCron('25 * * * * *', 'support-sla-monitor', () =>
         runSupportSlaMonitor().catch((error) => {

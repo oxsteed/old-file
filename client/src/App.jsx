@@ -980,6 +980,7 @@ export default function App() {
                     <Route path="/statements/audit-requests/invite" element={<Guarded><AcceptAuditInvitationPage /></Guarded>} />
                     <Route path="/oxsteed-credit/transactions/:transactionId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedCreditTransactionPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/cashback-stations" element={<Guarded><ProtectedRoute><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/oxsteed-credit/station-confirm" element={<Guarded><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></Guarded>} />
                     <Route path="/oxsteed-credit" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedCreditPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/wallet" element={<Guarded><ProtectedRoute><RouteErrorBoundary><WalletPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/cards" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedCreditCardsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />

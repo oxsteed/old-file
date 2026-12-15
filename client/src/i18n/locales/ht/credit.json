@@ -3665,6 +3665,8 @@
     "success": "Fini. Kenbe resi ou.",
     "parNote": "Depo toujou a parite: 100 lajan kach se 100 Kredi.",
     "receiptNote": "Yon kliyan san resi pa fè tranzaksyon.",
+    "sessionCode": "Kòd tranzaksyon",
+    "phone": "Nimewo telefòn (nouvo kliyan)",
     "pinWarning": "Pa janm pataje PIN ou ak ajan an."
   }
 }

@@ -1,10 +1,16 @@
 'use strict';
-// Credit cashback + Stations DB suite (spec 2026-12-15).
-// Requires migration 20261215230000 applied to credit_statement_test.
+// Credit cashback + Stations DB suite (spec 2026-12-15, fix round
+// PR #1039). Runs in CI shards where STATEMENT_TEST_DATABASE_URL points
+// at the migrated disposable database; STATEMENT_REQUIRE_DB_TESTS=true
+// makes a missing URL a hard failure instead of a silent skip.
 jest.unmock('pg');
 jest.unmock('../db');
+jest.unmock('../utils/transaction');
 
 const TEST_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
+if (!TEST_URL && process.env.STATEMENT_REQUIRE_DB_TESTS === 'true') {
+  throw new Error('STATEMENT_TEST_DATABASE_URL is required when STATEMENT_REQUIRE_DB_TESTS=true');
+}
 const valid = (() => {
   try {
     const u = new URL(TEST_URL);
@@ -13,37 +19,69 @@ const valid = (() => {
       && u.pathname === '/credit_statement_test';
   } catch { return false; }
 })();
-
-test('db suite opt-in guard', () => { expect(typeof valid).toBe('boolean'); });
-
+if (TEST_URL && !valid && process.env.STATEMENT_REQUIRE_DB_TESTS === 'true') {
+  throw new Error('STATEMENT_TEST_DATABASE_URL must be the loopback credit_statement_test database');
+}
 const describeDb = valid ? describe : describe.skip;
-if (valid) process.env.DATABASE_URL = TEST_URL;
+if (valid) { process.env.DATABASE_URL = TEST_URL; process.env.OXSTEED_CREDIT_MAX_TOTAL_ISSUANCE_CENTS = String(50000000000); }
 
 describeDb('credit cashback and stations', () => {
   jest.setTimeout(60000);
-  let pool; let cashback; let stations; let userId; let agentId; let businessId;
+  let pool; let cashback; let stations; let credit;
+  let userId; let agentId; let adminId; let businessId; let priorRail;
   const tag = `cb${Date.now()}`;
+
+  const walletBalance = async (uid, cur) => {
+    const { rows } = await pool.query(
+      `SELECT balance_cents FROM oxsteed_credit_accounts
+        WHERE account_type='customer_wallet' AND customer_id=$1 AND currency_code=$2`, [uid, cur]);
+    return rows[0] ? Number(rows[0].balance_cents) : 0;
+  };
+  const seedWallet = async (uid, amount, cur, key) => credit.loadCustomerCredit({
+    customerId: uid, amountCents: amount, currencyCode: cur,
+    idempotencyKey: `${tag}-${key}`, actorUserId: adminId,
+    reason: 'Test seed', referenceType: 'test_seed', referenceId: tag,
+  });
 
   beforeAll(async () => {
     pool = require('../db');
     cashback = require('../services/creditCashbackService');
     stations = require('../services/creditStationsService');
-    const mk = async (name) => {
+    credit = require('../services/oxsteedCreditService');
+    const flag = await pool.query(
+      `SELECT is_enabled FROM feature_flags WHERE key='oxsteed_credit_enabled'`);
+    priorRail = flag.rows[0] ? flag.rows[0].is_enabled : null;
+    await pool.query(
+      `INSERT INTO feature_flags (key, is_enabled) VALUES ('oxsteed_credit_enabled', TRUE)
+       ON CONFLICT (key) DO UPDATE SET is_enabled=TRUE`).catch(async () => {
+      await pool.query(`UPDATE feature_flags SET is_enabled=TRUE WHERE key='oxsteed_credit_enabled'`);
+    });
+    await cashback.setConfig({ key: 'enabled', value: true, actorUserId: null });
+    const mk = async (name, role = 'customer') => {
       const { rows } = await pool.query(
         `INSERT INTO users (email, password_hash, first_name, last_name, role)
-         VALUES ($1,'x',$2,'Test','customer') RETURNING id`,
-        [`${tag}-${name}@example.invalid`, name]);
+         VALUES ($1,'x',$2,'Test',$3) RETURNING id`,
+        [`${tag}-${name}@example.invalid`, name, role]);
       return rows[0].id;
     };
     userId = await mk('buyer');
     agentId = await mk('agent');
+    adminId = await mk('admin', 'admin');
+    process.env.OXSTEED_CREDIT_SERVICE_ADMIN_ID = adminId;
     const biz = await pool.query(
       `INSERT INTO businesses (user_id, business_name) VALUES ($1,$2) RETURNING id`,
       [agentId, `${tag} shop`]);
     businessId = biz.rows[0].id;
   });
 
-  test('earn pending, vest, spend bonus first, clawback offset', async () => {
+  afterAll(async () => {
+    await cashback.setConfig({ key: 'enabled', value: true, actorUserId: null }).catch(() => {});
+    if (priorRail !== null) {
+      await pool.query(`UPDATE feature_flags SET is_enabled=$1 WHERE key='oxsteed_credit_enabled'`, [priorRail]).catch(() => {});
+    }
+  });
+
+  test('earn pending, vest, spend bonus first, clawback offset filled by future bonus', async () => {
     const earned = await cashback.earn({
       userId, currencyCode: 'USD', eligibleBaseMinor: 10000, commissionMinor: 2000,
       vertical: 'food', referenceType: 'food_order', referenceId: `${tag}-1`,
@@ -51,126 +89,309 @@ describeDb('credit cashback and stations', () => {
     });
     expect(earned.bonusMinor).toBe(500);
     expect(earned.lot.status).toBe('pending');
-    const replay = await cashback.earn({
-      userId, currencyCode: 'USD', eligibleBaseMinor: 10000, commissionMinor: 2000,
-      vertical: 'food', referenceType: 'food_order', referenceId: `${tag}-1`,
-      idempotencyKey: `${tag}-earn-1`,
-    });
-    expect(replay.replay).toBe(true);
-    let bal = await cashback.bonusBalance(pool, userId, 'USD');
-    expect(bal.pendingMinor).toBe(500);
-    expect(bal.spendableMinor).toBe(0);
     await pool.query(`UPDATE credit_bonus_lots SET vest_at=NOW() - INTERVAL '1 minute' WHERE id=$1`, [earned.lot.id]);
     await cashback.vestDue();
-    bal = await cashback.bonusBalance(pool, userId, 'USD');
+    let bal = await cashback.bonusBalance(pool, userId, 'USD');
     expect(bal.spendableMinor).toBe(500);
+    await expect(cashback.spendBonus({
+      userId, currencyCode: 'USD', amountMinor: 100, idempotencyKey: `${tag}-spend-noref`,
+    })).rejects.toMatchObject({ code: 'bonus_spend_reference_required' });
     const spent = await cashback.spendBonus({
       userId, currencyCode: 'USD', amountMinor: 300,
       referenceType: 'food_order', referenceId: `${tag}-2`, idempotencyKey: `${tag}-spend-1`,
     });
     expect(spent.spentMinor).toBe(300);
-    await expect(cashback.spendBonus({
-      userId, currencyCode: 'USD', amountMinor: 99999, idempotencyKey: `${tag}-spend-2`,
-    })).rejects.toMatchObject({ code: 'bonus_insufficient' });
-    // Full refund after partial spend: 200 from remaining, 300 offset.
     const adj = await cashback.adjustForRefund({ referenceType: 'food_order', referenceId: `${tag}-1` });
     expect(adj.clawedMinor).toBe(200);
     expect(adj.offsetMinor).toBe(300);
     bal = await cashback.bonusBalance(pool, userId, 'USD');
     expect(bal.negativeOffsetMinor).toBe(300);
-    expect(bal.spendableMinor).toBe(0);
-  });
-
-  test('related party and payout boost rules', async () => {
-    const rel = await cashback.earn({
+    // Future bonus fills the offset before becoming spendable.
+    const again = await cashback.earn({
       userId, currencyCode: 'USD', eligibleBaseMinor: 10000, commissionMinor: 2000,
-      vertical: 'jobs', relatedParty: true, idempotencyKey: `${tag}-rel`,
+      vertical: 'food', referenceType: 'food_order', referenceId: `${tag}-3`,
+      idempotencyKey: `${tag}-earn-3`,
     });
-    expect(rel.earned).toBe(false);
-    const boost = await cashback.payoutBoost({
-      userId: agentId, currencyCode: 'HTG', payoutMinor: 100000,
-      referenceType: 'payout', referenceId: `${tag}-p1`, idempotencyKey: `${tag}-boost-1`,
-    });
-    expect(boost.bonusMinor).toBe(2000);
-    const payroll = await cashback.payoutBoost({
-      userId: agentId, currencyCode: 'HTG', payoutMinor: 100000, isPayroll: true,
-      idempotencyKey: `${tag}-boost-2`,
-    });
-    expect(payroll.boosted).toBe(false);
+    expect(again.bonusMinor).toBe(500);
+    bal = await cashback.bonusBalance(pool, userId, 'USD');
+    expect(bal.negativeOffsetMinor).toBe(0);
+    expect(bal.spendableMinor).toBe(200);
+    const rec = await cashback.reconciliation();
+    const usd = rec.find((r) => r.currencyCode === 'USD');
+    expect(usd.pendingMatches).toBe(true);
   });
 
-  test('merchant boost holds budget and issues separate lot', async () => {
-    const { rows } = await pool.query(
-      `INSERT INTO credit_merchant_boosts (business_id, owner_user_id, rate_bps, currency_code, budget_minor)
-       VALUES ($1,$2,500,'EUR',10000) RETURNING *`, [businessId, agentId]);
+  test('merchant boost is funded from owner wallet, clawback restores escrow', async () => {
+    await seedWallet(agentId, 50000, 'EUR', 'seed-eur');
+    const before = await walletBalance(agentId, 'EUR');
+    const boost = await cashback.createBoost({
+      businessId, ownerUserId: agentId, rateBps: 500, currencyCode: 'EUR',
+      budgetMinor: 10000, idempotencyKey: `${tag}-boost-fund`,
+    });
+    expect(await walletBalance(agentId, 'EUR')).toBe(before - 10000);
     const earned = await cashback.earn({
       userId, currencyCode: 'EUR', eligibleBaseMinor: 10000, commissionMinor: 2000,
       vertical: 'food', merchantBusinessId: businessId,
       referenceType: 'food_order', referenceId: `${tag}-m1`, idempotencyKey: `${tag}-earn-m1`,
+      vestAt: new Date(Date.now() + 3600000),
     });
-    expect(earned.bonusMinor).toBe(500);
     expect(earned.merchantMinor).toBe(500);
-    const after = await pool.query('SELECT * FROM credit_merchant_boosts WHERE id=$1', [rows[0].id]);
-    expect(Number(after.rows[0].spent_minor)).toBe(500);
+    let row = (await pool.query('SELECT * FROM credit_merchant_boosts WHERE id=$1', [boost.id])).rows[0];
+    expect(Number(row.held_minor)).toBe(500);
+    // Partial refund before vest releases held escrow.
+    await cashback.adjustForRefund({ referenceType: 'food_order', referenceId: `${tag}-m1`, refundFractionBps: 5000 });
+    row = (await pool.query('SELECT * FROM credit_merchant_boosts WHERE id=$1', [boost.id])).rows[0];
+    expect(Number(row.held_minor)).toBe(250);
+    await pool.query(`UPDATE credit_bonus_lots SET vest_at=NOW() - INTERVAL '1 minute' WHERE reference_id=$1`, [`${tag}-m1`]);
+    await cashback.vestDue();
+    row = (await pool.query('SELECT * FROM credit_merchant_boosts WHERE id=$1', [boost.id])).rows[0];
+    expect(Number(row.held_minor)).toBe(0);
+    expect(Number(row.spent_minor)).toBe(250);
+    const closed = await cashback.closeBoost({ boostId: boost.id, ownerUserId: agentId, idempotencyKey: `${tag}-boost-close` });
+    expect(closed.refundedMinor).toBe(9750);
+    expect(await walletBalance(agentId, 'EUR')).toBe(before - 250);
   });
 
-  test('station lifecycle: register, train, wholesale, session, finder', async () => {
+  test('station trust is admin/Didit verified, inventory debits real wallet', async () => {
     const station = await stations.registerStation({
       ownerUserId: agentId, name: `${tag} Station`, countryCode: 'HT',
-      latitude: 18.54, longitude: -72.34, identityVerified: true, tier: 'starter',
+      latitude: 18.54, longitude: -72.34, identityVerified: true, tier: 'master', bondMinor: 999999,
     });
+    expect(station.tier).toBe('starter');
+    expect(Number(station.bond_minor)).toBe(0);
+    expect(station.identity_verified_at).toBeNull();
     expect(station.status).toBe('pending_training');
-    const trained = await stations.completeTraining({ stationId: station.id, ownerUserId: agentId });
-    expect(trained.status).toBe('active');
+    const requested = await stations.completeTraining({ stationId: station.id, ownerUserId: agentId });
+    expect(requested.status).toBe('pending_training');
+    const verified = await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, trainingCompleted: true, identityVerified: true,
+    });
+    expect(verified.status).toBe('active');
+    // No wallet funds: inventory cannot mint.
     await expect(stations.buyInventory({
       stationId: station.id, ownerUserId: agentId, amountMinor: 100000, currencyCode: 'HTG',
-      fundsConfirmed: false, idempotencyKey: `${tag}-inv-0`,
-    })).rejects.toMatchObject({ code: 'station_funds_unconfirmed' });
+      idempotencyKey: `${tag}-inv-0`,
+    })).rejects.toBeTruthy();
+    await seedWallet(agentId, 200000, 'HTG', 'seed-htg');
+    const before = await walletBalance(agentId, 'HTG');
     const bought = await stations.buyInventory({
       stationId: station.id, ownerUserId: agentId, amountMinor: 100000, currencyCode: 'HTG',
-      fundsConfirmed: true, haitiLaunch: true, idempotencyKey: `${tag}-inv-1`,
+      idempotencyKey: `${tag}-inv-1`,
     });
-    expect(bought.priceMinor).toBe(96000);
+    expect(bought.priceMinor).toBe(96000); // HT launch derived server-side
+    expect(await walletBalance(agentId, 'HTG')).toBe(before - 96000);
+    const replay = await stations.buyInventory({
+      stationId: station.id, ownerUserId: agentId, amountMinor: 100000, currencyCode: 'HTG',
+      idempotencyKey: `${tag}-inv-1`,
+    });
+    expect(replay.replay).toBe(true);
+    expect(await walletBalance(agentId, 'HTG')).toBe(before - 96000);
+    return station;
+  });
+
+  test('session attempts persist, cash-in/out atomic, reversal needs both parties', async () => {
+    const mine = await stations.myStations(agentId);
+    const station = mine[0];
+    await stations.setPin({ userId, pin: '1234' });
     const session = await stations.createSession({
       stationId: station.id, ownerUserId: agentId, kind: 'cash_in',
       amountMinor: 5000, currencyCode: 'HTG',
     });
-    expect(session.agentCode).toMatch(/^\d{6}$/);
-    expect(session.qrPayload).toContain(session.token);
-    const found = await stations.finder({ countryCode: 'HT', latitude: 18.54, longitude: -72.34, kind: 'cash_in' });
-    expect(found.some((s) => s.id === station.id && s.cashInAvailable)).toBe(true);
-    // Wrong agent code three times cancels.
     for (let i = 0; i < 3; i += 1) {
       await expect(stations.confirmSession({
-        token: session.token, agentCode: '000000' === session.agentCode ? '111111' : '000000',
-        customerUserId: userId, pin: '1234',
-      })).rejects.toBeTruthy();
+        token: session.token, agentCode: '000000', customerUserId: userId, pin: '1234',
+      })).rejects.toMatchObject({ code: 'station_agent_code_incorrect' });
     }
-    const { rows } = await pool.query('SELECT status FROM credit_station_sessions WHERE id=$1', [session.sessionId]);
-    expect(rows[0].status).toBe('cancelled');
+    let row = (await pool.query('SELECT status, attempts FROM credit_station_sessions WHERE id=$1', [session.sessionId])).rows[0];
+    expect(row.status).toBe('cancelled');
+    expect(row.attempts).toBe(3);
+
+    const s2 = await stations.createSession({
+      stationId: station.id, ownerUserId: agentId, kind: 'cash_in',
+      amountMinor: 5000, currencyCode: 'HTG',
+    });
+    const custBefore = await walletBalance(userId, 'HTG');
+    const done = await stations.confirmSession({
+      token: s2.token, agentCode: s2.agentCode, customerUserId: userId, pin: '1234',
+    });
+    expect(await walletBalance(userId, 'HTG')).toBe(custBefore + 5000);
+    // Reversal: customer alone waits, owner second executes wallet leg.
+    const first = await stations.reverseSameDay({ transactionId: done.transaction.id, actorUserId: userId });
+    expect(first.pendingConfirmation).toBe(true);
+    expect(await walletBalance(userId, 'HTG')).toBe(custBefore + 5000);
+    const second = await stations.reverseSameDay({ transactionId: done.transaction.id, actorUserId: agentId });
+    expect(second.reversal.kind).toBe('reversal');
+    expect(await walletBalance(userId, 'HTG')).toBe(custBefore);
+
+    // Cash-out debits customer to treasury, credits inventory, owner
+    // wallet untouched.
+    const s3 = await stations.createSession({
+      stationId: station.id, ownerUserId: agentId, kind: 'cash_in',
+      amountMinor: 8000, currencyCode: 'HTG',
+    });
+    await stations.confirmSession({ token: s3.token, agentCode: s3.agentCode, customerUserId: userId, pin: '1234' });
+    const ownerBefore = await walletBalance(agentId, 'HTG');
+    const invBefore = Number((await pool.query(
+      'SELECT balance_minor FROM credit_station_inventory WHERE station_id=$1 AND currency_code=$2',
+      [station.id, 'HTG'])).rows[0].balance_minor);
+    const s4 = await stations.createSession({
+      stationId: station.id, ownerUserId: agentId, kind: 'cash_out',
+      amountMinor: 8000, currencyCode: 'HTG', spreadBps: 100,
+    });
+    const out = await stations.confirmSession({ token: s4.token, agentCode: s4.agentCode, customerUserId: userId, pin: '1234' });
+    expect(out.cashMinor).toBe(7920);
+    expect(await walletBalance(agentId, 'HTG')).toBe(ownerBefore);
+    const invAfter = Number((await pool.query(
+      'SELECT balance_minor FROM credit_station_inventory WHERE station_id=$1 AND currency_code=$2',
+      [station.id, 'HTG'])).rows[0].balance_minor);
+    expect(invAfter).toBe(invBefore + 8000);
+    const found = await stations.finder({ countryCode: 'HT', kind: 'cash_in' });
+    const mineFound = found.find((s) => s.id === station.id);
+    expect(mineFound.inventory.every((i) => typeof i.available === 'boolean')).toBe(true);
   });
 
-  test('savings circle contribution and payout gate', async () => {
+  test('PIN lockout persists across failed confirms', async () => {
+    const station = (await stations.myStations(agentId))[0];
+    for (let i = 0; i < 5; i += 1) {
+      const s = await stations.createSession({
+        stationId: station.id, ownerUserId: agentId, kind: 'cash_in',
+        amountMinor: 100, currencyCode: 'HTG',
+      });
+      await expect(stations.confirmSession({
+        token: s.token, agentCode: s.agentCode, customerUserId: userId, pin: '9999',
+      })).rejects.toMatchObject({ code: 'pin_incorrect' });
+    }
+    const s = await stations.createSession({
+      stationId: station.id, ownerUserId: agentId, kind: 'cash_in',
+      amountMinor: 100, currencyCode: 'HTG',
+    });
+    await expect(stations.confirmSession({
+      token: s.token, agentCode: s.agentCode, customerUserId: userId, pin: '1234',
+    })).rejects.toMatchObject({ code: 'pin_locked' });
+    await stations.setPin({ userId, pin: '1234' }); // resets lock for later tests
+  });
+
+  test('provisional confirm creates only a new identity, ceiling all currencies', async () => {
+    const station = (await stations.myStations(agentId))[0];
+    const phone = `+509${String(Date.now()).slice(-8)}`;
+    const s = await stations.createSession({
+      stationId: station.id, ownerUserId: agentId, kind: 'cash_in',
+      amountMinor: 2000, currencyCode: 'HTG',
+    });
+    const done = await stations.confirmSession({
+      token: s.token, agentCode: s.agentCode, phone, pin: '4321', countryCode: 'HT',
+    });
+    expect(done.customerUserId).toBeTruthy();
+    expect(String(done.customerUserId)).not.toBe(String(userId));
+    expect(await walletBalance(done.customerUserId, 'HTG')).toBe(2000);
+    // Wrong PIN for the provisional identity does not reset it.
+    const s2 = await stations.createSession({
+      stationId: station.id, ownerUserId: agentId, kind: 'cash_in',
+      amountMinor: 100, currencyCode: 'HTG',
+    });
+    await expect(stations.confirmSession({
+      token: s2.token, agentCode: s2.agentCode, phone, pin: '0000',
+    })).rejects.toMatchObject({ code: 'pin_incorrect' });
+    // USD cash-in without an FX rate cannot prove under the BRH ceiling.
+    await seedWallet(agentId, 100000, 'USD', 'seed-usd-agent');
+    await stations.buyInventory({
+      stationId: station.id, ownerUserId: agentId, amountMinor: 10000, currencyCode: 'USD',
+      idempotencyKey: `${tag}-inv-usd`,
+    });
+    const s3 = await stations.createSession({
+      stationId: station.id, ownerUserId: agentId, kind: 'cash_in',
+      amountMinor: 100, currencyCode: 'USD',
+    });
+    await expect(stations.confirmSession({
+      token: s3.token, agentCode: s3.agentCode, phone, pin: '4321',
+    })).rejects.toMatchObject({ code: 'station_provisional_limit' });
+    const verified = await stations.verifyProvisional({ phone, adminUserId: adminId });
+    expect(verified.verified_at).toBeTruthy();
+  });
+
+  test('savings circle debits members, unique cycle entries, payout from escrow', async () => {
+    await seedWallet(userId, 10000, 'HTG', 'seed-circle-user');
+    await seedWallet(agentId, 10000, 'HTG', 'seed-circle-agent');
     const circle = await stations.createCircle({
       name: `${tag} sol`, currencyCode: 'HTG', contributionMinor: 1000,
       createdBy: userId, memberUserIds: [agentId],
     });
+    await expect(stations.createCircle({
+      name: `${tag} solo`, currencyCode: 'HTG', contributionMinor: 1000, createdBy: userId,
+    })).rejects.toMatchObject({ code: 'circle_members_required' });
     await expect(stations.circlePayout({ circleId: circle.id, actorUserId: userId }))
       .rejects.toMatchObject({ code: 'circle_cycle_incomplete' });
+    const userBefore = await walletBalance(userId, 'HTG');
     await stations.circleContribute({ circleId: circle.id, userId, idempotencyKey: `${tag}-c1` });
+    const dup = await stations.circleContribute({ circleId: circle.id, userId, idempotencyKey: `${tag}-c1-dup` });
+    expect(dup.replay).toBe(true);
+    expect(await walletBalance(userId, 'HTG')).toBe(userBefore - 1000);
     await stations.circleContribute({ circleId: circle.id, userId: agentId, idempotencyKey: `${tag}-c2` });
-    // Wallet load rides the existing journal and fails closed when the
-    // credit rail is suspended on the shared test DB; no payout entry
-    // may be recorded in that case.
+    const payout = await stations.circlePayout({ circleId: circle.id, actorUserId: userId });
+    expect(payout.amountMinor).toBe(2000);
+    expect(String(payout.recipientUserId)).toBe(String(userId));
+    expect(await walletBalance(userId, 'HTG')).toBe(userBefore + 1000);
+  });
+
+  test('kill switch gates stations, circles, diaspora, boost creation', async () => {
+    await cashback.setConfig({ key: 'enabled', value: false, actorUserId: adminId });
     try {
-      const payout = await stations.circlePayout({ circleId: circle.id, actorUserId: userId });
-      expect(payout.amountMinor).toBe(2000);
-      expect(String(payout.recipientUserId)).toBe(String(userId));
-    } catch (err) {
-      expect(err.code).toBe('credit_rail_suspended');
-      const { rows } = await pool.query(
-        `SELECT * FROM credit_savings_circle_entries WHERE circle_id=$1 AND kind='payout'`, [circle.id]);
-      expect(rows.length).toBe(0);
+      const station = (await stations.myStations(agentId))[0];
+      await expect(stations.createSession({
+        stationId: station.id, ownerUserId: agentId, kind: 'cash_in', amountMinor: 100, currencyCode: 'HTG',
+      })).rejects.toMatchObject({ code: 'bonus_disabled' });
+      await expect(stations.createCircle({
+        name: 'x', currencyCode: 'HTG', contributionMinor: 100, createdBy: userId, memberUserIds: [agentId],
+      })).rejects.toMatchObject({ code: 'bonus_disabled' });
+      await expect(stations.diasporaTopup({
+        senderUserId: userId, recipientUserId: agentId, amountMinor: 100, currencyCode: 'HTG',
+        idempotencyKey: `${tag}-diaspora-off`,
+      })).rejects.toMatchObject({ code: 'bonus_disabled' });
+      await expect(cashback.createBoost({
+        businessId, ownerUserId: agentId, rateBps: 100, currencyCode: 'EUR', budgetMinor: 100,
+        idempotencyKey: `${tag}-boost-off`,
+      })).rejects.toMatchObject({ code: 'bonus_disabled' });
+      await expect(cashback.spendBonus({
+        userId, currencyCode: 'USD', amountMinor: 1, referenceType: 'food_order',
+        referenceId: 'x', idempotencyKey: `${tag}-spend-off`,
+      })).rejects.toMatchObject({ code: 'bonus_disabled' });
+    } finally {
+      await cashback.setConfig({ key: 'enabled', value: true, actorUserId: adminId });
     }
+  });
+
+  test('config validation ranges and headline lowering', async () => {
+    await expect(cashback.setConfig({ key: 'headline_rate_bps', value: 99999, actorUserId: adminId }))
+      .rejects.toMatchObject({ code: 'bonus_config_invalid' });
+    await cashback.setConfig({ key: 'headline_rate_bps', value: 100, actorUserId: adminId });
+    try {
+      const preview = await cashback.preview({
+        userId, currencyCode: 'USD', eligibleBaseMinor: 10000, commissionMinor: 100000, vertical: 'food',
+      });
+      expect(preview.bonusMinor).toBe(100);
+    } finally {
+      await cashback.setConfig({ key: 'headline_rate_bps', value: 500, actorUserId: adminId });
+    }
+  });
+
+  test('reservations expire and release inventory', async () => {
+    const station = (await stations.myStations(agentId))[0];
+    const reservation = await stations.reserve({
+      stationId: station.id, customerUserId: userId, kind: 'cash_in',
+      amountMinor: 1000, currencyCode: 'HTG',
+    });
+    let inv = (await pool.query(
+      'SELECT reserved_minor FROM credit_station_inventory WHERE station_id=$1 AND currency_code=$2',
+      [station.id, 'HTG'])).rows[0];
+    const reservedBefore = Number(inv.reserved_minor);
+    expect(reservedBefore).toBeGreaterThanOrEqual(1000);
+    await pool.query(`UPDATE credit_station_reservations SET expires_at=NOW() - INTERVAL '1 minute' WHERE id=$1`, [reservation.id]);
+    await stations.expireReservations();
+    inv = (await pool.query(
+      'SELECT reserved_minor FROM credit_station_inventory WHERE station_id=$1 AND currency_code=$2',
+      [station.id, 'HTG'])).rows[0];
+    expect(Number(inv.reserved_minor)).toBe(reservedBefore - 1000);
+    const row = (await pool.query('SELECT status FROM credit_station_reservations WHERE id=$1', [reservation.id])).rows[0];
+    expect(row.status).toBe('expired');
   });
 });

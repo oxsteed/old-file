@@ -29,8 +29,7 @@ router.post('/stations/sessions/confirm', rejectImpersonated, wrap(async (req, r
   const result = await stations.confirmSession({
     token: req.body.token, agentCode: req.body.agentCode, pin: req.body.pin,
     customerUserId: uid(req) || null, phone: req.body.phone || null,
-    newUserId: req.body.newUserId || null, countryCode: req.body.countryCode || null,
-    passkeyVerified: Boolean(req.body.passkeyVerified && uid(req)),
+    countryCode: req.body.countryCode || null, reservationId: req.body.reservationId || null,
   });
   res.json(result);
 }));
@@ -44,11 +43,9 @@ router.post('/preview', wrap(async (req, res) => res.json(await cashback.preview
   eligibleBaseMinor: req.body.eligibleBaseMinor, commissionMinor: req.body.commissionMinor,
   vertical: req.body.vertical, merchantBusinessId: req.body.merchantBusinessId || null,
 }))));
-router.post('/spend', rejectImpersonated, wrap(async (req, res) => res.json(await cashback.spendBonus({
-  userId: uid(req), currencyCode: req.body.currencyCode, amountMinor: req.body.amountMinor,
-  referenceType: req.body.referenceType, referenceId: req.body.referenceId,
-  idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
-}))));
+// Bonus spend route removed until vertical settlement wiring lands:
+// spendBonus stays service-internal and requires a real purchase
+// reference, so no client call can burn bonus without a purchase.
 router.post('/pin', rejectImpersonated, wrap(async (req, res) => res.json(await stations.setPin({ userId: uid(req), pin: req.body.pin }))));
 
 // Merchant boost workspace
@@ -58,23 +55,27 @@ router.get('/merchant-boosts', wrap(async (req, res) => {
   res.json({ boosts: rows });
 }));
 router.post('/merchant-boosts', rejectImpersonated, wrap(async (req, res) => {
-  const biz = await pool.query('SELECT id FROM businesses WHERE id=$1 AND user_id=$2', [req.body.businessId, uid(req)]);
-  if (!biz.rows[0]) return res.status(403).json({ error: 'Not your business', code: 'boost_forbidden' });
-  const { rows } = await pool.query(
-    `INSERT INTO credit_merchant_boosts (business_id, owner_user_id, rate_bps, currency_code, budget_minor, starts_at, ends_at)
-     VALUES ($1,$2,$3,$4,$5,COALESCE($6,NOW()),$7) RETURNING *`,
-    [req.body.businessId, uid(req), req.body.rateBps, String(req.body.currencyCode).toUpperCase(),
-     req.body.budgetMinor, req.body.startsAt || null, req.body.endsAt || null]);
-  return res.status(201).json({ boost: rows[0] });
+  const boost = await cashback.createBoost({
+    businessId: req.body.businessId, ownerUserId: uid(req), rateBps: req.body.rateBps,
+    currencyCode: req.body.currencyCode, budgetMinor: req.body.budgetMinor,
+    startsAt: req.body.startsAt || null, endsAt: req.body.endsAt || null,
+    idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
+  });
+  return res.status(201).json({ boost });
 }));
 router.patch('/merchant-boosts/:id', rejectImpersonated, wrap(async (req, res) => {
-  const { rows } = await pool.query(
-    `UPDATE credit_merchant_boosts SET status=COALESCE($3,status), budget_minor=COALESCE($4,budget_minor), updated_at=NOW()
-      WHERE id=$1 AND owner_user_id=$2 RETURNING *`,
-    [req.params.id, uid(req), req.body.status || null, req.body.budgetMinor ?? null]);
-  if (!rows[0]) return res.status(404).json({ error: 'Boost not found', code: 'boost_not_found' });
-  return res.json({ boost: rows[0] });
+  const boost = await cashback.adjustBoost({
+    boostId: req.params.id, ownerUserId: uid(req), status: req.body.status || null,
+    budgetMinor: req.body.budgetMinor ?? null,
+    idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
+  });
+  return res.json({ boost });
 }));
+router.post('/merchant-boosts/:id/close', rejectImpersonated, wrap(async (req, res) =>
+  res.json(await cashback.closeBoost({
+    boostId: req.params.id, ownerUserId: uid(req),
+    idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
+  }))));
 
 // Stations: agent + customer
 router.get('/stations/mine', wrap(async (req, res) => res.json({ stations: await stations.myStations(uid(req)) })));
@@ -85,8 +86,7 @@ router.post('/stations/:id/training', rejectImpersonated, wrap(async (req, res) 
   res.json({ station: await stations.completeTraining({ stationId: req.params.id, ownerUserId: uid(req) }) })));
 router.post('/stations/:id/inventory', rejectImpersonated, wrap(async (req, res) => res.json(await stations.buyInventory({
   stationId: req.params.id, ownerUserId: uid(req), amountMinor: req.body.amountMinor,
-  currencyCode: req.body.currencyCode, fundsConfirmed: Boolean(req.body.fundsConfirmed),
-  fundingRef: req.body.fundingRef, haitiLaunch: Boolean(req.body.haitiLaunch),
+  currencyCode: req.body.currencyCode,
   idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
 }))));
 router.post('/stations/:id/sessions', rejectImpersonated, wrap(async (req, res) => res.status(201).json(await stations.createSession({
@@ -102,6 +102,8 @@ router.post('/stations/:id/reserve', rejectImpersonated, wrap(async (req, res) =
   reservation: await stations.reserve({ stationId: req.params.id, customerUserId: uid(req),
     kind: req.body.kind, amountMinor: req.body.amountMinor, currencyCode: req.body.currencyCode }),
 })));
+router.post('/stations/reservations/:id/cancel', rejectImpersonated, wrap(async (req, res) =>
+  res.json({ reservation: await stations.cancelReservation({ reservationId: req.params.id, customerUserId: uid(req) }) })));
 router.post('/stations/:id/rate', rejectImpersonated, wrap(async (req, res) =>
   res.json(await stations.rateStation({ stationId: req.params.id, customerUserId: uid(req), rating: req.body.rating }))));
 router.post('/stations/:id/complaints', rejectImpersonated, wrap(async (req, res) => res.status(201).json({
@@ -109,7 +111,7 @@ router.post('/stations/:id/complaints', rejectImpersonated, wrap(async (req, res
     transactionId: req.body.transactionId, category: req.body.category, body: req.body.body }),
 })));
 router.post('/stations/transactions/:id/reverse', rejectImpersonated, wrap(async (req, res) =>
-  res.json({ reversal: await stations.reverseSameDay({ transactionId: req.params.id, customerUserId: uid(req), ownerUserId: req.body.ownerUserId }) })));
+  res.json(await stations.reverseSameDay({ transactionId: req.params.id, actorUserId: uid(req) }))));
 router.post('/stations/:id/float/draw', rejectImpersonated, wrap(async (req, res) => res.json(await stations.drawFloat({
   stationId: req.params.id, ownerUserId: uid(req), amountMinor: req.body.amountMinor,
   currencyCode: req.body.currencyCode, idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
@@ -142,6 +144,15 @@ router.post('/admin/stations/:id/suspend', requireAdmin, requirePermission('mana
 router.post('/admin/stations/:id/float', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
   wrap(async (req, res) => res.status(201).json({ floatLine: await stations.floatLine({
     stationId: req.params.id, currencyCode: req.body.currencyCode, limitMinor: req.body.limitMinor, adminUserId: uid(req) }) })));
+router.post('/admin/stations/:id/verify', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.json({ station: await stations.adminVerifyStation({
+    stationId: req.params.id, adminUserId: uid(req), trainingCompleted: req.body.trainingCompleted,
+    bondMinor: req.body.bondMinor, bondCurrency: req.body.bondCurrency, tier: req.body.tier,
+    identityVerified: req.body.identityVerified }) })));
+router.post('/admin/provisional/verify', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.json({ provisional: await stations.verifyProvisional({ phone: req.body.phone, adminUserId: uid(req) }) })));
+router.post('/admin/expire-reservations', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.json(await stations.expireReservations())));
 router.post('/admin/vest-due', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
   wrap(async (req, res) => res.json(await cashback.vestDue())));
 router.post('/admin/expiry-sweep', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
