@@ -123,11 +123,11 @@ describeDatabase('page visibility (real DB)', () => {
 
     const granted = await auth(request(app).get('/api/admin/page-visibility/search'), withGrant);
     expect(granted.status).toBe(200);
-    expect(granted.body.total).toBe(317);
+    expect(granted.body.total).toBe(318);
 
     const asSuper = await auth(request(app).get('/api/admin/page-visibility/search'), superAdmin);
     expect(asSuper.status).toBe(200);
-    expect(asSuper.body.total).toBe(317);
+    expect(asSuper.body.total).toBe(318);
   });
 
   test('hide and restore round-trip through the real admin API, with audit entries', async () => {
