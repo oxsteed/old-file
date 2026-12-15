@@ -138,7 +138,8 @@ export default function Navbar() {
     <nav
       ref={mobileRef}
       data-nav-disclosure
-      className={`ox-navbar${user ? '' : ' ox-navbar--guest'}`}
+      className="ox-navbar"
+      data-guest={user ? undefined : 'true'}
       aria-label={t('common.aria.mainNavigation')}
       style={{
         position: 'sticky',

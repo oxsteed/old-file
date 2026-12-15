@@ -640,5 +640,5 @@
 @media (max-width: 1023px) {
   .ox-guest-mobile-bar .ox-guest-mobile-secondary { display: inline-flex; }
   /* Wordmark beside the logo for guests on mobile. */
-  .ox-navbar.ox-navbar--guest .ox-nav-brand-name { display: inline; }
+  .ox-navbar[data-guest='true'] .ox-nav-brand-name { display: inline; }
 }

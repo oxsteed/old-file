@@ -226,6 +226,11 @@ function groupByDay(events) {
 const PAGE_SIZE = 30;
 const FILTER_KEYS = ACTIVITY_FILTERS.map((f) => f.key);
 
+function humanizeEventType(type) {
+  const words = String(type || '').replace(/_/g, ' ').trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : '';
+}
+
 function AuditTimeline({ events, request, t, i18n }) {
   if (!events || events.length === 0) {
     return <p className="text-sm ox-activity-faint">{t('activity.historyEmpty')}</p>;
@@ -279,7 +284,7 @@ function AuditTimeline({ events, request, t, i18n }) {
 }
 
 function PaymentRequestCard({ request, onConfirm, currentUserId }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isRecipient = request.payeeId && String(request.payeeId) === String(currentUserId);
   const confirmed = request.status === 'confirmed' || !!request.confirmedAt;
   const metadata = request.metadata || {};
