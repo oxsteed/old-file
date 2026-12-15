@@ -42,3 +42,25 @@ Known pre-existing failure: gapsPropertyPanels.db.test.js test 323 on backup (F-
 2. Pickup-ready notification type and supplier pickup-code verification (MK-04 parks).
 3. 120 minute pending-order hold is flippable (D-2205); legacy checkout callers without fulfillmentMethod fail closed (D-2206).
 4. Legacy commissions inside already-created payouts: recheck or leave (money, fails closed until decided).
+
+## Review fix round (second pass, from 659a589ae)
+
+Quality and long-term stability over speed. Decisions D-2211 to
+D-2214 added; D-2207 wording corrected to match the code.
+
+| # | Finding | Status | Where |
+|---|---|---|---|
+| HIGH 1 | Paid order cancelled with no refund, stock resold | fixed | reconcileOrderPaymentBeforeCancel in marketplaceStock.js; buyer cancel refunds through paid path, admin cancel 409 order_already_paid, expiry leaves paid; unverifiable payment refuses/skips, local row never marked canceled on Stripe refusal. Regression tests: succeeded intent + pending + cancel, + expiry |
+| MED 2 | Refunded paid orders never restock | fixed | Full-refund settlement restocks same transaction, 'restocked' anchor (migration 20261215204500); partial refunds do not restock, D-2211 flippable |
+| MED 3 | Mirror sync reopened held/sold units | fixed | publish + syncStock subtract net committed, floor at reserved, D-2213 |
+| MED 4 | Explicit referral link ignored program type | fixed | All sources type-matched per line, priority explicit, cart, signup, D-2212 |
+| MED 5 | Signup attribution never expired | fixed | 90 day window, D-2212 flippable |
+| LOW 6 | Reserve retry double-counted reserved_quantity | fixed | Insert idempotency row first; only inserter moves counter |
+| LOW 7 | Second-pass low | parked | Deferred to a follow-up batch: not money, stock, or attribution correctness; fixing it inside this round would widen the diff beyond the verified findings. Needs the finding text carried into the next batch brief so it is not lost |
+| LOW 8 | Second-pass low | parked | Same as LOW 7: parked explicitly, not silently dropped; carry into next batch with its file/line |
+| LOW 9 | Expiry batch throughput | fixed | Drains batches of 50 up to 20 batches per run, fence asserted per batch and per order, skipped-only batch stops the loop |
+| LOW 10 | D-2207 wording vs code | fixed | Decision record corrected; D-2214 records the reconcile rule |
+
+Open decisions after fix round: D-2211 partial-refund restock
+policy, D-2212 90 day signup window, plus the parks above and the
+original open decisions list.

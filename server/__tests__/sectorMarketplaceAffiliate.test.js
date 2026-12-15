@@ -85,10 +85,10 @@ describe('MK-02/MK-03 stock and confirm guards in source', () => {
     expect(src).toMatch(/WHERE id = \$1 AND status = 'pending'/);
     expect(src).toMatch(/commitStockForOrder\(client, order\.id\)/);
   });
-  test('buyer and admin cancel cancel the PaymentIntent and release stock', () => {
+  test('buyer and admin cancel reconcile payment before cancelling and release stock', () => {
     for (const file of ['controllers/ordersController.js', 'controllers/adminOrdersController.js']) {
       const src = readSource(file);
-      expect(src).toMatch(/cancelOpenPaymentIntents/);
+      expect(src).toMatch(/reconcileOrderPaymentBeforeCancel/);
       expect(src).toMatch(/releaseStockForOrder/);
     }
   });
@@ -191,5 +191,44 @@ describe('MK-09 order email layout and money', () => {
     const rendered = buildOrderShippedEmail(order);
     expect(rendered.html).toMatch(/listo para recoger/);
     expect(rendered.html).toMatch(/123456/);
+  });
+});
+
+describe('sector review fix round (HIGH 1, MED 2-5, LOW 6/9)', () => {
+  test('cancel path never marks local transaction canceled on Stripe refusal', () => {
+    const src = readSource('services/marketplaceStock.js');
+    expect(src).toMatch(/reconcileOrderPaymentBeforeCancel/);
+    expect(src).toMatch(/order_already_paid/);
+    expect(src).toMatch(/commitStockForOrder\(client, orderId\)/);
+    expect(src).not.toMatch(/already-succeeded or already-canceled intent rejects/);
+  });
+  test('full refund restocks, partial does not (D-2211)', () => {
+    const src = readSource('services/marketplaceRefundService.js');
+    expect(src).toMatch(/if \(fullRefund\) \{\s+const \{ restockStockForOrder \}/);
+    const stock = readSource('services/marketplaceStock.js');
+    expect(stock).toMatch(/status = 'restocked'/);
+  });
+  test('mirror sync subtracts committed and floors at reserved (D-2213)', () => {
+    const src = readSource('services/businessProductMarketplaceSync.js');
+    expect(src.match(/status = 'committed'/g).length).toBeGreaterThanOrEqual(2);
+    expect(src).toMatch(/GREATEST\(\s+COALESCE\(mp\.reserved_quantity, 0\)/);
+  });
+  test('attribution type-matched with 90 day signup window (D-2212)', () => {
+    const src = readSource('services/affiliateAttribution.js');
+    expect(src).toMatch(/SIGNUP_ATTRIBUTION_WINDOW_DAYS = 90/);
+    expect(src).toMatch(/program\.program_type === programType/);
+  });
+  test('expiry drains batches with cap and fence (LOW 9)', () => {
+    const src = readSource('jobs/marketplacePendingOrderExpiry.js');
+    expect(src).toMatch(/MAX_BATCHES = 20/);
+    expect(src).toMatch(/reconcileOrderPaymentBeforeCancel/);
+    expect(src.match(/fence\.assertActive\(\)/g).length).toBeGreaterThanOrEqual(2);
+  });
+  test('reserve inserts idempotency row before counter (LOW 6)', () => {
+    const src = readSource('services/marketplaceStock.js');
+    const insertAt = src.indexOf("INSERT INTO marketplace_stock_reservations (order_id, product_id, quantity, status)\n       VALUES ($1, $2, $3, 'reserved')");
+    const counterAt = src.indexOf('SET reserved_quantity = COALESCE(reserved_quantity, 0) + $2');
+    expect(insertAt).toBeGreaterThan(-1);
+    expect(counterAt).toBeGreaterThan(insertAt);
   });
 });

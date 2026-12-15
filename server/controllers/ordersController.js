@@ -7,7 +7,7 @@ const { hasGlobalGrant } = require('../middleware/adminAuth');
 const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
 const { processMarketplaceRefund } = require('../services/marketplaceRefundService');
 const { withTransaction } = require('../utils/transaction');
-const { releaseStockForOrder, cancelOpenPaymentIntents } = require('../services/marketplaceStock');
+const { releaseStockForOrder, reconcileOrderPaymentBeforeCancel } = require('../services/marketplaceStock');
 const { resolveOpenOrderDelays } = require('../services/affiliateSupplierOrders');
 const {
   validateReturnLines,
@@ -151,6 +151,16 @@ async function cancelOrder(req, res, next) {
     }
 
     const currentOrder = order.rows[0];
+    if (currentOrder.status === 'pending') {
+      // Review fix (HIGH 1, D-2214): a pending order whose
+      // PaymentIntent already succeeded is a paid order. Reconcile
+      // with Stripe before cancelling anything; if the money moved,
+      // the order transitions to paid (stock committed) and this
+      // cancel becomes the paid-order refund below. If payment
+      // state cannot be verified, this throws and nothing cancels.
+      const reconciled = await reconcileOrderPaymentBeforeCancel(pool, stripe, orderId);
+      if (reconciled.paid) currentOrder.status = 'paid';
+    }
     if (currentOrder.status === 'paid') {
       if (!stripe) {
         throw new AppError('Refunds are temporarily unavailable. Please contact support.', 503, 'refund_unavailable');
@@ -175,11 +185,10 @@ async function cancelOrder(req, res, next) {
       return res.json({ success: true, data: refundResult.order });
     }
 
-    // Pending orders have not been paid and can be cancelled locally.
-    // MK-03: cancel the open PaymentIntent first so the order can
-    // never be paid after cancellation, and release the stock
-    // reservation (MK-02) in the same transaction as the status move.
-    await cancelOpenPaymentIntents(pool, stripe, orderId);
+    // Pending and unpaid at Stripe: the reconcile above cancelled
+    // the open PaymentIntent, so the order can never be paid after
+    // cancellation. Release the stock reservation (MK-02) in the
+    // same transaction as the status move.
     const updatedOrder = await withTransaction(pool, async (client) => {
       const result = await client.query(
         `UPDATE marketplace_orders

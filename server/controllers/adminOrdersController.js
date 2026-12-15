@@ -6,7 +6,7 @@ const { processMarketplaceRefund } = require('../services/marketplaceRefundServi
 const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
 const { sendNotification } = require('../services/notificationService');
 const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
-const { releaseStockForOrder, cancelOpenPaymentIntents } = require('../services/marketplaceStock');
+const { releaseStockForOrder, reconcileOrderPaymentBeforeCancel } = require('../services/marketplaceStock');
 
 // ADM-063: allowed marketplace order status transitions. Mirrors the
 // database guard in migration 603 (which remains as defense in depth), but
@@ -425,6 +425,24 @@ async function cancelOrder(req, res) {
       return sendValidationError(res, { orderId: 'Invalid order ID' });
     }
 
+    // Review fix (HIGH 1, D-2214): reconcile with Stripe BEFORE
+    // cancelling. A succeeded PaymentIntent means this is a paid
+    // order (transitioned to paid, stock committed) and must go
+    // through the refund action; an unverifiable payment state
+    // refuses the cancel instead of stranding the buyer's money.
+    const preCheck = await pool.query(
+      'SELECT status FROM marketplace_orders WHERE id = $1', [orderId]
+    );
+    if (!preCheck.rows.length) {
+      return sendError(res, 404, 'Order not found');
+    }
+    if (preCheck.rows[0].status === 'pending') {
+      const reconciled = await reconcileOrderPaymentBeforeCancel(pool, stripe, orderId);
+      if (reconciled.paid) {
+        return sendError(res, 409, 'Paid orders must use the refund action before cancellation', 'order_already_paid');
+      }
+    }
+
     const order = await withTransaction(pool, async (client) => {
       const orderResult = await client.query(
         'SELECT * FROM marketplace_orders WHERE id = $1',
@@ -467,11 +485,6 @@ async function cancelOrder(req, res) {
       return updateResult.rows[0];
     }, 'cancel_order');
 
-    // MK-03: cancel the open PaymentIntent so a cancelled order can
-    // never be paid afterwards. Local state already fails closed
-    // (confirm refuses non-pending orders) if Stripe rejects.
-    await cancelOpenPaymentIntents(pool, stripe, orderId);
-
     logger.info('Order cancelled', { orderId, reason });
 
     res.json({
@@ -484,6 +497,9 @@ async function cancelOrder(req, res) {
     });
   } catch (error) {
     logger.error('Error cancelling order', { error, orderId: req.params.orderId });
+    if (error.code === 'payment_reconciliation_required' || error.code === 'order_already_paid') {
+      return sendError(res, 409, error.message, error.code);
+    }
     sendError(res, 500, 'Failed to cancel order');
   }
 }

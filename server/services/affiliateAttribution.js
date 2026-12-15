@@ -11,13 +11,24 @@
 //      of the product's derived type is snapshotted per line.
 //   3. The buyer's signup referral attribution: the partner whose
 //      link brought the buyer to OxSteed, when that partner is not
-//      the buyer and their program is still active and payable.
+//      the buyer, their program is still active and payable, and
+//      the attribution is inside the stated window (D-2212: 90
+//      days from signup attribution; after that the partner who
+//      brought the buyer no longer earns on new purchases).
+// Review fix (MED 4, D-2212): every source is matched per line by
+// derived program type, like the cart-helper source always was. An
+// explicit link or signup program of the wrong type earns nothing
+// on that line instead of commissioning a program the batch would
+// never pay for that product.
 // No source means no attribution: the line snapshots NULL and no
 // commission is ever created for it. Buyer-attributed commissions
 // from before this change are legacy rebate history (see the
 // attribution_kind label), never payable as referrer commissions.
 
 const { PAYABLE_PROGRAM_TYPES } = require('./affiliateProgramReadiness');
+
+// D-2212 (flippable): signup attribution earns for 90 days.
+const SIGNUP_ATTRIBUTION_WINDOW_DAYS = 90;
 
 async function resolveExplicitLink(client, { buyerId, referralLinkCode }) {
   if (!referralLinkCode || typeof referralLinkCode !== 'string') return null;
@@ -48,7 +59,7 @@ async function resolveCartHelperPrograms(client, { buyerId, cartHelperId }) {
   );
   if (!rows.length) return null;
   return {
-    byType: new Map(rows.map((row) => [row.program_type, row])),
+    byType: new Map(rows.map((row) => [row.program_type, { ...row, referral_link_id: null }])),
     referralLinkId: null,
   };
 }
@@ -62,10 +73,11 @@ async function resolveSignupAttribution(client, { buyerId }) {
       WHERE a.referred_user_id = $1
         AND a.referrer_id <> $1
         AND a.status IN ('pending', 'confirmed')
+        AND a.created_at > NOW() - ($2 || ' days')::interval
         AND p.status = 'active'
       ORDER BY a.created_at DESC
       LIMIT 1`,
-    [buyerId]
+    [buyerId, String(SIGNUP_ATTRIBUTION_WINDOW_DAYS)]
   );
   const attribution = rows[0];
   if (!attribution) return null;
@@ -77,36 +89,30 @@ async function resolveSignupAttribution(client, { buyerId }) {
 /**
  * Resolve the referrer attribution for one checkout. Returns
  * { programForLine(programType), referralLinkId } where
- * programForLine returns { program_id, referrer_id } or null.
- * An explicit link or signup attribution names one program for the
- * whole order; the cart-builder source is matched per derived type.
+ * programForLine returns { program_id, referrer_id,
+ * referral_link_id } or null. Per line, in priority order: an
+ * explicit link whose program type matches the line, then the
+ * cart builder's program of that type, then a signup attribution
+ * whose program type matches and is inside its window.
  */
 async function resolveCheckoutAttribution(client, { buyerId, cartHelperId, referralLinkCode }) {
   const explicit = await resolveExplicitLink(client, { buyerId, referralLinkCode });
-  if (explicit) {
-    return {
-      programForLine: () => explicit,
-      referralLinkId: explicit.referral_link_id,
-      source: 'referral_link',
-    };
-  }
   const cartHelper = await resolveCartHelperPrograms(client, { buyerId, cartHelperId });
-  if (cartHelper) {
-    return {
-      programForLine: (programType) => cartHelper.byType.get(programType) || null,
-      referralLinkId: null,
-      source: 'cart_helper',
-    };
-  }
   const signup = await resolveSignupAttribution(client, { buyerId });
-  if (signup) {
-    return {
-      programForLine: () => signup,
-      referralLinkId: signup.referral_link_id,
-      source: 'signup_attribution',
-    };
-  }
-  return { programForLine: () => null, referralLinkId: null, source: null };
+  const typed = (program, programType) => (
+    program && program.program_type === programType ? program : null
+  );
+  return {
+    programForLine: (programType) => (
+      typed(explicit, programType)
+      || (cartHelper ? cartHelper.byType.get(programType) || null : null)
+      || typed(signup, programType)
+    ),
+    referralLinkId: explicit
+      ? explicit.referral_link_id
+      : (signup ? signup.referral_link_id : null),
+    source: explicit ? 'referral_link' : (cartHelper ? 'cart_helper' : (signup ? 'signup_attribution' : null)),
+  };
 }
 
-module.exports = { resolveCheckoutAttribution };
+module.exports = { resolveCheckoutAttribution, SIGNUP_ATTRIBUTION_WINDOW_DAYS };

@@ -392,7 +392,7 @@ async function createPaymentIntent(req, res) {
           [orderId, item.product_id, item.quantity, item.unit_price_cents, item.total_price_cents,
            referrerId, program ? program.program_id : null,
            program ? 'referrer' : null,
-           program ? attribution.referralLinkId : null]
+           program ? (program.referral_link_id ?? attribution.referralLinkId ?? null) : null]
         );
       }
 

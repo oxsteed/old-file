@@ -35,8 +35,8 @@ test('cancels an orphaned marketplace intent and order when transaction recordin
       .mockResolvedValueOnce({ rows: [{ id: 77, cart_id: 'cart-1', status: 'pending' }] }) // order
       .mockResolvedValueOnce({ rows: [] }) // signup attribution lookup (AFF-01)
       .mockResolvedValueOnce({ rows: [] }) // order item
+      .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock reservation row first (LOW 6)
       .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // stock reserve update (MK-02)
-      .mockResolvedValueOnce({ rows: [] }) // stock reservation row
       .mockRejectedValueOnce(new Error('transaction insert unavailable'))
       .mockResolvedValueOnce({ rows: [] }); // cancel local order
     stripeMock.paymentIntents.create.mockResolvedValueOnce({ id: 'pi-market-1', client_secret: 'secret', status: 'requires_payment_method' });
@@ -75,8 +75,8 @@ test('fails closed and cancels the order when Stripe omits the client secret', a
       .mockResolvedValueOnce({ rows: [{ id: 78, cart_id: 'cart-1', status: 'pending' }] }) // order
       .mockResolvedValueOnce({ rows: [] }) // signup attribution lookup (AFF-01)
       .mockResolvedValueOnce({ rows: [] }) // order item
+      .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock reservation row first (LOW 6)
       .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // stock reserve update (MK-02)
-      .mockResolvedValueOnce({ rows: [] }) // stock reservation row
       .mockResolvedValueOnce({ rows: [] }); // cancel local order
     stripeMock.paymentIntents.create.mockResolvedValueOnce({ id: 'pi-market-missing-secret', client_secret: null });
 
@@ -148,9 +148,10 @@ test('snapshots the cart-helper referrer program onto the order line at checkout
     .mockResolvedValueOnce({ rows: [] }) // reusable pending order
     .mockResolvedValueOnce({ rows: [{ id: 80, cart_id: 'cart-1', status: 'pending' }] }) // order
     .mockResolvedValueOnce({ rows: [{ program_id: 55, referrer_id: 'helper-1', program_type: 'home_depot' }] }) // cart-helper programs
+    .mockResolvedValueOnce({ rows: [] }) // signup attribution lookup
     .mockResolvedValueOnce({ rows: [] }) // order item
+    .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock reservation row first (LOW 6)
     .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // stock reserve update (MK-02)
-    .mockResolvedValueOnce({ rows: [] }) // stock reservation row
     .mockResolvedValueOnce({ rows: [] }); // transaction record
   stripeMock.paymentIntents.create.mockResolvedValueOnce({ id: 'pi-snap-1', client_secret: 'secret', status: 'requires_payment_method' });
 
@@ -182,8 +183,8 @@ test('snapshots NULL when no referrer attribution exists', async () => {
     .mockResolvedValueOnce({ rows: [{ id: 81, cart_id: 'cart-1', status: 'pending' }] }) // order
     .mockResolvedValueOnce({ rows: [] }) // signup attribution: none
     .mockResolvedValueOnce({ rows: [] }) // order item
+    .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock reservation row first (LOW 6)
     .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // stock reserve update (MK-02)
-    .mockResolvedValueOnce({ rows: [] }) // stock reservation row
     .mockResolvedValueOnce({ rows: [] }); // transaction record
   stripeMock.paymentIntents.create.mockResolvedValueOnce({ id: 'pi-snap-2', client_secret: 'secret', status: 'requires_payment_method' });
 

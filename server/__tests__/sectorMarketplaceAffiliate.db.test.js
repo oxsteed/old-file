@@ -27,6 +27,8 @@ const {
   commitStockForOrder,
   releaseStockForOrder,
   cancelOpenPaymentIntents,
+  reconcileOrderPaymentBeforeCancel,
+  restockStockForOrder,
   OutOfStockError,
 } = require('../services/marketplaceStock');
 const { resolveCheckoutAttribution } = require('../services/affiliateAttribution');
@@ -81,14 +83,14 @@ dbDescribe('sector marketplace and affiliate against the real database', () => {
     return rows[0].id;
   }
 
-  async function makeProgram(helperId) {
+  async function makeProgram(helperId, programType = 'custom') {
     const { rows } = await pool.query(
       `INSERT INTO affiliate_programs(helper_id, program_type, commission_rate, status)
-       VALUES ($1, 'custom', 5, 'active')
+       VALUES ($1, $2, 5, 'active')
        ON CONFLICT (helper_id, program_type)
        DO UPDATE SET status = 'active', commission_rate = 5
        RETURNING id`,
-      [helperId]
+      [helperId, programType]
     );
     return rows[0].id;
   }
@@ -174,7 +176,8 @@ dbDescribe('sector marketplace and affiliate against the real database', () => {
       [orderId, `pi_sector_${tag}`]
     );
     const cancel = jest.fn().mockResolvedValue({ id: `pi_sector_${tag}`, status: 'canceled' });
-    const result = await cancelOpenPaymentIntents(pool, { paymentIntents: { cancel } }, orderId);
+    const retrieve = jest.fn().mockResolvedValue({ id: `pi_sector_${tag}`, status: 'requires_payment_method', amount: 1000, currency: 'usd', metadata: { orderId: String(orderId) } });
+    const result = await cancelOpenPaymentIntents(pool, { paymentIntents: { cancel, retrieve } }, orderId);
     expect(result.cancelled).toBe(1);
     expect(cancel).toHaveBeenCalledWith(`pi_sector_${tag}`);
     const { rows } = await pool.query(
@@ -309,4 +312,201 @@ dbDescribe('sector marketplace and affiliate against the real database', () => {
     expect(recorded).toBeTruthy();
     expect(recorded.referrer_id).toBe(referrer);
   });
+  test('HIGH 1 succeeded intent + pending order + cancel reconciles to paid, stock committed', async () => {
+    const buyer = await makeUser('high1-cancel');
+    const productId = await makeProduct('high1', { quantityAvailable: 1 });
+    const orderId = await makeOrder(buyer, 'pending');
+    await withTransaction(pool, (client) => reserveStockForOrder(client, orderId, [
+      { product_id: productId, quantity: 1 },
+    ]));
+    const piId = `pi_high1_${tag}`;
+    await pool.query(
+      `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, currency, status, client_secret)
+       VALUES ($1, $2, 1000, 'usd', 'requires_payment_method', 'secret')`,
+      [orderId, piId]
+    );
+    const stripe = {
+      paymentIntents: {
+        retrieve: jest.fn().mockResolvedValue({
+          id: piId, status: 'succeeded', amount_received: 1000, currency: 'usd',
+          metadata: { orderId: String(orderId) },
+        }),
+        cancel: jest.fn().mockRejectedValue(new Error('already succeeded')),
+      },
+    };
+    const result = await reconcileOrderPaymentBeforeCancel(pool, stripe, orderId);
+    expect(result.paid).toBe(true);
+    expect(stripe.paymentIntents.cancel).not.toHaveBeenCalled();
+    const { rows: orders } = await pool.query(
+      'SELECT status FROM marketplace_orders WHERE id = $1', [orderId]
+    );
+    expect(orders[0].status).toBe('paid');
+    const { rows: txs } = await pool.query(
+      'SELECT status FROM marketplace_transactions WHERE order_id = $1', [orderId]
+    );
+    expect(txs[0].status).toBe('succeeded');
+    const { rows: products } = await pool.query(
+      'SELECT quantity_available, reserved_quantity, quantity_sold FROM marketplace_products WHERE id = $1',
+      [productId]
+    );
+    expect(products[0]).toMatchObject({ quantity_available: 0, reserved_quantity: 0, quantity_sold: 1 });
+  });
+
+  test('HIGH 1 succeeded intent + stale pending order + expiry leaves it paid', async () => {
+    const buyer = await makeUser('high1-expiry');
+    const productId = await makeProduct('high1exp', { quantityAvailable: 1 });
+    const orderId = await makeOrder(buyer, 'pending');
+    await pool.query(
+      "UPDATE marketplace_orders SET created_at = NOW() - INTERVAL '3 hours' WHERE id = $1",
+      [orderId]
+    );
+    await withTransaction(pool, (client) => reserveStockForOrder(client, orderId, [
+      { product_id: productId, quantity: 1 },
+    ]));
+    const piId = `pi_high1exp_${tag}`;
+    await pool.query(
+      `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, currency, status, client_secret)
+       VALUES ($1, $2, 1000, 'usd', 'requires_payment_method', 'secret')`,
+      [orderId, piId]
+    );
+    const { runMarketplacePendingOrderExpiry } = require('../jobs/marketplacePendingOrderExpiry');
+    const stripe = {
+      paymentIntents: {
+        retrieve: jest.fn().mockImplementation(async (id) => (id === piId
+          ? { id, status: 'succeeded', amount_received: 1000, currency: 'usd', metadata: { orderId: String(orderId) } }
+          : { id, status: 'canceled', amount: 0, currency: 'usd', metadata: {} })),
+        cancel: jest.fn().mockResolvedValue({ status: 'canceled' }),
+      },
+    };
+    const result = await runMarketplacePendingOrderExpiry({ stripe });
+    expect(result.paid).toBeGreaterThanOrEqual(1);
+    const { rows } = await pool.query(
+      'SELECT status FROM marketplace_orders WHERE id = $1', [orderId]
+    );
+    expect(rows[0].status).toBe('paid');
+    const { rows: products } = await pool.query(
+      'SELECT quantity_available, reserved_quantity, quantity_sold FROM marketplace_products WHERE id = $1',
+      [productId]
+    );
+    expect(products[0]).toMatchObject({ quantity_available: 0, reserved_quantity: 0, quantity_sold: 1 });
+  });
+
+  test('MED 2 restock returns committed units once; LOW 6 reserve retry does not double-count', async () => {
+    const buyer = await makeUser('med2');
+    const productId = await makeProduct('med2', { quantityAvailable: 2 });
+    const orderId = await makeOrder(buyer, 'pending');
+    await withTransaction(pool, (client) => reserveStockForOrder(client, orderId, [
+      { product_id: productId, quantity: 2 },
+    ]));
+    // Retry: same reservation, counter must not move again.
+    await withTransaction(pool, (client) => reserveStockForOrder(client, orderId, [
+      { product_id: productId, quantity: 2 },
+    ]));
+    let { rows } = await pool.query(
+      'SELECT quantity_available, reserved_quantity FROM marketplace_products WHERE id = $1',
+      [productId]
+    );
+    expect(rows[0]).toMatchObject({ quantity_available: 2, reserved_quantity: 2 });
+
+    await withTransaction(pool, (client) => commitStockForOrder(client, orderId));
+    await withTransaction(pool, (client) => restockStockForOrder(client, orderId));
+    await withTransaction(pool, (client) => restockStockForOrder(client, orderId));
+    ({ rows } = await pool.query(
+      'SELECT quantity_available, reserved_quantity, quantity_sold FROM marketplace_products WHERE id = $1',
+      [productId]
+    ));
+    expect(rows[0]).toMatchObject({ quantity_available: 2, reserved_quantity: 0, quantity_sold: 0 });
+  });
+
+  test('MED 4/5 explicit link type-matched; signup attribution expires after window', async () => {
+    const buyer = await makeUser('med45-buyer');
+    const referrer = await makeUser('med45-referrer');
+    const hdProgram = await makeProgram(referrer, 'home_depot');
+    const code = crypto.randomBytes(9).toString('hex').slice(0, 12);
+    await pool.query(
+      `INSERT INTO affiliate_referral_links(affiliate_program_id, owner_id, code, label, status)
+       VALUES ($1, $2, $3, 'sector', 'active')`,
+      [hdProgram, referrer, code]
+    );
+    const viaLink = await withTransaction(pool, (client) => resolveCheckoutAttribution(client, {
+      buyerId: buyer, cartHelperId: null, referralLinkCode: code,
+    }));
+    expect(viaLink.programForLine('custom')).toBeNull();
+    expect(viaLink.programForLine('home_depot')).toMatchObject({ program_id: hdProgram });
+
+    // Signup attribution older than the 90 day window earns nothing.
+    const { rows: linkRows } = await pool.query(
+      'SELECT id FROM affiliate_referral_links WHERE code = $1', [code]
+    );
+    await pool.query(
+      `INSERT INTO affiliate_referral_attributions
+         (referral_link_id, affiliate_program_id, referrer_id, referred_user_id, status, created_at)
+       VALUES ($1, $2, $3, $4, 'confirmed', NOW() - INTERVAL '91 days')`,
+      [linkRows[0].id, hdProgram, referrer, buyer]
+    );
+    const expired = await withTransaction(pool, (client) => resolveCheckoutAttribution(client, {
+      buyerId: buyer, cartHelperId: null, referralLinkCode: null,
+    }));
+    expect(expired.programForLine('home_depot')).toBeNull();
+
+    await pool.query(
+      `UPDATE affiliate_referral_attributions SET created_at = NOW() - INTERVAL '89 days'
+        WHERE referred_user_id = $1`,
+      [buyer]
+    );
+    const fresh = await withTransaction(pool, (client) => resolveCheckoutAttribution(client, {
+      buyerId: buyer, cartHelperId: null, referralLinkCode: null,
+    }));
+    expect(fresh.programForLine('custom')).toBeNull();
+    expect(fresh.programForLine('home_depot')).toMatchObject({ program_id: hdProgram });
+  });
+
+  test('MED 3 mirror sync does not reopen held or sold units', async () => {
+    const owner = await makeUser('med3-owner');
+    const buyer = await makeUser('med3-buyer');
+    const { rows: biz } = await pool.query(
+      'INSERT INTO businesses(user_id, business_name) VALUES ($1, $2) RETURNING id',
+      [owner, `Sector mirror ${tag}`]
+    );
+    const { rows: bp } = await pool.query(
+      `INSERT INTO business_products(business_id, name, sku, price_cents, is_active)
+       VALUES ($1, 'Mirror product', $2, 1000, true) RETURNING id`,
+      [biz[0].id, `sku-${tag}`]
+    );
+    const { rows: variant } = await pool.query(
+      `INSERT INTO business_product_variants(product_id, variant_name, sku)
+       VALUES ($1, 'Default', $2) RETURNING id`,
+      [bp[0].id, `vsku-${tag}`]
+    );
+    await pool.query(
+      `INSERT INTO business_product_inventory(variant_id, stock_quantity, reserved_quantity)
+       VALUES ($1, 5, 0)`,
+      [variant[0].id]
+    );
+    const productId = await makeProduct('med3', { quantityAvailable: 5 });
+    await pool.query(
+      "UPDATE marketplace_products SET business_product_id = $1, source = 'business' WHERE id = $2",
+      [bp[0].id, productId]
+    );
+    // Sell 2 (committed), hold 2 more (reserved): free is 1.
+    const soldOrder = await makeOrder(buyer, 'pending');
+    await withTransaction(pool, (client) => reserveStockForOrder(client, soldOrder, [
+      { product_id: productId, quantity: 2 },
+    ]));
+    await withTransaction(pool, (client) => commitStockForOrder(client, soldOrder));
+    const heldOrder = await makeOrder(buyer, 'pending');
+    await withTransaction(pool, (client) => reserveStockForOrder(client, heldOrder, [
+      { product_id: productId, quantity: 2 },
+    ]));
+    const { syncStock } = require('../services/businessProductMarketplaceSync');
+    await syncStock(bp[0].id);
+    const { rows } = await pool.query(
+      'SELECT quantity_available, reserved_quantity FROM marketplace_products WHERE id = $1',
+      [productId]
+    );
+    // Business stock still says 5; mirror must stay 3 gross, 2 held, 1 free.
+    expect(rows[0]).toMatchObject({ quantity_available: 3, reserved_quantity: 2 });
+    await pool.query('DELETE FROM businesses WHERE id = $1', [biz[0].id]).catch(() => {});
+  });
+
 });
