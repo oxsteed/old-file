@@ -770,6 +770,16 @@ exports.deletePortfolioItem = async (req, res) => {
 // audit finding 8): the paying-client grant predicate is copied from
 // the single-profile path, so a grant-revoked consultant is never
 // listed here linking to a profile that 404s.
+// 2026-12-16 consultant slice (D-2286): the directory is a publish
+// surface, so it also carries the eligibility ban/suspension
+// predicate (copied from consultantEligibility.js) and the readiness
+// and capacity gates: a banned or suspended consultant, one not
+// accepting referrals, one whose profile is not engagement-ready
+// (computeReadiness: headline, bio, specialties, coverage, languages,
+// availability, pricing, approval), or one already at their active
+// referral limit is not listed as bookable. The direct profile stays
+// reachable for a not-ready or not-accepting consultant and shows
+// that state honestly; banned and suspended profiles 404 there too.
 exports.listPublicConsultants = async (req, res) => {
   try {
     const limit = Math.min(Math.max(parseInt(req.query?.limit, 10) || 50, 1), 100);
@@ -796,6 +806,28 @@ exports.listPublicConsultants = async (req, res) => {
          AND p.is_active = TRUE
          AND u.is_active = TRUE
          AND u.deleted_at IS NULL
+         AND NOT COALESCE(u.is_banned, FALSE)
+         AND (NOT COALESCE(u.is_suspended, FALSE) OR u.suspended_until <= NOW())
+         AND COALESCE(p.accepts_new_referrals, TRUE) = TRUE
+         AND COALESCE(TRIM(p.headline), '') <> ''
+         AND COALESCE(TRIM(p.bio), '') <> ''
+         AND COALESCE(cardinality(p.specialties), 0) > 0
+         AND (COALESCE(cardinality(p.coverage_countries), 0) > 0
+              OR COALESCE(cardinality(p.coverage_regions), 0) > 0)
+         AND COALESCE(cardinality(p.languages), 0) > 0
+         AND COALESCE(p.minimum_package_price_cents, 0) > 0
+         AND EXISTS (
+           SELECT 1 FROM consultant_availability ca
+           WHERE ca.consultant_id = p.user_id AND ca.is_active = TRUE
+         )
+         AND (
+           COALESCE(p.active_referral_limit, 12) < 0
+           OR (
+             SELECT COUNT(*) FROM consulting_requests cr
+             WHERE cr.consultant_assigned_id = p.user_id
+               AND cr.consultant_assignment_status NOT IN ('unassigned', 'lost', 'completed', 'declined')
+           ) < p.active_referral_limit
+         )
          AND EXISTS (
            SELECT 1 FROM access_grants ag
            WHERE ag.user_id = p.user_id
@@ -860,6 +892,8 @@ exports.getPublicConsultantProfile = async (req, res) => {
          AND p.is_active = TRUE
          AND u.is_active = TRUE
          AND u.deleted_at IS NULL
+         AND NOT COALESCE(u.is_banned, FALSE)
+         AND (NOT COALESCE(u.is_suspended, FALSE) OR u.suspended_until <= NOW())
          AND EXISTS (
            SELECT 1 FROM access_grants ag
            WHERE ag.user_id = p.user_id

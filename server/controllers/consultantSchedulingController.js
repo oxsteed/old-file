@@ -28,7 +28,9 @@ const {
 
 // G10-17 (Dec 6 slice A, D-1400): the unauthenticated slot endpoints must
 // not leak availability for a consultant who was never approved or whose
-// profile is not approved/active. The contractor profile is a required,
+// profile is not approved/active. 2026-12-16 consultant slice: the
+// eligibility ban/suspension predicate is copied here too, so a banned
+// or suspended consultant exposes no slots (D-2286). The contractor profile is a required,
 // unconditional gate alongside the user flags; the paying-client grant
 // stays enforce-conditional, preserving the off-mode behaviour the 517
 // tests pin (profile + default_mode, no grant).
@@ -41,6 +43,8 @@ async function publicConsultantExists(consultantId) {
         ${enforce ? '' : "AND u.default_mode = 'consultant'"}
         AND u.deleted_at IS NULL
         AND u.is_active = TRUE
+        AND NOT COALESCE(u.is_banned, FALSE)
+        AND (NOT COALESCE(u.is_suspended, FALSE) OR u.suspended_until <= NOW())
         AND u.email_verified = TRUE
         AND u.onboarding_completed = TRUE
         AND EXISTS (
