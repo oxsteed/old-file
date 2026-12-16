@@ -40,6 +40,12 @@ async function releaseDueCreditPayments(limit = 50) {
         await creditRail.capturePayment(client, { job: jobRows[0], actorUserId: null });
         released += 1;
       }, 'credit_auto_release');
+      // Cashback earn + helper payout boost land at capture
+      // (D-2223/D-2225), best-effort after the capture commits;
+      // the cashback sweep backfills a failure here.
+      await require('../jobCashbackService').earnForJob(id).catch((error) => {
+        logger.warn('credit_rail.auto_release_cashback_failed', { jobId: id, error: error.message });
+      });
     } catch (error) {
       logger.error('credit_rail.auto_release_failed', { jobId: id, error: error.message });
     }

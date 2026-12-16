@@ -49512,6 +49512,10 @@
     "panelTitle": "Paiement",
     "chooseRail": "Choisissez comment payer",
     "amountLine": "Prix : {{amount}} ({{currency}})",
+    "cashbackPreview": "Gagnez {{amount}} en Crédit Bonus lorsque ce travail sera terminé et payé.",
+    "cashbackReceiptTitle": "Crédit Bonus",
+    "cashbackPending": "{{amount}} en Crédit Bonus est en attente et deviendra utilisable le {{date}}.",
+    "cashbackVested": "{{amount}} en Crédit Bonus de ce travail est prêt à être dépensé.",
     "rails": {
       "stripe": {
         "title": "Carte (protégé)",

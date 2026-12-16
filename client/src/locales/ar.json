@@ -49630,6 +49630,10 @@
     "panelTitle": "الدفع",
     "chooseRail": "اختر طريقة الدفع",
     "amountLine": "السعر: {{amount}} ({{currency}})",
+    "cashbackPreview": "اكسب {{amount}} من رصيد المكافآت عند اكتمال هذه المهمة ودفعها.",
+    "cashbackReceiptTitle": "رصيد المكافآت",
+    "cashbackPending": "{{amount}} من رصيد المكافآت قيد الانتظار وسيصبح قابلاً للإنفاق في {{date}}.",
+    "cashbackVested": "{{amount}} من رصيد المكافآت من هذه المهمة جاهز للإنفاق.",
     "rails": {
       "stripe": {
         "title": "بطاقة (محمي)",

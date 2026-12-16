@@ -2194,6 +2194,16 @@ async function afterJobCompleted(result, actorId) {
     logger.warn('Failed to complete linked bookings on job completion', { error: err.message });
   }
 
+  // Credit cashback (D-2223): payer earns on the captured rail;
+  // a Credit hold still inside its review window earns at
+  // auto-release, and the cashback sweep backfills either path.
+  // Best-effort: an earn failure never breaks completion.
+  try {
+    await require('../services/jobCashbackService').earnForJob(result.id);
+  } catch (cashbackErr) {
+    logger.warn('Failed to earn job cashback (non-fatal)', { jobId: result.id, error: cashbackErr.message });
+  }
+
   // Phase 5 — Credit Everywhere: release the Credit escrow collateral hold
   // (non-blocking; the hold is collateral, not the payment).
   try {

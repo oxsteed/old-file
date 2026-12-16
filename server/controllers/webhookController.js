@@ -1925,7 +1925,18 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         // the retries themselves keep failing.
         if (event.type === 'charge.dispute.closed' && dispute?.status === 'lost') {
           try {
-            await recordLostDisputeFinancials(dispute, event.account);
+            const lost = await recordLostDisputeFinancials(dispute, event.account);
+            // Credit cashback clawback (D-2226): a lost chargeback
+            // claws the job bonus back by the disputed fraction.
+            // Best-effort; the cashback sweep reconciles from the
+            // payments row if this is missed.
+            if (lost?.payment?.job_id) {
+              await require('../services/jobCashbackService')
+                .reconcileJobRefund(lost.payment.job_id)
+                .catch((clawErr) => logger.warn('[Stripe] job cashback chargeback clawback failed', {
+                  jobId: lost.payment.job_id, error: clawErr.message,
+                }));
+            }
           } catch (err) {
             logger.error('[Stripe] Failed to record lost-dispute financials', {
               disputeId: dispute?.id,

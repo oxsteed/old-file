@@ -12,6 +12,9 @@ const DEFAULTS = {
   verticals: { jobs: true, food: true, retail: true, other: true },
   payout_boost_bps: 200, payout_boost_monthly_cap_minor: null,
   velocity_daily_cap_minor: null, expiry_months: 12,
+  // Jobs bonus stays pending through the dispute/review window
+  // (72h helper-completion confirm / Credit auto-release), D-2224.
+  vest_delay_days_jobs: 3,
   expiry_warning_days: [60, 30, 7],
   loyalty_tiers: [
     { name: 'base', min_trailing_minor: 0, headline_bps: 500 },
@@ -72,6 +75,7 @@ async function getConfig(client = pool) {
 const CONFIG_RANGES = {
   headline_rate_bps: [0, 10000], commission_cap_fraction_bps: [0, 10000],
   payout_boost_bps: [0, 10000], expiry_months: [1, 120],
+  vest_delay_days_jobs: [0, 90],
   station_wholesale_discount_bps: [0, 5000], station_haiti_launch_discount_bps: [0, 5000],
   station_cashout_max_spread_bps: [0, 1000], instant_withdrawal_margin_bps: [0, 10000],
   station_pin_web_daily_cap_minor: [0, 100000000], station_aml_daily_cap_minor: [0, 1000000000],
@@ -299,6 +303,14 @@ async function earn(input) {
       return outcome;
     };
     if (!cfg.enabled || cfg.verticals[input.vertical || 'other'] === false) return zero('disabled');
+    // Caller-declared ineligibility that is not a rate outcome (for
+    // example a cash/offline job, D-2223): recorded durably with its
+    // honest reason instead of a misleading below_minor_unit, and no
+    // merchant boost issues on an ineligible transaction.
+    if (input.zeroReason) {
+      if (!['cash_paid'].includes(input.zeroReason)) fail('zeroReason is not recognized', 'bonus_earn_invalid');
+      return zero(input.zeroReason);
+    }
     if (input.relatedParty) return zero('related_party');
     const tier = tierFor(await trailingSpend(client, input.userId, cur), cfg.loyalty_tiers);
     const headline = cfg.headline_rate_bps + Math.max(0, tier.headline_bps - (cfg.loyalty_tiers[0]?.headline_bps || 0));

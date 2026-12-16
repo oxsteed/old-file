@@ -332,6 +332,10 @@ class BackgroundWorkers {
         await bonusNotify.notifyVest(vested.lots);
         const expiry = await cashback.expirySweep();
         await bonusNotify.notifyExpiryWarnings(expiry.warnings);
+        // Jobs vertical reconciliation (D-2223/D-2226): earn for
+        // captured completions whose hook never ran, claw back
+        // refunds/chargebacks whose hook was missed. Idempotent.
+        await require('../services/jobCashbackService').sweepJobCashback();
         await require('../services/creditStationsService').expireReservations();
       }, { ttlSeconds: 600 });
       this.scheduleFencedCron('25 * * * * *', 'support-sla-monitor', () =>

@@ -31,7 +31,7 @@ import { useJobDetailBids } from '../hooks/useJobDetailBids';
 import { buildJobTimeline, buildJobWarranty, jobDetailView, jobList, jobMediaType, matchingHelpersPath, samePartyId } from '../utils/jobDetailModel';
 import { bidNeedingReconfirm, canEditJob } from '../utils/jobEditModel';
 import PaymentReauthorizationBanner from '../components/PaymentReauthorizationBanner';
-import JobPaymentLayersPanel from '../components/paymentLayers/JobPaymentLayersPanel';
+import JobPaymentLayersPanel, { JobCashbackReceipt } from '../components/paymentLayers/JobPaymentLayersPanel';
 import JobQuoteWorkspace from '../components/JobQuoteWorkspace';
 import JobSuitabilityPreview from '../components/JobSuitabilityPreview';
 import JobPortfolioConsent from '../components/JobPortfolioConsent';
@@ -1128,6 +1128,7 @@ function JobDetailContent() {
           {isOwner && job.assigned_helper_id && ['completed', 'closed'].includes(job.status) && <JobSkillEndorsements jobId={id} />}
           {(isOwner || (user && String(job.assigned_helper_id) === String(user.id))) && <PaymentReauthorizationBanner jobId={id} job={job} onResolved={() => fetchJob(id)} />}
           <JobPaymentLayersPanel job={job} isOwner={isOwner} isAssignedHelper={isAssignedHelper} onChanged={() => fetchJob(id)} />
+          {isOwner && ['completed', 'closed'].includes(job.status) && <JobCashbackReceipt job={job} />}
           {ownBidToReconfirm && <section className="jdp-card jdp-reconfirm" role="status" aria-labelledby={`${fieldId}-reconfirm`}>
             <h2 id={`${fieldId}-reconfirm`} className="jdp-section-title">{t('jobEdit.reconfirmTitle')}</h2>
             <p>{t('jobEdit.reconfirmHelp')}</p>

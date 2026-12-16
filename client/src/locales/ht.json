@@ -49512,6 +49512,10 @@
     "panelTitle": "Peman",
     "chooseRail": "Chwazi kijan pou peye",
     "amountLine": "Pri: {{amount}} ({{currency}})",
+    "cashbackPreview": "Genyen {{amount}} nan Kredi Bonis lè travay sa a fini epi yo peye l.",
+    "cashbackReceiptTitle": "Kredi Bonis",
+    "cashbackPending": "{{amount}} nan Kredi Bonis an atant epi w ap ka depanse l {{date}}.",
+    "cashbackVested": "{{amount}} nan Kredi Bonis travay sa a pare pou w depanse.",
     "rails": {
       "stripe": {
         "title": "Kat (pwoteje)",

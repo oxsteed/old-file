@@ -49512,6 +49512,10 @@
     "panelTitle": "Pago",
     "chooseRail": "Elige cómo pagar",
     "amountLine": "Precio: {{amount}} ({{currency}})",
+    "cashbackPreview": "Gana {{amount}} en Crédito de Bonificación cuando este trabajo se complete y se pague.",
+    "cashbackReceiptTitle": "Crédito de Bonificación",
+    "cashbackPending": "{{amount}} en Crédito de Bonificación está pendiente y se podrá gastar el {{date}}.",
+    "cashbackVested": "{{amount}} en Crédito de Bonificación de este trabajo está listo para gastar.",
     "rails": {
       "stripe": {
         "title": "Tarjeta (protegido)",

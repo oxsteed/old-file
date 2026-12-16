@@ -81,6 +81,21 @@ export default function PaymentRailChooser({ bid, options, helperPolicies, onCha
                 {!r.available && r.reason && (
                   <span className="block text-xs mt-1 text-red-700 dark:text-red-300">{t(`paymentRail.reasons.${r.reason}`, { defaultValue: t('paymentRail.unavailable') })}</span>
                 )}
+                {selected && r.available && (() => {
+                  // Cashback preview from the server fee math; credit
+                  // collateral settles on the card rail, so it shows
+                  // the card preview. Absent or zero hides the line.
+                  const previewRail = r.rail === 'credit' && r.mode === 'collateral' ? 'stripe' : r.rail;
+                  const preview = options?.cashback_preview?.rails?.[previewRail];
+                  if (!preview || !(preview.bonus_minor > 0)) return null;
+                  return (
+                    <span className="block text-xs mt-1">
+                      {t('paymentRail.cashbackPreview', {
+                        amount: formatMoney(preview.bonus_minor, options.cashback_preview.currency_code || currency, i18n.language),
+                      })}
+                    </span>
+                  );
+                })()}
               </span>
             </label>
 
