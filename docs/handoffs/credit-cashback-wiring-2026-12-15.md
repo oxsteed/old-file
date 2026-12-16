@@ -364,3 +364,47 @@ than inline Terminal cancel/POS refund, blocked offline money
 in reconciliation without automatic refund; split/merge refuse
 failed Stripe intents too; switch post-commit release outside
 job lock covered by pending marker and gate. Earlier parks stand.
+
+## Fix round 8 (head ffe39e45e re-review)
+
+Quality and long-term stability over speed. Money fails closed.
+F1 food: shared payable gate now derives restore-pending from
+allocations (failed payment full tender, refund cumulative
+fraction, gross from max of counter and POS gross-equivalent);
+POS collect (manual all tenders, Terminal create/replay/capture,
+offline permit) and session mint refuse 409
+bonus_restore_pending while pending, refunds stay open,
+collection resumes at recomputed balance after restore lands.
+Webhook and status-sync failed flips re-check POS activity
+inside the UPDATE so fail-plus-restore is atomic against
+counter settlement. Offline lease flags restore-pending.
+Tests creditWiringFix8A 9 interleavings both orders.
+J1 jobs: bonus bind takes the spend/restore reference lock
+(job row, then reference, then allocation rows) before reading
+net, held to caller commit; excess-cap restore runs inside the
+bind transaction; capture top-up binds and stamps on the caller
+client, fixing a pool stamp hang under the completion payment
+lock. J2: settle and capture re-read the payment FOR UPDATE
+and refuse 409 payment_hold_refunded for refunded status or
+amount, released hold, retire/handback/no-show markers,
+pending or succeeded refund attempts, and Stripe charge
+amount_refunded (webhook lag); legitimate replay returns prior
+result, settle stamps its marker, final update rowCount must
+be 1; refund paths take the payment lock; completion locks job
+before payment. Tests creditWiringFix8B 6 unit + 8 DB
+interleavings (bind vs restore and refund vs settle both
+orders, lock blocking proven). D-2255: collect refuses beside
+pending restore rather than gross-collecting (sweep withholds
+restore beside settled POS money, gross collection would strand
+the bonus share); captured hold without settle proof and
+settle retry beside its own landed over-hold refund refuse for
+reconciliation.
+
+Parked honestly: Terminal capture check-then-act across the
+Stripe call without the order lock (under-collects, never
+double-pays; lock-across-network needs its own design);
+POS-settled pay_now double-subtract in availableCents
+(fail-closed, pre-existing fix7 math); bindExistingJobBonus
+unlocked net read safe by spend-replay cap; reverseJobBonusTopUp
+cumulative under per-job lock; creditRail captured replay
+ergonomics. Earlier parks stand.
