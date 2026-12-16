@@ -140,21 +140,6 @@ async function getCheckoutSession(req, res) {
       : 0;
     const total = subtotal + tax + shipping;
 
-    // Cashback preview (D-2227/D-2229): platform bonus is zero
-    // while no commission is charged; a single-seller merchant
-    // boost may preview. Best-effort, absent/zero hides in UI.
-    let cashbackPreview = null;
-    try {
-      cashbackPreview = await require('../services/retailCashbackService').previewForCheckout({
-        userId,
-        sellerBusinessIds: items.rows.map((i) => i.source_business_id),
-        subtotalCents: subtotal,
-        currencyCode: 'USD',
-      });
-    } catch (previewErr) {
-      logger.warn('[checkout] cashback session preview failed', { error: previewErr.message });
-    }
-
     // Bonus tender quote (slice D): default-on applied amount for
     // the estimated total; the intent re-quotes authoritatively.
     let bonusTender = null;
@@ -171,6 +156,22 @@ async function getCheckoutSession(req, res) {
       }
     } catch (quoteErr) {
       logger.warn('[checkout] bonus tender quote failed', { error: quoteErr.message });
+    }
+
+    // Cashback preview (D-2227/D-2229): platform bonus is zero
+    // while no commission is charged; a single-seller merchant
+    // boost may preview. Best-effort, absent/zero hides in UI.
+    let cashbackPreview = null;
+    try {
+      cashbackPreview = await require('../services/retailCashbackService').previewForCheckout({
+        userId,
+        sellerBusinessIds: items.rows.map((i) => i.source_business_id),
+        subtotalCents: subtotal,
+        currencyCode: 'USD',
+        bonusPaidMinor: bonusTender?.applied_minor || 0,
+      });
+    } catch (previewErr) {
+      logger.warn('[checkout] cashback session preview failed', { error: previewErr.message });
     }
 
     res.json({
@@ -337,6 +338,7 @@ async function createPaymentIntent(req, res) {
         subtotalCents: subtotal,
         discountCents,
         currencyCode: 'USD',
+        bonusPaidMinor,
       });
     } catch (previewErr) {
       logger.warn('[checkout] cashback intent preview failed', { error: previewErr.message });

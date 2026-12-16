@@ -1882,6 +1882,23 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         if (await lenderStripeWebhooks.applyLenderRefundWebhook(charge)) {
           logger.info('[Stripe] Lender funding refund reconciled', { paymentIntentId: piId || null });
         }
+        // External refunds (Stripe dashboard/API, outside OxSteed)
+        // claw food/retail bonus back (MED): stamp the cumulative
+        // refunded total on whichever order this charge belongs to
+        // and reconcile. Internal refunds already stamped it, so
+        // this is a no-op for them. A stamp failure throws so
+        // Stripe retries instead of the clawback being lost.
+        await require('../services/foodCashbackService').applyExternalStripeFoodRefund({
+          foodOrderId, paymentIntentId: piId || null,
+          chargeAmountMinor: Number(charge.amount) || 0,
+          amountRefundedMinor: refundedCents,
+          currencyCode: charge.currency || null,
+        });
+        await require('../services/retailCashbackService').applyExternalStripeRetailRefund({
+          paymentIntentId: piId || null,
+          amountRefundedMinor: refundedCents,
+          currencyCode: charge.currency || null,
+        });
         break;
       }
 
@@ -1951,6 +1968,23 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
                   jobId: lost.payment.job_id, error: clawErr.message,
                 }));
             }
+            // Lost disputes on food/retail charges claw bonus back
+            // too (MED external disputes), counted once per dispute
+            // id. A stamp failure throws into the retry path above.
+            const disputePiId = stripeObjectId(dispute?.payment_intent);
+            await require('../services/foodCashbackService').applyExternalStripeFoodDispute({
+              foodOrderId: extractFoodOrderId(dispute?.metadata),
+              paymentIntentId: disputePiId || null,
+              disputeId: dispute?.id,
+              disputeAmountMinor: Number(dispute?.amount) || 0,
+              currencyCode: dispute?.currency || null,
+            });
+            await require('../services/retailCashbackService').applyExternalStripeRetailDispute({
+              paymentIntentId: disputePiId || null,
+              disputeId: dispute?.id,
+              disputeAmountMinor: Number(dispute?.amount) || 0,
+              currencyCode: dispute?.currency || null,
+            });
           } catch (err) {
             logger.error('[Stripe] Failed to record lost-dispute financials', {
               disputeId: dispute?.id,

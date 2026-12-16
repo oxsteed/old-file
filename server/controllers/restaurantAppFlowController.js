@@ -78,6 +78,7 @@ const {
   linkApproval,
 } = require('../services/restaurantStaffIdentityService');
 const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { stripReservedFoodOrderMetadata } = require('../services/foodOrderRefundCounter');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
 const { getClientRequestId } = require('../utils/idempotency');
 const { notifyRefundIssued } = require('../services/refundNotification');
@@ -4842,7 +4843,8 @@ exports.createPosOrder = async (req, res, next) => {
       }
       const paymentStatus = 'unpaid';
       const metadata = {
-        ...safeJson(req.body.metadata),
+        // HIGH2: server-owned counters/stamps never come from the client.
+        ...stripReservedFoodOrderMetadata(safeJson(req.body.metadata)),
         pos: true,
         shiftId,
         clientOrderId,
@@ -5432,9 +5434,15 @@ exports.splitPosOrder = async (req, res, next) => {
       const queueNumber = await nextQueueNumber(client, restaurantId, restaurantTz?.timezone, new Date(), source.location_id || null);
       // A child is a new ticket, not a replay of the original checkout.
       // Copying clientOrderId violates the guest/customer retry indexes.
-      const childMetadata = { ...(source.metadata || {}), splitFromOrderId: source.id, ...(seatSplit ? { splitSeats: seatNumbers } : {}) };
-      delete childMetadata.clientOrderId;
-      delete childMetadata.client_order_id;
+      // Split child inherits the ticket's presentation metadata only:
+      // refund counters, top-up stamps, platform fee and tracking
+      // capability stay with the source ticket, so the child's earn
+      // base and refund fraction start clean (HIGH2/MED split).
+      const childMetadata = {
+        ...stripReservedFoodOrderMetadata(source.metadata || {}),
+        splitFromOrderId: source.id,
+        ...(seatSplit ? { splitSeats: seatNumbers } : {}),
+      };
       const { rows: [child] } = await client.query(
         `INSERT INTO food_orders
          (restaurant_id, business_id, customer_id, guest_name, guest_phone, guest_email,

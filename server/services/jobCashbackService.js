@@ -280,8 +280,23 @@ async function clawbackForJob({ jobId, cumulativeRefundedMinor, originalMinor, c
   return { fractionBps: bps, adjusted, restored };
 }
 
-/** Cumulative reversal of the bonus settlement top-up for a job. */
-async function reverseJobBonusTopUp(jobId, bps) {
+/** Cumulative reversal of the bonus settlement top-up for a job.
+ * Serialized per job (MED concurrency): concurrent reversals at
+ * different fractions must not both read the same already-reversed
+ * stamp and reverse more than the bonus; the stamp itself is
+ * monotonic so a stale writer cannot regress it. */
+async function reverseJobBonusTopUp(jobId, bps, { stripeClient = null } = {}) {
+  const client = await pool.connect();
+  const lockKey = `job-bonus-topup:${jobId}`;
+  try {
+    await client.query('SELECT pg_advisory_lock(hashtext($1))', [lockKey]);
+    return await reverseJobBonusTopUpLocked(jobId, bps, stripeClient);
+  } finally {
+    await client.query('SELECT pg_advisory_unlock(hashtext($1))', [lockKey]).catch(() => null);
+    client.release();
+  }
+}
+async function reverseJobBonusTopUpLocked(jobId, bps, stripeClient = null) {
   const tender = require('./bonusTenderService');
   const { rows: jobRows } = await pool.query(
     'SELECT bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [jobId]);
@@ -294,22 +309,26 @@ async function reverseJobBonusTopUp(jobId, bps) {
   if (payRows[0]) {
     const meta = typeof payRows[0].metadata === 'string'
       ? JSON.parse(payRows[0].metadata || '{}') : (payRows[0].metadata || {});
-    const Stripe = require('stripe');
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const target = Math.floor((bonus * Math.min(10000, Math.max(0, bps))) / 10000);
+    if (target <= 0) return null;
+    const stripe = stripeClient || new (require('stripe'))(process.env.STRIPE_SECRET_KEY);
+    const already = Math.min(bonus, Math.max(0, Number(meta.bonusTopupReversedMinor) || 0));
     const reversal = await tender.stripeTopUpReversalCumulative({
       stripe, transferId: meta.bonusTopupTransferId,
-      bonusMinor: bonus, fractionBps: bps,
-      alreadyReversedMinor: Math.max(0, Number(meta.bonusTopupReversedMinor) || 0),
-      idempotencyKey: `bonus-topup-reversal:job:${jobId}:${bps}`,
+      bonusMinor: target, fractionBps: 10000,
+      alreadyReversedMinor: already,
+      idempotencyKey: `bonus-topup-reversal:job:${jobId}`,
     });
-    if (reversal.cumulativeMinor > (Number(meta.bonusTopupReversedMinor) || 0)) {
-      await pool.query(
-        `UPDATE payments SET metadata = COALESCE(metadata, '{}'::jsonb)
-           || jsonb_build_object('bonusTopupReversedMinor', $2::int)
-         WHERE job_id = $1 AND metadata->>'bonusTopupTransferId' = $3`,
-        [jobId, reversal.cumulativeMinor, meta.bonusTopupTransferId]);
-    }
-    return reversal;
+    const cumulative = Math.max(already, Math.min(bonus, Number(reversal.cumulativeMinor) || 0));
+    await pool.query(
+      `UPDATE payments SET metadata = COALESCE(metadata, '{}'::jsonb)
+         || jsonb_build_object('bonusTopupReversedMinor',
+              GREATEST(CASE WHEN COALESCE(metadata->>'bonusTopupReversedMinor', '') ~ '^[0-9]+$'
+                            THEN (metadata->>'bonusTopupReversedMinor')::bigint ELSE 0 END,
+                       $2::bigint))
+       WHERE job_id = $1 AND metadata->>'bonusTopupTransferId' = $3`,
+      [jobId, cumulative, meta.bonusTopupTransferId]);
+    return { ...reversal, cumulativeMinor: cumulative };
   }
   const { rows: creditRows } = await pool.query(
     `SELECT h.partner_id FROM job_credit_payments p
@@ -408,14 +427,21 @@ async function sweepJobCashback({ limit = 100 } = {}) {
     }).then(() => { restoredCancelled += 1; })
       .catch((err) => logger.warn('[jobCashback] cancelled restore sweep failed', { jobId: row.id, error: err.message }));
   }
+  // HIGH8: unrestored tender allocations and unreversed top-ups
+  // scan too, not only live earn lots.
   const { rows: refunded } = await pool.query(
     `SELECT DISTINCT p.job_id AS id FROM payments p
+      JOIN jobs j ON j.id = p.job_id
       WHERE p.job_id IS NOT NULL
         AND (COALESCE(p.refunded_amount, 0) > 0 OR p.dispute_status = 'lost')
         AND p.updated_at >= NOW() - make_interval(days => $1)
-        AND EXISTS (SELECT 1 FROM credit_bonus_lots l
+        AND (EXISTS (SELECT 1 FROM credit_bonus_lots l
                      WHERE l.reference_type = 'job' AND l.reference_id = p.job_id::text
                        AND l.status IN ('pending', 'vested') AND l.remaining_minor > 0)
+          OR EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
+                      WHERE a.reference_type = 'job' AND a.reference_id = p.job_id::text
+                        AND a.restored_minor < a.amount_minor)
+          OR COALESCE(j.bonus_paid_minor, 0) > 0)
       ORDER BY p.job_id LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
   let clawed = 0;
   for (const { id } of refunded) {
@@ -435,17 +461,36 @@ async function sweepJobCashback({ limit = 100 } = {}) {
  * nothing and is omitted; a related party previews nothing. The
  * client hides any rail whose preview is absent or zero.
  */
-async function previewForHire({ userId, helperId, amountMinor, currencyCode, policy }) {
+async function previewForHire({
+  userId, helperId, amountMinor, currencyCode, policy, bonusPaidMinor = null, body = null,
+}) {
   const railPolicy = require('./paymentRailPolicy');
   const amount = intOrNull(amountMinor) || 0;
   if (!userId || amount <= 0) return null;
   if (await isRelatedParty(pool, userId, helperId)) return null;
+  // Bonus tender never earns: exclude the portion the payer will
+  // actually apply (default-on quote) or the preview overstates
+  // completion earnings (MED preview). Quote failure hides the
+  // preview rather than overstating it.
+  let bonusMinor = intOrNull(bonusPaidMinor);
+  if (bonusMinor == null) {
+    try {
+      const quote = await require('./bonusTenderService').quoteBonusTender({
+        userId, currencyCode, totalMinor: amount, vertical: 'jobs', body: body || {},
+      });
+      bonusMinor = Math.max(0, Number(quote.bonusMinor) || 0);
+    } catch {
+      return null;
+    }
+  }
+  const eligibleBaseMinor = Math.max(0, amount - bonusMinor);
+  if (eligibleBaseMinor <= 0) return null;
   const merchantBusinessId = await helperBusinessId(pool, helperId);
   const out = { currency_code: currencyCode, rails: {} };
   for (const rail of ['stripe', 'credit']) {
     const fees = railPolicy.computeFees({ amountMinor: amount, currency: currencyCode, policy, rail });
     const preview = await cashback.preview({
-      userId, currencyCode, eligibleBaseMinor: amount,
+      userId, currencyCode, eligibleBaseMinor,
       commissionMinor: fees.platform_fee_minor, vertical: 'jobs', merchantBusinessId,
     });
     if (preview.totalMinor > 0) {
@@ -495,5 +540,5 @@ async function receiptForJob(jobId, userId) {
 module.exports = {
   EARN_WINDOW_DAYS, fractionBps, vestAtFor, stripeEarnInputs, creditEarnInputs,
   isOfflineJob, isRelatedParty, earnForJob, clawbackForJob, reconcileJobRefund,
-  sweepJobCashback, previewForHire, receiptForJob,
+  sweepJobCashback, previewForHire, receiptForJob, reverseJobBonusTopUp,
 };

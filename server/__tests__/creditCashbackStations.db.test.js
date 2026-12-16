@@ -598,4 +598,111 @@ describeDb('credit cashback and stations', () => {
     expect(none.reason).toBe('no_spend_allocations');
   });
 
+
+  test('HIGH1 adjustForRefund replay never re-applies offset or merchant escrow', async () => {
+    const buyer = await mkUser('clawreplay');
+    const earned = await cashback.earn({
+      userId: buyer, currencyCode: 'USD', eligibleBaseMinor: 10000, commissionMinor: 2000,
+      vertical: 'food', referenceType: 'food_order', referenceId: `${tag}-claw1`,
+      idempotencyKey: `${tag}-earn-claw1`,
+    });
+    expect(earned.bonusMinor).toBe(500);
+    // Spend the whole lot so any claw is pure negative offset.
+    await cashback.spendBonus({
+      userId: buyer, currencyCode: 'USD', amountMinor: 500,
+      referenceType: 'food_order', referenceId: `${tag}-claw-spend`,
+      idempotencyKey: `${tag}-spend-claw1`,
+    });
+    const half = await cashback.adjustForRefund({
+      referenceType: 'food_order', referenceId: `${tag}-claw1`, refundFractionBps: 5000,
+    });
+    expect(half.offsetMinor).toBe(250);
+    const halfReplay = await cashback.adjustForRefund({
+      referenceType: 'food_order', referenceId: `${tag}-claw1`, refundFractionBps: 5000,
+    });
+    expect(halfReplay.clawedMinor).toBe(0);
+    expect(halfReplay.offsetMinor).toBe(0);
+    let bal = await cashback.bonusBalance(pool, buyer, 'USD');
+    expect(bal.negativeOffsetMinor).toBe(250);
+    const full = await cashback.adjustForRefund({
+      referenceType: 'food_order', referenceId: `${tag}-claw1`, refundFractionBps: 10000,
+    });
+    expect(full.offsetMinor).toBe(250);
+    const fullReplay = await cashback.adjustForRefund({
+      referenceType: 'food_order', referenceId: `${tag}-claw1`, refundFractionBps: 10000,
+    });
+    expect(fullReplay.offsetMinor).toBe(0);
+    // A lower fraction after a higher one is also a no-op.
+    const lower = await cashback.adjustForRefund({
+      referenceType: 'food_order', referenceId: `${tag}-claw1`, refundFractionBps: 2500,
+    });
+    expect(lower.offsetMinor).toBe(0);
+    bal = await cashback.bonusBalance(pool, buyer, 'USD');
+    expect(bal.negativeOffsetMinor).toBe(500);
+    const lot = (await pool.query('SELECT * FROM credit_bonus_lots WHERE id=$1', [earned.lot.id])).rows[0];
+    expect(lot.metadata.clawedMinor).toBe(500);
+    expect(lot.metadata.offsetMinor).toBe(500);
+
+    // Merchant escrow releases exactly once across replays.
+    await seedWallet(agentId, 50000, 'USD', 'seed-usd-claw');
+    const boost = await cashback.createBoost({
+      businessId, ownerUserId: agentId, rateBps: 500, currencyCode: 'USD',
+      budgetMinor: 10000, idempotencyKey: `${tag}-boost-claw`,
+    });
+    const boosted = await cashback.earn({
+      userId: buyer, currencyCode: 'USD', eligibleBaseMinor: 10000, commissionMinor: 0,
+      vertical: 'food', merchantBusinessId: businessId,
+      referenceType: 'food_order', referenceId: `${tag}-claw2`,
+      idempotencyKey: `${tag}-earn-claw2`,
+    });
+    expect(boosted.merchantMinor).toBe(500);
+    let boostRow = (await pool.query('SELECT * FROM credit_merchant_boosts WHERE id=$1', [boost.id])).rows[0];
+    expect(Number(boostRow.spent_minor)).toBe(500);
+    await cashback.adjustForRefund({ referenceType: 'food_order', referenceId: `${tag}-claw2` });
+    await cashback.adjustForRefund({ referenceType: 'food_order', referenceId: `${tag}-claw2` });
+    boostRow = (await pool.query('SELECT * FROM credit_merchant_boosts WHERE id=$1', [boost.id])).rows[0];
+    expect(Number(boostRow.spent_minor)).toBe(0);
+  });
+
+  test('restored bonus in a restore lot is clawed on the earn refund', async () => {
+    const buyer = await mkUser('restoreclaw');
+    const earned = await cashback.earn({
+      userId: buyer, currencyCode: 'USD', eligibleBaseMinor: 10000, commissionMinor: 2000,
+      vertical: 'food', referenceType: 'food_order', referenceId: `${tag}-rc-earn`,
+      idempotencyKey: `${tag}-earn-rc`,
+    });
+    expect(earned.bonusMinor).toBe(500);
+    await cashback.spendBonus({
+      userId: buyer, currencyCode: 'USD', amountMinor: 500,
+      referenceType: 'food_order', referenceId: `${tag}-rc-buy`,
+      idempotencyKey: `${tag}-spend-rc`,
+    });
+    // Original lot expires during the dispute window; the spend
+    // refund restores into a new restore lot carrying the earn ref.
+    await pool.query(
+      `UPDATE credit_bonus_lots SET status='expired', remaining_minor=0 WHERE id=$1`,
+      [earned.lot.id]);
+    const restored = await cashback.restoreSpentBonus({
+      userId: buyer, currencyCode: 'USD', fractionBps: 10000,
+      referenceType: 'food_order', referenceId: `${tag}-rc-buy`,
+      idempotencyKey: `${tag}-restore-rc`,
+    });
+    expect(restored.restoredMinor).toBe(500);
+    let bal = await cashback.bonusBalance(pool, buyer, 'USD');
+    expect(bal.spendableMinor).toBe(500);
+    // Now the earn transaction itself is refunded: the restored
+    // bonus must claw back, not survive.
+    const adj = await cashback.adjustForRefund({
+      referenceType: 'food_order', referenceId: `${tag}-rc-earn`,
+    });
+    expect(adj.clawedMinor).toBe(500);
+    bal = await cashback.bonusBalance(pool, buyer, 'USD');
+    expect(bal.spendableMinor).toBe(0);
+    const replay = await cashback.adjustForRefund({
+      referenceType: 'food_order', referenceId: `${tag}-rc-earn`,
+    });
+    expect(replay.clawedMinor).toBe(0);
+    expect(replay.offsetMinor).toBe(0);
+  });
+
 });

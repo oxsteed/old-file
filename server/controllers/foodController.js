@@ -135,7 +135,7 @@ function trackFeaturedConversion(req, restaurant, order) {
 }
 const { maybeUnpublishBusinessIfIncomplete } = require('./businessController');
 const { debitFoodWallet, refundWalletDebitForReference, formatLedgerRow } = require('../services/foodWalletService');
-const { readRefundedCents, withRefundedCents } = require('../services/foodOrderRefundCounter');
+const { readRefundedCents, withRefundedCents, stripReservedFoodOrderMetadata } = require('../services/foodOrderRefundCounter');
 const { logFoodWalletOperatorAudit } = require('../services/foodWalletAuditService');
 const {
   refundCreditForReferenceInTransaction,
@@ -3503,6 +3503,7 @@ exports.quoteOrder = async (req, res, next) => {
         discountCents,
         totalCents,
         currencyCode: quote.currency_code,
+        body: req.body,
       });
     } catch (previewErr) {
       logger.warn('[food] cashback quote preview failed', { error: previewErr.message });
@@ -4272,7 +4273,8 @@ exports.createOrder = async (req, res, next) => {
         : null;
       const metadata = req.body.metadata && typeof req.body.metadata === 'object'
         ? {
-          ...req.body.metadata,
+          // HIGH2: server-owned counters/stamps never come from the client.
+          ...stripReservedFoodOrderMetadata(req.body.metadata),
           trackingToken: trackingTokenHash,
           tracking_token: trackingTokenHash,
           paymentMode,

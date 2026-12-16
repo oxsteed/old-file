@@ -210,6 +210,102 @@ async function reconcileRetailRefund(orderId) {
 }
 
 /**
+ * External Stripe refund/dispute on a marketplace charge (MED):
+ * stamp the transaction's cumulative refunded total monotonically
+ * (the record reconcileRetailRefund and the sweep key on), then
+ * reconcile clawback + tender restore. Internal refunds already
+ * stamped it, so max() makes those a no-op. A stamp failure
+ * throws so the webhook retries; a reconcile failure is swept.
+ */
+async function applyExternalStripeRetailRefund({
+  paymentIntentId = null, amountRefundedMinor, currencyCode = null,
+} = {}) {
+  if (!paymentIntentId) return { skipped: 'no_payment_intent' };
+  const refunded = intOrNull(amountRefundedMinor);
+  if (refunded == null || refunded <= 0) return { skipped: 'no_refund' };
+  const { withTransaction } = require('../utils/transaction');
+  const stamped = await withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM marketplace_transactions WHERE payment_intent_id = $1 FOR UPDATE',
+      [paymentIntentId]);
+    const tx = rows[0];
+    if (!tx) return null;
+    if (currencyCode && String(tx.currency || '').toUpperCase()
+      !== String(currencyCode).toUpperCase()) return { skipped: 'currency_mismatch' };
+    const cumulative = Math.max(
+      intOrNull(tx.refunded_amount_cents) || 0,
+      Math.min(intOrNull(tx.amount_cents) || 0, refunded));
+    await client.query(
+      `UPDATE marketplace_transactions
+          SET refunded_amount_cents = $2,
+              status = CASE WHEN $2 >= amount_cents AND amount_cents > 0
+                            THEN 'refunded' ELSE status END,
+              updated_at = NOW()
+        WHERE id = $1`,
+      [tx.id, cumulative]);
+    if (cumulative >= (intOrNull(tx.amount_cents) || 0) && (intOrNull(tx.amount_cents) || 0) > 0) {
+      await client.query(
+        `UPDATE marketplace_orders SET status = 'refunded', updated_at = NOW()
+          WHERE id = $1 AND status IN ('paid', 'processing', 'completed')`,
+        [tx.order_id]);
+    }
+    return { orderId: tx.order_id, cumulativeRefundedMinor: cumulative };
+  });
+  if (!stamped || stamped.skipped) return stamped || { skipped: 'transaction_not_found' };
+  const reconciled = await reconcileRetailRefund(stamped.orderId).catch((err) => {
+    logger.warn('[retailCashback] external refund reconcile failed; sweep will retry', {
+      orderId: stamped.orderId, error: err.message,
+    });
+    return null;
+  });
+  return { ...stamped, reconciled };
+}
+
+async function applyExternalStripeRetailDispute({
+  paymentIntentId = null, disputeId, disputeAmountMinor, currencyCode = null,
+} = {}) {
+  if (!paymentIntentId || !disputeId) return { skipped: 'no_dispute_reference' };
+  const disputeCash = intOrNull(disputeAmountMinor);
+  if (disputeCash == null || disputeCash <= 0) return { skipped: 'no_dispute_amount' };
+  const { withTransaction } = require('../utils/transaction');
+  const stamped = await withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM marketplace_transactions WHERE payment_intent_id = $1 FOR UPDATE',
+      [paymentIntentId]);
+    const tx = rows[0];
+    if (!tx) return null;
+    if (currencyCode && String(tx.currency || '').toUpperCase()
+      !== String(currencyCode).toUpperCase()) return { skipped: 'currency_mismatch' };
+    const meta = tx.metadata && typeof tx.metadata === 'object' ? tx.metadata : {};
+    const disputeIds = Array.isArray(meta.externalDisputeIds) ? meta.externalDisputeIds : [];
+    const already = intOrNull(tx.refunded_amount_cents) || 0;
+    const cumulative = disputeIds.includes(String(disputeId)) ? already
+      : Math.min(intOrNull(tx.amount_cents) || 0, already + disputeCash);
+    await client.query(
+      `UPDATE marketplace_transactions
+          SET refunded_amount_cents = $2,
+              metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb,
+              status = CASE WHEN $2 >= amount_cents AND amount_cents > 0
+                            THEN 'refunded' ELSE status END,
+              updated_at = NOW()
+        WHERE id = $1`,
+      [tx.id, cumulative, JSON.stringify({
+        externalDisputeIds: disputeIds.includes(String(disputeId))
+          ? disputeIds : [...disputeIds, String(disputeId)],
+      })]);
+    return { orderId: tx.order_id, cumulativeRefundedMinor: cumulative };
+  });
+  if (!stamped || stamped.skipped) return stamped || { skipped: 'transaction_not_found' };
+  const reconciled = await reconcileRetailRefund(stamped.orderId).catch((err) => {
+    logger.warn('[retailCashback] external dispute reconcile failed; sweep will retry', {
+      orderId: stamped.orderId, error: err.message,
+    });
+    return null;
+  });
+  return { ...stamped, reconciled };
+}
+
+/**
  * Reconciliation sweep, run from the cashback worker: earn for
  * recent paid orders whose hook never ran, then claw back recent
  * refunded transactions with live bonus lots. Bounded, idempotent.
@@ -234,13 +330,21 @@ async function sweepRetailCashback({ limit = 100 } = {}) {
       logger.warn('[retailCashback] sweep earn failed', { orderId: id, error: err.message });
     }
   }
+  // HIGH8: unrestored tender allocations scan too, not only live
+  // earn lots; a bonus-only refunded order (zero charge) counts.
   const { rows: refunded } = await pool.query(
     `SELECT DISTINCT mt.order_id AS id FROM marketplace_transactions mt
-      WHERE COALESCE(mt.refunded_amount_cents, 0) > 0
-        AND mt.updated_at >= NOW() - make_interval(days => $1)
-        AND EXISTS (SELECT 1 FROM credit_bonus_lots l
+      JOIN marketplace_orders mo ON mo.id = mt.order_id
+      WHERE mt.updated_at >= NOW() - make_interval(days => $1)
+        AND (COALESCE(mt.refunded_amount_cents, 0) > 0
+          OR (mo.status = 'refunded' AND COALESCE(mo.bonus_paid_minor, 0) > 0))
+        AND (EXISTS (SELECT 1 FROM credit_bonus_lots l
                      WHERE l.reference_type = 'marketplace_order' AND l.reference_id = mt.order_id::text
                        AND l.status IN ('pending', 'vested') AND l.remaining_minor > 0)
+          OR EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
+                      WHERE a.reference_type = 'marketplace_order'
+                        AND a.reference_id = mt.order_id::text
+                        AND a.restored_minor < a.amount_minor))
       ORDER BY mt.order_id LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
   let clawed = 0;
   for (const { id } of refunded) {
@@ -279,11 +383,17 @@ async function sweepRetailCashback({ limit = 100 } = {}) {
  * charged; a single-seller merchant boost previews on the eligible
  * base. Related buyers preview nothing; absent/zero hides in UI.
  */
-async function previewForCheckout({ userId, sellerBusinessIds = [], subtotalCents, discountCents = 0, currencyCode = 'USD' }) {
+async function previewForCheckout({
+  userId, sellerBusinessIds = [], subtotalCents, discountCents = 0,
+  currencyCode = 'USD', bonusPaidMinor = 0,
+}) {
   if (!userId) return null;
   const inputs = retailEarnInputs({
     order: {
       subtotal_cents: subtotalCents, discount_cents: discountCents,
+      // Bonus tender never earns; exclude the applied portion or
+      // the preview overstates completion earnings (MED preview).
+      bonus_paid_minor: intOrNull(bonusPaidMinor) || 0,
       total_cents: subtotalCents, platform_fee_cents: 0, currency_code: currencyCode,
     },
     transaction: null, sellerBusinessIds,
@@ -357,5 +467,6 @@ function hookRetailCashback(orderId, action = 'earn') {
 module.exports = {
   EARN_WINDOW_DAYS, retailEarnInputs, vestAtFor, isRelatedParty,
   earnForRetailOrder, reconcileRetailRefund, sweepRetailCashback,
+  applyExternalStripeRetailRefund, applyExternalStripeRetailDispute,
   previewForCheckout, receiptForRetailOrder, hookRetailCashback,
 };

@@ -447,42 +447,94 @@ async function vestDue({ limit = 200 } = {}) {
 
 // Refund/chargeback adjustment: pending cancels, vested claws back,
 // spent portion becomes negative offset. Cashable never touched.
+//
+// Cumulative idempotency (HIGH1): the lot metadata records
+// clawedMinor (from-remaining + offset) and offsetMinor actually
+// applied, and the due amount is target minus that record. The old
+// derivation (amount - remaining - spentMinor) ignored the offset
+// leg, so replaying a refund whose lot was spent re-applied the
+// negative offset and the merchant escrow release on every replay.
+// Lots clawed before clawedMinor existed fall back to the ledger:
+// the expense-credit legs of claw:/claw-offset: entries sum to the
+// due amounts already applied. The recorded value is the max of
+// the two, capped at the lot amount, so neither source can make a
+// replay claw twice and a lower later fraction is a no-op.
 async function adjustForRefund({ referenceType, referenceId, refundFractionBps = 10000, reason = 'refund' }) {
+  const bps = Math.min(10000, Math.max(0, Math.floor(Number(refundFractionBps) || 0)));
   return withTransaction(pool, async (client) => {
+    // Serialize adjustments for one reference so concurrent refund
+    // hooks cannot both read the same clawedMinor and double-apply.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+      [`bonus-claw:${referenceType}:${referenceId}`]);
+    // Restore lots created before they carried the earn reference
+    // are found through restoredFromLotId lineage to this
+    // reference's lots, so restored bonus is clawed on the next
+    // refund of the earn transaction either way.
     const { rows } = await client.query(
-      `SELECT * FROM credit_bonus_lots WHERE reference_type=$1 AND reference_id=$2 AND status IN ('pending','vested') FOR UPDATE`,
+      `SELECT * FROM credit_bonus_lots
+        WHERE status IN ('pending','vested')
+          AND ((reference_type=$1 AND reference_id=$2)
+            OR (source='restore' AND metadata->>'restoredFromLotId' IN (
+                  SELECT id::text FROM credit_bonus_lots
+                   WHERE reference_type=$1 AND reference_id=$2 AND source <> 'restore')))
+        FOR UPDATE`,
       [referenceType, String(referenceId)]);
     let clawed = 0; let offset = 0; const details = [];
     for (const lot of rows) {
-      const target = Math.floor((Number(lot.amount_minor) * refundFractionBps) / 10000);
-      const alreadyAdjusted = Number(lot.amount_minor) - Number(lot.remaining_minor) - Number((lot.metadata || {}).spentMinor || 0);
-      const due = Math.max(0, target - Math.max(0, alreadyAdjusted));
+      const amount = Number(lot.amount_minor);
+      const target = Math.floor((amount * bps) / 10000);
+      const meta = lot.metadata || {};
+      let alreadyAdjusted = Math.max(0, Math.floor(Number(meta.clawedMinor) || 0));
+      if (alreadyAdjusted <= 0 && target > 0) {
+        const { rows: ledgerRows } = await client.query(
+          `SELECT COALESCE(SUM(amount_minor),0)::bigint AS total
+             FROM credit_bonus_ledger
+            WHERE lot_id=$1 AND entry_side='credit'
+              AND account_name IN ('bonus_expense_platform','bonus_expense_merchant')
+              AND (idempotency_key LIKE 'claw:' || $1::text || ':%'
+                OR idempotency_key LIKE 'claw-offset:' || $1::text || ':%')`,
+          [lot.id]);
+        alreadyAdjusted = Math.max(alreadyAdjusted, Number(ledgerRows[0]?.total || 0));
+      }
+      alreadyAdjusted = Math.min(amount, alreadyAdjusted);
+      const due = Math.max(0, target - alreadyAdjusted);
       if (due <= 0) continue;
       const fromRemaining = Math.min(due, Number(lot.remaining_minor));
       const shortfall = due - fromRemaining;
       const newRemaining = Number(lot.remaining_minor) - fromRemaining;
       const newStatus = lot.status === 'pending' && newRemaining === 0 ? 'cancelled' : lot.status;
-      await client.query('UPDATE credit_bonus_lots SET remaining_minor=$2, status=$3, updated_at=NOW() WHERE id=$1',
-        [lot.id, newRemaining, newStatus]);
+      const isMerchant = lot.source === 'merchant_boost' || Boolean(meta.boostId);
+      const expenseAccount = isMerchant ? 'bonus_expense_merchant' : 'bonus_expense_platform';
+      await client.query(
+        `UPDATE credit_bonus_lots
+            SET remaining_minor=$2, status=$3,
+                metadata = metadata || $4::jsonb, updated_at=NOW()
+          WHERE id=$1`,
+        [lot.id, newRemaining, newStatus, JSON.stringify({
+          clawedMinor: alreadyAdjusted + due,
+          offsetMinor: Math.max(0, Math.floor(Number(meta.offsetMinor) || 0)) + shortfall,
+        })]);
       const acct = lot.status === 'pending' ? 'bonus_pending' : 'bonus_liability';
-      await ledger(client, { account: acct, side: 'debit', amount: fromRemaining, currencyCode: lot.currency_code, userId: lot.user_id, lotId: lot.id, reason: `bonus_${reason}`, refType: referenceType, refId: String(referenceId), idem: `claw:${lot.id}:${refundFractionBps}:${reason}` });
-      await ledger(client, { account: lot.source === 'merchant_boost' ? 'bonus_expense_merchant' : 'bonus_expense_platform', side: 'credit', amount: fromRemaining, currencyCode: lot.currency_code, userId: lot.user_id, lotId: lot.id, reason: `bonus_${reason}`, refType: referenceType, refId: String(referenceId), idem: `claw:${lot.id}:${refundFractionBps}:${reason}` });
+      await ledger(client, { account: acct, side: 'debit', amount: fromRemaining, currencyCode: lot.currency_code, userId: lot.user_id, lotId: lot.id, reason: `bonus_${reason}`, refType: referenceType, refId: String(referenceId), idem: `claw:${lot.id}:${bps}:${reason}` });
+      await ledger(client, { account: expenseAccount, side: 'credit', amount: fromRemaining, currencyCode: lot.currency_code, userId: lot.user_id, lotId: lot.id, reason: `bonus_${reason}`, refType: referenceType, refId: String(referenceId), idem: `claw:${lot.id}:${bps}:${reason}` });
       if (shortfall > 0) {
         await client.query(
           `INSERT INTO credit_bonus_accounts (user_id, currency_code, negative_offset_minor) VALUES ($1,$2,$3)
            ON CONFLICT (user_id, currency_code) DO UPDATE SET negative_offset_minor = credit_bonus_accounts.negative_offset_minor + $3, updated_at=NOW()`,
           [lot.user_id, lot.currency_code, shortfall]);
-        await ledger(client, { account: 'bonus_clawback_offset', side: 'debit', amount: shortfall, currencyCode: lot.currency_code, userId: lot.user_id, lotId: lot.id, reason: `bonus_${reason}_offset`, refType: referenceType, refId: String(referenceId), idem: `claw-offset:${lot.id}:${refundFractionBps}:${reason}` });
-        await ledger(client, { account: lot.source === 'merchant_boost' ? 'bonus_expense_merchant' : 'bonus_expense_platform', side: 'credit', amount: shortfall, currencyCode: lot.currency_code, userId: lot.user_id, lotId: lot.id, reason: `bonus_${reason}_offset`, refType: referenceType, refId: String(referenceId), idem: `claw-offset:${lot.id}:${refundFractionBps}:${reason}` });
+        await ledger(client, { account: 'bonus_clawback_offset', side: 'debit', amount: shortfall, currencyCode: lot.currency_code, userId: lot.user_id, lotId: lot.id, reason: `bonus_${reason}_offset`, refType: referenceType, refId: String(referenceId), idem: `claw-offset:${lot.id}:${bps}:${reason}` });
+        await ledger(client, { account: expenseAccount, side: 'credit', amount: shortfall, currencyCode: lot.currency_code, userId: lot.user_id, lotId: lot.id, reason: `bonus_${reason}_offset`, refType: referenceType, refId: String(referenceId), idem: `claw-offset:${lot.id}:${bps}:${reason}` });
         offset += shortfall;
       }
-      if (lot.source === 'merchant_boost' && lot.metadata && lot.metadata.boostId && due > 0) {
+      if (meta.boostId && due > 0) {
         // Restore the merchant escrow: pending lots release held, vested
         // lots release spent. Funds stay in treasury escrow for the boost
-        // (or return to the owner on close), never double-counted.
+        // (or return to the owner on close), never double-counted. A
+        // restore lot carrying the original boostId releases the same
+        // escrow when the earn reference is refunded after a restore.
         const col = lot.status === 'pending' ? 'held_minor' : 'spent_minor';
         await client.query(`UPDATE credit_merchant_boosts SET ${col} = GREATEST(0, ${col} - $2), updated_at=NOW() WHERE id=$1`,
-          [lot.metadata.boostId, due]);
+          [meta.boostId, due]);
       }
       clawed += fromRemaining;
       details.push({
@@ -635,7 +687,8 @@ async function restoreSpentBonus(input) {
       [`bonus-restore-ref:${input.userId}:${cur}:${input.referenceType}:${input.referenceId}`]);
     const { rows: allocs } = await client.query(
       `SELECT a.*, l.status AS lot_status, l.remaining_minor AS lot_remaining_minor,
-              l.amount_minor AS lot_amount_minor, l.metadata AS lot_metadata, l.source AS lot_source
+              l.amount_minor AS lot_amount_minor, l.metadata AS lot_metadata, l.source AS lot_source,
+              l.reference_type AS lot_reference_type, l.reference_id AS lot_reference_id
          FROM credit_bonus_spend_allocations a
          JOIN credit_bonus_lots l ON l.id = a.lot_id
         WHERE a.user_id=$1 AND a.currency_code=$2 AND a.reference_type=$3 AND a.reference_id=$4
@@ -674,15 +727,30 @@ async function restoreSpentBonus(input) {
         if (!upd.rows[0]) fail('Bonus lot restore would exceed the lot amount', 'bonus_restore_exceeds_lot', 409);
       } else {
         // Expired, forfeited or cancelled original: new vested
-        // restore lot, linked to the original in metadata.
+        // restore lot. It carries the ORIGINAL lot's earn reference
+        // (and boostId), not the spend reference, so a later refund
+        // of the earn transaction claws the restored bonus back via
+        // adjustForRefund instead of it surviving in a lot no claw
+        // path can see. The spend reference stays in metadata and
+        // on the allocation, which is what restore accounting keys
+        // on. Lots with no earn reference keep the spend reference.
         const ins = await client.query(
           `INSERT INTO credit_bonus_lots
              (user_id, currency_code, source, status, amount_minor, remaining_minor,
               reference_type, reference_id, idempotency_key, vest_at, vested_at, metadata)
            VALUES ($1,$2,'restore','vested',$3,$3,$4,$5,$6,NOW(),NOW(),$7::jsonb) RETURNING id`,
-          [input.userId, cur, give, input.referenceType, String(input.referenceId),
+          [input.userId, cur, give,
+           alloc.lot_reference_type || input.referenceType,
+           alloc.lot_reference_id || String(input.referenceId),
            `${String(input.idempotencyKey).slice(0, 140)}:restore-lot:${alloc.id}`,
-           JSON.stringify({ restoredFromLotId: alloc.lot_id, allocationId: alloc.id, originalLotStatus: alloc.lot_status })]);
+           JSON.stringify({
+             restoredFromLotId: alloc.lot_id, allocationId: alloc.id,
+             originalLotStatus: alloc.lot_status,
+             spendReferenceType: input.referenceType,
+             spendReferenceId: String(input.referenceId),
+             ...((alloc.lot_metadata || {}).boostId
+               ? { boostId: alloc.lot_metadata.boostId } : {}),
+           })]);
         restoredLotId = ins.rows[0].id;
       }
       await client.query(

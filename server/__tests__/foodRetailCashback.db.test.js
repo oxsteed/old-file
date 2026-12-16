@@ -375,4 +375,183 @@ describeDb('food and retail cashback wiring', () => {
     });
     expect(multiPreview).toBeNull();
   });
+
+  test('HIGH5 cancelled prep-fee order restores only the refunded fraction in the sweep', async () => {
+    const payer = await mkUser(); const owner = await mkUser();
+    const businessId = await mkBusiness(owner);
+    const restaurantId = await mkRestaurant(businessId, owner);
+    const orderId = await mkFoodOrder({
+      customerId: payer, businessId, restaurantId, mode: 'card',
+      platformFeeCents: 0, paymentStatus: 'refunded', status: 'cancelled',
+    });
+    await cashback.earn({
+      userId: payer, currencyCode: 'USD', eligibleBaseMinor: 10000,
+      commissionMinor: 2000, vertical: 'food', referenceType: 'test_seed',
+      referenceId: `${tag}-seed-cancel-${orderId}`,
+      idempotencyKey: `${tag}-seed-earn-cancel-${orderId}`,
+    });
+    await cashback.spendBonus({
+      userId: payer, currencyCode: 'USD', amountMinor: 500,
+      referenceType: 'food_order', referenceId: String(orderId),
+      idempotencyKey: `${tag}-spend-cancel-${orderId}`,
+    });
+    // Prep-fee cancel: 8800 of 11000 refunded (80%), fee kept.
+    await pool.query(
+      `UPDATE food_orders SET bonus_paid_minor=500,
+         metadata = metadata || '{"refunded_cents":8800,"admin_refunded_cents":8800}'::jsonb
+        WHERE id=$1`, [orderId]);
+    await foodCashback.sweepFoodCashback({ limit: 1000 });
+    const alloc = (await pool.query(
+      `SELECT * FROM credit_bonus_spend_allocations
+        WHERE reference_type='food_order' AND reference_id=$1`, [String(orderId)])).rows[0];
+    // 80% of the 500 tender returns; the prep-fee share stays spent.
+    expect(Number(alloc.restored_minor)).toBe(400);
+    const bal = await cashback.bonusBalance(pool, payer, 'USD');
+    expect(bal.spendableMinor).toBe(400);
+  });
+
+  test('HIGH8 sweep restores tender with no live earn lots; external refund stamps counter', async () => {
+    const payer = await mkUser(); const owner = await mkUser();
+    const businessId = await mkBusiness(owner);
+    const restaurantId = await mkRestaurant(businessId, owner);
+    const orderId = await mkFoodOrder({
+      customerId: payer, businessId, restaurantId, mode: 'card',
+      platformFeeCents: 0, completedDaysAgo: 2,
+    });
+    // Earn is zero (no commission, no boost): no earn lots exist.
+    const earned = await foodCashback.earnForFoodOrder(orderId, { notify: false });
+    expect(earned.totalMinor).toBe(0);
+    await cashback.earn({
+      userId: payer, currencyCode: 'USD', eligibleBaseMinor: 10000,
+      commissionMinor: 2000, vertical: 'food', referenceType: 'test_seed',
+      referenceId: `${tag}-seed-ext-${orderId}`,
+      idempotencyKey: `${tag}-seed-earn-ext-${orderId}`,
+    });
+    await cashback.spendBonus({
+      userId: payer, currencyCode: 'USD', amountMinor: 500,
+      referenceType: 'food_order', referenceId: String(orderId),
+      idempotencyKey: `${tag}-spend-ext-${orderId}`,
+    });
+    await pool.query(
+      `UPDATE food_orders SET bonus_paid_minor=500, stripe_payment_intent_id=$2 WHERE id=$1`,
+      [orderId, `pi_${tag}_ext_${orderId}`]);
+    // External dashboard refund: charge carried 10500 cash, half back.
+    const applied = await foodCashback.applyExternalStripeFoodRefund({
+      paymentIntentId: `pi_${tag}_ext_${orderId}`,
+      chargeAmountMinor: 10500, amountRefundedMinor: 5250, currencyCode: 'usd',
+    });
+    expect(applied.cumulativeRefundedCents).toBe(5500);
+    expect(applied.reconciled.restored.restoredMinor).toBe(250);
+    const order = (await pool.query('SELECT * FROM food_orders WHERE id=$1', [orderId])).rows[0];
+    expect(order.metadata.refunded_cents).toBe(5500);
+    expect(order.payment_status).toBe('partially_refunded');
+    // Replay is a no-op; the sweep then finds nothing more to do
+    // for the already-restored half but still scans the allocation.
+    const replay = await foodCashback.applyExternalStripeFoodRefund({
+      paymentIntentId: `pi_${tag}_ext_${orderId}`,
+      chargeAmountMinor: 10500, amountRefundedMinor: 5250, currencyCode: 'usd',
+    });
+    expect(replay.cumulativeRefundedCents).toBe(5500);
+    expect(replay.reconciled.restored.cumulativeRestoredMinor).toBe(250);
+    // Full external refund restores the rest even though no earn
+    // lot ever existed for this order (HIGH8 allocation scan).
+    await pool.query(
+      `UPDATE food_orders SET metadata = metadata || '{"refunded_cents":11000}'::jsonb,
+         payment_status='refunded', updated_at=NOW() WHERE id=$1`, [orderId]);
+    await foodCashback.sweepFoodCashback({ limit: 1000 });
+    const alloc = (await pool.query(
+      `SELECT * FROM credit_bonus_spend_allocations
+        WHERE reference_type='food_order' AND reference_id=$1`, [String(orderId)])).rows[0];
+    expect(Number(alloc.restored_minor)).toBe(500);
+  });
+
+  test('HIGH7 top-up reversal before transfer is recorded and applied on ensure', async () => {
+    const payer = await mkUser(); const owner = await mkUser();
+    const businessId = await mkBusiness(owner);
+    const restaurantId = await mkRestaurant(businessId, owner);
+    const orderId = await mkFoodOrder({
+      customerId: payer, businessId, restaurantId, mode: 'card',
+      platformFeeCents: 0, paymentStatus: 'partially_refunded', status: 'completed',
+    });
+    await pool.query(
+      `UPDATE food_orders SET bonus_paid_minor=500,
+         metadata = metadata || '{"refunded_cents":5500,"stripeCheckout":{"connectedAccountId":"acct_test_topup"}}'::jsonb
+        WHERE id=$1`, [orderId]);
+    // Refund reversal arrives before any top-up transfer exists.
+    const deferred = await foodCashback.reverseFoodBonusTopUp(orderId, 5000);
+    expect(deferred.deferred).toBe(true);
+    expect(deferred.targetMinor).toBe(250);
+    const reversals = [];
+    const stripeClient = {
+      transfers: {
+        create: async () => ({ id: `tr_${tag}_${orderId}` }),
+        createReversal: async (transferId, params) => {
+          reversals.push({ transferId, amount: params.amount });
+          return { id: `trr_${tag}_${reversals.length}` };
+        },
+      },
+    };
+    const ensured = await foodCashback.ensureFoodStripeTopUp(orderId, { stripeClient });
+    expect(ensured.transferId).toBe(`tr_${tag}_${orderId}`);
+    // The recorded 250 target reversed immediately after top-up.
+    expect(reversals).toEqual([{ transferId: `tr_${tag}_${orderId}`, amount: 250 }]);
+    let order = (await pool.query('SELECT * FROM food_orders WHERE id=$1', [orderId])).rows[0];
+    expect(order.metadata.bonusTopupReversedMinor).toBe(250);
+    // Concurrent reversals at different fractions never exceed the
+    // bonus: 75% and 100% race, total reversed lands at 500.
+    await Promise.all([
+      foodCashback.reverseFoodBonusTopUp(orderId, 7500, { stripeClient }),
+      foodCashback.reverseFoodBonusTopUp(orderId, 10000, { stripeClient }),
+    ]);
+    expect(reversals.reduce((sum, r) => sum + r.amount, 0)).toBe(500);
+    order = (await pool.query('SELECT * FROM food_orders WHERE id=$1', [orderId])).rows[0];
+    expect(order.metadata.bonusTopupReversedMinor).toBe(500);
+    // Fully refunded orders are never topped up.
+    const order2 = await mkFoodOrder({
+      customerId: payer, businessId, restaurantId, mode: 'card',
+      platformFeeCents: 0, paymentStatus: 'refunded', status: 'refunded',
+    });
+    await pool.query(
+      `UPDATE food_orders SET bonus_paid_minor=500,
+         metadata = metadata || '{"refunded_cents":11000}'::jsonb WHERE id=$1`, [order2]);
+    const skipped = await foodCashback.ensureFoodStripeTopUp(order2, { stripeClient });
+    expect(skipped.skipped).toBe('fully_refunded');
+  });
+
+  test('external retail refund stamps transaction and claws boost; preview excludes bonus', async () => {
+    const buyer = await mkUser(); const owner = await mkUser();
+    const businessId = await mkBusiness(owner);
+    await mkBoost(businessId, owner);
+    const orderId = await mkRetailOrder({ buyerId: buyer, sellerBusinessIds: [businessId] });
+    await retailCashback.earnForRetailOrder(orderId, { notify: false });
+    const applied = await retailCashback.applyExternalStripeRetailRefund({
+      paymentIntentId: `pi_${tag}_${orderId}`,
+      amountRefundedMinor: 5500, currencyCode: 'usd',
+    });
+    expect(applied.cumulativeRefundedMinor).toBe(5500);
+    expect(applied.reconciled.fractionBps).toBe(5000);
+    let lots = await lotsFor('marketplace_order', orderId, buyer);
+    expect(Number(lots[0].remaining_minor)).toBe(250);
+    const replay = await retailCashback.applyExternalStripeRetailRefund({
+      paymentIntentId: `pi_${tag}_${orderId}`,
+      amountRefundedMinor: 5500, currencyCode: 'usd',
+    });
+    expect(replay.reconciled.adjusted.clawedMinor).toBe(0);
+    lots = await lotsFor('marketplace_order', orderId, buyer);
+    expect(Number(lots[0].remaining_minor)).toBe(250);
+    // Preview base excludes the bonus portion that will be applied.
+    const preview = await retailCashback.previewForCheckout({
+      userId: buyer, sellerBusinessIds: [businessId],
+      subtotalCents: 10000, discountCents: 0, currencyCode: 'USD',
+      bonusPaidMinor: 4000,
+    });
+    expect(preview.merchant_bonus_minor).toBe(300);
+    const foodPreview = await foodCashback.previewForQuote({
+      userId: buyer, businessId, mode: 'card',
+      subtotalCents: 10000, discountCents: 0, totalCents: 11000,
+      currencyCode: 'USD', bonusPaidMinor: 4000,
+    });
+    expect(foodPreview.merchant_bonus_minor).toBe(300);
+  });
+
 });

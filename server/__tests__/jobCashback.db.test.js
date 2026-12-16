@@ -234,4 +234,39 @@ describeDb('job cashback wiring', () => {
     });
     expect(selfPreview).toBeNull();
   });
+
+  test('HIGH8 sweep restores tender when earn lots are gone; preview excludes bonus', async () => {
+    const payer = await mkUser(); const helper = await mkUser('helper');
+    const jobId = await mkJob({ clientId: payer, helperId: helper, completedDaysAgo: 4 });
+    const paymentId = await mkStripePayment(jobId, payer, helper);
+    // Seed tender from an unrelated earn, spent on this job.
+    await cashback.earn({
+      userId: payer, currencyCode: 'USD', eligibleBaseMinor: 10000,
+      commissionMinor: 2000, vertical: 'jobs', referenceType: 'test_seed',
+      referenceId: `${tag}-seed-${jobId}`, idempotencyKey: `${tag}-seed-earn-${jobId}`,
+    });
+    await cashback.spendBonus({
+      userId: payer, currencyCode: 'USD', amountMinor: 200,
+      referenceType: 'job', referenceId: String(jobId),
+      idempotencyKey: `${tag}-spend-sweep-${jobId}`,
+    });
+    await pool.query('UPDATE jobs SET bonus_paid_minor = 200 WHERE id = $1', [jobId]);
+    // Full refund recorded on the payment; no earn lot exists for
+    // this job, so only the allocation scan can find the restore.
+    await pool.query(
+      `UPDATE payments SET refunded_amount = 100.00, status = 'refunded', updated_at = NOW()
+        WHERE id = $1`, [paymentId]);
+    await jobCashback.sweepJobCashback({ limit: 1000 });
+    const alloc = (await pool.query(
+      `SELECT * FROM credit_bonus_spend_allocations
+        WHERE reference_type='job' AND reference_id=$1`, [String(jobId)])).rows[0];
+    expect(Number(alloc.restored_minor)).toBe(200);
+    // Preview with a bonus portion applied earns on the remainder.
+    const withBonus = await jobCashback.previewForHire({
+      userId: payer, helperId: helper, amountMinor: 10000, currencyCode: 'USD',
+      policy: null, bonusPaidMinor: 10000,
+    });
+    expect(withBonus).toBeNull();
+  });
+
 });
