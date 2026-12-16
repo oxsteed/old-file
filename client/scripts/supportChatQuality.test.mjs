@@ -81,7 +81,8 @@ test('PR C copy exists in all five locales', async () => {
 
 test('widget accessibility and wiring', async () => {
   const src = await readFile(join(root, 'src/components/SupportWidget.jsx'), 'utf8');
-  assert.match(src, /role="dialog"\s+aria-modal="true"\s+aria-labelledby="support-widget-title"/);
+  // Panel is a modal dialog; the Item 12 full page is a plain region.
+  assert.match(src, /role=\{isPage \? 'region' : 'dialog'\}\s+aria-modal=\{isPage \? undefined : 'true'\}\s+aria-labelledby="support-widget-title"/);
   assert.match(src, /id="support-widget-title"/);
   assert.match(src, /role="log"\s+aria-live="polite"/);
   assert.match(src, /role="status" aria-label=\{t\('supportWidget\.typing'\)\}/);

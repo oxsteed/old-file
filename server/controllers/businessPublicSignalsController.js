@@ -14,6 +14,7 @@ const logger = require('../utils/logger');
 const socketService = require('../services/socketService');
 const { resolvePublicBusinessOwner } = require('../services/businessPublicOwner');
 const { loadReputationSummary } = require('./reputationController');
+const { isAiAvailableNow } = require('../services/aiAvailability');
 
 function notFound(res) {
   return res.status(404).json({ error: 'Business not found' });
@@ -33,7 +34,7 @@ async function getBusinessStatus(req, res) {
     return res.json({
       businessId: String(resolved.businessId),
       online,
-      helperStatus: online ? 'live' : 'ai_assistant',
+      helperStatus: online ? 'live' : (isAiAvailableNow() ? 'ai_assistant' : 'message_mode'),
     });
   } catch (err) {
     logger.error('getBusinessStatus error', { err: err.message });

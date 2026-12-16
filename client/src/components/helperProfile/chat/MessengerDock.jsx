@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X } from 'lucide-react';
+import { X, Minus, Maximize2, BadgeCheck, Star } from 'lucide-react';
 import {
   MESSENGER_MOBILE_BREAKPOINT,
   resolveDockLayout,
@@ -35,11 +35,16 @@ export default function MessengerDock({
   footer,
   children,
   className = '',
+  onOpenFullPage,
+  presence = null,
+  verified = false,
+  trustStats = null,
 }) {
   const { t } = useTranslation();
   const titleId = useId();
   const panelRef = useRef(null);
   const previouslyFocused = useRef(null);
+  const [minimized, setMinimized] = useState(false);
   const [layout, setLayout] = useState(() =>
     typeof window === 'undefined'
       ? 'panel'
@@ -53,6 +58,8 @@ export default function MessengerDock({
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => { if (open) setMinimized(false); }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -104,6 +111,7 @@ export default function MessengerDock({
       className={['messenger-dock-root', className].filter(Boolean).join(' ')}
       data-open={open ? 'true' : 'false'}
       data-layout={layout}
+      data-minimized={minimized ? 'true' : 'false'}
       hidden={!open}
       aria-hidden={!open}
     >
@@ -136,26 +144,77 @@ export default function MessengerDock({
         </div>
 
         <header className="messenger-dock__header">
-          <Avatar src={avatarUrl} name={displayName} shape={avatarShape} />
+          <span className="messenger-dock__avatar-wrap">
+            <Avatar src={avatarUrl} name={displayName} shape={avatarShape} />
+            {presence === 'online' ? (
+              <span className="messenger-dock__presence" aria-hidden="true" />
+            ) : null}
+          </span>
           <div className="messenger-dock__identity">
             <h2 id={titleId} className="messenger-dock__title">
               {displayName || t('helperProfile.messenger.message')}
+              {verified ? (
+                <BadgeCheck
+                  className="messenger-dock__verified"
+                  aria-label={t('helperProfile.messenger.v2Verified')}
+                />
+              ) : null}
             </h2>
             <p className="messenger-dock__subtitle">{resolvedSubtitle}</p>
+            {!minimized && trustStats ? (
+              <p className="messenger-dock__stats">
+                {trustStats.rating ? (
+                  <span>
+                    <Star className="messenger-dock__star" aria-hidden="true" />{' '}
+                    <strong>{trustStats.rating}</strong>
+                    {trustStats.reviewCount ? ` (${trustStats.reviewCount})` : ''}
+                  </span>
+                ) : null}
+                {trustStats.jobsDone ? (
+                  <span>{t('helperProfile.messenger.v2JobsDone', { count: trustStats.jobsDone })}</span>
+                ) : null}
+                {trustStats.years ? (
+                  <span>{t('helperProfile.messenger.v2YearsOnOxsteed', { count: trustStats.years })}</span>
+                ) : null}
+              </p>
+            ) : null}
           </div>
-          <button
-            type="button"
-            className="messenger-dock__close"
-            onClick={onClose}
-            aria-label={t('helperProfile.messenger.close')} data-track-private
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="messenger-dock__controls">
+            <button
+              type="button"
+              className="messenger-dock__close"
+              onClick={() => setMinimized((v) => !v)}
+              aria-label={t(minimized
+                ? 'helperProfile.messenger.v2Restore'
+                : 'helperProfile.messenger.v2Minimize')}
+              aria-expanded={!minimized} data-track-private
+            >
+              <Minus className="w-4 h-4" aria-hidden="true" />
+            </button>
+            {onOpenFullPage ? (
+              <button
+                type="button"
+                className="messenger-dock__close"
+                onClick={onOpenFullPage}
+                aria-label={t('helperProfile.messenger.v2OpenFullPage')} data-track-private
+              >
+                <Maximize2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="messenger-dock__close"
+              onClick={onClose}
+              aria-label={t('helperProfile.messenger.close')} data-track-private
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </header>
 
-        <div className="messenger-dock__body">{children}</div>
+        <div className="messenger-dock__body" hidden={minimized}>{children}</div>
 
-        {footer ? <div className="messenger-dock__footer">{footer}</div> : null}
+        {footer && !minimized ? <div className="messenger-dock__footer">{footer}</div> : null}
       </section>
     </div>
   );

@@ -2,7 +2,7 @@ const db = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { logAdminAction } = require('../services/auditService');
-const { getPublicCapabilities } = require('../services/featureCapabilities');
+const { getPublicCapabilitiesAsync } = require('../services/featureCapabilities');
 
 async function hasPlatformConfigTable() {
   const { rows } = await db.query(
@@ -67,8 +67,11 @@ exports.getPricing = async (req, res, next) => {
 };
 
 // GET /api/config/capabilities - public, contains availability only (no secrets)
-exports.getCapabilities = (req, res) => {
-  res.json({ capabilities: getPublicCapabilities() });
+exports.getCapabilities = async (req, res) => {
+  // Availability is momentary truth (item 13): never let a cache replay a
+  // stale claim that AI is available.
+  res.set('Cache-Control', 'no-store');
+  res.json({ capabilities: await getPublicCapabilitiesAsync() });
 };
 
 // PUT /api/config/pricing - super_admin only

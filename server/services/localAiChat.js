@@ -19,6 +19,7 @@
  */
 
 const { resolveOllamaUrl } = require('./supportChatProviders');
+const { recordAiCallOutcome } = require('./aiAvailability');
 
 const DEFAULT_MODEL = 'qwen2.5:3b';
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -100,6 +101,7 @@ async function fetchLocalAiChat(messages, opts = {}) {
       }),
     });
     if (!res.ok) {
+      recordAiCallOutcome(false, { env });
       const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
       return { ok: false, error: `HTTP ${res.status}: ${errText.slice(0, 300)}` };
     }
@@ -107,12 +109,18 @@ async function fetchLocalAiChat(messages, opts = {}) {
     try {
       data = typeof res.text === 'function' ? JSON.parse(await res.text()) : await res.json();
     } catch {
+      recordAiCallOutcome(false, { env });
       return { ok: false, error: 'non-JSON response' };
     }
     const reply = String(data?.message?.content ?? '').trim();
-    if (!reply) return { ok: false, error: 'empty assistant content' };
+    if (!reply) {
+      recordAiCallOutcome(false, { env });
+      return { ok: false, error: 'empty assistant content' };
+    }
+    recordAiCallOutcome(true, { env });
     return { ok: true, reply, provider: 'ollama', model };
   } catch (err) {
+    recordAiCallOutcome(false, { env });
     const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError';
     return { ok: false, error: timedOut ? 'provider timeout' : (err?.message || 'provider error') };
   }

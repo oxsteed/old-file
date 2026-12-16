@@ -1,6 +1,6 @@
 'use strict';
 
-const { isSupportChatProviderConfigured } = require('./supportChatProviders');
+const { getAiAvailability, peekAiAvailability } = require('./aiAvailability');
 const { customerFirstSignup } = require('./access/flags');
 
 function present(name) {
@@ -15,7 +15,7 @@ function capability(available, unavailableReason = 'configuration_missing') {
   };
 }
 
-function getPublicCapabilities() {
+function buildCapabilities(ai) {
   return {
     smsOtp: capability(
       present('TWILIO_ACCOUNT_SID') && present('TWILIO_AUTH_TOKEN') && present('TWILIO_PHONE_NUMBER')
@@ -23,13 +23,25 @@ function getPublicCapabilities() {
     backgroundChecks: capability(
       present('CHECKR_API_KEY') && present('CHECKR_WEBHOOK_SECRET')
     ),
-    // The AI support chat calls the self-hosted Ollama server only (security
-    // review F-04), so it is available exactly when Ollama is configured.
-    // An OLLAMA_URL the chat would reject (non-allowlisted host) does not count.
-    aiSupport: capability(isSupportChatProviderConfigured()),
+    // Item 13 (D-2263): AI is available only when the self-hosted Ollama
+    // server (the only provider, security review F-04) is verified healthy
+    // right now. Configuration alone never counts; unknown fails closed.
+    aiSupport: capability(ai?.available === true, 'provider_unavailable'),
     geocoding: capability(present('GOOGLE_MAPS_API_KEY')),
     customerFirstSignup: capability(customerFirstSignup(), 'feature_disabled'),
   };
 }
 
-module.exports = { getPublicCapabilities };
+// Synchronous read: last verified health only, fail closed when stale or
+// never checked (a background probe is kicked for the next read).
+function getPublicCapabilities() {
+  return buildCapabilities(peekAiAvailability());
+}
+
+// Awaited read for the public endpoint: probes (cached, single-flight)
+// so the answer is current truth, never an unverified claim.
+async function getPublicCapabilitiesAsync(opts) {
+  return buildCapabilities(await getAiAvailability(opts));
+}
+
+module.exports = { getPublicCapabilities, getPublicCapabilitiesAsync };
