@@ -163,6 +163,18 @@ async function lockOpenPayment(client, jobId) {
   return rows[0] || null;
 }
 
+// Fix round 9 MED (cancel vs reauthorize): reauthorization
+// binds net tender and mints or swaps a capturable leg. On a
+// cancelled or finished job that leg stands beside the cancel
+// restore. Only a hired, unfinished job may reauthorize.
+function assertJobLiveForReauthorization(job) {
+  if (!['accepted', 'in_progress'].includes(String(job?.status || ''))) {
+    throw new AppError(
+      'This job is no longer active, so its payment cannot be re-authorized',
+      409, 'payment_reauthorization_job_not_live');
+  }
+}
+
 function assertCustomer(job, user) {
   if (!user || String(job.client_id) !== String(user.id)) {
     throw new AppError('Only the customer can authorize this payment', 403, 'forbidden');
@@ -258,6 +270,7 @@ async function startCardReauthorization({ jobId, user }) {
   const outcome = await withTransaction(pool, async (client) => {
     const job = await lockJob(client, jobId);
     assertCustomer(job, user);
+    assertJobLiveForReauthorization(job);
     await require('./jobBonusNet').assertNoPendingBonusLeg(client, jobId, job);
     const payment = await lockOpenPayment(client, jobId);
     const requirement = requirementFrom(job, payment);
@@ -445,6 +458,7 @@ async function finalizeAuthorizedInTransaction(client, attempt, intent, { job, p
   const model = chargeModel.modelOf(current);
   const capturable = cents(chargeModel.fundedAmount(intent, model));
   const usable = current.status === 'pending'
+    && ['accepted', 'in_progress'].includes(String(lockedJob?.status || ''))
     && lockedPayment && String(lockedPayment.id) === String(current.payment_id)
     && lockedPayment.status === 'authorized'
     && capturable >= cents(current.amount_cents);
@@ -598,6 +612,7 @@ async function authorizeWithCredit({ jobId, user, isImpersonated = false }) {
   return withTransaction(pool, async (client) => {
     const job = await lockJob(client, jobId);
     assertCustomer(job, user);
+    assertJobLiveForReauthorization(job);
     await require('./jobBonusNet').assertNoPendingBonusLeg(client, jobId, job);
     const meta = parseJson(job.metadata);
     if (meta.creditAdjustmentRequired !== true) throw new AppError('No Credit authorization is needed for this job', 409, 'payment_reauthorization_not_required');

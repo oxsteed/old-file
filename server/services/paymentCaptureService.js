@@ -161,6 +161,33 @@ function holdRefusedError(payment) {
     409, 'payment_hold_state_invalid');
 }
 
+// Fix round 9 HIGH (cancel vs complete): a fresh capture or
+// settle on a job that already ended cancelled or no-show pays
+// the helper beside the cancel restore of the same tender.
+// The endpoint checked completed before queueing and the
+// completion core checked in_progress on a stale snapshot, so
+// neither serialized against the cancel. Gate on the fresh
+// job status under the caller's job lock (standalone capture
+// takes it above; completion holds it). A proven replay
+// returns before this gate: money already moved is reported,
+// never moved again. A missing job row (schema-minimal
+// fixture) does not invent a refusal.
+function assertJobPayableForCapture(jobStatus) {
+  if (['cancelled', 'no_show'].includes(String(jobStatus || ''))) {
+    const { AppError } = require('../middleware/errorHandler');
+    throw new AppError(
+      'This job was cancelled, so its payment cannot be captured',
+      409, 'job_not_payable');
+  }
+}
+async function jobStatusForCapture(client, jobId) {
+  if (!jobId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    .test(String(jobId))) return null;
+  const { rows } = await client.query(
+    'SELECT status::text AS status FROM jobs WHERE id = $1', [jobId]);
+  return rows[0]?.status || null;
+}
+
 async function lockPaymentRow(client, paymentId) {
   const { rows } = await client.query(
     'SELECT * FROM payments WHERE id = $1 FOR UPDATE', [paymentId]);
@@ -364,9 +391,12 @@ async function captureAuthorizedPayment({ paymentId, jobId, amount, actorUserId 
     // no-show and rail switch, so capture serializes against a
     // refund release instead of deadlocking or racing it.
     const preJobId = preRows[0].job_id;
+    let jobStatus = null;
     if (preJobId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
       .test(String(preJobId))) {
-      await client.query('SELECT id FROM jobs WHERE id = $1 FOR UPDATE', [preJobId]);
+      const { rows: jobRows } = await client.query(
+        'SELECT status::text AS status FROM jobs WHERE id = $1 FOR UPDATE', [preJobId]);
+      jobStatus = jobRows[0]?.status || null;
     }
     const payment = await lockPaymentRow(client, paymentId);
     if (String(payment.job_id || '') !== String(preJobId || '')) {
@@ -401,6 +431,7 @@ async function captureAuthorizedPayment({ paymentId, jobId, amount, actorUserId 
       }
       return { replay };
     }
+    assertJobPayableForCapture(jobStatus);
     await assertHoldSettleable(client, payment);
     assertNoPendingIncrease(payment);
     if (!payment.stripe_payment_intent_id) {
@@ -541,6 +572,7 @@ async function captureAuthorizedPaymentWithClient(client, paymentRow, { actorUse
     }
     return { paymentId: fresh.id, chargeId: replay.chargeId, replay: true };
   }
+  assertJobPayableForCapture(await jobStatusForCapture(client, fresh.job_id));
   await assertHoldSettleable(client, fresh);
   assertNoPendingIncrease(fresh);
   const model = chargeModel.modelOf(fresh);

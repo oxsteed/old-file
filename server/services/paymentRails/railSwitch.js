@@ -322,8 +322,23 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
         .filter((g) => g.netMinor > 0);
       if (groups.length || Number(job.bonus_paid_minor) > 0) {
         bonusRestore = { jobId: job.id };
+        // Fix round 9 HIGH (restore after bind): stamp the
+        // restore-pending marker inside the switch transaction,
+        // not only after a failed post-commit restore. Between
+        // commit and the restore landing there was no marker,
+        // so a switch back (or any other bind) read the still
+        // unrestored tender as live, discounted its leg by it,
+        // and the pending restore then handed the same bonus
+        // back beside that leg. The marker now gates every
+        // bind from the moment the switch commits, survives a
+        // process death for the sweep, and clears only after
+        // the restore actually lands.
         await client.query(
-          'UPDATE jobs SET bonus_paid_minor = NULL, bonus_spend_reference = NULL WHERE id = $1', [job.id]);
+          `UPDATE jobs SET bonus_paid_minor = NULL, bonus_spend_reference = NULL,
+                  metadata = COALESCE(metadata, '{}'::jsonb)
+                    || jsonb_build_object('bonusRestorePendingRailSwitch', $2::jsonb)
+            WHERE id = $1`,
+          [job.id, JSON.stringify({ reason: 'rail_switch_offline' })]);
       }
       await offlineRail.recordAcceptanceAck(client, { job, amountMinor, currency: options.settlement_currency });
       await client.query(
@@ -398,24 +413,30 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
     if (moneyLegsRetired) {
       const { restoreUnrestoredJobBonus } = require('../jobBonusNet');
       restored = await restoreUnrestoredJobBonus(bonusRestore.jobId, {
-        reason: 'rail_switch_offline',
+        reason: 'rail_switch_offline', lockJob: true, expectOffline: true,
       }).catch((err) => {
         require('../../utils/logger').warn('rail_switch.bonus_restore_failed', { jobId: bonusRestore.jobId, error: err.message });
         return false;
       });
     }
-    if (!restored) {
+    if (restored) {
+      // Restore landed: clear the pending marker stamped in
+      // the switch transaction. Until this update commits a
+      // bind still refuses, which is the safe side.
       await pool.query(
         `UPDATE jobs
             SET metadata = COALESCE(metadata, '{}'::jsonb)
-              || jsonb_build_object('bonusRestorePendingRailSwitch', $2::jsonb),
+                  - 'bonusRestorePendingRailSwitch',
                 updated_at = NOW()
           WHERE id = $1`,
-        [bonusRestore.jobId, JSON.stringify({ reason: 'rail_switch_offline' })],
-      ).catch((err) => require('../../utils/logger').warn('rail_switch.bonus_restore_stamp_failed', {
+        [bonusRestore.jobId],
+      ).catch((err) => require('../../utils/logger').warn('rail_switch.bonus_restore_clear_failed', {
         jobId: bonusRestore.jobId, error: err.message,
       }));
     }
+    // Not restored: the marker stamped in the switch
+    // transaction stands and the sweep retries the release
+    // and then the restore.
   }
   return result;
 }

@@ -36,7 +36,16 @@ async function releaseDueCreditPayments(limit = 50) {
     try {
       await withTransaction(db, async (client) => {
         const { rows: jobRows } = await client.query('SELECT * FROM jobs WHERE id = $1 FOR UPDATE', [id]);
-        if (!jobRows[0] || !(await creditRail.activePayment(client, id))) return;
+        // Fix round 9 MED: recheck the scan conditions under
+        // the job lock. A dispute opened (or a status move)
+        // after the scan must not release held Credit to the
+        // helper inside the review window it exists to guard.
+        if (!jobRows[0] || jobRows[0].status !== 'completed') return;
+        const { rows: disputes } = await client.query(
+          `SELECT 1 FROM disputes WHERE job_id = $1
+            AND status IN ('open', 'under_review', 'in_progress') LIMIT 1`, [id]);
+        if (disputes.length) return;
+        if (!(await creditRail.activePayment(client, id))) return;
         await creditRail.capturePayment(client, { job: jobRows[0], actorUserId: null });
         released += 1;
       }, 'credit_auto_release');

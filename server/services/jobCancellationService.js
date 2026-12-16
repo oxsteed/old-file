@@ -66,8 +66,15 @@ async function cancelJobTransaction({ jobId, actorId, actorKind = 'auto', reason
     pool,
     async (client) => {
       // 1. Get the job
+      // Fix round 9 HIGH (cancel vs complete): lock the job row
+      // first (canonical order job, then payment) and decide on
+      // the fresh status. The unlocked read let a completion
+      // capture while this transaction computed fees from a
+      // stale in_progress snapshot; the guarded UPDATE below
+      // still backstops, but authorization, fee and escrow
+      // checks must see the same row the update will move.
       const jobResult = await client.query(
-        `SELECT * FROM jobs WHERE id = $1`,
+        `SELECT * FROM jobs WHERE id = $1 FOR UPDATE`,
         [jobId]
       );
 
@@ -496,7 +503,8 @@ async function finalizeJobCancellation(result) {
       // round 7): a switch to offline cleared the stamp before
       // its restore landed, and the stamp gate stranded it.
       await require('./jobBonusNet').restoreUnrestoredJobBonus(result.job_id, {
-        reason: 'job_cancelled',
+        reason: 'job_cancelled', lockJob: true,
+        expectStatusIn: ['cancelled'],
       });
     } catch (bonusErr) {
       logger.warn('Bonus tender restore on cancel failed', { jobId: result.job_id, error: bonusErr.message });

@@ -332,7 +332,7 @@ async function closeAsNoShow({ jobId, reporterId, subjectId, reason, startGuard,
       return closedJob;
     }
     const restored = await require('./jobBonusNet').restoreUnrestoredJobBonus(jobId, {
-      reason: 'job_no_show',
+      reason: 'job_no_show', lockJob: true, expectStatusIn: ['no_show'],
     });
     if (!restored) {
       logger.warn('Bonus tender restore on no-show incomplete; sweep will retry', { jobId });
