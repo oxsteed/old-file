@@ -1560,6 +1560,7 @@ exports.backfillSessionPayout = async (req, res) => {
             consultant_share_cents: outcome.payout.consultant_share_cents,
             currency_code: outcome.payout.currency_code,
             status: outcome.payout.status,
+            payout_kind: outcome.payout.payout_kind || 'initial',
           },
           req,
           client,

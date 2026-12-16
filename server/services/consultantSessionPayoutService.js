@@ -45,6 +45,7 @@ function formatSessionPayout(row) {
     consultant_share_cents: Number(row.consultant_share_cents),
     currency_code: row.currency_code,
     status: row.status,
+    payout_kind: row.payout_kind || 'initial',
     settlement_type: row.settlement_type,
     approvals,
     mark_paid_first_approver: row.mark_paid_first_approver || null,
@@ -86,6 +87,15 @@ async function createPayoutForCompletedSession(client, { session, adminUserId, o
   if (!adminUserId) {
     throw new Error('createPayoutForCompletedSession requires the completing admin user id');
   }
+  // Serialize payable creation per session inside the caller's
+  // transaction. The initial row also has a partial unique index, but
+  // supplemental creation is a read-then-insert over payment coverage:
+  // two concurrent backfills must not both see the same uncovered
+  // payment and both create a payable for it.
+  await client.query(
+    `SELECT pg_advisory_xact_lock(hashtext($1))`,
+    [`consulting_session_payout:${sessionId}`]
+  );
   // The payment gate reads COALESCE(scheduled row, session) for the assigned
   // consultant, so a consultant set only on the scheduled row is still the
   // one being paid. Fall back to it rather than silently creating no payable.
@@ -103,34 +113,109 @@ async function createPayoutForCompletedSession(client, { session, adminUserId, o
     return skip('no_consultant');
   }
 
-  // Gross completed payments for this session's scheduled rows, in the
-  // currency of the most recent completed payment. Refunded rows never
-  // count (status filter), and a payment that was never completed pays
-  // nothing.
+  // Existing rows, locked: the initial payable and any supplementals.
+  // Item 533 (D-2285): creation no longer stops at "a row exists". A
+  // completed payment not covered by a non-void row (an additional fee
+  // paid after completion, or a new fee after a void) gets a
+  // supplemental payable for its share only, through this same manual
+  // path. A payment covered by a pending or paid row is never payable
+  // again, so replaying completion or backfill creates nothing.
+  const { rows: existingPayouts } = await client.query(
+    `SELECT * FROM consulting_session_payouts
+      WHERE session_id = $1
+      ORDER BY created_at ASC, id ASC
+      FOR UPDATE`,
+    [sessionId]
+  );
+  const nonVoidPayouts = existingPayouts.filter((row) => row.status !== 'void');
+  const latestPayout = nonVoidPayouts[nonVoidPayouts.length - 1]
+    || existingPayouts[existingPayouts.length - 1]
+    || null;
+
+  const { rows: coverageRows } = await client.query(
+    `SELECT cpp.payout_id, cpp.consulting_payment_id
+       FROM consulting_session_payout_payments cpp
+       JOIN consulting_session_payouts p ON p.id = cpp.payout_id
+      WHERE p.session_id = $1`,
+    [sessionId]
+  );
+  const coverageByPayout = new Map();
+  for (const row of coverageRows) {
+    const key = String(row.payout_id);
+    if (!coverageByPayout.has(key)) coverageByPayout.set(key, new Set());
+    coverageByPayout.get(key).add(String(row.consulting_payment_id));
+  }
+  const coveredPaymentIds = new Set();
+  for (const payout of nonVoidPayouts) {
+    for (const paymentId of coverageByPayout.get(String(payout.id)) || []) {
+      coveredPaymentIds.add(paymentId);
+    }
+  }
+  // A non-void row with no coverage rows is a legacy row the migration
+  // could not backfill (its payments were refunded or gone) or one an
+  // older binary created during a rolling deploy. Exact coverage is
+  // unknowable, so fail closed: payments created at or before such a
+  // row are treated as covered by it, and only later payments can
+  // become supplemental. This can under-pay, never double-pay.
+  const legacyPayouts = nonVoidPayouts.filter(
+    (payout) => !(coverageByPayout.get(String(payout.id))?.size > 0)
+  );
+
+  // Gross completed payments for this session's scheduled rows.
+  // Refunded rows never count (status filter), and a payment that was
+  // never completed pays nothing.
   const { rows: paymentRows } = await client.query(
-    `SELECT cp.id, cp.amount_cents, cp.currency AS currency_code
+    `SELECT cp.id, cp.amount_cents, cp.currency AS currency_code, cp.created_at
        FROM consulting_payments cp
        JOIN consulting_sessions_scheduled css ON css.id = cp.session_scheduled_id
       WHERE css.session_id = $1 AND cp.status = 'completed'
-      ORDER BY cp.created_at DESC`,
+      ORDER BY cp.created_at DESC, cp.id DESC`,
     [sessionId]
   );
   if (paymentRows.length === 0) {
     logger.warn('Session completed with no completed payment; no payout row created', { sessionId });
     return skip('no_completed_payment');
   }
-  // One payable is one currency. Refuse to add amounts across currencies
-  // (the old code summed them and labelled the total with the newest
-  // payment's currency); an admin settles such a session by hand.
-  const currencies = new Set(paymentRows.map((row) => String(row.currency_code || 'USD').toUpperCase()));
+  const uncoveredPayments = paymentRows.filter((payment) => {
+    if (coveredPaymentIds.has(String(payment.id))) return false;
+    return !legacyPayouts.some((payout) => {
+      if (!payment.created_at || !payout.created_at) return true;
+      return new Date(payment.created_at) <= new Date(payout.created_at);
+    });
+  });
+  if (uncoveredPayments.length === 0) {
+    // Everything completed is already covered by a pending or paid
+    // row: re-completion and backfill replay return that row and
+    // create nothing.
+    return formatSessionPayout(latestPayout);
+  }
+  // Fail closed on the ambiguous states an admin must resolve first:
+  // a refund review outstanding on an existing row, or the session
+  // now assigned to a different consultant than the one the existing
+  // payable pays. Creating a supplemental around either could pay
+  // the wrong person or route around the hold.
+  if (nonVoidPayouts.some((payout) => payout.refund_review_required_at)) {
+    logger.warn('Session payout held for refund review; no supplemental created', { sessionId });
+    return skip('refund_review_required');
+  }
+  if (nonVoidPayouts.length > 0
+    && String(latestPayout.consultant_user_id) !== String(consultantUserId)) {
+    logger.warn('Session consultant changed since the existing payout; no supplemental created', { sessionId });
+    return skip('consultant_changed');
+  }
+  // One payable is one currency, computed over the uncovered payments
+  // only. Refuse to add amounts across currencies; an admin settles
+  // such a session by hand. A supplemental in a different currency
+  // than the initial row is fine: it carries its own currency.
+  const currencies = new Set(uncoveredPayments.map((row) => String(row.currency_code || 'USD').toUpperCase()));
   if (currencies.size > 1) {
-    logger.error('Session payments span multiple currencies; no payout row created', { sessionId, currencies: [...currencies] });
+    logger.error('Uncovered session payments span multiple currencies; no payout row created', { sessionId, currencies: [...currencies] });
     return skip('mixed_currencies');
   }
-  const grossCents = paymentRows.reduce((sum, row) => sum + (Number(row.amount_cents) || 0), 0);
+  const grossCents = uncoveredPayments.reduce((sum, row) => sum + (Number(row.amount_cents) || 0), 0);
   if (grossCents <= 0) return skip('no_positive_amount');
   const currencyCode = [...currencies][0];
-  const paymentId = paymentRows[0].id;
+  const paymentId = uncoveredPayments[0].id;
 
   // The consultant's effective cut (floor-aware, same as the money path).
   const { rows: profileRows } = await client.query(
@@ -148,30 +233,51 @@ async function createPayoutForCompletedSession(client, { session, adminUserId, o
   const shareCents = Math.round((grossCents * (10000 - cutBps)) / 10000);
   if (shareCents <= 0) return skip('no_positive_share');
 
+  const payoutKind = existingPayouts.length > 0 ? 'supplemental' : 'initial';
   const { rows } = await client.query(
     `INSERT INTO consulting_session_payouts
        (session_id, consulting_payment_id, consultant_user_id,
         gross_cents, oxsteed_cut_bps, consultant_share_cents,
-        currency_code, status, settlement_type, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', 'manual', $8)
-     ON CONFLICT (session_id) DO NOTHING
+        currency_code, status, settlement_type, created_by, payout_kind)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', 'manual', $8, $9)
+     ON CONFLICT (session_id) WHERE payout_kind = 'initial' DO NOTHING
      RETURNING *`,
-    [sessionId, paymentId, consultantUserId, grossCents, cutBps, shareCents, currencyCode, adminUserId]
+    [sessionId, paymentId, consultantUserId, grossCents, cutBps, shareCents, currencyCode, adminUserId, payoutKind]
   );
-  if (rows[0]) return formatSessionPayout(rows[0]);
-  const { rows: existing } = await client.query(
-    `SELECT * FROM consulting_session_payouts WHERE session_id = $1`,
-    [sessionId]
-  );
-  return formatSessionPayout(existing[0]);
+  if (!rows[0]) {
+    // Lost an initial-row race outside the advisory lock's reach:
+    // return the row that won, create no coverage of our own.
+    const { rows: existing } = await client.query(
+      `SELECT * FROM consulting_session_payouts
+        WHERE session_id = $1
+        ORDER BY (status = 'void') ASC, created_at DESC
+        LIMIT 1`,
+      [sessionId]
+    );
+    return formatSessionPayout(existing[0]);
+  }
+  // Record exactly which payments this row's gross covers, in the
+  // same transaction, so no later supplemental can pay them again.
+  for (const payment of uncoveredPayments) {
+    await client.query(
+      `INSERT INTO consulting_session_payout_payments (payout_id, consulting_payment_id)
+       VALUES ($1, $2)
+       ON CONFLICT (payout_id, consulting_payment_id) DO NOTHING`,
+      [rows[0].id, payment.id]
+    );
+  }
+  return formatSessionPayout(rows[0]);
 }
 
 /**
- * Admin backfill (D-1451): create the missing payable for a session that
- * completed before its payment did (completion found no completed payment,
- * so no row was made). Same computation as completion, with created_by set
- * to the acting admin. Idempotent: a session that already has a payout
- * returns it with created: false. MUST run inside the caller's transaction.
+ * Admin backfill (D-1451, D-2285): create the missing payable for a
+ * session that completed before its payment did, or the supplemental
+ * payable for completed payments no non-void row covers (an
+ * additional fee paid after completion or after a void). Same
+ * computation as completion, with created_by set to the acting admin.
+ * Idempotent: when every completed payment is already covered, the
+ * existing row returns with created: false and nothing is created.
+ * MUST run inside the caller's transaction.
  *
  * Returns { created, payout } or throws an Error with .status/.code.
  */
@@ -188,10 +294,12 @@ async function backfillSessionPayout(client, { sessionId, adminUserId }) {
     throw fail(409, 'session_not_completed', 'Only a completed session can have its payout backfilled.');
   }
   const { rows: existing } = await client.query(
-    'SELECT * FROM consulting_session_payouts WHERE session_id = $1',
+    `SELECT * FROM consulting_session_payouts
+      WHERE session_id = $1
+      ORDER BY created_at ASC, id ASC`,
     [sessionId]
   );
-  if (existing[0]) return { created: false, payout: formatSessionPayout(existing[0]) };
+  const existingIds = new Set(existing.map((row) => String(row.id)));
   let reason = null;
   const payout = await createPayoutForCompletedSession(client, {
     session: { id: session.id, consultant_assigned_id: session.consultant_assigned_id },
@@ -199,20 +307,33 @@ async function backfillSessionPayout(client, { sessionId, adminUserId }) {
     onSkip: (r) => { reason = r; },
   });
   if (!payout) {
+    // A session whose only row is void and which has no completed
+    // payment left keeps the old idempotent shape: the void row
+    // returns with created: false instead of an error.
+    if (existing.length > 0 && reason === 'no_completed_payment') {
+      const latest = existing.filter((row) => row.status !== 'void').pop()
+        || existing[existing.length - 1];
+      return { created: false, payout: formatSessionPayout(latest) };
+    }
     throw fail(409, `payout_backfill_${reason || 'not_payable'}`, {
       no_consultant: 'No consultant is assigned to this session.',
       no_completed_payment: 'This session has no completed payment yet.',
       mixed_currencies: 'This session was paid in more than one currency; settle it by hand.',
       no_positive_amount: 'This session has no positive completed payment.',
       no_positive_share: "The consultant's share for this session is zero.",
+      refund_review_required: 'An existing payout for this session is held for refund review. Resolve the hold before backfilling.',
+      consultant_changed: 'The session consultant changed since the existing payout. Settle the additional payment by hand.',
     }[reason] || 'Nothing is payable for this session.');
   }
-  return { created: true, payout };
+  return { created: !existingIds.has(String(payout.id)), payout };
 }
 
 /**
- * Completed sessions with at least one completed payment and no payout row:
- * the sessions an admin can backfill (D-1451). Newest completion first.
+ * Completed sessions with at least one completed payment no non-void
+ * payout row covers: the sessions an admin can backfill (D-1451),
+ * including supplemental candidates whose initial row exists but an
+ * additional fee landed after it (D-2285). Amounts aggregate the
+ * uncovered payments only. Newest completion first.
  */
 async function listSessionsMissingPayout({ limit = 100 } = {}) {
   const { rows } = await db.query(
@@ -227,12 +348,35 @@ async function listSessionsMissingPayout({ limit = 100 } = {}) {
             ARRAY_AGG(DISTINCT cp.currency) AS currencies,
             COALESCE(SUM(cp.amount_cents), 0)::bigint AS gross_cents,
             COUNT(cp.id)::int AS completed_payments,
-            MAX(cp.updated_at) AS last_payment_at
+            MAX(cp.updated_at) AS last_payment_at,
+            EXISTS (
+              SELECT 1 FROM consulting_session_payouts p
+               WHERE p.session_id = cs.id AND p.status <> 'void'
+            ) AS has_existing_payout,
+            EXISTS (
+              SELECT 1 FROM consulting_session_payouts p
+               WHERE p.session_id = cs.id AND p.status <> 'void'
+                 AND p.refund_review_required_at IS NOT NULL
+            ) AS refund_review_required
        FROM consulting_sessions cs
        JOIN consulting_sessions_scheduled css ON css.session_id = cs.id
        JOIN consulting_payments cp ON cp.session_scheduled_id = css.id AND cp.status = 'completed'
       WHERE cs.status = 'completed'
-        AND NOT EXISTS (SELECT 1 FROM consulting_session_payouts p WHERE p.session_id = cs.id)
+        AND NOT EXISTS (
+          SELECT 1
+            FROM consulting_session_payout_payments cpp
+            JOIN consulting_session_payouts p ON p.id = cpp.payout_id
+           WHERE cpp.consulting_payment_id = cp.id AND p.status <> 'void'
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM consulting_session_payouts p
+           WHERE p.session_id = cs.id AND p.status <> 'void'
+             AND p.created_at >= cp.created_at
+             AND NOT EXISTS (
+               SELECT 1 FROM consulting_session_payout_payments cpp
+                WHERE cpp.payout_id = p.id
+             )
+        )
       GROUP BY cs.id
       ORDER BY cs.updated_at DESC
       LIMIT $1`,
@@ -251,6 +395,8 @@ async function listSessionsMissingPayout({ limit = 100 } = {}) {
       completed_payments: row.completed_payments,
       last_payment_at: row.last_payment_at,
       session_updated_at: row.session_updated_at,
+      has_existing_payout: row.has_existing_payout === true,
+      refund_review_required: row.refund_review_required === true,
     };
   });
 }
@@ -264,8 +410,13 @@ async function getSessionPayoutById(payoutId) {
 }
 
 async function getSessionPayoutBySessionId(sessionId) {
+  // A session can hold an initial row plus supplementals (D-2285);
+  // the representative row is the newest non-void one.
   const { rows } = await db.query(
-    `SELECT * FROM consulting_session_payouts WHERE session_id = $1`,
+    `SELECT * FROM consulting_session_payouts
+      WHERE session_id = $1
+      ORDER BY (status = 'void') ASC, created_at DESC
+      LIMIT 1`,
     [sessionId]
   );
   return formatSessionPayout(rows[0]);
@@ -383,8 +534,11 @@ function formatPayoutAmount(cents, currencyCode, language = 'en') {
 }
 
 /**
- * D-2066: what a refund does to the session payable, inside the refund
- * transaction. Fail closed, never a clawback:
+ * D-2066: what a refund does to the session payables, inside the
+ * refund transaction. Fail closed, never a clawback. With
+ * supplemental rows (D-2285) every non-void row for the session is
+ * treated the same way, because the refund path does not prove which
+ * row's coverage the refunded payment sat in:
  * - pending payable and no completed payment remains for the session:
  *   the payable is voided, so it can never be marked paid.
  * - pending payable but other completed payments remain: the payable
@@ -393,26 +547,25 @@ function formatPayoutAmount(cents, currencyCode, language = 'en') {
  *   voids it or clears the hold with a reason.
  * - paid payable: flagged for admin review only. Money already settled
  *   off-platform is never reversed automatically.
- * Returns { action: 'none' | 'voided' | 'held' | 'flagged_paid', payout }.
+ * Returns { action, payout, payouts } where action is the strongest
+ * outcome ('voided' over 'held' over 'flagged_paid') and payout is
+ * the first row that outcome touched, preserving the single-row
+ * shape callers audit.
  */
 async function applyRefundToSessionPayout(client, { sessionId, actorUserId, reason }) {
-  if (!sessionId) return { action: 'none', payout: null };
+  if (!sessionId) return { action: 'none', payout: null, payouts: [] };
   const { rows } = await client.query(
-    `SELECT * FROM consulting_session_payouts WHERE session_id = $1 FOR UPDATE`,
+    `SELECT * FROM consulting_session_payouts
+      WHERE session_id = $1
+      ORDER BY created_at ASC, id ASC
+      FOR UPDATE`,
     [sessionId]
   );
-  const payout = rows[0];
-  if (!payout || payout.status === 'void') return { action: 'none', payout: formatSessionPayout(payout) };
-  const reviewReason = String(reason || 'payment_refunded').slice(0, 500);
-  if (payout.status === 'paid') {
-    const { rows: flagged } = await client.query(
-      `UPDATE consulting_session_payouts
-          SET refund_review_required_at = NOW(), refund_review_reason = $2, updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
-      [payout.id, reviewReason]
-    );
-    return { action: 'flagged_paid', payout: formatSessionPayout(flagged[0]) };
+  const nonVoid = rows.filter((row) => row.status !== 'void');
+  if (nonVoid.length === 0) {
+    return { action: 'none', payout: formatSessionPayout(rows[rows.length - 1]), payouts: [] };
   }
+  const reviewReason = String(reason || 'payment_refunded').slice(0, 500);
   const { rows: remainingRows } = await client.query(
     `SELECT COALESCE(SUM(cp.amount_cents), 0)::bigint AS remaining_cents
        FROM consulting_payments cp
@@ -421,66 +574,101 @@ async function applyRefundToSessionPayout(client, { sessionId, actorUserId, reas
     [sessionId]
   );
   const remainingCents = Number(remainingRows[0]?.remaining_cents) || 0;
-  if (remainingCents > 0) {
-    const { rows: held } = await client.query(
-      `UPDATE consulting_session_payouts
-          SET refund_review_required_at = NOW(), refund_review_reason = $2, updated_at = NOW()
-        WHERE id = $1 AND status = 'pending' RETURNING *`,
-      [payout.id, reviewReason]
-    );
-    return { action: 'held', payout: formatSessionPayout(held[0] || payout) };
+  const affected = [];
+  for (const payout of nonVoid) {
+    if (payout.status === 'paid' || remainingCents > 0) {
+      const { rows: flagged } = await client.query(
+        `UPDATE consulting_session_payouts
+            SET refund_review_required_at = NOW(), refund_review_reason = $2, updated_at = NOW()
+          WHERE id = $1 AND status = $3 RETURNING *`,
+        [payout.id, reviewReason, payout.status]
+      );
+      affected.push({
+        action: payout.status === 'paid' ? 'flagged_paid' : 'held',
+        payout: formatSessionPayout(flagged[0] || payout),
+      });
+    } else {
+      const { rows: voided } = await client.query(
+        `UPDATE consulting_session_payouts
+            SET status = 'void', voided_by = $2, voided_at = NOW(),
+                void_reason = $3, refund_review_required_at = NULL,
+                refund_review_reason = NULL, updated_at = NOW()
+          WHERE id = $1 AND status = 'pending' RETURNING *`,
+        [payout.id, actorUserId || null, reviewReason]
+      );
+      affected.push({ action: 'voided', payout: formatSessionPayout(voided[0] || payout) });
+    }
   }
-  const { rows: voided } = await client.query(
-    `UPDATE consulting_session_payouts
-        SET status = 'void', voided_by = $2, voided_at = NOW(),
-            void_reason = $3, refund_review_required_at = NULL,
-            refund_review_reason = NULL, updated_at = NOW()
-      WHERE id = $1 AND status = 'pending' RETURNING *`,
-    [payout.id, actorUserId || null, reviewReason]
-  );
-  return { action: 'voided', payout: formatSessionPayout(voided[0] || payout) };
+  const strongest = ['voided', 'held', 'flagged_paid']
+    .map((action) => affected.find((entry) => entry.action === action))
+    .find(Boolean);
+  return {
+    action: strongest.action,
+    payout: strongest.payout,
+    payouts: affected.map((entry) => entry.payout),
+  };
 }
 
 /**
- * D-2066: what a cancellation does to the session payable, inside the
- * cancellation transaction. A pending payable is voided (the session
- * will not happen, so the share is not owed); a paid payable is flagged
- * for admin review, never clawed back automatically.
+ * D-2066: what a cancellation does to the session payables, inside
+ * the cancellation transaction. Every pending payable (initial and
+ * supplemental, D-2285) is voided, since the session will not happen
+ * and no share is owed; a paid payable is flagged for admin review,
+ * never clawed back automatically.
  */
 async function applyCancellationToSessionPayout(client, { sessionId, actorUserId, reason }) {
-  if (!sessionId) return { action: 'none', payout: null };
+  if (!sessionId) return { action: 'none', payout: null, payouts: [] };
   const { rows } = await client.query(
-    `SELECT * FROM consulting_session_payouts WHERE session_id = $1 FOR UPDATE`,
+    `SELECT * FROM consulting_session_payouts
+      WHERE session_id = $1
+      ORDER BY created_at ASC, id ASC
+      FOR UPDATE`,
     [sessionId]
   );
-  const payout = rows[0];
-  if (!payout || payout.status === 'void') return { action: 'none', payout: formatSessionPayout(payout) };
-  const reviewReason = String(reason || 'session_cancelled').slice(0, 500);
-  if (payout.status === 'paid') {
-    const { rows: flagged } = await client.query(
-      `UPDATE consulting_session_payouts
-          SET refund_review_required_at = NOW(), refund_review_reason = $2, updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
-      [payout.id, reviewReason]
-    );
-    return { action: 'flagged_paid', payout: formatSessionPayout(flagged[0]) };
+  const nonVoid = rows.filter((row) => row.status !== 'void');
+  if (nonVoid.length === 0) {
+    return { action: 'none', payout: formatSessionPayout(rows[rows.length - 1]), payouts: [] };
   }
-  const { rows: voided } = await client.query(
-    `UPDATE consulting_session_payouts
-        SET status = 'void', voided_by = $2, voided_at = NOW(),
-            void_reason = $3, refund_review_required_at = NULL,
-            refund_review_reason = NULL, updated_at = NOW()
-      WHERE id = $1 AND status = 'pending' RETURNING *`,
-    [payout.id, actorUserId || null, reviewReason]
-  );
-  return { action: 'voided', payout: formatSessionPayout(voided[0] || payout) };
+  const reviewReason = String(reason || 'session_cancelled').slice(0, 500);
+  const affected = [];
+  for (const payout of nonVoid) {
+    if (payout.status === 'paid') {
+      const { rows: flagged } = await client.query(
+        `UPDATE consulting_session_payouts
+            SET refund_review_required_at = NOW(), refund_review_reason = $2, updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [payout.id, reviewReason]
+      );
+      affected.push({ action: 'flagged_paid', payout: formatSessionPayout(flagged[0] || payout) });
+    } else {
+      const { rows: voided } = await client.query(
+        `UPDATE consulting_session_payouts
+            SET status = 'void', voided_by = $2, voided_at = NOW(),
+                void_reason = $3, refund_review_required_at = NULL,
+                refund_review_reason = NULL, updated_at = NOW()
+          WHERE id = $1 AND status = 'pending' RETURNING *`,
+        [payout.id, actorUserId || null, reviewReason]
+      );
+      affected.push({ action: 'voided', payout: formatSessionPayout(voided[0] || payout) });
+    }
+  }
+  const strongest = ['voided', 'flagged_paid']
+    .map((action) => affected.find((entry) => entry.action === action))
+    .find(Boolean);
+  return {
+    action: strongest.action,
+    payout: strongest.payout,
+    payouts: affected.map((entry) => entry.payout),
+  };
 }
 
 /**
  * D-2066 recheck before an approve or mark-paid: the session must still
  * be completed (an archived engagement that completed first still
- * counts), the linked payment must still be completed, and no refund
- * review may be outstanding. Returns { code, error } or null.
+ * counts), every payment this row covers must still be completed
+ * (D-2285: the linked payment alone is only the newest covered one,
+ * so a refunded covered payment must block settlement too), and no
+ * refund review may be outstanding. Returns { code, error } or null.
  */
 async function payoutPayabilityBlock(client, payout) {
   if (payout.refund_review_required_at) {
@@ -503,6 +691,22 @@ async function payoutPayabilityBlock(client, payout) {
       code: 'payout_session_not_completed',
       error: 'The session is not completed, so this payout cannot be settled.',
     };
+  }
+  const { rows: coveredRows } = await client.query(
+    `SELECT cp.id, cp.status
+       FROM consulting_session_payout_payments cpp
+       JOIN consulting_payments cp ON cp.id = cpp.consulting_payment_id
+      WHERE cpp.payout_id = $1`,
+    [payout.id]
+  );
+  if (coveredRows.length > 0) {
+    if (coveredRows.some((row) => row.status !== 'completed')) {
+      return {
+        code: 'payout_payment_not_completed',
+        error: 'A payment behind this payout is not completed, so it cannot be settled.',
+      };
+    }
+    return null;
   }
   if (payout.consulting_payment_id) {
     const { rows: paymentRows } = await client.query(
