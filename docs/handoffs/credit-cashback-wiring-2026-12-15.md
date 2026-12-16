@@ -111,3 +111,47 @@ Margin-frozen float lines reopen automatically when limits fit the
 bond again, plus an audited admin unfreeze. Legacy float liability
 backfill runs in the 15-minute credit worker and an admin route.
 Decision D-2248.
+
+## Second re-review fix round 2, slices B and C (restore lock, money-leg retire)
+
+Quality over speed, money fails closed. Slice B: spend and restore
+share a per-reference advisory lock with allocations FOR UPDATE;
+replay re-caps at the current quote/bid and restores the excess in
+the same transaction; a stale hire-failed restore after a successful
+re-hire skips without a terminal event so a later cancel restore
+still executes. Restore lots inherit only the offset share of the
+original claw, capped at the original offset, so partial claw plus
+expiry plus restore cannot over-claw. Earn velocity serializes per
+user/currency. Cancelled-food sweep effective refund is the max of
+canonical counter, admin-only counter, and settled POS refunds;
+failed payment status full-restores; prep-fee refunded-status orders
+top up and reverse the refunded share instead of stranding the
+restaurant share. Every sweep scan stamps attempts and orders
+least-recently-attempted first, so a stuck head row cannot starve
+the batch. Change-order capture target subtracts promo discount;
+job commission prorates on both real capture paths.
+
+Slice C: no bonus restore against a still-payable money leg. Food
+customer/kitchen/admin cancels, cancelled and stale-intent sweeps,
+abandoned complete-unpaid sessions, rail-switch, job cancel and
+cancelled-job sweep, and retail cancelled sweep all expire or
+cancel and Stripe-verify the session/intent/release BEFORE restore;
+unverifiable withholds the restore for sweep retry. Stale card
+intents unpaid past 24 hours are canceled by the sweep, verified,
+atomically claimed, then restored; processing and succeeded are
+never restored. Retail unusable-intent restore gates on the retired
+order bonus, not the fresh quote. Top-up reversal locks are bounded
+in-process with a single threaded client, no nested pool acquisition.
+Stripe top-up attempts stamp before the call and reconcile by
+metadata past the idempotency horizon; unprovable reconcile fails
+closed to manual reconciliation.
+
+Parked honestly: paid-after-cancel charge needs automatic refund
+reconciliation (order never marked paid, restore withheld, loud
+log); pre-existing Stripe refund executors still rely on local rows
+plus 24h idempotency; stale succeeded card intent with no order has
+no refund/operator path; card-intent crash before the intent row
+persists relies on same-key retry; cross-currency AML aggregation
+not invented (per-currency caps, D-2248). Earlier parks stand:
+partial bonus-only retail refunds 409, change-order partial bonus
+restore refused, proportional bonus split on unpaid POS split.
