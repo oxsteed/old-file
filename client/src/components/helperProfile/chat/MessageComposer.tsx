@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Send, Paperclip, Image, X, Loader2 } from 'lucide-react';
+import { Send, Paperclip, Image, X, Loader2, Plus } from 'lucide-react';
+import VoiceRecorder from '../../messaging/VoiceRecorder.jsx';
+import { voiceNoteFileName } from '../../messaging/msgComposerUtils.js';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import type { ChatStatus } from '../../../types/helperProfile';
@@ -26,6 +28,8 @@ interface MessageComposerProps {
   conversationId?: string | null;
   /** External ref to control textarea focus/scroll */
   textareaRef?: React.RefObject<HTMLTextAreaElement>;
+  /** Deal tools revealed behind the composer + button (item 14). Empty hides the +. */
+  dealTools?: Array<{ id: string; label: string; onSelect: () => void }>;
 }
 
 const DISABLED_STATUSES: ChatStatus[] = ['offline'];
@@ -40,14 +44,15 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
   disabled: disabledProp = false,
   conversationId,
   textareaRef: externalTextareaRef,
+  dealTools = [],
 }) => {
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const [pendingAttachment, setPendingAttachment] = useState<AttachmentMeta | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
   const textareaRef = externalTextareaRef || internalTextareaRef;
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const isDisabled = disabledProp || DISABLED_STATUSES.includes(status);
 
@@ -83,10 +88,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
     if (!file) return;
     e.target.value = '';
 
-    if (!conversationId) {
-      toast.error(t('messages.attachNeedsConversation') || 'Start a conversation first to send attachments');
-      return;
-    }
+    if (!conversationId) return;
 
     setUploading(true);
     try {
@@ -100,6 +102,26 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
       setUploading(false);
     }
   };
+
+  const handleVoiceAttach = async (blob: Blob) => {
+    if (!conversationId) return;
+    const file = new File([blob], voiceNoteFileName(), { type: 'video/webm' });
+    setUploading(true);
+    try {
+      const { uploadMessageAttachment } = await import('../../../api/chat');
+      setPendingAttachment(await uploadMessageAttachment(conversationId, file));
+    } catch {
+      toast.error(t('messages.attachUploadFailed'));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const canAttach = Boolean(conversationId) && !isDisabled;
+  const canVoice = canAttach
+    && typeof navigator !== 'undefined'
+    && Boolean(navigator.mediaDevices?.getUserMedia)
+    && typeof MediaRecorder !== 'undefined';
 
   const submit = () => {
     const trimmed = text.trim();
@@ -123,6 +145,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
         isDisabled ? 'opacity-60' : ''
       }`}
       aria-label={t('helperProfile.chat.messageComposer')}
+      data-compact={compact ? 'true' : 'false'}
     >
       {hint && (
         <div className="mb-2 text-xs text-gray-400 px-0.5" role="status">
@@ -155,14 +178,6 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
 
       {/* Hidden file inputs */}
       <input
-        ref={fileInputRef}
-        type="file"
-        accept=".pdf,.doc,.docx"
-        className="hidden"
-        onChange={handleFileChange}
-        aria-hidden="true"
-      />
-      <input
         ref={imageInputRef}
         type="file"
         accept="image/*"
@@ -171,35 +186,49 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
         aria-hidden="true"
       />
 
-      {/* Attachment row */}
-      {!compact && (
-      <div className="flex items-center gap-1 mb-2">
-        <button
-          className="p-1.5 rounded-lg text-gray-500 hover:text-gray-300 hover:bg-gray-800 transition-colors disabled:opacity-40"
-          aria-label={t('messages.attachFile')}
-          disabled={isDisabled || uploading || !conversationId}
-          title={conversationId ? t('messages.attachFile') : (t('messages.attachNeedsConversation') || 'Send a message first')}
-          onClick={() => fileInputRef.current?.click()}
-          type="button" data-track-private
-        >
-          {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" aria-hidden="true" />}
-        </button>
-        <button
-          className="p-1.5 rounded-lg text-gray-500 hover:text-gray-300 hover:bg-gray-800 transition-colors disabled:opacity-40"
-          aria-label={t('messages.attachImage')}
-          disabled={isDisabled || uploading || !conversationId}
-          title={conversationId ? t('messages.attachImage') : (t('messages.attachNeedsConversation') || 'Send a message first')}
-          onClick={() => imageInputRef.current?.click()}
-          type="button" data-track-private
-        >
-          <Image className="w-4 h-4" aria-hidden="true" />
-        </button>
-        <span className="text-xs text-gray-600 ms-auto hidden sm:block">{t('messages.shiftEnter')}</span>
-      </div>
+      {toolsOpen && dealTools.length > 0 && (
+        <div className="helper-chat-tools" role="menu" aria-label={t('helperProfile.messenger.v2MoreActions')}>
+          {dealTools.map((tool) => (
+            <button
+              key={tool.id}
+              type="button"
+              role="menuitem"
+              className="helper-chat-tools__item"
+              onClick={() => { setToolsOpen(false); tool.onSelect(); }} data-track-private
+            >
+              {tool.label}
+            </button>
+          ))}
+        </div>
       )}
 
-      {/* Input row */}
-      <div className="flex items-end gap-2">
+      {/* Pill composer: + deal tools, attach and voice only when the
+          capability really works (a conversation exists to upload into);
+          never a disabled fake button. */}
+      <div className="helper-chat-composer">
+        {dealTools.length > 0 && (
+          <button
+            type="button"
+            className="helper-chat-composer__btn"
+            aria-label={t('helperProfile.messenger.v2MoreActions')}
+            aria-expanded={toolsOpen}
+            onClick={() => setToolsOpen((v) => !v)} data-track-private
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
+        {canAttach && (
+          <button
+            type="button"
+            className="helper-chat-composer__btn"
+            aria-label={t('messages.attachImage')}
+            title={t('messages.attachImage')}
+            disabled={uploading}
+            onClick={() => imageInputRef.current?.click()} data-track-private
+          >
+            {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Image className="w-4 h-4" aria-hidden="true" />}
+          </button>
+        )}
         <textarea
           ref={textareaRef}
           value={text}
@@ -208,16 +237,19 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
           onFocus={handleFocus}
           placeholder={placeholder ?? defaultPlaceholder}
           disabled={isDisabled}
-          rows={roomy ? 3 : 1}
-          className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 resize-none focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition-colors disabled:cursor-not-allowed leading-relaxed"
+          rows={1}
+          className="helper-chat-composer__input"
           aria-label={t('messages.messageInput')}
           aria-multiline="true"
-          style={{ minHeight: roomy ? '86px' : '40px', maxHeight: roomy ? '220px' : '120px', fontSize: '16px' }}
+          style={{ maxHeight: roomy ? '220px' : '120px', fontSize: '16px' }}
         />
+        {canVoice && !text.trim() && (
+          <VoiceRecorder disabled={uploading} onAttach={handleVoiceAttach} onCancel={() => {}} />
+        )}
         <button
           onClick={submit}
           disabled={(!text.trim() && !pendingAttachment) || isDisabled || uploading}
-          className="flex-shrink-0 w-10 h-10 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:bg-gray-700 disabled:text-gray-500 text-white flex items-center justify-center transition-colors"
+          className="helper-chat-composer__send"
           aria-label={t('messages.sendMessage')} data-track-private
         >
           {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" aria-hidden="true" />}

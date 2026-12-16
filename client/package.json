@@ -44,6 +44,7 @@
     "test:business-profile-editor": "node --test scripts/businessProfileEditor.test.mjs",
     "test:profile-studio": "node --test scripts/profileStudio.test.mjs scripts/businessProfileEditor.test.mjs",
     "test:messenger-dock": "node --test scripts/messengerDock.test.mjs",
+    "test:helper-chat-v2": "node --test scripts/helperChatV2.test.mjs",
     "test:live-refresh": "node --test scripts/liveRefresh.test.mjs",
     "test:job-detail": "node --test scripts/jobDetail.test.mjs scripts/jobDetailBidsLive.test.mjs",
     "test:job-timeline": "node --test scripts/jobTimeline.test.mjs",
