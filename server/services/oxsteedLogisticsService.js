@@ -1,26 +1,40 @@
 'use strict';
 /**
  * OxSteed Logistics parcel network (approved spec 2026-12-15,
- * section 17; build decisions D-2274 onward in
- * persona-roadmap-decisions.md).
+ * section 17; build decisions D-2274 onward, fix round D-2280).
  *
- * Station plus person is the address. Drivers never carry cash:
- * payment is Credit escrow held at creation, Credit debited from the
- * recipient at proof of delivery, or a prepaid partner leg with a
- * named partner reference. Any cash mode is refused outright.
- * Escrow releases only on proof of delivery (single-use pickup code
- * presented to the destination station agent or the assigned
- * driver). Every handoff writes a chain-of-custody event; a shipment
- * always has a named custodian state. Money fails closed: wallet
- * legs post through the Credit journal in the same transaction as
- * the state change, and a replayed journal leg aborts.
+ * Station plus person is the address. Drivers never carry cash.
+ * Money fails closed, and every release leg is funded before it can
+ * post:
+ * - credit_escrow: the sender wallet is debited into treasury at
+ *   creation for the full total.
+ * - recipient_credit: the sender escrows everything except named
+ *   recipient fees (destination handling and/or insurance) that the
+ *   recipient consents to, at the exact amount, before intake. The
+ *   recipient wallet is debited only that consented amount at proof
+ *   of delivery.
+ * - prepaid_partner: a partner reference alone funds nothing. An
+ *   admin who is not a party must verify the partner payment was
+ *   received for the exact total before intake; only then may
+ *   release legs post against that verified external funding.
+ *   Cancellation refunds the partner (recorded as owed), never the
+ *   sender, so no Credit is minted to someone who never paid.
+ * The pickup code is issued only to the authenticated recipient
+ * (rotated on each issue, hash stored); the sender never sees it.
+ * Driver bonds are real wallet holds, reserved per parcel while the
+ * driver holds custody, so one bond cannot cover many parcels.
+ * Claims pay only from premiums actually collected into the pool,
+ * under a per-currency lock, and no party may decide their own claim.
+ * Custody handoffs are two-sided: the receiver confirms. Exception
+ * resumes only to the stage it left. Escrow releases only on proof
+ * of delivery.
  */
 const crypto = require('crypto');
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const cashback = require('./creditCashbackService');
-const { minorUnitsPerMajor } = require('../utils/currencyPrecision');
+const { minorUnitDecimals } = require('../utils/currencyPrecision');
 
 const DEFAULTS = Object.freeze({
   enabled: true,
@@ -44,22 +58,61 @@ const DEFAULTS = Object.freeze({
   prohibited_categories: ['weapons', 'explosives', 'illegal_drugs',
     'live_animals', 'hazardous_chemicals', 'counterfeit_goods'],
 });
+// Admin config is bounded per key: an out-of-range value (a driver
+// share above 100%, a negative urgency fee, a storage window longer
+// than the hold procedure) is refused at write and ignored at read.
+const CONFIG_BOUNDS = Object.freeze({
+  base_minor_usd: [0, 1000000],
+  per_km_minor_usd: [0, 100000],
+  per_kg_minor_usd: [0, 1000000],
+  urgent_multiplier_bps: [10000, 50000],
+  handling_fee_minor_usd: [0, 100000],
+  insurance_rate_bps: [0, 10000],
+  insurance_pool_cap_minor_usd: [0, 1000000000],
+  driver_share_bps: [0, 10000],
+  storage_free_days: [0, 90],
+  storage_fee_per_day_minor_usd: [0, 100000],
+  storage_hold_days: [1, 365],
+  cold_chain_max_hours: [1, 720],
+  no_bond_declared_cap_minor_usd: [0, 100000000],
+});
 const SERVICE_TYPES = ['station_station', 'last_mile', 'diaspora_barrel',
   'merchant', 'document', 'cold_chain'];
 const PAYMENT_MODES = ['credit_escrow', 'recipient_credit', 'prepaid_partner'];
-// Custody state machine. delivered/cancelled/returned are terminal
-// for the happy path; exception can re-enter at the stage it left.
+// The only fees a recipient may be asked to pay, named before the
+// sender confirms and consented to by the recipient (spec 13.5).
+const RECIPIENT_FEE_KEYS = Object.freeze({
+  handling_dest: 'handlingDestMinor',
+  insurance: 'insuranceMinor',
+});
+// Custody state machine. Exception is deliberately absent as a
+// shortcut: it resumes only to exception_from_status (see
+// resumeException), never forward to a later stage. Handoff-pending
+// parcels stay in their current status until the receiver confirms.
 const TRANSITIONS = Object.freeze({
-  created: ['dropped_off', 'cancelled', 'exception'],
+  created: ['dropped_off', 'cancelled'],
   dropped_off: ['in_transit', 'exception', 'returned'],
   in_transit: ['at_dest_station', 'out_for_delivery', 'exception', 'returned'],
   at_dest_station: ['out_for_delivery', 'delivered', 'exception', 'returned'],
   out_for_delivery: ['delivered', 'at_dest_station', 'exception', 'returned'],
-  exception: ['dropped_off', 'in_transit', 'at_dest_station', 'out_for_delivery', 'returned', 'cancelled'],
+  exception: ['returned', 'cancelled'],
   delivered: [],
   returned: [],
   cancelled: [],
 });
+const TERMINAL = ['delivered', 'returned', 'cancelled'];
+// Core prohibited categories can never be configured away, and
+// spelling variants (firearms, guns, ammo, narcotics, ...) map onto
+// them so a renamed category cannot ship.
+const CORE_PROHIBITED = DEFAULTS.prohibited_categories;
+const PROHIBITED_TOKENS = new Set([
+  'weapon', 'weapons', 'firearm', 'firearms', 'gun', 'guns', 'rifle',
+  'pistol', 'ammunition', 'ammo', 'explosive', 'explosives', 'bomb',
+  'bombs', 'grenade', 'grenades', 'drug', 'drugs', 'narcotic',
+  'narcotics', 'cocaine', 'heroin', 'methamphetamine', 'opium',
+  'animal', 'animals', 'livestock', 'hazardous', 'toxic', 'poison',
+  'poisons', 'flammable', 'counterfeit', 'counterfeits',
+]);
 
 function fail(message, code, status = 400) {
   throw new AppError(message, status, code);
@@ -78,67 +131,159 @@ function haversineKm(a, b) {
     + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(dLon / 2) ** 2;
   return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
-// Config money values are USD minor units; scale by currency exponent
-// so HTG/USD and zero/three-decimal currencies stay exponent-correct.
-// No FX conversion is invented here: admin-posted FX (Credit spec)
-// prices cross-currency quotes; same-currency quotes use these bands.
-function scaleMinor(usdMinor, currency) {
-  return Math.round(usdMinor * (minorUnitsPerMajor(currency) / 100));
+function normalizeCategory(value) {
+  return String(value || '')
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '').slice(0, 60);
+}
+function isProhibitedCategory(category, cfg) {
+  const normalized = normalizeCategory(category);
+  if (!normalized) return true;
+  const configured = new Set([
+    ...CORE_PROHIBITED,
+    ...((cfg && cfg.prohibited_categories) || []).map(normalizeCategory),
+  ]);
+  if (configured.has(normalized)) return true;
+  return normalized.split('_').some((token) => PROHIBITED_TOKENS.has(token));
+}
+// Config money bands are USD minor units. A quote in another
+// currency converts at the admin-posted FX rate (credit station FX
+// table) and fails closed when no rate is posted: exponent scaling
+// alone would price a parcel in HTG as if 1 HTG were 1 USD.
+function convertUsdMinor(usdMinor, currency, rateMicros, { ceil = true } = {}) {
+  const cur = String(currency || 'USD').toUpperCase();
+  if (cur === 'USD') return usdMinor;
+  if (!Number.isSafeInteger(rateMicros) || rateMicros <= 0) {
+    fail(`No posted FX rate for USD/${cur}. An admin must post a rate before this can proceed.`,
+      'parcel_fx_rate_missing', 409);
+  }
+  const expDiff = minorUnitDecimals(cur) - 2;
+  let numerator = BigInt(usdMinor) * BigInt(rateMicros);
+  let denominator = 1000000n;
+  if (expDiff >= 0) numerator *= 10n ** BigInt(expDiff);
+  else denominator *= 10n ** BigInt(-expDiff);
+  const q = numerator / denominator;
+  const r = numerator % denominator;
+  return Number(ceil && r > 0n ? q + 1n : q);
+}
+function assertSupportedCurrency(currency) {
+  const credit = require('./oxsteedCreditService');
+  if (!credit.SUPPORTED_CREDIT_CURRENCIES.includes(currency)) {
+    fail('Currency is not supported for OxSteed Credit', 'parcel_currency_invalid');
+  }
+}
+async function fxRateMicros(client, currency) {
+  const cur = String(currency || 'USD').toUpperCase();
+  if (cur === 'USD') return 1000000;
+  const { rows } = await client.query(
+    `SELECT rate_micros FROM credit_station_fx_rates
+      WHERE base_currency = 'USD' AND quote_currency = $1`, [cur])
+    .catch(() => ({ rows: [] }));
+  return rows[0] ? Number(rows[0].rate_micros) : null;
 }
 
 function computeQuote(cfg, {
   distanceKm = null, weightGrams, urgency = 'standard',
   declaredValueMinor = 0, currency = 'USD', serviceType = 'station_station',
-  insurance = true,
+  insurance = true, fxRateMicros: rateMicros = null,
 }) {
   if (!Number.isSafeInteger(weightGrams) || weightGrams <= 0 || weightGrams > 500000) {
     fail('Weight must be between 1 gram and 500 kg', 'parcel_weight_invalid');
   }
   if (!SERVICE_TYPES.includes(serviceType)) fail('Unknown service type', 'parcel_service_invalid');
   if (!['standard', 'urgent'].includes(urgency)) fail('Unknown urgency', 'parcel_urgency_invalid');
-  if (!Number.isSafeInteger(declaredValueMinor) || declaredValueMinor < 0) {
+  if (!Number.isSafeInteger(declaredValueMinor) || declaredValueMinor < 0
+    || declaredValueMinor > 1000000000) {
     fail('Declared value must be a non-negative integer', 'parcel_declared_invalid');
   }
   const cur = String(currency || 'USD').toUpperCase();
   if (!/^[A-Z]{3}$/.test(cur)) fail('Currency must be an ISO code', 'parcel_currency_invalid');
+  const conv = (usdMinor) => convertUsdMinor(usdMinor, cur, rateMicros);
   const km = distanceKm == null ? 0 : Math.max(0, distanceKm);
-  const base = scaleMinor(cfg.base_minor_usd, cur);
-  const distance = Math.ceil(km) * scaleMinor(cfg.per_km_minor_usd, cur);
-  const weight = Math.ceil(weightGrams / 1000) * scaleMinor(cfg.per_kg_minor_usd, cur);
+  const perKmMinor = conv(cfg.per_km_minor_usd);
+  const perKgMinor = conv(cfg.per_kg_minor_usd);
+  const base = conv(cfg.base_minor_usd);
+  const distance = Math.ceil(km) * perKmMinor;
+  const weight = Math.ceil(weightGrams / 1000) * perKgMinor;
   const transport = base + distance + weight;
   const urgencyFee = urgency === 'urgent'
     ? Math.round(transport * (cfg.urgent_multiplier_bps - 10000) / 10000) : 0;
-  const handlingOrigin = scaleMinor(cfg.handling_fee_minor_usd, cur);
+  const handlingOrigin = conv(cfg.handling_fee_minor_usd);
   const handlingDest = serviceType === 'last_mile' ? 0
-    : scaleMinor(cfg.handling_fee_minor_usd, cur);
+    : conv(cfg.handling_fee_minor_usd);
   const insuranceMinor = insurance && declaredValueMinor > 0
     ? Math.ceil(declaredValueMinor * cfg.insurance_rate_bps / 10000) : 0;
   const total = transport + urgencyFee + handlingOrigin + handlingDest + insuranceMinor;
   return {
     currency: cur, distanceKm: distanceKm == null ? null : Math.round(km * 10) / 10,
     distanceKnown: distanceKm != null,
+    fxBaseCurrency: 'USD',
+    fxRateMicros: cur === 'USD' ? 1000000 : rateMicros,
+    perKmMinor, perKgMinor,
     baseMinor: base, distanceMinor: distance, weightMinor: weight,
     urgencyMinor: urgencyFee, handlingOriginMinor: handlingOrigin,
     handlingDestMinor: handlingDest, insuranceMinor, totalMinor: total,
     storageFreeDays: cfg.storage_free_days,
-    storageFeePerDayMinor: scaleMinor(cfg.storage_fee_per_day_minor_usd, cur),
+    storageFeePerDayMinor: conv(cfg.storage_fee_per_day_minor_usd),
     storageHoldDays: cfg.storage_hold_days,
+    namedRecipientFees: Object.entries(RECIPIENT_FEE_KEYS)
+      .map(([key, field]) => ({
+        key,
+        amountMinor: { handlingDestMinor: handlingDest, insuranceMinor }[field],
+      })),
     driverNeverCash: true,
   };
 }
-
-function storageFeeMinor(cfg, shipment, now = new Date()) {
-  if (!shipment.arrived_dest_at || shipment.status === 'delivered') return 0;
+function recipientFeeTotal(quote, keys) {
+  const byKey = Object.fromEntries(
+    (quote.namedRecipientFees || []).map((f) => [f.key, f.amountMinor]));
+  return keys.reduce((sum, key) => sum + (byKey[key] || 0), 0);
+}
+function storageAccruedMinor(cfg, shipment, now = new Date()) {
+  if (!shipment.arrived_dest_at) return 0;
   const arrived = new Date(shipment.arrived_dest_at).getTime();
   const days = Math.floor((now.getTime() - arrived) / 86400000);
   const billable = Math.max(0, days - cfg.storage_free_days);
-  return billable * scaleMinor(cfg.storage_fee_per_day_minor_usd, shipment.currency);
+  // Posted fee snapshot from the quote; config changes never
+  // retroactively reprice storage already promised.
+  const snapshot = shipment.price_breakdown
+    && shipment.price_breakdown.storageFeePerDayMinor;
+  if (Number.isSafeInteger(snapshot)) return billable * snapshot;
+  const rate = shipment.price_breakdown && shipment.price_breakdown.fxRateMicros;
+  if (shipment.currency !== 'USD' && !rate) return billable
+    * cfg.storage_fee_per_day_minor_usd;
+  return billable * convertUsdMinor(
+    cfg.storage_fee_per_day_minor_usd, shipment.currency, rate);
 }
-function driverBondOk(cfg, profile, declaredValueMinor, currency) {
-  const cap = scaleMinor(cfg.no_bond_declared_cap_minor_usd, currency);
-  if (declaredValueMinor <= cap) return true;
+// Storage is cumulative: paying day 10 does not make day 20 free.
+function storageFeeMinor(cfg, shipment, now = new Date()) {
+  if (shipment.status === 'delivered') return 0;
+  const paid = Number(shipment.storage_fee_paid_minor || 0);
+  return Math.max(0, storageAccruedMinor(cfg, shipment, now) - paid);
+}
+function storageHoldExpired(cfg, shipment, now = new Date()) {
+  if (!shipment.arrived_dest_at || TERMINAL.includes(shipment.status)) return false;
+  const days = Math.floor(
+    (now.getTime() - new Date(shipment.arrived_dest_at).getTime()) / 86400000);
+  return days > cfg.storage_hold_days;
+}
+function requiredBondMinor(cfg, declaredValueMinor, currency, rateMicros) {
+  // No FX snapshot (legacy row): require bond for the full declared
+  // value rather than guessing a conversion or crashing offers.
+  if (currency !== 'USD' && !rateMicros) return declaredValueMinor;
+  const cap = convertUsdMinor(
+    cfg.no_bond_declared_cap_minor_usd, currency, rateMicros, { ceil: false });
+  return Math.max(0, declaredValueMinor - cap);
+}
+function driverBondOk(cfg, profile, declaredValueMinor, currency,
+  rateMicros = null, availableBondMinor = null) {
+  const required = requiredBondMinor(cfg, declaredValueMinor, currency, rateMicros);
+  if (required <= 0) return true;
   if (!profile || profile.bond_currency !== currency) return false;
-  return Number(profile.bond_minor) >= declaredValueMinor - cap;
+  const available = availableBondMinor == null
+    ? Number(profile.bond_minor) : availableBondMinor;
+  return available >= required;
 }
 function pickupCodeHash(shipmentId, code) {
   return crypto.createHash('sha256').update(`${shipmentId}:${code}`).digest('hex');
@@ -147,14 +292,35 @@ function newTrackingCode() {
   return `OXL-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
 }
 
+function sanitizeConfig(raw) {
+  const cfg = { ...DEFAULTS };
+  for (const [key, value] of Object.entries(raw || {})) {
+    if (!(key in DEFAULTS)) continue;
+    if (Array.isArray(DEFAULTS[key])) {
+      if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
+        cfg[key] = [...new Set([...CORE_PROHIBITED,
+          ...value.map(normalizeCategory).filter(Boolean)])];
+      }
+    } else if (typeof DEFAULTS[key] === 'boolean') {
+      if (typeof value === 'boolean') cfg[key] = value;
+    } else if (Number.isSafeInteger(value)) {
+      const [min, max] = CONFIG_BOUNDS[key] || [0, Number.MAX_SAFE_INTEGER];
+      if (value >= min && value <= max) cfg[key] = value;
+    }
+  }
+  if (cfg.storage_hold_days < cfg.storage_free_days) {
+    cfg.storage_hold_days = DEFAULTS.storage_hold_days;
+  }
+  return cfg;
+}
 async function getConfig(client = pool) {
   const { rows } = await client.query(
     'SELECT key, value FROM logistics_parcel_config').catch(() => ({ rows: [] }));
-  const cfg = { ...DEFAULTS };
-  for (const r of rows) cfg[r.key] = r.value;
-  return cfg;
+  const raw = {};
+  for (const r of rows) raw[r.key] = r.value;
+  return sanitizeConfig(raw);
 }
-async function assertServiceEnabled(cfg, serviceType) {
+function assertServiceEnabled(cfg, serviceType) {
   if (!cfg.enabled) fail('OxSteed Logistics is paused', 'parcel_disabled', 503);
   const gate = {
     station_station: 'station_parcels_enabled', document: 'station_parcels_enabled',
@@ -165,14 +331,24 @@ async function assertServiceEnabled(cfg, serviceType) {
 }
 async function setConfig({ key, value, actorUserId }) {
   if (!(key in DEFAULTS)) fail('Unknown logistics config key', 'parcel_config_invalid');
-  const expected = typeof DEFAULTS[key];
   if (Array.isArray(DEFAULTS[key])) {
-    if (!Array.isArray(value) || value.some((v) => typeof v !== 'string')) {
-      fail('Config value must be a list of strings', 'parcel_config_invalid');
+    if (!Array.isArray(value) || value.length > 100
+      || value.some((v) => typeof v !== 'string' || !normalizeCategory(v))) {
+      fail('Config value must be a list of category names', 'parcel_config_invalid');
     }
-  } else if (typeof value !== expected
-    || (expected === 'number' && (!Number.isSafeInteger(value) || value < 0))) {
-    fail('Config value has the wrong type or range', 'parcel_config_invalid');
+    value = [...new Set([...CORE_PROHIBITED,
+      ...value.map(normalizeCategory)])];
+  } else if (typeof DEFAULTS[key] === 'boolean') {
+    if (typeof value !== 'boolean') fail('Config value must be true or false', 'parcel_config_invalid');
+  } else {
+    const [min, max] = CONFIG_BOUNDS[key];
+    if (!Number.isSafeInteger(value) || value < min || value > max) {
+      fail(`Config value must be between ${min} and ${max}`, 'parcel_config_invalid');
+    }
+  }
+  const merged = sanitizeConfig({ ...(await getConfig()), [key]: value });
+  if (merged[key] !== value && !Array.isArray(value)) {
+    fail('Config value conflicts with the storage window', 'parcel_config_invalid');
   }
   await pool.query(
     `INSERT INTO logistics_parcel_config (key, value, updated_by)
@@ -203,11 +379,15 @@ async function listStations({ countryCode = null } = {}) {
 }
 async function quote(input) {
   const cfg = await getConfig();
-  await assertServiceEnabled(cfg, input.serviceType || 'station_station');
+  assertServiceEnabled(cfg, input.serviceType || 'station_station');
   const origin = await stationRow(pool, input.originStationId || null);
   const dest = await stationRow(pool, input.destStationId || null);
+  const currency = String(input.currency || 'USD').toUpperCase();
+  assertSupportedCurrency(currency);
   return computeQuote(cfg, {
-    ...input, distanceKm: haversineKm(origin, dest),
+    ...input, currency,
+    distanceKm: haversineKm(origin, dest),
+    fxRateMicros: await fxRateMicros(pool, currency),
   });
 }
 
@@ -236,18 +416,58 @@ async function move(client, shipment, { fromUserId = null, toUserId = null, amou
   }));
 }
 
-function presentShipment(row, cfg) {
+function presentShipment(row, cfg, roles = null) {
   if (!row) return null;
-  const { pickup_code_hash, ...rest } = row;
+  const {
+    pickup_code_hash, idempotency_key, idempotency_fingerprint, ...rest
+  } = row;
+  const privileged = !roles
+    || roles.some((r) => ['admin', 'sender', 'recipient'].includes(r));
+  if (!privileged) {
+    delete rest.recipient_phone;
+    delete rest.partner_reference;
+  }
   return {
     ...rest,
     total_minor: Number(row.total_minor),
     declared_value_minor: Number(row.declared_value_minor),
     insurance_minor: Number(row.insurance_minor),
-    storage_fee_due_minor: row.storage_fee_paid ? 0
-      : storageFeeMinor(cfg, row),
+    sender_paid_minor: Number(row.sender_paid_minor || 0),
+    recipient_fee_minor: Number(row.recipient_fee_minor || 0),
+    prepaid_funded_minor: Number(row.prepaid_funded_minor || 0),
+    driver_bond_hold_minor: Number(row.driver_bond_hold_minor || 0),
+    storage_fee_paid_minor: Number(row.storage_fee_paid_minor || 0),
+    storage_fee_paid: storageFeeMinor(cfg, row) <= 0
+      && Number(row.storage_fee_paid_minor || 0) > 0,
+    storage_fee_due_minor: storageFeeMinor(cfg, row),
+    storage_hold_expired: storageHoldExpired(cfg, row),
     driver_never_cash: true,
   };
+}
+
+function createFingerprint(senderUserId, input, category, recipientFeeKeys) {
+  const canonical = {
+    senderUserId,
+    recipientUserId: input.recipientUserId || null,
+    recipientName: String(input.recipientName || '').trim(),
+    recipientPhone: input.recipientPhone || null,
+    originStationId: input.originStationId || null,
+    destStationId: input.destStationId || null,
+    serviceType: input.serviceType || 'station_station',
+    paymentMode: input.paymentMode || 'credit_escrow',
+    partnerReference: input.partnerReference || null,
+    recipientFeeKeys,
+    contentsCategory: category,
+    weightGrams: input.weightGrams,
+    declaredValueMinor: input.declaredValueMinor || 0,
+    currency: String(input.currency || 'USD').toUpperCase(),
+    urgency: input.urgency || 'standard',
+    insurance: input.insurance !== false,
+    fragile: Boolean(input.fragile),
+    coldChain: Boolean(input.coldChain),
+    landmarkNote: input.landmarkNote || null,
+  };
+  return crypto.createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
 async function createShipment({ senderUserId, ...input }) {
@@ -257,51 +477,111 @@ async function createShipment({ senderUserId, ...input }) {
     fail('Drivers never carry cash. Pay in Credit or prepaid.', 'parcel_cash_refused');
   }
   if (!PAYMENT_MODES.includes(paymentMode)) fail('Unknown payment mode', 'parcel_payment_invalid');
-  if (!input.idempotencyKey) fail('Idempotency key is required', 'parcel_idempotency_required');
-  if (!input.recipientName || !String(input.recipientName).trim()) {
+  if (!input.idempotencyKey || typeof input.idempotencyKey !== 'string'
+    || input.idempotencyKey.length < 8 || input.idempotencyKey.length > 160) {
+    fail('Idempotency key is required', 'parcel_idempotency_required');
+  }
+  if (!input.recipientName || !String(input.recipientName).trim()
+    || String(input.recipientName).trim().length > 160) {
     fail('Recipient name is required', 'parcel_recipient_required');
   }
-  if (paymentMode === 'recipient_credit' && !isUuid(input.recipientUserId || '')) {
-    fail('Recipient-pays in Credit needs the recipient OxSteed account', 'parcel_recipient_account_required');
+  // The pickup code is issued only to the authenticated recipient,
+  // so every parcel names a recipient account; the sender can never
+  // be their own recipient and collect with their own code.
+  if (!isUuid(input.recipientUserId || '')) {
+    fail('The recipient OxSteed account is required so only they can receive the pickup code',
+      'parcel_recipient_account_required');
   }
-  if (paymentMode === 'prepaid_partner' && !input.partnerReference) {
+  if (input.recipientUserId === senderUserId) {
+    fail('Sender and recipient must be different people', 'parcel_recipient_is_sender');
+  }
+  const recipientFeeKeys = [...new Set(input.recipientFeeKeys || [])];
+  if (paymentMode === 'recipient_credit') {
+    if (!recipientFeeKeys.length
+      || recipientFeeKeys.some((k) => !(k in RECIPIENT_FEE_KEYS))) {
+      fail('Recipient-pays needs named fees: handling_dest and/or insurance',
+        'parcel_recipient_fees_required');
+    }
+  } else if (recipientFeeKeys.length) {
+    fail('Named recipient fees only apply to recipient-pays', 'parcel_recipient_fees_invalid');
+  }
+  if (paymentMode === 'prepaid_partner'
+    && (!input.partnerReference || !String(input.partnerReference).trim()
+      || String(input.partnerReference).trim().length > 160)) {
     fail('Prepaid partner shipments need a partner reference', 'parcel_partner_reference_required');
   }
   if (!input.prohibitedAttested) {
     fail('Attest the parcel holds no prohibited items', 'parcel_attestation_required');
   }
+  const category = normalizeCategory(input.contentsCategory || 'general');
+  const fingerprint = createFingerprint(senderUserId, input, category, recipientFeeKeys);
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
-    await assertServiceEnabled(cfg, input.serviceType || 'station_station');
-    const category = String(input.contentsCategory || 'general').toLowerCase();
-    if ((cfg.prohibited_categories || []).includes(category)) {
+    assertServiceEnabled(cfg, input.serviceType || 'station_station');
+    if (isProhibitedCategory(category, cfg)) {
       fail('This contents category cannot ship', 'parcel_prohibited_category');
     }
+    // Serialize concurrent retries of the same creation intent so a
+    // double submit replays instead of double-holding or 500ing on
+    // the unique index.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+      [`parcel-create:${senderUserId}:${input.idempotencyKey}`]);
     const existing = await client.query(
       `SELECT * FROM logistics_shipments
         WHERE sender_user_id = $1 AND idempotency_key = $2 FOR UPDATE`,
       [senderUserId, input.idempotencyKey]);
     if (existing.rows[0]) {
-      return { shipment: presentShipment(existing.rows[0], cfg), replayed: true };
+      if (existing.rows[0].idempotency_fingerprint
+        && existing.rows[0].idempotency_fingerprint !== fingerprint) {
+        fail('Idempotency key was already used for a different parcel',
+          'parcel_idempotency_conflict', 409);
+      }
+      return {
+        shipment: presentShipment(existing.rows[0], cfg, ['sender']),
+        replayed: true, pickupCodeRecipientOnly: true,
+      };
     }
+    const recipient = await client.query(
+      'SELECT id FROM users WHERE id = $1', [input.recipientUserId]);
+    if (!recipient.rows[0]) fail('Recipient account not found', 'parcel_recipient_not_found', 404);
     const origin = await stationRow(client, input.originStationId || null);
     const dest = await stationRow(client, input.destStationId || null);
-    if (!origin && !dest) fail('Choose an origin or destination station', 'parcel_station_required');
-    for (const st of [origin, dest]) {
-      if (st && st.status !== 'active') fail('Station is not active', 'parcel_station_inactive', 409);
+    if (!origin || !dest) {
+      fail('Choose a drop-off station and a pickup station', 'parcel_station_required');
     }
+    for (const st of [origin, dest]) {
+      if (st.status !== 'active') fail('Station is not active', 'parcel_station_inactive', 409);
+    }
+    const distanceKm = haversineKm(origin, dest);
+    if (distanceKm == null) {
+      fail('Station distance is unknown, so no honest price can be posted',
+        'parcel_distance_unknown', 409);
+    }
+    const currency = String(input.currency || 'USD').toUpperCase();
+    assertSupportedCurrency(currency);
     const q = computeQuote(cfg, {
-      distanceKm: haversineKm(origin, dest),
+      distanceKm,
       weightGrams: input.weightGrams, urgency: input.urgency,
       declaredValueMinor: input.declaredValueMinor || 0,
-      currency: input.currency || 'USD',
+      currency,
       serviceType: input.serviceType || 'station_station',
       insurance: input.insurance !== false,
+      fxRateMicros: await fxRateMicros(client, currency),
     });
-    const pickupCode = String(crypto.randomInt(100000, 1000000));
+    const recipientFeeMinor = paymentMode === 'recipient_credit'
+      ? recipientFeeTotal(q, recipientFeeKeys) : 0;
+    if (paymentMode === 'recipient_credit' && recipientFeeMinor <= 0) {
+      fail('The named recipient fees total zero; the sender pays instead',
+        'parcel_recipient_fees_zero');
+    }
+    const senderPaidMinor = paymentMode === 'credit_escrow' ? q.totalMinor
+      : paymentMode === 'recipient_credit' ? q.totalMinor - recipientFeeMinor : 0;
     const id = crypto.randomUUID();
+    // Placeholder hash: no code exists until the recipient asks for
+    // one, so nobody (sender included) can know it in advance.
+    const placeholder = pickupCodeHash(id, crypto.randomBytes(32).toString('hex'));
     const escrowState = paymentMode === 'credit_escrow' ? 'held'
-      : paymentMode === 'recipient_credit' ? 'pending_recipient' : 'prepaid';
+      : paymentMode === 'recipient_credit' ? 'pending_recipient' : 'pending_funding';
     const { rows } = await client.query(
       `INSERT INTO logistics_shipments
          (id, tracking_code, sender_user_id, recipient_user_id, recipient_name,
@@ -309,33 +589,40 @@ async function createShipment({ senderUserId, ...input }) {
           contents_category, weight_grams, declared_value_minor, currency,
           price_breakdown, total_minor, insurance_minor, payment_mode,
           partner_reference, escrow_state, pickup_code_hash,
-          prohibited_attested, fragile, cold_chain, landmark_note, idempotency_key)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+          prohibited_attested, fragile, cold_chain, landmark_note, idempotency_key,
+          idempotency_fingerprint, recipient_fee_keys, recipient_fee_minor,
+          sender_paid_minor)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27::jsonb,$28,$29)
        RETURNING *`,
-      [id, newTrackingCode(), senderUserId,
-        isUuid(input.recipientUserId || '') ? input.recipientUserId : null,
-        String(input.recipientName).trim(), input.recipientPhone || null,
-        origin && origin.id, dest && dest.id,
+      [id, newTrackingCode(), senderUserId, input.recipientUserId,
+        String(input.recipientName).trim(),
+        input.recipientPhone ? String(input.recipientPhone).slice(0, 40) : null,
+        origin.id, dest.id,
         input.serviceType || 'station_station', category, input.weightGrams,
         input.declaredValueMinor || 0, q.currency, JSON.stringify(q),
         q.totalMinor, q.insuranceMinor, paymentMode,
-        input.partnerReference || null, escrowState,
-        pickupCodeHash(id, pickupCode), true, Boolean(input.fragile),
+        input.partnerReference ? String(input.partnerReference).trim() : null,
+        escrowState, placeholder, true, Boolean(input.fragile),
         Boolean(input.coldChain) || input.serviceType === 'cold_chain',
-        input.landmarkNote || null, input.idempotencyKey]);
+        input.landmarkNote ? String(input.landmarkNote).slice(0, 500) : null,
+        input.idempotencyKey, fingerprint, JSON.stringify(recipientFeeKeys),
+        recipientFeeMinor, senderPaidMinor]);
     const shipment = rows[0];
-    if (paymentMode === 'credit_escrow') {
+    if (senderPaidMinor > 0) {
       await move(client, shipment, {
-        fromUserId: senderUserId, amountMinor: q.totalMinor,
+        fromUserId: senderUserId, amountMinor: senderPaidMinor,
         key: 'hold', reason: 'Logistics parcel escrow hold',
       });
-      await escrowEntry(client, shipment, 'hold', q.totalMinor, null, 'hold');
+      await escrowEntry(client, shipment, 'hold', senderPaidMinor, senderUserId, 'hold');
     }
     await custody(client, shipment.id, 'created', senderUserId, 'sender',
-      origin && origin.id, null);
-    // The pickup code is shown once, to the sender, to share with the
-    // recipient. Only its hash is stored.
-    return { shipment: presentShipment(shipment, cfg), pickupCode, quote: q };
+      origin.id, null);
+    return {
+      shipment: presentShipment(shipment, cfg, ['sender']), quote: q,
+      recipientNamedFees: q.namedRecipientFees
+        .filter((f) => recipientFeeKeys.includes(f.key)),
+      pickupCodeRecipientOnly: true,
+    };
   });
 }
 
@@ -351,20 +638,24 @@ async function loadShipment(client, id, { forUpdate = false } = {}) {
   if (!rows[0]) fail('Shipment not found', 'parcel_not_found', 404);
   return rows[0];
 }
+function partyRoles(shipment, userId, isAdmin) {
+  const roles = [];
+  if (isAdmin) roles.push('admin');
+  if (shipment.sender_user_id === userId) roles.push('sender');
+  if (shipment.recipient_user_id === userId) roles.push('recipient');
+  if (shipment.driver_user_id === userId) roles.push('driver');
+  if (shipment.origin_owner_id === userId) roles.push('origin_station');
+  if (shipment.dest_owner_id === userId) roles.push('dest_station');
+  return roles;
+}
 function partyRole(shipment, userId, isAdmin) {
-  if (isAdmin) return 'admin';
-  if (shipment.sender_user_id === userId) return 'sender';
-  if (shipment.recipient_user_id === userId) return 'recipient';
-  if (shipment.driver_user_id === userId) return 'driver';
-  if (shipment.origin_owner_id === userId) return 'origin_station';
-  if (shipment.dest_owner_id === userId) return 'dest_station';
-  return null;
+  return partyRoles(shipment, userId, isAdmin)[0] || null;
 }
 async function getShipment({ shipmentId, userId, isAdmin = false }) {
   const cfg = await getConfig();
   const shipment = await loadShipment(pool, shipmentId);
-  const role = partyRole(shipment, userId, isAdmin);
-  if (!role) fail('Shipment not found', 'parcel_not_found', 404);
+  const roles = partyRoles(shipment, userId, isAdmin);
+  if (!roles.length) fail('Shipment not found', 'parcel_not_found', 404);
   const events = await pool.query(
     `SELECT event_type, actor_role, station_id, note, created_at
        FROM logistics_custody_events WHERE shipment_id = $1 ORDER BY created_at`,
@@ -374,7 +665,7 @@ async function getShipment({ shipmentId, userId, isAdmin = false }) {
        FROM logistics_escrow_entries WHERE shipment_id = $1 ORDER BY created_at`,
     [shipmentId]);
   return {
-    shipment: presentShipment(shipment, cfg), role,
+    shipment: presentShipment(shipment, cfg, roles), role: roles[0], roles,
     custody: events.rows,
     escrow: entries.rows.map((e) => ({ ...e, amount_minor: Number(e.amount_minor) })),
   };
@@ -389,7 +680,13 @@ async function listMine({ userId }) {
       WHERE s.sender_user_id = $1 OR s.recipient_user_id = $1
          OR s.driver_user_id = $1 OR os.owner_user_id = $1 OR ds.owner_user_id = $1
       ORDER BY s.created_at DESC LIMIT 100`, [userId]);
-  return { shipments: rows.map((r) => presentShipment(r, cfg)) };
+  return {
+    userId,
+    shipments: rows.map((r) => ({
+      ...presentShipment(r, cfg, partyRoles(r, userId, false)),
+      roles: partyRoles(r, userId, false),
+    })),
+  };
 }
 // Data-light public tracking: status and custody timeline only, no
 // names, phone, value, or custodian identity.
@@ -421,41 +718,323 @@ async function setStatus(client, shipment, to, extra = {}) {
   const { rows } = await client.query(
     `UPDATE logistics_shipments SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
     params);
-  return rows[0];
+  return { ...shipment, ...rows[0] };
+}
+// Funding gate shared by intake, dispatch, and delivery: a parcel
+// never enters custody, and escrow never releases, against money
+// that has not actually been held or verified.
+function assertFunded(shipment) {
+  if (shipment.payment_mode === 'prepaid_partner'
+    && Number(shipment.prepaid_funded_minor || 0) < Number(shipment.total_minor)) {
+    fail('Prepaid partner funding has not been verified for this parcel',
+      'parcel_prepaid_unfunded', 402);
+  }
+  if (shipment.payment_mode === 'recipient_credit'
+    && (!shipment.recipient_consent_at
+      || Number(shipment.recipient_consent_minor) !== Number(shipment.recipient_fee_minor))) {
+    fail('The recipient has not consented to the named fees yet',
+      'parcel_recipient_consent_required', 409);
+  }
+  const funded = Number(shipment.sender_paid_minor || 0)
+    + Number(shipment.prepaid_funded_minor || 0)
+    + Number(shipment.recipient_fee_minor || 0);
+  if (funded !== Number(shipment.total_minor)) {
+    fail('Parcel escrow is not fully funded', 'parcel_escrow_unfunded', 402);
+  }
+}
+async function assertNoOpenClaim(client, shipmentId) {
+  const { rows } = await client.query(
+    `SELECT id FROM logistics_parcel_claims
+      WHERE shipment_id = $1 AND status = 'open' LIMIT 1`, [shipmentId]);
+  if (rows[0]) {
+    fail('An open claim holds this parcel until it is decided',
+      'parcel_claim_open', 409);
+  }
 }
 
-// Station intake: origin agent weighs, labels, scans custody in.
-async function intake({ shipmentId, userId, isAdmin = false, note }) {
+// Recipient consents to the exact named-fee amount, before intake.
+async function recipientConsent({ shipmentId, userId, expectedAmountMinor }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
-    const role = partyRole(shipment, userId, isAdmin);
-    if (!['origin_station', 'admin'].includes(role)) {
+    if (shipment.recipient_user_id !== userId) {
+      fail('Only the recipient can consent to recipient fees', 'parcel_forbidden', 403);
+    }
+    if (shipment.payment_mode !== 'recipient_credit') {
+      fail('This parcel has no recipient fees', 'parcel_recipient_fees_invalid', 409);
+    }
+    if (TERMINAL.includes(shipment.status)) {
+      fail('This parcel is closed', 'parcel_transition_invalid', 409);
+    }
+    if (expectedAmountMinor != null
+      && Number(expectedAmountMinor) !== Number(shipment.recipient_fee_minor)) {
+      fail('The named fee amount changed; review the current amount before consenting',
+        'parcel_recipient_consent_amount_mismatch', 409);
+    }
+    if (shipment.recipient_consent_at
+      && Number(shipment.recipient_consent_minor) === Number(shipment.recipient_fee_minor)) {
+      return { shipment: presentShipment(shipment, cfg, ['recipient']), replayed: true };
+    }
+    const updated = await setStatus(client, shipment, shipment.status, {
+      recipient_consent_at: new Date(),
+      recipient_consent_minor: Number(shipment.recipient_fee_minor),
+      escrow_state: shipment.escrow_state === 'disputed' ? 'disputed' : 'held',
+    });
+    await custody(client, shipment.id, 'recipient_consent', userId, 'recipient',
+      shipment.dest_station_id, null);
+    return { shipment: presentShipment(updated, cfg, ['recipient']) };
+  });
+}
+// The pickup code exists only when the recipient asks for it, is
+// shown only to them, and rotates on every issue.
+async function issuePickupCode({ shipmentId, userId }) {
+  return withTransaction(pool, async (client) => {
+    const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
+    if (shipment.recipient_user_id !== userId) {
+      fail('Only the recipient can receive the pickup code', 'parcel_forbidden', 403);
+    }
+    if (TERMINAL.includes(shipment.status)) {
+      fail('This parcel is closed', 'parcel_transition_invalid', 409);
+    }
+    const pickupCode = String(crypto.randomInt(100000, 1000000));
+    await client.query(
+      `UPDATE logistics_shipments
+          SET pickup_code_hash = $2, pickup_attempts = 0,
+              pickup_locked_until = NULL, updated_at = NOW()
+        WHERE id = $1`,
+      [shipment.id, pickupCodeHash(shipment.id, pickupCode)]);
+    return { pickupCode, trackingCode: shipment.tracking_code };
+  });
+}
+// Verified prepaid funding: an admin who is not a party confirms the
+// partner payment arrived for the exact outstanding total. A
+// reference typed by the sender funds nothing by itself.
+async function confirmPrepaidFunding({ shipmentId, adminUserId, partnerReference, amountMinor }) {
+  return withTransaction(pool, async (client) => {
+    const cfg = await getConfig(client);
+    const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
+    if (shipment.payment_mode !== 'prepaid_partner') {
+      fail('This parcel is not prepaid through a partner', 'parcel_prepaid_invalid', 409);
+    }
+    const roles = partyRoles(shipment, adminUserId, false);
+    if (roles.length) {
+      fail('A party to this parcel cannot verify its prepaid funding',
+        'parcel_self_approve_forbidden', 403);
+    }
+    if (!partnerReference
+      || String(partnerReference).trim() !== shipment.partner_reference) {
+      fail('Partner reference does not match this parcel', 'parcel_partner_reference_mismatch');
+    }
+    const shortfall = Number(shipment.total_minor)
+      - Number(shipment.prepaid_funded_minor || 0);
+    if (shortfall <= 0) {
+      return { shipment: presentShipment(shipment, cfg, ['admin']), replayed: true };
+    }
+    if (TERMINAL.includes(shipment.status)) {
+      fail('This parcel is closed', 'parcel_transition_invalid', 409);
+    }
+    if (Number(amountMinor) !== shortfall) {
+      fail('Verified funding must equal the exact outstanding total',
+        'parcel_prepaid_amount_mismatch');
+    }
+    await escrowEntry(client, shipment, 'prepaid_funding', shortfall, null,
+      `prepaid-funding-${Number(shipment.total_minor)}`);
+    const updated = await setStatus(client, shipment, shipment.status, {
+      prepaid_funded_minor: Number(shipment.total_minor),
+      prepaid_funded_at: new Date(),
+      prepaid_funded_by: adminUserId,
+      escrow_state: shipment.escrow_state === 'disputed' ? 'disputed' : 'prepaid',
+    });
+    if (Number(shipment.insurance_minor) > 0
+      && !['created'].includes(shipment.status)) {
+      await escrowEntry(client, updated, 'insurance_pool',
+        Number(shipment.insurance_minor), null, 'insurance-pool');
+    }
+    await custody(client, shipment.id, 'prepaid_funded', adminUserId, 'admin',
+      shipment.origin_station_id, null);
+    return { shipment: presentShipment(updated, cfg, ['admin']) };
+  });
+}
+
+// Station intake: origin agent reweighs and inspects. A heavier
+// parcel tops up the sender hold (or needs a prepaid top-up) before
+// it enters custody; a lighter one refunds the difference to whoever
+// funded it. Named recipient fees do not change on reweigh, so
+// recipient consent stays valid.
+async function intake({ shipmentId, userId, isAdmin = false, note,
+  actualWeightGrams, contentsCategory }) {
+  return withTransaction(pool, async (client) => {
+    const cfg = await getConfig(client);
+    const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
+    const roles = partyRoles(shipment, userId, isAdmin);
+    if (!roles.includes('origin_station') && !roles.includes('admin')) {
       fail('Only the origin station can intake this parcel', 'parcel_forbidden', 403);
     }
     assertTransition(shipment, 'dropped_off');
-    const updated = await setStatus(client, shipment, 'dropped_off');
-    await custody(client, shipment.id, 'intake', userId, role,
+    assertFunded(shipment);
+    if (contentsCategory != null
+      && isProhibitedCategory(contentsCategory, cfg)) {
+      fail('Inspection found a prohibited contents category',
+        'parcel_prohibited_category');
+    }
+    const actual = actualWeightGrams == null
+      ? shipment.weight_grams : actualWeightGrams;
+    if (!Number.isSafeInteger(actual) || actual <= 0 || actual > 500000) {
+      fail('Actual weight must be between 1 gram and 500 kg', 'parcel_weight_invalid');
+    }
+    const q = { ...(shipment.price_breakdown || {}) };
+    const kgDelta = Math.ceil(actual / 1000) - Math.ceil(shipment.weight_grams / 1000);
+    const weightDelta = kgDelta * Number(q.perKgMinor || 0);
+    const urgencyDelta = q.urgencyMinor > 0
+      ? Math.round(weightDelta * (cfg.urgent_multiplier_bps - 10000) / 10000) : 0;
+    const totalDelta = weightDelta + urgencyDelta;
+    const newTotal = Number(shipment.total_minor) + totalDelta;
+    if (newTotal < Number(shipment.recipient_fee_minor || 0)) {
+      fail('Reweighed total is below the consented recipient fees',
+        'parcel_reweigh_invalid', 409);
+    }
+    const extra = {
+      actual_weight_grams: actual,
+      weight_grams: actual,
+      total_minor: newTotal,
+      price_breakdown: JSON.stringify({
+        ...q,
+        weightMinor: Number(q.weightMinor || 0) + weightDelta,
+        urgencyMinor: Number(q.urgencyMinor || 0) + urgencyDelta,
+        totalMinor: newTotal,
+      }),
+    };
+    if (shipment.payment_mode === 'prepaid_partner') {
+      if (totalDelta < 0) {
+        // Overfunded by the reweigh: the excess is owed back to the
+        // partner, recorded, never paid to the sender.
+        await escrowEntry(client, shipment, 'partner_refund', -totalDelta, null,
+          `partner-refund-reweigh-${newTotal}`);
+        extra.prepaid_funded_minor = newTotal;
+      }
+      // Heavier: funded stays short and dispatch blocks until an
+      // admin verifies the top-up.
+    } else {
+      const targetSenderPaid = newTotal - Number(shipment.recipient_fee_minor || 0);
+      const senderDelta = targetSenderPaid - Number(shipment.sender_paid_minor || 0);
+      if (senderDelta > 0) {
+        await move(client, shipment, {
+          fromUserId: shipment.sender_user_id, amountMinor: senderDelta,
+          key: `reweigh-hold-${actual}-${newTotal}`,
+          reason: 'Logistics reweigh escrow top-up',
+        });
+        await escrowEntry(client, shipment, 'hold', senderDelta,
+          shipment.sender_user_id, `reweigh-hold-${actual}-${newTotal}`);
+      } else if (senderDelta < 0) {
+        await move(client, shipment, {
+          toUserId: shipment.sender_user_id, amountMinor: -senderDelta,
+          key: `reweigh-refund-${actual}-${newTotal}`,
+          reason: 'Logistics reweigh escrow refund',
+        });
+        await escrowEntry(client, shipment, 'refund', -senderDelta,
+          shipment.sender_user_id, `reweigh-refund-${actual}-${newTotal}`);
+      }
+      extra.sender_paid_minor = targetSenderPaid;
+    }
+    const updated = await setStatus(client, shipment, 'dropped_off', extra);
+    // The insurance premium reaches the pool when custody starts and
+    // the premium is funded by sender/prepaid. A recipient-paid
+    // premium reaches the pool at proof of delivery.
+    const recipientPaysInsurance = (shipment.recipient_fee_keys || [])
+      .includes('insurance');
+    if (Number(shipment.insurance_minor) > 0 && !recipientPaysInsurance
+      && (shipment.payment_mode !== 'prepaid_partner'
+        || Number(updated.prepaid_funded_minor || 0) >= newTotal)) {
+      await escrowEntry(client, updated, 'insurance_pool',
+        Number(shipment.insurance_minor), null, 'insurance-pool');
+    }
+    await custody(client, shipment.id, 'intake', userId, roles[0],
       shipment.origin_station_id, note);
-    return { shipment: presentShipment(updated, cfg) };
+    if (actual !== shipment.weight_grams) {
+      await custody(client, shipment.id, 'reweighed', userId, roles[0],
+        shipment.origin_station_id,
+        `declared ${shipment.weight_grams}g actual ${actual}g`);
+    }
+    return { shipment: presentShipment(updated, cfg, roles) };
   });
 }
-async function registerDriver({ userId, vehicleType, serviceArea, bondMinor = 0, bondCurrency = 'USD' }) {
+
+// Driver bond is a real Credit hold: registering or raising a bond
+// debits the driver wallet into treasury, lowering refunds the
+// difference, and no reduction may cut below bond reserved by
+// parcels the driver currently holds.
+async function activeBondReservations(client, userId) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(SUM(driver_bond_hold_minor),0) AS reserved
+       FROM logistics_shipments
+      WHERE driver_user_id = $1
+        AND status IN ('dropped_off','in_transit','at_dest_station',
+                       'out_for_delivery','exception')`, [userId]);
+  return Number(rows[0].reserved);
+}
+async function registerDriver({ userId, vehicleType, serviceArea,
+  bondMinor = 0, bondCurrency = 'USD' }) {
   if (!['moto', 'car', 'truck', 'bicycle', 'foot'].includes(vehicleType || 'moto')) {
     fail('Unknown vehicle type', 'parcel_vehicle_invalid');
   }
-  if (!Number.isSafeInteger(bondMinor) || bondMinor < 0) fail('Bond is invalid', 'parcel_bond_invalid');
-  const { rows } = await pool.query(
-    `INSERT INTO logistics_driver_profiles
-       (user_id, vehicle_type, service_area, bond_minor, bond_currency)
-     VALUES ($1,$2,$3,$4,$5)
-     ON CONFLICT (user_id) DO UPDATE SET vehicle_type = EXCLUDED.vehicle_type,
-       service_area = EXCLUDED.service_area, bond_minor = EXCLUDED.bond_minor,
-       bond_currency = EXCLUDED.bond_currency, updated_at = NOW()
-     RETURNING *`,
-    [userId, vehicleType || 'moto', serviceArea || null, bondMinor,
-      String(bondCurrency).toUpperCase()]);
-  return { driver: rows[0] };
+  if (!Number.isSafeInteger(bondMinor) || bondMinor < 0 || bondMinor > 1000000000) {
+    fail('Bond is invalid', 'parcel_bond_invalid');
+  }
+  const currency = String(bondCurrency || 'USD').toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) fail('Bond currency is invalid', 'parcel_bond_invalid');
+  assertSupportedCurrency(currency);
+  return withTransaction(pool, async (client) => {
+    const existing = await client.query(
+      'SELECT * FROM logistics_driver_profiles WHERE user_id = $1 FOR UPDATE',
+      [userId]);
+    const prior = existing.rows[0] || null;
+    const reserved = prior ? await activeBondReservations(client, userId) : 0;
+    const bondMove = async (fromUserId, toUserId, amountMinor, cur, reason) => {
+      if (amountMinor <= 0) return;
+      cashback.assertJournalPosted(await cashback.walletMove(client, {
+        fromUserId, toUserId, amountMinor, currencyCode: cur,
+        idempotencyKey: `parcel-bond:${userId}:${crypto.randomUUID()}`,
+        referenceType: 'logistics_driver_bond', referenceId: userId, reason,
+      }));
+    };
+    if (prior && prior.bond_currency === currency) {
+      if (bondMinor < reserved) {
+        fail('Bond cannot drop below the amount reserved by parcels in custody',
+          'parcel_bond_reserved', 409);
+      }
+      const diff = bondMinor - Number(prior.bond_minor);
+      if (diff > 0) await bondMove(userId, null, diff, currency, 'Logistics driver bond hold');
+      if (diff < 0) await bondMove(null, userId, -diff, currency, 'Logistics driver bond release');
+    } else {
+      if (reserved > 0) {
+        fail('Bond currency cannot change while parcels reserve the bond',
+          'parcel_bond_reserved', 409);
+      }
+      if (prior && Number(prior.bond_minor) > 0) {
+        await bondMove(null, userId, Number(prior.bond_minor),
+          prior.bond_currency, 'Logistics driver bond release');
+      }
+      if (bondMinor > 0) {
+        await bondMove(userId, null, bondMinor, currency, 'Logistics driver bond hold');
+      }
+    }
+    const { rows } = await client.query(
+      `INSERT INTO logistics_driver_profiles
+         (user_id, vehicle_type, service_area, bond_minor, bond_currency)
+       VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (user_id) DO UPDATE SET vehicle_type = EXCLUDED.vehicle_type,
+         service_area = EXCLUDED.service_area, bond_minor = EXCLUDED.bond_minor,
+         bond_currency = EXCLUDED.bond_currency, updated_at = NOW()
+       RETURNING *`,
+      [userId, vehicleType || 'moto', serviceArea || null, bondMinor, currency]);
+    return {
+      driver: {
+        ...rows[0], bond_minor: Number(rows[0].bond_minor),
+        bond_reserved_minor: reserved,
+        bond_available_minor: Number(rows[0].bond_minor) - reserved,
+      },
+    };
+  });
 }
 async function driverOffers({ userId }) {
   const cfg = await getConfig();
@@ -464,19 +1043,35 @@ async function driverOffers({ userId }) {
   if (!prof.rows[0] || prof.rows[0].status !== 'active') {
     fail('Register as a driver first', 'parcel_driver_required', 403);
   }
+  const reserved = await activeBondReservations(pool, userId);
+  const available = Number(prof.rows[0].bond_minor) - reserved;
   const { rows } = await pool.query(
-    `SELECT s.*, os.name AS origin_station_name, ds.name AS dest_station_name
+    `SELECT s.*, os.name AS origin_station_name, ds.name AS dest_station_name,
+            os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id
        FROM logistics_shipments s
        LEFT JOIN credit_stations os ON os.id = s.origin_station_id
        LEFT JOIN credit_stations ds ON ds.id = s.dest_station_id
       WHERE s.status = 'dropped_off' AND s.driver_user_id IS NULL
-      ORDER BY s.created_at LIMIT 50`);
+        AND s.pending_handoff IS NULL
+        AND s.sender_user_id <> $1 AND s.recipient_user_id <> $1
+      ORDER BY s.created_at LIMIT 50`, [userId]);
   return {
+    bondAvailableMinor: available,
+    bondCurrency: prof.rows[0].bond_currency,
     offers: rows
-      .filter((r) => driverBondOk(cfg, prof.rows[0], Number(r.declared_value_minor), r.currency))
+      .filter((r) => {
+        try { assertFunded(r); } catch { return false; }
+        return driverBondOk(cfg, prof.rows[0],
+          Number(r.declared_value_minor), r.currency,
+          r.price_breakdown && r.price_breakdown.fxRateMicros, available);
+      })
       .map((r) => ({
         id: r.id, tracking_code: r.tracking_code, service_type: r.service_type,
         weight_grams: r.weight_grams, currency: r.currency,
+        declared_value_minor: Number(r.declared_value_minor),
+        required_bond_minor: requiredBondMinor(cfg,
+          Number(r.declared_value_minor), r.currency,
+          r.price_breakdown && r.price_breakdown.fxRateMicros),
         origin_station_name: r.origin_station_name,
         dest_station_name: r.dest_station_name,
         driver_pay_minor: Math.round(
@@ -489,7 +1084,8 @@ async function driverOffers({ userId }) {
       })),
   };
 }
-// Accepting an offer locks custody responsibility and dispatches.
+// Accepting an offer reserves bond and asks the origin station to
+// confirm the handoff; custody moves only on that confirmation.
 async function driverAccept({ shipmentId, userId }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
@@ -499,56 +1095,176 @@ async function driverAccept({ shipmentId, userId }) {
       fail('Register as an active driver first', 'parcel_driver_required', 403);
     }
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
-    if (shipment.driver_user_id) fail('Another driver holds this parcel', 'parcel_driver_taken', 409);
-    assertTransition(shipment, 'in_transit');
-    if (!driverBondOk(cfg, prof.rows[0], Number(shipment.declared_value_minor), shipment.currency)) {
-      fail('Declared value needs a higher driver bond', 'parcel_bond_insufficient', 403);
+    if (shipment.sender_user_id === userId || shipment.recipient_user_id === userId) {
+      fail('Sender and recipient cannot drive their own parcel', 'parcel_forbidden', 403);
     }
-    const updated = await setStatus(client, shipment, 'in_transit',
-      { driver_user_id: userId });
+    if (shipment.driver_user_id === userId
+      && shipment.pending_handoff === 'dispatch') {
+      return { shipment: presentShipment(shipment, cfg, ['driver']), replayed: true };
+    }
+    if (shipment.driver_user_id && shipment.driver_user_id !== userId) {
+      fail('Another driver holds this parcel', 'parcel_driver_taken', 409);
+    }
+    if (shipment.status !== 'dropped_off' || shipment.pending_handoff) {
+      fail('This parcel is not awaiting a driver', 'parcel_transition_invalid', 409);
+    }
+    assertFunded(shipment);
+    const required = requiredBondMinor(cfg,
+      Number(shipment.declared_value_minor), shipment.currency,
+      shipment.price_breakdown && shipment.price_breakdown.fxRateMicros);
+    const reservedElsewhere = await activeBondReservations(client, userId)
+      - (shipment.driver_user_id === userId
+        ? Number(shipment.driver_bond_hold_minor || 0) : 0);
+    const available = Number(prof.rows[0].bond_minor) - reservedElsewhere;
+    if (!driverBondOk(cfg, prof.rows[0],
+      Number(shipment.declared_value_minor), shipment.currency,
+      shipment.price_breakdown && shipment.price_breakdown.fxRateMicros,
+      available)) {
+      fail('Declared value needs a higher available driver bond',
+        'parcel_bond_insufficient', 403);
+    }
+    const updated = await setStatus(client, shipment, 'dropped_off', {
+      driver_user_id: userId,
+      driver_bond_hold_minor: required,
+      pending_handoff: 'dispatch',
+      pending_handoff_by: userId,
+      pending_handoff_at: new Date(),
+    });
     await custody(client, shipment.id, 'driver_accepted', userId, 'driver',
       shipment.origin_station_id, null);
-    await custody(client, shipment.id, 'dispatched', userId, 'driver',
-      shipment.origin_station_id, null);
-    return { shipment: presentShipment(updated, cfg) };
+    return { shipment: presentShipment(updated, cfg, ['driver']) };
   });
 }
 async function arriveDest({ shipmentId, userId, isAdmin = false, note }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
-    const role = partyRole(shipment, userId, isAdmin);
-    if (!['driver', 'dest_station', 'admin'].includes(role)) {
-      fail('Only the driver or destination station can record arrival', 'parcel_forbidden', 403);
+    const roles = partyRoles(shipment, userId, isAdmin);
+    if (!roles.includes('driver') && !roles.includes('admin')) {
+      fail('Only the assigned driver can record arrival for confirmation',
+        'parcel_forbidden', 403);
     }
     assertTransition(shipment, 'at_dest_station');
-    const updated = await setStatus(client, shipment, 'at_dest_station',
-      { arrived_dest_at: new Date() });
-    await custody(client, shipment.id, 'arrived_dest', userId, role,
-      shipment.dest_station_id, note);
-    if (shipment.cold_chain) {
-      const hours = (Date.now() - new Date(shipment.created_at).getTime()) / 3600000;
-      if (hours > cfg.cold_chain_max_hours) {
-        await custody(client, shipment.id, 'exception', userId, 'system',
-          shipment.dest_station_id, 'cold_chain_time_exceeded');
-      }
+    if (shipment.pending_handoff) {
+      fail('A handoff is already awaiting confirmation', 'parcel_handoff_pending', 409);
     }
-    return { shipment: presentShipment(updated, cfg) };
+    if (!shipment.dest_station_id) {
+      fail('No destination station; start last mile instead', 'parcel_station_required');
+    }
+    const updated = await setStatus(client, shipment, shipment.status, {
+      pending_handoff: 'dest_receipt',
+      pending_handoff_by: userId,
+      pending_handoff_at: new Date(),
+    });
+    await custody(client, shipment.id, 'handoff_pending', userId, roles[0],
+      shipment.dest_station_id, note || 'dest_receipt');
+    return { shipment: presentShipment(updated, cfg, roles) };
   });
 }
 async function outForDelivery({ shipmentId, userId, isAdmin = false }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
-    const role = partyRole(shipment, userId, isAdmin);
-    if (!['driver', 'dest_station', 'admin'].includes(role)) {
-      fail('Only the driver or destination station can start last mile', 'parcel_forbidden', 403);
+    const roles = partyRoles(shipment, userId, isAdmin);
+    if (shipment.status === 'in_transit') {
+      // Driver already holds custody; a destination station parcel
+      // must be received by that station first.
+      if (shipment.dest_station_id) {
+        fail('Destination station must confirm receipt first',
+          'parcel_dest_receipt_required', 409);
+      }
+      if (!roles.includes('driver') && !roles.includes('admin')) {
+        fail('Only the assigned driver can start last mile', 'parcel_forbidden', 403);
+      }
+      const updated = await setStatus(client, shipment, 'out_for_delivery');
+      await custody(client, shipment.id, 'out_for_delivery', userId, roles[0],
+        shipment.dest_station_id, null);
+      return { shipment: presentShipment(updated, cfg, roles) };
     }
     assertTransition(shipment, 'out_for_delivery');
-    const updated = await setStatus(client, shipment, 'out_for_delivery');
-    await custody(client, shipment.id, 'out_for_delivery', userId, role,
-      shipment.dest_station_id, null);
-    return { shipment: presentShipment(updated, cfg) };
+    if (!roles.includes('driver') && !roles.includes('dest_station')
+      && !roles.includes('admin')) {
+      fail('Only the driver or destination station can start last mile',
+        'parcel_forbidden', 403);
+    }
+    if (shipment.pending_handoff) {
+      fail('A handoff is already awaiting confirmation', 'parcel_handoff_pending', 409);
+    }
+    const updated = await setStatus(client, shipment, shipment.status, {
+      pending_handoff: 'last_mile_release',
+      pending_handoff_by: userId,
+      pending_handoff_at: new Date(),
+    });
+    await custody(client, shipment.id, 'handoff_pending', userId, roles[0],
+      shipment.dest_station_id, 'last_mile_release');
+    return { shipment: presentShipment(updated, cfg, roles) };
+  });
+}
+// Two-sided handoff: the receiver confirms, never the initiator.
+async function confirmHandoff({ shipmentId, userId, isAdmin = false }) {
+  return withTransaction(pool, async (client) => {
+    const cfg = await getConfig(client);
+    const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
+    const roles = partyRoles(shipment, userId, isAdmin);
+    const pending = shipment.pending_handoff;
+    if (!pending) fail('No handoff is awaiting confirmation', 'parcel_handoff_none', 409);
+    if (shipment.pending_handoff_by === userId) {
+      fail('The other custodian must confirm this handoff',
+        'parcel_handoff_self_confirm', 403);
+    }
+    const clear = {
+      pending_handoff: null, pending_handoff_by: null, pending_handoff_at: null,
+    };
+    let updated;
+    if (pending === 'dispatch') {
+      if (!roles.includes('origin_station') && !roles.includes('admin')) {
+        fail('Only the origin station can confirm dispatch', 'parcel_forbidden', 403);
+      }
+      assertTransition(shipment, 'in_transit');
+      updated = await setStatus(client, shipment, 'in_transit', clear);
+      await custody(client, shipment.id, 'dispatched', userId, roles[0],
+        shipment.origin_station_id, null);
+    } else if (pending === 'dest_receipt') {
+      if (!roles.includes('dest_station') && !roles.includes('admin')) {
+        fail('Only the destination station can confirm receipt', 'parcel_forbidden', 403);
+      }
+      assertTransition(shipment, 'at_dest_station');
+      updated = await setStatus(client, shipment, 'at_dest_station', {
+        ...clear, arrived_dest_at: new Date(),
+      });
+      await custody(client, shipment.id, 'arrived_dest', userId, roles[0],
+        shipment.dest_station_id, null);
+      if (shipment.cold_chain) {
+        const hours = (Date.now() - new Date(shipment.created_at).getTime()) / 3600000;
+        if (hours > cfg.cold_chain_max_hours) {
+          updated = await setStatus(client, updated, 'exception', {
+            exception_from_status: 'at_dest_station',
+          });
+          await custody(client, shipment.id, 'exception', userId, 'system',
+            shipment.dest_station_id, 'cold_chain_time_exceeded');
+        }
+      }
+    } else if (pending === 'last_mile_release') {
+      const initiatorWasDriver = shipment.pending_handoff_by === shipment.driver_user_id;
+      const initiatorWasDest = shipment.pending_handoff_by === shipment.dest_owner_id;
+      const ok = roles.includes('admin')
+        || (initiatorWasDriver ? roles.includes('dest_station')
+          : initiatorWasDest ? roles.includes('driver')
+            : roles.includes('driver') || roles.includes('dest_station'));
+      if (!ok) {
+        fail('The other custodian must confirm last-mile release',
+          'parcel_forbidden', 403);
+      }
+      assertTransition(shipment, 'out_for_delivery');
+      updated = await setStatus(client, shipment, 'out_for_delivery', clear);
+      await custody(client, shipment.id, 'out_for_delivery', userId, roles[0],
+        shipment.dest_station_id, null);
+    } else {
+      fail('Unknown pending handoff', 'parcel_handoff_none', 409);
+    }
+    await custody(client, shipment.id, 'handoff_confirmed', userId, roles[0],
+      null, pending);
+    return { shipment: presentShipment(updated, cfg, roles) };
   });
 }
 async function markException({ shipmentId, userId, isAdmin = false, note }) {
@@ -556,12 +1272,61 @@ async function markException({ shipmentId, userId, isAdmin = false, note }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
-    const role = partyRole(shipment, userId, isAdmin);
-    if (!role || role === 'recipient') fail('Not your parcel to flag', 'parcel_forbidden', 403);
-    assertTransition(shipment, 'exception');
-    const updated = await setStatus(client, shipment, 'exception');
-    await custody(client, shipment.id, 'exception', userId, role, null, note);
-    return { shipment: presentShipment(updated, cfg) };
+    const roles = partyRoles(shipment, userId, isAdmin);
+    const custodian = roles.some((r) => ['driver', 'origin_station',
+      'dest_station', 'admin'].includes(r));
+    if (!custodian) fail('Only a custodian can flag an exception', 'parcel_forbidden', 403);
+    if (!['dropped_off', 'in_transit', 'at_dest_station', 'out_for_delivery']
+      .includes(shipment.status)) {
+      fail(`A ${shipment.status} parcel cannot enter exception`,
+        'parcel_transition_invalid', 409);
+    }
+    const updated = await setStatus(client, shipment, 'exception', {
+      exception_from_status: shipment.status,
+      pending_handoff: null, pending_handoff_by: null, pending_handoff_at: null,
+    });
+    await custody(client, shipment.id, 'exception', userId, roles[0], null, note);
+    return { shipment: presentShipment(updated, cfg, roles) };
+  });
+}
+// Exception resumes only to the stage it left: no shortcut forward.
+async function resumeException({ shipmentId, userId, isAdmin = false }) {
+  return withTransaction(pool, async (client) => {
+    const cfg = await getConfig(client);
+    const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
+    const roles = partyRoles(shipment, userId, isAdmin);
+    const custodian = roles.some((r) => ['driver', 'origin_station',
+      'dest_station', 'admin'].includes(r));
+    if (!custodian) fail('Only a custodian can resume this parcel', 'parcel_forbidden', 403);
+    if (shipment.status !== 'exception' || !shipment.exception_from_status) {
+      fail('This parcel is not in exception', 'parcel_transition_invalid', 409);
+    }
+    const updated = await setStatus(client, shipment,
+      shipment.exception_from_status, { exception_from_status: null });
+    await custody(client, shipment.id, 'exception_resolved', userId, roles[0],
+      null, shipment.exception_from_status);
+    return { shipment: presentShipment(updated, cfg, roles) };
+  });
+}
+// Return to sender: custody closes, escrow stays held/disputed for
+// the claim or admin refund decision, never a silent auto-refund.
+async function returnShipment({ shipmentId, userId, isAdmin = false, note }) {
+  if (!note) fail('A return needs a reason the customer can read', 'parcel_return_reason_required');
+  return withTransaction(pool, async (client) => {
+    const cfg = await getConfig(client);
+    const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
+    const roles = partyRoles(shipment, userId, isAdmin);
+    const custodian = roles.some((r) => ['driver', 'origin_station',
+      'dest_station', 'admin'].includes(r));
+    if (!custodian) fail('Only a custodian can return this parcel', 'parcel_forbidden', 403);
+    assertTransition(shipment, 'returned');
+    const updated = await setStatus(client, shipment, 'returned', {
+      pending_handoff: null, pending_handoff_by: null, pending_handoff_at: null,
+      exception_from_status: null, escrow_state: 'disputed',
+    });
+    await custody(client, shipment.id, 'returned', userId, roles[0],
+      shipment.dest_station_id, note);
+    return { shipment: presentShipment(updated, cfg, roles) };
   });
 }
 
@@ -582,25 +1347,21 @@ async function releaseEscrow(client, cfg, shipment) {
       await move(client, shipment, { toUserId: payee, amountMinor: amount, key, reason });
       await escrowEntry(client, shipment, kind, amount, payee, key);
     } else if (amount > 0) {
-      // No named payee (for example no destination station): the fee
-      // stays in treasury as platform revenue, recorded, never lost.
       await escrowEntry(client, shipment, 'platform_fee', amount, null, `${key}-platform`);
     }
   }
   await escrowEntry(client, shipment, 'platform_fee', platformFee, null, 'platform-fee');
+  // Premium entry is idempotent: sender/prepaid premiums landed at
+  // intake, a recipient-paid premium lands here.
   await escrowEntry(client, shipment, 'insurance_pool',
     Number(shipment.insurance_minor), null, 'insurance-pool');
 }
 
 // Proof of delivery: destination agent or assigned driver presents
-// the recipient single-use pickup code. Escrow releases here and
-// nowhere else. Recipient-pays debits the recipient wallet first;
-// insufficient Credit blocks release, the parcel stays held.
+// the recipient-issued single-use pickup code. Escrow releases here
+// and nowhere else, only against funded escrow.
 async function deliver(args) {
   const out = await deliverInTransaction(args);
-  // A wrong pickup code must commit its attempt counter and lock,
-  // so it returns a marker instead of throwing inside the transaction
-  // (a throw would roll the counter back and never lock).
   if (out && out.pickupCodeInvalid) {
     fail('Pickup code does not match', 'parcel_pickup_code_invalid', 403);
   }
@@ -610,14 +1371,36 @@ async function deliverInTransaction({ shipmentId, userId, isAdmin = false, picku
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
+    const roles = partyRoles(shipment, userId, isAdmin);
+    // Authorization before replay: a delivered parcel's details are
+    // never returned to a non-party who knows the shipment id.
+    if (!roles.length) fail('Shipment not found', 'parcel_not_found', 404);
     if (shipment.status === 'delivered') {
-      return { shipment: presentShipment(shipment, cfg), replayed: true };
+      return { shipment: presentShipment(shipment, cfg, roles), replayed: true };
     }
-    const role = partyRole(shipment, userId, isAdmin);
-    if (!['driver', 'dest_station', 'admin'].includes(role)) {
-      fail('Only the destination station or assigned driver can complete delivery', 'parcel_forbidden', 403);
+    if (!roles.includes('driver') && !roles.includes('dest_station')
+      && !roles.includes('admin')) {
+      fail('Only the destination station or assigned driver can complete delivery',
+        'parcel_forbidden', 403);
     }
     assertTransition(shipment, 'delivered');
+    if (shipment.pending_handoff) {
+      fail('A handoff is awaiting confirmation', 'parcel_handoff_pending', 409);
+    }
+    assertFunded(shipment);
+    await assertNoOpenClaim(client, shipment.id);
+    const paidLoss = await client.query(
+      `SELECT id FROM logistics_parcel_claims
+        WHERE shipment_id = $1 AND kind = 'loss' AND status = 'paid' LIMIT 1`,
+      [shipment.id]);
+    if (paidLoss.rows[0]) {
+      fail('A paid loss claim closed this parcel; delivery cannot also release escrow',
+        'parcel_claim_paid_loss', 409);
+    }
+    if (storageHoldExpired(cfg, shipment)) {
+      fail('Storage hold period ended; the return procedure applies',
+        'parcel_storage_hold_expired', 409);
+    }
     if (shipment.pickup_locked_until
       && new Date(shipment.pickup_locked_until) > new Date()) {
       fail('Pickup code is locked after failed attempts', 'parcel_pickup_locked', 423);
@@ -634,22 +1417,25 @@ async function deliverInTransaction({ shipmentId, userId, isAdmin = false, picku
          WHERE id = $1`, [shipment.id, attempts]);
       return { pickupCodeInvalid: true };
     }
-    const storageDue = shipment.storage_fee_paid ? 0 : storageFeeMinor(cfg, shipment);
+    const storageDue = storageFeeMinor(cfg, shipment);
     if (storageDue > 0) {
       fail('Storage fee is due before pickup', 'parcel_storage_fee_due', 402);
     }
-    if (shipment.payment_mode === 'recipient_credit') {
+    if (shipment.payment_mode === 'recipient_credit'
+      && Number(shipment.recipient_fee_minor) > 0) {
       await move(client, shipment, {
         fromUserId: shipment.recipient_user_id,
-        amountMinor: Number(shipment.total_minor),
-        key: 'recipient-hold', reason: 'Logistics recipient-pays at pickup',
+        amountMinor: Number(shipment.recipient_fee_minor),
+        key: 'recipient-hold', reason: 'Logistics named recipient fees at pickup',
       });
       await escrowEntry(client, shipment, 'recipient_hold',
-        Number(shipment.total_minor), null, 'recipient-hold');
+        Number(shipment.recipient_fee_minor), shipment.recipient_user_id,
+        'recipient-hold');
     }
     await releaseEscrow(client, cfg, shipment);
     const updated = await setStatus(client, shipment, 'delivered', {
       delivered_at: new Date(), escrow_state: 'released',
+      pickup_attempts: 0, pickup_locked_until: null,
     });
     if (shipment.driver_user_id) {
       await client.query(
@@ -657,9 +1443,9 @@ async function deliverInTransaction({ shipmentId, userId, isAdmin = false, picku
             SET completed_runs = completed_runs + 1, updated_at = NOW()
           WHERE user_id = $1`, [shipment.driver_user_id]);
     }
-    await custody(client, shipment.id, 'delivered', userId, role,
+    await custody(client, shipment.id, 'delivered', userId, roles[0],
       shipment.dest_station_id, null);
-    return { shipment: presentShipment(updated, cfg) };
+    return { shipment: presentShipment(updated, cfg, roles) };
   });
 }
 async function payStorageFee({ shipmentId, userId }) {
@@ -669,80 +1455,152 @@ async function payStorageFee({ shipmentId, userId }) {
     if (![shipment.sender_user_id, shipment.recipient_user_id].includes(userId)) {
       fail('Only the sender or recipient can pay the storage fee', 'parcel_forbidden', 403);
     }
-    const due = shipment.storage_fee_paid ? 0 : storageFeeMinor(cfg, shipment);
-    if (due <= 0) return { shipment: presentShipment(shipment, cfg), storageFeeMinor: 0 };
+    const due = storageFeeMinor(cfg, shipment);
+    if (due <= 0) {
+      return {
+        shipment: presentShipment(shipment, cfg, partyRoles(shipment, userId, false)),
+        storageFeeMinor: 0,
+      };
+    }
+    const paidAfter = Number(shipment.storage_fee_paid_minor || 0) + due;
+    const destPayee = shipment.dest_owner_id && shipment.dest_owner_id !== userId
+      ? shipment.dest_owner_id : null;
     await move(client, shipment, {
-      fromUserId: userId, amountMinor: due,
-      key: `storage-${due}`, reason: 'Logistics storage fee',
+      fromUserId: userId, toUserId: destPayee, amountMinor: due,
+      key: `storage-${paidAfter}`, reason: 'Logistics storage fee',
     });
     await escrowEntry(client, shipment, 'storage_fee', due,
-      shipment.dest_owner_id, `storage-${due}`);
+      destPayee, `storage-${paidAfter}`);
     const updated = await setStatus(client, shipment, shipment.status, {
-      storage_fee_minor: due, storage_fee_paid: true,
+      storage_fee_minor: paidAfter, storage_fee_paid_minor: paidAfter,
+      storage_fee_paid: true,
     });
     await custody(client, shipment.id, 'storage_fee_paid', userId, 'payer',
       shipment.dest_station_id, null);
-    return { shipment: presentShipment(updated, cfg), storageFeeMinor: due };
+    return {
+      shipment: presentShipment(updated, cfg, partyRoles(shipment, userId, false)),
+      storageFeeMinor: due,
+    };
   });
 }
-// Cancel before intake refunds in full. After intake the parcel is
-// in custody: return and refund follow the claim/admin path, never a
-// silent auto-refund.
+// Cancel before intake: refund exactly who funded what. Sender
+// escrow returns to the sender; verified prepaid funding is owed
+// back to the partner (recorded, no wallet mint); unpaid recipient
+// fees were never collected. In custody, return/claim paths apply.
 async function cancel({ shipmentId, userId, isAdmin = false }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
-    const role = partyRole(shipment, userId, isAdmin);
-    if (!['sender', 'admin'].includes(role)) fail('Only the sender can cancel', 'parcel_forbidden', 403);
-    if (shipment.status !== 'created' && !isAdmin) {
-      fail('Parcel is already in custody; use the return or claim path', 'parcel_cancel_in_custody', 409);
+    const roles = partyRoles(shipment, userId, isAdmin);
+    if (!roles.includes('sender') && !roles.includes('admin')) {
+      fail('Only the sender can cancel', 'parcel_forbidden', 403);
     }
-    assertTransition(shipment, 'cancelled');
-    let escrowState = shipment.escrow_state;
-    if (['held', 'prepaid'].includes(shipment.escrow_state)) {
+    if (shipment.status !== 'created') {
+      fail('Parcel is already in custody; use the return or claim path',
+        'parcel_cancel_in_custody', 409);
+    }
+    await assertNoOpenClaim(client, shipment.id);
+    const senderPaid = Number(shipment.sender_paid_minor || 0);
+    if (senderPaid > 0) {
       await move(client, shipment, {
-        toUserId: shipment.sender_user_id,
-        amountMinor: Number(shipment.total_minor),
+        toUserId: shipment.sender_user_id, amountMinor: senderPaid,
         key: 'refund', reason: 'Logistics parcel cancellation refund',
       });
-      await escrowEntry(client, shipment, 'refund',
-        Number(shipment.total_minor), shipment.sender_user_id, 'refund');
-      escrowState = 'refunded';
+      await escrowEntry(client, shipment, 'refund', senderPaid,
+        shipment.sender_user_id, 'refund');
     }
-    const updated = await setStatus(client, shipment, 'cancelled',
-      { escrow_state: escrowState });
-    await custody(client, shipment.id, 'cancelled', userId, role, null, null);
-    return { shipment: presentShipment(updated, cfg) };
+    const prepaidFunded = Number(shipment.prepaid_funded_minor || 0);
+    if (prepaidFunded > 0) {
+      await escrowEntry(client, shipment, 'partner_refund', prepaidFunded, null,
+        'partner-refund-cancel');
+    }
+    const updated = await setStatus(client, shipment, 'cancelled', {
+      escrow_state: 'refunded', sender_paid_minor: 0, prepaid_funded_minor: 0,
+    });
+    await custody(client, shipment.id, 'cancelled', userId, roles[0], null, null);
+    return { shipment: presentShipment(updated, cfg, roles) };
   });
 }
+
+const CLAIM_STATUSES = Object.freeze({
+  loss: ['dropped_off', 'in_transit', 'at_dest_station', 'out_for_delivery', 'exception'],
+  damage: ['dropped_off', 'in_transit', 'at_dest_station', 'out_for_delivery',
+    'exception', 'delivered', 'returned'],
+  delay: ['in_transit', 'at_dest_station', 'out_for_delivery', 'exception', 'delivered'],
+});
 async function openClaim({ shipmentId, userId, kind, amountMinor, evidence }) {
   if (!['loss', 'damage', 'delay'].includes(kind)) fail('Unknown claim kind', 'parcel_claim_kind_invalid');
   if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) fail('Claim amount is invalid', 'parcel_claim_amount_invalid');
+  if (!evidence || !String(evidence).trim()) {
+    fail('A claim needs evidence the reviewer can check', 'parcel_claim_evidence_required');
+  }
   return withTransaction(pool, async (client) => {
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
     if (![shipment.sender_user_id, shipment.recipient_user_id].includes(userId)) {
       fail('Only the sender or recipient can claim', 'parcel_forbidden', 403);
     }
-    if (amountMinor > Number(shipment.declared_value_minor) + Number(shipment.total_minor)) {
-      fail('Claim exceeds declared value plus shipping paid', 'parcel_claim_too_large');
+    if (!CLAIM_STATUSES[kind].includes(shipment.status)) {
+      fail(`A ${kind} claim cannot open while the parcel is ${shipment.status}`,
+        'parcel_claim_status_invalid', 409);
     }
-    const { rows } = await client.query(
-      `INSERT INTO logistics_parcel_claims
-         (shipment_id, claimant_user_id, kind, amount_minor, currency, evidence)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [shipmentId, userId, kind, amountMinor, shipment.currency, evidence || null]);
-    await client.query(
-      `UPDATE logistics_shipments SET escrow_state = 'disputed', updated_at = NOW()
-        WHERE id = $1 AND escrow_state IN ('held','prepaid','pending_recipient')`,
-      [shipmentId]);
+    const cap = Number(shipment.declared_value_minor) + Number(shipment.total_minor);
+    const existing = await client.query(
+      `SELECT COALESCE(SUM(amount_minor) FILTER
+                (WHERE status IN ('open','approved','paid')),0) AS committed,
+              COUNT(*) FILTER (WHERE status = 'open' AND kind = $2) AS open_same
+         FROM logistics_parcel_claims WHERE shipment_id = $1`,
+      [shipmentId, kind]);
+    if (Number(existing.rows[0].open_same) > 0) {
+      fail('An open claim of this kind already exists for this parcel',
+        'parcel_claim_duplicate', 409);
+    }
+    if (Number(existing.rows[0].committed) + amountMinor > cap) {
+      fail('Claims exceed declared value plus shipping paid', 'parcel_claim_too_large');
+    }
+    let rows;
+    try {
+      ({ rows } = await client.query(
+        `INSERT INTO logistics_parcel_claims
+           (shipment_id, claimant_user_id, kind, amount_minor, currency, evidence)
+         VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+        [shipmentId, userId, kind, amountMinor, shipment.currency,
+          String(evidence).trim().slice(0, 2000)]));
+    } catch (err) {
+      if (err && err.code === '23505') {
+        fail('An open claim of this kind already exists for this parcel',
+          'parcel_claim_duplicate', 409);
+      }
+      throw err;
+    }
+    if (!TERMINAL.includes(shipment.status)) {
+      await client.query(
+        `UPDATE logistics_shipments SET escrow_state = 'disputed', updated_at = NOW()
+          WHERE id = $1 AND escrow_state IN
+            ('held','prepaid','pending_recipient','pending_funding')`,
+        [shipmentId]);
+    }
     await custody(client, shipmentId, 'claim_opened', userId, 'claimant', null, kind);
     return { claim: { ...rows[0], amount_minor: Number(rows[0].amount_minor) } };
   });
 }
-// Claims pay from the self-funded insurance pool to its cap; above
-// the cap a partner underwriter decides (spec section 17), so the
-// admin decision refuses rather than minting uncovered money.
+function restoredEscrowState(shipment) {
+  if (shipment.status === 'delivered') return 'released';
+  if (shipment.status === 'cancelled') return 'refunded';
+  if (shipment.status === 'returned') return 'disputed';
+  if (shipment.payment_mode === 'prepaid_partner') {
+    return Number(shipment.prepaid_funded_minor || 0)
+      >= Number(shipment.total_minor) ? 'prepaid' : 'pending_funding';
+  }
+  if (shipment.payment_mode === 'recipient_credit'
+    && !shipment.recipient_consent_at) return 'pending_recipient';
+  return 'held';
+}
+// Claims pay only from premiums actually collected into the pool,
+// never above the pool cap, under a per-currency lock so concurrent
+// decisions cannot both spend the same pool balance. No party to the
+// parcel may decide its claim.
 async function decideClaim({ claimId, adminUserId, approve, note }) {
+  if (!isUuid(claimId || '')) fail('Claim not found', 'parcel_claim_not_found', 404);
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const { rows } = await client.query(
@@ -750,28 +1608,57 @@ async function decideClaim({ claimId, adminUserId, approve, note }) {
     const claim = rows[0];
     if (!claim) fail('Claim not found', 'parcel_claim_not_found', 404);
     if (claim.status !== 'open') fail('Claim is already decided', 'parcel_claim_decided', 409);
+    const shipment = await loadShipment(client, claim.shipment_id, { forUpdate: true });
+    if (partyRoles(shipment, adminUserId, false).length
+      || claim.claimant_user_id === adminUserId) {
+      fail('A party to this parcel cannot decide its claim',
+        'parcel_self_approve_forbidden', 403);
+    }
     if (!approve) {
       const upd = await client.query(
         `UPDATE logistics_parcel_claims SET status = 'denied', decided_by = $2,
            decision_note = $3, decided_at = NOW() WHERE id = $1 RETURNING *`,
         [claimId, adminUserId, note || null]);
-      return { claim: upd.rows[0] };
+      const stillOpen = await client.query(
+        `SELECT id FROM logistics_parcel_claims
+          WHERE shipment_id = $1 AND status = 'open' LIMIT 1`,
+        [claim.shipment_id]);
+      if (!stillOpen.rows[0]) {
+        await client.query(
+          `UPDATE logistics_shipments SET escrow_state = $2, updated_at = NOW()
+            WHERE id = $1`,
+          [claim.shipment_id, restoredEscrowState(shipment)]);
+      }
+      return { claim: { ...upd.rows[0], amount_minor: Number(upd.rows[0].amount_minor) } };
     }
-    const poolPaid = await client.query(
-      `SELECT COALESCE(SUM(amount_minor),0) AS paid FROM logistics_escrow_entries
-        WHERE kind = 'claim_payout' AND currency = $1`, [claim.currency]);
-    const cap = scaleMinor(cfg.insurance_pool_cap_minor_usd, claim.currency);
-    if (Number(poolPaid.rows[0].paid) + Number(claim.amount_minor) > cap) {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+      [`parcel-insurance-pool:${claim.currency}`]);
+    const poolRows = await client.query(
+      `SELECT COALESCE(SUM(amount_minor) FILTER
+                (WHERE kind = 'insurance_pool'),0) AS premiums,
+              COALESCE(SUM(amount_minor) FILTER
+                (WHERE kind = 'claim_payout'),0) AS payouts
+         FROM logistics_escrow_entries WHERE currency = $1`, [claim.currency]);
+    const premiums = Number(poolRows.rows[0].premiums);
+    const payouts = Number(poolRows.rows[0].payouts);
+    const amount = Number(claim.amount_minor);
+    const cap = convertUsdMinor(cfg.insurance_pool_cap_minor_usd,
+      claim.currency, await fxRateMicros(client, claim.currency),
+      { ceil: false });
+    if (payouts + amount > cap) {
       fail('Claim exceeds the self-funded pool cap; partner underwriting decides above it',
         'parcel_claim_over_pool_cap', 409);
     }
-    const shipment = await loadShipment(client, claim.shipment_id, { forUpdate: true });
+    if (amount > premiums - payouts) {
+      fail('Claim exceeds premiums collected into the insurance pool',
+        'parcel_claim_pool_unfunded', 409);
+    }
     await move(client, shipment, {
-      toUserId: claim.claimant_user_id, amountMinor: Number(claim.amount_minor),
+      toUserId: claim.claimant_user_id, amountMinor: amount,
       key: `claim-${claim.id}`, reason: 'Logistics insurance claim payout',
     });
-    await escrowEntry(client, shipment, 'claim_payout',
-      Number(claim.amount_minor), claim.claimant_user_id, `claim-${claim.id}`);
+    await escrowEntry(client, shipment, 'claim_payout', amount,
+      claim.claimant_user_id, `claim-${claim.id}`);
     const upd = await client.query(
       `UPDATE logistics_parcel_claims SET status = 'paid', decided_by = $2,
          decision_note = $3, decided_at = NOW() WHERE id = $1 RETURNING *`,
@@ -794,30 +1681,59 @@ async function adminOverview() {
   const poolRows = await pool.query(
     `SELECT currency,
             COALESCE(SUM(amount_minor) FILTER (WHERE kind = 'insurance_pool'),0) AS premiums,
-            COALESCE(SUM(amount_minor) FILTER (WHERE kind = 'claim_payout'),0) AS payouts
+            COALESCE(SUM(amount_minor) FILTER (WHERE kind = 'claim_payout'),0) AS payouts,
+            COALESCE(SUM(amount_minor) FILTER (WHERE kind = 'partner_refund'),0) AS partner_refunds
        FROM logistics_escrow_entries GROUP BY currency`);
   const held = await pool.query(
-    `SELECT currency, COALESCE(SUM(total_minor),0) AS held_minor, COUNT(*)::int AS count
-       FROM logistics_shipments WHERE escrow_state IN ('held','prepaid','disputed')
+    `SELECT currency,
+            COALESCE(SUM(sender_paid_minor + prepaid_funded_minor),0) AS held_minor,
+            COUNT(*)::int AS count
+       FROM logistics_shipments
+      WHERE escrow_state IN ('held','prepaid','disputed','pending_recipient','pending_funding')
       GROUP BY currency`);
+  const awaitingFunding = await pool.query(
+    `SELECT id, tracking_code, partner_reference, total_minor,
+            prepaid_funded_minor, currency, status, created_at
+       FROM logistics_shipments
+      WHERE payment_mode = 'prepaid_partner'
+        AND prepaid_funded_minor < total_minor
+        AND status NOT IN ('delivered','returned','cancelled')
+      ORDER BY created_at LIMIT 50`);
+  const insurancePool = [];
+  for (const r of poolRows.rows) {
+    const rate = await fxRateMicros(pool, r.currency);
+    insurancePool.push({
+      currency: r.currency, premiumsMinor: Number(r.premiums),
+      payoutsMinor: Number(r.payouts),
+      balanceMinor: Number(r.premiums) - Number(r.payouts),
+      partnerRefundsOwedMinor: Number(r.partner_refunds),
+      capMinor: rate == null ? null : convertUsdMinor(
+        cfg.insurance_pool_cap_minor_usd, r.currency, rate, { ceil: false }),
+    });
+  }
   return {
     config: cfg,
     byStatus: byStatus.rows,
     exceptions: exceptions.rows,
     openClaims: claims.rows.map((c) => ({ ...c, amount_minor: Number(c.amount_minor) })),
-    insurancePool: poolRows.rows.map((r) => ({
-      currency: r.currency, premiumsMinor: Number(r.premiums),
-      payoutsMinor: Number(r.payouts),
-      capMinor: scaleMinor(cfg.insurance_pool_cap_minor_usd, r.currency),
-    })),
+    insurancePool,
     escrowHeld: held.rows.map((r) => ({ ...r, held_minor: Number(r.held_minor) })),
+    awaitingPrepaidFunding: awaitingFunding.rows.map((r) => ({
+      ...r, total_minor: Number(r.total_minor),
+      prepaid_funded_minor: Number(r.prepaid_funded_minor),
+      shortfall_minor: Number(r.total_minor) - Number(r.prepaid_funded_minor),
+    })),
   };
 }
 
 module.exports = {
-  DEFAULTS, TRANSITIONS, computeQuote, storageFeeMinor, driverBondOk,
-  haversineKm, getConfig, setConfig, listStations, quote, createShipment,
-  getShipment, listMine, trackPublic, intake, registerDriver, driverOffers,
-  driverAccept, arriveDest, outForDelivery, markException, deliver,
+  DEFAULTS, CONFIG_BOUNDS, TRANSITIONS, RECIPIENT_FEE_KEYS,
+  computeQuote, storageFeeMinor, storageAccruedMinor, driverBondOk,
+  requiredBondMinor, isProhibitedCategory, normalizeCategory,
+  convertUsdMinor, sanitizeConfig, haversineKm, getConfig, setConfig,
+  listStations, quote, createShipment, getShipment, listMine, trackPublic,
+  recipientConsent, issuePickupCode, confirmPrepaidFunding, intake,
+  registerDriver, driverOffers, driverAccept, arriveDest, outForDelivery,
+  confirmHandoff, markException, resumeException, returnShipment, deliver,
   payStorageFee, cancel, openClaim, decideClaim, adminOverview,
 };

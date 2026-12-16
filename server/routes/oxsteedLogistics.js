@@ -42,11 +42,19 @@ const action = (path, fn) => router.post(path, rejectImpersonated, wrap(async (r
     ...(req.body || {}), shipmentId: req.params.id,
     userId: uid(req), isAdmin: isAdmin(req),
   }))));
+action('/shipments/:id/recipient-consent', logistics.recipientConsent);
+router.post('/shipments/:id/pickup-code', rejectImpersonated, strictLimiter,
+  wrap(async (req, res) => res.json(await logistics.issuePickupCode({
+    shipmentId: req.params.id, userId: uid(req),
+  }))));
 action('/shipments/:id/intake', logistics.intake);
 action('/shipments/:id/driver-accept', logistics.driverAccept);
 action('/shipments/:id/arrive', logistics.arriveDest);
 action('/shipments/:id/out-for-delivery', logistics.outForDelivery);
+action('/shipments/:id/confirm-handoff', logistics.confirmHandoff);
 action('/shipments/:id/exception', logistics.markException);
+action('/shipments/:id/resume-exception', logistics.resumeException);
+action('/shipments/:id/return', logistics.returnShipment);
 action('/shipments/:id/deliver', logistics.deliver);
 action('/shipments/:id/pay-storage', logistics.payStorageFee);
 action('/shipments/:id/cancel', logistics.cancel);
@@ -67,6 +75,12 @@ router.put('/admin/config', ...admin, rejectImpersonated, wrap(async (req, res) 
   res.json({ config: await logistics.setConfig({
     key: req.body.key, value: req.body.value, actorUserId: uid(req),
   }) })));
+router.post('/admin/shipments/:id/confirm-prepaid', ...admin, rejectImpersonated,
+  wrap(async (req, res) => res.json(await logistics.confirmPrepaidFunding({
+    shipmentId: req.params.id, adminUserId: uid(req),
+    partnerReference: req.body.partnerReference,
+    amountMinor: req.body.amountMinor,
+  }))));
 router.post('/admin/claims/:id/decide', ...admin, rejectImpersonated, wrap(async (req, res) =>
   res.json(await logistics.decideClaim({
     claimId: req.params.id, adminUserId: uid(req),

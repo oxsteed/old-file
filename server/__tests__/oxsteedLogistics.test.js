@@ -34,11 +34,23 @@ describe('parcel quote', () => {
     expect(q.distanceKnown).toBe(false);
     expect(q.distanceMinor).toBe(0);
   });
-  test('zero-decimal currency scales by exponent', () => {
+  test('non-USD currency converts at the posted FX rate, never 1:1', () => {
     const q = svc.computeQuote(cfg, {
       distanceKm: 0, weightGrams: 1000, currency: 'JPY',
+      fxRateMicros: 150000000, // 150 JPY per USD
     });
-    expect(q.baseMinor).toBe(3);
+    expect(q.baseMinor).toBe(450); // $3.00 at 150 JPY/USD
+    expect(q.fxRateMicros).toBe(150000000);
+    const htg = svc.computeQuote(cfg, {
+      distanceKm: 0, weightGrams: 1000, currency: 'HTG',
+      fxRateMicros: 130000000, // 130 HTG per USD
+    });
+    expect(htg.baseMinor).toBe(39000);
+  });
+  test('non-USD quote without a posted FX rate fails closed', () => {
+    expect(() => svc.computeQuote(cfg, {
+      distanceKm: 0, weightGrams: 1000, currency: 'HTG',
+    })).toThrow(expect.objectContaining({ code: 'parcel_fx_rate_missing' }));
   });
   test('invalid weight, service, urgency, currency refuse', () => {
     expect(() => svc.computeQuote(cfg, { weightGrams: 0 })).toThrow();
@@ -59,6 +71,11 @@ describe('storage window (seven days free, then posted fee)', () => {
   test('daily fee after the window', () => {
     expect(svc.storageFeeMinor(cfg, shipment, new Date('2026-12-11T00:00:00Z'))).toBe(150);
   });
+  test('storage is cumulative: paying once does not make later days free', () => {
+    const paid = { ...shipment, storage_fee_paid_minor: 150 };
+    expect(svc.storageFeeMinor(cfg, paid, new Date('2026-12-11T00:00:00Z'))).toBe(0);
+    expect(svc.storageFeeMinor(cfg, paid, new Date('2026-12-14T00:00:00Z'))).toBe(150);
+  });
   test('delivered parcels owe no storage', () => {
     expect(svc.storageFeeMinor(cfg,
       { ...shipment, status: 'delivered' }, new Date('2027-01-01T00:00:00Z'))).toBe(0);
@@ -73,6 +90,10 @@ describe('driver bond tiers by declared value', () => {
     expect(svc.driverBondOk(cfg, { bond_minor: 29999, bond_currency: 'USD' }, 50000, 'USD')).toBe(false);
     expect(svc.driverBondOk(cfg, { bond_minor: 30000, bond_currency: 'USD' }, 50000, 'USD')).toBe(true);
     expect(svc.driverBondOk(cfg, { bond_minor: 999999, bond_currency: 'HTG' }, 50000, 'USD')).toBe(false);
+    // Reserved bond does not count twice across parcels.
+    expect(svc.driverBondOk(cfg, { bond_minor: 30000, bond_currency: 'USD' },
+      50000, 'USD', null, 10000)).toBe(false);
+    expect(svc.requiredBondMinor(cfg, 50000, 'USD')).toBe(30000);
   });
 });
 
@@ -81,6 +102,9 @@ describe('custody state machine', () => {
     expect(svc.TRANSITIONS.delivered).toEqual([]);
     expect(svc.TRANSITIONS.created).not.toContain('delivered');
     expect(svc.TRANSITIONS.at_dest_station).toContain('delivered');
+    // Exception is never a shortcut forward to a later stage.
+    expect(svc.TRANSITIONS.exception).toEqual(['returned', 'cancelled']);
+    expect(svc.TRANSITIONS.created).not.toContain('exception');
     expect(svc.TRANSITIONS.out_for_delivery).toContain('delivered');
   });
   test('haversine distance between stations', () => {
@@ -97,5 +121,38 @@ describe('custody state machine', () => {
     expect(cfg.last_mile_enabled).toBe(true);
     expect(cfg.diaspora_enabled).toBe(true);
     expect(cfg.merchant_enabled).toBe(true);
+  });
+});
+
+describe('prohibited category variants and config bounds', () => {
+  test('renamed prohibited categories still refuse', () => {
+    for (const c of ['Weapons', 'firearms', 'guns and ammo', 'illicit-drugs',
+      'live animals', 'hazardous-chemicals', 'counterfeit goods', 'narcotics']) {
+      expect(svc.isProhibitedCategory(c, cfg)).toBe(true);
+    }
+    expect(svc.isProhibitedCategory('clothing', cfg)).toBe(false);
+    expect(svc.isProhibitedCategory('general', cfg)).toBe(false);
+  });
+  test('core prohibited categories cannot be configured away', () => {
+    const stripped = svc.sanitizeConfig({ prohibited_categories: [] });
+    expect(svc.isProhibitedCategory('weapons', stripped)).toBe(true);
+  });
+  test('out-of-bounds config values fall back to defaults at read', () => {
+    const bad = svc.sanitizeConfig({
+      driver_share_bps: 20000, urgent_multiplier_bps: 5000,
+      insurance_rate_bps: -5, storage_free_days: 400,
+      storage_hold_days: 3, enabled: 'yes',
+    });
+    expect(bad.driver_share_bps).toBe(cfg.driver_share_bps);
+    expect(bad.urgent_multiplier_bps).toBe(cfg.urgent_multiplier_bps);
+    expect(bad.insurance_rate_bps).toBe(cfg.insurance_rate_bps);
+    expect(bad.storage_free_days).toBe(cfg.storage_free_days);
+    expect(bad.enabled).toBe(true);
+  });
+  test('setConfig refuses out-of-bounds values', async () => {
+    await expect(svc.setConfig({ key: 'driver_share_bps', value: 10001 }))
+      .rejects.toMatchObject({ code: 'parcel_config_invalid' });
+    await expect(svc.setConfig({ key: 'urgent_multiplier_bps', value: 9999 }))
+      .rejects.toMatchObject({ code: 'parcel_config_invalid' });
   });
 });

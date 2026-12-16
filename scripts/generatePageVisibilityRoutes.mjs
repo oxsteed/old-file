@@ -120,6 +120,7 @@ export const SECTION_NAMES = {
   network: 'Network',
   offers: 'Offers',
   orders: 'Orders',
+  parcels: 'Parcels',
   'oxsteed-credit': 'OxSteed Credit',
   'planned-needs': 'Planned Needs',
   'post-job': 'Post a Job',

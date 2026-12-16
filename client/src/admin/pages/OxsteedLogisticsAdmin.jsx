@@ -11,6 +11,7 @@ export default function OxsteedLogisticsAdmin() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -20,9 +21,12 @@ export default function OxsteedLogisticsAdmin() {
   }, [t]);
   useEffect(() => { load(); }, [load]);
   const run = async (fn) => {
+    if (busy) return;
+    setBusy(true);
     setError(''); setNotice('');
     try { await fn(); setNotice(t('oxsteedParcels.success')); await load(); }
     catch (e) { setError(e?.response?.data?.error || t('oxsteedParcels.error')); }
+    finally { setBusy(false); }
   };
   const switches = ['enabled', 'station_parcels_enabled', 'last_mile_enabled',
     'diaspora_enabled', 'merchant_enabled'];
@@ -40,7 +44,7 @@ export default function OxsteedLogisticsAdmin() {
             <ul className="verify-list">
               {switches.map((key) => (
                 <li key={key}><span>{key}: {String(Boolean(data.config[key]))}</span>
-                  <button type="button" onClick={() => run(() => api.put(
+                  <button type="button" disabled={busy} onClick={() => run(() => api.put(
                     '/parcels/admin/config', { key, value: !data.config[key] }))}>
                     {t('oxsteedParcels.adminToggle')}</button></li>
               ))}
@@ -66,8 +70,30 @@ export default function OxsteedLogisticsAdmin() {
               {data.insurancePool.map((r) => (
                 <li key={r.currency}><span>{r.currency}</span>
                   <span>{t('oxsteedParcels.adminPoolLine', {
-                    premiums: r.premiumsMinor, payouts: r.payoutsMinor, cap: r.capMinor,
+                    premiums: r.premiumsMinor, payouts: r.payoutsMinor,
+                    balance: r.balanceMinor, cap: r.capMinor,
+                    partnerRefunds: r.partnerRefundsOwedMinor,
                   })}</span></li>
+              ))}
+            </ul>
+          </section>
+          <section className="verify-card">
+            <h2>{t('oxsteedParcels.adminPrepaidTitle')}</h2>
+            {(data.awaitingPrepaidFunding || []).length === 0
+              && <p>{t('oxsteedParcels.adminNone')}</p>}
+            <ul className="verify-list">
+              {(data.awaitingPrepaidFunding || []).map((s) => (
+                <li key={s.id}>
+                  <span>{s.tracking_code} · {s.partner_reference}
+                    {' '}· {s.shortfall_minor} {s.currency}</span>
+                  <button type="button" disabled={busy} onClick={() => run(
+                    () => api.post(
+                      `/parcels/admin/shipments/${s.id}/confirm-prepaid`, {
+                        partnerReference: s.partner_reference,
+                        amountMinor: s.shortfall_minor,
+                      }))}>
+                    {t('oxsteedParcels.adminConfirmPrepaid')}</button>
+                </li>
               ))}
             </ul>
           </section>
@@ -89,10 +115,10 @@ export default function OxsteedLogisticsAdmin() {
                 <li key={c.id}>
                   <span>{c.tracking_code} · {c.kind} · {c.amount_minor} {c.currency}</span>
                   <span className="verify-actions">
-                    <button type="button" onClick={() => run(() => api.post(
+                    <button type="button" disabled={busy} onClick={() => run(() => api.post(
                       `/parcels/admin/claims/${c.id}/decide`, { approve: true }))}>
                       {t('oxsteedParcels.adminApproveClaim')}</button>
-                    <button type="button" onClick={() => run(() => api.post(
+                    <button type="button" disabled={busy} onClick={() => run(() => api.post(
                       `/parcels/admin/claims/${c.id}/decide`, { approve: false }))}>
                       {t('oxsteedParcels.adminDenyClaim')}</button>
                   </span>

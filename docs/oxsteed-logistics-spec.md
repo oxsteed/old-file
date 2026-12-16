@@ -361,3 +361,35 @@ assisted read-aloud. Kill switches ship ON; consequence: parcel
 creation and escrow are live wherever Credit rail and stations
 are live, with no freight or customs partner behind the diaspora
 leg until Emile signs one.
+
+## 19. Fix round receipt (2026-12-16, decision D-2280, PR #1051 review)
+Page visibility registry now includes the parcels section, so the
+registry CI check passes. Money paths were hardened to fail closed:
+prepaid partner parcels move only after a non-party admin verifies
+the exact partner payment was received, and cancellation refunds
+the partner on record, never the sender; recipient-pays covers
+named fees only (destination handling and/or insurance) with the
+recipient consenting to the exact amount before intake while the
+sender escrows the rest; the pickup code is issued only to the
+authenticated recipient account and rotates on each issue, so the
+sender never knows it and every parcel names a recipient account
+(provisional no-account pickup is parked until a verified delivery
+channel for the code exists); driver bonds are real wallet holds
+reserved per parcel in custody; claims open only in valid custody
+states with evidence, one open claim per kind, cumulative caps,
+pay only from premiums actually collected under a per-currency
+lock, and no party decides their own claim. Custody handoffs are
+two-sided (receiver confirms dispatch, destination receipt, and
+last-mile release), exception resumes only to the stage it left,
+delivered replay requires party authorization, and return closes
+custody with escrow held for the claim decision. Mediums: storage
+fees are cumulative and paid to the destination station, admin
+config is bounded per key with core prohibited categories that
+cannot be configured away and spelling variants blocked, non-USD
+quotes convert at the admin-posted FX rate or refuse, the UI shows
+the price breakdown and only role-appropriate actions with a
+stable idempotency key and double-click guard, creation replays
+conflict on payload mismatch, and station intake reweighs with
+sender top-up or refund before custody. Both stations with known
+coordinates are required so distance pricing is honest; merchant
+pickup without a station and landmark-only pricing are parked.

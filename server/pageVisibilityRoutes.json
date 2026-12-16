@@ -1215,6 +1215,11 @@
     "title": "Oxsteed Credit Transactions Transaction Id"
   },
   {
+    "path": "/parcels",
+    "section": "parcels",
+    "title": "Parcels"
+  },
+  {
     "path": "/planned-needs",
     "section": "planned-needs",
     "title": "Planned Needs"

@@ -26,6 +26,8 @@ if (TEST_URL && !valid && process.env.STATEMENT_REQUIRE_DB_TESTS === 'true') {
 }
 const describeDb = valid ? describe : describe.skip;
 if (valid) process.env.DATABASE_URL = TEST_URL;
+process.env.OXSTEED_CREDIT_MAX_TOTAL_ISSUANCE_CENTS = '100000000';
+process.env.OXSTEED_CREDIT_MAX_CUSTOMER_BALANCE_CENTS = '10000000';
 
 describeDb('oxsteed logistics parcels', () => {
   jest.setTimeout(60000);
@@ -82,7 +84,21 @@ describeDb('oxsteed logistics parcels', () => {
     destStation = await mkStation(destOwner, 'Cap-Haitien', 19.76, -72.20);
     await seed(sender, 100000, 'seed-sender');
     await seed(recipient, 100000, 'seed-recipient');
-    await svc.registerDriver({ userId: driver, vehicleType: 'moto', bondMinor: 100000, bondCurrency: 'EUR' });
+    await seed(driver, 100000, 'seed-driver');
+    // Admin-posted FX: EUR quotes convert from USD bands at 0.92.
+    await pool.query(
+      `INSERT INTO credit_station_fx_rates
+         (base_currency, quote_currency, rate_micros, spread_bps, updated_by)
+       VALUES ('USD','EUR',920000,0,$1)
+       ON CONFLICT (base_currency, quote_currency)
+       DO UPDATE SET rate_micros = 920000, spread_bps = 0`, [admin]);
+    // Driver bond is a real wallet hold, debited at registration.
+    const driverBeforeBond = await balance(driver);
+    const reg = await svc.registerDriver({
+      userId: driver, vehicleType: 'moto', bondMinor: 90000, bondCurrency: 'EUR',
+    });
+    expect(reg.driver.bond_minor).toBe(90000);
+    expect(await balance(driver)).toBe(driverBeforeBond - 90000);
   });
   afterAll(async () => {
     if (priorRail !== null) {
@@ -101,6 +117,18 @@ describeDb('oxsteed logistics parcels', () => {
     idempotencyKey: `${tag}-${key}`, ...extra,
   });
 
+  const toDest = async (shipmentId) => {
+    await svc.intake({ shipmentId, userId: originOwner });
+    await svc.driverAccept({ shipmentId, userId: driver });
+    await svc.confirmHandoff({ shipmentId, userId: originOwner });
+    await svc.arriveDest({ shipmentId, userId: driver });
+    await svc.confirmHandoff({ shipmentId, userId: destOwner });
+  };
+  const codeFor = async (shipmentId) => {
+    const issued = await svc.issuePickupCode({ shipmentId, userId: recipient });
+    return issued.pickupCode;
+  };
+
   test('cash is refused: drivers never carry cash', async () => {
     await expect(create('cash', { paymentMode: 'cash' }))
       .rejects.toMatchObject({ code: 'parcel_cash_refused' });
@@ -108,22 +136,37 @@ describeDb('oxsteed logistics parcels', () => {
       .rejects.toMatchObject({ code: 'parcel_cash_refused' });
     await expect(create('prohibited', { contentsCategory: 'weapons' }))
       .rejects.toMatchObject({ code: 'parcel_prohibited_category' });
+    await expect(create('prohibited-variant', { contentsCategory: 'firearms and ammo' }))
+      .rejects.toMatchObject({ code: 'parcel_prohibited_category' });
+    await expect(create('self-recipient', { recipientUserId: sender }))
+      .rejects.toMatchObject({ code: 'parcel_recipient_is_sender' });
     await expect(create('noattest', { prohibitedAttested: false }))
       .rejects.toMatchObject({ code: 'parcel_attestation_required' });
   });
 
   test('escrow hold, custody chain, POD release splits exactly', async () => {
     const before = await balance(sender);
-    const { shipment, pickupCode, quote } = await create('main');
+    const created = await create('main');
+    const { shipment, quote } = created;
     expect(shipment.status).toBe('created');
     expect(shipment.escrow_state).toBe('held');
-    expect(pickupCode).toMatch(/^\d{6}$/);
+    // The sender never receives the pickup code.
+    expect(created.pickupCode).toBeUndefined();
+    expect(quote.fxRateMicros).toBe(920000);
     expect(await balance(sender)).toBe(before - quote.totalMinor);
-    // Idempotent replay: no second hold, no new code.
+    // Idempotent replay: no second hold. A different payload under
+    // the same key conflicts instead of silently returning the old.
     const replay = await create('main');
     expect(replay.replayed).toBe(true);
     expect(replay.shipment.id).toBe(shipment.id);
     expect(await balance(sender)).toBe(before - quote.totalMinor);
+    await expect(create('main', { weightGrams: 9000 }))
+      .rejects.toMatchObject({ code: 'parcel_idempotency_conflict' });
+    // Only the recipient can receive a pickup code.
+    await expect(svc.issuePickupCode({ shipmentId: shipment.id, userId: sender }))
+      .rejects.toMatchObject({ code: 'parcel_forbidden' });
+    const pickupCode = await codeFor(shipment.id);
+    expect(pickupCode).toMatch(/^\d{6}$/);
 
     await expect(svc.intake({ shipmentId: shipment.id, userId: sender }))
       .rejects.toMatchObject({ code: 'parcel_forbidden' });
@@ -131,7 +174,15 @@ describeDb('oxsteed logistics parcels', () => {
     const offers = await svc.driverOffers({ userId: driver });
     expect(offers.offers.some((o) => o.id === shipment.id)).toBe(true);
     await svc.driverAccept({ shipmentId: shipment.id, userId: driver });
+    // Two-sided handoff: the driver cannot confirm their own dispatch.
+    await expect(svc.confirmHandoff({ shipmentId: shipment.id, userId: driver }))
+      .rejects.toMatchObject({ code: 'parcel_handoff_self_confirm' });
+    await svc.confirmHandoff({ shipmentId: shipment.id, userId: originOwner });
     await svc.arriveDest({ shipmentId: shipment.id, userId: driver });
+    await expect(svc.deliver({
+      shipmentId: shipment.id, userId: destOwner, pickupCode,
+    })).rejects.toMatchObject({ code: 'parcel_transition_invalid' });
+    await svc.confirmHandoff({ shipmentId: shipment.id, userId: destOwner });
 
     const driverBefore = await balance(driver);
     const originBefore = await balance(originOwner);
@@ -160,7 +211,16 @@ describeDb('oxsteed logistics parcels', () => {
 
     const view = await svc.getShipment({ shipmentId: shipment.id, userId: sender });
     expect(view.custody.map((c) => c.event_type)).toEqual(
-      ['created', 'intake', 'driver_accepted', 'dispatched', 'arrived_dest', 'delivered']);
+      ['created', 'intake', 'driver_accepted', 'dispatched', 'handoff_confirmed',
+        'handoff_pending', 'arrived_dest', 'handoff_confirmed', 'delivered']);
+    // Delivered replay is authorized: a stranger gets not-found.
+    const stranger = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','Stranger','Test','customer') RETURNING id`,
+      [`${tag}-stranger@example.invalid`]);
+    await expect(svc.deliver({
+      shipmentId: shipment.id, userId: stranger.rows[0].id, pickupCode,
+    })).rejects.toMatchObject({ code: 'parcel_not_found' });
     const tracked = await svc.trackPublic({ trackingCode: shipment.tracking_code });
     expect(tracked.shipment.status).toBe('delivered');
     expect(tracked.shipment.recipient_name).toBeUndefined();
@@ -168,16 +228,80 @@ describeDb('oxsteed logistics parcels', () => {
       .resolves.toBeTruthy();
   });
 
-  test('recipient-pays debits recipient at POD, never the driver', async () => {
-    const { shipment, pickupCode, quote } = await create('recipient-pays',
-      { paymentMode: 'recipient_credit' });
+  test('recipient-pays: named fees only, consent first, sender escrows rest', async () => {
+    const senderBefore = await balance(sender);
+    const { shipment, quote } = await create('recipient-pays', {
+      paymentMode: 'recipient_credit', recipientFeeKeys: ['handling_dest'],
+    });
     expect(shipment.escrow_state).toBe('pending_recipient');
-    await svc.intake({ shipmentId: shipment.id, userId: originOwner });
-    await svc.driverAccept({ shipmentId: shipment.id, userId: driver });
-    await svc.arriveDest({ shipmentId: shipment.id, userId: destOwner });
+    expect(shipment.recipient_fee_minor).toBe(quote.handlingDestMinor);
+    expect(await balance(sender))
+      .toBe(senderBefore - (quote.totalMinor - quote.handlingDestMinor));
+    // No intake before the recipient consents to the exact amount.
+    await expect(svc.intake({ shipmentId: shipment.id, userId: originOwner }))
+      .rejects.toMatchObject({ code: 'parcel_recipient_consent_required' });
+    await expect(svc.recipientConsent({
+      shipmentId: shipment.id, userId: sender,
+      expectedAmountMinor: quote.handlingDestMinor,
+    })).rejects.toMatchObject({ code: 'parcel_forbidden' });
+    await expect(svc.recipientConsent({
+      shipmentId: shipment.id, userId: recipient, expectedAmountMinor: 1,
+    })).rejects.toMatchObject({ code: 'parcel_recipient_consent_amount_mismatch' });
+    await svc.recipientConsent({
+      shipmentId: shipment.id, userId: recipient,
+      expectedAmountMinor: quote.handlingDestMinor,
+    });
+    await toDest(shipment.id);
     const before = await balance(recipient);
+    const pickupCode = await codeFor(shipment.id);
     await svc.deliver({ shipmentId: shipment.id, userId: destOwner, pickupCode });
-    expect(await balance(recipient)).toBe(before - quote.totalMinor);
+    // Recipient paid only the named fee, never the whole total.
+    expect(await balance(recipient)).toBe(before - quote.handlingDestMinor);
+  });
+
+  test('prepaid partner: no mint without verified funding, no sender refund', async () => {
+    const senderBefore = await balance(sender);
+    const { shipment, quote } = await create('prepaid', {
+      paymentMode: 'prepaid_partner', partnerReference: 'PARTNER-REF-1',
+    });
+    expect(shipment.escrow_state).toBe('pending_funding');
+    expect(await balance(sender)).toBe(senderBefore);
+    await expect(svc.intake({ shipmentId: shipment.id, userId: originOwner }))
+      .rejects.toMatchObject({ code: 'parcel_prepaid_unfunded' });
+    // A party cannot verify their own funding; wrong amount refuses.
+    await expect(svc.confirmPrepaidFunding({
+      shipmentId: shipment.id, adminUserId: sender,
+      partnerReference: 'PARTNER-REF-1', amountMinor: quote.totalMinor,
+    })).rejects.toMatchObject({ code: 'parcel_self_approve_forbidden' });
+    await expect(svc.confirmPrepaidFunding({
+      shipmentId: shipment.id, adminUserId: admin,
+      partnerReference: 'PARTNER-REF-1', amountMinor: quote.totalMinor - 1,
+    })).rejects.toMatchObject({ code: 'parcel_prepaid_amount_mismatch' });
+    await svc.confirmPrepaidFunding({
+      shipmentId: shipment.id, adminUserId: admin,
+      partnerReference: 'PARTNER-REF-1', amountMinor: quote.totalMinor,
+    });
+    await toDest(shipment.id);
+    const driverBefore = await balance(driver);
+    const pickupCode = await codeFor(shipment.id);
+    await svc.deliver({ shipmentId: shipment.id, userId: destOwner, pickupCode });
+    expect(await balance(driver)).toBeGreaterThan(driverBefore);
+    expect(await balance(sender)).toBe(senderBefore);
+    // Funded prepaid cancel: partner refund recorded, sender gets nothing.
+    const second = await create('prepaid-cancel', {
+      paymentMode: 'prepaid_partner', partnerReference: 'PARTNER-REF-2',
+    });
+    await svc.confirmPrepaidFunding({
+      shipmentId: second.shipment.id, adminUserId: admin,
+      partnerReference: 'PARTNER-REF-2', amountMinor: second.quote.totalMinor,
+    });
+    await svc.cancel({ shipmentId: second.shipment.id, userId: sender });
+    expect(await balance(sender)).toBe(senderBefore);
+    const refunds = await pool.query(
+      `SELECT COALESCE(SUM(amount_minor),0) AS total FROM logistics_escrow_entries
+        WHERE shipment_id = $1 AND kind = 'partner_refund'`,
+      [second.shipment.id]);
+    expect(Number(refunds.rows[0].total)).toBe(second.quote.totalMinor);
   });
 
   test('cancel before intake refunds in full; in custody refuses', async () => {
@@ -192,31 +316,75 @@ describeDb('oxsteed logistics parcels', () => {
       .rejects.toMatchObject({ code: 'parcel_cancel_in_custody' });
   });
 
-  test('claim pays from pool to cap, denied claim pays nothing', async () => {
-    const { shipment } = await create('claim');
+  test('claims: status, duplicate, funded pool, self-approve all guarded', async () => {
+    const { shipment, quote } = await create('claim', { declaredValueMinor: 100000 });
+    // No loss claim before custody; evidence is required.
+    await expect(svc.openClaim({
+      shipmentId: shipment.id, userId: sender, kind: 'loss',
+      amountMinor: 100, evidence: 'gone',
+    })).rejects.toMatchObject({ code: 'parcel_claim_status_invalid' });
+    await svc.intake({ shipmentId: shipment.id, userId: originOwner });
+    await expect(svc.openClaim({
+      shipmentId: shipment.id, userId: sender, kind: 'damage',
+      amountMinor: 100, evidence: '',
+    })).rejects.toMatchObject({ code: 'parcel_claim_evidence_required' });
+    const poolAtOpen = await pool.query(
+      `SELECT COALESCE(SUM(amount_minor) FILTER (WHERE kind='insurance_pool'),0)
+            - COALESCE(SUM(amount_minor) FILTER (WHERE kind='claim_payout'),0)
+              AS balance
+         FROM logistics_escrow_entries WHERE currency = 'EUR'`);
+    const unfundedAmount = Math.max(0, Number(poolAtOpen.rows[0].balance)) + 5000;
     const { claim } = await svc.openClaim({
       shipmentId: shipment.id, userId: sender, kind: 'damage',
-      amountMinor: 5000, evidence: 'photo ref',
+      amountMinor: unfundedAmount, evidence: 'photo ref',
+    });
+    await expect(svc.openClaim({
+      shipmentId: shipment.id, userId: recipient, kind: 'damage',
+      amountMinor: 100, evidence: 'also damaged',
+    })).rejects.toMatchObject({ code: 'parcel_claim_duplicate' });
+    // The claimant cannot approve their own claim, even as admin caller.
+    await expect(svc.decideClaim({
+      claimId: claim.id, adminUserId: sender, approve: true,
+    })).rejects.toMatchObject({ code: 'parcel_self_approve_forbidden' });
+    // Pool pays only premiums actually collected: this claim exceeds
+    // the EUR pool balance, so approval refuses instead of minting.
+    const poolBefore = await pool.query(
+      `SELECT COALESCE(SUM(amount_minor) FILTER (WHERE kind='insurance_pool'),0)
+            - COALESCE(SUM(amount_minor) FILTER (WHERE kind='claim_payout'),0)
+              AS balance
+         FROM logistics_escrow_entries WHERE currency = 'EUR'`);
+    expect(Number(poolBefore.rows[0].balance)).toBeLessThan(unfundedAmount);
+    await expect(svc.decideClaim({
+      claimId: claim.id, adminUserId: admin, approve: true,
+    })).rejects.toMatchObject({ code: 'parcel_claim_pool_unfunded' });
+    // A claim within the funded pool pays exactly.
+    const fundedAmount = Math.min(quote.insuranceMinor,
+      Number(poolBefore.rows[0].balance));
+    expect(fundedAmount).toBeGreaterThan(0);
+    await svc.decideClaim({ claimId: claim.id, adminUserId: admin, approve: false });
+    const small = await svc.openClaim({
+      shipmentId: shipment.id, userId: sender, kind: 'damage',
+      amountMinor: fundedAmount, evidence: 'photo ref',
     });
     const before = await balance(sender);
     const decided = await svc.decideClaim({
-      claimId: claim.id, adminUserId: admin, approve: true, note: 'evidence ok',
+      claimId: small.claim.id, adminUserId: admin, approve: true, note: 'evidence ok',
     });
     expect(decided.claim.status).toBe('paid');
-    expect(await balance(sender)).toBe(before + 5000);
+    expect(await balance(sender)).toBe(before + fundedAmount);
     await expect(svc.decideClaim({
-      claimId: claim.id, adminUserId: admin, approve: true,
+      claimId: small.claim.id, adminUserId: admin, approve: true,
     })).rejects.toMatchObject({ code: 'parcel_claim_decided' });
     const overview = await svc.adminOverview();
     expect(overview.config.enabled).toBe(true);
     expect(overview.insurancePool.length).toBeGreaterThan(0);
+    expect(overview.insurancePool[0].balanceMinor).toBeGreaterThanOrEqual(0);
   });
 
-  test('storage fee after free window blocks pickup until paid in Credit', async () => {
-    const { shipment, pickupCode } = await create('storage');
-    await svc.intake({ shipmentId: shipment.id, userId: originOwner });
-    await svc.driverAccept({ shipmentId: shipment.id, userId: driver });
-    await svc.arriveDest({ shipmentId: shipment.id, userId: destOwner });
+  test('storage fee is cumulative and blocks pickup until paid', async () => {
+    const { shipment, quote } = await create('storage');
+    await toDest(shipment.id);
+    const pickupCode = await codeFor(shipment.id);
     await pool.query(
       `UPDATE logistics_shipments
           SET arrived_dest_at = NOW() - INTERVAL '10 days' WHERE id = $1`,
@@ -224,11 +392,75 @@ describeDb('oxsteed logistics parcels', () => {
     await expect(svc.deliver({
       shipmentId: shipment.id, userId: destOwner, pickupCode,
     })).rejects.toMatchObject({ code: 'parcel_storage_fee_due' });
+    const destBefore = await balance(destOwner);
     const paid = await svc.payStorageFee({ shipmentId: shipment.id, userId: recipient });
-    expect(paid.storageFeeMinor).toBe(150);
+    expect(paid.storageFeeMinor).toBe(quote.storageFeePerDayMinor * 3);
+    expect(await balance(destOwner)).toBe(destBefore + paid.storageFeeMinor);
+    // Three more days accrue a fresh fee; the first payment is not
+    // a lifetime pass.
+    await pool.query(
+      `UPDATE logistics_shipments
+          SET arrived_dest_at = NOW() - INTERVAL '13 days' WHERE id = $1`,
+      [shipment.id]);
+    await expect(svc.deliver({
+      shipmentId: shipment.id, userId: destOwner, pickupCode,
+    })).rejects.toMatchObject({ code: 'parcel_storage_fee_due' });
+    const paid2 = await svc.payStorageFee({ shipmentId: shipment.id, userId: recipient });
+    expect(paid2.storageFeeMinor).toBe(quote.storageFeePerDayMinor * 3);
     const done = await svc.deliver({
       shipmentId: shipment.id, userId: destOwner, pickupCode,
     });
     expect(done.shipment.status).toBe('delivered');
+  });
+
+  test('exception resumes only to its stage; reweigh tops up sender hold', async () => {
+    const { shipment, quote } = await create('exception-reweigh');
+    const senderBefore = await balance(sender);
+    // Declared 2 kg, actual 5 kg at intake: sender hold tops up.
+    const intaked = await svc.intake({
+      shipmentId: shipment.id, userId: originOwner, actualWeightGrams: 5000,
+    });
+    expect(intaked.shipment.weight_grams).toBe(5000);
+    expect(intaked.shipment.total_minor)
+      .toBe(quote.totalMinor + 3 * quote.perKgMinor);
+    expect(await balance(sender))
+      .toBe(senderBefore - 3 * quote.perKgMinor);
+    await svc.driverAccept({ shipmentId: shipment.id, userId: driver });
+    await svc.confirmHandoff({ shipmentId: shipment.id, userId: originOwner });
+    // Sender cannot flag exception; custodian can, and resume goes
+    // back to in_transit, never forward to delivered.
+    await expect(svc.markException({
+      shipmentId: shipment.id, userId: sender, note: 'where is it',
+    })).rejects.toMatchObject({ code: 'parcel_forbidden' });
+    await svc.markException({
+      shipmentId: shipment.id, userId: driver, note: 'road blocked',
+    });
+    const pickupCode = await codeFor(shipment.id);
+    await expect(svc.deliver({
+      shipmentId: shipment.id, userId: destOwner, pickupCode,
+    })).rejects.toMatchObject({ code: 'parcel_transition_invalid' });
+    const resumed = await svc.resumeException({
+      shipmentId: shipment.id, userId: driver,
+    });
+    expect(resumed.shipment.status).toBe('in_transit');
+  });
+
+  test('driver bond reservation cannot cover two high-value parcels', async () => {
+    const high = { declaredValueMinor: 100000 };
+    const first = await create('bond-1', high);
+    const second = await create('bond-2', high);
+    await svc.intake({ shipmentId: first.shipment.id, userId: originOwner });
+    await svc.intake({ shipmentId: second.shipment.id, userId: originOwner });
+    const accepted = await svc.driverAccept({
+      shipmentId: first.shipment.id, userId: driver,
+    });
+    expect(accepted.shipment.driver_bond_hold_minor).toBeGreaterThan(0);
+    await expect(svc.driverAccept({
+      shipmentId: second.shipment.id, userId: driver,
+    })).rejects.toMatchObject({ code: 'parcel_bond_insufficient' });
+    // Bond cannot be withdrawn below the active reservation.
+    await expect(svc.registerDriver({
+      userId: driver, vehicleType: 'moto', bondMinor: 0, bondCurrency: 'EUR',
+    })).rejects.toMatchObject({ code: 'parcel_bond_reserved' });
   });
 });
