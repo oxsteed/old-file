@@ -218,7 +218,17 @@ async function applyApprovedChangeOrder(client, { agreement, changeOrder, actorI
     // (applied credit, promo and bonus), or capture plus the
     // bonus top-up would pay the bonus portion twice.
     const paymentBonusMinor = cents(meta.bonus_paid_minor) ?? bonusPaidMinor;
-    const targetCents = Math.max(0, newValueCents - appliedCredit - promoDiscount - paymentBonusMinor);
+    // Fix round 3 MED: price at/below bonus+promo+applied credit
+    // would write a zero capture target (Stripe error or helper
+    // paid nothing, bonus never restored). Fail closed like the
+    // below-bonus guard; cancel and re-hire instead.
+    if (newValueCents <= appliedCredit + promoDiscount + paymentBonusMinor) {
+      throw new AppError(
+        'A change order cannot reduce the job price to or below the non-cash amount already applied. Cancel and re-hire at the new price instead.',
+        409, 'change_order_below_non_cash',
+        { priceChangeCents: 'change_order_below_non_cash' });
+    }
+    const targetCents = newValueCents - appliedCredit - promoDiscount - paymentBonusMinor;
     const nextMeta = { ...meta, authorized_amount_cents: authorizedCents, last_change_order_id: changeOrder.id };
     if (payment.status === 'pending') {
       // Not yet authorized: the intent must be re-priced before confirmation.

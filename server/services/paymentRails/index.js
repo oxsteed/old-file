@@ -284,9 +284,13 @@ async function onCancelled(jobId) {
   const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
   const chargeModel = require('../stripeChargeModel');
   for (const payment of held) {
-    await chargeModel.releaseIntent(stripe, { intentId: payment.stripe_payment_intent_id, model: 'platform_hold', idempotencyKey: `payment-hold-cancel-refund:${payment.id}` });
+    const released = await chargeModel.releaseIntent(stripe, { intentId: payment.stripe_payment_intent_id, model: 'platform_hold', idempotencyKey: `payment-hold-cancel-refund:${payment.id}` });
+    if (!released) throw new Error('platform_hold refund not yet succeeded');
     await pool.query(
-      `UPDATE payments SET status = 'refunded', payment_hold_status = 'released', refunded_at = NOW(), updated_at = NOW() WHERE id = $1 AND status = 'authorized'`,
+      `UPDATE payments SET status = 'refunded', payment_hold_status = 'released', refunded_at = NOW(), updated_at = NOW(),
+              metadata = COALESCE(metadata, '{}'::jsonb)
+                || '{"bonusLegRetiredVerified":true}'::jsonb - 'bonusLegRetirePending'
+        WHERE id = $1 AND status = 'authorized'`,
       [payment.id]
     );
   }

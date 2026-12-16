@@ -495,9 +495,20 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
   }
   const chargeModel = require('./stripeChargeModel');
   for (const payment of payments) {
-    if (['captured', 'refunded', 'disputed'].includes(payment.status)
+    const meta0 = payment.metadata && typeof payment.metadata === 'object'
+      ? payment.metadata : {};
+    // A platform-hold leg refunded by a verified release is retired,
+    // not a captured-then-refunded fraction restore.
+    if (payment.status === 'refunded' && meta0.bonusLegRetiredVerified === true
+      && Number(payment.refunded_amount || 0) === 0) continue;
+    if (['captured', 'disputed', 'succeeded', 'paid', 'completed',
+      'partially_refunded'].includes(payment.status)
       || Number(payment.refunded_amount || 0) > 0) {
       return { retired: false, reason: `payment_${payment.status}` };
+    }
+    if (payment.status === 'refunded'
+      && !(payment.charge_model === 'platform_hold' && payment.stripe_payment_intent_id)) {
+      return { retired: false, reason: 'payment_refunded' };
     }
     // Fix round 3 HIGH: rail switch stamps the payment canceled
     // locally BEFORE the Stripe release is verified. A canceled
@@ -509,20 +520,27 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
     // marker and stay trusted (Stripe told us directly).
     const meta = payment.metadata && typeof payment.metadata === 'object'
       ? payment.metadata : {};
-    const canceledUnverified = payment.status === 'canceled'
+    const canceledUnverified = (payment.status === 'canceled'
+        || (payment.status === 'refunded' && payment.charge_model === 'platform_hold'))
       && payment.stripe_payment_intent_id
       && meta.bonusLegRetiredVerified !== true
-      && (meta.bonusLegRetirePending === true || meta.canceledBy === 'rail_switch');
+      && (meta.bonusLegRetirePending === true || meta.canceledBy === 'rail_switch'
+        || payment.status === 'refunded');
     if (!canceledUnverified && !['authorized', 'pending', 'requires_payment_method',
       'requires_confirmation', 'requires_action', 'processing'].includes(payment.status)) {
-      continue;
+      // Terminal-safe only: webhook/verified canceled and failed.
+      // Anything unknown fails closed (fix round 3 MED).
+      if (['canceled', 'failed'].includes(payment.status)) continue;
+      return { retired: false, reason: `payment_status_${payment.status}` };
     }
-    if (!payment.stripe_payment_intent_id) continue;
+    if (!payment.stripe_payment_intent_id) {
+      return { retired: false, reason: 'payment_intent_missing' };
+    }
     const stripe = stripeClient
       || (process.env.STRIPE_SECRET_KEY ? new (require('stripe'))(process.env.STRIPE_SECRET_KEY) : null);
     if (!stripe) return { retired: false, reason: 'stripe_unavailable' };
     const model = chargeModel.modelOf(payment);
-    if (canceledUnverified && model !== 'platform_hold') {
+    if (model !== 'platform_hold') {
       // Verify-first: retrieve proves canceled, or cancel+verify
       // retires a still-capturable intent; succeeded refuses.
       // (releaseIntent-first would throw on an already-canceled
@@ -534,12 +552,13 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
       if (!verified.retired) return { retired: false, reason: verified.reason };
       await pool.query(
         `UPDATE payments
-            SET metadata = COALESCE(metadata, '{}'::jsonb)
+            SET status = 'canceled', payment_hold_status = 'released',
+                metadata = COALESCE(metadata, '{}'::jsonb)
                   || '{"bonusLegRetiredVerified":true}'::jsonb
                   - 'bonusLegRetirePending',
                 updated_at = NOW()
-          WHERE id = $1`,
-        [payment.id],
+          WHERE id = $1 AND status = $2`,
+        [payment.id, payment.status],
       ).catch(() => null);
       continue;
     }
@@ -553,7 +572,9 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
         // release must reuse its key or Stripe sees a second refund.
         idempotencyKey: canceledUnverified && meta.canceledBy === 'rail_switch'
           ? `rail-switch-release:${payment.id}`
-          : `job-cancel-release:${payment.id}`,
+          : canceledUnverified && payment.status === 'refunded'
+            ? `payment-hold-cancel-refund:${payment.id}`
+            : `job-cancel-release:${payment.id}`,
       });
     } catch (err) {
       logger.warn('[jobCashback] intent release failed; bonus restore withheld', {
@@ -649,15 +670,16 @@ async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
   // Stripe release could not be verified at switch time (slice C):
   // retry the release, then restore, then clear the stamp.
   const { rows: railPending } = await pool.query(
-    `SELECT id, client_id, COALESCE(settlement_currency, 'USD') AS currency,
-            metadata->'bonusRestorePendingRailSwitch' AS pending
-       FROM jobs
-      WHERE metadata->'bonusRestorePendingRailSwitch' IS NOT NULL
-        AND payment_rail = 'offline'
+    `SELECT j.id, j.client_id, COALESCE(j.settlement_currency, 'USD') AS currency,
+            j.metadata->'bonusRestorePendingRailSwitch' AS pending
+       FROM jobs j
+      WHERE j.metadata->'bonusRestorePendingRailSwitch' IS NOT NULL
+        AND j.payment_rail = 'offline'
         AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
-                     WHERE a.reference_type = 'job' AND a.reference_id = jobs.id::text
+                     WHERE a.reference_type = 'job' AND a.reference_id = j.id::text
                        AND a.restored_minor < a.amount_minor)
-      ORDER BY id LIMIT $1`, [limit]).catch(() => ({ rows: [] }));
+      ORDER BY ${attemptOrder('j', 'railPending')} LIMIT $1`, [limit]).catch(() => ({ rows: [] }));
+  await stampSweepAttempts(railPending.map((r) => r.id), 'railPending');
   for (const row of railPending) {
     const legs = await releaseJobMoneyLegs(row.id, { stripeClient });
     if (!legs.retired) {
@@ -669,6 +691,9 @@ async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
       userId: pending.userId || row.client_id,
       currencyCode: pending.currencyCode || row.currency,
       referenceType: 'job', referenceId: String(row.id), reason: 'rail_switch_offline',
+    }).catch((err) => {
+      logger.warn('[jobCashback] rail-switch restore sweep failed', { jobId: row.id, error: err.message });
+      return null;
     });
     if (restored) {
       restoredCancelled += 1;
@@ -678,6 +703,21 @@ async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
     } else {
       failed += 1;
     }
+  }
+  // Fix round 3 MED: a rail switch with no bonus to restore still
+  // leaves a pending-release marker on the payment (stamped in the
+  // switch transaction); sweep it until Stripe-verified retired so
+  // a capturable old authorization never sits beside the new rail.
+  const { rows: pendingLegs } = await pool.query(
+    `SELECT j.id FROM jobs j
+       JOIN payments p ON p.job_id = j.id
+      WHERE p.metadata->>'bonusLegRetirePending' = 'true'
+      GROUP BY j.id, j.metadata
+      ORDER BY ${attemptOrder('j', 'pendingLegs')} LIMIT $1`, [limit]).catch(() => ({ rows: [] }));
+  await stampSweepAttempts(pendingLegs.map((r) => r.id), 'pendingLegs');
+  for (const row of pendingLegs) {
+    const legs = await releaseJobMoneyLegs(row.id, { stripeClient });
+    if (!legs.retired) failed += 1;
   }
   // HIGH8: unrestored tender allocations and unreversed top-ups
   // scan too, not only live earn lots.

@@ -85,6 +85,16 @@ async function releaseIntent(stripe, { intentId, model, stripeAccount, idempoten
     if (!refund || typeof refund.id !== 'string' || !refund.id.trim()) {
       throw new Error('Stripe platform-hold refund did not return a refund id');
     }
+    // Fix round 3 MED: an async refund can be pending/requires_action
+    // and still fail. Only a succeeded refund proves the leg retired;
+    // pending returns false so callers withhold and the sweep replays
+    // the same idempotency key until it settles.
+    if (refund.status && refund.status !== 'succeeded') {
+      if (['failed', 'canceled'].includes(refund.status)) {
+        throw new Error(`Stripe platform-hold refund ${refund.status}`);
+      }
+      return false;
+    }
     return true;
   }
   if (typeof stripe.paymentIntents?.cancel !== 'function') return false;

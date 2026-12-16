@@ -145,18 +145,23 @@ async function bonusTopUpTransfer(payment, capturedMinor) {
   // connection so it survives a caller transaction rollback.
   const paymentMeta = typeof payment.metadata === 'string'
     ? JSON.parse(payment.metadata || '{}') : (payment.metadata || {});
-  const attemptAt = paymentMeta.bonusTopupAttemptAt || null;
+  let attemptAt = paymentMeta.bonusTopupAttemptAt || null;
   if (!attemptAt) {
-    await pool.query(
+    // Fix round 3 MED: fail closed if the attempt stamp cannot be
+    // persisted, and use the effective DB stamp (a stale caller
+    // snapshot must not disable past-horizon reconciliation).
+    const stamped = await pool.query(
       `UPDATE payments
           SET metadata = COALESCE(metadata, '{}'::jsonb)
-            || jsonb_build_object('bonusTopupAttemptAt', $2::text),
+            || jsonb_build_object('bonusTopupAttemptAt',
+                 COALESCE(metadata->>'bonusTopupAttemptAt', $2::text)),
               updated_at = NOW()
-        WHERE id = $1 AND metadata->>'bonusTopupAttemptAt' IS NULL`,
+        WHERE id = $1
+        RETURNING metadata->>'bonusTopupAttemptAt' AS attempt_at`,
       [payment.id, new Date().toISOString()],
-    ).catch((err) => logger.warn('[paymentCapture] bonus top-up attempt stamp failed', {
-      paymentId: payment.id, error: err.message,
-    }));
+    );
+    attemptAt = stamped.rows[0]?.attempt_at || null;
+    if (!attemptAt) throw new Error('bonus top-up attempt stamp could not be persisted');
   }
   const transfer = await require('./bonusTenderService').stripeTopUp({
     stripe,
@@ -473,6 +478,9 @@ async function settlePlatformHold(client, paymentRow) {
     );
     if (!holdRefund || typeof holdRefund.id !== 'string' || !holdRefund.id.trim()) {
       throw new Error('Stripe hold refund did not return a refund id');
+    }
+    if (holdRefund.status && holdRefund.status !== 'succeeded') {
+      throw new Error(`Stripe hold refund not succeeded (${holdRefund.status}); settlement withheld`);
     }
     // P3-3-F07: the over-hold difference goes back to the customer; tell
     // them it was issued (in-app + email). Best-effort; the refund is settled.

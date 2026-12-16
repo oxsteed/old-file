@@ -25,12 +25,30 @@ const MAX_CONCURRENT = Math.max(1, Math.min(4,
 let active = 0;
 const waiters = [];
 
+const MAX_WAITERS = 64;
+const SLOT_WAIT_MS = 30000;
 function acquireSlot() {
   if (active < MAX_CONCURRENT) {
     active += 1;
     return Promise.resolve();
   }
-  return new Promise((resolve) => waiters.push(resolve));
+  if (waiters.length >= MAX_WAITERS) {
+    const err = new Error('Bonus top-up lock queue is full; retry shortly');
+    err.code = 'bonus_topup_lock_busy'; err.statusCode = 503;
+    return Promise.reject(err);
+  }
+  return new Promise((resolve, reject) => {
+    const waiter = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => {
+      const i = waiters.indexOf(waiter);
+      if (i >= 0) waiters.splice(i, 1);
+      const err = new Error('Bonus top-up lock wait timed out; retry shortly');
+      err.code = 'bonus_topup_lock_timeout'; err.statusCode = 503;
+      reject(err);
+    }, SLOT_WAIT_MS);
+    if (timer.unref) timer.unref();
+    waiters.push(waiter);
+  });
 }
 
 function releaseSlot() {
@@ -50,13 +68,23 @@ async function withBonusTopUpLock(key, fn) {
   let client = null;
   try {
     client = await pool.connect();
+    await client.query("SET lock_timeout = '30s'").catch(() => null);
     await client.query('SELECT pg_advisory_lock(hashtext($1))', [key]);
     return await fn(client);
   } finally {
     if (client) {
-      await client.query('SELECT pg_advisory_unlock(hashtext($1))', [key])
-        .catch((err) => logger.warn('[bonusTopUpLock] unlock failed', { key, error: err.message }));
-      client.release();
+      await client.query('RESET lock_timeout').catch(() => null);
+      const unlockErr = await client.query('SELECT pg_advisory_unlock(hashtext($1))', [key])
+        .then(() => null)
+        .catch((err) => err);
+      if (unlockErr) {
+        // Never recycle a session still holding the advisory lock:
+        // destroy the client so the lock dies with the session.
+        logger.warn('[bonusTopUpLock] unlock failed; destroying client', { key, error: unlockErr.message });
+        client.release(unlockErr);
+      } else {
+        client.release();
+      }
     }
     releaseSlot();
   }

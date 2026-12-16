@@ -158,7 +158,10 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
     }
     if (request.from_rail === 'stripe') {
       const { rows: payments } = await client.query(
-        `SELECT * FROM payments WHERE job_id = $1 AND status IN ('pending', 'authorized') FOR UPDATE`,
+        `SELECT * FROM payments WHERE job_id = $1
+          AND status IN ('pending', 'authorized', 'requires_payment_method',
+                         'requires_confirmation', 'requires_action', 'processing')
+          FOR UPDATE`,
         [job.id]
       );
       for (const payment of payments) {
