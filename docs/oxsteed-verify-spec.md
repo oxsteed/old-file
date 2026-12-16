@@ -402,3 +402,17 @@ the dedup_enroll scope. The recovery form collects the PIN, states
 where face evidence is recorded, and trusted-person decisions carry
 their own credential fields. Station-procedure recovery approval
 must come from the operator of the station that ran it.
+
+## 20. Review fix round 3 addendum (PR #1048 head 1158e62b5, D-2273)
+
+Station-procedure recovery is decided by the operator who ran it,
+and that operator is usually not an admin: an authenticated station
+owner with fresh step-up discovers the pending request by the
+OxSteed ID presented in person (no browsable queue, masked
+requester email) and approves or rejects it for a station they
+operate. Citing another operator's station refuses; an admin who
+does not operate the station cannot approve a station procedure but
+can still reject; the requester never approves their own recovery.
+The admin review surface renders the dedup scan shape, unreadable
+templates fail closed 503 including at rescan, and the recovery
+form states plainly that it cannot record face evidence.

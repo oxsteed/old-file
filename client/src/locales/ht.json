@@ -55899,7 +55899,7 @@
     "addTrusted": "Ajoute moun konfyans la",
     "recoveryTitle": "Rekiperasyon kont",
     "recoveryBody": "Telefòn pèdi, SIM pèdi, oswa san dokiman: rekipere ak figi plis PIN, yon moun konfyans, oswa pwosedi nan estasyon. Pa janm kòd ajan sèlman, pa janm SMS sèlman.",
-    "recoveryFaceNote": "Prèv figi a anrejistre pa verifikasyon figi konfyans nan yon estasyon oswa nan pwosesis asistans lan. Fòmilè sa a anrejistre demann ou ak PIN ou; apwobasyon an toujou bezwen prèv figi sa a.",
+    "recoveryFaceNote": "Fòmilè sa a pa ka anrejistre prèv figi. Apwobasyon ak figi plis PIN ak ak moun konfyans bezwen prèv figi verifikasyon figi konfyans lan kaptire lè demann nan fèt, kidonk yon demann yo voye nan fòmilè sa a san prèv sa a pa ka apwouve konsa. Si w nan yon estasyon, chwazi pwosedi estasyon an.",
     "methodFacePin": "Figi plis PIN",
     "methodTrusted": "Moun konfyans",
     "methodStation": "Pwosedi nan estasyon",
@@ -55951,6 +55951,15 @@
     "awaitingYou": "L ap tann desizyon ou",
     "decisionNote": "Nòt desizyon",
     "adminRecovery": "Ke rekiperasyon",
-    "adminNoRecovery": "Pa gen demann rekiperasyon k ap tann."
+    "adminNoRecovery": "Pa gen demann rekiperasyon k ap tann.",
+    "stationRecoveryTitle": "Desizyon rekiperasyon nan estasyon",
+    "stationRecoveryBody": "Pou operatè estasyon: antre ID OxSteed moun nan prezante an pèsòn pou jwenn demann pwosedi estasyon li k ap tann, epi apwouve oswa rejte li pou yon estasyon ou opere. Konfime ak modpas aktyèl ou.",
+    "stationFindButton": "Chèche demann k ap tann",
+    "stationNoPending": "Pa gen demann pwosedi estasyon k ap tann pou ID OxSteed sa a.",
+    "stationRequester": "Moun ki mande {{email}}",
+    "stationSelfRequest": "Pwòp demann ou: yon lòt operatè dwe deside",
+    "adminScanned": "Eskane {{count}}",
+    "adminIncomparable": "Pa konparab {{count}}",
+    "adminReplacing": "Ranplase modèl la"
   }
 }

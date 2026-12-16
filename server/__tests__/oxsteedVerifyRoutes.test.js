@@ -28,6 +28,8 @@ jest.mock('../services/oxsteedVerifyService', () => ({
   requestTier3: jest.fn(async () => ({ tier: 2, reviewId: 'r1' })),
   revokeConsent: jest.fn(async () => ({ revoked: true })),
   startEnrollmentSession: jest.fn(async () => ({ id: 's1' })),
+  stationRecoveryQueue: jest.fn(async () => ({ stations: [], requests: [] })),
+  decideRecovery: jest.fn(async () => ({ status: 'approved' })),
 }));
 
 const verify = require('../services/oxsteedVerifyService');
@@ -72,5 +74,26 @@ test('consent revoke route passes tenantId through', async () => {
   expect(res.status).toBe(200);
   expect(verify.revokeConsent).toHaveBeenCalledWith({
     userId: 'user-1', purpose: 'tier_attestation', tenantId: 'tenant-1',
+  });
+});
+
+test('station recovery discovery passes operator and presented ID through', async () => {
+  const res = await request(buildApp())
+    .get('/api/verify/recovery/station-pending')
+    .query({ oxsteedId: 'OXP-1234-5678-9012' });
+  expect(res.status).toBe(200);
+  expect(verify.stationRecoveryQueue).toHaveBeenCalledWith({
+    operatorUserId: 'user-1', oxsteedId: 'OXP-1234-5678-9012',
+  });
+});
+
+test('station decide route passes station and note as operator decision', async () => {
+  const res = await request(buildApp())
+    .post('/api/verify/recovery/rec-1/station-decide')
+    .send({ approve: true, stationId: 'station-1', note: 'in-person check' });
+  expect(res.status).toBe(200);
+  expect(verify.decideRecovery).toHaveBeenCalledWith({
+    recoveryId: 'rec-1', deciderUserId: 'user-1', approve: true,
+    viaStationOperator: true, stationId: 'station-1', note: 'in-person check',
   });
 });

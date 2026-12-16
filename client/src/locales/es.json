@@ -55899,7 +55899,7 @@
     "addTrusted": "Añadir persona de confianza",
     "recoveryTitle": "Recuperación de cuenta",
     "recoveryBody": "Teléfono perdido, SIM perdida o sin documentos: recupera con rostro más PIN, una persona de confianza o un procedimiento en estación. Nunca solo un código de agente, nunca solo SMS.",
-    "recoveryFaceNote": "La evidencia facial la registra la verificación facial de confianza en una estación o en el flujo asistido. Este formulario registra su solicitud y su PIN; la aprobación aún necesita esa evidencia facial.",
+    "recoveryFaceNote": "Este formulario no puede registrar evidencia facial. La aprobación con rostro más PIN y con persona de confianza necesita evidencia facial capturada por la verificación facial de confianza al hacer la solicitud, así que una solicitud enviada desde este formulario sin esa evidencia no puede aprobarse de esa manera. Si está en una estación, elija el procedimiento en estación.",
     "methodFacePin": "Rostro más PIN",
     "methodTrusted": "Persona de confianza",
     "methodStation": "Procedimiento en estación",
@@ -55951,6 +55951,15 @@
     "awaitingYou": "Esperando tu decisión",
     "decisionNote": "Nota de decisión",
     "adminRecovery": "Cola de recuperación",
-    "adminNoRecovery": "No hay solicitudes de recuperación pendientes."
+    "adminNoRecovery": "No hay solicitudes de recuperación pendientes.",
+    "stationRecoveryTitle": "Decisiones de recuperación en estación",
+    "stationRecoveryBody": "Para operadores de estación: ingrese el ID de OxSteed que la persona presenta en persona para encontrar su solicitud pendiente de procedimiento en estación y luego apruébela o rechácela para una estación que usted opera. Confirme con su contraseña actual.",
+    "stationFindButton": "Buscar solicitud pendiente",
+    "stationNoPending": "No hay una solicitud pendiente de procedimiento en estación para ese ID de OxSteed.",
+    "stationRequester": "Solicitante {{email}}",
+    "stationSelfRequest": "Su propia solicitud: otro operador debe decidir",
+    "adminScanned": "Escaneados {{count}}",
+    "adminIncomparable": "Incomparables {{count}}",
+    "adminReplacing": "Reemplaza la plantilla"
   }
 }

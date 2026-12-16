@@ -55899,7 +55899,7 @@
     "addTrusted": "Add trusted person",
     "recoveryTitle": "Account recovery",
     "recoveryBody": "Lost phone, lost SIM, or no documents: recover with face plus PIN, a trusted person, or a station procedure. Never an agent code alone, never SMS alone.",
-    "recoveryFaceNote": "Face evidence is recorded by the trusted face check at a station or in the assisted flow. This form records your request and PIN; approval still needs that face evidence.",
+    "recoveryFaceNote": "This form cannot record face evidence. Face-plus-PIN and trusted-person approval need face evidence captured by the trusted face check when the request is made, so a request sent from this form without that evidence cannot be approved that way. If you are at a station, choose the station procedure instead.",
     "methodFacePin": "Face plus PIN",
     "methodTrusted": "Trusted person",
     "methodStation": "Station procedure",
@@ -55951,6 +55951,15 @@
     "awaitingYou": "Awaiting your decision",
     "decisionNote": "Decision note",
     "adminRecovery": "Recovery queue",
-    "adminNoRecovery": "No pending recovery requests."
+    "adminNoRecovery": "No pending recovery requests.",
+    "stationRecoveryTitle": "Station recovery decisions",
+    "stationRecoveryBody": "For station operators: enter the OxSteed ID the person presents in person to find their pending station-procedure request, then approve or reject it for a station you operate. Confirm with your current password.",
+    "stationFindButton": "Find pending request",
+    "stationNoPending": "No pending station-procedure request for that OxSteed ID.",
+    "stationRequester": "Requester {{email}}",
+    "stationSelfRequest": "Your own request: another operator must decide",
+    "adminScanned": "Scanned {{count}}",
+    "adminIncomparable": "Incomparable {{count}}",
+    "adminReplacing": "Replacing template"
   }
 }

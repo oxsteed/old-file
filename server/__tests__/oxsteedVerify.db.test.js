@@ -588,7 +588,17 @@ describeDb('oxsteed verify', () => {
     expect((await enrollSubject('base', vec(210), `${tag}-r0`)).verdict).toBe('clear');
     // Borderline blend against the base template: both subjects sit
     // pending as review, neither scanned against the other pending.
-    const blend = vec(210).map((v, i) => 0.55 * v + 0.835 * vec(211)[i]);
+    // The second vector is orthogonalized against the base first, so
+    // the blend cosine is a deterministic 0.55 in the review band;
+    // a raw random blend wanders across both thresholds run to run.
+    const baseVec = vec(210);
+    const rawOther = vec(211);
+    const dot = baseVec.reduce((sum, v, i) => sum + v * rawOther[i], 0);
+    const baseNorm2 = baseVec.reduce((sum, v) => sum + v * v, 0);
+    const orth = rawOther.map((v, i) => v - (dot / baseNorm2) * baseVec[i]);
+    const orthScale = Math.sqrt(baseNorm2)
+      / Math.sqrt(orth.reduce((sum, v) => sum + v * v, 0));
+    const blend = baseVec.map((v, i) => 0.55 * v + 0.835 * orthScale * orth[i]);
     const first = await enrollSubject('pend-a', blend, `${tag}-r1`);
     const second = await enrollSubject('pend-b', blend, `${tag}-r2`);
     expect(first.verdict).toBe('review');

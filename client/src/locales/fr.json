@@ -55899,7 +55899,7 @@
     "addTrusted": "Ajouter la personne de confiance",
     "recoveryTitle": "Récupération de compte",
     "recoveryBody": "Téléphone perdu, SIM perdue ou aucun document : récupérez avec visage plus PIN, une personne de confiance ou une procédure en station. Jamais un code agent seul, jamais un SMS seul.",
-    "recoveryFaceNote": "La preuve faciale est enregistrée par le contrôle facial de confiance dans une station ou dans le parcours assisté. Ce formulaire enregistre votre demande et votre code PIN ; l'approbation exige toujours cette preuve faciale.",
+    "recoveryFaceNote": "Ce formulaire ne peut pas enregistrer de preuve faciale. L'approbation par visage plus code PIN et par personne de confiance exige une preuve faciale capturée par le contrôle facial de confiance au moment de la demande, donc une demande envoyée depuis ce formulaire sans cette preuve ne peut pas être approuvée ainsi. Si vous êtes dans une station, choisissez la procédure en station.",
     "methodFacePin": "Visage plus PIN",
     "methodTrusted": "Personne de confiance",
     "methodStation": "Procédure en station",
@@ -55951,6 +55951,15 @@
     "awaitingYou": "En attente de votre décision",
     "decisionNote": "Note de décision",
     "adminRecovery": "File de récupération",
-    "adminNoRecovery": "Aucune demande de récupération en attente."
+    "adminNoRecovery": "Aucune demande de récupération en attente.",
+    "stationRecoveryTitle": "Décisions de récupération en station",
+    "stationRecoveryBody": "Pour les opérateurs de station : saisissez l'identifiant OxSteed que la personne présente en personne pour trouver sa demande de procédure en station en attente, puis approuvez-la ou rejetez-la pour une station que vous exploitez. Confirmez avec votre mot de passe actuel.",
+    "stationFindButton": "Trouver la demande en attente",
+    "stationNoPending": "Aucune demande de procédure en station en attente pour cet identifiant OxSteed.",
+    "stationRequester": "Demandeur {{email}}",
+    "stationSelfRequest": "Votre propre demande : un autre opérateur doit décider",
+    "adminScanned": "Analysés {{count}}",
+    "adminIncomparable": "Incomparables {{count}}",
+    "adminReplacing": "Remplace le modèle"
   }
 }

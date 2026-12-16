@@ -827,9 +827,10 @@ async function setRecoveryPin({ userId, pin }) {
 // response or from the requester's own list. Approval requires the
 // method's evidence, recorded at request time: face match plus PIN,
 // face match plus the designated trusted person's confirmation, or
-// an in-person station procedure decided by an admin with a station
-// and a note. Approval rebinds the identity to the requester's
-// account and revokes every live credential.
+// an in-person station procedure decided by the operator of the
+// station that ran it, with that station and a note. Approval
+// rebinds the identity to the requester's account and revokes
+// every live credential.
 async function requestRecovery({ requesterUserId, oxsteedId, method,
   embedding = null, modelId = null, livenessVerdict = 'pass',
   attestation = null, pin = null }) {
@@ -919,7 +920,8 @@ async function requestRecovery({ requesterUserId, oxsteedId, method,
   return { accepted: true, status: 'pending_review' };
 }
 async function decideRecovery({ recoveryId, deciderUserId, approve,
-  viaTrustedPerson = false, stationId = null, note = null }) {
+  viaTrustedPerson = false, viaStationOperator = false,
+  stationId = null, note = null }) {
   if (!isUuid(recoveryId)) fail('Recovery request not found', 'verify_recovery_not_found', 404);
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
@@ -945,6 +947,27 @@ async function decideRecovery({ recoveryId, deciderUserId, approve,
         fail('Only a designated trusted person can decide this recovery', 'verify_recovery_forbidden', 403);
       }
     }
+    if (viaStationOperator) {
+      // The operator path decides station-procedure requests only,
+      // and only for a station the decider operates. This gate runs
+      // before reject as well as approve: citing another operator's
+      // station gives no standing to decide either way. An admin
+      // who does not operate the station can still reject through
+      // the admin route, but cannot approve a station procedure.
+      if (recovery.method !== 'station_procedure') {
+        fail('Only a station-procedure recovery can be decided by a station operator',
+          'verify_recovery_forbidden', 403);
+      }
+      if (!stationId) {
+        fail('Station procedure decision requires the station that ran it',
+          'verify_recovery_evidence_insufficient', 409);
+      }
+      const station = await requireActiveStation(client, stationId);
+      if (station.owner_user_id !== deciderUserId) {
+        fail('Station procedure approval must come from the operator of the station that ran it',
+          'verify_recovery_station_decider_mismatch', 403);
+      }
+    }
     if (!approve) {
       await client.query(
         `UPDATE verify_recovery_requests
@@ -952,7 +975,8 @@ async function decideRecovery({ recoveryId, deciderUserId, approve,
         [deciderUserId, recoveryId]);
       await audit(client, {
         actorUserId: deciderUserId, identityId: recovery.identity_id,
-        action: 'recovery_rejected', detail: { recoveryId, viaTrustedPerson },
+        action: 'recovery_rejected',
+        detail: { recoveryId, viaTrustedPerson, viaStationOperator },
       });
       return { status: 'rejected' };
     }
@@ -1032,7 +1056,7 @@ async function decideRecovery({ recoveryId, deciderUserId, approve,
     await audit(client, {
       actorUserId: deciderUserId, identityId: identity.id,
       action: 'recovery_approved',
-      detail: { recoveryId, method: recovery.method, viaTrustedPerson },
+      detail: { recoveryId, method: recovery.method, viaTrustedPerson, viaStationOperator },
     });
     return { status: 'approved', oxsteedId: identity.oxsteed_id, tier: identity.tier };
   }, 'verify_recovery_decide');
@@ -1049,6 +1073,48 @@ async function myRecoveryRequests(userId) {
      ORDER BY r.created_at DESC LIMIT 50`,
     [userId, identity ? identity.id : null]);
   return rows;
+}
+function maskEmail(email) {
+  const value = String(email || '');
+  const at = value.indexOf('@');
+  if (at < 1) return null;
+  return `${value[0]}***${value.slice(at)}`;
+}
+// Operator discovery for station-procedure recovery. A request is
+// not bound to a station when it is made, so there is no operator
+// queue to browse: the person stands at the station and presents
+// their OxSteed ID, and the operator looks that one ID up. Callers
+// who operate no active station get an empty answer and learn
+// nothing; the requester email is masked, since the operator
+// confirms the person in front of them, not an inbox.
+async function stationRecoveryQueue({ operatorUserId, oxsteedId = null }) {
+  const { rows: stations } = await pool.query(
+    `SELECT id, name FROM credit_stations
+     WHERE owner_user_id=$1 AND status='active' ORDER BY created_at ASC LIMIT 50`,
+    [operatorUserId]);
+  if (!stations.length || !oxsteedId) return { stations, requests: [] };
+  const parsed = vc.parseOxsteedId(oxsteedId);
+  if (!parsed) return { stations, requests: [] };
+  const { rows } = await pool.query(
+    `SELECT r.id, r.method, r.status, r.expires_at, r.created_at,
+            i.oxsteed_id, u.email AS requester_email,
+            (r.requester_user_id = $2) AS requested_by_me
+     FROM verify_recovery_requests r
+     JOIN verify_identities i ON i.id=r.identity_id
+     LEFT JOIN users u ON u.id=r.requester_user_id
+     WHERE r.method='station_procedure' AND r.status='pending'
+       AND r.expires_at > now() AND i.oxsteed_id=$1
+     ORDER BY r.created_at ASC LIMIT 50`,
+    [parsed.oxsteedId, operatorUserId]);
+  return {
+    stations,
+    requests: rows.map((row) => ({
+      id: row.id, method: row.method, status: row.status,
+      oxsteedId: row.oxsteed_id, expiresAt: row.expires_at,
+      createdAt: row.created_at, requestedByMe: row.requested_by_me === true,
+      requesterEmailMasked: maskEmail(row.requester_email),
+    })),
+  };
 }
 async function adminRecoveryQueue() {
   const { rows } = await pool.query(
@@ -1789,7 +1855,8 @@ module.exports = {
   rejectRawImages, enrollEmbedding, faceMatch, hasFaceTemplate,
   documentTierUpgrade, issueCredential, verifyCredential, revokeCredential,
   addTrustedPerson, setRecoveryPin, requestRecovery, decideRecovery,
-  myRecoveryRequests, adminRecoveryQueue, startEnrollmentSession,
+  myRecoveryRequests, stationRecoveryQueue, adminRecoveryQueue,
+  startEnrollmentSession,
   completeEnrollmentSession, getEnrollmentSession, createTenant,
   issueTenantKey, revokeTenantKey, authenticateTenantKey,
   tenantTierAttestation, tenantDedupCheck, tenantDedupEnroll,

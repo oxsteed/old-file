@@ -23,6 +23,12 @@ export default function OxsteedVerifyPage() {
   const [recovery, setRecovery] = useState({ oxsteedId: '', method: 'trusted_person', pin: '' });
   const [decideCred, setDecideCred] = useState({ currentPassword: '', totpCode: '' });
   const [recoveryRequests, setRecoveryRequests] = useState([]);
+  const [stationQueue, setStationQueue] = useState({ stations: [], requests: [] });
+  const [stationLookupId, setStationLookupId] = useState('');
+  const [stationSearched, setStationSearched] = useState(false);
+  const [stationDecide, setStationDecide] = useState({
+    stationId: '', note: '', currentPassword: '', totpCode: '',
+  });
   const [pinForm, setPinForm] = useState({ pin: '', currentPassword: '', totpCode: '' });
   const [tier3, setTier3] = useState({
     kind: 'business', evidenceRef: '', stationId: '',
@@ -35,6 +41,14 @@ export default function OxsteedVerifyPage() {
       setData(res.data);
       const rec = await api.get('/verify/recovery').catch(() => null);
       setRecoveryRequests(rec?.data?.requests || []);
+      const station = await api.get('/verify/recovery/station-pending').catch(() => null);
+      if (station?.data) {
+        setStationQueue({ stations: station.data.stations || [], requests: [] });
+        setStationDecide((prev) => ({
+          ...prev,
+          stationId: prev.stationId || station.data.stations?.[0]?.id || '',
+        }));
+      }
     } catch { setError(t('oxsteedVerify.error')); }
   }, [t]);
   useEffect(() => { load(); }, [load]);
@@ -355,6 +369,104 @@ export default function OxsteedVerifyPage() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {stationQueue.stations.length > 0 && (
+        <section className="verify-card">
+          <h2>{t('oxsteedVerify.stationRecoveryTitle')}</h2>
+          <p>{t('oxsteedVerify.stationRecoveryBody')}</p>
+          <form className="verify-form" onSubmit={async (e) => {
+            e.preventDefault(); setError(''); setNotice('');
+            try {
+              const res = await api.get('/verify/recovery/station-pending', {
+                params: { oxsteedId: stationLookupId },
+              });
+              setStationQueue({
+                stations: res.data.stations || [],
+                requests: res.data.requests || [],
+              });
+              setStationSearched(true);
+            } catch (err) {
+              setError(err?.response?.data?.error || t('oxsteedVerify.error'));
+            }
+          }}
+          >
+            <label>{t('oxsteedVerify.yourId')}
+              <input value={stationLookupId} placeholder={t('oxsteedVerify.trustedPlaceholder')}
+                onChange={(e) => setStationLookupId(e.target.value)} required />
+            </label>
+            <button type="submit">{t('oxsteedVerify.stationFindButton')}</button>
+          </form>
+          {stationSearched && stationQueue.requests.length === 0 && (
+            <p>{t('oxsteedVerify.stationNoPending')}</p>
+          )}
+          {stationQueue.requests.length > 0 && (
+            <>
+              <div className="verify-form">
+                <label>{t('oxsteedVerify.stationId')}
+                  <select value={stationDecide.stationId}
+                    onChange={(e) => setStationDecide({ ...stationDecide, stationId: e.target.value })}>
+                    {stationQueue.stations.map((station) => (
+                      <option key={station.id} value={station.id}>{station.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>{t('oxsteedVerify.decisionNote')}
+                  <input value={stationDecide.note}
+                    onChange={(e) => setStationDecide({ ...stationDecide, note: e.target.value })} />
+                </label>
+                <label>{t('oxsteedVerify.currentPassword')}
+                  <input type="password" required value={stationDecide.currentPassword}
+                    onChange={(e) => setStationDecide({ ...stationDecide, currentPassword: e.target.value })} />
+                </label>
+                <label>{t('oxsteedVerify.totpCode')}
+                  <input inputMode="numeric" value={stationDecide.totpCode}
+                    onChange={(e) => setStationDecide({ ...stationDecide, totpCode: e.target.value })} />
+                </label>
+              </div>
+              <ul className="verify-list">
+                {stationQueue.requests.map((r) => (
+                  <li key={r.id}>
+                    <span>{r.oxsteedId} · {r.method} · {r.status}
+                      {r.requesterEmailMasked
+                        ? ` · ${t('oxsteedVerify.stationRequester', { email: r.requesterEmailMasked })}` : ''}
+                      {r.requestedByMe ? ` · ${t('oxsteedVerify.stationSelfRequest')}` : ''}</span>
+                    <span className="verify-actions">
+                      <button type="button" onClick={() => run(async () => {
+                        await api.post(`/verify/recovery/${r.id}/station-decide`, {
+                          approve: true, stationId: stationDecide.stationId,
+                          note: stationDecide.note,
+                          currentPassword: stationDecide.currentPassword,
+                          totpCode: stationDecide.totpCode,
+                        });
+                        setStationQueue((prev) => ({
+                          ...prev,
+                          requests: prev.requests.filter((item) => item.id !== r.id),
+                        }));
+                      })}>
+                        {t('oxsteedVerify.adminApprove')}
+                      </button>
+                      <button type="button" onClick={() => run(async () => {
+                        await api.post(`/verify/recovery/${r.id}/station-decide`, {
+                          approve: false, stationId: stationDecide.stationId,
+                          note: stationDecide.note,
+                          currentPassword: stationDecide.currentPassword,
+                          totpCode: stationDecide.totpCode,
+                        });
+                        setStationQueue((prev) => ({
+                          ...prev,
+                          requests: prev.requests.filter((item) => item.id !== r.id),
+                        }));
+                      })}>
+                        {t('oxsteedVerify.adminReject')}
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
       )}
 

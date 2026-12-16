@@ -70,6 +70,19 @@ describe('encrypted embeddings', () => {
     expect(() => vc.decryptEmbedding(
       { ciphertext: enc.ciphertext, iv: enc.iv, auth_tag: enc.authTag }, null)).toThrow();
   });
+  test('unreadable template fails closed 503, never a raw crypto error', () => {
+    // The dedup-review rescan decrypts the pending template; a wrong
+    // or rotated key there must answer 503, not a 500.
+    const enc = vc.encryptEmbedding(vector, 'tenant-a');
+    let caught = null;
+    try {
+      vc.decryptEmbedding(
+        { ciphertext: enc.ciphertext, iv: enc.iv, auth_tag: enc.authTag }, 'tenant-b');
+    } catch (err) { caught = err; }
+    expect(caught).toMatchObject({
+      code: 'verify_embedding_unreadable', statusCode: 503,
+    });
+  });
   test('missing key fails closed, no plaintext fallback', () => {
     const saved = process.env.VERIFY_EMBEDDING_KEY_B64;
     delete process.env.VERIFY_EMBEDDING_KEY_B64;

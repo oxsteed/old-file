@@ -129,12 +129,23 @@ function encryptEmbedding(vector, tenantId = null) {
   };
 }
 function decryptEmbedding(row, tenantId = null, derivedKey = null) {
-  const decipher = crypto.createDecipheriv(
-    'aes-256-gcm', derivedKey || scopeKey(tenantId), Buffer.from(row.iv, 'base64'));
-  decipher.setAuthTag(Buffer.from(row.auth_tag || row.authTag, 'base64'));
-  const plain = Buffer.concat([
-    decipher.update(Buffer.from(row.ciphertext, 'base64')), decipher.final(),
-  ]);
+  // A template that cannot be read (wrong or rotated key, corrupted
+  // row) is an operator configuration failure, not a caller error
+  // and never a clear verdict: fail closed 503 everywhere, including
+  // the dedup-review rescan, instead of leaking a raw crypto 500.
+  const key = derivedKey || scopeKey(tenantId);
+  let plain;
+  try {
+    const decipher = crypto.createDecipheriv(
+      'aes-256-gcm', key, Buffer.from(row.iv, 'base64'));
+    decipher.setAuthTag(Buffer.from(row.auth_tag || row.authTag, 'base64'));
+    plain = Buffer.concat([
+      decipher.update(Buffer.from(row.ciphertext, 'base64')), decipher.final(),
+    ]);
+  } catch {
+    fail('Stored face templates cannot be read with the configured key',
+      'verify_embedding_unreadable', 503);
+  }
   const copy = new Float32Array(plain.length / 4);
   copy.set(new Float32Array(plain.buffer, plain.byteOffset, plain.length / 4));
   return copy;

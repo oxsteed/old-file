@@ -104,7 +104,12 @@ export default function OxsteedVerifyAdmin() {
                       ? ` · ${t('oxsteedVerify.stationId')}: ${item.evidence.stationId}` : ''}
                     {item.evidence?.bondAttested ? ` · ${t('oxsteedVerify.bondAttested')}` : ''}
                     {item.evidence?.trainingAttested ? ` · ${t('oxsteedVerify.trainingAttested')}` : ''}
-                    {item.evidence?.modelId ? ` · ${item.evidence.modelId}` : ''}</span>
+                    {item.evidence?.modelId ? ` · ${item.evidence.modelId}` : ''}
+                    {item.evidence?.scanned !== null && item.evidence?.scanned !== undefined
+                      ? ` · ${t('oxsteedVerify.adminScanned', { count: item.evidence.scanned })}` : ''}
+                    {item.evidence?.incomparable
+                      ? ` · ${t('oxsteedVerify.adminIncomparable', { count: item.evidence.incomparable })}` : ''}
+                    {item.evidence?.replacing ? ` · ${t('oxsteedVerify.adminReplacing')}` : ''}</span>
                   <span className="verify-actions">
                     <button type="button" onClick={() => run(() => api.post(
                       `/verify/admin/review-queue/${item.id}/decide`, { approve: true, note }))}>

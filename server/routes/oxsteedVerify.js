@@ -157,6 +157,22 @@ router.post('/recovery/:id/trusted-decide', strictLimiter, rejectImpersonated, r
     recoveryId: req.params.id, deciderUserId: uid(req),
     approve: Boolean(req.body.approve), viaTrustedPerson: true,
   }))));
+// Station-operator recovery: the decider bound to the station that
+// ran the procedure is usually not an admin, so this path is
+// authenticated (not admin-gated) with fresh step-up, and the
+// service binds the decision to a station the caller operates.
+// Discovery is by the OxSteed ID the person presents in person;
+// there is no browsable operator queue.
+router.get('/recovery/station-pending', wrap(async (req, res) =>
+  res.json(await verify.stationRecoveryQueue({
+    operatorUserId: uid(req), oxsteedId: req.query.oxsteedId || null,
+  }))));
+router.post('/recovery/:id/station-decide', strictLimiter, rejectImpersonated, requireSensitiveReauth, wrap(async (req, res) =>
+  res.json(await verify.decideRecovery({
+    recoveryId: req.params.id, deciderUserId: uid(req),
+    approve: Boolean(req.body.approve), viaStationOperator: true,
+    stationId: req.body.stationId || null, note: req.body.note || null,
+  }))));
 
 // Assisted and diaspora-sponsored enrollment sessions.
 router.post('/enrollment-sessions', rejectImpersonated, wrap(async (req, res) =>
