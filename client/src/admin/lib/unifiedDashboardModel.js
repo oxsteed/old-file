@@ -139,6 +139,7 @@ export const GROUP_DETAIL_ROUTES = Object.freeze({
   oxsteedCreditReserves: 'money',
   oxsteedCreditPartners: 'money',
   creditCashbackStations: 'money',
+  oxsteedVerify: 'money',
   oxsteedCreditHealth: 'money',
   oxsteedCreditAudit: 'money',
   oxsteedCreditAuditRequests: 'money',

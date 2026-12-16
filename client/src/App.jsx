@@ -161,6 +161,7 @@ const RestaurantRunnerPage = lazyWithRetry(() => import('./pages/food/Restaurant
 const RestaurantCreditPage = lazyWithRetry(() => import('./pages/food/RestaurantCreditPage'));
 const OxsteedCreditPage = lazyWithRetry(() => import('./pages/food/OxsteedCreditPage'));
 const CreditCashbackStationsPage = lazyWithRetry(() => import('./pages/CreditCashbackStationsPage'));
+const OxsteedVerifyPage = lazyWithRetry(() => import('./pages/OxsteedVerifyPage'));
 const CreditStatementsPage = lazyWithRetry(() => import('./pages/food/CreditStatementsPage'));
 const StatementCenterPage = lazyWithRetry(() => import('./pages/food/StatementCenterPage'));
 const StatementArchivePage = lazyWithRetry(() => import('./pages/food/StatementArchivePage'));
@@ -983,6 +984,7 @@ export default function App() {
                     <Route path="/statements/audit-requests" element={<Guarded><ProtectedRoute><RouteErrorBoundary><AuditRequestsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/statements/audit-requests/invite" element={<Guarded><AcceptAuditInvitationPage /></Guarded>} />
                     <Route path="/oxsteed-credit/transactions/:transactionId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedCreditTransactionPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/verify" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedVerifyPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/cashback-stations" element={<Guarded><ProtectedRoute><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/station-confirm" element={<Guarded><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></Guarded>} />
                     <Route path="/oxsteed-credit" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedCreditPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />

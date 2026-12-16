@@ -154,6 +154,7 @@ export const SECTION_NAMES = {
   upgrade: 'Upgrade',
   vehicles: 'Vehicles',
   vortex: 'Vortex',
+  verify: 'OxSteed Verify',
   wallet: 'Wallet',
 };
 
