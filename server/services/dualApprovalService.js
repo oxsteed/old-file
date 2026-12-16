@@ -351,6 +351,20 @@ async function listPendingMoneyMovementApprovals({ limit = 50, offset = 0 } = {}
           [payload.orderId]
         );
         if (order) { resolvedSubject = `${order.restaurant_name || 'Restaurant'} - order ${payload.orderId}`; subjectStatus = order.payment_status; }
+      } else if (row.movement_type === 'marketplace_refund' && payload.orderId) {
+        // The amount is the total value returned (cash plus bonus
+        // share at par); the checker sees the order state and the
+        // bonus portion instead of approving a bare amount.
+        const { rows: [order] } = await pool.query(
+          `SELECT status, total_cents, bonus_paid_minor FROM marketplace_orders WHERE id = $1`,
+          [payload.orderId]
+        );
+        if (order) {
+          const bonusShare = Number(payload.bonusShareMinor || 0);
+          resolvedSubject = `Marketplace order ${payload.orderId} (total ${order.total_cents} cents`
+            + (bonusShare > 0 ? `, includes ${bonusShare} bonus restored` : '') + ')';
+          subjectStatus = order.status;
+        }
       } else if (row.movement_type === 'job_refund' && payload.jobId) {
         // G1-B8: a customer- or business-filed job refund. The checker
         // sees the job title and status, not just a job id and an amount.

@@ -487,7 +487,7 @@ async function cancelOrder(req, res) {
 
     if (Math.max(0, Number(order.bonus_paid_minor) || 0) > 0) {
       await require('../services/bonusTenderService').restoreBonusTenderFull({
-        userId: order.customer_id, currencyCode: 'USD',
+        userId: order.customer_id, currencyCode: order.currency_code || 'USD',
         referenceType: 'marketplace_order', referenceId: String(orderId),
         reason: 'order_cancelled_admin',
       });
