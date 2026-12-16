@@ -1457,7 +1457,7 @@ function markProactiveDismissed() {
                     the same conversation is carried into the handoff. */}
                 {messages.length > 1 && (
                   <div className="px-4 pt-2 flex-shrink-0">
-                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-orange-500/10 border border-orange-500/40">
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-orange-500/10 border border-orange-500/40">
                       <p className="text-xs text-gray-300 leading-relaxed">{t('supportWidget.escalateSpecialistHint')}</p>
                       <button
                         type="button"

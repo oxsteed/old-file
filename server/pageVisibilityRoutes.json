@@ -1525,6 +1525,11 @@
     "title": "Support Callbacks"
   },
   {
+    "path": "/support/chat",
+    "section": "support",
+    "title": "Support Chat"
+  },
+  {
     "path": "/support/escalation",
     "section": "support",
     "title": "Support Escalation"
