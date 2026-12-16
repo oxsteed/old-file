@@ -1453,13 +1453,25 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         await withTransaction(db, async (client) => {
           if (jobId) {
             const { rows: candidateRows } = await client.query(
-              `SELECT id, payer_id, amount, currency, capture_amount_cents, metadata
+              `SELECT id, payer_id, amount, currency, capture_amount_cents, metadata, status
                  FROM payments
                 WHERE stripe_payment_intent_id = $1
                 FOR UPDATE`,
               [pi.id]
             );
             const candidate = candidateRows[0];
+            // Fix round 7 HIGH: a delayed amount_capturable event
+            // must never resurrect a canceled/refunded/captured
+            // leg. Only a pending/processing row may transition
+            // to authorized; terminal rows are proof the leg
+            // already retired or settled.
+            if (candidate && candidate.status
+              && !['pending', 'processing'].includes(candidate.status)) {
+              logger.warn('[Stripe] amount_capturable for non-pending payment ignored', {
+                intentId: pi.id, paymentId: candidate.id, status: candidate.status,
+              });
+              return;
+            }
             if (candidate) {
               const expectedMinor = captureCents(candidate.amount, candidate.capture_amount_cents, candidate.currency);
               const receivedMinor = Number(pi.amount_capturable ?? pi.amount);
@@ -1498,7 +1510,7 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
                  authorization_expires_at = NOW() + make_interval(days => COALESCE(
                    (SELECT card_auth_window_days FROM payment_country_policies WHERE country_code = p.fee_country), 7)),
                  updated_at = NOW()
-               WHERE stripe_payment_intent_id = $1 AND status != 'captured'
+               WHERE stripe_payment_intent_id = $1 AND status IN ('pending', 'processing')
                RETURNING id, payer_id, metadata`,
               [pi.id]
             );

@@ -129,7 +129,23 @@ function bonusPaidOf(payment) {
  * only the captured fraction of the bonus.
  */
 async function bonusTopUpTransfer(payment, capturedMinor) {
-  const bonus = bonusPaidOf(payment);
+  // Bind net unrestored tender (fix round 7), capped at the
+  // metadata stamp this charge was discounted by: tender a
+  // refund reconcile already restored must not top up again.
+  // No job lock here, so no stamp rewrite; the bind is read-only.
+  let bonus = bonusPaidOf(payment);
+  if (bonus > 0 && payment.job_id) {
+    const { bindNetJobBonus } = require('./jobBonusNet');
+    const { rows } = await pool.query(
+      'SELECT id, client_id, bonus_paid_minor FROM jobs WHERE id = $1', [payment.job_id]);
+    if (rows[0]) {
+      const bound = await bindNetJobBonus(pool, {
+        job: rows[0], currencyCode: String(payment.currency || 'usd').toUpperCase(),
+        capMinor: bonus, rewriteStamp: false,
+      });
+      bonus = bound.boundMinor;
+    }
+  }
   if (bonus <= 0) return null;
   const model = chargeModel.modelOf(payment);
   const destination = model === 'direct' ? payment.stripe_account_id : payment.destination_account_id;
@@ -463,7 +479,19 @@ async function settlePlatformHold(client, paymentRow) {
   // portion (scaled to the captured fraction) and the fee is the
   // gross fee stamped at intent creation, so the helper transfer
   // is the full net and the platform funds the difference.
-  const bonusPaid = Math.max(0, Number(meta.bonus_paid_minor) || 0);
+  let bonusPaid = Math.max(0, Number(meta.bonus_paid_minor) || 0);
+  if (bonusPaid > 0 && paymentRow.job_id) {
+    const { bindNetJobBonus } = require('./jobBonusNet');
+    const { rows } = await client.query(
+      'SELECT id, client_id, bonus_paid_minor FROM jobs WHERE id = $1', [paymentRow.job_id]);
+    if (rows[0]) {
+      const bound = await bindNetJobBonus(client, {
+        job: rows[0], currencyCode: String(paymentRow.currency || 'usd').toUpperCase(),
+        capMinor: bonusPaid, rewriteStamp: false,
+      });
+      bonusPaid = bound.boundMinor;
+    }
+  }
   const bonusShare = charged > 0 ? Math.floor(bonusPaid * Math.min(1, finalAmount / charged)) : 0;
   const grossAmount = finalAmount + bonusShare;
   const fee = platformHoldFeeMinor({
