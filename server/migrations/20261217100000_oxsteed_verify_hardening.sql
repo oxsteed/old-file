@@ -39,11 +39,11 @@ ALTER TABLE verify_embeddings
   ADD COLUMN IF NOT EXISTS consent_ref_hash VARCHAR(64);
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'verify_embeddings_subject_check') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'verify_embeddings'::regclass AND conname = 'verify_embeddings_subject_check') THEN
     ALTER TABLE verify_embeddings ADD CONSTRAINT verify_embeddings_subject_check
       CHECK (identity_id IS NOT NULL OR subject_ref_hash IS NOT NULL);
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'verify_embeddings_purpose_check') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'verify_embeddings'::regclass AND conname = 'verify_embeddings_purpose_check') THEN
     ALTER TABLE verify_embeddings ADD CONSTRAINT verify_embeddings_purpose_check
       CHECK (purpose IN ('face_dedup', 'face_dedup_pending'));
   END IF;
