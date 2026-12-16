@@ -69,6 +69,11 @@ function mockDbForOrder(order) {
       return { rows: [{ paid_cents: 0, settled_cents: 0, refunded_cents: 400, pending_payments: 0, pending_cents: 0, pending_refund_cents: 0 }] };
     }
     if (/SELECT location_id FROM food_orders/.test(sql)) return { rows: [{ location_id: null }] };
+    // Fix11 A: admin refund allocation plan locks original POS
+    // tender rows; these fixtures have none (online shape).
+    if (/FROM restaurant_pos_payments p/.test(sql) && /p\.payment_type = \$3/.test(sql)) {
+      return { rows: [] };
+    }
     if (/FOR UPDATE/.test(sql)) return { rows: [order] };
     // Finding 39 pre-read: plain SELECT before step-up verification.
     if (/^SELECT total_cents, metadata, payment_status FROM food_orders/.test(sql)) return { rows: [order] };

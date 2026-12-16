@@ -31,27 +31,13 @@ const cashback = require('./creditCashbackService');
 const bonusNotify = require('./creditBonusNotifications');
 const { readRefundedCents, withRefundedCents } = require('./foodOrderRefundCounter');
 const {
+  canonicalFoodPaymentMode,
   loadFoodOrderPayable,
   loadPosRefundedGrossCents,
 } = require('./restaurantPosPaymentLedgerService');
 
 const EARN_WINDOW_DAYS = 30;
 const CASH_MODES = new Set(['pay_at_restaurant', 'direct_payment']);
-const MODE_ALIASES = {
-  pay_at_counter: 'pay_at_restaurant',
-  pay_at_restaurant: 'pay_at_restaurant',
-  pay_at_restaurant_counter: 'pay_at_restaurant',
-  wallet_credit: 'restaurant_credit',
-  restaurant_credit: 'restaurant_credit',
-  oxsteed_credit: 'oxsteed_credit',
-  oxsteedCredit: 'oxsteed_credit',
-  credit: 'oxsteed_credit',
-  pay_now: 'pay_now',
-  card: 'card',
-  direct: 'direct_payment',
-  direct_payment: 'direct_payment',
-  off_platform: 'direct_payment',
-};
 
 function intOrNull(v) {
   if (v == null || v === '') return null;
@@ -64,10 +50,12 @@ function fractionBps(cumulativeMinor, originalMinor) {
   if (orig <= 0 || cum <= 0) return 0;
   return Math.min(10000, Math.floor((cum * 10000) / orig));
 }
+// Fix11 A: one canonical mode reader for every money path. The
+// local copy ignored the legacy top-level payment_mode field and
+// case variants, so earn and clawback could classify a legacy
+// wallet or counter order differently from the payable math.
 function canonicalMode(order) {
-  const meta = order?.metadata && typeof order.metadata === 'object' ? order.metadata : {};
-  const raw = meta.restaurantPaymentMode || meta.paymentMode || meta.payment_mode || null;
-  return MODE_ALIASES[raw] || null;
+  return canonicalFoodPaymentMode(order);
 }
 function vestAtFor(completedAt, cfg) {
   const days = Number.isSafeInteger(cfg?.vest_delay_days_food) ? cfg.vest_delay_days_food : 1;
@@ -956,7 +944,8 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
             AND GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.refunded_cents, 0)) > 0
             AND GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.refunded_cents, 0)) < fo.total_cents))
         AND fo.metadata->>'bonusTopupTransferId' IS NULL
-        AND COALESCE(fo.metadata->>'restaurantPaymentMode', fo.metadata->>'paymentMode') IN ('card', 'pay_now')
+        AND COALESCE(fo.metadata->>'restaurantPaymentMode', fo.metadata->>'paymentMode',
+                         fo.metadata->>'payment_mode') IN ('card', 'pay_now')
       ORDER BY ${attemptOrder('fo', 'topup')} LIMIT $1`, [limit]);
   await stampSweepAttempts(missingTopUps.map((r) => r.id), 'topup');
   for (const { id } of missingTopUps) {
@@ -1223,7 +1212,8 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
       WHERE (fo.status = 'completed'
           OR (fo.status = 'refunded' AND fo.completed_at IS NOT NULL))
         AND fo.completed_at >= NOW() - make_interval(days => $1)
-        AND COALESCE(fo.metadata->>'restaurantPaymentMode', fo.metadata->>'paymentMode') = 'oxsteed_credit'
+        AND COALESCE(fo.metadata->>'restaurantPaymentMode', fo.metadata->>'paymentMode',
+                         fo.metadata->>'payment_mode') = 'oxsteed_credit'
         AND EXISTS (SELECT 1 FROM credit_bonus_earn_events e
                      WHERE e.idempotency_key = 'cashback:food_order:' || fo.id::text)
         AND NOT EXISTS (SELECT 1 FROM credit_bonus_earn_events b
