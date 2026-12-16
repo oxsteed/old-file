@@ -128,6 +128,10 @@ const REVIEWED = {
   // Careers facts are computed from one worker's own records (keyed by user_id) across stores.
   'services/careers/profileFacts.js': CUSTOMER_OR_SELF,
   'services/cardStoreForward.js': SCOPED_CALLER,
+  // Fix14 gift race locks: food_orders and gift tenders locked by
+  // restaurant_id plus the original redemption's own order/tender ids;
+  // gift cards are restaurant-level and callers already resolved access.
+  'services/restaurantGiftCardService.js': SCOPED_CALLER,
   'services/chargebackEvidenceService.js': SYSTEM_JOB,
   'services/customer360Sources.js': CUSTOMER_OR_SELF,
   // Customer 360 upgrades: the event-log backfill walks food_orders by

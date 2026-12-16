@@ -1142,6 +1142,8 @@ describe('restaurant app-flow backend', () => {
       .mockResolvedValueOnce({ rows: [{ captured_cents: 0, refunded_cents: 0 }] })
       // Fix12 C gift-card guard: no gift-card tender on this order.
       .mockResolvedValueOnce({ rows: [] })
+      // Fix14 revalidation reloads payable after the gift guard.
+      .mockResolvedValueOnce({ rows: [{ settled_cents: 1200, refunded_cents: 0 }] })
       .mockResolvedValueOnce({ rows: [{ id: 602, amount_cents: 300, payment_type: 'refund' }] })
       .mockResolvedValueOnce({ rows: [{ id: ORDER_ID, total_cents: 1200, payment_status: 'paid', pos_ticket_state: 'closed' }] })
       .mockResolvedValueOnce({ rows: [{ paid_cents: 1200, refunded_cents: 300, pending_payments: 0 }] })
